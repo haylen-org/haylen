@@ -30,7 +30,7 @@ namespace haylen::navigation3d {
 // The `agent3d` component type of 3D nodes: an agent in the crowd of a navigation mesh of the world of its tree, which takes its node along. It runs once the crowds stepped, before the scenes update, so a script reads the nodes where they are in the frame and the bodies that follow them move in it.
 class AgentComponent3D final : public nodes::ComponentType {
   public:
-    // An agent as its properties set it: the name of the mesh it walks, its values in the crowd with the meanings of `Crowd3D::AgentOptions`, how fast its node turns toward its way in radians per second, 0 for a node that the app turns, and how close to its target it arrives, in meters.
+    // An agent as its properties set it: the name of the mesh it walks, its values in the crowd with the meanings of `Crowd3D::AgentOptions`, whether the agent moves and turns its node, or follows a node that the app moves, how fast the node turns toward its way in radians per second, 0 for a node that the app turns, and how close to its target it arrives, in meters.
     struct Settings {
         std::string mesh{};
         float radius = 0.6F;
@@ -48,6 +48,7 @@ class AgentComponent3D final : public nodes::ComponentType {
         Crowd3D::LinkTraversal linkTraversal = Crowd3D::LinkTraversal::Automatic;
         float jumpHeight = 1.0F;
         float climbSpeed = 1.5F;
+        bool movesNode = true;
         float turnSpeed = 8.0F;
         float stoppingDistance = 0.1F;
 
@@ -180,8 +181,11 @@ class AgentComponent3D final : public nodes::ComponentType {
     // Puts the agent into the crowd at its node, when the mesh is near.
     void join(const std::shared_ptr<Agent>& agent, const std::shared_ptr<const WorldMeshes3D::Place>& place) const;
 
-    // Gives the crowd what the app changed since the last run. Returns whether the agent is still in it.
+    // Gives the crowd what the app changed since the last run, the place of its node among it. Returns whether the agent is still in it.
     [[nodiscard]] static bool update(Agent& agent);
+
+    // Returns where the node of an agent stands for its crowd. A node that the app moves stands on the mesh under it up to the height of the agent, so a character that jumps keeps its agent.
+    [[nodiscard]] static math::Vec3 getStand(const Agent& agent);
 
     // Takes the node where the agent is, turned toward its way.
     static void placeNode(Agent& agent, float deltaSeconds);

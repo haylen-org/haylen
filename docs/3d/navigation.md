@@ -201,9 +201,29 @@ scene.push({
 
 An agent tells the end of its walk with `arrive`. When no way leads to the target, the agent walks to the closest point it reaches, stands there for a moment and ends its walk with `partial`, so a script never waits for an arrival that cannot come. The method `agent:steer` moves it at a velocity instead, such as by a stick.
 
-The crowds step in the update of the world before its components run, and the agents place their nodes before the scene updates, so a script reads each node where it is in the frame. The node belongs to the agent while it walks: an app that sets its position moves the agent there, and an app that takes the direction of the node for itself sets `turnSpeed` to 0. A character of [3D physics](physics.md) that needs its own collisions keeps a [crowd](#crowds) of its own and moves by the velocity that the crowd gives it.
+The crowds step in the update of the world before its components run, and the agents place their nodes before the scene updates, so a script reads each node where it is in the frame. The node belongs to the agent while it walks: an app that sets its position moves the agent there, and an app that takes the direction of the node for itself sets `turnSpeed` to 0. An app that moves the node by itself sets `movesNode` to `false`.
 
 Agents of several sizes take one mesh for each size, baked with its `agentRadius` and set under a name, such as `navigation3d.setMesh(world, large, {name = 'large', maxAgentRadius = 1.5})`, which the property `mesh` of the component picks. An obstacle carves every mesh of its world that was baked with `obstacles`. An obstacle that moves bakes the tiles around it again each time it travelled its `moveThreshold`, so keep crowds for what moves all the time and obstacles for what stands most of the time, such as a parked car or a closed gate.
+
+### Characters that follow an agent
+
+A character of [3D physics](physics.md) climbs stairs, falls and is pushed, so physics has the last word on where it stands. Its agent only tells it where to go. With `movesNode = false` the agent leaves the node to the app: the script moves the character by the velocity of the agent, puts the node where the character got to, and the agent follows the node. A character that a wall or a crowd holds back keeps its agent beside it, with its target and its way.
+
+```lua
+local function follow(self, seconds)
+    local wanted = self.agent.velocity
+    self.hero.velocity = m.vec3(wanted.x, self.hero.velocity.y, wanted.z)
+    self.physics:step(seconds)
+    self.node.worldPosition = self.hero.position
+end
+
+self.hero = self.physics:addCharacter({shape = standing, position = m.vec3(-10, 0, 0)})
+self.node = nodes3d.tree(world):add({position = self.hero.position})
+self.agent = navigation3d.agent(self.node:addComponent('agent3d', {maxSpeed = 4, movesNode = false}))
+self.agent:walkTo(m.vec3(10, 0, 0))
+```
+
+The agent stays with a character that jumps up to the `height` of the agent above the mesh. One that falls off the mesh leaves the crowd and joins it again where it lands, still on its way to the target. An agent that crosses a [link](#links) goes over it by itself, so the script takes the character over it from the event `link`, whose `start` and `end` say where, and sets `linkTraversal` to `'manual'` to say with `agent:completeLink` when it is across.
 
 The reference lists every property of [the agent component](../lua-api/navigation3d.md#the-agent-component) and of [the obstacle component](../lua-api/navigation3d.md#the-obstacle-component). In C++, the class `navigation3d::Agent3D` is the handle of an agent:
 

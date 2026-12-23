@@ -32,6 +32,7 @@ void AgentComponent3D::Settings::describe(core::TypeBuilder<Settings>& type) {
     type.field<&Settings::linkTraversal>("linkTraversal", {.flags = saved});
     type.field<&Settings::jumpHeight>("jumpHeight", {.flags = saved, .unit = "meters"});
     type.field<&Settings::climbSpeed>("climbSpeed", {.flags = saved, .unit = "meters per second"});
+    type.field<&Settings::movesNode>("movesNode", {.flags = saved});
     type.field<&Settings::turnSpeed>("turnSpeed", {.flags = saved, .unit = "radians per second"});
     type.field<&Settings::stoppingDistance>("stoppingDistance", {.flags = saved, .unit = "meters"});
 }
@@ -144,15 +145,31 @@ bool AgentComponent3D::update(Agent& agent) {
         }
     }
 
-    const math::Vec3 position = agent.node.getWorldPosition();
-    const bool moved = math::Vec3::distance(position, agent.placed) > kMovedDistance;
-    const bool lost = crowd.getState(agent.id) == Crowd3D::AgentState::Invalid;
+    // An agent that crosses a link goes over it by itself, also when the app moves its node.
+    const math::Vec3 position = getStand(agent);
+    const Crowd3D::AgentState state = crowd.getState(agent.id);
+    const bool moved = agent.settings.movesNode ? math::Vec3::distance(position, agent.placed) > kMovedDistance : state != Crowd3D::AgentState::OnLink;
+    const bool lost = state == Crowd3D::AgentState::Invalid;
     if ((moved || lost) && !crowd.setPosition(agent.id, position)) {
         leave(agent);
         return false;
     }
 
     return true;
+}
+
+math::Vec3 AgentComponent3D::getStand(const Agent& agent) {
+    math::Vec3 position = agent.node.getWorldPosition();
+    if (agent.settings.movesNode) {
+        return position;
+    }
+
+    const float ground = agent.place->crowd->getPosition(agent.id).y;
+    if (std::abs(position.y - ground) <= agent.settings.height) {
+        position.y = ground;
+    }
+
+    return position;
 }
 
 void AgentComponent3D::placeNode(Agent& agent, float deltaSeconds) {
@@ -269,7 +286,10 @@ void AgentComponent3D::Pool::run(nodes::Phase, const Batch& batch) {
             continue;
         }
 
-        placeNode(*agent, batch.deltaSeconds);
+        if (agent->settings.movesNode) {
+            placeNode(*agent, batch.deltaSeconds);
+        }
+
         agentComponent.checkArrival(agent, batch.deltaSeconds);
     }
 

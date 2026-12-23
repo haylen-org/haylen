@@ -51,6 +51,9 @@ class CrowdBackend3D final : public navigation3d::CrowdBackend3D {
     void debugDraw(const debug::DebugDrawClient& target) const override;
 
   private:
+    // A move over the mesh that ends within this of where it goes, in meters, got there.
+    static constexpr float kReachedDistance = 0.01F;
+
     std::unique_ptr<CrowdState> state;
 };
 

@@ -142,6 +142,41 @@ TEST_F(AgentComponent3DTest, TakesNewValuesAndClonesOnItsWay) {
     EXPECT_EQ(crowd->getAgentCount(), 0U);
 }
 
+// The app moves the node by the velocity of its agent, holds it back on the way and lifts it off the ground, and the agent stays with it at its speed until both reach the target.
+TEST_F(AgentComponent3DTest, StaysWithANodeThatTheAppMoves) {
+    const Agent3D agent = addAgent({-10.0F, 0.0F, 0.0F}, {{"maxSpeed", 5.0F}, {"movesNode", false}});
+    std::optional<Agent3D::Arrival> arrived;
+    const core::Connection connection = agent.onArrive([&arrived](const Agent3D::Arrival& arrival) { arrived = arrival; });
+    ASSERT_TRUE(agent.walkTo({10.0F, 0.0F, 0.0F}));
+
+    run(1.0);
+    nodes3d::Node3D node = getNode(agent);
+    EXPECT_EQ(node.getWorldPosition(), math::Vec3(-10.0F, 0.0F, 0.0F));
+
+    constexpr int kHeldFrames = 120;
+    constexpr int kFrames = 600;
+    for (int frame = 0; frame < kFrames && !arrived; ++frame) {
+        app.frames(1, kStep);
+        const std::optional<Crowd3D::AgentId> id = agent.getId();
+        ASSERT_TRUE(id.has_value());
+        const math::Vec3 beside = crowd->getPosition(*id);
+        const math::Vec3 position = node.getWorldPosition();
+        EXPECT_NEAR(beside.x, position.x, 0.02F);
+        EXPECT_NEAR(beside.z, position.z, 0.02F);
+
+        if (frame < kHeldFrames) {
+            EXPECT_GT(agent.getVelocity().x, 4.0F);
+        } else {
+            const math::Vec3 next = position + agent.getVelocity() * static_cast<float>(kStep);
+            node.setWorldPosition({next.x, 1.5F, next.z});
+        }
+    }
+
+    ASSERT_TRUE(arrived.has_value());
+    EXPECT_FALSE(arrived->partial);
+    EXPECT_NEAR(node.getWorldPosition().x, 10.0F, 0.2F);
+}
+
 // Each agent walks the mesh of its name, waits while the world has none, and moves over once another mesh takes its place.
 TEST_F(AgentComponent3DTest, JoinsTheMeshOfItsName) {
     const Agent3D large = addAgent({0.0F, 0.0F, 0.0F}, {{"mesh", "large"}, {"radius", 1.0F}});

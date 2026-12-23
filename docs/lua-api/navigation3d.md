@@ -553,7 +553,7 @@ Sends every agent at once, with three numbers for each agent in the order of [`c
 
 ### crowd:setPosition(id, point)
 
-Moves an agent to the point of the mesh near `point` at once, such as after a cut scene, and plans its target again from there. It returns `false` when no polygon is near the point.
+Moves an agent to the point of the mesh near `point` at once. An agent that gets there over the mesh within its `pathOptimizationRange` keeps its velocity and its path, such as one that follows a character of physics in every frame. Any other one, such as after a cut scene, starts from rest and plans its target again from there. It returns `false` when no polygon is near the point.
 
 ### crowd:completeLink(id)
 
@@ -659,7 +659,7 @@ Returns the `Agent3D` of a [`Component`](nodes.md#component) of the type `agent3
 
 ### The agent component
 
-An `agent3d` component joins the crowd of its mesh in the first update that finds the mesh near its node, and from then on the crowd moves the node. While the node is off, or no mesh is near it, the agent is out of the crowd and keeps its target. An app that moves the node, such as after a cut scene, takes the agent along.
+An `agent3d` component joins the crowd of its mesh in the first update that finds the mesh near its node, and from then on the crowd moves the node. While the node is off, or no mesh is near it, the agent is out of the crowd and keeps its target. An app that moves the node, such as after a cut scene, takes the agent along. With `movesNode` set to `false` the app alone moves and turns the node, and the agent follows it, as [characters](../3d/navigation.md#characters-that-follow-an-agent) do.
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -679,6 +679,7 @@ An `agent3d` component joins the crowd of its mesh in the first update that find
 | `linkTraversal` | string | `'automatic'` | How it crosses a link: `'automatic'` or `'manual'`, as [`crowd:addAgent`](#crowdaddagentoptions) says. |
 | `jumpHeight` | number | `1` | The height of the arc of a jump in meters. |
 | `climbSpeed` | number | `1.5` | The speed on a ladder in meters per second. |
+| `movesNode` | boolean | `true` | Whether the agent moves and turns its node. With `false` it follows a node that the app moves, up to its `height` above the mesh, and keeps its target and its way. |
 | `turnSpeed` | number | `8` | How fast the node turns its negative z axis toward its way, in radians per second, or 0 for a node that the app turns. |
 | `stoppingDistance` | number | `0.1` | How close to its target it arrives, in meters. |
 

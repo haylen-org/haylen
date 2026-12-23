@@ -138,7 +138,7 @@ class Crowd3D final {
     void setVelocity(AgentId id, math::Vec3 velocity);
     void clearTarget(AgentId id);
 
-    // Moves the agent to the point of the mesh closest to the position at once, and plans its target again from there. Returns false when no polygon is near the point.
+    // Moves the agent to the point of the mesh closest to the position at once. An agent that gets there over the mesh within its `pathOptimizationRange` keeps its velocity and its path, such as one that follows a character of physics, and any other one starts from rest and plans its target again from there. Returns false when no polygon is near the point.
     bool setPosition(AgentId id, math::Vec3 position);
 
     // Lets an agent that waits at the start of a link with `Manual` traversal go on from its end.

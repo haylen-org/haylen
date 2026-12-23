@@ -143,6 +143,14 @@ bool CrowdBackend3D::setPosition(Crowd3D::AgentId id, math::Vec3 position) {
         return false;
     }
 
+    // A short move over the mesh takes the start of the corridor along, so the agent goes on along its path at its velocity.
+    const float range = agent.options.pathOptimizationRange;
+    const bool isShort = agent.state == Crowd3D::AgentState::Walking && dtVdistSqr(agent.position.data(), nearest.data()) <= range * range;
+    if (isShort && agent.corridor.movePosition(nearest.data(), state->getMainWorkspace().query.get(), &state->getFilter(agent)) && dtVdist2D(agent.corridor.getPos(), nearest.data()) <= kReachedDistance) {
+        dtVcopy(agent.position.data(), agent.corridor.getPos());
+        return true;
+    }
+
     agent.corridor.reset(polygon, nearest.data());
     agent.boundary.reset();
     agent.position = nearest;
