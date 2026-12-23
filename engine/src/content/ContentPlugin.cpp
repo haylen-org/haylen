@@ -87,6 +87,7 @@ void ContentPlugin::stop(core::Engine& engine) {
 // The update screen shows while the app waits for required content that downloads, or after such a download failed, and never for the moment it takes to find the content on the device. The downloads advance every frame.
 void ContentPlugin::update(core::Engine& engine, const core::Plugin::StageContext&) {
     ContentManager& manager = engine.getContent();
+    transport->update();
     manager.update();
     const bool waiting = manager.getProgress().totalBytes > 0 || manager.getStatus() == ContentManager::Status::Failed;
     if (!manager.isHoldingStart() || !waiting) {

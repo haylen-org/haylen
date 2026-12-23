@@ -1,5 +1,6 @@
 #pragma once
 
+#include <chrono>
 #include <memory>
 #include <optional>
 #include <string>
@@ -32,14 +33,19 @@ class ContractTransport final : public Transport {
     // A provider that refuses the request fails the download through `onComplete` on the next turn of the event loop, as every other failure of a download reaches the caller after `fetch` returned.
     std::shared_ptr<Transfer> fetch(Request request, Callbacks callbacks, core::Lifetime owner) override;
 
+    // Ends the downloads that ran past the time that their bytes take, once per frame. A download whose server sends the whole file keeps the time of the whole file, which its provider watches.
+    void update();
+
   private:
     // What the events of one download reach, shared by the callback of the provider, the transport and the transfer that the caller holds. A failure of the caller keeps its own reason, which the provider learns as a cancellation.
     struct Download {
         std::string url;
         Callbacks callbacks;
         core::Lifetime owner;
+        std::chrono::steady_clock::time_point deadline;
         TransferClient transfer;
         std::optional<Error> failure;
+        bool whole = false;
         bool completed = false;
 
         // Ends the download with its owner.

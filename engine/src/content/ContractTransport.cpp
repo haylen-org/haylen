@@ -1,11 +1,13 @@
 #include "content/ContractTransport.hpp"
 
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <exception>
 #include <functional>
 #include <span>
 #include <utility>
+#include <vector>
 
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
@@ -20,7 +22,7 @@ ContractTransport::~ContractTransport() {
 }
 
 std::shared_ptr<Transport::Transfer> ContractTransport::fetch(Request request, Callbacks callbacks, core::Lifetime owner) {
-    auto download = std::make_shared<Download>(Download{.url = request.url, .callbacks = std::move(callbacks), .owner = std::move(owner), .transfer = {}, .failure = {}, .completed = false, .ending = {}});
+    auto download = std::make_shared<Download>(Download{.url = request.url, .callbacks = std::move(callbacks), .owner = std::move(owner), .deadline = std::chrono::steady_clock::now() + request.timeout.value_or(getTimeout(request.size.value_or(request.maximumSize))), .transfer = {}, .failure = {}, .completed = false, .ending = {}});
     downloads.push_back(download);
     std::function<void(const TransportClient::Event&)> listener = [this, download](const TransportClient::Event& event) { report(download, event); };
     try {
@@ -46,7 +48,8 @@ bool ContractTransport::ContractTransfer::isActive() const {
 }
 
 TransportClient::Request ContractTransport::ask(const Request& request) {
-    const std::uint64_t timeout = request.timeout ? static_cast<std::uint64_t>(request.timeout->count()) : static_cast<std::uint64_t>(getTimeout(request.size.value_or(request.maximumSize)).count());
+    // A server may answer a range with the whole file, so the provider gets the time that the whole file takes, and `update` ends a range that takes longer than its own bytes.
+    const std::chrono::milliseconds timeout = request.timeout.value_or(getTimeout(request.fileSize.value_or(request.size.value_or(request.maximumSize))));
     return {
         .url = request.url,
         .offset = request.offset,
@@ -55,8 +58,19 @@ TransportClient::Request ContractTransport::ask(const Request& request) {
         .fileSize = request.fileSize.value_or(0),
         .held = request.held,
         .validator = request.validator,
-        .timeoutMilliseconds = timeout,
+        .timeoutMilliseconds = static_cast<std::uint64_t>(timeout.count()),
     };
+}
+
+void ContractTransport::update() {
+    const auto now = std::chrono::steady_clock::now();
+    const std::vector<std::shared_ptr<Download>> running = downloads;
+    for (const std::shared_ptr<Download>& download : running) {
+        if (!download->completed && !download->failure && !download->whole && now > download->deadline && download->transfer.isPresent()) {
+            download->failure = Error(Error::Code::NetworkTimeout, "The download of \"" + download->url + "\" took too long.");
+            download->transfer.cancel();
+        }
+    }
 }
 
 // Nothing reaches a caller whose owner ended or after the download completed, and the bytes of a download that failed on the side of the caller stop there.
@@ -67,6 +81,7 @@ void ContractTransport::report(const std::shared_ptr<Download>& download, const 
 
     switch (event.kind) {
     case TransportClient::EventKind::Started:
+        download->whole = event.whole;
         download->callbacks.onStart({.resumed = event.resumed, .whole = event.whole, .validator = std::string(event.validator), .fileSize = event.fileSize == 0 ? std::nullopt : std::optional(event.fileSize)});
         return;
     case TransportClient::EventKind::Received:

@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -74,6 +75,7 @@ class ContentContractTest : public ::testing::Test {
 
             url = std::string(request.url);
             size = request.size;
+            timeout = std::chrono::milliseconds(request.timeoutMilliseconds);
             listener = core::ContractCallback(events);
             return transfer.getClient();
         }
@@ -86,6 +88,7 @@ class ContentContractTest : public ::testing::Test {
         bool refuses = false;
         std::string url;
         std::uint64_t size = 0;
+        std::chrono::milliseconds timeout{};
         int cancels = 0;
         int releases = 0;
 
@@ -248,6 +251,15 @@ TEST_F(ContentContractTest, ATransportOfAPluginStreamsADownloadToTheContentManag
     EXPECT_FALSE(report.completion->has_value());
 
     EXPECT_TRUE(fixture.frameUntil([&provider] { return provider.releases == 1; }));
+}
+
+// A content delivery network answers a range of a shard that it has not cached yet with the whole shard, which the time of the few bytes of the range would cut.
+TEST_F(ContentContractTest, ARangeOfAShardLeavesTheTimeForTheWholeShard) {
+    constexpr std::uint64_t kShardSize = std::uint64_t{1} << 30;
+    HeldTransport provider;
+    ContractTransport transport(provider.getClient(), fixture.engine().getJobs());
+    static_cast<void>(transport.fetch({.url = "https://cdn.example.com/a.hpak", .size = 4, .fileSize = kShardSize}, {.onComplete = [](const std::optional<Error>&) {}}, lifetime.getLifetime()));
+    EXPECT_GE(provider.timeout, Transport::getTimeout(kShardSize));
 }
 
 TEST_F(ContentContractTest, ADownloadEndsWithItsOwnerAndTheRestWithTheTransport) {
