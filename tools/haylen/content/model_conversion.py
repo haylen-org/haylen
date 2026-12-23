@@ -70,6 +70,11 @@ class ModelConversion:
         raise BuildError(f"The model `{Repository.shown(model)}` was not converted. {reason}", details=answer.text)
 
     @staticmethod
+    def check_scale(scale: float) -> None:
+        if not 0 < scale < math.inf:
+            raise InvalidOptionError(f'The option "--scale" takes a number above zero, not {scale}.')
+
+    @staticmethod
     def lines(printed: list[str], kind: str) -> list[str]:
         """What the script printed after the word of a kind of line, such as `Read`."""
         return [line.removeprefix(f"{kind}: ") for line in printed if line.startswith(f"{kind}: ")]
@@ -91,8 +96,7 @@ class ModelConversion:
         shown = Repository.shown(source)
         if not source.is_file():
             raise InvalidOptionError(f"The model `{shown}` does not exist. Name a model file.")
-        if not 0 < scale < math.inf:
-            raise InvalidOptionError(f'The option "--scale" takes a number above zero, not {scale}.')
+        ModelConversion.check_scale(scale)
         gltf = ModelFormats.is_gltf(source.name)
         if not gltf and not ModelFormats.is_imported(source.name):
             formats = ", ".join(f'"{name}"' for name in ModelFormats.IMPORTED)
@@ -117,13 +121,14 @@ class ModelConversion:
             StagedFiles.place(staged / target.name, target)
         return target
 
-    def export_model(self, source: Path, export_format: str, output: Path) -> Path:
-        """Writes a GLB or glTF file into another format through Blender and returns the file."""
+    def export_model(self, source: Path, export_format: str, output: Path, scale: float) -> Path:
+        """Writes a GLB or glTF file into another format through Blender, with `scale` units of the output for each meter, and returns the file."""
         if export_format not in ModelConversion.EXPORTED:
             raise InvalidOptionError(f'The format "{export_format}" is no format that Haylen exports. Name one of {", ".join(f'"{name}"' for name in ModelConversion.EXPORTED)}.')
         if not source.is_file() or not ModelFormats.is_gltf(source.name):
             raise InvalidOptionError(f"The model `{Repository.shown(source)}` is no glTF file. Name a GLB or glTF file.")
+        ModelConversion.check_scale(scale)
         if output.suffix.lower() != f".{export_format}":
             raise InvalidOptionError(f'The output `{Repository.shown(output)}` does not end with ".{export_format}". Name a file of the format.')
-        self.run_blender(source, ["export", source.resolve(), output.resolve()])
+        self.run_blender(source, ["export", source.resolve(), output.resolve(), scale])
         return output

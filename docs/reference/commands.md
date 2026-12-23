@@ -243,10 +243,10 @@ Result: `source`, the model it read, and `output`, the GLB file it wrote, as a p
 ### app export
 
 ```sh
-haylen app export [app] --model <file> --format usdz|usd|obj|stl|ply|fbx --output <file>
+haylen app export [app] --model <file> --format usdz|usd|obj|stl|ply|fbx --output <file> [--scale <units>]
 ```
 
-Writes a GLB or glTF file in another format through Blender run without a window, such as USDZ for the previews of augmented reality or OBJ, STL and PLY for 3D printing. The model is a file of the content of the app, such as `models/ship.glb`, or the path of a file, and the output ends with the suffix of its format.
+Writes a GLB or glTF file in another format through Blender run without a window, such as USDZ for the previews of augmented reality or OBJ, STL and PLY for 3D printing. The model is a file of the content of the app, such as `models/ship.glb`, or the path of a file, and the output ends with the suffix of its format. The option `--scale` gives the units of the file for each meter of the model, 1 by default, such as `1000` for an STL file in millimeters, the unit that programs of 3D printing read. USD, USDZ and FBX take the skeletons, the shape keys and the first animation of the model with its materials and textures, OBJ its materials, whose textures go into the folder `textures` beside the file, and STL and PLY its shape alone. USD, USDZ, FBX and OBJ have `+Y` up, and STL and PLY `+Z`.
 
 Result: `source`, `format` and `output`, the file it wrote.
 

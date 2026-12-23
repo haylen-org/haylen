@@ -18,12 +18,15 @@ class AppExportCommand(Command):
         parser.add_argument("--model", required=True, help='The glTF file to export, a file of the content of the app such as "models/ship.glb", or the path of a file.')
         parser.add_argument("--format", required=True, choices=ModelConversion.EXPORTED, help="The format to write.")
         parser.add_argument("--output", required=True, help='The file to write, such as "exports/ship.usdz".')
+        parser.add_argument(
+            "--scale", type=float, default=1.0, help="The units of the file for each meter of the model, 1 by default, such as 1000 for an STL file in millimeters, which programs of 3D printing read."
+        )
 
     def run(self, arguments: argparse.Namespace, session: CommandSession) -> Mapping[str, object]:
         folder = Arguments.app_folder(arguments)
         given = Path(arguments.model).expanduser()
         source = given if given.is_file() else folder / "content" / given
         output = Path(arguments.output).expanduser()
-        written = ModelConversion(session.context).export_model(source, arguments.format, output)
+        written = ModelConversion(session.context).export_model(source, arguments.format, output, arguments.scale)
         session.terminal.success(f"Wrote `{Repository.shown(written)}`.")
         return {"source": str(source.resolve()), "format": arguments.format, "output": str(written.resolve())}

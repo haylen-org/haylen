@@ -146,11 +146,13 @@ class ModelConversionTest:
         source = FakeBlender.glb(tmp_path / "ship.glb", {"asset": {"version": "2.0"}})
         output = tmp_path / "exports" / "ship.usdz"
 
-        ModelConversion(recorded.context).export_model(source, "usdz", output)
+        ModelConversion(recorded.context).export_model(source, "usdz", output, 1000.0)
         with pytest.raises(InvalidOptionError) as raised:
-            ModelConversion(recorded.context).export_model(source, "stl", output)
+            ModelConversion(recorded.context).export_model(source, "stl", output, 1.0)
+        with pytest.raises(InvalidOptionError, match='The option "--scale" takes a number above zero, not 0'):
+            ModelConversion(recorded.context).export_model(source, "usdz", output, 0.0)
 
-        assert recorded.commands[-1][-3:] == ["export", str(source.resolve()), str(output.resolve())]
+        assert recorded.commands[-1][-4:] == ["export", str(source.resolve()), str(output.resolve()), "1000.0"]
         assert raised.value.message.endswith('does not end with ".stl". Name a file of the format.')
 
     def test_the_script_of_blender_asks_for_the_same_blender_as_the_tooling(self):

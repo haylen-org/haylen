@@ -1,3 +1,4 @@
+import math
 import re
 import sys
 from pathlib import Path
@@ -7,7 +8,7 @@ import bpy
 
 
 class ModelConversion:
-    """The script that Blender runs without a window, with `--background --factory-startup --python`, to convert one model: `import <source> <output> <scale>` reads a model of a format that Blender imports and writes it as a GLB file in meters with `+Y` up, scaled by `scale`, and `export <source> <output>` reads a GLB file and writes it in the format of the suffix of the output. An import prints a line that starts with `Read: ` for each file that the model reads beside itself, one with `Missing: ` for each file that it names and that does not exist, and one with `Note: ` for what the GLB file leaves out. The script prints one line that starts with `Error: ` and exits with 1 when the model does not convert."""
+    """The script that Blender runs without a window, with `--background --factory-startup --python`, to convert one model: `import <source> <output> <scale>` reads a model of a format that Blender imports and writes it as a GLB file in meters with `+Y` up, scaled by `scale`, and `export <source> <output> <scale>` reads a GLB file and writes it in the format of the suffix of the output, with its first animation and its textures where the format holds them, scaled by `scale`. An import prints a line that starts with `Read: ` for each file that the model reads beside itself, one with `Missing: ` for each file that it names and that does not exist, and one with `Note: ` for what the GLB file leaves out. The script prints one line that starts with `Error: ` and exits with 1 when the model does not convert."""
 
     class ConversionError(Exception):
         """A model that the script cannot convert, whose message the tooling shows."""
@@ -30,6 +31,9 @@ class ModelConversion:
         ".glb": "gltf",
     }
     EXPORTERS: ClassVar[dict[str, str]] = {".usdz": "usd", ".usd": "usd", ".usda": "usd", ".usdc": "usd", ".obj": "obj", ".stl": "stl", ".ply": "ply", ".fbx": "fbx"}
+    # The suffixes of the files of the formats of images that a GLB file holds, besides PNG.
+    IMAGES: ClassVar[dict[str, str]] = {"JPEG": ".jpg", "WEBP": ".webp"}
+    BONE_SHAPES = "glTF_not_exported"
     # The files of materials that a line of an OBJ file names, whose names may hold spaces.
     OBJ_MATERIALS = re.compile(r"^\s*mtllib\s+(.+?)\s*$", re.MULTILINE)
 
@@ -43,10 +47,10 @@ class ModelConversion:
                 )
             if len(arguments) == 4 and arguments[0] == "import":
                 ModelConversion.convert_in(Path(arguments[1]), Path(arguments[2]), float(arguments[3]))
-            elif len(arguments) == 3 and arguments[0] == "export":
-                ModelConversion.convert_out(Path(arguments[1]), Path(arguments[2]))
+            elif len(arguments) == 4 and arguments[0] == "export":
+                ModelConversion.convert_out(Path(arguments[1]), Path(arguments[2]), float(arguments[3]))
             else:
-                raise ModelConversion.ConversionError("The script takes import <source> <output> <scale> or export <source> <output>.")
+                raise ModelConversion.ConversionError("The script takes import <source> <output> <scale> or export <source> <output> <scale>.")
         except (ModelConversion.ConversionError, ValueError, RuntimeError, OSError) as error:
             # Blender starts the messages of its operators with the word too and splits them into lines.
             said = " ".join(str(error).split()).removeprefix("Error: ")
@@ -180,25 +184,57 @@ class ModelConversion:
             modifier.show_viewport = True
 
     @staticmethod
-    def convert_out(source: Path, output: Path) -> None:
-        """Imports a GLB file into an empty scene and writes it in the format of the suffix of the output."""
+    def convert_out(source: Path, output: Path, scale: float) -> None:
+        """Imports a GLB file into an empty scene and writes it in the format of the suffix of the output. The formats that name an axis take `+Y` up as glTF does, while STL and PLY take `+Z` up, as the programs of 3D printing read them."""
         kind = ModelConversion.EXPORTERS.get(output.suffix.lower())
         if kind is None:
             raise ModelConversion.ConversionError(f'Blender does not export the format "{output.suffix}".')
         bpy.ops.wm.read_factory_settings(use_empty=True)
         bpy.ops.import_scene.gltf(filepath=str(source))
+        # The importer keeps the shape that it draws bones with in a collection of its own, which is no part of the model.
+        shapes = bpy.data.collections.get(ModelConversion.BONE_SHAPES)
+        for item in list(shapes.objects) if shapes is not None else []:
+            bpy.data.objects.remove(item)
         output.parent.mkdir(parents=True, exist_ok=True)
         path = str(output)
         if kind == "usd":
-            bpy.ops.wm.usd_export(filepath=path)
+            if scale != 1.0:
+                ModelConversion.scale(scale)
+            moves = ModelConversion.take_frames(bpy.context.scene)
+            bpy.ops.wm.usd_export(filepath=path, export_animation=moves, convert_orientation=True, export_global_forward_selection="NEGATIVE_Z", export_global_up_selection="Y")
         elif kind == "obj":
-            bpy.ops.wm.obj_export(filepath=path, forward_axis="NEGATIVE_Z", up_axis="Y")
+            ModelConversion.write_images(output.parent / "textures")
+            bpy.ops.wm.obj_export(filepath=path, forward_axis="NEGATIVE_Z", up_axis="Y", global_scale=scale, path_mode="RELATIVE")
         elif kind == "stl":
-            bpy.ops.wm.stl_export(filepath=path)
+            bpy.ops.wm.stl_export(filepath=path, global_scale=scale)
         elif kind == "ply":
-            bpy.ops.wm.ply_export(filepath=path)
+            bpy.ops.wm.ply_export(filepath=path, global_scale=scale)
         else:
-            bpy.ops.export_scene.fbx(filepath=path)
+            ModelConversion.take_frames(bpy.context.scene)
+            bpy.ops.export_scene.fbx(filepath=path, global_scale=scale, path_mode="COPY", embed_textures=True)
+
+    @staticmethod
+    def take_frames(scene: bpy.types.Scene) -> bool:
+        """Gives the scene the frames of the animation that the import left playing, the first one of the file, and returns whether there is one."""
+        owners = [*bpy.data.objects, *bpy.data.shape_keys]
+        playing = [owner.animation_data for owner in owners if owner.animation_data is not None]
+        ranges = [tuple(data.action.frame_range) for data in playing if data.action is not None]
+        ranges += [(strip.frame_start, strip.frame_end) for data in playing for track in data.nla_tracks if not track.mute for strip in track.strips]
+        if not ranges:
+            return False
+        scene.frame_start = math.floor(min(start for start, _ in ranges))
+        scene.frame_end = math.ceil(max(end for _, end in ranges))
+        return True
+
+    @staticmethod
+    def write_images(folder: Path) -> None:
+        """Writes the images that the GLB file holds as files of a folder, which the materials of an OBJ file name."""
+        for image in [image for image in bpy.data.images if image.packed_file is not None]:
+            folder.mkdir(parents=True, exist_ok=True)
+            name = bpy.path.clean_name(Path(image.name).stem)
+            file = folder / f"{name}{ModelConversion.IMAGES.get(image.file_format, '.png')}"
+            file.write_bytes(image.packed_file.data)
+            image.user_remap(bpy.data.images.load(str(file)))
 
 
 if __name__ == "__main__":

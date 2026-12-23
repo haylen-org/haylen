@@ -105,9 +105,10 @@ A page of a web editor runs no Blender, so it plays the GLB files that a build m
 haylen app import --model art/ship.fbx --output models/ship.glb
 haylen app import --model art/rock.obj --scale 0.01 --license CC0-1.0 --author "Ana Lima"
 haylen app export --model models/ship.glb --format usdz --output exports/ship.usdz
+haylen app export --model models/ship.glb --format stl --scale 1000 --output exports/ship.stl
 ```
 
-The source stays outside `content`, since a model inside it converts in the build. The option `--scale` is the `scale` of a profile. The command `haylen app export` writes a model of the app in the formats of Blender, such as USDZ for the previews of augmented reality and STL for 3D printing. The [command reference](../reference/commands.md#app-import) lists their options.
+The source stays outside `content`, since a model inside it converts in the build. The option `--scale` is the `scale` of a profile. The command `haylen app export` writes a model of the app in the formats of Blender, such as USDZ for the previews of augmented reality and STL for 3D printing, whose programs read millimeters, so its `--scale` is 1000. The [command reference](../reference/commands.md#app-import) lists their options.
 
 ### What a conversion keeps
 

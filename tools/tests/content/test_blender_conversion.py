@@ -124,6 +124,27 @@ Frame Time: 0.5
         assert len(face["primitives"][0]["targets"]) == 1
         assert 'The mesh "Face" keeps its shape keys, so it is written without its modifiers "Bevel".' in tooling.output.getvalue()
 
+    def test_an_export_keeps_the_place_the_material_and_the_motion_that_its_format_holds(self, tooling: ToolingFixture):
+        BlenderConversionTest.convert(tooling, "crate.blend")
+        source = tooling.folder / "converted" / "crate.blend.glb"
+        folder = tooling.folder / "exports"
+        for export_format, moves in (("usdz", True), ("fbx", True), ("obj", False)):
+            file = ModelConversion(tooling.context).export_model(source, export_format, folder / f"crate.{export_format}", 1.0)
+            document, _ = BlenderConversionTest.convert(tooling, file.relative_to(tooling.folder).as_posix())
+            assert len(document["images"]) == 1, export_format
+            assert bool(document.get("animations")) == moves, export_format
+            assert len(document.get("skins", [])) >= int(moves), export_format
+            # The importer draws bones with a shape of its own, which belongs to no model.
+            assert all("Icosphere" not in node.get("name", "") for node in document["nodes"]), export_format
+        assert (folder / "textures" / "paint.png").read_bytes() == (tooling.folder / "paint.png").read_bytes()
+
+    def test_an_export_for_3d_printing_takes_millimeters(self, tooling: ToolingFixture):
+        BlenderConversionTest.convert(tooling, "crate.stl")
+        ModelConversion(tooling.context).export_model(tooling.folder / "converted" / "crate.stl.glb", "stl", tooling.folder / "print.stl", 1000.0)
+
+        document, _ = BlenderConversionTest.convert(tooling, "print.stl")
+        assert BlenderConversionTest.corners(document) == [(0.0, 2000.0, -3000.0), (2000.0, 4000.0, -1000.0)]
+
     def test_a_bvh_file_brings_its_skeleton_and_its_motion(self, tooling: ToolingFixture):
         document, _ = BlenderConversionTest.convert(tooling, "walk.bvh", 0.01)
 
