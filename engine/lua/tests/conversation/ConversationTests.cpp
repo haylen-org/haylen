@@ -73,7 +73,7 @@ TEST(ConversationTest, ListenersWithoutAnOwnerEndWithTheirStateAndNeverKeepItAli
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
-        talk = require('haylen.conversation').new({nodes = {start = {steps = {{text = 'one'}, {command = 'wave'}, {text = 'two'}}}}})
+        talk = require('haylen.conversation').newConversation({nodes = {start = {steps = {{text = 'one'}, {command = 'wave'}, {text = 'two'}}}}})
         heard = 0
         walk = talk:start('start')
         walk:on('command', function() heard = heard + 1 return walk end)

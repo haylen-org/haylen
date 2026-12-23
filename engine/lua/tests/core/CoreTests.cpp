@@ -852,15 +852,15 @@ TEST(SignalTest, ConnectsEmitsAndDisconnects) {
         return table.concat(seen, ', ') .. ' | ' .. size .. ' ' .. changed.size .. ' ' .. tostring(first.connected)
     )"), "hp=3, also hp, also mp, late | 2 0 false");
     // clang-format on
-    EXPECT_NE(fixture.lua("local s = require('haylen.signal').new() s:connect(function() error('listener broke') end) s:emit()").find("listener broke"), std::string::npos);
+    EXPECT_NE(fixture.lua("local s = require('haylen.signal').newSignal() s:connect(function() error('listener broke') end) s:emit()").find("listener broke"), std::string::npos);
 
     // Lua cannot reach the metatable of a bound type, so its finalizer never runs by hand and its members never move to another value.
-    EXPECT_EQ(fixture.lua("local s = require('haylen.signal').new() return getmetatable(s) .. ' ' .. tostring(pcall(setmetatable, {}, getmetatable(s))) .. ' ' .. tostring(pcall(debug.setmetatable, s, nil)) .. ' ' .. s.size"), "haylen.Signal false false 0");
-    EXPECT_EQ(fixture.lua("local s, values, seen = require('haylen.signal').new(), {}, 0 for i = 1, 300 do values[i] = i end s:connect(function(...) seen = seen + select('#', ...) end) s:connect(function(...) seen = seen + select(300, ...) end) s:emit(table.unpack(values)) return seen"), "600");
+    EXPECT_EQ(fixture.lua("local s = require('haylen.signal').newSignal() return getmetatable(s) .. ' ' .. tostring(pcall(setmetatable, {}, getmetatable(s))) .. ' ' .. tostring(pcall(debug.setmetatable, s, nil)) .. ' ' .. s.size"), "haylen.Signal false false 0");
+    EXPECT_EQ(fixture.lua("local s, values, seen = require('haylen.signal').newSignal(), {}, 0 for i = 1, 300 do values[i] = i end s:connect(function(...) seen = seen + select('#', ...) end) s:connect(function(...) seen = seen + select(300, ...) end) s:emit(table.unpack(values)) return seen"), "600");
 
     // clang-format off
     EXPECT_EQ(fixture.lua(R"(
-        local s = require('haylen.signal').new()
+        local s = require('haylen.signal').newSignal()
         local calls, second = {}, nil
         s:connect(function() calls[#calls + 1] = 'first' second:disconnect() end)
         second = s:connect(function() calls[#calls + 1] = 'second' end)
@@ -933,7 +933,7 @@ TEST(SignalTest, DeliversADeferredCallWithManyValues) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
-        local burst = require('haylen.signal').new('burst')
+        local burst = require('haylen.signal').newSignal('burst')
         burst:connect(function(...) received = select('#', ...) .. ' ' .. select(-1, ...) end, {deferred = true})
         local values = {}
         for index = 1, 100000 do

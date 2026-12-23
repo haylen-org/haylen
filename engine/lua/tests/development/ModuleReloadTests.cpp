@@ -384,7 +384,7 @@ return {}
 )";
     start({{"source/hud.lua", module}, {"source/main.lua", R"(
 local events = require('haylen.events')
-bus = require('haylen.signal').new('bus')
+bus = require('haylen.signal').newSignal('bus')
 timers, target, unmounted, pings = {}, {x = 0}, 0, 0
 events.on('guiUnmounted', function() unmounted = unmounted + 1 end)
 require('hud')

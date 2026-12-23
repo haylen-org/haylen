@@ -126,7 +126,7 @@ TEST_F(ObjectCounterTest, CountsTrackedObjectsAndTheirMemory) {
 TEST_F(ObjectCounterTest, CountsLuaUserdataUntilTheyAreCollected) {
     test::LuaFixture fixture;
     const haylen::debug::ObjectCounter::Snapshot before = counted("haylen.Signal");
-    fixture.runLua("signals = {} for index = 1, 5 do signals[index] = require('haylen.signal').new() end");
+    fixture.runLua("signals = {} for index = 1, 5 do signals[index] = require('haylen.signal').newSignal() end");
     EXPECT_EQ(counted("haylen.Signal").created, before.created + 5);
     EXPECT_EQ(counted("haylen.Signal").alive, before.alive + 5);
     EXPECT_EQ(counted("haylen.Signal").kind, haylen::debug::ObjectCounter::Kind::Userdata);
@@ -483,9 +483,9 @@ TEST(StatsTest, PublishesObjectEventsWhenAsked) {
         seen = {}
         events.on('objectCreated', function(data) if data.type == 'haylen.Signal' then seen[#seen + 1] = 'created ' .. data.count end end)
         events.on('objectDestroyed', function(data) if data.type == 'haylen.Signal' then seen[#seen + 1] = 'destroyed ' .. data.count end end)
-        local quiet = require('haylen.signal').new()
+        local quiet = require('haylen.signal').newSignal()
         debugging.setObjectEvents(true)
-        local loud = require('haylen.signal').new()
+        local loud = require('haylen.signal').newSignal()
         loud = nil
         collectgarbage() collectgarbage()
     )");
@@ -571,7 +571,7 @@ TEST(StatsTest, DrawsTheCompactDisplayAndTheOverlay) {
         events.on('stale', function() end, {owner = owner})
         owner = nil
         collectgarbage()
-        require('haylen.signal').new('named')
+        require('haylen.signal').newSignal('named')
         require('haylen.debug').addMonitor('frames', function() return 1 end)
     )");
     // clang-format on
@@ -636,7 +636,7 @@ TEST_F(StatsWindowTest, DrawsEverySectionOfTheOverlay) {
     test::LuaFixture fixture;
     haylen::debug::DebugPlugin& plugin = fixture.engine().getService<haylen::debug::DebugPlugin>();
     fixture.engine().getService<haylen::core::SceneManager>().push(std::make_shared<test::RecordingScene>("first", entries));
-    fixture.runLua("require('haylen.events').on('tick', function() end) require('haylen.signal').new('named')");
+    fixture.runLua("require('haylen.events').on('tick', function() end) require('haylen.signal').newSignal('named')");
 
     for (const haylen::core::Log::Level level : {haylen::core::Log::Level::Debug, haylen::core::Log::Level::Info, haylen::core::Log::Level::Warning, haylen::core::Log::Level::Error}) {
         haylen::core::Log::write(level, "A line of the overlay log.");
@@ -678,7 +678,7 @@ TEST_F(StatsWindowTest, DrawsTheOverlayWithoutAllocating) {
     };
     // clang-format on
     fixture.engine().getService<haylen::core::SceneManager>().push(std::make_shared<test::RecordingScene>("first", entries));
-    fixture.runLua("require('haylen.events').on('tick', function() end) named = require('haylen.signal').new('a signal whose name is longer than a short string')");
+    fixture.runLua("require('haylen.events').on('tick', function() end) named = require('haylen.signal').newSignal('a signal whose name is longer than a short string')");
     const haylen::core::Connection monitor = plugin.addMonitor("a monitor whose name is longer than a short string", [] { return std::optional(1.0); });
     const haylen::core::Connection drawer = plugin.addDrawer("a drawing whose name is longer than a short string", [](const haylen::debug::DebugDrawClient&) {});
     for (const haylen::core::Log::Level level : {haylen::core::Log::Level::Debug, haylen::core::Log::Level::Info, haylen::core::Log::Level::Warning, haylen::core::Log::Level::Error}) {
