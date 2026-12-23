@@ -111,6 +111,6 @@ Every call that changes OpenGL state goes through a state cache. The cache knows
 ## Limits
 
 - `Bgra8` images are stored as RGBA. OpenGL takes their pixels in blue first order, and OpenGL ES and WebGL2 swap red and blue while staging them.
-- The integer vertex formats `UByte4`, `Short2` and `UInt` feed integer inputs of shaders, and the normalized formats feed float inputs.
+- The integer vertex formats `UByte4`, `UShort4`, `Short2` and `UInt` feed integer inputs of shaders, and the normalized formats feed float inputs.
 - WebGL2 has no debug groups or object names, so `pushDebugGroup` and `popDebugGroup` do nothing there.
 - Programs sample at most 32 textures, the units that every flavour guarantees.

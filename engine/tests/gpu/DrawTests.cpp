@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <array>
+#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -634,6 +635,101 @@ TEST_P(GpuDrawTest, DrawsLines) {
     EXPECT_TRUE(isNear(pixels.at(4, 0), math::Color::black()));
     device().destroy(vertices);
     device().destroy(pipeline);
+}
+
+// A line strip lights the pixels between each of its corners and the next, and points light one pixel each.
+TEST_P(GpuDrawTest, DrawsLineStripsAndPoints) {
+    const Device::Pipeline strip = makeColorPipeline("color", Device::Primitive::LineStrip);
+    const Device::Pipeline points = makeColorPipeline("points", Device::Primitive::Points);
+    // clang-format off
+    const auto place = [](int x, int y) {
+        const float pixel = 2.0F / static_cast<float>(kSize);
+        return Vertex{(static_cast<float>(x) + 0.5F) * pixel - 1.0F, 1.0F - (static_cast<float>(y) + 0.5F) * pixel, 0.5F, math::Color::white()};
+    };
+    // clang-format on
+    const std::array<Vertex, 5> marks{place(0, 0), place(6, 0), place(6, 5), place(1, 3), place(3, 6)};
+    const Device::Buffer vertices = makeVertices(marks);
+
+    beginPass();
+    Device::Bindings bindings;
+    bindings.vertexBuffers[0] = vertices;
+    device().applyPipeline(strip);
+    device().applyBindings(bindings);
+    applyColorParams({});
+    device().draw(0, 3, 1);
+    device().applyPipeline(points);
+    device().applyBindings(bindings);
+    device().draw(3, 2, 1);
+    const Pixels pixels = finish();
+
+    for (const auto& [x, y] : {std::pair{3, 0}, std::pair{6, 3}, std::pair{1, 3}, std::pair{3, 6}}) {
+        EXPECT_TRUE(isNear(pixels.at(x, y), math::Color::white())) << "Pixel " << x << ", " << y;
+    }
+
+    for (const auto& [x, y] : {std::pair{3, 3}, std::pair{1, 4}, std::pair{2, 3}, std::pair{3, 5}, std::pair{4, 6}}) {
+        EXPECT_TRUE(isNear(pixels.at(x, y), math::Color::black())) << "Pixel " << x << ", " << y;
+    }
+
+    device().destroy(vertices);
+    device().destroy(strip);
+    device().destroy(points);
+}
+
+// Every vertex format feeds the shader the values that its bytes hold, and the values that it lacks are 0 with 1 in the last one.
+TEST_P(GpuDrawTest, FeedsTheValuesOfEveryVertexFormat) {
+    struct Case {
+        Device::VertexFormat format = Device::VertexFormat::Float;
+        std::array<std::uint32_t, 4> words{};
+        std::array<float, 4> expected{};
+        std::string_view program = "checked";
+    };
+
+    // The half floats 0x3800 is 0.5, 0xC000 is -2, 0x3C00 is 1 and 0x3400 is 0.25.
+    static constexpr std::array<Case, 17> kCases{{
+        {Device::VertexFormat::Float, {std::bit_cast<std::uint32_t>(2.5F)}, {2.5F, 0.0F, 0.0F, 1.0F}},
+        {Device::VertexFormat::Float2, {std::bit_cast<std::uint32_t>(2.5F), std::bit_cast<std::uint32_t>(-3.0F)}, {2.5F, -3.0F, 0.0F, 1.0F}},
+        {Device::VertexFormat::Float3, {std::bit_cast<std::uint32_t>(2.5F), std::bit_cast<std::uint32_t>(-3.0F), std::bit_cast<std::uint32_t>(0.25F)}, {2.5F, -3.0F, 0.25F, 1.0F}},
+        {Device::VertexFormat::Float4, {std::bit_cast<std::uint32_t>(2.5F), std::bit_cast<std::uint32_t>(-3.0F), std::bit_cast<std::uint32_t>(0.25F), std::bit_cast<std::uint32_t>(7.0F)}, {2.5F, -3.0F, 0.25F, 7.0F}},
+        {Device::VertexFormat::Half2, {0xC0003800U}, {0.5F, -2.0F, 0.0F, 1.0F}},
+        {Device::VertexFormat::Half4, {0xC0003800U, 0x34003C00U}, {0.5F, -2.0F, 1.0F, 0.25F}},
+        {Device::VertexFormat::UByte4, {0xFF030201U}, {1.0F, 2.0F, 3.0F, 255.0F}, "checked_unsigned"},
+        {Device::VertexFormat::UByte4Normalized, {0x33FF0066U}, {0.4F, 0.0F, 1.0F, 0.2F}},
+        {Device::VertexFormat::Byte4Normalized, {0x00C0817FU}, {1.0F, -1.0F, -64.0F / 127.0F, 0.0F}},
+        {Device::VertexFormat::Short2, {0xFFFE012CU}, {300.0F, -2.0F, 0.0F, 1.0F}, "checked_signed"},
+        {Device::VertexFormat::Short2Normalized, {0x80017FFFU}, {1.0F, -1.0F, 0.0F, 1.0F}},
+        {Device::VertexFormat::UShort2Normalized, {0x3333FFFFU}, {1.0F, 0.2F, 0.0F, 1.0F}},
+        {Device::VertexFormat::Short4Normalized, {0x80017FFFU, 0x00004000U}, {1.0F, -1.0F, 16384.0F / 32767.0F, 0.0F}},
+        {Device::VertexFormat::UShort4, {0x0001FFFFU, 0x012C0000U}, {65535.0F, 1.0F, 0.0F, 300.0F}, "checked_unsigned"},
+        {Device::VertexFormat::UShort4Normalized, {0x3333FFFFU, 0x66660000U}, {1.0F, 0.2F, 0.0F, 0.4F}},
+        {Device::VertexFormat::UInt, {70000U}, {70000.0F, 0.0F, 0.0F, 1.0F}, "checked_unsigned"},
+        {Device::VertexFormat::UInt1010102Normalized, {0x400FFC00U | 341U}, {341.0F / 1023.0F, 1.0F, 0.0F, 1.0F / 3.0F}},
+    }};
+    static constexpr std::array<std::array<float, 2>, 3> kCover{{{-1.0F, -1.0F}, {3.0F, -1.0F}, {-1.0F, 3.0F}}};
+    const std::array<Device::ColorTarget, 1> colors{};
+    const Device::Buffer corners = device().makeBuffer({.data = std::as_bytes(std::span(kCover)), .usage = {.vertex = true}, .label = "haylen-test-cover"});
+    for (const Case& test : kCases) {
+        SCOPED_TRACE(static_cast<int>(test.format));
+        const int size = Device::getSize(test.format);
+        const std::array<Device::VertexBufferLayout, 2> buffers{{{.stride = 8}, {.stride = size, .perInstance = true}}};
+        const std::array<Device::VertexAttribute, 2> attributes{{{.location = attribute(test.program, "position"), .format = Device::VertexFormat::Float2}, {.location = attribute(test.program, "value"), .buffer = 1, .format = test.format}}};
+        const Device::Pipeline pipeline = device().makePipeline({.program = program(test.program), .buffers = buffers, .attributes = attributes, .colors = colors, .label = "haylen-test-format"});
+        const Device::Buffer values = device().makeBuffer({.data = std::as_bytes(std::span(test.words)).first(static_cast<std::size_t>(size)), .usage = {.vertex = true}, .label = "haylen-test-value"});
+
+        beginPass();
+        device().applyPipeline(pipeline);
+        Device::Bindings bindings;
+        bindings.vertexBuffers[0] = corners;
+        bindings.vertexBuffers[1] = values;
+        device().applyBindings(bindings);
+        const std::array<std::array<float, 4>, 2> params{test.expected, {0.002F, 0.002F, 0.002F, 0.002F}};
+        device().applyUniforms(0, std::as_bytes(std::span(params)));
+        device().draw(0, 3, 1);
+        EXPECT_TRUE(isNear(finish().at(4, 4), {0.0F, 1.0F, 0.0F, 1.0F}));
+        device().destroy(values);
+        device().destroy(pipeline);
+    }
+
+    device().destroy(corners);
 }
 
 // A dynamic buffer takes new contents every frame, which the draws of that frame read.

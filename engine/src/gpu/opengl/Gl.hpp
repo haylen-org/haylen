@@ -31,6 +31,7 @@ class Gl final {
     static constexpr Enum kZero = 0;
     static constexpr Enum kOne = 1;
 
+    static constexpr Enum kByte = 0x1400;
     static constexpr Enum kUnsignedByte = 0x1401;
     static constexpr Enum kShort = 0x1402;
     static constexpr Enum kUnsignedShort = 0x1403;

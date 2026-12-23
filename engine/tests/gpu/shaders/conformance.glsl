@@ -30,6 +30,80 @@ void main() {
 }
 @end
 
+// Vertices that light green where the value that a vertex format feeds them lies on the expected one, and red anywhere else, for the formats of floats and of whole numbers with and without a sign.
+@vs checked_vs
+layout(binding=0) uniform checked_params {
+    vec4 expected;
+    vec4 tolerance;
+};
+
+in vec2 position;
+in vec4 value;
+flat out vec4 color;
+
+void main() {
+    bool near = all(lessThanEqual(abs(value - expected), tolerance));
+    color = near ? vec4(0.0, 1.0, 0.0, 1.0) : vec4(1.0, 0.0, 0.0, 1.0);
+    gl_Position = vec4(position, 0.5, 1.0);
+}
+@end
+
+@vs checked_unsigned_vs
+layout(binding=0) uniform checked_params {
+    vec4 expected;
+    vec4 tolerance;
+};
+
+in vec2 position;
+in uvec4 value;
+flat out vec4 color;
+
+void main() {
+    bool near = all(lessThanEqual(abs(vec4(value) - expected), tolerance));
+    color = near ? vec4(0.0, 1.0, 0.0, 1.0) : vec4(1.0, 0.0, 0.0, 1.0);
+    gl_Position = vec4(position, 0.5, 1.0);
+}
+@end
+
+@vs checked_signed_vs
+layout(binding=0) uniform checked_params {
+    vec4 expected;
+    vec4 tolerance;
+};
+
+in vec2 position;
+in ivec4 value;
+flat out vec4 color;
+
+void main() {
+    bool near = all(lessThanEqual(abs(vec4(value) - expected), tolerance));
+    color = near ? vec4(0.0, 1.0, 0.0, 1.0) : vec4(1.0, 0.0, 0.0, 1.0);
+    gl_Position = vec4(position, 0.5, 1.0);
+}
+@end
+
+@fs checked_fs
+flat in vec4 color;
+out vec4 frag_color;
+
+void main() {
+    frag_color = color;
+}
+@end
+
+// Points of one pixel, whose size a vertex stage writes for the graphics APIs that ask for it.
+@vs points_vs
+in vec3 position;
+in vec4 color0;
+out vec4 color;
+
+void main() {
+    color = color0;
+    gl_Position = vec4(position, 1.0);
+    gl_PointSize = 1.0;
+}
+@end
+
 // Small triangles placed by the storage buffer of the vertex stage, one record of offsets for each instance after a scale for all of them, and colored by the storage buffer of the fragment stage, one color for each instance. A device without storage buffers runs the code that reads none.
 @vs stored_vs
 #ifdef HAYLEN_STORAGE_BUFFERS
@@ -424,6 +498,10 @@ void main() {
 
 @program color color_vs color_fs
 @program instanced instanced_vs color_fs
+@program checked checked_vs checked_fs
+@program checked_unsigned checked_unsigned_vs checked_fs
+@program checked_signed checked_signed_vs checked_fs
+@program points points_vs color_fs
 @program stored stored_vs stored_fs
 @program tinted moved_vs tinted_fs
 @program plane plane_vs plane_fs

@@ -115,6 +115,38 @@ The bits of `constants` of a `ProgramDesc` are the ids of the boolean specializa
 
 A port whose code keeps specialization constants sets them the same way, and the null device keeps them in the record of each program, which tests read.
 
+### Vertex layouts and primitives
+
+A pipeline names its vertex buffers, each with the bytes from one vertex to the next, the `stride`, and whether it steps once for each instance, `perInstance`. Each attribute names the input of the shader it feeds, its buffer, its offset and its format. Strides and offsets are multiples of 4 bytes, and a value ends inside the stride of its buffer, which every device checks with the rule `Pipeline`. The function `Device::getSize(format)` gives the bytes of a value. Every graphics API has every format:
+
+| Format | Bytes | The input of the shader | Suits |
+| --- | --- | --- | --- |
+| `Float`, `Float2`, `Float3`, `Float4` | 4, 8, 12, 16 | Floats as they are. | Positions and anything exact. |
+| `Half2`, `Half4` | 4, 8 | Floats of 16 bits. | Colors beyond 1 and texture coordinates near 0. |
+| `UByte4Normalized`, `UShort2Normalized`, `UShort4Normalized` | 4, 4, 8 | Floats from 0 to 1. | Colors, weights of a skin and texture coordinates inside the image. |
+| `Byte4Normalized`, `Short2Normalized`, `Short4Normalized` | 4, 4, 8 | Floats from -1 to 1. | Normals and tangents, in `Short2Normalized` folded onto an octahedron. |
+| `UInt1010102Normalized` | 4 | Three floats from 0 to 1 in steps of 1023 and a fourth one in steps of 3. | Normals and tangents scaled from -1 to 1 into 0 to 1, with the handedness in the last value. |
+| `UByte4`, `UShort4`, `Short2`, `UInt` | 4, 8, 4, 4 | Whole numbers, unsigned besides `Short2`. | Joints of a skin and packed values. |
+
+An input takes the values that its format lacks as 0, and as 1 for the fourth one.
+
+A pipeline draws `Triangles`, a `TriangleStrip`, `Lines`, a `LineStrip` or `Points`. Lines are one pixel wide, and a point covers one pixel, because Direct3D and WebGPU know no other size and the largest size of the other APIs depends on the GPU. A vertex stage that draws points writes `gl_PointSize = 1.0`, which Vulkan and Metal ask for, and the APIs without a size leave it out. Points and lines of any other size are quads, which the vertex stage places from the values of each instance, such as the points of the [particles](../3d/particles.md) and the lines of the [debug drawings](../3d/physics.md#debug-drawing).
+
+```cpp
+#include "haylen/gpu/Device.hpp"
+
+using haylen::gpu::Device;
+
+// A position, a normal of 4 bytes and texture coordinates of 4 bytes: 20 bytes for each vertex, and a row of 16 bytes for each instance.
+constexpr std::array buffers{Device::VertexBufferLayout{.stride = 20}, Device::VertexBufferLayout{.stride = 16, .perInstance = true}};
+constexpr std::array attributes{
+    Device::VertexAttribute{.location = 0, .format = Device::VertexFormat::Float3},
+    Device::VertexAttribute{.location = 1, .offset = 12, .format = Device::VertexFormat::UInt1010102Normalized},
+    Device::VertexAttribute{.location = 2, .offset = 16, .format = Device::VertexFormat::UShort2Normalized},
+    Device::VertexAttribute{.location = 3, .buffer = 1, .format = Device::VertexFormat::Float4},
+};
+```
+
 ## Buffers
 
 A `BufferDesc` names the size of a buffer, or its first data, the usages it serves and how its contents change. The usages of `BufferUsage` are `vertex`, `index`, `uniform`, `storage`, `indirect`, `copySource` and `copyDestination`, and a buffer has at least one. A [storage buffer](#storage-buffers), which shaders read as an array of records, needs `hasStorageBuffers()` or `compute` of the capabilities, and the arguments of indirect draws and dispatches need `Capabilities::indirectBuffers`. The contract keeps to what the strictest graphics API allows, so every device refuses the same buffers and a renderer that runs on one runs on all of them:

@@ -141,6 +141,34 @@ TEST_F(NullDeviceTest, RejectsPipelinesWhoseColorsBlendApartWithoutIndependentBl
     EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makePipeline({.program = program, .colors = wide, .label = "wide"})); }), gpu::ContractError::Rule::Pipeline);
 }
 
+// The attributes of a pipeline name one of its vertex buffers and lie on whole words inside its stride, whatever the format takes, which some graphics APIs refuse and others read past.
+TEST_F(NullDeviceTest, RefusesVertexLayoutsThatReachPastTheirBuffers) {
+    NullDevice device;
+    const Device::Program program = device.makeProgram({.label = "empty"});
+    const std::array<Device::ColorTarget, 1> colors{};
+    // clang-format off
+    const auto make = [&](int stride, Device::VertexAttribute attribute) {
+        const std::array<Device::VertexBufferLayout, 1> buffers{{{.stride = stride}}};
+        static_cast<void>(device.makePipeline({.program = program, .buffers = buffers, .attributes = std::span(&attribute, 1), .colors = colors, .label = "layout"}));
+    };
+    // clang-format on
+    EXPECT_NO_THROW(make(16, {.offset = 12, .format = Device::VertexFormat::UInt1010102Normalized}));
+    EXPECT_NO_THROW(make(16, {.offset = 8, .format = Device::VertexFormat::UShort4}));
+
+    const std::array<std::pair<int, Device::VertexAttribute>, 7> refused{{
+        {16, {.offset = 12, .format = Device::VertexFormat::Short4Normalized}},
+        {16, {.offset = 8, .format = Device::VertexFormat::Float3}},
+        {16, {.offset = 2, .format = Device::VertexFormat::Half2}},
+        {16, {.offset = -4, .format = Device::VertexFormat::Float}},
+        {14, {.format = Device::VertexFormat::Float}},
+        {16, {.buffer = 1, .format = Device::VertexFormat::Float}},
+        {16, {.location = static_cast<int>(Device::kMaxAttributes), .format = Device::VertexFormat::Float}},
+    }};
+    for (const auto& [stride, attribute] : refused) {
+        EXPECT_EQ(test::ContractRule::of([&] { make(stride, attribute); }), gpu::ContractError::Rule::Pipeline) << "Stride " << stride << ", offset " << attribute.offset;
+    }
+}
+
 // The device counts only the images of other owners, and takes the foveation of the owner of a texture only where its capability says so and never for a framebuffer.
 TEST_F(NullDeviceTest, ImportsTheFoveationOfAnOwnerOnlyWhereItHasTheCapability) {
     NullDevice device;

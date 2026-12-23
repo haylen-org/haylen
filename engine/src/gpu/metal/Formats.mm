@@ -239,14 +239,24 @@ MTLVertexFormat Formats::toVertexFormat(gpu::Device::VertexFormat format) noexce
         return MTLVertexFormatUChar4;
     case VertexFormat::UByte4Normalized:
         return MTLVertexFormatUChar4Normalized;
+    case VertexFormat::Byte4Normalized:
+        return MTLVertexFormatChar4Normalized;
     case VertexFormat::Short2:
         return MTLVertexFormatShort2;
     case VertexFormat::Short2Normalized:
         return MTLVertexFormatShort2Normalized;
+    case VertexFormat::UShort2Normalized:
+        return MTLVertexFormatUShort2Normalized;
+    case VertexFormat::Short4Normalized:
+        return MTLVertexFormatShort4Normalized;
+    case VertexFormat::UShort4:
+        return MTLVertexFormatUShort4;
     case VertexFormat::UShort4Normalized:
         return MTLVertexFormatUShort4Normalized;
     case VertexFormat::UInt:
         return MTLVertexFormatUInt;
+    case VertexFormat::UInt1010102Normalized:
+        return MTLVertexFormatUInt1010102Normalized;
     }
 
     return MTLVertexFormatFloat;

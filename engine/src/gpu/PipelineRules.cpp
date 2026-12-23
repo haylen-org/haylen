@@ -136,7 +136,7 @@ void PipelineRules::checkVertexLayout(const Device::PipelineDesc& desc) {
     }
 
     for (const Device::VertexBufferLayout& layout : desc.buffers) {
-        if (layout.stride <= 0) {
+        if (layout.stride <= 0 || layout.stride % 4 != 0) {
             throw ContractError(ContractError::Rule::Pipeline);
         }
     }
@@ -146,7 +146,12 @@ void PipelineRules::checkVertexLayout(const Device::PipelineDesc& desc) {
             throw ContractError(ContractError::Rule::Pipeline);
         }
 
-        if (attribute.location < 0 || attribute.location >= static_cast<int>(Device::kMaxAttributes) || attribute.offset < 0) {
+        if (attribute.location < 0 || attribute.location >= static_cast<int>(Device::kMaxAttributes)) {
+            throw ContractError(ContractError::Rule::Pipeline);
+        }
+
+        const int stride = desc.buffers[static_cast<std::size_t>(attribute.buffer)].stride;
+        if (attribute.offset < 0 || attribute.offset % 4 != 0 || attribute.offset + Device::getSize(attribute.format) > stride) {
             throw ContractError(ContractError::Rule::Pipeline);
         }
     }

@@ -181,14 +181,24 @@ Conversions::Vertex Conversions::getVertex(Device::VertexFormat format) noexcept
         return {.size = 4, .type = Gl::kUnsignedByte, .integer = true};
     case Format::UByte4Normalized:
         return {.size = 4, .type = Gl::kUnsignedByte, .normalized = true};
+    case Format::Byte4Normalized:
+        return {.size = 4, .type = Gl::kByte, .normalized = true};
     case Format::Short2:
         return {.size = 2, .type = Gl::kShort, .integer = true};
     case Format::Short2Normalized:
         return {.size = 2, .type = Gl::kShort, .normalized = true};
+    case Format::UShort2Normalized:
+        return {.size = 2, .type = Gl::kUnsignedShort, .normalized = true};
+    case Format::Short4Normalized:
+        return {.size = 4, .type = Gl::kShort, .normalized = true};
+    case Format::UShort4:
+        return {.size = 4, .type = Gl::kUnsignedShort, .integer = true};
     case Format::UShort4Normalized:
         return {.size = 4, .type = Gl::kUnsignedShort, .normalized = true};
     case Format::UInt:
         return {.size = 1, .type = Gl::kUnsignedInt, .integer = true};
+    case Format::UInt1010102Normalized:
+        return {.size = 4, .type = Gl::kUnsignedInt2101010Rev, .normalized = true};
     }
 
     return {};

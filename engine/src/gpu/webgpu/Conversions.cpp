@@ -205,14 +205,24 @@ WGPUVertexFormat Conversions::toVertexFormat(Device::VertexFormat format) noexce
         return WGPUVertexFormat_Uint8x4;
     case Device::VertexFormat::UByte4Normalized:
         return WGPUVertexFormat_Unorm8x4;
+    case Device::VertexFormat::Byte4Normalized:
+        return WGPUVertexFormat_Snorm8x4;
     case Device::VertexFormat::Short2:
         return WGPUVertexFormat_Sint16x2;
     case Device::VertexFormat::Short2Normalized:
         return WGPUVertexFormat_Snorm16x2;
+    case Device::VertexFormat::UShort2Normalized:
+        return WGPUVertexFormat_Unorm16x2;
+    case Device::VertexFormat::Short4Normalized:
+        return WGPUVertexFormat_Snorm16x4;
+    case Device::VertexFormat::UShort4:
+        return WGPUVertexFormat_Uint16x4;
     case Device::VertexFormat::UShort4Normalized:
         return WGPUVertexFormat_Unorm16x4;
     case Device::VertexFormat::UInt:
         return WGPUVertexFormat_Uint32;
+    case Device::VertexFormat::UInt1010102Normalized:
+        return WGPUVertexFormat_Unorm10_10_10_2;
     }
 
     return WGPUVertexFormat_Float32;

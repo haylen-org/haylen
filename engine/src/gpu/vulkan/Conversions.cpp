@@ -193,14 +193,24 @@ VkFormat Conversions::toFormat(Device::VertexFormat format) noexcept {
         return VK_FORMAT_R8G8B8A8_UINT;
     case Device::VertexFormat::UByte4Normalized:
         return VK_FORMAT_R8G8B8A8_UNORM;
+    case Device::VertexFormat::Byte4Normalized:
+        return VK_FORMAT_R8G8B8A8_SNORM;
     case Device::VertexFormat::Short2:
         return VK_FORMAT_R16G16_SINT;
     case Device::VertexFormat::Short2Normalized:
         return VK_FORMAT_R16G16_SNORM;
+    case Device::VertexFormat::UShort2Normalized:
+        return VK_FORMAT_R16G16_UNORM;
+    case Device::VertexFormat::Short4Normalized:
+        return VK_FORMAT_R16G16B16A16_SNORM;
+    case Device::VertexFormat::UShort4:
+        return VK_FORMAT_R16G16B16A16_UINT;
     case Device::VertexFormat::UShort4Normalized:
         return VK_FORMAT_R16G16B16A16_UNORM;
     case Device::VertexFormat::UInt:
         return VK_FORMAT_R32_UINT;
+    case Device::VertexFormat::UInt1010102Normalized:
+        return VK_FORMAT_A2B10G10R10_UNORM_PACK32;
     }
 
     return VK_FORMAT_UNDEFINED;

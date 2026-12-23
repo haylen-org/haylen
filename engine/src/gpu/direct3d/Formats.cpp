@@ -156,14 +156,24 @@ DXGI_FORMAT Formats::getVertexFormat(Device::VertexFormat format) noexcept {
         return DXGI_FORMAT_R8G8B8A8_UINT;
     case VertexFormat::UByte4Normalized:
         return DXGI_FORMAT_R8G8B8A8_UNORM;
+    case VertexFormat::Byte4Normalized:
+        return DXGI_FORMAT_R8G8B8A8_SNORM;
     case VertexFormat::Short2:
         return DXGI_FORMAT_R16G16_SINT;
     case VertexFormat::Short2Normalized:
         return DXGI_FORMAT_R16G16_SNORM;
+    case VertexFormat::UShort2Normalized:
+        return DXGI_FORMAT_R16G16_UNORM;
+    case VertexFormat::Short4Normalized:
+        return DXGI_FORMAT_R16G16B16A16_SNORM;
+    case VertexFormat::UShort4:
+        return DXGI_FORMAT_R16G16B16A16_UINT;
     case VertexFormat::UShort4Normalized:
         return DXGI_FORMAT_R16G16B16A16_UNORM;
     case VertexFormat::UInt:
         return DXGI_FORMAT_R32_UINT;
+    case VertexFormat::UInt1010102Normalized:
+        return DXGI_FORMAT_R10G10B10A2_UNORM;
     }
 
     return DXGI_FORMAT_UNKNOWN;

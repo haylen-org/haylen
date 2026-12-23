@@ -10,7 +10,7 @@
 
 namespace haylen::gpu {
 
-// The checks of a pipeline against the contract and the capabilities of a device, which every device runs before it makes a pipeline: at most `Device::kMaxColorTargets` colors, or a depth format without colors, blends and write masks alike on a device without `independentBlend`, colors that render and blend in their formats, depth tests only into a depth format and stencil tests only into one with stencil, vertex buffers with a stride and attributes that name one of them, offscreen attachments that take the sample count of the pipeline, programs of several views only for offscreen attachments of one sample, and no asynchronous pipeline of the swapchain.
+// The checks of a pipeline against the contract and the capabilities of a device, which every device runs before it makes a pipeline: at most `Device::kMaxColorTargets` colors, or a depth format without colors, blends and write masks alike on a device without `independentBlend`, colors that render and blend in their formats, depth tests only into a depth format and stencil tests only into one with stencil, vertex buffers with a stride of whole words and attributes that name one of them and lie on a word inside its stride, offscreen attachments that take the sample count of the pipeline, programs of several views only for offscreen attachments of one sample, and no asynchronous pipeline of the swapchain.
 class PipelineRules final {
   public:
     // The attachments that a pipeline draws into, which the pass it is applied in has: the swapchain, whatever formats the pipeline names, or the formats of its colors and its depth stencil with its sample count and the views of its program.

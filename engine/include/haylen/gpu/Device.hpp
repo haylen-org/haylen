@@ -132,7 +132,7 @@ class Device {
 
     static constexpr std::size_t kPixelFormatCount = 83;
 
-    // The formats of vertex attributes. The normalized and float formats feed float inputs of the shader, and `UByte4`, `Short2` and `UInt` feed integer inputs.
+    // The formats of vertex attributes. The normalized and float formats feed float inputs of the shader, from 0 to 1 for an unsigned one and from -1 to 1 for a signed one, and `UByte4`, `Short2`, `UShort4` and `UInt` feed integer inputs. `UInt1010102Normalized` packs three values of 10 bits from the lowest bit on and a fourth one of 2 bits into one word. Every graphics API has every one of them.
     enum class VertexFormat : std::uint8_t {
         Float,
         Float2,
@@ -142,11 +142,45 @@ class Device {
         Half4,
         UByte4,
         UByte4Normalized,
+        Byte4Normalized,
         Short2,
         Short2Normalized,
+        UShort2Normalized,
+        Short4Normalized,
+        UShort4,
         UShort4Normalized,
         UInt,
+        UInt1010102Normalized,
     };
+
+    // The bytes that one value of a vertex format takes.
+    [[nodiscard]] static constexpr int getSize(VertexFormat format) noexcept {
+        switch (format) {
+        case VertexFormat::Float2:
+        case VertexFormat::Half4:
+        case VertexFormat::Short4Normalized:
+        case VertexFormat::UShort4:
+        case VertexFormat::UShort4Normalized:
+            return 8;
+        case VertexFormat::Float3:
+            return 12;
+        case VertexFormat::Float4:
+            return 16;
+        case VertexFormat::Float:
+        case VertexFormat::Half2:
+        case VertexFormat::UByte4:
+        case VertexFormat::UByte4Normalized:
+        case VertexFormat::Byte4Normalized:
+        case VertexFormat::Short2:
+        case VertexFormat::Short2Normalized:
+        case VertexFormat::UShort2Normalized:
+        case VertexFormat::UInt:
+        case VertexFormat::UInt1010102Normalized:
+            break;
+        }
+
+        return 4;
+    }
 
     enum class Primitive : std::uint8_t {
         Triangles,
@@ -760,6 +794,7 @@ class Device {
         bool perInstance = false;
     };
 
+    // Where an attribute lies in each vertex of its buffer. The strides and the offsets are multiples of 4 bytes, and a value ends within the stride of its buffer, as the strictest graphics APIs ask.
     struct VertexAttribute {
         int location = 0;
         int buffer = 0;
