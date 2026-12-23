@@ -428,8 +428,10 @@ class Manager final {
         std::function<bool()> isWanted{};
     };
 
+    // A load that has not finished, with the parts that wait for it and the keys of the loads that it waits for itself.
     struct Pending {
-        std::vector<Waiter> waiters;
+        std::vector<Waiter> waiters{};
+        std::vector<std::string> needs{};
     };
 
     // A cached asset with the type, path and options it was loaded with, so a changed file finds every asset read from it.
@@ -516,6 +518,12 @@ class Manager final {
     [[nodiscard]] static std::string cacheKey(std::string_view type, std::string_view path, const core::Json& options);
 
     core::Connection addLoader(Loader type, std::type_index held, core::Lifetime owner, bool replacing);
+
+    // Whether the pending load of a key waits for the load of another one, itself or through the loads that it waits for.
+    [[nodiscard]] bool waitsFor(const std::string& key, const std::string& other) const;
+
+    // The error of an asset that reaches itself through the files that it names.
+    [[nodiscard]] static LoadError makeCycleError(std::string_view path);
 
     // Loads the resource of an asset, or finds it in the cache, on the frame thread.
     [[nodiscard]] std::shared_ptr<void> loadResource(std::string_view type, std::string_view path, const core::Json& options);
@@ -619,6 +627,9 @@ class Manager final {
     std::vector<std::shared_ptr<ExtensionEntry>> extensions;
     std::unordered_map<std::string, Cached> cache;
     std::unordered_map<std::string, Pending> pending;
+
+    // The keys of the synchronous loads that run, each inside the one before it.
+    std::vector<std::string> running;
     std::unordered_map<std::string, Group> groups;
     std::vector<std::shared_ptr<SourceLink>> sources;
     std::deque<Upload> uploads;

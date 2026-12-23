@@ -936,6 +936,37 @@ TEST_F(AssetsManagerTest, LoadsTheDependenciesOfAnAssetOnceThroughTheCache) {
     EXPECT_EQ(decodedTiles->load(), 1);
 }
 
+// Files that lead back to themselves fail with a sentence that names one of them, instead of a load that never ends.
+TEST_F(AssetsManagerTest, RefusesAssetsThatNeedThemselves) {
+    test::LuaFixture fixture({{"content/links/a.link", "links/b.link"}, {"content/links/b.link", "links/c.link"}, {"content/links/c.link", "links/a.link"}, {"content/links/self.link", "links/self.link"}});
+    haylen::assets::Manager& assets = fixture.engine().getAssets();
+    haylen::core::LifetimeSource plugin;
+    // clang-format off
+    assets.addType<std::shared_ptr<std::string>, std::string, std::string>({
+        .name = "link",
+        .extensions = {".link"},
+        .normalize = [](const haylen::core::Json& options) { return options; },
+        .decode = [](haylen::assets::Manager::Request& request) { return std::string(request.bytes.begin(), request.bytes.end()); },
+        .finalize = [](std::string decoded, const haylen::assets::Manager::Request&) { return std::make_shared<std::string>(std::move(decoded)); },
+        .dependencies = [](const std::string& decoded, const haylen::assets::Manager::Request&) {
+            return std::vector<haylen::assets::Manager::Dependency>{{.type = "link", .path = decoded, .options = haylen::core::Json::object()}};
+        },
+    }, plugin.getLifetime());
+    // clang-format on
+
+    for (const char* path : {"links/a.link", "links/self.link"}) {
+        SCOPED_TRACE(path);
+        const std::string message = "The asset \"" + std::string(path) + "\" needs itself through the files that it names, so none of them can load. Take the file that leads back to it out of one of them.";
+        EXPECT_EQ(messageOf([&] { static_cast<void>(assets.load<std::shared_ptr<std::string>>("link", path)); }), message);
+
+        const haylen::assets::Handle<std::shared_ptr<std::string>> later = assets.loadAsync<std::shared_ptr<std::string>>("link", path);
+        ASSERT_TRUE(fixture.frameUntil([&later] { return later.getState() != haylen::assets::LoadState::Loading; }));
+        ASSERT_NE(later.getError(), nullptr);
+        EXPECT_EQ(std::string(later.getError()->what()), message);
+        EXPECT_EQ(assets.getPendingCount(), 0U);
+    }
+}
+
 // Bytes of the app make an asset of any type through its decoder and its finalizer, with the files it names loaded from the package through the cache, while the asset itself stays out of the cache and its events.
 TEST_F(AssetsManagerTest, MakesAssetsFromBytesOutsideTheCache) {
     test::LuaFixture fixture({{"content/tiles/grass.tile", "7"}, {"content/clips/intro.mp4", "package"}});

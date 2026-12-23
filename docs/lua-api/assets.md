@@ -265,7 +265,7 @@ Promises come from the `async` module of Varn. Call `:await()` on a promise insi
 | `missing` | The package has no file at the path. |
 | `download` | The asset did not come down to the device. |
 | `unreadable` | The file is there, but it could not be read or decoded. |
-| `creation` | The asset decoded, but its type could not build it. |
+| `creation` | The asset decoded, but its type could not build it, or it needs itself through the files that it names. |
 | `typeRemoved` | The plugin that adds the type of the asset ended before the load finished. |
 | `cancelled` | The owner or the cancellation of the call ended before the load finished. The message is `The call "assets.loadAsync" was cancelled.`, the table has no `data`, and this rejection never stops the app, even when nothing awaits it. |
 
@@ -1047,6 +1047,7 @@ end)
 | `The package file "<file>" holds <size> bytes, more than a whole read allows. Read it in ranges instead.` | A whole read asks for a file larger than one gibibyte. |
 | `The range of <count> bytes of the package file "<file>" is more than one read allows. Read it in smaller ranges instead.` | A range read covers more than one gibibyte of a file. |
 | `The package folder "<folder>" could not be listed, and the file system reported "<reason>".` | A folder of an app that runs from a folder cannot be read. |
+| `The asset "<file>" needs itself through the files that it names, so none of them can load. Take the file that leads back to it out of one of them.` | A file names another file that leads back to it, such as two prefabs that hold each other. |
 | `No asset of the app has the id "<id>". Give the asset that id in a file "<asset>.id" beside it, and run the app with "haylen app run".` | A reference `id:<id>` names an id that no asset has. |
 | `The path "<path>" must be relative.` | A path starts with a slash or a drive letter. |
 | `The path "<path>" must stay inside its root folder.` | A path uses `..` to leave the content folder. |

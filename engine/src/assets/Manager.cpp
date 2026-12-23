@@ -297,11 +297,51 @@ std::shared_ptr<void> Manager::loadResource(std::string_view typeName, std::stri
         return cached;
     }
 
+    if (std::ranges::find(running, key) != running.end()) {
+        throw makeCycleError(loading.path);
+    }
+
     requireLocal(loading.path);
     readFile(loading, isStreamed(loading, assetType));
-    std::shared_ptr<void> asset = track(makeResource(loading, assetType), loading);
+    running.push_back(key);
+    std::shared_ptr<void> made;
+    try {
+        made = makeResource(loading, assetType);
+    } catch (...) {
+        running.pop_back();
+        throw;
+    }
+
+    running.pop_back();
+    std::shared_ptr<void> asset = track(std::move(made), loading);
     cache.insert_or_assign(key, Cached{.asset = asset, .type = loading.type, .path = loading.path, .options = loading.options});
     return asset;
+}
+
+bool Manager::waitsFor(const std::string& key, const std::string& other) const {
+    std::vector<std::string> reached{key};
+    for (std::size_t next = 0; next < reached.size(); ++next) {
+        if (reached[next] == other) {
+            return true;
+        }
+
+        const auto found = pending.find(reached[next]);
+        if (found == pending.end()) {
+            continue;
+        }
+
+        for (const std::string& needed : found->second.needs) {
+            if (std::ranges::find(reached, needed) == reached.end()) {
+                reached.push_back(needed);
+            }
+        }
+    }
+
+    return false;
+}
+
+LoadError Manager::makeCycleError(std::string_view path) {
+    return {LoadError::Problem::Creation, "The asset \"" + std::string(path) + "\" needs itself through the files that it names, so none of them can load. Take the file that leads back to it out of one of them."};
 }
 
 std::shared_ptr<void> Manager::track(std::shared_ptr<void> asset, const Request& request) const {
@@ -465,7 +505,14 @@ void Manager::queueUpload(Upload upload) {
     // clang-format on
     for (const Dependency& dependency : needed) {
         try {
-            startLoad(makeRequest(dependency.type, dependency.path, dependency.options), {.done = arrive});
+            Request request = makeRequest(dependency.type, dependency.path, dependency.options);
+            const std::string neededKey = cacheKey(request.type, request.path, request.options);
+            if (waitsFor(neededKey, waiting->key)) {
+                throw makeCycleError(request.path);
+            }
+
+            pending[waiting->key].needs.push_back(neededKey);
+            startLoad(std::move(request), {.done = arrive});
         } catch (const LoadError& failure) {
             arrive(nullptr, failure);
         }
