@@ -834,6 +834,61 @@ events.on('cutsceneStarted', function() window.setSystemGestures('autoHideIndica
 events.on('menuOpened', function() window.setSystemGestures('system') end)
 ```
 
+## Input in a 3D view
+
+A 3D view reads the same input as everything else, and the camera turns it into the world. The [camera guide](../3d/cameras.md) explains the cameras, and this section says which input does what.
+
+### Turning the camera
+
+A [camera control](../3d/cameras.md#camera-controls) reads the mouse, the fingers, the keys, the sticks and the remote by itself, so a viewer, a map or a free camera needs no action of the map. A first person holds the pointer instead: the mode `'locked'` of [`window.setMouseModeAsync`](../lua-api/window.md#windowsetmousemodeasyncmode-options) hides the mouse and keeps it in the window, and with `raw` the counts come from the device without the acceleration of the system. A platform without a pointer refuses the mode, and the touch controls and the sticks turn the camera there.
+
+```lua
+local async = require('async')
+local graphics3d = require('haylen.graphics3d')
+local m = require('haylen.math')
+local scene = require('haylen.scene')
+local window = require('haylen.window')
+
+scene.push({
+    enter = function(self)
+        self.camera = graphics3d.newCamera({position = m.vec3(0, 1.7, 6)})
+        self.look = graphics3d.newFlyControl(self.camera, {mode = 'firstPerson', rotateWithoutButton = true})
+        async.spawn(function()
+            local _, refusal = window.setMouseModeAsync('locked', {raw = true, owner = self}):await()
+            if refusal then
+                print('The pointer stays free.', refusal)
+            end
+        end)
+    end,
+    update = function(self, dt)
+        self.look:update(dt)
+    end,
+})
+```
+
+### Finding what the pointer touches
+
+A place on the screen is a ray in a 3D world. The method `camera:ray` makes it from design coordinates, the space of the mouse and of the fingers, and a cast finds what it meets first. Cast against the bodies of [3D physics](../3d/physics.md) for what the game knows, or against the [render world](../3d/render-worlds.md) for what the person sees. The mouse functions report every click, so ask [`ui.usingPointer`](#the-pointer) first, and a click on a button over the view picks nothing behind it.
+
+```lua
+local input = require('haylen.input')
+local ui = require('haylen.ui')
+
+local Board = {}
+
+function Board.pick(camera, physics)
+    if not input.mousePressed('left') or ui.usingPointer() then
+        return nil
+    end
+    local hit = physics:raycast(camera:ray(input.mousePosition()))
+    return hit and hit.body
+end
+```
+
+### Controllers and hands of XR
+
+In a [session of XR](../xr/xr.md) the controllers and the hands are devices of the same action map, so one action takes a key, a gamepad and the trigger of a controller. The [input of XR](../xr/input.md) lists their controls, their rays and their models. The pointer of a session is a ray that starts in the hand, so it needs no camera to become one, and the [panels of 3D worlds](../3d/world-guis.md#panels-in-a-headset) hand it to their GUIs.
+
 ## Prompts for the last device
 
 The function `input.lastDevice()` returns the kind of device that the player used last: `'keyboardMouse'`, `'touch'` or `'gamepad'`. Use it to show matching prompts, such as "Press Space" or "Press A". Moving the mouse alone does not change it. Neither do key repeats or a gamepad button or stick that stays held. So a player who holds a trigger and then presses a key gets keyboard prompts. The function `input.gamepadLabels(index)` tells which letter or shape the bottom button shows. Sets of glyphs give the pictures of the controls: `input.glyph(binding)` returns the image of a control from the set added last that has one, `input.addGlyphSet(fn)` adds a set of the app, and plugins, such as the plugin of a console, add theirs through `haylen.input.GlyphSets` of the contract.

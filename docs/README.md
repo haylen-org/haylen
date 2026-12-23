@@ -6,7 +6,7 @@ The documentation of Haylen has two parts. The guides explain how each block of 
 
 | Name | Description | Link |
 | --- | --- | --- |
-| 📐 2D | The 2D block holds the modules that build 2D games and apps, starting with the conventions that every 2D module follows: the renderer with its canvases, cameras and batching, retained node trees, frame and skeletal animation, particles, lighting, physics, Tiled maps, navigation, spatial queries and procedural generation. Their Lua modules end with `2d`, so 3D modules can grow next to them. | [`2d/README.md`](2d/README.md) |
+| 📐 2D | The 2D block holds the modules that build 2D games and apps, starting with the conventions that every 2D module follows: the renderer with its canvases, cameras and batching, retained node trees, frame and skeletal animation, particles, lighting, physics, Tiled maps, navigation, spatial queries and procedural generation. Their Lua modules end with `2d`, next to the modules of 3D, which end with `3d`. | [`2d/README.md`](2d/README.md) |
 | 🧊 3D | The 3D block holds what builds 3D games and apps, starting with the conventions that every 3D module follows. Its Lua modules end with `3d`, next to the 2D modules, while the math of both dimensions lives in `haylen.math` and its guide in the core block. | [`3d/README.md`](3d/README.md) |
 | 🔊 Audio | Audio mixes sounds and music through buses with effects, follows the pause and the sessions of each platform and places sounds in the world. | [`audio/README.md`](audio/README.md) |
 | 📦 Content | Content brings the files of an app to the device and into memory, protects them in releases and updates them. | [`content/README.md`](content/README.md) |

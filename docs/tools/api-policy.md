@@ -61,6 +61,31 @@ graphics2d.drawCircle(320, 180, 24, '#FFE0A040', {layer = 2, blend = 'additive'}
 - A switch or a setting of a call goes into its options table, never after it, such as `audio.play(sound, {volume = 0.5, loop = true})`.
 - An object keeps its state with `save()`, which returns it, and takes it back with `restore(saved)`, while `encode()` and `decode(bytes)` work on bytes that a file or the network carries, and `load` reads a file of the package.
 
+### Many objects in one call
+
+A call from Lua into the engine is cheap, and a hundred thousand of them in a frame are not. So a type that an app holds in large numbers offers its work for many objects at once, next to the methods of one object.
+
+- The objects stand in a list of their kind that the owner of the objects makes, such as `tree:newNodeList` of nodes, `world:newBodyList` of bodies and `world:newInstanceList` of mesh instances. The engine checks the list once and then walks its own array.
+- The numbers travel in a [`FloatBuffer`](../lua-api/collections.md#floatbuffer), which Lua and the engine read in place. The reference of each call says how many floats one object takes and in which order. A place of 3D takes 7 floats, the position and the rotation, and a matrix takes 16 by columns, so the bodies of physics hand their places to the instances of a world without a line of Lua in between.
+- A call that reads into a buffer starts with `read`, such as `world:readTransforms`, and a call that writes to the objects starts with `write` or `set`. The place of the first float follows the buffer, `1` by default.
+- A call checks every object and every number before it changes anything, so a mistake never leaves half of the objects moved.
+- Queries follow the same shape: a batch of rays keeps its rays and its hits, and one call casts them all, with an `Async` form that runs on the worker threads.
+
+```lua
+local collections = require('haylen.collections')
+
+local places = collections.newFloatBuffer(7 * #crates)
+physics:readTransforms(crates, places)
+world:writeTransforms(meshes, places)
+```
+
+### Handles
+
+A value that names something inside a world, such as a `Body3D`, a `Node3D` or a `MeshInstance3D`, is a handle. It is small, two handles of one thing compare equal, and the thing still ends when the app removes it, however many handles refer to it.
+
+- The thing ends with its verb, such as `remove()` or `destroy()`, with its owner or with its world. From then on `valid` reads `false` and every other member raises a sentence that says what is gone.
+- A later thing never takes over the handle of a gone one, so a handle that an app kept too long fails instead of moving a stranger.
+
 ### Events and callbacks
 
 - An event or a callback that carries data passes it as one table with named fields, or as at most two values whose order is part of the contract, such as `code` and `reason` of a closed socket. A later version adds fields to the table, never values before existing ones.
@@ -99,7 +124,7 @@ Each platform decides on its own when a person grants a capability, such as the 
 - Enums cross into Lua as their `camelCase` string names, each the C++ value with a lowercase first letter, from the one table of names of the enum, its `core::EnumNames` specialization. So a new value is a new name, and the names keep their meaning. A string option that picks one of a set of values is such an enum.
 - One state is one property. When several setters or booleans describe states that exclude each other, so some of their combinations contradict each other or one of them is ignored while another is on, they are one property with an enum of the common names of its states, such as the `timeSource` of a tween, `'scaled'`, `'unscaled'` or `'fixedStep'`, instead of `unscaled` and `fixedStep`, which a tween on fixed steps would ignore. Options that combine freely stay separate booleans, such as `flipX` and `flipY`, and a choice between two states that nothing else touches stays one boolean, such as the `unscaled` of a timer.
 - Colors, vectors and rectangles take every form that the [math reference](../lua-api/math.md) lists, such as `'#AARRGGBB'`, `{x, y}` and `{x, y, width, height}`, everywhere a function takes one.
-- Numbers keep their units across modules: seconds for time, radians for angles, design units for positions on the screen, and pixels for textures.
+- Numbers keep their units across modules: seconds for time, radians for angles, design units for positions on the screen and in 2D, meters for every distance, size and position of 3D, and pixels for textures. The pages of the conventions of [2D](../2d/coordinates.md) and [3D](../3d/coordinates.md) list the axes, the turns and the other units.
 - Names that cross into Lua are `camelCase`, and types are `PascalCase`. C++ accessors become Lua properties without their `get` and `set` prefixes, as the naming rules of `AGENTS.md` describe.
 
 ### Errors

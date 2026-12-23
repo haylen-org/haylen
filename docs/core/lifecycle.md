@@ -277,6 +277,32 @@ events.on('appActive', function()
 end)
 ```
 
+### Sessions of XR
+
+A [session of XR](../xr/xr.md) shows next to the window of the app and has a life of its own. The app state tells about the window, and the [state of the session](../xr/xr.md#states) tells what the person in the headset sees. So an app that runs in a headset listens to both.
+
+| What happens | What the app hears |
+| --- | --- |
+| The person opens a menu of the headset over the session. | The event `xrSessionStateChanged` with the state `visible`, since the frames still show and the input goes to the menu. |
+| The person takes the headset off, or the system hides the session. | The state `running`, since nobody sees the frames. |
+| The system or the app ends the session. | The states `stopping` and `ended`. The window of the app stays. |
+| The scene or another owner of the session ends. | The state `ended`, since a session ends with its owner. |
+
+The lifecycle options follow the app state alone. An app with `"halt": "inactive"` stands still once its window loses the focus, and the person in the headset then sees a world that stopped, so such an app sets `halt` to `'background'` while its session is open. A game pauses by the state of the session:
+
+```lua
+local events = require('haylen.events')
+local haylen = require('haylen')
+
+events.on('xrSessionStateChanged', function(changed)
+    if changed.state == 'visible' or changed.state == 'running' then
+        haylen.setPaused(true)
+    elseif changed.state == 'focused' then
+        haylen.setPaused(false)
+    end
+end)
+```
+
 ## The engine without a window
 
 An app usually runs because its window shows. Some plugins need the app while no window of it exists, such as the car display of CarPlay, a media service that a car connects to or a message from a watch. Such a plugin holds the engine. A hold keeps the engine of the process running, and starts it when nothing started it yet, until the owner of the hold ends.

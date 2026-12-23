@@ -456,6 +456,49 @@ audio.playMusic(music)
 
 Preload groups take the same option, `{"path": "audio/music/menu.ogg", "options": {"stream": true}}`, so music loads as a stream behind a loading screen. The [audio guide](../audio/audio.md#sounds) compares decoded and streamed sounds.
 
+## Models and textures of 3D
+
+A 3D scene brings the largest files of an app, so they gain the most from the build and from the delivery rules. The build prepares them for the platform, and the app loads them by the same paths in development and in a release.
+
+- **Models.** The engine reads glTF files. A model of another format, such as `.fbx`, becomes a GLB file when the app builds, and a profile of `models` welds, compresses and simplifies its meshes and cuts its animations, as [preparing a model](../3d/models.md#preparing-a-model) explains.
+- **Textures.** A profile of `textures` encodes the images of the app and of its models into the compressed formats of the platform, as [encoding textures](../graphics/rendering.md#encoding-textures) explains. A phone then holds ASTC blocks and a desktop BC blocks, which stay compressed in the memory of the GPU.
+- **Shaders.** Every build puts the shader packages of 3D into the package with the variants that the [features](../3d/rendering.md#features-of-3d) of the app keep, so an app that lists its features ships a smaller package. They belong to the app domain, so they never download later.
+
+A delivery rule that names the folder of a model covers the buffers and images beside a `.gltf` file too. The next example prepares every model, encodes its images and downloads the models of a second city only when the app asks for them:
+
+```json
+{
+  "textures": {
+    "profiles": {"surfaces": {"formats": {"ios": ["astc", "none"], "windows": ["bc", "none"]}, "mipmaps": true}}
+  },
+  "models": {
+    "profiles": {"city": {"weld": true, "optimize": true, "compress": "meshopt", "levels": [0.5, 0.2], "textures": "surfaces"}},
+    "rules": [{"match": "models/**", "profile": "city"}]
+  },
+  "content": {
+    "delivery": [{"match": "models/harbor-city/**", "mode": "onDemand"}]
+  }
+}
+```
+
+The scene loads the model in the background, since a model decodes for longer than a frame, and places it once it arrived:
+
+```lua
+local assets = require('haylen.assets')
+local nodes3d = require('haylen.nodes3d')
+local scene = require('haylen.scene')
+
+scene.push({
+    load = function(self)
+        local harbor, message = assets.loadAsync('models/harbor-city/harbor.glb', nil, {owner = self}):await()
+        if not harbor then
+            error(message)
+        end
+        harbor:instantiate(nodes3d.tree(scene.world(self)))
+    end,
+})
+```
+
 ## Caches and memory
 
 Several layers keep content, and each one lives in another place.
@@ -668,7 +711,7 @@ The release also saves work:
 - Compression makes shards and downloads smaller where the bytes compress.
 - An update downloads only the chunks that changed, and the range planner joins many small records into few requests.
 
-A release stores every asset with the bytes of its file and converts nothing besides Lua. So a map, an image or a JSON file decodes in a release exactly as in development, and shaders reach both as the `.shader` files that the tooling compiles from their sources. A streamed sound reads only the chunks around the cursor of each voice, as [streaming music](#streaming-music) describes.
+A release stores every asset of the package with the bytes it has there and converts only the Lua modules. The tooling prepares shaders, models and textures before, for development and for a release alike. So a map, an image or a model decodes in a release exactly as in development. A streamed sound reads only the chunks around the cursor of each voice, as [streaming music](#streaming-music) describes.
 
 ## Errors in a release
 

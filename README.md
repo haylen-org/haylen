@@ -19,7 +19,7 @@ The engine for games, multimedia apps and applications, with a fast C++20 core, 
 
 ## What Haylen is
 
-Haylen is a reusable engine for games, multimedia apps and applications. It is 2D today and organized so that 3D grows next to it. Its core is C++20, and its whole API is exported to Lua through the [Varn](https://github.com/varn-org/varn) runtime, so apps are written in Lua while every capability stays usable from C++.
+Haylen is a reusable engine for games, multimedia apps and applications. It draws in 2D and in 3D, in windows, in headsets and over the world through a camera. Its core is C++20, and its whole API is exported to Lua through the [Varn](https://github.com/varn-org/varn) runtime, so apps are written in Lua while every capability stays usable from C++.
 
 An app is a package: a folder or a zip file with `haylen.json`, its Lua modules under `source/` and its assets under `content/`. The same package runs on every platform. The engine is built once into an SDK for each target, and apps link it without compiling it. The native project of each platform is generated for every build from `haylen.json`, so an app keeps only its own code, assets and settings.
 
@@ -41,6 +41,8 @@ Haylen is built so that coding agents write correct apps and extend the engine w
 | 🌐 | Web | WebGPU and WebGL2 |
 | 🥽 | visionOS | Metal |
 
+Sessions of XR run through WebXR in browsers, OpenXR on Windows, Linux and Android and the immersive spaces of visionOS, next to the window of the app.
+
 Each build carries every graphics API of its platform and uses the first one that starts on the machine, in the order of the table, while the app or its player can ask for another. Game consoles need a port in a private repository, which the engine is built to take.
 
 The guide to distribution in the documentation lists the minimum versions and how each platform runs.
@@ -48,16 +50,18 @@ The guide to distribution in the documentation lists the minimum versions and ho
 ## Features
 
 - 🎨 **2D rendering:** sprites, batches, shapes with smooth edges, meshes, nine-slices, cameras, parallax, render targets, custom shaders, lighting with shadows and post-processing.
-- 🎞️ **Animation:** frame animations, state graphs, skeletons, tweens and timelines, particle effects and chains for procedural animation.
-- 🧱 **Physics:** bodies, joints, sensors and casts on several threads, with ropes, ragdolls, vehicles, character movers, destructible terrain and fluids.
+- 🧊 **3D rendering:** lit materials with textures and layers, lights with shadows, skies and image-based light, glTF 2.0 models, gaussian splats, water, vegetation, terrain, surface shaders of your own and a chain of effects of the camera.
+- 🎞️ **Animation:** frame animations, state graphs, skeletons in 2D and 3D, inverse kinematics, morph targets, tweens and timelines, particle effects and chains for procedural animation.
+- 🧱 **Physics:** bodies, joints, sensors and casts on several threads in 2D and 3D, with ropes, ragdolls, vehicles, characters, soft bodies, destructible terrain and fluids.
+- 🥽 **XR:** sessions of virtual and augmented reality, controllers and hands, anchors, layers and GUIs on panels in the world.
 - 🗺️ **Tiled maps:** every orientation, animated tiles, parallax, collision, objects and worlds.
-- 🧭 **Gameplay:** path finding, navigation meshes, crowds, spatial queries, procedural generation, behavior trees and utility AI.
+- 🧭 **Gameplay:** path finding, navigation meshes and crowds in 2D and 3D, spatial queries, procedural generation, behavior trees and utility AI.
 - 🧩 **UI:** themed components, focus navigation for every device, safe areas, right-to-left layouts and screen readers.
 - 🔤 **Text:** every script in both directions, distance field and bitmap fonts, rich text and localization.
-- 🔊 **Audio:** sounds, streamed music, buses, effects, positional audio and mobile audio sessions.
-- 🎮 **Input:** keyboard, mouse, touch, gestures, gamepads and TV remotes behind one action map.
+- 🔊 **Audio:** sounds, streamed music, buses, effects, positional and binaural audio in 2D and 3D and mobile audio sessions.
+- 🎮 **Input:** keyboard, mouse, touch, gestures, gamepads, TV remotes and the controllers of XR behind one action map.
 - 🌍 **Network:** HTTP, sockets and WebSocket connections that never block the frame.
-- 📦 **Content:** protected releases, on-demand downloads and updates that apply on the next start.
+- 📦 **Content:** models and textures prepared for the GPU of each platform, protected releases, on-demand downloads and updates that apply on the next start.
 - 🔌 **Native plugins:** Swift, Objective-C, Kotlin, Java, JavaScript and C++ behind one Lua API.
 - 🔁 **Development:** hot reload, an error screen that keeps the app alive and a debug overlay.
 - 🛠️ **Tools:** one command that creates, runs, checks, packages and tests apps on every platform.

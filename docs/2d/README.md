@@ -1,6 +1,6 @@
 # 📐 2D
 
-The 2D block holds the modules that build 2D games and apps, starting with the conventions that every 2D module follows: the renderer with its canvases, cameras and batching, retained node trees, frame and skeletal animation, particles, lighting, physics, Tiled maps, navigation, spatial queries and procedural generation. Their Lua modules end with `2d`, so 3D modules can grow next to them.
+The 2D block holds the modules that build 2D games and apps, starting with the conventions that every 2D module follows: the renderer with its canvases, cameras and batching, retained node trees, frame and skeletal animation, particles, lighting, physics, Tiled maps, navigation, spatial queries and procedural generation. Their Lua modules end with `2d`, next to the modules of 3D, which end with `3d`.
 
 ## Guides
 

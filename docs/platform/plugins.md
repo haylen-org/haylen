@@ -2203,6 +2203,23 @@ HaylenResult MyPluginEngine::start(void* self, const HaylenKernel* kernel, Hayle
 
 A [secret parameter](../reference/plugin-json.md#parameters) whose `engine` is `true` reaches the engine part too, with the value of its environment variable when the app builds, such as the key of a client of a service that the part calls. Its value is compiled into the program of the app and written into the list of the desktop player in the build folder of the app, and it never reaches the package, the `haylen-plugins.json` of a product, `haylen project inspect` or the Lua API of the plugin. A required one that the environment lacks stops the build that writes the program or the list with the name of the variable, and a changed value prepares the project again. Whoever holds the binary of an app can read what it holds, so only a key that every client of the service holds belongs there, never a key of a server.
 
+### Engine parts of 3D and XR
+
+An engine part reaches 3D and XR through the same registries that the parts of the engine use, so a plugin adds a look, a solver or a headset without a change to the engine. Each registry takes an entry under an owner, and the entry leaves when the owner ends.
+
+| What the plugin adds | Service of the contract | Guide |
+| --- | --- | --- |
+| Materials, parameters of the scene, passes, tone mappings and antialiasings | `haylen.graphics3d.Materials3D`, `Parameters3D`, `Passes3D`, `ToneMappings3D` and `Antialiasings3D` | [Rendering of 3D](../3d/rendering.md#plugins-of-any-language) |
+| Effects of the camera | `haylen.graphics3d.PostEffects3D` | [Post-processing](../3d/post-processing.md#effects-of-plugins) |
+| Camera controls | `haylen.graphics3d.CameraControls3D` | [Cameras](../3d/cameras.md#controls-of-plugins) |
+| Operations of the behavior graphs of glTF files | `haylen.graphics3d.BehaviorOperations3D` | [Behaviors](../3d/behaviors.md#plugins-of-any-language) |
+| A physics engine, or hooks and queries of the worlds of 3D physics | `haylen.physics3d.Backends3D` and `Worlds3D` | [3D physics](../3d/physics.md#backends-of-the-plugin-contract) |
+| A path finder and its meshes | `haylen.navigation3d.Backends3D` | [3D navigation](../3d/navigation.md) |
+| Spatial structures | `haylen.spatial3d.Indexes3D` | [3D spatial structures](../3d/spatial.md#indexes-from-plugins) |
+| A headset, the augmented reality of a phone or a feature of every session | `haylen.xr.Runtimes` and `Extensions` | [XR in plugins](../xr/plugins.md) |
+
+The native part of the same plugin brings what the system needs, such as the frameworks, the permission of the camera or the entries of the manifest, through its [contributions](../reference/plugin-json.md).
+
 ### Native handles and the main thread
 
 The engine part reaches the window of the app as its system knows it through `haylen.platform.NativeHandles`, such as to open a child dialog, a tray icon or a menu of the Dock. Its `get` answers on the frame thread with the system of the window and the handles that the system has, and with `none` while the app has no window:
