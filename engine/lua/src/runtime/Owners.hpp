@@ -121,8 +121,11 @@ class Owners final {
     // Ends the lifetime of the owner at index and everything it holds right now.
     static void release(lua_State* L, int owner);
 
-    // Ends everything that the scripts of the app registered as the app stops, with an owner or without one: every task first, so nothing of the app resumes, then every connection and then every link, the owners made last first. A step that fails is reported and the others still run.
+    // Ends everything that the scripts of the app registered as the app stops, with an owner or without one: every task first, so nothing of the app resumes, then every connection and then every link, the owners made last first. A step that fails is reported and the others still run. From then on nothing registers anymore: every registration throws `std::runtime_error` with a sentence that says that the app is stopping, since code of the app that runs while its tasks close could otherwise register without end.
     static void releaseAll(lua_State* L);
+
+    // Returns whether `releaseAll` ran, so the scripts take no registration anymore.
+    [[nodiscard]] static bool areEnding(lua_State* L);
 
     // Pushes the table of the registry under the name, which holds its keys, its values or both weakly as the mode `k`, `v` or `kv` says, and creates it on the first use.
     static void pushWeakTable(lua_State* L, const char* name, const char* mode);
@@ -135,6 +138,7 @@ class Owners final {
     static constexpr const char* kScopeType = "haylen.OwnerScope";
     static constexpr const char* kDefault = "haylen.defaultOwner";
     static constexpr const char* kScripts = "haylen.scriptsOwner";
+    static constexpr const char* kEnding = "haylen.scriptsEnding";
     static constexpr const char* kHeld = "haylen.heldObjects";
 
     struct Scope {
@@ -158,6 +162,8 @@ class Owners final {
 
     // Stops the tasks and then the connections before the links, so no code of the owner resumes or hears a signal while its links end, such as the dismissal of a presentation it presented.
     static void endHeld(std::vector<std::weak_ptr<Task>> tasks, std::vector<std::shared_ptr<haylen::core::Connection::Link>> links, haylen::core::ConnectionScope& connections);
+
+    static void requireRunning(lua_State* L);
 
     // Pushes the owner of what registers without an owner, which lives as long as the Lua state.
     static void pushScripts(lua_State* L);

@@ -1010,7 +1010,7 @@ The owner holds the functions of its listeners, and the event bus does not hold 
 
 A scene passes itself as the owner, such as `events.on(name, fn, {owner = self})`. A timer or a tween that inherits its process mode follows the mode of its owner too.
 
-Without an `owner`, these functions take a default owner. In development, the default is the module whose top level is running, so a [reload](lua.md#hot-reload) of the module ends what it registered. Anywhere else, what they register belongs to the scripts of the app, so it lasts until the app removes it or stops.
+Without an `owner`, these functions take a default owner. In development, the default is the module whose top level is running, so a [reload](lua.md#hot-reload) of the module ends what it registered. Anywhere else, what they register belongs to the scripts of the app, so it lasts until the app removes it or stops. Once the scripts end, after the last autoload stopped, a function that registers something raises `The app is stopping, so its scripts register no listener, timer, task or any other thing with an owner anymore.`, such as in a to-be-closed variable of a task that the stop cancels.
 
 ```lua
 local events = require('haylen.events')

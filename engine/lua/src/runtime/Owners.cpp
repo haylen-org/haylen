@@ -124,6 +124,7 @@ void Owners::pushScripts(lua_State* L) {
 
 // The scopes count in slot 0 of their table, which no owner takes since an owner is a table or a userdata.
 Owners::Scope& Owners::pushScope(lua_State* L, int owner) {
+    requireRunning(L);
     const int ownerIndex = lua_absindex(L, owner);
     pushWeakTable(L, kScopes, "k");
     lua_pushvalue(L, ownerIndex);
@@ -212,12 +213,26 @@ Owners::Listener Owners::readOwner(lua_State* L, const std::optional<Options>& f
     return listener;
 }
 
+bool Owners::areEnding(lua_State* L) {
+    const bool ending = lua_getfield(L, LUA_REGISTRYINDEX, kEnding) != LUA_TNIL;
+    lua_pop(L, 1);
+    return ending;
+}
+
+void Owners::requireRunning(lua_State* L) {
+    if (areEnding(L)) {
+        throw std::runtime_error("The app is stopping, so its scripts register no listener, timer, task or any other thing with an owner anymore.");
+    }
+}
+
+// A binding reads the owner before it registers, so a registration of an app that stops fails before anything of the engine holds it.
 int Owners::pushOwner(lua_State* L, const std::optional<Options>& fields) {
     const int named = pushNamedOwner(L, fields);
     return named != 0 ? named : pushDefault(L);
 }
 
 int Owners::pushNamedOwner(lua_State* L, const std::optional<Options>& fields) {
+    requireRunning(L);
     if (!fields || !fields->push("owner")) {
         return 0;
     }
@@ -299,7 +314,7 @@ void Owners::release(lua_State* L, int owner) {
     }
 }
 
-// The end of a scope runs code of the app, such as the listener of an owner that ends, which may register again, so the passes go on until no scope holds anything.
+// The scripts refuse registrations before the first scope ends, so one pass ends everything, also when the end of a task runs code of the app, such as its variables to close.
 void Owners::releaseAll(lua_State* L) {
     lua_State* main = Runtime::getMainThread(L);
     // clang-format off
@@ -312,26 +327,22 @@ void Owners::releaseAll(lua_State* L) {
     };
     // clang-format on
 
-    while (true) {
-        const StackScope stack(main);
-        const std::vector<Scope*> scopes = pushHolding(main);
-        if (scopes.empty()) {
-            return;
-        }
+    const StackScope stack(main);
+    lua_pushboolean(main, 1);
+    lua_setfield(main, LUA_REGISTRYINDEX, kEnding);
+    const std::vector<Scope*> scopes = pushHolding(main);
+    for (Scope* scope : scopes) {
+        scope->lent = false;
+        attempt([scope] { scope->lifetime.restart(); });
+        attempt([scope] { cancelTasks(std::exchange(scope->tasks, {})); });
+    }
 
-        for (Scope* scope : scopes) {
-            scope->lent = false;
-            attempt([scope] { scope->lifetime.restart(); });
-            attempt([scope] { cancelTasks(std::exchange(scope->tasks, {})); });
-        }
+    for (Scope* scope : scopes) {
+        attempt([scope] { scope->connections.clear(); });
+    }
 
-        for (Scope* scope : scopes) {
-            attempt([scope] { scope->connections.clear(); });
-        }
-
-        for (Scope* scope : scopes) {
-            attempt([scope] { disconnectLinks(std::exchange(scope->links, {})); });
-        }
+    for (Scope* scope : scopes) {
+        attempt([scope] { disconnectLinks(std::exchange(scope->links, {})); });
     }
 }
 
@@ -380,6 +391,7 @@ void Owners::endHeld(std::vector<std::weak_ptr<Task>> tasks, std::vector<std::sh
 }
 
 Owners::Function::Function(lua_State* L, int function, int owner) : state(Runtime::getMainThread(L)) {
+    requireRunning(L);
     luaL_checktype(L, function, LUA_TFUNCTION);
 
     if (owner == 0) {

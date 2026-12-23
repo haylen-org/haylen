@@ -67,7 +67,8 @@ void Cancellation::check(lua_State* L, int options) {
     }
 
     const int table = lua_absindex(L, options);
-    if (Owners::pushNamedOwner(L, Options::unchecked(L, table)) != 0) {
+    if (Options::unchecked(L, table).push("owner")) {
+        Owners::checkOwner(L, -1);
         lua_pop(L, 1);
     }
 
@@ -82,13 +83,13 @@ void Cancellation::check(lua_State* L, int options) {
     lua_pop(L, 1);
 }
 
-// The stack goes back to its top by hand, since a scope that restores it while a Lua error unwinds would drop the error.
+// A call that starts while the scripts of the app end, such as the save of a variable that closes with its task, runs to its end without an owner, since it ends by itself and nothing of the app waits for it. The stack goes back to its top by hand, since a scope that restores it while a Lua error unwinds would drop the error.
 void Cancellation::tie(lua_State* L, int options, const std::shared_ptr<Call>& call) {
     check(L, options);
     const int table = lua_absindex(L, options);
     const int top = lua_gettop(L);
     const std::optional<Options> fields = lua_istable(L, table) ? std::optional<Options>(Options::unchecked(L, table)) : std::nullopt;
-    const int owner = Owners::pushOwner(L, fields);
+    const int owner = Owners::areEnding(L) ? 0 : Owners::pushOwner(L, fields);
     if (owner != 0) {
         call->setOwner(Owners::getLifetime(L, owner));
         Owners::add(L, owner, call);
