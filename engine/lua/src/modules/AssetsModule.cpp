@@ -98,7 +98,7 @@ const AssetsModule::Form& AssetsModule::getForm(const haylen::assets::Manager& a
         return found->second;
     }
 
-    if (assets.hasType(type) && assets.handsOut<std::shared_ptr<haylen::assets::ContractAsset>>(type)) {
+    if (assets.handsOut<std::shared_ptr<haylen::assets::ContractAsset>>(type)) {
         return pluginForm;
     }
 

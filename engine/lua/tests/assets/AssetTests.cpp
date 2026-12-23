@@ -779,6 +779,7 @@ TEST_F(AssetsManagerTest, AddsTypesWhoseLoadsHandOutTheirValues) {
     // Lua loads an asset of a new type once the plugin of the type tells how Lua sees it.
     fixture.runLua("assets = require('haylen.assets')");
     EXPECT_NE(fixture.lua("assets.load('levels/one.level')").find("The asset type \"level\" loads, but no Lua module of the app gives it a form in Lua. Add a module that gives assets of this type a form in Lua."), std::string::npos);
+    EXPECT_NE(fixture.lua("assets.load('level', 'levels/one.level')").find("The asset type \"levels/one.level\" does not exist."), std::string::npos);
     lua::modules::AssetsModule& forms = fixture.engine().getService<lua::ScriptPlugin>().getModule<lua::modules::AssetsModule>();
     forms.addPusher<std::shared_ptr<int>>("level", [](lua_State* L, const std::shared_ptr<int>& asset) { lua_pushinteger(L, *asset); });
     EXPECT_EQ(fixture.lua("return assets.load('levels/one.level')"), "3");
