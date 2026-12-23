@@ -178,7 +178,7 @@ using haylen::platform::TextInput;
     }
 
     const std::uint64_t field = found->first;
-    std::string value = text.UTF8String;
+    std::string value = haylen::platform::apple::Strings::toUtf8(text);
     std::string& last = published[field];
     if (value == last) {
         return;

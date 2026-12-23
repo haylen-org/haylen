@@ -9,6 +9,7 @@
 #endif
 
 #include "platform/BoundaryGuard.hpp"
+#import "runtime/apple/Strings.hpp"
 
 namespace haylen::platform::apple {
 
@@ -31,7 +32,7 @@ void Pasteboard::read(std::function<void(SystemAnswer answer, std::string text)>
                 return;
             }
 
-            callback({.state = SystemAnswer::State::Granted}, text != nil ? std::string(text.UTF8String) : std::string());
+            callback({.state = SystemAnswer::State::Granted}, Strings::toUtf8(text));
         });
     });
     // clang-format on

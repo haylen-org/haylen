@@ -14,6 +14,7 @@
 #import "runtime/apple/HaylenTextEditor.h"
 #endif
 #import "runtime/apple/HaylenFormFields.h"
+#import "runtime/apple/Strings.hpp"
 
 namespace haylen::platform::apple {
 
@@ -89,7 +90,7 @@ NSUInteger TextInput::toUtf16(NSString* text, int codePoints) noexcept {
 
 void TextInput::report(std::uint64_t field, std::uint64_t revision, NSString* text, NSRange selection, NSRange marked) {
     const bool composing = marked.location != NSNotFound && marked.length > 0;
-    platform::TextInput::Edit edit{.field = field, .revision = revision, .text = std::string(text.UTF8String), .selectionStart = toCodePoints(text, selection.location), .selectionEnd = toCodePoints(text, NSMaxRange(selection))};
+    platform::TextInput::Edit edit{.field = field, .revision = revision, .text = Strings::toUtf8(text), .selectionStart = toCodePoints(text, selection.location), .selectionEnd = toCodePoints(text, NSMaxRange(selection))};
     if (composing) {
         edit.compositionStart = toCodePoints(text, marked.location);
         edit.compositionEnd = toCodePoints(text, NSMaxRange(marked));

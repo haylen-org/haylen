@@ -73,6 +73,7 @@
 #import "runtime/apple/PowerSaving.hpp"
 #import "runtime/apple/Screens.hpp"
 #import "runtime/apple/StatusBar.hpp"
+#import "runtime/apple/Strings.hpp"
 #import "runtime/apple/System.hpp"
 #import "runtime/apple/SystemGestures.hpp"
 #import "runtime/apple/TextInput.hpp"
@@ -338,7 +339,7 @@ std::filesystem::path Services::getCacheDirectory(std::string_view identifier) {
 
 // The container of an application group belongs to the apps and the extensions whose entitlements list the group, and the system answers none for a group that the entitlements of the app leave out.
 std::filesystem::path Services::getAppGroupFolder(std::string_view group) {
-    NSString* name = [[NSString alloc] initWithBytes:group.data() length:group.size() encoding:NSUTF8StringEncoding];
+    NSString* name = Strings::toNSString(group);
     NSURL* container = [NSFileManager.defaultManager containerURLForSecurityApplicationGroupIdentifier:name];
     if (container == nil) {
         throw core::ContractError(HAYLEN_RESULT_DENIED, "The app group \"" + std::string(group) + "\" is not among the application groups of the entitlements of the app. List it in \"storage.appGroups\" of \"haylen.json\", which adds it to \"com.apple.security.application-groups\", and sign the app with a profile that holds the group.");

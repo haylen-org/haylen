@@ -77,7 +77,7 @@ using haylen::platform::BoundaryGuard;
 }
 
 - (void)performText:(AccessibilityElement::Action)action start:(std::uint32_t)start end:(std::uint32_t)end text:(NSString*)given {
-    BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getSystemState().reportAccessibilityAction({.element = _identifier, .action = action, .selectionStart = start, .selectionEnd = end, .text = std::string(given.UTF8String)}); });
+    BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getSystemState().reportAccessibilityAction({.element = _identifier, .action = action, .selectionStart = start, .selectionEnd = end, .text = haylen::platform::apple::Strings::toUtf8(given)}); });
 }
 
 #if TARGET_OS_OSX
