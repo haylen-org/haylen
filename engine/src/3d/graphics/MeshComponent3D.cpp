@@ -99,19 +99,24 @@ bool MeshComponent3D::place(const RenderWorld3D& world, MeshInstance3D instance,
     return true;
 }
 
+std::vector<nodes::ComponentStore::Place> MeshComponent3D::collect(const nodes3d::Node3D& root) const {
+    std::vector<nodes::ComponentStore::Place> places;
+    nodes::ComponentStore& components = root.getTree().getComponents();
+    std::vector<nodes3d::Node3D> found{root};
+    for (std::size_t index = 0; index < found.size(); ++index) {
+        const nodes3d::Node3D node = found[index];
+        std::ranges::copy(node.getChildren(), std::back_inserter(found));
+        if (components.has(node, *this)) {
+            places.push_back(components.locate(node, *this));
+        }
+    }
+
+    return places;
+}
+
 std::optional<math::Box3D> MeshComponent3D::measure(const nodes3d::Node3D& root) const {
     std::optional<math::Box3D> box;
-    nodes::ComponentStore& components = root.getTree().getComponents();
-    std::vector<nodes3d::Node3D> waiting{root};
-    while (!waiting.empty()) {
-        const nodes3d::Node3D node = waiting.back();
-        waiting.pop_back();
-        std::ranges::copy(node.getChildren(), std::back_inserter(waiting));
-        if (!components.has(node, *this)) {
-            continue;
-        }
-
-        const nodes::ComponentStore::Place place = components.locate(node, *this);
+    for (const nodes::ComponentStore::Place& place : collect(root)) {
         const Pool& pool = static_cast<const Pool&>(place.pool);
         if (const std::optional<math::Box3D> part = pool.measure(pool.at(place.index))) {
             box = box ? box->merged(*part) : *part;
@@ -119,6 +124,23 @@ std::optional<math::Box3D> MeshComponent3D::measure(const nodes3d::Node3D& root)
     }
 
     return box;
+}
+
+void MeshComponent3D::setOutline(const nodes3d::Node3D& root, const std::optional<RenderWorld3D::Outline>& outline) const {
+    RenderWorld3D::checkOutline(outline);
+    for (const nodes::ComponentStore::Place& place : collect(root)) {
+        static_cast<Pool&>(place.pool).setOutline(place.index, outline);
+    }
+}
+
+std::optional<RenderWorld3D::Outline> MeshComponent3D::getOutline(const nodes3d::Node3D& root) const {
+    for (const nodes::ComponentStore::Place& place : collect(root)) {
+        if (const Entry& entry = static_cast<const Pool&>(place.pool).at(place.index); entry.outline) {
+            return entry.outline;
+        }
+    }
+
+    return std::nullopt;
 }
 
 void MeshComponent3D::drawSkeletons(DebugDraw3D& draw, math::Color color) const {
@@ -239,13 +261,14 @@ void MeshComponent3D::Pool::apply(std::size_t index) {
     }
 }
 
-// A clone shows the mesh, the materials, the skin, the morph weights, the attributes and the copies of its source too, which are no properties of the component, and its skin follows the animator above the clone.
+// A clone shows the mesh, the materials, the skin, the morph weights, the attributes, the outline and the copies of its source too, which are no properties of the component, and its skin follows the animator above the clone.
 void MeshComponent3D::Pool::copy(std::size_t index, const nodes::Node& node) {
     Mesh3D mesh = entries[index].mesh;
     std::vector<Material3D> materials = entries[index].materials;
     std::shared_ptr<const animation3d::Skin3D> skin = entries[index].skin;
     std::vector<float> weights = entries[index].weights;
     std::vector<math::Vec4> attributes = entries[index].attributes;
+    const std::optional<RenderWorld3D::Outline> outline = entries[index].outline;
     std::optional<Copies3D> copies = entries[index].copies;
     std::optional<Splats3D> splats = entries[index].splats;
     ComponentPool::copy(index, node);
@@ -254,6 +277,7 @@ void MeshComponent3D::Pool::copy(std::size_t index, const nodes::Node& node) {
     entries[made].materials = std::move(materials);
     entries[made].weights = std::move(weights);
     entries[made].attributes = std::move(attributes);
+    entries[made].outline = outline;
     entries[made].copies = std::move(copies);
     entries[made].splats = std::move(splats);
     if (skin) {
@@ -300,6 +324,7 @@ void MeshComponent3D::Pool::setSplats(std::size_t index, Splats3D splats) {
     entry.mesh = splats.getMesh();
     entry.materials = {splats.getMaterial()};
     entry.splats = std::move(splats);
+    entry.outline.reset();
     followMorphs(index);
     wait(index);
 }
@@ -343,6 +368,18 @@ void MeshComponent3D::Pool::setAttributes(std::size_t index, std::vector<math::V
     entry.attributes = std::move(attributes);
     if (entry.instance && attached) {
         attached->setAttributes(*entry.instance, entry.attributes);
+    }
+}
+
+void MeshComponent3D::Pool::setOutline(std::size_t index, const std::optional<RenderWorld3D::Outline>& outline) {
+    Entry& entry = entries[index];
+    if (entry.splats) {
+        return;
+    }
+
+    entry.outline = outline;
+    if (entry.instance && attached) {
+        attached->setOutline(*entry.instance, outline);
     }
 }
 
@@ -527,7 +564,7 @@ void MeshComponent3D::Pool::wait(std::size_t index) {
 
 void MeshComponent3D::Pool::build(Entry& entry) {
     const Settings& settings = entry.settings;
-    entry.instance = attached->add({.mesh = entry.mesh, .materials = entry.materials, .transform = entry.node.getWorldMatrix(), .tint = settings.tint, .customData = settings.customData, .attributes = entry.attributes, .layers = settings.layers, .castsShadows = settings.castsShadows, .shadowOnly = settings.shadowOnly, .visible = settings.visible && entry.node.isWorldVisible(), .lodBias = settings.lodBias, .dualQuaternions = settings.dualQuaternions});
+    entry.instance = attached->add({.mesh = entry.mesh, .materials = entry.materials, .transform = entry.node.getWorldMatrix(), .tint = settings.tint, .customData = settings.customData, .attributes = entry.attributes, .layers = settings.layers, .castsShadows = settings.castsShadows, .shadowOnly = settings.shadowOnly, .visible = settings.visible && entry.node.isWorldVisible(), .lodBias = settings.lodBias, .outline = entry.outline, .dualQuaternions = settings.dualQuaternions});
     nodeOfInstance.insert_or_assign(entry.instance->slot, entry.node.getIndex());
     if (entry.splats) {
         attached->setSplats(*entry.instance, *entry.splats);

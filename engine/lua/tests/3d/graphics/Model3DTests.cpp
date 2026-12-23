@@ -174,6 +174,13 @@ TEST_F(Model3DTest, ChangesTheCopiesOfAMesh) {
     EXPECT_EQ(lua("graphics3d.setAttributes(fence, {require('haylen.math').vec4(7, 0, 0, 0)}) return #graphics3d.attributes(fence) .. ' ' .. graphics3d.attributes(fence)[1].x"), "1 7.0");
 }
 
+// A script outlines a whole model through its root, reads the outline back and takes it away.
+TEST_F(Model3DTest, OutlinesAModel) {
+    fixture.runLua("ship = assets.load('instancing.glb'):instantiate(tree)");
+    EXPECT_EQ(lua("graphics3d.setOutline(ship, {width = 3, pulse = 1}) local outline = graphics3d.outline(ship:find('Fence')) return outline.width .. ' ' .. outline.pulse"), "3.0 1.0");
+    EXPECT_EQ(lua("graphics3d.setOutline(ship, nil) return tostring(graphics3d.outline(ship))"), "nil");
+}
+
 // A model made from the bytes of a file reads them on the workers and makes its meshes on the frame thread, and a file that is no glTF rejects the promise.
 TEST_F(Model3DTest, MakesAModelFromBytesOnTheWorkers) {
     // clang-format off

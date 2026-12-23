@@ -178,6 +178,10 @@ class Graphics3DPlugin final : public core::Plugin {
     // The box in the world that holds the meshes and the clouds of splats at a node and below it, such as a model that a camera frames, or nothing without one. A skinned or morphed mesh, a cloud and a batch of copies count with the sphere around them as of the last frame. Throws `std::invalid_argument` for a node that is gone.
     [[nodiscard]] std::optional<math::Box3D> getBounds(const nodes3d::Node3D& node) const;
 
+    // The outline around every mesh that the components at a node and below it show now, as `RenderWorld3D::setOutline` draws it around an instance, such as the mark of a model that a person picked, or none, and the outline of the mesh nearest to the node that draws one. Clouds of splats draw none, since they cover no surface whose edge an outline follows. Throws `std::invalid_argument` for a node that is gone and for the values that `RenderWorld3D::setOutline` refuses.
+    void setOutline(const nodes3d::Node3D& node, const std::optional<RenderWorld3D::Outline>& outline) const;
+    [[nodiscard]] std::optional<RenderWorld3D::Outline> getOutline(const nodes3d::Node3D& node) const;
+
     // The `lodGroup3d` component type, a group of levels of detail of the meshes at its node and below it, each at the level that the `lodGroupLevel` of its component names.
     [[nodiscard]] std::shared_ptr<const nodes::ComponentType> getLodGroupType() const noexcept;
 

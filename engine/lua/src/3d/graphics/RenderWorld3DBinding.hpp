@@ -79,6 +79,12 @@ class RenderWorld3DBinding final {
     // Reads the table of the lists of a batch at the index, or no lists without one, as `Copies3D::Floats` over the float buffers that the table holds.
     [[nodiscard]] static haylen::graphics3d::Copies3D::Floats readCopyFloats(lua_State* L, int index);
 
+    // Reads the outline on top of the stack: `true` for the outline of the defaults, a table of its color, width and hidden opacity, or `false` or nil for none.
+    [[nodiscard]] static std::optional<haylen::graphics3d::RenderWorld3D::Outline> readOutline(lua_State* L);
+
+    // Pushes an outline as the table that `readOutline` reads, or nil for none.
+    static void pushOutline(lua_State* L, const std::optional<haylen::graphics3d::RenderWorld3D::Outline>& outline);
+
   private:
     // The morph weights of calls from Lua, which every call reuses.
     inline static std::vector<float> weights;
@@ -167,8 +173,6 @@ class RenderWorld3DBinding final {
     // The `count` floats of the float buffer at `index` from the position at `index + 1`, counted from 1, which the values that `what` names take. Throws `std::invalid_argument` for a buffer that holds fewer from that position.
     [[nodiscard]] static std::span<float> takeFloats(std::span<float> values, std::size_t count, std::string_view what);
 
-    // Reads the outline on top of the stack: `true` for the outline of the defaults, a table of its color, width and hidden opacity, or `false` or nil for none.
-    [[nodiscard]] static std::optional<haylen::graphics3d::RenderWorld3D::Outline> readOutline(lua_State* L);
     static int getOutline(lua_State* L);
     static int setOutline(lua_State* L);
 

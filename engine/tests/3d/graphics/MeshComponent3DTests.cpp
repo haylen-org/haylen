@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <vector>
 
@@ -9,6 +10,7 @@
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
+#include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/math/Color.hpp"
@@ -114,6 +116,31 @@ TEST_F(MeshComponent3DTest, JoinsTheNearestGroupOfLevelsAboveIt) {
     EXPECT_EQ(world->getInstances().getMember(0), nullptr);
     EXPECT_NE(world->getInstances().getMember(1), nullptr);
     EXPECT_FALSE(inner.isValid());
+}
+
+// The outline of a node goes around every mesh at it and below it, before and after they show, stays with a mesh that changes and with a clone, and leaves the other nodes alone.
+TEST_F(MeshComponent3DTest, OutlinesEveryMeshOfANode) {
+    const RenderWorld3D::Outline outline{.width = 3.0F, .glow = 4.0F};
+    nodes3d::Node3D ship = tree->add({.name = "ship"});
+    const nodes::Component hull = addMesh({});
+    addMesh({5.0F, 0.0F, 0.0F});
+    nodes3d::Node3D::from(hull.getNode()).setParent(ship, false);
+    graphics().setOutline(ship, outline);
+    app.frames(1);
+    EXPECT_EQ(world->getOutlinedCount(), 1U);
+    EXPECT_EQ(graphics().getOutline(ship), outline);
+
+    graphics().setMesh(hull, mesh, {material});
+    nodes3d::Node3D copy = ship.clone();
+    app.frames(1);
+    EXPECT_EQ(world->size(), 3U);
+    EXPECT_EQ(world->getOutlinedCount(), 2U);
+
+    EXPECT_THROW(graphics().setOutline(ship, RenderWorld3D::Outline{.width = 0.0F}), std::invalid_argument);
+    graphics().setOutline(ship, std::nullopt);
+    EXPECT_EQ(world->getOutlinedCount(), 1U);
+    EXPECT_FALSE(graphics().getOutline(ship).has_value());
+    EXPECT_EQ(graphics().getOutline(copy), outline);
 }
 
 // Once the meshes are in place, a frame whose nodes hold still places no instance and allocates nothing in the sync, and a world that is destroyed takes the instances of its tree along.

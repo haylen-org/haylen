@@ -500,6 +500,9 @@ class RenderWorld3D final {
     // Draws the outline around the instance in every view that sees it, or none. Throws also for a color whose channels are not finite numbers from 0 to 1, a width that is not a finite number above 0 and at most `kMaxOutlineWidth`, a glow outside 0 to `kMaxOutlineGlow`, a pulse outside 0 to `kMaxOutlinePulse`, a share of the hidden part that is not a finite number from 0 to 1, or an instance that draws a cloud of splats.
     void setOutline(MeshInstance3D instance, const std::optional<Outline>& value);
 
+    // Throws `std::invalid_argument` for the values that `setOutline` refuses for every instance.
+    static void checkOutline(const std::optional<Outline>& value);
+
     // Draws a cloud of gaussian splats with the instance, which takes the mesh and the material of the cloud, casts no shadow whatever `setCastsShadows` asks and keeps its other options, while the renderer orders the splats of the cloud for the views that draw it. A mesh that `setMesh` gives the instance later ends the cloud. Throws also for an invalid cloud and for an instance with a batch or an outline, which `setBatch` and `setOutline` refuse for an instance of a cloud too, while `setMaterials` refuses it since the cloud colors its splats itself.
     void setSplats(MeshInstance3D instance, const Splats3D& value);
 
@@ -871,7 +874,6 @@ class RenderWorld3D final {
     static void checkRows(std::span<const float> rows);
     static void checkDrawDistance(float minDistance, float maxDistance);
     static void checkLodBias(float value);
-    static void checkOutline(const std::optional<Outline>& value);
     void checkBatchable(std::uint32_t place) const;
     static void checkMaterials(const std::vector<Material3D>& value);
     [[nodiscard]] static ContourReach measureContours(std::span<const Material3D> value) noexcept;

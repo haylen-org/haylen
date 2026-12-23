@@ -653,6 +653,12 @@ crate.outline = {color = '#FF7FE0FF', hiddenColor = '#FFFF5A4A', hiddenOpacity =
 crate.outline = nil
 ```
 
+A model in a [node tree](nodes.md) takes its outline in one call for its root. The function [`graphics3d.setOutline`](../lua-api/graphics3d.md#graphics3dsetoutlinenode-outline) marks every mesh at a node and below it, and the outlines that touch on the screen join into one line around the whole model:
+
+```lua
+graphics3d.setOutline(ship, {color = '#FFFFC93C', width = 3})
+```
+
 A view draws its outlines in three steps. First the outlined instances draw a mask through the variant `outline` of the [surface contract](surfaces.md#variants), with the samples of the view and without the jitter of its antialiasing, so the line holds still and meets the smoothed edge of the instance. Each pixel of the mask holds the share that the instances cover, the share of it in sight, which the depth of the thin G-buffer decides with a tolerance of one percent of the distance, and the style of the outline. Then a search finds along each row of the mask the nearest covered pixel in sight and the nearest one hidden, within the widest outline of the view with its glow, and the edge finds along each column the nearest of those and draws the line over the destination of the view after its tone mapping, in the color of the nearest instance. The search and the edge cover only the part of the view that the outlined instances reach. An instance of the overlay queue keeps its outline in sight wherever it lies.
 
 A view draws at most 16 different outlines in a frame, and a frame that asks for more fails with a sentence that says so, while every instance with the same values shares one. A view whose world has no outline draws none of these passes and keeps none of their images. Outlines need the features `outlines` and `screenEffects` in [`graphics3d.features`](#features-of-3d), and a device that samples no depth image of a view draws no outline and warns once.

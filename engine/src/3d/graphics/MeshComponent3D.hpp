@@ -31,6 +31,7 @@
 #include "haylen/math/Vec4.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/ComponentPool.hpp"
+#include "haylen/nodes/ComponentStore.hpp"
 #include "haylen/nodes/ComponentType.hpp"
 
 namespace haylen::graphics3d {
@@ -57,7 +58,7 @@ class MeshComponent3D final : public nodes::ComponentType, public Renderer3D::Pi
         friend bool operator==(const Settings&, const Settings&) = default;
     };
 
-    // One mesh: its node, its settings, the mesh and materials that `setMesh` gave it, or those of the cloud of splats that `setSplats` gave it, the skin that bends it, the morph weights it starts from, the attributes that its surface shaders read, the copies that draw it, each placed in the space of its node, and its instance in the render world of its tree.
+    // One mesh: its node, its settings, the mesh and materials that `setMesh` gave it, or those of the cloud of splats that `setSplats` gave it, the skin that bends it, the morph weights it starts from, the attributes that its surface shaders read, the outline around it, the copies that draw it, each placed in the space of its node, and its instance in the render world of its tree.
     struct Entry {
         nodes3d::Node3D node{};
         Settings settings{};
@@ -67,6 +68,7 @@ class MeshComponent3D final : public nodes::ComponentType, public Renderer3D::Pi
         std::shared_ptr<const animation3d::Skin3D> skin{};
         std::vector<float> weights{};
         std::vector<math::Vec4> attributes{};
+        std::optional<RenderWorld3D::Outline> outline{};
         std::optional<Copies3D> copies{};
         std::optional<MeshInstance3D> instance{};
         bool pending = false;
@@ -126,6 +128,9 @@ class MeshComponent3D final : public nodes::ComponentType, public Renderer3D::Pi
 
         // Gives the instance of the component its attributes, as `RenderWorld3D::setAttributes` does, and throws as it does.
         void setAttributes(std::size_t index, std::vector<math::Vec4> attributes);
+
+        // Draws an outline that `RenderWorld3D::checkOutline` takes around the mesh of the component, or none. A component that draws a cloud of splats draws none, since its splats cover no surface whose edge the outline follows.
+        void setOutline(std::size_t index, const std::optional<RenderWorld3D::Outline>& outline);
 
         // Draws the mesh of the component once for each copy in place of once at its node, or once at its node again for no copies. Throws as `Copies3D::check` does, and for a component that draws a cloud of splats.
         void setCopies(std::size_t index, std::optional<Copies3D> copies);
@@ -209,6 +214,10 @@ class MeshComponent3D final : public nodes::ComponentType, public Renderer3D::Pi
     // The box in the world that holds the meshes and the clouds of splats at a node and below it, or nothing without one. A skinned or morphed mesh, a cloud and a batch of copies count with the sphere of their instance as of the last `sync`.
     [[nodiscard]] std::optional<math::Box3D> measure(const nodes3d::Node3D& root) const;
 
+    // Draws the outline around every mesh at a node and below it, as `Pool::setOutline` does, and reads the one of the mesh nearest to the node that draws one.
+    void setOutline(const nodes3d::Node3D& root, const std::optional<RenderWorld3D::Outline>& outline) const;
+    [[nodiscard]] std::optional<RenderWorld3D::Outline> getOutline(const nodes3d::Node3D& root) const;
+
     // Draws the skeleton of each animator whose pose bends a mesh of the world that the view shows, where that mesh stands.
     void drawSkeletons(DebugDraw3D& draw, math::Color color) const;
 
@@ -247,6 +256,9 @@ class MeshComponent3D final : public nodes::ComponentType, public Renderer3D::Pi
 
   private:
     static constexpr std::array<nodes::Dimension, 1> kDimensions{nodes::Dimension::ThreeD};
+
+    // The places of the components of this type at a node and below it, the ones nearest to the node first.
+    [[nodiscard]] std::vector<nodes::ComponentStore::Place> collect(const nodes3d::Node3D& root) const;
 
     std::shared_ptr<const LodGroupComponent3D> lodGroups;
     std::shared_ptr<const nodes::ComponentType> animators;

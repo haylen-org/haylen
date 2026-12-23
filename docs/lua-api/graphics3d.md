@@ -87,6 +87,8 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.hoverNode(world, ray, options)`](#graphics3dhovernodeworld-ray-options) | A table or `nil` | [Behavior3D](#behavior3d) |
 | [`graphics3d.addBehaviorOperation(extension, name, definition, options)`](#graphics3daddbehavioroperationextension-name-definition-options) | A `Connection` | [BehaviorCall3D](#behaviorcall3d) |
 | [`graphics3d.bounds(node)`](#graphics3dboundsnode) | A `Box3D` or `nil` | [The mesh component](#the-mesh-component) |
+| [`graphics3d.setOutline(node, outline)`](#graphics3dsetoutlinenode-outline) | Nothing | [The mesh component](#the-mesh-component) |
+| [`graphics3d.outline(node)`](#graphics3doutlinenode) | A table or `nil` | [The mesh component](#the-mesh-component) |
 | [`graphics3d.camera(component, into)`](#graphics3dcameracomponent-into) | A [`Camera3D`](#camera3d) | [The camera component](#the-camera-component) |
 | [`graphics3d.setCamera(component, camera)`](#graphics3dsetcameracomponent-camera) | Nothing | [The camera component](#the-camera-component) |
 | [`graphics3d.render(world, camera, options)`](#graphics3drenderworld-camera-options) | Nothing | [Views](#views) |
@@ -620,6 +622,19 @@ Returns the box in the world, a [`Box3D`](math.md), that holds the meshes and th
 local box = graphics3d.bounds(ship)
 print(box.min, box.max)
 ```
+
+#### graphics3d.setOutline(node, outline)
+
+Draws an [outline](../3d/rendering.md#outlines) around every mesh that the `mesh3d` components of a [3D node](nodes3d.md#node3d) and of the nodes below it show, such as the mark of a model that the person picked. The `outline` is what the property `outline` of a [mesh instance](#meshinstance3d) takes: `true` for the defaults, a table with `color`, `width` and the other keys, or `nil` or `false` to remove it. The components keep the outline when they get another mesh, and a clone of a node keeps it too, while a node that joins later gets none. Clouds of splats draw no outline, and values out of their range raise the errors of `instance.outline`.
+
+```lua
+graphics3d.setOutline(ship, {color = '#FFFFC93C', width = 3})
+graphics3d.setOutline(ship, nil)
+```
+
+#### graphics3d.outline(node)
+
+Returns the outline of the mesh that draws one nearest to the node, at the node or below it, as the table of [`graphics3d.setOutline`](#graphics3dsetoutlinenode-outline) with every key, or `nil` when none draws one.
 
 #### Mesh component properties
 

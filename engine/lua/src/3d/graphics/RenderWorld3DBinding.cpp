@@ -362,12 +362,10 @@ std::optional<RenderWorld3D::Outline> RenderWorld3DBinding::readOutline(lua_Stat
     return outline;
 }
 
-int RenderWorld3DBinding::getOutline(lua_State* L) {
-    const MeshInstance3D instance = lua::Userdata::check<MeshInstance3D>(L, 1);
-    const std::optional<RenderWorld3D::Outline>& outline = pushWorldOf(L, 1).getOutline(instance);
+void RenderWorld3DBinding::pushOutline(lua_State* L, const std::optional<RenderWorld3D::Outline>& outline) {
     if (!outline) {
         lua_pushnil(L);
-        return 1;
+        return;
     }
 
     lua_createtable(L, 0, static_cast<int>(kOutlineFields.size()));
@@ -383,6 +381,11 @@ int RenderWorld3DBinding::getOutline(lua_State* L) {
     lua_setfield(L, -2, "glow");
     lua_pushnumber(L, outline->pulse);
     lua_setfield(L, -2, "pulse");
+}
+
+int RenderWorld3DBinding::getOutline(lua_State* L) {
+    const MeshInstance3D instance = lua::Userdata::check<MeshInstance3D>(L, 1);
+    pushOutline(L, pushWorldOf(L, 1).getOutline(instance));
     return 1;
 }
 

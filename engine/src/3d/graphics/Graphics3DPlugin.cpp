@@ -967,6 +967,16 @@ std::optional<math::Box3D> Graphics3DPlugin::getBounds(const nodes3d::Node3D& no
     return mesh->measure(node);
 }
 
+void Graphics3DPlugin::setOutline(const nodes3d::Node3D& node, const std::optional<RenderWorld3D::Outline>& outline) const {
+    checkRunning();
+    mesh->setOutline(node, outline);
+}
+
+std::optional<RenderWorld3D::Outline> Graphics3DPlugin::getOutline(const nodes3d::Node3D& node) const {
+    checkRunning();
+    return mesh->getOutline(node);
+}
+
 // Most rays meet a node of the tree first, so only a ray that meets something else first asks for what lies behind it.
 std::optional<Graphics3DPlugin::NodeHit> Graphics3DPlugin::raycast(const nodes3d::NodeTree3D& tree, const math::Ray3D& ray, const RenderWorld3D::RaycastOptions& options) {
     checkRunning();

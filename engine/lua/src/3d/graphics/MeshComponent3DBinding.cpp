@@ -10,10 +10,12 @@
 
 #include "3d/graphics/Mesh3DBinding.hpp"
 #include "3d/graphics/RenderWorld3DBinding.hpp"
+#include "3d/nodes/Nodes3DBinding.hpp"
 #include "core/FloatBufferBinding.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
+#include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/FloatBuffer.hpp"
 #include "haylen/lua/Runtime.hpp"
@@ -79,6 +81,21 @@ int MeshComponent3DBinding::getAttributes(lua_State* L) {
     const haylen::nodes::Component& component = lua::Userdata::check<haylen::nodes::Component>(L, 1);
     const std::span<const haylen::math::Vec4> attributes = lua::Runtime::getEngine(L).getService<haylen::graphics3d::Graphics3DPlugin>().getAttributes(component);
     lua::Stack::push(L, std::vector<haylen::math::Vec4>(attributes.begin(), attributes.end()));
+    return 1;
+}
+
+// Draws an outline around every mesh at a node and below it with `setOutline(node, outline)`, whose outline is `true`, a table or nil, as the property `outline` of an instance takes it.
+int MeshComponent3DBinding::setOutline(lua_State* L) {
+    const haylen::nodes3d::Node3D& node = lua::Userdata::check<haylen::nodes3d::Node3D>(L, 1);
+    lua_settop(L, 2);
+    lua::Runtime::getEngine(L).getService<haylen::graphics3d::Graphics3DPlugin>().setOutline(node, RenderWorld3DBinding::readOutline(L));
+    return 0;
+}
+
+// Returns the outline of the mesh nearest to a node, at it or below it, that draws one with `outline(node)`, or nil without one.
+int MeshComponent3DBinding::getOutline(lua_State* L) {
+    const haylen::nodes3d::Node3D& node = lua::Userdata::check<haylen::nodes3d::Node3D>(L, 1);
+    RenderWorld3DBinding::pushOutline(L, lua::Runtime::getEngine(L).getService<haylen::graphics3d::Graphics3DPlugin>().getOutline(node));
     return 1;
 }
 
