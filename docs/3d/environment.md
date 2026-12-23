@@ -340,7 +340,7 @@ A flat layer between the camera and the clouds with a body draws over them, such
 
 The [fog](fog.md) of the world takes the shadow too. A [`volumetric`](fog.md#shafts-shadows-and-lamps-in-the-fog) fog shows the gaps between the clouds as shafts of light, while the glow of the sun in any other fog takes only the even light.
 
-What stands higher than the layer, such as a mountain or a plane, takes no shadow from its shapes. The even light goes by the height of the camera and not of the surface, so a camera that climbs through a layer that dims evenly sees the ground without that dimming.
+What stands higher than the layer, such as a mountain or a plane, takes no shadow from its shapes. In clouds with a body the shadow grows from their top, where nothing falls on a surface, to their base, where all of it does, so a mountain that rises through them darkens little by little toward its foot. The even light goes by the height of the camera and not of the surface, so a camera that climbs through a layer that dims evenly sees the ground without that dimming.
 
 **The ambient light and the reflections.** The clouds are part of the sky that the environment bakes, as the first camera of a frame sees them. A drifting cloud changes that light slowly, so the renderer bakes again only after the clouds moved by one degree in the sky, and at most once in each second. On the [portable tier](post-processing.md) it waits for four degrees and four seconds. The new reflections blend in over a few frames, so a sharp reflection never jumps. Clouds that stand still bake nothing.
 

@@ -9640,6 +9640,31 @@ TEST_P(GpuRenderer3DTest, MovesTheShadowOfTheCloudsWithTheirWind) {
     EXPECT_LT(countChanges(still, readScene()), 20);
 }
 
+// A surface over clouds with a body takes the whole light, one under them the shadow of all of them, and one in their middle half of that shadow.
+TEST_P(GpuRenderer3DTest, DeepensTheShadowOfCloudsWithABodyTowardTheirBase) {
+    if (!bakesEnvironments()) {
+        GTEST_SKIP() << kNoEnvironments;
+    }
+
+    const math::Quat flat = math::Quat::fromAxisAngle(math::Vec3::right(), -math::Math::kPi * 0.5F);
+    const lighting3d::Environment3D::CloudLayer layer{.coverage = 1.0F, .density = 10.0F, .height = 200.0F, .size = 200.0F, .thickness = 400.0F};
+    const lighting3d::Environment3D environment = lighting3d::Environment3D::create({.sky = lighting3d::Environment3D::Sky::Atmosphere, .clouds = {layer}, .ambientIntensity = 0.0F, .reflectionIntensity = 0.0F, .resolution = 16});
+    std::array<float, 3> light{};
+    const std::array<float, 3> heights{100.0F, 400.0F, 700.0F};
+    for (std::size_t index = 0; index < heights.size(); ++index) {
+        world = std::make_shared<graphics3d::RenderWorld3D>();
+        world->setEnvironment(environment);
+        static_cast<void>(world->addLight({.intensity = 2.0F, .direction = {0.0F, -1.0F, 0.0F}}));
+        addLit(makeWall(true), math::Mat4::compose({0.0F, heights[index], 0.0F}, flat, {1.0F, 1.0F, 1.0F}));
+        camera.position = {0.0F, heights[index] + 4.0F, 0.0F};
+        camera.lookAt({0.0F, heights[index], 0.0F}, {0.0F, 0.0F, -1.0F});
+        light[index] = readLight(readScene(), kSize / 2, kSize / 2);
+    }
+
+    EXPECT_LT(light[0], light[2] * 0.8F);
+    EXPECT_NEAR(light[1], (light[0] + light[2]) * 0.5F, light[2] * 0.05F);
+}
+
 // A sky of six flat faces whose lower one is red lies on a ground 2 meters under the place it was seen from, so the red face covers a square of 4 meters on the ground: a camera over its middle sees red under it and one 4 meters aside sees the face beside it there, while a sky without a ground follows the camera.
 TEST_P(GpuRenderer3DTest, LaysTheLowerHalfOfASkyOnTheGround) {
     if (!bakesEnvironments()) {

@@ -81,8 +81,8 @@ CloudLayers3D::Shadow CloudLayers3D::findShadow(const lighting3d::Environment3D&
             continue;
         }
 
-        const float middle = layer->thickness * 0.5F;
-        const float under = std::clamp((static_cast<float>(sight.clouds[index].y) + middle) / kPassage, 0.0F, 1.0F);
+        const float passage = std::max(layer->thickness, kPassage);
+        const float under = std::clamp((static_cast<float>(sight.clouds[index].y) + layer->thickness) / passage, 0.0F, 1.0F);
         const float mean = 1.0F - under * layer->shadow * (1.0F - getMeanLight(*layer));
         const float climb = std::clamp((body.toward.y - kLowLight) / (kHighLight - kLowLight), 0.0F, 1.0F);
         const float thrown = &*layer == caster && !throwsPicture ? climb * climb * (3.0F - 2.0F * climb) : 0.0F;
@@ -97,7 +97,9 @@ CloudLayers3D::Shadow CloudLayers3D::findShadow(const lighting3d::Environment3D&
         const math::DVec3& origin = sight.world->getOrigin();
         shadow.picture = field->shadow.getTexture();
         shadow.area = static_cast<float>(area);
-        shadow.level = static_cast<float>(static_cast<double>(layer->height) + static_cast<double>(middle) + options.atmosphere.seaLevel - origin.y);
+        shadow.level = static_cast<float>(static_cast<double>(layer->height) + static_cast<double>(layer->thickness) * 0.5 + options.atmosphere.seaLevel - origin.y);
+        shadow.top = shadow.level + layer->thickness * 0.5F;
+        shadow.passage = passage;
         shadow.offset = {getSharedOffset(origin.x - field->drift[index].x, area, index), getSharedOffset(origin.z - field->drift[index].z, area, index)};
         shadow.strength = thrown / light;
     }
