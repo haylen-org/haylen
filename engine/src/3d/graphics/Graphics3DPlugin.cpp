@@ -1,5 +1,6 @@
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 
+#include <format>
 #include <memory>
 #include <optional>
 #include <stdexcept>
@@ -167,6 +168,7 @@ void Graphics3DPlugin::start(core::Engine& engine) {
             renderer.setPicking(&debug->getPicking());
         }
     }
+    addDebugViewCommand(engine);
     extendedRange = engine.getGraphics().getGpu().getDynamicRange().extended;
     renderer.setScreenColorSpace(engine.getGraphics().getGpu().getGamut().displayP3 ? graphics::Texture::ColorSpace::DisplayP3 : graphics::Texture::ColorSpace::Srgb);
 
@@ -265,6 +267,43 @@ void Graphics3DPlugin::start(core::Engine& engine) {
     addMaterialType(engine, getLifetime());
     addSplatsType(engine);
     addModelViews(engine);
+}
+
+void Graphics3DPlugin::addDebugViewCommand(core::Engine& engine) {
+    debug::DebugPlugin* const debug = engine.findService<debug::DebugPlugin>();
+    if (debug == nullptr) {
+        return;
+    }
+
+    // clang-format off
+    static_cast<void>(debug->getConsole().addCommand({
+        .name = "debugView",
+        .help = "Shows a value of the surfaces of 3D in place of their light in every view, such as \"wireframe\", \"overdraw\" or \"roughness\", or their light again with \"none\". Without a name it lists the views.",
+        .parameters = {{.kind = debug::Console::Kind::String, .optional = true}},
+        .handler = [this](const core::Json& arguments) { return runDebugViewCommand(arguments); },
+    }, getLifetime()));
+    // clang-format on
+}
+
+std::string Graphics3DPlugin::runDebugViewCommand(const core::Json& arguments) {
+    using Names = core::EnumNames<DebugView3D>;
+    std::string names;
+    for (const auto& [name, view] : Names::kNames) {
+        names += std::format("{}\"{}\"", names.empty() ? "" : view == Names::kNames.back().second ? " or " : ", ", name);
+    }
+
+    if (arguments.empty()) {
+        return std::format("The debug view of 3D is \"{}\". Name {} to show another one.", Names::name(renderer.getDebugView()), names);
+    }
+
+    const std::string& asked = arguments[0].get_ref<const std::string&>();
+    const std::optional<DebugView3D> view = Names::fromName(asked);
+    if (!view) {
+        throw std::invalid_argument(std::format("The debug view \"{}\" is unknown. Name {}.", asked, names));
+    }
+
+    renderer.setDebugView(*view);
+    return *view == DebugView3D::None ? "The views of 3D show the light of their surfaces." : std::format("The views of 3D show \"{}\".", asked);
 }
 
 void Graphics3DPlugin::addNodeDrawers(nodes::NodesPlugin& plugin) {

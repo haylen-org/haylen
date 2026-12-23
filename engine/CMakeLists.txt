@@ -1773,6 +1773,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/MeshComponent3D.cpp
     src/3d/graphics/MeshData3D.cpp
     src/3d/graphics/MeshDeformation3D.cpp
+    src/3d/graphics/MeshEdges3D.cpp
     src/3d/graphics/MeshInspector3D.cpp
     src/3d/graphics/MeshPicking3D.cpp
     src/3d/graphics/MeshPool3D.cpp
@@ -1868,6 +1869,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/StreamedMesh3D.cpp
     src/3d/graphics/StrokeBody3D.cpp
     src/3d/graphics/StrokeKit3D.cpp
+    src/3d/graphics/Substitutes3D.cpp
     src/3d/graphics/SurfaceMask3D.cpp
     src/3d/graphics/SvgExport3D.cpp
     src/3d/graphics/SvgExporter3D.cpp
@@ -2159,7 +2161,7 @@ haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/2d/particles2d.glsl" S
 if(HAYLEN_PLUGIN_GRAPHICS3D)
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/mesh3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/weighted3d.glsl")
-  foreach(surface bend3d terrain3d water3d foliage3d fur3d contour3d impostor3d octahedral3d particle3d trail3d vertexanimation3d sprite3d text3d line3d point3d wire3d retro3d)
+  foreach(surface bend3d terrain3d water3d foliage3d fur3d contour3d impostor3d octahedral3d particle3d trail3d vertexanimation3d sprite3d text3d line3d point3d wire3d retro3d values3d)
     haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/${surface}.glsl")
   endforeach()
   foreach(material effects3d energy3d)
@@ -2183,6 +2185,7 @@ if(HAYLEN_PLUGIN_GRAPHICS3D)
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/environment3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/anchor3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/debug3d.glsl")
+  haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/inspect3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/transition3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/lens3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/post/exposure3d.glsl")

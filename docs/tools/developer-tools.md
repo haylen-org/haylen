@@ -10,6 +10,7 @@ Each tool answers one kind of question. The table says how to reach it: a key on
 | --- | --- | --- | --- | --- | --- |
 | [Statistics](../lua-api/debug.md#statistics) | How fast is the app, and what does it hold? | F3 | `s` | `stats` | `debug.setStatsMode` |
 | [Drawings](../lua-api/debug.md#drawings) | Where are the bodies, the sprites and the shapes I cannot see? | F4 | `p` | `draw` | `debug.setDrawing` |
+| [Debug views of 3D](../3d/performance.md#seeing-why-with-a-debug-view) | How many surfaces cover this pixel, and which level, cascade or value does it show? | None | None | `debugView` | `graphics3d.setDebugView` |
 | [Inspector](../lua-api/debug.md#inspector) | What value does this field hold right now, and what if it held another? | F2 | `i` | `inspector`, `inspect` and `set` | `debug.setInspectorVisible` |
 | [Texture window](../lua-api/debug.md#textures) | What does this texture, this render target or this shadow map hold? | None | None | `textures` | `debug.showTexture` |
 | [GUI inspector](../lua-api/ui.md#inspecting-guis) | Why does this node sit, look or take the focus the way it does? | None | None | None | `ui.setInspecting` and `ui.setLayoutBoundsVisible` |

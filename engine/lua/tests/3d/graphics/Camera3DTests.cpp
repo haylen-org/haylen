@@ -182,6 +182,13 @@ TEST_F(Camera3DTest, ShowsAPanoramaBackgroundForTheEyeItSeesFor) {
     EXPECT_NE(lua("camera.background = {layout = 'overUnder'}").find("unknown value 'overUnder'"), std::string::npos);
 }
 
+// The debug view of a camera and the one of every camera take the names of the views, start at none and refuse any other name.
+TEST_F(Camera3DTest, PicksADebugViewForOneCameraOrForEveryOne) {
+    EXPECT_EQ(lua("return graphics3d.newCamera().debugView .. ' ' .. graphics3d.newCamera({debugView = 'overdraw'}).debugView .. ' ' .. graphics3d.debugView()"), "none overdraw none");
+    EXPECT_EQ(lua("graphics3d.setDebugView('lightComplexity') local shown = graphics3d.debugView() graphics3d.setDebugView('none') return shown .. ' ' .. graphics3d.debugView()"), "lightComplexity none");
+    EXPECT_NE(lua("graphics3d.setDebugView('heat')").find("unknown value 'heat'"), std::string::npos);
+}
+
 // A camera spreads its depth by the logarithm of the distance only when it asks for it.
 TEST_F(Camera3DTest, TakesLogarithmicDepthWhenItAsksForIt) {
     fixture.runLua("camera = graphics3d.newCamera({logarithmicDepth = true, farPlane = 1e7})");

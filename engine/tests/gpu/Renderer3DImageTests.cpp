@@ -47,6 +47,7 @@
 #include "haylen/3d/graphics/ColorLook3D.hpp"
 #include "haylen/3d/graphics/ColorVision3D.hpp"
 #include "haylen/3d/graphics/Crt3D.hpp"
+#include "haylen/3d/graphics/DebugView3D.hpp"
 #include "haylen/3d/graphics/Denoiser3D.hpp"
 #include "haylen/3d/graphics/EdgeLines3D.hpp"
 #include "haylen/3d/graphics/EffectMaterial3D.hpp"
@@ -7361,6 +7362,114 @@ TEST_P(GpuRenderer3DTest, KeepsTheSizeOfLinesAndPointsOnTheScreen) {
     EXPECT_EQ(found[0], point);
     EXPECT_EQ(found[1], line);
     EXPECT_EQ(found[2], nullptr);
+}
+
+// Three panels in the view, a standard one that hides another behind it, a masked one whose right half is cut away and one of a surface shader of the app, show in every debug view the numbers that made them. A value that the shader of the app does not tell shows as dark stripes, and what the mask cuts away stays black.
+TEST_P(GpuRenderer3DTest, ShowsTheValuesOfItsSurfacesInTheDebugViews) {
+    using graphics3d::DebugView3D;
+    if (!samplesViewDepth()) {
+        GTEST_SKIP() << "This device samples no depth image of 3D views, which the debug views of 3D read.";
+    }
+
+    // The view spans 3.2 meters, 0.05 for each pixel, and each panel covers 20 pixels across and 60 down.
+    camera.projection = graphics3d::Camera3D::Projection::Orthographic;
+    camera.orthographicSize = 3.2F;
+    camera.nearPlane = 1.0F;
+    camera.farPlane = 9.0F;
+    camera.exposure = 2.0F;
+    const auto place = [](math::Vec3 position) { return math::Mat4::compose(position, math::Quat::identity(), {0.05F, 0.15F, 1.0F}); };
+    graphics::Image half(2, 1);
+    half.setPixel(0, 0, {0.0F, 0.5F, 1.0F, 1.0F});
+    half.setPixel(1, 0, math::Color::transparent());
+    graphics::Device& graphics = fixture->engine().getGraphics();
+    const graphics::Texture cut = graphics.createTexture(half, {.filter = graphics::Texture::Filter::Nearest, .mipmaps = false});
+    const graphics::Texture dense = graphics.createTexture(graphics::Image(80, 240, math::Color::white()), {.filter = graphics::Texture::Filter::Linear, .mipmaps = true});
+    const math::Color paint{0.8F, 0.4F, 0.2F, 1.0F};
+    const graphics3d::Mesh3D panel = makeWall(true);
+    const graphics3d::Material3D plain = graphics3d::Material3D::create({.baseColor = paint, .baseColorTexture = dense, .metallic = 0.25F, .roughness = 0.5F, .occlusionTexture = makeFlat({0.5F, 0.5F, 0.5F, 1.0F}), .occlusionStrength = 0.5F, .emissiveColor = math::Color::white()});
+    const graphics3d::Material3D masked = graphics3d::Material3D::create({.baseColorTexture = cut, .metallic = 0.75F, .roughness = 0.25F, .alphaMode = graphics3d::Material3D::AlphaMode::Mask});
+    graphics3d::Material3D::Options options{.roughness = 0.5F};
+    options.shader = graphics::Shader::parse(core::EmbeddedFiles::getParametersSurfaceShader());
+    fixture->engine().getService<graphics3d::Renderer3D>().setParameters("look", "test_paint", std::array{0.0F, 1.0F, 0.0F});
+    const graphics3d::Material3D custom = graphics3d::Material3D::create(options);
+    const graphics3d::MeshInstance3D moving = world->add({.mesh = panel, .materials = {plain}, .transform = place({-1.0F, 0.0F, 0.0F})});
+    static_cast<void>(world->add({.mesh = panel, .materials = {plain}, .transform = place({-1.0F, 0.0F, -1.0F})}));
+    static_cast<void>(world->add({.mesh = panel, .materials = {masked}, .transform = place({})}));
+    static_cast<void>(world->add({.mesh = panel, .materials = {custom}, .transform = place({1.0F, 0.0F, 0.0F})}));
+    static_cast<void>(world->addLight({.intensity = 5.0F, .direction = {0.0F, 0.0F, -1.0F}, .castsShadows = true, .shadowCascades = 1}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Point, .intensity = 5.0F, .position = {0.0F, 0.0F, 3.0F}, .range = 100.0F}));
+
+    // The colors at the middle of the panels, where no color stands for the stripes of a surface without the value.
+    using Shown = std::optional<math::Color>;
+    struct View {
+        DebugView3D view = DebugView3D::None;
+        Shown plain;
+        Shown masked;
+        Shown custom;
+    };
+
+    const auto gray = [](float value) { return math::Color{value, value, value, 1.0F}; };
+    const math::Color facing{0.5F, 0.5F, 1.0F, 1.0F};
+    const math::Color red{1.0F, 0.0F, 0.0F, 1.0F};
+    const math::Color green{0.0F, 1.0F, 0.0F, 1.0F};
+    const math::Color twoLights = math::Color::fromLinear({0.0125F, 0.25625F, 0.3625F, 1.0F});
+    const math::Color oneLayer = math::Color::fromLinear({0.02F, 0.05F, 0.25F, 1.0F});
+    const math::Color twoLayers = math::Color::fromLinear({0.01143F, 0.28571F, 0.37857F, 1.0F});
+    const Shown nearest = castsShadows() ? Shown(red) : std::nullopt;
+    const std::array<View, 12> views{{
+        {DebugView3D::Normals, facing, facing, facing},
+        {DebugView3D::Roughness, gray(0.5F), gray(0.25F), gray(0.5F)},
+        {DebugView3D::Metallic, gray(0.25F), gray(0.75F), std::nullopt},
+        {DebugView3D::Occlusion, gray(0.75F), gray(1.0F), std::nullopt},
+        {DebugView3D::BaseColor, paint, math::Color{0.0F, 0.5F, 1.0F, 1.0F}, green},
+        {DebugView3D::Uvs, math::Color{0.525F, 0.575F, 0.25F, 1.0F}, math::Color{0.275F, 0.575F, 0.25F, 1.0F}, std::nullopt},
+        {DebugView3D::MipLevels, green, red, std::nullopt},
+        {DebugView3D::Lods, red, red, std::nullopt},
+        {DebugView3D::Overdraw, twoLayers, oneLayer, math::Color::black()},
+        {DebugView3D::LightComplexity, twoLights, twoLights, twoLights},
+        {DebugView3D::Cascades, nearest, nearest, nearest},
+        {DebugView3D::Depth, gray(0.625F), gray(0.625F), gray(0.625F)},
+    }};
+
+    constexpr int kRow = 36;
+    constexpr std::array<int, 3> kColumns{12, 27, 52};
+    constexpr int kCutColumn = 37;
+    const std::array<math::Color, 2> stripes{math::Color::fromLinear({0.03F, 0.03F, 0.03F, 1.0F}), math::Color::fromLinear({0.08F, 0.08F, 0.08F, 1.0F})};
+    for (const View& view : views) {
+        SCOPED_TRACE(core::EnumNames<DebugView3D>::name(view.view));
+        camera.debugView = view.view;
+        const graphics::Image image = readScene();
+        const std::array<Shown, 3> shown{view.plain, view.masked, view.custom};
+        for (std::size_t index = 0; index < shown.size(); ++index) {
+            const math::Color actual = image.getPixel(kColumns[index], kRow);
+            const bool light = std::abs(actual.r - stripes[1].r) < std::abs(actual.r - stripes[0].r);
+            expectColor(image, kColumns[index], kRow, shown[index].value_or(stripes[light ? 1 : 0]));
+        }
+
+        expectColor(image, kCutColumn, kRow, math::Color::black());
+    }
+
+    // The wireframe draws the diagonal of a panel, which crosses the row at the eleventh pixel, and leaves the inside of its triangles black.
+    camera.debugView = DebugView3D::Wireframe;
+    const graphics::Image wires = readScene();
+    EXPECT_GT(std::max({wires.getPixel(9, kRow).g, wires.getPixel(10, kRow).g, wires.getPixel(11, kRow).g}), 0.9F);
+    expectColor(wires, 15, kRow, math::Color::black());
+
+    // The panel moves up by 4 of the 16 pixels at the top of the scale in each frame, which is a quarter of the light of the hue that points up, and the others stand still.
+    camera.debugView = DebugView3D::Velocity;
+    float height = 0.0F;
+    // clang-format off
+    playScene([&](core::Engine& engine) {
+        world->setTransform(moving, place({-1.0F, height, 0.0F}));
+        height += 0.2F;
+        engine.getFrameComposer().beginCapture(target);
+        engine.getService<haylen::graphics3d::Renderer3D>().render(world, camera);
+        engine.getFrameComposer().endCapture();
+    }, 3);
+    // clang-format on
+    const graphics::Image moved = readTarget(target);
+    expectColor(moved, kColumns[0], kRow - 8, math::Color::fromLinear({0.125F, 0.0F, 0.25F, 1.0F}));
+    expectColor(moved, kColumns[1], kRow, math::Color::black());
 }
 
 INSTANTIATE_TEST_SUITE_P(Devices, GpuRenderer3DTest, ::testing::ValuesIn(test::GpuFixture::getTestedApis()), test::GpuFixture::nameApi);

@@ -133,6 +133,10 @@ class Graphics3DBinding final {
     // Makes the quad of the impostor surface shader with `newImpostorMesh()`.
     static int newImpostorMesh(lua_State* L);
 
+    // Picks what every view shows in place of the light of its surfaces with `setDebugView(name)`, one of the names of `DebugView3D`, and returns the name with `debugView()`.
+    static int setDebugView(lua_State* L);
+    static int debugView(lua_State* L);
+
     // Returns the tier of the 3D renderer on this device with `tier()`, `'modern'` or `'portable'`.
     static int features(lua_State* L);
     static int tier(lua_State* L);

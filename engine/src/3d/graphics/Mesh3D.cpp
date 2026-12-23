@@ -352,7 +352,7 @@ void Mesh3D::makeBuffers(graphics::Device& device, std::span<const std::vector<s
         state->buffers.push_back(device.createBuffer(bytes, {.usage = {.vertex = true}, .update = update, .label = options.label, .keepContent = options.keepContent}));
     }
 
-    state->indexBuffer = device.createBuffer(indices, {.usage = {.index = true}, .update = update, .label = options.label, .keepContent = options.keepContent});
+    state->indexBuffer = device.createBuffer(indices, {.usage = {.index = true, .copySource = !options.dynamic}, .update = update, .label = options.label, .keepContent = options.keepContent});
 }
 
 Mesh3D Mesh3D::create(graphics::Device& device, const MeshData3D& data) {
@@ -600,6 +600,10 @@ std::span<const int> Mesh3D::getStrides() const noexcept {
 
 const graphics::Buffer& Mesh3D::getIndexBuffer() const noexcept {
     return state->block ? state->block->getIndexBuffer() : state->indexBuffer;
+}
+
+std::span<const std::byte> Mesh3D::getIndexBytes() const noexcept {
+    return state->indexBytes;
 }
 
 std::uint32_t Mesh3D::getFirstIndex() const noexcept {

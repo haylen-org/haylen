@@ -211,6 +211,9 @@ class Mesh3D final {
     [[nodiscard]] std::span<const int> getStrides() const noexcept;
     [[nodiscard]] const graphics::Buffer& getIndexBuffer() const noexcept;
 
+    // The bytes of the indices of a dynamic mesh as the GPU holds them, up to a whole word, or nothing for another mesh.
+    [[nodiscard]] std::span<const std::byte> getIndexBytes() const noexcept;
+
     // The first index of the mesh in its index buffer, which the submeshes and the draw range count from, 0 for a mesh without a pool, and the number of its pool, which no other pool of the process takes, or 0 without one.
     [[nodiscard]] std::uint32_t getFirstIndex() const noexcept;
     [[nodiscard]] std::uint32_t getPoolId() const noexcept;

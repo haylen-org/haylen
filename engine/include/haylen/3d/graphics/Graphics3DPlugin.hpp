@@ -382,6 +382,8 @@ class Graphics3DPlugin final : public core::Plugin {
 
     // Adds the debug drawings `skeletons3d` and `cameras3d` of what the nodes of the worlds hold.
     void addNodeDrawers(nodes::NodesPlugin& plugin);
+    void addDebugViewCommand(core::Engine& engine);
+    [[nodiscard]] std::string runDebugViewCommand(const core::Json& arguments);
 
     void checkEnvironmentComponent(const nodes::Component& component) const;
     void checkLightComponent(const nodes::Component& component) const;

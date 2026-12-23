@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/3d/graphics/DebugView3D.hpp"
 #include "haylen/3d/graphics/ImageLayout3D.hpp"
 #include "haylen/3d/graphics/Parameters3D.hpp"
 #include "haylen/3d/graphics/PostSettings3D.hpp"
@@ -352,6 +353,9 @@ class Camera3D final {
 
     // How the view draws its blended surfaces. A device that draws or blends no images of half floats draws them sorted, and the log says once why.
     Transparency transparency = Transparency::Sorted;
+
+    // What the view shows in place of the light of its surfaces, or none to show the debug view that `Renderer3D::setDebugView` gives every camera.
+    DebugView3D debugView = DebugView3D::None;
 
     // The offset of the view in pixels, right and down, which the antialiasing of the camera adds its own jitter to when it gathers samples over frames.
     math::Vec2 jitter{};

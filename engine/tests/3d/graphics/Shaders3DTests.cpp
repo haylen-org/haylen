@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "haylen/3d/graphics/Camera3D.hpp"
+#include "haylen/3d/graphics/DebugView3D.hpp"
 #include "haylen/3d/graphics/Features3D.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
@@ -219,6 +220,42 @@ TEST_F(Shaders3DTest, LeavesThreeDOutOfAnAppWithAnEmptyList) {
     fixture.frames(2);
     ASSERT_NE(fixture.engine().getError(), nullptr);
     EXPECT_EQ(std::string(fixture.engine().getError()->what()), Features3D::describeMissing(""));
+}
+
+// A debug view needs the features that keep what it reads: the G-buffer for each of them, the outlines for the ones that draw the layers of the surfaces and the motion for the velocity.
+TEST_F(Shaders3DTest, RefusesADebugViewWithoutTheFeaturesThatItReads) {
+    struct Case {
+        std::string_view kept;
+        DebugView3D view = DebugView3D::None;
+        std::string_view missing;
+    };
+
+    const std::array<Case, 6> cases{{
+        {R"(["shadows"])", DebugView3D::Roughness, "screenEffects"},
+        {R"(["transmission"])", DebugView3D::Roughness, ""},
+        {R"(["transmission"])", DebugView3D::Velocity, "screenEffects"},
+        {R"(["screenEffects"])", DebugView3D::Overdraw, "outlines"},
+        {R"(["screenEffects", "outlines"])", DebugView3D::Overdraw, ""},
+        {R"(["shadows"])", DebugView3D::None, ""},
+    }};
+    for (const Case& tried : cases) {
+        SCOPED_TRACE(std::format("{} with {}", core::EnumNames<DebugView3D>::name(tried.view), tried.kept));
+        test::EngineFixture fixture({{"haylen.json", features(tried.kept)}});
+        ASSERT_TRUE(fixture.readShaders3D());
+        Renderer3D& renderer = fixture.engine().getService<Renderer3D>();
+        std::string failure;
+        try {
+            renderer.setDebugView(tried.view);
+        } catch (const std::invalid_argument& error) {
+            failure = error.what();
+        }
+
+        EXPECT_EQ(failure, tried.missing.empty() ? "" : Features3D::describeMissing(tried.missing));
+        EXPECT_EQ(renderer.getDebugView(), tried.missing.empty() ? tried.view : DebugView3D::None);
+        drawMesh(fixture, makeMesh(fixture.engine(), false));
+        fixture.frames(3);
+        EXPECT_EQ(fixture.engine().getError(), nullptr);
+    }
 }
 
 TEST_F(Shaders3DTest, KeepsTheGBufferForTheEffectsOfTheScreenOrForTransmission) {

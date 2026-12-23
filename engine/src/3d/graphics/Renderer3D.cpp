@@ -41,6 +41,7 @@
 #include "3d/graphics/LodLevels3D.hpp"
 #include "3d/graphics/LodPrograms3D.hpp"
 #include "3d/graphics/MeshDeformation3D.hpp"
+#include "3d/graphics/MeshEdges3D.hpp"
 #include "3d/graphics/OcclusionBuffer3D.hpp"
 #include "3d/graphics/Outline3D.hpp"
 #include "3d/graphics/PanoramaCapture3D.hpp"
@@ -52,6 +53,7 @@
 #include "3d/graphics/SplatDrawer3D.hpp"
 #include "3d/graphics/SplatKeys3D.hpp"
 #include "3d/graphics/SplatOrders3D.hpp"
+#include "3d/graphics/Substitutes3D.hpp"
 #include "3d/graphics/SurfaceMask3D.hpp"
 #include "core/EmbeddedFiles.hpp"
 #include "haylen/3d/graphics/Afterimage3D.hpp"
@@ -64,6 +66,7 @@
 #include "haylen/3d/graphics/ContactShadows3D.hpp"
 #include "haylen/3d/graphics/Crt3D.hpp"
 #include "haylen/3d/graphics/DebugShapes3D.hpp"
+#include "haylen/3d/graphics/DebugView3D.hpp"
 #include "haylen/3d/graphics/DepthOfField3D.hpp"
 #include "haylen/3d/graphics/EdgeLines3D.hpp"
 #include "haylen/3d/graphics/FlashReduction3D.hpp"
@@ -235,6 +238,14 @@ struct Renderer3D::State {
         Nearer,
         Equal,
         Always,
+        Exact,
+    };
+
+    // What the layers of the surfaces of a mask leave in it: the nearest surface, the sum of every surface, or the edges of the triangles of every surface, those in sight over the hidden ones.
+    enum class MaskLayers : std::uint8_t {
+        Nearest,
+        Sum,
+        Edges,
     };
 
     enum class AlphaDraw : std::uint8_t {
@@ -325,6 +336,7 @@ struct Renderer3D::State {
         float value = 0.0F;
         float minAlpha = 0.0F;
         Texel texel = Texel::None;
+        MaskLayers layers = MaskLayers::Nearest;
 
         [[nodiscard]] bool operator==(const MaskInk&) const noexcept = default;
     };
@@ -496,6 +508,9 @@ struct Renderer3D::State {
         // Whether the view draws to compile what the world needs instead of to show it, or to find the surface under a point.
         bool prepares = false;
         bool picks = false;
+
+        // Whether the view draws an image that the world reads, such as a sky, which no debug view takes the place of.
+        bool feedsWorld = false;
 
         // For a view of a group camera: the camera of the group, whose sight culls, chooses the lights and plans the shadows for every view of the group, its projection, and the index of the view that leads the group, which the view that leads it leaves empty.
         const Camera3D* group = nullptr;
@@ -671,6 +686,16 @@ struct Renderer3D::State {
         std::weak_ptr<graphics::ShaderResource> resource;
         std::uint32_t version = 0;
         bool draws = false;
+    };
+
+    // The block of `inspect3d`, whose shader describes its numbers.
+    struct DebugViewBlock {
+        std::array<float, 4> settings{};
+        std::array<float, 4> range{};
+        std::array<float, 4> splits{};
+        std::array<float, 4> size{};
+        std::array<float, 4> offsets{};
+        std::array<float, 4> depth{};
     };
 
     // A drawer of a debug drawing of the views and the link of its connection, which joins the drawings of the debug plugin under the name of its drawing and draws only into the drawing of a view of its renderer, the one that `filling` names while the drawings fill it. It leaves the drawings once it disconnects or its owner ends, and a drawer that disconnects while it draws lives until its call returns.
@@ -983,12 +1008,21 @@ struct Renderer3D::State {
         std::array<ViewEffect3D::ContactLight, 3> contactLights{};
         std::size_t contactCount = 0;
 
-        // The lights that cast their shadows as volumes or onto a plane, with the stencil image that they mark their shadows in, and whether a light asked for them on a device that draws no such image.
+        // The lights that cast their shadows as volumes or onto a plane, with the stencil image that they mark their shadows in, the count of those that a device without such an image refused and the count of those past the channels that the view has left.
         std::array<ScreenShadow, 3> screenShadows{};
         std::size_t screenShadowCount = 0;
         std::size_t screenShadowsRefused = 0;
         std::size_t screenShadowsCut = 0;
         ScreenShadows3D screenStencil;
+
+        // What the view shows in place of the light of its surfaces, the camera that it draws through then, without what changes the light after its surfaces, and the image that the values of its surfaces draw into with its size and format, or the mask of its layers.
+        DebugView3D debugView = DebugView3D::None;
+        Camera3D debugCamera;
+        graphics::GpuObject<gpu::Device::Image> debugValues;
+        SurfaceMask3D debugMask;
+        int debugWidth = 0;
+        int debugHeight = 0;
+        gpu::Device::PixelFormat debugFormat = gpu::Device::PixelFormat::Rgba16Float;
         std::array<graphics::GpuObject<gpu::Device::Image>, 2> surfaceDepths;
         std::size_t depthIndex = 0;
         graphics::GpuObject<gpu::Device::Image> surfaceNormals;
@@ -1162,6 +1196,15 @@ struct Renderer3D::State {
         Reveal,
         Caster,
         Outline,
+    };
+
+    // Whether a surface shader of the app has a variant with the bits for a pass of a debug view, which the renderer keeps, so a frame that repeats asks no shader again.
+    struct DebugShader {
+        std::weak_ptr<graphics::ShaderResource> resource;
+        std::uint32_t version = 0;
+        std::uint64_t bits = 0;
+        Pass pass = Pass::View;
+        bool draws = false;
     };
 
     // The images that the variants of the revealage draw the alpha of a blended surface into: the revealage of weighted transparency, which multiplies what it holds by 1 minus the alpha, and the reactive mask of an antialiasing, which takes the alpha over what it holds.
@@ -1597,6 +1640,15 @@ struct Renderer3D::State {
     static constexpr std::uint64_t kRevealKey = 1ULL << 51U;
     static constexpr std::uint64_t kOutlineKey = 1ULL << 52U;
 
+    // The place of the use of the layers in the key of the pipeline of a mask, past its samples and the bits of its surface.
+    static constexpr std::uint32_t kMaskLayersShift = 32U;
+
+    // The tops of the scales of the debug views: the surfaces over a pixel, the lights that reach it and the pixels that it moves in a frame, and the distance in meters that stands for a far plane without an end.
+    static constexpr float kDebugLayers = 8.0F;
+    static constexpr float kDebugLights = 16.0F;
+    static constexpr float kDebugMotion = 16.0F;
+    static constexpr float kDebugFarthest = 1000.0F;
+
     // The pipelines of the reactive mask take the key of the revealage with a bit in the place of the state of the surfaces of a view, which no pipeline of the revealage takes, since they draw the same variants with a blend of their own.
     static constexpr std::uint64_t kReactiveKey = kRevealKey | (1ULL << 42U);
 
@@ -1983,6 +2035,7 @@ struct Renderer3D::State {
     void drawDepthSurfaces(const View& view, Queue last, std::uint64_t passBits, bool prepass);
     void drawDepthSurface(const View& view, const Draw& draw, std::uint64_t passBits, bool prepass, bool adds, Applied& applied);
     void drawSurface(const View& view, const Draw& draw, const MeshState& meshState, Applied& applied);
+    void drawSurface(const View& view, const Draw& draw, const Material3D& material, const MeshState& meshState, Applied& applied);
     [[nodiscard]] static MeshState getMeshState(const View& view, const Draw& draw, const Material3D& material, bool adds) noexcept;
     [[nodiscard]] std::uint64_t getColorBits(const View& view, const Draw& draw, const Mesh3D& mesh, const Material3D& material) const;
     void collectOutlines(View& view);
@@ -2000,6 +2053,16 @@ struct Renderer3D::State {
     void removeDebugDrawers();
     void postDebugLabels(const View& view);
     void prepareOutlines(View& view);
+    [[nodiscard]] DebugView3D findDebugView(const Sight& sight) const noexcept;
+    void checkDebugView(DebugView3D value) const;
+    static void takeDebugCamera(Camera3D& target, const Camera3D& given);
+    void prepareDebugView(View& view);
+    void drawDebugView(View& view);
+    void drawDebugValues(View& view);
+    void drawDebugMask(View& view);
+    [[nodiscard]] const Material3D* findSubstitute(const View& view, const Draw& draw, const Mesh3D& mesh, const Material3D& material);
+    [[nodiscard]] bool drawsDebugShader(const graphics::Shader& shader, std::uint64_t bits, Pass pass);
+    void noteDebugShader(DebugView3D view, const graphics::Shader& shader, std::string_view does);
     void drawOutlines(View& view);
     [[nodiscard]] MaskView makeMaskView(const View& view, bool jittered) const;
     [[nodiscard]] static Draw takeCopy(const Draw& draw, const RenderWorld3D::Instances& instances, std::uint32_t member, std::uint32_t place);
@@ -2011,7 +2074,7 @@ struct Renderer3D::State {
     void drawPostMasks(View& view);
     void drawMaskClouds(const View& view, const PostMaskPass& pass);
     [[nodiscard]] gpu::Device::Image mixPostMask(const View& view, std::size_t index, const std::array<graphics::GpuObject<gpu::Device::Image>, 3>& images, gpu::Device::Image before, gpu::Device::Image after);
-    [[nodiscard]] gpu::Device::Pipeline getOutlinePipeline(const graphics::Shader& shader, std::uint64_t bits, const Mesh3D& mesh, int samples);
+    [[nodiscard]] gpu::Device::Pipeline getOutlinePipeline(const graphics::Shader& shader, std::uint64_t bits, const Mesh3D& mesh, int samples, MaskLayers layers);
     [[nodiscard]] static bool isWeighted(const View& view, const RenderWorld3D::Instances& instances, const Draw& draw, const Material3D& material) noexcept;
     [[nodiscard]] static bool sharesTag(std::span<const std::string> tags, std::span<const std::string> wanted) noexcept;
     [[nodiscard]] bool canWeigh(int samples) const noexcept;
@@ -2129,7 +2192,7 @@ struct Renderer3D::State {
     gpu::Device::PixelFormat colorFormat = gpu::Device::PixelFormat::Rgba8Srgb;
     gpu::Device::PixelFormat depthFormat = gpu::Device::PixelFormat::Depth32Float;
 
-    // The format of the depth of the views that draw surfaces with a stencil, none on a device that draws no depth with a stencil the way the views need theirs, and whether the log told that the device draws none.
+    // The format of the depth of the views that draw surfaces with a stencil, none on a device that draws no depth with a stencil the way the views need theirs.
     std::optional<gpu::Device::PixelFormat> stencilDepthFormat;
     Tier3D tier = Tier3D::Portable;
 
@@ -2163,7 +2226,7 @@ struct Renderer3D::State {
     // The samples of a pixel that a view asks for when its camera names none.
     static constexpr int kDefaultSamples = 4;
 
-    // The planner and the cache of the shadow atlas, whose tiles of spot and point lights draw once in a frame, before the first view, with the draws of the casters of depth and of the transparent casters of each entry of the cache that draws in the frame and the view whose stream holds their runs, the atlas of the moments of the variance filters at half its size, with the images of each side of a tile that their blur passes through, the transmittance map at half its size, and whether the log told that the device draws no moments or no transmittance map.
+    // The planner and the cache of the shadow atlas, whose tiles of spot and point lights draw once in a frame, before the first view, with the draws of the casters of depth and of the transparent casters of each entry of the cache that draws in the frame and the view whose stream holds their runs, the atlas of the moments of the variance filters at half its size, with the images of each side of a tile that their blur passes through, and the transmittance map at half its size.
     ShadowPlanner3D planner;
     ShadowCache3D shadowCache;
     std::vector<std::vector<Draw>> localCasters;
@@ -2177,7 +2240,7 @@ struct Renderer3D::State {
     std::array<MomentsScratch, 6> momentsScratch;
     std::optional<graphics::Shader> tilesShader;
 
-    // The format of the stencil images of the volumes and planar shadows, none on a device that draws no depth with stencil, their programs, and whether the log told that the device draws none.
+    // The format of the stencil images of the volumes and planar shadows, none on a device that draws no depth with stencil, and their programs.
     std::optional<gpu::Device::PixelFormat> screenStencilFormat;
     std::optional<graphics::Shader> screenShadowsShader;
     bool localDrawn = false;
@@ -2223,7 +2286,7 @@ struct Renderer3D::State {
     graphics::Texture::ColorSpace screenColorSpace = graphics::Texture::ColorSpace::Srgb;
     std::optional<graphics::Shader> outlineShader;
 
-    // The drawers of the debug drawings of the views, the drawings of the debug plugin that they join, the drawing of the view that the drawings fill, the lines of the views of the frame with their shader, and whether the log told that lines draw over every surface or that a view left lines out.
+    // The drawers of the debug drawings of the views, the drawings of the debug plugin that they join, the drawing of the view that the drawings fill, and the lines of the views of the frame with their shader.
     std::vector<std::shared_ptr<DebugDrawerEntry>> debugDrawers;
     debug::DrawingsClient drawings;
     DebugDraw3D* filling = nullptr;
@@ -2271,6 +2334,14 @@ struct Renderer3D::State {
     // The pairs of eyes of the frame, the first eye before the second, and the shaders of surfaces that the views of two eyes met, whether each draws them.
     std::vector<std::pair<std::size_t, std::size_t>> eyePairs;
     std::vector<StereoShader> stereoShaders;
+
+    // The debug view of every camera that names none, the shader of the debug views, the materials and the edges that they draw surfaces with, the variants of the shaders of the app that they asked for, and the shaders whose surfaces the log told that a debug view cannot show.
+    DebugView3D debugView = DebugView3D::None;
+    std::optional<graphics::Shader> debugViewShader;
+    Substitutes3D substitutes;
+    MeshEdges3D meshEdges{device};
+    std::vector<DebugShader> debugShaders;
+    std::vector<std::pair<DebugView3D, std::string>> notedShaders;
     bool drawing = false;
 
     // Whether the shader packages of 3D finished reading, and whether a view or a capture of this frame waited for them.
@@ -2346,6 +2417,7 @@ void Renderer3D::State::forgetImages() {
     views.clear();
     viewCount = 0;
     buffers.clear();
+    meshEdges.clear();
     shadowCache.forgetDrawn();
     shadowsHeld = 0;
     pickSceneCleared = false;
@@ -3739,6 +3811,20 @@ std::optional<gpu::Device::PixelFormat> Renderer3D::State::findStencilDepthForma
 
 // A view keeps the light that its blended surfaces and effects add where its camera clears only its depth, and lets its transmissive surfaces read the light behind them on a device that samples the depth images it draws into. Either one draws the surfaces of the view in more than one pass, as weighted transparency and clouds of splats do, and the images of a pair of eyes follow them.
 void Renderer3D::State::measureSurfaces(View& view) {
+    // A debug view shows what one pass over its G-buffer finds, so it takes no steps for the light of its surfaces.
+    if (view.debugView != DebugView3D::None) {
+        view.stencilDepth = false;
+        view.depthFormat = depthFormat;
+        view.weightedDraws = 0;
+        view.softDraws = 0;
+        view.untonedDraws = 0;
+        view.blendsAdded = false;
+        view.keepsAdded = false;
+        view.transmits = false;
+        view.split = false;
+        return;
+    }
+
     const gpu::Device::Capabilities& capabilities = device.getGpu().getCapabilities();
     view.stencilDepth = stencilDepthFormat.has_value() && (view.stencilDraws > 0 || (view.stencilDepth && view.history));
     view.depthFormat = view.stencilDepth ? *stencilDepthFormat : depthFormat;
@@ -3778,6 +3864,7 @@ void Renderer3D::State::prepareSurfaces(View& view) {
     prepareFrameData(view);
     preparePostEffects(view);
     prepareScreenShadows(view);
+    prepareDebugView(view);
     if (!drawsGBuffer(view)) {
         return;
     }
@@ -3811,7 +3898,7 @@ void Renderer3D::State::prepareSurfaces(View& view) {
     };
     // clang-format on
 
-    const bool motion = (view.needs.motion || view.antialiasingNeeds.motion || view.postNeeds.motion) && gpu.getCapabilities().getFormat(ViewEffect3D::kMotionFormat).render;
+    const bool motion = (view.needs.motion || view.antialiasingNeeds.motion || view.postNeeds.motion || view.debugView == DebugView3D::Velocity) && gpu.getCapabilities().getFormat(ViewEffect3D::kMotionFormat).render;
     constexpr auto kTarget = gpu::Device::ImageKind::RenderTarget;
     keep(view.surfaceDepths[0], true, view.depthFormat, gpu::Device::ImageKind::DepthStencil, "haylen-gbuffer3d-depth");
     keep(view.surfaceDepths[1], motion, view.depthFormat, gpu::Device::ImageKind::DepthStencil, "haylen-gbuffer3d-depth");
@@ -4031,9 +4118,9 @@ math::Mat4 Renderer3D::State::applyJitter(const math::Mat4& projection, math::Ve
     return jittered;
 }
 
-// A view draws a G-buffer when its effects or the volumes and planar shadows of its lights read it, its soft or transmissive surfaces read its depth, its antialiasing follows the motion of its surfaces, an effect of its lens reads their depth or it measures the anchors of its camera.
+// A view draws a G-buffer when its effects or the volumes and planar shadows of its lights read it, its soft or transmissive surfaces read its depth, its antialiasing follows the motion of its surfaces, an effect of its lens reads their depth it measures the anchors of its camera or it shows a debug view.
 bool Renderer3D::State::drawsGBuffer(const View& view) noexcept {
-    return view.softDraws > 0 || view.transmits || !view.effects.empty() || view.screenShadowCount > 0 || view.antialiasingNeeds.motion || view.antialiasingNeeds.reactive || view.postNeeds.depth || view.postNeeds.normals || view.postNeeds.motion || view.anchorCamera != nullptr || !view.outlineDraws.empty() || view.debugTests;
+    return view.debugView != DebugView3D::None || view.softDraws > 0 || view.transmits || !view.effects.empty() || view.screenShadowCount > 0 || view.antialiasingNeeds.motion || view.antialiasingNeeds.reactive || view.postNeeds.depth || view.postNeeds.normals || view.postNeeds.motion || view.anchorCamera != nullptr || !view.outlineDraws.empty() || view.debugTests;
 }
 
 // Every effect of the post chain that the camera names must be connected and take the settings that the camera gives it.
@@ -6403,7 +6490,7 @@ void Renderer3D::State::cacheShadows() {
     }
 }
 
-// The atlas and its sampler, which compares depths by the direction of depth and blends the comparisons of four texels where the format takes it, are made the first time a view casts shadows, the atlas of the moments the first time a light takes a variance filter, and the transmittance map the first time a tile has transparent casters. A device that samples no depth format draws its views without shadows, one without the moments filters the shadows of their lights by the percentage-closer filter, and one without the transmittance map casts the shadows of transmissive surfaces into the atlas and none of blended ones, which the log says once.
+// The atlas and its sampler, which compares depths by the direction of depth and blends the comparisons of four texels where the format takes it, are made the first time a view casts shadows, the atlas of the moments the first time a light takes a variance filter, and the transmittance map the first time a tile has transparent casters. A device that samples no depth format draws its views without shadows, one without the moments filters the shadows of their lights by the percentage-closer filter, and one without the transmittance map casts the shadows of transmissive surfaces into the atlas and none of blended ones.
 void Renderer3D::State::prepareShadows() {
     bool planned = false;
     bool moments = false;
@@ -7618,7 +7705,7 @@ void Renderer3D::State::drawDepthSurfaces(const View& view, Queue last, std::uin
             break;
         }
 
-        if (isUntoned(material) || (prepass && (!writesDepth(material.getOptions()) || testsStencil(view, material)))) {
+        if ((isUntoned(material) && view.debugView == DebugView3D::None) || (prepass && (!writesDepth(material.getOptions()) || testsStencil(view, material)))) {
             continue;
         }
 
@@ -7643,6 +7730,11 @@ void Renderer3D::State::drawDepthSurface(const View& view, const Draw& draw, std
     }
 
     const std::uint64_t bits = getSurfaceBits(mesh, material, getPipelineBits(mesh, material, false, false)) | getDrawBits(draw, mesh) | getFadeBits(draw) | passBits;
+    if (view.debugView != DebugView3D::None && !drawsDebugShader(getSurfaceShader(material), bits & ~(kLayoutBits | kContourNormalsBit), Pass::Surfaces)) {
+        noteDebugShader(view.debugView, getSurfaceShader(material), "leaves out");
+        return;
+    }
+
     const gpu::Device::Pipeline pipeline = getSurfacePipeline(getSurfaceShader(material), bits, mesh, view, prepass, adds, RenderState::of(material.getOptions()));
     if (pipeline != applied.pipeline) {
         if (waitsForPipeline(pipeline)) {
@@ -7691,7 +7783,7 @@ void Renderer3D::State::collectOutlines(View& view) {
     view.outlineDraws.clear();
     view.outlineStyles.clear();
     view.outline.begin();
-    if (view.world->getOutlinedCount() == 0) {
+    if (view.world->getOutlinedCount() == 0 || view.debugView != DebugView3D::None) {
         return;
     }
 
@@ -7829,7 +7921,7 @@ gpu::Device::Pipeline Renderer3D::State::getMaskPipeline(const View& view, const
     const RenderWorld3D::Instances instances = view.world->getInstances();
     const Mesh3D& mesh = instances.meshes[draw.place];
     const Material3D& material = getMaterial(instances.materials[draw.place], mesh.getSubmeshes(draw.level)[draw.submesh].material);
-    return getOutlinePipeline(getSurfaceShader(material), getMaskBits(view, draw, mesh, material, ink), mesh, samples);
+    return getOutlinePipeline(getSurfaceShader(material), getMaskBits(view, draw, mesh, material, ink), mesh, samples, ink.layers);
 }
 
 // A surface of the overlay queue draws over everything in its view, so it stays in sight in a mask wherever it lies.
@@ -7838,14 +7930,31 @@ void Renderer3D::State::drawMaskSurface(const View& view, const MaskView& mask, 
     const RenderWorld3D::Instances instances = view.world->getInstances();
     const Mesh3D& mesh = instances.meshes[draw.place];
     const MeshData3D::Submesh& submesh = mesh.getSubmeshes(draw.level)[draw.submesh];
-    const Material3D& material = getMaterial(instances.materials[draw.place], submesh.material);
-    const std::optional<IndexRange> range = getIndexRange(mesh, submesh);
+    const Material3D& material = getPartedMaterial(view, instances, draw);
+    std::optional<IndexRange> range = getIndexRange(mesh, submesh);
     if (!range) {
         return;
     }
 
     const std::uint64_t bits = getMaskBits(view, draw, mesh, material, ink);
-    const gpu::Device::Pipeline pipeline = getOutlinePipeline(getSurfaceShader(material), bits, mesh, samples);
+    if (view.debugView != DebugView3D::None && !drawsDebugShader(getSurfaceShader(material), bits & ~kLayoutBits, Pass::Outline)) {
+        noteDebugShader(view.debugView, getSurfaceShader(material), "leaves out");
+        return;
+    }
+
+    // The edges of the triangles take two indices each, and a frame whose edges are still read back shows nothing.
+    const bool lines = ink.layers == MaskLayers::Edges;
+    const MeshEdges3D::Edges edges = lines ? meshEdges.find(mesh, frame) : MeshEdges3D::Edges{};
+    if (lines && edges.indices == nullptr) {
+        stats.waitingDraws += edges.waits ? 1U : 0U;
+        return;
+    }
+
+    if (lines) {
+        range = IndexRange{.first = (range->first - mesh.getFirstIndex()) * 2, .count = range->count * 2};
+    }
+
+    const gpu::Device::Pipeline pipeline = getOutlinePipeline(getSurfaceShader(material), bits, mesh, samples, ink.layers);
     if (pipeline != applied.pipeline) {
         if (waitsForPipeline(pipeline)) {
             return;
@@ -7859,6 +7968,10 @@ void Renderer3D::State::drawMaskSurface(const View& view, const MaskView& mask, 
 
     gpu::Device::Bindings bindings;
     const int copies = bindMesh(bindings, mesh, material, buffers[view.buffer], getStream(view), draw, instances);
+    if (lines) {
+        bindings.indexBuffer = edges.indices->getGpuBuffer();
+    }
+
     bindings.uniformBuffers[kLightsBlock] = {.buffer = view.lightsBuffer.getGpuBuffer()};
     bindings.textures[kViewDepthSlot] = mask.depth;
     bindings.samplers[kViewDepthSamplerSlot] = device.getSampler({.filter = graphics::Texture::Filter::Nearest});
@@ -7892,9 +8005,9 @@ void Renderer3D::State::drawMaskSurface(const View& view, const MaskView& mask, 
     countDraw(static_cast<std::size_t>(copies) * (range->count / 3));
 }
 
-// The pipelines of the mask of outlines live with the surface shader, one for each set of surface bits and count of samples, and write the share that the surface covers, the share in sight and its style with depth.
-gpu::Device::Pipeline Renderer3D::State::getOutlinePipeline(const graphics::Shader& shader, std::uint64_t bits, const Mesh3D& mesh, int samples) {
-    const std::uint64_t key = kOutlineKey | bits | (static_cast<std::uint64_t>(samples) << 23U);
+// The pipelines of the masks live with the surface shader, one for each set of surface bits, count of samples and use of the layers, and write the share that the surface covers, the share in sight and its style. The nearest surface wins by the depth of the mask, while a sum and the edges take every surface, the edges with the highest of what the lines over a pixel write, so a line in sight covers a hidden one.
+gpu::Device::Pipeline Renderer3D::State::getOutlinePipeline(const graphics::Shader& shader, std::uint64_t bits, const Mesh3D& mesh, int samples, MaskLayers layers) {
+    const std::uint64_t key = kOutlineKey | bits | (static_cast<std::uint64_t>(samples) << 23U) | (static_cast<std::uint64_t>(layers) << kMaskLayersShift);
     if (const gpu::Device::Pipeline found = shader.findPipeline(key); found.isValid()) {
         return found;
     }
@@ -7902,9 +8015,18 @@ gpu::Device::Pipeline Renderer3D::State::getOutlinePipeline(const graphics::Shad
     const std::string name = getVariant(shader, bits & ~kLayoutBits, Pass::Outline);
     const graphics::Shader::Program& program = shader.getProgram(device, name, (bits & kStereoBit) != 0 ? gpu::Device::kMultiviewViews : 1);
     const VertexInputs inputs = getVertexInputs(shader, name, mesh);
-    const gpu::Device::ColorTarget color{.format = SurfaceMask3D::kFormat};
-    const bool doubleSided = ((bits >> 8U) & 1U) != 0;
-    const gpu::Device::DepthStencil depthStencil{.format = depthFormat, .depthCompare = depth.reversedDepth ? gpu::Device::CompareFunction::Greater : gpu::Device::CompareFunction::Less, .depthWrite = true};
+    gpu::Device::ColorTarget color{.format = SurfaceMask3D::kFormat};
+    gpu::Device::DepthStencil depthStencil{.format = depthFormat, .depthCompare = depth.reversedDepth ? gpu::Device::CompareFunction::Greater : gpu::Device::CompareFunction::Less, .depthWrite = true};
+    const bool lines = layers == MaskLayers::Edges;
+    if (layers != MaskLayers::Nearest) {
+        using Factor = gpu::Device::BlendFactor;
+        const gpu::Device::BlendOperation operation = lines ? gpu::Device::BlendOperation::Maximum : gpu::Device::BlendOperation::Add;
+        color.blend = {.enabled = true, .sourceColor = Factor::One, .destinationColor = Factor::One, .colorOperation = operation, .sourceAlpha = Factor::One, .destinationAlpha = Factor::One, .alphaOperation = operation};
+        depthStencil.depthCompare = gpu::Device::CompareFunction::Always;
+        depthStencil.depthWrite = false;
+    }
+
+    const bool doubleSided = lines || ((bits >> 8U) & 1U) != 0;
     graphics::GpuObject<gpu::Device::Pipeline> made = device.makePipeline({
         .program = program.program.get(),
         .buffers = std::span(inputs.layouts.data(), inputs.bufferCount),
@@ -7979,6 +8101,256 @@ void Renderer3D::State::preparePostMasks(View& view) {
             view.postMasks[index].mask.release();
         }
     }
+}
+
+// The debug view that a view shows: the one of its camera, or else the one of every camera, in the views that people see, never in captures, picks and what the world reads.
+DebugView3D Renderer3D::State::findDebugView(const Sight& sight) const noexcept {
+    if (sight.capture != 0 || sight.prepares || sight.picks || sight.feedsWorld) {
+        return DebugView3D::None;
+    }
+
+    return sight.camera->debugView != DebugView3D::None ? sight.camera->debugView : debugView;
+}
+
+// Every debug view reads the depth and the normals of the G-buffer, the motion of its surfaces for the velocity, and the mask of the surfaces for the views that draw their layers.
+void Renderer3D::State::checkDebugView(DebugView3D value) const {
+    if (value == DebugView3D::None) {
+        return;
+    }
+
+    const bool masked = value == DebugView3D::Wireframe || value == DebugView3D::Overdraw || value == DebugView3D::Lods;
+    const std::array<std::string_view, 2> needed{"gbuffer", masked ? "outline" : value == DebugView3D::Velocity ? "motion" : "gbuffer"};
+    if (const std::optional<std::string_view> missing = shaders.getFeatures().findMissing(needed)) {
+        throw std::invalid_argument(Features3D::describeMissing(*missing));
+    }
+
+    const gpu::Device::Capabilities& capabilities = device.getGpu().getCapabilities();
+    if (!capabilities.getFormat(depthFormat).sample) {
+        throw std::invalid_argument("This device samples no depth image of the format of 3D views, which the debug views of 3D read.");
+    }
+
+    if (value == DebugView3D::Velocity && !capabilities.getFormat(ViewEffect3D::kMotionFormat).render) {
+        throw std::invalid_argument("This device draws into no images of half floats, which the debug view \"velocity\" keeps the motion of the surfaces in.");
+    }
+}
+
+// The camera of a debug view keeps what places the view and drops what changes the light of its surfaces after they drew, so a value reaches the screen as it is.
+void Renderer3D::State::takeDebugCamera(Camera3D& target, const Camera3D& given) {
+    target = given;
+    target.effects.clear();
+    target.post = {};
+    target.post.toneMapping = "none";
+    target.autoExposure.reset();
+    target.antialiasing.clear();
+    target.samples = 1;
+    target.transparency = Camera3D::Transparency::Sorted;
+    target.depthPrepass = false;
+    const bool clearsColor = given.clear != Camera3D::Clear::None && given.clear != Camera3D::Clear::Depth;
+    target.clear = clearsColor ? Camera3D::Clear::Color : given.clear;
+    target.background = {};
+}
+
+void Renderer3D::State::prepareDebugView(View& view) {
+    if (view.debugView != DebugView3D::None && !debugViewShader) {
+        debugViewShader = shaders.get("inspect3d");
+    }
+
+    const bool masked = view.debugView == DebugView3D::Wireframe || view.debugView == DebugView3D::Overdraw || view.debugView == DebugView3D::Lods;
+    if (masked) {
+        view.debugMask.prepare(device, view.width, view.height, 1, 1, depthFormat);
+    } else {
+        view.debugMask.release();
+    }
+
+    if (!Substitutes3D::draws(view.debugView)) {
+        view.debugValues = {};
+        return;
+    }
+
+    if (view.debugValues.isValid() && view.debugWidth == view.width && view.debugHeight == view.height && view.debugFormat == view.format) {
+        return;
+    }
+
+    view.debugValues = device.makeImage({.width = view.width, .height = view.height, .format = view.format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-debug3d-values"});
+    view.debugWidth = view.width;
+    view.debugHeight = view.height;
+    view.debugFormat = view.format;
+}
+
+// A debug view covers the image of the view with one triangle that reads the G-buffer, the lists of the lights, and the values or the mask that the surfaces drew.
+void Renderer3D::State::drawDebugView(View& view) {
+    if (view.debugMask.getImage().isValid()) {
+        drawDebugMask(view);
+    } else if (view.debugValues.isValid()) {
+        drawDebugValues(view);
+    }
+
+    const Camera3D& camera = view.camera;
+    const float farthest = std::isfinite(camera.farPlane) ? camera.farPlane : std::max(kDebugFarthest, camera.nearPlane * 2.0F);
+    const bool orthographic = camera.projection == Camera3D::Projection::Orthographic;
+    const bool clearsColor = camera.clear == Camera3D::Clear::Color;
+    const float top = view.debugView == DebugView3D::Overdraw ? kDebugLayers : view.debugView == DebugView3D::Velocity ? kDebugMotion : kDebugLights;
+    const ShadowPlanner3D::Plan& plan = views[view.leader].shadows;
+    const ViewEffect3D::Reconstruction reconstruction = makeReconstruction(view);
+    const DebugViewBlock block{
+        .settings = {static_cast<float>(view.debugView), depth.reversedDepth ? 0.0F : 1.0F, clearsColor ? 1.0F : 0.0F, top},
+        .range = {camera.nearPlane, farthest, orthographic ? 1.0F : 0.0F, static_cast<float>(plan.cascadeCount)},
+        .splits = plan.block.splits,
+        .size = reconstruction.size,
+        .offsets = reconstruction.offsets,
+        .depth = reconstruction.depth,
+    };
+
+    gpu::Device::Bindings bindings;
+    const gpu::Device::Sampler nearest = device.getSampler({.filter = graphics::Texture::Filter::Nearest});
+    bindings.textures[0] = view.surfaceDepths[view.depthIndex].get();
+    bindings.textures[1] = view.surfaceNormals.get();
+    if (view.debugMask.getImage().isValid()) {
+        bindings.textures[2] = view.debugMask.getImage();
+    } else if (view.debugValues.isValid()) {
+        bindings.textures[2] = view.debugValues.get();
+    } else {
+        bindings.textures[2] = view.motion.isValid() ? view.motion.get() : device.getWhiteTexture().getResource()->getImage();
+    }
+
+    bindings.samplers[0] = nearest;
+    bindings.uniformBuffers[kLightsBlock] = {.buffer = view.lightsBuffer.getGpuBuffer()};
+    if (tier == Tier3D::Modern) {
+        bindings.storageBuffers[kClusterWordsStorage] = view.clusterBuffer.getGpuBuffer();
+    } else {
+        bindings.textures[kLightDataSlot] = view.lightImage.get();
+        bindings.samplers[kLightSamplerSlot] = nearest;
+    }
+
+    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, *debugViewShader, 0, "inspect3d", view.format, gpu::Device::ColorMask::All);
+    const gpu::Device::ColorAttachment color{.image = view.target.getColorAttachment(0), .load = gpu::Device::Load::DontCare};
+    ScreenPass3D::draw(device, composer, color, view.width, view.height, pipeline, bindings, std::as_bytes(std::span(&block, 1)), "haylen-debug3d-pass");
+    ++stats.passes;
+    ++stats.drawCalls;
+}
+
+// The surfaces of the G-buffer draw their values only where the depth that they wrote is the one that stayed, so what their alpha cuts away and what other surfaces hide keeps the value of the surface in sight. The base color shows the blended surfaces and the overlays over them too, as the view does.
+void Renderer3D::State::drawDebugValues(View& view) {
+    gpu::Device& gpu = device.getGpu();
+    const gpu::Device::ColorAttachment color{.image = view.debugValues.get(), .load = gpu::Device::Load::Clear, .clear = math::Color::transparent()};
+    const gpu::Device::DepthStencilAttachment depthAttachment{.image = view.surfaceDepths[view.depthIndex].get(), .depthLoad = gpu::Device::Load::Keep, .depthStore = gpu::Device::Store::Store};
+    composer.beginPass({.colors = std::span(&color, 1), .depthStencil = depthAttachment, .label = "haylen-debug3d-values-pass"});
+    ++stats.passes;
+
+    const math::Rect2D pixels{0.0F, 0.0F, static_cast<float>(view.width), static_cast<float>(view.height)};
+    gpu.applyViewport(pixels);
+    gpu.applyScissor(pixels);
+    const bool colors = view.debugView == DebugView3D::BaseColor;
+    const RenderWorld3D::Instances instances = view.world->getInstances();
+    Applied applied;
+    for (const Draw& draw : view.draws) {
+        const bool covers = getDrawQueue(draw) <= Queue::Mask;
+        if (!covers && !colors) {
+            break;
+        }
+
+        if (draw.part != Part::Surface || isCloud(instances, draw)) {
+            continue;
+        }
+
+        const Material3D& material = getDrawMaterial(view, instances, draw);
+        const Material3D* const substitute = findSubstitute(view, draw, instances.meshes[draw.place], material);
+        if (substitute == nullptr) {
+            continue;
+        }
+
+        // The depth of a surface that fades between two levels of detail already leaves its points out, which only the base color reads the mask of.
+        Draw shown = draw;
+        shown.fade = colors ? draw.fade : std::int8_t{0};
+        MeshState meshState = getMeshState(view, shown, *substitute, false);
+        meshState.writesDepth = false;
+        if (covers) {
+            meshState.depthTest = DepthTest::Exact;
+        }
+
+        drawSurface(view, shown, *substitute, meshState, applied);
+    }
+
+    composer.endPass();
+}
+
+// The layers of the surfaces draw through the projection of the G-buffer, whose depth tells the edges in sight from the hidden ones, and every pass of a material counts as a layer of its own.
+void Renderer3D::State::drawDebugMask(View& view) {
+    gpu::Device& gpu = device.getGpu();
+    const gpu::Device::ColorAttachment color = view.debugMask.getColorAttachment();
+    composer.beginPass({.colors = std::span(&color, 1), .depthStencil = view.debugMask.getDepthAttachment(depth.reversedDepth ? 0.0F : 1.0F), .label = "haylen-debug3d-mask"});
+    ++stats.passes;
+
+    const math::Rect2D pixels{0.0F, 0.0F, static_cast<float>(view.width), static_cast<float>(view.height)};
+    gpu.applyViewport(pixels);
+    gpu.applyScissor(pixels);
+    const bool sums = view.debugView == DebugView3D::Overdraw;
+    const bool levels = view.debugView == DebugView3D::Lods;
+    const MaskLayers layers = sums ? MaskLayers::Sum : levels ? MaskLayers::Nearest : MaskLayers::Edges;
+    const MaskView mask = makeMaskView(view, true);
+    const RenderWorld3D::Instances instances = view.world->getInstances();
+    Applied applied;
+    for (const Draw& draw : view.draws) {
+        const bool counted = coversMask(view, instances, draw) || (sums && draw.pass != 0 && draw.part == Part::Surface);
+        if (!counted || isCloud(instances, draw)) {
+            continue;
+        }
+
+        // The style of the mask holds bytes, one step for each layer and for each level past the first.
+        const float value = (levels ? static_cast<float>(draw.level) + 1.0F : 1.0F) / 255.0F;
+        drawMaskSurface(view, mask, draw, {.value = value, .layers = layers}, 1, applied);
+    }
+
+    composer.endPass();
+}
+
+// A surface shader of the app gives its base color through its variant without light, where it has one, and no other value.
+const Material3D* Renderer3D::State::findSubstitute(const View& view, const Draw& draw, const Mesh3D& mesh, const Material3D& material) {
+    const Material3D* const substitute = substitutes.find(material, mesh, view.debugView, shaders.get("values3d"), frame);
+    if (!material.hasShader()) {
+        return substitute;
+    }
+
+    const graphics::Shader& shader = getSurfaceShader(material);
+    if (substitute != nullptr && drawsDebugShader(shader, getColorBits(view, draw, mesh, *substitute) & kMeshVariantBits, Pass::View)) {
+        return substitute;
+    }
+
+    noteDebugShader(view.debugView, shader, "shows stripes on");
+    return nullptr;
+}
+
+bool Renderer3D::State::drawsDebugShader(const graphics::Shader& shader, std::uint64_t bits, Pass pass) {
+    if (meshShader && shader == *meshShader) {
+        return true;
+    }
+
+    const std::shared_ptr<graphics::ShaderResource>& resource = shader.getResource();
+    const std::uint32_t version = shader.getVersion();
+    // clang-format off
+    const auto found = std::ranges::find_if(debugShaders, [&](const DebugShader& entry) {
+        return entry.bits == bits && entry.pass == pass && entry.version == version && entry.resource.lock() == resource;
+    });
+    // clang-format on
+    if (found != debugShaders.end()) {
+        return found->draws;
+    }
+
+    std::vector<std::string_view> asked;
+    const bool draws = findNearestVariant(shader, bits, pass, asked).has_value();
+    std::erase_if(debugShaders, [](const DebugShader& entry) { return entry.resource.expired(); });
+    debugShaders.push_back({.resource = resource, .version = version, .bits = bits, .pass = pass, .draws = draws});
+    return draws;
+}
+
+void Renderer3D::State::noteDebugShader(DebugView3D view, const graphics::Shader& shader, std::string_view does) {
+    const std::string& name = shader.getName();
+    if (std::ranges::any_of(notedShaders, [&](const auto& noted) { return noted.first == view && noted.second == name; })) {
+        return;
+    }
+
+    notedShaders.emplace_back(view, name);
+    core::Log::info("The debug view \"{}\" {} the surfaces of the shader \"{}\", which has no variant that tells the view what it shows.", core::EnumNames<DebugView3D>::name(view), does, name);
 }
 
 // The masks draw after the G-buffer, whose depth tells the surfaces of a mask in sight from those that other surfaces hide.
@@ -8220,7 +8592,7 @@ gpu::Device::Pipeline Renderer3D::State::getCoverPipeline(graphics::Shader& shad
     return shader.keepPipeline(key, std::move(made));
 }
 
-// A view keeps the stencil image of the volumes and planar shadows of its lights while it has such lights, and a device without the image warns once that their lights cast no shadows.
+// A view keeps the stencil image of the volumes and planar shadows of its lights while it has such lights, and a device without the image draws those lights without shadows.
 void Renderer3D::State::prepareScreenShadows(View& view) {
     degradations.add(Degradation3D::Kind::ScreenShadows, view.screenShadowsRefused, "This device draws no depth with stencil, which the volumes and planar shadows of lights need, so the lights of 3D views that cast their shadows as volumes or onto a plane cast none.");
     degradations.add(Degradation3D::Kind::ScreenShadowsCut, view.screenShadowsCut, "The contact shadows, the shadow volumes and the planar shadows of the lights of a 3D view share three channels of one image, so the lights past them cast none of these.");
@@ -8739,7 +9111,8 @@ void Renderer3D::State::mergeEyes() {
 
 bool Renderer3D::State::canMergeEyes(const View& first, const View& second) {
     const gpu::Device::Capabilities& capabilities = device.getGpu().getCapabilities();
-    if (!capabilities.multiview || !capabilities.depthLayers || !shaders.getFeatures().has("stereoViews")) {
+    const bool shown = first.debugView == DebugView3D::None && second.debugView == DebugView3D::None;
+    if (!shown || !capabilities.multiview || !capabilities.depthLayers || !shaders.getFeatures().has("stereoViews")) {
         return false;
     }
 
@@ -9362,6 +9735,10 @@ std::uint64_t Renderer3D::State::getColorBits(const View& view, const Draw& draw
 
 // Draws a submesh of the view with the mesh program in the state, applying only what the draw before it did not.
 void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const MeshState& meshState, Applied& applied) {
+    drawSurface(view, draw, getDrawMaterial(view, view.world->getInstances(), draw), meshState, applied);
+}
+
+void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Material3D& material, const MeshState& meshState, Applied& applied) {
     const bool joins = getViews(view) == 1;
     if (joins && draw.follows) {
         return;
@@ -9371,7 +9748,6 @@ void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Me
     const RenderWorld3D::Instances instances = view.world->getInstances();
     const Mesh3D& mesh = instances.meshes[draw.place];
     const MeshData3D::Submesh& submesh = mesh.getSubmeshes(draw.level)[draw.submesh];
-    const Material3D& material = getDrawMaterial(view, instances, draw);
     const std::optional<IndexRange> range = getIndexRange(mesh, submesh);
     if (!range) {
         return;
@@ -9633,6 +10009,8 @@ gpu::Device::Pipeline Renderer3D::State::getMeshPipeline(const graphics::Shader&
         depthStencil.depthCompare = Compare::Always;
     } else if (meshState.depthTest == DepthTest::Equal) {
         depthStencil.depthCompare = depth.reversedDepth ? Compare::GreaterEqual : Compare::LessEqual;
+    } else if (meshState.depthTest == DepthTest::Exact) {
+        depthStencil.depthCompare = Compare::Equal;
     }
 
     constexpr std::array<gpu::Device::CullMode, 3> kCullModes{gpu::Device::CullMode::None, gpu::Device::CullMode::Back, gpu::Device::CullMode::Front};
@@ -10233,7 +10611,15 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     }
 
     View& view = views[viewCount];
-    const Camera3D& camera = *sight.camera;
+    const Camera3D& given = *sight.camera;
+    const DebugView3D shown = findDebugView(sight);
+    const bool sameCamera = view.givenCamera == given && view.debugView == shown;
+    view.debugView = shown;
+    if (shown != DebugView3D::None && !sameCamera) {
+        takeDebugCamera(view.debugCamera, given);
+    }
+
+    const Camera3D& camera = shown == DebugView3D::None ? given : view.debugCamera;
     const int width = scaleSide(sight.width, camera.resolutionScale);
     const int height = scaleSide(sight.height, camera.resolutionScale);
 
@@ -10277,8 +10663,8 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     view.depthTarget = writesTargetDepth ? composer.getCaptureTarget(into) : graphics::RenderTarget{};
     view.tile = sight.capture != 0 ? scaleTile(sight.tile, camera.resolutionScale) : ViewTile3D{.width = width, .height = height};
 
-    view.cameraKept = view.history && view.givenCamera == camera;
-    view.givenCamera = camera;
+    view.cameraKept = view.history && sameCamera;
+    view.givenCamera = given;
     view.drawnFrame = frame;
     view.waiting = false;
     view.world = world;
@@ -10342,7 +10728,7 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     if (!view.history) {
         view.previousReconstruction = makeReconstruction(view);
     }
-    view.exposure = camera.getAppliedExposure();
+    view.exposure = shown == DebugView3D::None ? camera.getAppliedExposure() : 1.0F;
     Camera3D::checkWhitePoint(camera.post.whitePoint);
     camera.post.grading.check();
     view.adapts = view.lockedExposure.isValid() || canAdapt(camera);
@@ -10353,8 +10739,8 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     }
     findEffects(view);
     findPostEffects(view);
-    const bool measures = sight.capture == 0 && anchors.plan({.camera = camera, .viewProjection = view.steadyProjection * view.viewMatrix, .worldChanged = !world->getChanged().empty(), .frame = frame, .samplesDepth = device.getGpu().getCapabilities().getFormat(depthFormat).sample});
-    view.anchorCamera = measures ? &camera : nullptr;
+    const bool measures = sight.capture == 0 && anchors.plan({.camera = given, .viewProjection = view.steadyProjection * view.viewMatrix, .worldChanged = !world->getChanged().empty(), .frame = frame, .samplesDepth = device.getGpu().getCapabilities().getFormat(depthFormat).sample});
+    view.anchorCamera = measures ? &given : nullptr;
     view.weighs = camera.transparency == Camera3D::Transparency::Weighted && canWeigh(samples);
     view.tone = toneMappings.find(camera.post.toneMapping)->second;
     if (sight.picks) {
@@ -10400,7 +10786,9 @@ std::optional<Renderer3D::State::Placement> Renderer3D::State::placeView(const C
         return std::nullopt;
     }
 
-    return Placement{.area = area, .size = size, .format = format, .samples = samples};
+    // A debug view draws one sample in each pixel, so the edges of its surfaces mix no values.
+    const bool shows = debugView != DebugView3D::None || camera.debugView != DebugView3D::None;
+    return Placement{.area = area, .size = size, .format = format, .samples = shows ? 1 : samples};
 }
 
 // An eye of a stereo camera sees through the camera moved to the eye, which ranks its lights and plans its shadows from there, with the projection of the eye for the whole area, so an eye that covers half the area squeezes the view into its half as a display of stereo halves takes it.
@@ -10779,6 +11167,7 @@ std::pair<gpu::Device::PixelFormat, int> Renderer3D::State::checkCamera(const Ca
     checkAntialiasing(camera);
     checkPostEffects(camera);
     checkToneMapping(camera);
+    checkDebugView(camera.debugView);
     const gpu::Device::PixelFormat format = chooseFormat(camera);
     const int fitting = gathersSamples(camera) ? 1 : getDefaultSamples(format);
     const int samples = camera.samples.value_or(fitting);
@@ -10980,7 +11369,7 @@ void Renderer3D::State::drawSky(SkyJob& job, graphics::FrameSource& source) {
     for (std::size_t face = 0; face < kSkyFaces.size(); ++face) {
         const Camera3D camera = makeSkyCamera(job.camera, face);
         const graphics::RenderTarget target = device.createRenderTarget(side, side, {.filter = graphics::Texture::Filter::Linear}, {.colors = {gpu::Device::PixelFormat::Rgba16Float}});
-        const Sight sight{.camera = &camera, .position = camera.position, .width = side, .height = side, .viewMatrix = camera.getViewMatrix(), .projection = camera.getProjectionMatrix(size, depth.depthRange, depth.reversedDepth), .area = {0.0F, 0.0F, size.x, size.y}};
+        const Sight sight{.camera = &camera, .position = camera.position, .width = side, .height = side, .viewMatrix = camera.getViewMatrix(), .projection = camera.getProjectionMatrix(size, depth.depthRange, depth.reversedDepth), .area = {0.0F, 0.0F, size.x, size.y}, .feedsWorld = true};
         composer.beginCapture(target, math::Color::transparent());
         composer.addEntry(source, addView(job.world, sight, sight.area, samples, format), 0);
         composer.endCapture();
@@ -11988,6 +12377,8 @@ void Renderer3D::beginFrame(graphics::FrameComposer&) {
     ++state->frame;
     state->environments.endFrame(state->frame);
     state->decalAtlas.endFrame(state->frame);
+    state->substitutes.collect(state->frame);
+    state->meshEdges.collect(state->frame);
 }
 
 void Renderer3D::closeEntry() {}
@@ -12291,21 +12682,27 @@ void Renderer3D::State::renderView(View& view) {
         anchors.measure({.composer = composer, .shaders = shaders, .camera = *view.anchorCamera, .depth = view.surfaceDepths[view.depthIndex].get(), .farDepth = depth.reversedDepth ? 0.0F : 1.0F, .viewMatrix = view.viewMatrix, .reconstruction = makeReconstruction(view)});
     }
 
-    drawOutlines(view);
-    drawPostMasks(view);
-    composer.popDebugGroup();
+    if (view.debugView != DebugView3D::None) {
+        drawDebugView(view);
+        composer.popDebugGroup();
+    } else {
+        drawOutlines(view);
+        drawPostMasks(view);
+        composer.popDebugGroup();
 
-    composer.pushDebugGroup("haylen-effects3d");
-    runEffects(view);
-    drawScreenShadows(view);
-    composer.popDebugGroup();
+        composer.pushDebugGroup("haylen-effects3d");
+        runEffects(view);
+        drawScreenShadows(view);
+        composer.popDebugGroup();
 
-    composer.pushDebugGroup("haylen-surfaces3d");
-    drawView(view);
-    drawReactive(view);
-    drawUntoned(view);
+        composer.pushDebugGroup("haylen-surfaces3d");
+        drawView(view);
+        drawReactive(view);
+        drawUntoned(view);
+        composer.popDebugGroup();
+    }
+
     answerLevels(view);
-    composer.popDebugGroup();
 
     // A view of a frame that skipped draws whose pipelines still compile shows nothing, keeps no light, exposure or depth of its target from the frame and starts its history over, so the frame shows no surface missing.
     if (stats.waitingDraws > 0) {
@@ -12341,6 +12738,15 @@ void Renderer3D::State::renderView(View& view) {
 void Renderer3D::setFrameSeconds(float seconds) noexcept {
     state->frameSeconds = seconds;
     state->elapsedSeconds += seconds;
+}
+
+void Renderer3D::setDebugView(DebugView3D value) {
+    state->checkDebugView(value);
+    state->debugView = value;
+}
+
+DebugView3D Renderer3D::getDebugView() const noexcept {
+    return state->debugView;
 }
 
 void Renderer3D::setReducedMotion(bool value) noexcept {

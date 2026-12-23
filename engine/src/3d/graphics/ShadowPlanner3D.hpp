@@ -166,12 +166,13 @@ class ShadowPlanner3D final {
         return atlasHeight;
     }
 
-    // The square of the atlas that holds the tiles of spot and point lights, at its place in the atlas, and the sides that those tiles take: the smallest, the largest for a spot light and the largest for a face of a point light.
-    [[nodiscard]] math::Rect2D getLocalRegion() const noexcept;
     // Whether the atlas takes half its size on a device whose images are smaller than the whole one.
     [[nodiscard]] bool isHalved() const noexcept {
         return halved;
     }
+
+    // The square of the atlas that holds the tiles of spot and point lights, at its place in the atlas, and the sides that those tiles take: the smallest, the largest for a spot light and the largest for a face of a point light.
+    [[nodiscard]] math::Rect2D getLocalRegion() const noexcept;
     [[nodiscard]] int getMinTileSize() const noexcept {
         return minTileSize;
     }

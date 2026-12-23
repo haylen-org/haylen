@@ -1,6 +1,6 @@
 # ⚡ 3D performance
 
-This guide explains what a frame of 3D costs and how an app draws more in the same time: how to find what holds a frame up, which tool fits which problem, what a view skips by itself, how far instances draw, how surfaces hide others, how thousands of instances move in one call, how a world gets ready before it shows and what reaches the GPU. The [developer tools guide](../tools/developer-tools.md) shows the statistics, the profiler and the captures of the GPU, and the [benchmarks](../tools/benchmarks.md) measure each part of the engine.
+This guide explains what a frame of 3D costs and how an app draws more in the same time: how to find what holds a frame up, what the debug views show, which tool fits which problem, what a view skips by itself, how far instances draw, how surfaces hide others, how thousands of instances move in one call, how a world gets ready before it shows and what reaches the GPU. The [developer tools guide](../tools/developer-tools.md) shows the statistics, the profiler and the captures of the GPU, and the [benchmarks](../tools/benchmarks.md) measure each part of the engine.
 
 ## Finding what holds a frame up
 
@@ -19,6 +19,57 @@ print(string.format('%d instances drew, %d lay outside the views and %d behind o
 print(string.format('%d draw calls with %d triangles and %d changes of pipeline.', stats.drawCalls, stats.triangles, stats.pipelineChanges))
 print(string.format('%d tiles of shadows drew %d instances.', stats.shadowTiles, stats.shadowCasters))
 ```
+
+## Seeing why with a debug view
+
+A debug view shows one value of the surfaces in place of their light, such as how many surfaces cover each pixel or which level of detail a mesh draws. It answers in one look what the counters only add up. The function [`graphics3d.setDebugView`](../lua-api/graphics3d.md#graphics3dsetdebugviewname) picks one for every view, the field `debugView` of a camera picks one for that camera alone, and the console command `debugView` picks one while the app runs, such as `debugView overdraw`.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+-- Every view shows how many surfaces cover each pixel.
+graphics3d.setDebugView('overdraw')
+
+-- This camera shows its triangles, whatever the other views show.
+camera.debugView = 'wireframe'
+
+-- The views show their light again.
+graphics3d.setDebugView('none')
+```
+
+In C++, `Renderer3D::setDebugView` and `Camera3D::debugView` do the same.
+
+| Name | What it shows | Features that it needs |
+| --- | --- | --- |
+| `wireframe` | The edges of the triangles, white in sight and dark behind a surface. | `screenEffects` or `transmission`, and `outlines` |
+| `normals` | The direction that each surface faces in the world, with the normal map in it: `x` in red, `y` in green and `z` in blue, from 0 for -1 to 1 for 1. | `screenEffects` or `transmission` |
+| `uvs` | A checker of eight cells along the texture coordinates of the base color, with the first coordinate in red and the second in green. | `screenEffects` or `transmission` |
+| `overdraw` | How many surfaces cover each pixel, those behind others included: dark blue for one, then teal and yellow, and red for eight or more. | `screenEffects` or `transmission`, and `outlines` |
+| `lightComplexity` | How many lights each pixel works through, from dark blue for none to red for sixteen or more. | `screenEffects` or `transmission` |
+| `cascades` | The cascade of the shadows of the sun that each pixel reads: red for the first, then orange, green and cyan. | `screenEffects` or `transmission` |
+| `mipLevels` | The mip level that each pixel reads of the base color texture: red for the largest, then orange, green, cyan, blue, violet and white. | `screenEffects` or `transmission` |
+| `lods` | The level of detail of each mesh, in the same colors, red for the finest. | `screenEffects` or `transmission`, and `outlines` |
+| `baseColor` | The base color without any light. | `screenEffects` or `transmission` |
+| `roughness` | The roughness, from black for 0 to white for 1. | `screenEffects` or `transmission` |
+| `metallic` | The metallic share, from black for 0 to white for 1. | `screenEffects` or `transmission` |
+| `occlusion` | The occlusion of the material, from black for a hidden point to white for an open one. | `screenEffects` or `transmission` |
+| `velocity` | How far each pixel moved since the last frame: the hue tells the direction, red to the right, and the brightness the length, up to 16 pixels. | `screenEffects` |
+| `depth` | The distance, from white at the near plane to black at the far plane. | `screenEffects` or `transmission` |
+
+An app without the list `graphics3d.features` in its `haylen.json` carries every feature. An app that leaves one out gets an error that names the key to add when it picks a view that needs it. A device that samples no depth image shows no debug view, and picking one there raises an error that says so.
+
+Read the views with these rules in mind:
+
+- Dark diagonal stripes mean that the surface has no such value, such as the mip level of a surface without a texture or the cascade of a scene whose sun casts no shadows. They are never a real value, which no view shows as stripes.
+- The values `uvs`, `mipLevels`, `metallic` and `occlusion` come from the standard material. A surface shader of the app shows stripes there, and so do a surface that a displacement map moves and one that projects its textures.
+- A surface shader of the app joins a debug view only through its own variants: the variant `gbuffer` for every view, the one without light for `baseColor`, and `outline` for `wireframe`, `overdraw` and `lods`. The log names once each shader that a view leaves out.
+- Blended surfaces show in `baseColor`, `overdraw`, `wireframe` and `lods`. The other views show the surface behind them.
+- `overdraw` counts each pass of a material and leaves the contours out. Decals belong to the light of the surfaces, so no debug view shows them.
+- The background is black, whatever the camera clears to.
+- A debug view shows its value as it is, without exposure, tone mapping, effects or antialiasing. Captures, picks and the skies that a world reads ignore debug views.
+- `wireframe`, `overdraw` and `lods` draw the surfaces once more, one by one and without culling on the GPU. The counters of `graphics3d.stats` therefore differ while such a view is on, so measure without it.
+
+The wireframe reads the triangles of each mesh back from the GPU the first time it shows it. The view waits for them, so it never shows a part of its lines alone. For a wireframe as a look of the app, use the [wireframe of a material](materials.md#wireframes).
 
 ## What a device draws with less
 

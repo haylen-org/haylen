@@ -103,6 +103,8 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.features()`](#graphics3dfeatures) | A list of strings or `nil` | [Views](#views) |
 | [`graphics3d.maxViewLights()`](#graphics3dmaxviewlights) | A whole number | [Views](#views) |
 | [`graphics3d.stats()`](#graphics3dstats) | A table | [Views](#views) |
+| [`graphics3d.setDebugView(name)`](#graphics3dsetdebugviewname) | Nothing | [Views](#views) |
+| [`graphics3d.debugView()`](#graphics3ddebugview) | A string | [Views](#views) |
 | [`graphics3d.captureAsync(world, camera, options)`](#graphics3dcaptureasyncworld-camera-options) | A promise of a table | [Views](#views) |
 | [`graphics3d.capturePanoramaAsync(world, camera, options)`](#graphics3dcapturepanoramaasyncworld-camera-options) | A promise of a table | [Views](#views) |
 | [`graphics3d.encodeSvgAsync(world, camera, options)`](#graphics3dencodesvgasyncworld-camera-options) | A promise of the text of an SVG image | [Views](#views) |
@@ -1403,6 +1405,20 @@ local graphics3d = require('haylen.graphics3d')
 print('Each view takes up to ' .. graphics3d.maxViewLights() .. ' lights.')
 ```
 
+#### graphics3d.setDebugView(name)
+
+Shows one value of the surfaces in place of their light in every view, besides the views whose camera names a `debugView` of its own, until another call changes it. The [performance guide](../3d/performance.md#seeing-why-with-a-debug-view) tells what each view shows.
+
+```lua
+graphics3d.setDebugView('lods')
+```
+
+The name is `'none'`, `'wireframe'`, `'normals'`, `'uvs'`, `'overdraw'`, `'lightComplexity'`, `'cascades'`, `'mipLevels'`, `'lods'`, `'baseColor'`, `'roughness'`, `'metallic'`, `'occlusion'`, `'velocity'` or `'depth'`. A view that needs a feature that `graphics3d.features` of `haylen.json` leaves out raises the error of that feature, and a device that samples no depth image or, for `'velocity'`, draws into no images of half floats raises an error that says so. A camera whose field `debugView` names such a view raises the same error when it draws.
+
+#### graphics3d.debugView()
+
+Returns the name of the debug view that `graphics3d.setDebugView` picked, `'none'` unless the app or the console picked one.
+
 #### graphics3d.stats()
 
 Returns a table with what the 3D views of the last frame drew and the memory that 3D takes. The same counters stand in the `rendering` of [`debug.stats()`](debug.md#debugstats), next to those of 2D, and in the statistics window.
@@ -1857,6 +1873,7 @@ A point of view in the world, which looks along its negative `z` axis with `y` u
 | `lodFadeDuration` | number | `0.25` | The seconds in which an instance goes from one [level of detail](../3d/performance.md#how-a-level-changes) to another, or `0` to change it at once. A value that is no finite number of 0 or more raises `The seconds in which the levels of detail of a camera change must be a finite number of 0 or more.`. |
 | `depthPrepass` | boolean | `false` | Whether the view draws the depth of its opaque surfaces before it lights them, as the [rendering guide](../3d/rendering.md#depth-prepass) explains. |
 | `transparency` | string | `'sorted'` | How the view draws its blended surfaces that write no depth: `'sorted'` from back to front, or `'weighted'` in any order, mixed by their alpha and their distance, as the [materials guide](../3d/materials.md#weighted-transparency) explains. |
+| `debugView` | string | `'none'` | What the view shows in place of the light of its surfaces, one of the names of [`graphics3d.setDebugView`](#graphics3dsetdebugviewname), or `'none'` for the debug view of every camera. |
 | `jitter` | `Vec2` | `(0, 0)` | The offset of the view in pixels, right and down, to which an antialiasing that gathers samples over frames adds its own. |
 | `antialiasing` | string or `nil` | `nil` | The name of the antialiasing that smooths the edges of the view after its samples resolve: `'temporal'`, `'fxaa'`, `'smaa'` or one that [`graphics3d.addAntialiasing`](#graphics3daddantialiasingname-antialiasing-options) added, as the [rendering guide](../3d/rendering.md#antialiasing) explains, or `nil` for none. A name that no antialiasing holds raises `No antialiasing of 3D views has the name "<name>". Add the antialiasing with "addAntialiasing" before a camera names it.` when the camera draws. |
 | `samples` | integer or `nil` | `nil` | The samples of each pixel of the view, 1, 2, 4 or 8, which smooth the edges of surfaces, or `nil` for the count the renderer picks for the device, 4 where the device draws 4, and 1 under an `antialiasing` that gathers samples over frames, such as `'temporal'`. Another count raises `The samples of a camera must be 1, 2, 4 or 8.`, and a count the device does not draw raises `This device draws no <count> samples in the formats of this 3D view. Leave the samples of the camera unset for the count the device draws, <count>.` |

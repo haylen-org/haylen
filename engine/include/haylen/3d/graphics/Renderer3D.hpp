@@ -16,6 +16,7 @@
 #include "haylen/3d/graphics/Antialiasing3D.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/DebugDraw3D.hpp"
+#include "haylen/3d/graphics/DebugView3D.hpp"
 #include "haylen/3d/graphics/Degradation3D.hpp"
 #include "haylen/3d/graphics/DepthConvention3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
@@ -321,6 +322,10 @@ class Renderer3D final : public graphics::FrameSource {
     // The time of the frame in seconds, which the automatic exposure of the views moves by, and whether a view of the frame adapts its exposure or runs an effect whose images still change while the view holds still, which keeps an app that redraws on change drawing. The 3D plugin hands the renderer the real time of every frame.
     void setFrameSeconds(float seconds) noexcept;
     [[nodiscard]] bool isSettling() const noexcept;
+
+    // What every view shows in place of the light of its surfaces, besides the views whose camera names a debug view of its own, the captures, the picks and the skies that the world reads. Throws `std::invalid_argument` for a view that the device or the features of 3D of the app cannot draw.
+    void setDebugView(DebugView3D value);
+    [[nodiscard]] DebugView3D getDebugView() const noexcept;
 
     // Whether the person asked the system for less motion, which the effects of the lens of the views follow. The 3D plugin hands the renderer the setting of the accessibility of the platform in every frame.
     void setReducedMotion(bool value) noexcept;

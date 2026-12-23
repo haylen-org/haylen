@@ -1,5 +1,55 @@
 // The light of the surfaces of 3D, which `haylen/3d/surface3d.glsl` pastes into the fragment stage of every surface shader with `@include_block haylen_lighting3d`: the lights block of a view with its clusters, the shadows of its lights, the light of its screen and the copy of its light behind transmissive surfaces, and the metallic and roughness model of glTF that reflects them. It reads the header of the lights and the depth image of the view that `haylen_view_lights3d` of `haylen/3d/draw3d.glsl` declares, which the stage pastes before it. A surface shader reaches it through its hook alone, which fills a `HaylenSurface`.
 @include haylen/3d/brdf3d.glsl
+
+// The clusters of the lights and the decals of a view, whose words `haylen_lighting3d` describes, for a stage that holds the lights block of the view of `haylen_view_lights3d`: the cluster of a pixel, its words and the entries of its list. A device without storage buffers reads them from the data image of the lights.
+@block haylen_clusters3d
+#ifdef HAYLEN_STORAGE_BUFFERS
+layout(binding=1) readonly buffer haylen_cluster_words {
+    uint haylen_clusters[];
+};
+
+uint haylen_cluster_word(int word) {
+    return haylen_clusters[word];
+}
+#else
+@sample_type haylen_light_data unfilterable_float
+layout(binding=6) uniform texture2D haylen_light_data;
+@sampler_type haylen_light_sampler nonfiltering
+layout(binding=6) uniform sampler haylen_light_sampler;
+
+uint haylen_cluster_word(int word) {
+    int texel = word / 2;
+    vec4 halves = texelFetch(sampler2D(haylen_light_data, haylen_light_sampler), ivec2(texel % 1024, 20 + texel / 1024), 0);
+    vec2 pair = (word % 2) == 0 ? halves.xy : halves.zw;
+    return uint(pair.x + 0.5) | (uint(pair.y + 0.5) << 16u);
+}
+#endif
+
+// The cluster of the pixel at the depth, by its tile across the image, counted from the top, and its slice of depth, or -1 past the far distance of the clusters, where no light with a position reaches.
+int haylen_find_cluster(float depth) {
+    if (depth >= haylen_cluster_slices.z) {
+        return -1;
+    }
+
+#ifdef HAYLEN_STEREO
+    // Both eyes of a pass of two views read the clusters of the group camera that spans them, at the pixel of its image where the point lands.
+    vec2 pixel = vec2(haylen_stereo_cluster_x, haylen_stereo_cluster_y) / haylen_stereo_cluster_w;
+#else
+    vec2 pixel = gl_FragCoord.xy;
+#endif
+    int column = min(int(pixel.x / haylen_cluster_tiles.x), 15);
+    int row = min(int(pixel.y / haylen_cluster_tiles.y), 8);
+    int slice = depth <= haylen_cluster_slices.x ? 0 : clamp(int(floor(log(depth / haylen_cluster_slices.x) * haylen_cluster_slices.y)), 0, 23);
+    return (slice * 9 + row) * 16 + column;
+}
+
+// The place of a light or a decal of the lights of the view that the list of a cluster holds, which follows the 6912 words of the table, which match `kTableWords` of the clusters, with each place in a half of a word, the lower half first.
+int haylen_cluster_entry(int place) {
+    uint word = haylen_cluster_word(6912 + place / 2);
+    return int(((place % 2) == 0 ? word : word >> 16u) & 65535u);
+}
+@end
+
 @block haylen_lighting3d
 @include_block haylen_brdf3d
 // A lit surface with extensions reads the layers over its model, while the simple models of `HAYLEN_SIMPLE` leave them out.
@@ -7,13 +57,12 @@
 #define HAYLEN_LAYERS
 #endif
 #ifdef HAYLEN_LIT
+@include_block haylen_clusters3d
+
 // The lights of the view, at most 2048, which match `RenderSettings3D::kMaxLights`, the most that the light budget of the renderer takes, four vectors each: its position and range, the direction its light travels and its type, its linear color times its intensity with the intensity of its shadows, and the cosine of the outer angle of a spot with the scale of its fade, the first tile of its shadows plus 1 and the channel of the occlusion image that holds its contact shadows, or the linear ground color of a hemisphere times its intensity, or for a point light with a profile the place of its profile plus 1 and its packed width axis before its shadows. The profiles of the point lights, at most 8, which match `RenderWorld3D::kMaxLightProfiles`, lie before the records of the lights, 256 vectors each: the shares of the peak intensity of a light along 64 vertical angles from its direction to its back, each a row of 16 horizontal angles around a whole turn from its width axis, four to a vector. The decals of the view, at most 256, which match `RenderWorld3D::kMaxViewDecals`, follow the records of its lights, eight vectors each, which `haylen_apply_decal` describes. The clusters of the lights with a position and of the decals lie in words of 32 bits: two for each cluster, the first of its entries in the list and their count, and after them the list, the place of each light in 16 bits, two to a word, with each decal past the lights in the order that the decals lie over each other. The linearly transformed cosines of the reflection of GGX that rectangle lights read lie in two layers of 64 by 64 cells across the roughness and down the square root of 1 minus the cosine of the view: the inverse matrix by its entries at the corners in the first layer, and the share of light that the reflection keeps, the share that Fresnel adds at a grazing view and the middle entry of the matrix in the second. A device with storage buffers reads the three from storage buffers, and the others read them from one data image of floats 1024 texels wide, so the lights of a surface take one texture unit: the cells in its first 8 rows, which match `kLtcRows` of the renderer, the vectors of the profiles one to a texel in the next 2 rows, which match `kProfileRows`, the vectors of the lights and of the decals one to a texel in the next 10 rows, which match `kLightRows`, and the words under them, two to a texel as their lower and upper halves of 16 bits.
 #ifdef HAYLEN_STORAGE_BUFFERS
 layout(binding=0) readonly buffer haylen_light_records {
     vec4 haylen_lights[];
-};
-layout(binding=1) readonly buffer haylen_cluster_words {
-    uint haylen_clusters[];
 };
 layout(binding=3) readonly buffer haylen_ltc_cells {
     vec4 haylen_ltc[];
@@ -27,19 +76,10 @@ vec4 haylen_light(int index, int part) {
     return haylen_lights[2048 + index * 4 + part];
 }
 
-uint haylen_cluster_word(int word) {
-    return haylen_clusters[word];
-}
-
 vec4 haylen_ltc_cell(int cell) {
     return haylen_ltc[cell];
 }
 #else
-@sample_type haylen_light_data unfilterable_float
-layout(binding=6) uniform texture2D haylen_light_data;
-@sampler_type haylen_light_sampler nonfiltering
-layout(binding=6) uniform sampler haylen_light_sampler;
-
 vec4 haylen_profile_vector(int vector) {
     return texelFetch(sampler2D(haylen_light_data, haylen_light_sampler), ivec2(vector % 1024, 8 + vector / 1024), 0);
 }
@@ -47,13 +87,6 @@ vec4 haylen_profile_vector(int vector) {
 vec4 haylen_light(int index, int part) {
     int texel = index * 4 + part;
     return texelFetch(sampler2D(haylen_light_data, haylen_light_sampler), ivec2(texel % 1024, 10 + texel / 1024), 0);
-}
-
-uint haylen_cluster_word(int word) {
-    int texel = word / 2;
-    vec4 halves = texelFetch(sampler2D(haylen_light_data, haylen_light_sampler), ivec2(texel % 1024, 20 + texel / 1024), 0);
-    vec2 pair = (word % 2) == 0 ? halves.xy : halves.zw;
-    return uint(pair.x + 0.5) | (uint(pair.y + 0.5) << 16u);
 }
 
 vec4 haylen_ltc_cell(int cell) {
@@ -1176,30 +1209,6 @@ vec3 haylen_light_point(int index, HaylenLobes lobes, vec3 n, vec3 v, vec3 p, ve
     }
 #endif
     return lit;
-}
-
-// The cluster of the pixel at the depth, by its tile across the image, counted from the top, and its slice of depth, or -1 past the far distance of the clusters, where no light with a position reaches.
-int haylen_find_cluster(float depth) {
-    if (depth >= haylen_cluster_slices.z) {
-        return -1;
-    }
-
-#ifdef HAYLEN_STEREO
-    // Both eyes of a pass of two views read the clusters of the group camera that spans them, at the pixel of its image where the point lands.
-    vec2 pixel = vec2(haylen_stereo_cluster_x, haylen_stereo_cluster_y) / haylen_stereo_cluster_w;
-#else
-    vec2 pixel = gl_FragCoord.xy;
-#endif
-    int column = min(int(pixel.x / haylen_cluster_tiles.x), 15);
-    int row = min(int(pixel.y / haylen_cluster_tiles.y), 8);
-    int slice = depth <= haylen_cluster_slices.x ? 0 : clamp(int(floor(log(depth / haylen_cluster_slices.x) * haylen_cluster_slices.y)), 0, 23);
-    return (slice * 9 + row) * 16 + column;
-}
-
-// The place of a light or a decal of the lights of the view that the list of a cluster holds, which follows the 6912 words of the table, which match `kTableWords` of the clusters, with each place in a half of a word, the lower half first.
-int haylen_cluster_entry(int place) {
-    uint word = haylen_cluster_word(6912 + place / 2);
-    return int(((place % 2) == 0 ? word : word >> 16u) & 65535u);
 }
 
 #ifndef HAYLEN_TRANSMISSION
