@@ -285,8 +285,12 @@ core::SceneManager::Options ScenesService::toOptions(const ScenesClient::Change&
     const auto* loading = core::ContractChain::find<HaylenScenesScenesLoading>(options.next, HAYLEN_SCENES_SCENES_LOADING_TYPE);
     if (loading != nullptr) {
         for (const float seconds : {loading->delay, loading->minimumTime, loading->fadeOut}) {
-            if (!std::isfinite(seconds) || seconds < 0.0F) {
-                throw core::ContractError(HAYLEN_RESULT_INVALID, "The seconds of the delay, the shortest time and the fade of a loading view must be finite numbers of 0 or more.");
+            if (!std::isfinite(seconds)) {
+                throw core::ContractError(HAYLEN_RESULT_INVALID, "The loading delay, the minimum loading time and the loading fade-out must be finite numbers.");
+            }
+
+            if (seconds < 0.0F) {
+                throw core::ContractError(HAYLEN_RESULT_INVALID, "The loading delay, the minimum loading time and the loading fade-out cannot be negative.");
             }
         }
 
