@@ -582,6 +582,8 @@ haylen_add_plugin_module(haylen.terrain3d PLUGIN haylen.terrain3d CLASS haylen::
   src/3d/terrain/TerrainComponent3DBinding.cpp
   src/3d/terrain/TerrainSurface3DBinding.cpp
   src/3d/terrain/TerrainTiles3DBinding.cpp
+  src/3d/terrain/TileMap3DBinding.cpp
+  src/3d/terrain/Tileset3DBinding.cpp
   src/modules/Terrain3DModule.cpp
 )
 haylen_add_built_in_modules()

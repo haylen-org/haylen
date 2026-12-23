@@ -19,6 +19,8 @@
 #include "3d/terrain/TerrainComponent3DBinding.hpp"
 #include "3d/terrain/TerrainSurface3DBinding.hpp"
 #include "3d/terrain/TerrainTiles3DBinding.hpp"
+#include "3d/terrain/TileMap3DBinding.hpp"
+#include "3d/terrain/Tileset3DBinding.hpp"
 #include "core/FloatBufferBinding.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/physics/Backend.hpp"
@@ -535,6 +537,8 @@ int Terrain3DBinding::open(lua_State* L) {
     lua::Binding::newModule(L, functions.data());
     TerrainTiles3DBinding::addFunctions(L);
     TerrainSurface3DBinding::addFunctions(L);
+    Tileset3DBinding::addFunctions(L);
+    TileMap3DBinding::addFunctions(L);
     TerrainComponent3DBinding::addFunctions(L);
     return 1;
 }
@@ -544,6 +548,8 @@ void Terrain3DBinding::install(lua_State* L) {
     lua::ClassBuilder<Terrain3D::Edit>(L).property("column", &lua::Binding::native<&editColumn>).property("row", &lua::Binding::native<&editRow>).property("columns", &lua::Binding::native<&editColumns>).property("rows", &lua::Binding::native<&editRows>).install();
     TerrainTiles3DBinding::install(L);
     TerrainSurface3DBinding::install(L);
+    Tileset3DBinding::install(L);
+    TileMap3DBinding::install(L);
     lua::Binding::preload(L, "haylen.terrain3d", &lua::Binding::native<&open>);
 }
 

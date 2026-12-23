@@ -278,6 +278,9 @@ set(HAYLEN_TEST_SOURCES
   3d/terrain/TerrainScatter3DTests.cpp
   3d/terrain/TerrainSurface3DTests.cpp
   3d/terrain/TerrainTiles3DTests.cpp
+  3d/terrain/TileMap3DTests.cpp
+  3d/terrain/TileMapBake3DTests.cpp
+  3d/terrain/TileMapComponent3DTests.cpp
   ai/AiServicesTests.cpp
   ai/DecisionTests.cpp
   ai/PerceptionTests.cpp

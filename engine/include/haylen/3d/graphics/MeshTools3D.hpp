@@ -159,6 +159,12 @@ class MeshTools3D final {
         MeshData3D::Format format = MeshData3D::Format::Full;
     };
 
+    // A mesh that a merge places by a transform. The mesh lives until the merge returns, and many places may name one mesh, such as the tiles of a map.
+    struct PlacedMesh {
+        const MeshData3D* mesh = nullptr;
+        math::Mat4 transform = math::Mat4::identity();
+    };
+
     // The texture coordinates of a lightmap: the size of its square image in texels and the texels between the charts.
     struct UnwrapOptions {
         int resolution = 1024;
@@ -180,6 +186,9 @@ class MeshTools3D final {
 
     // Joins the meshes, each placed by the transform at its place, or as it is past the transforms. The joined mesh has every attribute that one of them has, with a normal along `+y`, a tangent along `+x`, texture coordinates of 0, a white color and barycentric coordinates without lines for the vertices of the meshes that lack one, and keeps the submeshes of each mesh, whose material slots follow the slots of the meshes before it, so the materials of the joined mesh are those of each mesh one after another. Throws `std::invalid_argument` for no meshes, more transforms than meshes, a mesh with joints next to one without, or more vertices than `kMaxVertices`. The levels of detail and the morph targets stay behind.
     [[nodiscard]] static MeshData3D merge(std::span<const MeshData3D> meshes, std::span<const math::Mat4> transforms);
+
+    // Joins placed meshes like the other `merge`, without a copy of each mesh. Throws `std::invalid_argument` also for a place without a mesh.
+    [[nodiscard]] static MeshData3D merge(std::span<const PlacedMesh> meshes);
 
     // Throws `std::invalid_argument` also for a tolerance that is not a finite number of 0 or more.
     [[nodiscard]] static MeshData3D weld(const MeshData3D& mesh, const WeldOptions& options);
@@ -258,7 +267,7 @@ class MeshTools3D final {
 
   private:
     static void checkCount(std::size_t vertices, const char* what);
-    [[nodiscard]] static bool anyHas(std::span<const MeshData3D> meshes, MeshData3D::Semantic semantic) noexcept;
+    [[nodiscard]] static bool anyHas(std::span<const PlacedMesh> meshes, MeshData3D::Semantic semantic) noexcept;
     [[nodiscard]] static std::vector<std::uint32_t> getIndices(const MeshData3D& mesh);
     [[nodiscard]] static MeshData3D gather(const MeshData3D& mesh, std::span<const std::uint32_t> vertices);
     static void copyVertex(const MeshData3D& from, std::uint32_t vertex, MeshData3D& to);

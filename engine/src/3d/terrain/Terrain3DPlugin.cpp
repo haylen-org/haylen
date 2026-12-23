@@ -6,6 +6,9 @@
 
 #include "3d/terrain/TerrainComponent3D.hpp"
 #include "3d/terrain/TerrainFile3D.hpp"
+#include "3d/terrain/TileMapComponent3D.hpp"
+#include "3d/terrain/TileMapFile3D.hpp"
+#include "3d/terrain/TilesetFile3D.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/physics/Physics3DPlugin.hpp"
 #include "haylen/assets/Manager.hpp"
@@ -43,9 +46,36 @@ void Terrain3DPlugin::start(core::Engine& engine) {
     // An app that leaves out the nodes has no trees, so the type joins no registry of component types.
     const TerrainChunks3D::Services drawing{.device = engine.getGraphics(), .jobs = engine.getJobs(), .frames = engine.getFrames(), .assets = engine.getAssets()};
     terrains = std::make_shared<TerrainComponent3D>(engine.getTypes(), TerrainComponent3D::Services{.drawing = drawing, .assets = engine.getAssets(), .graphics = engine.getService<graphics3d::Graphics3DPlugin>(), .physics = engine.findService<physics3d::Physics3DPlugin>()});
+    maps = std::make_shared<TileMapComponent3D>(engine.getTypes(), TileMapComponent3D::Services{.assets = engine.getAssets(), .graphics = engine.getService<graphics3d::Graphics3DPlugin>(), .physics = engine.findService<physics3d::Physics3DPlugin>()});
+    addTileTypes(engine);
     if (nodes::NodesPlugin* plugin = engine.findService<nodes::NodesPlugin>()) {
         plugin->getComponentTypes().add(terrains);
+        plugin->getComponentTypes().add(maps);
     }
+}
+
+// A tileset that hot reload reads again changes in place, so every map shows it, while the map of a file is what its cells held as it loaded.
+void Terrain3DPlugin::addTileTypes(core::Engine& engine) {
+    assets::Manager& manager = engine.getAssets();
+    // clang-format off
+    manager.addType<std::shared_ptr<Tileset3D>, TilesetFile3D, Tileset3D>({
+        .name = std::string(kTilesetType),
+        .extensions = {".tileset3d"},
+        .normalize = [](const core::Json&) { return core::Json::object(); },
+        .decode = [](assets::Manager::Request& request) { return TilesetFile3D::read(request.bytes, request.path); },
+        .finalize = [&manager](TilesetFile3D file, const assets::Manager::Request& request) { return file.create(manager, request.path); },
+        .reload = [&manager](const std::shared_ptr<Tileset3D>& tileset, assets::Manager::Request& request) { tileset->assign(*TilesetFile3D::read(request.bytes, request.path).create(manager, request.path)); },
+        .dependencies = [](const TilesetFile3D& file, const assets::Manager::Request&) { return file.getDependencies(); },
+    }, getLifetime());
+    manager.addType<std::shared_ptr<TileMap3D>, TileMapFile3D, TileMap3D>({
+        .name = std::string(kTileMapType),
+        .extensions = {".tilemap3d"},
+        .normalize = [](const core::Json&) { return core::Json::object(); },
+        .decode = [](assets::Manager::Request& request) { return TileMapFile3D::read(request.bytes, request.path); },
+        .finalize = [&manager](TileMapFile3D file, const assets::Manager::Request& request) { return file.create(manager, request.path); },
+        .dependencies = [](const TileMapFile3D& file, const assets::Manager::Request&) { return file.getDependencies(); },
+    }, getLifetime());
+    // clang-format on
 }
 
 std::shared_ptr<const nodes::ComponentType> Terrain3DPlugin::getTerrainType() const noexcept {
@@ -86,8 +116,28 @@ graphics3d::Material3D Terrain3DPlugin::getMaterial(const nodes::Component& comp
     return TerrainComponent3D::getEntry(component).material;
 }
 
+std::shared_ptr<const nodes::ComponentType> Terrain3DPlugin::getTileMapType() const noexcept {
+    return maps;
+}
+
+void Terrain3DPlugin::setTileMap(const nodes::Component& component, std::shared_ptr<TileMap3D> map) const {
+    requireTileMapType(component);
+    TileMapComponent3D::setMap(component, std::move(map));
+}
+
+std::shared_ptr<TileMap3D> Terrain3DPlugin::getTileMap(const nodes::Component& component) const {
+    requireTileMapType(component);
+    return TileMapComponent3D::getEntry(component).map;
+}
+
 std::vector<physics3d::Body> Terrain3DPlugin::getBodies(const nodes::Component& component) const {
-    requireType(component);
+    if (component.getType() == maps) {
+        return TileMapComponent3D::getEntry(component).colliders->getBodies();
+    }
+    if (component.getType() != terrains) {
+        throw std::invalid_argument("The bodies of colliders belong to components of the types \"terrain3d\" and \"tileMap3d\".");
+    }
+
     const std::unique_ptr<TerrainGround3D>& ground = TerrainComponent3D::getEntry(component).ground;
     return ground ? ground->getBodies() : std::vector<physics3d::Body>();
 }
@@ -95,6 +145,12 @@ std::vector<physics3d::Body> Terrain3DPlugin::getBodies(const nodes::Component& 
 void Terrain3DPlugin::requireType(const nodes::Component& component) const {
     if (component.getType() != terrains) {
         throw std::invalid_argument("This call needs a component of the type \"terrain3d\".");
+    }
+}
+
+void Terrain3DPlugin::requireTileMapType(const nodes::Component& component) const {
+    if (component.getType() != maps) {
+        throw std::invalid_argument("This call needs a component of the type \"tileMap3d\".");
     }
 }
 

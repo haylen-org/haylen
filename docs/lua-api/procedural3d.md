@@ -755,7 +755,7 @@ Returns the pieces of wood between two nodes as a list of `{from, to, fromRadius
 
 ## TileGrid3D
 
-A `TileGrid3D` is a box of cells that each hold a tile and its quarter turns around `y`, counterclockwise seen from above. Tiles are numbers from 0, and `-1` is an empty cell. Cells are vectors of whole numbers that count from `{0, 0, 0}`. The function [`procedural3d.waveFunctionCollapse`](#procedural3dwavefunctioncollapseoptions) returns one, and an app paints one as its sample or as the cells that must stay.
+A `TileGrid3D` is a box of cells that each hold a tile and its quarter turns around `y`, counterclockwise seen from above. Tiles are numbers from 0, and `-1` is an empty cell. Cells are vectors of whole numbers that count from `{0, 0, 0}`. The function [`procedural3d.waveFunctionCollapse`](#procedural3dwavefunctioncollapseoptions) returns one, and an app paints one as its sample or as the cells that must stay. A [`TileMap3D`](terrain3d.md#mapsettilesgrid-corner) takes its cells to draw and collide with them.
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |

@@ -30,9 +30,9 @@ void MeshTools3D::checkCount(std::size_t vertices, const char* what) {
     }
 }
 
-bool MeshTools3D::anyHas(std::span<const MeshData3D> meshes, MeshData3D::Semantic semantic) noexcept {
-    for (const MeshData3D& mesh : meshes) {
-        if (mesh.has(semantic)) {
+bool MeshTools3D::anyHas(std::span<const PlacedMesh> meshes, MeshData3D::Semantic semantic) noexcept {
+    for (const PlacedMesh& placed : meshes) {
+        if (placed.mesh->has(semantic)) {
             return true;
         }
     }
@@ -198,18 +198,40 @@ bool MeshTools3D::attributesMatch(const MeshData3D& mesh, std::uint32_t lhs, std
 }
 
 MeshData3D MeshTools3D::merge(std::span<const MeshData3D> meshes, std::span<const math::Mat4> transforms) {
-    if (meshes.empty()) {
-        throw std::invalid_argument("Merging needs one mesh or more.");
-    }
     if (transforms.size() > meshes.size()) {
         throw std::invalid_argument(std::format("Merging takes at most one transform for each mesh, but it has {} transforms for {} meshes.", transforms.size(), meshes.size()));
     }
 
+    std::vector<PlacedMesh> placed;
+    placed.reserve(meshes.size());
+    for (std::size_t index = 0; index < meshes.size(); ++index) {
+        placed.push_back({.mesh = &meshes[index], .transform = index < transforms.size() ? transforms[index] : math::Mat4::identity()});
+    }
+
+    return merge(placed);
+}
+
+// Places that name one mesh after another check it once.
+MeshData3D MeshTools3D::merge(std::span<const PlacedMesh> meshes) {
+    if (meshes.empty()) {
+        throw std::invalid_argument("Merging needs one mesh or more.");
+    }
+
     std::size_t vertexCount = 0;
-    for (const MeshData3D& mesh : meshes) {
-        mesh.validate();
+    const MeshData3D* checked = nullptr;
+    for (const PlacedMesh& placed : meshes) {
+        if (placed.mesh == nullptr) {
+            throw std::invalid_argument("Merging needs a mesh in every place.");
+        }
+
+        const MeshData3D& mesh = *placed.mesh;
+        if (&mesh != checked) {
+            mesh.validate();
+            checked = &mesh;
+        }
+
         vertexCount += mesh.getVertexCount();
-        if (mesh.joints.empty() != meshes.front().joints.empty()) {
+        if (mesh.joints.empty() != meshes.front().mesh->joints.empty()) {
             throw std::invalid_argument("Merging needs every mesh to have joints and weights, or none of them, since a skin cannot join a mesh without one.");
         }
     }
@@ -223,9 +245,9 @@ MeshData3D MeshTools3D::merge(std::span<const MeshData3D> meshes, std::span<cons
     const bool colors = anyHas(meshes, MeshData3D::Semantic::Color);
     const bool barycentrics = anyHas(meshes, MeshData3D::Semantic::Barycentric);
     std::uint32_t materialBase = 0;
-    for (std::size_t index = 0; index < meshes.size(); ++index) {
-        const MeshData3D& mesh = meshes[index];
-        const math::Mat4 transform = index < transforms.size() ? transforms[index] : math::Mat4::identity();
+    for (const PlacedMesh& placed : meshes) {
+        const MeshData3D& mesh = *placed.mesh;
+        const math::Mat4& transform = placed.transform;
         const math::Mat3 normalMatrix = transform.getNormalMatrix();
         const bool mirrored = transform.getDeterminant() < 0.0F;
         const auto base = static_cast<std::uint32_t>(result.positions.size());

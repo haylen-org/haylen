@@ -12,6 +12,7 @@
 #include "3d/physics/Vehicle3DBinding.hpp"
 #include "3d/terrain/Terrain3DBinding.hpp"
 #include "3d/terrain/TerrainTiles3DBinding.hpp"
+#include "3d/terrain/TileMap3DBinding.hpp"
 #include "haylen/3d/terrain/Terrain3DPlugin.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -25,6 +26,7 @@ namespace haylen::lua::terrain3d {
 
 using haylen::terrain3d::Terrain3D;
 using haylen::terrain3d::TerrainTiles3D;
+using haylen::terrain3d::TileMap3D;
 
 haylen::terrain3d::Terrain3DPlugin& TerrainComponent3DBinding::getPlugin(lua_State* L) {
     return lua::Runtime::getEngine(L).getService<haylen::terrain3d::Terrain3DPlugin>();
@@ -80,6 +82,23 @@ int TerrainComponent3DBinding::getMaterial(lua_State* L) {
     return 1;
 }
 
+int TerrainComponent3DBinding::setTileMap(lua_State* L) {
+    const haylen::nodes::Component& component = lua::Userdata::check<haylen::nodes::Component>(L, 1);
+    getPlugin(L).setTileMap(component, lua_isnoneornil(L, 2) ? nullptr : lua::Userdata::checkShared<TileMap3D>(L, 2));
+    return 0;
+}
+
+int TerrainComponent3DBinding::getTileMap(lua_State* L) {
+    std::shared_ptr<TileMap3D> map = getPlugin(L).getTileMap(lua::Userdata::check<haylen::nodes::Component>(L, 1));
+    if (!map) {
+        lua_pushnil(L);
+        return 1;
+    }
+
+    lua::Userdata::emplace<TileMap3D>(L, std::move(map));
+    return 1;
+}
+
 int TerrainComponent3DBinding::getBodies(lua_State* L) {
     const std::vector<haylen::physics3d::Body> bodies = getPlugin(L).getBodies(lua::Userdata::check<haylen::nodes::Component>(L, 1));
     lua_createtable(L, static_cast<int>(bodies.size()), 0);
@@ -95,6 +114,8 @@ void TerrainComponent3DBinding::addFunctions(lua_State* L) {
     const auto functions = std::to_array<luaL_Reg>({
         {"setTerrain", &lua::Binding::native<&setTerrain>},
         {"setTiles", &lua::Binding::native<&setTiles>},
+        {"setTileMap", &lua::Binding::native<&setTileMap>},
+        {"tileMap", &lua::Binding::native<&getTileMap>},
         {"setMaterial", &lua::Binding::native<&setMaterial>},
         {"terrain", &lua::Binding::native<&getTerrain>},
         {"tiles", &lua::Binding::native<&getTiles>},

@@ -36,6 +36,9 @@ class MeshTools3DBinding final {
     // Reads the options of a bend, which `graphics3d.setBend` takes too.
     [[nodiscard]] static haylen::graphics3d::MeshTools3D::BendOptions readBend(lua_State* L, int index, std::span<const std::string_view> extra);
 
+    // Reads the options of `unwrap`, which a bake for a lightmap takes too.
+    [[nodiscard]] static haylen::graphics3d::MeshTools3D::UnwrapOptions readUnwrap(lua_State* L, int index, std::span<const std::string_view> extra);
+
   private:
     static constexpr std::array<std::string_view, 2> kWeldFields{"tolerance", "attributeTolerance"};
     static constexpr std::array<std::string_view, 4> kSimplifyFields{"ratio", "maxError", "absoluteError", "lockBorder"};
@@ -62,7 +65,6 @@ class MeshTools3DBinding final {
     [[nodiscard]] static haylen::graphics3d::MeshTools3D::SimplifyOptions readSimplify(lua_State* L, int index, std::span<const std::string_view> extra);
     [[nodiscard]] static haylen::graphics3d::MeshTools3D::BarycentricOptions readBarycentric(lua_State* L, int index, std::span<const std::string_view> extra);
     [[nodiscard]] static Subdivide readSubdivide(lua_State* L, int index, std::span<const std::string_view> extra);
-    [[nodiscard]] static haylen::graphics3d::MeshTools3D::UnwrapOptions readUnwrap(lua_State* L, int index, std::span<const std::string_view> extra);
     static int pushData(lua_State* L, haylen::graphics3d::MeshData3D data);
 
     // Sets the field of the table at the top of the stack.

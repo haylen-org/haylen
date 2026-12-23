@@ -110,6 +110,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   3d/procedural/Procedural3DTests.cpp
   3d/spatial/Spatial3DTests.cpp
   3d/terrain/Terrain3DTests.cpp
+  3d/terrain/TileMap3DTests.cpp
   ai/DecisionTests.cpp
   ai/PerceptionTests.cpp
   ai/StateMachineTests.cpp

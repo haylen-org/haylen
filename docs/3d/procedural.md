@@ -380,7 +380,7 @@ end
 
 Four things help to get good results:
 
-- The option `turns` says in how many quarter turns a piece appears, so one model of a corner gives all four. The method `grid:tileAt` returns the turns of a cell, and `grid:matrices` turns the models.
+- The option `turns` says in how many quarter turns a piece appears, so one model of a corner gives all four. The method `grid:tileAt` returns the turns of a cell, and `grid:matrices` turns the models. A level that people walk through or change takes the grid with [`map:setTiles`](../lua-api/terrain3d.md#mapsettilesgrid-corner) of a [tile map](tile-maps.md), which also collides and feeds the paths.
 - The option `border` says what lies outside the box. The town above never cuts a road at its edge, and a building sets `down = 'ground'`, so nothing hangs in the air.
 - The option `fixed` keeps the cells that the game decides, such as the gate of the town or the room of the boss, and the rest grows around them.
 - The option `weight` says how often a piece appears.

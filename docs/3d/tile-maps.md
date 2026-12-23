@@ -1,0 +1,147 @@
+# 🧱 Tile maps
+
+This guide explains the tile maps of `haylen.terrain3d`: levels built out of a small library of meshes that snap into the cells of a 3D grid, such as a dungeon, a city block or the blocks that players place. It covers the library, the cells with their 24 orientations, how a node draws and collides with a map, edits while the app runs, paths for walkers and joining a finished map into a few meshes. The [reference](../lua-api/terrain3d.md#tilemap3d) lists every function and option.
+
+## Which one to use
+
+| Need | Use |
+| --- | --- |
+| Rooms, streets and blocks made of pieces that repeat | A tile map, as this guide explains |
+| Hills and fields of heights, small or streamed in large squares | A [terrain](terrain.md), whose `TerrainTiles3D` are squares of ground and not pieces of a level |
+| Caves and soft ground that players dig | A [voxel volume](procedural.md) |
+| A layout that a computer makes from rules | [`procedural3d.waveFunctionCollapse`](../lua-api/procedural3d.md#procedural3dwavefunctioncollapseoptions), whose grid a tile map takes in one call |
+| A flat map of pictures | [Tiled maps](../2d/tiled.md) |
+
+## Tilesets
+
+A tileset is the library of a map. Each of its tiles has a name and holds a mesh with its materials, how it collides, and what walkers make of it. The origin of a tile is the middle of the floor of its cell, so a wall of 3 meters fills a cell of 3 meters from its origin up.
+
+An artist makes the tiles as the nodes of one glTF file, side by side so they are easy to see. The place of a node in that file does not matter, while its rotation and its scale do. A [`.tileset3d` file](../lua-api/terrain3d.md#tileset-files) beside the model says what the tiles are:
+
+```json
+{
+    "model": "dungeon.glb",
+    "collider": "mesh",
+    "tiles": [
+        {"name": "floor", "collider": "box", "friction": 0.8},
+        {"name": "wall", "colliderNode": "wall-simple"},
+        {"name": "water", "collider": "none", "area": "water"},
+        {"name": "torch", "collider": "none", "navigable": false}
+    ]
+}
+```
+
+Without the list `tiles`, every node with a mesh becomes a tile, which suits a kit whose tiles all share the same values. Code builds a tileset too, with [`terrain3d.newTileset`](../lua-api/terrain3d.md#terrain3dnewtilesettiles).
+
+Pick the simplest collider that feels right. A `box` is the cheapest and suits floors, blocks and straight walls. A `hull` wraps a column or a rock. A `mesh` takes the triangles as they are, for stairs, arches and flat tiles, which have neither a box nor a hull. A detailed tile gets a simpler mesh for its collider from another node of the model with `colliderNode`, and one for walkers with `navigationNode`.
+
+## Cells and orientations
+
+The cells of a map have one size, `cellSize`, whose three sides may differ. A cell is a vector of whole numbers, and the map grows in every direction, below zero too. Only the parts of the grid that hold tiles take memory.
+
+A tile stands in its cell in one of 24 orientations, all the ways to turn a cube onto itself. Two values name one: `turns`, the quarter turns around the upright axis, counterclockwise seen from above, and `up`, the side of the cell that the top of the tile points at. Most tiles only turn. A pipe that runs along a wall or a floor that becomes a ceiling also tips over. The tile turns around the center of its cell, so in a cell with equal sides it always stays inside.
+
+```lua
+local assets = require('haylen.assets')
+local terrain3d = require('haylen.terrain3d')
+
+local room = terrain3d.newTileMap({tileset = assets.load('levels/dungeon.tileset3d'), cellSize = {2, 3, 2}})
+room:fill({0, 0, 0}, {5, 0, 5}, 'floor')
+for z = 0, 5 do
+    room:setTile({0, 1, z}, 'wall', 1)
+    room:setTile({5, 1, z}, 'wall', 3)
+end
+room:setTile({2, 2, 2}, 'floor', 0, 'down')
+```
+
+A tool that lets people turn a tile freely finds the nearest orientation with [`terrain3d.tileOrientation`](../lua-api/terrain3d.md#terrain3dtileorientationrotation-and-terrain3dtilerotationturns-up).
+
+## Maps of nodes
+
+The `tileMap3d` component shows a map at a node, turned and scaled with it. The map comes from a [`.tilemap3d` file](../lua-api/terrain3d.md#tile-map-files) that names its tileset, or from code:
+
+```lua
+local nodes3d = require('haylen.nodes3d')
+local terrain3d = require('haylen.terrain3d')
+
+function scene:enter()
+    local tree = nodes3d.tree(scene.world(self))
+    local hall = tree:add({name = 'hall'}):addComponent('tileMap3d', {map = 'levels/hall.tilemap3d'})
+    self.map = terrain3d.tileMap(hall)
+end
+```
+
+The component draws all copies of a tile within 16 cells on a side at once, so a level of thousands of tiles costs a few draws, and it skips the parts that the camera does not see.
+
+The tiles that have a collider collide in the physics world of the node, and a tile without one makes no body. The tiles of each part of 16 cells that share a friction and a restitution are one static body, so a ball rolls over their joints without a bump. A contact therefore names the body of that part and not the tile. To learn which tile something hit, ask the map for the cell a little behind the point of the contact:
+
+```lua
+local hit = physicsWorld:raycast(ray)
+if hit then
+    local cell = map:cellAt(hit.point - hit.normal * 0.01)
+    print(map:tileAt(cell))
+end
+```
+
+The function [`terrain3d.bodies`](../lua-api/terrain3d.md#terrain3dbodiescomponent) lists the bodies, such as to give them a category. They come and go with the cells, so read the list again after an edit. Set `collider` to `false` for a map that only decorates.
+
+## Editing while the app runs
+
+An edit shows and collides from the next frame, and what rested on a tile that left wakes and falls. The function [`map:raycast`](../lua-api/terrain3d.md#mapraycastray) finds the cell under a pointer and the empty cell in front of it, which is all that a building game needs:
+
+```lua
+function Builder.place(map, camera, x, y, tile)
+    local hit = map:raycast(camera:ray(x, y))
+    if hit then
+        map:setTile(hit.neighbor, tile)
+    end
+end
+```
+
+An edit builds only its own part of 16 cells again, so it costs the same in a small map and in a large one. Call `fill` or `setTiles` for many cells at once.
+
+The function `map:save` returns the cells as a table of plain values, which fits a save of the game, and `map:restore` takes it back. The table names the tiles, so a save still loads after the tileset grew or changed its order.
+
+## Paths for walkers
+
+The function `map:addTo` hands the walkable tiles to the geometry that a [navigation mesh](navigation.md) bakes from, each with its area. A tile that is not navigable gives nothing, such as a torch, and one with the area `none` blocks the way, such as a roof.
+
+```lua
+local navigation3d = require('haylen.navigation3d')
+
+local geometry = navigation3d.newSourceGeometry()
+map:addTo(geometry)
+```
+
+## Joining a finished map
+
+A map that no longer changes joins into a few meshes with [`map:bake`](../lua-api/terrain3d.md#mapbakeoptions-and-mapbakeasyncoptions). The tiles that share a material become one part of a mesh, whichever tile they come from. The option `pieceCells` cuts a large map, so a view still skips what it does not see, and `lightmap` gives every piece the texture coordinates of a [lightmap](meshes.md#baking-a-lightmap) of its own.
+
+```lua
+local async = require('async')
+local graphics3d = require('haylen.graphics3d')
+
+async.spawn(function()
+    local pieces = map:bakeAsync({pieceCells = 32, lightmap = {resolution = 1024}}):await()
+    for index, piece in ipairs(pieces) do
+        local node = level.node:add({name = 'piece-' .. index})
+        graphics3d.setMesh(node:addComponent('mesh3d'), graphics3d.newMesh(piece.mesh), piece.materials)
+    end
+    level:set('visible', false)
+end)
+```
+
+The pieces lie in the space of the map, so they stand right below the node of the map. Hide the component and leave it on, and its colliders stay. Each piece casts shadows or not as a whole, as its own component says, so the `castsShadows` of a single tile does not reach it.
+
+## From C++
+
+The classes live in `haylen/3d/terrain/`: `Tileset3D`, `TileMap3D`, `TileOrientation3D` and `TileMapBake3D`. The component is of the type `terrain3d::Terrain3DPlugin::getTileMapType`, whose plugin gives it a map with `setTileMap`.
+
+```cpp
+#include "haylen/3d/terrain/TileMap3D.hpp"
+
+const auto tileset = std::make_shared<haylen::terrain3d::Tileset3D>();
+const std::int32_t water = tileset->addTile({.name = "water", .area = "water"});
+haylen::terrain3d::TileMap3D map(tileset, {2.0F, 3.0F, 2.0F});
+map.fill({0, 0, 0}, {5, 0, 5}, {.tile = water, .orientation = {.turns = 1}});
+```

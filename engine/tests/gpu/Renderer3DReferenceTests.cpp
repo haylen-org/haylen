@@ -22,6 +22,7 @@
 #include "haylen/3d/gltf/Document.hpp"
 #include "haylen/3d/gltf/Reader.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
+#include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
@@ -32,6 +33,12 @@
 #include "haylen/3d/graphics/ScreenReflections3D.hpp"
 #include "haylen/3d/graphics/ViewEffect3D.hpp"
 #include "haylen/3d/lighting/Light3D.hpp"
+#include "haylen/3d/nodes/Node3D.hpp"
+#include "haylen/3d/nodes/NodeTree3D.hpp"
+#include "haylen/3d/terrain/Terrain3DPlugin.hpp"
+#include "haylen/3d/terrain/TileMap3D.hpp"
+#include "haylen/3d/terrain/TileOrientation3D.hpp"
+#include "haylen/3d/terrain/Tileset3D.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/gpu/Devices.hpp"
@@ -43,10 +50,13 @@
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
+#include "haylen/math/Vec3.hpp"
+#include "haylen/nodes/Component.hpp"
+#include "haylen/nodes/NodesPlugin.hpp"
 
 namespace haylen::gpu {
 
-// Draws reference scenes with the 3D renderer of a real engine on the device of each graphics API, through a capture into a render target, and compares them with the references of `engine/tests/data/gpu/3d/`, which hold for every API: the materials of glTF files, lamps, shadows, bloom, the curves of tone mapping, the light of a view in floats, cut and hashed alpha, weighted transparency, the frames of temporal antialiasing and of the reflections of the screen, subpixel morphological antialiasing and flat colors that match exactly. Every view keeps its light in half floats with one sample, so every device draws the same pixels, and each case names how far a device may draw apart from its reference and why.
+// Draws reference scenes with the 3D renderer of a real engine on the device of each graphics API, through a capture into a render target, and compares them with the references of `engine/tests/data/gpu/3d/`, which hold for every API: the materials of glTF files, lamps, shadows, bloom, the curves of tone mapping, the light of a view in floats, cut and hashed alpha, weighted transparency, the frames of temporal antialiasing and of the reflections of the screen, subpixel morphological antialiasing, and flat colors and the tiles of a map that match exactly. Every view keeps its light in half floats with one sample, so every device draws the same pixels, and each case names how far a device may draw apart from its reference and why.
 class GpuRenderer3DReferenceTest : public test::Renderer3DFixture {
   protected:
     static constexpr int kLargeSize = 128;
@@ -513,6 +523,45 @@ TEST_P(GpuRenderer3DReferenceTest, KeepsTheNearestSurfaceOfEveryPixelExactly) {
         camera.depthPrepass = prepass;
         expectPixels(expected, prepass ? "The view with a pass of depth first" : "The view without a pass of depth first");
     }
+}
+
+// A tile map of squares that cover the lower half of their cells of 2 meters, in four of its orientations and two colors over two chunks, draws each square where its cell and its orientation place it, and an edit of the cells shows in the next image.
+TEST_P(GpuRenderer3DReferenceTest, DrawsTheTilesOfAMapInTheirCellsExactly) {
+    using Direction = terrain3d::TileOrientation3D::Direction;
+    const math::Color red{1.0F, 0.0F, 0.0F, 1.0F};
+    const math::Color green{0.0F, 1.0F, 0.0F, 1.0F};
+    lookFlat();
+
+    const auto tileset = std::make_shared<terrain3d::Tileset3D>();
+    const graphics3d::Mesh3D half = makeRectangle(-1.0F, 0.0F, 2.0F, 1.0F);
+    static_cast<void>(tileset->addTile({.name = "red", .mesh = half, .materials = {graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = red})}}));
+    static_cast<void>(tileset->addTile({.name = "green", .mesh = half, .materials = {graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = green})}}));
+    const auto map = std::make_shared<terrain3d::TileMap3D>(tileset, math::Vec3{2.0F, 2.0F, 2.0F});
+    map->setTile({-2, 0, 0}, {.tile = 0});
+    map->setTile({-1, 0, 0}, {.tile = 0, .orientation = {Direction::Right, 0}});
+    map->setTile({0, 0, 0}, {.tile = 0, .orientation = {Direction::Left, 0}});
+    map->setTile({1, 0, 0}, {.tile = 1});
+    map->setTile({-2, 1, 0}, {.tile = 0, .orientation = {Direction::Down, 2}});
+
+    const std::shared_ptr<nodes::World> level = fixture->engine().getService<nodes::NodesPlugin>().createWorld();
+    const terrain3d::Terrain3DPlugin& plugin = fixture->engine().getService<terrain3d::Terrain3DPlugin>();
+    world = fixture->engine().getService<graphics3d::Graphics3DPlugin>().getRenderWorld(*level);
+    const nodes::Component component = level->getTree<nodes3d::NodeTree3D>()->add({.position = {0.0F, -2.0F, -1.0F}}).addComponent(plugin.getTileMapType());
+    plugin.setTileMap(component, map);
+
+    graphics::Image expected(kSize, kSize, math::Color::black());
+    paint(expected, -4, -2, 2, 1, red);
+    paint(expected, -2, -2, 1, 2, red);
+    paint(expected, 1, -2, 1, 2, red);
+    paint(expected, 2, -2, 2, 1, green);
+    paint(expected, -4, 1, 2, 1, red);
+    expectPixels(expected, "The tile map");
+
+    map->setTile({0, 0, 0}, {});
+    map->setTile({1, 1, 0}, {.tile = 1});
+    paint(expected, 1, -2, 1, 2, math::Color::black());
+    paint(expected, 2, 0, 2, 1, green);
+    expectPixels(expected, "The tile map after an edit");
 }
 
 INSTANTIATE_TEST_SUITE_P(Devices, GpuRenderer3DReferenceTest, ::testing::ValuesIn(test::GpuFixture::getTestedApis()), test::GpuFixture::nameApi);

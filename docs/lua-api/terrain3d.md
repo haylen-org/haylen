@@ -1,6 +1,6 @@
 # 📖 `haylen.terrain3d`
 
-The module `haylen.terrain3d` makes terrains of heights in meters, answers heights, normals and rays on them, edits them with brushes that can be undone, draws them at the nodes of a scene, picks the chunks that draw them for a viewer, turns them into the shapes of 3D physics and the geometry of navigation, places instances by density maps and streams the tiles of large worlds. The [terrain guide](../3d/terrain.md) explains how the parts fit together.
+The module `haylen.terrain3d` makes terrains of heights in meters, answers heights, normals and rays on them, edits them with brushes that can be undone, draws them at the nodes of a scene, picks the chunks that draw them for a viewer, turns them into the shapes of 3D physics and the geometry of navigation, places instances by density maps and streams the tiles of large worlds. It also builds levels out of tiles in the cells of a 3D grid. The [terrain guide](../3d/terrain.md) and the [guide of tile maps](../3d/tile-maps.md) explain how the parts fit together.
 
 ```lua
 local terrain3d = require('haylen.terrain3d')
@@ -22,6 +22,12 @@ The module has these functions. Each one is described in the section of what it 
 | [`terrain3d.tiles(component)`](#terrain3dterraincomponent-and-terrain3dtilescomponent) | The tiles of a component, or `nil` | [Terrains of nodes](#terrains-of-nodes) |
 | [`terrain3d.material(component)`](#terrain3dmaterialcomponent) | The material of a component | [Terrains of nodes](#terrains-of-nodes) |
 | [`terrain3d.bodies(component)`](#terrain3dbodiescomponent) | The bodies of the colliders of a component | [Terrains of nodes](#terrains-of-nodes) |
+| [`terrain3d.newTileset(tiles)`](#terrain3dnewtilesettiles) | A library of tiles | [Tileset3D](#tileset3d) |
+| [`terrain3d.newTileMap(options)`](#terrain3dnewtilemapoptions) | A map of tiles | [TileMap3D](#tilemap3d) |
+| [`terrain3d.tileOrientation(rotation)`](#terrain3dtileorientationrotation-and-terrain3dtilerotationturns-up) | The turns and the side of the nearest orientation | [TileMap3D](#tilemap3d) |
+| [`terrain3d.tileRotation(turns, up)`](#terrain3dtileorientationrotation-and-terrain3dtilerotationturns-up) | The `Quat` of an orientation | [TileMap3D](#tilemap3d) |
+| [`terrain3d.setTileMap(component, map)`](#terrain3dsettilemapcomponent-map-and-terrain3dtilemapcomponent) | Nothing | [Tile maps of nodes](#tile-maps-of-nodes) |
+| [`terrain3d.tileMap(component)`](#terrain3dsettilemapcomponent-map-and-terrain3dtilemapcomponent) | The tile map of a component, or `nil` | [Tile maps of nodes](#tile-maps-of-nodes) |
 
 ## Terrain3D
 
@@ -366,7 +372,7 @@ Returns the material that the component draws with.
 
 ### terrain3d.bodies(component)
 
-Returns the list of the static [bodies](physics3d.md#body3d) of the colliders, one for each tile, such as to give them a category. The list is empty until the frame after the component asks for a collider.
+Returns the list of the static [bodies](physics3d.md#body3d) of the colliders of a `terrain3d` component, one for each tile, or of a [`tileMap3d` component](#tile-maps-of-nodes), such as to give them a category. The list is empty until the frame after the component asks for a collider. A component of another type raises `The bodies of colliders belong to components of the types "terrain3d" and "tileMap3d".`
 
 ## Terrain files
 
@@ -556,6 +562,280 @@ surface:setOptions({farScale = 6})
 print(terrain3d.newSurface().lowWeights) -- nil
 ```
 
+## Tileset3D
+
+A `Tileset3D` is the library of tiles that tile maps lay out, as the [guide of tile maps](../3d/tile-maps.md#tilesets) explains. A tile keeps its number, which counts from 0, and has a name of its own, so a tile changes in place and none leaves. Two values of the same tileset are equal.
+
+### terrain3d.newTileset(tiles)
+
+Returns a tileset with the tiles of the optional list `tiles`, each a table of the options of [`tileset:addTile`](#tilesetaddtileoptions-and-tilesetsettiletile-options).
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local m = require('haylen.math')
+local terrain3d = require('haylen.terrain3d')
+
+local stone = graphics3d.newMaterial({baseColor = {r = 0.6, g = 0.6, b = 0.65, a = 1}})
+local slab = graphics3d.newMesh(graphics3d.primitives.box({size = {2, 0.2, 2}}), {keepData = true})
+local kit = terrain3d.newTileset({
+    {name = 'floor', mesh = slab, materials = {stone}, transform = m.compose({0, 0.1, 0}), collider = 'box'},
+})
+print(kit.tileCount) -- 1
+```
+
+### tileset:addTile(options) and tileset:setTile(tile, options)
+
+The first adds a tile and returns its number. The second replaces the tile of a number or a name, which keeps its number, and every map of the tileset shows it in its next frame. The space of a tile has its origin on the middle of the floor of the cell, with `y` up. The options are:
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `name` | string | the `node` | The name of the tile, which no other tile of the tileset has. |
+| `mesh` | `Mesh3D` | none | What the tile draws. A tile without a mesh draws nothing, such as an invisible wall. |
+| `materials` | `Material3D` or a list | none | The materials of the slots of the mesh. A mesh needs one or more. |
+| `model` | `Model3D` | none | A model that gives the tile its mesh and its materials, in place of `mesh` and `materials`. |
+| `node` | string | the `name` | The node of the model whose mesh the tile draws, with its rotation and its scale in the model and without its place there. |
+| `transform` | `Mat4` | the identity | Where the mesh lies in the space of the tile. |
+| `castsShadows` | boolean | `true` | Whether the tile casts shadows. |
+| `collider` | string | `'none'` | What the tile collides with: `'none'`, `'box'` for the box around its triangles, `'hull'` for their convex hull and `'mesh'` for the triangles themselves. |
+| `colliderMesh` | `MeshData3D` | none | Simpler triangles for the collider in the space of the tile, in place of those of the mesh. |
+| `colliderNode` | string | none | The node of the model that gives those triangles. |
+| `friction` and `restitution` | number | `0.2` and `0` | The friction and the bounce of the collider. |
+| `navigable` | boolean | `true` | Whether the tile is part of the geometry of navigation. |
+| `navigationMesh` | `MeshData3D` | none | Simpler triangles for navigation in the space of the tile. |
+| `navigationNode` | string | none | The node of the model that gives those triangles. |
+| `area` | string | `'ground'` | The [area](../3d/navigation.md) of the triangles for navigation, such as `'water'`, or `'none'` for a surface that nobody walks on. |
+
+The tile copies the data of `colliderMesh` and `navigationMesh`. A collider of the kind `'hull'` or `'mesh'` and navigation read the triangles of the mesh of the tile, which keeps them when it is made, or its model is loaded, with the option `keepData`.
+
+### tileset:addModel(model, values)
+
+Adds a tile for each node of a [`Model3D`](graphics3d.md#model3d) that draws a mesh, named after the node, as if `addTile` took each of them. The optional table `values` holds what the tiles share: `castsShadows`, `collider`, `friction`, `restitution`, `navigable` and `area`. When one of the tiles does not fit, the call raises the error and adds none.
+
+```lua
+local assets = require('haylen.assets')
+local terrain3d = require('haylen.terrain3d')
+
+local kit = terrain3d.newTileset()
+kit:addModel(assets.load('models/dungeon.glb', 'model3d', {keepData = true}), {collider = 'mesh', friction = 0.6})
+```
+
+### tileset:tile(tile)
+
+Returns the tile of a number or a name as a table that `setTile` takes back, with the options above besides `model` and its nodes, whose meshes stand in `mesh`, `colliderMesh` and `navigationMesh`. A number without a tile raises `The tileset has <count> tiles, numbered from 0 on, so none has the number <number>.`
+
+```lua
+local terrain3d = require('haylen.terrain3d')
+
+local kit = terrain3d.newTileset({{name = 'water', area = 'water'}})
+local water = kit:tile('water')
+water.navigable = false
+kit:setTile('water', water)
+```
+
+### tileset:findTile(name)
+
+Returns the number of the tile of a name, or `nil`.
+
+### Tileset3D properties
+
+| Property | Type | Access | Description |
+| --- | --- | --- | --- |
+| `tileCount` | integer | read | How many tiles the tileset has, at most 65535. |
+| `revision` | integer | read | A number that grows with every change of a tile. |
+
+## TileMap3D
+
+A `TileMap3D` lays the tiles of a tileset out in the cells of a grid without bounds, as the [guide of tile maps](../3d/tile-maps.md) explains. A cell is a `Vec3` of whole numbers, which may be negative and lies at most 1048576 cells from the first one along each axis. The cell `{0, 0, 0}` has its lowest corner at the origin of the map. Two values of the same map are equal.
+
+A tile goes by its number or its name, and `nil` or `-1` is an empty cell. How it stands takes two values: `turns`, the quarter turns around its own `y`, counterclockwise seen from above, `0` by default, and `up`, the side of the cell that its top points at, `'up'` by default or `'right'`, `'back'`, `'left'`, `'down'` or `'forward'`, which are the directions of `x`, `z`, `-x`, `-y` and `-z`. The four turns of the six sides are the 24 ways to turn a cube onto itself.
+
+### terrain3d.newTileMap(options)
+
+Returns an empty map. The table `options` takes these keys:
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `tileset` | [`Tileset3D`](#tileset3d) | required | The tiles of the map. |
+| `cellSize` | `Vec3` | `{1, 1, 1}` | The sides of a cell in meters. |
+| `transform` | `Mat4` | the identity | Where the map lies in the world, which the component of the map keeps at its node. |
+
+```lua
+local terrain3d = require('haylen.terrain3d')
+
+local kit = terrain3d.newTileset({{name = 'floor'}, {name = 'wall'}})
+local room = terrain3d.newTileMap({tileset = kit, cellSize = {2, 3, 2}})
+room:fill({0, 0, 0}, {4, 0, 4}, 'floor')
+room:setTile({0, 1, 0}, 'wall', 1)
+print(room.tileCount) -- 26
+```
+
+### terrain3d.tileOrientation(rotation) and terrain3d.tileRotation(turns, up)
+
+The first returns the `turns` and the `up` of the orientation nearest to a `Quat`, such as that of a tile that a person turned by hand. The second returns the `Quat` of an orientation.
+
+```lua
+local m = require('haylen.math')
+local terrain3d = require('haylen.terrain3d')
+
+print(terrain3d.tileOrientation(m.fromAxisAngle(m.up(), 1.5))) -- 1 up
+```
+
+### map:setTile(cell, tile, turns, up) and map:fill(corner, opposite, tile, turns, up)
+
+The first puts a tile into a cell, or empties the cell. The second does the same with every cell of the box between two corners, both of them included. A name that the tileset lacks raises `The tileset has no tile named "<name>".` A map holds at most 16384 chunks of 16 cells on a side, and a box that does not fit raises an error and changes nothing.
+
+### map:tileAt(cell)
+
+Returns the number of the tile of a cell, its `turns` and its `up`. An empty cell returns `-1`, `0` and `'up'`.
+
+### map:setTiles(grid, corner)
+
+Takes every cell of a [`TileGrid3D`](procedural3d.md#tilegrid3d), the empty ones too, with its first cell at `corner`, `{0, 0, 0}` by default. Each tile stands as `grid:matrices` places it.
+
+```lua
+local procedural3d = require('haylen.procedural3d')
+local terrain3d = require('haylen.terrain3d')
+
+local street = procedural3d.newTileGrid({width = 4, depth = 1})
+street:setTile({0, 0, 0}, 0, 3)
+local town = terrain3d.newTileMap({tileset = terrain3d.newTileset({{name = 'house'}})})
+town:setTiles(street, {10, 0, -4})
+print(town:tileAt({10, 0, -4})) -- 0 3 up
+```
+
+### map:clear()
+
+Empties every cell.
+
+### map:cellAt(point), map:centerOf(cell) and map:placement(cell, turns, up)
+
+The first returns the cell around a point of the world. The second returns the center of a cell in the world. The third returns the `Mat4` that takes the space of a tile to the world when the tile stands in the cell, such as to show the tile that a person is about to place.
+
+### map:raycast(ray)
+
+Returns the first full cell that a `Ray3D` of the world enters, whatever the shape of its tile, or `nil`. The table has these fields:
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `cell` | `Vec3` | The cell that the ray enters. |
+| `side` | string | The side of the cell that it enters through, as the map sees it. |
+| `neighbor` | `Vec3` | The cell at that side, such as where the next block goes. |
+| `point` and `normal` | `Vec3` | Where the ray enters and the normal of the side, in the world. |
+| `distance` and `fraction` | number | How far along the ray, in meters and as a share of its length, which is 0 for a ray without end. |
+
+```lua
+local m = require('haylen.math')
+local terrain3d = require('haylen.terrain3d')
+
+local blocks = terrain3d.newTileMap({tileset = terrain3d.newTileset({{name = 'block'}})})
+blocks:setTile({0, 0, 0}, 'block')
+local hit = blocks:raycast(m.ray3d({0.5, 5, 0.5}, {0, -1, 0}))
+blocks:setTile(hit.neighbor, 'block')
+print(blocks:tileAt({0, 1, 0})) -- 0 0 up
+```
+
+A ray that starts inside a full cell hits it at the distance 0, through the side that it comes from.
+
+### map:addTo(geometry)
+
+Adds the triangles of every navigable tile to a [`SourceGeometry3D`](navigation3d.md#sourcegeometry3d) where they lie in the world, each with the area of its tile. A tile without triangles adds nothing.
+
+### map:save() and map:restore(table)
+
+The first returns the cells as a table of plain values, which the storage and the JSON of an app take, with the keys `cellSize`, `tiles` and `runs` of the [tile map files](#tile-map-files). The second takes such a table in place of every cell. The table names the tiles, so a map comes back over a tileset that lists them in another order. A table that does not fit raises an error that names the key and changes nothing.
+
+### map:bake(options) and map:bakeAsync(options)
+
+The first joins the tiles that draw into meshes and returns a list of pieces, each a table with `mesh`, a `MeshData3D` in the space of the map, and `materials`, the materials of its submeshes. The second returns a promise of the same list and does the work off the frame thread. Its options also take `owner` and `cancel`.
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `pieceCells` | integer | `0` | How many cells each side of a piece spans, or `0` for one piece of the whole map. |
+| `lightmap` | table | none | Unwraps each piece for a lightmap of its own with the options `resolution` and `padding` of [`meshTools.unwrap`](graphics3d.md#mesh-tools). |
+
+A tile whose mesh keeps no triangles raises `The mesh of the tile "<name>" keeps no triangles in memory. Make the mesh, or load its model, with the option "keepData".`
+
+### TileMap3D properties
+
+| Property | Type | Access | Description |
+| --- | --- | --- | --- |
+| `tileset` | [`Tileset3D`](#tileset3d) | read | The tiles of the map. |
+| `cellSize` | `Vec3` | read | The sides of a cell in meters. |
+| `transform` | `Mat4` | read and write | Where the map lies in the world. The component of the map writes it in every frame. |
+| `tileCount` | integer | read | How many cells hold a tile. |
+| `extent` | table or `nil` | read | The lowest and the highest cell of the box around the tiles, as `min` and `max`, or `nil` for an empty map. |
+| `revision` | integer | read | A number that grows with every change of a cell. |
+
+## Tile maps of nodes
+
+The `tileMap3d` component of [3D nodes](nodes3d.md) draws a tile map at its node, with the rotation and the scale of the node, and collides with it, as the [guide of tile maps](../3d/tile-maps.md#maps-of-nodes) explains. Its map comes from the `.tilemap3d` file that the property `map` names, or from code. A component of another type raises `This call needs a component of the type "tileMap3d".`
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `map` | string | `''` | The package path of a [`.tilemap3d` file](#tile-map-files). Every component edits cells of its own over the one tileset of the file. |
+| `layers` | integer | every layer | The layers of the render world that the map is in, for the cameras that show only some. |
+| `castsShadows` | boolean | `true` | Whether the tiles that cast shadows do so in this map. |
+| `visible` | boolean | `true` | Whether the map draws. |
+| `collider` | boolean | `true` | Whether the tiles that have a collider collide in the physics world of the node. |
+
+```lua
+local nodes = require('haylen.nodes')
+local nodes3d = require('haylen.nodes3d')
+local terrain3d = require('haylen.terrain3d')
+
+local tree = nodes3d.tree(nodes.newWorld())
+local level = tree:add({name = 'level'}):addComponent('tileMap3d')
+terrain3d.setTileMap(level, terrain3d.newTileMap({tileset = terrain3d.newTileset({{name = 'floor'}})}))
+terrain3d.tileMap(level):fill({0, 0, 0}, {9, 0, 9}, 'floor')
+```
+
+The function [`terrain3d.bodies`](#terrain3dbodiescomponent) returns the bodies of the colliders of the map, one for each pair of a friction and a restitution of each chunk of 16 cells on a side. They come and go as the cells change, so read the list again after an edit.
+
+### terrain3d.setTileMap(component, map) and terrain3d.tileMap(component)
+
+The first gives the component a map in place of the one that it had, or takes it away with `nil`, and moves the map to its node. The app goes on editing the map, and the component shows and collides with every change in its next frame. Saving the node leaves the map out. The second returns the map that the component holds, or `nil`. A map lies at the place of one node, so one that another component of the tree holds raises `Another "tileMap3d" component holds this map. Give each component a map of its own, since it lies at the place of its node.`
+
+## Tileset files
+
+A `.tileset3d` file is a JSON object that loads as the asset type `tileset3d`. The names of its models are relative to its folder.
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `model` | string | none | The glTF file whose nodes are the tiles. |
+| `castsShadows`, `collider`, `friction`, `restitution`, `navigable`, `area` | as in [`tileset:addTile`](#tilesetaddtileoptions-and-tilesetsettiletile-options) | as there | What the tiles share. |
+| `tiles` | list of objects | every node of the model that draws a mesh | The tiles, in the order of their numbers. |
+
+A tile of the list `tiles` takes the keys above for itself, `name`, `node`, `colliderNode` and `navigationNode` as `addTile` does, and `position`, `rotation`, a quaternion `[x, y, z, w]`, and `scale`, which place its mesh in the space of the tile.
+
+```json
+{
+    "model": "dungeon.glb",
+    "collider": "mesh",
+    "tiles": [
+        {"name": "floor", "collider": "box"},
+        {"name": "wall", "colliderNode": "wall-simple"},
+        {"name": "torch", "collider": "none", "navigable": false, "position": [0, 1.5, 0]}
+    ]
+}
+```
+
+Files that do not fit raise `The tileset "<path>" does not load. <reason>` In development, a tileset that changed on disk changes in place, and every map that holds it shows the new tiles. A tile whose name left the file keeps its number and draws and collides with nothing.
+
+## Tile map files
+
+A `.tilemap3d` file is a JSON object that loads as the asset type `tileMap3d`. The function `map:save` writes all of its keys but `tileset`.
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `tileset` | string | required | The `.tileset3d` file of the map, relative to the folder of the map. |
+| `cellSize` | list of 3 numbers | `[1, 1, 1]` | The sides of a cell in meters. |
+| `tiles` | list of strings | `[]` | The names of the tiles that the cells hold. |
+| `runs` | list of integers | `[]` | The cells as runs along `x` of six numbers each: `x`, `y` and `z` of the first cell, the count of its cells, the place of the tile in `tiles`, from 0, and the orientation, the place of `up` in the list `right`, `up`, `back`, `left`, `down`, `forward`, from 0, times four plus the `turns`. No two runs hold the same cell. |
+
+```json
+{"tileset": "dungeon.tileset3d", "cellSize": [2, 3, 2], "tiles": ["floor", "wall"], "runs": [0, 0, 0, 5, 0, 4, 0, 0, 1, 1, 1, 5]}
+```
+
 ## Errors
 
 | Message | Cause |
@@ -616,3 +896,37 @@ print(terrain3d.newSurface().lowWeights) -- nil
 | `Terrain tiles keep at most <limit> tiles around the viewer, so the "unloadRadius" of tiles of <size> meters reaches too far.` | Raised by `terrain3d.newTiles`. |
 | `The viewer of terrain tiles must be a finite point.` | Raised by `tiles:update`. |
 | `The terrain of a tile takes the options that the tiles give it.` | Raised when a tile gets a terrain of another size, resolution or place than the one that `tiles:newTile` makes for its column and row. |
+| `A tile of a tileset needs a name.` | Raised by `tileset:addTile` and `tileset:setTile` for a tile without a name. |
+| `The tileset already has a tile named "<name>".` | Raised by `tileset:addTile`, `tileset:setTile` and `tileset:addModel`. |
+| `The tile "<name>" has a mesh, which needs one valid material or more.` | Raised for a tile with a mesh and no materials. |
+| `The transform of the tile "<name>" flattens its mesh. Give it a scale other than 0 on every axis.` | Raised for a `transform` without an inverse. |
+| `The friction and the restitution of the tile "<name>" must be finite numbers from 0 on.` | Raised for a tile whose `friction` or `restitution` is out of range. |
+| `The tile "<name>" needs the name of an area, such as "ground", or "none" where nobody walks.` | Raised for a tile with an empty `area`. |
+| `The tile "<name>" collides, but it has neither a mesh nor a mesh of its own for its collider.` | Raised for a tile with a `collider` and nothing to make it of. |
+| `The tile "<name>" collides with the triangles of its mesh, which keeps none in memory. Make the mesh, or load its model, with the option "keepData", or collide with a box.` | Raised for a tile with the collider `'hull'` or `'mesh'`. |
+| `The collider of the tile "<name>" does not build. <reason>` | Raised in the frame where a map with the tile first collides, such as for a flat tile with a box. |
+| `A tileset holds at most 65535 tiles.` | Raised by `tileset:addTile`. |
+| `The model "<path>" has no node named "<name>".` | Raised for a `node`, a `colliderNode` or a `navigationNode` that the model lacks. |
+| `The node "<name>" of the model "<path>" draws no mesh, which a tile needs.` | Raised for a node without a mesh. |
+| `The node "<name>" of the model "<path>" keeps no triangles in memory. Load the model with the option "keepData".` | Raised for a `colliderNode` or a `navigationNode`. |
+| `A tile takes its mesh from "mesh" or from a node of "model", not from both.` | Raised by `tileset:addTile` and `tileset:setTile`. |
+| `The options "node", "colliderNode" and "navigationNode" name nodes of the option "model", which the tile lacks.` | Raised by `tileset:addTile` and `tileset:setTile`. |
+| `The tileset has no tile named "<name>".` | Raised by every call that takes a tile by its name. |
+| `The tileset has <count> tiles, numbered from 0 on, so none has the number <number>.` | Raised by every call that takes a tile by its number. |
+| `A tile map needs a tileset. Make one with "terrain3d.newTileset" or load a ".tileset3d" file.` | Raised by `terrain3d.newTileMap` without a `tileset`. |
+| `The cells of a tile map need finite sides above zero.` | Raised for a `cellSize` out of range. |
+| `The transform of a tile map must move, turn and scale it alone, without a projection.` | Raised for a `transform` that is not affine and finite. |
+| `Cells, voxels and chunks are vectors of whole numbers from -1048576 to 1048576.` | Raised for a cell that is none. |
+| `The cell (<x>, <y>, <z>) lies too far away. A tile map reaches 1048576 cells from the first one along each axis.` | Raised by `map:setTiles` for a grid that reaches past the last cell. |
+| `The box from the cell (<x>, <y>, <z>) to the cell (<x>, <y>, <z>) does not fit into the tile map, which holds at most 16384 chunks of 16 cells on a side.` | Raised by `map:fill` and `map:setTiles`. |
+| `A tile map holds at most 16384 chunks of 16 cells on a side. Split a world this large into several maps.` | Raised by `map:setTile` and `map:restore`. |
+| `The transform of the tile map flattens it, so no cell lies around a point.` | Raised by `map:cellAt`. |
+| `The point (<x>, <y>, <z>) lies in no cell. A tile map reaches 1048576 cells from the first one along each axis.` | Raised by `map:cellAt`. |
+| `A ray needs a finite origin, a finite direction with a length above 0 and a length of 0 or more.` | Raised by `map:raycast`. |
+| `The orientation of a tile needs a rotation that is finite and has a length above 0.` | Raised by `terrain3d.tileOrientation`. |
+| `The pieces of a bake span 0 cells, for the whole map, or more.` | Raised by `map:bake` and `map:bakeAsync` for a `pieceCells` below 0. |
+| `The mesh of the tile "<name>" keeps no triangles in memory. Make the mesh, or load its model, with the option "keepData".` | Raised by `map:bake`, `map:bakeAsync` and `map:addTo`. |
+| `This call needs a component of the type "tileMap3d".` | Raised by the functions of the tile maps of nodes for a component of another type. |
+| `Another "tileMap3d" component holds this map. Give each component a map of its own, since it lies at the place of its node.` | Raised by `terrain3d.setTileMap`. |
+| `The bodies of colliders belong to components of the types "terrain3d" and "tileMap3d".` | Raised by `terrain3d.bodies` for a component of another type. |
+| `The tileset "<path>" does not load. <reason>` | Raised as a `.tileset3d` file loads whose tiles do not fit. |
