@@ -40,7 +40,7 @@ class TextureStreamingTest : public ::testing::Test {
                 device.requestLevels(texture);
             }
 
-            const Device::TextureStreamingStats stats = device.getTextureStreaming();
+            const Device::StreamingStats stats = device.getStreaming();
             EXPECT_LE(stats.bytes, stats.budget);
             return condition();
         });
@@ -61,7 +61,7 @@ TEST_F(TextureStreamingTest, LoadsWithoutHoldingTheLargeLevels) {
 // Two of three textures fit the budget, so the ones that the frames show take the room of the one that they no longer show, and a critical warning of the system takes every large level back at once.
 TEST_F(TextureStreamingTest, GivesTheBudgetToTheTexturesThatTheFramesShow) {
     test::EngineFixture app({{"content/first.ktx2", makeFile(512)}, {"content/second.ktx2", makeFile(512)}, {"content/third.ktx2", makeFile(512)}});
-    app.engine().getGraphics().setTextureBudget(kMegabyte * 7 / 2);
+    app.engine().getGraphics().setStreamingBudget(kMegabyte * 7 / 2);
     const Texture first = load(app, "first.ktx2");
     const Texture second = load(app, "second.ktx2");
     const Texture third = load(app, "third.ktx2");

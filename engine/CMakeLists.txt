@@ -592,6 +592,8 @@ set(HAYLEN_ENGINE_SOURCES
   src/graphics/ShaderResource.cpp
   src/graphics/ShaderValues.cpp
   src/graphics/StreamFrames.cpp
+  src/graphics/StreamedTexture.cpp
+  src/graphics/Streaming.cpp
   src/graphics/SvgDocument.cpp
   src/graphics/Texture.cpp
   src/graphics/TextureAssetOptions.cpp
@@ -600,7 +602,6 @@ set(HAYLEN_ENGINE_SOURCES
   src/graphics/TextureReads.cpp
   src/graphics/TextureSimulation.cpp
   src/graphics/TextureStream.cpp
-  src/graphics/TextureStreaming.cpp
   src/graphics/TextureWriter.cpp
   src/graphics/TextureUploads.cpp
   src/graphics/VectorImage.cpp
@@ -1574,6 +1575,7 @@ haylen_add_plugin(haylen.gltf CLASS haylen::gltf::GltfPlugin HEADER haylen/3d/gl
     src/3d/gltf/BehaviorParser.cpp
     src/3d/gltf/BehaviorWriter.cpp
     src/3d/gltf/BufferPacker.cpp
+    src/3d/gltf/BufferTrimmer.cpp
     src/3d/gltf/DataValidator.cpp
     src/3d/gltf/Diagnostics.cpp
     src/3d/gltf/Document.cpp
@@ -1587,6 +1589,7 @@ haylen_add_plugin(haylen.gltf CLASS haylen::gltf::GltfPlugin HEADER haylen/3d/gl
     src/3d/gltf/LinkValidator.cpp
     src/3d/gltf/MaterialWriter.cpp
     src/3d/gltf/Mesh.cpp
+    src/3d/gltf/MeshSource.cpp
     src/3d/gltf/MeshoptDecoder.cpp
     src/3d/gltf/MeshoptEncoder.cpp
     src/3d/gltf/Node.cpp
@@ -1754,6 +1757,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/MeshInspector3D.cpp
     src/3d/graphics/MeshPicking3D.cpp
     src/3d/graphics/MeshPool3D.cpp
+    src/3d/graphics/MeshStream3D.cpp
     src/3d/graphics/MeshTools3D.cpp
     src/3d/graphics/Mirror3D.cpp
     src/3d/graphics/Model3D.cpp
@@ -1831,6 +1835,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/SpzReader3D.cpp
     src/3d/graphics/Sprite3D.cpp
     src/3d/graphics/SpriteComponent3D.cpp
+    src/3d/graphics/StreamedMesh3D.cpp
     src/3d/graphics/SurfaceMask3D.cpp
     src/3d/graphics/SvgExport3D.cpp
     src/3d/graphics/SvgExporter3D.cpp

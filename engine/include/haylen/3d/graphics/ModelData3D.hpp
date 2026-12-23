@@ -47,6 +47,8 @@ struct SoundGraphSet;
 
 namespace haylen::graphics3d {
 
+class MeshStream3D;
+
 // A glTF document as the data of a model on the CPU, which a worker builds and `Model3D::create` turns into meshes, textures and materials on the frame thread: the textures decoded for their samplers, the materials, the meshes, the nodes of the scene that the file shows, and the skeleton, skins and clips that move them.
 class ModelData3D final {
   public:
@@ -115,6 +117,9 @@ class ModelData3D final {
         std::optional<std::vector<math::Vec3>> contourNormals{};
         std::vector<float> weights{};
         std::string name{};
+
+        // Where the mesh of a node takes its finer levels of detail from while it holds the lowest one alone, or null for a mesh that holds every level.
+        std::shared_ptr<const MeshStream3D> stream{};
     };
 
     // The projection of a camera of the file, which the camera of the settings of the app takes over: a perspective with its vertical field of view, or an orthographic view with its height in meters, and the planes where it starts and ends, the far plane of a perspective without one at infinity.
@@ -237,6 +242,7 @@ class ModelData3D final {
 
     // Gives every mesh of triangles the coordinates of `MeshTools3D::addBarycentrics`, which the wireframes of materials take, with its morph targets, its skin weights and the normals of its contours.
     void addBarycentrics(const MeshTools3D::BarycentricOptions& options);
+
     // Joins the meshes of the nodes that never move into meshes of up to 65535 vertices, one for each scene, material and set of vertex attributes, whose parts lie near each other, so a scene of many small meshes draws in few draws that the culling still skips one by one. Each joined mesh draws at a node of its own at the root of its scene, named `merged` with its place, such as `merged 0`, and the nodes that it drew for keep everything but their meshes. A mesh stays with its node when something may move, hide or pick it apart from the others, or when it draws in a way of its own: under a node that a clip moves, that physics moves, that is a bone, that is hidden or that `KHR_node_selectability` or `KHR_node_hoverability` leaves out, with a skin, morph targets, levels of detail, copies or gaussian splats, with a material that blends or lets light through, with materials that the variants of the file change, in a node that several scenes show, for a mesh that several nodes draw, which already share one draw, and for one whose materials no other mesh shares. A model with behavior graphs keeps every mesh, since its graphs name them.
     void mergeStaticMeshes();
 
@@ -246,10 +252,13 @@ class ModelData3D final {
     [[nodiscard]] static RenderWorld3D::LightOptions readProfileLight(const gltf::Node::ProfileLight& source, const LightProfile3D& profile);
 
   private:
+    friend class MeshStream3D;
+
     // A light of the file without a range reaches as far as it lights a surface that faces it with this illuminance, in lux, the light of a dim night.
     static constexpr float kLightReachIlluminance = 0.01F;
 
-    void readShapes(const gltf::Document& document);
+    // Reads everything but the materials, where a mesh whose finer levels stay in the file reads them later as the options and the device read the first ones.
+    void readShapes(const gltf::Document& document, const Options& options, const gpu::Device::Capabilities* device);
     void readNodes(const gltf::Document& document);
     [[nodiscard]] static bool isSimulated(const gltf::Node& node);
     [[nodiscard]] static std::vector<math::Mat4> readCopies(const gltf::Document& document, std::size_t node);
@@ -257,13 +266,14 @@ class ModelData3D final {
     [[nodiscard]] static LightProfile3D readProfile(const gltf::Document& document, std::size_t profile);
     void readSkins(const gltf::Document& document);
     void readMeshes(const gltf::Document& document);
-    void readLevels(const gltf::Document& document);
+    void readLevels(const gltf::Document& document, const Options& options, const gpu::Device::Capabilities* device);
     void splitSplats();
     [[nodiscard]] static std::size_t findLevelMesh(const gltf::Document& document, std::size_t node, std::size_t level);
     void readClips(const gltf::Document& document);
     void readScenes(const gltf::Document& document);
     void readBehaviors(const gltf::Document& document);
-    void makeContourNormals(bool contours);
+    static void makeContourNormals(Mesh& mesh, bool contours);
+    static void addBarycentrics(Mesh& mesh, const MeshTools3D::BarycentricOptions& options);
 };
 
 } // namespace haylen::graphics3d

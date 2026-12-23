@@ -40,6 +40,11 @@ void DataValidator::validate(const Document& document, const Diagnostics& diagno
 void DataValidator::collect() {
     for (std::size_t meshIndex = 0; meshIndex < document.meshes.size(); ++meshIndex) {
         const Mesh& mesh = document.meshes[meshIndex];
+        if (mesh.source) {
+            describe(mesh);
+            continue;
+        }
+
         for (std::size_t index = 0; index < mesh.primitives.size(); ++index) {
             const Mesh::Primitive& primitive = mesh.primitives[index];
             const std::string owner = Diagnostics::item("primitive", index, Diagnostics::item("mesh", meshIndex));
@@ -113,6 +118,26 @@ void DataValidator::collect() {
                 rotations.rotations = "the rotations of " + Diagnostics::item("sampler", channel.sampler, owner);
                 rotations.cubicSpline = sampler.interpolation == animation::Interpolation::CubicSpline;
             }
+        }
+    }
+}
+
+// The accessors of a mesh whose bytes stay in the file tell what the file holds, and `MeshSource` checks their data once it reads them.
+void DataValidator::describe(const Mesh& mesh) {
+    // clang-format off
+    const auto mark = [this](std::size_t accessor) {
+        const Accessor& entry = document.accessors[accessor];
+        checks[accessor].described |= !entry.bufferView && !entry.sparse;
+    };
+    const auto markAll = [&mark](const std::vector<Mesh::Attribute>& attributes) {
+        std::ranges::for_each(attributes, mark, &Mesh::Attribute::accessor);
+    };
+    // clang-format on
+    for (const Mesh::Primitive& primitive : mesh.primitives) {
+        markAll(primitive.attributes);
+        std::ranges::for_each(primitive.targets, markAll);
+        if (primitive.indices) {
+            mark(*primitive.indices);
         }
     }
 }
@@ -345,7 +370,7 @@ void DataValidator::validateSkinning() const {
             }
         }
 
-        if (!joints) {
+        if (!joints || document.meshes[meshIndex].source) {
             continue;
         }
 

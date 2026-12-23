@@ -20,7 +20,7 @@ class AppModelsTest:
         "textures": {"profiles": {"skins": {"formats": {"ios": ["astc", "none"]}, "quality": 0.75, "maxSize": 1024, "mipmaps": False}}},
         "models": {
             "profiles": {
-                "props": {"weld": True, "optimize": True, "quantize": False, "compress": "meshopt", "levels": [0.5, 0.25], "textures": "skins"},
+                "props": {"weld": True, "optimize": True, "quantize": False, "compress": "meshopt", "levels": [0.5, 0.25], "stream": True, "textures": "skins"},
                 "people": {
                     "tangents": True,
                     "lightmapUvs": True,
@@ -43,7 +43,7 @@ class AppModelsTest:
             ],
         },
     }
-    PROPS = ("--weld", "--optimize", "--compress", "meshopt", "--levels", "0.5,0.25")
+    PROPS = ("--weld", "--optimize", "--stream", "--compress", "meshopt", "--levels", "0.5,0.25")
 
     @staticmethod
     def gltf(*buffers: str, images: tuple[str, ...] = ()) -> bytes:

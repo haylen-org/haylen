@@ -11,6 +11,7 @@
 
 #include "graphics/KtxLevels.hpp"
 #include "haylen/gpu/Device.hpp"
+#include "haylen/graphics/StreamedResource.hpp"
 #include "haylen/graphics/TextureImage.hpp"
 
 namespace haylen::graphics {
@@ -20,12 +21,6 @@ class TextureStream final {
   public:
     // The longest side of the largest of the small levels, which a texture always holds.
     static constexpr int kSmallSide = 64;
-
-    // A level that the image of the texture may start at, with the bytes of it and of every smaller one.
-    struct Start {
-        int level = 0;
-        std::size_t bytes = 0;
-    };
 
     // Reads the small levels of a KTX2 file, or returns nothing for a file of another format and for one without larger levels. Throws as `KtxTexture::read` does.
     [[nodiscard]] static std::shared_ptr<const TextureStream> open(std::shared_ptr<io::PackageReader> source, std::uint64_t offset, std::uint64_t length, const gpu::Device::Capabilities& device, std::string_view file, TextureImage::Sampling sampling);
@@ -51,7 +46,7 @@ class TextureStream final {
     }
 
     // The levels that the image may start at from the whole texture down, whose last one is the first of the small levels.
-    [[nodiscard]] std::span<const Start> getStarts() const noexcept {
+    [[nodiscard]] std::span<const StreamedResource::Start> getStarts() const noexcept {
         return starts;
     }
     [[nodiscard]] const TextureImage& getSmallLevels() const noexcept {
@@ -76,7 +71,7 @@ class TextureStream final {
     std::string file;
     TextureImage::Sampling sampling;
     TextureImage smallLevels;
-    std::vector<Start> starts;
+    std::vector<StreamedResource::Start> starts;
 };
 
 } // namespace haylen::graphics

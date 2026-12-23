@@ -23,6 +23,7 @@ class LuaReachTest:
     FOLDERS = MappingProxyType(
         {
             "haylen/contract/": "The boundary header and the C headers of the contract are the face of plugins in C, and Lua reaches each service through the binding of its context.",
+            "haylen/graphics/StreamedResource.hpp": "A C++ plugin streams the levels of a thing of its own through it, and Lua reads and bounds what streams with `graphics.streaming` and `graphics.setStreaming`.",
             "haylen/platform/apple/": "The Objective-C headers serve the native parts of plugins on Apple platforms, which Lua calls through the bridge.",
             "haylen/port/": "The API of ports serves the runtimes of private platforms, which run before and around every Lua state.",
         }

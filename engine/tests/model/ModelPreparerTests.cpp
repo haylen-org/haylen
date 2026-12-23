@@ -122,6 +122,18 @@ TEST_F(ModelPreparerTest, AddsLevelsOfDetailThatTheReaderReadsAsTheLevelsOfTheNo
     EXPECT_EQ(document.meshes[*document.nodes[node.lods[0]].mesh].primitives.front().material, 0U);
 }
 
+// A streamed model reads its coarse level alone, so that level names no vertex of the finer ones.
+TEST_F(ModelPreparerTest, GivesTheLevelsOfAModelThatStreamsVerticesOfTheirOwn) {
+    ASSERT_EQ(run({"--weld", "--levels", "0.5", "--stream"}), 0) << errors.str();
+
+    const gltf::Document document = read();
+    const gltf::Mesh::Primitive& fine = document.meshes[0].primitives.front();
+    const gltf::Mesh::Primitive& coarse = document.meshes[*document.nodes[document.nodes[0].lods.at(0)].mesh].primitives.front();
+    EXPECT_EQ(document.accessors[*fine.findAttribute("POSITION")].count, kWelded);
+    EXPECT_LT(document.accessors[*coarse.findAttribute("POSITION")].count, kWelded);
+    EXPECT_GT(document.accessors[*coarse.indices].count, 0U);
+}
+
 TEST_F(ModelPreparerTest, CompressesTheBuffersIntoAFileThatReadsTheSamePositions) {
     ASSERT_EQ(run({"--weld", "--output", getPath("models/plain.glb")}), 0) << errors.str();
     ASSERT_EQ(run({"--weld", "--compress", "meshopt"}), 0) << errors.str();

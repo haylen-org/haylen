@@ -527,15 +527,31 @@ haylen-model texture --input content/stone.png --output build/stone.ktx2 --forma
 haylen-model texture --input content/stone-normal.png --output build/stone-normal.ktx2 --formats bc --mipmaps --normal-map
 ```
 
+## Streaming
+
+A game holds far more detail than one frame shows. The option `stream = true` of an asset keeps the detail in the package until a frame needs it, for two kinds of resources:
+
+- The mip levels of a texture, as [the next section](#streaming-the-levels-of-a-texture) explains.
+- The levels of detail of the meshes of a model, as [streaming a model](../3d/models.md#streaming-a-model) explains.
+
+Both share one budget of memory and follow the same rules:
+
+- **The budget holds.** The levels take 256 MB at most, which `graphics.setStreaming` changes and no moment exceeds: the new level and the one that it replaces both count until the old one is gone. The smallest levels always stay, whatever the budget.
+- **The frames decide.** When they need more than the budget, what no frame drew for the longest time goes back to its smallest levels first, then what is on the screen gives up the levels that it no longer shows, and then the largest ones draw one level softer or simpler, which the log says once with the memory that the frame needs. The function `graphics.streaming()` returns the numbers to tune the budget by.
+- **A warning of low memory shrinks it.** A warning of the system lets go of the levels that the last frame did not draw, and a critical one takes everything back to its smallest levels at once. For 30 seconds after either, the levels take at most half of the memory that they held before it, so the largest ones on the screen draw softer until the system has room again.
+- **A read that fails comes back.** The detail of an app whose content [downloads](../content/content.md) may leave the device while it plays. The levels on the screen stay, the content manager brings the missing part again, and the level arrives once it is there. A file that is damaged stops asking and logs an error once, and what it holds keeps drawing.
+
+In C++ a plugin of a renderer streams a resource of its own, such as the tiles of a terrain, with a `graphics::StreamedResource`, which tells its levels and their sizes and loads one on a worker, and which `graphics::Device::addStreamedResource` adds to the same budget.
+
 ### Streaming the levels of a texture
 
-A texture of 4096 by 4096 pixels takes about 22 MB in a compressed format, and most of that memory holds its largest mip level, which shows only while the texture covers thousands of pixels of the screen. The option `stream = true` of the asset types `texture` and `model3d` loads such a texture by its levels: the asset is ready as soon as its small levels are, the ones of at most 64 pixels along each side, and the larger levels arrive while the app draws it, read from the package by their ranges and decoded on the workers. A game with hundreds of large textures starts sooner that way and holds only the levels that its frames show.
+A texture of 4096 by 4096 pixels takes about 22 MB in a compressed format, and most of that memory holds its largest mip level, which shows only while the texture covers thousands of pixels of the screen. The option `stream = true` of the asset types `texture` and `model3d` loads such a texture by its mip levels: the asset is ready as soon as its small levels are, the ones of at most 64 pixels along each side, and the larger levels arrive while the app draws it, read from the package by their ranges and decoded on the workers. A game with hundreds of large textures starts sooner that way and holds only the levels that its frames show.
 
 ```lua
 local assets = require('haylen.assets')
 local graphics = require('haylen.graphics')
 
-graphics.setTextureStreaming({budget = 384})
+graphics.setStreaming({budget = 384})
 local wall = assets.texture('textures/wall.ktx2', {filter = 'linear', wrap = 'repeat', stream = true})
 local city = assets.load('models/city.glb', nil, {stream = true})
 ```
@@ -548,10 +564,6 @@ What a texture needs comes from the frames:
 - The sky of an environment asks for the levels that its reflection cube shows, bakes again as they arrive and then lets go of them.
 - 2D, the UI, the shaders of the app, the backgrounds of cameras and the map textures of materials ask for every level.
 - A renderer or a script that knows the size better asks with `graphics::Device::requestLevels` or [`texture:requestLevels`](../lua-api/graphics.md#texturerequestlevelspixels), in every frame that draws the texture. The largest request of a frame counts.
-
-The levels of every streamed texture share one budget of 256 MB, which `graphics.setTextureStreaming` changes and no moment exceeds: the image with the new levels and the one that it replaces both count until the old one is gone. The small levels always stay, whatever the budget. When the frames need more than the budget, the textures that no frame drew for the longest time go back to their small levels first, then the textures on the screen give up the levels that they no longer show, and then the largest ones draw one level softer, which the log says once with the memory that the frame needs. `graphics.textureStreaming()` returns the numbers to tune it by.
-
-A warning of the system that its memory is low lets go of the levels of the textures that the last frame did not draw, and a critical one takes every streamed texture back to its small levels at once. For 30 seconds after either, the levels take at most half of the memory that they held before it, so the largest textures on the screen draw softer until the system has room again.
 
 Only a KTX2 file with its mip levels streams, such as the ones that the [profiles of textures](#encoding-textures) write with `mipmaps`, as a file of its own or inside a GLB file. A PNG image, a KTX2 file of one level or a texture of at most 64 pixels loads whole with the option, so an app may set it for all of its textures. A streamed texture has no views, since its image changes with its levels, takes neither `minLod` nor `maxLod`, and reads back only the levels that it holds.
 

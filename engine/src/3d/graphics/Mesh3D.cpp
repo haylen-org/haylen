@@ -18,6 +18,7 @@
 #include "3d/graphics/FrustumCut3D.hpp"
 #include "3d/graphics/MeshDeformation3D.hpp"
 #include "3d/graphics/MeshPicking3D.hpp"
+#include "3d/graphics/MeshStream3D.hpp"
 #include "3d/graphics/RepeatSizes3D.hpp"
 #include "3d/graphics/ShadowVolume3D.hpp"
 #include "3d/graphics/VertexLayout3D.hpp"
@@ -70,9 +71,17 @@ struct Mesh3D::State {
     std::vector<JointBounds> jointBounds;
     std::vector<float> morphReaches;
     graphics::GpuObject<gpu::Device::Image> deformationImage;
+    std::size_t deformationBytes = 0;
+
+    // The finest level that the buffers of a streamed mesh hold, and the finest one that the draws asked for since the streaming last looked.
+    bool streamed = false;
+    std::uint32_t loadedLevel = 0;
+    std::atomic<std::uint32_t> askedLevel{kNoLevel};
 
     // The bytes of the vertices of a dynamic mesh, which hold every vertex from its creation, so its updates pack into them without allocating.
     std::vector<std::vector<std::byte>> staged;
+
+    static constexpr std::uint32_t kNoLevel = std::numeric_limits<std::uint32_t>::max();
 
     // The numbers taken so far, from any thread that makes meshes.
     static std::atomic<std::uint32_t> lastId;
@@ -96,14 +105,14 @@ Mesh3D Mesh3D::create(graphics::Device& device, const MeshData3D& data, const Op
         checkPool(*options.pool, data, options);
     }
 
-    const bool narrow = options.pool == nullptr && state->vertexCount <= 65536;
+    const bool narrow = options.pool == nullptr && state->vertexCount <= kNarrowVertices;
     state->indexType = options.indexType.value_or(narrow ? gpu::Device::IndexType::Uint16 : gpu::Device::IndexType::Uint32);
     if (state->indexType == gpu::Device::IndexType::None) {
         throw std::invalid_argument("The indices of a mesh on the GPU take 16 or 32 bits.");
     }
 
-    if (state->indexType == gpu::Device::IndexType::Uint16 && state->vertexCount > 65536) {
-        throw std::invalid_argument(std::format("Indices of 16 bits reach 65536 vertices, but the mesh has {}. Give it indices of 32 bits.", state->vertexCount));
+    if (state->indexType == gpu::Device::IndexType::Uint16 && state->vertexCount > kNarrowVertices) {
+        throw std::invalid_argument(std::format("Indices of 16 bits reach {} vertices, but the mesh has {}. Give it indices of 32 bits.", kNarrowVertices, state->vertexCount));
     }
 
     for (const MeshData3D::Semantic semantic : kAttributes) {
@@ -414,6 +423,7 @@ void Mesh3D::buildDeformation(graphics::Device& device, const MeshData3D& data, 
     const std::span<const std::byte> bytes = std::as_bytes(std::span(packed.texels));
     const std::array<std::span<const std::byte>, 1> levels{bytes};
     state->deformationImage = device.own(device.getGpu().makeImage({.width = kDeformationWidth, .height = packed.rows, .format = gpu::Device::PixelFormat::Rgba32Float, .kind = gpu::Device::ImageKind::Texture, .levels = levels, .label = "haylen-mesh3d-deformation"}));
+    state->deformationBytes = bytes.size();
     state->deformation = packed.deformation;
     state->jointBounds = std::move(packed.jointBounds);
     state->morphReaches = std::move(packed.morphReaches);
@@ -545,6 +555,79 @@ gpu::Device::Image Mesh3D::getDeformationImage() const noexcept {
     return state->deformationImage.get();
 }
 
+bool Mesh3D::isStreamed() const noexcept {
+    return state->streamed;
+}
+
+std::uint32_t Mesh3D::getLoadedLevel() const noexcept {
+    return state->loadedLevel;
+}
+
+void Mesh3D::requestLevel(std::uint32_t level) const noexcept {
+    if (!state->streamed) {
+        return;
+    }
+
+    std::uint32_t asked = state->askedLevel.load(std::memory_order_relaxed);
+    bool stored = level >= asked;
+    while (!stored) {
+        stored = state->askedLevel.compare_exchange_weak(asked, level, std::memory_order_relaxed) || level >= asked;
+    }
+}
+
+std::optional<std::uint32_t> Mesh3D::takeRequest() const noexcept {
+    const std::uint32_t asked = state->askedLevel.exchange(State::kNoLevel, std::memory_order_relaxed);
+    return asked != State::kNoLevel ? std::optional(asked) : std::nullopt;
+}
+
+// The spheres of the joints come from the vertices of the level that is here, so they grow by how far the box of every level reaches past the box of that one.
+void Mesh3D::beginStreaming(const MeshStream3D& stream, std::uint32_t level) const {
+    const math::Box3D& box = stream.getBox();
+    const math::Vec3 below = math::Vec3::max(state->box.min - box.min, math::Vec3{});
+    const math::Vec3 above = math::Vec3::max(box.max - state->box.max, math::Vec3{});
+    const float reach = math::Vec3::max(below, above).getLength();
+    for (JointBounds& joint : state->jointBounds) {
+        joint.sphere.radius += reach;
+    }
+
+    const std::array<math::Vec3, 2> corners{math::Vec3::min(box.min, state->box.min), math::Vec3::max(box.max, state->box.max)};
+    std::tie(state->box, state->sphere) = MeshData3D::computeBounds(corners);
+    state->morphReaches.assign(stream.getMorphReaches().begin(), stream.getMorphReaches().end());
+    state->streamed = true;
+    state->loadedLevel = level;
+}
+
+void Mesh3D::exchange(const Mesh3D& other, std::uint32_t level) const noexcept {
+    State& theirs = *other.state;
+    std::swap(state->vertexCount, theirs.vertexCount);
+    std::swap(state->indexCount, theirs.indexCount);
+    std::swap(state->buffers, theirs.buffers);
+    std::swap(state->indexBuffer, theirs.indexBuffer);
+    std::swap(state->submeshes, theirs.submeshes);
+    std::swap(state->lods, theirs.lods);
+    std::swap(state->repeatSizes, theirs.repeatSizes);
+    std::swap(state->contourNormals, theirs.contourNormals);
+    std::swap(state->barycentrics, theirs.barycentrics);
+    std::swap(state->deformation, theirs.deformation);
+    std::swap(state->deformationImage, theirs.deformationImage);
+    std::swap(state->deformationBytes, theirs.deformationBytes);
+    state->loadedLevel = level;
+    ++state->version;
+}
+
+std::size_t Mesh3D::countBytes() const noexcept {
+    std::size_t bytes = state->deformationBytes;
+    for (const graphics::Buffer& buffer : state->buffers) {
+        bytes += buffer.getSize();
+    }
+
+    for (const graphics::Buffer& buffer : {state->indexBuffer, state->contourNormals, state->barycentrics}) {
+        bytes += buffer.isValid() ? buffer.getSize() : 0;
+    }
+
+    return bytes;
+}
+
 const math::Box3D& Mesh3D::getBox() const noexcept {
     return state->box;
 }
@@ -567,6 +650,10 @@ const std::optional<Mesh3D::DrawRange>& Mesh3D::getDrawRange() const noexcept {
 }
 
 void Mesh3D::setDrawRange(const std::optional<DrawRange>& value) {
+    if (state->streamed) {
+        throw std::logic_error("A mesh that streams its levels of detail takes no draw range, since its triangles come and go with its levels. Load the model without the option \"stream\".");
+    }
+
     if (value && (value->firstIndex % 3 != 0 || value->indexCount % 3 != 0 || static_cast<std::size_t>(value->firstIndex) + value->indexCount > state->indexCount)) {
         throw std::invalid_argument(std::format("The draw range of a mesh must take whole triangles within its {} indices.", state->indexCount));
     }

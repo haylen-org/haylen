@@ -13,8 +13,8 @@
 #include "graphics/ResourceGraveyard.hpp"
 #include "graphics/SamplerCache.hpp"
 #include "graphics/StreamFrames.hpp"
+#include "graphics/Streaming.hpp"
 #include "graphics/TextureReads.hpp"
-#include "graphics/TextureStreaming.hpp"
 #include "graphics/TextureUploads.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/SerialQueue.hpp"
@@ -63,7 +63,7 @@ struct DeviceState {
     SamplerCache samplers;
     TextureUploads uploads;
     StreamFrames streams;
-    TextureStreaming streaming;
+    Streaming streaming;
     Readbacks readbacks;
     TextureReads textureReads;
     ImageClears imageClears;

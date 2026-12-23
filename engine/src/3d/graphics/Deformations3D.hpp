@@ -56,7 +56,7 @@ class Deformations3D final {
     }
 
   private:
-    // What the image holds for the instance of a slot of the world: the generation of the slot, 0 for none, its first directory texel, the texels of one block, the block it shows, the version of its palette and weights there, whether each block holds dual quaternions, its first vertex in the storage buffer of bent positions with the count of its vertices, and the version of the palette and the weights that its bent positions hold, or nothing while they hold none.
+    // What the image holds for the instance of a slot of the world: the generation of the slot, 0 for none, its first directory texel, the texels of one block, the block it shows, the version of its palette and weights there, whether each block holds dual quaternions, its first vertex in the storage buffer of bent positions with the count of its vertices and the version of the mesh that holds them, and the version of the palette and the weights that its bent positions hold, or nothing while they hold none.
     struct Entry {
         std::uint32_t generation = 0;
         int first = 0;
@@ -66,6 +66,7 @@ class Deformations3D final {
         std::array<bool, 2> dualQuaternions{};
         std::uint32_t firstVertex = 0;
         std::uint32_t vertexCount = 0;
+        std::uint32_t meshVersion = 0;
         std::optional<std::uint32_t> bent{};
     };
 

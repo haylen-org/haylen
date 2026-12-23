@@ -4788,10 +4788,13 @@ bool Renderer3D::State::changesLevels(const View& view) noexcept {
     return view.levels.isChanging() || view.groupLevels.isChanging();
 }
 
-// The level that a view shows an instance at. An instance whose group fades keeps its level, since its surfaces fade with the group, and any other keeps its level until the programs of the change are ready, since a view that waits for a program shows nothing.
+// The level that a view shows an instance at. An instance whose group fades keeps its level, since its surfaces fade with the group, and any other keeps its level until the programs of the change are ready, since a view that waits for a program shows nothing. A mesh that streams its levels hears which one it needs and shows the finest that it holds until then.
 LodLevels3D::Shown Renderer3D::State::showLevel(View& view, const RenderWorld3D::Instances& instances, std::uint32_t place, bool shadowed, bool holds) const {
     const LodLevels3D::Instance instance = getLevelsInstance(instances, place);
-    const LodLevels3D::Shown shown = view.levels.choose(instance, pickLevel(view, instances, place), instances.teleported[place] != 0);
+    const Mesh3D& mesh = instances.meshes[place];
+    const std::uint32_t picked = pickLevel(view, instances, place);
+    mesh.requestLevel(picked);
+    const LodLevels3D::Shown shown = view.levels.choose(instance, std::max(picked, mesh.getLoadedLevel()), instances.teleported[place] != 0);
     if (shown.wanted == shown.level || holds) {
         return shown;
     }
@@ -4874,7 +4877,7 @@ LodPrograms3D::Readiness Renderer3D::State::askGroup(View& view, const RenderWor
     for (const std::uint32_t member : group.instances) {
         const std::uint32_t place = instances.placesOfSlots[member];
         if (instances.members[member].level == level && instances.visible[place] != 0 && instances.shadowOnly[place] == 0 && (instances.layers[place] & layers) != 0) {
-            readiness = LodPrograms3D::join(readiness, askLevel(view, instances, place, pickLevel(view, instances, place), shadowed));
+            readiness = LodPrograms3D::join(readiness, askLevel(view, instances, place, std::max(pickLevel(view, instances, place), instances.meshes[place].getLoadedLevel()), shadowed));
         }
     }
 

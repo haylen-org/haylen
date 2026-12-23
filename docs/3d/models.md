@@ -28,7 +28,38 @@ A model of bytes in memory, such as a file that the app downloads, comes from `g
 
 The data of a model leaves the CPU once its meshes are on the GPU. An app that reads the vertices later, or exports the model with changes of its own, loads it with the option `keepData = true`, which both ways of loading take, and pays for it with about as much memory as the meshes take on the GPU. The option `barycentrics = true` gives the meshes the coordinates that the [wireframe](materials.md#wireframes) of a material reads, and `edgeAngle` leaves out the edges of flat faces.
 
-The textures of a model are most of its bytes. A model whose images are KTX2 textures with mip levels, as the [profiles of models](#images) write them, takes the option `stream = true`: the load reads the file by its ranges, leaves those images in it and finishes with their small levels, and the larger ones [stream in](../graphics/rendering.md#streaming-the-levels-of-a-texture) as the model comes near the camera, within the budget of the streamed textures. Images of other formats load whole.
+### Streaming a model
+
+A large model takes most of its memory for detail that shows only from close by. The option `stream = true` loads a model by its levels instead: the load reads the file by its ranges, leaves the detail in it and finishes with the small levels, and the larger ones arrive as the model comes near the camera. Two parts of a model stream, both within the one budget that [streaming](../graphics/rendering.md#streaming) shares:
+
+- **Textures.** The images that are KTX2 textures with mip levels, as the [profiles of models](#images) write them, start with their small mip levels. Images of other formats load whole.
+- **Meshes.** A mesh with [levels of detail](#levels-of-detail-of-gltf) starts with its coarsest level. A view that wants a finer one draws the finest level that the mesh holds until the one that it wants arrives, which then [fades in](performance.md#how-a-level-changes) as every change of a level does. A mesh of one level loads whole.
+
+```lua
+local assets = require('haylen.assets')
+local graphics = require('haylen.graphics')
+
+graphics.setStreaming({budget = 384})
+local city = assets.load('models/city.glb', nil, {stream = true})
+city:instantiate(tree)
+```
+
+The shadows, the picks of the GPU, the captures and every pass draw the level that the view draws, so nothing of a frame shows two shapes of one mesh. The box and the sphere of a mesh, the culling and the colliders come from the whole mesh from the start and never change as levels come and go. A mesh stays whole when the app needs all of it on the CPU: with `keepData`, for the [behavior graphs](#behavior-graphs-of-gltf) that pick its triangles, and when its levels hold different attributes. The properties [`mesh.streamed` and `mesh.loadedLevel`](../lua-api/graphics3d.md#mesh3d) tell what it does, and [`mesh:requestLevel`](../lua-api/graphics3d.md#meshrequestlevellevel) asks for a level ahead, such as before a camera cuts to it.
+
+The levels that a modeling tool or the [profiles of models](#meshes) write often share the vertices of the finest level, so the first read still brings all of them. The key `stream` of a profile gives each level vertices of its own, and the first read then takes the coarsest level alone:
+
+```json
+{
+  "models": {
+    "profiles": {"buildings": {"weld": true, "optimize": true, "compress": "meshopt", "levels": [0.4, 0.1], "stream": true}},
+    "rules": [{"match": "models/city/**", "profile": "buildings"}]
+  }
+}
+```
+
+The file grows by the vertices of the coarser levels, about half of the vertices of the mesh for the levels above, which is why the key is off by default. A level that shares its vertices still leaves the GPU, so a model without the key saves the same memory there.
+
+### Joining the meshes that never move
 
 A scene of many small meshes that never move, such as the walls, the shelves and the crates of a warehouse, costs a draw for each of them. The option `mergeStatic = true`, which both ways of loading take too, joins them while the file loads into meshes of up to 65535 vertices, one for each scene, material and set of vertex attributes. The parts of a joined mesh lie near each other, so the camera still skips the ones it does not see.
 
@@ -205,6 +236,7 @@ Each step is off until the profile asks for it:
 | `tangents` | Gives the meshes without tangents those of their normal maps. |
 | `lightmapUvs` | Gives the meshes without a second set of texture coordinates the coordinates of a lightmap. |
 | `levels` | Adds a coarser [level of detail](#levels-of-detail-of-gltf) for each share of the triangles, such as `[0.5, 0.25]`. |
+| `stream` | Gives each of those levels vertices of its own, so a [streamed model](#streaming-a-model) reads its coarse levels alone. The file grows by the vertices of those levels. |
 
 Each level becomes a mesh of its own on a node that `MSFT_lod` names, with the share of the screen below which it draws, half the side of the view of the level before it. Positions and the offsets of morph targets keep their full precision, so a mesh never moves or cracks.
 
@@ -271,7 +303,7 @@ haylen-model prepare --app . --model models/rock.glb --output build/rock.glb --w
 haylen-model prepare --app . --model models/people/guide.glb --output build/guide.glb --clips walk:0:1.2,wave:1.2:3 --in-place --max-error 0.001 --quantize-clips
 ```
 
-The option `--model` takes an asset path, and `--output` a path on the disk, or the model itself without it. The other options carry the keys of a profile: `--weld`, `--optimize`, `--quantize`, `--compress`, `--tangents`, `--lightmap-uvs` and `--levels` for the meshes, `--texture-formats`, `--texture-quality` and `--texture-max-size` for the images, and `--clips`, `--tracks`, `--in-place`, `--sample-rate`, `--max-error` and `--quantize-clips` for the animations. The option `--source` names the origin of a model that a conversion made. The tool prints the vertices and triangles of each mesh before and after, and what became of each image.
+The option `--model` takes an asset path, and `--output` a path on the disk, or the model itself without it. The other options carry the keys of a profile: `--weld`, `--optimize`, `--quantize`, `--compress`, `--tangents`, `--lightmap-uvs`, `--levels` and `--stream` for the meshes, `--texture-formats`, `--texture-quality` and `--texture-max-size` for the images, and `--clips`, `--tracks`, `--in-place`, `--sample-rate`, `--max-error` and `--quantize-clips` for the animations. The option `--source` names the origin of a model that a conversion made. The tool prints the vertices and triangles of each mesh before and after, and what became of each image.
 
 An extension that the reader of Haylen does not know stops the tool, since it could name data that the preparation moves.
 

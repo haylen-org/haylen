@@ -33,6 +33,7 @@ void ModelPreparer::Options::describe(core::TypeBuilder<Options>& type) {
     type.field<&Options::compress>("compress", {.flags = {.serialize = true, .inspect = true}, .hint = "Compresses the buffers of the model."});
     type.field<&Options::tangents>("tangents", {.flags = {.serialize = true, .inspect = true}, .hint = "Gives the meshes that lack tangents the tangents of their normal maps."});
     type.field<&Options::lightmapUvs>("lightmapUvs", {.flags = {.serialize = true, .inspect = true}, .hint = "Gives the meshes that lack a second set of texture coordinates the coordinates of a lightmap."});
+    type.field<&Options::stream>("stream", {.flags = {.serialize = true, .inspect = true}, .hint = "Gives each level of detail that the preparation adds vertices of its own, so a model that streams reads a coarse level alone."});
     type.defaults();
 }
 
@@ -277,7 +278,8 @@ void ModelPreparer::addLevels(graphics3d::MeshData3D& data, std::span<const doub
             data.indices.insert(data.indices.end(), simplified.begin(), simplified.end());
         }
 
-        if (!simpler) {
+        const bool empty = data.indices.size() == lod.submeshes.front().firstIndex;
+        if (!simpler || empty) {
             data.indices.resize(lod.submeshes.front().firstIndex);
             return;
         }
@@ -289,7 +291,21 @@ void ModelPreparer::addLevels(graphics3d::MeshData3D& data, std::span<const doub
     }
 }
 
-// The submeshes keep the primitives of the mesh at the places of their material slots, which share the accessors of the vertices, and each level of detail becomes a mesh of its own on a node of its own, which every node of the mesh names through `MSFT_lod` with the share of the screen of the level, the square of its share of the side of the view. Returns the mesh and the meshes of its levels.
+// A mesh of the triangles of one level with only the vertices that they name.
+graphics3d::MeshData3D ModelPreparer::extractLevel(const graphics3d::MeshData3D& data, std::size_t level) {
+    graphics3d::MeshData3D own = data;
+    own.indices.clear();
+    own.submeshes.clear();
+    own.lods.clear();
+    for (const graphics3d::MeshData3D::Submesh& submesh : data.lods[level].submeshes) {
+        const auto first = data.indices.begin() + submesh.firstIndex;
+        own.submeshes.push_back({static_cast<std::uint32_t>(own.indices.size()), submesh.indexCount, submesh.material});
+        own.indices.insert(own.indices.end(), first, first + submesh.indexCount);
+    }
+    return graphics3d::MeshTools3D::optimize(own);
+}
+
+// The submeshes keep the primitives of the mesh at the places of their material slots, which share the accessors of the vertices, and each level of detail becomes a mesh of its own over the same vertices, or over its own for a model that streams, on a node of its own, which every node of the mesh names through `MSFT_lod` with the share of the screen of the level, the square of its share of the side of the view. Returns the mesh and the meshes of its levels.
 std::vector<std::size_t> ModelPreparer::writeMesh(GltfRepacker& repacker, const gltf::Document& document, const Prepared& prepared, const Options& options) {
     core::Json& json = repacker.getJson();
     const core::Json original = json["meshes"][prepared.mesh];
@@ -311,7 +327,12 @@ std::vector<std::size_t> ModelPreparer::writeMesh(GltfRepacker& repacker, const 
     for (std::size_t level = 0; level < prepared.data.lods.size(); ++level) {
         core::Json mesh = original;
         mesh["name"] = std::format("{} LOD {}", original.value("name", std::format("Mesh {}", prepared.mesh)), level + 1);
-        mesh["primitives"] = writePrimitives(repacker, original, prepared.data, prepared.data.lods[level].submeshes, attributes, targets, GltfRepacker::Use::Triangles);
+        if (options.stream) {
+            const graphics3d::MeshData3D own = extractLevel(prepared.data, level);
+            mesh["primitives"] = writePrimitives(repacker, original, own, own.submeshes, writeAttributes(repacker, own, options.quantize), writeTargets(repacker, own), GltfRepacker::Use::Triangles);
+        } else {
+            mesh["primitives"] = writePrimitives(repacker, original, prepared.data, prepared.data.lods[level].submeshes, attributes, targets, GltfRepacker::Use::Triangles);
+        }
         if (mesh.contains("extensions")) {
             mesh["extensions"].erase("EXT_mesh_manifold");
             if (mesh["extensions"].empty()) {

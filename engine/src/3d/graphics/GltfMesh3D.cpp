@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <format>
 #include <optional>
+#include <ranges>
 #include <span>
 #include <string>
 #include <utility>
@@ -26,17 +27,22 @@ GltfMesh3D::Result GltfMesh3D::read(const gltf::Document& document, std::size_t 
     result.mesh.name = source.name;
     result.mesh.variantMaterials.resize(document.variants.size());
 
-    std::vector<MeshData3D> parts;
+    const std::vector<Part> sources = listParts(document, mesh, materials, result);
     Influences influences;
     const bool wide = hasWideSkin(document, std::span(&mesh, 1), jointCount);
-    result.skippedPrimitives = readParts(document, mesh, {.jointCount = jointCount, .materials = materials, .influences = wide ? &influences : nullptr}, result.mesh, parts);
+    std::vector<MeshData3D> parts;
+    parts.reserve(sources.size());
+    for (const Part& part : sources) {
+        parts.push_back(readPart(document, part, jointCount, wide ? &influences : nullptr));
+    }
+
     result.mesh.splats = GltfSplats3D::read(document, mesh);
     if (parts.empty()) {
         return result;
     }
 
-    result.mesh.data = join(parts, owner);
-    placeInfluences(result.mesh, std::move(influences), jointCount);
+    result.mesh.data = join(parts, sources, false, false, owner);
+    placeInfluences(result.mesh, std::move(influences), kWideInfluences, jointCount);
 
     // The weights of the nodes start from those of the mesh, which are zero where the file names none.
     const std::size_t targets = result.mesh.data.morphTargets.size();
@@ -45,62 +51,85 @@ GltfMesh3D::Result GltfMesh3D::read(const gltf::Document& document, std::size_t 
     return result;
 }
 
-GltfMesh3D::Result GltfMesh3D::readLevels(const gltf::Document& document, std::size_t node, std::span<const std::size_t> meshes, std::span<const float> screenSizes, std::size_t jointCount, std::span<const ModelData3D::Material> materials) {
-    const std::string owner = std::format("levels of detail of node {} of the glTF file \"{}\"", node, document.file);
-    Result result;
-    result.mesh.name = document.meshes.at(meshes.front()).name;
-    result.mesh.variantMaterials.resize(document.variants.size());
+GltfMesh3D::Levels GltfMesh3D::planLevels(const gltf::Document& document, std::size_t node, std::span<const std::size_t> meshes, std::span<const float> screenSizes, std::size_t jointCount, std::span<const ModelData3D::Material> materials, Result& into) {
+    const gltf::Mesh& finest = document.meshes.at(meshes.front());
+    into.mesh.name = finest.name;
+    into.mesh.variantMaterials.resize(document.variants.size());
+    into.mesh.weights = finest.weights;
+    into.mesh.weights.resize(finest.getTargetCount(), 0.0F);
 
-    std::vector<MeshData3D> parts;
-    std::vector<std::size_t> firstParts;
-    Influences influences;
-    const Source source{.jointCount = jointCount, .materials = materials, .influences = hasWideSkin(document, meshes, jointCount) ? &influences : nullptr};
+    Levels levels{.owner = std::format("levels of detail of node {} of the glTF file \"{}\"", node, document.file), .screenSizes = {screenSizes.begin(), screenSizes.end()}, .jointCount = jointCount, .wideSkin = hasWideSkin(document, meshes, jointCount)};
     for (const std::size_t mesh : meshes) {
-        firstParts.push_back(parts.size());
-        result.skippedPrimitives += readParts(document, mesh, source, result.mesh, parts);
-        if (parts.size() == firstParts.back()) {
-            throw gltf::ReadError(gltf::ReadError::Problem::InvalidValue, std::format("The mesh {} of the {} draws no triangles, so its level draws nothing. Give every level a mesh of triangles.", mesh, owner));
+        levels.parts.push_back(listParts(document, mesh, materials, into));
+        if (levels.parts.back().empty()) {
+            throw gltf::ReadError(gltf::ReadError::Problem::InvalidValue, std::format("The mesh {} of the {} draws no triangles, so its level draws nothing. Give every level a mesh of triangles.", mesh, levels.owner));
         }
     }
 
-    firstParts.push_back(parts.size());
-    result.mesh.data = join(parts, owner);
-    placeInfluences(result.mesh, std::move(influences), jointCount);
-
-    // The submeshes of the joined parts split into the mesh and its levels, and the screen sizes past the meshes leave the lowest level for nothing.
-    const std::vector<MeshData3D::Submesh> submeshes = std::move(result.mesh.data.submeshes);
-    const auto first = submeshes.begin();
-    result.mesh.data.submeshes.assign(first, first + static_cast<std::ptrdiff_t>(firstParts[1]));
-    for (std::size_t level = 1; level <= screenSizes.size(); ++level) {
-        MeshData3D::Lod lod{.screenSize = screenSizes[level - 1]};
-        if (level < meshes.size()) {
-            lod.submeshes.assign(first + static_cast<std::ptrdiff_t>(firstParts[level]), first + static_cast<std::ptrdiff_t>(firstParts[level + 1]));
-        }
-
-        lowerMaterials(document, level, result.mesh, lod.submeshes);
-        result.mesh.data.lods.push_back(std::move(lod));
+    for (std::size_t level = 1; level < levels.parts.size(); ++level) {
+        lowerMaterials(document, level, into.mesh, levels.parts[level]);
     }
 
-    result.mesh.weights = document.meshes[meshes.front()].weights;
-    result.mesh.weights.resize(result.mesh.data.morphTargets.size(), 0.0F);
-    return result;
+    levels.uv0 = anyHasSet(document, levels, 0);
+    levels.uv1 = anyHasSet(document, levels, 1);
+    return levels;
 }
 
-// A material with lower levels of `MSFT_lod` draws a level of detail of the node with its own level of the same place, or its lowest past its levels, so a far node draws with its lighter materials. Each lowered submesh takes a slot of its own, in every variant of the materials too.
-void GltfMesh3D::lowerMaterials(const gltf::Document& document, std::size_t level, ModelData3D::Mesh& mesh, std::vector<MeshData3D::Submesh>& submeshes) {
+void GltfMesh3D::readLevels(const gltf::Document& document, const Levels& levels, std::size_t first, ModelData3D::Mesh& into) {
+    std::vector<Part> sources;
+    std::vector<std::size_t> firstParts;
+    for (std::size_t level = first; level < levels.parts.size(); ++level) {
+        firstParts.push_back(sources.size());
+        sources.insert(sources.end(), levels.parts[level].begin(), levels.parts[level].end());
+    }
+
+    firstParts.push_back(sources.size());
+    Influences influences;
+    std::vector<MeshData3D> parts;
+    parts.reserve(sources.size());
+    for (const Part& part : sources) {
+        parts.push_back(readPart(document, part, levels.jointCount, levels.wideSkin ? &influences : nullptr));
+    }
+
+    into.data = join(parts, sources, levels.uv0, levels.uv1, levels.owner);
+    into.skinWeights.reset();
+    placeInfluences(into, std::move(influences), kWideInfluences, levels.jointCount);
+    if (levels.separateSkin) {
+        separateSkin(into, levels.jointCount);
+    }
+
+    // The submeshes of the joined parts split into the mesh and its levels, and the screen sizes past the meshes leave the lowest level for nothing.
+    const std::vector<MeshData3D::Submesh> submeshes = std::move(into.data.submeshes);
+    // clang-format off
+    const auto draw = [&submeshes, &firstParts, first](std::size_t level) {
+        const std::size_t place = std::max(level, first) - first;
+        const auto begin = submeshes.begin();
+        return std::vector<MeshData3D::Submesh>(begin + static_cast<std::ptrdiff_t>(firstParts[place]), begin + static_cast<std::ptrdiff_t>(firstParts[place + 1]));
+    };
+    // clang-format on
+    into.data.submeshes = draw(0);
+    for (std::size_t level = 1; level <= levels.screenSizes.size(); ++level) {
+        into.data.lods.push_back({.screenSize = levels.screenSizes[level - 1], .submeshes = level < levels.parts.size() ? draw(level) : std::vector<MeshData3D::Submesh>{}});
+    }
+
+    dropUnusedVertices(into);
+}
+
+// A material with lower levels of `MSFT_lod` draws a level of detail of the node with its own level of the same place, or its lowest past its levels, so a far node draws with its lighter materials. Each lowered part takes a slot of its own, in every variant of the materials too.
+void GltfMesh3D::lowerMaterials(const gltf::Document& document, std::size_t level, ModelData3D::Mesh& mesh, std::vector<Part>& parts) {
     // clang-format off
     const auto lower = [&document, level](std::optional<std::size_t> material) -> std::optional<std::size_t> {
         if (!material || document.materials[*material].lods.empty()) {
             return material;
         }
 
-        const std::vector<std::size_t>& levels = document.materials[*material].lods;
-        return levels[std::min(level, levels.size()) - 1];
+        const std::vector<std::size_t>& lods = document.materials[*material].lods;
+        return lods[std::min(level, lods.size()) - 1];
     };
     // clang-format on
 
-    for (MeshData3D::Submesh& submesh : submeshes) {
-        const std::optional<std::size_t> material = mesh.materials[submesh.material];
+    for (Part& part : parts) {
+        const std::optional<std::size_t> material = mesh.materials[part.slot];
         if (lower(material) == material) {
             continue;
         }
@@ -108,16 +137,16 @@ void GltfMesh3D::lowerMaterials(const gltf::Document& document, std::size_t leve
         const auto slot = static_cast<std::uint32_t>(mesh.materials.size());
         mesh.materials.push_back(lower(material));
         for (std::vector<std::optional<std::size_t>>& variant : mesh.variantMaterials) {
-            variant.push_back(lower(variant[submesh.material]));
+            variant.push_back(lower(variant[part.slot]));
         }
 
-        submesh.material = slot;
+        part.slot = slot;
     }
 }
 
-// Every primitive of triangles of a mesh becomes a part with the material of its slot, and the primitives of points and lines stay out, which the count returns besides the points of gaussian splats, which the cloud of the mesh draws.
-std::size_t GltfMesh3D::readParts(const gltf::Document& document, std::size_t mesh, const Source& source, ModelData3D::Mesh& into, std::vector<MeshData3D>& parts) {
-    std::size_t skipped = 0;
+// The cloud of the mesh draws the points of gaussian splats, which count as no primitive that stays out.
+std::vector<GltfMesh3D::Part> GltfMesh3D::listParts(const gltf::Document& document, std::size_t mesh, std::span<const ModelData3D::Material> materials, Result& into) {
+    std::vector<Part> parts;
     const std::vector<gltf::Mesh::Primitive>& primitives = document.meshes.at(mesh).primitives;
     for (std::size_t primitive = 0; primitive < primitives.size(); ++primitive) {
         const gltf::Mesh::Primitive& entry = primitives[primitive];
@@ -126,18 +155,94 @@ std::size_t GltfMesh3D::readParts(const gltf::Document& document, std::size_t me
         }
 
         if (!drawsTriangles(entry.mode)) {
-            ++skipped;
+            ++into.skippedPrimitives;
             continue;
         }
 
-        parts.push_back(readPrimitive(document, mesh, primitive, source));
-        into.materials.push_back(entry.material);
+        parts.push_back({.mesh = mesh, .primitive = primitive, .slot = static_cast<std::uint32_t>(into.mesh.materials.size()), .coordinateSets = findCoordinateSets(document, mesh, primitive, materials)});
+        into.mesh.materials.push_back(entry.material);
         for (std::size_t variant = 0; variant < document.variants.size(); ++variant) {
-            into.variantMaterials[variant].push_back(entry.findMaterial(variant));
+            into.mesh.variantMaterials[variant].push_back(entry.findMaterial(variant));
         }
     }
 
-    return skipped;
+    return parts;
+}
+
+bool GltfMesh3D::anyHasSet(const gltf::Document& document, const Levels& levels, std::size_t set) {
+    // clang-format off
+    return std::ranges::any_of(levels.parts | std::views::join, [&document, set](const Part& part) {
+        const gltf::Mesh::Primitive& source = document.meshes[part.mesh].primitives[part.primitive];
+        return source.findAttribute(std::format("TEXCOORD_{}", part.coordinateSets[set])).has_value();
+    });
+    // clang-format on
+}
+
+// The vertices keep their order, so a mesh whose triangles draw every vertex stays as it is.
+void GltfMesh3D::dropUnusedVertices(ModelData3D::Mesh& mesh) {
+    MeshData3D& data = mesh.data;
+    const std::size_t count = data.getVertexCount();
+    std::vector<bool> used(count, false);
+    for (const std::uint32_t corner : data.indices) {
+        used[corner] = true;
+    }
+
+    std::vector<std::uint32_t> places(count, 0);
+    std::uint32_t kept = 0;
+    for (std::size_t vertex = 0; vertex < count; ++vertex) {
+        places[vertex] = kept;
+        kept += used[vertex] ? 1U : 0U;
+    }
+
+    if (kept == count || kept == 0) {
+        return;
+    }
+
+    // clang-format off
+    const auto compact = [&used, kept](auto& values, std::size_t each) {
+        if (values.empty()) {
+            return;
+        }
+
+        auto target = values.begin();
+        for (std::size_t vertex = 0; vertex < used.size(); ++vertex) {
+            if (used[vertex]) {
+                const auto source = values.begin() + static_cast<std::ptrdiff_t>(vertex * each);
+                target = std::copy(source, source + static_cast<std::ptrdiff_t>(each), target);
+            }
+        }
+
+        values.resize(kept * each);
+    };
+    // clang-format on
+    compact(data.positions, 1);
+    compact(data.normals, 1);
+    compact(data.tangents, 1);
+    compact(data.uv0, 1);
+    compact(data.uv1, 1);
+    compact(data.colors, 1);
+    compact(data.joints, 1);
+    compact(data.weights, 1);
+    for (MeshData3D::MorphTarget& target : data.morphTargets) {
+        compact(target.positions, 1);
+        compact(target.normals, 1);
+        compact(target.tangents, 1);
+    }
+
+    if (mesh.skinWeights) {
+        const std::size_t influences = mesh.skinWeights->getInfluenceCount();
+        std::vector<std::uint16_t> joints(mesh.skinWeights->getJoints().begin(), mesh.skinWeights->getJoints().end());
+        std::vector<float> weights(mesh.skinWeights->getWeights().begin(), mesh.skinWeights->getWeights().end());
+        compact(joints, influences);
+        compact(weights, influences);
+        mesh.skinWeights = animation3d::SkinWeights3D(influences, std::move(joints), std::move(weights), mesh.skinWeights->getJointCount());
+    }
+
+    for (std::uint32_t& corner : data.indices) {
+        corner = places[corner];
+    }
+
+    data.recomputeBounds();
 }
 
 bool GltfMesh3D::hasWideSkin(const gltf::Document& document, std::span<const std::size_t> meshes, std::size_t jointCount) {
@@ -148,32 +253,50 @@ bool GltfMesh3D::hasWideSkin(const gltf::Document& document, std::span<const std
     // clang-format on
 }
 
+// Weights of their own keep the count of the joints of the skin, which the vertices of one level alone may not all name.
+void GltfMesh3D::separateSkin(ModelData3D::Mesh& mesh, std::size_t jointCount) {
+    if (mesh.data.joints.empty()) {
+        return;
+    }
+
+    Influences influences;
+    influences.joints.reserve(mesh.data.joints.size() * kNarrowInfluences);
+    influences.weights.reserve(mesh.data.joints.size() * kNarrowInfluences);
+    for (std::size_t vertex = 0; vertex < mesh.data.joints.size(); ++vertex) {
+        const math::Vec4& weight = mesh.data.weights[vertex];
+        influences.joints.insert(influences.joints.end(), mesh.data.joints[vertex].begin(), mesh.data.joints[vertex].end());
+        influences.weights.insert(influences.weights.end(), {weight.x, weight.y, weight.z, weight.w});
+    }
+
+    placeInfluences(mesh, std::move(influences), kNarrowInfluences, jointCount);
+}
+
 // The influences of every vertex take the place of the four that the vertices of the mesh hold.
-void GltfMesh3D::placeInfluences(ModelData3D::Mesh& mesh, Influences influences, std::size_t jointCount) {
+void GltfMesh3D::placeInfluences(ModelData3D::Mesh& mesh, Influences influences, std::size_t count, std::size_t jointCount) {
     if (influences.joints.empty()) {
         return;
     }
 
-    mesh.skinWeights.emplace(kWideInfluences, std::move(influences.joints), std::move(influences.weights), jointCount);
+    mesh.skinWeights.emplace(count, std::move(influences.joints), std::move(influences.weights), jointCount);
     mesh.data.joints.clear();
     mesh.data.weights.clear();
 }
 
-void GltfMesh3D::addInfluences(const gltf::Document& document, std::size_t mesh, std::size_t primitive, const Source& source, std::span<const std::uint32_t> corners) {
-    const animation3d::SkinWeights3D skin = animation3d::SkinWeights3D::fromGltf(document, mesh, primitive, source.jointCount, kWideInfluences);
+void GltfMesh3D::addInfluences(const gltf::Document& document, const Part& part, std::size_t jointCount, std::span<const std::uint32_t> corners, Influences& into) {
+    const animation3d::SkinWeights3D skin = animation3d::SkinWeights3D::fromGltf(document, part.mesh, part.primitive, jointCount, kWideInfluences);
     const std::span<const std::uint16_t> joints = skin.getJoints();
     const std::span<const float> weights = skin.getWeights();
     if (corners.empty()) {
-        source.influences->joints.insert(source.influences->joints.end(), joints.begin(), joints.end());
-        source.influences->weights.insert(source.influences->weights.end(), weights.begin(), weights.end());
+        into.joints.insert(into.joints.end(), joints.begin(), joints.end());
+        into.weights.insert(into.weights.end(), weights.begin(), weights.end());
         return;
     }
 
     for (const std::uint32_t vertex : corners) {
         const auto first = static_cast<std::ptrdiff_t>(vertex * kWideInfluences);
         const auto last = first + static_cast<std::ptrdiff_t>(kWideInfluences);
-        source.influences->joints.insert(source.influences->joints.end(), joints.begin() + first, joints.begin() + last);
-        source.influences->weights.insert(source.influences->weights.end(), weights.begin() + first, weights.begin() + last);
+        into.joints.insert(into.joints.end(), joints.begin() + first, joints.begin() + last);
+        into.weights.insert(into.weights.end(), weights.begin() + first, weights.begin() + last);
     }
 }
 
@@ -213,13 +336,12 @@ std::array<std::uint32_t, 2> GltfMesh3D::findCoordinateSets(const gltf::Document
 }
 
 // A primitive without normals is flat shaded, as glTF asks of a reader, so its triangles take the normals of their faces, and one whose vertices hold more than four influences gives each corner a vertex of its own first, so its influences follow its corners.
-MeshData3D GltfMesh3D::readPrimitive(const gltf::Document& document, std::size_t mesh, std::size_t primitive, const Source& against) {
-    const gltf::Mesh::Primitive& source = document.meshes[mesh].primitives[primitive];
-    const std::array<std::uint32_t, 2> sets = findCoordinateSets(document, mesh, primitive, against.materials);
+MeshData3D GltfMesh3D::readPart(const gltf::Document& document, const Part& from, std::size_t jointCount, Influences* influences) {
+    const gltf::Mesh::Primitive& source = document.meshes[from.mesh].primitives[from.primitive];
     MeshData3D part;
     const std::optional<std::size_t> positions = source.findAttribute("POSITION");
     if (!positions) {
-        throw gltf::ReadError(gltf::ReadError::Problem::MissingProperty, std::format("The primitive {} of mesh {} of the glTF file \"{}\" has no positions, so it draws nothing. Export the model again from the tool that made it, so it follows glTF 2.0.", primitive, mesh, document.file));
+        throw gltf::ReadError(gltf::ReadError::Problem::MissingProperty, std::format("The primitive {} of mesh {} of the glTF file \"{}\" has no positions, so it draws nothing. Export the model again from the tool that made it, so it follows glTF 2.0.", from.primitive, from.mesh, document.file));
     }
 
     part.positions = readVec3(document, *positions);
@@ -231,11 +353,11 @@ MeshData3D GltfMesh3D::readPrimitive(const gltf::Document& document, std::size_t
         part.tangents = readVec4(document, *tangents);
     }
 
-    if (const std::optional<std::size_t> uv0 = source.findAttribute(std::format("TEXCOORD_{}", sets[0]))) {
+    if (const std::optional<std::size_t> uv0 = source.findAttribute(std::format("TEXCOORD_{}", from.coordinateSets[0]))) {
         part.uv0 = readVec2(document, *uv0);
     }
 
-    if (const std::optional<std::size_t> uv1 = source.findAttribute(std::format("TEXCOORD_{}", sets[1]))) {
+    if (const std::optional<std::size_t> uv1 = source.findAttribute(std::format("TEXCOORD_{}", from.coordinateSets[1]))) {
         part.uv1 = readVec2(document, *uv1);
     }
 
@@ -243,12 +365,12 @@ MeshData3D GltfMesh3D::readPrimitive(const gltf::Document& document, std::size_t
         part.colors = readColors(document, *colors);
     }
 
-    readSkin(document, mesh, primitive, against.jointCount, part);
+    readSkin(document, from.mesh, from.primitive, jointCount, part);
     part.indices = readTriangles(document, source, part.positions.size());
-    readTargets(document, source, readTargetNames(document.meshes[mesh]), part);
+    readTargets(document, source, readTargetNames(document.meshes[from.mesh]), part);
     const bool flat = part.normals.empty();
-    if (against.influences != nullptr) {
-        addInfluences(document, mesh, primitive, against, flat ? std::span<const std::uint32_t>(part.indices) : std::span<const std::uint32_t>());
+    if (influences != nullptr) {
+        addInfluences(document, from, jointCount, flat ? std::span<const std::uint32_t>(part.indices) : std::span<const std::uint32_t>(), *influences);
         if (flat) {
             part = MeshTools3D::deindex(part);
         }
@@ -271,7 +393,7 @@ void GltfMesh3D::readSkin(const gltf::Document& document, std::size_t mesh, std:
         throw gltf::ReadError(gltf::ReadError::Problem::SkinMesh, std::format("The primitive {} of mesh {} of the glTF file \"{}\" has no joints, while a skin bends its mesh. Export the model again from the tool that made it, so it follows glTF 2.0.", primitive, mesh, document.file));
     }
 
-    const animation3d::SkinWeights3D skin = animation3d::SkinWeights3D::fromGltf(document, mesh, primitive, jointCount, 4);
+    const animation3d::SkinWeights3D skin = animation3d::SkinWeights3D::fromGltf(document, mesh, primitive, jointCount, kNarrowInfluences);
     const std::span<const std::uint16_t> joints = skin.getJoints();
     const std::span<const float> weights = skin.getWeights();
     part.joints.resize(skin.getVertexCount());
@@ -335,10 +457,10 @@ std::vector<std::uint32_t> GltfMesh3D::readTriangles(const gltf::Document& docum
 }
 
 // The vertices of every primitive follow one another, each primitive a submesh of its own slot. Tangents stay only when every primitive has them, since the renderer builds the frame of a normal map from the slopes of the texture coordinates of a mesh without them.
-MeshData3D GltfMesh3D::join(std::vector<MeshData3D>& parts, const std::string& owner) {
+MeshData3D GltfMesh3D::join(std::vector<MeshData3D>& parts, std::span<const Part> sources, bool firstSet, bool secondSet, const std::string& owner) {
     const bool tangents = std::ranges::all_of(parts, [](const MeshData3D& part) { return part.has(MeshData3D::Semantic::Tangent); });
-    const bool uv0 = anyHas(parts, MeshData3D::Semantic::Uv0);
-    const bool uv1 = anyHas(parts, MeshData3D::Semantic::Uv1);
+    const bool uv0 = firstSet || anyHas(parts, MeshData3D::Semantic::Uv0);
+    const bool uv1 = secondSet || anyHas(parts, MeshData3D::Semantic::Uv1);
     const bool colors = anyHas(parts, MeshData3D::Semantic::Color);
     const bool skinned = anyHas(parts, MeshData3D::Semantic::Joints);
     const std::size_t targets = parts.front().morphTargets.size();
@@ -361,8 +483,9 @@ MeshData3D GltfMesh3D::join(std::vector<MeshData3D>& parts, const std::string& o
         joined.morphTargets[target].name = parts.front().morphTargets[target].name;
     }
 
-    for (std::uint32_t slot = 0; slot < parts.size(); ++slot) {
-        MeshData3D& part = parts[slot];
+    for (std::size_t place = 0; place < parts.size(); ++place) {
+        MeshData3D& part = parts[place];
+        const std::uint32_t slot = sources[place].slot;
         const std::size_t count = part.positions.size();
         const auto offset = static_cast<std::uint32_t>(joined.positions.size());
         const auto firstIndex = static_cast<std::uint32_t>(joined.indices.size());

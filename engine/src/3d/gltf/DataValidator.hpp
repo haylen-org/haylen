@@ -38,6 +38,7 @@ class DataValidator final {
     DataValidator(const Document& target, const Diagnostics& documentDiagnostics, std::span<const double> tolerances);
 
     void collect();
+    void describe(const Mesh& mesh);
     void validateSparse(std::size_t accessor) const;
     void validateAccessor(std::size_t accessor) const;
     void validateSkinning() const;

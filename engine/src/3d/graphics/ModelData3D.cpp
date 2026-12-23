@@ -19,6 +19,8 @@
 #include "3d/graphics/GltfMaterial3D.hpp"
 #include "3d/graphics/GltfMesh3D.hpp"
 #include "3d/graphics/GltfSounds3D.hpp"
+#include "3d/graphics/MeshDeformation3D.hpp"
+#include "3d/graphics/MeshStream3D.hpp"
 #include "3d/graphics/ModelMerger3D.hpp"
 #include "haylen/3d/animation/GltfNodeNames3D.hpp"
 #include "haylen/3d/gltf/AccessorReader.hpp"
@@ -46,14 +48,14 @@ ModelData3D ModelData3D::fromGltf(const gltf::Document& document, const gpu::Dev
         data.soundNotes = std::move(sounds.notes);
     }
 
-    data.readShapes(document);
+    data.readShapes(document, options, &device);
     data.readBehaviors(document);
     data.keepData = options.keepData;
     if (options.mergeStatic) {
         data.mergeStaticMeshes();
     }
 
-    data.makeContourNormals(options.contours);
+    std::ranges::for_each(data.meshes, [&options](Mesh& mesh) { makeContourNormals(mesh, options.contours); });
     if (options.barycentrics) {
         data.addBarycentrics(*options.barycentrics);
     }
@@ -64,44 +66,46 @@ ModelData3D ModelData3D::fromGltf(const gltf::Document& document, const gpu::Dev
 ModelData3D ModelData3D::fromGltfWithoutImages(const gltf::Document& document) {
     ModelData3D data;
     data.materials = GltfMaterial3D::readWithoutImages(document).materials;
-    data.readShapes(document);
-    data.makeContourNormals(false);
+    data.readShapes(document, {.contours = false}, nullptr);
+    std::ranges::for_each(data.meshes, [](Mesh& mesh) { makeContourNormals(mesh, false); });
     return data;
 }
 
 void ModelData3D::addBarycentrics(const MeshTools3D::BarycentricOptions& options) {
-    for (Mesh& mesh : meshes) {
-        if (mesh.data.getIndexCount() == 0) {
-            continue;
+    std::ranges::for_each(meshes, [&options](Mesh& mesh) { addBarycentrics(mesh, options); });
+}
+
+void ModelData3D::addBarycentrics(Mesh& mesh, const MeshTools3D::BarycentricOptions& options) {
+    if (mesh.data.getIndexCount() == 0) {
+        return;
+    }
+
+    MeshTools3D::WithBarycentrics made = MeshTools3D::addBarycentrics(mesh.data, options);
+    mesh.data = std::move(made.mesh);
+    if (mesh.contourNormals && !mesh.contourNormals->empty()) {
+        std::vector<math::Vec3> normals;
+        normals.reserve(made.sources.size());
+        for (const std::uint32_t source : made.sources) {
+            normals.push_back((*mesh.contourNormals)[source]);
         }
 
-        MeshTools3D::WithBarycentrics made = MeshTools3D::addBarycentrics(mesh.data, options);
-        mesh.data = std::move(made.mesh);
-        if (mesh.contourNormals && !mesh.contourNormals->empty()) {
-            std::vector<math::Vec3> normals;
-            normals.reserve(made.sources.size());
-            for (const std::uint32_t source : made.sources) {
-                normals.push_back((*mesh.contourNormals)[source]);
-            }
+        mesh.contourNormals = std::move(normals);
+    }
 
-            mesh.contourNormals = std::move(normals);
+    if (mesh.skinWeights) {
+        const std::size_t influences = mesh.skinWeights->getInfluenceCount();
+        std::vector<std::uint16_t> joints;
+        std::vector<float> weights;
+        joints.reserve(made.sources.size() * influences);
+        weights.reserve(made.sources.size() * influences);
+        for (const std::uint32_t source : made.sources) {
+            const std::span<const std::uint16_t> named = mesh.skinWeights->getJoints().subspan(source * influences, influences);
+            const std::span<const float> shares = mesh.skinWeights->getWeights().subspan(source * influences, influences);
+            joints.insert(joints.end(), named.begin(), named.end());
+            weights.insert(weights.end(), shares.begin(), shares.end());
         }
 
-        if (mesh.skinWeights) {
-            const std::size_t influences = mesh.skinWeights->getInfluenceCount();
-            std::vector<std::uint16_t> joints;
-            std::vector<float> weights;
-            joints.reserve(made.sources.size() * influences);
-            weights.reserve(made.sources.size() * influences);
-            for (const std::uint32_t source : made.sources) {
-                const std::span<const std::uint16_t> named = mesh.skinWeights->getJoints().subspan(source * influences, influences);
-                const std::span<const float> shares = mesh.skinWeights->getWeights().subspan(source * influences, influences);
-                joints.insert(joints.end(), named.begin(), named.end());
-                weights.insert(weights.end(), shares.begin(), shares.end());
-            }
-
-            mesh.skinWeights = animation3d::SkinWeights3D(influences, std::move(joints), std::move(weights), mesh.skinWeights->getJointCount());
-        }
+        mesh.skinWeights = animation3d::SkinWeights3D(influences, std::move(joints), std::move(weights), mesh.skinWeights->getJointCount());
     }
 }
 
@@ -112,7 +116,7 @@ void ModelData3D::mergeStaticMeshes() {
 }
 
 // The meshes read the sets of texture coordinates that the materials take, so the materials come first.
-void ModelData3D::readShapes(const gltf::Document& document) {
+void ModelData3D::readShapes(const gltf::Document& document, const Options& options, const gpu::Device::Capabilities* device) {
     file = document.file;
     if (const core::Json* packet = document.findXmpPacket(document.asset.extensions)) {
         metadata = *packet;
@@ -121,7 +125,7 @@ void ModelData3D::readShapes(const gltf::Document& document) {
     readSkins(document);
     readNodes(document);
     readMeshes(document);
-    readLevels(document);
+    readLevels(document, options, device);
     splitSplats();
     variants = document.variants;
     readScenes(document);
@@ -316,10 +320,15 @@ RenderWorld3D::LightOptions ModelData3D::readLight(const gltf::Light& light) {
     return options;
 }
 
-// A mesh that a node bends with a skin takes the joints and weights of its vertices against the largest skin that bends it.
+// A mesh that a node bends with a skin takes the joints and weights of its vertices against the largest skin that bends it. A mesh whose bytes stay in the file draws only as a level of a node, whose mesh brings it.
 void ModelData3D::readMeshes(const gltf::Document& document) {
     meshes.reserve(document.meshes.size());
     for (std::size_t mesh = 0; mesh < document.meshes.size(); ++mesh) {
+        if (document.meshes[mesh].source) {
+            meshes.push_back({.variantMaterials = std::vector<std::vector<std::optional<std::size_t>>>(document.variants.size()), .name = document.meshes[mesh].name});
+            continue;
+        }
+
         std::size_t jointCount = 0;
         for (const gltf::Node& node : document.nodes) {
             if (node.mesh == mesh && node.skin) {
@@ -334,7 +343,7 @@ void ModelData3D::readMeshes(const gltf::Document& document) {
 }
 
 // A node of `MSFT_lod` with the shares of the screen of its levels draws one mesh of its own, whose levels of detail are the meshes of the nodes of its levels in the place of its mesh. A level takes the share of the side of the view whose square is the share of the screen of the file.
-void ModelData3D::readLevels(const gltf::Document& document) {
+void ModelData3D::readLevels(const gltf::Document& document, const Options& options, const gpu::Device::Capabilities* device) {
     for (std::size_t index = 0; index < document.nodes.size(); ++index) {
         const gltf::Node& source = document.nodes[index];
         if (source.lodCoverages.empty()) {
@@ -352,7 +361,15 @@ void ModelData3D::readLevels(const gltf::Document& document) {
         }
 
         const std::size_t jointCount = source.skin ? document.skins[*source.skin].joints.size() : 0;
-        GltfMesh3D::Result read = GltfMesh3D::readLevels(document, index, levelMeshes, screenSizes, jointCount, materials);
+        const std::shared_ptr<const gltf::MeshSource>& stored = document.meshes[levelMeshes.front()].source;
+        GltfMesh3D::Result read;
+        GltfMesh3D::Levels levels = GltfMesh3D::planLevels(document, index, levelMeshes, screenSizes, jointCount, materials, read);
+        levels.separateSkin = stored != nullptr;
+        GltfMesh3D::readLevels(document, levels, stored ? levelMeshes.size() - 1 : 0, read.mesh);
+        if (stored) {
+            read.mesh.stream = std::make_shared<const MeshStream3D>(document, MeshStream3D::Options{.source = stored, .meshes = std::move(levelMeshes), .levels = std::move(levels), .contours = options.contours, .barycentrics = options.barycentrics, .preskins = device != nullptr && MeshDeformation3D::preskins(*device)});
+        }
+
         nodes[index].mesh = meshes.size();
         meshes.push_back(std::move(read.mesh));
     }
@@ -419,10 +436,8 @@ void ModelData3D::readScenes(const gltf::Document& document) {
 }
 
 // A mesh of gaussian splats alone has no triangles, so it draws no contour.
-void ModelData3D::makeContourNormals(bool contours) {
-    for (Mesh& mesh : meshes) {
-        mesh.contourNormals = contours && !mesh.data.submeshes.empty() ? mesh.data.makeContourNormals() : std::vector<math::Vec3>{};
-    }
+void ModelData3D::makeContourNormals(Mesh& mesh, bool contours) {
+    mesh.contourNormals = contours && !mesh.data.submeshes.empty() ? mesh.data.makeContourNormals() : std::vector<math::Vec3>{};
 }
 
 // The graphs read the hierarchy, the materials and the parts of the file while a copy of the model lives, and never its bytes, which are in the textures, the meshes and the clips by then.

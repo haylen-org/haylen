@@ -17,8 +17,8 @@
 namespace haylen::graphics {
 
 class Device;
+class StreamedTexture;
 class TextureSimulation;
-class TextureStreaming;
 class TextureUploads;
 struct DeviceState;
 
@@ -92,7 +92,7 @@ class TextureResource final {
 
     // Whether the texture reads its larger levels from its file as draws ask for them. Its image then holds the levels from the first loaded one on alone, while its size and its mip levels are those of the file.
     [[nodiscard]] bool isStreamed() const noexcept {
-        return streamed;
+        return streamed != nullptr;
     }
 
     // The mip level of the texture that the first level of its image holds, which is 0 for a texture that holds every level.
@@ -140,8 +140,8 @@ class TextureResource final {
 
   private:
     friend class Device;
+    friend class StreamedTexture;
     friend class TextureSimulation;
-    friend class TextureStreaming;
     friend class TextureUploads;
     friend struct DeviceState;
 
@@ -171,8 +171,8 @@ class TextureResource final {
     int layers = 1;
     int mipLevels = 1;
 
-    // What a streamed texture holds, and the most pixels of the screen that its whole width covers in a draw of the frame, which is infinite for a draw that asks for every level. Views that cull at once on several threads ask for the same texture.
-    bool streamed = false;
+    // What streams the levels of the texture, the first level that its image holds, and the most pixels of the screen that its whole width covers in a draw of the frame, which is infinite for a draw that asks for every level. Views that cull at once on several threads ask for the same texture.
+    std::shared_ptr<StreamedTexture> streamed;
     int loadedLevel = 0;
     std::atomic<float> askedPixels{0.0F};
 

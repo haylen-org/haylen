@@ -498,7 +498,7 @@ void Engine::endFrame(double frameSeconds) {
         reportError(exception);
     }
 
-    current.graphics->streamTextures(current.frameRunner->isDrawing());
+    current.graphics->streamLevels(current.frameRunner->isDrawing());
     current.graphics->collectGarbage();
     current.graphics->followSpareMemory(frameSeconds);
     current.graphics->followShaderCode(frameSeconds);

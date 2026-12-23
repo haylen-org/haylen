@@ -397,7 +397,7 @@ gltf::Document Graphics3DPlugin::readDocument(const assets::Manager::Request& re
     }
 
     gltf::Reader reader = gltf::Reader::open(*request.package, request.path, request.reader);
-    reader.loadResources(gltf::Reader::Images::KtxInPlace);
+    reader.loadResources({.images = true, .meshes = !readModelOptions(request.options, Features3D{}).keepData});
     return reader.finish();
 }
 

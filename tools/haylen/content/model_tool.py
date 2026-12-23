@@ -22,7 +22,7 @@ class ModelTool:
     TEXTURE_FLAGS: ClassVar[dict[str, str]] = {"mipmaps": "--mipmaps", "normalMap": "--normal-map"}
 
     # The option of the command `prepare` for each key of a model profile, of its `animation` and of the texture profile of the images inside the model.
-    MODEL_FLAGS: ClassVar[dict[str, str]] = {"weld": "--weld", "optimize": "--optimize", "quantize": "--quantize", "tangents": "--tangents", "lightmapUvs": "--lightmap-uvs"}
+    MODEL_FLAGS: ClassVar[dict[str, str]] = {"weld": "--weld", "optimize": "--optimize", "quantize": "--quantize", "tangents": "--tangents", "lightmapUvs": "--lightmap-uvs", "stream": "--stream"}
     ANIMATION_VALUES: ClassVar[dict[str, str]] = {"sampleRate": "--sample-rate", "maxError": "--max-error"}
     ANIMATION_FLAGS: ClassVar[dict[str, str]] = {"quantize": "--quantize-clips"}
     IMAGE_VALUES: ClassVar[dict[str, str]] = {"quality": "--texture-quality", "maxSize": "--texture-max-size"}

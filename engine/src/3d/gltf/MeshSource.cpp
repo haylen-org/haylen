@@ -1,0 +1,329 @@
+#include "3d/gltf/MeshSource.hpp"
+
+#include <algorithm>
+#include <utility>
+
+#include "3d/gltf/DataValidator.hpp"
+#include "3d/gltf/Diagnostics.hpp"
+#include "3d/gltf/DracoDecoder.hpp"
+#include "3d/gltf/MeshoptDecoder.hpp"
+#include "haylen/io/PackageReader.hpp"
+
+namespace haylen::gltf {
+
+MeshSource::MeshSource(const Document& document, std::span<const std::size_t> meshes, std::vector<File> bufferFiles, const Limits& value) : file(extract(document, meshes)), files(std::move(bufferFiles)), limits(value) {}
+
+// A mesh stays in the file only when every node that draws it draws it as a level that can wait, so the levels of a node that cannot take theirs with them.
+MeshSource::Finer MeshSource::findFiner(const Document& document) {
+    std::vector<Levels> levels = listLevels(document);
+    if (levels.empty()) {
+        return {};
+    }
+
+    std::vector<bool> needed = findDrawnAlone(document, levels);
+    for (const Levels& entry : levels) {
+        needed[entry.meshes.back()] = true;
+        if (!isAlike(document, entry.meshes)) {
+            needed[entry.meshes.front()] = true;
+        }
+    }
+
+    // clang-format off
+    const auto stays = [&needed](const Levels& entry) {
+        const auto finer = std::span(entry.meshes).first(entry.meshes.size() - 1);
+        if (std::ranges::none_of(finer, [&needed](std::size_t mesh) { return needed[mesh]; })) {
+            return false;
+        }
+
+        std::ranges::for_each(entry.meshes, [&needed](std::size_t mesh) { needed[mesh] = true; });
+        return true;
+    };
+    // clang-format on
+    std::size_t left = 0;
+    do {
+        left = levels.size();
+        std::erase_if(levels, stays);
+    } while (levels.size() < left);
+
+    Finer finer;
+    std::vector<bool> taken(document.meshes.size(), false);
+    for (const Levels& entry : levels) {
+        for (const std::size_t mesh : entry.meshes) {
+            if (!taken[mesh]) {
+                taken[mesh] = true;
+                finer.levels.push_back(mesh);
+                if (mesh != entry.meshes.back()) {
+                    finer.meshes.push_back(mesh);
+                }
+            }
+        }
+    }
+
+    return finer;
+}
+
+void MeshSource::release(Document& document) {
+    const std::vector<bool> kept = findKept(document);
+    // clang-format off
+    const auto drop = [&document, &kept](std::size_t accessor) {
+        if (!kept[accessor]) {
+            document.accessors[accessor].bufferView.reset();
+            document.accessors[accessor].sparse.reset();
+            document.accessors[accessor].byteOffset = 0;
+        }
+    };
+    const auto dropAll = [&drop](const std::vector<Mesh::Attribute>& attributes) {
+        std::ranges::for_each(attributes, drop, &Mesh::Attribute::accessor);
+    };
+    // clang-format on
+    for (Mesh& mesh : document.meshes) {
+        if (!mesh.source) {
+            continue;
+        }
+
+        for (Mesh::Primitive& primitive : mesh.primitives) {
+            dropAll(primitive.attributes);
+            std::ranges::for_each(primitive.targets, dropAll);
+            primitive.draco.reset();
+            if (primitive.indices) {
+                drop(*primitive.indices);
+            }
+        }
+    }
+}
+
+std::vector<bool> MeshSource::findKept(const Document& document) {
+    std::vector<bool> kept(document.accessors.size(), false);
+    // clang-format off
+    const auto keep = [&kept](const std::vector<Mesh::Attribute>& attributes) {
+        std::ranges::for_each(attributes, [&kept](const Mesh::Attribute& attribute) { kept[attribute.accessor] = true; });
+    };
+    // clang-format on
+    for (const Mesh& mesh : document.meshes) {
+        for (const Mesh::Primitive& primitive : mesh.primitives) {
+            if (mesh.source) {
+                break;
+            }
+
+            keep(primitive.attributes);
+            std::ranges::for_each(primitive.targets, keep);
+            if (primitive.indices) {
+                kept[*primitive.indices] = true;
+            }
+        }
+    }
+
+    for (const Node& node : document.nodes) {
+        keep(node.instanceAttributes);
+    }
+
+    for (const Skin& skin : document.skins) {
+        if (skin.inverseBindMatrices) {
+            kept[*skin.inverseBindMatrices] = true;
+        }
+    }
+
+    for (const Animation& animation : document.animations) {
+        for (const Animation::Sampler& sampler : animation.samplers) {
+            kept[sampler.input] = true;
+            kept[sampler.output] = true;
+        }
+    }
+
+    return kept;
+}
+
+std::vector<MeshSource::Levels> MeshSource::listLevels(const Document& document) {
+    std::vector<Levels> levels;
+    for (std::size_t node = 0; node < document.nodes.size(); ++node) {
+        const Node& source = document.nodes[node];
+        const bool drawn = source.mesh && std::ranges::all_of(source.lods, [&document](std::size_t level) { return document.nodes[level].mesh.has_value(); });
+        if (source.lodCoverages.empty() || source.lods.empty() || !drawn) {
+            continue;
+        }
+
+        Levels entry{.node = node, .meshes = {*source.mesh}};
+        for (const std::size_t level : source.lods) {
+            entry.meshes.push_back(*document.nodes[level].mesh);
+        }
+
+        levels.push_back(std::move(entry));
+    }
+
+    return levels;
+}
+
+// The meshes that a node draws as they are. The node of a lower level only names its mesh, unless a scene or another node places it too.
+std::vector<bool> MeshSource::findDrawnAlone(const Document& document, std::span<const Levels> levels) {
+    std::vector<bool> placed(document.nodes.size(), true);
+    for (const Node& node : document.nodes) {
+        for (const std::size_t level : node.lods) {
+            placed[level] = document.nodes[level].parent.has_value();
+        }
+    }
+
+    for (const Scene& scene : document.scenes) {
+        for (const std::size_t node : scene.nodes) {
+            placed[node] = true;
+        }
+    }
+
+    for (const Levels& entry : levels) {
+        placed[entry.node] = false;
+    }
+
+    std::vector<bool> drawn(document.meshes.size(), false);
+    for (std::size_t node = 0; node < document.nodes.size(); ++node) {
+        if (placed[node] && document.nodes[node].mesh) {
+            drawn[*document.nodes[node].mesh] = true;
+        }
+    }
+
+    return drawn;
+}
+
+// The levels of a node come and go under one mesh, whose vertices keep their attributes, so the programs that draw it stay the same.
+bool MeshSource::isAlike(const Document& document, std::span<const std::size_t> meshes) {
+    // clang-format off
+    const auto sameNames = [](const std::vector<Mesh::Attribute>& left, const std::vector<Mesh::Attribute>& right) {
+        return std::ranges::equal(left, right, {}, &Mesh::Attribute::name, &Mesh::Attribute::name);
+    };
+    // clang-format on
+    const std::vector<Mesh::Primitive>& first = document.meshes[meshes.front()].primitives;
+    for (const std::size_t mesh : meshes) {
+        if (document.meshes[mesh].manifold) {
+            return false;
+        }
+
+        for (const Mesh::Primitive& primitive : document.meshes[mesh].primitives) {
+            const bool triangles = primitive.mode == Mesh::Primitive::Mode::Triangles || primitive.mode == Mesh::Primitive::Mode::TriangleStrip || primitive.mode == Mesh::Primitive::Mode::TriangleFan;
+            const bool alike = sameNames(primitive.attributes, first.front().attributes) && std::ranges::equal(primitive.targets, first.front().targets, sameNames);
+            if (!triangles || !alike || primitive.gaussianSplatting || !isInFile(document, primitive)) {
+                return false;
+            }
+        }
+    }
+
+    return true;
+}
+
+bool MeshSource::isInFile(const Document& document, const Mesh::Primitive& primitive) {
+    // clang-format off
+    const auto isStored = [&document](std::size_t accessor) {
+        const Accessor& entry = document.accessors[accessor];
+        const bool sparse = !entry.sparse || (isInFile(document, entry.sparse->indicesBufferView) && isInFile(document, entry.sparse->valuesBufferView));
+        return sparse && (!entry.bufferView || isInFile(document, *entry.bufferView));
+    };
+    const auto areStored = [&isStored](const std::vector<Mesh::Attribute>& attributes) {
+        return std::ranges::all_of(attributes, isStored, &Mesh::Attribute::accessor);
+    };
+    // clang-format on
+    const bool indices = !primitive.indices || isStored(*primitive.indices);
+    const bool draco = !primitive.draco || isInFile(document, primitive.draco->bufferView);
+    return indices && draco && areStored(primitive.attributes) && std::ranges::all_of(primitive.targets, areStored);
+}
+
+bool MeshSource::isInFile(const Document& document, std::size_t bufferView) {
+    const BufferView& view = document.bufferViews[bufferView];
+    const Buffer::Storage storage = document.buffers[view.compression ? view.compression->buffer : view.buffer].storage;
+    return storage == Buffer::Storage::Glb || storage == Buffer::Storage::File;
+}
+
+Document MeshSource::extract(const Document& document, std::span<const std::size_t> meshes) {
+    Document into;
+    into.file = document.file;
+    into.meshes.resize(document.meshes.size());
+    for (const Buffer& buffer : document.buffers) {
+        Buffer& empty = into.buffers.emplace_back();
+        empty.storage = buffer.storage;
+        empty.path = buffer.path;
+        empty.byteLength = buffer.byteLength;
+    }
+
+    std::vector<std::optional<std::size_t>> accessors(document.accessors.size());
+    std::vector<std::optional<std::size_t>> views(document.bufferViews.size());
+    // clang-format off
+    const auto take = [&document, &accessors, &views, &into](std::vector<Mesh::Attribute>& attributes) {
+        for (Mesh::Attribute& attribute : attributes) {
+            takeAccessor(document, attribute.accessor, accessors, views, into);
+        }
+    };
+    // clang-format on
+    for (const std::size_t mesh : meshes) {
+        into.meshes[mesh] = document.meshes[mesh];
+        into.meshes[mesh].source.reset();
+        for (Mesh::Primitive& primitive : into.meshes[mesh].primitives) {
+            take(primitive.attributes);
+            std::ranges::for_each(primitive.targets, take);
+            if (primitive.indices) {
+                takeAccessor(document, *primitive.indices, accessors, views, into);
+            }
+
+            if (primitive.draco) {
+                takeView(document, primitive.draco->bufferView, views, into);
+            }
+        }
+    }
+
+    return into;
+}
+
+void MeshSource::takeAccessor(const Document& document, std::size_t& accessor, std::vector<std::optional<std::size_t>>& accessors, std::vector<std::optional<std::size_t>>& views, Document& into) {
+    std::optional<std::size_t>& taken = accessors[accessor];
+    if (!taken) {
+        Accessor copy = document.accessors[accessor];
+        if (copy.bufferView) {
+            takeView(document, *copy.bufferView, views, into);
+        }
+
+        if (copy.sparse) {
+            takeView(document, copy.sparse->indicesBufferView, views, into);
+            takeView(document, copy.sparse->valuesBufferView, views, into);
+        }
+
+        taken = into.accessors.size();
+        into.accessors.push_back(std::move(copy));
+    }
+
+    accessor = *taken;
+}
+
+void MeshSource::takeView(const Document& document, std::size_t& view, std::vector<std::optional<std::size_t>>& views, Document& into) {
+    std::optional<std::size_t>& taken = views[view];
+    if (!taken) {
+        taken = into.bufferViews.size();
+        into.bufferViews.push_back(document.bufferViews[view]);
+    }
+
+    view = *taken;
+}
+
+Document MeshSource::read(std::span<const std::size_t> meshes) const {
+    Document document = extract(file, meshes);
+    const std::vector<std::vector<BufferTrimmer::Range>> ranges = BufferTrimmer::trim(document);
+    for (std::size_t buffer = 0; buffer < document.buffers.size(); ++buffer) {
+        readRanges(files[buffer], ranges[buffer], document.buffers[buffer]);
+    }
+
+    return document;
+}
+
+void MeshSource::readRanges(const File& file, std::span<const BufferTrimmer::Range> ranges, Buffer& buffer) {
+    buffer.data.resize(static_cast<std::size_t>(buffer.byteLength));
+    for (const BufferTrimmer::Range& range : ranges) {
+        file.reader->readOrWait(file.offset + range.source, std::span(buffer.data).subspan(static_cast<std::size_t>(range.target), static_cast<std::size_t>(range.length)));
+    }
+}
+
+void MeshSource::finish(Document& document) const {
+    const Diagnostics diagnostics(document.file);
+    MeshoptDecoder::decode(document, diagnostics);
+    const std::vector<double> boundsTolerances = DracoDecoder::decode(document, limits, diagnostics);
+    DataValidator::validate(document, diagnostics, boundsTolerances);
+}
+
+bool MeshSource::isWaiting(std::uint64_t offset) const noexcept {
+    return std::ranges::any_of(files, [offset](const File& entry) { return entry.reader && offset < entry.reader->getSize() && entry.reader->isWaiting(offset); });
+}
+
+} // namespace haylen::gltf

@@ -437,21 +437,21 @@ int GraphicsBinding::trim(lua_State* L) {
     return 0;
 }
 
-// Sets the most memory that the levels of the streamed textures take with `graphics.setTextureStreaming({budget})`, in megabytes.
-int GraphicsBinding::setTextureStreaming(lua_State* L) {
-    double budget = static_cast<double>(haylen::graphics::Device::kTextureBudget) / kMegabyte;
+// Sets the most memory that the levels of the streamed textures and meshes take with `graphics.setStreaming({budget})`, in megabytes.
+int GraphicsBinding::setStreaming(lua_State* L) {
+    double budget = static_cast<double>(haylen::graphics::Device::kStreamingBudget) / kMegabyte;
     lua::Options(L, 1, {kStreamingFields}).read("budget", budget);
-    if (!(budget >= 0.0) || budget > kMaxTextureBudget) {
-        throw std::invalid_argument(std::format("The \"budget\" of the streamed textures must be from 0 to {} megabytes.", kMaxTextureBudget));
+    if (!(budget >= 0.0) || budget > kMaxStreamingBudget) {
+        throw std::invalid_argument(std::format("The \"budget\" of the streamed textures and meshes must be from 0 to {} megabytes.", kMaxStreamingBudget));
     }
 
-    lua::Runtime::getEngine(L).getGraphics().setTextureBudget(static_cast<std::size_t>(budget * kMegabyte));
+    lua::Runtime::getEngine(L).getGraphics().setStreamingBudget(static_cast<std::size_t>(budget * kMegabyte));
     return 0;
 }
 
-int GraphicsBinding::textureStreaming(lua_State* L) {
-    const haylen::graphics::Device::TextureStreamingStats stats = lua::Runtime::getEngine(L).getGraphics().getTextureStreaming();
-    lua_createtable(L, 0, 5);
+int GraphicsBinding::streaming(lua_State* L) {
+    const haylen::graphics::Device::StreamingStats stats = lua::Runtime::getEngine(L).getGraphics().getStreaming();
+    lua_createtable(L, 0, 6);
     lua::Stack::push(L, static_cast<double>(stats.budget) / kMegabyte);
     lua_setfield(L, -2, "budget");
     lua::Stack::push(L, stats.bytes);
@@ -460,6 +460,8 @@ int GraphicsBinding::textureStreaming(lua_State* L) {
     lua_setfield(L, -2, "wantedBytes");
     lua::Stack::push(L, stats.textures);
     lua_setfield(L, -2, "textures");
+    lua::Stack::push(L, stats.meshes);
+    lua_setfield(L, -2, "meshes");
     lua::Stack::push(L, stats.loading);
     lua_setfield(L, -2, "loading");
     return 1;
@@ -1080,8 +1082,8 @@ int GraphicsBinding::open(lua_State* L) {
         {"apiName", &lua::Binding::native<&apiName>},
         {"maxTextureSize", &lua::Binding::native<&maxTextureSize>},
         {"trim", &lua::Binding::native<&trim>},
-        {"setTextureStreaming", &lua::Binding::native<&setTextureStreaming>},
-        {"textureStreaming", &lua::Binding::native<&textureStreaming>},
+        {"setStreaming", &lua::Binding::native<&setStreaming>},
+        {"streaming", &lua::Binding::native<&streaming>},
         {"capabilities", &lua::Binding::native<&capabilities>},
         {"formatSupport", &lua::Binding::native<&formatSupport>},
         {"depthRange", &lua::Binding::native<&depthRange>},

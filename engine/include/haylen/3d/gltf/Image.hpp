@@ -39,7 +39,7 @@ struct Image {
     // The encoded bytes of an image in a file or a `data:` URI, which the reader loaded. An image in a buffer view reads its bytes from its buffer.
     std::vector<std::uint8_t> data;
 
-    // The place of a KTX2 image that `Reader::Images::KtxInPlace` leaves in its file, whose bytes the document then does not hold.
+    // The place of a KTX2 image that `Reader::InPlace::images` leaves in its file, whose bytes the document then does not hold.
     std::optional<Place> place;
     core::Json extras;
     core::Json extensions;

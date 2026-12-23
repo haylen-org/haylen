@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -12,6 +13,8 @@
 #include "haylen/core/Json.hpp"
 
 namespace haylen::gltf {
+
+class MeshSource;
 
 // Geometry that nodes place in a scene: a list of primitives that each draw with one material, with the default weights of its morph targets.
 struct Mesh {
@@ -107,6 +110,9 @@ struct Mesh {
     std::vector<Primitive> primitives;
     std::vector<float> weights;
     std::optional<Manifold> manifold;
+
+    // What reads the bytes of a mesh of a finer level of detail that `Reader::InPlace::meshes` leaves in its file. The accessors that only such meshes read then hold no buffer view, while their counts and bounds stay.
+    std::shared_ptr<const MeshSource> source;
     core::Json extras;
     core::Json extensions;
 

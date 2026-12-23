@@ -83,7 +83,7 @@ int Deformations3D::getBlockTexels(const Mesh3D& mesh) noexcept {
     return static_cast<int>(deformation.jointCount * 3 + (deformation.morphTargetCount + 3) / 4);
 }
 
-// The blocks move when a deformed instance arrives, leaves or takes a mesh of another size of block or of another count of vertices.
+// The blocks move when a deformed instance arrives, leaves or takes a mesh of another size of block or of other vertices, such as a mesh whose level of detail arrived.
 bool Deformations3D::needsLayout(const RenderWorld3D::Instances& instances, std::span<const std::uint32_t> places) const noexcept {
     if (places.size() != laidCount) {
         return true;
@@ -97,7 +97,7 @@ bool Deformations3D::needsLayout(const RenderWorld3D::Instances& instances, std:
 
         const Entry& entry = entries[slot];
         const Mesh3D& mesh = instances.meshes[place];
-        if (entry.generation != instances.generations[slot] || entry.texels != getBlockTexels(mesh) || entry.vertexCount != mesh.getVertexCount()) {
+        if (entry.generation != instances.generations[slot] || entry.texels != getBlockTexels(mesh) || entry.vertexCount != mesh.getVertexCount() || entry.meshVersion != mesh.getVersion()) {
             return true;
         }
     }
@@ -140,6 +140,7 @@ void Deformations3D::lay(graphics::Device& device, const RenderWorld3D::Instance
         entry.first = cursor;
         entry.firstVertex = vertices;
         entry.vertexCount = mesh.getVertexCount();
+        entry.meshVersion = mesh.getVersion();
         entry.bent.reset();
         const std::span<float> placed = std::span(laid).subspan(static_cast<std::size_t>(cursor + 1) * 4, 4);
         placed[0] = static_cast<float>(entry.firstVertex);

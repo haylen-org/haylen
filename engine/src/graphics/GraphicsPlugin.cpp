@@ -86,7 +86,7 @@ void GraphicsPlugin::stop(core::Engine& engine) {
 }
 
 void GraphicsPlugin::requestFrames(core::Engine& engine, const core::Plugin::StageContext&) {
-    if (externalTextures.hasNewFrame() || engine.getGraphics().isStreamingTextures()) {
+    if (externalTextures.hasNewFrame() || engine.getGraphics().isStreaming()) {
         engine.getFrames().requestFrame(getLifetime());
     }
 }

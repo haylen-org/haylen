@@ -25,7 +25,8 @@ void MeshoptDecoder::decodeView(std::size_t view) {
     const BufferView& target = document.bufferViews[view];
     const std::string owner = Diagnostics::item("buffer view", view);
     if (!target.compression) {
-        if (document.buffers[target.buffer].storage == Buffer::Storage::Decoded) {
+        // A view without bytes is one that `BufferTrimmer` emptied, since nothing reads it.
+        if (target.byteLength > 0 && document.buffers[target.buffer].storage == Buffer::Storage::Decoded) {
             diagnostics.invalid(Problem::UsageConflict, owner + " takes bytes of buffer " + std::to_string(target.buffer) + ", a fallback buffer of compressed streams, without decoding a stream of its own");
         }
 

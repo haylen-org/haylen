@@ -37,6 +37,7 @@ class ModelPreparer final {
         Compression compress = Compression::None;
         bool tangents = false;
         bool lightmapUvs = false;
+        bool stream = false;
 
         static void describe(core::TypeBuilder<Options>& type);
     };
@@ -104,6 +105,7 @@ class ModelPreparer final {
     [[nodiscard]] static bool hasLevels(const gltf::Document& document, std::size_t mesh);
     [[nodiscard]] static graphics3d::MeshData3D transform(graphics3d::MeshData3D data, const Options& options, std::span<const double> levels, bool levelsAllowed, bool manifold);
     static void addLevels(graphics3d::MeshData3D& data, std::span<const double> levels);
+    [[nodiscard]] static graphics3d::MeshData3D extractLevel(const graphics3d::MeshData3D& data, std::size_t level);
     [[nodiscard]] static std::vector<std::size_t> writeMesh(GltfRepacker& repacker, const gltf::Document& document, const Prepared& prepared, const Options& options);
     [[nodiscard]] static core::Json writePrimitives(GltfRepacker& repacker, const core::Json& original, const graphics3d::MeshData3D& data, std::span<const graphics3d::MeshData3D::Submesh> submeshes, const core::Json& attributes, const core::Json& targets, GltfRepacker::Use use);
     static void writeManifold(GltfRepacker& repacker, core::Json& mesh, const graphics3d::MeshData3D& data, std::size_t positions);

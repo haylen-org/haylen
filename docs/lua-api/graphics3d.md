@@ -2289,7 +2289,9 @@ A mesh on the GPU. Its properties read, and `drawRange` also writes:
 | `jointCount` | integer | The joints of its skin, one more than the last joint that a vertex names, or `0` without a skin. |
 | `influenceCount` | integer | The joints that bend each vertex, `4` or `8`, or `0` without a skin. |
 | `morphTargetCount` | integer | The count of its morph targets. |
-| `drawRange` | table or `nil` | The indices it draws of every submesh, `firstIndex`, counted from 1, and `indexCount`, or `nil` for all of them. A range past the indices or of triangles that are not whole raises `The draw range of a mesh must take whole triangles within its <count> indices.` |
+| `streamed` | boolean | Whether the mesh [streams its levels of detail](../3d/models.md#streaming-a-model), as those of a model loaded with the option `stream` do. |
+| `loadedLevel` | integer | The finest level that the GPU holds, `0` for the mesh itself and `n` for the item `n` of `lods`. It is `0` for a mesh that does not stream. |
+| `drawRange` | table or `nil` | The indices it draws of every submesh, `firstIndex`, counted from 1, and `indexCount`, or `nil` for all of them. A range past the indices or of triangles that are not whole raises `The draw range of a mesh must take whole triangles within its <count> indices.` A streamed mesh takes none, since its triangles come and go. |
 
 ```lua
 local m = require('haylen.math')
@@ -2464,6 +2466,21 @@ local graphics3d = require('haylen.graphics3d')
 
 local wall = graphics3d.newMesh(graphics3d.primitives.plane({size = m.vec2(4, 4)}))
 print(wall:repeatSize(1)) -- about 4 meters
+```
+
+### mesh:requestLevel(level)
+
+Asks for the level `level` of a [streamed mesh](../3d/models.md#streaming-a-model), `0` for the finest, which arrives in a later frame while the budget of [`graphics.setStreaming`](graphics.md#graphicssetstreamingoptions) has room for it. The renderer asks for the level of every instance that a view shows by itself, so an app asks only for what no view shows yet, in every frame until the property `loadedLevel` reaches it. The finest level that a frame asks for counts, and a mesh that does not stream takes nothing.
+
+```lua
+local assets = require('haylen.assets')
+
+local statue = assets.load('models/statue.glb', nil, {stream = true})
+local museum = {}
+
+function museum:update()
+    statue.meshes[1]:requestLevel(0)
+end
 ```
 
 ## MeshData3D

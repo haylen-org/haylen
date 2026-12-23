@@ -7,12 +7,14 @@
 #include <utility>
 #include <vector>
 
+#include "3d/gltf/BufferTrimmer.hpp"
 #include "3d/gltf/DataValidator.hpp"
 #include "3d/gltf/Diagnostics.hpp"
 #include "3d/gltf/DocumentParser.hpp"
 #include "3d/gltf/DracoDecoder.hpp"
 #include "3d/gltf/GlbContainer.hpp"
 #include "3d/gltf/LinkValidator.hpp"
+#include "3d/gltf/MeshSource.hpp"
 #include "3d/gltf/MeshoptDecoder.hpp"
 #include "3d/gltf/UriResolver.hpp"
 #include "haylen/core/JsonValidator.hpp"
@@ -198,21 +200,35 @@ std::vector<std::string> Reader::getExternalFiles() const {
     return files;
 }
 
-void Reader::loadResources(Images images) {
+void Reader::loadResources() {
+    loadResources(InPlace{});
+}
+
+// The images and the meshes find their places first, so the buffers read only what is left.
+void Reader::loadResources(InPlace left) {
     if (loaded) {
         return;
     }
 
-    if (images == Images::KtxInPlace && file != nullptr) {
+    const bool inFiles = package != nullptr && memory.empty();
+    if (left.images && file != nullptr) {
         placeImages();
     }
 
-    for (std::size_t index = 0; index < document.buffers.size(); ++index) {
-        loadBuffer(document.buffers[index], index);
+    if (left.meshes && inFiles) {
+        placeMeshes();
+    }
+
+    if ((left.images || left.meshes) && inFiles) {
+        loadBufferRanges();
+    } else {
+        for (std::size_t index = 0; index < document.buffers.size(); ++index) {
+            loadBuffer(index);
+        }
     }
 
     for (std::size_t index = 0; index < document.images.size(); ++index) {
-        loadImage(document.images[index], index, images);
+        loadImage(document.images[index], index, left.images && inFiles);
     }
 
     for (std::size_t index = 0; index < document.videos.size(); ++index) {
@@ -241,14 +257,15 @@ Document Reader::finish() {
     return std::move(document);
 }
 
-void Reader::loadBuffer(Buffer& buffer, std::size_t index) {
+void Reader::loadBuffer(std::size_t index) {
+    Buffer& buffer = document.buffers[index];
     const Diagnostics diagnostics(document.file);
     const std::string owner = Diagnostics::item("buffer", index);
     switch (buffer.storage) {
     case Buffer::Storage::Glb:
         buffer.data.resize(static_cast<std::size_t>(buffer.byteLength));
         if (file) {
-            readChunk(buffer.data);
+            file->readExactly(binaryOffset, buffer.data);
         } else {
             std::ranges::copy(memory.subspan(static_cast<std::size_t>(binaryOffset), buffer.data.size()), buffer.data.begin());
         }
@@ -275,9 +292,38 @@ void Reader::loadBuffer(Buffer& buffer, std::size_t index) {
     }
 }
 
+void Reader::loadBufferRanges() {
+    std::vector<std::shared_ptr<io::PackageReader>> files;
+    for (std::size_t index = 0; index < document.buffers.size(); ++index) {
+        files.push_back(openBuffer(index));
+    }
+
+    const std::vector<std::vector<BufferTrimmer::Range>> ranges = BufferTrimmer::trim(document);
+    for (std::size_t index = 0; index < document.buffers.size(); ++index) {
+        if (files[index]) {
+            MeshSource::readRanges({.reader = files[index], .offset = getBufferOffset(index)}, ranges[index], document.buffers[index]);
+        } else {
+            loadBuffer(index);
+        }
+    }
+}
+
+std::shared_ptr<io::PackageReader> Reader::openBuffer(std::size_t index) const {
+    const Buffer& buffer = document.buffers[index];
+    if (buffer.storage == Buffer::Storage::Glb) {
+        return file;
+    }
+
+    return buffer.storage == Buffer::Storage::File ? openFile(buffer.path, Diagnostics::item("buffer", index), buffer.byteLength) : nullptr;
+}
+
+std::uint64_t Reader::getBufferOffset(std::size_t index) const noexcept {
+    return document.buffers[index].storage == Buffer::Storage::Glb ? binaryOffset : 0;
+}
+
 void Reader::placeImages() {
     for (Image& image : document.images) {
-        if (!image.bufferView || sharesBytes(*image.bufferView)) {
+        if (!image.bufferView) {
             continue;
         }
 
@@ -290,51 +336,32 @@ void Reader::placeImages() {
         file->readExactly(binaryOffset + view.byteOffset, head);
         if (holds(head, 0, kKtxSignature)) {
             image.place = {.file = file, .offset = binaryOffset + view.byteOffset, .length = view.byteLength};
-            placed.push_back({.offset = view.byteOffset, .length = view.byteLength});
         }
     }
-
-    std::ranges::sort(placed, {}, &Range::offset);
 }
 
-// The bytes of an image that something else reads too, such as an accessor of a file that packs its data in views that overlap, are read with the rest of the chunk.
-bool Reader::sharesBytes(std::size_t bufferView) const {
-    const BufferView& view = document.bufferViews[bufferView];
-    // clang-format off
-    const auto overlaps = [&view](std::size_t buffer, std::uint64_t offset, std::uint64_t length) {
-        return buffer == view.buffer && offset < view.byteOffset + view.byteLength && view.byteOffset < offset + length;
-    };
-    // clang-format on
-    for (std::size_t index = 0; index < document.bufferViews.size(); ++index) {
-        const BufferView& other = document.bufferViews[index];
-        if (index != bufferView && overlaps(other.buffer, other.byteOffset, other.byteLength)) {
-            return true;
-        }
-
-        if (other.compression && overlaps(other.compression->buffer, other.compression->byteOffset, other.compression->byteLength)) {
-            return true;
-        }
+// The behavior graphs of a file name its meshes and hear the presses on their triangles, so a file with graphs loads whole.
+void Reader::placeMeshes() {
+    const MeshSource::Finer finer = document.behaviors.empty() ? MeshSource::findFiner(document) : MeshSource::Finer{};
+    if (finer.meshes.empty()) {
+        return;
     }
 
-    return std::ranges::any_of(document.accessors, [bufferView](const Accessor& accessor) { return accessor.bufferView == bufferView; });
-}
-
-void Reader::readChunk(std::span<std::uint8_t> bytes) {
-    std::size_t start = 0;
-    for (const Range& range : placed) {
-        const auto offset = static_cast<std::size_t>(range.offset);
-        if (offset > start) {
-            file->readExactly(binaryOffset + start, bytes.subspan(start, offset - start));
-        }
-
-        start = offset + static_cast<std::size_t>(range.length);
+    std::vector<MeshSource::File> files;
+    for (std::size_t index = 0; index < document.buffers.size(); ++index) {
+        files.push_back({.reader = openBuffer(index), .offset = getBufferOffset(index)});
     }
 
-    file->readExactly(binaryOffset + start, bytes.subspan(start));
+    const auto source = std::make_shared<const MeshSource>(document, finer.levels, std::move(files), limits);
+    for (const std::size_t mesh : finer.meshes) {
+        document.meshes[mesh].source = source;
+    }
+
+    MeshSource::release(document);
 }
 
-void Reader::loadImageFile(Image& image, const std::string& owner, Images images) {
-    if (images == Images::KtxInPlace) {
+void Reader::loadImageFile(Image& image, const std::string& owner, bool left) {
+    if (left) {
         requireFile(image.path, owner);
         std::shared_ptr<io::PackageReader> source = package->openAssetReader(image.path);
         std::array<std::uint8_t, kKtxSignature.size()> head{};
@@ -351,7 +378,7 @@ void Reader::loadImageFile(Image& image, const std::string& owner, Images images
     image.data = readFile(image.path, owner, limits.maxImageBytes, 0);
 }
 
-void Reader::loadImage(Image& image, std::size_t index, Images images) {
+void Reader::loadImage(Image& image, std::size_t index, bool left) {
     const Diagnostics diagnostics(document.file);
     const std::string owner = Diagnostics::item("image", index);
     if (image.storage == Buffer::Storage::DataUri) {
@@ -359,7 +386,7 @@ void Reader::loadImage(Image& image, std::size_t index, Images images) {
         image.data = UriResolver::decodeDataUri(data, limits.maxDataUriBytes, owner, diagnostics);
         image.uri.clear();
     } else if (image.storage == Buffer::Storage::File) {
-        loadImageFile(image, owner, images);
+        loadImageFile(image, owner, left);
     }
 
     // The bytes of an image tell its format, which must be the format the file names for it, besides the KTX2 texture that the build of the app encodes a file of the package into at the path of the file.
@@ -420,18 +447,22 @@ void Reader::requireFile(const std::string& path, const std::string& owner) cons
     }
 }
 
-std::vector<std::uint8_t> Reader::readFile(const std::string& path, const std::string& owner, std::uint64_t maxBytes, std::uint64_t needed) {
-    const Diagnostics diagnostics(document.file);
+std::shared_ptr<io::PackageReader> Reader::openFile(const std::string& path, const std::string& owner, std::uint64_t needed) const {
     requireFile(path, owner);
-    const std::unique_ptr<io::PackageReader> reader = package->openAssetReader(path);
-    const std::uint64_t size = reader->getSize();
-    if (size < needed) {
-        diagnostics.invalid(Problem::ResourceTooShort, "the file \"" + path + "\" of " + owner + " holds " + std::to_string(size) + " bytes, fewer than the " + std::to_string(needed) + " bytes of the buffer");
+    std::shared_ptr<io::PackageReader> reader = package->openAssetReader(path);
+    if (reader->getSize() < needed) {
+        Diagnostics(document.file).invalid(Problem::ResourceTooShort, "the file \"" + path + "\" of " + owner + " holds " + std::to_string(reader->getSize()) + " bytes, fewer than the " + std::to_string(needed) + " bytes of the buffer");
     }
 
+    return reader;
+}
+
+std::vector<std::uint8_t> Reader::readFile(const std::string& path, const std::string& owner, std::uint64_t maxBytes, std::uint64_t needed) {
+    const std::shared_ptr<io::PackageReader> reader = openFile(path, owner, needed);
+    const std::uint64_t size = reader->getSize();
     const std::uint64_t length = needed > 0 ? needed : size;
     if (length > maxBytes) {
-        diagnostics.refuse(Problem::LimitExceeded, "names the file \"" + path + "\" of " + std::to_string(size) + " bytes for " + owner + ", more than the " + std::to_string(maxBytes) + " bytes the reader takes", "Make the file smaller.");
+        Diagnostics(document.file).refuse(Problem::LimitExceeded, "names the file \"" + path + "\" of " + std::to_string(size) + " bytes for " + owner + ", more than the " + std::to_string(maxBytes) + " bytes the reader takes", "Make the file smaller.");
     }
 
     std::vector<std::uint8_t> bytes(static_cast<std::size_t>(length));

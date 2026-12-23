@@ -34,6 +34,8 @@ class Device;
 namespace haylen::graphics3d {
 
 class MeshPool3D;
+class MeshStream3D;
+class StreamedMesh3D;
 
 // Shared handle to a mesh on the GPU: the vertex buffers of the attributes that the programs of the renderer read, the index buffer, the submeshes and levels of detail and the bounds of its vertices. An immutable mesh keeps what it was made with, and a dynamic one takes new vertices and indices for ranges of them. A skinned mesh, whose joints bend its vertices by the palette of each instance, and a mesh with morph targets, which move its vertices by the weights of each instance, keep their skin and targets in a deformation image that the vertex stages read, so the GPU deforms them. The buffers go back to the GPU device after the last handle goes away.
 class Mesh3D final {
@@ -150,6 +152,9 @@ class Mesh3D final {
     static constexpr int kDeformationWidth = 1024;
     static constexpr int kDeformationHeader = 2;
 
+    // The most vertices that indices of 16 bits reach.
+    static constexpr std::size_t kNarrowVertices = 65536;
+
     // The attributes that reach the GPU, in the order of the buffers.
     static constexpr std::array<MeshData3D::Semantic, 6> kAttributes{MeshData3D::Semantic::Position, MeshData3D::Semantic::Normal, MeshData3D::Semantic::Tangent, MeshData3D::Semantic::Uv0, MeshData3D::Semantic::Uv1, MeshData3D::Semantic::Color};
 
@@ -215,6 +220,13 @@ class Mesh3D final {
 
     // The submeshes of a level of detail, 0 for the first and the levels after it in the order of `getLods`, or the last level for a level past it.
     [[nodiscard]] std::span<const MeshData3D::Submesh> getSubmeshes(std::size_t level) const noexcept;
+
+    // Whether the mesh streams its levels of detail, as a mesh with levels of a model loaded with the option `stream` does, and the finest level that the GPU holds, 0 for the finest of the mesh. The levels finer than that one draw what it draws, so every pass, shadow and capture shows one level, and the bounds hold every level from the start.
+    [[nodiscard]] bool isStreamed() const noexcept;
+    [[nodiscard]] std::uint32_t getLoadedLevel() const noexcept;
+
+    // Asks for a level of a streamed mesh, which arrives in a later frame while the budget of `graphics::Device::setStreamingBudget` has room for it. The renderer asks for the level of every instance that a view shows, the finest that a frame asks for counts, and a mesh that nothing asks for keeps its levels until others need their memory. A mesh that does not stream takes nothing. Several threads may ask at once.
+    void requestLevel(std::uint32_t level) const noexcept;
     [[nodiscard]] const math::Box3D& getBox() const noexcept;
     [[nodiscard]] const math::Sphere3D& getSphere() const noexcept;
 
@@ -237,7 +249,7 @@ class Mesh3D final {
 
     [[nodiscard]] const std::optional<DrawRange>& getDrawRange() const noexcept;
 
-    // Throws `std::invalid_argument` for a range past the indices or of triangles that are not whole.
+    // Throws `std::invalid_argument` for a range past the indices or of triangles that are not whole, and `std::logic_error` for a mesh that streams its levels, whose indices come and go.
     void setDrawRange(const std::optional<DrawRange>& value);
 
     // Writes the attributes of the vertices of the data from the vertex at `firstVertex`, before the passes of the frame. The data holds the attributes of the mesh, for as many vertices as its positions, and the barycentric coordinates of a mesh with some stay as they are for data without them. Throws `std::logic_error` for a mesh that is not dynamic and `std::invalid_argument` for data with other attributes, values that are not finite or vertices past the end of the mesh.
@@ -251,6 +263,7 @@ class Mesh3D final {
     }
 
   private:
+    friend class StreamedMesh3D;
     struct State;
 
     explicit Mesh3D(std::shared_ptr<State> value) noexcept : state(std::move(value)) {}
@@ -274,6 +287,16 @@ class Mesh3D final {
     void buildBarycentrics(graphics::Device& device, const MeshData3D& data, const Options& options) const;
     void packBarycentrics(const MeshData3D& data) const;
     void buildShadowVolume(graphics::Device& device, const MeshData3D& data, const Options& options) const;
+
+    // Makes the mesh stream its levels from the stream while it holds the level, with the bounds of every level.
+    void beginStreaming(const MeshStream3D& stream, std::uint32_t level) const;
+
+    // Swaps the vertices, the indices, the skin, the targets and the ranges of the levels with those of another mesh of the same attributes, so every handle of the mesh draws them from the next frame on with the bounds that it had, from the level that they start at.
+    void exchange(const Mesh3D& other, std::uint32_t level) const noexcept;
+
+    // Takes the finest level that the draws asked for since the last call, or none.
+    [[nodiscard]] std::optional<std::uint32_t> takeRequest() const noexcept;
+    [[nodiscard]] std::size_t countBytes() const noexcept;
 
     std::shared_ptr<State> state;
 };

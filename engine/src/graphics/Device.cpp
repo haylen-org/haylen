@@ -20,6 +20,7 @@
 #include "graphics/BufferResource.hpp"
 #include "graphics/DeviceState.hpp"
 #include "graphics/ShaderResource.hpp"
+#include "graphics/StreamedTexture.hpp"
 #include "haylen/core/FrameThread.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Log.hpp"
@@ -306,7 +307,7 @@ Texture Device::createTexture(const TextureImage& image, Texture::Options option
         options.colorSpace = options.colorSpace.value_or(image.getColorSpace());
         Texture texture = createTexture(TextureData{.type = image.getType(), .width = image.getWidth(), .height = image.getHeight(), .layers = image.getLayers(), .depth = image.getDepth(), .format = image.getFormat(), .levels = levels}, options);
         if (image.getStream() != nullptr) {
-            state->streaming.add(texture.getResource(), image.getStream());
+            state->streaming.add(StreamedTexture::begin(texture.getResource(), image.getStream()));
         }
 
         return texture;
@@ -789,7 +790,7 @@ void Device::replaceTexture(const Texture& texture, const Image& image) {
     int mipLevels = 1;
     const TextureData shape{.width = image.getWidth(), .height = image.getHeight()};
     const gpu::Device::Image created = resource->dynamic ? state->createStagedImage(shape, resource->generatesMipmaps, mipLevels) : state->createTextureImage(image, resource->options.hasMipmaps(), bytes, mipLevels);
-    state->streaming.remove(*resource);
+    StreamedTexture::end(*resource);
     resource->image = state->own(created);
     resource->frame = false;
     state->setFormat(*resource, gpu::Device::PixelFormat::Rgba8);
@@ -904,8 +905,7 @@ void Device::replaceTexture(const Texture& texture, const TextureImage& image) {
         throw std::invalid_argument(std::format("The image holds the format \"{}\", which this device samples only without filtering, so it replaces no image in a format that the device filters. Load it as a texture of its own, or keep the file in a format that the device filters.", core::EnumNames<gpu::Device::PixelFormat>::name(replacement->format)));
     }
 
-    state->streaming.remove(*resource);
-    state->streaming.move(*replacement, resource);
+    StreamedTexture::move(*replacement, resource);
     resource->image = std::move(replacement->image);
     resource->format = replacement->format;
     resource->filterable = replacement->filterable;
@@ -1100,20 +1100,25 @@ void Device::requestLevels(const Texture& texture, float pixels) noexcept {
     }
 }
 
-void Device::setTextureBudget(std::size_t bytes) {
+void Device::addStreamedResource(std::shared_ptr<StreamedResource> resource) {
+    checkThread();
+    state->streaming.add(std::move(resource));
+}
+
+void Device::setStreamingBudget(std::size_t bytes) {
     checkThread();
     state->streaming.setBudget(bytes);
 }
 
-Device::TextureStreamingStats Device::getTextureStreaming() const noexcept {
+Device::StreamingStats Device::getStreaming() const noexcept {
     return state->streaming.getStats();
 }
 
-bool Device::isStreamingTextures() const noexcept {
+bool Device::isStreaming() const noexcept {
     return state->streaming.isBusy();
 }
 
-void Device::streamTextures(bool drew) {
+void Device::streamLevels(bool drew) {
     state->streaming.update(*this, drew);
 }
 

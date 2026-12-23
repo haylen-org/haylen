@@ -12,6 +12,8 @@
 #include <utility>
 #include <vector>
 
+#include "3d/graphics/MeshStream3D.hpp"
+#include "3d/graphics/StreamedMesh3D.hpp"
 #include "haylen/3d/gltf/Document.hpp"
 #include "haylen/3d/graphics/MapTexture3D.hpp"
 #include "haylen/3d/graphics/Shaders3D.hpp"
@@ -141,8 +143,16 @@ Material3D Model3D::Upload::makeImpostor(const Shaders3D& shaders, const Materia
 // A mesh of splats alone holds no triangles, so it has no mesh on the GPU, and only its cloud draws.
 // The meshes of a file with behavior graphs are pickable, so the presses that its graphs hear find them.
 void Model3D::Upload::addMesh(graphics::Device& device, const ModelData3D::Mesh& mesh) {
-    const Mesh3D::Options options{.pickable = data->objects != nullptr, .keepData = data->keepData, .contourNormals = mesh.contourNormals ? &*mesh.contourNormals : nullptr, .skinWeights = mesh.skinWeights ? &*mesh.skinWeights : nullptr};
+    Mesh3D::Options options{.pickable = data->objects != nullptr, .keepData = data->keepData, .contourNormals = mesh.contourNormals ? &*mesh.contourNormals : nullptr, .skinWeights = mesh.skinWeights ? &*mesh.skinWeights : nullptr};
+    if (mesh.stream) {
+        options.indexType = mesh.stream->getIndexType();
+    }
+
     made->meshes.push_back(mesh.data.submeshes.empty() ? Mesh3D{} : Mesh3D::create(device, mesh.data, options));
+    if (mesh.stream) {
+        device.addStreamedResource(std::make_shared<StreamedMesh3D>(made->meshes.back(), mesh.stream));
+    }
+
     std::optional<Splats3D>& splats = made->meshSplats.emplace_back();
     if (std::optional<Splats3D::Upload>& cloud = clouds[meshes]) {
         splats = cloud->finish();

@@ -24,7 +24,7 @@ class GraphicsBinding final {
   private:
     // The memory of the streamed textures crosses in megabytes, up to one terabyte.
     static constexpr double kMegabyte = 1024.0 * 1024.0;
-    static constexpr double kMaxTextureBudget = 1024.0 * 1024.0;
+    static constexpr double kMaxStreamingBudget = 1024.0 * 1024.0;
 
     static constexpr std::array<std::string_view, 6> kTextureContentFields{"fill", "pixels", "dynamic", "kind", "layers", "depth"};
     static constexpr std::array<std::string_view, 1> kImageTextureFields{"dynamic"};
@@ -73,8 +73,8 @@ class GraphicsBinding final {
     static int updateTexture(lua_State* L);
     static int maxTextureSize(lua_State* L);
     static int trim(lua_State* L);
-    static int setTextureStreaming(lua_State* L);
-    static int textureStreaming(lua_State* L);
+    static int setStreaming(lua_State* L);
+    static int streaming(lua_State* L);
     static void setField(lua_State* L, const char* name, int value);
     static void setField(lua_State* L, const char* name, bool value);
     static void setCounts(lua_State* L, const char* name, std::uint8_t counts);

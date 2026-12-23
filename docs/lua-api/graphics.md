@@ -151,37 +151,38 @@ local projection = m.perspective({nearPlane = 0.1, depthRange = graphics.depthRa
 print(projection:apply({0, 0, -0.1}).z)
 ```
 
-#### graphics.setTextureStreaming(options)
+#### graphics.setStreaming(options)
 
-Sets how the [streamed textures](../graphics/rendering.md#streaming-the-levels-of-a-texture) share memory. An unknown key raises `Unknown option "<key>".`
+Sets how the [streamed textures and meshes](../graphics/rendering.md#streaming) share memory. An unknown key raises `Unknown option "<key>".`
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `budget` | number | `256` | The most memory that the levels of the streamed textures take, in megabytes, from 0 to 1048576. The small levels of every texture always stay. |
+| `budget` | number | `256` | The most memory that the levels of the streamed textures and meshes take, in megabytes, from 0 to 1048576. The smallest levels of every one always stay. |
 
 ```lua
 local graphics = require('haylen.graphics')
 
-graphics.setTextureStreaming({budget = 384})
+graphics.setStreaming({budget = 384})
 ```
 
-#### graphics.textureStreaming()
+#### graphics.streaming()
 
-Returns a table with what the streamed textures hold and need.
+Returns a table with what the streamed textures and meshes hold and need.
 
 | Field | Type | Description |
 | --- | --- | --- |
 | `budget` | number | The budget in megabytes. |
-| `bytes` | integer | The bytes of the levels that the textures hold, with the ones on their way and the ones that the GPU still reads. |
-| `wantedBytes` | integer | The bytes that the textures would hold with every level that the last frames asked for. A value above the budget means that some draw softer. |
+| `bytes` | integer | The bytes of the levels that they hold, with the ones on their way and the ones that the GPU still reads. |
+| `wantedBytes` | integer | The bytes that they would hold with every level that the last frames asked for. A value above the budget means that some draw softer or simpler. |
 | `textures` | integer | The count of the streamed textures. |
+| `meshes` | integer | The count of the streamed meshes. |
 | `loading` | integer | The count of the loads of levels under way. |
 
 ```lua
 local graphics = require('haylen.graphics')
 
-local streaming = graphics.textureStreaming()
-print(streaming.textures, streaming.loading, streaming.bytes / (1024 * 1024) .. ' MB')
+local streaming = graphics.streaming()
+print(streaming.textures, streaming.meshes, streaming.loading, streaming.bytes / (1024 * 1024) .. ' MB')
 ```
 
 #### graphics.renderGraph()
@@ -2420,7 +2421,7 @@ These messages come from the functions and methods of the module.
 | Message | Cause |
 | --- | --- |
 | `Texture dimensions must be positive.` | A texture or render target has a size of 0 or less. |
-| `The "budget" of the streamed textures must be from 0 to 1048576 megabytes.` | The `budget` of `graphics.setTextureStreaming` is out of range. |
+| `The "budget" of the streamed textures and meshes must be from 0 to 1048576 megabytes.` | The `budget` of `graphics.setStreaming` is out of range. |
 | `The pixels that a texture covers on the screen must be more than 0.` | The `pixels` of `texture:requestLevels` are 0 or less. |
 | `A texture that streams its levels has no views, since its image changes with the levels that it holds. Load it without "stream" to make views of it.` | The method `texture:view` got a streamed texture. |
 | `The texture "<path>" streams its levels and holds them from the level <first> on, so the level <level> cannot be read. Ask for it with "requestLevels" in every frame until it arrived.` | A read of a streamed texture names a level that it does not hold. |
