@@ -9,6 +9,7 @@
 #include <cstdlib>
 #include <functional>
 #include <initializer_list>
+#include <limits>
 #include <memory>
 #include <numbers>
 #include <optional>
@@ -26,6 +27,7 @@
 #include "gpu/support/OffscreenSurface.hpp"
 #include "haylen/2d/graphics/Box2D.hpp"
 #include "haylen/2d/graphics/Camera.hpp"
+#include "haylen/2d/graphics/DistanceField2D.hpp"
 #include "haylen/2d/graphics/Filter2D.hpp"
 #include "haylen/2d/graphics/Glass.hpp"
 #include "haylen/2d/graphics/Material.hpp"
@@ -47,10 +49,12 @@
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/Gradient.hpp"
 #include "haylen/graphics/Image.hpp"
+#include "haylen/graphics/ImageOutline.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/Viewport.hpp"
+#include "haylen/math/Circle2D.hpp"
 #include "haylen/math/ColorSpace.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Transform2D.hpp"
@@ -168,6 +172,14 @@ class GpuRenderer2DTest : public ::testing::TestWithParam<Api> {
         return graphics2d::Filter2D::fold(std::span<const graphics2d::Filter2D::Function>(functions.begin(), functions.size()));
     }
 
+    // The distance from a point to the edge of the nearest of a circle and a box, negative inside them.
+    [[nodiscard]] static float findGap(math::Vec2 point, const math::Circle2D& circle, const math::Rect2D& box) {
+        const math::Vec2 beyond{std::abs(point.x - box.x - box.width * 0.5F) - box.width * 0.5F, std::abs(point.y - box.y - box.height * 0.5F) - box.height * 0.5F};
+        const float outside = math::Vec2{std::max(beyond.x, 0.0F), std::max(beyond.y, 0.0F)}.getLength();
+        const float toBox = outside + std::min(std::max(beyond.x, beyond.y), 0.0F);
+        return std::min((point - circle.center).getLength() - circle.radius, toBox);
+    }
+
     // A camera that shows the target with the world origin at its top-left corner.
     [[nodiscard]] static graphics2d::Camera topLeft() {
         graphics2d::Camera camera;
@@ -180,6 +192,157 @@ class GpuRenderer2DTest : public ::testing::TestWithParam<Api> {
     std::unique_ptr<test::EngineFixture> fixture;
     graphics::RenderTarget target;
 };
+
+// A sprite draws the same pixels through the tight outline of its image as through its whole rectangle, whatever its flip, turn, scale and tint, with and without lights.
+TEST_P(GpuRenderer2DTest, DrawsSpritesThroughTheirOutlineAsThroughTheirRectangle) {
+    // A leaning drop of soft edges that no flip maps onto itself, whose corners stay empty.
+    graphics::Image drop(32, 32, math::Color::transparent());
+    for (int y = 0; y < 32; ++y) {
+        for (int x = 0; x < 32; ++x) {
+            const math::Vec2 place{static_cast<float>(x) - 14.0F, static_cast<float>(y) - 17.0F};
+            const float across = place.x + place.y * 0.5F;
+            const float cover = std::clamp(12.0F - std::hypot(across * 1.4F, place.y), 0.0F, 1.0F);
+            drop.setPixel(x, y, {static_cast<float>(x) / 31.0F, static_cast<float>(y) / 31.0F, 0.6F, cover});
+        }
+    }
+
+    std::optional<graphics::ImageOutline> traced = graphics::ImageOutline::trace(drop, drop.getArea(), 6);
+    ASSERT_TRUE(traced.has_value());
+    const auto outline = std::make_shared<const graphics::ImageOutline>(std::move(*traced));
+    const graphics::Texture texture = fixture->engine().getGraphics().createTexture(drop, {.filter = graphics::Texture::Filter::Linear});
+    for (const bool lit : {false, true}) {
+        // clang-format off
+        const auto drawSprites = [&](const std::shared_ptr<const graphics::ImageOutline>& shape) {
+            return [&, shape](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
+                graphics2d::Renderer2D::CanvasOptions options{.clear = math::Color::fromHex(0x1B2A3AFFU)};
+                if (lit) {
+                    options.ambientLight = math::Color{0.3F, 0.3F, 0.35F, 1.0F};
+                }
+
+                renderer.beginTarget(into, topLeft(), options);
+                renderer.draw({.texture = texture, .position = cellCenter(0), .outline = shape});
+                renderer.draw({.texture = texture, .position = cellCenter(1), .flip = {.horizontal = true}, .outline = shape});
+                renderer.draw({.texture = texture, .position = cellCenter(2), .flip = {.vertical = true}, .outline = shape});
+                renderer.draw({.texture = texture, .position = cellCenter(3), .flip = {.horizontal = true, .diagonal = true}, .outline = shape});
+                renderer.draw({.texture = texture, .position = cellCenter(4), .rotation = 0.6F, .outline = shape});
+                renderer.draw({.texture = texture, .position = cellCenter(5), .size = {30.0F, 58.0F}, .outline = shape});
+                renderer.draw({.texture = texture, .position = cellCenter(6), .color = math::Color::fromHex(0xFF9A3CB0U), .outline = shape});
+                renderer.draw({.texture = texture, .position = cellCenter(7), .flash = math::Color{1.0F, 1.0F, 1.0F, 0.5F}, .outline = shape});
+                if (lit) {
+                    renderer.drawLight({.position = {48.0F, 56.0F}, .radius = 90.0F, .color = math::Color::fromHex(0xFFE2A8FFU)});
+                }
+            };
+        };
+        // clang-format on
+
+        std::optional<graphics::Image> whole;
+        readScene("sprites through their rectangles", drawSprites(nullptr), whole);
+        std::optional<graphics::Image> tight;
+        readScene("sprites through their outlines", drawSprites(outline), tight);
+        ASSERT_TRUE(whole.has_value() && tight.has_value());
+        EXPECT_GT(whole->getPixel(16, 34).b, lit ? 0.3F : 0.5F) << "The first sprite does not show.";
+
+        const test::ImageComparison::Result result = test::ImageComparison::compare(*tight, *whole, 2);
+        EXPECT_EQ(result.differing, 0) << (lit ? "The lit" : "The plain") << " sprites lose or change pixels through their outlines.";
+    }
+}
+
+// The distance field of a circle and a box fills them, draws the outline along their edges and fades the glow out around them where the distance to the shapes says.
+TEST_P(GpuRenderer2DTest, DrawsTheFillOutlineAndGlowOfADistanceFieldByItsDistances) {
+    constexpr float kOutline = 4.0F;
+    constexpr float kGlow = 16.0F;
+    const math::Circle2D circle{.center = {40.0F, 64.0F}, .radius = 18.0F};
+    const math::Rect2D box{76.0F, 44.0F, 28.0F, 36.0F};
+    graphics2d::DistanceField2D field({.area = {0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)}});
+    field.build({.circles = {&circle, 1}, .boxes = {&box, 1}});
+    field.upload(fixture->engine().getGraphics());
+
+    std::optional<graphics::Image> image;
+    // clang-format off
+    readScene("distance field", [&field](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
+        renderer.beginTarget(into, topLeft(), {.clear = math::Color::black()});
+        renderer.drawDistanceField(field, {.fill = {1.0F, 0.0F, 0.0F, 1.0F}, .outlineColor = {0.0F, 1.0F, 0.0F, 1.0F}, .outlineWidth = kOutline, .glowColor = {0.0F, 0.0F, 1.0F, 1.0F}, .glowRadius = kGlow});
+    }, image);
+    // clang-format on
+    ASSERT_TRUE(image.has_value());
+
+    // The pixels of the two fades of one pixel, along the edges of the shapes and of the outline, hold a mix that each API rounds in its own way.
+    for (int y = 0; y < kSize; ++y) {
+        for (int x = 0; x < kSize; ++x) {
+            const float gap = findGap({static_cast<float>(x) + 0.5F, static_cast<float>(y) + 0.5F}, circle, box);
+            if (std::abs(gap) < 1.25F || std::abs(gap - kOutline) < 1.25F) {
+                continue;
+            }
+
+            const float reach = std::clamp(gap / kGlow, 0.0F, 1.0F);
+            const float glow = 1.0F - reach * reach * (3.0F - 2.0F * reach);
+            const bool outlined = gap > 0.0F && gap < kOutline;
+            const math::Color color = image->getPixel(x, y);
+            EXPECT_NEAR(color.r, gap < 0.0F ? 1.0F : 0.0F, 0.02F) << "The fill at " << x << ", " << y << ".";
+            EXPECT_NEAR(color.g, outlined ? 1.0F : 0.0F, 0.02F) << "The outline at " << x << ", " << y << ".";
+            EXPECT_NEAR(color.b, gap > kOutline ? glow * glow : 0.0F, 0.05F) << "The glow at " << x << ", " << y << ".";
+        }
+    }
+}
+
+// The shapes of a distance field hide the light from the points behind them, leave the points that the light reaches free as they are and soften the edge between both.
+TEST_P(GpuRenderer2DTest, CastsTheShadowsOfTheShapesOfADistanceField) {
+    constexpr float kSoftness = 6.0F;
+    constexpr float kStep = 0.25F;
+    const math::Circle2D circle{.center = {40.0F, 48.0F}, .radius = 12.0F};
+    const math::Rect2D box{76.0F, 44.0F, 20.0F, 20.0F};
+    const math::Vec2 light{60.0F, 10.0F};
+    graphics2d::DistanceField2D field({.area = {0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)}});
+    field.build({.circles = {&circle, 1}, .boxes = {&box, 1}});
+    field.upload(fixture->engine().getGraphics());
+
+    std::optional<graphics::Image> image;
+    // clang-format off
+    readScene("shadows of a distance field", [&](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
+        renderer.beginTarget(into, topLeft(), {.clear = math::Color::white()});
+        renderer.drawDistanceField(field, {.outlineWidth = 0.0F, .light = light, .shadowColor = math::Color::black(), .softness = kSoftness});
+    }, image);
+    // clang-format on
+    ASSERT_TRUE(image.has_value());
+
+    int hidden = 0;
+    int reached = 0;
+    int soft = 0;
+    for (int y = 0; y < kSize; ++y) {
+        for (int x = 0; x < kSize; ++x) {
+            const math::Vec2 point{static_cast<float>(x) + 0.5F, static_cast<float>(y) + 0.5F};
+            const float start = findGap(point, circle, box);
+            if (start < 1.25F) {
+                continue;
+            }
+
+            // The nearest that the ray to the light passes the shapes, and how much of the light that leaves.
+            const float reach = (light - point).getLength();
+            const math::Vec2 toward = (light - point) * (1.0F / reach);
+            float nearest = start;
+            float share = std::numeric_limits<float>::max();
+            for (float travelled = start; travelled < reach; travelled += kStep) {
+                const float gap = findGap(point + toward * travelled, circle, box);
+                nearest = std::min(nearest, gap);
+                share = std::min(share, kSoftness * gap / travelled);
+            }
+
+            const float seen = image->getPixel(x, y).r;
+            if (nearest < -2.0F) {
+                EXPECT_LT(seen, 0.02F) << "Light passes through a shape to " << x << ", " << y << ".";
+                ++hidden;
+            } else if (share >= 1.05F) {
+                EXPECT_GT(seen, 0.98F) << "A shadow falls on " << x << ", " << y << ", which the light reaches.";
+                ++reached;
+            } else {
+                soft += seen > 0.1F && seen < 0.9F ? 1 : 0;
+            }
+        }
+    }
+    EXPECT_GT(hidden, kSize);
+    EXPECT_GT(reached, kSize * kSize / 4);
+    EXPECT_GT(soft, kSize / 2);
+}
 
 // Rectangles, circles, rings, arcs, ellipses, polygons and lines, with the edges of one pixel that every curve of the engine fades over.
 TEST_P(GpuRenderer2DTest, DrawsShapes) {

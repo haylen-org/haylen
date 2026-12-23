@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <limits>
 #include <memory>
 #include <span>
 #include <string_view>
@@ -17,6 +18,7 @@
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
+#include "haylen/3d/lighting/Environment3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
@@ -531,6 +533,41 @@ TEST_P(GpuMaterial3DTest, SplitsTheColorsBehindADispersiveSlab) {
     for (std::size_t channel = 0; channel < iors.size(); ++channel) {
         const float expected = kSize * (0.5F - getSlabShift(kThickness, kTurn, iors.at(channel)));
         EXPECT_NEAR(whiteColumns.at(channel), expected, 0.75F) << "Channel " << channel << " bends by an index of refraction of " << iors.at(channel) << ".";
+    }
+}
+
+// A mirror shows the edge between two faces of the sky sharp, and the edge blurs more with every step of the roughness.
+TEST_P(GpuMaterial3DTest, BlursTheReflectionOfTheSkyMoreWithEveryStepOfTheRoughness) {
+    const Device::FormatSupport& halves = fixture->engine().getGraphics().getGpu().getCapabilities().getFormat(Device::PixelFormat::Rgba16Float);
+    if (!halves.mipmaps) {
+        GTEST_SKIP() << "The device makes no mip levels of half floats, so it bakes no environments.";
+    }
+
+    // The turn sends the ray of the middle of the view to the edge between the faces of +X and +Z of the sky.
+    constexpr float kTurn = math::Math::kPi / 8.0F;
+    const math::Vec3 right = getLinear(math::Color::fromHex(lighting3d::Environment3D::kDebugColors[0]));
+    const math::Vec3 front = getLinear(math::Color::fromHex(lighting3d::Environment3D::kDebugColors[4]));
+    const lighting3d::Environment3D sky = lighting3d::Environment3D::create({.sky = lighting3d::Environment3D::Sky::Debug, .resolution = 128});
+    const float whole = std::abs((right - front).x);
+    float before = std::numeric_limits<float>::max();
+    for (const float roughness : {0.0F, 0.2F, 0.4F, 0.6F, 0.8F, 1.0F}) {
+        coverView({.metallic = 1.0F, .roughness = roughness}, kTurn);
+        world->setEnvironment(sky);
+        const graphics::Device::TargetLight light = readLight(3);
+        const float step = std::abs((getLight(light, kSize / 2 + 5, kSize / 2) - getLight(light, kSize / 2 - 6, kSize / 2)).x);
+        EXPECT_LT(step, before - whole * 0.02F) << "A roughness of " << roughness << " blurs no more than the one before it.";
+        before = step;
+        if (roughness > 0.0F) {
+            continue;
+        }
+
+        EXPECT_NEAR(step, whole, whole * 0.05F);
+        for (const int x : {8, kSize - 9}) {
+            const math::Vec3 ray = getRay(x, kSize / 2);
+            const math::Vec3 normal = getNormal(kTurn);
+            const math::Vec3 reflected = ray - normal * (2.0F * math::Vec3::dot(ray, normal));
+            expectLight(getLight(light, x, kSize / 2), reflected.x > reflected.z ? right : front, 0.02F, x, kSize / 2, "The mirror");
+        }
     }
 }
 
