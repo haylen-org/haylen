@@ -49,7 +49,9 @@ void Links::serve(const std::wstring& name) {
     }
 
     for (;;) {
-        const bool connected = ConnectNamedPipe(pipe, nullptr) != FALSE || GetLastError() == ERROR_PIPE_CONNECTED;
+        // A process that wrote its link and left before the app waited for it answers with `ERROR_NO_DATA`, while its link still lies in the pipe.
+        const DWORD refusal = ConnectNamedPipe(pipe, nullptr) != FALSE ? ERROR_SUCCESS : GetLastError();
+        const bool connected = refusal == ERROR_SUCCESS || refusal == ERROR_PIPE_CONNECTED || refusal == ERROR_NO_DATA;
         std::string url(kMaxLinkBytes, '\0');
         DWORD read = 0;
         if (connected && ReadFile(pipe, url.data(), kMaxLinkBytes, &read, nullptr) && read > 0) {
