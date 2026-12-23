@@ -83,6 +83,12 @@ Frame Time: 0.5
         index = document["nodes"].index(BlenderConversionTest.node(document, name))
         return any(channel["target"] == {"node": index, "path": "translation"} for animation in document.get("animations", []) for channel in animation["channels"])
 
+    @staticmethod
+    def times(document: Mapping[str, object]) -> tuple[float, float]:
+        """The first and the last time that the animations of a document key, in seconds."""
+        inputs = [document["accessors"][sampler["input"]] for animation in document["animations"] for sampler in animation["samplers"]]
+        return min(accessor["min"][0] for accessor in inputs), max(accessor["max"][0] for accessor in inputs)
+
     @pytest.mark.parametrize("name", ["crate.stl", "crate.ply", "crate box.obj"])
     def test_a_model_of_a_format_without_a_unit_takes_the_scale(self, tooling: ToolingFixture, name: str):
         document, reads = BlenderConversionTest.convert(tooling, name, 0.01)
@@ -153,6 +159,14 @@ Frame Time: 0.5
 
         assert BlenderConversionTest.node(document, "Leg")["translation"] == pytest.approx([0, 1, 0])
         assert BlenderConversionTest.moves(document, "Hips")
+        # The motion lasts as long as its frames say, and its skeleton is a skin, so a profile finds the joint that carries it.
+        assert BlenderConversionTest.times(document) == pytest.approx((0, 0.5))
+        assert [document["nodes"][joint]["name"] for joint in document["skins"][0]["joints"]] == ["Hips", "Leg"]
+
+    def test_the_motion_of_an_fbx_file_keeps_its_times(self, tooling: ToolingFixture):
+        document, _ = BlenderConversionTest.convert(tooling, "crate.fbx")
+
+        assert BlenderConversionTest.times(document) == pytest.approx((0, 1))
 
     def test_a_gltf_file_of_specular_and_glossiness_becomes_one_of_metal_and_roughness(self, tooling: ToolingFixture):
         archived = "KHR_materials_pbrSpecularGlossiness"

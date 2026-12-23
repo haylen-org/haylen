@@ -82,14 +82,15 @@ class ModelConversion:
         if kind in ("blend", "gltf") and scale != 1.0:
             ModelConversion.scale(scale)
         output.parent.mkdir(parents=True, exist_ok=True)
-        bpy.ops.export_scene.gltf(filepath=str(output), export_format="GLB", export_yup=True, export_animations=True, export_extras=True)
+        # The importer of BVH files keeps their first frame on the first frame of the scene, which is the start of the motion.
+        bpy.ops.export_scene.gltf(filepath=str(output), export_format="GLB", export_yup=True, export_animations=True, export_extras=True, export_anim_slide_to_zero=kind == "bvh")
 
     @staticmethod
     def read(kind: str, source: Path, scale: float) -> None:
-        """Calls the importer of the kind, with the axes of glTF where the importer takes them. The importers of the other formats than Blender files and glTF apply the scale."""
+        """Calls the importer of the kind, with the axes of glTF and the times of the file where the importer takes them. The importers of the other formats than Blender files and glTF apply the scale."""
         path = str(source)
         if kind == "fbx":
-            bpy.ops.import_scene.fbx(filepath=path, global_scale=scale)
+            bpy.ops.import_scene.fbx(filepath=path, global_scale=scale, anim_offset=0.0)
         elif kind == "obj":
             bpy.ops.wm.obj_import(filepath=path, forward_axis="NEGATIVE_Z", up_axis="Y", global_scale=scale)
         elif kind == "stl":
@@ -101,7 +102,7 @@ class ModelConversion:
         elif kind == "alembic":
             bpy.ops.wm.alembic_import(filepath=path, scale=scale)
         elif kind == "bvh":
-            bpy.ops.import_anim.bvh(filepath=path, global_scale=scale)
+            bpy.ops.import_anim.bvh(filepath=path, global_scale=scale, update_scene_fps=True)
         elif kind == "blend":
             bpy.ops.wm.open_mainfile(filepath=path, load_ui=False, use_scripts=False)
         else:
