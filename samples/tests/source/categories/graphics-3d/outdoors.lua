@@ -30,8 +30,8 @@ function outdoors.grid(size, cells)
     return graphics3d.newMesh({positions = positions, normals = normals, indices = indices})
 end
 
--- A flat round grid that faces up around the point `middle`, from a fan at its middle out to the radius `reach` in meters, with `segments` cells around each ring and rings that widen with their distance from the middle so every cell stays about square. A surface that waves move keeps its detail near a camera above the middle and reaches the horizon with few cells.
-function outdoors.disc(middle, reach, segments)
+-- A flat round grid that faces up around the point `middle`, from a fan at its middle out to the radius `reach` in meters, with `segments` cells around each ring and rings that widen with their distance from the middle so every cell stays about square. A surface that waves move keeps its detail near a camera above the middle and reaches the horizon with few cells. The optional table `shape` turns it into land: `height(x, z)` gives the height of each place, whose slope turns its normal, and `color(place)` its color.
+function outdoors.disc(middle, reach, segments, shape)
     local radii = {}
     local growth = 1 + math.pi * 2 / segments
     local radius = 0.25
@@ -41,13 +41,13 @@ function outdoors.disc(middle, reach, segments)
     end
     radii[#radii + 1] = reach
 
-    local up = m.vec3(0, 1, 0)
-    local positions, normals, indices = {m.vec3(middle.x, 0, middle.z)}, {up}, {}
+    local positions, normals, indices = {}, {}, {}
+    local colors = shape and {}
+    outdoors.addPlace(positions, normals, colors, middle.x, middle.z, shape)
     for _, ring in ipairs(radii) do
         for segment = 0, segments - 1 do
             local angle = math.pi * 2 * segment / segments
-            positions[#positions + 1] = m.vec3(middle.x + math.cos(angle) * ring, 0, middle.z - math.sin(angle) * ring)
-            normals[#normals + 1] = up
+            outdoors.addPlace(positions, normals, colors, middle.x + math.cos(angle) * ring, middle.z - math.sin(angle) * ring, shape)
         end
     end
 
@@ -63,7 +63,21 @@ function outdoors.disc(middle, reach, segments)
             indices[#indices + 1], indices[#indices + 2], indices[#indices + 3] = inner + segment, outer + next, inner + next
         end
     end
-    return graphics3d.newMesh({positions = positions, normals = normals, indices = indices})
+    return graphics3d.newMesh({positions = positions, normals = normals, colors = colors, indices = indices})
+end
+
+-- Adds a place of a round grid to its lists, flat, or as high as the land of the `shape` with the normal of its slope over 10 centimeters and its color.
+function outdoors.addPlace(positions, normals, colors, x, z, shape)
+    if not shape then
+        positions[#positions + 1], normals[#normals + 1] = m.vec3(x, 0, z), m.vec3(0, 1, 0)
+        return
+    end
+
+    local place = m.vec3(x, shape.height(x, z), z)
+    local alongX = shape.height(x + 0.05, z) - shape.height(x - 0.05, z)
+    local alongZ = shape.height(x, z + 0.05) - shape.height(x, z - 0.05)
+    positions[#positions + 1], normals[#normals + 1] = place, m.vec3(-alongX, 0.1, -alongZ):normalized()
+    colors[#colors + 1] = shape.color(place)
 end
 
 -- A blade of grass 0.4 meters tall that narrows to its tip, dark at its root and light at its tip, seen from both sides.
