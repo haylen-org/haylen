@@ -81,6 +81,8 @@ math::Vec2 Window::getSize(LayoutContext& layout) {
 
 void Window::render(Context& context, const math::Rect2D&) {
     if (!open) {
+        rank = 0;
+        dragging = false;
         return;
     }
 

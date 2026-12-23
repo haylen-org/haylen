@@ -298,6 +298,16 @@ TEST_F(GuiLayerTest, AWindowComesToTheFrontWhenPressed) {
     click(overlap.getCenter());
     EXPECT_EQ(std::ranges::count(getEventNames(), std::string("first:click")), 2);
     EXPECT_FALSE(hasEvent("second:click"));
+
+    // A window that opens again comes to the front too.
+    clearEvents();
+    gui->set("front", {{"open", false}});
+    frames(2);
+    gui->set("front", {{"open", true}});
+    frames(2);
+    click(overlap.getCenter());
+    EXPECT_TRUE(hasEvent("second:click"));
+    EXPECT_FALSE(hasEvent("first:click"));
 }
 
 // A press and a release that reach the UI in the same frame press the button, as a quick click does or a system that delivers both at once.
