@@ -39,6 +39,9 @@ class TestPaths final {
     // The folder where the GPU tests keep the images of the scenes that differ from their references.
     [[nodiscard]] static std::filesystem::path getGpuTestOutput();
 
+    // The folder where the tests of the sample models of glTF keep the images that they drew and the GLB files that they wrote.
+    [[nodiscard]] static std::filesystem::path getGltfTestOutput();
+
     // The folder `docs` of the checkout, whose reference of the Lua API the tests of Lua compare with the modules.
     [[nodiscard]] static std::filesystem::path getDocs();
 

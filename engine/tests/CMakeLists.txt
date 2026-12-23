@@ -873,6 +873,7 @@ target_link_libraries(haylen-tests PRIVATE haylen-test-c-plugin)
 target_include_directories(haylen-tests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/data/contract/include")
 
 include("${CMAKE_CURRENT_LIST_DIR}/gpu/gpu-tests.cmake")
+add_subdirectory(gpu/gltf)
 
 # The native library that the native interop tests call, a C++ library behind the C entry points that the tests declare. It sits next to the test executable and the headless player, where `native.load` finds it by its exact name.
 find_package(Threads REQUIRED)

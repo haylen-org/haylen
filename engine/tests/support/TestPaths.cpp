@@ -72,6 +72,10 @@ std::filesystem::path TestPaths::getGpuTestOutput() {
     return get("gpuTestOutput");
 }
 
+std::filesystem::path TestPaths::getGltfTestOutput() {
+    return get("gltfTestOutput");
+}
+
 std::filesystem::path TestPaths::getDocs() {
     return get("docs");
 }

@@ -14,6 +14,7 @@ from haylen.engine.apple_gpu_tests import AppleGpuTests
 from haylen.engine.desktop_gpu_tests import DesktopGpuTests
 from haylen.engine.engine_tests import EngineTests
 from haylen.engine.firefox_checks import FirefoxChecks
+from haylen.engine.gltf_tests import GltfTests
 from haylen.engine.plugin_library_check import PluginLibraryCheck
 from haylen.engine.port_test import PortTest
 from haylen.engine.safari_checks import SafariChecks
@@ -26,7 +27,7 @@ from haylen.model.graphics_api import GraphicsApi
 
 class EngineTestCommand(Command):
     PATH = ("engine", "test")
-    HELP = 'Build and run the engine tests on this machine. With "--gpu" it runs the GPU tests on this machine, the web, Android, the Apple simulators, Mac Catalyst or Apple devices instead, with "--target web" alone the checks of the web in headless browsers, or in Firefox or in Safari of an iOS simulator with "--browser", with "--dynamic-runtime" the check of the runtime that loads plugins in a page, with "--libraries" the tests of the Android libraries of the engine, and with "--port" the app of the test port.'
+    HELP = 'Build and run the engine tests on this machine. With "--gpu" it runs the GPU tests on this machine, the web, Android, the Apple simulators, Mac Catalyst or Apple devices instead, with "--target web" alone the checks of the web in headless browsers, or in Firefox or in Safari of an iOS simulator with "--browser", with "--dynamic-runtime" the check of the runtime that loads plugins in a page, with "--libraries" the tests of the Android libraries of the engine, with "--port" the app of the test port, and with "--gltf" the proof of glTF 2.0 on its official sample models.'
 
     DESKTOPS = ("macos", "windows", "linux")
     # The targets of the tests, with the names that the app commands and "haylen devices" use.
@@ -62,7 +63,7 @@ class EngineTestCommand(Command):
         parser.add_argument(
             "--graphics-api",
             choices=GraphicsApi.NAMES,
-            help='A graphics API, such as "vulkan", which runs the GPU tests on that device alone. With "--target web" and without "--gpu", "webGpu" or "webGl2" names the API that the pages of the checks of the web draw through.',
+            help='A graphics API, such as "vulkan", which runs the GPU tests on that device alone. With "--target web" and without "--gpu", "webGpu" or "webGl2" names the API that the pages of the checks of the web draw through. With "--gltf" it draws the sample models on that API alone.',
         )
         parser.add_argument(
             "--device",
@@ -88,6 +89,12 @@ class EngineTestCommand(Command):
             "--port",
             action="store_true",
             help='Build the engine with the test port of "engine/tests/data/port", whose platform and GPU device come from outside the engine, and play its app on it, instead of the engine tests.',
+        )
+
+        parser.add_argument(
+            "--gltf",
+            action="store_true",
+            help='Load, draw and write the official sample models of glTF 2.0 on every graphics API that starts on this machine, or on the one of "--graphics-api", compare the images of the APIs, check the written files with the official validator and lay the images out beside the official ones in a local page, instead of the engine tests. The first run downloads the samples, more than a gigabyte.',
         )
 
     def run(self, arguments: argparse.Namespace, session: CommandSession) -> Mapping[str, object]:
@@ -116,6 +123,11 @@ class EngineTestCommand(Command):
             if gpu or target != Host.system():
                 raise UnsupportedTargetError('The option "--port" builds the test port for this machine, so it takes neither "--gpu", "--graphics-api" nor "--target".')
             return PortTest(context).run(arguments.config, arguments.sanitizer)
+        if arguments.gltf:
+            others = arguments.gpu or arguments.sanitizer or arguments.cmake_target or arguments.device or arguments.browser != "chrome"
+            if target != Host.system() or others:
+                raise UnsupportedTargetError('The option "--gltf" runs the proof of glTF alone on this machine, so it takes "--config" and "--graphics-api", and no option of the other tests.')
+            return GltfTests(context).run(arguments.config, arguments.graphics_api)
 
         # The checks of the web draw too, so on the web "--graphics-api" names the API of their pages unless "--gpu" asks for the GPU tests.
         if arguments.browser != "chrome":

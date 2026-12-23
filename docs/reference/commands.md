@@ -680,7 +680,7 @@ Result: `tree` and `targets`, or with `--compiler` `tree`, `compiler` and `confi
 ### engine test
 
 ```sh
-haylen engine test [--target <target>] [--config Debug|Release|RelWithDebInfo] [--sanitizer address|thread] [--cmake-target <cmake target>] [--shard <index>/<count>] [--gpu] [--graphics-api <api>] [--device <identifier>] [--browser chrome|firefox|safari] [--dynamic-runtime] [--libraries] [--port]
+haylen engine test [--target <target>] [--config Debug|Release|RelWithDebInfo] [--sanitizer address|thread] [--cmake-target <cmake target>] [--shard <index>/<count>] [--gpu] [--graphics-api <api>] [--device <identifier>] [--browser chrome|firefox|safari] [--dynamic-runtime] [--libraries] [--port] [--gltf]
 ```
 
 Builds and runs the engine tests of this machine by default. The [testing guide](../tools/testing.md#running-the-tests) explains each mode.
@@ -693,12 +693,13 @@ Builds and runs the engine tests of this machine by default. The [testing guide]
 | `--cmake-target` | A CMake target that builds before CTest runs, which repeats, every target of the tree by default. |
 | `--shard` | Runs one of the equal parts of the engine tests of this machine, or of the checks of the web with `--target web`, such as `2/4`, so several machines run them side by side and together run each test once. |
 | `--gpu` | Runs the GPU tests instead of the engine tests. |
-| `--graphics-api` | A name of `core::EnumNames<gpu::Api>` that the GPU tests, or the pages of the checks of the web, use alone. |
+| `--graphics-api` | A name of `core::EnumNames<gpu::Api>` that the GPU tests, the pages of the checks of the web or the proof of glTF use alone. |
 | `--device` | The device, simulator or emulator of the target, or the iOS simulator of `--browser safari`, which `haylen devices` lists. |
 | `--browser` | The browser of the checks of the web with `--target web`, `chrome` by default, a headless Chrome that runs every check. With `firefox` a headless Firefox and with `safari` Safari of an iOS simulator on a Mac run [the clipboard check](../tools/testing.md#the-clipboard-check-of-the-web), whose outcome their own rules decide, without a shard or the GPU tests, and Safari without `--graphics-api`. |
 | `--dynamic-runtime` | With `--target web`, runs [the plugin library check](../tools/testing.md#the-plugin-library-check-of-the-web) instead of the other checks, whose page and whose editor load the engine part of a plugin at run time. The dynamic runtime comes from [`haylen sdk build`](#sdk-build) with `--dynamic-runtime`. |
 | `--libraries` | With `--target android`, runs the tests of the Android libraries of the engine instead: the tests of `src/test` on the Java of this machine and the instrumented tests of `src/androidTest` on the device of `--device` or on an emulator that it starts. Gradle installs the test app, runs it and uninstalls it. |
 | `--port` | Builds the engine with the test port and plays its app instead. |
+| `--gltf` | Runs [the proof of glTF](../tools/testing.md#the-proof-of-gltf) instead, on this machine, with `--config` and `--graphics-api` alone. Its first run downloads the official sample models of glTF, more than a gigabyte, and their validator into `.tools/`. |
 
 Result: the build tree with what ran, which depends on what the command ran:
 
@@ -709,6 +710,7 @@ Result: the build tree with what ran, which depends on what the command ran:
 - The plugin library check of the web: `site`, `graphicsApi` and `runtimes`, whose `dynamic` and `static` hold the `bytes`, the `compressedBytes` and the `startMilliseconds` of each runtime.
 - The tests of the Android libraries: `tree`, `abi` and `reports`.
 - The test port: `tree` and `app`.
+- The proof of glTF: `tree`, the `graphicsApis` that drew the models, `convertedThroughBlender`, which tells whether this machine has the Blender that checks the conversions, and the `page` with the images.
 
 ### engine bench
 

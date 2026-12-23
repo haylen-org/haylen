@@ -170,6 +170,7 @@ The tooling downloads, or builds, the other tools the first time a command needs
 | XcodeGen | 2.46.0 | `.tools/xcodegen-2.46.0` | The Xcode projects that the Apple backend generates, and the runner of the UI tests. macOS only. |
 | bundletool | 1.18.3 | `.tools/bundletool-1.18.3.jar` | The format `apks` of `app package` on Android, which installs a bundle in the local testing mode of Google Play. |
 | Inno Setup | 7.1.1 | `.tools/inno-setup-7.1.1` | The Windows installer of `app package --format installer`, installed in portable mode, without an uninstaller or entries in the registry. Windows only. |
+| The official validator of glTF | 2.0.0-dev.3.10 | `.tools/gltf-validator-2.0.0-dev.3.10` | [The proof of glTF](testing.md#the-proof-of-gltf), which also downloads the official sample models into `.tools/gltf-samples-<commit>`. |
 | appimagetool, the AppImage runtime and patchelf | 1.9.1, 20251108 and 0.19.3 | `.tools/appimage-1.9.1` | The AppImage of `app package --format installer`. Linux only. |
 
 The Android SDK and NDK, Java, LLVM and Chrome are tools of the machine, which the tooling finds and never downloads: the SDK through `ANDROID_HOME` or `ANDROID_SDK_ROOT`, the pinned NDK inside it, Java through `JAVA_HOME` or `PATH`, the LLVM of fuzzing through `--llvm` or `HAYLEN_LLVM`, and the Chrome of the checks of the web through `HAYLEN_CHROME` or the browsers of the machine.
