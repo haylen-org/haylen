@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <format>
+#include <functional>
 #include <limits>
 #include <set>
 #include <utility>
@@ -11,6 +13,7 @@
 #include "3d/gltf/FormatNames.hpp"
 #include "3d/gltf/UriResolver.hpp"
 #include "haylen/3d/gltf/Reader.hpp"
+#include "haylen/core/Log.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Math.hpp"
 
@@ -1938,21 +1941,16 @@ std::vector<float> DocumentParser::readCoverages(const Node& node, const std::st
 
     const std::string extrasOwner = Diagnostics::key("extras", owner);
     std::vector<float> coverages = readFloats(node.extras, FormatNames::kScreenCoverage, extrasOwner, std::nullopt);
-    const std::string key = Diagnostics::key(FormatNames::kScreenCoverage, extrasOwner);
-    if (coverages.size() != node.lods.size() && coverages.size() != node.lods.size() + 1) {
-        diagnostics.invalid(Problem::InvalidValue, key + " holds " + std::to_string(coverages.size()) + " shares for " + std::to_string(node.lods.size() + 1) + " levels of detail, while it needs one below which each level but the lowest gives way to the next, and may hold one more below which the lowest level gives way to nothing");
+    const bool counted = coverages.size() == node.lods.size() || coverages.size() == node.lods.size() + 1;
+    const bool descending = std::ranges::adjacent_find(coverages, std::ranges::less_equal()) == coverages.end();
+    const bool bounded = std::ranges::all_of(coverages, [](float coverage) { return coverage >= 0.0F && coverage < 1.0F; });
+    if (counted && descending && bounded) {
+        return coverages;
     }
 
-    float above = 1.0F;
-    for (const float coverage : coverages) {
-        if (!(coverage >= 0.0F && coverage < above)) {
-            diagnostics.invalid(Problem::InvalidValue, key + " holds shares that do not run from below 1 down to 0, each below the one before it");
-        }
-
-        above = coverage;
-    }
-
-    return coverages;
+    const std::string reason = counted ? "they do not go down from below 1 to 0" : std::format("they are {} for {} levels of detail", coverages.size(), node.lods.size() + 1);
+    core::Log::warning("The shares of the screen in \"{}\" of {} of the glTF file \"{}\" were left out, since {}, so the node draws its first level of detail at every distance.", FormatNames::kScreenCoverage, owner, diagnostics.getFile(), reason);
+    return {};
 }
 
 Animation DocumentParser::readAnimation(const core::Json& object, const std::string& owner) {

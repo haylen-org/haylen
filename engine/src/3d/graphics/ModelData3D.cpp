@@ -228,13 +228,14 @@ lighting3d::LightProfile3D ModelData3D::readProfile(const gltf::Document& docume
     }
 }
 
-// The light of a profile is a point light whose intensity is the one of the brightest direction of the profile times the multiplier of the node, with the linear color of the node, which shines along the negative `z` axis of the node with its width along the `x` axis, and reaches as far as a light of the file without a range.
+// The light of a profile is a point light whose intensity is the one of the brightest direction of the profile times the multiplier of the node, with the linear color of the node, which shines from a point along the negative `z` axis of the node with its width along the `x` axis, and reaches as far as a light of the file without a range.
 lighting3d::Light3D ModelData3D::readProfileLight(const gltf::Node::ProfileLight& source, const lighting3d::LightProfile3D& profile) {
     lighting3d::Light3D options;
     options.type = lighting3d::Light3D::Type::Point;
     options.color = math::Color::fromLinear({.r = source.color.x, .g = source.color.y, .b = source.color.z, .a = 1.0F});
     options.intensity = profile.getPeakIntensity() * source.multiplier;
     options.range = std::max(1.0F, std::sqrt(options.intensity / kLightReachIlluminance));
+    options.sourceRadius = 0.0F;
     options.profile = profile;
     return options;
 }
@@ -299,7 +300,7 @@ ModelData3D::Camera ModelData3D::readCamera(const gltf::Camera& camera) {
     return {.projection = Camera3D::Projection::Perspective, .fieldOfView = view.yfov, .nearPlane = view.znear, .farPlane = farPlane};
 }
 
-// The units of `KHR_lights_punctual` are those of the render world, candela for a point or spot light and lux for a directional one, and its colors are linear.
+// The units of `KHR_lights_punctual` are those of the render world, candela for a point or spot light and lux for a directional one, its colors are linear, and its point and spot lights are infinitely small.
 lighting3d::Light3D ModelData3D::readLight(const gltf::Light& light) {
     lighting3d::Light3D options;
     options.color = math::Color::fromLinear({.r = light.color.x, .g = light.color.y, .b = light.color.z, .a = 1.0F});
@@ -318,6 +319,7 @@ lighting3d::Light3D ModelData3D::readLight(const gltf::Light& light) {
         break;
     }
 
+    options.sourceRadius = 0.0F;
     options.range = light.range.value_or(std::max(1.0F, std::sqrt(light.intensity / kLightReachIlluminance)));
     return options;
 }

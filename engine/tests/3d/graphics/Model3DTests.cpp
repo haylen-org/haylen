@@ -57,6 +57,7 @@
 #include "math/HalfFloat.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/GltfFiles.hpp"
+#include "support/LogListener.hpp"
 #include "support/TestFiles.hpp"
 
 namespace haylen::graphics3d {
@@ -756,6 +757,30 @@ TEST_F(Model3DTest, DrawsTheLevelsOfANodeAsTheLevelsOfItsMesh) {
     EXPECT_TRUE(slots[lods[1].submeshes[0].material] == materials[2]);
 }
 
+// The shares of the screen of a file are a hint, so a node whose shares are too few, out of order or not below 1 loads and draws its first level at every distance, as one without shares does, and the log names the file and the node.
+TEST_F(Model3DTest, DrawsTheFirstLevelOfANodeWhoseSharesOfTheScreenGiveNoOrder) {
+    for (const core::Json& shares : {core::Json::array({0.25}), core::Json::array({0.04, 0.25}), core::Json::array({1.0, 0.25})}) {
+        test::GltfFiles::File file = unpack("lod.glb");
+        file.document["nodes"][0]["extras"]["MSFT_screencoverage"] = shares;
+        std::vector<std::string> warnings;
+        // clang-format off
+        test::LogListener listener([&warnings](core::Log::Level level, std::string_view line) {
+            if (level == core::Log::Level::Warning) {
+                warnings.emplace_back(line);
+            }
+        });
+        // clang-format on
+
+        const ModelData3D data = make(file);
+        listener.stop();
+
+        EXPECT_EQ(data.nodes.at(0).mesh, file.document["nodes"][0]["mesh"].get<std::size_t>()) << shares;
+        EXPECT_TRUE(data.meshes.at(data.nodes[0].mesh.value()).data.lods.empty()) << shares;
+        ASSERT_EQ(warnings.size(), 1U) << shares;
+        EXPECT_NE(warnings.front().find("node 0 of the glTF file \"models/changed.glb\""), std::string::npos) << warnings.front();
+    }
+}
+
 // The graphs of `KHR_texture_procedurals` paint the textures of their materials, in both forms of the file, as a texture of a slot and as a layer of the maps, while a graph that a texture cannot show leaves its texture with the image of the file.
 TEST_F(Model3DTest, PaintsTheProceduralGraphsOfItsMaterials) {
     const std::unique_ptr<io::Package> files = io::Package::openDirectory(test::GltfFiles::getFolder());
@@ -1006,6 +1031,8 @@ TEST_F(Model3DTest, PlacesTheCamerasAndLightsOfTheFile) {
     EXPECT_EQ(beam.type, lighting3d::Light3D::Type::Spot);
     EXPECT_NEAR(beam.range, std::sqrt(40.0F / 0.01F), 1e-3F);
     EXPECT_EQ(beam.outerConeAngle, 0.6F);
+    EXPECT_EQ(bulb.sourceRadius, 0.0F);
+    EXPECT_EQ(beam.sourceRadius, 0.0F);
 
     app.frames(1);
     const std::shared_ptr<RenderWorld3D> world = graphics().getRenderWorld(*nodesWorld);
@@ -1025,6 +1052,7 @@ TEST_F(Model3DTest, PlacesTheProfiledLightsOfTheFile) {
     ASSERT_TRUE(desk.profile);
     EXPECT_FLOAT_EQ(desk.profile->getPeakIntensity(), 800.0F);
     EXPECT_FLOAT_EQ(desk.intensity, 1600.0F);
+    EXPECT_EQ(desk.sourceRadius, 0.0F);
     EXPECT_NEAR(desk.range, std::sqrt(1600.0F / 0.01F), 1e-2F);
     EXPECT_NEAR(desk.color.getLinear().g, 0.5F, 1e-4F);
 
