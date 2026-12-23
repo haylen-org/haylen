@@ -328,7 +328,7 @@ const float roughness = paint.getOption<&Material3D::Options::roughness>();
 
 ### Material files
 
-A `.material3d` file describes a material outside the code, as a JSON object whose keys are the options of [`graphics3d.newMaterial`](../lua-api/graphics3d.md#graphics3dnewmaterialoptions) with the same names and values. Colors are texts such as `"#FF8000"`, vectors are lists of numbers, and the transforms of the textures, the maps, `blendEquation`, `colorWrite` and `stencil` are objects with the fields they take in Lua. A texture is the path of an image in the package, or an object with its `path` and the options of a [texture load](../lua-api/assets.md#asset-types), such as `filter`. The metallic and roughness, normal and occlusion textures hold values instead of colors, so they load with the color space `linear` unless the object names another. The `mapTexture` is a list of the paths of its images, one for each layer in order, and the layer of a map counts them from 1. The `shader` is the path of a surface or raw shader, and the file then takes `values`, the uniforms of the shader by name with a number, a list of numbers or a color text, and `textures`, the textures of the shader by name. Only the reflection environment stays out of a file, since a script makes the environment it gives a material.
+A `.material3d` file describes a material outside the code, as a JSON object whose keys are the options of [`graphics3d.newMaterial`](../lua-api/graphics3d.md#graphics3dnewmaterialoptions) with the same names and values. Colors are texts such as `"#FF8000"`, vectors are lists of numbers, and the transforms of the textures, the maps, `blendEquation`, `colorWrite` and `stencil` are objects with the fields they take in Lua. A texture is the path of an image in the package, or an object with its `path` and the options of a [texture load](../lua-api/assets.md#asset-types), such as `filter`. The metallic and roughness, normal and occlusion textures hold values instead of colors, so they load with the color space `linear` unless the object names another. The `mapTexture` is a list of the paths of its images, one for each layer in order, and the layer of a map counts them from 1. The `shader` is the path of a surface or raw shader, and the file then takes `values`, the uniforms of the shader by name with a number, a list of numbers or a color text, and `textures`, the textures of the shader by name. The `preset` names a [ready material](#ready-materials) in place of a `shader`, whose options the file changes and whose shader takes the same `values` and `textures`. Only the reflection environment stays out of a file, since a script makes the environment it gives a material.
 
 ```json
 {
@@ -356,6 +356,155 @@ crate.roughness = 0.8
 ### Material graphs
 
 A `.materialgraph` file builds the look of a material from nodes and links in place of code, and compiles into a surface shader that the option `shader` takes. The [material graphs guide](material-graphs.md) explains the file and how an editor inside an app builds and saves one.
+
+## Ready materials
+
+The engine brings materials that are ready to use. The option `preset` of [`graphics3d.newMaterial`](../lua-api/graphics3d.md#graphics3dnewmaterialoptions) names one, and the material starts with the options of the preset, its surface shader and the values of that shader. Any other option of the table changes the one of the preset, and the table `values` changes the values of the shader by name, as [`material:set`](../lua-api/graphics3d.md#materialsetname-value) does later.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local m = require('haylen.math')
+
+local wall = graphics3d.newMaterial({preset = 'brick', values = {pattern_size = m.vec3(0.3, 0.1, 0.3)}})
+local ghost = graphics3d.newMaterial({preset = 'dissolve', values = {dissolve_amount = 0}})
+
+function scene:update(dt)
+    ghost:set('dissolve_amount', math.min(1, ghost:get('dissolve_amount') + dt * 0.5))
+end
+```
+
+| Preset | What it shows | What draws it |
+| --- | --- | --- |
+| `'brick'` | A wall of bricks with joints of mortar, on whatever plane each face turns to. | The surface `effects` |
+| `'checker'` | Cells of two colors, which turn into their mean far away instead of into false lines. | The surface `effects` |
+| `'colorMap'` | The colors of measured data, such as heat or height, without light. | The surface `effects`, unlit |
+| `'cut'` | A surface that ends at a plane and shows the color of its inside. | The surface `effects`, masked |
+| `'dissolve'` | A surface that burns away along a noise with a glowing edge. | The surface `effects`, masked |
+| `'flakedPaint'` | Car paint with flakes of metal under a clear coat. | The [layers](#layers-of-materials) of the standard surface |
+| `'foliage'` | Grass, bushes and trees that bend in the wind, which [`graphics3d.setWind`](../lua-api/graphics3d.md#graphics3dsetwindmaterial-wind) changes and whose benders push the stems away. | The surface `foliage`, masked |
+| `'frostedGlass'` | Glass that blurs what lies behind it. | The [transmission](#transmission-and-refraction) of the standard surface |
+| `'hologram'` | A figure of light with scan lines, a bright rim and bands that jump to the side. | The surface `energy`, blended |
+| `'ice'` | Clear ice that colors the light more the thicker it is. | The [transmission](#transmission-and-refraction) of the standard surface |
+| `'lava'` | A dark crust with cracks that glow and flow. | The surface `effects` |
+| `'marble'` | Polished stone with veins. | The surface `effects` |
+| `'seeThrough'` | A wall that opens around what the camera follows. | The surface `effects`, hashed |
+| `'shield'` | A bubble of energy with a net of hexagons, which lights up where it is hit and where it meets the ground. | The surface `energy`, blended and soft |
+| `'silhouette'` | A flat color that shows only where something else hides the mesh. | The standard surface with the [test of depth](#depth-of-transparent-surfaces) `'farther'` |
+| `'water'` | Water with waves, foam and pushers. | The surface `water`, blended |
+| `'wet'` | A surface in the rain, darker and smoother, with puddles. | The surface `effects` |
+| `'wood'` | Rings and grain around the `y` axis of the mesh. | The surface `effects` |
+
+A preset asks for the features of 3D that its look needs. An app that leaves a feature out of [`graphics3d.features`](rendering.md#features-of-3d) hears the name of the missing one when such a material draws. A [material file](#material-files) names a preset with the key `preset`.
+
+### Patterns and their colors
+
+Every preset of the surface `effects` shares one shader, so each one takes all the values below. Colors are in linear light and sizes in meters. The base of the surface is `surface_color`, `surface_emission`, `surface_roughness`, `surface_metallic` and the texture `surface_texture`. The value `surface_texture_encoded` is 1 for a picture that loads as usual and 0 for a texture whose sampler decodes its sRGB values.
+
+| Value | Meaning |
+| --- | --- |
+| `pattern_kind` | The pattern: 0 for none, 1 for the checker, 2 for wood, 3 for marble, 4 for bricks, 5 for lava and 6 for a color map. |
+| `pattern_space` | Where the pattern lies: 0 for the space of the mesh, so it moves with the mesh, 1 for the world and 2 for the texture coordinates. |
+| `pattern_first`, `pattern_second` | The two colors: the cells of the checker, the early and the late wood, the stone and its veins, the bricks and their mortar, or the crust and the light of its cracks. |
+| `pattern_size` | The size of a cell, a brick or a ring along each axis. |
+| `pattern_gap` | The width of the joints of bricks in meters, or the share of the marble and the lava that veins and cracks take. |
+| `pattern_relief` | How far the pattern stands out of the surface. |
+| `pattern_turbulence` | How far the rings of wood and the veins of marble bend. |
+| `pattern_variation` | How much the bricks, the grain or the stone differ, from 0 to 1. |
+| `pattern_speed`, `pattern_glow` | How fast the lava flows in meters per second and how bright its cracks are. |
+
+A color map turns a number into a color, as charts of science do. The value `color_map` picks the map: 0 for a rainbow from blue to red, 1 for cool to warm, 2 for the glow of a black body and 3 for shades of gray. The value `color_map_source` says where the number comes from: 0 for the red channel of `surface_texture`, 1 for the first texture coordinate, 2 for the height in the space of the pattern and 3 for the first number of the [custom data](surfaces.md#custom-data-of-instances) of the instance. The value `color_map_range` holds the numbers of the two ends of the map, and `color_map_steps` above 0 splits it into that many flat colors.
+
+```lua
+-- The heat of each machine, in degrees, as its custom data.
+local heat = graphics3d.newMaterial({preset = 'colorMap', values = {color_map = 2, color_map_source = 3, color_map_range = m.vec2(20, 90)}})
+```
+
+### Dissolve, cut and wet surfaces
+
+These effects work on every preset of the surface `effects`, so a brick wall can burn away in the rain. Each one is off while its amount is 0. A dissolve and a cut need the alpha mode `'mask'` or `'hashed'`, which the presets `'dissolve'` and `'cut'` bring.
+
+| Value | Meaning |
+| --- | --- |
+| `dissolve_amount` | How much is gone, from 0 for the whole surface to 1 for nothing. |
+| `dissolve_size` | The size of the holes in meters. |
+| `dissolve_edge_width`, `dissolve_edge_color` | The width of the glowing edge as a share of the noise, and its light. |
+| `cut_plane` | The plane of the cut, its direction and its distance from the origin in meters. What lies past the plane along the direction is gone. |
+| `cut_space` | 0 for a plane in the world and 1 for a plane in the space of the mesh. |
+| `cut_inside_color` | The color of the back faces that the cut opens, whose alpha says how much of it shows. |
+| `cut_edge_width`, `cut_edge_color` | The width in meters of a glowing band along the cut, 0 for none, and its light. |
+| `wet_amount` | How wet the surface is, from 0 to 1. |
+| `wet_puddles`, `wet_puddle_size` | How much of the ground the puddles cover, from 0 to 1, and their size in meters. |
+| `wet_rain` | How many drops make rings on the puddles, from 0 to 1. |
+| `wet_follows_weather` | 1 multiplies the three amounts by the weather of the scene. |
+
+The weather is one collection of [parameters of the scene](surfaces.md#parameters-that-materials-share), so one call wets a whole town:
+
+```lua
+local street = graphics3d.newMaterial({preset = 'brick', values = {wet_amount = 1, wet_puddles = 0.7, wet_rain = 1, wet_follows_weather = 1}})
+
+graphics3d.setParameters('weather', {weather_wetness = 0.8, weather_puddles = 0.5, weather_rain = 1})
+```
+
+### Seeing what a wall hides
+
+A camera that follows a character loses it behind walls. The preset `'seeThrough'` opens each wall that stands between the camera and a point, in a circle whose size on the screen stays the same. The point belongs to the camera, so each view of a split screen opens its own walls. Every preset of the surface `effects` opens this way when its alpha mode is `'hashed'` or `'mask'`, and `see_through_feather` softens the edge, from 0 to 1.
+
+```lua
+local wall = graphics3d.newMaterial({preset = 'brick', alphaMode = 'hashed'})
+
+function scene:update(dt)
+    local chest = hero.position + m.vec3(0, 1, 0)
+    camera:updateParameters('see_through', {see_through_target = {chest.x, chest.y, chest.z, 1.5}})
+end
+```
+
+The last number is the radius of the opening in meters at the character, and 0 closes the walls. The shadows of the walls stay whole. The preset `'silhouette'` does the opposite: it leaves the walls closed and draws the hidden part of the character in one color. Give it to a second instance of the mesh. A character whose arms cover its body also shows those hidden parts, which the marks of the [stencil](rendering.md#stencil) keep out.
+
+### Holograms and shields
+
+The presets `'hologram'` and `'shield'` share the surface `energy`, which gives off light and takes none.
+
+| Value | Meaning |
+| --- | --- |
+| `energy_color` | The color of the light with its strength in the alpha. |
+| `energy_fill` | The share of the light that shows where the surface faces the camera. |
+| `energy_rim`, `energy_rim_power` | The strength of the rim and how thin it is. |
+| `energy_additive` | 1 adds the light to what lies behind, and 0 covers it. |
+| `energy_flicker` | How much the light flickers, from 0 to 1. Keep it low, since strong flicker can hurt people. |
+| `line_size`, `line_strength`, `line_speed` | The distance between two scan lines in meters, their strength and their speed in meters per second. |
+| `jitter_distance`, `jitter_height`, `jitter_speed` | How far a band jumps in meters, the height of a band and how many times it may jump each second. |
+| `net_size`, `net_strength` | The size of a hexagon in meters and the strength of the net. |
+| `contact_width`, `contact_strength` | How far from other surfaces the light grows in meters, and how much, for a material with a `softDistance`. |
+| `hit_color`, `hit_speed`, `hit_duration` | The light of a hit, the speed of its ring in meters per second and the seconds that it lasts. |
+
+The function [`graphics3d.addShieldHit`](../lua-api/graphics3d.md#graphics3daddshieldhitmaterial-point-time) starts a ring at the point of a hit, in the space of the mesh, at the time of its world. A shield shows its last 8 hits.
+
+```lua
+local shield = graphics3d.newMaterial({preset = 'shield'})
+local bubble = world:add({mesh = graphics3d.newMesh(graphics3d.primitives.sphere({radius = 1.5})), materials = {shield}})
+
+function scene:shotHit(point)
+    graphics3d.addShieldHit(shield, point - ship.position, world.time)
+end
+```
+
+### Ready materials from C++
+
+The class `graphics3d::MaterialPresets3D` makes the material of a `Preset`. `ShieldHits3D::add` adds a hit and `WaterPushers3D::write` writes what pushes the [water](surfaces.md#water).
+
+```cpp
+#include "haylen/3d/graphics/Graphics3DPlugin.hpp"
+#include "haylen/3d/graphics/MaterialPresets3D.hpp"
+#include "haylen/core/Engine.hpp"
+
+haylen::graphics3d::Material3D makeWall(haylen::core::Engine& engine) {
+    using haylen::graphics3d::MaterialPresets3D;
+    const haylen::graphics3d::Shaders3D& shaders = engine.getService<haylen::graphics3d::Graphics3DPlugin>().getShaders();
+    haylen::graphics3d::Material3D wall = MaterialPresets3D::create(MaterialPresets3D::Preset::Brick, shaders);
+    wall.set("wet_amount", 1.0F);
+    return wall;
+}
+```
 
 ## Transparency
 

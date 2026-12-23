@@ -38,7 +38,7 @@ TEST_F(SurfaceShaders3DTest, GivesMaterialsTheSurfacesOfTheEngineAndTheirUniform
         return tostring(water.shader ~= nil) .. ' ' .. string.format('%.1f %.1f', color.b, color.a)
     )"), "true 0.4 0.8");
     // clang-format on
-    EXPECT_EQ(lua("local ok, message = pcall(graphics3d.surfaceShader, 'lava') return message"), "The engine has no surface shader \"lava\". The surface shaders are \"bend\", \"foliage\", \"fur\", \"impostor\", \"particle\", \"retro\", \"terrain\", \"trail\", \"vertexAnimation\" and \"water\".");
+    EXPECT_EQ(lua("local ok, message = pcall(graphics3d.surfaceShader, 'lava') return message"), "The engine has no surface shader \"lava\". The surface shaders are \"bend\", \"effects\", \"energy\", \"foliage\", \"fur\", \"impostor\", \"particle\", \"retro\", \"terrain\", \"trail\", \"vertexAnimation\" and \"water\".");
 }
 
 TEST_F(SurfaceShaders3DTest, WritesWavesOfWaterAndTheWindOfFoliage) {
@@ -98,6 +98,23 @@ TEST_F(SurfaceShaders3DTest, WritesTheBoxesThatKeepTheWaterOut) {
     // clang-format on
     EXPECT_NE(lua("local water = graphics3d.newMaterial({shader = graphics3d.surfaceShader('water')}) local boxes = {} for index = 1, 9 do boxes[index] = m.obb3d({0, 0, 0}, nil, {1, 1, 1}) end local ok, message = pcall(graphics3d.setWaterExclusions, water, boxes) return message").find("The water surface cuts away at most 8 boxes, while the list holds 9."), std::string::npos);
     EXPECT_NE(lua("local foliage = graphics3d.newMaterial({shader = graphics3d.surfaceShader('foliage')}) local ok, message = pcall(graphics3d.setWaterExclusions, foliage, {}) return message").find("Only a material with the water surface shader"), std::string::npos);
+}
+
+// The options change those of the preset, the values change what its shader starts with, and the hits and the pushers reach the materials whose shaders read them.
+TEST_F(SurfaceShaders3DTest, MakesTheMaterialOfAPresetWithTheOptionsAndValuesOfTheTable) {
+    // clang-format off
+    EXPECT_EQ(lua(R"(
+        local rust = graphics3d.newMaterial({preset = 'dissolve', doubleSided = false, values = {dissolve_amount = 0.25}})
+        local shield = graphics3d.newMaterial({preset = 'shield'})
+        graphics3d.addShieldHit(shield, m.vec3(1, 2, 3), 4)
+        local water = graphics3d.newMaterial({preset = 'water'})
+        graphics3d.setWaterPushers(water, {{center = m.vec3(5, 0, 6), radius = 2}})
+        local hits, pushers = shield:get('hit_points'), water:get('water_pushers')
+        return string.format('%s %s %g %g %g %g %g', rust.alphaMode, rust.doubleSided, rust:get('dissolve_amount'), hits[3], hits[4], pushers[2], pushers[3])
+    )"), "mask false 0.25 3 4 6 2");
+    // clang-format on
+    EXPECT_NE(lua("local ok, message = pcall(graphics3d.newMaterial, {preset = 'ice', shader = graphics3d.surfaceShader('water')}) return message").find("A material takes a \"preset\" or a \"shader\", not both"), std::string::npos);
+    EXPECT_NE(lua("local ok, message = pcall(graphics3d.newMaterial, {preset = 'dissolve', values = {melt = 1}}) return message").find("has no uniform named \"melt\"."), std::string::npos);
 }
 
 TEST_F(SurfaceShaders3DTest, DrawsBatchesAndMovesTheTimeOfTheWorld) {

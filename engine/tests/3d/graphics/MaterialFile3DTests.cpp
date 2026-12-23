@@ -86,6 +86,20 @@ TEST_F(MaterialFile3DTest, LoadsTheOptionsTexturesShaderAndValuesOfAFile) {
     EXPECT_TRUE(load("materials/crate.material3d") == material);
 }
 
+// The options and the values of the file change those of its preset.
+TEST_F(MaterialFile3DTest, StartsFromThePresetThatTheFileNames) {
+    ASSERT_TRUE(fixture.readShaders3D());
+    write("materials/wall.material3d", R"({"preset": "brick", "roughness": 0.25, "values": {"pattern_gap": 0.02}, "textures": {"surface_texture": "textures/crate.png"}})");
+    const Material3D material = load("materials/wall.material3d");
+    EXPECT_FLOAT_EQ(material.getOptions().roughness, 0.25F);
+    EXPECT_EQ(material.get("pattern_gap"), std::vector<float>{0.02F});
+    EXPECT_GT(material.get("pattern_kind")[0], 0.0F);
+    EXPECT_TRUE(material.getTexture("surface_texture").isValid());
+
+    write("materials/both.material3d", R"({"preset": "brick", "shader": "shaders/glow.shader"})");
+    EXPECT_NE(failLoad("materials/both.material3d").find(R"(comes with a "preset")"), std::string::npos);
+}
+
 TEST_F(MaterialFile3DTest, NamesTheFileAndTheKeyOfAMistake) {
     write("materials/unknown.material3d", R"({"roughnes": 0.5})");
     EXPECT_NE(failLoad("materials/unknown.material3d").find(R"(has the unknown key "roughnes")"), std::string::npos);

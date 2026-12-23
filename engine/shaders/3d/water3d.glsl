@@ -2,11 +2,12 @@
 @include haylen/3d/surface3d.glsl
 
 @block surface_vertex
-// The waves: their count, the time of the waves in seconds and its value in the frame before, which `graphics3d.setWaves` writes from the time of the water of the physics, so what floats rides the waves that show, and two rows for each wave: its direction on the plane with its wave number and its frequency, then its amplitude in meters, how far it moves the water along its direction, its phase, and how much it lifts the normal at its crests. Then the cells of the grid that the waves move, which `water_grid` gives: the size in meters of a cell under the camera and how much it grows for each meter away from the camera.
+// The waves: their count, the time of the waves in seconds and its value in the frame before, which `graphics3d.setWaves` writes from the time of the water of the physics, so what floats rides the waves that show, and two rows for each wave: its direction on the plane with its wave number and its frequency, then its amplitude in meters, how far it moves the water along its direction, its phase, and how much it lifts the normal at its crests. Then the cells of the grid that the waves move, which `water_grid` gives: the size in meters of a cell under the camera and how much it grows for each meter away from the camera. Then what pushes the water, which `graphics3d.setWaterPushers` writes: the place of each pusher on the plane, its radius in meters, 0 for none, and how deep the water sinks under it in meters.
 layout(binding=1) uniform water3d_waves {
     vec4 water_count;
     vec4 water_waves[32];
     vec4 water_grid;
+    vec4 water_pushers[8];
 };
 
 void haylen_vertex(inout HaylenVertex v) {
@@ -31,9 +32,25 @@ void haylen_vertex(inout HaylenVertex v) {
         lift += shown * shape.w * sine;
     }
 
+    // What pushes the water, such as a boat or a person who wades through it, sinks it under its middle and lifts it in a ring around it, where it foams.
+    float stirred = 0.0;
+    for (int index = 0; index < 8; ++index) {
+        vec4 pusher = water_pushers[index];
+        if (pusher.z > 0.0) {
+            vec2 away = (rest - pusher.xy) / pusher.z;
+            float reach = length(away);
+            float sunk = exp(-2.0 * reach * reach);
+            float past = (reach - 1.4) * 3.0;
+            float ring = exp(-past * past);
+            moved.y += pusher.w * (0.5 * ring - sunk);
+            slope += away / max(reach, 1e-4) * pusher.w * (4.0 * reach * sunk - 3.0 * past * ring) / pusher.z;
+            stirred = max(stirred, ring * clamp(pusher.w * 10.0, 0.0, 1.0));
+        }
+    }
+
     v.world_position += moved;
     v.world_normal = normalize(vec3(-slope.x, 1.0 - lift, -slope.y));
-    v.custom0 = vec4(lift, rest, 0.0);
+    v.custom0 = vec4(lift, rest, stirred);
 }
 @end
 
@@ -92,7 +109,7 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
     s.normal = normalize(f.face_normal + vec3(ripple.x, 0.0, ripple.y));
 
     // The foam covers only the crests whose sharpness passes where the foam starts, so a swell whose crests stay under that sharpness never foams. Two octaves of noise that drift with the ripples set where the foam of a crest breaks off, and a sharper crest covers more of its noise, so its foam grows from a few flecks to whole whitecaps. The edge of each patch fades over one pixel at any distance, and a finer noise thins the foam inside it into streaks, so it never shows as a smooth smear, a flat sheet or a pattern of straight lines.
-    float coverage = smoothstep(water_foam.w, water_foam.w + 0.12, f.custom0.x);
+    float coverage = max(smoothstep(water_foam.w, water_foam.w + 0.12, f.custom0.x), f.custom0.w * 0.6);
     vec2 drift = vec2(travel, -travel * 0.6);
     float breakup = water3d_noise(point * 2.0 + drift) * 0.65 + water3d_noise(point * 5.3 - drift * 1.7) * 0.35;
     float edge = coverage * 1.2 - 0.1 - breakup;

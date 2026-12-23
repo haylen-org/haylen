@@ -58,6 +58,7 @@
 #include "haylen/3d/graphics/LensFlares3D.hpp"
 #include "haylen/3d/graphics/MapTexture3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
+#include "haylen/3d/graphics/MaterialPresets3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/3d/graphics/MeshPool3D.hpp"
@@ -78,6 +79,7 @@
 #include "haylen/3d/graphics/ScreenGlobalIllumination3D.hpp"
 #include "haylen/3d/graphics/ScreenReflections3D.hpp"
 #include "haylen/3d/graphics/Shaders3D.hpp"
+#include "haylen/3d/graphics/ShieldHits3D.hpp"
 #include "haylen/3d/graphics/Smaa3D.hpp"
 #include "haylen/3d/graphics/SplatData3D.hpp"
 #include "haylen/3d/graphics/Splats3D.hpp"
@@ -4952,6 +4954,102 @@ TEST_P(GpuRenderer3DTest, DrawsASurfaceShaderWithTheParametersOfTheSceneAndOfThe
     camera.parameters.remove("reveal");
     renderer.setParameters("ground", "test_shift", std::array{1000.0F, 0.0F, 0.0F});
     EXPECT_LT(readScene().getPixel(kSize / 2, kSize / 2).getLinear().b, 0.5F) << "The wall moves out of the view.";
+}
+
+// Each ready material shows the look that names it on a wall that fills the view: two colors of a pattern, the colors of a map along its values, what a dissolve, a cut and an opening take away, the darker color of a wet surface and the light of a hit.
+TEST_P(GpuRenderer3DTest, ShowsTheLookOfEachReadyMaterial) {
+    using Preset = graphics3d::MaterialPresets3D::Preset;
+    const graphics3d::Shaders3D& shaders = fixture->engine().getService<haylen::graphics3d::Graphics3DPlugin>().getShaders();
+    constexpr int kMiddle = kSize / 2;
+    const graphics3d::Mesh3D wall = makeWall(true);
+    graphics3d::MeshInstance3D shown;
+    // clang-format off
+    const auto show = [&](graphics3d::Material3D material, bool lit = false) {
+        if (!lit) {
+            material.setOption<&graphics3d::Material3D::Options::model>(graphics3d::Material3D::Model::Unlit);
+        }
+        world->remove(shown);
+        shown = world->add({.mesh = wall, .materials = {material}});
+        return readScene();
+    };
+    const auto countBright = [](const graphics::Image& image) {
+        int bright = 0;
+        for (int y = 0; y < kSize; ++y) {
+            for (int x = 0; x < kSize; ++x) {
+                bright += image.getPixel(x, y).g > 0.4F ? 1 : 0;
+            }
+        }
+        return bright;
+    };
+    // clang-format on
+    constexpr int kPixels = kSize * kSize;
+    camera.post.toneMapping = "none";
+
+    // The cells of the checker share the wall in two, light and dark, and the other patterns, large enough for the pixels of this small image, show more than one color.
+    EXPECT_NEAR(countBright(show(graphics3d::MaterialPresets3D::create(Preset::Checker, shaders))), kPixels / 2, kPixels / 8);
+    const std::array<std::pair<Preset, math::Vec3>, 4> patterns{{{Preset::Brick, {2.4F, 0.8F, 2.4F}}, {Preset::Lava, {0.7F, 0.7F, 0.7F}}, {Preset::Marble, {1.0F, 1.0F, 1.0F}}, {Preset::Wood, {0.6F, 0.6F, 0.6F}}}};
+    for (const auto& [preset, size] : patterns) {
+        graphics3d::Material3D pattern = graphics3d::MaterialPresets3D::create(preset, shaders);
+        pattern.set("pattern_size", size);
+        const graphics::Image image = show(pattern);
+        float darkest = 1.0F;
+        float brightest = 0.0F;
+        for (int y = 0; y < kSize; ++y) {
+            for (int x = 0; x < kSize; ++x) {
+                darkest = std::min(darkest, image.getPixel(x, y).r);
+                brightest = std::max(brightest, image.getPixel(x, y).r);
+            }
+        }
+
+        EXPECT_GT(brightest - darkest, 0.1F) << core::EnumNames<Preset>::name(preset);
+    }
+
+    // The rainbow runs from blue at the low end of the values to red at the high one, here over the texture coordinates that the view shows.
+    graphics3d::Material3D map = graphics3d::MaterialPresets3D::create(Preset::ColorMap, shaders);
+    map.set("color_map_source", 1.0F);
+    map.set("color_map_range", math::Vec2{0.4F, 0.6F});
+    const graphics::Image colors = show(map);
+    EXPECT_GT(colors.getPixel(2, kMiddle).b, colors.getPixel(2, kMiddle).r + 0.3F);
+    EXPECT_GT(colors.getPixel(kSize - 3, kMiddle).r, colors.getPixel(kSize - 3, kMiddle).b + 0.3F);
+
+    // A dissolve takes nothing at 0, everything at 1 and a part of the wall between them.
+    graphics3d::Material3D dissolve = graphics3d::MaterialPresets3D::create(Preset::Dissolve, shaders);
+    dissolve.set("dissolve_amount", 0.0F);
+    EXPECT_EQ(countBright(show(dissolve)), kPixels);
+    dissolve.set("dissolve_amount", 0.5F);
+    const int left = countBright(show(dissolve));
+    EXPECT_GT(left, kPixels / 10);
+    EXPECT_LT(left, kPixels * 9 / 10);
+    dissolve.set("dissolve_amount", 1.0F);
+    EXPECT_EQ(countBright(show(dissolve)), 0);
+
+    // The cut keeps what lies under its plane.
+    graphics3d::Material3D cut = graphics3d::MaterialPresets3D::create(Preset::Cut, shaders);
+    cut.set("cut_plane", math::Color{0.0F, 1.0F, 0.0F, 0.0F});
+    const graphics::Image kept = show(cut);
+    expectColor(kept, kMiddle, kMiddle - 8, math::Color::black());
+    expectColor(kept, kMiddle, kMiddle + 8, math::Color::white());
+
+    // The wall opens around what the camera follows behind it, and nowhere else.
+    camera.parameters.set("see_through", "see_through_target", std::array{0.0F, 0.0F, -4.0F, 1.0F});
+    const graphics::Image opened = show(graphics3d::MaterialPresets3D::create(Preset::SeeThrough, shaders));
+    expectColor(opened, kMiddle, kMiddle, math::Color::black());
+    expectColor(opened, 2, 2, math::Color::white());
+    camera.parameters.remove("see_through");
+
+    // The ring of a hit lights the shield around its point.
+    world->setTime(1.1);
+    graphics3d::Material3D shield = graphics3d::MaterialPresets3D::create(Preset::Shield, shaders);
+    const float calm = show(shield).getPixel(kMiddle, kMiddle).r;
+    graphics3d::ShieldHits3D::add(shield, {}, 1.0F);
+    EXPECT_GT(show(shield).getPixel(kMiddle, kMiddle).r, calm + 0.2F);
+
+    // The water darkens the wall that soaks it up.
+    static_cast<void>(world->addLight({.intensity = 2.0F, .direction = math::Vec3{0.0F, -1.0F, -1.0F}.getNormalized()}));
+    graphics3d::Material3D wet = graphics3d::MaterialPresets3D::create(Preset::Wet, shaders);
+    const float soaked = show(wet, true).getPixel(kMiddle, kMiddle).g;
+    wet.set("wet_amount", 0.0F);
+    EXPECT_LT(soaked, show(wet, true).getPixel(kMiddle, kMiddle).g - 0.1F);
 }
 
 // A post material multiplies the image by the parameters of the scene and of its camera.

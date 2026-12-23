@@ -596,6 +596,8 @@ The function `graphics3d.surfaceShader(name)` returns a surface shader of the en
 | Name | What it draws | Helpers |
 | --- | --- | --- |
 | `'bend'` | A mesh that lies along a curve, such as a pipe, a rope, a road or the wagons of a train, and that moves along it without a new mesh. Its color is `bend_color` in linear light times the texture `bend_texture` and the colors of the vertices, and `bend_settings` holds its roughness, its metallic share and 1 when the texture holds sRGB values. | [`graphics3d.setBend`](../lua-api/graphics3d.md#graphics3dsetbendmaterial-box-curve-options) |
+| `'effects'` | The patterns and effects of the [ready materials](materials.md#ready-materials): checker, wood, marble, brick, lava, color maps, dissolve, cut, an opening around what the camera follows and wet surfaces. A mask or a hash cuts it. | The option `preset` of [`graphics3d.newMaterial`](../lua-api/graphics3d.md#graphics3dnewmaterialoptions) |
+| `'energy'` | The [holograms and shields](materials.md#holograms-and-shields) of the ready materials, which take no light, so their material has the model `'unlit'`. | [`graphics3d.addShieldHit`](../lua-api/graphics3d.md#graphics3daddshieldhitmaterial-point-time) |
 | `'foliage'` | Grass, bushes and trees that bend in the wind, with gusts that roll across the world, a flutter of the leaves and up to 4 benders that push the stems away, such as characters that walk through the grass. Its color is `foliage_color` in linear light times the texture `foliage_texture` and the colors of the vertices, and a mask cuts its leaves. | [`graphics3d.setWind`](../lua-api/graphics3d.md#graphics3dsetwindmaterial-wind) |
 | `'fur'` | The fur of an animal, a carpet, plush or moss, in the [shells](#shells) of its material, with strands that hang, lean in the wind of the scene and reflect the light as hair does. | [`graphics3d.setFur`](../lua-api/graphics3d.md#graphics3dsetfurmaterial-fur), [`graphics3d.setSceneWind`](../lua-api/graphics3d.md#graphics3dsetscenewindwind) |
 | `'impostor'` | A far model as a quad that stands upright and turns around its vertical axis toward the camera, showing the frame of the atlas `impostor_atlas` that faces the camera most, so a far tree costs two triangles. The first number of the uniform `impostor_frames` holds the count of the frames, which lie in one row, the first seen from the positive `z` axis of the model and the next ones turning counter-clockwise seen from above. | [`graphics3d.newImpostorMesh`](../lua-api/graphics3d.md#graphics3dnewimpostormesh) |
@@ -604,7 +606,7 @@ The function `graphics3d.surfaceShader(name)` returns a surface shader of the en
 | `'terrain'` | A terrain with up to 8 paint layers that blend by their heights, take their textures along the axes of the world on steep slopes, grow their tiles with the distance and hide their repeats with stochastic tiling, as the [terrain guide](terrain.md#surfaces) explains. | [`terrain3d.newSurface`](../lua-api/terrain3d.md#terrain3dnewsurfaceoptions) |
 | `'trail'` | Trails and ribbons, a strip that turns toward the camera or lies across its alignment, as the [particles guide](particles.md#trails) explains. | [`haylen.particles3d`](../lua-api/particles3d.md) |
 | `'vertexAnimation'` | A [crowd](#crowds), instances of one mesh that each play a clip at their own time from frames in a texture, such as the people of a stadium, birds or fish. Its color is `crowd_color` in linear light times the texture `crowd_texture`, the colors of the vertices and the tint of the instance, and a mask cuts it. | [`animation:newMaterials`](../lua-api/graphics3d.md#animationnewmaterialsmaterials) |
-| `'water'` | Water, a flat grid that Gerstner waves move, with ripples, foam on the sharp crests and the light that passes through it. | [`graphics3d.setWaves`](../lua-api/graphics3d.md#graphics3dsetwavesmaterial-waves-time) |
+| `'water'` | Water, a flat grid that Gerstner waves move, with ripples, foam on the sharp crests and the light that passes through it. | [`graphics3d.setWaves`](../lua-api/graphics3d.md#graphics3dsetwavesmaterial-waves-time), [`graphics3d.setWaterPushers`](../lua-api/graphics3d.md#graphics3dsetwaterpushersmaterial-pushers) |
 
 An unknown name raises an error that lists the names of these surfaces.
 
@@ -648,6 +650,14 @@ The water never shows inside the boxes that keep it out, such as the dry hold of
 function scene:update(dt)
     graphics3d.setWaves(sea, field.waves, field.time)
     graphics3d.setWaterExclusions(sea, field:exclusionBoxes())
+end
+```
+
+A boat, a duck or a person who wades pushes the water. The function `graphics3d.setWaterPushers(material, pushers)` writes up to 8 pushers, each with its center in the world, its radius and how deep the water sinks under it. The water sinks under a pusher and rises in a ring around it, where it foams. The pushers move only what shows, so what floats on the water of the physics keeps to the waves, and a grid needs cells smaller than the radius to show them.
+
+```lua
+function scene:update(dt)
+    graphics3d.setWaterPushers(sea, {{center = hero.position, radius = 0.6, depth = 0.12}})
 end
 ```
 
@@ -845,7 +855,7 @@ An impostor stands in for a far model, such as a tree of a forest, with an atlas
 
 ## From C++
 
-A surface shader is a `graphics::Shader` in `graphics3d::Material3D::Options::shader`, and `Material3D::set`, `setTexture`, `get` and `getTexture` take the values. `graphics3d::Shaders3D::getSurface` returns the surfaces of the engine, `graphics3d::WaterWaves3D::write`, `graphics3d::WaterExclusions3D::write` and `graphics3d::Wind3D::writeTo` write the waves of water, the boxes that keep it out and the wind, of a material of foliage or of the scene for a renderer, `graphics3d::Fur3D::writeTo` writes a coat of fur, `graphics3d::Bend3D::write` writes the curve of a bend and returns the box of the bent mesh, `graphics3d::Impostor3D::makeQuad` makes the quad of impostors, `graphics3d::VertexAnimationBaker3D::bake` bakes the clips of a `graphics3d::ModelData3D` into the `graphics3d::VertexAnimationData3D` of a crowd, `graphics3d::VertexAnimation3D::create` takes it to the GPU, with its `makeMaterials` and `getCustomData`, and `graphics3d::RenderWorld3D::setBatch`, `setTime` and `setTimeScale` draw batches and move the time.
+A surface shader is a `graphics::Shader` in `graphics3d::Material3D::Options::shader`, and `Material3D::set`, `setTexture`, `get` and `getTexture` take the values. `graphics3d::Shaders3D::getSurface` returns the surfaces of the engine, `graphics3d::WaterWaves3D::write`, `graphics3d::WaterExclusions3D::write` and `graphics3d::Wind3D::writeTo` write the waves of water, the boxes that keep it out and the wind, `graphics3d::WaterPushers3D::write` writes what pushes the water, of a material of foliage or of the scene for a renderer, `graphics3d::Fur3D::writeTo` writes a coat of fur, `graphics3d::Bend3D::write` writes the curve of a bend and returns the box of the bent mesh, `graphics3d::Impostor3D::makeQuad` makes the quad of impostors, `graphics3d::VertexAnimationBaker3D::bake` bakes the clips of a `graphics3d::ModelData3D` into the `graphics3d::VertexAnimationData3D` of a crowd, `graphics3d::VertexAnimation3D::create` takes it to the GPU, with its `makeMaterials` and `getCustomData`, and `graphics3d::RenderWorld3D::setBatch`, `setTime` and `setTimeScale` draw batches and move the time.
 
 ```cpp
 #include "haylen/3d/graphics/Material3D.hpp"

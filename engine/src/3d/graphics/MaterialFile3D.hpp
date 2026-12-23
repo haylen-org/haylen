@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "haylen/3d/graphics/Material3D.hpp"
+#include "haylen/3d/graphics/MaterialPresets3D.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/JsonReader.hpp"
@@ -20,6 +21,8 @@ class Device;
 }
 
 namespace haylen::graphics3d {
+
+class Shaders3D;
 
 // A `.material3d` file as its decoder reads it on a worker: the options of the material under their Lua names, without the textures and the shader that load as assets of their own, the files of those with the options of each load, and the values and textures of the uniforms of its shader by name. Every mistake names the file and the key, and `create` makes the material on the frame thread once the files it names loaded.
 class MaterialFile3D final {
@@ -39,9 +42,10 @@ class MaterialFile3D final {
     };
 
     // The keys of a file: every option of `graphics3d.newMaterial` but the reflection environment, which a script gives the material it loads, and the values and textures of its shader.
-    static constexpr std::array<std::string_view, 136> kKeys{"shader", "values", "textures", "softDistance", "model", "baseColor", "baseColorTexture", "metallic", "roughness", "metallicRoughnessTexture", "normalTexture", "normalScale", "occlusionTexture", "occlusionStrength", "emissiveColor", "emissiveTexture", "emissiveStrength", "baseColorTransform", "metallicRoughnessTransform", "normalTransform", "occlusionTransform", "emissiveTransform", "projection", "projectionScale", "projectionSharpness", "stochasticTiling", "imageLayout", "alphaMode", "alphaCutoff", "depthWrite", "fadeStart", "fadeEnd", "transmission", "ior", "refraction", "thickness", "attenuationColor", "attenuationDistance", "dispersion", "caustics", "specular", "specularColor", "clearcoat", "clearcoatRoughness", "clearcoatNormalScale", "sheenColor", "sheenRoughness", "iridescence", "iridescenceIor", "iridescenceThicknessMinimum", "iridescenceThicknessMaximum", "anisotropy", "anisotropyRotation", "diffuseTransmission", "diffuseTransmissionColor", "transmissionScatter", "transmissionScatterColor", "transmissionScatterAnisotropy", "flakes", "flakeDensity", "flakeTilt", "flakeRoughness", "flakeColor", "retroreflection", "subsurface", "subsurfaceColor", "subsurfaceRadius", "subsurfaceRadiusScale", "subsurfaceAnisotropy", "heightScale", "detailNormalScale", "lightMapRange", "mapTexture", "clearcoatMap", "clearcoatRoughnessMap", "clearcoatNormalMap", "sheenColorMap", "sheenRoughnessMap", "specularMap", "specularColorMap", "iridescenceMap", "iridescenceThicknessMap", "anisotropyMap", "diffuseTransmissionMap", "diffuseTransmissionColorMap", "subsurfaceMap", "subsurfaceColorMap", "alphaMap", "heightMap", "detailColorMap", "detailNormalMap", "lightMap", "transmissionMap", "thicknessMap", "retroreflectionMap", "transmissionScatterMap", "transmissionScatterColorMap", "doubleSided", "shadowFaces", "overlay", "toneMapped", "blend", "blendEquation", "depthTest", "depthBias", "depthBiasSlope", "colorWrite", "stencil", "renderOrder", "shells", "contourWidth", "contourUnit", "contourColor", "wireframeWidth", "wireframeColor", "wireframeOnly", "tags", "flatShading", "dither", "reactive", "normalSpace", "bumpScale", "displacementScale", "displacementBias", "bumpMap", "displacementMap", "toonBands", "toonSoftness", "toonRampMap", "hairShift", "matcapTexture", "rangeStart", "rangeEnd", "environmentMapping", "environmentBlend", "environmentStrength"};
+    static constexpr std::array<std::string_view, 137> kKeys{"preset", "shader", "values", "textures", "softDistance", "model", "baseColor", "baseColorTexture", "metallic", "roughness", "metallicRoughnessTexture", "normalTexture", "normalScale", "occlusionTexture", "occlusionStrength", "emissiveColor", "emissiveTexture", "emissiveStrength", "baseColorTransform", "metallicRoughnessTransform", "normalTransform", "occlusionTransform", "emissiveTransform", "projection", "projectionScale", "projectionSharpness", "stochasticTiling", "imageLayout", "alphaMode", "alphaCutoff", "depthWrite", "fadeStart", "fadeEnd", "transmission", "ior", "refraction", "thickness", "attenuationColor", "attenuationDistance", "dispersion", "caustics", "specular", "specularColor", "clearcoat", "clearcoatRoughness", "clearcoatNormalScale", "sheenColor", "sheenRoughness", "iridescence", "iridescenceIor", "iridescenceThicknessMinimum", "iridescenceThicknessMaximum", "anisotropy", "anisotropyRotation", "diffuseTransmission", "diffuseTransmissionColor", "transmissionScatter", "transmissionScatterColor", "transmissionScatterAnisotropy", "flakes", "flakeDensity", "flakeTilt", "flakeRoughness", "flakeColor", "retroreflection", "subsurface", "subsurfaceColor", "subsurfaceRadius", "subsurfaceRadiusScale", "subsurfaceAnisotropy", "heightScale", "detailNormalScale", "lightMapRange", "mapTexture", "clearcoatMap", "clearcoatRoughnessMap", "clearcoatNormalMap", "sheenColorMap", "sheenRoughnessMap", "specularMap", "specularColorMap", "iridescenceMap", "iridescenceThicknessMap", "anisotropyMap", "diffuseTransmissionMap", "diffuseTransmissionColorMap", "subsurfaceMap", "subsurfaceColorMap", "alphaMap", "heightMap", "detailColorMap", "detailNormalMap", "lightMap", "transmissionMap", "thicknessMap", "retroreflectionMap", "transmissionScatterMap", "transmissionScatterColorMap", "doubleSided", "shadowFaces", "overlay", "toneMapped", "blend", "blendEquation", "depthTest", "depthBias", "depthBiasSlope", "colorWrite", "stencil", "renderOrder", "shells", "contourWidth", "contourUnit", "contourColor", "wireframeWidth", "wireframeColor", "wireframeOnly", "tags", "flatShading", "dither", "reactive", "normalSpace", "bumpScale", "displacementScale", "displacementBias", "bumpMap", "displacementMap", "toonBands", "toonSoftness", "toonRampMap", "hairShift", "matcapTexture", "rangeStart", "rangeEnd", "environmentMapping", "environmentBlend", "environmentStrength"};
 
     Material3D::Options options{};
+    std::optional<MaterialPresets3D::Preset> preset{};
     std::optional<std::string> shader{};
     std::vector<TextureFile> textures{};
     std::vector<TextureFile> shaderTextures{};
@@ -55,7 +59,7 @@ class MaterialFile3D final {
     [[nodiscard]] std::vector<assets::Manager::Dependency> getDependencies() const;
 
     // Makes the material with the files it names, which `assets` finds loaded, and throws `std::invalid_argument` with the sentence that names the file for options or values that no material takes.
-    [[nodiscard]] Material3D create(assets::Manager& assets, graphics::Device& device, std::string_view path) const;
+    [[nodiscard]] Material3D create(assets::Manager& assets, graphics::Device& device, const Shaders3D& shaders, std::string_view path) const;
 
   private:
     using TextureMember = graphics::Texture Material3D::Options::*;
@@ -76,6 +80,7 @@ class MaterialFile3D final {
     static constexpr std::array<std::string_view, 8> kStencilKeys{"compare", "fail", "depthFail", "pass", "reference", "readMask", "writeMask", "backFaces"};
     static constexpr std::array<std::string_view, 4> kStencilFaceKeys{"compare", "fail", "depthFail", "pass"};
 
+    void readPreset(const core::JsonReader& file);
     void readOptions(const core::JsonReader& file);
     void readFiles(const core::JsonReader& file);
     void readShaderValues(const core::JsonReader& file);

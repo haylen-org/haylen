@@ -46,11 +46,13 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.newMaterial(options)`](#graphics3dnewmaterialoptions) | A new material | [Material3D](#material3d) |
 | [`graphics3d.newMaterialGraph(text)`](#graphics3dnewmaterialgraphtext) | A new graph of a material | [MaterialGraph3D](#materialgraph3d) |
 | [`graphics3d.newMapTexture(images)`](#graphics3dnewmaptextureimages) | The texture array of the maps of a material | [Material3D](#material3d) |
+| [`graphics3d.addShieldHit(material, point, time)`](#graphics3daddshieldhitmaterial-point-time) | Nothing | [Surface shaders](#surface-shaders) |
 | [`graphics3d.surfaceShader(name)`](#graphics3dsurfaceshadername) | A surface shader of the engine | [Surface shaders](#surface-shaders) |
 | [`graphics3d.setBend(material, box, curve, options)`](#graphics3dsetbendmaterial-box-curve-options) | A `Box3D` | [Surface shaders](#surface-shaders) |
 | [`graphics3d.setFur(material, fur)`](#graphics3dsetfurmaterial-fur) | Nothing | [Surface shaders](#surface-shaders) |
 | [`graphics3d.setSceneWind(wind)`](#graphics3dsetscenewindwind) | Nothing | [Surface shaders](#surface-shaders) |
 | [`graphics3d.setWaterExclusions(material, boxes)`](#graphics3dsetwaterexclusionsmaterial-boxes) | Nothing | [Surface shaders](#surface-shaders) |
+| [`graphics3d.setWaterPushers(material, pushers)`](#graphics3dsetwaterpushersmaterial-pushers) | Nothing | [Surface shaders](#surface-shaders) |
 | [`graphics3d.setWaves(material, waves, time)`](#graphics3dsetwavesmaterial-waves-time) | Nothing | [Surface shaders](#surface-shaders) |
 | [`graphics3d.setWind(material, wind)`](#graphics3dsetwindmaterial-wind) | Nothing | [Surface shaders](#surface-shaders) |
 | [`graphics3d.setParameters(name, values)`](#graphics3dsetparametersname-values) | Nothing | [Surface shaders](#surface-shaders) |
@@ -903,13 +905,22 @@ A surface shader gives a material its own look, as the [surface shaders guide](.
 
 #### graphics3d.surfaceShader(name)
 
-Returns the surface shader of the engine of the name: `'bend'`, `'foliage'`, `'fur'`, `'impostor'`, `'particle'`, `'retro'`, `'terrain'`, `'trail'`, `'vertexAnimation'` or `'water'`, which a material takes in its `shader` option. Another name raises `The engine has no surface shader "<name>". The surface shaders are "bend", "foliage", "fur", "impostor", "particle", "retro", "terrain", "trail", "vertexAnimation" and "water".`
+Returns the surface shader of the engine of the name: `'bend'`, `'effects'`, `'energy'`, `'foliage'`, `'fur'`, `'impostor'`, `'particle'`, `'retro'`, `'terrain'`, `'trail'`, `'vertexAnimation'` or `'water'`, which a material takes in its `shader` option. Another name raises `The engine has no surface shader "<name>". The surface shaders are "bend", "effects", "energy", "foliage", "fur", "impostor", "particle", "retro", "terrain", "trail", "vertexAnimation" and "water".`
 
 ```lua
 local graphics3d = require('haylen.graphics3d')
 
 local sea = graphics3d.newMaterial({shader = graphics3d.surfaceShader('water'), alphaMode = 'blend'})
 sea:set('water_color', {0.02, 0.12, 0.16, 0.85})
+```
+
+#### graphics3d.addShieldHit(material, point, time)
+
+Adds a hit to a material of the surface `energy`, such as the [preset](../3d/materials.md#holograms-and-shields) `'shield'`. A ring of light spreads from the [`Vec3`](math.md#vec3) `point`, in the space of the mesh, from the `time` on, the [`time`](#renderworld3d) of the render world. The material shows its last 8 hits, so a new one takes the place of the oldest. A material of another shader raises `Only a material with the energy surface shader of "graphics3d.surfaceShader", such as the presets "shield" and "hologram", shows hits.`, and a point or a time out of range raises `A hit needs a finite point in the space of the mesh and the time of the world in seconds, a finite number above 0.`
+
+```lua
+local shield = graphics3d.newMaterial({preset = 'shield'})
+graphics3d.addShieldHit(shield, m.vec3(0, 1.5, 0), world.time)
 ```
 
 #### graphics3d.setBend(material, box, curve, options)
@@ -981,6 +992,22 @@ function scene:update(dt)
     graphics3d.setWaves(sea, field.waves, field.time)
     graphics3d.setWaterExclusions(sea, field:exclusionBoxes())
 end
+```
+
+#### graphics3d.setWaterPushers(material, pushers)
+
+Writes what pushes the water of a material of the water surface, as the [surface shaders guide](../3d/surfaces.md#water) explains, a list of up to 8 tables with these keys. An empty list takes every pusher away.
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `center` | `Vec3` | `{0, 0, 0}` | Where the pusher stands in the world, whose height the water ignores. |
+| `radius` | number | `0.5` | Its radius in meters, above 0. |
+| `depth` | number | `0.1` | How deep the water sinks under it in meters, 0 or more. |
+
+A material of another shader raises `Only a material with the water surface shader of "graphics3d.surfaceShader" takes pushers of the water.`, more pushers raise `The water surface takes at most 8 pushers, while the list holds <count>.`, values out of range raise `A pusher of the water needs a finite center, a radius above 0 and a depth of 0 or more.`, and an unknown key raises `Unknown option "<key>".`
+
+```lua
+graphics3d.setWaterPushers(sea, {{center = duck.position, radius = 0.4, depth = 0.05}})
 ```
 
 #### graphics3d.setWaves(material, waves, time)
@@ -3197,13 +3224,15 @@ glass.roughness = 0.05
 
 ### graphics3d.newMaterial(options)
 
-Returns a new [`Material3D`](#material3d). The table `options` is optional and takes every property of a material, with its checks. An unknown key raises `Unknown option "<key>".` A `.material3d` file holds the same options outside the code, and [`assets.load`](assets.md#assetsloadpath-type-options) makes its material, as [material files](../3d/materials.md#material-files) describe.
+Returns a new [`Material3D`](#material3d). The table `options` is optional and takes every property of a material, with its checks, and two more keys. The key `preset` names a [ready material](../3d/materials.md#ready-materials) whose options, surface shader and values the material starts from: `'brick'`, `'checker'`, `'colorMap'`, `'cut'`, `'dissolve'`, `'flakedPaint'`, `'foliage'`, `'frostedGlass'`, `'hologram'`, `'ice'`, `'lava'`, `'marble'`, `'seeThrough'`, `'shield'`, `'silhouette'`, `'water'`, `'wet'` or `'wood'`. The key `values` is a table of the uniforms and textures of the surface shader by name, with the values and the errors of [`material:set`](#materialsetname-value). A `preset` next to a `shader` raises `A material takes a "preset" or a "shader", not both, since a preset brings the surface shader that it needs.` An unknown key raises `Unknown option "<key>".` A `.material3d` file holds the same options outside the code, and [`assets.load`](assets.md#assetsloadpath-type-options) makes its material, as [material files](../3d/materials.md#material-files) describe.
 
 ```lua
 local graphics3d = require('haylen.graphics3d')
 
 local leaves = graphics3d.newMaterial({baseColor = {r = 0.4, g = 0.7, b = 0.3, a = 1}, alphaMode = 'mask', doubleSided = true})
 print(leaves.alphaCutoff) -- 0.5
+
+local paper = graphics3d.newMaterial({preset = 'dissolve', values = {dissolve_amount = 0.3}})
 ```
 
 ### graphics3d.newMapTexture(images)
@@ -5995,7 +6024,7 @@ camera.effects = {'ambientOcclusion', 'wideBounce'}
 | `The screen sizes of a group of levels of detail must run from below 1 to above 0, each below the one before it.` | Raised by [LodGroup3D](#lodgroup3d), as its section explains. |
 | `The group of levels of detail has the levels 0 to <last>, one after the first for each of its screen sizes, but the level <level> was asked for.` | Raised by [MeshInstance3D](#meshinstance3d) and [LodGroup3D](#lodgroup3d), as their sections explain. |
 | `A group of levels of detail cannot be a member of itself or of a group inside it.` | Raised by [LodGroup3D](#lodgroup3d), as its section explains. |
-| `The engine has no surface shader "<name>". The surface shaders are "bend", "foliage", "fur", "impostor", "particle", "retro", "terrain", "trail", "vertexAnimation" and "water".` | Raised by `graphics3d.surfaceShader`, as its section explains. |
+| `The engine has no surface shader "<name>". The surface shaders are "bend", "effects", "energy", "foliage", "fur", "impostor", "particle", "retro", "terrain", "trail", "vertexAnimation" and "water".` | Raised by `graphics3d.surfaceShader`, as its section explains. |
 | `An instance of a vertex animation needs the name of the "clip" that it plays.` | Raised by `animation:customData`, as its section explains. |
 | `The vertex animation has no clip named "<name>".` | Raised by `animation:customData` and `data:sample`, as [VertexAnimation3D](#vertexanimation3d) explains. |
 | `A vertex animation plays at a finite speed, from a finite time.` | Raised by `animation:customData`, as its section explains. |
@@ -6035,6 +6064,12 @@ camera.effects = {'ambientOcclusion', 'wideBounce'}
 | `Only a material with the water surface shader of "graphics3d.surfaceShader" takes boxes that keep the water out.` | Raised by `graphics3d.setWaterExclusions`, as its section explains. |
 | `The water surface cuts away at most 8 boxes, while the list holds <count>.` | Raised by `graphics3d.setWaterExclusions`, as its section explains. |
 | `A box that keeps the water out needs a finite center and rotation and half extents above zero.` | Raised by `graphics3d.setWaterExclusions`, as its section explains. |
+| `Only a material with the water surface shader of "graphics3d.surfaceShader" takes pushers of the water.` | Raised by `graphics3d.setWaterPushers`, as its section explains. |
+| `The water surface takes at most 8 pushers, while the list holds <count>.` | Raised by `graphics3d.setWaterPushers`, as its section explains. |
+| `A pusher of the water needs a finite center, a radius above 0 and a depth of 0 or more.` | Raised by `graphics3d.setWaterPushers`, as its section explains. |
+| `Only a material with the energy surface shader of "graphics3d.surfaceShader", such as the presets "shield" and "hologram", shows hits.` | Raised by `graphics3d.addShieldHit`, as its section explains. |
+| `A hit needs a finite point in the space of the mesh and the time of the world in seconds, a finite number above 0.` | Raised by `graphics3d.addShieldHit`, as its section explains. |
+| `A material takes a "preset" or a "shader", not both, since a preset brings the surface shader that it needs.` | Raised by `graphics3d.newMaterial`, as its section explains. |
 | `Only a material with the water surface shader of "graphics3d.surfaceShader" takes waves of water.` | Raised by `graphics3d.setWaves`, as its section explains. |
 | `The water surface draws at most 16 waves, while the waves hold <count>.` | Raised by `graphics3d.setWaves`, as its section explains. |
 | `The time of the waves must be a finite number of seconds.` | Raised by `graphics3d.setWaves`, as its section explains. |

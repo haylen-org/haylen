@@ -294,7 +294,7 @@ class Graphics3DPlugin final : public core::Plugin {
     void addModelType(core::Engine& engine);
     void addLightProfileType(core::Engine& engine);
     void addVertexAnimationType(core::Engine& engine);
-    static void addMaterialType(core::Engine& engine, core::Lifetime owner);
+    void addMaterialType(core::Engine& engine, core::Lifetime owner);
     void addSplatsType(core::Engine& engine);
     void addModelViews(core::Engine& engine);
     void checkEnvironmentComponent(const nodes::Component& component) const;

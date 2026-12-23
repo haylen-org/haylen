@@ -1710,6 +1710,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/MaterialGraph3D.cpp
     src/3d/graphics/MaterialPasses3D.cpp
     src/3d/graphics/MaterialPointer3D.cpp
+    src/3d/graphics/MaterialPresets3D.cpp
     src/3d/graphics/MaterialTrack3D.cpp
     src/3d/graphics/Materials3DService.cpp
     src/3d/graphics/Mesh3D.cpp
@@ -1778,6 +1779,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/ShadowCache3D.cpp
     src/3d/graphics/ShadowPlanner3D.cpp
     src/3d/graphics/ShadowVolume3D.cpp
+    src/3d/graphics/ShieldHits3D.cpp
     src/3d/graphics/Smaa3D.cpp
     src/3d/graphics/SplatData3D.cpp
     src/3d/graphics/SplatDrawer3D.cpp
@@ -1812,6 +1814,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/VertexCodec3D.cpp
     src/3d/graphics/ViewLight3D.cpp
     src/3d/graphics/WaterExclusions3D.cpp
+    src/3d/graphics/WaterPushers3D.cpp
     src/3d/graphics/WaterWaves3D.cpp
     src/3d/graphics/WorldInspector3D.cpp
     src/3d/graphics/Wind3D.cpp
@@ -2046,6 +2049,9 @@ if(HAYLEN_PLUGIN_GRAPHICS3D)
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/weighted3d.glsl")
   foreach(surface bend3d terrain3d water3d foliage3d fur3d contour3d impostor3d particle3d trail3d vertexanimation3d sprite3d text3d wire3d retro3d)
     haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/${surface}.glsl")
+  endforeach()
+  foreach(material effects3d energy3d)
+    haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/materials/${material}.glsl")
   endforeach()
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/splat3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/splatsort3d.glsl")

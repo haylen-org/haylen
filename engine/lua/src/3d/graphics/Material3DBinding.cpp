@@ -4,6 +4,7 @@
 
 #include <cstddef>
 #include <format>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -17,25 +18,40 @@
 #include "3d/lighting/Environment3DBinding.hpp"
 #include "graphics/ImageBinding.hpp"
 #include "graphics/ShaderValueBinding.hpp"
+#include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/MapTexture3D.hpp"
+#include "haylen/3d/graphics/MaterialPresets3D.hpp"
+#include "haylen/3d/graphics/Shaders3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
+#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 
 namespace haylen::lua::graphics3d {
 
 using haylen::graphics3d::Material3D;
+using haylen::graphics3d::MaterialPresets3D;
 
 int Material3DBinding::create(lua_State* L) {
     Material3D::Options options;
+    std::optional<MaterialPresets3D::Preset> preset;
     if (!lua_isnoneornil(L, 1)) {
         luaL_checktype(L, 1, LUA_TTABLE);
         const lua::Options fields(L, 1, {kFields});
+        fields.read("preset", preset);
+        if (preset) {
+            options = MaterialPresets3D::getOptions(*preset);
+        }
+
         fields.read("shader", options.shader);
+        if (preset && options.shader.isValid()) {
+            throw std::invalid_argument("A material takes a \"preset\" or a \"shader\", not both, since a preset brings the surface shader that it needs.");
+        }
+
         fields.read("softDistance", options.softDistance);
         fields.read("model", options.model);
         fields.read("baseColor", options.baseColor);
@@ -172,8 +188,52 @@ int Material3DBinding::create(lua_State* L) {
         fields.read("reactive", options.reactive);
     }
 
-    lua::Userdata::emplace<Material3D>(L, Material3D::create(options));
+    if (const std::string_view surface = preset ? MaterialPresets3D::getSurface(*preset) : std::string_view(); !surface.empty()) {
+        options.shader = lua::Runtime::getEngine(L).getService<haylen::graphics3d::Graphics3DPlugin>().getShaders().getSurface(surface);
+    }
+
+    Material3D material = Material3D::create(options);
+    if (preset) {
+        MaterialPresets3D::writeValues(*preset, material);
+    }
+
+    if (lua_istable(L, 1)) {
+        readValues(L, 1, material);
+    }
+
+    lua::Userdata::emplace<Material3D>(L, material);
     return 1;
+}
+
+// The values of the options go to the uniforms and textures of the shader of the material by their names, as `material:set` sends one.
+void Material3DBinding::readValues(lua_State* L, int index, Material3D& material) {
+    const lua::Options fields(L, index, {kFields});
+    if (!fields.push("values")) {
+        return;
+    }
+
+    lua::Table::requireType(L, "values", LUA_TTABLE);
+    const int table = lua_gettop(L);
+    lua_pushnil(L);
+    while (lua_next(L, table) != 0) {
+        if (lua_type(L, -2) != LUA_TSTRING) {
+            throw std::runtime_error("Option tables only accept string keys.");
+        }
+
+        setValue(L, lua_gettop(L), material, lua_tostring(L, -2));
+        lua_pop(L, 1);
+    }
+
+    lua_pop(L, 1);
+}
+
+void Material3DBinding::setValue(lua_State* L, int index, Material3D& material, std::string_view name) {
+    const lua::graphics::ShaderValueBinding::Value value = lua::graphics::ShaderValueBinding::read(L, index, material.getValuedShader(), name);
+    if (value.texture) {
+        material.setTexture(name, value.image);
+    } else {
+        material.set(name, value.numbers);
+    }
 }
 
 void Material3DBinding::push(lua_State* L, const Material3D& material) {
@@ -233,14 +293,7 @@ template <auto Field> int Material3DBinding::setTexture(lua_State* L) {
 
 int Material3DBinding::set(lua_State* L) {
     Material3D& material = lua::Userdata::check<Material3D>(L, 1);
-    const auto name = lua::Stack::read<std::string_view>(L, 2);
-    const lua::graphics::ShaderValueBinding::Value value = lua::graphics::ShaderValueBinding::read(L, 3, material.getValuedShader(), name);
-    if (value.texture) {
-        material.setTexture(name, value.image);
-    } else {
-        material.set(name, value.numbers);
-    }
-
+    setValue(L, 3, material, lua::Stack::read<std::string_view>(L, 2));
     return 0;
 }
 

@@ -85,6 +85,8 @@ class SurfaceShaders3DTest : public ::testing::Test {
         options.shader = getShaders().getSurface(surface);
         if (surface == "trail") {
             options.alphaMode = Material3D::AlphaMode::Blend;
+        } else if (surface == "energy") {
+            options.model = Material3D::Model::Unlit;
         } else if (surface == "fur") {
             options.alphaMode = Material3D::AlphaMode::Mask;
             options.shells = 8;
@@ -244,7 +246,7 @@ TEST_F(SurfaceShaders3DTest, RefusesASurfaceThatTheEngineDoesNotHaveAndNamesTheO
         static_cast<void>(getShaders().getSurface("lava"));
         FAIL() << "The surface was not refused.";
     } catch (const std::invalid_argument& error) {
-        EXPECT_STREQ(error.what(), "The engine has no surface shader \"lava\". The surface shaders are \"bend\", \"foliage\", \"fur\", \"impostor\", \"particle\", \"retro\", \"terrain\", \"trail\", \"vertexAnimation\" and \"water\".");
+        EXPECT_STREQ(error.what(), "The engine has no surface shader \"lava\". The surface shaders are \"bend\", \"effects\", \"energy\", \"foliage\", \"fur\", \"impostor\", \"particle\", \"retro\", \"terrain\", \"trail\", \"vertexAnimation\" and \"water\".");
     }
 }
 

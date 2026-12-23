@@ -7,6 +7,7 @@
 #include <stdexcept>
 
 #include "haylen/3d/graphics/MapTexture3D.hpp"
+#include "haylen/3d/graphics/Shaders3D.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/Texture.hpp"
@@ -21,10 +22,26 @@ MaterialFile3D MaterialFile3D::read(std::span<const std::uint8_t> bytes, std::st
     file.requireObject(kKeys);
 
     MaterialFile3D read;
+    read.readPreset(file);
     read.readOptions(file);
     read.readFiles(file);
     read.readShaderValues(file);
     return read;
+}
+
+// The options of the file change those of its preset, and the preset brings its shader.
+void MaterialFile3D::readPreset(const core::JsonReader& file) {
+    const std::optional<core::JsonReader> named = file.find("preset");
+    if (!named) {
+        return;
+    }
+
+    if (const std::optional<core::JsonReader> own = file.find("shader")) {
+        own->failBecause("comes with a \"preset\", which brings the surface shader that it needs, so the file names one of the two.");
+    }
+
+    file.readInto("preset", preset.emplace());
+    options = MaterialPresets3D::getOptions(*preset);
 }
 
 // The options take the names and the values of the options of `graphics3d.newMaterial`, with colors as texts such as "#FF8800" and vectors as lists of numbers.
@@ -199,8 +216,9 @@ void MaterialFile3D::readFiles(const core::JsonReader& file) {
 void MaterialFile3D::readShaderValues(const core::JsonReader& file) {
     const std::optional<core::JsonReader> valueTable = file.find("values");
     const std::optional<core::JsonReader> textureTable = file.find("textures");
-    if ((valueTable || textureTable) && !shader) {
-        (valueTable ? *valueTable : *textureTable).failBecause("names values of a surface shader, so the material names its \"shader\".");
+    const bool shaded = shader || (preset && !MaterialPresets3D::getSurface(*preset).empty());
+    if ((valueTable || textureTable) && !shaded) {
+        (valueTable ? *valueTable : *textureTable).failBecause("names values of a surface shader, so the material names its \"shader\" or a \"preset\" that has one.");
     }
 
     if (valueTable) {
@@ -370,7 +388,7 @@ std::vector<assets::Manager::Dependency> MaterialFile3D::getDependencies() const
 }
 
 // The checks of the material and of the uniforms of its shader name what is wrong, and the sentence before them names the file.
-Material3D MaterialFile3D::create(assets::Manager& assets, graphics::Device& device, std::string_view path) const {
+Material3D MaterialFile3D::create(assets::Manager& assets, graphics::Device& device, const Shaders3D& shaders, std::string_view path) const {
     Material3D::Options made = options;
     for (const TextureFile& texture : textures) {
         const auto found = std::ranges::find(kTextures, texture.target, &TextureOption::key);
@@ -389,11 +407,19 @@ Material3D MaterialFile3D::create(assets::Manager& assets, graphics::Device& dev
     }
 
     try {
+        if (const std::string_view surface = preset ? MaterialPresets3D::getSurface(*preset) : std::string_view(); !surface.empty()) {
+            made.shader = shaders.getSurface(surface);
+        }
+
         if (!layers.empty()) {
             made.mapTexture = MapTexture3D::create(device, layers);
         }
 
         Material3D material = Material3D::create(made);
+        if (preset) {
+            MaterialPresets3D::writeValues(*preset, material);
+        }
+
         for (const Value& value : values) {
             if (value.color) {
                 material.set(value.name, *value.color);

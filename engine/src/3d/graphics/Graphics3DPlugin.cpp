@@ -324,13 +324,13 @@ void Graphics3DPlugin::addMaterialType(core::Engine& engine, core::Lifetime owne
         .extensions = {".material3d"},
         .normalize = [](const core::Json&) { return core::Json::object(); },
         .decode = [](assets::Manager::Request& request) { return MaterialFile3D::read(request.bytes, request.path); },
-        .finalize = [&manager, &device](MaterialFile3D file, const assets::Manager::Request& request) {
-            return std::make_shared<Material3D>(file.create(manager, device, request.path));
+        .finalize = [this, &manager, &device](MaterialFile3D file, const assets::Manager::Request& request) {
+            return std::make_shared<Material3D>(file.create(manager, device, getShaders(), request.path));
         },
         .view = [](std::shared_ptr<Material3D> material) { return Material3D::share(std::move(material)); },
-        .reload = [&manager, &device](const std::shared_ptr<Material3D>& material, assets::Manager::Request& request) {
+        .reload = [this, &manager, &device](const std::shared_ptr<Material3D>& material, assets::Manager::Request& request) {
             const MaterialFile3D file = MaterialFile3D::read(request.bytes, request.path);
-            material->assign(file.create(manager, device, request.path));
+            material->assign(file.create(manager, device, getShaders(), request.path));
         },
         .dependencies = [](const MaterialFile3D& file, const assets::Manager::Request&) { return file.getDependencies(); },
     }, std::move(owner));
