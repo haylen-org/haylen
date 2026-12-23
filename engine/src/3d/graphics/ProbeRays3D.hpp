@@ -21,7 +21,7 @@ namespace haylen::graphics3d {
 
 class TraceScene3D;
 
-// The programs of `lightprobes3d.glsl` with what the grids of light probes that follow their worlds share: the runs of the frame, each of which sends the rays of a range of probes and folds what they found into the state of their grid, and the drawing of that state into the pages of the light.
+// The programs of `lightprobes3d.glsl` with what the grids of light probes that follow their worlds share: the runs of the frame, each of which sends the rays of a range of probes and folds what they found into the state of their grid, the moves that bring the light of a state along with its grid, and the drawing of that state into the pages of the light.
 class ProbeRays3D final {
   public:
     // The uniform block of a run, laid out under the std140 rules as `lightprobes3d_params` declares it.
@@ -43,7 +43,26 @@ class ProbeRays3D final {
         std::array<std::array<float, 4>, 9> irradiance{};
     };
 
-    // The place of the state of a grid in a page: the corner and the size of its block, the heights in a column of its light or the maps of a row of what its probes see, and the counts of its probes.
+    // The uniform block of a move, laid out the same way as `lightprobes3d_move_params` declares it.
+    struct Move {
+        std::array<float, 4> right{};
+        std::array<float, 4> up{};
+        std::array<float, 4> back{};
+        std::array<float, 4> size{};
+        std::array<std::int32_t, 4> counts{};
+        std::array<std::int32_t, 4> start{};
+        std::array<float, 4> oldRight{};
+        std::array<float, 4> oldUp{};
+        std::array<float, 4> oldBack{};
+        std::array<float, 4> oldSize{};
+        std::array<std::int32_t, 4> oldCounts{};
+        std::array<std::int32_t, 4> oldStart{};
+        std::array<float, 4> way{};
+        std::array<std::int32_t, 4> cells{};
+        std::array<std::array<float, 4>, 9> around{};
+    };
+
+    // The place of the state of a grid in a page: the corner and the size of its block, the heights in a column of its light or the maps of a row of what its probes see, the counts of its probes and the place in the state where they start.
     struct Sheet {
         int x = 0;
         int y = 0;
@@ -51,6 +70,7 @@ class ProbeRays3D final {
         int height = 0;
         int rows = 0;
         std::array<int, 3> counts{};
+        std::array<int, 3> start{};
     };
 
     // The bytes of the state of a probe, and the rays of one dispatch, which a slow GPU follows well within the time after which its driver gives up on it.
@@ -68,25 +88,29 @@ class ProbeRays3D final {
     // Starts the runs of a frame.
     void begin() noexcept {
         runs.clear();
+        moves.clear();
     }
 
-    // Whether no run waits to be sent.
+    // Whether no run or move waits to be sent.
     [[nodiscard]] bool isEmpty() const noexcept {
-        return runs.empty();
+        return runs.empty() && moves.empty();
     }
 
-    // Whether the frame has room for one more run.
+    // Whether the frame has room for one more run or move.
     [[nodiscard]] bool hasRoom() const noexcept {
-        return runs.size() < kMostRuns;
+        return runs.size() + moves.size() < kMostRuns;
     }
+
+    // Adds a move, which brings the light into a state before any run of the frame, from the state that held it before or, for an invalid one, from the state itself.
+    void add(const Move& move, gpu::Device::Buffer before, gpu::Device::Buffer state);
 
     // Adds a run through a scene that stands, whose sky is an invalid image for a world without one.
     void add(const Settings& settings, TraceScene3D& scene, gpu::Device::Image sky, gpu::Device::Buffer state);
 
-    // Writes the blocks of the runs before the passes of the frame.
+    // Writes the blocks of the moves and the runs before the passes of the frame.
     void upload();
 
-    // Sends the rays of the runs in their order, each of which reads the light that those before it folded.
+    // Moves the light, then sends the rays of the runs in their order, each of which reads the light that those before it folded.
     void trace(graphics::FrameComposer& composer);
 
     // Draws the light that shows of every probe, or what the probes of the rows of maps see, into the pass of their page.
@@ -100,6 +124,14 @@ class ProbeRays3D final {
         gpu::Device::Buffer state{};
         int rays = 0;
         int probes = 0;
+        std::size_t slot = 0;
+    };
+
+    struct Moved {
+        gpu::Device::Buffer before{};
+        gpu::Device::Buffer state{};
+        int probes = 0;
+        std::size_t slot = 0;
     };
 
     struct PageBlock {
@@ -109,22 +141,27 @@ class ProbeRays3D final {
 
     static constexpr std::size_t kMostRuns = 128;
     static constexpr std::size_t kSlotBytes = 2 * gpu::Device::kUniformBufferAlignment;
-    static_assert(sizeof(Settings) <= kSlotBytes, "The block of a run fits its slot.");
+    static_assert(sizeof(Settings) <= kSlotBytes && sizeof(Move) <= kSlotBytes, "The blocks of a run and of a move fit their slots.");
 
     static constexpr std::size_t kRayBytes = 16;
     static constexpr int kRayGroup = 64;
+    static constexpr int kMoveGroup = 16;
     static constexpr std::size_t kHeldSlot = 6;
     static constexpr std::size_t kRaysSlot = 7;
 
+    // Writes a block into the next slot of the frame and returns the slot.
+    std::size_t takeSlot(std::span<const std::byte> block);
     void draw(gpu::Device::Pipeline pipeline, gpu::Device::Buffer state, const Sheet& sheet, int firstRow, int rows);
 
     graphics::Device& device;
     graphics::Shader shader;
     graphics::ComputeProgram traceProgram;
     graphics::ComputeProgram foldProgram;
+    graphics::ComputeProgram moveProgram;
     graphics::Buffer params;
     graphics::Buffer rays;
     std::vector<Run> runs;
+    std::vector<Moved> moves;
     std::vector<std::byte> blocks;
 };
 
