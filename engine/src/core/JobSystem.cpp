@@ -46,6 +46,8 @@ struct JobSystem::ParallelRange {
 
 // The task pool starts all its workers with the job system and keeps them for its life, so a frame never starts a thread, not even one that finds every worker busy or comes after a quiet time, while the I/O pool, whose work belongs to loading, starts its workers as its jobs need them and retires the ones that stay idle. A platform without threads keeps no worker. With an executor, the jobs run on its threads, and the pools of the scheduler keep only the work of the scheduler itself, such as the lookups of host names, with workers that start as that work needs them.
 JobSystem::JobSystem(ErrorHandler errorHandler, Workers workers, ExecutorClient threads) : onError(std::move(errorHandler)), executor(threads), workerCount(countWorkers(workers, threads)), store(std::make_shared<TaskStore>()), taskQueue(std::make_unique<ReadyQueue>(*this, Pool::Task)), ioQueue(std::make_unique<ReadyQueue>(*this, Pool::Io)), account(debug::ObjectAccount::getCurrent()), scheduler(makeScheduler(workers, workerCount, threads)) {
+    // The loop closes a socket through its poller only once it was entered, so a socket that opens and closes before the first poll would leave a watch on a closed descriptor, which ends the process on Linux and Android.
+    scheduler->mainLoop().enter();
     if (workers == Workers::Processors && !executor.isPresent()) {
         scheduler->taskPool().startThreads();
     }
