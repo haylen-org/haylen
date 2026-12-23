@@ -154,8 +154,8 @@ void LentSimulation2D::setBodyValue(HaylenHandle body, Simulation2DClient::BodyV
     simulation->setBodyValue(body, ContractTypes2D::toEnum<Simulation2D::BodyValue>(which), value);
 }
 
-bool LentSimulation2D::getBodyFlag(HaylenHandle body, Simulation2DClient::BodyFlag which) noexcept {
-    return simulation->getBodyFlag(body, ContractTypes2D::toEnum<Simulation2D::BodyFlag>(which));
+bool LentSimulation2D::hasBodyFlag(HaylenHandle body, Simulation2DClient::BodyFlag which) noexcept {
+    return simulation->hasBodyFlag(body, ContractTypes2D::toEnum<Simulation2D::BodyFlag>(which));
 }
 
 void LentSimulation2D::enableBodyFlag(HaylenHandle body, Simulation2DClient::BodyFlag which) noexcept {

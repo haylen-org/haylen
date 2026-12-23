@@ -54,7 +54,7 @@ class LentSimulation3D final : public Simulation3DProvider {
     void setBodyVector(HaylenHandle body, Simulation3DClient::BodyVector which, haylen::math::Vec3 value) noexcept override;
     [[nodiscard]] float getBodyValue(HaylenHandle body, Simulation3DClient::BodyValue which) noexcept override;
     void setBodyValue(HaylenHandle body, Simulation3DClient::BodyValue which, float value) noexcept override;
-    [[nodiscard]] bool getBodyFlag(HaylenHandle body, Simulation3DClient::BodyFlag which) noexcept override;
+    [[nodiscard]] bool hasBodyFlag(HaylenHandle body, Simulation3DClient::BodyFlag which) noexcept override;
     void enableBodyFlag(HaylenHandle body, Simulation3DClient::BodyFlag which) noexcept override;
     void disableBodyFlag(HaylenHandle body, Simulation3DClient::BodyFlag which) noexcept override;
     [[nodiscard]] Simulation3DClient::CombineRule getCombineRule(HaylenHandle body, Simulation3DClient::BodyMaterial which) noexcept override;

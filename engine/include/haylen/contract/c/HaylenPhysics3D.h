@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `8564a1fc9ab516d47a98a606d17f8b6d06d9fb4304c763cea91c62ba113e928b`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `565c3553eca2fd8415be047063eeb1bb063dcad3d5b66b442f003ca22005b96f`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -1219,7 +1219,7 @@ typedef struct HaylenPhysics3DSimulation3DTable {
     // Sets a number of a body.
     void (*setBodyValue)(void* self, HaylenHandle body, uint32_t which, float value);
     // Returns a switch of a body.
-    bool (*getBodyFlag)(void* self, HaylenHandle body, uint32_t which);
+    bool (*hasBodyFlag)(void* self, HaylenHandle body, uint32_t which);
     // Turns a switch of a body on.
     void (*enableBodyFlag)(void* self, HaylenHandle body, uint32_t which);
     // Turns a switch of a body off.

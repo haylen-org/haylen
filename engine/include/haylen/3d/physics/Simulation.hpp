@@ -213,7 +213,7 @@ class Simulation {
     virtual void setBodyVector(BodyId id, Body::Vector which, math::Vec3 value) = 0;
     [[nodiscard]] virtual float getBodyValue(BodyId id, Body::Value which) const = 0;
     virtual void setBodyValue(BodyId id, Body::Value which, float value) = 0;
-    [[nodiscard]] virtual bool getBodyFlag(BodyId id, Body::Flag which) const = 0;
+    [[nodiscard]] virtual bool hasBodyFlag(BodyId id, Body::Flag which) const = 0;
     virtual void setBodyFlag(BodyId id, Body::Flag which, bool value) = 0;
     [[nodiscard]] virtual Body::CombineRule getCombineRule(BodyId id, Body::Material which) const = 0;
     virtual void setCombineRule(BodyId id, Body::Material which, Body::CombineRule value) = 0;

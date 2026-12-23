@@ -1537,7 +1537,7 @@
           ]
         },
         {
-          "name": "getBodyFlag",
+          "name": "hasBodyFlag",
           "documentation": "Returns a switch of a body.",
           "thread": "any",
           "errors": [],

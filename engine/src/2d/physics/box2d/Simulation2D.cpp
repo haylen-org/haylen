@@ -580,7 +580,7 @@ void Simulation2D::setBodyValue(BodyId id, BodyValue which, float value) {
     }
 }
 
-bool Simulation2D::getBodyFlag(BodyId id, BodyFlag which) const {
+bool Simulation2D::hasBodyFlag(BodyId id, BodyFlag which) const {
     const b2BodyId body = b2LoadBodyId(id);
     switch (which) {
     case BodyFlag::Bullet:

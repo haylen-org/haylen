@@ -161,7 +161,7 @@ class BackendRegistry2DTest : public ::testing::Test {
             void setBodyValue(BodyId, BodyValue, float) override {
                 throw std::logic_error(kUnused);
             }
-            [[nodiscard]] bool getBodyFlag(BodyId, BodyFlag) const override {
+            [[nodiscard]] bool hasBodyFlag(BodyId, BodyFlag) const override {
                 throw std::logic_error(kUnused);
             }
             void setBodyFlag(BodyId, BodyFlag, bool) override {

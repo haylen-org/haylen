@@ -180,8 +180,8 @@ void ContractSimulation2D::setBodyValue(BodyId id, BodyValue which, float value)
     client.setBodyValue(id, ContractTypes2D::toEnum<Simulation2DClient::BodyValue>(which), value);
 }
 
-bool ContractSimulation2D::getBodyFlag(BodyId id, BodyFlag which) const {
-    return client.getBodyFlag(id, ContractTypes2D::toEnum<Simulation2DClient::BodyFlag>(which));
+bool ContractSimulation2D::hasBodyFlag(BodyId id, BodyFlag which) const {
+    return client.hasBodyFlag(id, ContractTypes2D::toEnum<Simulation2DClient::BodyFlag>(which));
 }
 
 void ContractSimulation2D::setBodyFlag(BodyId id, BodyFlag which, bool value) {

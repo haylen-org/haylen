@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `6a38f9ff05435b77baa9c8fc0919762db3fe5feb0c57bb6f63a2555512284dcf`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `f90887b1bb91fcaab1272c8920b6651c1d0716a4ac6c3774c8fa6165b4b84c0f`.
 #pragma once
 
 #include <array>
@@ -1538,8 +1538,8 @@ class Simulation3DClient final {
         table->setBodyValue(self, body, static_cast<std::uint32_t>(which), value);
     }
 
-    [[nodiscard]] bool getBodyFlag(HaylenHandle body, Simulation3DClient::BodyFlag which) const noexcept {
-        return table->getBodyFlag(self, body, static_cast<std::uint32_t>(which));
+    [[nodiscard]] bool hasBodyFlag(HaylenHandle body, Simulation3DClient::BodyFlag which) const noexcept {
+        return table->hasBodyFlag(self, body, static_cast<std::uint32_t>(which));
     }
 
     void enableBodyFlag(HaylenHandle body, Simulation3DClient::BodyFlag which) const noexcept {

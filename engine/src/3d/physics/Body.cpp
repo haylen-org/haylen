@@ -499,7 +499,7 @@ void Body::setRestitutionCombine(CombineRule value) {
 }
 
 bool Body::isSleepEnabled() const {
-    return checkedWorld().getSimulation().getBodyFlag(id, Flag::SleepEnabled);
+    return checkedWorld().getSimulation().hasBodyFlag(id, Flag::SleepEnabled);
 }
 
 void Body::setSleepEnabled(bool value) {
@@ -507,7 +507,7 @@ void Body::setSleepEnabled(bool value) {
 }
 
 bool Body::isAwake() const {
-    return checkedWorld().getSimulation().getBodyFlag(id, Flag::Awake);
+    return checkedWorld().getSimulation().hasBodyFlag(id, Flag::Awake);
 }
 
 void Body::setAwake(bool value) {
@@ -515,7 +515,7 @@ void Body::setAwake(bool value) {
 }
 
 bool Body::isSensor() const {
-    return checkedWorld().getSimulation().getBodyFlag(id, Flag::Sensor);
+    return checkedWorld().getSimulation().hasBodyFlag(id, Flag::Sensor);
 }
 
 void Body::setSensor(bool value) {
@@ -523,7 +523,7 @@ void Body::setSensor(bool value) {
 }
 
 bool Body::isCollidingWithStatic() const {
-    return checkedWorld().getSimulation().getBodyFlag(id, Flag::CollideWithStatic);
+    return checkedWorld().getSimulation().hasBodyFlag(id, Flag::CollideWithStatic);
 }
 
 void Body::setCollideWithStatic(bool value) {
@@ -531,7 +531,7 @@ void Body::setCollideWithStatic(bool value) {
 }
 
 bool Body::hasEnhancedInternalEdgeRemoval() const {
-    return checkedWorld().getSimulation().getBodyFlag(id, Flag::EnhancedInternalEdgeRemoval);
+    return checkedWorld().getSimulation().hasBodyFlag(id, Flag::EnhancedInternalEdgeRemoval);
 }
 
 void Body::setEnhancedInternalEdgeRemoval(bool value) {
@@ -539,7 +539,7 @@ void Body::setEnhancedInternalEdgeRemoval(bool value) {
 }
 
 bool Body::isEnabled() const {
-    return checkedWorld().getSimulation().getBodyFlag(id, Flag::Enabled);
+    return checkedWorld().getSimulation().hasBodyFlag(id, Flag::Enabled);
 }
 
 void Body::setEnabled(bool value) {

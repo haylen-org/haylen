@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `05b4d67960fa88236151db4d912f6385dad775fc9cac475d6b697d28e29e4517`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `20eb2246d69b8a723c8f69ff04817f756cb119c65de4e4e31e4b577dfa06cd39`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -730,7 +730,7 @@ typedef struct HaylenPhysics2DSimulation2DTable {
     // Sets a number of a body.
     void (*setBodyValue)(void* self, HaylenHandle body, uint32_t which, float value);
     // Tells whether a switch of a body is on.
-    bool (*getBodyFlag)(void* self, HaylenHandle body, uint32_t which);
+    bool (*hasBodyFlag)(void* self, HaylenHandle body, uint32_t which);
     // Turns a switch of a body on.
     void (*enableBodyFlag)(void* self, HaylenHandle body, uint32_t which);
     // Turns a switch of a body off.

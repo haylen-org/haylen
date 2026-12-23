@@ -153,7 +153,7 @@ class BackendRegistry3DTest : public ::testing::Test {
             void setBodyValue(BodyId, Body::Value, float) override {
                 throw std::logic_error(kNoBodies);
             }
-            [[nodiscard]] bool getBodyFlag(BodyId, Body::Flag) const override {
+            [[nodiscard]] bool hasBodyFlag(BodyId, Body::Flag) const override {
                 throw std::logic_error(kNoBodies);
             }
             void setBodyFlag(BodyId, Body::Flag, bool) override {

@@ -278,7 +278,7 @@ class Simulation2D {
     virtual void setBodyLinearVelocity(BodyId id, math::Vec2 value) = 0;
     [[nodiscard]] virtual float getBodyValue(BodyId id, BodyValue which) const = 0;
     virtual void setBodyValue(BodyId id, BodyValue which, float value) = 0;
-    [[nodiscard]] virtual bool getBodyFlag(BodyId id, BodyFlag which) const = 0;
+    [[nodiscard]] virtual bool hasBodyFlag(BodyId id, BodyFlag which) const = 0;
     virtual void setBodyFlag(BodyId id, BodyFlag which, bool value) = 0;
 
     // Tells whether the body was made with fast rotation, which only `addBody` sets.

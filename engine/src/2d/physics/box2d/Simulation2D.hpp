@@ -77,7 +77,7 @@ class Simulation2D final : public physics2d::Simulation2D {
     void setBodyLinearVelocity(BodyId id, math::Vec2 value) override;
     [[nodiscard]] float getBodyValue(BodyId id, BodyValue which) const override;
     void setBodyValue(BodyId id, BodyValue which, float value) override;
-    [[nodiscard]] bool getBodyFlag(BodyId id, BodyFlag which) const override;
+    [[nodiscard]] bool hasBodyFlag(BodyId id, BodyFlag which) const override;
     void setBodyFlag(BodyId id, BodyFlag which, bool value) override;
     [[nodiscard]] bool hasFastRotation(BodyId id) const override {
         return fastBodies.contains(id);

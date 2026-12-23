@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 244 of the contract.
+The engine follows version 245 of the contract.
 
 ## The context ai
 
@@ -6223,7 +6223,7 @@ In Lua: The world calls its simulation on the threads of its steps and queries, 
 | `setBodyLinearVelocity(body: handle<Body>, value: vec2)` | Nothing | `any` | None | Sets the velocity of the center of mass of a body. |
 | `getBodyValue(body: handle<Body>, which: enum<BodyValue>)` | `f32` | `any` | None | Returns a number of a body. |
 | `setBodyValue(body: handle<Body>, which: enum<BodyValue>, value: f32)` | Nothing | `any` | None | Sets a number of a body. |
-| `getBodyFlag(body: handle<Body>, which: enum<BodyFlag>)` | `bool` | `any` | None | Tells whether a switch of a body is on. |
+| `hasBodyFlag(body: handle<Body>, which: enum<BodyFlag>)` | `bool` | `any` | None | Tells whether a switch of a body is on. |
 | `enableBodyFlag(body: handle<Body>, which: enum<BodyFlag>)` | Nothing | `any` | None | Turns a switch of a body on. |
 | `disableBodyFlag(body: handle<Body>, which: enum<BodyFlag>)` | Nothing | `any` | None | Turns a switch of a body off. |
 | `hasFastRotation(body: handle<Body>)` | `bool` | `any` | None | Tells whether a body was made with fast rotation, which only `addBody` sets. |
@@ -7527,7 +7527,7 @@ In Lua: The world calls its simulation on the threads of its steps and queries, 
 | `setBodyVector(body: handle<Body>, which: enum<BodyVector>, value: vec3)` | Nothing | `any` | None | Sets a vector of a body. |
 | `getBodyValue(body: handle<Body>, which: enum<BodyValue>)` | `f32` | `any` | None | Returns a number of a body. |
 | `setBodyValue(body: handle<Body>, which: enum<BodyValue>, value: f32)` | Nothing | `any` | None | Sets a number of a body. |
-| `getBodyFlag(body: handle<Body>, which: enum<BodyFlag>)` | `bool` | `any` | None | Returns a switch of a body. |
+| `hasBodyFlag(body: handle<Body>, which: enum<BodyFlag>)` | `bool` | `any` | None | Returns a switch of a body. |
 | `enableBodyFlag(body: handle<Body>, which: enum<BodyFlag>)` | Nothing | `any` | None | Turns a switch of a body on. |
 | `disableBodyFlag(body: handle<Body>, which: enum<BodyFlag>)` | Nothing | `any` | None | Turns a switch of a body off. |
 | `getCombineRule(body: handle<Body>, which: enum<BodyMaterial>)` | `enum<CombineRule>` | `any` | None | Returns how a part of the material of a body combines. |

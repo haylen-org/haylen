@@ -171,8 +171,8 @@ void LentSimulation3D::setBodyValue(HaylenHandle body, Simulation3DClient::BodyV
     simulation->setBodyValue(body, ContractTypes3D::toEnum<Body::Value>(which), value);
 }
 
-bool LentSimulation3D::getBodyFlag(HaylenHandle body, Simulation3DClient::BodyFlag which) noexcept {
-    return simulation->getBodyFlag(body, ContractTypes3D::toEnum<Body::Flag>(which));
+bool LentSimulation3D::hasBodyFlag(HaylenHandle body, Simulation3DClient::BodyFlag which) noexcept {
+    return simulation->hasBodyFlag(body, ContractTypes3D::toEnum<Body::Flag>(which));
 }
 
 void LentSimulation3D::enableBodyFlag(HaylenHandle body, Simulation3DClient::BodyFlag which) noexcept {

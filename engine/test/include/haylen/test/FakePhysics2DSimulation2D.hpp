@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `ae0b846b16458543c4082684be82b6453992fc0b36bd384a270fcd66907184ea`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `ef231f7b20a89d99da18057eec58f5f33f8dddb8c40e4e5bac78257cce3cc292`.
 #pragma once
 
 #include <functional>
@@ -41,7 +41,7 @@ class FakePhysics2DSimulation2D final : public haylen::physics2d::Simulation2DPr
         std::function<void(HaylenHandle body, haylen::math::Vec2 value)> setBodyLinearVelocity;
         std::function<float(HaylenHandle body, haylen::physics2d::Simulation2DClient::BodyValue which)> getBodyValue;
         std::function<void(HaylenHandle body, haylen::physics2d::Simulation2DClient::BodyValue which, float value)> setBodyValue;
-        std::function<bool(HaylenHandle body, haylen::physics2d::Simulation2DClient::BodyFlag which)> getBodyFlag;
+        std::function<bool(HaylenHandle body, haylen::physics2d::Simulation2DClient::BodyFlag which)> hasBodyFlag;
         std::function<void(HaylenHandle body, haylen::physics2d::Simulation2DClient::BodyFlag which)> enableBodyFlag;
         std::function<void(HaylenHandle body, haylen::physics2d::Simulation2DClient::BodyFlag which)> disableBodyFlag;
         std::function<bool(HaylenHandle body)> hasFastRotation;
@@ -317,10 +317,10 @@ class FakePhysics2DSimulation2D final : public haylen::physics2d::Simulation2DPr
         }
     }
 
-    [[nodiscard]] bool getBodyFlag(HaylenHandle body, haylen::physics2d::Simulation2DClient::BodyFlag which) noexcept override {
-        calls.emplace_back("getBodyFlag");
-        if (answers.getBodyFlag) {
-            return answers.getBodyFlag(body, which);
+    [[nodiscard]] bool hasBodyFlag(HaylenHandle body, haylen::physics2d::Simulation2DClient::BodyFlag which) noexcept override {
+        calls.emplace_back("hasBodyFlag");
+        if (answers.hasBodyFlag) {
+            return answers.hasBodyFlag(body, which);
         }
         return {};
     }

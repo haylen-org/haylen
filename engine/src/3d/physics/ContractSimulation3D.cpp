@@ -189,8 +189,8 @@ void ContractSimulation3D::setBodyValue(BodyId id, Body::Value which, float valu
     client.setBodyValue(id, ContractTypes3D::toEnum<Simulation3DClient::BodyValue>(which), value);
 }
 
-bool ContractSimulation3D::getBodyFlag(BodyId id, Body::Flag which) const {
-    return client.getBodyFlag(id, ContractTypes3D::toEnum<Simulation3DClient::BodyFlag>(which));
+bool ContractSimulation3D::hasBodyFlag(BodyId id, Body::Flag which) const {
+    return client.hasBodyFlag(id, ContractTypes3D::toEnum<Simulation3DClient::BodyFlag>(which));
 }
 
 void ContractSimulation3D::setBodyFlag(BodyId id, Body::Flag which, bool value) {

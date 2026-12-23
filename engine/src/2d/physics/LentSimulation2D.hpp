@@ -58,7 +58,7 @@ class LentSimulation2D final : public Simulation2DProvider {
     void setBodyLinearVelocity(HaylenHandle body, math::Vec2 value) noexcept override;
     [[nodiscard]] float getBodyValue(HaylenHandle body, Simulation2DClient::BodyValue which) noexcept override;
     void setBodyValue(HaylenHandle body, Simulation2DClient::BodyValue which, float value) noexcept override;
-    [[nodiscard]] bool getBodyFlag(HaylenHandle body, Simulation2DClient::BodyFlag which) noexcept override;
+    [[nodiscard]] bool hasBodyFlag(HaylenHandle body, Simulation2DClient::BodyFlag which) noexcept override;
     void enableBodyFlag(HaylenHandle body, Simulation2DClient::BodyFlag which) noexcept override;
     void disableBodyFlag(HaylenHandle body, Simulation2DClient::BodyFlag which) noexcept override;
     [[nodiscard]] bool hasFastRotation(HaylenHandle body) noexcept override;

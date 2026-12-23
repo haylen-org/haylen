@@ -645,7 +645,7 @@ void Simulation::setBodyValue(BodyId id, Body::Value which, float value) {
     }
 }
 
-bool Simulation::getBodyFlag(BodyId id, Body::Flag which) const {
+bool Simulation::hasBodyFlag(BodyId id, Body::Flag which) const {
     const JPH::Body& body = getBody(id);
     switch (which) {
     case Body::Flag::SleepEnabled:

@@ -73,7 +73,7 @@ class Simulation final : public physics3d::Simulation {
     void setBodyVector(BodyId id, Body::Vector which, math::Vec3 value) override;
     [[nodiscard]] float getBodyValue(BodyId id, Body::Value which) const override;
     void setBodyValue(BodyId id, Body::Value which, float value) override;
-    [[nodiscard]] bool getBodyFlag(BodyId id, Body::Flag which) const override;
+    [[nodiscard]] bool hasBodyFlag(BodyId id, Body::Flag which) const override;
     void setBodyFlag(BodyId id, Body::Flag which, bool value) override;
     [[nodiscard]] Body::CombineRule getCombineRule(BodyId id, Body::Material which) const override;
     void setCombineRule(BodyId id, Body::Material which, Body::CombineRule value) override;

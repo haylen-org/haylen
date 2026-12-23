@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `c1720e573f9ebd7f19927e454d296febc639e08bc97c06707b1900e78e5c106d`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `507dcc94a1467d06c437b5b3200abbbb96f8a1b48c69b9584c9569b5c5f0462f`.
 #pragma once
 
 #include <functional>
@@ -45,7 +45,7 @@ class FakePhysics3DSimulation3D final : public haylen::physics3d::Simulation3DPr
         std::function<void(HaylenHandle body, haylen::physics3d::Simulation3DClient::BodyVector which, haylen::math::Vec3 value)> setBodyVector;
         std::function<float(HaylenHandle body, haylen::physics3d::Simulation3DClient::BodyValue which)> getBodyValue;
         std::function<void(HaylenHandle body, haylen::physics3d::Simulation3DClient::BodyValue which, float value)> setBodyValue;
-        std::function<bool(HaylenHandle body, haylen::physics3d::Simulation3DClient::BodyFlag which)> getBodyFlag;
+        std::function<bool(HaylenHandle body, haylen::physics3d::Simulation3DClient::BodyFlag which)> hasBodyFlag;
         std::function<void(HaylenHandle body, haylen::physics3d::Simulation3DClient::BodyFlag which)> enableBodyFlag;
         std::function<void(HaylenHandle body, haylen::physics3d::Simulation3DClient::BodyFlag which)> disableBodyFlag;
         std::function<haylen::physics3d::Simulation3DClient::CombineRule(HaylenHandle body, haylen::physics3d::Simulation3DClient::BodyMaterial which)> getCombineRule;
@@ -379,10 +379,10 @@ class FakePhysics3DSimulation3D final : public haylen::physics3d::Simulation3DPr
         }
     }
 
-    [[nodiscard]] bool getBodyFlag(HaylenHandle body, haylen::physics3d::Simulation3DClient::BodyFlag which) noexcept override {
-        calls.emplace_back("getBodyFlag");
-        if (answers.getBodyFlag) {
-            return answers.getBodyFlag(body, which);
+    [[nodiscard]] bool hasBodyFlag(HaylenHandle body, haylen::physics3d::Simulation3DClient::BodyFlag which) noexcept override {
+        calls.emplace_back("hasBodyFlag");
+        if (answers.hasBodyFlag) {
+            return answers.hasBodyFlag(body, which);
         }
         return {};
     }

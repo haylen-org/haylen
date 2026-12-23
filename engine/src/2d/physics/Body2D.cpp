@@ -183,7 +183,7 @@ void Body2D::setMotionLocks(const MotionLocks& value) {
 }
 
 bool Body2D::isBullet() const {
-    return checkedWorld().getSimulation().getBodyFlag(id, Simulation2D::BodyFlag::Bullet);
+    return checkedWorld().getSimulation().hasBodyFlag(id, Simulation2D::BodyFlag::Bullet);
 }
 
 void Body2D::setBullet(bool value) {
@@ -200,7 +200,7 @@ void Body2D::setContinuousThreshold(float value) {
 }
 
 bool Body2D::isSleepEnabled() const {
-    return checkedWorld().getSimulation().getBodyFlag(id, Simulation2D::BodyFlag::SleepEnabled);
+    return checkedWorld().getSimulation().hasBodyFlag(id, Simulation2D::BodyFlag::SleepEnabled);
 }
 
 void Body2D::setSleepEnabled(bool value) {
@@ -226,7 +226,7 @@ void Body2D::dropThrough(float seconds) {
 }
 
 bool Body2D::isAwake() const {
-    return checkedWorld().getSimulation().getBodyFlag(id, Simulation2D::BodyFlag::Awake);
+    return checkedWorld().getSimulation().hasBodyFlag(id, Simulation2D::BodyFlag::Awake);
 }
 
 void Body2D::setAwake(bool value) {
@@ -234,7 +234,7 @@ void Body2D::setAwake(bool value) {
 }
 
 bool Body2D::isEnabled() const {
-    return checkedWorld().getSimulation().getBodyFlag(id, Simulation2D::BodyFlag::Enabled);
+    return checkedWorld().getSimulation().hasBodyFlag(id, Simulation2D::BodyFlag::Enabled);
 }
 
 void Body2D::setEnabled(bool value) {
