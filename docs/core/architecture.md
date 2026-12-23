@@ -161,6 +161,21 @@ The classes `windows::PowerStatus`, `linux::SystemReader`, `linux::BatteryReader
 
 Every dependency is pinned with a SHA-256 hash in `engine/cmake/haylen-dependencies.cmake`. The engine declares nlohmann/json before Varn, so both share one copy. Varn brings Lua, libuv, Poco, OpenSSL, libzip and zlib, which the engine reuses. The engine adds SDL, which the SDL platform layer uses, Box2D, miniaudio, zstd, libwebp, Monocypher, stb, the core of msdfgen, HarfBuzz, SheenBidi, libunibreak, PCRE2, the Thai model of BudouX and, for the tests, GoogleTest.
 
+Each of these libraries has one owner, the folder whose files include its headers, and the rest of the engine reaches it through the classes of that folder, so a new version of a library changes one folder:
+
+| Library | Owner |
+| --- | --- |
+| Box2D | `engine/src/2d/physics/box2d/` |
+| Clipper2 | `engine/src/math/Clipper2.hpp` |
+| HarfBuzz, SheenBidi, libunibreak, PCRE2 and msdfgen | `engine/src/text/` |
+| Jolt Physics | `engine/src/3d/physics/jolt/` |
+| libwebp, NanoSVG and `stb_image` | `engine/src/graphics/` |
+| miniaudio and `stb_vorbis` | `engine/src/audio/` |
+| Monocypher | `engine/src/content/crypto/` |
+| SDL | `engine/src/runtime/sdl/` |
+
+The tests and the tools may include a library that they check or build with. The compression libraries zstd and zlib, meshoptimizer and the number reader fast_float have no owner, since each reader of a format that needs them calls them directly.
+
 ## Plugins
 
 Every subsystem of the engine is a plugin of the plugin contract, which the [plugins guide](plugins.md) explains: its definition, the plugin set, the services, the stages of the frame, the two scopes and the launch phases of the process. A plugin wires its subsystem into the engine, while the subsystem itself stays in its own context folder. The contract knows nothing of Lua, and the [Lua modules](#lua-modules) of a plugin install apart from it.

@@ -1248,6 +1248,8 @@ The command configures `build/engine/fuzz` in the Debug configuration with that 
 | `haylen-vector-image-fuzzer` | It reads each input as an SVG document with `graphics::VectorImage::parse` and rasterizes what reads at 64 pixels on its longest side, which may fail only as a text that is not an SVG document with a size. | `VectorImageTest`, with documents without a size and rasters too large. |
 | `haylen-vertex-animation-fuzzer` | It reads each input as a `.vertexanimation` file with `graphics3d::VertexAnimationData3D::decode`, samples every vertex of every clip of what reads and writes it back, which must read as the same animation. The read may fail only as a damaged file. | `VertexAnimation3DTest`, with files cut short, a byte of each part changed, counts past the end of the file, numbers that are not finite, clips without a name and texels that do not fit the clips. |
 
+The file of the compiled pipelines, `gpu::PipelineFile`, has no fuzzer, since the engine parses nothing in it. It refuses a file past its largest size before it reads it, and compares the record beside it, whole, with the text that it writes itself for the driver, the build of the app, the size and the checksum of the file. Only a file whose record is equal reaches the driver.
+
 ## Coverage
 
 ```sh
@@ -1331,6 +1333,23 @@ The rules of the repository need no build either. The tests of `tools/tests/repo
 - That no package of the samples, with the plugins it lists, gives two assets one id, and that every file `<asset>.id` of the samples holds a valid id of an asset beside it, through `AssetIdsTest`.
 - That the [commands page](../reference/commands.md) has a section for every command of the command line that names each of its options, through `CommandDocsTest`.
 - The documentation, through `DocsTest`: every relative link reaches its page and heading, the indexes reach every page, every row of a table has as many cells as its header, and every Lua module has its reference page.
+
+### The rules without a test
+
+Some rules of `AGENTS.md` have no test on purpose, because a program would guess at them or because something else already stops their break:
+
+| Rule | Why no test checks it |
+| --- | --- |
+| Code, comments and docs are in English. | A program tells a language only by guessing, and short names and terms of the field make it guess wrong. The review reads the text. |
+| Every x64 build compiles at x86-64-v2. | One line of `engine/cmake/haylen-platform.cmake` sets it for every target, and the entry points of Windows and Linux check the processor when an app starts. |
+| A setter names its parameter `value`. | The harm is a parameter that hides a member, and the compilers raise that as an error. |
+| The entries of the root of the repository are the ones that `AGENTS.md` lists. | A list in a test would repeat the one of the guide. `RepositoryFilesTest` fails on the private and temporary files that do harm there. |
+| A method of a plugin is `<id>.<method>`, in `camelCase`. | The context of the plugin puts the id in front of the method, so no plugin takes the name of another. The rest is a matter of style. |
+| Calls are not chained into long lines. | The line that reads badly depends on what it says, not on the number of its calls. |
+| Swift, Java, Kotlin, JavaScript and Lua follow the format of the repository. | The command `haylen engine format` covers C, C++, Objective-C and Python. Each other language needs one more tool to pin and install, so `.editorconfig` gives the editors their settings and the review reads the rest. |
+| The coverage stays close to 100 percent. | A limit that fails a run asks for tests that only run lines. The report of [the coverage](#coverage) shows what no test runs, and a person decides whether it matters. |
+| `AGENTS.md` and `docs/core/architecture.md` describe the tree as it is. | A path that exists can still be described wrong. Whoever changes the tree reads both in the same change. |
+| Each library stays with its owner, and each reader of a binary format its fuzzer. | The [architecture guide](../core/architecture.md#dependencies) and the table of [the fuzzers](#fuzzing) list them, and a new library or format is rare enough for the review to see. |
 
 ### The proof of the extension points
 
