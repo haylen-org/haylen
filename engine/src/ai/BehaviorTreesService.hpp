@@ -84,6 +84,8 @@ class BehaviorTreesService final : public BehaviorTreesProvider {
     // Reads a description of a node. Throws `core::ContractError` with `HAYLEN_RESULT_INVALID` for a description that names no kind, a kind that the engine and the plugins lack, or a key that its kind does not take.
     [[nodiscard]] BehaviorTree::Node readNode(const core::Variant& description, int depth) const;
     [[nodiscard]] std::vector<BehaviorTree::Node> readChildren(const core::Variant& description, int depth) const;
+    // Reads a count. Throws `std::invalid_argument` for a value that is no whole number or does not fit in the count of a node.
+    [[nodiscard]] static int readCount(const core::Variant& value, std::string_view kind);
     [[nodiscard]] static float readNumber(const core::Variant& value, std::string_view kind, std::string_view key);
     [[nodiscard]] static const core::Variant& readValue(const Blackboard& blackboard, std::string_view key);
 

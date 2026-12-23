@@ -1,7 +1,9 @@
 #include "ai/BehaviorTreesService.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <format>
+#include <limits>
 #include <stdexcept>
 #include <utility>
 
@@ -135,7 +137,7 @@ BehaviorTree::Node BehaviorTreesService::readNode(const core::Variant& descripti
         }
 
         if (key == "count" && counted) {
-            node.count = static_cast<int>(readNumber(value, kindName, key));
+            node.count = readCount(value, kindName);
         } else if (key == "seconds" && timed) {
             node.seconds = readNumber(value, kindName, key);
         } else {
@@ -167,6 +169,23 @@ std::vector<BehaviorTree::Node> BehaviorTreesService::readChildren(const core::V
     }
 
     return nodes;
+}
+
+int BehaviorTreesService::readCount(const core::Variant& value, std::string_view kind) {
+    // A plugin whose language has one kind of number writes a whole number as one with a fraction of zero.
+    double count = -1.0;
+    if (value.getKind() == core::Variant::Kind::Integer) {
+        count = static_cast<double>(value.getInteger());
+    } else if (value.getKind() == core::Variant::Kind::Number) {
+        count = value.getNumber();
+    }
+
+    constexpr int kMaximum = std::numeric_limits<int>::max();
+    if (!(count >= 0.0 && count <= kMaximum) || count != std::floor(count)) {
+        throw std::invalid_argument(std::format("The \"count\" of a behavior tree node of the kind \"{}\" is a whole number from 0 to {}.", kind, kMaximum));
+    }
+
+    return static_cast<int>(count);
 }
 
 float BehaviorTreesService::readNumber(const core::Variant& value, std::string_view kind, std::string_view key) {
