@@ -4,6 +4,7 @@
 #include <mferror.h>
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
@@ -90,17 +91,31 @@ void VideoDecoder::chooseFormats() {
     soundEnded = info.channels == 0 || info.sampleRate == 0;
 }
 
-// The decoder settles the size of the picture once it decodes, and announces a new one with the first sample in that size, so the size and the rows are read again whenever the type of the picture changes.
+// The decoder settles the size of the picture once it decodes, and announces a new one with the first sample in that size, so the size and the rows are read again whenever the type of the picture changes. A codec stores whole blocks, such as the 1088 rows of a picture of 1080, and the display aperture tells the part of them that shows.
 void VideoDecoder::readPictureFormat() {
     ComPtr<IMFMediaType> current;
     check(reader->GetCurrentMediaType(static_cast<DWORD>(MF_SOURCE_READER_FIRST_VIDEO_STREAM), &current), "the format of its picture is unknown");
     UINT32 width = 0;
     UINT32 height = 0;
     check(MFGetAttributeSize(current.Get(), MF_MT_FRAME_SIZE, &width, &height), "the size of its picture is unknown");
+    const UINT32 storedWidth = width;
+    storedRows = height;
+    shownLeft = 0;
+    shownTop = 0;
+    MFVideoArea shown{};
+    const HRESULT cropped = current->GetBlob(MF_MT_MINIMUM_DISPLAY_APERTURE, reinterpret_cast<UINT8*>(&shown), sizeof(shown), nullptr);
+    const bool inside = shown.OffsetX.value >= 0 && shown.OffsetY.value >= 0 && shown.Area.cx > 0 && shown.Area.cy > 0 && shown.Area.cx <= static_cast<LONG>(width) - shown.OffsetX.value && shown.Area.cy <= static_cast<LONG>(height) - shown.OffsetY.value;
+    if (SUCCEEDED(cropped) && inside) {
+        shownLeft = static_cast<std::size_t>(shown.OffsetX.value);
+        shownTop = static_cast<std::size_t>(shown.OffsetY.value);
+        width = static_cast<UINT32>(shown.Area.cx);
+        height = static_cast<UINT32>(shown.Area.cy);
+    }
+
     info.width = static_cast<int>(width);
     info.height = static_cast<int>(height);
     UINT32 defaultStride = 0;
-    stride = SUCCEEDED(current->GetUINT32(MF_MT_DEFAULT_STRIDE, &defaultStride)) ? static_cast<LONG>(defaultStride) : static_cast<long>(width) * 4;
+    stride = SUCCEEDED(current->GetUINT32(MF_MT_DEFAULT_STRIDE, &defaultStride)) ? static_cast<LONG>(defaultStride) : static_cast<long>(storedWidth) * 4;
 }
 
 // A stride below zero means the rows come from the bottom up, and 32-bit RGB holds blue, green and red with an unused byte.
@@ -137,7 +152,7 @@ NativeVideoDecoder::Read VideoDecoder::readFrame(Frame& frame) {
         const auto width = static_cast<std::size_t>(info.width);
         const auto height = static_cast<std::size_t>(info.height);
         const std::size_t rowBytes = static_cast<std::size_t>(std::abs(stride));
-        if (length < rowBytes * height) {
+        if (length < rowBytes * storedRows) {
             buffer->Unlock();
             throw std::runtime_error("The video \"" + path + "\" gave a picture smaller than its size.");
         }
@@ -145,8 +160,8 @@ NativeVideoDecoder::Read VideoDecoder::readFrame(Frame& frame) {
         frame.pixels.resize(width * height * 4U);
 
         for (std::size_t row = 0; row < height; ++row) {
-            const std::size_t sourceRow = stride < 0 ? height - 1 - row : row;
-            const BYTE* from = data + sourceRow * rowBytes;
+            const std::size_t sourceRow = stride < 0 ? storedRows - 1 - shownTop - row : shownTop + row;
+            const BYTE* from = data + sourceRow * rowBytes + shownLeft * 4U;
             std::uint8_t* to = frame.pixels.data() + row * width * 4U;
             for (std::size_t column = 0; column < width; ++column, from += 4, to += 4) {
                 to[0] = from[2];

@@ -6,6 +6,8 @@
 #include <mfreadwrite.h>
 #include <wrl/client.h>
 
+#include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -47,6 +49,10 @@ class VideoDecoder final : public NativeVideoDecoder {
     Microsoft::WRL::ComPtr<IMFSourceReader> reader;
     std::uint32_t soundChannels = 0;
     long stride = 0;
+    // The rows that the decoder stores, and the first column and row of them that show.
+    std::size_t storedRows = 0;
+    std::size_t shownLeft = 0;
+    std::size_t shownTop = 0;
     double soundTime = 0.0;
 
     // A seek lands on the key frame before the time it asks for, and the reads drop what comes before that time.
