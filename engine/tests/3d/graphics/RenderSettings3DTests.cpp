@@ -43,16 +43,18 @@ TEST_F(RenderSettings3DTest, StartsTheCameraFromTheQualityAndThenFromEachKey) {
     EXPECT_EQ(settings.decalTextureSize, RenderSettings3D::kDefaultDecalTextureSize);
     EXPECT_EQ(read(R"({"decalTextureSize": 1024})").decalTextureSize, 1024);
 
-    const RenderSettings3D high = read(R"({"quality": "high", "antialiasing": null, "samples": 4, "resolutionScale": 2})");
+    const RenderSettings3D high = read(R"({"quality": "high", "antialiasing": null, "samples": 4, "resolutionScale": 2, "upscaling": "sharp", "sharpness": 0.25})");
     EXPECT_TRUE(high.camera.antialiasing.empty());
     EXPECT_EQ(high.camera.samples, std::optional<int>(4));
     EXPECT_FLOAT_EQ(high.camera.resolutionScale, 2.0F);
+    EXPECT_EQ(high.camera.upscaling, Camera3D::Upscaling::Sharp);
+    EXPECT_FLOAT_EQ(high.camera.sharpness, 0.25F);
     EXPECT_EQ(RenderSettings3D::getQualityCamera(RenderSettings3D::Quality::High).antialiasing, "temporal");
     EXPECT_TRUE(read("{}").camera == Camera3D{});
 }
 
 TEST_F(RenderSettings3DTest, RefusesAnUnknownKeyAndAWrongValueWithTheKey) {
-    EXPECT_EQ(refusal(R"({"variants": []})"), "The key \"graphics3d\" of \"haylen.json\" has the unknown key \"variants\". It takes \"features\", \"lights\", \"decalTextureSize\", \"quality\", \"antialiasing\", \"samples\", \"toneMapping\" or \"resolutionScale\".");
+    EXPECT_EQ(refusal(R"({"variants": []})"), "The key \"graphics3d\" of \"haylen.json\" has the unknown key \"variants\". It takes \"features\", \"lights\", \"decalTextureSize\", \"quality\", \"antialiasing\", \"samples\", \"toneMapping\", \"resolutionScale\", \"upscaling\" or \"sharpness\".");
     EXPECT_EQ(refusal(R"({"quality": "ultra"})"), "The key \"graphics3d.quality\" of \"haylen.json\" needs \"low\", \"medium\" or \"high\", not \"ultra\".");
     EXPECT_EQ(refusal(R"({"lights": 0})"), "The key \"graphics3d.lights\" of \"haylen.json\" needs a whole number from 1 to 2048, not 0.");
     EXPECT_EQ(refusal(R"({"decalTextureSize": 500})"), "The key \"graphics3d.decalTextureSize\" of \"haylen.json\" needs a power of 2 from 64 to 2048, not 500.");

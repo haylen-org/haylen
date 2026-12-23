@@ -82,6 +82,13 @@ class Camera3D final {
         Weighted,
     };
 
+    // How a view that draws fewer pixels than its area comes to the size of its area: stretched between its pixels, each pixel kept as a square of one light, as pixel art shows, or rebuilt by a filter that runs along the edges it finds and brings the contrast of fine detail back by the `sharpness` of the camera.
+    enum class Upscaling : std::uint8_t {
+        Linear,
+        Nearest,
+        Sharp,
+    };
+
     // How the background image fills the view: stretched to its size, covering it with its aspect kept and its edges cut, or contained in it with its aspect kept and the clear color in the bars around it.
     enum class BackgroundFit : std::uint8_t {
         Stretch,
@@ -373,6 +380,15 @@ class Camera3D final {
     // The size of the view against its area in pixels, from 0.25 to 4. Above 1 the view draws more pixels than its area and averages them down, which smooths every edge, thin line and shimmering detail as supersampling does, for captures and small screens, and below 1 it draws fewer and stretches them, which saves time on a slow device. The samples, the antialiasing and the effects of the view work in the pixels it draws, so a size that an effect measures in pixels covers less of the view above 1.
     float resolutionScale = 1.0F;
 
+    // The height in pixels that the view draws whatever the size of its area, which takes the place of the resolution scale and gives the width the same scale, such as 180 for the large pixels of pixel art, or none for the resolution scale.
+    std::optional<int> renderHeight{};
+
+    // How a view below the size of its area comes to that size. A view above it averages its pixels down whatever the upscaling.
+    Upscaling upscaling = Upscaling::Linear;
+
+    // How much contrast of fine detail the upscaling `Sharp` brings back at the size of the area, from 0 for none to 1, also in a view that draws at that size, so a scale that changes while the app runs keeps its look.
+    float sharpness = 0.5F;
+
     // The format of the image that the view draws its light into: half floats with alpha, packed floats without alpha at half the memory, so the view covers what lies under it, or 8 bits of sRGB, which keep the light compressed as x / (1 + x) on each channel, so light far above white survives, while translucent surfaces and the edges that the samples of a pixel smooth mix the compressed light and come out darker over bright light than in floats. None takes half floats where the device draws, blends and filters them, and 8 bits elsewhere.
     std::optional<gpu::Device::PixelFormat> colorFormat{};
 
@@ -459,6 +475,15 @@ class Camera3D final {
     // Throws `std::invalid_argument` for a resolution scale that is not a finite number from 0.25 to 4.
     static void checkResolutionScale(float value);
 
+    // Throws `std::invalid_argument` for a height below 1.
+    static void checkRenderHeight(int value);
+
+    // Throws `std::invalid_argument` for a sharpness that is not a number from 0 to 1.
+    static void checkSharpness(float value);
+
+    // Throws `std::invalid_argument` for a resolution scale, a render height or a sharpness that cannot draw.
+    void checkScale() const;
+
     // Throws `std::invalid_argument` for a duration that is not a finite number of 0 or more.
     static void checkLodFadeDuration(float value);
 
@@ -527,6 +552,10 @@ template <> struct EnumNames<haylen::graphics3d::Camera3D::Clear> : EnumTable<ha
 
 template <> struct EnumNames<haylen::graphics3d::Camera3D::Transparency> : EnumTable<haylen::graphics3d::Camera3D::Transparency> {
     static constexpr std::array<Entry, 2> kNames{{{"sorted", Value::Sorted}, {"weighted", Value::Weighted}}};
+};
+
+template <> struct EnumNames<haylen::graphics3d::Camera3D::Upscaling> : EnumTable<haylen::graphics3d::Camera3D::Upscaling> {
+    static constexpr std::array<Entry, 3> kNames{{{"linear", Value::Linear}, {"nearest", Value::Nearest}, {"sharp", Value::Sharp}}};
 };
 
 template <> struct EnumNames<haylen::graphics3d::Camera3D::BackgroundFit> : EnumTable<haylen::graphics3d::Camera3D::BackgroundFit> {

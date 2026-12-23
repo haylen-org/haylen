@@ -659,6 +659,17 @@ TEST_F(Renderer3DTest, DrawsTheViewAtTheResolutionScaleOfItsCameraAndFiltersItTo
     fixture.frames(1);
     EXPECT_EQ(getGpu().getLastFrame().passes.size(), plain);
 
+    // The upscaling along edges takes a pass more for its sharpening, which also runs at the size of the area, and a view larger than its area averages down in one pass.
+    camera.upscaling = Camera3D::Upscaling::Sharp;
+    const std::array<std::tuple<float, float, std::size_t>, 4> cases{{{0.5F, 0.5F, 2U}, {0.5F, 0.0F, 1U}, {1.0F, 0.5F, 1U}, {2.0F, 0.5F, 1U}}};
+    for (const auto& [scale, sharpness, passes] : cases) {
+        camera.resolutionScale = scale;
+        camera.sharpness = sharpness;
+        fixture.frames(1);
+        EXPECT_EQ(getGpu().getLastFrame().passes.size(), plain + passes) << scale << " " << sharpness;
+    }
+
+    camera.upscaling = Camera3D::Upscaling::Linear;
     const graphics::RenderTarget wide = fixture.engine().getGraphics().createRenderTarget(8192, 16);
     camera.resolutionScale = 4.0F;
     std::string refusal;

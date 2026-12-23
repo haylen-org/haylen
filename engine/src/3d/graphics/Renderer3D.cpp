@@ -840,7 +840,7 @@ struct Renderer3D::State {
         graphics::GpuObject<gpu::Device::Image> clearedAdditive;
         std::array<graphics::GpuObject<gpu::Device::Image>, 3> postAdditive;
         graphics::GpuObject<gpu::Device::Image> antialiasedAdditive;
-        graphics::GpuObject<gpu::Device::Image> scaledAdditive;
+        std::array<graphics::GpuObject<gpu::Device::Image>, 2> scaledAdditive;
 
         // The count of the draws of surfaces without tone mapping in the frame, which draw after every other surface of the view into the last color of its image, through the block of the view whose projection holds no jitter of the antialiasing, and the image of one sample that the output lays over the toned light of the view, empty while the view draws none.
         std::size_t untonedDraws = 0;
@@ -987,10 +987,11 @@ struct Renderer3D::State {
         int colorsWidth = 0;
         int colorsHeight = 0;
 
-        // The size in pixels of the area of the view, which the view draws at the resolution scale of its camera, and the image of that size that the light of a view of another size filters into before its output.
+        // The size in pixels of the area of the view, which the view draws at the resolution scale of its camera, and the images of that size that the filters of its scale write its light into before its output, one for each filter.
         int areaWidth = 1;
         int areaHeight = 1;
-        graphics::GpuObject<gpu::Device::Image> scaled;
+        std::array<graphics::GpuObject<gpu::Device::Image>, 2> scaled;
+        std::size_t scaledCount = 0;
         int scaledWidth = 0;
         int scaledHeight = 0;
         gpu::Device::PixelFormat scaledFormat = gpu::Device::PixelFormat::Rgba16Float;
@@ -1325,6 +1326,21 @@ struct Renderer3D::State {
     struct ScaleBlock {
         std::array<float, 4> settings{};
         std::array<float, 4> size{};
+    };
+
+    // The filters of the scale of a view and their programs in the shader package `scale3d`, in the order of the values, and the filters that a view runs in turn.
+    enum class ScaleFilter : std::uint8_t {
+        Average,
+        Nearest,
+        Edges,
+        Sharpen,
+    };
+
+    static constexpr std::array<std::string_view, 4> kScalePrograms{"scale3d", "scale3d_nearest", "scale3d_edges", "scale3d_sharpen"};
+
+    struct Scaling {
+        std::array<ScaleFilter, 2> filters{};
+        std::size_t count = 0;
     };
 
     // The blocks of the program of the background image, whose numbers `sky3d.glsl` describes.
@@ -1853,6 +1869,7 @@ struct Renderer3D::State {
 
     [[nodiscard]] std::optional<Placement> placeView(const Camera3D& camera, const math::Rect2D& destination);
     [[nodiscard]] static Sight seeEye(const Camera3D& camera, Camera3D::Eye eye, const math::Rect2D& area, math::Vec2 size, const DepthConvention3D& depth);
+    [[nodiscard]] static float findScale(const Camera3D& camera, int height) noexcept;
     [[nodiscard]] static int scaleSide(int side, float scale) noexcept;
     [[nodiscard]] static ViewTile3D scaleTile(const ViewTile3D& tile, float scale) noexcept;
     [[nodiscard]] static std::uint64_t getEffectFrame(const View& view) noexcept;
@@ -1908,7 +1925,10 @@ struct Renderer3D::State {
     void prepareFrameData(View& view);
     [[nodiscard]] gpu::Device::Image getAutoExposure(const View& view) const;
     void antialias(View& view);
+    [[nodiscard]] static Scaling planScaling(const View& view);
+    void prepareScaling(View& view, std::size_t count);
     void rescale(View& view);
+    [[nodiscard]] gpu::Device::Image drawScale(const View& view, ScaleFilter filter, gpu::Device::Image source, gpu::Device::Image target, const ScaleBlock& block, std::string_view label);
     void checkPostEffects(const Camera3D& camera) const;
     void findPostEffects(View& view);
     void preparePostEffects(View& view);
@@ -3902,6 +3922,7 @@ void Renderer3D::State::releaseSteps(View& view) {
     view.colors = {};
     view.scaled = {};
     view.scaledAdditive = {};
+    view.scaledCount = 0;
 }
 
 // An image of a step between the surfaces of a view and its output holds one layer, or a layer for each eye of a view of two eyes, which the steps draw in passes of two views.
@@ -4400,48 +4421,86 @@ void Renderer3D::State::runPostEffects(View& view, PostEffect3D::Stage stage) {
     }
 }
 
-// A view drawn at another size than its area filters its light into an image of the size of its area: each pixel of the area averages the light of the view over the pixels of the view it spans through a grid of lookups between them, one for each pixel it spans along each side, so a view of twice the size averages two by two pixels, and a smaller view stretches its light between its pixels.
-void Renderer3D::State::rescale(View& view) {
-    if (view.width == view.areaWidth && view.height == view.areaHeight) {
-        view.scaled = {};
-        view.scaledAdditive = {};
+// The filters that take the light of a view to the size of its area: the filter of its upscaling, or the average of the pixels that each pixel of the area spans for a view larger than its area, and then the sharpening of a camera whose upscaling asks for it. A view larger than its area averages its detail down, so it never sharpens.
+Renderer3D::State::Scaling Renderer3D::State::planScaling(const View& view) {
+    Scaling scaling;
+    const bool larger = view.width > view.areaWidth || view.height > view.areaHeight;
+    if (larger) {
+        scaling.filters[scaling.count++] = ScaleFilter::Average;
+        return scaling;
+    }
+
+    const Camera3D::Upscaling upscaling = view.camera.upscaling;
+    if (view.width != view.areaWidth || view.height != view.areaHeight) {
+        scaling.filters[scaling.count++] = upscaling == Camera3D::Upscaling::Nearest ? ScaleFilter::Nearest : upscaling == Camera3D::Upscaling::Sharp ? ScaleFilter::Edges : ScaleFilter::Average;
+    }
+
+    if (upscaling == Camera3D::Upscaling::Sharp && view.camera.sharpness > 0.0F) {
+        scaling.filters[scaling.count++] = ScaleFilter::Sharpen;
+    }
+
+    return scaling;
+}
+
+// The images of the size of the area that the filters write into keep while the area, the format and the filters of the view hold.
+void Renderer3D::State::prepareScaling(View& view, std::size_t count) {
+    const bool kept = view.scaledCount == count && view.scaledWidth == view.areaWidth && view.scaledHeight == view.areaHeight && view.scaledFormat == view.format && view.scaledAdditive[0].isValid() == (view.keepsAdded && count != 0);
+    if (kept) {
         return;
     }
 
-    const bool kept = view.scaled.isValid() && view.scaledWidth == view.areaWidth && view.scaledHeight == view.areaHeight && view.scaledFormat == view.format && view.scaledAdditive.isValid() == view.keepsAdded;
-    if (!kept) {
-        view.scaled = makeStepImage(view, view.areaWidth, view.areaHeight, view.format, "haylen-scale3d");
-        view.scaledAdditive = {};
+    view.scaled = {};
+    view.scaledAdditive = {};
+    for (std::size_t index = 0; index < count; ++index) {
+        view.scaled[index] = makeStepImage(view, view.areaWidth, view.areaHeight, view.format, "haylen-scale3d");
         if (view.keepsAdded) {
-            view.scaledAdditive = makeStepImage(view, view.areaWidth, view.areaHeight, view.format, "haylen-scale3d-added");
+            view.scaledAdditive[index] = makeStepImage(view, view.areaWidth, view.areaHeight, view.format, "haylen-scale3d-added");
         }
+    }
 
-        view.scaledWidth = view.areaWidth;
-        view.scaledHeight = view.areaHeight;
-        view.scaledFormat = view.format;
+    view.scaledCount = count;
+    view.scaledWidth = view.areaWidth;
+    view.scaledHeight = view.areaHeight;
+    view.scaledFormat = view.format;
+}
+
+// A view drawn at another size than its area filters its light into an image of the size of its area, and one whose camera sharpens it brings the contrast of its detail back there.
+void Renderer3D::State::rescale(View& view) {
+    const Scaling scaling = planScaling(view);
+    prepareScaling(view, scaling.count);
+    if (scaling.count == 0) {
+        return;
     }
 
     prepareScaleShader();
-    const float across = static_cast<float>(view.width) / static_cast<float>(view.areaWidth);
-    const float down = static_cast<float>(view.height) / static_cast<float>(view.areaHeight);
-    const float lookups = std::ceil(std::max(across, down) - 1e-3F);
-    const ScaleBlock block{.settings = {across, down, std::max(lookups, 1.0F), 0.0F}, .size = {1.0F / static_cast<float>(view.width), 1.0F / static_cast<float>(view.height), 0.0F, 0.0F}};
+    int width = view.width;
+    int height = view.height;
+    for (std::size_t index = 0; index < scaling.count; ++index) {
+        const float across = static_cast<float>(width) / static_cast<float>(view.areaWidth);
+        const float down = static_cast<float>(height) / static_cast<float>(view.areaHeight);
+        const float lookups = std::max(std::ceil(std::max(across, down) - 1e-3F), 1.0F);
+        const ScaleBlock block{.settings = {across, down, lookups, view.camera.sharpness}, .size = {1.0F / static_cast<float>(width), 1.0F / static_cast<float>(height), view.compresses ? 1.0F : 0.0F, 0.0F}};
+        view.light = drawScale(view, scaling.filters[index], view.light, view.scaled[index].get(), block, "haylen-scale3d-pass");
+        if (view.keepsAdded) {
+            view.additive = drawScale(view, scaling.filters[index], view.additive, view.scaledAdditive[index].get(), block, "haylen-scale3d-added-pass");
+        }
+
+        width = view.areaWidth;
+        height = view.areaHeight;
+    }
+}
+
+// Draws a filter of the scale of a view over the image of the size of its area, which it returns.
+gpu::Device::Image Renderer3D::State::drawScale(const View& view, ScaleFilter filter, gpu::Device::Image source, gpu::Device::Image target, const ScaleBlock& block, std::string_view label) {
     gpu::Device::Bindings bindings;
-    bindings.textures[0] = view.light;
+    bindings.textures[0] = source;
     bindings.samplers[0] = device.getSampler({.filter = graphics::Texture::Filter::Linear, .mipmaps = false});
     const int passViews = getViews(view);
-    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, *scaleShader, 0, "scale3d", {}, view.format, gpu::Device::ColorMask::All, passViews);
-    const gpu::Device::ColorAttachment color{.image = view.scaled.get(), .load = gpu::Device::Load::DontCare};
-    ScreenPass3D::draw(device, composer, color, view.areaWidth, view.areaHeight, pipeline, bindings, std::as_bytes(std::span(&block, 1)), "haylen-scale3d-pass", passViews);
-    view.light = view.scaled.get();
-    if (!view.keepsAdded) {
-        return;
-    }
-
-    bindings.textures[0] = view.additive;
-    const gpu::Device::ColorAttachment added{.image = view.scaledAdditive.get(), .load = gpu::Device::Load::DontCare};
-    ScreenPass3D::draw(device, composer, added, view.areaWidth, view.areaHeight, pipeline, bindings, std::as_bytes(std::span(&block, 1)), "haylen-scale3d-added-pass", passViews);
-    view.additive = view.scaledAdditive.get();
+    const auto index = static_cast<std::size_t>(filter);
+    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, *scaleShader, index, kScalePrograms[index], {}, view.format, gpu::Device::ColorMask::All, passViews);
+    const gpu::Device::ColorAttachment color{.image = target, .load = gpu::Device::Load::DontCare};
+    ScreenPass3D::draw(device, composer, color, view.areaWidth, view.areaHeight, pipeline, bindings, std::as_bytes(std::span(&block, 1)), label, passViews);
+    return target;
 }
 
 // The reactive mask and the image of the colors of a view keep the size of the view and of its area while its antialiasing reads them, and leave with it.
@@ -10675,8 +10734,9 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     }
 
     const Camera3D& camera = shown == DebugView3D::None ? given : view.debugCamera;
-    const int width = scaleSide(sight.width, camera.resolutionScale);
-    const int height = scaleSide(sight.height, camera.resolutionScale);
+    const float scale = findScale(camera, sight.height);
+    const int width = scaleSide(sight.width, scale);
+    const int height = scaleSide(sight.height, scale);
 
     // A slot that drew the frame before with the same size and the same cuts of its camera keeps what it drew through, for the motion and the history of its effects and its antialiasing.
     view.history = view.drawnFrame + 1 == frame && view.width == width && view.height == height && view.cuts == camera.cuts && view.capture == sight.capture;
@@ -10726,7 +10786,7 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     const std::size_t into = composer.getCurrentDestination();
     const bool writesTargetDepth = into != 0 && keepsDepth(composer.getCaptureTarget(into));
     view.depthTarget = writesTargetDepth ? composer.getCaptureTarget(into) : graphics::RenderTarget{};
-    view.tile = sight.capture != 0 ? scaleTile(sight.tile, camera.resolutionScale) : ViewTile3D{.width = width, .height = height};
+    view.tile = sight.capture != 0 ? scaleTile(sight.tile, scale) : ViewTile3D{.width = width, .height = height};
 
     view.cameraKept = view.history && sameCamera;
     view.givenCamera = given;
@@ -10821,6 +10881,11 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     return viewCount++;
 }
 
+// The size of a view against its area: the resolution scale of its camera, or the one that draws the height that the camera fixes.
+float Renderer3D::State::findScale(const Camera3D& camera, int height) noexcept {
+    return camera.renderHeight ? static_cast<float>(*camera.renderHeight) / static_cast<float>(height) : camera.resolutionScale;
+}
+
 // A side of a view in pixels at a resolution scale, at least one pixel.
 int Renderer3D::State::scaleSide(int side, float scale) noexcept {
     return std::max(1, static_cast<int>(std::lround(static_cast<float>(side) * scale)));
@@ -10838,12 +10903,13 @@ std::optional<Renderer3D::State::Placement> Renderer3D::State::placeView(const C
 
     const auto [format, samples] = checkCamera(camera);
     const math::Vec2 size{area.width, area.height};
-    Camera3D::checkResolutionScale(camera.resolutionScale);
+    camera.checkScale();
     const int largest = device.getGpu().getCapabilities().maxImageSize;
-    const int scaledWidth = scaleSide(static_cast<int>(size.x), camera.resolutionScale);
-    const int scaledHeight = scaleSide(static_cast<int>(size.y), camera.resolutionScale);
+    const float scale = findScale(camera, static_cast<int>(size.y));
+    const int scaledWidth = scaleSide(static_cast<int>(size.x), scale);
+    const int scaledHeight = scaleSide(static_cast<int>(size.y), scale);
     if (scaledWidth > largest || scaledHeight > largest) {
-        throw std::invalid_argument(std::format("A 3D view of {} by {} pixels at the resolution scale {} draws {} by {} pixels, more than this device holds in an image, {} pixels on a side. Lower the resolution scale of the camera.", size.x, size.y, camera.resolutionScale, scaledWidth, scaledHeight, largest));
+        throw std::invalid_argument(std::format("A 3D view of {} by {} pixels at the resolution scale {} draws {} by {} pixels, more than this device holds in an image, {} pixels on a side. Lower the {} of the camera.", size.x, size.y, scale, scaledWidth, scaledHeight, largest, camera.renderHeight ? "render height" : "resolution scale"));
     }
 
     const math::Rect2D shown = camera.scissor ? placePart(*camera.scissor, destination).intersection(area) : area;
@@ -11295,8 +11361,8 @@ std::vector<std::string> Renderer3D::State::describeCapture(const CaptureJob& jo
         changes.emplace_back("The automatic exposure measures the whole view once and holds in every tile.");
     }
 
-    if (job.scale != camera.resolutionScale) {
-        changes.push_back(std::format("The capture draws at the resolution scale {} instead of {}, so its tiles meet on whole pixels.", job.scale, camera.resolutionScale));
+    if (const float asked = findScale(camera, job.height); job.scale != asked) {
+        changes.push_back(std::format("The capture draws at the resolution scale {} instead of {}, so its tiles meet on whole pixels.", job.scale, asked));
     }
 
     if (camera.viewport != math::Rect2D{0.0F, 0.0F, 1.0F, 1.0F} || camera.scissor) {
@@ -11495,6 +11561,7 @@ Camera3D Renderer3D::State::makeSkyCamera(const Camera3D& camera, std::size_t fa
     view.post.toneMapping = "none";
     view.samples.reset();
     view.resolutionScale = 1.0F;
+    view.renderHeight.reset();
     view.colorFormat = gpu::Device::PixelFormat::Rgba16Float;
     view.outputColorSpace = graphics::Texture::ColorSpace::Linear;
     return view;
@@ -11516,10 +11583,11 @@ void Renderer3D::capture(std::shared_ptr<RenderWorld3D> world, const Camera3D& c
     }
 
     // The resolution scale rounds to a 64th, so the tiles, which start at multiples of 64 pixels, start on whole pixels of the views that draw them.
-    Camera3D::checkResolutionScale(camera.resolutionScale);
-    const float scale = std::max(1.0F, std::round(camera.resolutionScale * static_cast<float>(kTileAlignment))) / static_cast<float>(kTileAlignment);
+    camera.checkScale();
+    const float asked = State::findScale(camera, options.height);
+    const float scale = std::max(1.0F, std::round(asked * static_cast<float>(kTileAlignment))) / static_cast<float>(kTileAlignment);
     const int largest = current.device.getGpu().getCapabilities().maxImageSize;
-    const int fitting = static_cast<int>(std::floor((static_cast<float>(largest) / scale - 2.0F * kGuardBand) / kTileAlignment)) * kTileAlignment;
+    const int fitting = static_cast<int>(std::floor((static_cast<float>(largest) / std::max(scale, 1.0F) - 2.0F * kGuardBand) / kTileAlignment)) * kTileAlignment;
     if (fitting < kTileAlignment) {
         throw std::invalid_argument(std::format("This device holds images of {} pixels on a side, too few for a tile of a capture with its guard band at the resolution scale {}. Lower the resolution scale of the camera.", largest, scale));
     }
@@ -11533,6 +11601,7 @@ void Renderer3D::capture(std::shared_ptr<RenderWorld3D> world, const Camera3D& c
     drawn.viewport = {0.0F, 0.0F, 1.0F, 1.0F};
     drawn.scissor.reset();
     drawn.resolutionScale = scale;
+    drawn.renderHeight.reset();
     static_cast<void>(current.checkCamera(drawn));
 
     const math::DVec3 origin = world->getOrigin();
@@ -11680,6 +11749,7 @@ Camera3D Renderer3D::State::makePickCamera(const Camera3D& camera, std::uint32_t
     view.antialiasing.clear();
     view.samples = 1;
     view.resolutionScale = 1.0F;
+    view.renderHeight.reset();
     view.colorFormat.reset();
     view.effects.clear();
     view.post = {};

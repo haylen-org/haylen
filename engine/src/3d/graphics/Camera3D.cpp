@@ -362,6 +362,26 @@ void Camera3D::checkResolutionScale(float value) {
     }
 }
 
+void Camera3D::checkRenderHeight(int value) {
+    if (value < 1) {
+        throw std::invalid_argument("The render height of a camera must be a whole number of pixels of 1 or more.");
+    }
+}
+
+void Camera3D::checkSharpness(float value) {
+    if (!(value >= 0.0F && value <= 1.0F)) {
+        throw std::invalid_argument("The sharpness of a camera must be a number from 0 to 1.");
+    }
+}
+
+void Camera3D::checkScale() const {
+    checkResolutionScale(resolutionScale);
+    checkSharpness(sharpness);
+    if (renderHeight) {
+        checkRenderHeight(*renderHeight);
+    }
+}
+
 void Camera3D::checkLodFadeDuration(float value) {
     if (!(std::isfinite(value) && value >= 0.0F)) {
         throw std::invalid_argument("The seconds in which the levels of detail of a camera change must be a finite number of 0 or more.");

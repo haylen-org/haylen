@@ -2860,8 +2860,8 @@ TEST_P(GpuRenderer3DTest, RebuildsTheSlantedSidesAndTheCornersOfASquareToTheShar
     EXPECT_LE(diagonalCorners, orthogonalCorners);
 }
 
-// A leaning edge drawn at twice the size of its area averages two by two pixels into each pixel, so its stairs take steps of partial light while the inside and the outside of the wall keep theirs, and drawn at half the size it stretches between its pixels.
-TEST_P(GpuRenderer3DTest, SmoothsALeaningEdgeAtTwiceTheResolutionAndStretchesItAtHalf) {
+// A leaning edge drawn at twice the size of its area averages two by two pixels into each pixel, so its stairs take steps of partial light while the inside and the outside of the wall keep theirs, and drawn below it the edge takes the look of each upscaling.
+TEST_P(GpuRenderer3DTest, SmoothsALeaningEdgeAtTwiceTheResolutionAndUpscalesItBelow) {
     const graphics3d::Material3D white = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = math::Color::white()});
     camera.position = {};
     camera.lookAt({0.0F, 0.0F, -1.0F});
@@ -2896,6 +2896,24 @@ TEST_P(GpuRenderer3DTest, SmoothsALeaningEdgeAtTwiceTheResolutionAndStretchesItA
     EXPECT_GE(countPartial(stretched), kSize / 2);
     expectColor(stretched, 2, kSize / 2, math::Color::white());
     expectColor(stretched, kSize - 3, kSize / 2, math::Color::black());
+
+    // The upscaling along edges leaves fewer pixels between the wall and the dark than the stretch does, without a ring on either side.
+    camera.upscaling = graphics3d::Camera3D::Upscaling::Sharp;
+    const graphics::Image rebuilt = readScene();
+    EXPECT_LT(countPartial(rebuilt), countPartial(stretched));
+    expectColor(rebuilt, 2, kSize / 2, math::Color::white());
+    expectColor(rebuilt, kSize - 3, kSize / 2, math::Color::black());
+
+    // A fixed height of a quarter of the area shows each pixel of the view as a square of four by four pixels of one color.
+    camera.upscaling = graphics3d::Camera3D::Upscaling::Nearest;
+    camera.renderHeight = kSize / 4;
+    const graphics::Image squares = readScene();
+    EXPECT_EQ(countPartial(squares), 0);
+    for (int y = 0; y < kSize; ++y) {
+        for (int x = 0; x < kSize; ++x) {
+            ASSERT_EQ(squares.getPixel(x, y), squares.getPixel(x / 4 * 4, y / 4 * 4)) << x << " " << y;
+        }
+    }
 }
 
 // A white box that slides across a black view under temporal antialiasing leaves no trail: a pixel that the box left a few pixels behind is black again, since the history is clipped to the light around each pixel, and the box itself stays white where it moves along its own motion.

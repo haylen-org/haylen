@@ -21,7 +21,7 @@ class RenderSettings3D final {
         High,
     };
 
-    static constexpr std::array<std::string_view, 8> kKeys{"features", "lights", "decalTextureSize", "quality", "antialiasing", "samples", "toneMapping", "resolutionScale"};
+    static constexpr std::array<std::string_view, 10> kKeys{"features", "lights", "decalTextureSize", "quality", "antialiasing", "samples", "toneMapping", "resolutionScale", "upscaling", "sharpness"};
     static constexpr std::uint32_t kDefaultLights = 1024;
     static constexpr std::uint32_t kMaxLights = 2048;
     static constexpr int kDefaultDecalTextureSize = 512;

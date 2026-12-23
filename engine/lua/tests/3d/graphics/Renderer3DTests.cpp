@@ -258,6 +258,12 @@ TEST_F(Renderer3DTest, SmoothsTheEdgesWithTheAntialiasingThatTheCameraNames) {
     fixture.runLua("camera.resolutionScale = 2");
     EXPECT_EQ(lua("return string.format('%.1f %.1f', camera.resolutionScale, graphics3d.newCamera().resolutionScale)"), "2.0 1.0");
     EXPECT_EQ(render("graphics3d.render(world, camera)"), "nil");
+    fixture.runLua("camera.renderHeight = 180 camera.upscaling = 'nearest' camera.sharpness = 0.25");
+    EXPECT_EQ(lua("return string.format('%d %s %.2f %s', camera.renderHeight, camera.upscaling, camera.sharpness, graphics3d.newCamera({upscaling = 'sharp'}).upscaling)"), "180 nearest 0.25 sharp");
+    EXPECT_EQ(render("graphics3d.render(world, camera)"), "nil");
+    EXPECT_NE(lua("camera.renderHeight = 0").find("The render height of a camera must be a whole number of pixels of 1 or more."), std::string::npos);
+    EXPECT_NE(lua("camera.sharpness = 2").find("The sharpness of a camera must be a number from 0 to 1."), std::string::npos);
+    fixture.runLua("camera.renderHeight = nil");
     EXPECT_NE(lua("camera.resolutionScale = 8").find("The resolution scale of a camera must be a number from 0.25 to 4."), std::string::npos);
     fixture.runLua("camera.antialiasing = nil");
     EXPECT_EQ(lua("return tostring(camera.antialiasing)"), "nil");

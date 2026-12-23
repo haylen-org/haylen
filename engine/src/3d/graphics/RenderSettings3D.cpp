@@ -87,6 +87,14 @@ void RenderSettings3D::readCamera(const core::JsonReader& section, Camera3D& cam
     if (const std::optional<core::JsonReader> scale = section.find("resolutionScale")) {
         camera.resolutionScale = scale->readFloat(0.25F, 4.0F);
     }
+
+    if (const std::optional<core::JsonReader> upscaling = section.find("upscaling")) {
+        camera.upscaling = upscaling->readName<Camera3D::Upscaling>();
+    }
+
+    if (const std::optional<core::JsonReader> sharpness = section.find("sharpness")) {
+        camera.sharpness = sharpness->readFloat(0.0F, 1.0F);
+    }
 }
 
 } // namespace haylen::graphics3d

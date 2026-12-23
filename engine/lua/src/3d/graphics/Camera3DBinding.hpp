@@ -37,7 +37,7 @@ class Camera3DBinding final {
     [[nodiscard]] static haylen::math::Rect2D readDestination(lua_State* L, int index);
 
   private:
-    static constexpr std::array<std::string_view, 37> kFields{"position", "rotation", "projection", "fieldOfView", "fovAxis", "orthographicSize", "edges", "nearPlane", "farPlane", "logarithmicDepth", "physical", "exposure", "autoExposure", "post", "obliquePlane", "viewport", "scissor", "layers", "clear", "clearColor", "background", "occlusionCulling", "lodFadeDuration", "depthPrepass", "transparency", "debugView", "jitter", "antialiasing", "samples", "resolutionScale", "colorFormat", "outputColorSpace", "screen", "stereo", "effects", "parameters", "target"};
+    static constexpr std::array<std::string_view, 40> kFields{"position", "rotation", "projection", "fieldOfView", "fovAxis", "orthographicSize", "edges", "nearPlane", "farPlane", "logarithmicDepth", "physical", "exposure", "autoExposure", "post", "obliquePlane", "viewport", "scissor", "layers", "clear", "clearColor", "background", "occlusionCulling", "lodFadeDuration", "depthPrepass", "transparency", "debugView", "jitter", "antialiasing", "samples", "resolutionScale", "renderHeight", "upscaling", "sharpness", "colorFormat", "outputColorSpace", "screen", "stereo", "effects", "parameters", "target"};
     static constexpr std::array<std::string_view, 4> kEdgeFields{"left", "right", "bottom", "top"};
     static constexpr std::array<std::string_view, 5> kPhysicalFields{"focalLength", "sensor", "aperture", "shutterTime", "iso"};
     static constexpr std::array<std::string_view, 3> kScreenFields{"lowerLeft", "lowerRight", "upperLeft"};
@@ -83,6 +83,8 @@ class Camera3DBinding final {
     static int setAntialiasing(lua_State* L);
     static int getSamples(lua_State* L);
     static int setSamples(lua_State* L);
+    static int getRenderHeight(lua_State* L);
+    static int setRenderHeight(lua_State* L);
     static int getColorFormat(lua_State* L);
 
     // Returns the exposure value at ISO 100 of the physical camera with `ev100()`, or nil for a camera without one.

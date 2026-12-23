@@ -75,7 +75,7 @@ The shader packages of 3D are files of the package of the app, in the folder `ha
 
 ## The camera of the app
 
-Every camera that [`graphics3d.newCamera`](../lua-api/graphics3d.md#graphics3dnewcameraoptions) makes starts from the camera of the `graphics3d` section of `haylen.json`, and its options then change it. The key `quality` picks a start for the whole app: `low` draws three quarters of the pixels of each view without [antialiasing](#antialiasing), for modest devices, `medium` smooths the edges of each frame with `fxaa`, and `high` gathers samples over the frames with `temporal`. The keys `antialiasing`, `samples`, `toneMapping` and `resolutionScale` then set one setting each, where `antialiasing` takes `null` for none. The 3D graphics plugin reads the section before any Lua runs and refuses an unknown key or a wrong value with a sentence that names the key.
+Every camera that [`graphics3d.newCamera`](../lua-api/graphics3d.md#graphics3dnewcameraoptions) makes starts from the camera of the `graphics3d` section of `haylen.json`, and its options then change it. The key `quality` picks a start for the whole app: `low` draws three quarters of the pixels of each view without [antialiasing](#antialiasing), for modest devices, `medium` smooths the edges of each frame with `fxaa`, and `high` gathers samples over the frames with `temporal`. The keys `antialiasing`, `samples`, `toneMapping`, `resolutionScale`, `upscaling` and `sharpness` then set one setting each, where `antialiasing` takes `null` for none. The 3D graphics plugin reads the section before any Lua runs and refuses an unknown key or a wrong value with a sentence that names the key.
 
 ```json
 {
@@ -507,7 +507,7 @@ class Upscaler final : public haylen::graphics3d::Antialiasing3D {
 
 ## Resolution scale
 
-The `resolutionScale` of a camera sets how many pixels its view draws against the pixels of its area, from 0.25 to 4. Above 1 the view draws more pixels than its area and averages them down before its output, which is supersampling: every edge, thin line and shimmering detail smooths as if each pixel held the square of the scale in samples, at the cost of drawing that many more pixels. It fits captures, stills and small screens. Below 1 the view draws fewer pixels and stretches them over its area, which saves time on a slow device at the cost of a softer image. Each pixel of the area averages the pixels of the view that it spans, through one lookup between them for each pixel it spans along each side, so a scale of 2 averages exactly two by two pixels.
+The `resolutionScale` of a camera sets how many pixels its view draws against the pixels of its area, from 0.25 to 4. Above 1 the view draws more pixels than its area and averages them down before its output, which is supersampling: every edge, thin line and shimmering detail smooths as if each pixel held the square of the scale in samples, at the cost of drawing that many more pixels. It fits captures, stills and small screens. Below 1 the view draws fewer pixels and stretches them over its area, which saves time on a slow device at the cost of a softer image. Each pixel of the area averages the pixels of the view that it spans, through one lookup between them for each pixel it spans along each side, so a scale of 2 averages exactly two by two pixels. Below 1 the [upscaling](#upscaling) of the camera picks another look than the stretch.
 
 ```lua
 -- A still drawn with four times the pixels and averaged down.
@@ -518,6 +518,38 @@ camera.resolutionScale = 0.75
 ```
 
 The samples, the antialiasing and the effects of the view work in the pixels it draws, so a size that an effect measures in pixels, such as the `occlusionRadius` of lens flares, covers less of the view above 1. A view whose scale takes it past the largest image of the device is refused when it draws.
+
+### Upscaling
+
+The `upscaling` of a camera picks how a view that draws fewer pixels than its area comes to the size of its area. The canvases of 2D and the GUIs always draw at the size of the screen, so a smaller view never softens text or buttons.
+
+| `upscaling` | What it shows | When to use it |
+| --- | --- | --- |
+| `'linear'` | Each pixel mixes the pixels of the view around it. The image is soft, and it costs the least. | Slow devices, and views where a soft image is fine. |
+| `'sharp'` | A filter finds the edges of the view and rebuilds them without stairs, and a second pass brings the contrast of fine detail back. | A view that saves time without looking soft. |
+| `'nearest'` | Each pixel of the view shows as a square of one color. | The look of pixel art in 3D. |
+
+The number `sharpness` tells how much contrast `'sharp'` brings back, from 0 for none to 1, and 0.5 is its default. The sharpening also runs at a scale of 1, so a scale that changes while the app runs keeps its look. The filter reads one frame, so it cannot show detail that the smaller view missed.
+
+```lua
+-- Three quarters of the pixels on each side, with crisp edges.
+camera.resolutionScale = 0.75
+camera.upscaling = 'sharp'
+camera.sharpness = 0.6
+```
+
+### Pixel art in 3D
+
+Pixel art needs a view of a fixed height, whatever the size of the window. The `renderHeight` of a camera sets that height in pixels in place of the `resolutionScale`, and the width takes the same scale.
+
+```lua
+-- Large pixels, 180 of them from the bottom of the view to its top.
+camera.renderHeight = 180
+camera.upscaling = 'nearest'
+camera.samples = 1
+```
+
+Where the size of the area is not a whole number of times the size of the view, a pixel of the area that lies between two pixels of the view mixes the two, so all the squares keep one size and none looks wider than its neighbors. One sample in each pixel and no antialiasing keep the edges of the squares clean.
 
 
 ## Captures
