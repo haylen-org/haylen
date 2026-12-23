@@ -71,7 +71,7 @@ float haylen_media_density(float height, vec2 fall) {
 // How many meters of such a medium, as dense as at the first number of `fall`, a ray crosses from a height over a length, where `climb` is how far each meter of the ray rises.
 float haylen_media_height(float height, float climb, float meters, vec2 fall) {
     float thinning = climb * fall.y * meters;
-    return haylen_media_density(height, fall) * haylen_media_mean(clamp(thinning, -40.0, 40.0)) * meters;
+    return haylen_media_density(height, fall) * haylen_media_mean(max(thinning, -40.0)) * meters;
 }
 
 // The same meters along a ray without an end, such as one that reaches the sky: a ray that climbs leaves the medium behind and crosses a finite length of it, and any other one crosses more than any light passes.
