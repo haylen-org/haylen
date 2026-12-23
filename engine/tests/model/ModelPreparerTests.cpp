@@ -210,7 +210,7 @@ TEST_F(ModelPreparerTest, KeepsTheImagesAndTheProfilesOfLights) {
     const gltf::Document studio = read("models/studio.glb");
     const gltf::Document lamps = read("models/lamps.glb");
     ASSERT_EQ(run({"--weld", "--texture-formats", "none"}, "models/studio.glb"), 0) << errors.str();
-    EXPECT_NE(output.str().find("Kept the image 0 as it is, since the engine reads its pixels for a layer of a material, a light or the start of a video.\n"), std::string::npos) << output.str();
+    EXPECT_NE(output.str().find("Kept the image 0 as it is, since the engine reads its pixels for a layer of a material, a light, a procedural graph or the start of a video.\n"), std::string::npos) << output.str();
     ASSERT_EQ(run({"--compress", "meshopt"}, "models/lamps.glb"), 0) << errors.str();
 
     const gltf::Document preparedStudio = read("models/studio.glb");

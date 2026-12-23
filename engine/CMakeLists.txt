@@ -1593,6 +1593,12 @@ haylen_add_plugin(haylen.animation3d CLASS haylen::animation3d::Animation3DPlugi
 )
 # The 3D renderer also draws the particles, trails and ribbons of 3D.
 haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin HEADER haylen/3d/graphics/Graphics3DPlugin.hpp NEEDS haylen.gltf haylen.animation3d LIBRARIES haylen-fast-float haylen-mikktspace haylen-meshoptimizer haylen-xatlas libzstd_static SOURCES
+    src/3d/procedural/TextureGraphParser3D.cpp
+    src/3d/procedural/TextureNoise3D.cpp
+    src/3d/procedural/TextureOperations3D.cpp
+    src/3d/procedural/TexturePatterns3D.cpp
+    src/3d/procedural/TexturePicture3D.cpp
+    src/3d/procedural/TextureProgram3D.cpp
     src/3d/graphics/AmbientOcclusion3D.cpp
     src/3d/graphics/Anchor3D.cpp
     src/3d/graphics/AnchorProbes3D.cpp
@@ -1635,6 +1641,8 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/GltfEnvironment3D.cpp
     src/3d/graphics/GltfMaterial3D.cpp
     src/3d/graphics/GltfMesh3D.cpp
+    src/3d/graphics/GltfPixels3D.cpp
+    src/3d/graphics/GltfProcedurals3D.cpp
     src/3d/graphics/GltfSplats3D.cpp
     src/3d/graphics/Graphics3DPlugin.cpp
     src/3d/graphics/IesReader3D.cpp

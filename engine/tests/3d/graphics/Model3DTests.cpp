@@ -36,6 +36,7 @@
 #include "haylen/assets/Handle.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/ImageDecoders.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/TextureImage.hpp"
@@ -586,6 +587,29 @@ TEST_F(Model3DTest, DrawsTheLevelsOfANodeAsTheLevelsOfItsMesh) {
     EXPECT_TRUE(slots[rock.getSubmeshes()[0].material] == materials[0]);
     EXPECT_TRUE(slots[lods[0].submeshes[0].material] == materials[1]);
     EXPECT_TRUE(slots[lods[1].submeshes[0].material] == materials[2]);
+}
+
+// The graphs of `KHR_texture_procedurals` paint the textures of their materials, in both forms of the file, as a texture of a slot and as a layer of the maps, while a graph that a texture cannot show leaves its texture with the image of the file.
+TEST_F(Model3DTest, PaintsTheProceduralGraphsOfItsMaterials) {
+    const std::unique_ptr<io::Package> files = io::Package::openDirectory(test::GltfFiles::getFolder());
+    const ModelData3D data = ModelData3D::fromGltf(gltf::Reader::read(*files, "texture-procedural.glb"), {.maxImageSize = 4096}, kDecoders, {.proceduralSize = 64});
+    ASSERT_EQ(data.materials.size(), 3U);
+
+    const ModelData3D::Material& floor = data.materials[0];
+    const graphics::Image& checkers = data.textures.at(floor.baseColorTexture.value()).image.getImage();
+    EXPECT_EQ(checkers.getWidth(), 64);
+    EXPECT_EQ(checkers.getPixel(8, 8), math::Color::fromRgba8(0, 0, 255));
+    EXPECT_EQ(checkers.getPixel(24, 8), math::Color::fromRgba8(255, 0, 0));
+
+    const ModelData3D::Material& cloth = data.materials[1];
+    EXPECT_EQ(data.textures.at(cloth.metallicRoughnessTexture.value()).image.getImage().getPixel(8, 8), math::Color::fromRgba8(0, 100, 50));
+    ASSERT_TRUE(cloth.maps.has_value());
+    EXPECT_EQ(cloth.maps->width, 64);
+    EXPECT_LT(cloth.maps->pixels[0], 4);
+    EXPECT_GT(cloth.maps->pixels[63 * 4], 251);
+
+    EXPECT_EQ(data.textures.at(data.materials[2].baseColorTexture.value()).image.getImage().getPixel(0, 0), math::Color::fromRgba8(128, 128, 128));
+    EXPECT_EQ(data.skippedProcedurals, (std::vector<std::string>{"The procedural graph 2 \"World\" of the glTF file \"texture-procedural.glb\" does not show, and its textures keep the images of the file: its node 0 \"place\" reads the position of the surface."}));
 }
 
 // The image-based light of the scene of a file becomes the environment of its model: a sky of its sharp faces in linear light, RGBD faces divided by their alpha, ambient harmonics of the radiance that its irradiance gives through the cosine lobe of each band, its intensity for both, and its whole rotation, here a tilt of a quarter turn around the x axis.

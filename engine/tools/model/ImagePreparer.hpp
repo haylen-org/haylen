@@ -17,7 +17,7 @@
 
 namespace haylen::tools::model {
 
-// Encodes the images inside a glTF file, in its buffers or in `data:` URIs, into KTX2 textures that its materials take through `KHR_texture_basisu`, as the texture profile of a `models` profile of `haylen.json` asks. What the materials read tells how each image encodes: base colors and emissions as colors of sRGB, normal maps as directions and every other map as plain values, each with its mip levels. An image in a file beside the model belongs to the app, whose texture profiles name it by its path, so it stays as it is, and so do the images of the layers of a material, of an image-based light and of a texture with a video, whose pixels the engine reads itself.
+// Encodes the images inside a glTF file, in its buffers or in `data:` URIs, into KTX2 textures that its materials take through `KHR_texture_basisu`, as the texture profile of a `models` profile of `haylen.json` asks. What the materials read tells how each image encodes: base colors and emissions as colors of sRGB, normal maps as directions and every other map as plain values, each with its mip levels. An image in a file beside the model belongs to the app, whose texture profiles name it by its path, so it stays as it is, and so do the images of the layers of a material, of an image-based light, of a procedural graph and of a texture with a video, whose pixels the engine reads itself.
 class ImagePreparer final {
   public:
     // How the images encode. The type `ModelImagePreparation` of the type registry describes the quality and the size, and the formats, which are tried for each image in order, come beside them.

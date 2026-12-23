@@ -44,13 +44,17 @@ namespace haylen::graphics3d {
 // A glTF document as the data of a model on the CPU, which a worker builds and `Model3D::create` turns into meshes, textures and materials on the frame thread: the textures decoded for their samplers, the materials, the meshes, the nodes of the scene that the file shows, and the skeleton, skins and clips that move them.
 class ModelData3D final {
   public:
-    // How a document becomes a model: whether its meshes take the normals of `MeshData3D::makeContourNormals`, whether the meshes that `Model3D` makes of it keep their data on the CPU, whether `mergeStaticMeshes` joins those that never move, and the options of `addBarycentrics` for meshes that take their coordinates.
+    // How a document becomes a model: whether its meshes take the normals of `MeshData3D::makeContourNormals`, whether the meshes that `Model3D` makes of it keep their data on the CPU, whether `mergeStaticMeshes` joins those that never move, the options of `addBarycentrics` for meshes that take their coordinates, and the texels along each side of one repeat of the texture coordinates that its procedural graphs paint.
     struct Options {
         bool contours = true;
         bool keepData = false;
         bool mergeStatic = false;
         std::optional<MeshTools3D::BarycentricOptions> barycentrics{};
+        int proceduralSize = 1024;
     };
+
+    static constexpr int kMinProceduralSize = 16;
+    static constexpr int kMaxProceduralSize = 8192;
 
     // The video of `KHR_texture_video` that a texture plays: the place of the texture in the file, the video file of the package or the bytes of the video inside the glTF file, the time in seconds that it starts at, whether it plays by itself and starts again at its end, and the picture that the texture shows until its first frame, the image of the texture or one pixel that leaves the material as it is.
     struct Video {
@@ -172,6 +176,9 @@ class ModelData3D final {
     // The maps of the layers of the materials whose texture plays a video, which show the image of the texture, or no map for a texture without one, since the maps of a material share one texture of layers.
     std::size_t skippedVideos = 0;
 
+    // A sentence for each procedural graph of `KHR_texture_procedurals` that no image shows, such as one that reads the position of the surface, whose textures keep the images that the file gives them.
+    std::vector<std::string> skippedProcedurals{};
+
     // The image-based light of the scene of the file, or none.
     std::optional<Environment> environment{};
 
@@ -179,7 +186,7 @@ class ModelData3D final {
     std::shared_ptr<const gltf::Document> objects{};
     std::vector<std::string> behaviors{};
 
-    // Builds the model of a document by the options, decoding its images through the decoders and transcoding those of Basis Universal to the best format that the device samples, which takes long enough to belong on a worker. Throws `gltf::ReadError` with a sentence that names the file for what the document holds that a model cannot draw, such as a texture without an image that Haylen reads, texture coordinates past the second set or a skinned primitive without joints, and `std::runtime_error` for an image that does not decode.
+    // Builds the model of a document by the options, decoding its images through the decoders, transcoding those of Basis Universal to the best format that the device samples and painting its procedural graphs, which takes long enough to belong on a worker. Throws `gltf::ReadError` with a sentence that names the file for what the document holds that a model cannot draw, such as a texture without an image that Haylen reads, texture coordinates past the second set or a skinned primitive without joints, `std::runtime_error` for an image that does not decode and `std::invalid_argument` for a procedural size outside `kMinProceduralSize` to `kMaxProceduralSize`.
     [[nodiscard]] static ModelData3D fromGltf(const gltf::Document& document, const gpu::Device::Capabilities& device, const graphics::ImageDecoders& decoders, const Options& options);
 
     // Builds the model without its textures, its maps, its environment and the normals of its contours, so no image of the file decodes, as tools that work on its shapes need, such as `VertexAnimationBaker3D`. Its meshes, nodes, skins and clips are those of `fromGltf`, and it throws as `fromGltf` does.

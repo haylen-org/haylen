@@ -371,6 +371,24 @@ screen:play()
 
 A video plays only the [formats of the platform](../graphics/video.md#formats-and-platforms). Where one does not play, the texture keeps its image and the log says why, so give every texture with a video an image too. The maps of the layers of a material, such as its clear coat, share one texture, so they show the image of the texture and the log counts them. A material of the model that the app uses without placing a copy shows the image as well.
 
+## Procedural textures of glTF
+
+A file of `KHR_texture_procedurals` describes a texture as a graph of small steps instead of an image, such as the noise of marble, the rows of a brick wall or a checker. A tool of materials writes such a graph, and the file stays a few kilobytes however sharp the texture is. Haylen paints each graph into an image as the model loads, and from then on it is a texture like any other, with mip levels, in every slot and every layer of a material.
+
+- **Size.** A file names no size, so the option `proceduralSize` of the load gives the texels of one repeat of the texture along each side, 1024 by default and from 16 to 8192. Take fewer for a small prop and more for a surface that the camera comes close to.
+- **Repeats.** A graph that comes back to the same colors after one repeat of the texture coordinates paints that repeat alone, and its texture repeats. Any other graph, such as a noise over a whole wall, paints everything that the surfaces of the material show, up to 2048 texels along each side or `proceduralSize` when that is larger.
+- **Time.** The painting runs off the frame thread with the rest of an asynchronous load, as the decoding of images does. A plain `assets.load` does all of it inside the call, so load a model with large graphs through `assets.loadAsync`. A graph that would take too long paints with half the texels along each side until it fits, and one that fits at no size keeps its image.
+- **Nodes.** The nodes are those of version 1.39 of the node library that the extension names: images, constants, the texture coordinates, noises, cells, ramps, patterns, shapes, math, adjustments, blends and conditions, besides the node types that the file defines itself. An image reads between its texels linearly where the graph asks for a cubic filter.
+
+```lua
+local assets = require('haylen.assets')
+
+local wall = assets.loadAsync('models/brick-wall.glb', nil, {proceduralSize = 2048}):await()
+wall:instantiate(tree)
+```
+
+A texture is painted once and knows nothing of the surface or of the moment it shows. So a graph that reads the position, the normal or another property of the surface, or the time, paints nothing, and neither does an animation of an input of a graph change what was painted. The textures of such a graph show the image that the file gives them besides, which tools write as a baked copy or as one plain color, and the log says which graph it is and why. The values of a texture lie between 0 and 1, so an emissive graph shines past 1 through `KHR_materials_emissive_strength`.
+
 ## Visibility and metadata of a file
 
 A node that `KHR_node_visibility` hides is placed hidden, with its descendants, and the app shows it by making its node visible, as the start of a door that opens later or a part that a configurator adds. The flags of `KHR_node_selectability` and `KHR_node_hoverability` say whether a person may select a node and hover over it. The [behavior graphs](behaviors.md#selecting-and-hovering) of a model follow them, and they are in the nodes of the document of [`haylen.gltf`](../lua-api/gltf.md#nodes) and in `ModelData3D::Node` for the picking of the app. The packet of metadata of `KHR_xmp_json_ld` that the asset of the file names, such as its title, author and license, is the `metadata` of the model, so a viewer shows the credits of a model that it loads.

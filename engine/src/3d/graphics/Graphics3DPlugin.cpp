@@ -252,11 +252,11 @@ void Graphics3DPlugin::addModelType(core::Engine& engine) {
     engine.getAssets().addType<Model3D, ModelLoad, Model3D>({
         .name = "model3d",
         .extensions = {".glb", ".gltf"},
-        .options = {"keepData", "mergeStatic", "barycentrics", "edgeAngle"},
+        .options = {"keepData", "mergeStatic", "barycentrics", "edgeAngle", "proceduralSize"},
         .normalize = [](const core::Json& options) {
             const ModelData3D::Options read = readModelOptions(options, {});
             const MeshTools3D::BarycentricOptions edges = read.barycentrics.value_or(MeshTools3D::BarycentricOptions{});
-            return core::Json{{"keepData", read.keepData}, {"mergeStatic", read.mergeStatic}, {"barycentrics", read.barycentrics.has_value()}, {"edgeAngle", edges.edgeAngle}};
+            return core::Json{{"keepData", read.keepData}, {"mergeStatic", read.mergeStatic}, {"barycentrics", read.barycentrics.has_value()}, {"edgeAngle", edges.edgeAngle}, {"proceduralSize", read.proceduralSize}};
         },
         .decode = [capabilities = device.getGpu().getCapabilities(), &decoders, features = settings.features](assets::Manager::Request& request) {
             const gltf::Document document = gltf::Reader::read(*request.package, request.path, request.bytes);
@@ -364,6 +364,7 @@ ModelData3D::Options Graphics3DPlugin::readModelOptions(const core::Json& option
     ModelData3D::Options read{.contours = features.has(Features3D::kContours)};
     reader.readInto("keepData", read.keepData);
     reader.readInto("mergeStatic", read.mergeStatic);
+    reader.readInto("proceduralSize", read.proceduralSize);
     bool barycentrics = false;
     reader.readInto("barycentrics", barycentrics);
     MeshTools3D::BarycentricOptions edges;
@@ -391,6 +392,10 @@ Model3D Graphics3DPlugin::createModel(graphics::Device& device, const ModelData3
 void Graphics3DPlugin::warnOfSkippedParts(const ModelData3D& data) {
     if (data.skippedVideos > 0) {
         core::Log::warning("The materials of the model \"{}\" play {} videos in the maps of their layers, such as a clearcoat or a sheen, where Haylen shows the image of the texture. Play the video in the base color, the metallic and roughness, the normal, the occlusion or the emissive texture to see it.", data.file, data.skippedVideos);
+    }
+
+    for (const std::string& sentence : data.skippedProcedurals) {
+        core::Log::warning("{}", sentence);
     }
 
     if (data.skippedPrimitives > 0) {

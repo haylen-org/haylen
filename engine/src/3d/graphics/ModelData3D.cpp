@@ -28,11 +28,16 @@
 namespace haylen::graphics3d {
 
 ModelData3D ModelData3D::fromGltf(const gltf::Document& document, const gpu::Device::Capabilities& device, const graphics::ImageDecoders& decoders, const Options& options) {
+    if (options.proceduralSize < kMinProceduralSize || options.proceduralSize > kMaxProceduralSize) {
+        throw std::invalid_argument(std::format("The procedural size of a model must be a whole number from {} to {}, but it is {}.", kMinProceduralSize, kMaxProceduralSize, options.proceduralSize));
+    }
+
     ModelData3D data;
-    GltfMaterial3D::Result materials = GltfMaterial3D::read(document, device, decoders);
+    GltfMaterial3D::Result materials = GltfMaterial3D::read(document, device, decoders, options.proceduralSize);
     data.textures = std::move(materials.textures);
     data.materials = std::move(materials.materials);
     data.skippedVideos = materials.skippedVideos;
+    data.skippedProcedurals = std::move(materials.skippedProcedurals);
     data.environment = GltfEnvironment3D::read(document, decoders, data.textures);
     data.readShapes(document);
     data.readBehaviors(document);

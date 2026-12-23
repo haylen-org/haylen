@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 
+#include "3d/graphics/GltfPixels3D.hpp"
 #include "haylen/3d/gltf/ReadError.hpp"
 #include "haylen/3d/graphics/MapTexture3D.hpp"
 #include "haylen/graphics/Image.hpp"
@@ -22,9 +23,12 @@
 
 namespace haylen::graphics3d {
 
-GltfMaterial3D::Result GltfMaterial3D::read(const gltf::Document& document, const gpu::Device::Capabilities& device, const graphics::ImageDecoders& decoders) {
-    const Decoding decoding{.device = device, .decoders = decoders};
-    return GltfMaterial3D(document, &decoding).readMaterials();
+GltfMaterial3D::Result GltfMaterial3D::read(const gltf::Document& document, const gpu::Device::Capabilities& device, const graphics::ImageDecoders& decoders, int proceduralSize) {
+    GltfProcedurals3D procedurals(document, decoders, {.size = proceduralSize, .largestSide = device.maxImageSize});
+    const Decoding decoding{.device = device, .decoders = decoders, .procedurals = procedurals};
+    Result result = GltfMaterial3D(document, &decoding).readMaterials();
+    result.skippedProcedurals = procedurals.takeSkipped();
+    return result;
 }
 
 GltfMaterial3D::Result GltfMaterial3D::readWithoutImages(const gltf::Document& document) {
@@ -42,6 +46,7 @@ GltfMaterial3D::Result GltfMaterial3D::readMaterials() {
 ModelData3D::Material GltfMaterial3D::readMaterial(std::size_t material) {
     const gltf::Material& source = document.materials[material];
     const std::string owner = std::format("material {} of the glTF file \"{}\"", material, document.file);
+    current = material;
     coordinates = {};
     ModelData3D::Material made;
     Material3D::Options& options = made.options;
@@ -62,8 +67,9 @@ ModelData3D::Material GltfMaterial3D::readMaterial(std::size_t material) {
     }
 
     if (source.baseColorTexture) {
-        made.baseColorTexture = readTexture(*source.baseColorTexture, graphics::Texture::ColorSpace::Srgb, owner, math::Color::black());
-        options.baseColorTransform = readTransform(*source.baseColorTexture, owner);
+        const Slot slot = readSlot(*source.baseColorTexture, graphics::Texture::ColorSpace::Srgb, owner, math::Color::black());
+        made.baseColorTexture = slot.texture;
+        options.baseColorTransform = slot.transform;
     }
 
     // An unlit surface shows its base color alone, so the file keeps the rest of the material for the renderers that do not draw it unlit.
@@ -90,23 +96,27 @@ void GltfMaterial3D::readSurface(const gltf::Material& source, ModelData3D::Mate
     options.ior = source.ior.value_or(1.5F);
     options.dispersion = source.dispersion.value_or(0.0F);
     if (source.metallicRoughnessTexture) {
-        made.metallicRoughnessTexture = readTexture(*source.metallicRoughnessTexture, graphics::Texture::ColorSpace::Linear, owner);
-        options.metallicRoughnessTransform = readTransform(*source.metallicRoughnessTexture, owner);
+        const Slot slot = readSlot(*source.metallicRoughnessTexture, graphics::Texture::ColorSpace::Linear, owner);
+        made.metallicRoughnessTexture = slot.texture;
+        options.metallicRoughnessTransform = slot.transform;
     }
 
     if (source.normalTexture) {
-        made.normalTexture = readTexture(*source.normalTexture, graphics::Texture::ColorSpace::Linear, owner, kFlatNormal);
-        options.normalTransform = readTransform(*source.normalTexture, owner);
+        const Slot slot = readSlot(*source.normalTexture, graphics::Texture::ColorSpace::Linear, owner, kFlatNormal);
+        made.normalTexture = slot.texture;
+        options.normalTransform = slot.transform;
     }
 
     if (source.occlusionTexture) {
-        made.occlusionTexture = readTexture(*source.occlusionTexture, graphics::Texture::ColorSpace::Linear, owner);
-        options.occlusionTransform = readTransform(*source.occlusionTexture, owner);
+        const Slot slot = readSlot(*source.occlusionTexture, graphics::Texture::ColorSpace::Linear, owner);
+        made.occlusionTexture = slot.texture;
+        options.occlusionTransform = slot.transform;
     }
 
     if (source.emissiveTexture) {
-        made.emissiveTexture = readTexture(*source.emissiveTexture, graphics::Texture::ColorSpace::Srgb, owner, math::Color::black());
-        options.emissiveTransform = readTransform(*source.emissiveTexture, owner);
+        const Slot slot = readSlot(*source.emissiveTexture, graphics::Texture::ColorSpace::Srgb, owner, math::Color::black());
+        made.emissiveTexture = slot.texture;
+        options.emissiveTransform = slot.transform;
     }
 
     if (source.transmission && source.transmission->factor > 0.0F) {
@@ -122,31 +132,33 @@ void GltfMaterial3D::readSurface(const gltf::Material& source, ModelData3D::Mate
     }
 }
 
-// The maps of the layers of a material read the images of the file, one layer of its map texture for each image, which the maps of one image share.
+// The maps of the layers of a material read the images of the file or the pictures that its procedural graphs paint, one layer of its map texture for each, which the maps of one image or painting share.
 void GltfMaterial3D::readLayers(const gltf::Material& source, ModelData3D::Material& made, const std::string& owner) {
+    constexpr graphics::Texture::ColorSpace kValues = graphics::Texture::ColorSpace::Linear;
+    constexpr graphics::Texture::ColorSpace kColor = graphics::Texture::ColorSpace::Srgb;
     Material3D::Options& options = made.options;
-    std::vector<std::size_t> images;
+    std::vector<Layer> layers;
     if (source.clearcoat) {
         options.clearcoat = source.clearcoat->factor;
         options.clearcoatRoughness = source.clearcoat->roughnessFactor;
         options.clearcoatNormalScale = source.clearcoat->normalScale;
-        options.clearcoatMap = readMap(source.clearcoat->texture, images, owner);
-        options.clearcoatRoughnessMap = readMap(source.clearcoat->roughnessTexture, images, owner);
-        options.clearcoatNormalMap = readMap(source.clearcoat->normalTexture, images, owner);
+        options.clearcoatMap = readMap(source.clearcoat->texture, kValues, layers, owner);
+        options.clearcoatRoughnessMap = readMap(source.clearcoat->roughnessTexture, kValues, layers, owner);
+        options.clearcoatNormalMap = readMap(source.clearcoat->normalTexture, kValues, layers, owner);
     }
 
     if (source.specular) {
         options.specular = source.specular->factor;
         options.specularColor = readColor(source.specular->colorFactor);
-        options.specularMap = readMap(source.specular->texture, images, owner);
-        options.specularColorMap = readMap(source.specular->colorTexture, images, owner);
+        options.specularMap = readMap(source.specular->texture, kValues, layers, owner);
+        options.specularColorMap = readMap(source.specular->colorTexture, kColor, layers, owner);
     }
 
     if (source.sheen) {
         options.sheenColor = readColor(source.sheen->colorFactor);
         options.sheenRoughness = source.sheen->roughnessFactor;
-        options.sheenColorMap = readMap(source.sheen->colorTexture, images, owner);
-        options.sheenRoughnessMap = readMap(source.sheen->roughnessTexture, images, owner);
+        options.sheenColorMap = readMap(source.sheen->colorTexture, kColor, layers, owner);
+        options.sheenRoughnessMap = readMap(source.sheen->roughnessTexture, kValues, layers, owner);
     }
 
     if (source.iridescence) {
@@ -154,21 +166,21 @@ void GltfMaterial3D::readLayers(const gltf::Material& source, ModelData3D::Mater
         options.iridescenceIor = source.iridescence->ior;
         options.iridescenceThicknessMinimum = source.iridescence->thicknessMinimum;
         options.iridescenceThicknessMaximum = source.iridescence->thicknessMaximum;
-        options.iridescenceMap = readMap(source.iridescence->texture, images, owner);
-        options.iridescenceThicknessMap = readMap(source.iridescence->thicknessTexture, images, owner);
+        options.iridescenceMap = readMap(source.iridescence->texture, kValues, layers, owner);
+        options.iridescenceThicknessMap = readMap(source.iridescence->thicknessTexture, kValues, layers, owner);
     }
 
     if (source.anisotropy) {
         options.anisotropy = source.anisotropy->strength;
         options.anisotropyRotation = source.anisotropy->rotation;
-        options.anisotropyMap = readMap(source.anisotropy->texture, images, owner);
+        options.anisotropyMap = readMap(source.anisotropy->texture, kValues, layers, owner);
     }
 
     if (source.diffuseTransmission) {
         options.diffuseTransmission = source.diffuseTransmission->factor;
         options.diffuseTransmissionColor = readColor(source.diffuseTransmission->colorFactor);
-        options.diffuseTransmissionMap = readMap(source.diffuseTransmission->texture, images, owner);
-        options.diffuseTransmissionColorMap = readMap(source.diffuseTransmission->colorTexture, images, owner);
+        options.diffuseTransmissionMap = readMap(source.diffuseTransmission->texture, kValues, layers, owner);
+        options.diffuseTransmissionColorMap = readMap(source.diffuseTransmission->colorTexture, kColor, layers, owner);
     }
 
     // The scatter lights a volume as it lights a thin wall, as its draft lets a renderer without the paths of light through a volume do.
@@ -176,89 +188,118 @@ void GltfMaterial3D::readLayers(const gltf::Material& source, ModelData3D::Mater
         options.transmissionScatter = source.scatter->strengthFactor;
         options.transmissionScatterColor = readColor(source.scatter->multiscatterColorFactor);
         options.transmissionScatterAnisotropy = source.scatter->anisotropy;
-        options.transmissionScatterMap = readMap(source.scatter->strengthTexture, images, owner);
-        options.transmissionScatterColorMap = readMap(source.scatter->multiscatterColorTexture, images, owner);
+        options.transmissionScatterMap = readMap(source.scatter->strengthTexture, kValues, layers, owner);
+        options.transmissionScatterColorMap = readMap(source.scatter->multiscatterColorTexture, kColor, layers, owner);
     }
 
     if (source.retroreflection) {
         options.retroreflection = source.retroreflection->factor;
-        options.retroreflectionMap = readMap(source.retroreflection->texture, images, owner);
+        options.retroreflectionMap = readMap(source.retroreflection->texture, kValues, layers, owner);
     }
 
     if (source.transmission) {
-        options.transmissionMap = readMap(source.transmission->texture, images, owner);
+        options.transmissionMap = readMap(source.transmission->texture, kValues, layers, owner);
     }
 
     if (source.volume) {
-        options.thicknessMap = readMap(source.volume->thicknessTexture, images, owner);
+        options.thicknessMap = readMap(source.volume->thicknessTexture, kValues, layers, owner);
     }
 
-    if (images.empty() || decoding == nullptr) {
+    if (layers.empty() || decoding == nullptr) {
         return;
     }
 
     std::vector<graphics::Image> decoded;
-    decoded.reserve(images.size());
-    for (const std::size_t image : images) {
-        decoded.push_back(decodePixels(image));
+    decoded.reserve(layers.size());
+    std::vector<const graphics::Image*> images;
+    images.reserve(layers.size());
+    for (const Layer& layer : layers) {
+        images.push_back(layer.painting != nullptr ? &layer.painting->image : &decoded.emplace_back(GltfPixels3D::decode(document, *layer.image, decoding->decoders)));
     }
 
-    std::vector<const graphics::Image*> layers;
-    layers.reserve(decoded.size());
-    for (const graphics::Image& image : decoded) {
-        layers.push_back(&image);
-    }
-
-    made.maps = MapTexture3D::pack(layers);
+    made.maps = MapTexture3D::pack(images);
 }
 
-// The maps of the layers pack the pixels of their images, and a video starts from those of its image, so a KTX2 image of Basis Universal transcodes to its pixels whatever the device samples.
-graphics::Image GltfMaterial3D::decodePixels(std::size_t image) const {
-    if (document.images[image].mimeType != "image/ktx2") {
-        return document.decodeImage(image, graphics::Image::kMaxSide, decoding->decoders);
-    }
-
-    const std::string label = std::format("image {} of {}", image, document.file);
-    const graphics::TextureImage texture = graphics::TextureImage::decode(document.getImageBytes(image), {}, gpu::Device::Capabilities{}, decoding->decoders, label);
-    if (texture.getFormat() != gpu::Device::PixelFormat::Rgba8 || texture.getType() != gpu::Device::TextureType::Flat) {
-        throw gltf::ReadError(gltf::ReadError::Problem::TextureSource, std::format("The KTX2 image {} of the glTF file \"{}\" is a map of a layer of a material or the picture of a texture before its video plays, which takes the pixels of one flat image of low dynamic range. Give it a PNG, JPEG or WebP image, or a KTX2 image of ETC1S or UASTC, in the tool that made the file.", image, document.file));
-    }
-
-    const std::vector<std::byte>& level = texture.getFileLevels().front();
-    const auto* first = reinterpret_cast<const std::uint8_t*>(level.data());
-    return {texture.getWidth(), texture.getHeight(), std::vector<std::uint8_t>(first, first + level.size())};
-}
-
-Material3D::Map GltfMaterial3D::readMap(const std::optional<gltf::Material::TextureInfo>& info, std::vector<std::size_t>& images, const std::string& owner) {
+Material3D::Map GltfMaterial3D::readMap(const std::optional<gltf::Material::TextureInfo>& info, graphics::Texture::ColorSpace colorSpace, std::vector<Layer>& layers, const std::string& owner) {
     if (!info) {
         return {};
     }
 
-    // The coordinates of the map still take their place among those of the meshes.
-    const Material3D::TextureTransform transform = readTransform(*info, owner);
-    if (decoding == nullptr) {
+    Layer source;
+    Material3D::Map map;
+    if (const GltfProcedurals3D::Painting* painting = findPainting(*info, colorSpace)) {
+        source.painting = painting;
+        map.transform = placePainting(*painting, owner);
+        map.wrapU = painting->repeats[0] ? graphics::Texture::Wrap::Repeat : graphics::Texture::Wrap::Clamp;
+        map.wrapV = painting->repeats[1] ? graphics::Texture::Wrap::Repeat : graphics::Texture::Wrap::Clamp;
+    } else if (!readImageMap(*info, source, map, owner)) {
         return {};
     }
 
-    const gltf::Texture& texture = document.textures[info->index];
+    const auto found = std::ranges::find(layers, source);
+    map.layer = static_cast<int>(found - layers.begin());
+    if (found == layers.end()) {
+        layers.push_back(source);
+    }
+
+    return map;
+}
+
+bool GltfMaterial3D::readImageMap(const gltf::Material::TextureInfo& info, Layer& source, Material3D::Map& map, const std::string& owner) {
+    // The coordinates of the map still take their place among those of the meshes.
+    map.transform = readTransform(info, owner);
+    if (decoding == nullptr) {
+        return false;
+    }
+
+    const gltf::Texture& texture = document.textures[info.index];
     if (texture.video) {
         ++result.skippedVideos;
         if (!texture.getImage()) {
-            return {};
+            return false;
         }
     }
 
-    const std::size_t image = findImage(info->index, owner);
-    const auto found = std::ranges::find(images, image);
-    const auto layer = static_cast<int>(found - images.begin());
-    if (found == images.end()) {
-        images.push_back(image);
+    source.image = findImage(info.index, owner);
+    const std::optional<std::size_t> sampler = texture.sampler;
+    map.wrapU = readWrap(sampler ? document.samplers[*sampler].wrapS : gltf::Sampler::Wrap::Repeat);
+    map.wrapV = readWrap(sampler ? document.samplers[*sampler].wrapT : gltf::Sampler::Wrap::Repeat);
+    return true;
+}
+
+GltfMaterial3D::Slot GltfMaterial3D::readSlot(const gltf::Material::TextureInfo& info, graphics::Texture::ColorSpace colorSpace, const std::string& owner, math::Color neutral) {
+    if (const GltfProcedurals3D::Painting* painting = findPainting(info, colorSpace)) {
+        return {.texture = addPainting(*painting, colorSpace), .transform = placePainting(*painting, owner)};
     }
 
-    const std::optional<std::size_t> sampler = texture.sampler;
-    const gltf::Sampler::Wrap wrapS = sampler ? document.samplers[*sampler].wrapS : gltf::Sampler::Wrap::Repeat;
-    const gltf::Sampler::Wrap wrapT = sampler ? document.samplers[*sampler].wrapT : gltf::Sampler::Wrap::Repeat;
-    return {.layer = layer, .transform = transform, .wrapU = readWrap(wrapS), .wrapV = readWrap(wrapT)};
+    const std::optional<std::size_t> texture = readTexture(info, colorSpace, owner, neutral);
+    return {.texture = texture, .transform = readTransform(info, owner)};
+}
+
+const GltfProcedurals3D::Painting* GltfMaterial3D::findPainting(const gltf::Material::TextureInfo& info, graphics::Texture::ColorSpace colorSpace) {
+    return decoding != nullptr ? decoding->procedurals.paint(info, current, colorSpace) : nullptr;
+}
+
+std::size_t GltfMaterial3D::addPainting(const GltfProcedurals3D::Painting& painting, graphics::Texture::ColorSpace colorSpace) {
+    const auto [place, fresh] = paintings.try_emplace(&painting, result.textures.size());
+    if (fresh) {
+        graphics::Texture::Options options{.filter = graphics::Texture::Filter::Linear, .mipmaps = true};
+        options.wrapU = painting.repeats[0] ? graphics::Texture::Wrap::Repeat : graphics::Texture::Wrap::Clamp;
+        options.wrapV = painting.repeats[1] ? graphics::Texture::Wrap::Repeat : graphics::Texture::Wrap::Clamp;
+        options.colorSpace = colorSpace;
+        result.textures.push_back({.image = graphics::TextureImage::prepare(painting.image, options), .options = options, .label = std::format("{} painting {}", document.file, paintings.size() - 1)});
+    }
+
+    return place->second;
+}
+
+// The graph places its own coordinates, so the transform only leads the coordinates of the mesh to the part of them that the painting covers.
+Material3D::TextureTransform GltfMaterial3D::placePainting(const GltfProcedurals3D::Painting& painting, const std::string& owner) {
+    Material3D::TextureTransform transform;
+    transform.scale = {1.0F / painting.size.x, 1.0F / painting.size.y};
+    transform.offset = -painting.corner * transform.scale;
+    transform.texCoord = placeCoordinates(painting.coordinates, owner);
+    return transform;
 }
 
 std::optional<std::size_t> GltfMaterial3D::readTexture(const gltf::Material::TextureInfo& info, graphics::Texture::ColorSpace colorSpace, const std::string& owner, math::Color neutral) {
@@ -312,7 +353,7 @@ ModelData3D::Video GltfMaterial3D::readVideo(std::size_t texture, math::Color ne
     }
 
     const std::optional<std::size_t> image = source.getImage();
-    made.poster = image ? decodePixels(*image) : graphics::Image(1, 1, neutral);
+    made.poster = image ? GltfPixels3D::decode(document, *image, decoding->decoders) : graphics::Image(1, 1, neutral);
     return made;
 }
 

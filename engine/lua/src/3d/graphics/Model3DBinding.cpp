@@ -73,6 +73,7 @@ int Model3DBinding::createAsync(lua_State* L) {
         fields.read("mergeStatic", options.mergeStatic);
         fields.read("barycentrics", barycentrics);
         fields.read("edgeAngle", edges.edgeAngle);
+        fields.read("proceduralSize", options.proceduralSize);
     }
 
     if (barycentrics && !engine.getGraphics().leavesOut(haylen::graphics3d::Features3D::kWireframes)) {

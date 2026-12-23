@@ -1,6 +1,6 @@
 """Writes the glTF files that the tests of the reader of the engine read, in `engine/tests/data/gltf/content/`, and checks that the files there are the ones it writes.
 
-The files are made for the project: a cube, a cylinder and an icosphere, a hierarchy with a mirrored node and instances of one mesh, a skinned character without and with a morph target, skins whose inverse bind matrices flatten an axis, a mesh with morph targets, a mesh whose morph targets share a name, cameras with a light, a grid of 7 by 7 materials, a cube with a base color, a metal and roughness and a normal texture, scaled nodes and a mesh of points for collision shapes, the bodies, colliders, triggers and joints of glTF physics, one file for each part of the core of glTF 2.0 and a texture of the extension of WebP images, a glass cube with the textures of transmission and volume, a glass cube that the alpha of its texture cuts, a sign cube with a texture of retroreflection, two cubes whose textures play videos, a box with variants of its materials, boxes with the visibility, selectability, hoverability and XMP metadata of their nodes, each as a GLB file, a `.gltf` file with files beside it or a `.gltf` file with `data:` URIs, and the broken files under `invalid/` that the reader must refuse. Run it with `uv run python -m haylen_art.gltf_fixtures` to write them, and with `--check` to list the files that differ, which fails when one does.
+The files are made for the project: a cube, a cylinder and an icosphere, a hierarchy with a mirrored node and instances of one mesh, a skinned character without and with a morph target, skins whose inverse bind matrices flatten an axis, a mesh with morph targets, a mesh whose morph targets share a name, cameras with a light, a grid of 7 by 7 materials, a cube with a base color, a metal and roughness and a normal texture, scaled nodes and a mesh of points for collision shapes, the bodies, colliders, triggers and joints of glTF physics, one file for each part of the core of glTF 2.0 and a texture of the extension of WebP images, a glass cube with the textures of transmission and volume, a glass cube that the alpha of its texture cuts, a sign cube with a texture of retroreflection, two cubes whose textures play videos, three cubes whose textures procedural graphs paint, a box with variants of its materials, boxes with the visibility, selectability, hoverability and XMP metadata of their nodes, each as a GLB file, a `.gltf` file with files beside it or a `.gltf` file with `data:` URIs, and the broken files under `invalid/` that the reader must refuse. Run it with `uv run python -m haylen_art.gltf_fixtures` to write them, and with `--check` to list the files that differ, which fails when one does.
 """
 
 import base64
@@ -895,6 +895,94 @@ class GltfFixtures:
         files["texture-video.glb"] = builder.glb()
 
     @staticmethod
+    def procedural_file(files: dict) -> None:
+        """Adds three cubes whose textures come from graphs of `KHR_texture_procedurals`: a floor whose base color is a checker of red and blue in 4 squares along each side, a cloth whose graph in the form of lists gives half of the values of an image as its metal and roughness and whose clearcoat grows rougher from left to right, and a world whose graph reads the position of the surface, which no texture shows, so its image of one gray pixel shows in its place."""
+        builder = GltfBuilder()
+        builder.document["extensionsUsed"] = ["EXT_texture_procedurals_mx_1_39", "KHR_materials_clearcoat", "KHR_texture_procedurals"]
+        gray = Image.blank(1, 1)
+        gray.pixels[:] = bytes((128, 128, 128, 255))
+        fallback = builder.add("textures", {"source": builder.image(gray.encode(0), "image/png")})
+        weave = builder.add("textures", {"source": builder.image(GltfFixtures.checker(8, (0, 200, 100, 255), (0, 40, 240, 255)), "image/png")})
+        checkers = {
+            "name": "Checkers",
+            "nodetype": "nodegraph",
+            "type": "color3",
+            "inputs": {"paint": {"nodetype": "input", "type": "color3", "value": [1.0, 0.0, 0.0]}},
+            "nodes": [
+                {"name": "place", "nodetype": "texcoord", "type": "vector2", "outputs": {"out": {"nodetype": "output", "type": "vector2"}}},
+                {
+                    "name": "squares",
+                    "nodetype": "checkerboard",
+                    "type": "color3",
+                    "inputs": {
+                        "color1": {"nodetype": "input", "type": "color3", "input": "paint"},
+                        "color2": {"nodetype": "input", "type": "color3", "value": [0.0, 0.0, 1.0]},
+                        "uvtiling": {"nodetype": "input", "type": "vector2", "value": [4.0, 4.0]},
+                        "texcoord": {"nodetype": "input", "type": "vector2", "node": 0, "output": "out"},
+                    },
+                    "outputs": {"out": {"nodetype": "output", "type": "color3"}},
+                },
+            ],
+            "outputs": {"color": {"nodetype": "output", "type": "color3", "node": 1, "output": "out"}},
+        }
+        cloth = {
+            "name": "Cloth",
+            "nodetype": "nodegraph",
+            "type": "multioutput",
+            "inputs": [{"name": "share", "nodetype": "input", "type": "float", "value": 0.5}],
+            "nodes": [
+                {
+                    "name": "threads",
+                    "nodetype": "image",
+                    "type": "color3",
+                    "inputs": [{"name": "file", "nodetype": "input", "type": "filename", "texture": weave}],
+                    "outputs": [{"name": "out", "nodetype": "output", "type": "color3"}],
+                },
+                {
+                    "name": "faded",
+                    "nodetype": "multiply",
+                    "type": "color3",
+                    "inputs": [{"name": "in1", "nodetype": "input", "type": "color3", "node": 0}, {"name": "in2", "nodetype": "input", "type": "float", "input": 0}],
+                    "outputs": [{"name": "out", "nodetype": "output", "type": "color3"}],
+                },
+                {
+                    "name": "wear",
+                    "nodetype": "ramplr",
+                    "type": "float",
+                    "inputs": [{"name": "valuer", "nodetype": "input", "type": "float", "value": 1.0}],
+                    "outputs": [{"name": "out", "nodetype": "output", "type": "float"}],
+                },
+            ],
+            "outputs": [{"name": "threads", "nodetype": "output", "type": "color3", "node": 1}, {"name": "wear", "nodetype": "output", "type": "float", "node": 2}],
+        }
+        world = {
+            "name": "World",
+            "nodetype": "nodegraph",
+            "type": "vector3",
+            "nodes": [{"name": "place", "nodetype": "position", "type": "vector3", "outputs": {"out": {"nodetype": "output", "type": "vector3"}}}],
+            "outputs": {"out": {"nodetype": "output", "type": "vector3", "node": 0}},
+        }
+        builder.document["extensions"] = {"KHR_texture_procedurals": {"procedurals": [checkers, cloth, world]}}
+
+        floor, threads, wear, place = (
+            {"index": fallback, "extensions": {"KHR_texture_procedurals": {"index": graph, "output": output}}} for graph, output in ((0, "color"), (1, 0), (1, 1), (2, "out"))
+        )
+        materials = [
+            {"name": "Floor", "pbrMetallicRoughness": {"baseColorTexture": floor}},
+            {
+                "name": "Cloth",
+                "pbrMetallicRoughness": {"metallicRoughnessTexture": threads},
+                "extensions": {"KHR_materials_clearcoat": {"clearcoatFactor": 1.0, "clearcoatRoughnessFactor": 1.0, "clearcoatRoughnessTexture": wear}},
+            },
+            {"name": "World", "pbrMetallicRoughness": {"baseColorTexture": place}},
+        ]
+        for index, material in enumerate(materials):
+            mesh = GltfFixtures.add_mesh(builder, GltfFixtures.cube(), builder.add("materials", material), "unsignedShort")
+            builder.add("nodes", {"name": material["name"], "mesh": mesh, "translation": [2 * index - 2, 0, 0]})
+        builder.add("scenes", {"nodes": [0, 1, 2]})
+        files["texture-procedural.glb"] = builder.glb()
+
+    @staticmethod
     def animation_pointer_file(files: dict) -> None:
         """Adds a sign, a camera, a lamp and a badge with an animation of `KHR_animation_pointer` over one second that raises the sign, hides it by a step, brightens the lamp from 10 to 30 candela, widens the camera from 0.8 to 1.2 radians, turns the red base color of the material blue, slides its texture half a repeat and animates two properties that no clip keys: the selectability of the badge and a factor of an extension of another vendor."""
         builder = GltfBuilder()
@@ -1151,6 +1239,7 @@ class GltfFixtures:
         GltfFixtures.image_light_file(files)
         GltfFixtures.light_profile_files(files)
         GltfFixtures.video_file(files)
+        GltfFixtures.procedural_file(files)
         GltfFixtures.animation_pointer_file(files)
         GltfFixtures.manifold_file(files)
         GltfFixtures.meshopt_file(files)

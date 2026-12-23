@@ -4,6 +4,8 @@
 #include <format>
 #include <utility>
 
+#include "3d/procedural/TextureGraphParser3D.hpp"
+
 namespace haylen::tools::model {
 
 void ImagePreparer::Options::describe(core::TypeBuilder<Options>& type) {
@@ -30,7 +32,7 @@ std::vector<ImagePreparer::Image> ImagePreparer::prepare(GltfRepacker& repacker,
         }
 
         if (uses.pixels) {
-            images.push_back({.image = index, .width = 0, .height = 0, .encoding = {}, .kept = "the engine reads its pixels for a layer of a material, a light or the start of a video"});
+            images.push_back({.image = index, .width = 0, .height = 0, .encoding = {}, .kept = "the engine reads its pixels for a layer of a material, a light, a procedural graph or the start of a video"});
             continue;
         }
 
@@ -54,7 +56,7 @@ std::vector<ImagePreparer::Image> ImagePreparer::prepare(GltfRepacker& repacker,
     return images;
 }
 
-// The maps of the layers of a material and of an image-based light reach the GPU packed from their pixels, a video starts from the pixels of the image of its texture, and the other maps of a surface reach the GPU as the textures they are.
+// The maps of the layers of a material and of an image-based light reach the GPU packed from their pixels, a procedural graph paints from the pixels of the images it reads, a video starts from the pixels of the image of its texture, and the other maps of a surface reach the GPU as the textures they are.
 void ImagePreparer::findUses() {
     for (const gltf::Material& material : document.materials) {
         addUse(material.baseColorTexture, &Uses::colors);
@@ -110,6 +112,18 @@ void ImagePreparer::findUses() {
             for (const std::size_t image : level) {
                 uses[image].pixels = true;
             }
+        }
+    }
+
+    const core::Json* procedurals = document.extensions.is_object() && document.extensions.contains("KHR_texture_procedurals") ? &document.extensions["KHR_texture_procedurals"] : nullptr;
+    if (procedurals == nullptr) {
+        return;
+    }
+
+    for (const std::size_t texture : procedural3d::TextureGraphParser3D::findTextures(*procedurals)) {
+        const std::optional<std::size_t> image = texture < document.textures.size() ? findImage(repacker.getJson()["textures"][texture]) : std::nullopt;
+        if (image) {
+            uses[*image].pixels = true;
         }
     }
 }
