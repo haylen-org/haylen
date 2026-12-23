@@ -228,12 +228,38 @@ class AppleUiTestsTest:
         assert AppleUiRunner.runner("com.haylen.app.rides") == "com.haylen.app.rides.uitests.xctrunner"
         assert AppleUiRunner.runner("com.haylen.app.music") == "com.haylen.app.music.uitests.xctrunner"
 
-    def test_the_ios_simulator_run_gives_the_keyboard_minimization_back_the_value_it_had(self, tmp_path):
-        recorded = RecordedCommands(tmp_path)
-        tests = AppleUiTests(recorded.context)
-        for value in (False, True, None):
-            tests.set_keyboard_minimization("UDID", value)
-        assert [command[4:] for command in recorded.commands] == [
+    @staticmethod
+    def stop_simulator(run: UiTestRun, stopped: dict[str, bool], command: list, environment: dict[str, str]) -> list[str]:
+        """Fails the run of the tests as xcodebuild does once the simulator shut down under it."""
+        stopped["now"] = True
+        raise BuildError("The UI tests failed.")
+
+    @staticmethod
+    def run_until_stopped(stopped: dict[str, bool], recorded: RecordedCommands, command: list, **options: object) -> None:
+        """Records a command, which fails on a simulator that shut down."""
+        recorded.run(command, **options)
+        if stopped:
+            AppleUiTestsTest.fail(command)
+
+    def test_a_simulator_that_shuts_down_during_the_tests_hides_neither_their_failure_nor_the_cleanup(self, tmp_path, monkeypatch):
+        stopped: dict[str, bool] = {}
+        recorded = PhoneSimulator.recorded(tmp_path, monkeypatch, stopped=stopped)
+        monkeypatch.setattr("haylen.platforms.apple.apple_ui_tests.UnifiedLog", AppleUiTestsTest.SilentLog)
+        monkeypatch.setattr(UiTestRun, "run", functools.partialmethod(AppleUiTestsTest.stop_simulator, stopped))
+        monkeypatch.setattr(recorded.context.process, "attempt", functools.partial(AppleUiTestsTest.record_tool, recorded))
+        monkeypatch.setattr(recorded.context.process, "run", functools.partial(AppleUiTestsTest.run_until_stopped, stopped, recorded))
+        app = tmp_path / "Tests.app"
+        app.mkdir()
+        (app / "Info.plist").write_bytes(plistlib.dumps({"CFBundleIdentifier": "com.haylen.app.tests", "CFBundleExecutable": "Tests"}))
+        product = types.SimpleNamespace(path=app, prepared=types.SimpleNamespace(product=types.SimpleNamespace(app=types.SimpleNamespace(platforms={}))))
+        (tmp_path / "runner").mkdir()
+        with pytest.raises(BuildError, match=r"The UI tests failed\."):
+            AppleUiTests(recorded.context).run_on_simulator(product, "ios-simulator", "PHONE", tmp_path / "runner", tmp_path / "screenshots", [])
+        removed = [command[4] for command in recorded.commands if command[2:3] == ["uninstall"]]
+        assert removed == ["com.haylen.app.tests", AppleUiRunner.runner("com.haylen.app.tests")]
+
+    def test_the_ios_simulator_run_gives_the_keyboard_minimization_back_the_value_it_had(self):
+        assert [AppleUiTests.keyboard_command("UDID", value)[4:] for value in (False, True, None)] == [
             ["defaults", "write", AppleUiTests.KEYBOARD_DOMAIN, AppleUiTests.KEYBOARD_MINIMIZATION, "-bool", "NO"],
             ["defaults", "write", AppleUiTests.KEYBOARD_DOMAIN, AppleUiTests.KEYBOARD_MINIMIZATION, "-bool", "YES"],
             ["defaults", "delete", AppleUiTests.KEYBOARD_DOMAIN, AppleUiTests.KEYBOARD_MINIMIZATION],

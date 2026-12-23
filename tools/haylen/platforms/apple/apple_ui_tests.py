@@ -236,7 +236,7 @@ class AppleUiTests:
         phone = scheme == "iOS"
         minimization = self.keyboard_minimization(udid) if phone else None
         if phone:
-            self.set_keyboard_minimization(udid, False)
+            self.context.process.run(AppleUiTests.keyboard_command(udid, False))
 
         content_size = SimulatorContentSize(self.context.process, udid, AppleUiTests.content_size_file(runner))
         answer = functools.partial(self.answer_on_simulator, results, content_size, udid, simulator["name"], info["CFBundleIdentifier"])
@@ -246,7 +246,8 @@ class AppleUiTests:
         finally:
             content_size.settle(simulator["name"])
             if phone:
-                self.set_keyboard_minimization(udid, minimization)
+                left = f'The keyboard of the simulator "{simulator["name"]}" stays at its full size while a hardware keyboard is attached.'
+                self.context.process.settle(AppleUiTests.keyboard_command(udid, minimization), seconds=AppleUiTests.ANSWER_SECONDS, left=left)
             for identifier in (info["CFBundleIdentifier"], AppleUiRunner.runner(info["CFBundleIdentifier"])):
                 left = f'The app "{identifier}" stays installed on the simulator "{simulator["name"]}". Uninstall it with "xcrun simctl uninstall {udid} {identifier}".'
                 self.context.process.settle(["xcrun", "simctl", "uninstall", udid, identifier], seconds=AppleUiTests.ANSWER_SECONDS, left=left)
@@ -297,14 +298,13 @@ class AppleUiTests:
         read = self.context.process.attempt(command, seconds=AppleUiTests.ANSWER_SECONDS)
         return read.text.strip() == "1" if read.code == 0 else None
 
-    def set_keyboard_minimization(self, udid: str, value: bool | None) -> None:
-        """Gives the preference that shrinks the keyboard of an iOS simulator a value, or deletes it for None."""
+    @staticmethod
+    def keyboard_command(udid: str, value: bool | None) -> list[str]:
+        """The command that gives the preference that shrinks the keyboard of an iOS simulator a value, or deletes it for None."""
         command = ["xcrun", "simctl", "spawn", udid, "defaults"]
         if value is None:
-            command += ["delete", AppleUiTests.KEYBOARD_DOMAIN, AppleUiTests.KEYBOARD_MINIMIZATION]
-        else:
-            command += ["write", AppleUiTests.KEYBOARD_DOMAIN, AppleUiTests.KEYBOARD_MINIMIZATION, "-bool", "YES" if value else "NO"]
-        self.context.process.run(command)
+            return [*command, "delete", AppleUiTests.KEYBOARD_DOMAIN, AppleUiTests.KEYBOARD_MINIMIZATION]
+        return [*command, "write", AppleUiTests.KEYBOARD_DOMAIN, AppleUiTests.KEYBOARD_MINIMIZATION, "-bool", "YES" if value else "NO"]
 
     def run_on_mac(self, product: BuildProduct, platform: str, device: str | None, runner: Path, output: Path, classes: Sequence[str]) -> str:
         """Runs the tests on this Mac, which takes no device. The runner launches the app from the bundle that the run built and ends it after each test, so nothing installs or stays. Its clicks and keys reach the app in front, so the Mac runs nothing else meanwhile, such as on a runner of continuous integration, and the run holds the keys and selects the input sources that a test asks for through `MacKeyboard`, and gives the Mac back its input sources as the run ends. The runner of the Mac runs in a sandbox that writes nowhere outside its container, so its screenshots are attachments of the result bundle of the run, which the run exports into the folder of the screenshots, also when the tests failed."""
