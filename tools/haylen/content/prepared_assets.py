@@ -1,8 +1,8 @@
-import contextlib
+import functools
 import hashlib
 import json
 import shutil
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from pathlib import Path
 
 from haylen.content.app_models import AppModels
@@ -10,8 +10,10 @@ from haylen.content.app_textures import AppTextures
 from haylen.content.asset_task import AssetTask
 from haylen.content.model_tool import ModelTool
 from haylen.core.errors.build_error import BuildError
+from haylen.core.file_stamps import FileStamps
 from haylen.core.folders import Folders
 from haylen.core.repository import Repository
+from haylen.core.staged_files import StagedFiles
 from haylen.core.tooling_context import ToolingContext
 from haylen.model.app_manifest import AppManifest
 from haylen.model.package_layout import PackageLayout
@@ -21,6 +23,9 @@ from haylen.model.prepared_record import PreparedRecord
 class PreparedAssets:
     """Prepares the assets of a package with the model tool, as the profiles of `haylen.json` ask, into the folder `prepared/<platform>` of the build folder of the app, which the package carries in place of the files that the developer saved. An asset runs again only when it, its options or the model tool differ from what the record of the platform holds, or when its result is not the one that the record names, and a result that another platform of the app already holds is copied, so each platform encodes only what its formats change."""
 
+    # The inputs that the record names for a result whose sources changed while it was made, which no asset has.
+    UNKNOWN = ""
+
     def __init__(self, context: ToolingContext, tool: ModelTool) -> None:
         self.context = context
         self.tool = tool
@@ -28,15 +33,10 @@ class PreparedAssets:
         self.models = AppModels(tool)
 
     @staticmethod
-    def source_digest(layout: PackageLayout) -> str:
-        """Hashes the name, the size and the time of the last change of `haylen.json` and of every file that a profile may name, which changes when one of them is saved without reading files that may take hundreds of megabytes twice a second."""
-        hashed = hashlib.sha256()
-        files = {PackageLayout.MANIFEST: layout.folder / PackageLayout.MANIFEST} | {path: source for path, source in layout.unprepared().items() if AppTextures.takes(path) or AppModels.takes(path)}
-        for name, path in files.items():
-            with contextlib.suppress(FileNotFoundError):
-                status = path.stat()
-                hashed.update(f"{name}\0{status.st_size}\0{status.st_mtime_ns}\0".encode())
-        return hashed.hexdigest()
+    def source_stamp(layout: PackageLayout) -> str:
+        """The stamp of `haylen.json` and of every file that a profile may name, which changes when one of them is saved."""
+        named = {path: source for path, source in layout.unprepared().items() if AppTextures.takes(path) or AppModels.takes(path)}
+        return FileStamps.digest({PackageLayout.MANIFEST: layout.folder / PackageLayout.MANIFEST, **named})
 
     @staticmethod
     def file_digest(path: Path) -> str | None:
@@ -56,20 +56,21 @@ class PreparedAssets:
         tool = PreparedAssets.file_digest(self.tool.executable) if tasks else None
         ran = []
         for task in tasks:
+            saved = PreparedAssets.stamp(task)
             files = [PreparedAssets.file_digest(file) for file in (task.source, *task.parts)]
             inputs = hashlib.sha256(json.dumps([tool, files, task.output, task.options], sort_keys=True).encode()).hexdigest()
             if PreparedAssets.holds(record.get(task.path), inputs, layout.prepared):
                 continue
-            (layout.prepared / task.output).parent.mkdir(parents=True, exist_ok=True)
             made = PreparedAssets.made_elsewhere(records, task, inputs)
             if made is not None:
-                for output in made[1]:
-                    shutil.copy2(made[0] / output, layout.prepared / output)
-                outputs = made[1]
+                outputs = PreparedAssets.write(task, layout.prepared, functools.partial(PreparedAssets.copy, *made))
             else:
-                outputs = PreparedAssets.run(task, layout.prepared)
+                outputs = PreparedAssets.write(task, layout.prepared, functools.partial(PreparedAssets.run, task))
                 self.context.terminal.success(f"Prepared `{Repository.shown(task.source)}`.")
                 ran.append(task.path)
+                # A source that was saved while the tool read it may not be the one that the result holds, so the asset runs again.
+                if PreparedAssets.stamp(task) != saved:
+                    inputs = PreparedAssets.UNKNOWN
             # The record is written after every asset, so a preparation that stops goes on where it stopped.
             record[task.path] = {"inputs": inputs, "outputs": {output: PreparedAssets.file_digest(layout.prepared / output) for output in outputs}, "replaces": list(task.replaces)}
             PreparedRecord.write(own, record)
@@ -82,12 +83,29 @@ class PreparedAssets:
         return ran
 
     @staticmethod
-    def run(task: AssetTask, folder: Path) -> list[str]:
-        """Runs the preparation of an asset into the folder of the platform and returns the package paths of the files that it wrote."""
-        for companion in task.companions:
-            (folder / companion).unlink(missing_ok=True)
-        task.work(folder / task.output)
-        return [output for output in task.outputs if (folder / output).is_file()]
+    def stamp(task: AssetTask) -> str:
+        """The stamp of the files of an asset, which moves with every save, also with one that brings back what a file held before."""
+        return FileStamps.digest({str(file): file for file in (task.source, *task.parts)})
+
+    @staticmethod
+    def write(task: AssetTask, folder: Path, work: Callable[[Path], None]) -> list[str]:
+        """Lets the work write the files of an asset aside, puts them into the folder of the platform, the file that names the others last, and returns their package paths."""
+        with StagedFiles.folder(folder) as staged:
+            (staged / task.output).parent.mkdir(parents=True, exist_ok=True)
+            work(staged)
+            outputs = [output for output in task.outputs if (staged / output).is_file()]
+            for output in reversed(outputs):
+                StagedFiles.place(staged / output, folder / output)
+        return outputs
+
+    @staticmethod
+    def run(task: AssetTask, staged: Path) -> None:
+        task.work(staged / task.output)
+
+    @staticmethod
+    def copy(source: Path, outputs: list[str], staged: Path) -> None:
+        for output in outputs:
+            shutil.copy2(source / output, staged / output)
 
     @staticmethod
     def check_outputs(tasks: list[AssetTask], layout: PackageLayout) -> None:

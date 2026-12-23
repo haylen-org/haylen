@@ -4,7 +4,6 @@ import io
 import json
 import sys
 import threading
-from collections.abc import Callable
 from pathlib import Path
 from unittest import mock
 
@@ -74,15 +73,9 @@ print(json.dumps({"message": "result", "result": {"files": [source.stem + ".glb"
             raise ShaderError("The shader does not compile.", path=path, line=3, problem="The name is unknown.")
         output.write_text("shader:" + text, encoding="utf-8")
 
-    @staticmethod
-    def scan_marked(scan: Callable[[], tuple], scanned: threading.Event) -> tuple:
-        scanned.set()
-        return scan()
-
     @pytest.mark.skipif(sys.platform == "win32", reason="Windows starts no script by the interpreter that its first line names, which the importer of the test is.")
     def test_the_watcher_imports_a_changed_shader_image_model_and_id_without_a_command(self, tmp_path, monkeypatch):
         monkeypatch.setattr(Repository, "APPS", tmp_path / "apps")
-        monkeypatch.setattr(DevelopmentServer, "WATCH_SECONDS", 0.01)
         monkeypatch.setattr(ShaderCompiler, "identity", staticmethod(lambda context: b"pinned"))
         monkeypatch.setattr(AppShaders, "compile", DevelopmentServerTest.compile_shader)
         monkeypatch.setattr(ModelTool, "texture", lambda tool, image, texture, formats, profile: texture.write_bytes(b"ktx2:" + image.read_bytes()))
@@ -108,33 +101,43 @@ print(json.dumps({"message": "result", "result": {"files": [source.stem + ".glb"
         )
         sent: list[str] = []
         monkeypatch.setattr(server, "broadcast", lambda changed, removed: sent.extend(changed))
-        # The files change only once the watcher took the digests of the package and scanned it, so it sees them change.
-        scanned = threading.Event()
-        scan = server.scan
-        monkeypatch.setattr(server, "scan", functools.partial(DevelopmentServerTest.scan_marked, scan, scanned))
-        watcher = threading.Thread(target=server.watch)
-        watcher.start()
-        try:
-            assert scanned.wait(5), "The watcher did not scan the package in time."
-            (app / "content" / "shaders").mkdir(parents=True)
-            (app / "content" / "shaders" / "glow.glsl").write_text("@program glow\n", encoding="utf-8")
-            (app / "content" / "crate.obj").write_text("crate", encoding="utf-8")
-            (app / "content" / "hero.png").write_bytes(b"hero")
-            (app / "content" / "hero.png.id").write_text("hero\n", encoding="utf-8")
-            (app / "content" / "ship.glb").write_bytes(b"ship")
-            DevelopmentFixture.wait(lambda: {"content/shaders/glow.shader", "content/crate.glb", "content/hero.png", "content/ship.glb", PackageLayout.ASSET_IDS} <= set(sent))
-            DevelopmentFixture.wait(lambda: layout.files()["content/hero.png"].read_bytes() == b"ktx2:hero")
-            DevelopmentFixture.wait(lambda: layout.files()["content/ship.glb"].read_bytes() == b"prepared:ship")
-        finally:
-            server.stopped.set()
-            watcher.join()
+        # The app builds while the developer saves an image, so the first pass prepares what the build did not.
+        (app / "content" / "hero.png").write_bytes(b"hero")
+        server.update()
+        assert sent == ["content/hero.png"]
+        assert layout.files()["content/hero.png"].read_bytes() == b"ktx2:hero"
+
+        sent.clear()
+        (app / "content" / "shaders").mkdir(parents=True)
+        (app / "content" / "shaders" / "glow.glsl").write_text("@program glow\n", encoding="utf-8")
+        (app / "content" / "crate.obj").write_text("crate", encoding="utf-8")
+        (app / "content" / "hero.png.id").write_text("hero\n", encoding="utf-8")
+        (app / "content" / "ship.glb").write_bytes(b"ship")
+        server.update()
+        assert sorted(sent) == ["content/crate.glb", "content/shaders/glow.glsl", "content/shaders/glow.shader", "content/ship.glb", PackageLayout.ASSET_IDS]
+        sent.clear()
+        server.update()
+        assert sent == []
 
         files = layout.files()
         assert files["content/shaders/glow.shader"].read_text(encoding="utf-8") == "shader:@program glow\n"
         assert files["content/crate.glb"].read_text(encoding="utf-8") == "glb:crate"
+        assert files["content/ship.glb"].read_bytes() == b"prepared:ship"
         assert "content/crate.obj" not in files
         assert json.loads(files[PackageLayout.ASSET_IDS].read_text(encoding="utf-8")) == {"ids": {"hero": "hero.png"}}
         assert "content/hero.png.id" not in files
+
+    def test_the_watcher_starts_with_the_server_and_ends_when_it_closes(self, tmp_path, monkeypatch):
+        fixture = DevelopmentFixture(tmp_path, monkeypatch)
+        monkeypatch.setattr(DevelopmentServer, "WATCH_SECONDS", 0)
+        server = fixture.server()
+        # The pass closes the server, so the watcher ends by itself after exactly one pass.
+        passes: list[str] = []
+        monkeypatch.setattr(server, "update", lambda: passes.append(threading.current_thread().name) or server.close())
+        watcher = server.start("127.0.0.1", 0, None)
+        watcher.join(5)
+        assert not watcher.is_alive()
+        assert passes == [watcher.name]
 
     def test_a_shader_that_does_not_compile_reaches_the_apps_with_its_file_and_line_until_it_compiles_again(self, tmp_path, monkeypatch):
         monkeypatch.setattr(Repository, "APPS", tmp_path / "apps")
@@ -287,6 +290,13 @@ print(json.dumps({"message": "result", "result": {"files": [source.stem + ".glb"
 
         assert fixture.output.getvalue().count("holds no") == 1
         assert server.layout is fixture.layout
+
+        # The folder of the plugin arrives after the `haylen.json` that names it.
+        missing = tmp_path / "missing"
+        missing.mkdir()
+        plugin = {"contract": 1, "id": "missing", "name": "Missing", "version": "1.0.0", "description": "A plugin of the tests.", "platforms": ["fake"], "parts": {}}
+        (missing / "plugin.json").write_text(json.dumps(plugin), encoding="utf-8")
+        assert server.scan() == (["plugins/missing/plugin.json"], [])
 
     def test_the_gpu_capture_reports_of_the_apps_print(self, tmp_path, monkeypatch):
         fixture = DevelopmentFixture(tmp_path, monkeypatch)

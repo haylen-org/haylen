@@ -50,3 +50,30 @@ else:
         files = product.package.files()
         assert "content/maps/island.json" not in files
         assert files["content/hello.txt"].read_text(encoding="utf-8") == "AGAIN"
+
+    # An asset processor that reads a file which the developer changes for a moment and then saves as it was before.
+    PASSING = """
+import json, pathlib, sys
+request = json.loads(sys.stdin.readline())["request"]
+source = pathlib.Path(request["source"])
+before = source.read_text()
+if not pathlib.Path(__file__).with_name("saved").exists():
+    pathlib.Path(__file__).with_name("saved").touch()
+    source.write_text("passing")
+pathlib.Path(request["output"]).write_text(source.read_text().upper())
+source.write_text(before)
+print(json.dumps({"message": "result", "result": {}}), flush=True)
+"""
+
+    def test_a_file_that_changes_while_an_extension_reads_it_runs_again(self, tmp_path):
+        fixture = ToolingFixture(tmp_path)
+        fixture.sdk()
+        app = fixture.app({"plugins": {"words": {}}})
+        FakeExtension.add(fixture, app, "words", {"kinds": ["assetProcessor"], "files": [".txt"]}, ToolAssetsTest.PASSING)
+        (app / "content" / "hello.txt").write_text("hello", encoding="utf-8")
+        product = fixture.resolve(app)
+        assets = ToolAssets(fixture.context, product)
+        assets.update(product.package)
+        assert product.package.files()["content/hello.txt"].read_text(encoding="utf-8") == "PASSING"
+        assert assets.update(product.package) == ["content/hello.txt"]
+        assert product.package.files()["content/hello.txt"].read_text(encoding="utf-8") == "HELLO"

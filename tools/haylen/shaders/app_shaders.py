@@ -6,8 +6,10 @@ from pathlib import Path
 from typing import ClassVar
 
 from haylen.core.errors.shader_error import ShaderError
+from haylen.core.file_stamps import FileStamps
 from haylen.core.host import Host
 from haylen.core.repository import Repository
+from haylen.core.staged_files import StagedFiles
 from haylen.core.tooling_context import ToolingContext
 from haylen.model.package_layout import PackageLayout
 from haylen.model.product_folders import ProductFolders
@@ -33,6 +35,8 @@ class AppShaders:
     PORT_FILE = Path("share") / "haylen" / "haylen-port.json"
     # The record of the packages that the command compiled, in the build folder of the app, with the digest of the inputs and of the package of each source.
     RECORD = "haylen-shaders.json"
+    # The inputs that the record names for a package whose sources changed while it compiled, which no package has.
+    UNKNOWN = ""
     # The bound of one compilation, which writes every variant of a source and runs the shader tool of a port on each stage.
     COMPILE_SECONDS = 600
     # A problem that the compiler reports, as `<file>:<line>:<column>: error: <problem>` or `<file>: error: <problem>` for a problem of no line.
@@ -70,16 +74,24 @@ class AppShaders:
         return AppShaders.SURFACE.search(text) is not None or AppShaders.RAW.search(text) is not None
 
     @staticmethod
-    def source_digest(package: PackageLayout) -> str:
-        """Hashes the name and the content of every source of the shaders of the app, of its plugins and of the shader library, which any source may include, so a digest changes exactly when one of them changes."""
-        hashed = hashlib.sha256()
+    def source_files(package: PackageLayout) -> dict[str, Path]:
+        """Every source of the shaders of the app, of its plugins and of the shader library, which any source may include, by a name that tells them apart."""
         folders = [(f"app:{prefix}", folder) for prefix, folder in AppShaders.folders(package)]
         folders.append(("library:", AppShaders.LIBRARY))
-        for name, folder in folders:
-            for path in sorted(folder.rglob("*.glsl")):
-                with contextlib.suppress(FileNotFoundError):
-                    content = path.read_bytes()
-                    hashed.update(f"{name}{path.relative_to(folder).as_posix()}".encode() + b"\0" + content + b"\0")
+        return {f"{name}{path.relative_to(folder).as_posix()}": path for name, folder in folders for path in sorted(folder.rglob("*.glsl"))}
+
+    @staticmethod
+    def source_stamp(package: PackageLayout) -> str:
+        """The stamp of every source of the shaders and of `haylen.json`, whose features of 3D decide the variants that the packages hold."""
+        return FileStamps.digest({PackageLayout.MANIFEST: package.folder / PackageLayout.MANIFEST, **AppShaders.source_files(package)})
+
+    @staticmethod
+    def source_digest(package: PackageLayout) -> str:
+        """Hashes the name and the content of every source of the shaders, so a digest changes exactly when one of them changes."""
+        hashed = hashlib.sha256()
+        for name, path in AppShaders.source_files(package).items():
+            with contextlib.suppress(FileNotFoundError):
+                hashed.update(name.encode() + b"\0" + path.read_bytes() + b"\0")
         return hashed.hexdigest()
 
     @staticmethod
@@ -115,9 +127,11 @@ class AppShaders:
         record_file = ProductFolders.app_folder(package.folder) / AppShaders.RECORD
         record = AppShaders.read_record(record_file)
         port_tool = self.port_tool()
+        saved = AppShaders.source_stamp(package)
         shared = self.inputs_digest(package, port_tool)
         kept = {}
         compiled = []
+        fresh = []
         skipped = []
         for source in AppShaders.sources(package):
             prefix, shaders = next((prefix, folder) for prefix, folder in folders if source.is_relative_to(folder))
@@ -133,15 +147,17 @@ class AppShaders:
             inputs = hashlib.sha256(f"{shared}:{name}:{left_out}".encode()).hexdigest()
             entry = {"inputs": inputs, "package": AppShaders.package_digest(output)}
             if entry["package"] is None or record.get(name) != entry:
-                output.parent.mkdir(parents=True, exist_ok=True)
-                self.compile(source, output, port_tool, AppShaders.owner(prefix), str(package.to_package(source)))
+                self.write(package, source, port_tool, prefix)
                 entry["package"] = AppShaders.package_digest(output)
                 compiled.append(source)
+                fresh.append(name)
             if entry["package"] is not None:
                 kept[name] = entry
+        # A source that was saved while the compiler read it may not be the one that the packages hold, so they compile again.
+        if AppShaders.source_stamp(package) != saved:
+            kept |= {name: {**kept[name], "inputs": AppShaders.UNKNOWN} for name in fresh if name in kept}
         if kept != record:
-            record_file.parent.mkdir(parents=True, exist_ok=True)
-            record_file.write_text(json.dumps(kept, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+            StagedFiles.write(record_file, json.dumps(kept, indent=2, sort_keys=True) + "\n")
         AppShaders.remove_stale(package, {AppShaders.output(package, source) for source in AppShaders.sources(package)})
         if skipped:
             shown = ", ".join(f"`{Repository.shown(source)}`" for source in skipped)
@@ -191,6 +207,16 @@ class AppShaders:
             return 0, f'{found["problem"].strip()} It lies at "{where}".'
         return 0, f'The shader "{path}" does not compile.'
 
+    def write(self, package: PackageLayout, source: Path, port_tool: Path | None, prefix: str) -> None:
+        """Compiles a source aside and puts its package in place, or leaves the package as it is for a source that went away."""
+        output = AppShaders.output(package, source)
+        with StagedFiles.folder(package.imported) as folder:
+            staged = folder / output.name
+            self.compile(source, staged, port_tool, AppShaders.owner(prefix), str(package.to_package(source)))
+            if staged.is_file():
+                StagedFiles.place(staged, output)
+                self.context.terminal.success(f"Compiled `{Repository.shown(source)}` into `{Repository.shown(output)}`.")
+
     def compile(self, source: Path, output: Path, port_tool: Path | None, owner: str, path: str) -> None:
         try:
             text = source.read_text(encoding="utf-8")
@@ -217,7 +243,6 @@ class AppShaders:
             line, problem = AppShaders.problem(source, path, output_text)
             message = f"The shader `{Repository.shown(source)}`{owner} does not compile, and the Haylen shader compiler names the lines below."
             raise ShaderError(message, path=path, line=line, problem=problem, details=output_text)
-        self.context.terminal.success(f"Compiled `{Repository.shown(source)}` into `{Repository.shown(output)}`.")
 
     def port_arguments(self, tool: Path) -> list[str]:
         """The arguments that run the shader tool of a port through the compiler, on the code of the first shader language of the port, as the build of the engine runs it: a CMake script through `cmake -P`, and any other tool as it is."""

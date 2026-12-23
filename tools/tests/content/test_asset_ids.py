@@ -41,15 +41,25 @@ class AssetIdsTest:
         assert not any(path.endswith(PackageLayout.ID_SUFFIX) for path in files)
 
         # A changed id moves the index, and a package whose last id left carries none.
-        digest = AssetIds.source_digest(package)
+        digest = AssetIds.source_stamp(package)
         (app / "content" / "units" / "tank.png.id").write_text("heavy-tank\n", encoding="utf-8")
-        assert AssetIds.source_digest(package) != digest
+        assert AssetIds.source_stamp(package) != digest
         assert AssetIds.update(package)
         assert json.loads(index.read_text(encoding="utf-8"))["ids"]["heavy-tank"] == "units/tank.png"
         for path in [app / "content" / "units" / "tank.png.id", app / "content" / "skies" / "studio.exr.id", plugin / "content" / "glow.png.id"]:
             path.unlink()
         assert AssetIds.update(package)
         assert not index.exists()
+
+    def test_the_asset_of_an_id_that_came_first_moves_the_stamp(self, tmp_path):
+        app = ToolingFixture(tmp_path).app({})
+        package = PackageLayout.of(app, {}, True)
+        (app / "content" / "tank.png.id").write_text("tank\n", encoding="utf-8")
+        stamp = AssetIds.source_stamp(package)
+        with pytest.raises(InvalidAssetIdError, match="which does not exist"):
+            AssetIds.update(package)
+        (app / "content" / "tank.png").write_bytes(b"tank")
+        assert AssetIds.source_stamp(package) != stamp
 
     @pytest.mark.parametrize(
         ("files", "message"),

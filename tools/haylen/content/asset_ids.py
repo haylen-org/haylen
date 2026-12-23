@@ -1,12 +1,12 @@
-import contextlib
-import hashlib
 import json
 import re
 from pathlib import Path
 
 from haylen.content.app_textures import AppTextures
 from haylen.core.errors.invalid_asset_id_error import InvalidAssetIdError
+from haylen.core.file_stamps import FileStamps
 from haylen.core.repository import Repository
+from haylen.core.staged_files import StagedFiles
 from haylen.model.package_layout import PackageLayout
 
 
@@ -27,14 +27,13 @@ class AssetIds:
         return found
 
     @staticmethod
-    def source_digest(package: PackageLayout) -> str:
-        """Hashes the name, the size and the time of the last change of every file of an id, which changes when one is saved, moves with its asset or goes away."""
-        hashed = hashlib.sha256()
-        for name, path in AssetIds.files(package):
-            with contextlib.suppress(FileNotFoundError):
-                status = path.stat()
-                hashed.update(f"{name}\0{status.st_size}\0{status.st_mtime_ns}\0".encode())
-        return hashed.hexdigest()
+    def source_stamp(package: PackageLayout) -> str:
+        """The stamp of every file of an id and of its asset, which changes when an id is saved, moves with its asset or goes away, and when the asset of an id that came first arrives."""
+        files = {}
+        for asset, path in AssetIds.files(package):
+            files[asset + PackageLayout.ID_SUFFIX] = path
+            files[asset] = path.with_suffix("")
+        return FileStamps.digest(files)
 
     @staticmethod
     def collect(package: PackageLayout) -> dict[str, str]:
@@ -72,6 +71,5 @@ class AssetIds:
         text = json.dumps({"ids": ids}, indent=2, sort_keys=True) + "\n"
         if index.is_file() and index.read_text(encoding="utf-8") == text:
             return False
-        index.parent.mkdir(parents=True, exist_ok=True)
-        index.write_text(text, encoding="utf-8")
+        StagedFiles.write(index, text, package.imported)
         return True

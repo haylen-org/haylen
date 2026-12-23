@@ -1,9 +1,11 @@
 import json
 import sys
+from pathlib import Path
 from typing import ClassVar
 
 import pytest
 
+from haylen.content.model_tool import ModelTool
 from haylen.content.prepared_assets import PreparedAssets
 from haylen.core.errors.build_error import BuildError
 from haylen.model.prepared_record import PreparedRecord
@@ -95,6 +97,27 @@ class PreparedAssetsTest:
         broken.write_bytes(b"panel")
         assert fixture.assets.update(fixture.layout("ios")) == ["content/ui/panel.png"]
 
+    @staticmethod
+    def encode_passing(tool: ModelTool, image: Path, texture: Path, *, formats: list[str], profile: dict[str, object]) -> None:
+        """Encodes an image that the developer changes for a moment while the tool reads it and then saves as it was before."""
+        before = image.read_bytes()
+        image.write_bytes(b"passing")
+        texture.write_bytes(image.read_bytes())
+        image.write_bytes(before)
+
+    def test_an_image_that_changes_while_the_tool_reads_it_encodes_again(self, tmp_path, monkeypatch):
+        fixture = PreparedAssetsFixture(tmp_path, monkeypatch, PreparedAssetsTest.MANIFEST)
+        fixture.file("ui/panel.png", b"panel")
+        layout = fixture.layout("ios")
+        with monkeypatch.context() as patched:
+            patched.setattr(ModelTool, "texture", PreparedAssetsTest.encode_passing)
+            fixture.assets.update(layout)
+        assert layout.files()["content/ui/panel.png"].read_bytes() == b"passing"
+
+        assert fixture.assets.update(layout) == ["content/ui/panel.png"]
+        assert layout.files()["content/ui/panel.png"].read_bytes().endswith(b" panel")
+        assert fixture.assets.update(layout) == []
+
     def test_a_texture_that_would_replace_another_file_stops_the_build(self, tmp_path, monkeypatch):
         fixture = PreparedAssetsFixture(tmp_path, monkeypatch, {})
         fixture.file("skies/studio.exr")
@@ -105,9 +128,9 @@ class PreparedAssetsTest:
     def test_the_digest_of_the_sources_follows_the_images_and_the_manifest(self, tmp_path, monkeypatch):
         fixture = PreparedAssetsFixture(tmp_path, monkeypatch, PreparedAssetsTest.MANIFEST)
         layout = fixture.layout("ios")
-        before = PreparedAssets.source_digest(layout)
+        before = PreparedAssets.source_stamp(layout)
         fixture.file("ui/panel.png")
-        changed = PreparedAssets.source_digest(layout)
+        changed = PreparedAssets.source_stamp(layout)
         assert changed != before
         fixture.assets.update(layout)
-        assert PreparedAssets.source_digest(layout) == changed
+        assert PreparedAssets.source_stamp(layout) == changed

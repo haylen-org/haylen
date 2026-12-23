@@ -133,6 +133,34 @@ class AppShadersTest:
         assert AppShaders.source_digest(PackageLayout.of(app, {}, True)) == digest, "A source that goes away adds nothing to the digest of the sources."
 
     @staticmethod
+    def compile_passing(shaders: AppShaders, source: Path, output: Path, port_tool: Path | None, owner: str, path: str) -> None:
+        """Compiles a source that the developer changes for a moment while the compiler reads it and then saves as it was before."""
+        before = source.read_text(encoding="utf-8")
+        source.write_text("passing", encoding="utf-8")
+        output.write_text(source.read_text(encoding="utf-8"), encoding="utf-8")
+        source.write_text(before, encoding="utf-8")
+
+    @pytest.mark.skipif(sys.platform == "win32", reason="The compiler of the test is a script with a shebang.")
+    def test_a_source_that_changes_while_it_compiles_compiles_again(self, tmp_path, monkeypatch):
+        fixture = ToolingFixture(tmp_path)
+        app = AppShadersTest.app(fixture, monkeypatch)
+        package = PackageLayout.of(app, {}, True)
+        shaders = AppShaders(fixture.context, AppShadersTest.EVERY_FEATURE)
+        with monkeypatch.context() as patched:
+            patched.setattr(AppShaders, "compile", AppShadersTest.compile_passing)
+            shaders.update(package)
+        assert AppShadersTest.compiled(app, "glow").read_text(encoding="utf-8") == "passing"
+        assert shaders.update(package) == [app / "content" / "shaders" / "glow.glsl"]
+        assert shaders.update(package) == []
+
+    def test_the_stamp_of_the_shaders_follows_the_manifest_whose_features_they_take(self, tmp_path):
+        app = ToolingFixture(tmp_path).app({})
+        package = PackageLayout.of(app, {}, True)
+        stamp = AppShaders.source_stamp(package)
+        (app / PackageLayout.MANIFEST).write_text(json.dumps({"graphics3d": {"features": []}}), encoding="utf-8")
+        assert AppShaders.source_stamp(package) != stamp
+
+    @staticmethod
     def library(fixture: ToolingFixture, monkeypatch: pytest.MonkeyPatch) -> Path:
         """A shader library of the test, which the tests edit as a change of the engine edits the library of the engine."""
         library = fixture.folder / "library"

@@ -1142,6 +1142,8 @@ The development server of a run listens on the port of `--port`, 8000 by default
 
 - It scans the package of the app and the folders of its plugins twice a second with the rules of the player. It leaves out hidden files, backup files and files under `source/` that are not Lua, and waits for the next scan with files that are still being written.
 - It compiles the shaders whose sources changed, encodes the images that changed into their textures, as the profiles of `textures` ask, which [encoding textures](../graphics/rendering.md#encoding-textures) explains, and prepares the models that changed, as the profiles of `models` ask, which [preparing a model](../3d/models.md#preparing-a-model) explains.
+- Its first scan does this for every asset, so a file that you save while the app builds is not lost. A file that you save while the server compiles or prepares it runs again in the next scan, and the app keeps the version before it until the new one is whole.
+- It reads the plugins of `haylen.json` again when the file changes. While a plugin that it lists is missing, the server says so once and looks for it in every scan, so the folder of the plugin may arrive later.
 - It sends every batch of saved files to every connected app as one JSON message, followed by the bytes of each file. An app reloads them in place, and the terminal prints what each app did, such as `The app reloaded "source/scenes/level.lua" in 4 ms.`
 - An app that connects or reconnects later gets the files that changed since the package that its build shipped, so it always plays the files on disk.
 - A file larger than 16 MiB stays out, with an error that names it. A shader that fails to compile prints its error in the terminal and in the apps, which keep the last good shader.

@@ -88,14 +88,14 @@ class AppModelsTest:
         fixture.file("models/shared/mast.bin", b"mast")
         fixture.file("models/textures/paint.png")
         layout = fixture.layout("ios")
-        before = PreparedAssets.source_digest(layout)
+        before = PreparedAssets.source_stamp(layout)
         assert fixture.assets.update(layout) == ["content/models/ship.gltf"]
         assert sorted(path for path in layout.files() if path.startswith("content/")) == ["content/models/ship.gltf", "content/models/ship.gltf.bin", "content/models/textures/paint.png"]
         assert layout.files()["content/models/ship.gltf.bin"].read_bytes() == b"hullmast"
         assert fixture.assets.update(layout) == []
 
         hull.write_bytes(b"iron")
-        assert PreparedAssets.source_digest(layout) != before
+        assert PreparedAssets.source_stamp(layout) != before
         assert fixture.assets.update(layout) == ["content/models/ship.gltf"]
         assert layout.files()["content/models/ship.gltf.bin"].read_bytes() == b"ironmast"
 

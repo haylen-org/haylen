@@ -2,6 +2,8 @@ import json
 from collections.abc import Mapping
 from pathlib import Path
 
+from haylen.core.staged_files import StagedFiles
+
 
 class PreparedRecord:
     """The record of the assets that the model tool prepared for the packages of a platform, beside their folder, by the package path of each asset: the digest of the inputs, the package path of every file that the preparation wrote with its digest, and the package paths of the files that the package no longer takes, such as the buffer of a `.gltf` file whose prepared form has a buffer of its own."""
@@ -21,5 +23,4 @@ class PreparedRecord:
 
     @staticmethod
     def write(record_file: Path, record: Mapping[str, Mapping[str, object]]) -> None:
-        record_file.parent.mkdir(parents=True, exist_ok=True)
-        record_file.write_text(json.dumps(record, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        StagedFiles.write(record_file, json.dumps(record, indent=2, sort_keys=True) + "\n")

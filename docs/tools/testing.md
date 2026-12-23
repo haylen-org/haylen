@@ -1160,7 +1160,7 @@ The tooling has its own tests, written for pytest, which uv runs with the locked
 | Path | What it tests |
 | --- | --- |
 | `tools/tests/test_*.py` | The rules of the code of the package, which the next paragraph describes. |
-| `tools/tests/core/` | The processes, the terminal and the JSON Schema checks. |
+| `tools/tests/core/` | The processes, the terminal, the files that a step puts in place at once and the JSON Schema checks. |
 | `tools/tests/model/` | The manifests `haylen.json` and `plugin.json`, the identifier of an app and the layout of a package. |
 | `tools/tests/toolchains/` | The tools that the tooling finds or brings: LLVM, Emscripten, Gradle, the shader compiler, the toolchain of Linux and the tools on the path. |
 | `tools/tests/cmake/` | The engine trees and the toolchain that configured a tree. |

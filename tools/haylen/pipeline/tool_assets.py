@@ -1,12 +1,13 @@
-import contextlib
 import hashlib
 import json
 from pathlib import Path, PurePosixPath
 
 from haylen.core.errors.build_error import BuildError
+from haylen.core.file_stamps import FileStamps
 from haylen.core.folders import Folders
 from haylen.core.frozen import Frozen
 from haylen.core.repository import Repository
+from haylen.core.staged_files import StagedFiles
 from haylen.core.tooling_context import ToolingContext
 from haylen.extensions.tool_extension import ToolExtension
 from haylen.extensions.tool_tasks import ToolTasks
@@ -21,6 +22,8 @@ class ToolAssets:
     # The record of what the extensions wrote for each file, next to the folder `processed` of the product.
     RECORD = "haylen-extensions.json"
     CONVERTERS = ("importer", "compiler")
+    # The inputs that the record names for results whose source changed while they were made, which no file has.
+    UNKNOWN = ""
 
     def __init__(self, context: ToolingContext, product: ResolvedProduct) -> None:
         self.context = context
@@ -32,15 +35,9 @@ class ToolAssets:
     def taker(self, path: str) -> tuple[ToolExtension, str] | None:
         return next(((extension, kind) for extension, kind in self.extensions if extension.takes(path)), None)
 
-    def source_digest(self, layout: PackageLayout) -> str:
-        """Hashes the name, the size and the time of the last change of every file that an extension takes, which changes when such a file is saved."""
-        hashed = hashlib.sha256()
-        for name, path in layout.sources().items():
-            if self.taker(name) is not None:
-                with contextlib.suppress(FileNotFoundError):
-                    status = path.stat()
-                    hashed.update(f"{name}\0{status.st_size}\0{status.st_mtime_ns}\0".encode())
-        return hashed.hexdigest()
+    def source_stamp(self, layout: PackageLayout) -> str:
+        """The stamp of every file that an extension takes, which changes when such a file is saved."""
+        return FileStamps.digest({name: path for name, path in layout.sources().items() if self.taker(name) is not None})
 
     def extension_digest(self, extension: ToolExtension) -> str:
         """Hashes what decides what an extension writes: its contribution, the version and the values of its plugin, the code that runs it and the target and configuration of the product."""
@@ -75,33 +72,39 @@ class ToolAssets:
             if taken is None:
                 continue
             extension, kind = taken
+            saved = FileStamps.digest({path: source})
             inputs = hashlib.sha256(f"{digests[extension.name]}:{ToolAssets.file_digest(source)}".encode()).hexdigest()
             entry = record.get(path)
             if entry is not None and entry["inputs"] == inputs and all((processed / output).is_file() for output in entry["outputs"]):
                 kept[path] = entry
                 continue
-            kept[path] = {"inputs": inputs, "outputs": self.convert(extension, kind, path, source, processed)}
+            outputs = self.convert(extension, kind, path, source, processed)
+            # A file that was saved while the extension read it may not be the one that the results hold, so it runs again.
+            unchanged = FileStamps.digest({path: source}) == saved
+            kept[path] = {"inputs": inputs if unchanged else ToolAssets.UNKNOWN, "outputs": outputs}
             ran.append(path)
 
         Folders.keep_only(processed, {output for entry in kept.values() for output in entry["outputs"]})
         if kept != record:
-            record_file.parent.mkdir(parents=True, exist_ok=True)
-            record_file.write_text(json.dumps(kept, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+            StagedFiles.write(record_file, json.dumps(kept, indent=2, sort_keys=True) + "\n")
         return ran
 
     def convert(self, extension: ToolExtension, kind: str, path: str, source: Path, processed: Path) -> list[str]:
-        """Runs the task of one file and returns the package paths of what it wrote, which must lie in the folder it received."""
+        """Runs the task of one file, which writes into a folder of its own, puts what it wrote into the folder `processed` and returns its package paths. What it wrote must lie in the folder that it received."""
         converts = kind in ToolAssets.CONVERTERS
         folder = PurePosixPath(path).parent
-        place = processed / folder
-        place.mkdir(parents=True, exist_ok=True)
-        output = place if converts else processed / path
-        request = {"source": str(source), "path": path, "output": str(output)}
-        result = self.tasks.run(extension, kind, request, app=self.product.app, target=self.product.target_name, configuration=self.product.configuration)
-        written = [(folder / name).as_posix() for name in result["files"]] if converts else [path]
-        missing = [name for name in written if not (processed / name).is_file() or not (processed / name).resolve().is_relative_to(place.resolve())]
-        if missing:
-            raise BuildError(f"{extension.title} wrote no file {', '.join(f'"{name}"' for name in missing)} for `{Repository.shown(source)}` where it was asked to. Fix the extension.")
+        with StagedFiles.folder(processed) as staged:
+            place = staged / folder
+            place.mkdir(parents=True)
+            output = place if converts else staged / path
+            request = {"source": str(source), "path": path, "output": str(output)}
+            result = self.tasks.run(extension, kind, request, app=self.product.app, target=self.product.target_name, configuration=self.product.configuration)
+            written = [(folder / name).as_posix() for name in result["files"]] if converts else [path]
+            missing = [name for name in written if not (staged / name).is_file() or not (staged / name).resolve().is_relative_to(place.resolve())]
+            if missing:
+                raise BuildError(f"{extension.title} wrote no file {', '.join(f'"{name}"' for name in missing)} for `{Repository.shown(source)}` where it was asked to. Fix the extension.")
+            for name in written:
+                StagedFiles.place(staged / name, processed / name)
         self.context.terminal.success(f'Converted `{Repository.shown(source)}` with the {kind} "{extension.name}".')
         return written
 

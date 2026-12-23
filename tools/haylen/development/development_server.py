@@ -24,6 +24,7 @@ from haylen.core.tooling_context import ToolingContext
 from haylen.development.debug_relay import DebugRelay
 from haylen.development.development_client import DevelopmentClient
 from haylen.development.development_record import DevelopmentRecord
+from haylen.development.source_import import SourceImport
 from haylen.development.websocket import WebSocket
 from haylen.model.package_layout import PackageLayout
 from haylen.model.selected_sdk import SelectedSdk
@@ -72,7 +73,7 @@ class DevelopmentServer:
         self.terminal = context.terminal
         self.folder = layout.folder
         self.layout = layout
-        self.layout_stamp = (self.folder / PackageLayout.MANIFEST).stat().st_mtime_ns
+        self.layout_stamp = self.manifest_stamp()
         self.layout_problem = ""
         self.manifest = dict(manifest)
         self.session = os.urandom(8).hex()
@@ -90,6 +91,11 @@ class DevelopmentServer:
         # The folders and extensions of the files that the handlers of hot reload of the app take besides those that hot reload reads, which the app sends after its hello.
         self.rules: list[tuple[str, str]] = []
         self.files = self.snapshot()
+        # The steps of each pass of the watcher, in the order in which they run, since a later one reads what an earlier one wrote.
+        self.extension_import = SourceImport(context.clock, self.extension_stamp, self.convert_sources)
+        self.shader_import = SourceImport(context.clock, AppShaders.source_stamp, self.compile_shaders)
+        self.asset_import = SourceImport(context.clock, PreparedAssets.source_stamp, self.prepare_assets)
+        self.id_import = SourceImport(context.clock, AssetIds.source_stamp, self.join_ids)
         self.lines = 0
         # The commands of the developer console of the apps, which the console of the terminal completes from and lists.
         self.commands: list[dict] = []
@@ -104,8 +110,12 @@ class DevelopmentServer:
 
     @staticmethod
     def hash_files(files: Mapping[str, Path]) -> dict[str, str]:
-        """Hashes files by their package paths."""
-        return {path: hashlib.sha256(file.read_bytes()).hexdigest() for path, file in files.items()}
+        """Hashes files by their package paths, without the ones that went away since they were listed."""
+        found = {}
+        for path, file in files.items():
+            with contextlib.suppress(FileNotFoundError):
+                found[path] = hashlib.sha256(file.read_bytes()).hexdigest()
+        return found
 
     @staticmethod
     def folder_manifest(folder: Path) -> dict[str, str]:
@@ -177,13 +187,15 @@ class DevelopmentServer:
     def quoted(names: Iterable[str]) -> str:
         return ", ".join(f'"{name}"' for name in names)
 
-    def start(self, host: str, port: int, debugger_port: int | None) -> None:
-        """Starts what the server needs besides its connections: the debugger relay on its port, when the run offers one, the record of the run and the watcher of the package. A debugger port that something else uses stops the start before anything else runs."""
+    def start(self, host: str, port: int, debugger_port: int | None) -> threading.Thread:
+        """Starts what the server needs besides its connections: the debugger relay on its port, when the run offers one, the record of the run and the watcher of the package. It returns the thread of the watcher, which ends once the server closes. A debugger port that something else uses stops the start before anything else runs."""
         if debugger_port is not None:
             self.debugger = DebugRelay(self.layout, debugger_port, self.terminal)
             self.debugger.start()
         self.record = DevelopmentRecord.write(self.folder, host, port, self.token)
-        threading.Thread(target=self.watch, daemon=True).start()
+        watcher = threading.Thread(target=self.watch, daemon=True)
+        watcher.start()
+        return watcher
 
     def close(self) -> None:
         self.stopped.set()
@@ -193,12 +205,12 @@ class DevelopmentServer:
             self.record.unlink(missing_ok=True)
 
     def refresh_layout(self) -> None:
-        """Reads the layout of the package again once `haylen.json` changed, so the plugins that the app lists while it runs are watched too, wherever they come from. While the plugins of `haylen.json` have a problem, which the terminal shows once, the server keeps watching the layout before it, as it does while an editor that saves `haylen.json` holds no file there."""
-        try:
-            stamp = (self.folder / PackageLayout.MANIFEST).stat().st_mtime_ns
-        except FileNotFoundError:
+        """Reads the layout of the package again once `haylen.json` changed, so the plugins that the app lists while it runs are watched too, wherever they come from. While the plugins of `haylen.json` have a problem, which the terminal shows once, the server keeps watching the layout before it and reads the plugins again in every scan, since what is missing may lie outside `haylen.json`, such as the folder of a plugin that arrives later. It also keeps the layout while an editor that saves `haylen.json` holds no file there."""
+        stamp = self.manifest_stamp()
+        if stamp is None or (stamp == self.layout_stamp and not self.layout_problem):
             return
-        if stamp == self.layout_stamp:
+        self.context.clock.sleep(DevelopmentServer.SETTLE_SECONDS)
+        if self.manifest_stamp() != stamp:
             return
 
         self.layout_stamp = stamp
@@ -213,7 +225,15 @@ class DevelopmentServer:
         self.layout_problem = ""
         self.layout = dataclasses.replace(layout, processed=self.layout.processed, converted=self.layout.converted, platform=self.layout.platform)
         if self.debugger is not None:
-            self.debugger.layout = layout
+            self.debugger.layout = self.layout
+
+    def manifest_stamp(self) -> tuple[int, int] | None:
+        """The time and the size of `haylen.json`, or none while the app folder holds no such file."""
+        try:
+            status = (self.folder / PackageLayout.MANIFEST).stat()
+        except FileNotFoundError:
+            return None
+        return status.st_mtime_ns, status.st_size
 
     def snapshot(self) -> dict[str, tuple[int, int]]:
         """Records the time and size of every watched file of the package. A file that goes away while the package is listed, such as the scratch file of an editor, is no file of the snapshot."""
@@ -298,37 +318,25 @@ class DevelopmentServer:
             self.debugger.app_left(client)
 
     def watch(self) -> None:
-        """Scans the package twice a second until the server closes, compiles the shaders whose sources changed, prepares the assets of the profiles of `haylen.json` that changed, joins the ids of the assets again when a file of an id changed and runs the tool extensions of the plugins on the files they take that changed, which the scan then pushes as compiled packages, prepared assets, the index of the ids and the files that the extensions wrote, and reports the errors of the shaders to the apps too."""
-        seen = AppShaders.source_digest(self.layout)
-        seen_assets = PreparedAssets.source_digest(self.layout)
-        seen_ids = AssetIds.source_digest(self.layout)
-        seen_sources = self.assets.source_digest(self.layout) if self.assets is not None else ""
+        """Runs a pass of the watcher twice a second until the server closes."""
         while not self.stopped.wait(DevelopmentServer.WATCH_SECONDS):
-            if self.assets is not None:
-                sources = self.assets.source_digest(self.layout)
-                if sources != seen_sources:
-                    seen_sources = sources
-                    self.convert_sources()
-            digest = AppShaders.source_digest(self.layout)
-            recovered = False
-            if digest != seen:
-                seen = digest
-                recovered = self.compile_shaders()
-            assets = PreparedAssets.source_digest(self.layout)
-            if assets != seen_assets:
-                seen_assets = assets
-                self.prepare_assets()
-            ids = AssetIds.source_digest(self.layout)
-            if ids != seen_ids:
-                seen_ids = ids
-                self.join_ids()
-            with self.scanning:
-                changed, removed = self.scan()
-                if changed or removed:
-                    self.broadcast(changed, removed)
-            # The apps resume once they hold the packages that compiled again.
-            if recovered:
-                self.send_all(json.dumps({"type": "shadersCompiled"}).encode())
+            self.update()
+
+    def update(self) -> None:
+        """Runs one pass of the watcher. It runs the tool extensions of the plugins on the files that they take, compiles the shaders, prepares the assets of the profiles of `haylen.json` and joins the ids of the assets, each step only once its files changed, and pushes what the developer saved with what the steps wrote, the compiled packages, the prepared assets, the index of the ids and the files of the extensions."""
+        if self.assets is not None:
+            self.extension_import.update(self.layout)
+        recovered = self.shader_import.update(self.layout)
+        self.asset_import.update(self.layout)
+        self.id_import.update(self.layout)
+        with self.scanning:
+            changed, removed = self.scan()
+            if changed or removed:
+                self.broadcast(changed, removed)
+
+        # The apps resume once they hold the packages that compiled again.
+        if recovered:
+            self.send_all(json.dumps({"type": "shadersCompiled"}).encode())
 
     def compile_shaders(self) -> bool:
         """Compiles the shaders whose sources changed, shows the apps the file and line of a shader that does not compile, and returns whether every shader compiled after a compilation that failed."""
@@ -347,6 +355,9 @@ class DevelopmentServer:
         recovered = self.shaders_failed
         self.shaders_failed = False
         return recovered
+
+    def extension_stamp(self, layout: PackageLayout) -> str:
+        return self.assets.source_stamp(layout) if self.assets is not None else ""
 
     def convert_sources(self) -> None:
         try:
