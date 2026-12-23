@@ -94,7 +94,7 @@ The `render3d` benchmark also measures a bin of 4000 toys of three meshes, each 
 
 The `physics3d` benchmark steps its pile of 4000 boxes once more in a world with room for 65536 contacts, as a bin of thousands of toys asks for, whose step memory follows those limits. It also hands 4000 3D bodies over to the mesh instances of a render world from Lua, as a frame of a game does, through a list of `world:newBodyList` and a list of `view:newInstanceList` that the engine reads in place, once while the bodies rest and once while they move, and times only the hand-over. On an x64 machine of the cloud the hand-over takes about 0.1 milliseconds at rest, where the render world places again only the instances whose floats changed, and about 0.2 milliseconds while every body moves, since no Lua runs for each body.
 
-The allocations of the `render` and `render3d` benchmarks on a real device include what the device and the driver of its API allocate through the allocation functions of C++. The Metal driver of Apple, for example, allocates two small blocks for every command buffer, which no device of the engine can avoid, so a scene that allocates nothing on the null device shows two allocations per frame on Metal.
+The allocations of the `render` and `render3d` benchmarks on a real device include what the device and the driver of its API allocate through the allocation functions of C++. The Metal driver of Apple, for example, allocates two small blocks for every command buffer and a few more for every copy into a buffer, which the device of the engine cannot avoid, so a scene that allocates nothing on the null device shows two allocations per frame on Metal while nothing in it changes, and more in the frames that write what changed.
 
 ## Phones
 

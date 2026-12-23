@@ -65,6 +65,16 @@ TEST_F(FrameArenaTest, WritesAgainWithoutAllocating) {
     EXPECT_EQ(allocator.living, made);
 }
 
+// A write larger than a chunk that grows a little in every frame, such as the records of a world that gains instances, makes a chunk only once its size doubled.
+TEST_F(FrameArenaTest, MakesFewChunksForAWriteThatGrowsInEveryFrame) {
+    FrameArena<Allocator> arena(allocator, kChunkSize, kFrames);
+    for (std::size_t size = kChunkSize + 1; size <= 4 * kChunkSize; size += 16) {
+        playFrames(arena, {size});
+    }
+
+    EXPECT_EQ(allocator.living, 4);
+}
+
 // The writes of a frame land at offsets of the alignment after each other, and a write that a chunk has no room for moves on to the next chunk.
 TEST_F(FrameArenaTest, PlacesWritesAtAlignedOffsets) {
     FrameArena<Allocator> arena(allocator, kChunkSize, kFrames);

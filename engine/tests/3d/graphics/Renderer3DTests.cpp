@@ -2551,6 +2551,46 @@ TEST_F(Renderer3DTest, DrawsAFrameThatRepeatsWithoutAllocating) {
     EXPECT_EQ(drawn, empty);
 }
 
+// Once its storage has grown, a frame in which every instance and every copy of a batch moves, half of them in and out of the view, allocates no more than an empty frame.
+TEST_F(Renderer3DTest, MovesEveryInstanceAndCopyWithoutAllocating) {
+    constexpr std::size_t kCount = 600;
+    const Material3D material = Material3D::create();
+    std::vector<MeshInstance3D> instances;
+    for (std::size_t index = 0; index < kCount; ++index) {
+        instances.push_back(addAt({}, material));
+    }
+
+    const MeshInstance3D batched = addAt({}, material);
+    static_cast<void>(world->addLight({.direction = {1.0F, -1.0F, -1.0F}, .castsShadows = true}));
+    std::vector<float> copies(kCount * 16);
+    std::size_t frame = 0;
+    // clang-format off
+    const auto measure = [&](std::function<void(core::Engine&)> draw) {
+        drawEachFrame(std::move(draw));
+        fixture.frames(5);
+        const test::AllocationTracker tracker;
+        fixture.frames(10);
+        return tracker.getTotal();
+    };
+    const std::size_t empty = measure([](core::Engine&) {});
+    const std::size_t drawn = measure([&](core::Engine&) {
+        const float side = ++frame % 2 == 0 ? 1.0F : 1000.0F;
+        for (std::size_t index = 0; index < kCount; ++index) {
+            const float shift = static_cast<float>(index) * 0.001F;
+            const math::Mat4 placed = placedAt({index % 2 == 0 ? shift : shift * side, shift, -side * 0.01F});
+            world->setTransform(instances[index], placed);
+            std::ranges::copy(placed.values, copies.begin() + static_cast<std::ptrdiff_t>(index * 16));
+        }
+
+        world->setBatch(batched, std::span<const float>(copies));
+        getRenderer().render(world, camera);
+    });
+    // clang-format on
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+    EXPECT_GT(getRenderer().getStats().uploadedBytes, 2 * kCount * sizeof(math::Mat4));
+    EXPECT_EQ(drawn, empty);
+}
+
 // An outlined instance draws its mask after the G-buffer of its view, which it compares with, the search runs on the mask, and the edge draws over the image of the view on the screen, one draw for each outlined instance of a run. A view whose world has no outline pays nothing: no pass, no draw and no image of outlines.
 TEST_F(Renderer3DTest, DrawsTheOutlinesOfInstancesOnlyWhileAnyHasOne) {
     const Material3D material = Material3D::create();

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <algorithm>
+#include <bit>
 #include <cstddef>
 #include <memory>
 #include <utility>
@@ -53,8 +54,8 @@ template <typename Allocator> class FrameArena final {
             }
         }
 
-        // The list holds the room of the chunk before the graphics API makes it, so a chunk that the API made always joins the list.
-        const std::size_t madeSize = std::max(size, chunkSize);
+        // The list holds the room of the chunk before the graphics API makes it, so a chunk that the API made always joins the list. A write larger than a chunk rounds up, so writes that grow a little in every frame fit in it for long.
+        const std::size_t madeSize = std::max(std::bit_ceil(size), chunkSize);
         auto added = std::make_unique<Chunk>();
         chunks.reserve(chunks.size() + 1);
         added->memory = allocator.make(madeSize);
