@@ -73,7 +73,12 @@ void AccessibilityTree::enter(Context& context, const Component& component, Item
     }
 
     // The label of the field takes the place of the label that the control gives itself, such as the placeholder of a text field, while a label that the app gives the control wins over both.
+    // A button keeps its own text as its value, since the text says what the press does.
     if (!fieldLabel.empty()) {
+        if (element.role == Element::Role::Button && element.value.empty()) {
+            std::swap(element.value, element.label);
+        }
+
         element.label.assign(fieldLabel);
         fieldLabel = {};
     }

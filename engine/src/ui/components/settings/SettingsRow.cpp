@@ -4,9 +4,11 @@
 #include <cmath>
 #include <memory>
 #include <string>
+#include <string_view>
 
 #include "haylen/text/Layout.hpp"
 #include "haylen/ui/Context.hpp"
+#include "haylen/ui/accessibility/AccessibilityTree.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
 #include "haylen/ui/paint/PaintContext.hpp"
 #include "haylen/ui/paint/Painter.hpp"
@@ -34,8 +36,8 @@ math::Vec2 SettingsRow::measureContent(LayoutContext& layout, const Constraints&
     }
 
     math::Vec2 control;
-    if (!getChildren().empty()) {
-        control = getChildren().front()->measure(layout, Constraints::forWidth(std::max(0.0F, availableWidth - labelWidth - spacing)));
+    if (auto placed = getLayoutChildren(); !placed.empty()) {
+        control = placed.front()->measure(layout, Constraints::forWidth(std::max(0.0F, availableWidth - labelWidth - spacing)));
     }
 
     const float padding = context.getMetric(Theme::Metric::ControlPaddingY);
@@ -60,8 +62,8 @@ void SettingsRow::arrangeContent(LayoutContext& layout, const math::Rect2D& boun
     captionHeight = captionText.empty() ? 0.0F : Typography::measureParagraph(context, Theme::Font::Caption, captionText, labelWidth).y;
 
     // The control stands at the end of the row, which is its left side in a right-to-left UI.
-    if (!getChildren().empty() && getChildren().front()->getCommon().visible) {
-        Component& control = *getChildren().front();
+    if (auto placed = getLayoutChildren(); !placed.empty()) {
+        Component& control = *placed.front();
         const float available = std::max(0.0F, inner.width - labelWidth - context.getMetric(Theme::Metric::ItemSpacing));
         const math::Vec2 size = control.measure(layout, Constraints::forWidth(available));
         const float width = control.getAlignment() == Alignment::Stretch ? available : std::min(size.x, available);
@@ -69,8 +71,12 @@ void SettingsRow::arrangeContent(LayoutContext& layout, const math::Rect2D& boun
     }
 }
 
+// Screen readers read the control of the row by its label, as they read the control of a form field.
 void SettingsRow::render(Context& context, const math::Rect2D&) {
+    AccessibilityTree& accessibility = context.getAccessibility();
+    const std::string_view outer = accessibility.beginFieldLabel(context.getText(label));
     drawChildren(context);
+    accessibility.endFieldLabel(outer);
 }
 
 void SettingsRow::paint(PaintContext& paintContext, Painter& painter) {

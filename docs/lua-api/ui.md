@@ -427,7 +427,7 @@ ui.mount(ui.carousel{
 
 #### ui.formField(properties)
 
-A form field shows a label above one child control, and a help line or an error line under it. The error replaces the help and uses the `dangerText` color. Screen readers read the control by the label of the field, unless the control has an `accessibilityLabel` of its own.
+A form field shows a label above one child control, and a help line or an error line under it. The error replaces the help and uses the `dangerText` color. Screen readers read the control by the label of the field, and a button also by its own text after it, unless the control has an `accessibilityLabel` of its own.
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -2532,7 +2532,7 @@ ui.mount(ui.settingsForm{
 
 #### ui.settingsRow(properties)
 
-A settings row shows a setting, with its label and caption on the left and its one child control on the right. The label column is as wide as the theme `settingsLabelWidth` metric, and at most half the row.
+A settings row shows a setting, with its label and caption on the left and its one child control on the right. The label column is as wide as the theme `settingsLabelWidth` metric, and at most half the row. Screen readers read the control by the label of the row, and a button also by its own text after it, unless the control has an `accessibilityLabel` of its own.
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |

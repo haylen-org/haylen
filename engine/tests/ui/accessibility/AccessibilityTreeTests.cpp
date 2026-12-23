@@ -192,6 +192,22 @@ TEST_F(AccessibilityTreeTest, DescribesTheElementsThatANodeDrawsItself) {
 }
 
 // A node and an element that a node draws keep the role that behaves like them and carry the name of a role of their own, which a screen reader says in place of the name of the role.
+// The label of a settings row names its control, whose button keeps its own text as its value, and the cross of a chip is a button of its own.
+TEST_F(AccessibilityTreeTest, NamesTheControlsOfSettingsRowsAndTheCrossOfAChip) {
+    // clang-format off
+    auto gui = mount(R"({"kind": "column", "children": [
+        {"kind": "settingsRow", "label": "Subtitles", "children": [{"kind": "toggle", "id": "subtitles"}]},
+        {"kind": "settingsRow", "label": "Account", "children": [{"kind": "button", "id": "account", "text": "Delete"}]},
+        {"kind": "chip", "id": "wood", "text": "Wood", "removable": true}
+    ]})");
+    // clang-format on
+    frames(2);
+    EXPECT_EQ(get("Subtitles").role, Element::Role::Switch);
+    EXPECT_EQ(get("Account").role, Element::Role::Button);
+    EXPECT_EQ(get("Account").value, "Delete");
+    EXPECT_EQ(get("Remove").role, Element::Role::Button);
+}
+
 TEST_F(AccessibilityTreeTest, NamesTheRolesThatTheAppGivesItsElements) {
     // clang-format off
     auto gui = mount(R"({"kind": "column", "children": [
