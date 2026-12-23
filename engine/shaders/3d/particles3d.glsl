@@ -287,16 +287,19 @@ void expire(inout Particle3D particle) {
     particle.age = particle.lifetime;
 }
 
+bool is_in_range(vec3 position, vec3 velocity) {
+    return is_finite(position) && is_finite(velocity);
+}
+
 // Moves a particle to the position with the velocity, or ends it where it was when either is past the range of floats.
-bool settle(inout Particle3D particle, vec3 position, vec3 velocity) {
-    if (!is_finite(position) || !is_finite(velocity)) {
+void settle(inout Particle3D particle, vec3 position, vec3 velocity) {
+    if (!is_in_range(position, velocity)) {
         expire(particle);
-        return false;
+        return;
     }
 
     particle.position = position;
     particle.velocity = velocity;
-    return true;
 }
 
 // Places a particle against the surface it hit and bounces, sticks or ends it, as `ParticleMotion3D::collide` does. Slow hits only stop it against the surface.
@@ -409,7 +412,8 @@ bool move(inout Particle3D particle, float seconds) {
     float life = life_of(particle);
     vec3 motion = (particle.velocity + acceleration * seconds) * exp(-step_gravity.w * seconds);
     vec3 point = particle.position + motion * (ease_down(kSpeedCurve, kHasSpeedCurve, life) * seconds);
-    if (!settle(particle, point, motion)) {
+    settle(particle, point, motion);
+    if (!is_in_range(point, motion)) {
         return false;
     }
 
