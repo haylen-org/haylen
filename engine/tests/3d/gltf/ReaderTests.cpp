@@ -13,6 +13,7 @@
 #include <utility>
 #include <vector>
 
+#include "3d/gltf/PointSource.hpp"
 #include "haylen/3d/gltf/AccessorReader.hpp"
 #include "haylen/3d/gltf/Reader.hpp"
 #include "haylen/graphics/Image.hpp"
@@ -377,6 +378,37 @@ TEST_F(ReaderTest, ReadsTheGaussianSplatsOfPrimitives) {
     plain.document["meshes"][0]["primitives"][0].erase("extensions");
     plain.document.erase("extensionsUsed");
     EXPECT_THROW(static_cast<void>(Reader::read(test::GltfFiles::glb(plain), "models/splats.glb")), ReadError);
+}
+
+// The points of an octree that a load leaves in the file read later, a few at a time, with their attributes, and an octree over something else than plain points or without a cube fails.
+TEST_F(ReaderTest, ReadsThePointsOfAnOctreeFromTheFile) {
+    const test::GltfFiles::File file = test::GltfFiles::pointOctree();
+    const std::vector<std::uint8_t> glb = test::GltfFiles::glb(file);
+    const io::MemoryPackage package("app", {{"content/models/cloud.glb", glb}});
+    Reader reader = Reader::open(package, "models/cloud.glb");
+    reader.loadResources({.points = true});
+    const Document document = reader.finish();
+    const Mesh::Primitive& primitive = document.meshes.at(0).primitives.at(0);
+    ASSERT_TRUE(primitive.octree.has_value());
+    EXPECT_EQ(primitive.octree->corner, math::Vec3());
+    EXPECT_EQ(primitive.octree->size, 1.0F);
+    EXPECT_TRUE(std::ranges::equal(document.getViewBytes(primitive.octree->bufferView), std::array<std::uint8_t, 4>{0, 1, 3, 0}));
+
+    ASSERT_NE(primitive.octree->source, nullptr);
+    EXPECT_FALSE(document.accessors.at(*primitive.findAttribute("POSITION")).bufferView.has_value());
+    const Document points = primitive.octree->source->read(1, 2);
+    EXPECT_EQ(attribute(points, "POSITION"), (std::vector<float>{1.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F}));
+    EXPECT_EQ(attribute(points, "NORMAL"), (std::vector<float>{0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 1.0F}));
+
+    test::GltfFiles::File triangles = file;
+    triangles.document["meshes"][0]["primitives"][0]["mode"] = 4;
+    test::GltfFiles::File indexed = file;
+    indexed.document["meshes"][0]["primitives"][0]["indices"] = 2;
+    test::GltfFiles::File flat = file;
+    flat.document["meshes"][0]["primitives"][0]["extensions"]["HAYLEN_point_octree"]["size"] = 0;
+    for (const test::GltfFiles::File& broken : {triangles, indexed, flat}) {
+        EXPECT_THROW(static_cast<void>(Reader::read(test::GltfFiles::glb(broken), "models/cloud.glb")), ReadError);
+    }
 }
 
 // The variants of the materials of a file read with the mappings of each primitive, whose material stands for the variants that no mapping names, and a primitive that maps a variant twice or a variant that the file lacks fails.

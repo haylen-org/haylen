@@ -38,7 +38,7 @@ class MeshSource final {
     };
     [[nodiscard]] static Finer findFiner(const Document& document);
 
-    // Lets the accessors that only the meshes with a source read go of their bytes, so the document no longer reads them.
+    // Lets the accessors that only the meshes and the points with a source read go of their bytes, so the document no longer reads them.
     static void release(Document& document);
 
     // Reads the bytes of meshes of the source into a document that holds them at their places in the file and nothing else, on a worker of the I/O pool. Throws `io::PackageReader::Waiting` where the reads cannot wait and `ReadError` for a file that ends early.
@@ -53,6 +53,9 @@ class MeshSource final {
     // Reads ranges of a file into the bytes of a buffer that they were laid out for.
     static void readRanges(const File& file, std::span<const BufferTrimmer::Range> ranges, Buffer& buffer);
 
+    // Whether the bytes of a buffer view lie in the file or in one beside it.
+    [[nodiscard]] static bool isInFile(const Document& document, std::size_t bufferView);
+
   private:
     // The levels of detail of a node: its mesh and the mesh of each lower level.
     struct Levels {
@@ -65,13 +68,13 @@ class MeshSource final {
     static void takeAccessor(const Document& document, std::size_t& accessor, std::vector<std::optional<std::size_t>>& accessors, std::vector<std::optional<std::size_t>>& views, Document& into);
     static void takeView(const Document& document, std::size_t& view, std::vector<std::optional<std::size_t>>& views, Document& into);
 
-    // The accessors that the meshes that the document holds, the instances, the skins and the animations read.
+    // The accessors that the meshes and the points that the document holds, the instances, the skins and the animations read.
     [[nodiscard]] static std::vector<bool> findKept(const Document& document);
     [[nodiscard]] static std::vector<Levels> listLevels(const Document& document);
     [[nodiscard]] static std::vector<bool> findDrawnAlone(const Document& document, std::span<const Levels> levels);
     [[nodiscard]] static bool isAlike(const Document& document, std::span<const std::size_t> meshes);
     [[nodiscard]] static bool isInFile(const Document& document, const Mesh::Primitive& primitive);
-    [[nodiscard]] static bool isInFile(const Document& document, std::size_t bufferView);
+    [[nodiscard]] static bool staysInFile(const Mesh& mesh, const Mesh::Primitive& primitive) noexcept;
 
     Document file;
     std::vector<File> files;

@@ -77,11 +77,11 @@ void MeshSource::release(Document& document) {
     };
     // clang-format on
     for (Mesh& mesh : document.meshes) {
-        if (!mesh.source) {
-            continue;
-        }
-
         for (Mesh::Primitive& primitive : mesh.primitives) {
+            if (!staysInFile(mesh, primitive)) {
+                continue;
+            }
+
             dropAll(primitive.attributes);
             std::ranges::for_each(primitive.targets, dropAll);
             primitive.draco.reset();
@@ -90,6 +90,10 @@ void MeshSource::release(Document& document) {
             }
         }
     }
+}
+
+bool MeshSource::staysInFile(const Mesh& mesh, const Mesh::Primitive& primitive) noexcept {
+    return mesh.source || (primitive.octree && primitive.octree->source);
 }
 
 std::vector<bool> MeshSource::findKept(const Document& document) {
@@ -101,8 +105,8 @@ std::vector<bool> MeshSource::findKept(const Document& document) {
     // clang-format on
     for (const Mesh& mesh : document.meshes) {
         for (const Mesh::Primitive& primitive : mesh.primitives) {
-            if (mesh.source) {
-                break;
+            if (staysInFile(mesh, primitive)) {
+                continue;
             }
 
             keep(primitive.attributes);

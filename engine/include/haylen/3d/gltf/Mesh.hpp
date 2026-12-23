@@ -11,10 +11,12 @@
 
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/math/Vec3.hpp"
 
 namespace haylen::gltf {
 
 class MeshSource;
+class PointSource;
 
 // Geometry that nodes place in a scene: a list of primitives that each draw with one material, with the default weights of its morph targets.
 struct Mesh {
@@ -80,6 +82,16 @@ struct Mesh {
             [[nodiscard]] static std::string getCoefficient(int level, int coefficient);
         };
 
+        // The octree of the extension `HAYLEN_point_octree`, which the build gives a large cloud of points, so a view reads and draws only the points that it can tell apart. The points of the primitive then stand in the order of the nodes of the octree, whose table a buffer view holds with four bytes for each node, and the cube of its root lies between `corner` and `corner` plus `size` along each axis.
+        struct PointOctree {
+            std::size_t bufferView = 0;
+            math::Vec3 corner{};
+            float size = 0.0F;
+
+            // What reads the points of a node from the file that `Reader::InPlace::points` leaves them in, or null for points that the document holds. The accessors that only such points read then hold no buffer view, while their counts and bounds stay.
+            std::shared_ptr<const PointSource> source;
+        };
+
         // The attributes in the order of their names.
         std::vector<Attribute> attributes;
         std::optional<std::size_t> indices;
@@ -89,6 +101,7 @@ struct Mesh {
         std::optional<Draco> draco;
         std::vector<VariantMaterial> variantMaterials;
         std::optional<GaussianSplatting> gaussianSplatting;
+        std::optional<PointOctree> octree;
         core::Json extras;
         core::Json extensions;
 

@@ -18,6 +18,9 @@ class PointOctree3D final {
   public:
     static constexpr std::size_t kMaxPoints = std::size_t{1} << 27U;
     static constexpr std::size_t kMaxNodePoints = 4096;
+
+    // The most nodes of one octree, room for `kMaxPoints` points in nodes of 256, which `build` and `read` both hold to, so every octree that Haylen writes reads again.
+    static constexpr std::size_t kMaxNodes = std::size_t{1} << 19U;
     static constexpr std::size_t kNodeBytes = 4;
 
     // The finest grid of the root cube, of `2^kMaxLevel` cells along each axis, and the deepest node, whose cube holds so few of its cells that no node below it is ever needed.
@@ -40,7 +43,7 @@ class PointOctree3D final {
 
     PointOctree3D() = default;
 
-    // Builds the octree of a cloud on any thread. Points that share a cell of the finest grid, closer than two millionths of the size of the cloud, count as the first of them. Throws `std::invalid_argument` for no points, for more than `kMaxPoints` and for a point that is not finite.
+    // Builds the octree of a cloud on any thread. Points that share a cell of the finest grid, closer than two millionths of the size of the cloud, count as the first of them. Throws `std::invalid_argument` for no points, for more than `kMaxPoints`, for points that split into more than `kMaxNodes` nodes and for a point that is not finite.
     [[nodiscard]] static Build build(std::span<const math::Vec3> points);
 
     // Reads the table of a file with the cube of its root and the count of its points, and throws `std::runtime_error` with a sentence that names the file for a table that no octree writes.

@@ -42,7 +42,7 @@ class DataValidator final {
     DataValidator(const Document& target, const Diagnostics& documentDiagnostics, std::span<const double> steps, Reader::Empty value);
 
     void collect();
-    void describe(const Mesh& mesh);
+    void describe(const Mesh::Primitive& primitive);
     void validateSparse(std::size_t accessor) const;
     [[nodiscard]] bool isCompressed(const Accessor& accessor) const noexcept;
     void validateAccessor(std::size_t accessor) const;

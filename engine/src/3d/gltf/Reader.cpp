@@ -18,6 +18,7 @@
 #include "3d/gltf/LinkValidator.hpp"
 #include "3d/gltf/MeshSource.hpp"
 #include "3d/gltf/MeshoptDecoder.hpp"
+#include "3d/gltf/PointSource.hpp"
 #include "3d/gltf/UriResolver.hpp"
 #include "haylen/core/JsonValidator.hpp"
 #include "haylen/io/Package.hpp"
@@ -226,11 +227,11 @@ void Reader::loadResources(InPlace left) {
 
     // Only the reader of an extension knows which bytes and meshes its data names, so a file that one reads loads whole.
     const bool whole = hasReaders();
-    if (left.meshes && inFiles && !whole) {
-        placeMeshes();
+    if ((left.meshes || left.points) && inFiles && !whole) {
+        placeGeometry(left);
     }
 
-    if ((left.images || left.meshes) && inFiles && !whole) {
+    if ((left.images || left.meshes || left.points) && inFiles && !whole) {
         loadBufferRanges();
     } else {
         for (std::size_t index = 0; index < document.buffers.size(); ++index) {
@@ -434,10 +435,19 @@ void Reader::placeImages() {
     }
 }
 
-// The behavior graphs of a file name its meshes and hear the presses on their triangles, so a file with graphs loads whole.
-void Reader::placeMeshes() {
-    const MeshSource::Finer finer = document.behaviors.empty() ? MeshSource::findFiner(document) : MeshSource::Finer{};
-    if (finer.meshes.empty()) {
+// The behavior graphs of a file name its meshes and hear the presses on their triangles, so a file with graphs loads its meshes whole.
+void Reader::placeGeometry(InPlace left) {
+    const MeshSource::Finer finer = left.meshes && document.behaviors.empty() ? MeshSource::findFiner(document) : MeshSource::Finer{};
+    std::vector<Mesh::Primitive*> clouds;
+    for (Mesh& mesh : document.meshes) {
+        for (Mesh::Primitive& primitive : mesh.primitives) {
+            if (left.points && PointSource::holds(document, primitive)) {
+                clouds.push_back(&primitive);
+            }
+        }
+    }
+
+    if (finer.meshes.empty() && clouds.empty()) {
         return;
     }
 
@@ -446,9 +456,15 @@ void Reader::placeMeshes() {
         files.push_back({.reader = openBuffer(index), .offset = getBufferOffset(index)});
     }
 
-    const auto source = std::make_shared<const MeshSource>(document, finer.levels, std::move(files), limits);
-    for (const std::size_t mesh : finer.meshes) {
-        document.meshes[mesh].source = source;
+    for (Mesh::Primitive* primitive : clouds) {
+        primitive->octree->source = std::make_shared<const PointSource>(document, *primitive, files);
+    }
+
+    if (!finer.meshes.empty()) {
+        const auto source = std::make_shared<const MeshSource>(document, finer.levels, std::move(files), limits);
+        for (const std::size_t mesh : finer.meshes) {
+            document.meshes[mesh].source = source;
+        }
     }
 
     MeshSource::release(document);

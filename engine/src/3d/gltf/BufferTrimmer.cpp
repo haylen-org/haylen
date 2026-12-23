@@ -43,6 +43,10 @@ void BufferTrimmer::collect() {
             if (primitive.gaussianSplatting && primitive.gaussianSplatting->spzBufferView) {
                 readWhole(*primitive.gaussianSplatting->spzBufferView);
             }
+
+            if (primitive.octree) {
+                readWhole(primitive.octree->bufferView);
+            }
         }
     }
 

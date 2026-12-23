@@ -187,6 +187,9 @@ PointOctree3D::Build PointOctree3D::build(std::span<const math::Vec3> points) {
     made.octree.nodes.push_back({.corner = box.min, .size = size});
     for (std::size_t index = 0; index < made.octree.nodes.size(); ++index) {
         made.octree.split(index, cells, tasks, made.order);
+        if (made.octree.nodes.size() > kMaxNodes) {
+            throw std::invalid_argument("The points of this cloud split into more than " + std::to_string(kMaxNodes) + " parts, the most that one point cloud holds. Split the cloud into several clouds with fewer points.");
+        }
     }
 
     return made;
@@ -217,7 +220,7 @@ void PointOctree3D::refuse(std::string_view file) {
 PointOctree3D PointOctree3D::read(std::span<const std::uint8_t> table, std::size_t points, math::Vec3 corner, float size, std::string_view file) {
     const std::size_t count = table.size() / kNodeBytes;
     const bool measured = corner.isFinite() && std::isfinite(size) && size > 0.0F;
-    if (!measured || count == 0 || table.size() % kNodeBytes != 0 || points > kMaxPoints || count > points) {
+    if (!measured || count == 0 || count > kMaxNodes || table.size() % kNodeBytes != 0 || points > kMaxPoints || count > points) {
         refuse(file);
     }
 

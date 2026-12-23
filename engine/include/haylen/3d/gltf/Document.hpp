@@ -97,8 +97,8 @@ struct Document {
     // The encoded bytes of a sound of `KHR_audio_emitter`, from its buffer view or from what the reader loaded. Throws `std::out_of_range` for a sound the document lacks.
     [[nodiscard]] std::span<const std::uint8_t> getAudioBytes(std::size_t clip) const;
 
-    // The compressed splats of a buffer view, such as the `spzBufferView` of a primitive. Throws `std::out_of_range` for a buffer view the document lacks.
-    [[nodiscard]] std::span<const std::uint8_t> getSplatBytes(std::size_t bufferView) const;
+    // The bytes of a buffer view that one resource takes whole, such as the compressed splats or the octree of the points of a primitive. Throws `std::out_of_range` for a buffer view the document lacks.
+    [[nodiscard]] std::span<const std::uint8_t> getViewBytes(std::size_t bufferView) const;
 
     // Decodes an image through the decoders of images, which refuse an image longer than `maxSide` on a side before they decode a pixel. Throws `std::out_of_range` for an image the document lacks and `std::runtime_error` for bytes that do not decode.
     [[nodiscard]] graphics::Image decodeImage(std::size_t image, int maxSide, const graphics::ImageDecoders& decoders) const;
@@ -110,7 +110,7 @@ struct Document {
     [[nodiscard]] float getDuration(std::size_t animation) const;
 
   private:
-    // The bytes of a resource of the document, an image, a video, a sound, a light profile or compressed splats, from its buffer view, or the bytes that the reader loaded for it.
+    // The bytes of a resource of the document, an image, a video, a sound, a light profile, compressed splats or an octree of points, from its buffer view, or the bytes that the reader loaded for it.
     [[nodiscard]] std::span<const std::uint8_t> getResourceBytes(const std::optional<std::size_t>& bufferView, std::span<const std::uint8_t> data, std::string_view what) const;
 };
 

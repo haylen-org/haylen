@@ -229,7 +229,7 @@ TEST_F(ModelPreparerTest, KeepsTheCompressedSplatsOfAScan) {
     const gltf::Document document = read("models/scan.glb");
     const auto& splatting = document.meshes.at(0).primitives.at(0).gaussianSplatting;
     ASSERT_TRUE(splatting && splatting->spzBufferView);
-    EXPECT_TRUE(std::ranges::equal(document.getSplatBytes(*splatting->spzBufferView), spz));
+    EXPECT_TRUE(std::ranges::equal(document.getViewBytes(*splatting->spzBufferView), spz));
 }
 
 TEST_F(ModelPreparerTest, WritesAGltfFileWithItsOneBufferBesideItAndKeepsTheImageOfTheApp) {
