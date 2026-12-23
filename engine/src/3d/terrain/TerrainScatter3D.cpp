@@ -55,7 +55,7 @@ void TerrainScatter3D::scatter(const Terrain3D& terrain, const Options& options,
         throw std::invalid_argument(std::format("A scatter covers at most {} cells, and this one covers {}. Scatter a smaller region or with a larger \"spacing\".", kMaxCells, cells));
     }
 
-    const float minUp = std::cos(std::clamp(options.maxSlope, 0.0F, math::Math::kPi));
+    const float minUp = math::Math::cos(std::clamp(options.maxSlope, 0.0F, math::Math::kPi));
     for (std::int64_t row = firstRow; row <= lastRow; ++row) {
         for (std::int64_t column = firstColumn; column <= lastColumn; ++column) {
             // Every cell draws the same numbers in the same order whether it keeps its instance or not.

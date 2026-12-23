@@ -597,15 +597,18 @@ math::Vec2 Emitter::pickShapePoint(std::size_t& pixel) {
     case Shape::Point:
     case Shape::Cone:
         return {};
-    case Shape::Circle:
+    case Shape::Circle: {
         // The square root keeps the density even across the disc.
-        return math::Vec2::fromAngle(random.range(0.0F, math::Math::kTau), size.x * std::sqrt(random.nextFloat()));
+        const float angle = random.range(0.0F, math::Math::kTau);
+        return math::Vec2::fromAngle(angle, size.x * std::sqrt(random.nextFloat()));
+    }
     case Shape::Ring:
         return math::Vec2::fromAngle(random.range(0.0F, math::Math::kTau), size.x + thickness);
     case Shape::Rectangle:
         return {random.range(-size.x, size.x), random.range(-size.y, size.y)};
     case Shape::Ellipse: {
-        const math::Vec2 unit = math::Vec2::fromAngle(random.range(0.0F, math::Math::kTau), std::sqrt(random.nextFloat()));
+        const float angle = random.range(0.0F, math::Math::kTau);
+        const math::Vec2 unit = math::Vec2::fromAngle(angle, std::sqrt(random.nextFloat()));
         return {unit.x * size.x, unit.y * size.y};
     }
     case Shape::RectangleEdge: {

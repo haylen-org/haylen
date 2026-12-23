@@ -99,8 +99,8 @@ class Placement::Placer final {
     }
 
     [[nodiscard]] static math::Vec2 turn(math::Vec2 point, float angle) noexcept {
-        const float cosine = std::cos(angle);
-        const float sine = std::sin(angle);
+        const float cosine = math::Math::cos(angle);
+        const float sine = math::Math::sin(angle);
         return {point.x * cosine - point.y * sine, point.x * sine + point.y * cosine};
     }
 

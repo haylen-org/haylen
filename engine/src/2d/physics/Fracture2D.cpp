@@ -36,7 +36,8 @@ std::vector<std::vector<std::vector<math::Vec2>>> Fracture2D::split(std::span<co
     for (int piece = 0; piece < options.pieces; ++piece) {
         math::Vec2 site = sampler.getRandomPoint(random);
         if (options.impact) {
-            const float distance = reach * random.nextFloat() * random.nextFloat();
+            const float share = random.nextFloat();
+            const float distance = reach * share * random.nextFloat();
             const math::Vec2 near = *options.impact + math::Vec2::fromAngle(random.range(0.0F, math::Math::kTau), distance);
             site = sampler.contains(near) ? near : site;
         }

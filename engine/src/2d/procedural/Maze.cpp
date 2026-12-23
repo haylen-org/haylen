@@ -136,7 +136,9 @@ void Maze::carvePrim(math::Random& random) {
         }
     };
     // clang-format on
-    visit(random.range(0, width - 1), random.range(0, height - 1));
+    const int startX = random.range(0, width - 1);
+    const int startY = random.range(0, height - 1);
+    visit(startX, startY);
 
     while (!frontier.empty()) {
         const auto slot = static_cast<std::size_t>(random.range(0, static_cast<int>(frontier.size()) - 1));

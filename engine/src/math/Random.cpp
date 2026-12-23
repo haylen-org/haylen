@@ -120,12 +120,14 @@ Vec3 Random::onSphere(float radius) noexcept {
     const float height = range(-1.0F, 1.0F);
     const float turn = range(0.0F, Math::kTau);
     const float across = std::sqrt(std::max(0.0F, 1.0F - height * height));
-    return Vec3{across * std::cos(turn), across * std::sin(turn), height} * radius;
+    return Vec3{across * Math::cos(turn), across * Math::sin(turn), height} * radius;
 }
 
 // The cube root of the distance from the center spreads the points evenly through the volume, which grows with the cube of the radius.
 Vec3 Random::inSphere(float radius) noexcept {
-    return onSphere(radius) * std::cbrt(nextFloat());
+    const Vec3 surface = onSphere(radius);
+    const auto volume = static_cast<double>(nextFloat());
+    return surface * Math::exp(static_cast<float>(Math::log(volume) / 3.0));
 }
 
 Vec3 Random::inCone(Vec3 axis, float angle) {
@@ -138,10 +140,10 @@ Vec3 Random::inCone(Vec3 axis, float angle) {
     const Vec3 helper = std::fabs(unit.x) < 0.9F ? Vec3::right() : Vec3::up();
     const Vec3 first = Vec3::cross(unit, helper).getNormalized();
     const Vec3 second = Vec3::cross(unit, first);
-    const float cosine = range(std::cos(angle), 1.0F);
+    const float cosine = range(Math::cos(angle), 1.0F);
     const float sine = std::sqrt(std::max(0.0F, 1.0F - cosine * cosine));
     const float turn = range(0.0F, Math::kTau);
-    return unit * cosine + (first * std::cos(turn) + second * std::sin(turn)) * sine;
+    return unit * cosine + (first * Math::cos(turn) + second * Math::sin(turn)) * sine;
 }
 
 Vec3 Random::inBox(const Box3D& box) noexcept {

@@ -67,7 +67,7 @@ Region Region::fromObject(const tiled::Object& object) {
 
         for (int segment = 0; segment < kEllipseSegments; ++segment) {
             const float angle = math::Math::kTau * static_cast<float>(segment) / static_cast<float>(kEllipseSegments);
-            outline.push_back({width * 0.5F * (1.0F + std::cos(angle)), height * 0.5F * (1.0F + std::sin(angle))});
+            outline.push_back({width * 0.5F * (1.0F + math::Math::cos(angle)), height * 0.5F * (1.0F + math::Math::sin(angle))});
         }
 
         break;

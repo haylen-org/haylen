@@ -1,0 +1,102 @@
+#include <gtest/gtest.h>
+
+#include <bit>
+#include <cstdint>
+#include <string_view>
+#include <vector>
+
+#include "haylen/2d/procedural/Dungeon.hpp"
+#include "haylen/2d/procedural/Maze.hpp"
+#include "haylen/2d/procedural/Placement.hpp"
+#include "haylen/2d/procedural/Region.hpp"
+#include "haylen/2d/procedural/Scatter.hpp"
+#include "haylen/core/Fnv1a.hpp"
+#include "haylen/math/Noise2D.hpp"
+#include "haylen/math/Random.hpp"
+
+namespace haylen::procedural2d {
+
+// Holds the hash of what each generator of 2D maps makes from one seed, which is the same to the bit on every platform, so the players of a game with one seed walk through one map.
+class GeneratorHashes2DTest : public ::testing::Test {
+  protected:
+    struct Generator {
+        std::string_view name{};
+        std::uint64_t hash = 0;
+        std::uint64_t (*generate)() = nullptr;
+    };
+
+    static void mix(core::Fnv1a<std::uint64_t>& hash, float value) {
+        hash.mix(std::uint64_t{std::bit_cast<std::uint32_t>(value)});
+    }
+
+    static void mix(core::Fnv1a<std::uint64_t>& hash, math::Vec2 value) {
+        mix(hash, value.x);
+        mix(hash, value.y);
+    }
+
+    static std::uint64_t hashCells(const spatial2d::CellGrid& grid) {
+        core::Fnv1a<std::uint64_t> hash;
+        for (const std::int32_t cell : grid.getValues()) {
+            hash.mix(static_cast<std::uint64_t>(cell));
+        }
+        return hash.getValue();
+    }
+
+    static std::uint64_t hashMaze(MazeAlgorithm algorithm) {
+        math::Random random(3);
+        return hashCells(Maze::generate(31, 17, algorithm, random).toGrid());
+    }
+
+    static std::uint64_t hashDungeon(DungeonMethod method) {
+        math::Random random(8);
+        return hashCells(Dungeon::generate({.method = method, .width = 72, .height = 50}, random).grid);
+    }
+
+    static std::uint64_t hashScatter() {
+        const std::vector<std::vector<math::Vec2>> outline{{{0.0F, 0.0F}, {900.0F, 40.0F}, {760.0F, 620.0F}, {90.0F, 540.0F}}};
+        const math::Noise2D noise(4);
+        math::Random random(12);
+        const auto share = [noise](math::Vec2 point) { return noise.fractal(point.x * 0.01F, point.y * 0.01F, 3, 2.0F, 0.5F) * 0.5F + 0.5F; };
+        const std::vector<Scatter::Point> points = Scatter::generate(Region::polygon(outline), {.method = Scatter::Method::Poisson, .spacing = 14.0F, .maximumSpacing = 40.0F, .densityMap = share, .exclusions = {Region::ring({400.0F, 300.0F}, 50.0F, 90.0F)}, .weights = {3.0F, 1.0F}}, random);
+        core::Fnv1a<std::uint64_t> hash;
+        for (const Scatter::Point& point : points) {
+            mix(hash, point.position);
+            hash.mix(std::uint64_t{point.type});
+        }
+        return hash.getValue();
+    }
+
+    static std::uint64_t hashPlacement() {
+        Placement::Options options{.area = {0.0F, 0.0F, 900.0F, 600.0F}};
+        options.kinds.push_back({.count = 60, .footprint = {.kind = Placement::Shape::Kind::Rectangle, .size = {40.0F, 18.0F}}, .spacing = 6.0F, .rotate = true});
+        options.kinds.push_back({.count = 90, .footprint = {.radius = 9.0F}, .spacing = 3.0F});
+        math::Random random(15);
+        core::Fnv1a<std::uint64_t> hash;
+        for (const Placement::Entity& entity : Placement::place(options, random).entities) {
+            hash.mix(std::uint64_t{entity.kind});
+            mix(hash, entity.position);
+            mix(hash, entity.rotation);
+        }
+        return hash.getValue();
+    }
+};
+
+TEST_F(GeneratorHashes2DTest, EveryGeneratorMakesTheSameMapOnEveryPlatform) {
+    // clang-format off
+    const std::vector<Generator> generators{
+        {"mazeBacktracker", 4854718492846304167U, [] { return hashMaze(MazeAlgorithm::Backtracker); }},
+        {"mazePrim", 2968421945834498983U, [] { return hashMaze(MazeAlgorithm::Prim); }},
+        {"mazeKruskal", 5912106918355570859U, [] { return hashMaze(MazeAlgorithm::Kruskal); }},
+        {"dungeonBsp", 6085125558260205260U, [] { return hashDungeon(DungeonMethod::Bsp); }},
+        {"dungeonPlacement", 16573181208097766796U, [] { return hashDungeon(DungeonMethod::Placement); }},
+        {"scatter", 8197885682689069364U, [] { return hashScatter(); }},
+        {"placement", 14349706657625325844U, [] { return hashPlacement(); }},
+    };
+    // clang-format on
+    for (const Generator& generator : generators) {
+        SCOPED_TRACE(generator.name);
+        EXPECT_EQ(generator.generate(), generator.hash);
+    }
+}
+
+} // namespace haylen::procedural2d

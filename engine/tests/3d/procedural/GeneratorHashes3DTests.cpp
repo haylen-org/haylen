@@ -105,6 +105,17 @@ class GeneratorHashes3DTest : public ::testing::Test {
         }
         return hash.getValue();
     }
+
+    static std::uint64_t hashRandomPlaces() {
+        math::Random random(17);
+        core::Fnv1a<std::uint64_t> hash;
+        for (int place = 0; place < 2000; ++place) {
+            mix(hash, random.onSphere(2.0F));
+            mix(hash, random.inSphere(2.0F));
+            mix(hash, random.inCone({0.3F, 1.0F, -0.2F}, 0.6F));
+        }
+        return hash.getValue();
+    }
 };
 
 TEST_F(GeneratorHashes3DTest, EveryGeneratorMakesTheSameContentOnEveryPlatform) {
@@ -115,6 +126,7 @@ TEST_F(GeneratorHashes3DTest, EveryGeneratorMakesTheSameContentOnEveryPlatform) 
         {"voxels", 13189266123697929146U, [] { return hashVoxels(); }},
         {"erosion", 11247796265540141460U, [] { return hashErosion(); }},
         {"waveFunctionCollapse", 10648397272044988424U, [] { return hashTiles(); }},
+        {"randomPlaces", 10640086064328489547U, [] { return hashRandomPlaces(); }},
     };
     // clang-format on
     for (const Generator& generator : generators) {
