@@ -55,7 +55,7 @@ class SurfaceTest : public ::testing::Test, public test::UiFixture {
         surface.pointer({.kind = PointerEvent::Kind::Down, .position = point});
         frames();
         surface.pointer({.kind = PointerEvent::Kind::Up, .position = point});
-        frames();
+        frames(2);
     }
 
     [[nodiscard]] static bool hasFocus(const Gui& gui, std::string_view id) {
@@ -125,6 +125,7 @@ TEST_F(SurfaceTest, TakesThePointersThatTheAppHandsIt) {
     const std::shared_ptr<Gui> gui = mountOn(*surface, std::string(kTwoButtons));
     const math::Vec2 two = getBounds(*gui, "two").getCenter();
 
+    clearEvents();
     click(two);
     EXPECT_TRUE(getEventNames().empty());
 
@@ -145,6 +146,9 @@ TEST_F(SurfaceTest, TakesTheKeysFromAPlayAreaOfTheScreen) {
     getUi().setFocusedSurface(surface.get());
     frames();
     EXPECT_EQ(getUi().getFocusOwner(), FocusNavigator::Owner::Control);
+
+    // The first press shows the ring of the focus, and the next one moves it.
+    key(input::Key::Down);
     key(input::Key::Down);
     EXPECT_TRUE(hasFocus(*panel, "two"));
 
@@ -172,12 +176,15 @@ TEST_F(SurfaceTest, KeepsAFocusOfItsOwn) {
     ASSERT_TRUE(isFocused(*screen, "first"));
     ASSERT_TRUE(hasFocus(*panel, "one"));
 
+    // The first press shows the ring of the focus of each, and the next one moves it.
     getUi().setFocusedSurface(surface.get());
+    key(input::Key::Down);
     key(input::Key::Down);
     EXPECT_TRUE(hasFocus(*panel, "two"));
     EXPECT_TRUE(isFocused(*screen, "first"));
 
     getUi().setFocusedSurface(nullptr);
+    key(input::Key::Down);
     key(input::Key::Down);
     EXPECT_TRUE(isFocused(*screen, "second"));
     EXPECT_TRUE(hasFocus(*panel, "two"));
@@ -203,7 +210,7 @@ TEST_F(SurfaceTest, ShowsAGuiOnAnOutputWithTheInputOfItsWindow) {
     const math::Vec2 two = getBounds(*gui, "two").getCenter();
     for (const platform::Event::Type type : {platform::Event::Type::MouseDown, platform::Event::Type::MouseUp}) {
         getEngine().handleEvent({.type = type, .position = two, .output = output->getId()});
-        frames();
+        frames(2);
     }
 
     EXPECT_EQ(getLastEvent().id + ":" + getLastEvent().name, "two:click");
@@ -236,7 +243,7 @@ TEST_F(SurfaceTest, TellsWhetherTheGuisTakeAPointer) {
     EXPECT_TRUE(getUi().pointer(*surface, {.kind = PointerEvent::Kind::Down, .position = two}));
     frames();
     EXPECT_TRUE(getUi().pointer(*surface, {.kind = PointerEvent::Kind::Up, .position = two}));
-    frames();
+    frames(2);
     EXPECT_EQ(getLastEvent().id + ":" + getLastEvent().name, "two:click");
 
     surface->close();
@@ -271,14 +278,14 @@ TEST_F(SurfaceTest, DrawsOnlyWhereSomeoneSeesIt) {
 // Screen readers find the elements of a surface of a render target where the app shows its target on the screen, act on them through the focus of the surface, and leave out a surface that shows nowhere or only decorates.
 TEST_F(SurfaceTest, GivesScreenReadersTheElementsOfASurfaceWhereItShowsOnTheScreen) {
     static_cast<void>(mount(R"({"kind": "label", "text": "Screen"})"));
-    const std::shared_ptr<Surface> surface = getUi().createSurface({.width = 400, .height = 200, .scale = 2.0F});
+    const std::shared_ptr<Surface> surface = getUi().createSurface({.width = 400, .height = 400, .scale = 2.0F});
     const std::shared_ptr<Gui> panel = mountOn(*surface, std::string(kTwoButtons));
     getEngine().getAccessibility().setTreeEnabled(true);
     frames(2);
     EXPECT_FALSE(findButton("Two").has_value());
 
-    // The surface of 200 by 100 units shows on the screen at twice its size, from the design point 100, 50.
-    surface->setScreenCorners(std::array<math::Vec2, 4>{math::Vec2{100.0F, 50.0F}, math::Vec2{500.0F, 50.0F}, math::Vec2{500.0F, 250.0F}, math::Vec2{100.0F, 250.0F}});
+    // The surface of 200 by 200 units shows on the screen at twice its size, from the design point 100, 50.
+    surface->setScreenCorners(std::array<math::Vec2, 4>{math::Vec2{100.0F, 50.0F}, math::Vec2{500.0F, 50.0F}, math::Vec2{500.0F, 450.0F}, math::Vec2{100.0F, 450.0F}});
     frames(2);
     const std::optional<platform::AccessibilityElement> two = findButton("Two");
     ASSERT_TRUE(two.has_value());
@@ -305,7 +312,7 @@ TEST_F(SurfaceTest, GivesScreenReadersTheElementsOfASurfaceWhereItShowsOnTheScre
     frames(2);
     EXPECT_FALSE(findButton("Two").has_value());
 
-    surface->setScreenCorners(std::array<math::Vec2, 4>{math::Vec2{100.0F, 50.0F}, math::Vec2{500.0F, 50.0F}, math::Vec2{500.0F, 250.0F}, math::Vec2{100.0F, 250.0F}});
+    surface->setScreenCorners(std::array<math::Vec2, 4>{math::Vec2{100.0F, 50.0F}, math::Vec2{500.0F, 50.0F}, math::Vec2{500.0F, 450.0F}, math::Vec2{100.0F, 450.0F}});
     surface->setDecorative(true);
     frames(2);
     EXPECT_FALSE(findButton("Two").has_value());

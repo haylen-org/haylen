@@ -95,14 +95,9 @@ bool SurfaceRunner::handlePointer(const PointerEvent& event) {
 }
 
 // A surface that does not hold the keys reads the navigation of the player as idle, so only its pointers move its focus.
-void SurfaceRunner::beginFrame(core::Engine& engine, const Frame& frame, bool holdsKeys, bool describing) {
+void SurfaceRunner::beginFrame(core::Engine& engine, const Frame& frame, bool holdsKeys) {
     drawing = surface->isVisible() && surface->getTarget().isValid();
     keys = holdsKeys;
-    const std::shared_ptr<platform::Output>& output = surface->getOutput();
-    const bool wanted = output ? accessibility.isOutputTreeWanted(output->getId()) : describing;
-    AccessibilityTree& tree = context->getAccessibility();
-    tree.setEnabled(drawing && wanted && !surface->isDecorative());
-    tree.beginFrame();
     if (!drawing) {
         return;
     }
@@ -124,6 +119,14 @@ void SurfaceRunner::beginFrame(core::Engine& engine, const Frame& frame, bool ho
     context->beginFrame(frame.elapsed, frame.delta);
     context->setBaseWriting(frame.direction, std::string(frame.language));
     focus.update(navigation, backend.getKeys(), guiLayer->getWithheldActions(), devices.getLastDevice(), engine.getWindow().hasPointerDevice(), backend.getPointer());
+}
+
+void SurfaceRunner::beginTree(bool describing) {
+    const std::shared_ptr<platform::Output>& output = surface->getOutput();
+    const bool wanted = output ? accessibility.isOutputTreeWanted(output->getId()) : describing;
+    AccessibilityTree& tree = context->getAccessibility();
+    tree.setEnabled(drawing && wanted && !surface->isDecorative());
+    tree.beginFrame();
 }
 
 // The target of an output goes away when the output closes, which a frame that began before may find.

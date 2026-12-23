@@ -102,8 +102,11 @@ class SurfaceRunner final {
     // Hands the GUIs a pointer in the UI units of the surface at once and returns whether they take it.
     bool handlePointer(const PointerEvent& event);
 
-    // Starts the frame of the surface, whose focus follows the navigation of the player while the surface holds the keys. A surface that is no decoration builds the elements of screen readers: a surface of a render target while `describing` the screen, and a surface of an output while the platform wants the tree of the output.
-    void beginFrame(core::Engine& engine, const Frame& frame, bool holdsKeys, bool describing);
+    // Starts the frame of the surface, whose focus follows the navigation of the player while the surface holds the keys.
+    void beginFrame(core::Engine& engine, const Frame& frame, bool holdsKeys);
+
+    // Starts the elements of screen readers of the frame, which forgets those of the last one, so the actions of screen readers reach the surface before. A surface that is no decoration builds them: a surface of a render target while `describing` the screen, and a surface of an output while the platform wants the tree of the output.
+    void beginTree(bool describing);
 
     // Lays out and draws the GUIs of the surface in the order of their layers into its target, and places their native views once every GUI drew. A surface of an output that does not show draws nothing.
     void draw(std::span<const GuiHost::Mounted> guis, graphics2d::Renderer2D& renderer);
