@@ -32,10 +32,14 @@
 #include "haylen/3d/graphics/ImageLayout3D.hpp"
 #include "haylen/3d/graphics/Lens3D.hpp"
 #include "haylen/3d/graphics/LensFlares3D.hpp"
+#include "haylen/3d/graphics/LineData3D.hpp"
+#include "haylen/3d/graphics/Lines3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/3d/graphics/MeshPool3D.hpp"
+#include "haylen/3d/graphics/PointData3D.hpp"
+#include "haylen/3d/graphics/Points3D.hpp"
 #include "haylen/3d/graphics/PostEffect3D.hpp"
 #include "haylen/3d/graphics/PostSettings3D.hpp"
 #include "haylen/3d/graphics/Primitives3D.hpp"
@@ -43,6 +47,8 @@
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/3d/graphics/Shaders3D.hpp"
+#include "haylen/3d/graphics/Sprite3D.hpp"
+#include "haylen/3d/graphics/Text3D.hpp"
 #include "haylen/3d/graphics/Tier3D.hpp"
 #include "haylen/3d/graphics/ViewEffect3D.hpp"
 #include "haylen/3d/lighting/Environment3D.hpp"
@@ -2615,6 +2621,33 @@ TEST_F(Renderer3DTest, KeepsTheAddedLightOnlyInAViewThatClearsItsDepthAndAddsLig
     const Drawn glowingDepth = draw(Camera3D::Clear::Depth);
     EXPECT_EQ(glowingDepth.passes, glowingColor.passes + 2U);
     EXPECT_EQ(glowingDepth.addingPasses, 0);
+}
+
+// The sprites, texts, lines and points of a view whose camera clears only its depth, such as the name over a tool that the person holds, draw in the pass of the blended surfaces, lit or not.
+TEST_F(Renderer3DTest, DrawsSpritesTextsLinesAndPointsInAViewThatClearsOnlyItsDepth) {
+    const Graphics3DPlugin& graphics = fixture.engine().getService<Graphics3DPlugin>();
+    const graphics::Texture sheet = fixture.engine().getGraphics().createTexture(graphics::Image(8, 8));
+    const std::vector<math::Vec3> places{{-0.5F, 0.0F, 0.0F}, {0.5F, 0.0F, 0.0F}};
+    for (const bool lit : {false, true}) {
+        world->addPart(graphics.createSprite({.texture = sheet, .billboard = {.lit = lit}}));
+        world->addPart(graphics.createText({.text = "Lamp", .billboard = {.lit = lit}}));
+        world->addPart(graphics.createLines({.data = std::make_shared<const LineData3D>(LineData3D{.points = places}), .draw = {.lit = lit}}));
+        world->addPart(graphics.createPoints({.data = std::make_shared<const PointData3D>(PointData3D{.points = places}), .draw = {.lit = lit}}));
+    }
+
+    camera.clear = Camera3D::Clear::Depth;
+    renderWorldEachFrame();
+    fixture.frames(2);
+    ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
+
+    int blendedDraws = 0;
+    for (const gpu::NullDevice::PassRecord& pass : getGpu().getLastFrame().passes) {
+        if (pass.colors == 2) {
+            blendedDraws += pass.draws;
+        }
+    }
+
+    EXPECT_EQ(blendedDraws, 8);
 }
 
 // The mask tells the outlines of one view apart by the bits of one channel, so a frame whose instances ask for more different outlines than a view draws fails with the bound, while equal outlines share one.

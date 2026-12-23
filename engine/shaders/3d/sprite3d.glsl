@@ -41,8 +41,11 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
 }
 @end
 
+// A sprite that blends draws with the variants of `additive` in a view whose camera clears only its depth, where one that its mask cuts draws with those of the view.
 @variants surface3d (lit) (normal) (uv) [mask] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth]
 @variants surface3d (uv) [mask] [logdepth]
+@variants surface3d (additive) (lit) (normal) (uv) [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth]
+@variants surface3d (additive) (uv) [logdepth]
 @variants surface3d (gbuffer) (normal) (uv) [mask] [motion] [logdepth]
 @variants surface3d (reveal) (uv) [logdepth]
 @variants surface3d (caster) (uv) [mask] [depthmoments]
@@ -50,6 +53,8 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
 @variants surface3d (outline) (normal) (uv) [mask] [logdepth]
 @variants surface3d (stereo) (lit) (normal) (uv) [mask] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth]
 @variants surface3d (stereo) (uv) [mask] [logdepth]
+@variants surface3d (stereo) (additive) (lit) (normal) (uv) [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth]
+@variants surface3d (stereo) (additive) (uv) [logdepth]
 @variants surface3d (stereo) (gbuffer) (normal) (uv) [mask] [motion] [logdepth]
 @variants surface3d (stereo) (reveal) (uv) [logdepth]
 @variants surface3d (stereo) (caster) (uv) [mask]
