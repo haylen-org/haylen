@@ -42,9 +42,12 @@ class ProbeRooms final {
     // About the thickness of a wall, so the light of a room goes over into that of the next one inside its doors and not in front of the wall between them.
     static constexpr float kRoomBlend = 0.25F;
 
-    // The rays that look for the walls of a room, and the share of those toward a wall that end at it or before it, so neither the furniture in front of the wall nor a window in it moves it.
+    // The rays that look for the walls of a room, and the share of those that meet something on their way to a side of the box that end at the wall or before it, so the furniture in front of the wall does not move it.
     static constexpr std::uint32_t kWallRays = 4096;
     static constexpr std::size_t kWallShare = 75;
+
+    // A ray that comes closer to a side of the box than this share of its way met that side.
+    static constexpr float kSideShare = 0.999F;
 
     // The places along each axis of a box that an eye may take, the rays that tell how clear one is, and the distance in meters, and as a share of the shortest side of the box, that a clear one keeps.
     static constexpr int kPlaces = 5;
@@ -65,7 +68,7 @@ class ProbeRooms final {
     static void collect(const graphics3d::ModelData3D& model, const StillNodes& still, std::size_t node, const math::Mat4& toFrame, std::optional<Frame>& frame);
     static void grow(Frame& frame) noexcept;
 
-    // Moves the faces of a box to the walls that the eye sees.
+    // Moves the sides of a box to the walls that the eye sees.
     static void fit(const BakeScene& scene, Frame& frame, const std::array<float, 3>& eye);
     [[nodiscard]] static std::array<float, 3> findEye(const BakeScene& scene, const Frame& frame);
 

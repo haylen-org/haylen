@@ -290,9 +290,19 @@ TEST_F(LightmapBakerTest, BakesTheLightOfARoomForWhatMovesInIt) {
         }
     }
 
+    // A large window through both sheets of the last wall leaves the box where the walls stand.
+    for (const std::size_t wall : {11U, 5U}) {
+        const Square whole = squares[wall];
+        squares.erase(squares.begin() + static_cast<std::ptrdiff_t>(wall));
+        for (const auto& [across, down, width, height] : {std::array{0.0F, 0.0F, 1.0F, 0.25F}, std::array{0.0F, 0.75F, 1.0F, 0.25F}, std::array{0.0F, 0.25F, 0.25F, 0.5F}, std::array{0.75F, 0.25F, 0.25F, 0.5F}}) {
+            squares.push_back({.corner = whole.corner + whole.across * across + whole.down * down, .across = whole.across * width, .down = whole.down * height});
+        }
+    }
+
     // The app draws the direct light of a mixed lamp on what moves, so the probes leave it out.
-    write(makeWalls(1.5F, true), {0.2F, 0.1F, -0.1F});
-    ASSERT_EQ(run("models/mixed.glb", {"--density", "1", "--samples", "64", "--bounces", "0", "--mixed", "Lamp", "--light-probes"}), 0) << errors.str();
+    write(squares, {0.2F, 0.1F, -0.1F});
+    ASSERT_EQ(run("models/mixed.glb", {"--density", "1", "--samples", "64", "--bounces", "0", "--mixed", "Lamp", "--light-probes", "--room", "Room"}), 0) << errors.str();
+    EXPECT_NE(output.str().find("light probes in the room \"Room\", a box of 3.0 by 3.0 by 3.0 meters."), std::string::npos) << output.str();
     EXPECT_EQ(read("models/mixed.glb").model.nodes[2].lightProbes->probes->getHarmonics()[0], lighting3d::LightHarmonics3D{});
 }
 

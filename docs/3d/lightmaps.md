@@ -109,7 +109,7 @@ haylen app bake lightmaps samples/my-game --model models/house.glb --light-probe
 - The option `--light-probes` bakes a [grid of light probes](light-probes.md). A character, a door or a particle that takes light then takes the light of the place where it is, such as the red that the wall beside it throws back.
 - The option `--reflection-probes` bakes what a room looks like into a [reflection probe](reflection-probes.md#baked-reflections). A smooth floor, a car or a glass then mirrors the room and not the sky.
 
-Name each room with `--room`, by the node that holds its walls. The option repeats. The bake looks for the walls from a clear place in the room and lays the box of the probes against them, so the light of one room ends within 25 centimeters past its walls, about their thickness, and a floor mirrors the walls where they stand. A chair in front of a wall or a window in it does not move the box. Without `--room`, one box stands around the whole scene, which fits a yard or a level of one hall.
+Name each room with `--room`, by the node that holds its walls. The option repeats. The bake looks for the walls from a clear place in the room and lays the box of the probes against them, so the light of one room ends within 25 centimeters past its walls, about their thickness, and a floor mirrors the walls where they stand. A chair in front of a wall or a window in it does not move the box. On a side without a wall, such as the open front of a stage, the box ends where the meshes of the room end. Without `--room`, one box stands around the whole scene, which fits a yard or a level of one hall.
 
 ```text
 Baked 5 by 3 by 6 light probes in the room "Kitchen", a box of 5.6 by 2.8 by 7.1 meters.

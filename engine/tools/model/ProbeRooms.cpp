@@ -115,9 +115,10 @@ void ProbeRooms::grow(Frame& frame) noexcept {
     }
 }
 
-// Each ray leaves the box through one of its faces and tells how far the wall in front of that face stands, where a ray that meets nothing on its way tells the face itself.
+// Each ray that meets something on its way to a side of the box tells how far the wall in front of that side stands. A ray through a window tells nothing about the wall around it, and a side that most rays reach is open and stays where it is.
 void ProbeRooms::fit(const BakeScene& scene, Frame& frame, const std::array<float, 3>& eye) {
     std::array<std::vector<float>, 6> distances;
+    std::array<std::size_t, 6> rays{};
     const math::Vec3 origin = frame.rotation.rotate(toVector(eye));
     for (std::uint32_t ray = 0; ray < kWallRays; ++ray) {
         const math::Vec3 way = LightSampling::spread(SampleSequence(0, ray).next());
@@ -135,12 +136,15 @@ void ProbeRooms::fit(const BakeScene& scene, Frame& frame, const std::array<floa
 
         math::Vec3 tint{1.0F, 1.0F, 1.0F};
         const std::optional<BakeScene::Hit> hit = scene.trace({.origin = origin, .direction = frame.rotation.rotate(way)}, ray, tint);
-        distances[face].push_back((hit ? std::min(hit->distance, leaves) : leaves) * std::abs(steps[face / 2]));
+        ++rays[face];
+        if (hit && hit->distance < leaves * kSideShare) {
+            distances[face].push_back(hit->distance * std::abs(steps[face / 2]));
+        }
     }
 
     for (std::size_t face = 0; face < distances.size(); ++face) {
         std::vector<float>& found = distances[face];
-        if (found.empty()) {
+        if (found.size() * 2 <= rays[face]) {
             continue;
         }
 
