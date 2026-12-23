@@ -265,7 +265,7 @@ The interface writes a few texts by itself, such as the commands of the edit men
 | Key | English text | Where it appears |
 | --- | --- | --- |
 | `haylen.ui.brightness` | `Brightness` | Screen readers read it for the brightness of the picker of a `colorField`. |
-| `haylen.ui.close` | `Close` | Screen readers read it for the close button of a message. |
+| `haylen.ui.close` | `Close` | Screen readers read it for the close button of a message or of a `window`. |
 | `haylen.ui.color` | `Color` | Screen readers read it for the field of text in the picker of a `colorField`. |
 | `haylen.ui.commandPlaceholder` | `Type a command` | The empty field of a `commandPalette` shows it. |
 | `haylen.ui.copy` | `Copy` | The edit menu of a text field shows it where the system has no edit menu. |

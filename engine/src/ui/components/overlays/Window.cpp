@@ -4,10 +4,13 @@
 #include <array>
 #include <utility>
 
+#include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Context.hpp"
+#include "haylen/ui/EngineTexts.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/Surfaces.hpp"
+#include "haylen/ui/accessibility/AccessibilityTree.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
 #include "haylen/ui/paint/PaintContext.hpp"
 #include "haylen/ui/paint/PaintLayer.hpp"
@@ -201,8 +204,10 @@ void Window::paintTitle(Painter& painter, Context& context, const math::Rect2D& 
 
 void Window::drawTitle(Context& context, const math::Rect2D& bar) {
     if (closable) {
-        const Widgets::Interaction state = Widgets::interact(context, getCloseArea(context, bar), context.getMetric(Theme::Metric::ControlRadius), "##close");
+        const math::Rect2D area = getCloseArea(context, bar);
+        const Widgets::Interaction state = Widgets::interact(context, area, context.getMetric(Theme::Metric::ControlRadius), "##close");
         closeState = state.state;
+        context.getAccessibility().addPart(context, state.id, area, platform::AccessibilityElement::Role::Button, context.getText(EngineTexts::Id::Close), 0);
         if (state.clicked) {
             close(context);
         }

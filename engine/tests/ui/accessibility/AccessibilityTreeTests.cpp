@@ -191,14 +191,14 @@ TEST_F(AccessibilityTreeTest, DescribesTheElementsThatANodeDrawsItself) {
     EXPECT_EQ(std::ranges::count(getLastElements(), std::string_view("Rook"), &Element::label), 0);
 }
 
-// A node and an element that a node draws keep the role that behaves like them and carry the name of a role of their own, which a screen reader says in place of the name of the role.
-// The label of a settings row names its control, whose button keeps its own text as its value, and the cross of a chip is a button of its own.
-TEST_F(AccessibilityTreeTest, NamesTheControlsOfSettingsRowsAndTheCrossOfAChip) {
+// The label of a settings row names its control, whose button keeps its own text as its value, and the crosses of a chip and of a window are buttons of their own.
+TEST_F(AccessibilityTreeTest, NamesTheControlsOfSettingsRowsAndTheCrossesOfAChipAndAWindow) {
     // clang-format off
     auto gui = mount(R"({"kind": "column", "children": [
         {"kind": "settingsRow", "label": "Subtitles", "children": [{"kind": "toggle", "id": "subtitles"}]},
         {"kind": "settingsRow", "label": "Account", "children": [{"kind": "button", "id": "account", "text": "Delete"}]},
-        {"kind": "chip", "id": "wood", "text": "Wood", "removable": true}
+        {"kind": "chip", "id": "wood", "text": "Wood", "removable": true},
+        {"kind": "window", "id": "map", "title": "Map", "closable": true, "width": 300, "height": 200}
     ]})");
     // clang-format on
     frames(2);
@@ -206,8 +206,11 @@ TEST_F(AccessibilityTreeTest, NamesTheControlsOfSettingsRowsAndTheCrossOfAChip) 
     EXPECT_EQ(get("Account").role, Element::Role::Button);
     EXPECT_EQ(get("Account").value, "Delete");
     EXPECT_EQ(get("Remove").role, Element::Role::Button);
+    EXPECT_EQ(get("Close").role, Element::Role::Button);
+    EXPECT_EQ(get("Close").actions, Element::Focus | Element::Activate);
 }
 
+// A node and an element that a node draws keep the role that behaves like them and carry the name of a role of their own, which a screen reader says in place of the name of the role.
 TEST_F(AccessibilityTreeTest, NamesTheRolesThatTheAppGivesItsElements) {
     // clang-format off
     auto gui = mount(R"({"kind": "column", "children": [
