@@ -408,6 +408,7 @@ TEST(GraphicsTest, ReadsTargetsCapturesTheScreenAndEncodesPngFiles) {
             local image = graphics.newImage(4, 2, '#FF336699')
             local png = image:encodePngAsync():await()
             done = read.width .. 'x' .. read.height .. ' ' .. tostring(screen.width > 0) .. ' ' .. graphics.decodeImage(png):pixel(3, 1):toHex() .. ' ' .. tostring(png == image:encodePng())
+            jpeg = image:encodeJpegAsync({quality = 100}):await()
         end)
     )");
     // clang-format on
@@ -415,6 +416,8 @@ TEST(GraphicsTest, ReadsTargetsCapturesTheScreenAndEncodesPngFiles) {
     ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
     EXPECT_EQ(fixture.lua("return done"), "6x3 true #FF336699 true");
     EXPECT_NE(fixture.lua("graphics.readTargetAsync(5)").find("haylen.RenderTarget expected"), std::string::npos);
+    EXPECT_EQ(fixture.lua("return jpeg == graphics.newImage(4, 2, '#FF336699'):encodeJpeg({quality = 100}) and graphics.decodeImage(jpeg).width"), "4");
+    EXPECT_NE(fixture.lua("graphics.newImage(1, 1):encodeJpegAsync({quality = 0})").find("The quality of a JPEG file goes from 1 to 100, and 0 is outside it."), std::string::npos);
 }
 
 // A read, a decode or a capture that its owner or its cancellation gives up rejects as cancelled, and the image it still makes never reaches the app.
@@ -512,7 +515,7 @@ TEST(GraphicsTest, WritesTheFilesOfTextures) {
     ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return done") != "nil" || fixture.engine().getError() != nullptr; }));
     ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
     EXPECT_EQ(fixture.lua("return done"), "4x4 KTX 20 118");
-    EXPECT_NE(fixture.lua("cube:writeAsync('shots/cube.jpg')").find("The path \"shots/cube.jpg\" does not end with \".png\", \".exr\" or \".ktx2\". Name the format of the file with the option \"format\"."), std::string::npos);
+    EXPECT_NE(fixture.lua("cube:writeAsync('shots/cube.gif')").find("The path \"shots/cube.gif\" does not end with \".png\", \".jpg\", \".jpeg\", \".exr\" or \".ktx2\". Name the format of the file with the option \"format\"."), std::string::npos);
     EXPECT_NE(fixture.lua("cube:encodeAsync('ktx2', {layer = 1})").find("A KTX2 file holds every mip level and every layer of its texture, so it takes no mip level and no layer."), std::string::npos);
     EXPECT_NE(fixture.lua("cube:encodeAsync('ktx2', {compression = 20})").find("The compression of a KTX2 file goes from 1 to 19, and 20 is outside it."), std::string::npos);
     EXPECT_NE(fixture.lua("cube:encodeAsync('png', {format = 'exr'})").find("Unknown option \"format\"."), std::string::npos);

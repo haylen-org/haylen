@@ -35,6 +35,10 @@ class Image final {
     // The longest side of an image in pixels, which keeps every image within a size that memory and the pixel arithmetic of 32 bits hold.
     static constexpr int kMaxSide = 16384;
 
+    // The best quality of a JPEG file, and the one that keeps a photo without visible blocks at a fraction of its PNG file.
+    static constexpr int kBestJpegQuality = 100;
+    static constexpr int kDefaultJpegQuality = 90;
+
     Image() = default;
     Image(int imageWidth, int imageHeight, math::Color fill = math::Color::transparent());
     Image(int imageWidth, int imageHeight, std::vector<std::uint8_t> data);
@@ -59,6 +63,12 @@ class Image final {
 
     // Encodes the image as a PNG file.
     [[nodiscard]] std::vector<std::uint8_t> encodePng() const;
+
+    // Encodes the image as a JPEG file of a quality from 1, the smallest file, to `kBestJpegQuality`. A JPEG file has no alpha, so every pixel keeps its color alone. Throws `std::invalid_argument` as `checkJpegQuality` does and for an empty image.
+    [[nodiscard]] std::vector<std::uint8_t> encodeJpeg(int quality = kDefaultJpegQuality) const;
+
+    // Throws `std::invalid_argument` for a quality that a JPEG file does not take.
+    static void checkJpegQuality(int quality);
 
     [[nodiscard]] int getWidth() const noexcept {
         return width;
@@ -173,13 +183,13 @@ class Image final {
     [[nodiscard]] static Image decodeWebp(std::span<const std::uint8_t> encoded, int maxSide, std::string_view file);
 
     // The bytes of a PNG file that the encoder writes in pieces, with the count of the bytes it asked to write, which the bytes fall short of when a piece could not be kept.
-    struct PngOutput {
+    struct FileOutput {
         std::vector<std::uint8_t> bytes;
         std::size_t requested = 0;
     };
 
-    // Keeps a piece of the PNG file that the encoder writes, as the callback that it calls.
-    static void appendPng(void* context, void* data, int size);
+    // Keeps a piece of the file that the encoder writes, as the callback that it calls.
+    static void appendFile(void* context, void* data, int size);
 
     [[nodiscard]] static std::size_t byteCount(int columns, int rows);
 

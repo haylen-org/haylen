@@ -13,6 +13,7 @@
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/Texture.hpp"
 
 namespace haylen::core {
@@ -21,21 +22,25 @@ class JobSystem;
 
 namespace haylen::graphics {
 
-// Writes the image files of textures of any kind and format and of render targets, which other programs open and the engine reads back. The GPU copies the pixels without the frame thread waiting, and the task pool encodes the file. A PNG file holds one layer of one mip level in 8 bits a channel, with the values of the texture clamped to them and straight colors. An OpenEXR file holds one layer of one mip level as linear light above 1 and below 0 too, with colors multiplied by their alpha, in half floats, or in whole floats for a format that holds them. A KTX2 file holds the whole texture, every mip level of every layer, face and slice, with straight colors, in 8 bits a channel in the color space of the texture for a format that fits them, and otherwise in half floats or whole floats of linear light.
+// Writes the image files of textures of any kind and format and of render targets, which other programs open and the engine reads back. The GPU copies the pixels without the frame thread waiting, and the task pool encodes the file. A PNG file holds one layer of one mip level in 8 bits a channel, with the values of the texture clamped to them and straight colors. A JPEG file holds the same without its alpha. An OpenEXR file holds one layer of one mip level as linear light above 1 and below 0 too, with colors multiplied by their alpha, in half floats, or in whole floats for a format that holds them. A KTX2 file holds the whole texture, every mip level of every layer, face and slice, with straight colors, in 8 bits a channel in the color space of the texture for a format that fits them, and otherwise in half floats or whole floats of linear light.
 class TextureWriter final {
   public:
     enum class Format : std::uint8_t {
         Png,
+        Jpeg,
         Exr,
         Ktx2,
     };
 
     struct Options {
-        // The layer of the mip level that a PNG or an OpenEXR file holds.
+        // The layer of the mip level that a PNG, a JPEG or an OpenEXR file holds.
         Device::TextureLayer place{};
 
         // How hard Zstandard compresses the levels of a KTX2 file, from 1, the fastest, to 19, the smallest file.
         int compression = 3;
+
+        // The quality of a JPEG file, from 1, the smallest file, to `Image::kBestJpegQuality`.
+        int quality = Image::kDefaultJpegQuality;
     };
 
     // Receives the bytes of the file, or the reason it could not be written.
@@ -43,10 +48,10 @@ class TextureWriter final {
 
     TextureWriter() = delete;
 
-    // The format that the extension of a path names, `.png`, `.exr` or `.ktx2`, or nothing for any other one.
+    // The format that the extension of a path names, `.png`, `.jpg`, `.jpeg`, `.exr` or `.ktx2`, or nothing for any other one.
     [[nodiscard]] static std::optional<Format> findFormat(std::string_view path) noexcept;
 
-    // Encodes the texture as the frame that asks leaves it and hands the file to the callback on the frame thread in a later frame, which a call whose owner ended never does. The layers of a KTX2 file larger than what one frame reads follow in the next frames, so a texture that changes meanwhile gives them as they are then. Throws `std::invalid_argument` as `Device::readTexture` does, for a compression out of its range, and for a place that is not the first one in a KTX2 file, which holds them all.
+    // Encodes the texture as the frame that asks leaves it and hands the file to the callback on the frame thread in a later frame, which a call whose owner ended never does. The layers of a KTX2 file larger than what one frame reads follow in the next frames, so a texture that changes meanwhile gives them as they are then. Throws `std::invalid_argument` as `Device::readTexture` does, for a compression or a quality out of its range, and for a place that is not the first one in a KTX2 file, which holds them all.
     static void encode(Device& device, core::JobSystem& jobs, const Texture& texture, Format format, const Options& options, Callback done, core::Lifetime owner = {});
 
   private:
@@ -64,7 +69,7 @@ class TextureWriter final {
 
     [[nodiscard]] static Colors getColors(const Texture& texture) noexcept;
     [[nodiscard]] static bool holdsWholeFloats(gpu::Device::PixelFormat format) noexcept;
-    static void encodePng(Device& device, core::JobSystem& jobs, const Texture& texture, Device::TextureLayer place, Callback done, const core::Lifetime& owner);
+    static void encodeImage(Device& device, core::JobSystem& jobs, const Texture& texture, Format format, const Options& options, Callback done, const core::Lifetime& owner);
     static void encodeExr(Device& device, core::JobSystem& jobs, const Texture& texture, Device::TextureLayer place, Callback done, const core::Lifetime& owner);
     static void encodeKtx2(Device& device, core::JobSystem& jobs, const Texture& texture, int compression, Callback done, const core::Lifetime& owner);
     static void readLayers(const std::shared_ptr<Ktx2File>& file);
@@ -83,7 +88,7 @@ class TextureWriter final {
 namespace haylen::core {
 
 template <> struct EnumNames<haylen::graphics::TextureWriter::Format> : EnumTable<haylen::graphics::TextureWriter::Format> {
-    static constexpr std::array<Entry, 3> kNames{{{"png", Value::Png}, {"exr", Value::Exr}, {"ktx2", Value::Ktx2}}};
+    static constexpr std::array<Entry, 4> kNames{{{"png", Value::Png}, {"jpeg", Value::Jpeg}, {"exr", Value::Exr}, {"ktx2", Value::Ktx2}}};
 };
 
 } // namespace haylen::core

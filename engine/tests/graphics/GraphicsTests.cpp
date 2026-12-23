@@ -13,6 +13,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "gpu/NullDevice.hpp"
@@ -484,6 +485,33 @@ TEST(ImageTest, TurnsRenderedPixelsIntoStraightColorsAndPngFiles) {
     EXPECT_EQ(decoded.getPixel(4, 2), math::Color::fromRgba8(1, 2, 3, 4));
     EXPECT_EQ(decoded.getPixel(0, 0), picture.getPixel(0, 0));
     EXPECT_THROW(static_cast<void>(graphics::Image().encodePng()), std::invalid_argument);
+}
+
+// A JPEG file loses the alpha of the pixels and keeps their colors within the loss of its quality, and a lower quality makes a smaller file.
+TEST(ImageTest, EncodesJpegFilesOfAQuality) {
+    graphics::Image picture(64, 48);
+    for (int y = 0; y < 48; ++y) {
+        for (int x = 0; x < 64; ++x) {
+            picture.setPixel(x, y, math::Color::fromRgba8(static_cast<std::uint8_t>(200 - 2 * x), static_cast<std::uint8_t>(40 + y), static_cast<std::uint8_t>(30 + 2 * x), static_cast<std::uint8_t>(255 - y)));
+        }
+    }
+
+    const std::vector<std::uint8_t> best = picture.encodeJpeg(graphics::Image::kBestJpegQuality);
+    const graphics::Image decoded = graphics::Image::decode(best);
+    ASSERT_EQ(decoded.getWidth(), 64);
+    ASSERT_EQ(decoded.getHeight(), 48);
+    for (const auto& [x, y] : {std::pair{0, 0}, std::pair{31, 20}, std::pair{63, 47}}) {
+        const math::Color expected = picture.getPixel(x, y);
+        const math::Color found = decoded.getPixel(x, y);
+        EXPECT_NEAR(found.r, expected.r, 0.02F);
+        EXPECT_NEAR(found.g, expected.g, 0.02F);
+        EXPECT_NEAR(found.b, expected.b, 0.02F);
+        EXPECT_FLOAT_EQ(found.a, 1.0F);
+    }
+
+    EXPECT_LT(picture.encodeJpeg(20).size(), best.size());
+    EXPECT_THROW(static_cast<void>(picture.encodeJpeg(0)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(graphics::Image().encodeJpeg()), std::invalid_argument);
 }
 
 // A read starts its copy after the frame that asks for it and reaches its callback in a later frame, and the engine captures whole frames the same way.

@@ -10,7 +10,6 @@
 #include "graphics/ExrWriter.hpp"
 #include "graphics/KtxWriter.hpp"
 #include "haylen/core/JobSystem.hpp"
-#include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/TextureResource.hpp"
 #include "haylen/io/Path.hpp"
 #include "haylen/math/ColorSpace.hpp"
@@ -62,6 +61,10 @@ std::optional<TextureWriter::Format> TextureWriter::findFormat(std::string_view 
     }
 
     extension.remove_prefix(1);
+    if (extension == "jpg") {
+        return Format::Jpeg;
+    }
+
     return core::EnumNames<Format>::fromName(extension);
 }
 
@@ -70,9 +73,11 @@ void TextureWriter::encode(Device& device, core::JobSystem& jobs, const Texture&
         throw std::invalid_argument(std::format("The compression of a KTX2 file goes from {} to {}, and {} is outside it.", KtxWriter::kFastestCompression, KtxWriter::kSmallestCompression, options.compression));
     }
 
+    Image::checkJpegQuality(options.quality);
     switch (format) {
     case Format::Png:
-        encodePng(device, jobs, texture, options.place, std::move(done), owner);
+    case Format::Jpeg:
+        encodeImage(device, jobs, texture, format, options, std::move(done), owner);
         return;
     case Format::Exr:
         encodeExr(device, jobs, texture, options.place, std::move(done), owner);
@@ -95,16 +100,16 @@ bool TextureWriter::holdsWholeFloats(gpu::Device::PixelFormat format) noexcept {
     return format == gpu::Device::PixelFormat::R32Float || format == gpu::Device::PixelFormat::Rg32Float || format == gpu::Device::PixelFormat::Rgba32Float;
 }
 
-void TextureWriter::encodePng(Device& device, core::JobSystem& jobs, const Texture& texture, Device::TextureLayer place, Callback done, const core::Lifetime& owner) {
+void TextureWriter::encodeImage(Device& device, core::JobSystem& jobs, const Texture& texture, Format format, const Options& options, Callback done, const core::Lifetime& owner) {
     // clang-format off
-    device.readTexture(texture, place, [&jobs, done = std::move(done), owner](std::optional<Image> image, const std::string& error) {
+    device.readTexture(texture, options.place, [&jobs, done = std::move(done), owner, format, quality = options.quality](std::optional<Image> image, const std::string& error) {
         if (!image) {
             done(std::nullopt, error);
             return;
         }
 
-        jobs.run([pixels = std::move(*image)] {
-            return pixels.encodePng();
+        jobs.run([pixels = std::move(*image), format, quality] {
+            return format == Format::Jpeg ? pixels.encodeJpeg(quality) : pixels.encodePng();
         }, [done](core::JobSystem::Result<std::vector<std::uint8_t>> result) {
             done(std::move(result.value), result.error);
         }, {.owner = owner});

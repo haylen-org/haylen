@@ -571,23 +571,25 @@ end)
 
 ### texture:encodeAsync(format, options)
 
-Returns a promise of a string with the bytes of an image file of the texture, in the format `'png'`, `'exr'` or `'ktx2'`. It writes a texture of every kind and every color format, and the picture of a render target through its `texture`. The GPU copies the pixels without holding the frames up and the task pool encodes the file.
+Returns a promise of a string with the bytes of an image file of the texture, in the format `'png'`, `'jpeg'`, `'exr'` or `'ktx2'`. It writes a texture of every kind and every color format, and the picture of a render target through its `texture`. The GPU copies the pixels without holding the frames up and the task pool encodes the file.
 
 | Format | What the file holds |
 | --- | --- |
 | `'png'` | One layer of one mip level in 8 bits a channel, with straight colors. The values of the texture clamp from 0 to 1. |
+| `'jpeg'` | One layer of one mip level in 8 bits a channel without its alpha, in a small file that loses some detail. The values of the texture clamp from 0 to 1. |
 | `'exr'` | One layer of one mip level as linear light, which goes above 1 and below 0. The colors are multiplied by their alpha, as OpenEXR keeps them, in half floats, or in 32-bit floats for the formats `'r32Float'`, `'rg32Float'` and `'rgba32Float'`. |
 | `'ktx2'` | The whole texture, every mip level of every layer, face and slice, with straight colors. A format that fits 8 bits a channel keeps them with its color space, and any other format becomes linear light in half floats or 32-bit floats. [`assets.load`](assets.md#assetsloadpath-type-options) reads such a file as a texture. |
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `mipLevel` | integer | `0` | The mip level of a `'png'` or an `'exr'` file, counted from the largest. |
-| `layer` | integer | `0` | The layer, face or slice of a `'png'` or an `'exr'` file, counted from 0. |
+| `mipLevel` | integer | `0` | The mip level of a `'png'`, a `'jpeg'` or an `'exr'` file, counted from the largest. |
+| `layer` | integer | `0` | The layer, face or slice of a `'png'`, a `'jpeg'` or an `'exr'` file, counted from 0. |
 | `compression` | integer | `3` | How hard Zstandard compresses a `'ktx2'` file, from 1, the fastest, to 19, the smallest file. |
+| `quality` | integer | `90` | The quality of a `'jpeg'` file, from 1, the smallest file, to 100, the best one. |
 | `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
 | `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
 
-It raises the errors of [`texture:readAsync`](#texturereadasyncoptions). A `'ktx2'` file with a mip level or a layer raises `A KTX2 file holds every mip level and every layer of its texture, so it takes no mip level and no layer.`, and a compression out of its range raises `The compression of a KTX2 file goes from 1 to 19, and <n> is outside it.`. A large `'ktx2'` file reads its layers over several frames, and a texture that takes another size meanwhile rejects the promise with `The texture took another size while its KTX2 file was written. Write it again.`. A call that its owner or its cancellation gives up rejects with the message `The call "texture:encodeAsync" was cancelled.`.
+It raises the errors of [`texture:readAsync`](#texturereadasyncoptions). A `'ktx2'` file with a mip level or a layer raises `A KTX2 file holds every mip level and every layer of its texture, so it takes no mip level and no layer.`, and a compression out of its range raises `The compression of a KTX2 file goes from 1 to 19, and <n> is outside it.`. A quality out of its range raises `The quality of a JPEG file goes from 1 to 100, and <n> is outside it.`. A large `'ktx2'` file reads its layers over several frames, and a texture that takes another size meanwhile rejects the promise with `The texture took another size while its KTX2 file was written. Write it again.`. A call that its owner or its cancellation gives up rejects with the message `The call "texture:encodeAsync" was cancelled.`.
 
 ```lua
 local async = require('async')
@@ -603,9 +605,9 @@ end)
 
 ### texture:writeAsync(path, options)
 
-Writes an image file of the texture into the [user storage](storage.md) and returns a promise of `true` once the file is whole. The extension of the path names the format, `.png`, `.exr` or `.ktx2`. The options are those of [`texture:encodeAsync`](#textureencodeasyncformat-options), and the option `format` names the format of a path with another extension.
+Writes an image file of the texture into the [user storage](storage.md) and returns a promise of `true` once the file is whole. The extension of the path names the format, `.png`, `.jpg`, `.jpeg`, `.exr` or `.ktx2`. The options are those of [`texture:encodeAsync`](#textureencodeasyncformat-options), and the option `format` names the format of a path with another extension.
 
-It raises the same errors, and a path without one of these extensions and without `format` raises `The path "<path>" does not end with ".png", ".exr" or ".ktx2". Name the format of the file with the option "format".`. A path that leaves the storage or a full disk rejects the promise, as [`storage.writeTextAsync`](storage.md#storagewritetextasyncpath-text-options) fails. A call that its owner or its cancellation gives up rejects with the message `The call "texture:writeAsync" was cancelled.`.
+It raises the same errors, and a path without one of these extensions and without `format` raises `The path "<path>" does not end with ".png", ".jpg", ".jpeg", ".exr" or ".ktx2". Name the format of the file with the option "format".`. A path that leaves the storage or a full disk rejects the promise, as [`storage.writeTextAsync`](storage.md#storagewritetextasyncpath-text-options) fails. A call that its owner or its cancellation gives up rejects with the message `The call "texture:writeAsync" was cancelled.`.
 
 ```lua
 local async = require('async')
@@ -1204,6 +1206,34 @@ local storage = require('haylen.storage')
 async.spawn(function()
     local png = graphics.newImage(64, 64, '#FF40C060'):encodePngAsync():await()
     storage.writeTextAsync('exports/swatch.png', png):await()
+end)
+```
+
+### image:encodeJpeg(options)
+
+Returns the bytes of a JPEG file of the image, made on the frame thread. A JPEG file is much smaller than a PNG file for a photo. It loses some detail and has no alpha, so a transparent pixel keeps its color alone. The option `quality` goes from 1, the smallest file, to 100, the best one, and is 90 by default.
+
+A quality out of its range raises `The quality of a JPEG file goes from 1 to 100, and <n> is outside it.`, and an empty image raises `An empty image has no JPEG file.`.
+
+```lua
+local graphics = require('haylen.graphics')
+
+local photo = graphics.newImage(64, 64, '#FF40C060')
+print(#photo:encodeJpeg({quality = 80}) .. ' bytes')
+```
+
+### image:encodeJpegAsync(options)
+
+Returns a promise of the bytes of a JPEG file, encoded on the task pool from the image as it is now. It takes the `quality` of [`image:encodeJpeg`](#imageencodejpegoptions) with the options `owner` and `cancel` of [`image:encodePngAsync`](#imageencodepngasyncoptions), and a call that they give up rejects with the message `The call "image:encodeJpegAsync" was cancelled.`.
+
+```lua
+local async = require('async')
+local graphics = require('haylen.graphics')
+local storage = require('haylen.storage')
+
+async.spawn(function()
+    local jpeg = graphics.newImage(64, 64, '#FF40C060'):encodeJpegAsync({quality = 80}):await()
+    storage.writeTextAsync('exports/swatch.jpg', jpeg):await()
 end)
 ```
 
@@ -2203,6 +2233,8 @@ These messages come from the functions and methods of the module.
 | `The area <x>, <y>, <w> by <h> is not inside the image of <w> by <h> pixels.` | The area of `image:crop` lies outside the image. |
 | `The corner and the size of an area of an image are numbers of pixels from -1073741824 to 1073741824.` | An area of `image:fill`, `image:fillGradient`, `image:blit`, `image:crop` or another method of an image is not finite or lies farther away. |
 | `An empty image has no PNG file.` | The image of `image:encodePng` has no pixels. |
+| `An empty image has no JPEG file.` | The image of `image:encodeJpeg` has no pixels. |
+| `The quality of a JPEG file goes from 1 to 100, and <n> is outside it.` | The `quality` of `image:encodeJpeg`, `image:encodeJpegAsync`, `texture:encodeAsync` or `texture:writeAsync` is out of range. |
 | `A blur has a radius from 0 to 64 pixels.` | The radius of `image:blur` is out of range. |
 | `A sharpening has an amount of 0 or more.` | The amount of `image:sharpen` is negative or not finite. |
 | `An adjustment of the colors has a finite brightness, contrast, saturation and hue.` | An option of `image:adjust` is not finite. |

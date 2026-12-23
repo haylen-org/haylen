@@ -66,6 +66,8 @@ TEST_F(TextureWriterTest, KeepsTheShapeAndTheRangeOfATexture) {
 
 TEST_F(TextureWriterTest, FindsTheFormatThatAPathNames) {
     EXPECT_EQ(TextureWriter::findFormat("shots/view.png"), TextureWriter::Format::Png);
+    EXPECT_EQ(TextureWriter::findFormat("shots/view.jpg"), TextureWriter::Format::Jpeg);
+    EXPECT_EQ(TextureWriter::findFormat("shots/view.jpeg"), TextureWriter::Format::Jpeg);
     EXPECT_EQ(TextureWriter::findFormat("light.exr"), TextureWriter::Format::Exr);
     EXPECT_EQ(TextureWriter::findFormat("sky.v2.ktx2"), TextureWriter::Format::Ktx2);
     EXPECT_EQ(TextureWriter::findFormat("shots.png/view"), std::nullopt);
@@ -77,10 +79,11 @@ TEST_F(TextureWriterTest, RefusesWhatItCannotWrite) {
     const Texture texture = getDevice().createTexture(4, 4, math::Color::white());
     const auto refuse = [](std::optional<std::vector<std::uint8_t>>, const std::string&) { FAIL() << "A refused file reached its callback."; };
     const auto write = [&](const Texture& value, TextureWriter::Format format, const TextureWriter::Options& options) { TextureWriter::encode(getDevice(), fixture.engine().getJobs(), value, format, options, refuse, source.getLifetime()); };
-    for (const TextureWriter::Format format : {TextureWriter::Format::Png, TextureWriter::Format::Exr, TextureWriter::Format::Ktx2}) {
+    for (const TextureWriter::Format format : {TextureWriter::Format::Png, TextureWriter::Format::Jpeg, TextureWriter::Format::Exr, TextureWriter::Format::Ktx2}) {
         EXPECT_THROW(write({}, format, {}), std::invalid_argument);
         EXPECT_THROW(write(texture, format, {.place = {.layer = 1}}), std::invalid_argument);
         EXPECT_THROW(write(texture, format, {.compression = 0}), std::invalid_argument);
+        EXPECT_THROW(write(texture, format, {.quality = 101}), std::invalid_argument);
         write(texture, format, {});
     }
 

@@ -84,8 +84,9 @@ class ImageBinding final {
   private:
     static constexpr std::array<std::string_view, 2> kBlitFields{"source", "blend"};
     static constexpr std::array<std::string_view, 2> kLayerFields{"mipLevel", "layer"};
-    static constexpr std::array<std::string_view, 1> kCompressionFields{"compression"};
-    static constexpr std::array<std::string_view, 2> kWriteFields{"format", "compression"};
+    static constexpr std::array<std::string_view, 2> kFileFields{"compression", "quality"};
+    static constexpr std::array<std::string_view, 3> kWriteFields{"format", "compression", "quality"};
+    static constexpr std::array<std::string_view, 1> kQualityFields{"quality"};
 
     // The farthest that the corner or the size of an area of an image reaches, so their sums stay whole numbers.
     static constexpr float kMaxAreaPixels = 1073741824.0F;
@@ -136,6 +137,11 @@ class ImageBinding final {
     static int clone(lua_State* L);
     static int encodePng(lua_State* L);
     static int encodePngAsync(lua_State* L);
+    static int encodeJpeg(lua_State* L);
+    static int encodeJpegAsync(lua_State* L);
+
+    // Encodes the image of the first argument as it is now on the task pool and leaves a promise of the bytes on the stack, which the options of the second argument tie.
+    static int encodeLater(lua_State* L, const char* name, std::function<std::vector<std::uint8_t>(const haylen::graphics::Image&)> encode);
     static int palette(lua_State* L);
     static int swatches(lua_State* L);
     static int placeholder(lua_State* L);

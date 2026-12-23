@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <format>
 #include <limits>
 #include <new>
 #include <stdexcept>
@@ -215,8 +216,8 @@ std::vector<std::uint8_t> Image::encodePng() const {
         throw std::invalid_argument("An empty image has no PNG file.");
     }
 
-    PngOutput output;
-    const int written = stbi_write_png_to_func(&appendPng, &output, width, height, 4, pixels.data(), width * 4);
+    FileOutput output;
+    const int written = stbi_write_png_to_func(&appendFile, &output, width, height, 4, pixels.data(), width * 4);
     if (written == 0 || output.bytes.size() != output.requested) {
         throw std::bad_alloc();
     }
@@ -224,10 +225,31 @@ std::vector<std::uint8_t> Image::encodePng() const {
     return std::move(output.bytes);
 }
 
-void Image::appendPng(void* context, void* data, int size) {
+std::vector<std::uint8_t> Image::encodeJpeg(int quality) const {
+    checkJpegQuality(quality);
+    if (pixels.empty()) {
+        throw std::invalid_argument("An empty image has no JPEG file.");
+    }
+
+    FileOutput output;
+    const int written = stbi_write_jpg_to_func(&appendFile, &output, width, height, 4, pixels.data(), quality);
+    if (written == 0 || output.bytes.size() != output.requested) {
+        throw std::bad_alloc();
+    }
+
+    return std::move(output.bytes);
+}
+
+void Image::checkJpegQuality(int quality) {
+    if (quality < 1 || quality > kBestJpegQuality) {
+        throw std::invalid_argument(std::format("The quality of a JPEG file goes from 1 to {}, and {} is outside it.", kBestJpegQuality, quality));
+    }
+}
+
+void Image::appendFile(void* context, void* data, int size) {
     // clang-format off
     platform::BoundaryGuard::run(__func__, [&] {
-        auto& output = *static_cast<PngOutput*>(context);
+        auto& output = *static_cast<FileOutput*>(context);
         output.requested += static_cast<std::size_t>(size);
         output.bytes.insert(output.bytes.end(), static_cast<const std::uint8_t*>(data), static_cast<const std::uint8_t*>(data) + size);
     });

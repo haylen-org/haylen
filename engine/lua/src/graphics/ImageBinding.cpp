@@ -350,16 +350,41 @@ int ImageBinding::encodePng(lua_State* L) {
     return 1;
 }
 
-// Encodes on the task pool, from the image as it is now, and returns a promise of the bytes.
 int ImageBinding::encodePngAsync(lua_State* L) {
-    const std::shared_ptr<const haylen::graphics::Image> image = lua::Userdata::checkShared<haylen::graphics::Image>(L, 1);
     lua::Promise::checkOptions(L, 2);
+    return encodeLater(L, "image:encodePngAsync", [](const haylen::graphics::Image& image) { return image.encodePng(); });
+}
 
+int ImageBinding::encodeJpeg(lua_State* L) {
+    const haylen::graphics::Image& image = lua::Userdata::check<haylen::graphics::Image>(L, 1);
+    int quality = haylen::graphics::Image::kDefaultJpegQuality;
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, 2, {kQualityFields})) {
+        fields->read("quality", quality);
+    }
+
+    const std::vector<std::uint8_t> encoded = image.encodeJpeg(quality);
+    lua_pushlstring(L, reinterpret_cast<const char*>(encoded.data()), encoded.size());
+    return 1;
+}
+
+int ImageBinding::encodeJpegAsync(lua_State* L) {
+    int quality = haylen::graphics::Image::kDefaultJpegQuality;
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, 2, {kQualityFields, lua::Promise::kTieOptions})) {
+        fields->read("quality", quality);
+        lua::Cancellation::check(L, 2);
+    }
+
+    haylen::graphics::Image::checkJpegQuality(quality);
+    return encodeLater(L, "image:encodeJpegAsync", [quality](const haylen::graphics::Image& image) { return image.encodeJpeg(quality); });
+}
+
+int ImageBinding::encodeLater(lua_State* L, const char* name, std::function<std::vector<std::uint8_t>(const haylen::graphics::Image&)> encode) {
+    const std::shared_ptr<const haylen::graphics::Image> image = lua::Userdata::checkShared<haylen::graphics::Image>(L, 1);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const lua::Promise promise(engine);
     const auto cancellation = std::make_shared<haylen::core::LifetimeSource>();
     // clang-format off
-    engine.getJobs().run([image] { return image->encodePng(); }, [promise](haylen::core::JobSystem::Result<std::vector<std::uint8_t>> result) {
+    engine.getJobs().run([image, encode = std::move(encode)] { return encode(*image); }, [promise](haylen::core::JobSystem::Result<std::vector<std::uint8_t>> result) {
         if (!result.isOk()) {
             promise.reject(result.error);
             return;
@@ -369,7 +394,7 @@ int ImageBinding::encodePngAsync(lua_State* L) {
         promise.resolveWith([bytes](lua_State* state) { lua_pushlstring(state, reinterpret_cast<const char*>(bytes->data()), bytes->size()); });
     }, {.owner = cancellation->getLifetime()});
     // clang-format on
-    promise.tie(L, 2, "image:encodePngAsync", [cancellation] { cancellation->end(); });
+    promise.tie(L, 2, name, [cancellation] { cancellation->end(); });
     promise.push(L);
     return 1;
 }
@@ -443,7 +468,7 @@ int ImageBinding::readTextureLight(lua_State* L) {
 int ImageBinding::encodeTexture(lua_State* L) {
     const haylen::graphics::Texture texture = lua::Userdata::check<haylen::graphics::Texture>(L, 1);
     const auto format = lua::Stack::read<haylen::graphics::TextureWriter::Format>(L, 2);
-    const haylen::graphics::TextureWriter::Options options = readFileOptions(L, 3, kCompressionFields);
+    const haylen::graphics::TextureWriter::Options options = readFileOptions(L, 3, kFileFields);
 
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const lua::Promise promise(engine);
@@ -474,7 +499,7 @@ int ImageBinding::writeTexture(lua_State* L) {
     }
 
     if (!format) {
-        throw std::invalid_argument(std::format("The path \"{}\" does not end with \".png\", \".exr\" or \".ktx2\". Name the format of the file with the option \"format\".", path));
+        throw std::invalid_argument(std::format("The path \"{}\" does not end with \".png\", \".jpg\", \".jpeg\", \".exr\" or \".ktx2\". Name the format of the file with the option \"format\".", path));
     }
 
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
@@ -510,6 +535,7 @@ haylen::graphics::TextureWriter::Options ImageBinding::readFileOptions(lua_State
         fields->read("mipLevel", options.place.mipLevel);
         fields->read("layer", options.place.layer);
         fields->read("compression", options.compression);
+        fields->read("quality", options.quality);
         lua::Cancellation::check(L, index);
     }
 
@@ -874,6 +900,8 @@ void ImageBinding::install(lua_State* L) {
         .function("clone", &lua::Binding::native<&clone>)
         .function("encodePng", &lua::Binding::native<&encodePng>)
         .function("encodePngAsync", &lua::Binding::native<&encodePngAsync>)
+        .function("encodeJpeg", &lua::Binding::native<&encodeJpeg>)
+        .function("encodeJpegAsync", &lua::Binding::native<&encodeJpegAsync>)
         .function("palette", &lua::Binding::native<&palette>)
         .function("swatches", &lua::Binding::native<&swatches>)
         .function("placeholder", &lua::Binding::native<&placeholder>)
