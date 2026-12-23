@@ -95,8 +95,8 @@ class OccluderMesh3D final {
     math::Sphere3D bounds;
     bool closed = false;
 
-    // The error of the triangles that lie flat, which join without moving the surface past the rounding of its numbers.
-    static constexpr float kFlatError = 1e-5F;
+    // The error of the triangles that lie flat, as a share of the size of the mesh. The simplification measures distances through squares in single precision, whose rounding alone reaches almost this share on a flat wall of many triangles.
+    static constexpr float kFlatError = 2e-4F;
 
     // How many times the distance of a shrink a vertex may travel, where sharp corners need more than their faces do.
     static constexpr float kMaxTravel = 4.0F;
