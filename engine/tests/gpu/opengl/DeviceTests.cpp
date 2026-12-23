@@ -29,14 +29,14 @@ class OpenGlDeviceTest : public OpenGlTest {
   protected:
     // The readback of the pixels of four by four pixels of the framebuffer of the context, which reads them as the device reads a render target.
     [[nodiscard]] static MappedReadback readFramebuffer(const std::shared_ptr<Context>& opened) {
-        constexpr int kSize = 4;
-        constexpr std::size_t kRowBytes = 4 * kSize;
-        auto staging = std::make_unique<Staging>(opened, Gl::kPixelPackBuffer, kRowBytes * kSize, kRowBytes);
+        constexpr int kSide = 4;
+        constexpr std::size_t kRowBytes = 4 * kSide;
+        auto staging = std::make_unique<Staging>(opened, Gl::kPixelPackBuffer, kRowBytes * kSide, kRowBytes);
         opened->state.bindReadFramebuffer(0);
-        opened->gl.readPixels(0, 0, kSize, kSize, Gl::kRgba, Gl::kUnsignedByte, nullptr);
+        opened->gl.readPixels(0, 0, kSide, kSide, Gl::kRgba, Gl::kUnsignedByte, nullptr);
         opened->state.bindBuffer(Gl::kPixelPackBuffer, 0);
         staging->fence(*opened);
-        return {std::move(staging), MappedReadback::Pixels{.format = Device::PixelFormat::Rgba8, .layout = Device::ReadbackLayout::Rgba8, .width = kSize, .height = kSize}};
+        return {std::move(staging), MappedReadback::Pixels{.format = Device::PixelFormat::Rgba8, .layout = Device::ReadbackLayout::Rgba8, .width = kSide, .height = kSide}};
     }
 
     // A drawable of the context that writes into a log, which the drawables of a test share, when the device makes it current and swaps it.

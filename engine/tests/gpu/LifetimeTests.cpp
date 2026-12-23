@@ -422,8 +422,8 @@ TEST_P(GpuLifetimeTest, StopsWithoutThrowingOnceItsGpuIsTakenAway) {
 
 // A pipeline of a queue draws once the device compiled it, whichever way its graphics API compiles in the background, and one that is destroyed with its program while it compiles leaves nothing behind.
 TEST_P(GpuLifetimeTest, DrawsWithThePipelinesOfAQueueOnceTheyCompiled) {
-    core::JobSystem jobs([](const std::string& error) { ADD_FAILURE() << error; });
-    core::SerialQueue queue(jobs, core::JobSystem::Pool::Task);
+    core::JobSystem compiles([](const std::string& error) { ADD_FAILURE() << error; });
+    core::SerialQueue queue(compiles, core::JobSystem::Pool::Task);
     const std::array<Device::ColorTarget, 1> formats{};
     const Device::Pipeline dropped = device().makePipeline({.program = program("textured"), .colors = formats, .compileQueue = &queue, .label = "haylen-test-dropped"});
     device().destroy(dropped);

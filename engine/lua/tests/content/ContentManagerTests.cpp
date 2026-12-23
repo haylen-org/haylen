@@ -57,12 +57,12 @@ class ContentManagerTest : public test::ContentAppFixture {
             definition.provide(haylen::content::TransportClient::kName, getObject());
         }
 
-        void start(haylen::core::Engine& engine) override {
-            http.start(engine);
+        void start(haylen::core::Engine& running) override {
+            http.start(running);
         }
 
-        void stop(haylen::core::Engine& engine) override {
-            http.stop(engine);
+        void stop(haylen::core::Engine& running) override {
+            http.stop(running);
         }
 
         [[nodiscard]] haylen::content::TransferClient fetch(const haylen::content::TransportClient::Request& request, HaylenCallback events) override {

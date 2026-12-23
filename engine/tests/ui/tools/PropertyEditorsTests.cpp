@@ -139,7 +139,7 @@ TEST_F(PropertyEditorsTest, TakesTheEditorsOfAPluginUntilTheirOwnerEnds) {
     const PropertyEditors::Field volume{.name = "volume", .type = "integer"};
     const std::string_view number = getEditors().find(volume, core::Variant::fromInteger(-6)).cellType;
     const std::uint64_t before = getEditors().getRevision();
-    core::Connection connection = getEditors().add({.type = {}, .property = "volume"}, makeVolume(), owner.getLifetime());
+    core::Connection registration = getEditors().add({.type = {}, .property = "volume"}, makeVolume(), owner.getLifetime());
     EXPECT_GT(getEditors().getRevision(), before);
 
     const PropertyEditors::Found found = getEditors().find(volume, core::Variant::fromInteger(-6));
@@ -149,15 +149,15 @@ TEST_F(PropertyEditorsTest, TakesTheEditorsOfAPluginUntilTheirOwnerEnds) {
     // The editor declines a value it does not show, and the editor of its type shows it.
     EXPECT_EQ(getEditors().find(volume, core::Variant::fromInteger(3)).cellType, number);
 
-    connection.setBlocked(true);
+    registration.setBlocked(true);
     EXPECT_EQ(getEditors().find(volume, core::Variant::fromInteger(-6)).cellType, number);
-    connection.setBlocked(false);
+    registration.setBlocked(false);
 
     const std::uint64_t added = getEditors().getRevision();
     owner.end();
     EXPECT_GT(getEditors().getRevision(), added);
     EXPECT_EQ(getEditors().find(volume, core::Variant::fromInteger(-6)).cellType, number);
-    EXPECT_FALSE(connection.isConnected());
+    EXPECT_FALSE(registration.isConnected());
 }
 
 // An editor that adds or removes editors while a lookup asks it keeps the lookup whole.

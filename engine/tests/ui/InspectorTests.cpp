@@ -146,7 +146,7 @@ TEST_F(InspectorTest, ShowsAPropertyWithTheEditorOfAPlugin) {
         .accepts = {},
     };
     // clang-format on
-    const core::Connection connection = editors.add({.type = {}, .property = "speed"}, percent, owner->getLifetime());
+    const core::Connection registration = editors.add({.type = {}, .property = "speed"}, percent, owner->getLifetime());
 
     auto gui = mountInspector();
     core::Json value;
@@ -162,7 +162,7 @@ TEST_F(InspectorTest, ShowsAPropertyWithTheEditorOfAPlugin) {
 
     // An editor that comes while the inspector shows its rows takes the row of its property too.
     const core::LifetimeSource later;
-    const core::Connection added = editors.add({.type = {}, .property = "speed"}, percent, later.getLifetime());
+    const core::Connection laterRegistration = editors.add({.type = {}, .property = "speed"}, percent, later.getLifetime());
     frames(2);
     gui->getCollection("inspector").getSource()->readValue(1, "percent", value);
     EXPECT_EQ(value, 70.0);

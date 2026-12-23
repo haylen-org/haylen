@@ -29,11 +29,11 @@ class WorldTest : public ::testing::Test {
     class FilledScene final : public core::Scene {
       public:
         void load(core::Engine& engine, core::SceneLoad&) override {
-            World& world = *getWorld();
+            World& filled = *getWorld();
             physics2d::Physics2DPlugin& physics = engine.getService<physics2d::Physics2DPlugin>();
-            world2d = physics.getWorld(world);
-            world3d = engine.getService<physics3d::Physics3DPlugin>().getWorld(world);
-            node = world.getTree<nodes2d::NodeTree2D>()->add({});
+            world2d = physics.getWorld(filled);
+            world3d = engine.getService<physics3d::Physics3DPlugin>().getWorld(filled);
+            node = filled.getTree<nodes2d::NodeTree2D>()->add({});
             body = node->addComponent(physics.getBodyType());
         }
 

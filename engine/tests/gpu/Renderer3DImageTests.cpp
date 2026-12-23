@@ -6132,7 +6132,7 @@ TEST_P(GpuRenderer3DTest, ClosesTheContourOfAHardEdgedBoxAroundItsCorners) {
         static_cast<void>(world->add({.mesh = box, .materials = {ink}, .transform = math::Mat4::compose({}, turned, {mirror, 1.0F, 1.0F})}));
         const graphics::Image image = readScene();
 
-        int surface = 0;
+        int lit = 0;
         int line = 0;
         int gaps = 0;
         for (int y = 2; y < kSize - 2; ++y) {
@@ -6143,14 +6143,14 @@ TEST_P(GpuRenderer3DTest, ClosesTheContourOfAHardEdgedBoxAroundItsCorners) {
                     continue;
                 }
 
-                ++surface;
+                ++lit;
                 for (int place = 0; place < 25; ++place) {
                     gaps += image.getPixel(x - 2 + place % 5, y - 2 + place / 5).r < 0.1F ? 1 : 0;
                 }
             }
         }
 
-        EXPECT_GT(surface, 100) << mirror;
+        EXPECT_GT(lit, 100) << mirror;
         EXPECT_GT(line, 100) << mirror;
         EXPECT_EQ(gaps, 0) << mirror;
     }
