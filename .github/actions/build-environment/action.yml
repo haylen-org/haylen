@@ -216,11 +216,11 @@ runs:
           bash "$caches" restore "dependencies/gradle-${{ inputs.gradle }}-$system-${{ hashFiles('**/*.gradle.kts', '**/plugin.json', '**/verification-metadata.xml', 'tools/haylen/toolchains/gradle.py') }}" "$(downloads true)" .cache/gradle/caches/modules-2/files-2.1 ".cache/gradle/caches/modules-2/metadata-*"
         fi
 
-    # The stages that the shader compiler made live under the prefix "shaders/", one layer for each kind, and the compiler finds a stage by the code that it compiles from, so the stages of an earlier commit spare every stage whose code stayed the same and never give another one.
+    # The stages that the shader compiler made live under the prefix "shaders/", one layer for each kind and each pin of the compiler, and the compiler finds a stage by the code that it compiles from, so the stages of an earlier commit spare every stage whose code stayed the same and never give another one.
     - name: Restore the stages of the shaders
       if: env.SCCACHE_ENDPOINT != '' && inputs.shaders != ''
       shell: bash
-      run: python "${{ github.action_path }}/../caches/stages.py" restore "${{ inputs.shaders }}" "${{ hashFiles('engine/shaders/**', 'engine/tests/**/*.glsl', 'engine/tests/**/*.materialgraph', 'engine/cmake/haylen-shaders.cmake', 'engine/cmake/haylen-shader-compiler.json') }}"
+      run: python "${{ github.action_path }}/../caches/stages.py" restore "${{ inputs.shaders }}" "${{ hashFiles('engine/cmake/haylen-shader-compiler.json') }}" "${{ hashFiles('engine/shaders/**', 'engine/tests/**/*.glsl', 'engine/tests/**/*.materialgraph', 'engine/cmake/haylen-shaders.cmake') }}"
 
     # Apple builds of the engine precompile the shaders of the renderer with the Metal toolchain, a component of Xcode that a runner image may lack.
     - name: Install the Metal toolchain

@@ -26,14 +26,18 @@ class ShaderStages:
 
     @staticmethod
     def engine_options(tree: CMakeTree) -> list[str]:
-        """The options of the first configure of a tree of the engine, which decides the size of its stages for good, since another size would compile every shader of the tree again."""
+        """The options of the first configure of a tree of the engine, which decides the size of its stages for good, since another size would compile every shader of the tree again. A machine whose stages something else keeps, such as a job of continuous integration, names the size in the variable of the option."""
         if tree.cache_value(ShaderStages.SIZE_OPTION) is not None:
             return []
         folder = Path(CMakeTree.cpm_cache(tree.context.environment)) / ShaderStages.ENGINE
-        existing = next(path for path in folder.parents if path.is_dir())
-        free = shutil.disk_usage(existing).free >> 30
         shown = Repository.shown(folder)
         shared = f"-D{ShaderStages.FOLDER_OPTION}={folder.as_posix()}"
+        chosen = tree.context.environment.get(ShaderStages.SIZE_OPTION)
+        if chosen:
+            tree.context.terminal.note(f'The compiled stages of the shaders take up to {chosen} GiB in `{shown}`, as "{ShaderStages.SIZE_OPTION}" says.')
+            return [shared, f"-D{ShaderStages.SIZE_OPTION}={chosen}"]
+        existing = next(path for path in folder.parents if path.is_dir())
+        free = shutil.disk_usage(existing).free >> 30
         if free < ShaderStages.ENGINE_SIZE * ShaderStages.FREE_SHARE:
             tree.context.terminal.note(
                 f"The compiled stages of the shaders keep the default size of the shader compiler in `{shown}`, since {ShaderStages.ENGINE_SIZE} GiB are more than a tenth of the {free} GiB that are free."

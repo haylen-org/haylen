@@ -23,6 +23,11 @@ class ShaderStagesTest:
             (tree.folder / "CMakeCache.txt").write_text(f"HAYLEN_SHADER_STAGES_SIZE:STRING={size}\n", encoding="utf-8")
             assert ShaderStages.engine_options(tree) == []
 
+    def test_a_machine_that_names_the_size_takes_it_whatever_is_free(self, tmp_path, monkeypatch):
+        recorded = RecordedCommands(tmp_path, {"CPM_SOURCE_CACHE": str(tmp_path / "cpm"), "HAYLEN_SHADER_STAGES_SIZE": "13"})
+        monkeypatch.setattr(shutil, "disk_usage", lambda path: SimpleNamespace(free=20 << 30))
+        assert "-DHAYLEN_SHADER_STAGES_SIZE=13" in ShaderStages.engine_options(CMakeTree(recorded.context, tmp_path / "tree"))
+
     def test_apps_never_share_the_folder_of_the_engine(self, tmp_path):
         recorded = RecordedCommands(tmp_path, {"CPM_SOURCE_CACHE": str(tmp_path)})
         assert ShaderStages.app_arguments(recorded.context) == ["--cache", str(tmp_path / "haylen-app-shader-stages"), "--cache-size", "2"]

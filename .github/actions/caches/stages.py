@@ -18,21 +18,24 @@ from bucket import Bucket
 class ShaderStages:
     """Restores and saves the stages that the shader compiler keeps in the folder "haylen-shader-stages" of the cache of CPM, one archive in the bucket of the compiler cache for each set of stages.
 
-    The command "restore <kind> <sources>" restores the largest archive of the hash of the shader sources and the pin of the compiler, since a job that failed halfway saves fewer stages than one that ended, or else the newest one of the kind, which names the system or the slice of the job and its configuration, since a stage of another one never serves it. The command "save" saves every stage of the folder, those that the job restored and those that it made, once the job made one, and otherwise uploads nothing. A save only creates keys and never replaces an object, and the compiler finds a stage by the code that it compiles from, so no archive gives a build a stage of other code.
+    The command "restore <kind> <compiler> <sources>" restores the largest archive of the hash of the shader sources, since a job that failed halfway saves fewer stages than one that ended, or else the newest one of the kind, which names the system or the slice of the job and its configuration, since a stage of another one never serves it. It takes only archives of the hash of the pin of the compiler, since no compiler takes a stage of another one, which would only fill the folder. The command "save" saves every stage of the folder, those that the job restored and those that it made, once the job made one, and otherwise uploads nothing. A save only creates keys and never replaces an object, and the compiler finds a stage by the code that it compiles from, so no archive gives a build a stage of other code.
 
     The compiler keeps each stage as a frame of Zstandard of its own, and the stages of one shader share most of their bytes, so the archive holds them unpacked and compresses them together, and the restore packs each one again.
 
-    The compiler removes the stages that no build used for the longest time once its folder passes a limit, and tells nobody. The script therefore keeps a mark in the folder that is older than every stage, which the compiler removes first, and a save without the mark uploads nothing, since the folder may lack stages that the build took.
+    The compiler removes the stages that no build used for the longest time once its folder passes a limit, which the restore hands the builds of the job, and tells nobody. The script therefore keeps a mark in the folder that is older than every stage, which the compiler removes first, and a save without the mark uploads nothing, since the folder may lack stages that the build took.
     """
 
     PREFIX = "shaders"
     STATE = "haylen-shader-stages.json"
     FOLDER = "haylen-shader-stages"
     MARK = "haylen-untrimmed"
-    # The size in bytes at which the pinned compiler trims its folder.
-    LIMIT = 5 << 30
+    # The size in GiB at which the compiler trims the folder in a job, which the tooling reads from the variable. A runner of Linux has more than 80 GB free beside a folder that holds every stage of the engine and its tests, and one of Windows more than 150 GB. GitHub promises 14 GB on a runner of macOS and names no more, so its folder takes less.
+    SIZE = 8 if sys.platform == "darwin" else 13
+    SIZE_VARIABLE = "HAYLEN_SHADER_STAGES_SIZE"
     # The largest archive in bytes that a save uploads.
     BOUND = 2_000_000_000
+    # The share of the bound from which a save warns on the page of the run, before an archive passes the bound and every run compiles again what the bucket no longer takes.
+    WARNED = 0.8
     # The stages of one shader lie further apart than the window of the level, so the archive finds what they share through the long distances of Zstandard, within the largest window that every reader takes.
     COMPRESSION = MappingProxyType(
         {
@@ -59,17 +62,20 @@ class ShaderStages:
         # Each line reaches the log of the job as it is printed, so its time tells when its step ended.
         sys.stdout.reconfigure(line_buffering=True)
         try:
-            if len(command) == 3 and command[0] == "restore":
-                stages.restore(command[1], command[2])
+            if len(command) == 4 and command[0] == "restore":
+                stages.restore(f"{command[1]}/{command[2]}", command[3])
+                with Path(os.environ["GITHUB_ENV"]).open("a", encoding="utf-8") as variables:
+                    variables.write(f"{ShaderStages.SIZE_VARIABLE}={ShaderStages.SIZE}\n")
             elif command == ["save"]:
                 stages.save()
             else:
-                sys.exit('Run the script with "restore <kind> <sources>" or with "save".')
+                sys.exit('Run the script with "restore <kind> <compiler> <sources>" or with "save".')
         except Bucket.Error as failure:
             sys.exit(f"::error::{failure}")
 
     def restore(self, kind: str, sources: str) -> None:
         self.folder.mkdir(parents=True, exist_ok=True)
+        print(f"The disk of the stages has {self.free()} bytes free as the job starts, and the folder of the stages takes at most {ShaderStages.SIZE} GiB of it.")
         objects = self.bucket.list(f"{ShaderStages.PREFIX}/{kind}/")
         exact = [key for key in objects if key.startswith(f"{ShaderStages.PREFIX}/{kind}/{sources}/")]
         # A job that failed halfway saves fewer stages of the same sources than one that ended.
@@ -116,7 +122,7 @@ class ShaderStages:
         held = self.stages()
         if not self.mark.is_file():
             print(
-                f'The compiler trimmed the folder of the stages of "{state["kind"]}" during the job, since it passed the limit of {ShaderStages.LIMIT} bytes, and left {len(held)} stages in {sum(held.values())} bytes. '
+                f'::warning::The compiler trimmed the folder of the stages of "{state["kind"]}" during the job, since it passed the limit of {ShaderStages.SIZE} GiB, the "SIZE" of `.github/actions/caches/stages.py`, and left {len(held)} stages in {sum(held.values())} bytes. '
                 "The folder may lack stages that the build took, so the job uploads nothing."
             )
             return
@@ -142,10 +148,15 @@ class ShaderStages:
             measure = f"{len(sizes)} stages, {sum(sizes.values())} bytes unpacked and {size} bytes compressed"
             if size > ShaderStages.BOUND:
                 print(
-                    f"The archive of {measure} took {time.monotonic() - start:.0f} seconds and is larger than the bound of {ShaderStages.BOUND} bytes, "
+                    f"::warning::The archive of {measure} took {time.monotonic() - start:.0f} seconds and is larger than the bound of {ShaderStages.BOUND} bytes, "
                     'the "BOUND" of `.github/actions/caches/stages.py`, so the job uploads nothing.'
                 )
                 return
+            if size > ShaderStages.WARNED * ShaderStages.BOUND:
+                print(
+                    f'::warning::The archive of the stages of "{prefix.split("/")[1]}" takes {size} bytes, more than {ShaderStages.WARNED:.0%} of the bound of {ShaderStages.BOUND} bytes, '
+                    'the "BOUND" of `.github/actions/caches/stages.py`. Beyond the bound the jobs upload no stages, and every run compiles the changed ones again.'
+                )
 
             key = ShaderStages.key(prefix, sizes)
             created = self.bucket.create(archive, key)
