@@ -76,7 +76,6 @@ void EmitterView3D::prepareChildren(graphics3d::RenderWorld3D& world, const Emit
     }
 }
 
-// An additive, a subtractive or a multiplied light adds up to the same in any order, and an opaque surface hides by its depth.
 void EmitterView3D::showSurfaces(graphics3d::RenderWorld3D& world, const EmitterSimulation3D& simulation, ParticleKit3D& kit) {
     const EmitterConfig3D& config = simulation.getConfig();
     ParticleKit3D::Look look{.blend = config.blend, .lit = config.lit, .softDistance = config.softDistance, .renderOrder = config.renderOrder};

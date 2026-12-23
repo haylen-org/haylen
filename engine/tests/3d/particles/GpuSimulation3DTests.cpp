@@ -203,6 +203,14 @@ TEST_F(GpuSimulation3DTest, HoldsItsTimeAndItsBurstsWhileItsProgramsCompile) {
 
     EXPECT_TRUE(waiting->isAlive()) << "The burst that it holds is still to come.";
 
+    // An emitter that moves 1 meter in an update while it waits passes the 32 meters per second on to a burst.
+    const std::shared_ptr<GpuSimulation3D> shared = makeSimulation();
+    EmitterSimulation3D moving({.rate = 0.0F, .simulation = Simulation::Gpu, .lifetime = {1.0F, 1.0F}, .speed = {0.0F, 0.0F}, .inheritVelocity = 1.0F, .startSize = {0.1F, 0.1F}, .endSize = {0.1F, 0.1F}}, 1, shared);
+    ASSERT_TRUE(moving.isWaiting());
+    moving.place.position = {1.0F, 0.0F, 0.0F};
+    moving.hold(kStep);
+    moving.burst(12);
+
     fixture->device().getGpu().holdPipelines(false);
     ASSERT_TRUE(compile());
     world->removePart(*waiting);
@@ -217,6 +225,13 @@ TEST_F(GpuSimulation3DTest, HoldsItsTimeAndItsBurstsWhileItsProgramsCompile) {
     waiting->update(kStep);
     EXPECT_EQ(show(*world), dispatches);
     EXPECT_TRUE(fixture->engine().isFrameComplete());
+
+    ASSERT_TRUE(fixture->frameUntil([&moving] { return !moving.isWaiting(); }));
+    EmitterSimulation3D::Sink silent;
+    moving.update(kStep, nullptr, silent);
+    const std::optional<graphics3d::WrittenCopies3D> copies = moving.getGpu()->writeCopies(moving.place, std::nullopt);
+    ASSERT_TRUE(copies.has_value());
+    EXPECT_GT(copies->bounds.max.x, 1.9F) << "The burst left without the velocity of the emitter.";
 }
 
 // The CPU knows no particle of the GPU, so views leave its copies out by a box that holds every place that a particle may reach. The particles of the same emitter on the CPU never leave it.

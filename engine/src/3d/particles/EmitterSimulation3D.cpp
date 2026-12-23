@@ -372,8 +372,18 @@ bool EmitterSimulation3D::isWaiting() {
     return waiting;
 }
 
-void EmitterSimulation3D::hold() noexcept {
+void EmitterSimulation3D::hold(float deltaSeconds) {
+    placeChildren();
+    for (const std::shared_ptr<EmitterSimulation3D>& child : children) {
+        child->hold(deltaSeconds);
+    }
+
+    measureVelocity(deltaSeconds);
     previousPosition = place.position;
+}
+
+void EmitterSimulation3D::measureVelocity(float deltaSeconds) noexcept {
+    velocity = deltaSeconds > 0.0F ? (place.position - previousPosition) / deltaSeconds : math::Vec3{};
 }
 
 // The bursts that the emitter held come before the time that starts to run, as they came before it.
@@ -412,7 +422,7 @@ void EmitterSimulation3D::step(float deltaSeconds, core::JobSystem* jobs, Sink* 
         child->step(deltaSeconds, jobs, sink);
     }
 
-    velocity = deltaSeconds > 0.0F ? (place.position - previousPosition) / deltaSeconds : math::Vec3{};
+    measureVelocity(deltaSeconds);
     seconds += deltaSeconds;
     std::ranges::fill(soundsPlayed, std::size_t{0});
     motion.requireSurfaces();

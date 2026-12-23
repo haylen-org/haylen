@@ -41,7 +41,7 @@ void Emitter3D::step(float deltaSeconds, core::JobSystem* jobs, bool holds) {
     }
 
     if (holds) {
-        simulation->hold();
+        simulation->hold(deltaSeconds);
         return;
     }
 

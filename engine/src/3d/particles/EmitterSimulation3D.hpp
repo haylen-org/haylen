@@ -72,8 +72,8 @@ class EmitterSimulation3D final {
     // Whether a compute program that the emitter or an emitter inside it runs still compiles, which holds its time.
     [[nodiscard]] bool isWaiting();
 
-    // Keeps the emitter as it is for an update that waits for a program, so the time it holds moves neither its cycle nor its velocity.
-    void hold() noexcept;
+    // Keeps the particles and the emission cycle as they are for an update of the seconds that waits for a program, while the emitter still moves, so the bursts asked for meanwhile inherit its velocity.
+    void hold(float deltaSeconds);
 
     // Runs the bursts that the emitter held, the prewarm time that is still due and then the step.
     void update(float deltaSeconds, core::JobSystem* jobs, Sink& sink);
@@ -205,6 +205,8 @@ class EmitterSimulation3D final {
     // Gives the children the place of this emitter, so their forces and their directions turn and scale with it.
     void placeChildren();
 
+    // Takes the velocity of the emitter from the way it moved in the seconds since the update before.
+    void measureVelocity(float deltaSeconds) noexcept;
     void step(float deltaSeconds, core::JobSystem* jobs, Sink* sink);
     void stepOnCpu(float deltaSeconds, core::JobSystem* jobs, Sink* sink);
     void stepOnGpu(float deltaSeconds);

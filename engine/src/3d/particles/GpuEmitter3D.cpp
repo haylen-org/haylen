@@ -81,11 +81,11 @@ void GpuEmitter3D::build(const Layout& planned) {
     clear(true);
 }
 
-// The particles lived on the lost device alone, so the emitter goes on without any, as after a clear, with the settings it has.
 bool GpuEmitter3D::isReady() {
     return gpu.isReady(ParticleLook3D::sorts(config));
 }
 
+// The particles lived on the lost device alone, so the emitter goes on without any, as after a clear, with the settings it has.
 void GpuEmitter3D::refill() {
     const Layout kept = layout;
     build(kept);

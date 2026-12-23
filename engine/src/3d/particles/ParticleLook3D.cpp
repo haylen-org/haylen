@@ -112,6 +112,7 @@ math::Vec4 ParticleLook3D::getFrame(const EmitterConfig3D& config, const Particl
     return frames.front();
 }
 
+// An additive, a subtractive or a multiplied light adds up to the same in any order, and an opaque surface hides by its depth.
 bool ParticleLook3D::covers(graphics3d::Material3D::Blend blend) noexcept {
     using Blend = graphics3d::Material3D::Blend;
     return blend == Blend::Normal || blend == Blend::Premultiplied || blend == Blend::Custom;
