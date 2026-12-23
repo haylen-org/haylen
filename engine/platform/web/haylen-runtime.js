@@ -1297,6 +1297,13 @@ class HaylenUserData {
         });
     }
 
+    // A save writes a folder over its database and removes from it every file that the folder lacks, so a database that did not load leaves its folder, and the storage refuses the app instead of writing over data that it never saw.
+    static leaveUnloaded(database, error) {
+        database.refusal = "The browser could not load " + database.subject + ": " + (error.message || error);
+        console.error(database.refusal);
+        FS.unmount(database.root);
+    }
+
     // Takes the locks of the user data and of the app groups, then mounts and loads the databases whose locks this tab holds before the app starts.
     load() {
         if (!navigator.locks) {
@@ -1325,7 +1332,7 @@ class HaylenUserData {
             }
             FS.syncfs(true, (error) => {
                 if (error) {
-                    console.error("Loading user data failed.", error);
+                    loaded.forEach((database) => HaylenUserData.leaveUnloaded(database, error));
                 }
 
                 this.runtime.releaseStart("haylen-user-data", "the user data");
