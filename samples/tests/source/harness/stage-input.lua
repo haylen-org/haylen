@@ -238,7 +238,7 @@ function StageInput:followGizmo()
     if not self.gizmoHeld then
         gizmo.position = self.selected.get()
     end
-    if input.lastDevice() == 'mouse' and not self.gizmoHeld then
+    if input.lastDevice() == 'keyboardMouse' and input.mouseInside() and not self.gizmoHeld then
         gizmo:hover(eye, input.mousePosition())
     else
         gizmo:hover(eye)
