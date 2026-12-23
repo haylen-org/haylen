@@ -2197,7 +2197,7 @@ struct Renderer3D::State {
     void drawDebugMask(View& view);
     [[nodiscard]] const Material3D* findSubstitute(const View& view, const Draw& draw, const Mesh3D& mesh, const Material3D& material);
     [[nodiscard]] bool drawsDebugShader(const graphics::Shader& shader, std::uint64_t bits, Pass pass);
-    void noteDebugShader(DebugView3D view, const graphics::Shader& shader, std::string_view does);
+    void noteDebugShader(DebugView3D view, const graphics::Shader& shader, std::string_view feature);
     void drawOutlines(View& view);
     [[nodiscard]] MaskView makeMaskView(const View& view, bool jittered) const;
     [[nodiscard]] static Draw takeCopy(const Draw& draw, const RenderWorld3D::Instances& instances, std::uint32_t member, std::uint32_t place);
@@ -8073,7 +8073,7 @@ void Renderer3D::State::drawDepthSurface(const View& view, const Draw& draw, std
 
     const std::uint64_t bits = getSurfaceBits(mesh, material, getPipelineBits(mesh, material, false, false)) | getDrawBits(draw, mesh) | getFadeBits(draw) | passBits;
     if (view.debugView != DebugView3D::None && !drawsDebugShader(getSurfaceShader(material), bits & ~(kLayoutBits | kContourNormalsBit), Pass::Surfaces)) {
-        noteDebugShader(view.debugView, getSurfaceShader(material), "leaves out");
+        noteDebugShader(view.debugView, getSurfaceShader(material), "gbuffer");
         return;
     }
 
@@ -8284,11 +8284,11 @@ void Renderer3D::State::drawMaskSurface(const View& view, const MaskView& mask, 
 
     const std::uint64_t bits = getMaskBits(view, draw, mesh, material, ink);
     if (view.debugView != DebugView3D::None && !drawsDebugShader(getSurfaceShader(material), bits & ~kLayoutBits, Pass::Outline)) {
-        noteDebugShader(view.debugView, getSurfaceShader(material), "leaves out");
+        noteDebugShader(view.debugView, getSurfaceShader(material), "outline");
         return;
     }
 
-    // The edges of the triangles take two indices each, and a frame whose edges are still read back shows nothing.
+    // The edges of the triangles take two indices each, six for a triangle, and a frame whose edges are still read back shows nothing.
     const bool lines = ink.layers == MaskLayers::Edges;
     const MeshEdges3D::Edges edges = lines ? meshEdges.find(mesh, frame) : MeshEdges3D::Edges{};
     if (lines && edges.indices == nullptr) {
@@ -8348,7 +8348,7 @@ void Renderer3D::State::drawMaskSurface(const View& view, const MaskView& mask, 
     }
 
     drawIndices(*range, copies, getViews(view) == 1);
-    countDraw(static_cast<std::size_t>(copies) * (range->count / 3));
+    countDraw(static_cast<std::size_t>(copies) * (range->count / (lines ? 6 : 3)));
 }
 
 // The pipelines of the masks live with the surface shader, one for each set of surface bits, count of samples and use of the layers, and write the share that the surface covers, the share in sight and its style. The nearest surface wins by the depth of the mask, while a sum and the edges take every surface, the edges with the highest of what the lines over a pixel write, so a line in sight covers a hidden one.
@@ -8390,6 +8390,7 @@ gpu::Device::Pipeline Renderer3D::State::getOutlinePipeline(const graphics::Shad
 }
 
 // Effects that name the same layers and stencil share one mask, apart from the effects of the scene, whose mask follows the jitter of the frame, as their light does. A frame that draws the masks of the frame before allocates nothing.
+        .primitive = lines ? gpu::Device::Primitive::Lines : gpu::Device::Primitive::Triangles,
 void Renderer3D::State::collectPostMasks(View& view) {
     view.postMaskCount = 0;
     view.postMaskOfEffect.assign(view.postEntries.size(), kNoMask);
@@ -8662,7 +8663,7 @@ const Material3D* Renderer3D::State::findSubstitute(const View& view, const Draw
         return substitute;
     }
 
-    noteDebugShader(view.debugView, shader, "shows stripes on");
+    noteDebugShader(view.debugView, shader, {});
     return nullptr;
 }
 
@@ -8689,14 +8690,22 @@ bool Renderer3D::State::drawsDebugShader(const graphics::Shader& shader, std::ui
     return draws;
 }
 
-void Renderer3D::State::noteDebugShader(DebugView3D view, const graphics::Shader& shader, std::string_view does) {
+// The surfaces of a shader of the app reach a debug view through a variant of the feature, and through one without light for the base color, while the other values come from the standard material alone.
+void Renderer3D::State::noteDebugShader(DebugView3D view, const graphics::Shader& shader, std::string_view feature) {
     const std::string& name = shader.getName();
     if (std::ranges::any_of(notedShaders, [&](const auto& noted) { return noted.first == view && noted.second == name; })) {
         return;
     }
 
     notedShaders.emplace_back(view, name);
-    core::Log::info("The debug view \"{}\" {} the surfaces of the shader \"{}\", which has no variant that tells the view what it shows.", core::EnumNames<DebugView3D>::name(view), does, name);
+    const std::string_view shown = core::EnumNames<DebugView3D>::name(view);
+    if (!feature.empty()) {
+        core::Log::info("The debug view \"{}\" leaves out the surfaces of the shader \"{}\", which declares no variant with the feature \"{}\". Add one to its \"@variants\" lines to see them there.", shown, name, feature);
+    } else if (view == DebugView3D::BaseColor) {
+        core::Log::info("The debug view \"{}\" shows stripes on the surfaces of the shader \"{}\", which declares no variant without the feature \"lit\". Add one to its \"@variants\" lines to see their color there.", shown, name);
+    } else {
+        core::Log::info("The debug view \"{}\" shows stripes on the surfaces of the shader \"{}\", since only the standard material gives it that value. Write the value to the base color of the shader and pick the debug view \"baseColor\" to see it.", shown, name);
+    }
 }
 
 // The masks draw after the G-buffer, whose depth tells the surfaces of a mask in sight from those that other surfaces hide.

@@ -8448,6 +8448,7 @@ TEST_P(GpuRenderer3DTest, ShowsTheValuesOfItsSurfacesInTheDebugViews) {
 TEST_P(GpuRenderer3DTest, DrawsEachFeatureAsTheCapabilitiesTell) {
     test::FeatureViews3D views(*fixture);
     for (const std::string& disagreement : views.findDisagreements()) {
+    // The view draws once before the panel moves, so no frame that waits for its pipelines moves the panel further.
         ADD_FAILURE() << disagreement;
     }
 }
