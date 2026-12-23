@@ -689,7 +689,7 @@ Signs a connect token with the secret key of a backend and returns it as a strin
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `server` | string | none | The `serverName` of the server that the token lets the player join, of 1 to 255 bytes. |
-| `expiresIn` | number | none | The seconds after the time of the system in which the token expires, above `0`. A short time, such as 30 seconds, keeps a token that leaked from being of use for long. |
+| `expiresIn` | number | none | The seconds after the time of the system in which the token expires, above `0` and at most 100 years. A short time, such as 30 seconds, keeps a token that leaked from being of use for long. |
 | `data` | string | `''` | Bytes of the backend that the server reads with [`session:tokenData`](#sessiontokendataplayer), such as the account of the player, at most 677 bytes. |
 
 ```lua
@@ -2645,7 +2645,7 @@ These messages are raised by the functions and methods. Each one has the code `i
 | `A server that checks connect tokens needs the name that its tokens name in "serverName", of 1 to 255 bytes.` | A server has a `tokenKey` without a `serverName`, or with a longer one. |
 | `A connect token has at most 1024 bytes, and the token has <size>.` | The option `token` is too long. |
 | `The key "<name>" holds 32 bytes, and the string has <size>.` | A key of `net.newUdpSession`, `net.connectToken` or `net.verifyConnectToken` is not a string of 32 bytes. |
-| `A connect token needs a time to expire in "expiresIn" of more than 0 seconds.` | The option `expiresIn` of `net.connectToken` is missing, not above `0` or not finite. |
+| `A connect token needs a time to expire in "expiresIn" of more than 0 seconds and at most 100 years.` | The option `expiresIn` of `net.connectToken` is missing, not above `0`, not finite or longer than 100 years. |
 | `A connect token names a server of 1 to 255 bytes, and the name has <size>.` | The option `server` of `net.connectToken` is missing or too long. |
 | `A connect token carries at most 677 bytes of data, and the data has <size>.` | The option `data` of `net.connectToken` is too long. |
 | `A UDP session holds one peer at a time, which it already has.` | The method `session:addPeer` ran while the session holds a peer. |

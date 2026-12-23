@@ -63,8 +63,8 @@ int ConnectTokenBinding::connectToken(lua_State* L) {
     fields.read("server", server);
     fields.read("expiresIn", expiresIn);
     fields.read("data", data);
-    if (!std::isfinite(expiresIn) || expiresIn <= 0.0) {
-        throw std::invalid_argument("A connect token needs a time to expire in \"expiresIn\" of more than 0 seconds.");
+    if (!std::isfinite(expiresIn) || expiresIn <= 0.0 || expiresIn > kLongestLife) {
+        throw std::invalid_argument("A connect token needs a time to expire in \"expiresIn\" of more than 0 seconds and at most 100 years.");
     }
 
     const Key secretKey = toKey(lua::Stack::read<std::string_view>(L, 2), "secretKey");

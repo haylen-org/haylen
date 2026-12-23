@@ -279,7 +279,7 @@ TEST_F(PeerTest, JoinsAUdpSessionWithKeysAndATokenFromLua) {
 
     EXPECT_NE(fixture.lua("net.newUdpSession({role = 'server', secretKey = 'short'})").find("The key \"secretKey\" holds 32 bytes, and the string has 5."), std::string::npos);
     EXPECT_NE(fixture.lua("net.newUdpSession({role = 'server', tokenKey = backend.publicKey})").find("A server that checks connect tokens needs the name that its tokens name in \"serverName\""), std::string::npos);
-    EXPECT_NE(fixture.lua("net.connectToken({server = 'eu-1', expiresIn = 0}, backend.secretKey)").find("A connect token needs a time to expire in \"expiresIn\" of more than 0 seconds."), std::string::npos);
+    EXPECT_NE(fixture.lua("net.connectToken({server = 'eu-1', expiresIn = 0}, backend.secretKey)").find("A connect token needs a time to expire in \"expiresIn\" of more than 0 seconds and at most 100 years."), std::string::npos);
     EXPECT_NE(fixture.lua("net.connectToken({expiresIn = 60}, backend.secretKey)").find("A connect token names a server of 1 to 255 bytes, and the name has 0."), std::string::npos);
     EXPECT_NE(fixture.lua("net.connectToken({server = 'eu-1', expiresIn = 60, audience = 'x'}, backend.secretKey)").find("Unknown option \"audience\""), std::string::npos);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
