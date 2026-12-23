@@ -17,18 +17,18 @@ struct LightProfile {
     // The media type that the extension takes for the text of an IES file.
     static constexpr std::string_view kMimeType = "application/x-ies-lm-63";
 
-    std::string name;
+    std::string name{};
     Buffer::Storage storage = Buffer::Storage::BufferView;
-    std::optional<std::size_t> bufferView;
+    std::optional<std::size_t> bufferView{};
 
     // The URI as the file writes it and the path of the profile in the content folder of the package, for a profile in a file beside the document.
-    std::string uri;
-    std::string path;
+    std::string uri{};
+    std::string path{};
 
     // The bytes of a profile in a file or a `data:` URI, which the reader loaded. A profile in a buffer view reads its bytes from its buffer.
-    std::vector<std::uint8_t> data;
-    core::Json extras;
-    core::Json extensions;
+    std::vector<std::uint8_t> data{};
+    core::Json extras{};
+    core::Json extensions{};
 };
 
 } // namespace haylen::gltf
