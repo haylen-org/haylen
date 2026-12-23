@@ -21,12 +21,13 @@ void TextureReads::read(const Texture& texture, Device::TextureLayer place, Read
     waiting.push_back({.texture = texture, .place = place, .done = std::move(done)});
 }
 
-// The list is taken first, since the callback of a read that fails may ask for another one.
+// The list is taken first, since the callback of a read that fails may ask for another one, and a callback that fails keeps no other read from the readbacks.
 void TextureReads::draw(Device& device, Readbacks& readbacks) {
     if (waiting.empty()) {
         return;
     }
 
+    core::FailureList failures;
     std::vector<Waiting> drawn = std::exchange(waiting, {});
     for (Waiting& entry : drawn) {
         const bool light = std::holds_alternative<Device::LightReadCallback>(entry.done);
@@ -37,9 +38,11 @@ void TextureReads::draw(Device& device, Readbacks& readbacks) {
             const Readbacks::Pixels bytes = entry.texture.getResource()->isPremultiplied() ? Readbacks::Pixels::Rendered : Readbacks::Pixels::Straight;
             readbacks.readTarget(target, std::move(entry.done), floats ? Readbacks::Pixels::FloatBits : bytes);
         } catch (const std::exception& error) {
-            Readbacks::fail(entry.done, error.what());
+            failures.attempt([&entry, &error] { Readbacks::fail(entry.done, error.what()); });
         }
     }
+
+    failures.raise();
 }
 
 void TextureReads::failAll(const std::string& reason, core::FailureList& failures) {

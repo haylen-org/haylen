@@ -28,7 +28,7 @@ void Readbacks::readBuffer(const Buffer& buffer, std::size_t offset, std::size_t
     bufferReads.push_back({.buffer = buffer, .offset = offset, .size = size, .done = std::move(done)});
 }
 
-// A read starts its copies at the first call after the frame that asked for it, and hands what it copied to the task pool once every copy finished. Failed reads reach their callbacks after the walk, since a callback may ask for another read.
+// A read starts its copies at the first call after the frame that asked for it, and hands what it copied to the task pool once every copy finished. Failed reads reach their callbacks after the walk, since a callback may ask for another read, and a callback that fails keeps no other from its answer.
 void Readbacks::process(gpu::Device& gpu, core::JobSystem& jobs) {
     std::vector<std::pair<TargetCallback, std::string>> failed;
     for (std::size_t index = 0; index < reads.size();) {
@@ -52,11 +52,13 @@ void Readbacks::process(gpu::Device& gpu, core::JobSystem& jobs) {
         deliver(jobs, std::move(finished));
     }
 
+    core::FailureList failures;
     for (auto& [done, error] : failed) {
-        fail(done, error);
+        failures.attempt([&done, &error] { fail(done, error); });
     }
 
-    processBufferReads(gpu);
+    processBufferReads(gpu, failures);
+    failures.raise();
 }
 
 bool Readbacks::advance(gpu::Device& gpu, PendingRead& read) {
@@ -158,7 +160,7 @@ void Readbacks::cancel() noexcept {
 }
 
 // A read starts its copy at the first call after the frame that asked for it, and hands over its bytes once the copy finished. Callbacks run after the walk, since a callback may ask for another read.
-void Readbacks::processBufferReads(gpu::Device& gpu) {
+void Readbacks::processBufferReads(gpu::Device& gpu, core::FailureList& failures) {
     std::vector<std::pair<Device::BufferReadCallback, std::optional<std::vector<std::uint8_t>>>> finished;
     std::vector<std::pair<Device::BufferReadCallback, std::string>> failed;
     for (std::size_t index = 0; index < bufferReads.size();) {
@@ -186,11 +188,11 @@ void Readbacks::processBufferReads(gpu::Device& gpu) {
     }
 
     for (auto& [done, bytes] : finished) {
-        done(std::move(bytes), {});
+        failures.attempt([&done, &bytes] { done(std::move(bytes), {}); });
     }
 
     for (auto& [done, error] : failed) {
-        done(std::nullopt, error);
+        failures.attempt([&done, &error] { done(std::nullopt, error); });
     }
 }
 

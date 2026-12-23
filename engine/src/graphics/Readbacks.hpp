@@ -79,7 +79,7 @@ class Readbacks final {
         std::unique_ptr<gpu::Device::Readback> copy{};
     };
 
-    void processBufferReads(gpu::Device& gpu);
+    void processBufferReads(gpu::Device& gpu, core::FailureList& failures);
 
     // Starts the copies of a read, or takes the ones that finished, and tells whether it has every one.
     [[nodiscard]] static bool advance(gpu::Device& gpu, PendingRead& read);

@@ -322,15 +322,15 @@ void TextureCompressor::copy(DeviceState& state, Job& job) {
     state.noteWritten(target.getImage());
 }
 
-// The list is taken first, since a callback may ask for another compression.
+// The list is taken first, since a callback may ask for another compression, and a callback that fails keeps no other from its answer.
 void TextureCompressor::finish() {
+    core::FailureList failures;
     for (Job& job : std::exchange(finished, {})) {
-        if (job.error.empty()) {
-            job.done(std::move(job.target), {});
-        } else {
-            job.done(std::nullopt, job.error);
-        }
+        std::optional<Texture> made = job.error.empty() ? std::optional<Texture>(std::move(job.target)) : std::nullopt;
+        failures.attempt([&job, &made] { job.done(std::move(made), job.error); });
     }
+
+    failures.raise();
 }
 
 void TextureCompressor::failAll(const std::string& reason, core::FailureList& failures) {
