@@ -404,7 +404,7 @@ local District = {}
 
 -- Puts a district into the world: the ground with materials for streets, sidewalks and yards, and a building on every lot with materials for walls, windows and roof.
 function District.build(world, ground, facade, seed)
-    local random = m.newRandom(seed)
+    local random = m.random(seed)
     local city = procedural3d.cityLayout({outline = {{-200, -150}, {220, -180}, {260, 140}, {-180, 170}}, irregularity = 0.4, random = random})
     world:add({mesh = graphics3d.newMesh(city:groundMesh({curb = 0.15})), materials = ground})
 
