@@ -440,8 +440,12 @@ LocalStore::Collection LocalStore::collect(const std::function<Retained(const St
     next.journal = journal;
     writeState(std::move(next));
 
-    std::unique_lock lock(mutex);
-    records = std::move(kept);
+    // A reader holds the lock until its record is read, so once the records changed no reader is in an old segment, and the frame thread never waits for the files to go.
+    {
+        std::unique_lock lock(mutex);
+        records = std::move(kept);
+    }
+
     files->remove(getJournalName(journal - 1));
     for (const std::uint32_t segment : emptied) {
         files->remove(getSegmentName(segment));
