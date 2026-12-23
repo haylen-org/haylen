@@ -148,6 +148,10 @@ TEST_F(RemoteFileTest, ReadsTheWholeFileOfAServerThatRefusesRanges) {
 
     EXPECT_EQ(readAt(remote, 500000, 1000), file.substr(500000, 1000));
     EXPECT_EQ(readAll(remote, 4096), file);
+
+    // The file keeps the size that the server gave once the answer ended, so its last block, which is shorter than the others, reads again.
+    EXPECT_EQ(remote->getSize(), kFileSize);
+    EXPECT_EQ(readAll(remote, 4096), file);
     EXPECT_EQ(server.getExchanges().size(), 1U);
 }
 

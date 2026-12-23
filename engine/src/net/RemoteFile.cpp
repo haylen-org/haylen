@@ -316,9 +316,11 @@ struct RemoteFile::State : std::enable_shared_from_this<State> {
             return;
         }
 
-        const std::uint64_t received = fetch.nextBlock * kBlockBytes + fetch.gathered.size();
-        if (kind == Kind::Whole && (ended || received < size)) {
-            fail(std::format("The connection of \"{}\" ended before the whole file arrived. {}", address, ended ? ended->message : std::string()));
+        if (kind == Kind::Whole) {
+            if (fetch.nextBlock < getBlockCount()) {
+                fail(std::format("The connection of \"{}\" ended before the whole file arrived. {}", address, ended ? ended->message : std::string()));
+            }
+
             return;
         }
 
@@ -326,7 +328,8 @@ struct RemoteFile::State : std::enable_shared_from_this<State> {
             core::Log::warning("The live source \"{}\" ended. {}", address, ended->message);
         }
 
-        size = received;
+        // Every block before the last one of a live source is full, so the bytes that still gather end it.
+        size = fetch.nextBlock * kBlockBytes + fetch.gathered.size();
         if (!fetch.gathered.empty()) {
             finishBlock(fetch);
         }
