@@ -116,7 +116,7 @@ void FeatureViews3D::addLights() {
     static_cast<void>(world->addLight({.type = Light3D::Type::Spot, .position = {1.0F, 4.0F, 0.0F}, .castsShadows = true, .shadowMethod = Light3D::ShadowMethod::Volume}));
 }
 
-// A camera for the features, one for the effects of the screen and the lens, and one for each antialiasing.
+// A camera for the features, one that traces its paths, one under clouds with a body, one for the effects of the screen and the lens, and one for each antialiasing.
 void FeatureViews3D::addCameras() {
     graphics3d::Camera3D camera;
     camera.position = {0.0F, 0.0F, 6.0F};
@@ -129,6 +129,11 @@ void FeatureViews3D::addCameras() {
     graphics3d::Camera3D traced = camera;
     traced.pathTracing = graphics3d::PathTracing3D{};
     cameras.push_back(traced);
+
+    graphics3d::Camera3D clouded = camera;
+    clouded.clear = graphics3d::Camera3D::Clear::Environment;
+    clouded.environment = lighting3d::Environment3D::create({.sky = lighting3d::Environment3D::Sky::Atmosphere, .clouds = {lighting3d::Environment3D::CloudLayer{.thickness = 500.0F}}, .resolution = 16});
+    cameras.push_back(clouded);
 
     graphics3d::Camera3D effects = camera;
     for (const graphics3d::Capabilities3D::Entry& entry : capabilities.effects) {

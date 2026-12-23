@@ -17,6 +17,10 @@ void QualityController3D::start(const std::optional<Quality3D::Adaptive>& value)
     if (options) {
         const float first = std::max(kFirstScale, options->minimumScale);
         addScales(1.0F, first);
+        if (options->clouds) {
+            ladder.push_back({.step = QualityAdaptation3D::Step::Clouds});
+        }
+
         if (options->probes) {
             ladder.push_back({.step = QualityAdaptation3D::Step::ReflectionProbes});
         }
@@ -185,6 +189,8 @@ void QualityController3D::followHeat() noexcept {
 
 bool QualityController3D::isUsed(const Rung& rung, const Uses& uses) noexcept {
     switch (rung.step) {
+    case QualityAdaptation3D::Step::Clouds:
+        return uses.clouds;
     case QualityAdaptation3D::Step::ReflectionProbes:
         return uses.reflectionProbes;
     case QualityAdaptation3D::Step::LocalShadows:
@@ -225,6 +231,9 @@ QualityAdaptation3D QualityController3D::getAdaptation() const noexcept {
     for (std::size_t index = 0; index < level; ++index) {
         adaptation.step = ladder[index].step;
         switch (ladder[index].step) {
+        case QualityAdaptation3D::Step::Clouds:
+            adaptation.cloudStepScale = 0.5F;
+            break;
         case QualityAdaptation3D::Step::ReflectionProbes:
             adaptation.facesPerFrame = 1;
             break;

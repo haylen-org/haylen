@@ -47,7 +47,7 @@ CloudVolumes3D::Result CloudVolumes3D::march(Images& images, const Frame& frame)
     const std::size_t place = findVolume(frame.options);
     const Layer& layer = *frame.options.clouds[place];
     const CloudLayers3D::Block block = CloudLayers3D::makeBlock(frame.options, frame.sight, frame.sky.scale, CloudLayers3D::Share::Behind);
-    const bool same = kept && frame.still && images.layer == layer && images.block == block;
+    const bool same = kept && frame.still && images.detail == frame.detail && images.layer == layer && images.block == block;
     images.stillFrames = same ? images.stillFrames + 1 : 0;
     if (images.stillFrames > kGathered) {
         return {};
@@ -62,6 +62,7 @@ CloudVolumes3D::Result CloudVolumes3D::march(Images& images, const Frame& frame)
         passed = {static_cast<float>(now.x - before.x), static_cast<float>(before.y - now.y), static_cast<float>(now.z - before.z), 0.0F};
     }
 
+    images.detail = frame.detail;
     images.layer = layer;
     images.block = block;
     images.sight = frame.sight;
@@ -94,7 +95,7 @@ void CloudVolumes3D::lay(const Images& images, const Frame& frame, const Target&
     const LayBlock block{
         .eyes = makeEyes(frame),
         .place = frame.place,
-        .size = {static_cast<float>(images.width), static_cast<float>(images.height), 0.0F, 0.0F},
+        .size = {static_cast<float>(images.width), static_cast<float>(images.height), static_cast<float>(frame.detail.pixels), 0.0F},
         .settings = {target.light, target.compresses ? 1.0F : 0.0F, frame.farDepth, target.unsignedLight ? 1.0F : 0.0F},
     };
 
@@ -146,8 +147,8 @@ void CloudVolumes3D::drawNoise(gpu::Device::Image image, int side, Program progr
 }
 
 bool CloudVolumes3D::prepareImages(Images& images, const Frame& frame) {
-    const int width = (frame.width + kPixels - 1) / kPixels;
-    const int height = (frame.height + kPixels - 1) / kPixels;
+    const int width = (frame.width + frame.detail.pixels - 1) / frame.detail.pixels;
+    const int height = (frame.height + frame.detail.pixels - 1) / frame.detail.pixels;
     const int views = static_cast<int>(frame.eyes.size());
     if (images.drawn && images.width == width && images.height == height && images.views == views) {
         return frame.continues;
@@ -183,14 +184,14 @@ bool CloudVolumes3D::hasJumped(const Images& images, const Layer& layer, const S
 }
 
 void CloudVolumes3D::drawMarch(const Picture& picture, int width, int height, const Images& images, const Frame& frame, const Pattern& pattern) {
-    constexpr auto kScale = static_cast<float>(kPixels);
+    const auto scale = static_cast<float>(frame.detail.pixels);
     const MarchBlock block{
         .eyes = makeEyes(frame),
-        .place = {frame.place[0] * kScale, frame.place[1] * kScale, frame.place[2], frame.place[3]},
+        .place = {frame.place[0] * scale, frame.place[1] * scale, frame.place[2], frame.place[3]},
         .texel = {pattern.stride, pattern.x, pattern.y, pattern.dither},
-        .depth = {frame.farDepth, 0.0F, 0.0F, 0.0F},
+        .depth = {frame.farDepth, scale, 0.0F, 0.0F},
         .volume = {images.layer.thickness, images.layer.erosion, images.block.eye[1] - 1.0F, CloudLayers3D::kClouds},
-        .steps = {kSteps, kLightSteps, frame.horizon, static_cast<float>(AirTables3D::kSkyRows)},
+        .steps = {static_cast<float>(frame.detail.steps), static_cast<float>(frame.detail.lightSteps), frame.horizon, static_cast<float>(AirTables3D::kSkyRows)},
     };
 
     gpu::Device::Bindings bindings;
@@ -210,16 +211,14 @@ void CloudVolumes3D::drawMarch(const Picture& picture, int width, int height, co
 }
 
 void CloudVolumes3D::drawGather(const Images& images, const Frame& frame, const Pattern& pattern, const std::array<float, 4>& passed, bool keeps) {
-    constexpr auto kScale = static_cast<float>(kPixels);
-    const auto width = static_cast<float>(images.width);
-    const auto height = static_cast<float>(images.height);
+    const auto scale = static_cast<float>(frame.detail.pixels);
     const GatherBlock block{
         .eyes = makeEyes(frame),
         .toPrevious = makePrevious(frame),
-        .place = {frame.place[0] * kScale, frame.place[1] * kScale, frame.place[2], frame.place[3]},
+        .place = {frame.place[0] * scale, frame.place[1] * scale, frame.place[2], frame.place[3]},
         .passed = passed,
         .settings = {pattern.x, pattern.y, frame.farDepth, keeps ? 1.0F : 0.0F},
-        .sizes = {width, height, std::ceil(width * 0.5F), std::ceil(height * 0.5F)},
+        .sizes = {static_cast<float>(images.width), static_cast<float>(images.height), scale, 0.0F},
     };
 
     const gpu::Device::Sampler nearest = device.getSampler({.filter = graphics::Texture::Filter::Nearest});
@@ -245,7 +244,7 @@ void CloudVolumes3D::drawMotion(const Images& images, const Frame& frame, const 
         .toPrevious = makePrevious(frame),
         .place = frame.place,
         .passed = {passed[0], passed[1], passed[2], frame.farDepth},
-        .size = {static_cast<float>(images.width), static_cast<float>(images.height), 0.0F, 0.0F},
+        .size = {static_cast<float>(images.width), static_cast<float>(images.height), static_cast<float>(frame.detail.pixels), 0.0F},
     };
 
     const gpu::Device::Sampler nearest = device.getSampler({.filter = graphics::Texture::Filter::Nearest});
@@ -302,9 +301,9 @@ CloudVolumes3D::EyesBlock CloudVolumes3D::makeEyes(const Frame& frame) noexcept 
     for (std::size_t index = 0; index < block.toWorld.size(); ++index) {
         const Eye& eye = frame.eyes[std::min(index, frame.eyes.size() - 1)];
         block.toWorld[index] = eye.toWorld.values;
-        block.forward[index] = {eye.forward.x, eye.forward.y, eye.forward.z, eye.pixel * static_cast<float>(kPixels)};
+        block.forward[index] = {eye.forward.x, eye.forward.y, eye.forward.z, eye.pixel * static_cast<float>(frame.detail.pixels)};
         block.size[index] = eye.reconstruction.size;
-        block.offsets[index] = eye.reconstruction.offsets;
+        block.slope[index] = eye.slope;
         block.depth[index] = eye.reconstruction.depth;
     }
     return block;

@@ -140,6 +140,7 @@ In C++, `Renderer3D::getCapabilities` returns a `graphics3d::Capabilities3D`. Th
 | `fogVolumes` | The [volumes of fog](fog.md#volumes-of-fog), which glow around the sun without the shadows and the lamps in them. | Volumes |
 | `fogVolumesCut` | The volumes of fog past the limit of a view, which do not show. | Volumes |
 | `pathTracing` | The [path tracing](path-tracing.md) of cameras, whose views draw their surfaces instead. | Views |
+| `volumetricClouds` | The [clouds with a body](environment.md#clouds-with-a-body), which show the flat form of their layer. | Views |
 
 The lights, decals, reflection probes, grids of light probes and volumes of fog past their limits and the draws that wait for their pipelines are numbers of their own, `lightsCut`, `decalsCut`, `reflectionProbesCut`, `lightProbeGridsCut`, `fogVolumesCut` and `waitingDraws`.
 

@@ -688,6 +688,9 @@ struct Renderer3D::State {
         // Whether the view draws an image that the world reads, such as a sky, which no debug view takes the place of.
         bool feedsWorld = false;
 
+        // Whether the view draws a face of a sky that the app captures.
+        bool skyFace = false;
+
         // The identity of the material whose surfaces the view leaves out, or 0 for none.
         std::uint32_t without = 0;
 
@@ -1199,6 +1202,7 @@ struct Renderer3D::State {
         bool dimsLights = false;
         bool seesAir = false;
         bool feedsWorld = false;
+        bool skyFace = false;
 
         // The sky that the view goes on with while the shader of a new one compiles: the world and the frame that it last took a sky of, the identifier of the environment that it last showed, that environment while it stands in for the new one, and the pass that last drew its background. The view awaits a sky until its own shows whole, and tells one that its shader draws from one that still shows its cube.
         std::weak_ptr<const RenderWorld3D> skyWorld;
@@ -2772,8 +2776,9 @@ struct Renderer3D::State {
     void takeBakeSky();
     void updateLightmapBake();
 
-    // The clouds with a body: whether a view marches through them, its image of them and their place in its pass.
-    [[nodiscard]] bool marchesThrough(const View& view) const noexcept;
+    // The clouds with a body: whether a view shows them on a device that marches through them, how finely it marches, its image of them and their place in its pass.
+    [[nodiscard]] bool asksForCloudVolume(const View& view) const noexcept;
+    [[nodiscard]] CloudVolumes3D::Detail getCloudDetail(const View& view) const noexcept;
     void marchClouds(View& view);
     void layClouds(const View& view, bool adds);
     [[nodiscard]] CloudVolumes3D::Frame makeCloudFrame(const View& view, std::array<CloudVolumes3D::Eye, gpu::Device::kMultiviewViews>& eyes) const;
@@ -13320,6 +13325,8 @@ void Renderer3D::State::findEnvironment(View& view) {
     takeSky(view);
     const bool lacks = named && !view.picks && !EnvironmentBaker3D::canBake(device.getGpu().getCapabilities());
     degradations.add(Degradation3D::Kind::Environment, lacks ? 1 : 0, deviceSupport.getReason(Degradation3D::Kind::Environment), core::Log::Level::Info);
+    const bool flattens = !deviceSupport.marchesClouds() && asksForCloudVolume(view);
+    degradations.add(Degradation3D::Kind::VolumetricClouds, flattens ? 1 : 0, deviceSupport.getReason(Degradation3D::Kind::VolumetricClouds), core::Log::Level::Info);
 }
 
 // A view asks for its sky as the app draws it, so the frame knows that its light still bakes, and once more as the frame ends, when its world holds the lights that the view draws. A view whose new sky is one of a shader goes on with the environment that it showed until that shader compiled and its light is there.
@@ -13437,7 +13444,7 @@ void Renderer3D::State::takeEnvironment(View& view) {
 
     if (view.environment && view.camera.clear == Camera3D::Clear::Environment && options.background.blur == 0.0F) {
         view.sky = environments.requestSky(options.atmosphere, view.sight, frame);
-        view.marchesClouds = marchesThrough(view);
+        view.marchesClouds = deviceSupport.marchesClouds() && asksForCloudVolume(view);
     }
 
     if (view.marchesClouds) {
@@ -13477,17 +13484,26 @@ bool Renderer3D::State::isDimming(const lighting3d::Environment3D::Options& opti
     return options.sky == lighting3d::Environment3D::Sky::Atmosphere && (options.atmosphere.dimsLights || CloudLayers3D::isVisible(options) || sight.bodies.moon.phase < 1.0F);
 }
 
-// A view that the world reads, such as a sky baked into a cube, one that traces its paths and one without a perspective show the flat form of the clouds, as every view of the portable tier does.
-bool Renderer3D::State::marchesThrough(const View& view) const noexcept {
-    const Camera3D::Projection projection = view.camera.projection;
-    const bool perspective = projection == Camera3D::Projection::Perspective || projection == Camera3D::Projection::Frustum;
-    const bool shown = !view.feedsWorld && !view.probeFace && !view.impostor && !view.traces;
-    if (!shown || !perspective || deviceSupport.getTier() != Tier3D::Modern || !showsClouds(view)) {
+// A face of a sky or of a probe, a cell of a model atlas or an impostor, a view that traces its paths and one without a perspective show the flat form of the clouds, as every view does by a quality without volumes.
+bool Renderer3D::State::asksForCloudVolume(const View& view) const noexcept {
+    const bool shown = !view.skyFace && !view.probeFace && !view.impostor && !view.cells && !view.traces;
+    if (!shown || !quality.clouds.volumes || view.camera.projection == Camera3D::Projection::Orthographic || !showsClouds(view)) {
         return false;
     }
 
     const lighting3d::Environment3D::Options& options = getEnvironment(view)->getOptions();
     return CloudVolumes3D::findVolume(options) < options.clouds.size();
+}
+
+// What a mirror or water shows takes half of the steps, since its waves and its size hide the difference, and a capture keeps the whole quality.
+CloudVolumes3D::Detail Renderer3D::State::getCloudDetail(const View& view) const noexcept {
+    const float share = (view.feedsWorld ? 0.5F : 1.0F) * (view.capture != 0 ? 1.0F : adaptation.cloudStepScale);
+    // clang-format off
+    const auto take = [share](int count) {
+        return std::max(static_cast<int>(std::lround(static_cast<float>(count) * share)), 1);
+    };
+    // clang-format on
+    return {.pixels = static_cast<int>(1.0F / quality.clouds.resolution), .steps = take(quality.clouds.steps), .lightSteps = take(quality.clouds.lightSteps)};
 }
 
 void Renderer3D::State::marchClouds(View& view) {
@@ -13529,11 +13545,13 @@ CloudVolumes3D::Frame Renderer3D::State::makeCloudFrame(const View& view, std::a
     for (std::size_t index = 0; index < count; ++index) {
         const View& eye = index == 0 ? view : views[*view.partner];
         const std::array<float, 16>& rows = eye.viewMatrix.values;
+        const std::array<float, 16> clip = (eye.projection * getTurn(eye.viewMatrix)).values;
         eyes[index] = {
             .toWorld = getSkyToWorld(eye.steadyProjection, eye.viewMatrix),
             .toPrevious = eye.previousSteadyProjection * getTurn(eye.previousViewMatrix),
             .forward = {-rows[2], -rows[6], -rows[10]},
             .pixel = std::abs(place[1] / eye.steadyProjection.values[5]),
+            .slope = {clip[2], clip[6], clip[10], clip[14]},
             .reconstruction = makeReconstruction(eye),
         };
     }
@@ -13550,6 +13568,7 @@ CloudVolumes3D::Frame Renderer3D::State::makeCloudFrame(const View& view, std::a
         .continues = view.history,
         .still = view.stillFrames > 0,
         .drifts = CloudLayers3D::isMoving(options) && view.world->getTimeScale() > 0.0F,
+        .detail = getCloudDetail(view),
         .options = options,
         .sight = view.sight,
         .layers = environments.getClouds(),
@@ -14058,6 +14077,7 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     view.prepares = sight.prepares;
     view.picks = sight.picks;
     view.feedsWorld = sight.feedsWorld;
+    view.skyFace = sight.skyFace;
     view.without = sight.without;
     view.probeFace = sight.probeFace;
     view.impostor = sight.impostor;
@@ -14908,7 +14928,9 @@ void Renderer3D::State::takeAdaptation() {
     }
 
     std::string_view step = "the views draw fewer pixels";
-    if (adaptation.step == QualityAdaptation3D::Step::ReflectionProbes) {
+    if (adaptation.step == QualityAdaptation3D::Step::Clouds) {
+        step = "the views march through the clouds in half the steps";
+    } else if (adaptation.step == QualityAdaptation3D::Step::ReflectionProbes) {
         step = "the reflection probes draw one face in a frame";
     } else if (adaptation.step == QualityAdaptation3D::Step::LocalShadows) {
         step = "the shadows of spot and point lights take half their texels on a side";
@@ -14932,6 +14954,7 @@ void Renderer3D::State::noteUses() noexcept {
     const std::span<const ShadowCache3D::Entry> entries = shadowCache.getEntries();
     for (std::size_t index = 0; index < viewCount; ++index) {
         const View& view = views[index];
+        qualityUses.clouds = qualityUses.clouds || (view.marchesClouds && view.capture == 0);
         qualityUses.sunShadows = qualityUses.sunShadows || view.shadows.sunFollows;
         for (const ShadowPlanner3D::Request& request : view.shadows.requests) {
             const ShadowCache3D::Entry* entry = request.entry ? &entries[shadowCache.getPlaced(*request.entry)] : nullptr;
@@ -14960,7 +14983,7 @@ void Renderer3D::State::drawSky(SkyJob& job, graphics::FrameSource& source) {
     for (std::size_t face = 0; face < kSkyFaces.size(); ++face) {
         const Camera3D camera = makeSkyCamera(job.camera, face);
         const graphics::RenderTarget target = device.createRenderTarget(side, side, {.filter = graphics::Texture::Filter::Linear}, {.colors = {gpu::Device::PixelFormat::Rgba16Float}});
-        const Sight sight{.camera = &camera, .position = camera.position, .width = side, .height = side, .viewMatrix = camera.getViewMatrix(), .projection = camera.getProjectionMatrix(size, depth.depthRange, depth.reversedDepth), .area = {0.0F, 0.0F, size.x, size.y}, .feedsWorld = true};
+        const Sight sight{.camera = &camera, .position = camera.position, .width = side, .height = side, .viewMatrix = camera.getViewMatrix(), .projection = camera.getProjectionMatrix(size, depth.depthRange, depth.reversedDepth), .area = {0.0F, 0.0F, size.x, size.y}, .feedsWorld = true, .skyFace = true};
         captureInto(target, math::Color::transparent(), [&] { composer.addEntry(source, addView(job.world, sight, sight.area, samples, format), 0); });
         options.faces[face] = target.getTexture();
     }

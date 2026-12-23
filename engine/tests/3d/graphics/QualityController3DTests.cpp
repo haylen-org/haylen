@@ -119,7 +119,7 @@ TEST_F(QualityController3DTest, TakesItsStepsInOrderAndPassesOverThoseThatChange
     };
 
     const std::vector<Case> cases{
-        {{}, kEverything, {"resolution 80", "reflectionProbes 80", "localShadows 80", "sunShadows 80", "resolution 50"}}, {{}, {.sunShadows = true}, {"resolution 80", "sunShadows 80", "resolution 50"}}, {{.shadows = false, .probes = false}, kEverything, {"resolution 50"}}, {{}, {}, {"resolution 50"}}, {{.minimumScale = 0.9F}, kEverything, {"resolution 90", "reflectionProbes 90", "localShadows 90", "sunShadows 90"}}, {{.resolution = false}, kEverything, {"reflectionProbes 100", "localShadows 100", "sunShadows 100"}},
+        {{}, kEverything, {"resolution 80", "reflectionProbes 80", "localShadows 80", "sunShadows 80", "resolution 50"}}, {{}, {.sunShadows = true}, {"resolution 80", "sunShadows 80", "resolution 50"}}, {{}, {.clouds = true, .sunShadows = true}, {"resolution 80", "clouds 80", "sunShadows 80", "resolution 50"}}, {{.shadows = false, .probes = false}, kEverything, {"resolution 50"}}, {{}, {}, {"resolution 50"}}, {{.minimumScale = 0.9F}, kEverything, {"resolution 90", "reflectionProbes 90", "localShadows 90", "sunShadows 90"}}, {{.resolution = false}, kEverything, {"reflectionProbes 100", "localShadows 100", "sunShadows 100"}},
     };
     for (const Case& given : cases) {
         QualityController3D fresh;

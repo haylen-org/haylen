@@ -40,6 +40,10 @@ bool DeviceSupport3D::drawsMotion() const noexcept {
     return capabilities.getFormat(ViewEffect3D::kMotionFormat).render;
 }
 
+bool DeviceSupport3D::marchesClouds() const noexcept {
+    return tier == Tier3D::Modern && samplesDepth();
+}
+
 // The output of a view reads its image between the pixels, so the format filters too.
 bool DeviceSupport3D::drawsLight(gpu::Device::PixelFormat format) const noexcept {
     const gpu::Device::FormatSupport& support = capabilities.getFormat(format);
@@ -168,6 +172,8 @@ std::string_view DeviceSupport3D::getReason(Kind kind) const noexcept {
         return "This device runs no compute programs, so the volumes of fog of 3D glow around the sun alone, without the shadows, the lamps and the shafts of light in them, and a view shows fewer of them at once.";
     case Kind::PathTracing:
         return "This device lacks compute programs that read 8 storage buffers, or storage buffers in its fragment stage, so the 3D views whose cameras trace paths draw their surfaces instead.";
+    case Kind::VolumetricClouds:
+        return tier == Tier3D::Modern ? "This device samples no depth image of 3D views, up to whose surfaces the clouds with a thickness reach, so they show the flat form of their layer." : "The portable tier of the 3D renderer marches through no clouds, so the clouds with a thickness show the flat form of their layer.";
     case Kind::Effect:
     case Kind::PostEffect:
     case Kind::Antialiasing:
@@ -278,6 +284,8 @@ bool DeviceSupport3D::runs(Kind kind) const noexcept {
         return FogGrid3D::runs(capabilities);
     case Kind::PathTracing:
         return PathTracer3D::runs(capabilities);
+    case Kind::VolumetricClouds:
+        return marchesClouds();
     case Kind::Effect:
     case Kind::PostEffect:
     case Kind::Antialiasing:
@@ -311,6 +319,8 @@ std::optional<DeviceSupport3D::Kind> DeviceSupport3D::getBase(Kind kind) noexcep
         return Kind::ShadowTransmittance;
     case Kind::LightProbeGridRays:
         return Kind::LightProbeGrids;
+    case Kind::VolumetricClouds:
+        return Kind::Environment;
     default:
         return std::nullopt;
     }
@@ -329,6 +339,7 @@ bool DeviceSupport3D::hasFallback(Kind kind) const noexcept {
     case Kind::LightProbeGridRays:
     case Kind::VolumetricFog:
     case Kind::FogVolumes:
+    case Kind::VolumetricClouds:
         return true;
     case Kind::Samples:
         return getDefaultSamples(colorFormat) > 1;

@@ -1575,7 +1575,7 @@ Draws the `RenderWorld3D` through the `Camera3D` into a view of the screen, or o
 | --- | --- | --- | --- |
 | `order` | integer | `0` | Views and 2D canvases reach the screen by order, lowest first, and those with the same order in the order they began. |
 | `without` | [`Material3D`](#material3d) | none | The material whose surfaces the view leaves out, such as the one of a mirror in the view that draws what the mirror shows. |
-| `feedsWorld` | boolean | `false` | Whether the view draws an image that surfaces of the world read, such as what a mirror shows. No debug view takes its place, and what follows the cameras of the world, such as the wakes of [`Water3D`](#water3d), takes no notice of it. |
+| `feedsWorld` | boolean | `false` | Whether the view draws an image that surfaces of the world read, such as what a mirror shows. No debug view takes its place, and what follows the cameras of the world, such as the wakes of [`Water3D`](#water3d), takes no notice of it. It marches through the clouds with a body in half the steps. |
 
 A call outside the drawing of a frame raises `A 3D view draws only while the frame draws, such as in the render hook of a scene.`, an unknown option raises `Unknown option "<key>".`, and a camera whose fields cannot draw raises the sentence of the field, such as `The field of view of a camera must be an angle above 0 and below pi radians.` A camera that names a tone mapping that nobody added raises `No tone mapping of 3D views has the name "<name>". Add the tone mapping with "addToneMapping" before a camera names it.`, and one whose connection is blocked raises `The tone mapping of 3D views "<name>" is blocked. Unblock its connection before a camera names it.`
 
@@ -1752,10 +1752,11 @@ Returns a table with the quality that the views draw with, which [`graphics3d.se
 | `reflectionProbes` | table | The reflection probes that name no value of their own: `facesPerFrame`, from 1 to 6. |
 | `lightProbes` | table | The grids of light probes that follow their world: `raysPerFrame`, from 1024 to 1048576, the rays that all of them trace together in a frame. |
 | `fog` | table | The grids that the views gather their [volumetric fog](../3d/fog.md#shafts-shadows-and-lamps-in-the-fog) in: `resolution`, the cells in each pixel of the area of a view along both of its sides, from 1/32 to 1/8, whatever the resolution scale, and `slices`, the slices of the distance that the fog reaches, from 32 to 128. |
+| `clouds` | table | The [clouds with a body](../3d/environment.md#clouds-with-a-body): `volumes`, whether they stand in the world or show the flat form of their layer, `resolution`, 1, 0.5 or 0.25, the size of their image against the view, `steps`, from 8 to 256, along the ray of a pixel of that image, and `lightSteps`, from 1 to 16, from each of them toward the sun and the moon. |
 | `antialiasing` | string | The antialiasing that a new camera starts with, empty for none. |
 | `samples` | integer | The samples that a new camera starts with, or 0 for the count that suits the device. |
 | `resolutionScale` | number | The resolution scale that a new camera starts with. |
-| `adaptive` | table or boolean | The options of the [adaptive quality](../3d/rendering.md#adaptive-quality), `budget` in seconds or `nil`, `minimumScale` from 0.25 to 1 and the booleans `resolution`, `shadows`, `probes`, `thermal` and `powerSaving`, or `false` while it is off. |
+| `adaptive` | table or boolean | The options of the [adaptive quality](../3d/rendering.md#adaptive-quality), `budget` in seconds or `nil`, `minimumScale` from 0.25 to 1 and the booleans `resolution`, `clouds`, `shadows`, `probes`, `thermal` and `powerSaving`, or `false` while it is off. |
 
 ```lua
 local quality = graphics3d.quality()
@@ -1768,11 +1769,12 @@ Returns what the renderer takes away from the quality at the moment to keep the 
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `step` | string | The last step that the renderer took: `'none'`, `'resolution'`, `'reflectionProbes'`, `'localShadows'` or `'sunShadows'`. |
+| `step` | string | The last step that the renderer took: `'none'`, `'resolution'`, `'clouds'`, `'reflectionProbes'`, `'localShadows'` or `'sunShadows'`. |
 | `reason` | string | Why it took it: `'none'`, `'gpuTime'`, `'thermal'` or `'powerSaving'`. |
 | `resolutionScale` | number | What multiplies the `resolutionScale` of the cameras, from `minimumScale` to 1. |
 | `localShadowScale` | number | What multiplies the texels on a side of the shadows of spot and point lights, 0.5 or 1. |
 | `sunShadowScale` | number | What multiplies the texels on a side of the shadows of directional lights, 0.5 or 1. |
+| `cloudStepScale` | number | What multiplies the steps through the clouds with a body, 0.5 or 1. |
 | `facesPerFrame` | integer | The faces that a frame draws of a reflection probe that names no value of its own. |
 | `measured` | boolean | Whether the device measures the time of the GPU. |
 
@@ -2106,7 +2108,7 @@ Returns what the 3D renderer does on this device, before any view draws. An app 
 
 Each answer is a table with two fields, as `effect:support()` returns it. The `state` is `'supported'`, `'fallback'` where views draw something close in its place, or `'unsupported'` where they leave it out. The `reason` is a sentence that says what the device lacks, and an empty string for `'supported'`.
 
-The kinds of `features` are `colorFormat`, `environment`, `reflectionProbes`, `lightProbeGrids`, `lightProbeGridRays`, `samples`, `sampleResolve`, `transparency`, `transmission`, `transmissionBlur`, `stencil`, `splats`, `outlines`, `autoExposure`, `shadows`, `shadowAtlas`, `shadowEdges`, `shadowFilter`, `shadowTransmittance`, `screenShadows`, `caustics`, `anchors`, `sceneDepth`, `variableRateShading`, `volumetricFog`, `fogVolumes` and `pathTracing`. The [performance guide](../3d/performance.md#what-a-device-draws-with-less) explains each one. The answers hold for cameras that name no color format and no count of samples.
+The kinds of `features` are `colorFormat`, `environment`, `reflectionProbes`, `lightProbeGrids`, `lightProbeGridRays`, `samples`, `sampleResolve`, `transparency`, `transmission`, `transmissionBlur`, `stencil`, `splats`, `outlines`, `autoExposure`, `shadows`, `shadowAtlas`, `shadowEdges`, `shadowFilter`, `shadowTransmittance`, `screenShadows`, `caustics`, `anchors`, `sceneDepth`, `variableRateShading`, `volumetricFog`, `fogVolumes`, `pathTracing` and `volumetricClouds`. The [performance guide](../3d/performance.md#what-a-device-draws-with-less) explains each one. The answers hold for cameras that name no color format and no count of samples.
 
 The effects and the antialiasings are the ones of the renderer and the ones that the app and its plugins added, while they are connected.
 

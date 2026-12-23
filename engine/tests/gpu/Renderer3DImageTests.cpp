@@ -9461,7 +9461,7 @@ TEST_P(GpuRenderer3DTest, CoversTheShareOfTheSkyThatItsCloudsName) {
     }
 }
 
-// Clouds with a body stand in the world: a wall a kilometer away sinks into a closed layer that rises from 200 to 600 meters, while its foot and a wall closer than the layer stay in sight, and an eye inside the layer sees the wall no more.
+// Clouds with a body stand in the world: a wall a kilometer away sinks into a closed layer that rises from 200 to 600 meters, while its foot and a wall closer than the layer stay in sight, also in a view that starts at an oblique plane, as that of a mirror does, whose depth the plane bends. An eye inside the layer sees the wall no more.
 TEST_P(GpuRenderer3DTest, SinksATallWallIntoCloudsWithABody) {
     if (!marchesClouds()) {
         GTEST_SKIP() << kNoCloudVolumes;
@@ -9480,11 +9480,18 @@ TEST_P(GpuRenderer3DTest, SinksATallWallIntoCloudsWithABody) {
     camera.farPlane = 5000.0F;
     camera.position = {0.0F, 100.0F, 0.0F};
     camera.lookAt(camera.position + math::Vec3{0.0F, 0.0F, -1.0F});
-    const graphics::Image under = readScene();
-    EXPECT_GT(readLight(under, kSize * 3 / 4, kSize * 5 / 8), 0.95F);
-    EXPECT_LT(readLight(under, kSize * 3 / 4, kSize / 8), 0.5F);
-    EXPECT_GT(readLight(under, kSize / 4, kSize / 8), 0.95F);
+    for (const bool oblique : {false, true}) {
+        if (oblique) {
+            camera.obliquePlane = math::Plane3D::fromPoint(math::Vec3{0.0F, 0.3F, -1.0F}.getNormalized(), {0.0F, 100.0F, -10.0F});
+        }
 
+        const graphics::Image under = readScene();
+        EXPECT_GT(readLight(under, kSize * 3 / 4, kSize * 5 / 8), 0.95F) << oblique;
+        EXPECT_LT(readLight(under, kSize * 3 / 4, kSize / 8), 0.5F) << oblique;
+        EXPECT_GT(readLight(under, kSize / 4, kSize / 8), 0.95F) << oblique;
+    }
+
+    camera.obliquePlane.reset();
     camera.position.y = 400.0F;
     camera.lookAt(camera.position + math::Vec3{0.0F, 0.0F, -1.0F});
     EXPECT_LT(readLight(readScene(), kSize * 3 / 4, kSize / 2), 0.5F);

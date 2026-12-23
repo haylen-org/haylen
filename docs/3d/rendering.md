@@ -112,6 +112,10 @@ The quality says how much the renderer spends on light and shadow, and what new 
 | `lightProbes.raysPerFrame` | `8192` | `16384` | `32768` | The rays that all the [grids of light probes that follow their world](light-probes.md#grids-that-follow-their-world) trace together in a frame, from 1024 to 1048576. |
 | `fog.resolution` | `1/32` | `1/24` | `1/16` | The cells in each pixel of the area of a view along both of its sides in the grid of the [volumetric fog](fog.md#shafts-shadows-and-lamps-in-the-fog), from 1/32 to 1/8, whatever the resolution scale. The value `1/16` gives each cell 16 by 16 pixels. `haylen.json` takes the decimal number, such as `0.0625`. |
 | `fog.slices` | `32` | `48` | `64` | The slices of the distance that the volumetric fog reaches, from 32 to 128. |
+| `clouds.volumes` | `false` | `true` | `true` | Whether the [clouds with a body](environment.md#clouds-with-a-body) stand in the world, or show the flat form of their layer. |
+| `clouds.resolution` | `0.5` | `0.25` | `0.5` | The size of the image of those clouds against the view on each side, 1, 0.5 or 0.25. |
+| `clouds.steps` | `64` | `32` | `64` | The most steps along the ray of a pixel of that image, from 8 to 256. |
+| `clouds.lightSteps` | `6` | `3` | `6` | The steps from each of them toward the sun and the moon, from 1 to 16. |
 | `antialiasing` | none | `'fxaa'` | `'temporal'` | The [antialiasing](#antialiasing) of a new camera, where an empty name, or `null` in `haylen.json`, means none. |
 | `samples` | `1` | `1` | `0` | The samples of each pixel of a new camera, 1, 2, 4 or 8, or 0 for the count that suits the device. |
 | `resolutionScale` | `0.75` | `1` | `1` | The [resolution scale](#resolution-scale) of a new camera. |
@@ -672,6 +676,7 @@ camera.upscaling = 'temporal'
 | `budget` | none | The seconds of the GPU that a frame may take. Without it a frame takes nine tenths of the time between two frames, which comes from the refresh of the display and the [`window.frameRate`](../lua-api/window.md#windowframerate) of the app, or from the runtime of a session of [XR](../xr/xr.md) that tells its rate. |
 | `minimumScale` | `0.5` | The smallest scale of the views, from 0.25 to 1. |
 | `resolution` | `true` | Whether the views may draw fewer pixels. |
+| `clouds` | `true` | Whether the views may march through the [clouds with a body](environment.md#clouds-with-a-body) in fewer steps. |
 | `shadows` | `true` | Whether the shadows may take fewer texels. |
 | `probes` | `true` | Whether the reflection probes may draw fewer faces in a frame. |
 | `thermal` | `true` | Whether a hot device keeps a smaller part of the budget, so it cools down before the system slows it. |
@@ -680,10 +685,11 @@ camera.upscaling = 'temporal'
 The renderer takes its steps in this order, so a person sees the first ones least:
 
 1. The views draw fewer pixels, down to four fifths of their size on each side.
-2. The reflection probes draw one face in a frame.
-3. The shadows of spot and point lights take half their texels on a side.
-4. The shadows of directional lights take half their texels on a side.
-5. The views draw fewer pixels again, down to `minimumScale`.
+2. The views march through the clouds with a body in half the steps.
+3. The reflection probes draw one face in a frame.
+4. The shadows of spot and point lights take half their texels on a side.
+5. The shadows of directional lights take half their texels on a side.
+6. The views draw fewer pixels again, down to `minimumScale`.
 
 - A step comes once three frames in a row pass the budget, so one slow frame changes nothing. The size of the views falls straight to the one that fits, and the other steps come one at a time.
 - A step goes back after 45 frames in a row that leave room for it. When it did not fit after all, the next try waits twice as long, so the picture never swings between two steps.
@@ -697,7 +703,7 @@ The renderer takes its steps in this order, so a person sees the first ones leas
 
 A device whose [thermal state](../lua-api/system.md#systemthermalstate) is `serious` keeps eight tenths of the budget and one that is `critical` six tenths, and a device that saves power keeps eight tenths. Windows, Linux, browsers and older versions of Android do not tell how hot the device is, so there only the time of the GPU counts.
 
-A device that does not measure the time of the GPU, as the capability `gpuTiming` of [`graphics.capabilities()`](../lua-api/graphics.md#graphicscapabilities) tells, follows the heat and the power saving alone: `serious` and power saving take the first two steps, and `critical` takes all of them. The log says so once.
+A device that does not measure the time of the GPU, as the capability `gpuTiming` of [`graphics.capabilities()`](../lua-api/graphics.md#graphicscapabilities) tells, follows the heat and the power saving alone: `serious` and power saving take the first three steps, and `critical` takes all of them. The log says so once.
 
 The function [`graphics3d.qualityAdaptation`](../lua-api/graphics3d.md#graphics3dqualityadaptation) tells the step of the moment with its reason, and the log names each kind of step as it comes. In C++, the member `adaptive` of `Quality3D` holds the options, and `Renderer3D::getQualityAdaptation` tells the step:
 

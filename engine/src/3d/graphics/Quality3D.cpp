@@ -18,6 +18,10 @@ Quality3D::Shadows Quality3D::Shadows::resolve(const lighting3d::Light3D& light)
     return {.mapSize = light.shadowMapSize.value_or(mapSize), .cascades = light.shadowCascades.value_or(cascades), .distance = light.shadowDistance.value_or(distance), .filter = light.shadowFilter.value_or(filter)};
 }
 
+bool Quality3D::Clouds::isResolution(float value) noexcept {
+    return value == 1.0F || value == 0.5F || value == 0.25F;
+}
+
 Quality3D Quality3D::getPreset(Preset preset) {
     Quality3D quality;
     switch (preset) {
@@ -26,6 +30,7 @@ Quality3D Quality3D::getPreset(Preset preset) {
         quality.shadows.cascades = 2;
         quality.lightProbes.raysPerFrame = 8192;
         quality.fog = {.resolution = Fog::kMinResolution, .slices = Fog::kMinSlices};
+        quality.clouds.volumes = false;
         quality.samples = 1;
         quality.resolutionScale = 0.75F;
         break;
@@ -33,6 +38,7 @@ Quality3D Quality3D::getPreset(Preset preset) {
         quality.shadows.cascades = 3;
         quality.lightProbes.raysPerFrame = 16384;
         quality.fog = {.resolution = 1.0F / 24.0F, .slices = 48};
+        quality.clouds = {.resolution = 0.25F, .steps = 32, .lightSteps = 3};
         quality.antialiasing = "fxaa";
         quality.samples = 1;
         break;
@@ -108,6 +114,10 @@ Quality3D Quality3D::read(const core::JsonReader& reader, const Quality3D& start
         quality.readFog(*values);
     }
 
+    if (const std::optional<core::JsonReader> values = reader.find("clouds")) {
+        quality.readClouds(*values);
+    }
+
     if (const std::optional<core::JsonReader> name = reader.find("antialiasing")) {
         quality.antialiasing = name->getValue().is_null() ? std::string{} : name->readText();
     }
@@ -151,7 +161,7 @@ void Quality3D::readAdaptive(const core::JsonReader& reader) {
         options.minimumScale = scale->readFloat(kMinAdaptiveScale, 1.0F);
     }
 
-    for (const auto& [key, field] : {std::pair{"resolution", &Adaptive::resolution}, {"shadows", &Adaptive::shadows}, {"probes", &Adaptive::probes}, {"thermal", &Adaptive::thermal}, {"powerSaving", &Adaptive::powerSaving}}) {
+    for (const auto& [key, field] : {std::pair{"resolution", &Adaptive::resolution}, {"clouds", &Adaptive::clouds}, {"shadows", &Adaptive::shadows}, {"probes", &Adaptive::probes}, {"thermal", &Adaptive::thermal}, {"powerSaving", &Adaptive::powerSaving}}) {
         if (const std::optional<core::JsonReader> value = reader.find(key)) {
             options.*field = value->readBool();
         }
@@ -202,6 +212,34 @@ void Quality3D::readFog(const core::JsonReader& reader) {
     }
 }
 
+void Quality3D::readClouds(const core::JsonReader& reader) {
+    reader.requireObject(Clouds::kKeys);
+    if (const std::optional<core::JsonReader> value = reader.find("volumes")) {
+        clouds.volumes = value->readBool();
+    }
+
+    if (const std::optional<core::JsonReader> share = reader.find("resolution")) {
+        clouds.resolution = share->readFloat();
+        if (!Clouds::isResolution(clouds.resolution)) {
+            share->fail("1, 0.5 or 0.25");
+        }
+    }
+
+    if (const std::optional<core::JsonReader> count = reader.find("steps")) {
+        clouds.steps = count->readWhole<int>();
+        if (clouds.steps < Clouds::kMinSteps || clouds.steps > Clouds::kMaxSteps) {
+            count->fail(std::format("a whole number from {} to {}", Clouds::kMinSteps, Clouds::kMaxSteps));
+        }
+    }
+
+    if (const std::optional<core::JsonReader> count = reader.find("lightSteps")) {
+        clouds.lightSteps = count->readWhole<int>();
+        if (clouds.lightSteps < 1 || clouds.lightSteps > Clouds::kMaxLightSteps) {
+            count->fail(std::format("a whole number from 1 to {}", Clouds::kMaxLightSteps));
+        }
+    }
+}
+
 int Quality3D::readSamples(const core::JsonReader& reader) {
     const int count = reader.readWhole<int>();
     if (count != 1 && count != 2 && count != 4 && count != 8) {
@@ -246,6 +284,18 @@ void Quality3D::check(const Features3D& features, std::uint32_t budget) const {
 
     if (fog.slices < Fog::kMinSlices || fog.slices > Fog::kMaxSlices) {
         throw std::invalid_argument(std::format("The fog of a quality of 3D takes from {} to {} slices, not {}.", Fog::kMinSlices, Fog::kMaxSlices, fog.slices));
+    }
+
+    if (!Clouds::isResolution(clouds.resolution)) {
+        throw std::invalid_argument("The resolution of the clouds of a quality of 3D must be 1, 0.5 or 0.25.");
+    }
+
+    if (clouds.steps < Clouds::kMinSteps || clouds.steps > Clouds::kMaxSteps) {
+        throw std::invalid_argument(std::format("The clouds of a quality of 3D take from {} to {} steps along a ray, not {}.", Clouds::kMinSteps, Clouds::kMaxSteps, clouds.steps));
+    }
+
+    if (clouds.lightSteps < 1 || clouds.lightSteps > Clouds::kMaxLightSteps) {
+        throw std::invalid_argument(std::format("The clouds of a quality of 3D take from 1 to {} steps toward a light, not {}.", Clouds::kMaxLightSteps, clouds.lightSteps));
     }
 
     if (samples != 0 && samples != 1 && samples != 2 && samples != 4 && samples != 8) {

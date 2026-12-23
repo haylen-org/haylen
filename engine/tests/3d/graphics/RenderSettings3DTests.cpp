@@ -96,12 +96,13 @@ TEST_F(RenderSettings3DTest, StartsWithTheQualityThatSuitsTheDevice) {
 
 // A quality starts from its preset and changes the values that it names, one without a preset starts from what the engine starts with, and the keys of the section for the camera change it last. A light and its shadows keep the values that they name.
 TEST_F(RenderSettings3DTest, ReadsAQualityFromItsPresetAndItsValues) {
-    const Quality3D quality = read(R"({"antialiasing": "smaa", "quality": {"preset": "low", "shadows": {"distance": 30, "filter": "pcss"}, "lights": 32, "reflectionProbes": {"facesPerFrame": 2}, "lightProbes": {"raysPerFrame": 2048}, "fog": {"slices": 40}, "resolutionScale": 0.5}})").quality;
+    const Quality3D quality = read(R"({"antialiasing": "smaa", "quality": {"preset": "low", "shadows": {"distance": 30, "filter": "pcss"}, "lights": 32, "reflectionProbes": {"facesPerFrame": 2}, "lightProbes": {"raysPerFrame": 2048}, "fog": {"slices": 40}, "clouds": {"volumes": true, "resolution": 0.25, "steps": 48}, "resolutionScale": 0.5}})").quality;
     EXPECT_EQ(quality.shadows, (Quality3D::Shadows{.mapSize = 512, .cascades = 2, .distance = 30.0F, .filter = lighting3d::Light3D::ShadowFilter::Pcss}));
     EXPECT_EQ(quality.lights, std::optional<std::uint32_t>(32));
     EXPECT_EQ(quality.reflectionProbes.facesPerFrame, 2);
     EXPECT_EQ(quality.lightProbes.raysPerFrame, 2048);
     EXPECT_EQ(quality.fog, (Quality3D::Fog{.resolution = 0.03125F, .slices = 40}));
+    EXPECT_EQ(quality.clouds, (Quality3D::Clouds{.volumes = true, .resolution = 0.25F, .steps = 48}));
     EXPECT_EQ(quality.antialiasing, "smaa");
     EXPECT_EQ(quality.samples, 1);
     EXPECT_FLOAT_EQ(quality.resolutionScale, 0.5F);
