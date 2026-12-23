@@ -1,6 +1,6 @@
 # 🌐 Networking
 
-This guide shows how an app talks to servers and to other devices. It covers HTTP requests, WebSockets, WebTransport, raw TCP and UDP sockets and servers that run inside the app, and it helps you pick the right one. It also explains what each platform allows, how timeouts and owners work, how to send large data and how errors reach your code. Read it before you add an online feature, such as a leaderboard, a chat or a multiplayer match.
+This guide shows how an app talks to servers and to other devices. It covers HTTP requests, WebSockets, WebTransport, raw TCP and UDP sockets and servers that run inside the app, and it helps you pick the right one. It also explains what each platform allows, how timeouts and owners work, how to send large data and how errors reach your code. Read it before you add an online feature, such as a leaderboard or a chat. For a match of several players, read the [multiplayer guide](multiplayer.md).
 
 ## Pick a tool
 

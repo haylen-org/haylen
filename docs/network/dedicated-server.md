@@ -1,6 +1,6 @@
 # 🖥️ Dedicated server
 
-This guide shows how the same app, in Lua or in C++, runs as a dedicated server: a program without a window that a person sees, without a GPU and without an audio device, which plays the app at a fixed tick rate for the players of a match. It explains how to start the server, its options and variables, the ticks, how it stops, its health checks and metrics, its log, how the app knows that it runs as a server and how a small app serves the lobbies of a game.
+This guide shows how the same app, in Lua or in C++, runs as a dedicated server: a program without a window that a person sees, without a GPU and without an audio device, which plays the app at a fixed tick rate for the players of a match. It explains how to start the server, its options and variables, the ticks, how it stops, its health checks and metrics, its log, how the app knows that it runs as a server and how a small app serves the lobbies of a game. The [multiplayer guide](multiplayer.md) shows the match that a server plays.
 
 ## What the server is
 

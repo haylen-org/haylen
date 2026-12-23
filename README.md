@@ -60,7 +60,7 @@ The guide to distribution in the documentation lists the minimum versions and ho
 - 🔤 **Text:** every script in both directions, distance field and bitmap fonts, rich text and localization.
 - 🔊 **Audio:** sounds, streamed music, buses, effects, positional and binaural audio in 2D and 3D and mobile audio sessions.
 - 🎮 **Input:** keyboard, mouse, touch, gestures, gamepads, TV remotes and the controllers of XR behind one action map.
-- 🌍 **Network:** HTTP, sockets and WebSocket connections that never block the frame.
+- 🌍 **Network:** HTTP, sockets and WebSocket connections that never block the frame, and matches of several players with rollback, replicated state or prediction, over direct connections or a dedicated server.
 - 📦 **Content:** models and textures prepared for the GPU of each platform, protected releases, on-demand downloads and updates that apply on the next start.
 - 🔌 **Native plugins:** Swift, Objective-C, Kotlin, Java, JavaScript and C++ behind one Lua API.
 - 🔁 **Development:** hot reload, an error screen that keeps the app alive and a debug overlay.
