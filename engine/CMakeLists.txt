@@ -1906,6 +1906,8 @@ haylen_add_plugin(haylen.procedural3d CLASS haylen::procedural3d::Procedural3DPl
     src/3d/procedural/Geometry3D.cpp
     src/3d/procedural/Procedural3DPlugin.cpp
     src/3d/procedural/SurfaceExtraction3D.cpp
+    src/3d/procedural/VoxelMesher3D.cpp
+    src/3d/procedural/VoxelVolume3D.cpp
 haylen_add_plugin(haylen.physics3d CLASS haylen::physics3d::Physics3DPlugin HEADER haylen/3d/physics/Physics3DPlugin.hpp NEEDS haylen.gltf haylen.animation3d SOURCES
     src/3d/physics/Articulation3D.cpp
     src/3d/physics/ArticulationContacts3D.cpp

@@ -57,4 +57,30 @@ TEST_F(Procedural3DTest, TakesTheDistancesOfTheApp) {
     EXPECT_NE(lua("field:apply({shape = 'sphere', relief = {speed = 1}})").find("Unknown option \"speed\"."), std::string::npos);
 }
 
+// A game fills the ground, digs the block under the pointer, puts one in front of it and builds the chunks that changed.
+TEST_F(Procedural3DTest, DigsAWorldOfBlocks) {
+    // clang-format off
+    fixture.runLua(R"(
+        world = procedural3d.newVoxelVolume({chunkSize = 8})
+        world:fillGround({width = 2, depth = 2, bottom = -2, heights = {3, 3, 3, 5}, layers = {{block = 2}, {block = 1}}})
+        looks = {kinds = {{material = 1}, {material = 1, top = 2, color = '#FF00FF00'}}}
+        hit = world:raycast(m.ray3d({0.5, 20, 0.5}, {0, -1, 0}))
+        meshes = #world:takeChanges()
+        whole = procedural3d.voxelMesh(world, {0, 0, 0}, looks)
+        later = procedural3d.voxelMeshAsync(world, {0, 0, 0}, looks)
+        world:setBlock(hit.cell, 0)
+        world:setBlock(hit.cell + hit.normal * 9, 7)
+    )");
+    // clang-format on
+    await("later");
+    EXPECT_EQ(lua("return meshes .. ' ' .. tostring(hit.cell == m.vec3(0, 2, 0)) .. ' ' .. hit.block .. ' ' .. hit.distance .. ' ' .. world:blockAt({0, 2, 0}) .. ' ' .. world:blockAt({1, 4, 1})"), "2 true 2 17.0 0 2");
+    EXPECT_EQ(lua("return #whole.submeshes .. ' ' .. tostring(done[1].vertexCount == whole.vertexCount) .. ' ' .. tostring(procedural3d.voxelMesh(world, {5, 5, 5}, looks))"), "2 true nil");
+
+    // A chunk travels as bytes to a save or to another player.
+    fixture.runLua("other = procedural3d.newVoxelVolume({chunkSize = 8}) for _, chunk in ipairs(world:chunks()) do other:setChunkBlocks(chunk, world:chunkBlocks(chunk)) end");
+    EXPECT_EQ(lua("return #world:chunks() .. ' ' .. other:blockAt({0, 11, 0}) .. ' ' .. tostring(other:chunkBlocks({0, 0, 0}) == world:chunkBlocks({0, 0, 0}))"), "3 7 true");
+    EXPECT_NE(lua("world:setBlock({0.5, 0, 0}, 1)").find("are vectors of whole numbers"), std::string::npos);
+    EXPECT_NE(lua("procedural3d.voxelMesh(world, {0, 1, 0}, looks)").find("The chunk holds the block 7, but the list of kinds describes only 2."), std::string::npos);
+}
+
 } // namespace haylen::lua::procedural3d

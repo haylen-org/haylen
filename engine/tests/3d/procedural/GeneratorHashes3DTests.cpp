@@ -8,6 +8,8 @@
 #include "haylen/3d/procedural/DistanceField3D.hpp"
 #include "haylen/3d/procedural/Geometry3D.hpp"
 #include "haylen/3d/procedural/SurfaceExtraction3D.hpp"
+#include "haylen/3d/procedural/VoxelMesher3D.hpp"
+#include "haylen/3d/procedural/VoxelVolume3D.hpp"
 #include "haylen/core/Fnv1a.hpp"
 
 namespace haylen::procedural3d {
@@ -53,13 +55,29 @@ class GeneratorHashes3DTest : public ::testing::Test {
         field.apply({.operation = DistanceField3D::Operation::Subtract, .shape = {.kind = DistanceField3D::ShapeKind::Noise, .level = 0.35F, .relief = DistanceField3D::Relief{.seed = 5, .frequency = 0.5F, .amplitude = 2.0F}}});
         return hashGeometry(SurfaceExtraction3D::extract(field, {.method = method}));
     }
+
+    static std::uint64_t hashVoxels() {
+        VoxelVolume3D volume({.voxelSize = 0.5F, .chunkSize = 8, .origin = {-3.0F, 1.0F, 2.0F}});
+        volume.fill({-4, 0, -4}, {11, 9, 11}, 1);
+        volume.fillVeins({.low = {-4, 0, -4}, .high = {11, 9, 11}, .level = 0.15F, .seed = 7, .frequency = 0.45F});
+        volume.fillVeins({.low = {-4, 0, -4}, .high = {11, 9, 11}, .block = 2, .replaces = VoxelVolume3D::Block{1}, .level = 0.3F, .seed = 8, .frequency = 0.8F});
+        const std::vector<VoxelMesher3D::Kind> kinds{{0, 1, 0, {0.4F, 0.35F, 0.3F, 1.0F}}, {2, 2, 2}};
+        core::Fnv1a<std::uint64_t> hash;
+        for (const spatial3d::Cell& chunk : volume.takeChanges()) {
+            hash.mix(hashGeometry(VoxelMesher3D::build(volume.copySection(chunk), {.kinds = kinds})));
+        }
+        return hash.getValue();
+    }
 };
 
 TEST_F(GeneratorHashes3DTest, EveryGeneratorMakesTheSameContentOnEveryPlatform) {
+    // clang-format off
     const std::vector<Generator> generators{
         {"marchingCubes", 10585232415504699783U, [] { return hashSurface(SurfaceExtraction3D::Method::MarchingCubes); }},
         {"surfaceNets", 9496058121857484503U, [] { return hashSurface(SurfaceExtraction3D::Method::SurfaceNets); }},
+        {"voxels", 13189266123697929146U, [] { return hashVoxels(); }},
     };
+    // clang-format on
     for (const Generator& generator : generators) {
         SCOPED_TRACE(generator.name);
         EXPECT_EQ(generator.generate(), generator.hash);

@@ -1,6 +1,6 @@
 # 📖 `haylen.procedural3d`
 
-The module `haylen.procedural3d` makes 3D content from a few options and a seed: solids of any form that players dig and paint, and the meshes of their surfaces. The same options give the same content to the bit on every platform. Every distance and size is in meters. The [procedural guide](../3d/procedural.md) explains which generator suits which content and how the results reach the renderer, the physics and the navigation.
+The module `haylen.procedural3d` makes 3D content from a few options and a seed: solids of any form that players dig and paint, worlds of blocks, and the meshes that draw them. The same options give the same content to the bit on every platform. Every distance and size is in meters. The [procedural guide](../3d/procedural.md) explains which generator suits which content and how the results reach the renderer, the physics and the navigation.
 
 ```lua
 local procedural3d = require('haylen.procedural3d')
@@ -14,8 +14,11 @@ The module has these functions. Each one is described in the section of what it 
 | --- | --- | --- |
 | [`procedural3d.newDistanceField(options)`](#procedural3dnewdistancefieldoptions) | A solid on a grid of samples | [DistanceField3D](#distancefield3d) |
 | [`procedural3d.newDistanceFieldAsync(options)`](#procedural3dnewdistancefieldasyncoptions) | A promise of the same solid | [DistanceField3D](#distancefield3d) |
+| [`procedural3d.newVoxelVolume(options)`](#procedural3dnewvoxelvolumeoptions) | A world of blocks | [VoxelVolume3D](#voxelvolume3d) |
 | [`procedural3d.surface(field, options)`](#procedural3dsurfacefield-options) | The mesh of the surface of a solid | [Surfaces](#surfaces) |
 | [`procedural3d.surfaceAsync(field, options)`](#procedural3dsurfaceasyncfield-options) | A promise of the same mesh | [Surfaces](#surfaces) |
+| [`procedural3d.voxelMesh(volume, chunk, options)`](#procedural3dvoxelmeshvolume-chunk-options) | The mesh of a chunk of blocks | [Meshes of blocks](#meshes-of-blocks) |
+| [`procedural3d.voxelMeshAsync(volume, chunk, options)`](#procedural3dvoxelmeshasyncvolume-chunk-options) | A promise of the same mesh | [Meshes of blocks](#meshes-of-blocks) |
 
 ### Promises
 
@@ -216,6 +219,184 @@ async.spawn(function()
 end)
 ```
 
+## VoxelVolume3D
+
+A `VoxelVolume3D` is a world of blocks. Every voxel holds the number of its block, from 1 to 65535, and 0 is air. Voxels and chunks are `Vec3` values of whole numbers, which may be below zero. The voxels count up to 1048576 from the first one along each axis, and one call fills up to 67108864 of them.
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `voxelSize` | number | read | The meters of each side of a voxel. |
+| `chunkSize` | integer | read | The voxels along each side of a chunk. |
+| `origin` | `Vec3` | read | The place of the lowest corner of the voxel `{0, 0, 0}`. |
+
+### procedural3d.newVoxelVolume(options)
+
+Makes a world of air. The table `options` takes these keys:
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `voxelSize` | number | `1` | Meters of each side of a voxel. |
+| `chunkSize` | integer | `16` | Voxels along each side of a chunk, from 4 to 64. |
+| `origin` | `Vec3` | `{0, 0, 0}` | The place of the lowest corner of the voxel `{0, 0, 0}`. |
+
+```lua
+local procedural3d = require('haylen.procedural3d')
+
+local world = procedural3d.newVoxelVolume({voxelSize = 0.5})
+world:fill({0, 0, 0}, {15, 3, 15}, 1)
+print(world:blockAt({2, 3, 2}), world:blockAt({2, 4, 2})) -- 1 0
+```
+
+### volume:blockAt(voxel) and volume:setBlock(voxel, block)
+
+The method `blockAt` returns the block of a voxel, and `setBlock` writes it, where block 0 digs it out.
+
+```lua
+local procedural3d = require('haylen.procedural3d')
+
+local world = procedural3d.newVoxelVolume()
+world:setBlock({-3, 0, 7}, 12)
+print(world:blockAt({-3, 0, 7})) -- 12
+```
+
+### volume:fill(low, high, block)
+
+Writes the block in every voxel from `low` to `high` with both of them.
+
+### volume:fillGround(ground)
+
+Fills columns of blocks up to a grid of heights. A voxel belongs to the ground when its center lies under the height of its column. The table `ground` takes these keys:
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `width`, `depth` | integer | required | The columns along `x` and `z`. |
+| `heights` | FloatBuffer or list | required | The height of each column in meters above the origin, row by row from the smallest `z`, as [`noise:sampleGrid`](math.md#noisesamplegridoptions) returns them. |
+| `layers` | list of tables | required | The blocks of a column from its top down, each `{block, thickness}` with a thickness of 1 voxel by default. The last layer reaches the bottom. |
+| `x`, `z` | integer | `0` | The first column. |
+| `bottom` | integer | `0` | The lowest voxel of every column. |
+
+```lua
+local procedural3d = require('haylen.procedural3d')
+
+local world = procedural3d.newVoxelVolume()
+world:fillGround({width = 2, depth = 1, heights = {3, 5}, layers = {{block = 2}, {block = 1}}})
+print(world:blockAt({0, 2, 0}), world:blockAt({1, 4, 0}), world:blockAt({1, 0, 0})) -- 2 2 1
+```
+
+### volume:fillVeins(veins)
+
+Writes a block where noise rises above a level, such as caves of air or veins of ore. The noise reads the centers of the voxels. The table `veins` takes these keys:
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `low`, `high` | `Vec3` | `{0, 0, 0}` | The box of voxels, with both ends. |
+| `block` | integer | `0` | The block that it writes. |
+| `replaces` | integer | none | Changes only the voxels of this block. |
+| `level` | number | `0.4` | How high the noise must rise, from `-1` to `1`. A higher level makes thinner veins. |
+| `seed` | integer | `0` | The seed of the noise. |
+| `frequency` | number | `0.05` | Waves in each meter. |
+| `basis`, `fractal`, `octaves`, `lacunarity`, `gain`, `pingPongStrength` | | | The options of [`noise:fractal`](math.md#noisefractalx-y-z-w-options), with their defaults. The `gain` is at least 0. |
+
+```lua
+local procedural3d = require('haylen.procedural3d')
+
+local world = procedural3d.newVoxelVolume()
+world:fill({0, 0, 0}, {63, 31, 63}, 1)
+world:fillVeins({low = {0, 1, 0}, high = {63, 31, 63}, level = 0.45, seed = 3, frequency = 0.08})
+world:fillVeins({low = {0, 0, 0}, high = {63, 12, 63}, block = 4, replaces = 1, level = 0.6, seed = 4, frequency = 0.2})
+```
+
+### volume:raycast(ray, options)
+
+Returns the first block that the `Ray3D` `ray` enters, or `nil`. The result is a table with the `cell`, its `block`, the `point` and the `normal` of the face, the `distance` from the origin of the ray and its `fraction` of the length of the ray. The voxel in front of the face is `hit.cell + hit.normal`. A ray that starts inside a block hits it at once with a normal of zero. The table `options` takes `ignore`, a list of blocks that the ray passes through, such as water.
+
+```lua
+local m = require('haylen.math')
+local procedural3d = require('haylen.procedural3d')
+
+local world = procedural3d.newVoxelVolume()
+world:fill({0, 0, 0}, {7, 0, 7}, 1)
+local hit = world:raycast(m.ray3d({2.5, 10, 2.5}, {0, -1, 0}))
+world:setBlock(hit.cell + hit.normal, 2)
+print(hit.distance, world:blockAt({2, 1, 2})) -- 9.0 2
+```
+
+### volume:chunks() and volume:takeChanges()
+
+The method `chunks` lists every chunk with a block. The method `takeChanges` lists the chunks whose mesh changed since its last call and forgets them, with the chunk next to a block that changed at its side and the chunks that lost their last block. Both lists run by layer, row and column.
+
+### volume:chunkBlocks(chunk) and volume:setChunkBlocks(chunk, bytes)
+
+The method `chunkBlocks` returns the blocks of a chunk as a string of 2 bytes each, the low byte first on every platform, or `nil` for a chunk of air. The voxels along `x` lie next to each other, then the rows along `y` and then the layers along `z`. The method `setChunkBlocks` takes the same bytes, as a string or a data view.
+
+```lua
+local procedural3d = require('haylen.procedural3d')
+
+local first = procedural3d.newVoxelVolume()
+first:fill({0, 0, 0}, {20, 5, 5}, 3)
+local second = procedural3d.newVoxelVolume()
+for _, chunk in ipairs(first:chunks()) do
+    second:setChunkBlocks(chunk, first:chunkBlocks(chunk))
+end
+print(second:blockAt({18, 2, 2})) -- 3
+```
+
+### volume:cellAt(point), volume:centerOf(voxel), volume:chunkOf(voxel) and volume:chunkBounds(chunk)
+
+The method `cellAt` returns the voxel that holds a place, `centerOf` the place of the center of a voxel, `chunkOf` the chunk of a voxel and `chunkBounds` the `Box3D` of a chunk.
+
+## Meshes of blocks
+
+### procedural3d.voxelMesh(volume, chunk, options)
+
+Returns the mesh of a chunk of a [`VoxelVolume3D`](#voxelvolume3d) as a [`MeshData3D`](graphics3d.md#meshdata3d) at its place in the world, or `nil` for a chunk without a face to show. It holds only the faces that a player can see, joined into rectangles. The table `options` takes these keys:
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `kinds` | list of tables | required | How each block looks, the first one for block 1. |
+| `occlusion` | number | `0.5` | The share of light that the darkest corner between blocks loses, from `0` for none to `1`. |
+| `merge` | boolean | `true` | Joins equal faces into rectangles. Without it, every face is a square of its own. |
+
+Each kind takes these keys:
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `material` | integer | `1` | The place of its material in the list of `materials` of the [instance](graphics3d.md). |
+| `top`, `side`, `bottom` | integer | the `material` | The material of its top, its four sides and its bottom. |
+| `color` | `Color` | white | A linear color that multiplies its material. |
+| `transparent` | boolean | `false` | Lets other blocks show through it. It hides only the faces between two blocks of its own kind. |
+
+The texture coordinates count voxels, so a texture that repeats shows once on each block, upright on the sides.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local procedural3d = require('haylen.procedural3d')
+
+local world = procedural3d.newVoxelVolume()
+world:fill({0, 0, 0}, {15, 3, 15}, 1)
+local mesh = procedural3d.voxelMesh(world, {0, 0, 0}, {kinds = {{material = 1, top = 2}}})
+print(mesh.vertexCount, #mesh.submeshes) -- 24 2
+local block = graphics3d.newMesh(mesh)
+```
+
+### procedural3d.voxelMeshAsync(volume, chunk, options)
+
+Builds the mesh on a worker thread, as [`procedural3d.voxelMesh`](#procedural3dvoxelmeshvolume-chunk-options) does, and resolves with it or `nil`. The job works on a copy of the chunk with the voxels around it, so blocks that change after the call do not reach it.
+
+```lua
+local async = require('async')
+local procedural3d = require('haylen.procedural3d')
+
+local world = procedural3d.newVoxelVolume()
+world:fill({0, 0, 0}, {40, 3, 40}, 1)
+async.spawn(function()
+    for _, chunk in ipairs(world:takeChanges()) do
+        local mesh = procedural3d.voxelMeshAsync(world, chunk, {kinds = {{}}}):await()
+        print(chunk.x, chunk.z, mesh.vertexCount)
+    end
+end)
+```
+
 ## Errors
 
 | Message | When |
@@ -238,3 +419,20 @@ end)
 | `The distance field has <count> samples, but the list holds <count> distances.` | A list of `field:setValues` of another length. |
 | `The distances of a distance field must be finite.` | A distance of `field:fill` or `field:setValues` that is not finite. |
 | `The level of the surface of a distance field must be finite.` | A `level` of a surface that is not finite. |
+| `The voxel size of a voxel volume must be above 0 and finite, and its origin finite.` | A `voxelSize` that is not above 0. |
+| `The chunks of a voxel volume have from 4 to 64 voxels along each side.` | A `chunkSize` out of its range. |
+| `Cells, voxels and chunks are vectors of whole numbers from -1048576 to 1048576.` | A cell, a voxel or a chunk with a fraction, or too far away. |
+| `The voxels of a volume count from -1048576 to 1048576 along each axis, and a box of them runs from its lowest voxel to its highest one.` | A box that leaves the volume, or whose `low` lies past its `high`. |
+| `One call fills up to 67108864 voxels. Fill a larger box in parts.` | A box that is too large. |
+| `The ground of a voxel volume needs a width and a depth of at least one column and one height for each column.` | A list of `heights` of another length than `width` times `depth`. |
+| `The ground of a voxel volume needs at least one layer, each at least one voxel thick.` | An empty list of `layers`, or a `thickness` below 1. |
+| `The heights of the ground of a voxel volume must be finite and inside the volume.` | A height that is not finite or too large. |
+| `The frequency of the veins of a voxel volume must be above 0 and finite, and their level finite.` | A `frequency` or a `level` out of its range. |
+| `The veins of a voxel volume sum from 1 to 16 octaves.` | An `octaves` out of its range. |
+| `The lacunarity, the gain and the ping-pong strength of the veins of a voxel volume must be finite, the gain at least 0, and so small that every octave of the noise stays finite.` | A `lacunarity`, `gain` or `pingPongStrength` that is not finite or that makes a later octave endless, or a `gain` below 0. |
+| `A chunk of this voxel volume holds <count> blocks, but the list holds <count>.` | Bytes of `volume:setChunkBlocks` of another length. |
+| `The blocks of a chunk of a voxel volume take 2 bytes each.` | An odd count of bytes. |
+| `The chunks of this voxel volume count from <first> to <last> along each axis.` | A chunk too far away for `volume:setChunkBlocks`. |
+| `The materials of a kind of block count from 1.` | A `material`, `top`, `side` or `bottom` of 0. |
+| `The chunk holds the block <block>, but the list of kinds describes only <count>.` | A block without a kind. |
+| `The occlusion of the mesh of a voxel volume is a share of the light from 0 to 1.` | An `occlusion` out of its range. |

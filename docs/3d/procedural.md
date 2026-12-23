@@ -1,6 +1,6 @@
 # 🎲 Procedural generation 3D
 
-This guide shows how to build 3D content from rules instead of by hand with the module `haylen.procedural3d`: solids of any form that players dig, and the meshes that draw them. It explains how a seed makes every result repeat, how a world in regions changes while the app runs, how the results reach the renderer, the physics and the navigation, and what each generator costs. The [`haylen.procedural3d` reference](../lua-api/procedural3d.md) lists every function and option.
+This guide shows how to build 3D content from rules instead of by hand with the module `haylen.procedural3d`: solids of any form that players dig, worlds of blocks, and the meshes that draw them. It explains how a seed makes every result repeat, how a world in regions changes while the app runs, how the results reach the renderer, the physics and the navigation, and what each generator costs. The [`haylen.procedural3d` reference](../lua-api/procedural3d.md) lists every function and option.
 
 ## What the generators give
 
@@ -128,6 +128,84 @@ Two rules keep the seam closed:
 - An edit near a plane goes to both fields, so the samples that they share stay equal. A field that the edit does not reach returns `nil` at once, so a game gives every edit to all the fields around it.
 - The shared samples lie at the same places to the bit. That holds when a float holds the spacing and the origins exactly, such as a spacing of `0.25` with origins that are multiples of it. A spacing of `0.1` rounds the places of each field in its own way, which can part two vertices of the seam by a hair.
 
+## Worlds of blocks
+
+A voxel volume is a world of blocks. Each voxel is a small cube that holds the number of its block, and zero is air. The volume keeps its voxels in chunks, cubes of 16 voxels on each side unless the option `chunkSize` says otherwise, and only chunks with a block take memory. So a world grows in every direction, also below zero.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local m = require('haylen.math')
+local procedural3d = require('haylen.procedural3d')
+
+local Blocks = {stone = 1, dirt = 2, grass = 3, ore = 4, side = 64}
+
+-- What each block looks like. The materials count in the list that the instance of a mesh takes.
+Blocks.looks = {kinds = {{material = 1}, {material = 2}, {top = 3, side = 4, bottom = 2}, {material = 5}}}
+
+-- Makes the ground from noise, then digs caves out of it and puts ore in the stone.
+function Blocks.newWorld(seed)
+    local side = Blocks.side
+    local world = procedural3d.newVoxelVolume()
+    local heights = m.noise2d(seed):sampleGrid({columns = side, rows = side, step = 1 / 40})
+    for index = 1, #heights do
+        heights[index] = 24 + heights[index] * 10
+    end
+    world:fillGround({width = side, depth = side, heights = heights, layers = {
+        {block = Blocks.grass}, {block = Blocks.dirt, thickness = 3}, {block = Blocks.stone},
+    }})
+    local low, high = m.vec3(0, 1, 0), m.vec3(side - 1, 40, side - 1)
+    world:fillVeins({low = low, high = high, block = 0, level = 0.45, seed = seed + 1, frequency = 0.06})
+    world:fillVeins({low = low, high = high, block = Blocks.ore, replaces = Blocks.stone, level = 0.6, seed = seed + 2, frequency = 0.15})
+    return world
+end
+
+-- Builds the meshes of the chunks that changed since the last call.
+function Blocks.build(world, renderWorld, pieces, materials)
+    for _, chunk in ipairs(world:takeChanges()) do
+        local key = string.format('%d:%d:%d', chunk.x, chunk.y, chunk.z)
+        if pieces[key] then
+            renderWorld:remove(pieces[key])
+        end
+        local mesh = procedural3d.voxelMesh(world, chunk, Blocks.looks)
+        pieces[key] = mesh and renderWorld:add({mesh = graphics3d.newMesh(mesh), materials = materials})
+    end
+end
+```
+
+Voxels and chunks are vectors of whole numbers. A ray finds the block that a player points at, and the voxel plus the `normal` of the face is the free voxel in front of it, where a new block goes:
+
+```lua
+local Hands = {}
+
+function Hands.dig(world, ray)
+    local hit = world:raycast(ray)
+    if hit then
+        world:setBlock(hit.cell, 0)
+    end
+end
+
+function Hands.place(world, ray, block)
+    local hit = world:raycast(ray)
+    if hit then
+        world:setBlock(hit.cell + hit.normal, block)
+    end
+end
+```
+
+### Meshes with few triangles
+
+The function `procedural3d.voxelMesh` draws only the faces that a player can see, and joins equal faces side by side into one large rectangle. A flat field of 16 by 16 blocks takes two triangles instead of 512. A block at the side of a chunk hides the faces of the next chunk too, so nothing hidden is drawn between two chunks, and `world:takeChanges` lists both chunks when such a block changes.
+
+The texture coordinates count voxels, so a texture that repeats shows once on every block, whatever the size of the rectangle. Blocks that need pictures of their own take a material each, or one material whose texture is an array.
+
+Corners where blocks meet get darker, which gives the world depth without any light. The option `occlusion` sets how dark, and the shade travels in the vertex colors, so it needs no texture and no extra pass. A block with `transparent` set, such as water or glass, lets the blocks behind it show and hides only the faces between two blocks of its own kind.
+
+Joined rectangles of different sizes meet along their sides, where a hair of the background can show through on some GPUs at far distances. The option `merge = false` draws one square for each face, which closes the hair and costs more triangles.
+
+### Saving and sending a world
+
+A world made from a seed needs only the seed and the chunks that a player changed. The method `world:chunkBlocks` returns the blocks of a chunk as bytes, which are the same on every platform, and `world:setChunkBlocks` takes them back.
+
 ## Costs
 
 | Work | What it costs |
@@ -136,11 +214,18 @@ Two rules keep the seam closed:
 | An edit | The samples of the box of its shape grown by the band. A relief adds its noise, one octave at a time. |
 | A surface | Every cell of its region, and memory only for the triangles. |
 
-Use `spacing` first when something is too slow, because half of the spacing means eight times the samples. Then make the regions smaller, which makes each edit cheaper and the count of draws higher. Between 16 and 32 cells along each side suit most games.
+Use `spacing` first when a distance field is too slow, because half of the spacing means eight times the samples. Then make the regions smaller, which makes each edit cheaper and the count of draws higher. Between 16 and 32 cells along each side suit most games.
+
+The generators have their own costs:
+
+| Work | What it costs |
+| --- | --- |
+| A voxel volume | 2 bytes for each voxel of a chunk with a block, so 8 KB for a chunk of 16. |
+| The mesh of a chunk | Its voxels, and triangles only for the outside of the world. |
 
 ## From C++
 
-The classes live in `haylen/3d/procedural/`: `DistanceField3D` with its edits, `SurfaceExtraction3D` and `Geometry3D`, the plain triangles that every generator returns, which know nothing of the renderer. The function `graphics3d::MeshData3D::fromGeometry` turns them into the data of a mesh.
+The classes live in `haylen/3d/procedural/`: `DistanceField3D` with its edits, `SurfaceExtraction3D`, `VoxelVolume3D`, `VoxelMesher3D`,, and `Geometry3D`, the plain triangles that every generator returns, which know nothing of the renderer. The function `graphics3d::MeshData3D::fromGeometry` turns them into the data of a mesh.
 
 ```cpp
 #include "haylen/3d/graphics/MeshData3D.hpp"

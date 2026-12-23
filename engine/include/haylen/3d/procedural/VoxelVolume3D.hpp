@@ -1,0 +1,195 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <unordered_map>
+#include <unordered_set>
+#include <vector>
+
+#include "haylen/3d/spatial/Cell.hpp"
+#include "haylen/math/Box3D.hpp"
+#include "haylen/math/Noise3D.hpp"
+#include "haylen/math/Ray3D.hpp"
+#include "haylen/math/Vec3.hpp"
+
+namespace haylen::procedural3d {
+
+// A world of blocks: every voxel holds the number of its block, and zero is air. The voxels live in cubic chunks that exist only where a block is, so a world grows in every direction, `takeChanges` tells which chunks need a new mesh and `VoxelMesher3D` builds it. The same calls give the same blocks on every platform.
+class VoxelVolume3D final {
+  public:
+    using Block = std::uint16_t;
+
+    static constexpr Block kAir = 0;
+
+    // The meters of each side of a voxel, the voxels along each side of a chunk and the place of the lowest corner of the voxel `(0, 0, 0)`.
+    struct Options {
+        float voxelSize = 1.0F;
+        int chunkSize = 16;
+        math::Vec3 origin{};
+    };
+
+    // The voxels along the sides of a chunk, the farthest voxel from the first one along each axis, and the most voxels that one call fills.
+    static constexpr int kMinChunkSize = 4;
+    static constexpr int kMaxChunkSize = 64;
+    static constexpr int kMaxCell = 1 << 20;
+    static constexpr std::size_t kMaxFill = std::size_t{1} << 26;
+
+    // One layer of the ground, from the top of a column down.
+    struct Layer {
+        Block block = 1;
+        int thickness = 1;
+    };
+
+    // Ground from a grid of heights: `width` columns along `x` and `depth` along `z` from the column `(x, z)`, each filled from the voxel `bottom` up to its height in meters above the origin. The heights lie row by row from the smallest `z`, as `math::Noise2D::sampleGrid` writes them. The layers fill a column from its top down, and the last one reaches the bottom.
+    struct Ground {
+        int x = 0;
+        int z = 0;
+        int width = 0;
+        int depth = 0;
+        int bottom = 0;
+        std::span<const float> heights{};
+        std::span<const Layer> layers{};
+    };
+
+    // Writes a block where noise rises above `level`, from -1 to 1, in the voxels from `low` to `high` with both of them, such as caves of air or veins of ore. With `replaces` it changes only the voxels of that block. The noise has `frequency` waves in each meter and reads the centers of the voxels.
+    struct Veins {
+        spatial3d::Cell low{};
+        spatial3d::Cell high{};
+        Block block = kAir;
+        std::optional<Block> replaces{};
+        float level = 0.4F;
+        std::uint64_t seed = 0;
+        float frequency = 0.05F;
+        math::Noise3D::FractalOptions fractal{};
+    };
+
+    // Where a ray enters the first block: its voxel, its block, the point and the normal of the face, the distance from the origin of the ray and its share of the length of the ray, which is zero for a ray without end. The voxel in front of the face, where a player places a block, is the voxel plus the normal.
+    struct Hit {
+        spatial3d::Cell cell{};
+        Block block = kAir;
+        math::Vec3 point{};
+        math::Vec3 normal{};
+        float distance = 0.0F;
+        float fraction = 0.0F;
+    };
+
+    // The blocks of one chunk with the voxels right around it, which its mesh reads, as a copy that a job works on while the world goes on changing.
+    class Section final {
+      public:
+        [[nodiscard]] int getSize() const noexcept {
+            return size;
+        }
+
+        // The place in the world of the lowest corner of a voxel of the chunk, the same to the bit from every chunk that touches it, so their meshes meet without a crack.
+        [[nodiscard]] math::Vec3 getCorner(int x, int y, int z) const noexcept {
+            return VoxelVolume3D::getCorner(options, {first.x + x, first.y + y, first.z + z});
+        }
+
+        // The block of a voxel of the chunk, counted from its lowest corner. Each coordinate runs from -1 to the size of the chunk.
+        [[nodiscard]] Block getBlock(int x, int y, int z) const noexcept {
+            return blocks[getIndex(x, y, z)];
+        }
+
+      private:
+        friend class VoxelVolume3D;
+
+        [[nodiscard]] std::size_t getIndex(int x, int y, int z) const noexcept {
+            const auto side = static_cast<std::size_t>(size) + 2;
+            return (static_cast<std::size_t>(z + 1) * side + static_cast<std::size_t>(y + 1)) * side + static_cast<std::size_t>(x + 1);
+        }
+
+        int size = 0;
+        Options options{};
+        spatial3d::Cell first{};
+        std::vector<Block> blocks{};
+    };
+
+    // Throws `std::invalid_argument` for a voxel size that is not above zero, a chunk size outside `kMinChunkSize` to `kMaxChunkSize` or an origin that is not finite.
+    explicit VoxelVolume3D(const Options& value);
+
+    [[nodiscard]] const Options& getOptions() const noexcept {
+        return options;
+    }
+
+    // The block of a voxel, air where nothing was written.
+    [[nodiscard]] Block getBlock(const spatial3d::Cell& cell) const noexcept;
+
+    // Every call that writes throws `std::invalid_argument` for a voxel farther than `kMaxCell` from the first one or for more voxels than `kMaxFill`, before it changes anything.
+    void setBlock(const spatial3d::Cell& cell, Block block);
+
+    // Writes the block in every voxel from `low` to `high` with both of them.
+    void fill(const spatial3d::Cell& low, const spatial3d::Cell& high, Block block);
+
+    // Also throws `std::invalid_argument` for another count of heights than the columns, a height that is not finite, no layer or a layer below one voxel.
+    void fillGround(const Ground& ground);
+
+    // Also throws `std::invalid_argument` for a frequency that is not above zero, a level that is not finite or a fractal whose octaves leave the range of a float.
+    void fillVeins(const Veins& veins);
+
+    // The chunks with a block, by their layer, row and column.
+    [[nodiscard]] std::vector<spatial3d::Cell> getChunks() const;
+
+    // Returns the chunks whose mesh changed since the last call, by their layer, row and column, and forgets them. A block at the side of a chunk also changes the mesh of the chunk next to it, and a chunk that lost its last block is among them with an empty mesh.
+    [[nodiscard]] std::vector<spatial3d::Cell> takeChanges();
+
+    // The blocks of a chunk, the voxels along `x` next to each other, then the rows along `y` and then the layers along `z`, or nothing for a chunk of air, such as to save it or send it to another player.
+    [[nodiscard]] std::span<const Block> getChunkBlocks(const spatial3d::Cell& chunk) const noexcept;
+
+    // Takes every block of a chunk in the same order. Throws `std::invalid_argument` for another count.
+    void setChunkBlocks(const spatial3d::Cell& chunk, std::span<const Block> blocks);
+
+    [[nodiscard]] Section copySection(const spatial3d::Cell& chunk) const;
+
+    // The chunk of a voxel, the box of a chunk, the voxel that holds a point and the center of a voxel.
+    [[nodiscard]] spatial3d::Cell getChunkOf(const spatial3d::Cell& cell) const noexcept;
+    [[nodiscard]] math::Box3D getChunkBounds(const spatial3d::Cell& chunk) const noexcept;
+    [[nodiscard]] spatial3d::Cell getCellAt(math::Vec3 point) const noexcept;
+    [[nodiscard]] math::Vec3 getCenter(const spatial3d::Cell& cell) const noexcept;
+
+    // The first voxel along the ray that holds a block, besides the skipped ones, such as water that a player digs through. A ray that starts inside such a voxel hits it at once with a normal of zero.
+    [[nodiscard]] std::optional<Hit> raycast(const math::Ray3D& ray, std::span<const Block> skipped = {}) const;
+
+  private:
+    struct Chunk {
+        std::vector<Block> blocks{};
+        std::size_t count = 0;
+    };
+
+    // The voxels of one chunk that a box of voxels holds, counted from the corner of the chunk with both ends.
+    struct Part {
+        spatial3d::Cell low{};
+        spatial3d::Cell high{};
+    };
+
+    static constexpr int kKeyBits = 21;
+    static constexpr int kKeyBias = 1 << 20;
+
+    // The keys of chunks grow by their layer, row and column.
+    [[nodiscard]] static std::uint64_t getKey(const spatial3d::Cell& chunk) noexcept;
+    [[nodiscard]] static spatial3d::Cell getChunk(std::uint64_t key) noexcept;
+    template <typename Keys> [[nodiscard]] static std::vector<spatial3d::Cell> sortChunks(const Keys& keys);
+
+    // The place of the lowest corner of a voxel.
+    [[nodiscard]] static math::Vec3 getCorner(const Options& options, const spatial3d::Cell& cell) noexcept {
+        return options.origin + math::Vec3{static_cast<float>(cell.x), static_cast<float>(cell.y), static_cast<float>(cell.z)} * options.voxelSize;
+    }
+
+    static void check(const spatial3d::Cell& low, const spatial3d::Cell& high);
+    [[nodiscard]] std::size_t getIndex(int x, int y, int z) const noexcept {
+        const auto side = static_cast<std::size_t>(options.chunkSize);
+        return (static_cast<std::size_t>(z) * side + static_cast<std::size_t>(y)) * side + static_cast<std::size_t>(x);
+    }
+
+    // Asks `write(cell, block)` for the new block of every voxel of a box, chunk by chunk, and stores what changed.
+    template <typename Write> void change(const spatial3d::Cell& low, const spatial3d::Cell& high, const Write& write);
+    template <typename Write> void changeChunk(const spatial3d::Cell& chunk, const Part& part, const Write& write);
+    void markChanged(const spatial3d::Cell& chunk, const Part& part);
+
+    Options options;
+    std::unordered_map<std::uint64_t, Chunk> chunks{};
+    std::unordered_set<std::uint64_t> changes{};
+};
+
+} // namespace haylen::procedural3d
