@@ -4281,7 +4281,6 @@ class HaylenWorkerEditor extends HaylenEditor {
     }
 }
 
-// The Worker mode: the runtime runs in a dedicated worker that `haylen-worker.js` starts next to the runtime script of `Module.haylen.runtimeUrl`, `haylen.js` next to the page by default. The worker draws into the canvas as an `OffscreenCanvas` and reaches the page through messages: the page posts the input over the canvas, the state of the page that the engine reads during a frame, the requests of the editor and the calls of the page into the engine, and the worker posts the calls of the engine into the page, the answers of the editor and a heartbeat. So an editor ends a runtime that stops answering with `Module.haylen.editor.terminate()` while the page goes on. The bridge offers the page side the same functions as the engine side does on the page.
 // The WebRTC connections of the app, which `PeerConnections.cpp` drives by the id of each one. Browsers run WebRTC only on the page, so in the Worker mode the worker reaches them through messages and the bytes of each message cross to the worker. Each connection has three data channels that both sides make with the same ids, so neither announces them, in the order of `PeerConnection.Channel` of the plugin contract: one that delivers every message once and in order, one that delivers every message once in any order and one that sends nothing again. The signals of a connection are JSON with its `description` or a `candidate` of its network, and the work of each connection runs in the order its signals arrive, so a candidate never reaches the connection before the description it belongs to.
 class HaylenPeerConnections {
     static kChannels = [{ id: 0, ordered: true }, { id: 1, ordered: false }, { id: 2, ordered: false, maxRetransmits: 0 }];
@@ -6208,6 +6207,7 @@ class HaylenPageXr {
     }
 }
 
+// The Worker mode: the runtime runs in a dedicated worker that `haylen-worker.js` starts next to the runtime script of `Module.haylen.runtimeUrl`, `haylen.js` next to the page by default. The worker draws into the canvas as an `OffscreenCanvas` and reaches the page through messages: the page posts the input over the canvas, the state of the page that the engine reads during a frame, the requests of the editor and the calls of the page into the engine, and the worker posts the calls of the engine into the page, the answers of the editor and a heartbeat. So an editor ends a runtime that stops answering with `Module.haylen.editor.terminate()` while the page goes on. The bridge offers the page side the same functions as the engine side does on the page.
 class HaylenWorkerBridge {
     // The kinds of input that the worker translates, in the order of `worker::Runtime::Change` and `Touches::Phase` of the engine.
     static kChanges = { focusGained: 0, focusLost: 1, mouseEnter: 2, mouseLeave: 3, resized: 4 };
