@@ -167,6 +167,21 @@ function OrbitView:moveSubject(middle)
     end
 end
 
+-- Follows the origin of the world of the panes, which moved by the `DVec3` `offset`: the subject, the cameras, their control and a framing that still glides keep their places in the world, so the panes show what they showed.
+function OrbitView:shiftOrigin(offset)
+    if self.bounds then
+        self.bounds = m.box3d(offset:rebase(self.bounds.min), offset:rebase(self.bounds.max))
+    end
+    if not self.control then
+        return
+    end
+    self.control:shiftOrigin(offset)
+    if self.transition and not self.transition.finished then
+        self.transition:shiftOrigin(offset)
+    end
+    self:copyCamera()
+end
+
 -- The box that the target of the orbit stays in: the subject with half its size of room on each side, and the target that the framing found, which lies on the axis of the view at the depth of the middle of the subject and so may lie outside that room, below a wide and flat subject seen from low.
 function OrbitView.targetBounds(bounds, target)
     local half = (bounds.max - bounds.min) * 0.5

@@ -86,6 +86,18 @@ function Labels3D.move(label, at)
     label.anchor.target = at
 end
 
+-- Keeps what every label names in its place in the world after the origin of the world moved by the `DVec3` `offset`. A label of a node follows its node by itself.
+function Labels3D:shiftOrigin(offset)
+    for _, label in ipairs(self.labels) do
+        if label.around then
+            label.around = m.box3d(offset:rebase(label.around.min), offset:rebase(label.around.max))
+        end
+        if not label.node then
+            Labels3D.move(label, offset:rebase(label.at))
+        end
+    end
+end
+
 -- Takes a label off the screen for good.
 function Labels3D:remove(label)
     for index, entry in ipairs(self.labels) do

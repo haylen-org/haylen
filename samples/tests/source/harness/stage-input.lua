@@ -359,6 +359,25 @@ function StageInput:project(handle)
     return x, y, depth > 0
 end
 
+-- Keeps what the handles remember in its place in the world after the origin of the world moved by the `DVec3` `offset`. The gizmo measures a drag from where it began, so a drag of its arrows ends, while a drag of a marker goes on.
+function StageInput:shiftOrigin(offset)
+    if self.gizmoHeld then
+        self:drop(self.pressAt.x, self.pressAt.y)
+    end
+    for _, handle in ipairs(self.handles) do
+        handle.start = offset:rebase(handle.start)
+        if handle.target then
+            handle.target = offset:rebase(handle.target)
+        end
+        if handle.center then
+            handle.center = offset:rebase(handle.center)
+        end
+        if handle.box then
+            handle.box = m.box3d(offset:rebase(handle.box.min), offset:rebase(handle.box.max))
+        end
+    end
+end
+
 -- The names of the handles that stand where the test put them and whose markers leave the free part of their panes or lie behind their cameras, so the framing check fails a test that starts a handle out of sight.
 function StageInput:hiddenHandles()
     local hidden = {}
