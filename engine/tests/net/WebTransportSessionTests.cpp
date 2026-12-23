@@ -580,7 +580,7 @@ TEST_F(WebTransportSessionTest, GivesUpTheStreamsThatTheServerOpensAndEndsWithIt
     EXPECT_EQ(readPeer(peer), std::vector<Peer::EventKind>{Peer::EventKind::Left});
     const std::vector<std::pair<WebTransportSession::EventKind, std::string>> events = readEvents(*session);
     ASSERT_EQ(events.size(), 1U);
-    EXPECT_EQ(events[0], std::make_pair(WebTransportSession::EventKind::Failed, std::string("badData The server ended a stream of the WebTransport session.")));
+    EXPECT_EQ(events[0], std::make_pair(WebTransportSession::EventKind::Failed, std::string("failed The server ended a stream of the WebTransport session.")));
     EXPECT_FALSE(transports.isOpen());
 }
 

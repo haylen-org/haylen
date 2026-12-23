@@ -82,8 +82,11 @@ TEST_F(PeerTest, PlaysASessionOverAWebSocketServerFromLua) {
         socket = net.connectWebSocket('ws://127.0.0.1:' .. server.port)
         client = socket:addPeer()
         heard = {host = {}, client = {}}
-        function listen()
+        function listenHost()
             for _, event in ipairs(host:receive()) do heard.host[#heard.host + 1] = event end
+        end
+        function listen()
+            listenHost()
             for _, event in ipairs(client:receive()) do heard.client[#heard.client + 1] = event end
         end
     )");
@@ -99,7 +102,7 @@ TEST_F(PeerTest, PlaysASessionOverAWebSocketServerFromLua) {
     EXPECT_EQ(fixture.lua("return client:stats(1).sentBytes .. ' ' .. host:stats(2).receivedBytes"), "10 10");
 
     fixture.runLua("client:close()");
-    ASSERT_TRUE(playUntil(fixture, "listen() or #heard.host == 3"));
+    ASSERT_TRUE(playUntil(fixture, "listenHost() or #heard.host == 3"));
     EXPECT_EQ(fixture.lua("return heard.host[3].kind .. ' ' .. heard.host[3].player"), "left 2");
     EXPECT_NE(fixture.lua("server:addPeer()").find("A WebSocket server holds one peer at a time, which it already has."), std::string::npos);
     EXPECT_NE(fixture.lua("net.newWebSocketServer({port = 70000})").find("A WebSocket server listens on a port from 0 to 65535"), std::string::npos);
@@ -116,8 +119,11 @@ TEST_F(PeerTest, PlaysASessionOverWebTransportFromLua) {
         server = net.newWebTransportServer({host = '127.0.0.1', maxMessageSize = 1024, maxConnections = 4, certificate = 'development'})
         before = server.port .. ' ' .. #server.certificateHash
         heard = {host = {}, client = {}}
-        function listen()
+        function listenHost()
             for _, event in ipairs(host:receive()) do heard.host[#heard.host + 1] = event end
+        end
+        function listen()
+            listenHost()
             for _, event in ipairs(client:receive()) do heard.client[#heard.client + 1] = event end
         end
     )");
@@ -141,7 +147,7 @@ TEST_F(PeerTest, PlaysASessionOverWebTransportFromLua) {
     EXPECT_EQ(fixture.lua("return heard.host[2].data .. ' ' .. heard.client[2].data .. ' ' .. heard.client[2].channel"), "Move left. State. reliableUnordered");
 
     fixture.runLua("client:close()");
-    ASSERT_TRUE(playUntil(fixture, "listen() or #heard.host == 3"));
+    ASSERT_TRUE(playUntil(fixture, "listenHost() or #heard.host == 3"));
     EXPECT_EQ(fixture.lua("return heard.host[3].kind .. ' ' .. heard.host[3].player"), "left 2");
     EXPECT_NE(fixture.lua("server:addPeer()").find("A WebTransport server holds one peer at a time, which it already has."), std::string::npos);
     EXPECT_NE(fixture.lua("net.newWebTransportServer({port = 70000})").find("A WebTransport server listens on a port from 0 to 65535"), std::string::npos);

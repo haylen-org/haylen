@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <limits>
 #include <memory>
 #include <span>
 #include <string>
@@ -30,6 +31,7 @@
 #include "haylen/audio/SoundStreamProvider.hpp"
 #include "haylen/audio/SpatializerClient.hpp"
 #include "haylen/audio/SpatializerProvider.hpp"
+#include "haylen/audio/Tap.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
@@ -148,12 +150,16 @@ class MixerServiceTest : public ::testing::Test {
         return fixture.engine().getService<Audio>().getMixer();
     }
 
-    // Mixes a block on this thread, as the audio device would, and returns its loudest sample.
-    [[nodiscard]] float renderPeak() {
-        std::vector<float> block(512 * getMixer().getChannels());
-        getMixer().render(block);
+    // Plays frames of the app, whose mixer mixes the time that they take, and returns the loudest sample that a tap heard.
+    [[nodiscard]] float hearPeak(int frames) {
+        const std::shared_ptr<Tap> tap = getMixer().tapMaster(getMixer().getSampleRate());
+        fixture.frames(frames);
+        std::vector<float> heard(tap->getAvailableFrames() * tap->getChannels());
+        static_cast<void>(tap->read(heard));
+        tap->close();
+
         float peak = 0.0F;
-        for (const float sample : block) {
+        for (const float sample : heard) {
             peak = std::max(peak, std::fabs(sample));
         }
 
@@ -217,10 +223,10 @@ TEST_F(MixerServiceTest, RefusesTheValuesThatTheMixerCannotTake) {
     EXPECT_EQ(resultOf([&] { static_cast<void>(mixer.play(sound.getClient(), options)); }), HAYLEN_RESULT_INVALID);
 
     options.priority = 0;
-    options.volume = -1.0F;
+    options.volume = std::numeric_limits<float>::quiet_NaN();
     EXPECT_EQ(resultOf([&] { static_cast<void>(mixer.play(sound.getClient(), options)); }), HAYLEN_RESULT_INVALID);
     EXPECT_EQ(resultOf([&] { mixer.setBusVolume(0, 1.0F, 0.0F); }), HAYLEN_RESULT_STALE);
-    EXPECT_EQ(mixer.findBus("missing"), 0U);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(mixer.findBus("missing")); }), HAYLEN_RESULT_NOT_FOUND);
 }
 
 TEST_F(MixerServiceTest, OpensTheFilesOfADecoderOfAPluginWhileItsOwnerLasts) {
@@ -252,13 +258,14 @@ TEST_F(MixerServiceTest, PlaysTheLiveStreamsOfTheEngineAndOfPlugins) {
     const std::vector<float> samples(kFrames, 0.25F);
     ASSERT_EQ(ring->push(std::span<const float>(samples)), kFrames);
     const HaylenHandle own = mixer.playStream(LiveStream::lend(ring), options);
-    EXPECT_GT(renderPeak(), 0.0F);
+    EXPECT_GT(hearPeak(1), 0.0F);
     mixer.stop(own, 0.0F);
+    fixture.frames(5);
+    EXPECT_EQ(hearPeak(1), 0.0F);
 
     const HaylenHandle foreign = mixer.playStream((new Tone())->getClient(), options);
-    fixture.frames(1);
+    EXPECT_GT(hearPeak(3), 0.0F);
     EXPECT_TRUE(getMixer().isActive(foreign));
-    EXPECT_GT(renderPeak(), 0.0F);
     mixer.stopAll(0.0F);
 }
 
@@ -275,7 +282,9 @@ TEST_F(MixerServiceTest, HandsBackTheEffectsOfTheEngineThatItKeeps) {
     const EffectObject removed(gain);
     mixer.removeBusEffect(bus, removed.getClient());
     EXPECT_TRUE(listBusEffects(bus).empty());
-    EXPECT_EQ(resultOf([&] { mixer.removeBusEffect(bus, removed.getClient()); }), HAYLEN_RESULT_NOT_FOUND);
+
+    // An effect that left the chain does nothing when it leaves again.
+    EXPECT_EQ(resultOf([&] { mixer.removeBusEffect(bus, removed.getClient()); }), HAYLEN_RESULT_OK);
     EXPECT_EQ(resultOf([&] { static_cast<void>(listBusEffects(0)); }), HAYLEN_RESULT_STALE);
 }
 

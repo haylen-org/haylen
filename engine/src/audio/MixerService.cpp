@@ -92,7 +92,6 @@ HaylenHandle MixerService::playMusic(SoundClient sound, const MixerClient::Music
     return refuseInvalid([&] { return getMixer().playMusic(played, converted); });
 }
 
-// A stream of the engine plays as it is, and a stream of a plugin plays through a stream of the engine that `update` fills from the next frame on, since the mixing thread reads only what waits in memory.
 // A track of the engine goes out as a new lent sound, which the caller releases.
 SoundClient MixerService::getMusic() {
     Sound music = getMixer().getMusic();
@@ -103,6 +102,7 @@ SoundClient MixerService::getMusic() {
     return LentSound::lend(std::move(music));
 }
 
+// A stream of the engine plays as it is, and a stream of a plugin plays through a stream of the engine that `update` fills from the next frame on, since the mixing thread reads only what waits in memory.
 HaylenHandle MixerService::playStream(SoundStreamClient stream, const MixerClient::PlayOptions& options) {
     if (std::shared_ptr<platform::AudioStream> found = LiveStream::find(stream)) {
         stream.release();
