@@ -1539,6 +1539,7 @@ struct Renderer3D::State {
     void foldSurface(View& view, const Mesh3D& mesh, const Material3D& material) const;
     void gatherCasters(View& view, std::size_t tile, std::span<const ShadowPlanner3D::Caster> planned, std::vector<Draw>& casters) const;
     static void foldTexture(View& view, const graphics::Texture& texture);
+    static void foldCamera(View& view);
     [[nodiscard]] static std::uint64_t fold(std::uint64_t digest, std::uint64_t value) noexcept;
     [[nodiscard]] static math::Rect2D placePart(const math::Rect2D& part, const math::Rect2D& destination) noexcept;
     [[nodiscard]] static InstanceRecord makeInstanceRecord(const math::Mat4& model, math::Color tint, math::Vec4 customData, const math::Mat4& previous, int directory) noexcept;
@@ -2787,6 +2788,14 @@ void Renderer3D::State::foldTexture(View& view, const graphics::Texture& texture
     const graphics::TextureResource& resource = *texture.getResource();
     view.digest = fold(fold(view.digest, resource.getId()), resource.getRevision());
     view.readsTargets = view.readsTargets || resource.isTarget();
+}
+
+// The background image and the effects belong to the camera of each view, so the views of a group fold their own.
+void Renderer3D::State::foldCamera(View& view) {
+    foldTexture(view, view.camera.background.image);
+    for (const std::shared_ptr<ViewEffect3D>& effect : view.effects) {
+        view.digest = fold(view.digest, std::hash<const ViewEffect3D*>{}(effect.get()));
+    }
 }
 
 // Mixes a value into a digest with the finalizer of SplitMix64, so a change of any value changes the digest but for odds of 1 in 2 to the 64.
@@ -4203,10 +4212,7 @@ void Renderer3D::State::cull(View& view) const {
     view.readsTargets = false;
     view.digest = fold(view.digest, view.world->getLightsVersion());
     view.digest = fold(view.digest, std::bit_cast<std::uint32_t>(getViewPixelsPerPoint(view)));
-    foldTexture(view, view.camera.background.image);
-    for (const std::shared_ptr<ViewEffect3D>& effect : view.effects) {
-        view.digest = fold(view.digest, std::hash<const ViewEffect3D*>{}(effect.get()));
-    }
+    foldCamera(view);
 
     classify(view, instances);
     for (std::uint32_t place = 0; place < instances.meshes.size(); ++place) {
@@ -4518,6 +4524,13 @@ void Renderer3D::State::follow(View& view, const View& leader) const {
     view.softDraws = leader.softDraws;
     view.splatDraws = leader.splatDraws;
     view.readsTime = leader.readsTime;
+
+    // The view draws what its leader draws, with the background and the effects of its own camera.
+    view.previousDigest = view.digest;
+    view.digest = leader.digest;
+    view.readsTargets = leader.readsTargets;
+    foldCamera(view);
+
     view.stream.clear();
     for (std::vector<Draw>& casters : view.casters) {
         casters.clear();

@@ -2825,6 +2825,43 @@ TEST_F(Renderer3DTest, StartsItsStillFramesOverWhenWhatTheViewDrawsChanges) {
     EXPECT_EQ(effect->stillFrames, 0U);
 }
 
+// A view of a group camera takes the draws of the first view of the group, and its still frames start over with every change of what they draw too.
+TEST_F(Renderer3DTest, StartsTheStillFramesOfAViewOfAGroupOverWhenWhatItDrawsChanges) {
+    const auto effect = std::make_shared<RecordingEffect>(ViewEffect3D::Outputs{.reflections = true}, ViewEffect3D::Needs{.motion = true});
+    const core::Connection connection = getRenderer().addEffect("recording", effect);
+    Material3D material = Material3D::create();
+    static_cast<void>(addAt({}, material));
+    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Ambient}));
+
+    Camera3D left = camera;
+    left.viewport = {0.0F, 0.0F, 0.5F, 1.0F};
+    Camera3D right = camera;
+    right.viewport = {0.5F, 0.0F, 0.5F, 1.0F};
+    right.effects = {"recording"};
+    const std::array<const Camera3D*, 2> eyes{&left, &right};
+    // clang-format off
+    drawEachFrame([this, &eyes](core::Engine&) {
+        getRenderer().renderGroup(world, camera, eyes);
+    });
+    // clang-format on
+    fixture.frames(3);
+    ASSERT_EQ(effect->stillFrames, 2U);
+
+    Material3D::Options options = material.getOptions();
+    options.roughness = 0.9F;
+    material.setOptions(options);
+    fixture.frames(1);
+    EXPECT_EQ(effect->stillFrames, 0U);
+    fixture.frames(1);
+    EXPECT_EQ(effect->stillFrames, 1U);
+
+    const graphics::RenderTarget drawn = fixture.engine().getGraphics().createRenderTarget(2, 2);
+    options.baseColorTexture = drawn.getTexture();
+    material.setOptions(options);
+    fixture.frames(3);
+    EXPECT_EQ(effect->stillFrames, 0U);
+}
+
 // A view holds still while the app sets a light and the options of a material to what they hold in every frame, as a lamp that follows a still object does, and starts its still frames over once a value changes.
 TEST_F(Renderer3DTest, HoldsAViewStillWhileTheAppSetsWhatItAlreadyDraws) {
     const auto effect = std::make_shared<RecordingEffect>(ViewEffect3D::Outputs{.reflections = true}, ViewEffect3D::Needs{.motion = true});
