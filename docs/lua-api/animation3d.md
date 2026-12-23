@@ -1186,3 +1186,131 @@ Keys that break the rules of a track raise a sentence that names the track and t
 | `The timeline moves the component type "<type>", which no plugin of the app adds.` | A track names a component type that the app lacks. |
 | `The "<type>" component has no property "<property>" that the timeline can write.` | A track names a property that its component type lacks or only reads. |
 | `The property "<property>" of the "<type>" component holds values that do not travel between keys. Give its keys the interpolation "step".` | A key of a property of text, an enum or a boolean travels to the next key. |
+| `The "<property>" track of "<target>" holds quaternions, which a Bezier curve cannot shape, so its interpolation is "step", "linear" or "cubicSpline".` | A track of rotations takes the interpolation `'bezier'`. |
+| `The "<property>" track of "<target>" has <keys> keys and <count> strings, while each key of a string track holds one string.` | The strings of a track do not match its times. |
+| `The "<property>" track of "<target>" holds numbers, while a string track holds only its strings.` | A string track got `values` or `handles` of numbers. |
+| `The "<property>" track of "<target>" holds strings, while only a string track takes them.` | A track of another type got strings. |
+| `The "<property>" track of "<target>" has the time <time> at key <key>, while the times of a track are finite and zero or more seconds.` | A time of a track is negative or not finite. |
+| `The "<property>" track of "<target>" holds <count> values, which do not give the same number of weights to each of its <keys> keys.` | The values of a track of morph weights do not divide by its keys. |
+| `The "<property>" track of "<target>" holds the value <value> at place <place> of its values, while values are finite numbers.` | A value of a track is not finite. |
+| `The "<property>" track of "<target>" holds the value <value> at key <key>, while a boolean track holds 0 or 1.` | A key of a boolean track holds another number. |
+| `The "<property>" track of "<target>" holds Bezier handles, while only a Bezier track takes them.` | A track of another interpolation got `handles`. |
+| `The "<property>" track of "<target>" holds <count> numbers of handles, while its <keys> keys of <components> components need <needed>.` | The handles do not fill the keys of a Bezier track. |
+| `The "<property>" track of "<target>" has a handle of key <key> that is not a finite number.` | A Bezier handle is not finite. |
+| `The "<property>" track of "<target>" has a handle of key <key> on the wrong side of it, while the in handle comes at or before its key and the out handle at or after it.` | The time of an in handle is above 0 or the time of an out handle is below 0. |
+| `The "<property>" track of "<target>" cannot be quantized, since only numbers that interpolate by steps, lines or cubic splines can.` | A clip with a boolean, a string or a Bezier track is quantized. |
+| `A trim runs from a start of zero or more seconds to an end at or after it, while it was given <start> and <end>.` | The ends of a trim are negative, not finite or the wrong way around. |
+| `A resample runs from a start of zero or more seconds to an end at or after it, while it was given <start> and <end>.` | The ends of a resample are negative, not finite or the wrong way around. |
+| `The time of a sample is not a number.` | A clip is sampled at a time that is no number. |
+| `The clip "<name>" has the event "<event>" at <time> seconds, while events come at finite times of zero or more seconds.` | The time of an event is negative or not finite. |
+| `The clip "<name>" has <count> tracks, so it has no track <index>.` | A track is asked for past the last one. |
+| `The morph sequence "<name>" has no targets, while it plays at least one.` | A morph sequence got no targets. |
+| `The morph sequence "<name>" plays at a positive number of frames per second, while it was given <rate>.` | The `framesPerSecond` of a morph sequence is not above 0. |
+| `The morph sequence "<name>" has <count> targets, whose <keys> keys of weights pass the <limit> weights that a sequence holds at most.` | A morph sequence of too many targets. |
+| `A clip player cannot follow another clip from a listener of its own events.` | A listener of a clip player gives that player another clip. Change the clip after the update. |
+| `The buffer holds <count> values from its first one, while the player writes <needed>.` | The float buffer that a clip player writes into is too short. |
+| `The glTF file "<path>" has <count> animations, so it has no animation <index>.` | A clip is asked for past the last animation of the document. |
+| `The animation <index> of the glTF file "<path>" does not make a clip. <problem> Export the model again from the tool that made it, so it follows glTF 2.0.` | An animation of a file makes a track or a clip that breaks a rule of this table, which `<problem>` names. |
+| `A skeleton holds from 1 to <limit> bones, while it was given <count>.` | A skeleton got no bones or too many. |
+| `The rest pose of the bone "<bone>" holds a number that is not finite.` | The `position`, `rotation` or `scale` of a bone is not finite. |
+| `The parent of the bone "<bone>" is the place of a bone counted from 1, while it was given <place>.` | The `parent` of a bone is below 1. Leave it out for a root. |
+| `The glTF file "<path>" has <count> skins, so it has no skin <index>.` | A skeleton or a skin is asked for past the last skin of the document. |
+| `The glTF file "<path>" has no skins, so it makes no skeleton.` | A skeleton is made from a document without skins. |
+| `The joints of <skin> of the glTF file "<path>" make a skeleton of <count> bones with the nodes above their joints, while a skeleton holds <limit> at most. Export the model again from the tool that made it with fewer bones.` | A file has a skeleton of too many bones. |
+| `The joints of <skin> of the glTF file "<path>" do not make a skeleton. <problem> Export the model again from the tool that made it, so it follows glTF 2.0.` | The joints of a file break a rule of skeletons, which `<problem>` names. |
+| `The skin <skin> of the glTF file "<path>" names node <node>, which the file lacks. Export the model again from the tool that made it, so it follows glTF 2.0.` | A document made in code holds a skin whose joint is no node. |
+| `The nodes above node <node> of the glTF file "<path>" do not form a tree. Export the model again from the tool that made it, so it follows glTF 2.0.` | A document made in code holds nodes that are their own ancestors. |
+| `Joint <index> of a skin names its bone by its place counted from 1, while it was given <place>.` | The `bone` of a joint of a skin is missing or below 1. |
+| `A skin holds from 1 to <limit> joints, while it was given <count>.` | A skin got no joints or too many. |
+| `The inverse bind matrix of joint <index> of a skin is not a finite affine matrix, whose last row is 0, 0, 0 and 1.` | The `inverseBindMatrix` of a joint holds a projection or a number that is not finite. |
+| `The skin <index> of the glTF file "<path>" has <count> joints, while a skin holds from 1 to <limit>. Export the model again from the tool that made it with fewer bones.` | A skin of a file has too many joints. |
+| `The inverse bind matrices of the skin <index> of the glTF file "<path>" are not an accessor of matrices. Export the model again from the tool that made it, so it follows glTF 2.0.` | The accessor of the inverse bind matrices of a file holds another type. |
+| `The skin <index> of the glTF file "<path>" holds fewer inverse bind matrices than its <count> joints. Export the model again from the tool that made it, so it follows glTF 2.0.` | A file lacks the matrices of some joints. |
+| `Joint <joint> of skin <skin> of the glTF file "<path>" is node <node>, which the skeleton has no bone of. Make the skeleton of the same skin.` | A skin takes a skeleton that was made from another skin. |
+| `The skin <index> of the glTF file "<path>" does not make a skin. <problem> Export the model again from the tool that made it, so it follows glTF 2.0.` | A skin of a file breaks a rule of this table, which `<problem>` names. |
+| `The palette of <joints> joints takes <needed> values, while the buffer holds <count> from its first one.` | The float buffer of `skin:palette` is too short. |
+| `The dual quaternion palette of <joints> joints takes <needed> values, while the buffer holds <count> from its first one.` | The float buffer of `skin:dualQuatPalette` is too short. |
+| `The mesh has <count> primitives, counted from 1, so it has no primitive <index>.` | The `primitive` of the skin weights or the morph targets of a document is past the last one. |
+| `Vertex <vertex> of the skin weights has the weight <weight>, while weights are finite and zero or more.` | A weight of a vertex is negative or not finite. |
+| `Vertex <vertex> of the skin weights names joint <joint> twice.` | Two influences of a vertex name one joint. |
+| `The joints and weights of <primitive> hold different numbers of vertices. Export the model again from the tool that made it, so it follows glTF 2.0.` | A primitive of a file has more joints than weights, or fewer. |
+| `The <primitive> has no joints and weights, so a skin cannot bend it.` | `skinWeightsFromGltf` reads a primitive without the attributes `JOINTS_0` and `WEIGHTS_0`. |
+| `Vertex <vertex> of <primitive> names joint <joint> with the weight <weight> of a skin with <count> joints. Export the model again from the tool that made it, so it follows glTF 2.0.` | A vertex of a file names a joint that its skin lacks. |
+| `Vertex <vertex> of <primitive> has no weight, while the weights of a vertex add up to one. Export the model again from the tool that made it, so it follows glTF 2.0.` | Every weight of a vertex of a file is zero. |
+| `The joints and weights of <primitive> do not make skin weights. <problem> Export the model again from the tool that made it, so it follows glTF 2.0.` | The influences of a file break a rule of this table, which `<problem>` names. |
+| `The joints of the skin weights take <needed> values, while the buffer holds <count> from its first one.` | The float buffer of `weights:readJoints` is too short. |
+| `The weights of the skin weights take <needed> values, while the buffer holds <count> from its first one.` | The float buffer of `weights:readWeights` is too short. |
+| `The <list> of <count> vertices take <needed> values, while the buffer holds <size>.` | A float buffer of positions, normals or tangents that `weights:skin` or `targets:apply` reads or writes is too short. |
+| `The <list> hold <count> numbers, while they take three for each vertex.` | The `positions`, `normals` or `tangents` of a morph target do not come in threes. |
+| `The vertices of morph target <index> are whole numbers counted from 1, while one of them is <value>.` | A vertex of a morph target is below 1. |
+| `The morph target "<name>" holds a difference that is not finite.` | A difference of a target is not finite. A target without a name reads `Morph target <index>` in the sentences of the targets. |
+| `The primitive <index> of mesh <mesh> of the glTF file "<path>" has no attributes for its morph targets to move. Export the model again from the tool that made it, so it follows glTF 2.0.` | `morphTargetsFromGltf` reads a primitive without vertices. |
+| `The attribute "<name>" of the <primitive> names accessor <index>, which the file lacks. Export the model again from the tool that made it, so it follows glTF 2.0.` | A document made in code holds a primitive with an accessor it lacks. |
+| `Morph target <index> of <primitive> moves "<attribute>" by an accessor that is not of 3D vectors. Export the model again from the tool that made it, so it follows glTF 2.0.` | A target of a file holds differences of another type. |
+| `Morph target <index> of <primitive> moves "<attribute>" of a number of vertices other than the primitive's. Export the model again from the tool that made it, so it follows glTF 2.0.` | A target of a file has more differences than its primitive has vertices, or fewer. |
+| `The morph targets of <primitive> do not make morph targets. <problem> Export the model again from the tool that made it, so it follows glTF 2.0.` | The targets of a file break a rule of this table, which `<problem>` names. |
+| `The accessor <index> of <primitive> holds numbers other than whole unsigned numbers. Export the model again from the tool that made it, so it follows glTF 2.0.` | The joints of a file are fractions or signed numbers. |
+| `The <value> of a character of a pose batch is a finite number, while it was given <number>.` | `batch:setTime` or `batch:setSpeed` got a number that is not finite. |
+| `A pose batch updates by a finite time step of zero or more seconds, while it was given <seconds>.` | `batch:update` got a negative step or one that is not finite. |
+| `The times of <count> characters take <count> values, while the buffer holds <size> from its first one.` | The float buffer of `batch:setTimes` is too short. |
+| `The palettes of the batch take <needed> values, while the buffer holds <size> from its first one.` | The float buffer of `batch:readPalettes` is too short. |
+| `The mask of the layer of the clip "<clip>" holds one weight for each of the <count> bones, while it holds <size>.` | The mask of a layer that a clip samples into a pose has another number of weights than the skeleton has bones. |
+| `The speed of an animator is a finite number.` | The `speed` of an animator is not finite. |
+| `A layer of an animator plays a clip, so its option "clip" names a clip of the animator.` | `animator:addLayer` got no `clip`. |
+| `The skeleton modifier "<name>" of the animator of "<path>" is in an animator already, whose skeleton it is bound to. Make a modifier of its own for each animator, or remove it from the other one first.` | One modifier joins two animators. |
+| `The kind of skeleton modifier "<name>" made no modifier.` | The function of a kind that a script or a plugin added returned nothing. |
+| `The kind of skeleton modifier "<name>" ended with its owner.` | A kind that a script added is used after its owner ended. |
+| `The skeleton has <count> bones, so it has no bone <index>.` | A script modifier reads or writes a bone past the last one. |
+| `The animator of "<path>" holds no clip named "<clip>", which its blend tree plays. Add the clip to the animator first.` | A blend tree names a clip that its animator lacks. |
+| `The skeleton of the animator of "<path>" has no bone "<bone>", which a mask of its blend tree names.` | A mask of a blend tree names a bone that the skeleton lacks. |
+| `The blend node "<name>" left its registry while the animator of "<path>" still blended with it. Remove a blend node once the animators that blend with it ended.` | A plugin or a script took its blend node away too early. |
+| `The blend node "<name>" gave the layer "<layer>" the weight <weight>, while a weight is from 0 to 1.` | A blend node that a script or a plugin added answers a weight out of range. |
+| `The script node "<name>" weighs a layer that its animator no longer holds. Remove the node with its connection before its layers.` | A layer leaves while a blend node written in Lua still weighs it. |
+| `The animation track "<name>" left its registry while the animator of "<path>" still played it. Remove a track once the animators that play it ended.` | A plugin took a kind of track away too early. |
+| `The bone attachment property "offsetPosition" takes finite numbers.` | The `offsetPosition` of a `boneAttachment3d` component is not finite. |
+| `The chain from "<root>" to "<tip>" names the bone "<bone>", which the skeleton lacks.` | The `root` or the `tip` of a chain of bones, such as that of `ccd` or `fabrik`, is no bone of the skeleton. |
+| `The bone "<tip>" does not hang under the bone "<root>", so the two make no chain.` | The `tip` of a chain is not below its `root`. |
+| `The chain from "<root>" to "<tip>" limits the bone "<bone>", which is no joint above its tip.` | A key of the `limits` of a chain names a bone outside it, or its tip. |
+| `The bone map names "<bone>" twice. Give each bone of the profile one bone.` | A bone map made in code names one bone of the profile twice. |
+| `The conversion of a transform names the bone "<bone>", which the skeleton lacks.` | A bone of a `convertTransform` modifier is no bone of the skeleton. |
+| `The copy of a transform names the bone "<bone>", which the skeleton lacks.` | The `bone` of a `copyTransform` modifier is no bone of the skeleton. |
+| `The copy of a transform names the source "<bone>", which the skeleton lacks.` | The `source` of a `copyTransform` modifier is no bone of the skeleton. |
+| `The distribution of twist names the bone "<bone>", which the skeleton lacks.` | A bone of a `twistDistribution` modifier is no bone of the skeleton. |
+| `The distribution of twist names the source "<bone>", which the skeleton lacks.` | The `source` of a `twistDistribution` modifier is no bone of the skeleton. |
+| `The limb of two bones names the bone "<bone>", which the skeleton lacks.` | A bone of a `twoBone` modifier is no bone of the skeleton. |
+| `The limit of angular velocity names the bone "<bone>", which the skeleton lacks.` | A bone of a `limitAngularVelocity` modifier is no bone of the skeleton. |
+| `The limit of rotations names the bone "<bone>", which the skeleton lacks.` | A bone of a `limitRotation` modifier is no bone of the skeleton. |
+| `The look at a target names the bone "<bone>", which the skeleton lacks.` | The bone of a `lookAt` modifier is no bone of the skeleton. |
+| `The placement of feet names the hips "<bone>", which the skeleton lacks.` | The `hips` of a `footPlacement` modifier is no bone of the skeleton. |
+| `The collider of spring bones names the bone "<bone>", which the skeleton lacks.` | A collider of a `springBones` modifier hangs from no bone of the skeleton. |
+| `Spring bones need at least one chain.` | The `chains` of a `springBones` modifier are empty. |
+| `Spring bones need a stiffness, a damping and a radius of at least zero.` | A setting of a `springBones` modifier is negative. |
+| `Spring bones need a gravity of finite numbers.` | The gravity of a `springBones` modifier is not finite. |
+| `The scale of a tracked body is a finite number above zero, while it was given <scale>.` | The `scale` of a `trackedBody` modifier is zero, negative or not finite. |
+| `The lowest confidence of a tracked body is from 0 to 1, while it was given <confidence>.` | The lowest confidence of a `trackedBody` modifier is out of range. |
+| `The tracked body names the bone "<bone>", which the skeleton lacks.` | A `trackedBody` modifier maps a joint to no bone of the skeleton. |
+| `The tracked body names the joint "<joint>", which the body of XR lacks.` | A `trackedBody` modifier maps a joint that the body of XR does not have. |
+| `The tracked body moves the bone "<bone>" by two joints. Give each joint a bone of its own.` | A `trackedBody` modifier maps two joints to one bone. |
+| `The lowest confidence of a tracked face is from 0 to 1, while it was given <confidence>.` | The lowest confidence of a `trackedFace` modifier is out of range. |
+| `The tracked face names the bone "<bone>", which the skeleton lacks.` | A `trackedFace` modifier names no bone of the skeleton. |
+| `The tracked hand names the bone "<bone>", which the skeleton lacks.` | A `trackedHand` modifier maps a joint to no bone of the skeleton. |
+| `The tracked hand names the joint "<joint>", which the hand skeleton of XR lacks.` | A `trackedHand` modifier maps a joint that the hand of XR does not have. |
+| `The tracked hand moves the bone "<bone>" by two joints. Give each joint a bone of its own.` | A `trackedHand` modifier maps two joints to one bone. |
+| `The tracked hand maps the joint "<joint>" to the bone "<bone>", while that joint has no joint after it on its finger. Map the joints before the tips.` | A `trackedHand` modifier maps the tip of a finger, which turns nothing. |
+| `<place> lies above "maxTwist", while the twist of a joint turns from its minimum to its maximum.` | The `minTwist` of a joint limit is above its `maxTwist`. The place names the key, as in every sentence of a table that this page describes. |
+| `<place> needs a number above 0 and up to <limit>, not <value>.` | The `duration` of a timeline, or of a segment of it, is 0 or longer than what is left of the timeline. |
+| `<place> holds <count> entries, while a list of a timeline holds at most <limit>.` | A list of a timeline is too long. |
+| `<place> names a node that another clip track of the timeline names. Put the segments of one node in one track.` | Two clip tracks of a timeline move one node. |
+| `<place> starts at <time> seconds, before the segment two before it ends at <end> seconds. At most two segments of a node overlap at a time.` | Three segments of one clip track overlap. |
+| `<place> ends at <time> seconds, while the segment before it ends at <end> seconds. End a segment after the segment that it takes over from.` | A segment of a clip track lies inside the one before it. |
+| `<place> cuts at <time> seconds, while the cut before it is at <other> seconds. Put the cuts in order of their times.` | The camera cuts of a timeline are out of order. |
+| `<place> starts at <time> seconds, before the sound before it at <other> seconds. Put the sounds in order of their starts.` | The sounds of a timeline are out of order. |
+| `<place> starts at <time> seconds, before the sound of the same node ends at <end> seconds. A node plays one sound at a time.` | Two sounds of one node overlap. |
+| `<place> moves a property of a node that another track of the timeline moves. Put the keys of one property in one track.` | Two property tracks of a timeline move one property. |
+| `<place> comes at <time> seconds, while the key before it comes at <other> seconds. Put the keys in order of their times.` | The keys of a property track are out of order. |
+| `<place> needs "position", "rotation", "scale", "visible" or a component type and one of its properties joined by a dot, such as "sound3d.volume", not <value>.` | The `property` of a property track names none of them. |
+| `<place> needs a component type and one of its properties joined by a dot, such as "sound3d.volume", not <value>.` | The `property` of a property track lacks the name before or after its dot. |
+| `<place> needs a list of one key or more, not <value>.` | The `keys` of a property track are empty. |
+| `<place> needs "step", since the visibility of a node holds until the next key, not <value>.` | A key of `visible` takes another interpolation. |
+| `<place> needs a list of four numbers, the x, y, z and w of a rotation, not <value>.` | A key of `rotation` holds another value. |
+| `<place> needs a rotation with a length above 0, not <value>.` | A key of `rotation` holds four zeros. |

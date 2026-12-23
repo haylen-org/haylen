@@ -960,3 +960,23 @@ end
 | `The crowd has no agent <id>.` | A method of a crowd got an id that it does not hold. |
 | `The positions of <count> agents need <numbers> numbers, but there is room for <size>.` | The buffer of `crowd:readPositions` is too short, and the same sentence names the velocities of `crowd:readVelocities`. |
 | `The targets of <count> agents need <numbers> numbers, but there are <size>.` | The buffer of `crowd:setTargets` is too short. |
+| `No 3D navigation backend runs, so no 3D navigation mesh can bake. Take "haylen.navigation3d.recast" out of "engine.remove" in "haylen.json", or add a plugin with a backend of its own.` | The app removed the backend of the engine and brings no other. |
+| `The 3D navigation backend "<name>" that new navigation meshes take is not registered. The registered backends are <names>.` | The `backend` of the `navigation3d` section of `haylen.json` names a backend that no plugin adds. |
+| `The largest radius of the agents of a crowd must be a finite number of meters above zero.` | The `maxAgentRadius` of `navigation3d.newCrowd` is out of range. |
+| `The crowd has no filter <index>.` | The filter of an agent is none of the filters of its crowd. |
+| `The radius, height, speeds and acceleration of an agent must be finite numbers above zero, and its ranges, separation weight and jump height finite numbers of at least zero.` | An option of `crowd:addAgent` or a property of an agent is out of range. |
+| `The velocities of <count> agents need <numbers> numbers, but there is room for <size>.` | The buffer of `crowd:readVelocities` is too short. |
+| `The radius of a search for walls must be a finite number of meters above zero.` | The distance of a search for the nearest wall is out of range. |
+| `The radius of a random point around a center must be a finite number of meters above zero.` | The radius of a random point is out of range. |
+| `The position and the yaw of an obstacle must be finite numbers.` | An obstacle got a place that is not finite. |
+| `The radius and the height of a cylinder obstacle must be finite numbers above zero.` | A cylinder obstacle has no size. |
+| `The setting "tileSize" of a navigation mesh must hold from 8 to <limit> voxels of its "cellSize" on a side, but it holds <count>.` | The `tileSize` of a bake is too small or too large for its `cellSize`. |
+| `The geometry of a navigation mesh holds at most 268435456 vertices.` | A geometry took too many meshes. |
+| `The placement of a mesh of the geometry of a navigation mesh must be an affine matrix.` | The matrix of a mesh of a geometry holds a projection or a number that is not finite. |
+| `The radius of a sphere of the geometry of a navigation mesh must be a finite number above zero.` | A sphere of a geometry has no size. |
+| `The radius of a capsule of the geometry of a navigation mesh must be a finite number above zero.` | A capsule of a geometry has no size. |
+| `A heightfield of the geometry of a navigation mesh holds at most 67108864 samples.` | A heightfield of a geometry is too large. |
+| `The spacing of a heightfield of the geometry of a navigation mesh must be a finite number above zero.` | The spacing of a heightfield is out of range. |
+| `The top of a volume of the geometry of a navigation mesh must be a finite number at or above its finite bottom.` | The top of a volume lies below its bottom. |
+| `Triangle <index> of the geometry of a navigation mesh names vertex <vertex>, but the vertex count of the geometry is <count>.` | The indices of a mesh of a geometry pass its vertices. |
+| `A navigation mesh did not start, since the system ran out of memory.` | The system has no memory left. The same reason ends a crowd, a query or a tile that did not bake. |

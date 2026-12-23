@@ -473,3 +473,35 @@ print(terrain3d.newSurface().lowWeights) -- nil
 | `A terrain surface needs a blend depth of 0 or more, far distances of 0 or more with the finish at or above the start, a far scale of 1 or more and a stochastic cell of 0 or more.` | Raised by `terrain3d.newSurface`, as its section explains. |
 | `Only a material with the terrain surface shader of "graphics3d.surfaceShader" takes a terrain surface.` | Raised by `surface:update`, as its section explains. |
 | `The terrain has <count> paint layers, while its surface describes <count>. Give the surface a layer for each paint layer of the terrain.` | Raised by `surface:update`, as its section explains. |
+| `The "chunkCells" of a terrain must be a power of two from <least> to <most> and at most the <count> cells of its side.` | Raised by `terrain3d.newTerrain` for another `chunkCells`. |
+| `The "size" and "height" of a terrain must be finite numbers of meters above zero, with a height of at most a million meters.` | Raised by `terrain3d.newTerrain` for a `size` or a `height` out of range. |
+| `The "position" of a terrain must be a finite point.` | Raised for a `position` that is not finite. |
+| `A terrain has from 1 to <limit> paint "layers" and from 0 to <limit> "densityMaps".` | Raised by `terrain3d.newTerrain` for another count of `layers` or `densityMaps`. |
+| `Every height of a terrain must be a finite number of meters within a million meters of its position.` | Raised by the methods that set heights and by the brushes that raise them. |
+| `Paint layers and density maps count from 1, so <index> names none.` | Raised for a layer or a density map below 1 or above the most that a terrain holds. |
+| `The terrain has <count> <kind>s, and the <kind> asked for is not one of them.` | Raised for a paint layer or a density map that this terrain lacks. |
+| `A value of a density map is a whole number from 0 to 255.` | Raised by the method that sets a density. |
+| `A terrain brush takes a finite center, strength and target and a finite radius above zero.` | Raised by `terrain:applyBrush`. |
+| `The "falloff" of a terrain brush is a share of its radius from 0 to 1.` | Raised by `terrain:applyBrush`. |
+| `The strength of a terrain brush that raises or lowers is a number of meters from 0 on.` | Raised by `terrain:applyBrush` for a negative `strength`. |
+| `The strength of a terrain brush that smooths or flattens is a share from 0 to 1.` | Raised by `terrain:applyBrush` for a `strength` out of range. |
+| `The strength of a terrain brush that paints is a share from 0 to 1.` | Raised by `terrain:applyBrush` for a `strength` out of range. |
+| `The strength of a terrain brush of density is a share from -1 to 1, which lowers the map below 0 and raises it above.` | Raised by `terrain:applyBrush` for a `strength` out of range. |
+| `A brush of density changes one of the density maps of the terrain, and this terrain has <count>.` | Raised by `terrain:applyBrush` for a density map that the terrain lacks. |
+| `The terrain has chunk levels from 0 to <last>, so it has no level <level>.` | Raised for a chunk of a level that the terrain lacks. |
+| `Level <level> of the terrain has <count> chunks on each side, so it has no chunk at column <column> and row <row>.` | Raised for a chunk outside the terrain. |
+| `The "stitches" of a terrain chunk are the edges that meet a coarser chunk, a whole number from 0 to 15.` | Raised by the functions that build a chunk with other `stitches`. |
+| `The "lodDistance" of a terrain is a finite number above zero, the share of its side within which a chunk splits.` | Raised by the functions that select chunks. |
+| `The viewer of the level of detail of a terrain must be a finite point.` | Raised by the functions that select chunks. |
+| `The tiles of a terrain share one resolution, size and "chunkCells", so their chunks meet.` | Raised by the level of detail of tiles whose terrains differ. |
+| `Two tiles of a terrain lie at the same place of its grid.` | Raised by the level of detail of tiles. |
+| `No tile lies at column <column> and row <row>, so it has no chunk to build.` | Raised by the function that builds the chunk of a tile that is not placed. |
+| `A scatter reads one of the density maps of the terrain, and this terrain has <count>.` | Raised by `terrain:scatter` for a density map that the terrain lacks. |
+| `The "spacing" of a scatter is a finite number of meters above zero.` | Raised by `terrain:scatter`. |
+| `The "minScale" of a scatter is above zero and its "maxScale" a finite number from "minScale" on.` | Raised by `terrain:scatter`. |
+| `The "maxSlope" of a scatter is a finite number of radians.` | Raised by `terrain:scatter`. |
+| `The "region" of a scatter must be a finite box.` | Raised by `terrain:scatter`. |
+| `The scatter placed more instances than a float buffer holds. Scatter a smaller region.` | Raised by `terrain:scatter` over a very large region with a small `spacing`. |
+| `Terrain tiles keep at most <limit> tiles around the viewer, so the "unloadRadius" of tiles of <size> meters reaches too far.` | Raised by `terrain3d.newTiles`. |
+| `The viewer of terrain tiles must be a finite point.` | Raised by `tiles:update`. |
+| `The terrain of a tile takes the options that the tiles give it for its place.` | Raised when a tile gets a terrain of another place or size than the one that `tiles:newTile` makes. |

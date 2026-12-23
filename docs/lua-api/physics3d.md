@@ -3009,7 +3009,6 @@ Destroys the joint. Destroying a destroyed joint does nothing.
 | `This 3D body belongs to another 3D physics world.` | Raised by [BodyList3D](#bodylist3d), as its section explains. |
 | `The 3D physics body was destroyed.` | Raised by [BodyList3D](#bodylist3d), as its section explains. |
 | `The list holds <count> values, so a value goes at a position from 1 to <count + 1>.` | Raised by [BodyList3D](#bodylist3d), as its section explains. |
-| `nil` | Raised by [BodyList3D](#bodylist3d), as its section explains. |
 | `A list holds no nil. Take a value out with "remove".` | Raised by [BodyList3D](#bodylist3d), as its section explains. |
 | `The list holds <count> values, so it has no position <index> to remove.` | Raised by [BodyList3D](#bodylist3d), as its section explains. |
 | `The list is empty, so it has nothing to remove.` | Raised by [BodyList3D](#bodylist3d), as its section explains. |
@@ -3147,3 +3146,155 @@ Destroys the joint. Destroying a destroyed joint does nothing.
 | `The node <index> of the glTF file "<file>" has no mesh to make a collision shape of.` | Raised by `physics3d.newConvexHull`, as its section explains. |
 | `The mesh of the node <index> of the glTF file "<file>" draws no triangles, so it makes no triangle mesh. Make a convex hull of it instead.` | Raised by `physics3d.newMesh`, as its section explains. |
 | `The 3D physics joint was destroyed.` | Raised by [Joint3D](#joint3d), as its section explains. |
+| `No 3D physics backend runs, so no 3D world can start. Take "haylen.physics3d.jolt" out of "engine.remove" in "haylen.json", or add a plugin with a backend of its own.` | The app removed the backend of the engine and brings no other. |
+| `The 3D physics backend "<name>" that new worlds take is not registered. The registered backends are <names>.` | The `backend` of the `physics3d` section of `haylen.json` names a backend that no plugin adds. |
+| `The value of "physics3d.backend" in "haylen.json" must be the name of a 3D physics backend, such as "jolt".` | The key `backend` of the section holds another value. |
+| `The "physics3d" section of "haylen.json" must be an object of settings, such as <example>.` | The section holds another value. |
+| `Unknown key "<key>" in the "physics3d" section of "haylen.json".` | The section has a key that it does not take. |
+| `The value of "physics3d.<key>" in "haylen.json" has the wrong type.` | A setting of the section holds another type. |
+| `The value of "physics3d.gravity" in "haylen.json" must be a list of three numbers, such as [0, -1.62, 0].` | The `gravity` of the section holds another value. |
+| `The value of "gravity" must be a vector of three finite numbers.` | The `gravity` of a world is not finite. The settings of `haylen.json` put `physics3d.` before the key and name the file. |
+| `The value of "physics3d.categories" in "haylen.json" must be a list of up to 32 names, such as ["ground", "player"].` | The `categories` of the section hold another value. |
+| `Item <index> of "physics3d.categories" in "haylen.json" must be a name that is not empty.` | A name of the `categories` is empty or no text. |
+| `The category "<name>" appears twice in "physics3d.categories" in "haylen.json".` | Two names of the `categories` are equal. |
+| `No 3D collision category is named "<name>". The categories of "physics3d.categories" in "haylen.json" are <names>.` | A `category` or a `mask` names a category that the section does not list. |
+| `The app holds <count> live 3D physics worlds, the most at once. Destroy the worlds it no longer steps.` | The app made too many worlds. |
+| `The 3D physics world holds "maxBodies" bodies already, rigid and soft together. Raise "maxBodies" in the "physics3d" section of "haylen.json" or in the options of the world, or destroy bodies it no longer needs.` | A world has no room for another soft body. |
+| `Body transforms take finite positions and rotations that are not zero.` | The buffer of `world:writeTransforms` holds a place or a turn that is none. |
+| `A step of a 3D physics world found more pairs of touching bodies than "maxBodyPairs" holds, so it left contacts out. Raise "maxBodyPairs" in the "physics3d" section of "haylen.json" or in the options of the world.` | Reported by `world:step` of a crowded world. |
+| `A step of a 3D physics world found more contacts than "maxContactConstraints" holds, so it left contacts out. Raise "maxContactConstraints" in the "physics3d" section of "haylen.json" or in the options of the world.` | Reported by `world:step` of a crowded world. |
+| `The shape of a 3D physics query was made by the 3D physics backend "<name>", and the world takes only shapes of its own backend "<name>".` | A query got a shape of another backend. |
+| `The <value> of a 3D body must be a finite number.` | An option or a property of a body, such as its gravity scale, is not finite. |
+| `The <value> of a 3D body must be a vector of three finite numbers.` | An option or a property of a body, such as its position or its velocity, is not finite. |
+| `The <value> of a 3D body must be a vector of three finite numbers above zero.` | The inertia of a body has an axis of zero or less. |
+| `The <value> of a 3D body must be a rotation, a quaternion of length one.` | The rotation of a body has no length or another length. |
+| `The <velocity> of a 3D body is faster than its <option> of <limit>. Raise the <option> or give a slower velocity.` | A body got a velocity above its `maxLinearSpeed` or `maxAngularSpeed`. |
+| `The mass of a 3D body must be a finite number above zero.` | The `mass` of a body is zero, negative or not finite. |
+| `A static 3D body never moves. Make it kinematic to move it to a transform.` | A static body moves to a transform. |
+| `A 3D body floats for a time above zero seconds.` | The time of the buoyancy of a body is zero or less. |
+| `Only a 3D body whose shape is a mutable compound has children of its own.` | A method of the children of a body ran on a body of another shape. |
+| `A plane stands alone and is never the child of a mutable compound. Give the plane a body of its own.` | A plane joins a body as a child. |
+| `The 3D body has no child <index>, since its children go from 1 to <count>.` | A method of the children of a body got an index past the last one. |
+| `A dynamic 3D body keeps at least one child, since a body without a volume has no mass. Make the body static or kinematic first, or add another child before you remove this one.` | The last child of a dynamic body leaves it. |
+| `The <value> must be a rotation, a quaternion of length one.` | The rotation of a child or of an offset of a shape has no length or another length. |
+| `The <shape> was made by the 3D physics backend "<name>", and a shape takes only shapes of its own backend "<name>".` | A compound, a scaled shape or an offset shape takes a shape of another backend. |
+| `The points of a convex hull take three numbers for each point.` | The numbers of `physics3d.newConvexHull` do not come in threes. |
+| `The convex radius of a convex hull must be a finite number of zero or more.` | The `convexRadius` of a hull is negative or not finite. |
+| `The points of a convex hull make no solid that the physics holds, such as points that nearly lie on one plane. Give it points that spread along every axis.` | The points of a hull are flat or on a line. |
+| `A triangle mesh takes three numbers for each vertex, for up to <limit> vertices.` | The positions of a mesh do not come in threes, or there are too many. |
+| `The positions of a triangle mesh must be finite numbers.` | A position of a mesh is not finite. |
+| `A triangle of a triangle mesh names the vertex <index>, and the mesh has <count> vertices.` | The indices of a mesh pass its vertices. |
+| `Item <index> of the heights of a heightfield must be a number.` | The list of heights holds another value. |
+| `Item <index> of the holes of a heightfield must name a sample from 1 to <count>.` | The list of holes holds another value. |
+| `The heights of a heightfield must be finite numbers. List the samples without collision in its holes.` | A height is not finite. |
+| `A heightfield holds more samples than the physics takes in one shape. Split it into several bodies.` | A heightfield is too large. |
+| `A <kind> holds up to <limit> children.` | A compound got too many children. |
+| `A static compound nests more compounds inside each other than the physics takes. Flatten the children into fewer levels.` | A compound of compounds of compounds is too deep, and a mutable compound says the same of itself. |
+| `The caps of a tapered capsule must not hold each other. Make it taller than the sum of its radii plus their difference, or make a sphere.` | A tapered capsule is too short for its radii. |
+| `The normal of a plane must point somewhere, so it cannot be zero.` | The normal of a plane has no length. |
+| `The distance of a plane must be a finite number.` | The distance of a plane is not finite. |
+| `The scale of a scaled shape must not be zero on any axis.` | A scale of a shape is zero. |
+| `The scale does not suit the shape it scales. Spheres and capsules take the same scale on every axis, cylinders the same scale on x and z, and the children of a compound the scales their own shapes take.` | A round shape is scaled unevenly. |
+| `A <kind> of this size makes no shape that the physics holds.` | The size of a sphere, a box, a capsule, a cylinder or a plane is far too large or too small. A sphere names its radius. |
+| `The scale makes no shape that the physics holds.` | A shape is scaled to a size that is far too large or too small. |
+| `The offset of the center of mass makes no shape that the physics holds.` | The center of mass lies too far away. |
+| `The <value> of a 3D joint must be a finite number of zero or more.` | A friction, a distance or another number of a joint is out of range. |
+| `The <value> of a 3D joint must be a vector of three finite numbers.` | A point or an axis of a joint is not finite. |
+| `The <value> of a 3D joint must point somewhere, so it cannot be zero.` | An axis of a joint has no length. |
+| `The <value> of a 3D joint must be a rotation, a quaternion of length one.` | A frame or a target rotation of a joint has no length or another length. |
+| `The break force and the break torque of a 3D joint must be finite numbers of zero or more.` | A `breakForce` or a `breakTorque` is negative or not finite. |
+| `The limits of the angle of a 3D joint lie within half a turn, from -pi to pi radians.` | A limit of a hinge or of a turning axis is out of range. |
+| `The limits of the length of a 3D joint must be zero or more.` | A limit of a distance joint or of a rope is negative. |
+| `The half angle of the cone of a 3D joint must be from 0 to pi radians.` | The angle of a cone joint is out of range. |
+| `The ratio of a 3D joint must be a finite number that is not zero.` | The ratio of a gear, a rack and pinion or a pulley is zero or not finite. |
+| `The targets of the motor of a 3D joint must be finite numbers.` | A target of a motor is not finite. |
+| `The max force and the max torque of the motor of a 3D joint must be zero or more.` | A limit of a motor is negative. |
+| `The motor of a turning axis of a six degrees of freedom 3D joint takes no target position. Set the target rotation of the joint, which its motors of position drive toward.` | A turning axis of a joint got a target position. |
+| `A 3D joint of the type "<type>" has no such motor. Hinges, sliders, paths and swing twist joints have a main motor, swing twist joints a swing motor, and six degrees of freedom joints a motor for each axis.` | A motor is set on a joint without it. |
+| `A 3D joint takes both of its limits or neither.` | A joint got a lower limit without an upper one, or the other way around. |
+| `The path fraction of a 3D joint must be from 0 to 1.` | The place along a path is out of range. |
+| `The priority of a 3D joint must be zero or more, and its velocity and position steps from 0 to 255.` | A setting of the solver of a joint is out of range. |
+| `A 3D joint holds live bodies of its own world.` | `world:addJoint` got a body of another world or a destroyed one. |
+| `The 3D physics world of the joint was destroyed.` | A joint is used after its world ended. |
+| `The step height, floor distance, mass, strength, padding, recovery speed and predictive distance of a 3D character must be finite numbers of zero or more.` | An option of `world:addCharacter` is negative or not finite. |
+| `The "recoverySpeed" of a 3D character is the share of an overlap that a step resolves, from 0 to 1.` | The `recoverySpeed` of a character is out of range. |
+| `The velocity of a 3D character must be a vector of finite numbers.` | The velocity of a character is not finite. |
+| `The shape of a 3D character was made by the 3D physics backend "<name>", and the world takes only shapes of its own backend "<name>".` | A character got a shape of another backend. |
+| `The velocity of a 3D rigid character must be a vector of finite numbers.` | The velocity of a rigid character is not finite. |
+| `The drags, the density and the minimum distance of a 3D force field must be finite numbers of zero or more.` | An option or a property of a force field is negative or not finite. |
+| `The time of a 3D force field must be a finite number.` | The time of the waves or of the noise of a force field is not finite. |
+| `The flow map of a 3D force field takes two numbers for each place, the velocity along "x" and "z".` | The numbers of a flow map do not come in pairs. |
+| `The "seed" of a fracture must be a whole number.` | The `seed` of a fracture is a fraction. |
+| `A 3D fracture keeps at least one piece, so "maxPieces" must be above zero.` | The `maxPieces` of `world:addFracture` is zero. |
+| `The "pieceLifetime" of a 3D fracture must be a number of seconds above zero, or infinity to keep the pieces.` | The `pieceLifetime` of `world:addFracture` is zero or less. |
+| `The "minPieceSize" of a 3D fracture must be a finite number of meters of at least a millimeter.` | The `minPieceSize` of `world:addFracture` is too small. |
+| `The "energy" that breaks a body must be a finite number of joules above zero.` | The `energy` of a breakable body is zero or less. |
+| `A body breaks by 1 to <limit> "cuts".` | The `cuts` of a breakable body are out of range. |
+| `Each piece of a body takes a solid shape of the backend of its world.` | A piece has a shape without a volume or of another backend. |
+| `Each piece of a body takes a place of finite numbers and a rotation of length one.` | A piece has no valid place in its body. |
+| `A 3D fracture shatters a body at a point of finite numbers.` | `fracture:shatter` got a point that is not finite. |
+| `A shape is cut through a point of finite numbers.` | The point of a cut is not finite. |
+| `A shape is cut by 1 to <limit> planes.` | The planes of a cut are out of range. |
+| `A shape splits into 2 to <limit> pieces.` | The pieces of a split are out of range. |
+| `A 3D grabber takes a body by a point of finite numbers.` | `grabber:grab` got a point that is not finite. |
+| `A 3D grabber moves to a target of finite numbers.` | The target of a grabber is not finite. |
+| `The senses of the 3D physics world were destroyed.` | A sight or a hearing is used after its world ended. |
+| `The body of a 3D sight must be a live body of the world of its senses.` | The `body` of a sight is destroyed or of another world. |
+| `The body of the 3D sight was destroyed.` | A sight is used after its body ended. |
+| `The body of a 3D hearing must be a live body of the world of its senses.` | The `body` of a hearing is destroyed or of another world. |
+| `The length of a ray cast must be a number of zero or more, or "math.huge" for a ray without end.` | The length of a ray cast is negative or not a number. |
+| `The ray cast was destroyed.` | A ray cast is used after `destroy`. |
+| `The shape cast was destroyed.` | A shape cast is used after `destroy`. |
+| `The body that a shape cast moves with was destroyed. Destroy the shape cast with its body.` | A shape cast is read after its body ended. |
+| `The ray batch holds no ray at that index.` | A method of a ray batch got an index past the last ray. |
+| `The motors of a 3D ragdoll need a frequency above zero and a damping and a max torque of zero or more.` | The motors of a ragdoll got a value out of range. |
+| `The app has no audio, so no sound occlusion can follow its voices. Keep the plugin "haylen.audio" in the "engine" section of "haylen.json".` | A sound occlusion is added to an app that removed the audio. |
+| `A 3D sound occlusion ignores only live bodies of its world.` | A body that a sound occlusion ignores is destroyed or of another world. |
+| `The 3D sound occlusion was destroyed.` | A sound occlusion is used after `destroy`. |
+| `The 3D vehicle has no wheel at that place.` | A method of a vehicle got a wheel past the last one. |
+| `The "up" and "forward" directions of a 3D vehicle must be vectors of length one.` | A direction of a vehicle has another length. |
+| `The "steeringAxis" of a wheel of a 3D vehicle must be a finite direction that is not zero.` | The `steeringAxis` of a wheel has no length. |
+| `Every wheel of a vehicle on tracks names its "track", "left" or "right".` | A `vehicleWheel3d` component of a tracked vehicle has no `track`. |
+| `Each track of a vehicle on tracks has one wheel that the engine drives, marked "driven".` | No `vehicleWheel3d` component of a track is `driven`, or two are. |
+| `Link <index> of a 3D articulation has a "<type>" joint, which takes no limits, damping or stiffness.` | A fixed or free joint of a link got an option of a joint that moves. |
+| `Link <index> of a 3D articulation has a "swingLimit", which only a spherical joint takes.` | A joint of another type got a `swingLimit`. |
+| `Link <index> of a 3D articulation has a "lower" limit above its "upper" limit.` | The limits of a link are the wrong way around. |
+| `The 3D articulation has <count> links, so it has no link <index>, counting from one.` | A method of an articulation got a link past the last one. |
+| `The <value> of a joint of a 3D articulation must be a finite number.` | A position, a velocity or a target of a joint is not finite. |
+| `The <value> of a joint of a 3D articulation must be a quaternion of finite numbers and some length.` | The rotation or the target of a spherical joint has no length. |
+| `The angular velocity of a joint of a 3D articulation must be a vector of finite numbers.` | The velocity of a spherical joint is not finite. |
+| `The force on a link of a 3D articulation and its point must be vectors of finite numbers.` | A force on a link is not finite. |
+| `The torque on a link of a 3D articulation must be a vector of finite numbers.` | A torque on a link is not finite. |
+| `The <velocity> of the root of a 3D articulation must be a vector of finite numbers.` | The linear or the angular velocity of a root is not finite. |
+| `The template of a 3D soft body was made by the 3D physics backend "<name>", and the world takes only templates of its own backend "<name>".` | `world:addSoftBody` got a template of another backend. |
+| `The position of a 3D soft body must be a vector of three finite numbers.` | The `position` of a soft body is not finite. |
+| `The rotation of a 3D soft body must be a rotation, a quaternion of length one.` | The `rotation` of a soft body has another length. |
+| `The iterations of a 3D soft body take 1 to <limit>.` | The `iterations` of a soft body are out of range. |
+| `The pressure, linear damping, max linear speed, friction, restitution and vertex radius of a 3D soft body must be finite numbers of zero or more, and its gravity scale a finite number.` | An option of `world:addSoftBody` is out of range. |
+| `The <value> of a 3D soft body must be a finite number of zero or more.` | A property of a soft body is out of range. The gravity scale also goes below zero. |
+| `The velocities of the vertices of a 3D soft body must be finite numbers.` | The buffer of the velocities holds a number that is not finite. |
+| `A 3D soft body moves its pinned vertices over a time above zero.` | The time of a move of the pinned vertices is zero or less. |
+| `The targets of the pinned vertices of a 3D soft body take three finite numbers for each vertex.` | The targets are too few or not finite. |
+| `The wind on a 3D soft body takes a finite air velocity and a drag and a time of zero or more.` | The wind on a soft body is out of range. |
+| `The matrices of the skin of a 3D soft body take sixteen numbers for each joint, column by column.` | The buffer of the joints of a skinned soft body has another size. |
+| `The <list> of a 3D soft body are a list of vertices, whole numbers from 1 on.` | A list of a template, such as its `edges` or its `faces`, is another value. |
+| `Item <index> of the <list> of a 3D soft body must name a vertex as a whole number from 1 on.` | A list of a template holds another value. |
+| `The <list> of a 3D soft body name a vertex past the last of its <count> vertices.` | A list of a template passes its vertices. |
+| `The <list> of a 3D soft body join vertices at different places, and one of them joins two vertices at the same place.` | An edge of a template has no length. |
+| `The vertices of a 3D soft body take three numbers for each vertex.` | The numbers of the `vertices` do not come in threes. |
+| `A 3D soft body takes from 1 to <limit> vertices.` | A template got no vertices or too many. |
+| `The <sides> of a 3D soft body take <least> to <limit>.` | The columns and rows of a cloth, or the vertices along a side of a box, are out of range. |
+| `The width and height of a 3D cloth must be finite numbers above zero.` | A cloth has no size. |
+| `A 3D rope runs between two different points with finite coordinates.` | The ends of a soft rope are at one place. |
+| `The size of a 3D soft box must be finite and above zero along every axis.` | A soft box has no volume. |
+| `The radius of a 3D soft sphere must be a finite number above zero.` | A soft sphere has no volume. |
+| `The mass of a 3D soft body must be a finite number above zero.` | The `mass` of a template is zero or less. |
+| `The stretch, shear, bend and volume compliance of a 3D soft body must be finite numbers of zero or more.` | A compliance of a template is out of range. |
+| `The tether stretch of a 3D soft body is how much longer than at rest a tether lets a vertex go, so it is 1 or more.` | The stretch of the tethers of a template is below 1. |
+| `The inverse binds of a 3D soft body take sixteen numbers for each joint, column by column.` | The inverse binds of a template have another size. |
+| `A skinned vertex of a 3D soft body names up to <limit> joints, with a weight for each joint.` | A skinned vertex has too many joints, or another number of weights. |
+| `A skinned vertex of a 3D soft body takes a max distance and a back stop distance of zero or more and a back stop radius above zero.` | A distance of a skinned vertex is out of range. |
+| `A skinned vertex of a 3D soft body follows at least one joint, by a weight above zero.` | Every weight of a skinned vertex is zero. |
+| `The weights of a skinned vertex of a 3D soft body are zero or more, and each weight above zero names a joint that has an inverse bind.` | A skinned vertex names a joint past the inverse binds. |
+| `The glTF file "<file>" has no scenes, so it has no scene <index>. Leave the scene out to take every node without a parent.` | The `scene` of `world:addGltf` is given for a file without scenes. |
+| `The collision filter <index> of the glTF file "<file>" names collision systems, which take the categories of "physics3d.categories" in "haylen.json", and the physics was made without them. Give it the categories of the app.` | A file filters its collisions while the app lists no `categories`. |

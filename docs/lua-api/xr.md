@@ -442,3 +442,16 @@ The sessions publish these events on [`haylen.events`](events.md#engine-events).
 | `The "eyeHeight" of a rig of XR is a height in meters of 0 or more.` | The option or property `eyeHeight` took a negative height. |
 | `The "vignetteStrength" of a rig of XR is a strength from 0 to 1.` | The option or property `vignetteStrength` took a strength outside `0` to `1`. |
 | `The seconds of a frame that steers a rig of XR are 0 or more.` | A method of `XrRig` took negative seconds. |
+| `No runtime of XR of this platform or of a plugin of the app runs "<mode>" sessions. <reasons>` | No runtime opens a session of the mode of `xr.requestSessionAsync`. The reasons of the runtimes follow, and the promise rejects with the code `unsupported` or `denied`. |
+| `The runtime of XR ended the session before it began.` | The runtime closed a session while it opened, such as when the person refused it. |
+| `The runtime "<runtime>" has no feature "<name>", which the session needs.` | The runtime `inline` or `simulator` runs a session whose required feature it lacks. |
+| `The runtime "inline" tracks nothing, so its sessions take only the spaces "viewer" and "local".` | An `inline` session asked for another `space`. |
+| `The runtime "inline" tracks nothing, so it locates only the spaces "viewer" and "local".` | The method `session:locate` of an `inline` session got another space. |
+| `The runtime "<runtime>" takes no frame rate, since the window paces its sessions. Set the frame rate of the window instead.` | The method `session:requestFrameRate` ran on an `inline` or `simulator` session. |
+| `The runtime "inline" draws its view at the size of the window. Set the pixel density of the window instead.` | The method `session:requestViewScale` ran on an `inline` session. The runtime `simulator` says the same of its views. |
+| `The runtime "<runtime>" draws into the window, which no lens blurs, so it has no foveation.` | The property `foveation` was set on an `inline` or `simulator` session. |
+| `The runtime "<runtime>" draws into the window, which shows no world behind it, so its blend mode is "opaque".` | The property `blendMode` was set to another mode on an `inline` or `simulator` session. |
+| `The runtime "<runtime>" has no models of controllers.` | The method `session:readModelData` ran on an `inline` or `simulator` session. |
+| `The extension "<name>" of XR failed to start with a session. <problem>` | Reported as an error of the engine when the extension of a plugin does not start. The session opens without it. |
+| `The extension "<name>" of XR failed a frame and left the session. <problem>` | Reported as an error of the engine when the extension of a plugin fails. The session goes on without it. |
+| `The controllers of the runtime "simulator" have no motors.` | `input.rumbleDevice` ran on a controller of a `simulator` session. |

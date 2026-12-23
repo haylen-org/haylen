@@ -609,3 +609,4 @@ print(floor.vertexCount, floor.triangleCount, floor.bounds.min) -- 4 2 Vec3(0.0,
 | `Grid cells need a positive and finite size.` | The cell size of `spatial3d.traverseGrid` is not positive and finite. |
 | `A grid traversal lists at most 65536 cells.` | The segment of `spatial3d.traverseGrid` crosses too many cells. |
 | `Unknown option "<key>".` | An options table has a key that it does not take. |
+| `Index <place> of the mesh names vertex <vertex>, but the vertex count of the mesh is <count>.` | The indices of a `MeshBvh` pass its vertices. |

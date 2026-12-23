@@ -5276,3 +5276,89 @@ camera.effects = {'ambientOcclusion', 'wideBounce'}
 | `The shader "<name>" holds no variant of its program "<program>" with the feature "stereo", which pass <number> of the post material draws for a view of two eyes. Keep the group "[stereo]" in the "@variants" of its program.` | Reaches the error screen when a view of the two eyes of an XR session draws the post material, as the section of `graphics3d.newPostMaterial` explains. |
 | `The scale of a pass of a post material divides the size of the view and must be a whole number from 1 to 16.` | Raised by `graphics3d.newPostMaterial`, as its section explains. |
 | `The last pass of a post material draws the image of the view, so its scale must be 1.` | Raised by `graphics3d.newPostMaterial`, as its section explains. |
+| `The "graphics3d" section of "haylen.json" must be an object, such as {"features": ["shadows"]}.` | The section holds another value. |
+| `The value of "graphics3d.features" in "haylen.json" must be a list of the features of 3D the app draws with, such as ["shadows", "materialTextures"], or [] for an app without 3D.` | The key `features` of the section holds another value. |
+| `Item <index> of "graphics3d.features" in "haylen.json" must be one of <names>.` | A name of `features` is no feature of 3D. |
+| `The feature "<name>" appears twice in "graphics3d.features" in "haylen.json".` | Two names of `features` are equal. |
+| `The app draws in 3D, while "graphics3d.features" in "haylen.json" is an empty list, which leaves 3D out of the app. List the features of 3D the app draws with, or remove the key so the app keeps every feature.` | A camera draws a world in an app without 3D. |
+| `The package of the app holds no "<path>", the shaders of 3D that the app draws with. Run the app with "haylen app run", which gives its package the shaders of 3D that "graphics3d.features" in "haylen.json" declares.` | A package that no command of `haylen` built draws in 3D. |
+| `The captures of 3D views draw only while the frame draws.` | A capture runs outside the drawing of a frame. |
+| `A scene transition of 3D draws only while the frame draws, such as in the render hook of a scene.` | A transition of 3D runs outside the drawing of a frame. |
+| `The aspect of the view of a camera must be a finite number above 0.` | A method of [Camera3D](#camera3d) got an aspect of zero or less. |
+| `The view of a camera must be a finite number of pixels above 0 on both axes.` | A method of [Camera3D](#camera3d) got a view without a size. |
+| `The depth of a point that a camera unprojects must be a finite number of meters.` | `camera:unproject` got a depth that is not finite. |
+| `A point of the view of a camera must have finite coordinates.` | A method of [Camera3D](#camera3d) got a point that is not finite. |
+| `The settings of the effect "<name>" in "post" are refused. <problem>` | The effect of a plugin refuses its settings in the `post` of a camera. |
+| `The settings that the camera gives the effect of the lens "<name>" have no Lua table, since its plugin gives them none.` | A script reads the settings that a plugin set for its own effect. |
+| `The camera gives the effect "<name>" settings that it refuses. <problem>` | An effect of the post chain refuses its settings while it draws. |
+| `The target of a follow control must be finite.` | The `target` of a follow control is not finite. |
+| `The probe of a follow control made in Lua runs only while its "update" runs.` | The `probe` of a follow control is called outside `control:update`. |
+| `A submesh of a mesh counts its first index and its material slot from 1.` | A submesh got a place below 1. |
+| `The draw range of a mesh counts its first index from 1.` | The draw range of a mesh starts below 1. |
+| `An update of the vertices of a mesh counts its first vertex from 1.` | An update of the vertices starts below 1. |
+| `An update of the indices of a mesh counts its first index from 1.` | An update of the indices starts below 1. |
+| `An update of the vertices of a mesh holds the attributes of the mesh and no other, so "<attribute>" must be <kind>.` | An update has other attributes than the mesh was made with. |
+| `An update of <count> indices from the index <first> reaches past the <size> indices of the mesh.` | An update does not fit the mesh. |
+| `A mesh holds at most 4294967295 vertices and as many indices.` | A mesh is too large. |
+| `Indices of 16 bits reach 65536 vertices, but the mesh has <count>. Give it indices of 32 bits.` | A large mesh asks for indices of 16 bits. |
+| `The indices of a mesh pool take 32 bits. Leave the option "indexType" out for a mesh of a pool.` | A mesh of a pool asks for indices of 16 bits. |
+| `The contour normals hold <count> vertices, while the mesh has <size>.` | The contour normals of a mesh do not match its vertices. |
+| `The attribute "<attribute>" of a mesh and its positions differ in count, <count> against <size>. Give it one value for each vertex, or none.` | An attribute of a mesh does not match its positions. |
+| `The attribute "<attribute>" of a mesh holds a number that is not finite at vertex <index>.` | A value of an attribute is not finite. |
+| `The morph target "<name>" of a mesh moves <count> <attribute> of a mesh of <size> vertices. Give it one offset for each vertex, or none.` | A morph target does not match the vertices of its mesh. |
+| `The levels of detail of a mesh must have screen sizes above 0 and below 1, each below the one before it.` | The levels of a mesh are out of order or out of range. |
+| `The smoothing angle of the normals of a mesh must be an angle from 0 to pi radians.` | The angle of the normals of a mesh is out of range. |
+| `The submesh <index> of a mesh must start at a whole triangle and take whole triangles.` | The range of a submesh does not divide by three. |
+| `The submesh <index> of a mesh takes indices past the end of its <count> indices.` | The range of a submesh passes the indices of its mesh. |
+| `A mesh that keeps a shadow volume must be closed, but an edge of it borders one triangle alone.` | A mesh with a shadow volume has a hole. |
+| `A mesh that keeps a shadow volume must be closed, but an edge of it joins more than two triangles.` | Two parts of a mesh with a shadow volume share an edge. |
+| `A mesh that keeps a shadow volume must face one way, but two of its triangles run the same way along their edge.` | The triangles of a mesh with a shadow volume wind in different directions. |
+| `A skinned or morphed 3D mesh of <count> vertices casts shadows, while this device bends at most <limit> vertices of a mesh for its shadows. Split the mesh into smaller meshes.` | A character is too large for the images of the device. |
+| `The skinned and morphed instances of a 3D world hold <count> vertices, past the <limit> that this device bends for their shadows. Draw fewer of them in one world, or give their meshes fewer vertices.` | A world draws too many characters that cast shadows. |
+| `The palettes and the morph weights of the skinned and morphed instances of a 3D world take <rows> rows of <size> texels, past the <limit> rows of the images of this device. Draw fewer of them in one world, or give their meshes fewer joints and morph targets.` | A world draws too many characters. |
+| `The value of "<key>" must be a list of materials.` | The `materials` of a mesh instance or of a mesh component hold another value. |
+| `The material <index> of a mesh instance is empty, so make each material before the instance takes it.` | A material of the list of an instance is none. |
+| `The matrices of the palette of a mesh instance must hold finite numbers.` | The palette of a skinned instance is not finite. |
+| `The palette of a mesh instance takes <count> floats for each joint, while <size> were given.` | The buffer of the palette of an instance has another size. |
+| `A batch takes one tint for each copy or none, <count> tints against <copies> copies.` | The tints of a batch do not match its copies. |
+| `The tints of a batch must hold finite numbers.` | A tint of a batch is not finite. |
+| `A mesh instance that draws a cloud of splats takes no batch. Draw each cloud with an instance of its own.` | A batch is given to an instance of splats. |
+| `A mesh instance that draws a cloud of splats draws no outline, since its splats cover no surface whose edge the outline follows.` | An outline is given to an instance of splats. |
+| `A mesh component that draws a cloud of splats takes no copies. Draw each cloud with a component of its own.` | Copies are given to a `mesh3d` component of splats. |
+| `A skinned mesh takes its pose from an animator, which the plugin "haylen.animation3d" holds. Keep that plugin in the "engine" section of "haylen.json".` | A `mesh3d` component draws a skinned mesh in an app that removed the animation. |
+| `The render order of a sprite or a text of 3D must be from <least> to <most>.` | The render order of a sprite or of a text is out of range. |
+| `The path of a text of 3D must cover a finite length above 0.` | The path that a text follows is a single point. |
+| `The visibility of a 3D anchor is a share from 0 to 1.` | The visibility that hides an anchor is out of range. |
+| `The surface shader "<name>" declares the multisampled texture "<texture>", which no material binds. Declare it as a "texture2D" to sample a texture of the material.` | A material takes a surface shader with a multisampled texture. |
+| `The surface shader "<name>" reads the storage buffer "<buffer>", which no material binds. A material reads only the storage buffers of the shader library, while a renderer of a plugin draws a shader with storage buffers of its own and binds them through the graphics device.` | A material takes a surface shader with a storage buffer of its own. |
+| `The material file "<path>" makes no material. <problem>` | A `.material` file breaks a rule of [Material3D](#material3d), which `<problem>` names. |
+| `The values that the camera gives the post material of the shader "<name>" are for another shader.` | A camera takes the values of one post material for another. |
+| `This model holds nothing. Load a model with the asset type "model3d" or make one from its meshes.` | A model that never loaded is used. |
+| `The cloud of splats is empty. Make one from its splats or load a ".spz" file.` | A cloud that never loaded is used. |
+| `The primitive <index> of mesh <mesh> of the glTF file "<path>" has no positions, so it draws nothing. Export the model again from the tool that made it, so it follows glTF 2.0.` | A primitive of a file lacks the attribute `POSITION`. |
+| `The primitive <index> of mesh <mesh> of the glTF file "<path>" has no joints, while a skin bends its mesh. Export the model again from the tool that made it, so it follows glTF 2.0.` | A node with a skin draws a mesh without joints. |
+| `The primitives of the <mesh> hold different counts of morph targets. Export the model again from the tool that made it, so it follows glTF 2.0.` | The primitives of one mesh of a file disagree on their targets. |
+| `The primitive of slot <index> of the <mesh> has no joints, while the other primitives of its skinned mesh have them. Export the model again from the tool that made it, so it follows glTF 2.0.` | Some primitives of a skinned mesh of a file lack joints. |
+| `The mesh <index> of the <level> draws no triangles, so its level draws nothing. Give every level a mesh of triangles.` | A level of detail of a file holds points or lines. |
+| `The node <node> of the glTF file "<path>" places <count> copies of its mesh, more than the <limit> that one batch draws. Split the copies over several nodes.` | A node with `EXT_mesh_gpu_instancing` holds too many copies. |
+| `The node <node> of the glTF file "<path>" is a level of detail of node <first> without a mesh. Give the node with the levels of "MSFT_lod" and each of its levels a mesh, since the levels of a node are the levels of its mesh.` | A level of `MSFT_lod` has no mesh. |
+| `The node <node> of the glTF file "<path>" is a lower level of detail of node <first> with children, copies, a camera, a light or another skin. Keep only a mesh with the skin of node <first> on it, since its mesh takes the place of the mesh of that node.` | A level of `MSFT_lod` holds more than a mesh. |
+| `The image <index> of the glTF file "<path>" is a face of an image-based light whose faces are squares of <size> pixels, but it is <width> by <height> pixels. Make the faces of the light in the tool that made the file again.` | A face of `EXT_lights_image_based` has another size. |
+| `The KTX2 image <index> of the glTF file "<path>" is a map of a layer of a material, which takes the pixels of one flat image of low dynamic range. Give the map a PNG, JPEG or WebP image, or a KTX2 image of ETC1S or UASTC, in the tool that made the file.` | A map of a material layer, such as that of a clearcoat, is a KTX2 image of another kind. |
+| `The gaussian splats of mesh <mesh> of the glTF file "<path>" lie in two color spaces, which one cloud of a mesh does not draw. Export every primitive of splats of the mesh in one color space.` | The primitives of splats of a mesh disagree on their color space. |
+| `The gaussian splats of mesh <mesh> of the glTF file "<path>" do not draw. <problem>` | The splats of a file break a rule of [Splats3D](#splats3d), which `<problem>` names. |
+| `The compressed gaussian splats of mesh <mesh> of the glTF file "<path>" are <count>, while the attributes of their primitive hold <size> vertices. Export the model again from the tool that made it.` | The compressed splats of a file do not match their attributes. |
+| `A primitive of gaussian splats of the glTF file "<path>" names the point <index> past its <count> vertices. Export the model again from the tool that made it, so it follows glTF 2.0.` | The indices of a primitive of splats pass its vertices. |
+| `A clip keys "<target>" with the track "<property>", which takes the pointer of a property of a material of a glTF file, such as "/materials/0/pbrMetallicRoughness/baseColorFactor".` | A track of a clip made in code animates a material by another name. |
+| `A clip animates a material of a model on a node that is no root of a copy of a model that lives. Play the clips of a model on the animator of the copy that "instantiate" places.` | A clip that animates materials plays on another animator. |
+| `A clip animates material <index> of the model "<name>", which has <count> materials. Export the model again from the tool that made it, so its animations name its own materials.` | A clip names a material that its model lacks. |
+| `The model view could not show the model "<path>". <problem>` | Reported by a [model view](../ui/ui.md) of the UI whose model does not load. |
+| `The event "<id>" has no value "<name>". Name its values by the "id" of its "sockets".` | `behavior:emit` gives a value that the event lacks. |
+| `The behavior graph "<graph>" has no variable "<name>". Pick one of the names of its variables.` | `behavior:variable` or `behavior:setVariable` names a variable that the graph lacks. |
+| `The pointer "<pointer>" names no property of the model "<name>".` | `behavior:property` or `behavior:setProperty` got a pointer to nothing. |
+| `The IES file "<path>" <problem>.` | An IES profile does not load, and `<problem>` says what breaks the format, such as a count of angles that is not a whole number. |
+| `The vertex animation is empty. Load one from a file or make one of its data first.` | A vertex animation that never loaded is used. |
+| `The vertex animation has <count> clips and none at the place <index>.` | A clip of a vertex animation is asked for past the last one. |
+| `The controllers of XR update once in a frame, never from a listener of their rays.` | A listener of the rays of the controllers updates them. |
+| `The vertex animation has no such clip or vertex.` | `data:sample` got a clip or a vertex past the last one. |
+| `A vertex animation samples at a finite number of seconds.` | `data:sample` got a time that is not finite. |
