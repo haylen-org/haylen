@@ -71,6 +71,7 @@ class NodePointers3D final : public RenderWorld3D::Part {
     void prepare(RenderWorld3D&) override {}
     void see(const RenderWorld3D::View& view) override;
     [[nodiscard]] Cover getCover(MeshInstance3D instance, bool pressing) const override;
+    [[nodiscard]] bool coversHidden() const override;
     [[nodiscard]] bool takesPointers(MeshInstance3D instance) const override;
     bool handlePointer(const ui::PointerEvent& event, const math::Ray3D& ray, const RenderWorld3D::Hit* hit) override;
     [[nodiscard]] bool isUsingPointer(const ui::PointerEvent& event) const override;
@@ -179,6 +180,9 @@ class NodePointers3D final : public RenderWorld3D::Part {
     void follow(Contact& contact, const RenderWorld3D::Hit* hit, Events& events);
     void click(const Contact& contact, const Spot& spot, const RenderWorld3D::Hit& hit, Events& events);
     void end(Contact& contact, bool cancelled, const RenderWorld3D::Hit* hit, Events& events);
+
+    // Ends a press as cancelled whose component hears no more, such as one of a node that is gone, and returns whether the press goes on.
+    bool keepPress(Contact& contact, Events& events);
     void startDrag(Contact& contact, Events& events) const;
     void drag(Contact& contact, const RenderWorld3D::Hit* hit, Events& events) const;
     static void endDrag(Contact& contact, bool cancelled, Events& events);

@@ -136,6 +136,11 @@ RenderWorld3D::Part::Cover NodePointers3D::getCover(MeshInstance3D instance, boo
     return owner && owner->behavior->node.isWorldVisible() && findTarget(*node) ? Cover::Always : Cover::WhileShown;
 }
 
+// Only a node of a behavior graph takes a pointer while it shows nothing.
+bool NodePointers3D::coversHidden() const {
+    return hearing && shared->behaviors && tree->getComponents().count(*shared->behaviors) > 0;
+}
+
 bool NodePointers3D::takesPointers(MeshInstance3D instance) const {
     const std::optional<nodes3d::Node3D> node = hearing ? findNode(instance) : std::nullopt;
     return node && findTarget(*node) != nullptr;
@@ -303,11 +308,11 @@ void NodePointers3D::hover(Contact& contact, const Spot& spot, const RenderWorld
 }
 
 void NodePointers3D::follow(Contact& contact, const RenderWorld3D::Hit* hit, Events& events) {
-    Press& press = *contact.press;
-    if (press.ended) {
+    if (!keepPress(contact, events)) {
         return;
     }
 
+    Press& press = *contact.press;
     if (Pinch* fingers = findPinch(contact)) {
         pinch(*fingers, contact, events);
         return;
@@ -434,6 +439,20 @@ void NodePointers3D::end(Contact& contact, bool cancelled, const RenderWorld3D::
     events.push_back({.target = press.target, .event = std::move(event)});
 }
 
+bool NodePointers3D::keepPress(Contact& contact, Events& events) {
+    const Press& press = *contact.press;
+    if (press.ended) {
+        return false;
+    }
+
+    if (!left && hears(*press.target)) {
+        return true;
+    }
+
+    end(contact, true, nullptr, events);
+    return false;
+}
+
 void NodePointers3D::click(const Contact& contact, const Spot& spot, const RenderWorld3D::Hit& hit, Events& events) {
     const input::MouseButton button = contact.press->start.button;
     const bool follows = lastClick.target.lock() == spot.target && lastClick.button == button && shared->seconds - lastClick.seconds <= shared->clickInterval;
@@ -540,8 +559,8 @@ void NodePointers3D::update() {
     Events events = std::exchange(storage, {});
     for (std::size_t index = 0; index < contacts.size();) {
         Contact& contact = contacts[index];
-        if (contact.press && (left || !hears(*contact.press->target))) {
-            end(contact, true, nullptr, events);
+        if (contact.press) {
+            keepPress(contact, events);
         }
 
         if (contact.over && (left || !hears(*contact.over))) {

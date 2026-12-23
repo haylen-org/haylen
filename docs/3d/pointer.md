@@ -116,4 +116,4 @@ const graphics3d::Pointer3D pointer(chest.addComponent(graphics.getPointerType()
 static_cast<void>(pointer.onEvent(graphics3d::Pointer3D::Kind::Click, [this](const graphics3d::Pointer3D::Event& event) { open(event.node); }, {.owner = getLifetime()}));
 ```
 
-A thing of the world that a plugin draws hears pointers as a `RenderWorld3D::Part`, through its methods `takesPointers`, `handlePointer`, `isUsingPointer` and `getCover`.
+A thing of the world that a plugin draws hears pointers as a `RenderWorld3D::Part`, through its methods `takesPointers`, `handlePointer`, `isUsingPointer`, `getCover` and `coversHidden`.

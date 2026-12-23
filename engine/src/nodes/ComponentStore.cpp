@@ -258,6 +258,11 @@ std::size_t ComponentStore::size() const noexcept {
     return count;
 }
 
+std::size_t ComponentStore::count(const ComponentType& type) const noexcept {
+    const Pool* pool = findPool(type);
+    return pool != nullptr ? pool->nodes.size() : 0;
+}
+
 void ComponentStore::clear() noexcept {
     pools.clear();
 }

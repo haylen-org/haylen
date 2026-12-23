@@ -48,10 +48,7 @@ class Pointer3DTest : public ::testing::Test, public test::UiFixture {
         ASSERT_TRUE(getFixture().readShaders3D());
         camera.position = {0.0F, 0.0F, 5.0F};
         world = graphics().getRenderWorld(*nodesWorld);
-        const std::shared_ptr<nodes3d::NodeTree3D> tree = nodesWorld->getTree<nodes3d::NodeTree3D>();
-        crate = tree->add({});
-        lid = tree->add(crate, {});
-        graphics().setMesh(lid.addComponent(graphics().getMeshType()), Mesh3D::create(getEngine().getGraphics(), Primitives3D::box({}), {.pickable = true}), {Material3D::create()});
+        addCrate();
         // clang-format off
         getEngine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([this](core::Engine& engine) {
             engine.getService<Renderer3D>().render(world, camera);
@@ -61,6 +58,13 @@ class Pointer3DTest : public ::testing::Test, public test::UiFixture {
 
     [[nodiscard]] Graphics3DPlugin& graphics() {
         return getEngine().getService<Graphics3DPlugin>();
+    }
+
+    void addCrate() {
+        const std::shared_ptr<nodes3d::NodeTree3D> tree = nodesWorld->getTree<nodes3d::NodeTree3D>();
+        crate = tree->add({});
+        lid = tree->add(crate, {});
+        graphics().setMesh(lid.addComponent(graphics().getMeshType()), Mesh3D::create(getEngine().getGraphics(), Primitives3D::box({}), {.pickable = true}), {Material3D::create()});
     }
 
     // Adds the component with its options, keeps every event that it hears and plays the frames that show the box.
@@ -207,7 +211,7 @@ TEST_F(Pointer3DTest, PinchesWithTwoFingers) {
     EXPECT_EQ(std::ranges::count(kinds, Kind::Release), 2);
 }
 
-// A press held still brings one long press and no click, and a node that goes off under a press ends it as cancelled, also when its own listener removes it.
+// A press held still brings one long press and no click, and a node that goes off under a press ends it as cancelled, also when its own listener removes it or when it goes in the middle of a drag.
 TEST_F(Pointer3DTest, EndsThePressesThatNeverClick) {
     const Pointer3D pointer = listen();
     finger(Type::TouchBegan, 1, kFront);
@@ -229,6 +233,15 @@ TEST_F(Pointer3DTest, EndsThePressesThatNeverClick) {
     finger(Type::TouchBegan, 3, kFront);
     finger(Type::TouchEnded, 3, kFront);
     EXPECT_EQ(takeKinds(), std::vector{Kind::Press});
+
+    addCrate();
+    static_cast<void>(listen({{"drag", "view"}}));
+    mouse(Type::MouseMove, kFront);
+    mouse(Type::MouseDown, kFront);
+    mouse(Type::MouseMove, {0.5F, 0.0F, 0.5F});
+    EXPECT_EQ(findLast(Kind::Drag).node, lid);
+    crate.destroy();
+    mouse(Type::MouseMove, {1.0F, 0.0F, 0.5F});
     EXPECT_EQ(getEngine().getError(), nullptr);
 }
 

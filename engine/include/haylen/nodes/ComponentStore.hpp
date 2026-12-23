@@ -110,8 +110,9 @@ class ComponentStore final {
     // Whether a component of the tree moves by itself, as its pool answers.
     [[nodiscard]] bool isAnimating() const;
 
-    // The number of components of every type.
+    // The number of components of every type, and of one type.
     [[nodiscard]] std::size_t size() const noexcept;
+    [[nodiscard]] std::size_t count(const ComponentType& type) const noexcept;
 
     // The types of the tree, in the order the tree first held each type, with the components of each, which stay right until a component is added or removed.
     [[nodiscard]] std::size_t getColumnCount() const noexcept {

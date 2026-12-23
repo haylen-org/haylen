@@ -122,6 +122,10 @@ RenderWorld3D::Part::Cover RenderWorld3D::Part::getCover(MeshInstance3D, bool) c
     return Cover::WhileShown;
 }
 
+bool RenderWorld3D::Part::coversHidden() const {
+    return false;
+}
+
 bool RenderWorld3D::Part::takesPointers(MeshInstance3D) const {
     return false;
 }
@@ -162,7 +166,6 @@ std::shared_ptr<RenderWorld3D::Part> RenderWorld3D::findPart(MeshInstance3D inst
     return found != parts.end() ? *found : nullptr;
 }
 
-// A part may leave the world or change the pointers while it hears one, so the record is found again after each call.
 RenderWorld3D::Part::Cover RenderWorld3D::getCover(MeshInstance3D instance, bool pressing) const {
     for (const std::shared_ptr<Part>& part : parts) {
         const Part::Cover cover = part->getCover(instance, pressing);
@@ -180,10 +183,10 @@ bool RenderWorld3D::isShown(const Hit& hit) const {
     return isShown(place) && (!batch.batched || batch.copies.isVisible(hit.copy));
 }
 
-// The ray asks for the hidden instances too, since a part may let one of them take the pointer.
+// The ray meets the hidden instances only where a part may let one of them take the pointer.
 std::optional<RenderWorld3D::Hit> RenderWorld3D::castPointer(const math::Ray3D& ray, bool pressing, const RaycastOptions& options) {
     RaycastOptions reach = options;
-    reach.hidden = true;
+    reach.hidden = options.hidden || std::ranges::any_of(parts, &Part::coversHidden);
     raycastAll(ray, pointed, reach);
     // clang-format off
     const auto found = std::ranges::find_if(pointed, [this, pressing, &options](const Hit& hit) {
@@ -194,6 +197,7 @@ std::optional<RenderWorld3D::Hit> RenderWorld3D::castPointer(const math::Ray3D& 
     return found != pointed.end() ? std::optional(*found) : std::nullopt;
 }
 
+// A part may leave the world or change the pointers while it hears one, so the record is found again after each call.
 bool RenderWorld3D::point(const ui::PointerEvent& event, const math::Ray3D& ray, const RaycastOptions& options) {
     using Kind = ui::PointerEvent::Kind;
     const auto find = [this, &event] { return std::ranges::find_if(pointers, [&event](const PointerRecord& record) { return record.device == event.device && record.id == event.id; }); };

@@ -407,6 +407,9 @@ class RenderWorld3D final {
         // How the instance covers what lies behind it from a pointer that presses, or from one that hovers. The first part that answers something else than `WhileShown`, which is the default, decides.
         [[nodiscard]] virtual Cover getCover(MeshInstance3D instance, bool pressing) const;
 
+        // Whether `getCover` may answer `Always` now, for which the world casts its pointers at its hidden instances too, whose triangles every cast then tests. The default answers false.
+        [[nodiscard]] virtual bool coversHidden() const;
+
         // Whether the instance is one of its own that hears pointers, which `RenderWorld3D::point` then hands it.
         [[nodiscard]] virtual bool takesPointers(MeshInstance3D instance) const;
 
