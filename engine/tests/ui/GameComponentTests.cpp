@@ -304,6 +304,32 @@ TEST_F(GameComponentTest, OpensContextMenusWithEveryDevice) {
     EXPECT_EQ(count("click"), 0U);
 }
 
+// A right click opens only the innermost menu around the pointer, and one beside it opens the menu around both.
+TEST_F(GameComponentTest, OpensTheInnermostOfContextMenusInsideEachOther) {
+    // clang-format off
+    auto gui = mount(R"({"kind": "column", "padding": 20, "children": [
+        {"kind": "contextMenu", "id": "board", "items": [{"id": "paste", "text": "Paste"}], "children": [{"kind": "column", "children": [
+            {"kind": "contextMenu", "id": "menu", "items": [{"id": "rename", "text": "Rename"}], "children": [{"kind": "button", "id": "file", "text": "Save file", "width": 400}]},
+            {"kind": "label", "id": "empty", "text": "Empty", "width": 400, "height": 80}
+        ]}]}
+    ]})");
+    // clang-format on
+    const math::Vec2 corner{getMetric(Theme::Metric::PanelPadding) + 20.0F, getMetric(Theme::Metric::PanelPadding) + getMetric(Theme::Metric::ListRowHeight) * 0.375F};
+    for (const auto& [id, item] : {std::pair{"file", "rename"}, std::pair{"empty", "paste"}}) {
+        const math::Vec2 place = getBounds(*gui, id).getCenter();
+        pointer(platform::Event::Type::MouseMove, place);
+        frames();
+        pointer(platform::Event::Type::MouseDown, place, input::MouseButton::Right);
+        frames();
+        pointer(platform::Event::Type::MouseUp, place, input::MouseButton::Right);
+        frames(2);
+        EXPECT_EQ(getUi().getContext().getFocus().getOverlays().getEntries().size(), 1U);
+        click(place + corner);
+        EXPECT_EQ(findLastEvent("select").value, (core::Json{{"item", item}}));
+        frames(getTransitionFrames());
+    }
+}
+
 // The menu that a long press opens hangs past the bottom of the area that scrolls around its control, and its rows there still take a tap, since the clip of the area cuts only the window of the GUI.
 TEST_F(GameComponentTest, TapsTheRowsOfAMenuThatHangPastItsScrollArea) {
     // clang-format off

@@ -1,11 +1,13 @@
 #include "ui/components/overlays/ContextMenu.hpp"
 
+#include <cstddef>
 #include <stdexcept>
 #include <string>
 
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
+#include "haylen/ui/OverlayCollector.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
 #include "ui/components/PopupList.hpp"
 
@@ -60,9 +62,13 @@ void ContextMenu::command(Context& context, std::string_view name, const core::J
 }
 
 void ContextMenu::render(Context& context, const math::Rect2D&) {
+    const OverlayCollector& overlays = context.getFocus().getOverlays();
+    const std::size_t open = overlays.getEntries().size();
     drawChildren(context);
 
-    if (const std::optional<math::Vec2> opening = findOpening(context, getBounds())) {
+    // A menu inside this one that the same press opened keeps it.
+    const bool taken = overlays.getEntries().size() > open;
+    if (const std::optional<math::Vec2> opening = findOpening(context, getBounds(), taken)) {
         popup.open(context);
         openedAt = *opening;
     }
@@ -74,13 +80,17 @@ void ContextMenu::render(Context& context, const math::Rect2D&) {
 }
 
 // Returns where the menu opens this frame: at the pointer for a right click or a long press, below the focused control for `uiMenu`, and below the child for the `open` command. The menu hangs from that point toward the end of the UI.
-std::optional<math::Vec2> ContextMenu::findOpening(Context& context, const math::Rect2D& bounds) {
+std::optional<math::Vec2> ContextMenu::findOpening(Context& context, const math::Rect2D& bounds, bool taken) {
     const PointerFrame& frame = context.getBackend().getPointer();
     const math::Vec2 pointer = frame.getLastPosition();
     const bool over = getPointerState().isOver() && frame.getPosition() && bounds.contains(pointer);
 
     if (std::exchange(openRequested, false)) {
         return math::Vec2{context.isRightToLeft() ? bounds.getRight() : bounds.x, bounds.getBottom()};
+    }
+
+    if (taken) {
+        return std::nullopt;
     }
 
     if (over && frame.hasLifted(input::MouseButton::Right)) {

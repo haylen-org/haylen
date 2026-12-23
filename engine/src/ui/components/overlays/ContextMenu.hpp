@@ -53,7 +53,7 @@ class ContextMenu final : public Component {
   private:
     void readItems(PropertyReader& reader, std::string_view name, Invalidation what);
     [[nodiscard]] core::Json writeItems(std::string_view name) const;
-    [[nodiscard]] std::optional<math::Vec2> findOpening(Context& context, const math::Rect2D& bounds);
+    [[nodiscard]] std::optional<math::Vec2> findOpening(Context& context, const math::Rect2D& bounds, bool taken);
 
     std::vector<ChoiceItem> items;
     bool openRequested = false;
