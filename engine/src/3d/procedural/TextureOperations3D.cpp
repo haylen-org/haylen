@@ -272,12 +272,12 @@ struct TextureOperations3D::Table {
 };
 
 const TextureOperations3D::Operation* TextureOperations3D::find(std::string_view name) noexcept {
-    const auto* const found = std::ranges::find(Table::kOperations, name, &Operation::name);
-    return found != Table::kOperations.end() ? found : nullptr;
+    const auto found = std::ranges::find(Table::kOperations, name, &Operation::name);
+    return found != Table::kOperations.end() ? &*found : nullptr;
 }
 
 std::string_view TextureOperations3D::explain(std::string_view name) noexcept {
-    const auto* const found = std::ranges::find(Table::kReasons, name, &Table::Reason::name);
+    const auto found = std::ranges::find(Table::kReasons, name, &Table::Reason::name);
     return found != Table::kReasons.end() ? found->reason : std::string_view();
 }
 
