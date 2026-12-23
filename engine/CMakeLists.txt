@@ -416,7 +416,6 @@ set(HAYLEN_ENGINE_SOURCES
   src/core/ByteWriter.cpp
   src/core/ConnectionHandles.cpp
   src/core/ConnectionScope.cpp
-  src/core/ContractChain.cpp
   src/core/EasingRegistry.cpp
   src/core/Engine.cpp
   src/core/EngineHolds.cpp
