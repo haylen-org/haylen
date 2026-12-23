@@ -1,6 +1,7 @@
 #include "3d/graphics/ProbeTiles3D.hpp"
 
 #include <algorithm>
+#include <utility>
 
 namespace haylen::graphics3d {
 
@@ -51,6 +52,20 @@ std::optional<ProbeTiles3D::Tile> ProbeTiles3D::findRoom(int blockWidth, int blo
     }
 
     return std::nullopt;
+}
+
+// The new place may take the room of the old one, so the block leaves before the search, and a search that finds nothing leaves no trace, not even among the vacancies.
+std::optional<ProbeTiles3D::Tile> ProbeTiles3D::resize(const Tile& tile, int blockWidth, int blockHeight) {
+    std::vector<Shelf> before = shelves;
+    const std::uint64_t vacanciesBefore = vacancies;
+    release(tile);
+    const std::optional<Tile> resized = take(blockWidth, blockHeight);
+    if (!resized) {
+        shelves = std::move(before);
+        vacancies = vacanciesBefore;
+    }
+
+    return resized;
 }
 
 bool ProbeTiles3D::use(const Tile& tile) noexcept {

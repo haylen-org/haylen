@@ -273,7 +273,15 @@ void ReflectionProbes3D::land(Entry& entry, const EnvironmentBaker3D::Bake& bake
 // The block of a probe is one and a half times as wide as its first level, which leaves half its width beside it for the smaller ones. A capture goes on out of sight, where another block may take the place of its probe before its light lands.
 std::optional<ProbeTiles3D::Tile> ReflectionProbes3D::place(Entry& entry, int resolution) {
     const int wanted = std::min(2 * resolution, getLargestSide());
-    if (entry.tile && entry.tile->height == wanted && tiles.use(*entry.tile)) {
+    const bool held = entry.tile && tiles.use(*entry.tile);
+    if (held && entry.tile->height <= wanted) {
+        // A smaller block than the probe asks for stays until a larger one finds room, so it never calls the probes that wait for room.
+        for (int side = wanted; side > entry.tile->height; side /= 2) {
+            if (const std::optional<ProbeTiles3D::Tile> larger = tiles.resize(*entry.tile, side + side / 2, side)) {
+                entry.tile = larger;
+            }
+        }
+
         return entry.tile;
     }
 

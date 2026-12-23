@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <optional>
 #include <vector>
 
@@ -54,6 +55,23 @@ TEST(ProbeTiles3DTest, TakesTheRoomOfTheBlockUnusedForLongest) {
     EXPECT_TRUE(tiles.take(128, 128).has_value());
     EXPECT_FALSE(tiles.use(*second));
     EXPECT_TRUE(tiles.use(*first));
+}
+
+// A block grows into the room of its own shelf once the rest of the page is free. A block that finds no larger place stays where it is, and whoever waits for a block to leave does not try again.
+TEST(ProbeTiles3DTest, ResizesABlockOnlyWhereItFindsRoom) {
+    ProbeTiles3D tiles(256, 128, 1);
+    const std::optional<ProbeTiles3D::Tile> grown = tiles.take(96, 64);
+    const std::optional<ProbeTiles3D::Tile> other = tiles.take(192, 64);
+    ASSERT_TRUE(grown && other);
+
+    const std::uint64_t vacancies = tiles.getVacancies();
+    EXPECT_FALSE(tiles.resize(*grown, 192, 128).has_value());
+    EXPECT_EQ(tiles.getVacancies(), vacancies);
+    EXPECT_TRUE(tiles.use(*grown));
+    EXPECT_TRUE(tiles.use(*other));
+
+    tiles.release(*other);
+    EXPECT_TRUE(tiles.resize(*grown, 192, 128).has_value());
 }
 
 } // namespace haylen::graphics3d

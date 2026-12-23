@@ -35,6 +35,9 @@ class ProbeTiles3D final {
     // The place of a new block in the first page with room for it, or nothing once the blocks in use leave none.
     [[nodiscard]] std::optional<Tile> take(int blockWidth, int blockHeight);
 
+    // Moves a block to a place of another size, or returns nothing and leaves it, and every other block, where they are.
+    [[nodiscard]] std::optional<Tile> resize(const Tile& tile, int blockWidth, int blockHeight);
+
     // Keeps a block for this frame and the next one. Returns `false` once the block gave its place up.
     [[nodiscard]] bool use(const Tile& tile) noexcept;
 
