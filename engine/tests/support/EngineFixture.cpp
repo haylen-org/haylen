@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
+#include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/3d/graphics/Shaders3D.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/AppError.hpp"
@@ -228,10 +229,14 @@ bool EngineFixture::readPackages3D() {
     return frameUntil([&shaders] { return shaders.isLoaded(); });
 }
 
-// The handles of the programs share their pipelines with those of the renderer, which come from the same packages.
+// Only views of the modern tier run compute programs. The handles of the programs share their pipelines with those of the renderer, which come from the same packages.
 bool EngineFixture::readShaders3D() {
     if (!readPackages3D()) {
         return false;
+    }
+
+    if (engine().getService<graphics3d::Renderer3D>().getTier() != graphics3d::Tier3D::Modern) {
+        return true;
     }
 
     graphics::Device& device = engine().getGraphics();
