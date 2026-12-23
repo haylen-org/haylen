@@ -52,6 +52,9 @@ runs:
     # The tooling is a package that uv runs from the lock of the repository, with the Python that ".python-version" pins, and its locked development group brings CMake, Ninja and clang-format to every command that runs through it.
     - name: Set up uv
       uses: astral-sh/setup-uv@v10.3.3
+      with:
+        # The caches of CI live in the bucket and never in the cache of GitHub, and uv downloads the packages of its lock in seconds.
+        enable-cache: false
 
     - name: Set up the JDK
       if: inputs.android == 'true'

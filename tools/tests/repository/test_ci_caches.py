@@ -268,6 +268,16 @@ class CiCachesTest:
         assert unpinned == []
         assert unchecked == []
 
+    def test_nothing_uses_the_cache_of_github(self):
+        problems = []
+        for path in sorted([*CiCachesTest.WORKFLOWS.glob("*.yml"), *CiCachesTest.ACTIONS.glob("*/action.yml")]):
+            text = path.read_text(encoding="utf-8")
+            steps = re.split(r"\n(?= *- )", text)
+            if re.search(r"uses: actions/cache[@/]", text) or any("setup-uv@" in step and "enable-cache: false" not in step for step in steps):
+                problems.append(path.relative_to(Repository.ROOT).as_posix())
+
+        assert problems == []
+
     def test_a_branch_run_only_adds_the_keys_that_the_bucket_lacks(self, tmp_path: Path):
         bucket = CiCachesTest.Bucket()
         CiCachesTest.job(tmp_path / "main", bucket, "main", [("harfbuzz", "origin", CiCachesTest.HARFBUZZ), ("sdl3", "key", CiCachesTest.SDL)])
