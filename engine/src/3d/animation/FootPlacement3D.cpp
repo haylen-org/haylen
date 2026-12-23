@@ -95,7 +95,8 @@ FootPlacement3D::Under FootPlacement3D::findGround(ModifierPose3D& pose, math::V
         return {};
     }
 
-    const math::Vec3 normal = world.applyInverseVector(hit->normal);
+    // A normal returns to the space of the skeleton by the scale itself, while a point returns by the inverse of the scale.
+    const math::Vec3 normal = world.rotation.getInverse().rotate(hit->normal) * world.scale;
     return {.offset = world.applyInverse(hit->point).y, .normal = normal.isZero() ? math::Vec3::up() : normal.getNormalized()};
 }
 

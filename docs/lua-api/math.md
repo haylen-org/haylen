@@ -3681,7 +3681,7 @@ print(m.transform3d({0, 0, 0}, nil, {2, 2, 2}):applyInverseVector({2, 0, 0})) --
 
 ### transform:inverse()
 
-Returns the transform that undoes this one. Its scale must be the same on every axis, since the undoing of a scale that differs between axes after a rotation is no transform of this form. Such a scale raises `A transform whose scale differs between axes has no inverse of the same form. Invert its matrix instead.`, and a scale of zero raises the error of `transform:applyNormal`.
+Returns the transform that undoes this one. Its scale must be the same on every axis, up to the rounding of the numbers, since the undoing of a scale that differs between axes after a rotation is no transform of this form. Such a scale raises `A transform whose scale differs between axes has no inverse of the same form. Invert its matrix instead.`, and a scale of zero raises the error of `transform:applyNormal`.
 
 ```lua
 local m = require('haylen.math')

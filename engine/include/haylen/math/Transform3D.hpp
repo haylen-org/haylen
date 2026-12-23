@@ -38,7 +38,7 @@ struct Transform3D {
     [[nodiscard]] Vec3 applyInverse(Vec3 point) const;
     [[nodiscard]] Vec3 applyInverseVector(Vec3 vector) const;
 
-    // Returns the transform that undoes this one. Throws `std::invalid_argument` when the scale is zero on an axis or differs between axes, since the undoing of such a scale has no exact transform of this form and needs the inverse of `toMatrix`.
+    // Returns the transform that undoes this one. Throws `std::invalid_argument` when the scale is zero on an axis or differs between axes by more than the rounding of floats, `kScaleRounding`, since the undoing of such a scale has no exact transform of this form and needs the inverse of `toMatrix`.
     [[nodiscard]] Transform3D getInverse() const;
 
     [[nodiscard]] Mat4 toMatrix() const noexcept {
@@ -51,6 +51,9 @@ struct Transform3D {
     [[nodiscard]] static bool approximately(const Transform3D& lhs, const Transform3D& rhs, float epsilon = 1e-5F) noexcept;
 
   private:
+    // The share of the largest scale by which the scales of two axes differ through the rounding of floats alone, such as those that `fromMatrix` reads from the matrix of a turned object.
+    static constexpr float kScaleRounding = 1e-5F;
+
     void checkScale() const;
 };
 

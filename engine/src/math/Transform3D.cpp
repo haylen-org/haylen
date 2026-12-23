@@ -1,5 +1,6 @@
 #include "haylen/math/Transform3D.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <stdexcept>
 
@@ -37,7 +38,8 @@ Vec3 Transform3D::applyInverseVector(Vec3 vector) const {
 
 Transform3D Transform3D::getInverse() const {
     checkScale();
-    if (scale.x != scale.y || scale.y != scale.z) {
+    const float rounding = kScaleRounding * std::max({std::fabs(scale.x), std::fabs(scale.y), std::fabs(scale.z)});
+    if (std::fabs(scale.x - scale.y) > rounding || std::fabs(scale.y - scale.z) > rounding || std::fabs(scale.x - scale.z) > rounding) {
         throw std::invalid_argument("A transform whose scale differs between axes has no inverse of the same form. Invert its matrix instead.");
     }
 

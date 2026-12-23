@@ -119,10 +119,16 @@ void AnimatorComponent3D::runModifiers(Modifiers& modifiers, ModifierPose3D::Sur
         modifiers.running.push_back({.modifier = entry.modifier, .weight = entry.weight});
     }
 
-    const math::Transform3D world = math::Transform3D::fromMatrix(animator.node.getWorldMatrix());
+    // A node scaled to zero shows no bone and no place in the world lies in its space, so its pose stays as the clips wrote it.
+    const math::Transform3D world{animator.node.getWorldPosition(), animator.node.getWorldRotation(), animator.node.getWorldScale()};
+    modifiers.moving = false;
+    if (world.scale.x == 0.0F || world.scale.y == 0.0F || world.scale.z == 0.0F) {
+        publishModifiers(modifiers);
+        return;
+    }
+
     around.tree = &animator.node.getTree();
     const float deltaSeconds = modifiers.deltaSeconds;
-    modifiers.moving = false;
     for (const Modifiers::Running& running : modifiers.running) {
         if (running.weight <= 0.0F) {
             continue;

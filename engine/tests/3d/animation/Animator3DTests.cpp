@@ -1037,6 +1037,34 @@ TEST_F(Animator3DTest, MovesItsPoseThroughItsSkeletonModifiersByTheirWeights) {
     EXPECT_TRUE(animator.getModifiers().empty());
 }
 
+TEST_F(Animator3DTest, ReachesATargetInTheWorldFromACharacterThatTurnsAndScalesUnevenly) {
+    const std::shared_ptr<nodes3d::NodeTree3D> tree = getTree();
+    nodes3d::Node3D character = tree->add({.name = "Character", .position = {2.0F, 0.0F, 0.0F}});
+    const nodes3d::Node3D ball = character.add({.name = "Ball", .position = {0.0F, 0.3F, 0.1F}});
+    Animator3D animator = addAnimator(character);
+    animator.setSkeleton(leg());
+    auto ik = std::make_shared<TwoBoneIk3D>(TwoBoneIk3D::Settings{.upper = "Hip", .middle = "Knee", .end = "Foot", .pole = {0.0F, 0.0F, 1.0F}});
+    ik->setTarget({.node = ball});
+    animator.addModifier("leg", ik);
+
+    // The ball stays at one place in the space of the character, so the foot reaches it there however the character stands in the world.
+    for (const math::Vec3 scale : {math::Vec3{1.0F, 1.0F, 1.0F}, math::Vec3{1.0F, 1.1F, 1.0F}, math::Vec3{2.0F, 0.5F, 1.5F}}) {
+        for (const float turn : {0.7F, 2.0F, 4.0F}) {
+            character.setRotation(math::Quat::fromAxisAngle({0.2F, 1.0F, 0.1F}, turn));
+            character.setScale(scale);
+            app.frames(2, 1.0 / 60.0);
+            EXPECT_NEAR(footOf(animator).x, 0.0F, 1e-3F) << scale.y << " " << turn;
+            EXPECT_NEAR(footOf(animator).y, 0.3F, 1e-3F) << scale.y << " " << turn;
+            EXPECT_NEAR(footOf(animator).z, 0.1F, 1e-3F) << scale.y << " " << turn;
+        }
+    }
+
+    // A character scaled to zero has no place in the world to reach from, so its pose stays as the clips wrote it.
+    character.setScale({0.0F, 0.0F, 0.0F});
+    app.frames(2, 1.0 / 60.0);
+    EXPECT_NEAR(footOf(animator).y, 0.0F, 1e-4F);
+}
+
 TEST_F(Animator3DTest, RollsBackTheWeightsAndTheStateOfItsModifiersThroughAPartOfTheSnapshots) {
     const std::shared_ptr<nodes3d::NodeTree3D> tree = getTree();
     const nodes3d::Node3D character = tree->add({.name = "Character"});

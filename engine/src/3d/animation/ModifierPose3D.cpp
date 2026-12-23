@@ -46,7 +46,7 @@ const math::Transform3D& ModifierPose3D::getModel(std::size_t bone) {
 void ModifierPose3D::setModel(std::size_t bone, const math::Transform3D& value) {
     requireBone(bone);
     const std::optional<std::size_t> parent = pose.getSkeleton().getBones()[bone].parent;
-    const math::Transform3D local = parent ? getModel(*parent).getInverse() * value : value;
+    const math::Transform3D local = parent ? toLocal(getModel(*parent), value) : value;
     setLocal(bone, math::Transform3D{.position = local.position, .rotation = local.rotation.getNormalized(), .scale = local.scale});
 }
 
@@ -66,8 +66,13 @@ void ModifierPose3D::rotateModel(std::size_t bone, const math::Quat& rotation) {
 }
 
 math::Transform3D ModifierPose3D::resolve(const SkeletonModifier3D::Target& target) const {
-    const math::Transform3D placed = target.node.isValid() ? math::Transform3D::fromMatrix(target.node.getWorldMatrix()) : target.transform;
-    return world.getInverse() * placed;
+    const nodes3d::Node3D& node = target.node;
+    const math::Transform3D placed = node.isValid() ? math::Transform3D{node.getWorldPosition(), node.getWorldRotation(), node.getWorldScale()} : target.transform;
+    return toLocal(world, placed);
+}
+
+math::Transform3D ModifierPose3D::toLocal(const math::Transform3D& holder, const math::Transform3D& placed) {
+    return {holder.applyInverse(placed.position), (holder.rotation.getInverse() * placed.rotation).getNormalized(), placed.scale / holder.scale};
 }
 
 std::optional<Ground3D::Hit> ModifierPose3D::castGround(const math::Ray3D& ray, std::span<const std::string> categories) const {

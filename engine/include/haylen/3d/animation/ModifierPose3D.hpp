@@ -66,7 +66,7 @@ class ModifierPose3D final {
     // Turns the bone around its own position by a rotation in the space of the skeleton, so the bones under it follow.
     void rotateModel(std::size_t bone, const math::Quat& rotation);
 
-    // The transform of the target in the space of the skeleton: the world transform of its node while the node lives, or else its transform.
+    // The transform of the target in the space of the skeleton: the world transform of its node while the node lives, or else its transform. It undoes `getWorld() * placed` at any scale of the skeleton but zero, also one that differs between axes.
     [[nodiscard]] math::Transform3D resolve(const SkeletonModifier3D::Target& target) const;
 
     // Casts a ray in the world against the ground under the animator, among the categories of collision that it names or among every category for none, and returns the closest hit within its length. It finds none without a hit, for an animator outside a tree and while no plugin provides the ground. Throws `std::invalid_argument` for a name of a category that the app lacks.
@@ -83,6 +83,9 @@ class ModifierPose3D final {
     [[nodiscard]] math::Vec3 getBoneAxis(std::size_t bone) const;
 
   private:
+    // Returns the transform that the holder places at `placed`, so `holder * result` is `placed`, at any scale of the holder but zero.
+    [[nodiscard]] static math::Transform3D toLocal(const math::Transform3D& holder, const math::Transform3D& placed);
+
     void requireBone(std::size_t bone) const;
 
     Pose3D& pose;
