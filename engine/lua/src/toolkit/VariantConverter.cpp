@@ -92,7 +92,7 @@ void VariantConverter::pushProperty(lua_State* L, const haylen::core::TypeDescri
 }
 
 haylen::core::Variant VariantConverter::read(lua_State* L, int index, haylen::core::Variant::Kind kind) {
-    if (lua_isnil(L, index)) {
+    if (lua_isnoneornil(L, index)) {
         return {};
     }
 

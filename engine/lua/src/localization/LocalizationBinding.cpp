@@ -48,6 +48,7 @@ haylen::localization::CatalogsClient LocalizationBinding::getCatalogs(lua_State*
 
 int LocalizationBinding::add(lua_State* L) {
     const auto language = lua::Stack::read<std::string_view>(L, 1);
+    luaL_checktype(L, 2, LUA_TTABLE);
     const haylen::core::Variant texts = lua::VariantConverter::read(L, 2, haylen::core::Variant::Kind::Map);
     getCatalogs(L).add(language, texts);
     return 0;
