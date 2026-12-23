@@ -4,6 +4,8 @@
 #include <stdexcept>
 #include <type_traits>
 
+#include "audio/SampleRules.hpp"
+
 namespace haylen::platform {
 
 AudioStream::AudioStream(std::uint32_t rate, std::uint32_t count, Format value, std::size_t frames) : sampleRate(rate), channels(count), format(value), capacity(frames) {
@@ -18,6 +20,10 @@ AudioStream::AudioStream(std::uint32_t rate, std::uint32_t count, Format value, 
 std::size_t AudioStream::push(std::span<const float> samples) {
     if (format != Format::Float32) {
         throw std::logic_error("This audio stream takes 16-bit samples.");
+    }
+
+    if (!audio::SampleRules::isFinite(samples)) {
+        throw std::invalid_argument("The samples of an audio stream must be finite numbers, so the stream takes none of these.");
     }
 
     return write(samples);

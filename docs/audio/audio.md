@@ -268,7 +268,7 @@ These rules make voices safe to use from any code:
 
 - A [`Voice`](../lua-api/audio.md#voice) stays safe after the voice ends. Its calls then do nothing, and its `active` reads `false`. So code never has to check a voice before it stops it.
 - A paused voice keeps its cursor and still counts as active. A stopped voice stops counting as active at once, even while it fades out.
-- Volumes, pitches, pans and places must be finite numbers, and pitches must be above `0`. So a stray `0 / 0` raises an error at once, instead of silencing a bus and its effects for good.
+- Volumes, pitches, pans and places must be finite numbers, and pitches must be above `0`. So a stray `0 / 0` raises an error at once, instead of silencing a bus and its effects for good. The samples of a sound must be finite numbers too. A file or raw samples with another sample do not load, a streamed voice ends where it reaches one, and a push into an audio stream raises an error.
 - The engine releases the voices that ended once per frame. Until then, `audio.voiceCount()` still counts them.
 - Every stop, pause and steal fades over at least 5 milliseconds, the constant `Mixer::kDeclickSeconds`. Cutting a sound in the middle of a wave would click. A voice that resumes fades in over the same short ramp.
 

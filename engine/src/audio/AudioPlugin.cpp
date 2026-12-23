@@ -158,11 +158,11 @@ void AudioPlugin::start(core::Engine& engine) {
 // A streamed sound keeps the reader of its file, and a decoded one reads the bytes of the file that the manager read whole.
 Sound AudioPlugin::readSound(assets::Manager::Request& request) const {
     if (request.reader) {
-        return Sound::stream(decoders, std::move(request.reader));
+        return Sound::stream(decoders, std::move(request.reader), request.path);
     }
 
     auto bytes = std::make_shared<const std::vector<std::uint8_t>>(std::move(request.bytes));
-    return Sound::decode(decoders, std::make_shared<io::MemoryReader>(std::move(bytes)));
+    return Sound::decode(decoders, std::make_shared<io::MemoryReader>(std::move(bytes)), request.path);
 }
 
 core::Json AudioPlugin::captureBuses(const Mixer& source, core::Json stored) {

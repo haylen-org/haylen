@@ -424,12 +424,12 @@ haylen::audio::Sound AudioBinding::openRemote(const std::shared_ptr<haylen::net:
     file->awaitAnswer();
     const std::string& address = file->getAddress();
     if (file->getKind() == haylen::net::RemoteFile::Kind::Live) {
-        return haylen::audio::Sound::live(decoders, file, [files, address, options] { return files->start(address, options); });
+        return haylen::audio::Sound::live(decoders, file, [files, address, options] { return files->start(address, options); }, address);
     }
 
     const std::uint64_t size = file->getSize();
     const haylen::net::RemoteFile::Kind kind = file->getKind();
-    haylen::audio::Sound sound = haylen::audio::Sound::stream(decoders, file);
+    haylen::audio::Sound sound = haylen::audio::Sound::stream(decoders, file, address);
     const float duration = sound.getDuration();
     if (kind != haylen::net::RemoteFile::Kind::Ranges || duration <= 0.0F) {
         return sound;

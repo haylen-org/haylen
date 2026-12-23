@@ -36,7 +36,7 @@ class AudioStream final {
         return capacity;
     }
 
-    // Writes interleaved samples in the format of the stream and returns how many frames fit, dropping the rest while the ring is full. Throws `std::logic_error` for samples of the other format and `std::invalid_argument` for samples that do not fill whole frames.
+    // Writes interleaved samples in the format of the stream and returns how many frames fit, dropping the rest while the ring is full. Throws `std::logic_error` for samples of the other format and `std::invalid_argument` for samples that do not fill whole frames and for a sample that is not a finite number, and then writes none of them.
     std::size_t push(std::span<const float> samples);
     std::size_t push(std::span<const std::int16_t> samples);
 

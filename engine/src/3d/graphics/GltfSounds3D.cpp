@@ -46,7 +46,7 @@ audio::Sound GltfSounds3D::readClip(const gltf::Document& document, const audio:
     const std::span<const std::uint8_t> bytes = document.getAudioBytes(clip);
     const auto reader = std::make_shared<io::MemoryReader>(std::make_shared<const std::vector<std::uint8_t>>(bytes.begin(), bytes.end()));
     try {
-        const audio::Sound streamed = audio::Sound::stream(decoders, reader);
+        const audio::Sound streamed = audio::Sound::stream(decoders, reader, source.path.empty() ? document.file : source.path);
         const float seconds = streamed.getDuration();
         return seconds > 0.0F && seconds <= kLongestDecoded ? audio::Sound::decode(decoders, reader) : streamed;
     } catch (const std::exception& error) {

@@ -7,6 +7,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "audio/SampleRules.hpp"
 #include "haylen/audio/Session.hpp"
 #include "haylen/audio/SessionClient.hpp"
 #include "haylen/core/ContractError.hpp"
@@ -75,8 +76,13 @@ std::string Capture::getFailure() const {
         return {};
     }
 
-    if (malformed.load(std::memory_order_relaxed)) {
+    switch (fault.load(std::memory_order_relaxed)) {
+    case Fault::Misshapen:
         return "The audio input wrote samples that are no whole frames of 32-bit floats, so the app drops them.";
+    case Fault::NotFinite:
+        return "The audio input wrote samples that are not finite numbers, so the app drops them.";
+    case Fault::None:
+        break;
     }
 
     return std::string(recording.getFailure());
@@ -101,11 +107,16 @@ std::uint64_t Capture::write(std::span<const std::byte> samples) noexcept {
     const std::size_t frameBytes = sizeof(float) * stream->getChannels();
     const bool aligned = reinterpret_cast<std::uintptr_t>(samples.data()) % alignof(float) == 0;
     if (samples.size() % frameBytes != 0 || !aligned) {
-        malformed.store(true, std::memory_order_relaxed);
+        fault.store(Fault::Misshapen, std::memory_order_relaxed);
         return 0;
     }
 
     const std::span<const float> floats(reinterpret_cast<const float*>(samples.data()), samples.size() / sizeof(float));
+    if (!SampleRules::isFinite(floats)) {
+        fault.store(Fault::NotFinite, std::memory_order_relaxed);
+        return 0;
+    }
+
     return stream->push(floats);
 }
 

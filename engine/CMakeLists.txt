@@ -335,6 +335,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/audio/PanSpatializer.cpp
   src/audio/PitchShift.cpp
   src/audio/ReaderSource.cpp
+  src/audio/SampleRules.cpp
   src/audio/SamplesStream.cpp
   src/audio/Resampler.cpp
   src/audio/Reverb.cpp

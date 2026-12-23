@@ -69,14 +69,21 @@ class Capture final : public SinkProvider {
     [[nodiscard]] std::uint64_t write(std::span<const std::byte> samples) noexcept override;
 
   private:
+    // A block that is no whole frames at an address that floats align to, and one that holds a sample that is not a finite number.
+    enum class Fault : std::uint8_t {
+        None,
+        Misshapen,
+        NotFinite,
+    };
+
     RecordingClient recording;
     core::LifetimesClient lifetimes;
     HaylenOwner request = 0;
     std::shared_ptr<platform::AudioStream> stream;
     core::Connection ownerEnd;
 
-    // Samples that the input wrote in pieces of frames or at an address that floats do not align to, which the frame thread reports as the failure of the recording.
-    std::atomic<bool> malformed{false};
+    // What was wrong with the last block that the thread that records refused, which the frame thread reports as the failure of the recording.
+    std::atomic<Fault> fault{Fault::None};
 };
 
 } // namespace haylen::audio

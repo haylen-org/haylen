@@ -4,6 +4,7 @@
 #include <functional>
 #include <memory>
 #include <mutex>
+#include <string>
 #include <vector>
 
 #include "haylen/audio/Decoder.hpp"
@@ -26,6 +27,9 @@ class SoundData final {
 
         // The seconds of frames that a voice of a streamed sound decodes ahead.
         double readAhead = Decoder::Stream::kReadAheadSeconds;
+
+        // The name of a streamed sound, which the failures of its voices tell, or an empty text for a sound without one.
+        std::string name{};
     };
 
     static debug::ObjectCounter& counter;

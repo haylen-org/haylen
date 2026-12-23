@@ -5,8 +5,10 @@
 #include <limits>
 #include <span>
 #include <stdexcept>
+#include <string>
 #include <vector>
 
+#include "audio/SampleRules.hpp"
 #include "audio/SoundData.hpp"
 #include "haylen/audio/Decoder.hpp"
 #include "haylen/io/PackageReader.hpp"
@@ -19,7 +21,7 @@ struct ReaderSource::Feed {
     // The most bytes that a file holds for one sample, a 64-bit float of a WAV file, which no compressed format exceeds.
     static constexpr std::size_t kMostSampleBytes = 8;
 
-    explicit Feed(const SoundData::Content& sound) : openStream(sound.openStream), seekable(sound.seekable), channels(sound.channels), sampleRate(sound.sampleRate), length(sound.frames), capacity(std::max<std::size_t>(1, static_cast<std::size_t>(sound.sampleRate * sound.readAhead))), step(std::max<std::size_t>(1, io::PackageReader::kReadyBytes / 2 / (std::size_t{channels} * kMostSampleBytes))), ring(capacity * channels), loopEnd(sound.frames > 0 ? sound.frames : std::numeric_limits<std::uint64_t>::max()) {}
+    explicit Feed(const SoundData::Content& sound) : name(sound.name), openStream(sound.openStream), seekable(sound.seekable), channels(sound.channels), sampleRate(sound.sampleRate), length(sound.frames), capacity(std::max<std::size_t>(1, static_cast<std::size_t>(sound.sampleRate * sound.readAhead))), step(std::max<std::size_t>(1, io::PackageReader::kReadyBytes / 2 / (std::size_t{channels} * kMostSampleBytes))), ring(capacity * channels), loopEnd(sound.frames > 0 ? sound.frames : std::numeric_limits<std::uint64_t>::max()) {}
 
     // Runs on the I/O pool, one fill at a time.
     void fill() {
@@ -98,7 +100,9 @@ struct ReaderSource::Feed {
             const std::size_t offset = ringOffset(head);
             const std::size_t span = std::min({room, capacity - offset, step});
             const std::size_t count = loops ? static_cast<std::size_t>(std::min<std::uint64_t>(span, end - position)) : span;
-            const std::uint64_t decoded = stream->read(std::span(ring).subspan(offset * channels, count * channels));
+            const std::span<float> frames = std::span(ring).subspan(offset * channels, count * channels);
+            const std::uint64_t decoded = stream->read(frames);
+            SampleRules::requireFinite(frames.first(static_cast<std::size_t>(decoded) * channels), name);
             written.store(head + decoded, std::memory_order_release);
             position += decoded;
 
@@ -159,6 +163,7 @@ struct ReaderSource::Feed {
         return static_cast<std::size_t>(frame % capacity);
     }
 
+    std::string name;
     std::function<std::unique_ptr<Decoder::Stream>()> openStream;
     std::unique_ptr<Decoder::Stream> stream;
     bool seekable;

@@ -12,10 +12,12 @@
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 #include "audio/LiveSourceStream.hpp"
+#include "audio/SampleRules.hpp"
 #include "audio/SamplesStream.hpp"
 #include "audio/SoundData.hpp"
 #include "haylen/audio/Decoder.hpp"
@@ -24,7 +26,7 @@
 
 namespace haylen::audio {
 
-Sound Sound::decode(const Decoders& decoders, std::shared_ptr<io::PackageReader> reader) {
+Sound Sound::decode(const Decoders& decoders, std::shared_ptr<io::PackageReader> reader, std::string_view name) {
     if (!reader) {
         throw std::invalid_argument("A decoded sound needs a reader of its file.");
     }
@@ -33,6 +35,10 @@ Sound Sound::decode(const Decoders& decoders, std::shared_ptr<io::PackageReader>
     SoundData::Content decoded{.channels = stream->getChannels(), .sampleRate = stream->getSampleRate()};
     if (decoded.channels == 0) {
         throw std::runtime_error("Audio data contains no samples.");
+    }
+
+    if (decoded.channels > MA_MAX_CHANNELS) {
+        throw std::runtime_error(std::format("The sound declares {} channels, while a sound takes from 1 to {}. Convert the sound to fewer channels, such as 2.", decoded.channels, MA_MAX_CHANNELS));
     }
 
     // Some formats only know their length after a full scan, so frames are read in chunks until the stream runs dry.
@@ -45,7 +51,9 @@ Sound Sound::decode(const Decoders& decoders, std::shared_ptr<io::PackageReader>
             throw std::runtime_error("The audio decodes to more than " + std::to_string(kMaxSamples) + " samples, so it plays only as a stream.");
         }
 
-        decoded.samples.insert(decoded.samples.end(), chunk.begin(), chunk.begin() + static_cast<std::ptrdiff_t>(read * decoded.channels));
+        const std::span<const float> samples = whole.first(static_cast<std::size_t>(read) * decoded.channels);
+        SampleRules::requireFinite(samples, name);
+        decoded.samples.insert(decoded.samples.end(), samples.begin(), samples.end());
         if (read < framesPerChunk) {
             break;
         }
@@ -72,6 +80,7 @@ Sound Sound::fromSamples(std::span<const float> samples, std::uint32_t channels,
         throw std::runtime_error("Audio data contains no samples.");
     }
 
+    SampleRules::requireFinite(samples, {});
     SoundData::Content decoded{.samples = std::vector<float>(samples.begin(), samples.end()), .channels = channels, .sampleRate = sampleRate, .frames = samples.size() / channels};
     return Sound(std::make_shared<SoundData>(std::move(decoded)));
 }
@@ -82,17 +91,18 @@ Sound Sound::fromSamples(std::span<const std::int16_t> samples, std::uint32_t ch
     return fromSamples(converted, channels, sampleRate);
 }
 
-Sound Sound::stream(const Decoders& decoders, std::shared_ptr<io::PackageReader> reader) {
+Sound Sound::stream(const Decoders& decoders, std::shared_ptr<io::PackageReader> reader, std::string name) {
     if (!reader) {
         throw std::invalid_argument("A streamed sound needs a reader of its file.");
     }
 
     std::shared_ptr<const Decoder> decoder = decoders.find(*reader);
+    std::unique_ptr<Decoder::Stream> header = decoder->open(reader);
 
     // clang-format off
-    return fromStreams([decoder = std::move(decoder), reader = std::move(reader)] {
+    return makeStreamed(std::move(header), [decoder = std::move(decoder), reader = std::move(reader)] {
         return decoder->open(reader);
-    });
+    }, true, std::move(name));
     // clang-format on
 }
 
@@ -102,10 +112,10 @@ Sound Sound::fromStreams(std::function<std::unique_ptr<Decoder::Stream>()> openS
     }
 
     std::unique_ptr<Decoder::Stream> header = openStream();
-    return makeStreamed(std::move(header), std::move(openStream), true);
+    return makeStreamed(std::move(header), std::move(openStream), true, {});
 }
 
-Sound Sound::live(const Decoders& decoders, std::shared_ptr<io::PackageReader> first, std::function<std::shared_ptr<io::PackageReader>()> openReader) {
+Sound Sound::live(const Decoders& decoders, std::shared_ptr<io::PackageReader> first, std::function<std::shared_ptr<io::PackageReader>()> openReader, std::string name) {
     if (!first || !openReader) {
         throw std::invalid_argument("A live sound needs the first reader of its source and the function that opens one for each voice.");
     }
@@ -123,16 +133,16 @@ Sound Sound::live(const Decoders& decoders, std::shared_ptr<io::PackageReader> f
         }
 
         return std::make_unique<LiveSourceStream>(decoder, std::move(reader), channels, sampleRate);
-    }, false);
+    }, false, std::move(name));
     // clang-format on
 }
 
-Sound Sound::makeStreamed(std::unique_ptr<Decoder::Stream> header, std::function<std::unique_ptr<Decoder::Stream>()> openStream, bool seekable) {
+Sound Sound::makeStreamed(std::unique_ptr<Decoder::Stream> header, std::function<std::unique_ptr<Decoder::Stream>()> openStream, bool seekable, std::string name) {
     if (!header) {
         throw std::runtime_error("The function that opens the streams of a sound opened none.");
     }
 
-    SoundData::Content streamed{.channels = header->getChannels(), .sampleRate = header->getSampleRate(), .seekable = seekable, .readAhead = header->getReadAhead()};
+    SoundData::Content streamed{.channels = header->getChannels(), .sampleRate = header->getSampleRate(), .seekable = seekable, .readAhead = header->getReadAhead(), .name = std::move(name)};
 
     // Every voice of the sound keeps up to a second of its frames ahead, so the format of its stream bounds what a voice allocates.
     const auto maxSampleRate = static_cast<std::uint32_t>(ma_standard_sample_rate_max);

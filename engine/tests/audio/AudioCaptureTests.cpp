@@ -2,22 +2,35 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
+#include <exception>
+#include <functional>
+#include <limits>
 #include <memory>
 #include <span>
+#include <stdexcept>
 #include <string_view>
+#include <vector>
 
+#include "audio/ReaderSource.hpp"
+#include "audio/SoundData.hpp"
 #include "haylen/audio/Capture.hpp"
+#include "haylen/audio/Decoders.hpp"
 #include "haylen/audio/InputProvider.hpp"
 #include "haylen/audio/RecordingProvider.hpp"
 #include "haylen/audio/SessionClient.hpp"
+#include "haylen/audio/Sound.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/core/PluginSet.hpp"
+#include "haylen/io/MemoryReader.hpp"
+#include "haylen/platform/AudioStream.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/TestApplication.hpp"
+#include "support/TestFiles.hpp"
 
 namespace haylen::audio {
 
@@ -126,6 +139,56 @@ TEST_F(AudioCaptureTest, RecordsTheInputOfAPluginWhileItsOwnerLives) {
     EXPECT_TRUE(microphone->recording.released);
     EXPECT_FALSE(session.getState().active);
     EXPECT_EQ(capture->getStream()->getBufferedFrames(), 160U);
+}
+
+// One such sample would stay in a filter or a reverb of the bus until the app ends, so no way into the mix takes it, and each one says so.
+TEST_F(AudioCaptureTest, RefusesASampleThatIsNotFiniteOnEveryWayIntoTheMix) {
+    core::Engine& engine = fixture.engine();
+    const auto& decoders = engine.getService<Decoders>();
+    core::LifetimeSource owner;
+    microphone->granted = true;
+    const std::shared_ptr<Capture> capture = Capture::open(engine, {}, owner.getLifetime());
+
+    platform::AudioStream live(16000, 1, platform::AudioStream::Format::Float32, 16);
+    const auto openFile = [](const std::vector<float>& samples) { return std::make_shared<io::MemoryReader>(std::make_shared<const std::vector<std::uint8_t>>(test::TestFiles::floatWav(16000, 1, samples))); };
+
+    struct Way {
+        const char* name;
+        std::function<void(const std::vector<float>&)> enter;
+        const char* sentence;
+    };
+    // clang-format off
+    const std::array<Way, 5> ways{{
+        {.name = "decoded file", .enter = [&](const std::vector<float>& samples) { static_cast<void>(Sound::decode(decoders, openFile(samples), "audio/wind.wav")); }, .sentence = "The sound \"audio/wind.wav\" holds a sample that is not a finite number"},
+        {.name = "raw samples", .enter = [&](const std::vector<float>& samples) { static_cast<void>(Sound::fromSamples(samples, 1, 16000)); }, .sentence = "The sound holds a sample that is not a finite number"},
+        {.name = "streamed file", .enter = [&](const std::vector<float>& samples) {
+            ReaderSource voice(*Sound::stream(decoders, openFile(samples), "audio/wind.wav").getData()->getContent());
+            voice.takeFill()();
+        }, .sentence = "The sound \"audio/wind.wav\" holds a sample that is not a finite number"},
+        {.name = "live stream", .enter = [&](const std::vector<float>& samples) { static_cast<void>(live.push(samples)); }, .sentence = "The samples of an audio stream must be finite numbers"},
+        {.name = "recording", .enter = [&](const std::vector<float>& samples) {
+            if (microphone->sink.write(std::as_bytes(std::span(samples))) == 0) {
+                throw std::runtime_error(capture->getFailure());
+            }
+        }, .sentence = "The audio input wrote samples that are not finite numbers"},
+    }};
+    // clang-format on
+
+    for (const Way& way : ways) {
+        SCOPED_TRACE(way.name);
+        EXPECT_NO_THROW(way.enter({0.5F, -2.0F, 0.0F}));
+        for (const float wrong : {std::numeric_limits<float>::quiet_NaN(), -std::numeric_limits<float>::infinity()}) {
+            try {
+                way.enter({0.5F, wrong, 0.0F});
+                ADD_FAILURE() << "The sample " << wrong << " entered.";
+            } catch (const std::exception& failure) {
+                EXPECT_TRUE(std::string_view(failure.what()).starts_with(way.sentence)) << failure.what();
+            }
+        }
+    }
+
+    EXPECT_EQ(live.getBufferedFrames(), 3U);
+    EXPECT_EQ(capture->getStream()->getBufferedFrames(), 3U);
 }
 
 } // namespace haylen::audio

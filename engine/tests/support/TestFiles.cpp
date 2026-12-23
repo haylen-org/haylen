@@ -87,36 +87,40 @@ std::vector<std::uint8_t> TestFiles::ktxTexture(int side) {
 }
 
 std::vector<std::uint8_t> TestFiles::wav(std::uint32_t sampleRate, std::uint16_t channels, const std::vector<float>& samples) {
+    std::vector<std::int16_t> values(samples.size());
+    std::ranges::transform(samples, values.begin(), [](float sample) { return static_cast<std::int16_t>(std::lround(std::clamp(sample, -1.0F, 1.0F) * 32767.0F)); });
+    return wavOf(1, sampleRate, channels, sizeof(std::int16_t), std::as_bytes(std::span(values)));
+}
+
+std::vector<std::uint8_t> TestFiles::floatWav(std::uint32_t sampleRate, std::uint16_t channels, const std::vector<float>& samples) {
+    return wavOf(3, sampleRate, channels, sizeof(float), std::as_bytes(std::span(samples)));
+}
+
+std::vector<std::uint8_t> TestFiles::wavOf(std::uint16_t encoding, std::uint32_t sampleRate, std::uint16_t channels, std::size_t sampleBytes, std::span<const std::byte> data) {
     std::vector<std::uint8_t> file;
     // clang-format off
-    const auto append = [&file](std::uint32_t value, int bytes) {
+    const auto append = [&file](std::size_t value, int bytes) {
         for (int index = 0; index < bytes; ++index) {
             file.push_back(static_cast<std::uint8_t>((value >> (8 * index)) & 0xFFU));
         }
     };
     // clang-format on
     const auto appendText = [&file](const char* text) { file.insert(file.end(), text, text + 4); };
-    const auto dataSize = static_cast<std::uint32_t>(samples.size() * 2);
 
     appendText("RIFF");
-    append(36 + dataSize, 4);
+    append(36 + data.size(), 4);
     appendText("WAVE");
     appendText("fmt ");
     append(16, 4);
-    append(1, 2);
+    append(encoding, 2);
     append(channels, 2);
     append(sampleRate, 4);
-    append(sampleRate * channels * 2, 4);
-    append(channels * 2U, 2);
-    append(16, 2);
+    append(sampleRate * channels * sampleBytes, 4);
+    append(channels * sampleBytes, 2);
+    append(8 * sampleBytes, 2);
     appendText("data");
-    append(dataSize, 4);
-
-    for (const float sample : samples) {
-        const auto value = static_cast<std::int16_t>(std::lround(std::clamp(sample, -1.0F, 1.0F) * 32767.0F));
-        append(static_cast<std::uint16_t>(value), 2);
-    }
-
+    append(data.size(), 4);
+    std::ranges::transform(data, std::back_inserter(file), [](std::byte value) { return std::to_integer<std::uint8_t>(value); });
     return file;
 }
 

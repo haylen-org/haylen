@@ -36,8 +36,15 @@ class TestFiles final {
     // Encodes interleaved samples in the range -1 to 1 as a 16-bit PCM WAV file.
     [[nodiscard]] static std::vector<std::uint8_t> wav(std::uint32_t sampleRate, std::uint16_t channels, const std::vector<float>& samples);
 
+    // Encodes interleaved samples of any value as a WAV file of 32-bit floats.
+    [[nodiscard]] static std::vector<std::uint8_t> floatWav(std::uint32_t sampleRate, std::uint16_t channels, const std::vector<float>& samples);
+
     // Returns bytes that look random but are the same for the same seed, from SplitMix64.
     [[nodiscard]] static std::vector<std::uint8_t> randomBytes(std::size_t size, std::uint64_t seed);
+
+  private:
+    // Writes a WAV file around the samples as they are, where the encoding is 1 for integers and 3 for floats.
+    [[nodiscard]] static std::vector<std::uint8_t> wavOf(std::uint16_t encoding, std::uint32_t sampleRate, std::uint16_t channels, std::size_t sampleBytes, std::span<const std::byte> data);
 };
 
 } // namespace haylen::test

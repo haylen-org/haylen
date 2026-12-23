@@ -47,6 +47,8 @@ These errors can happen:
 
 - Bytes that are not a sound file raise `Audio data is not a file of a sound format that the engine or a plugin decodes, which are <extensions>.`, with the extensions of the formats that the [decoders](../audio/audio.md#sound-formats-of-plugins) read.
 - A file or raw samples without a single sample raise `Audio data contains no samples.`.
+- A file or raw samples with a sample that is not a finite number raise `The sound holds a sample that is not a finite number, which would silence the bus that plays it. Make the sound again without such samples.`. With `stream = true`, the voice ends where it reaches the sample, and the engine reports the error.
+- A file that decodes whole and declares more than 254 channels raises `The sound declares <count> channels, while a sound takes from 1 to 254. Convert the sound to fewer channels, such as 2.`.
 - A file that decodes to more than 134217728 samples raises `The audio decodes to more than 134217728 samples, so it plays only as a stream.`, and plays with `stream = true`.
 - A file with `stream = true` whose header declares a sample rate above 384000 or more than 254 channels raises `The sound declares a sample rate of <rate> with <count> channels, while a streamed sound takes a sample rate from 1 to 384000 and from 1 to 254 channels. Convert the sound to a format in that range, such as 48000 with 2 channels.`, since each voice keeps a second of its frames ahead.
 - A `format` other than the two names raises `The option "format" of "newSound" is invalid: unknown value '<format>'.`.
@@ -1604,7 +1606,7 @@ An `AudioInput`, named `haylen.AudioInput` in messages, is a recording that [`au
 | `stream` | [`AudioStream`](#audiostream) | The stream that the samples arrive in, which the app reads or plays, and which keeps the samples that arrived once the input closed. |
 | `sampleRate` | integer | The sample rate of the recording in hertz. |
 | `channels` | integer | The channels of the recording. |
-| `failure` | string | The sentence that says why the recording stopped working, such as a microphone that the person unplugged, or an empty string while it works. |
+| `failure` | string | The sentence that says why the recording stopped working, such as a microphone that the person unplugged or an input that writes samples that are not finite numbers, or an empty string while it works. |
 | `closed` | boolean | `true` once the input closed, by `close`, its owner or the end of the app. |
 
 ### input:close()
@@ -1638,6 +1640,7 @@ The properties are read-only.
 Pushes the first `frames` frames of `samples` into the ring and returns how many frames fit. The value `samples` is a float buffer of [`haylen.collections`](collections.md#float-buffers) or a [data view](bridge.md#data-views) of 32-bit floats, interleaved by channel, which the stream reads in place. Without `frames`, it pushes every whole frame of the samples. Frames that do not fit while the ring is full are dropped. Only a stream of `audio.newStream` takes samples from the app, since the ring takes one producer at a time.
 
 - Samples that are neither a float buffer nor a data view raise `An audio stream takes its samples from a float buffer or a data view of floats.`.
+- A sample that is not a finite number raises `The samples of an audio stream must be finite numbers, so the stream takes none of these.`.
 - More frames than the samples hold raise `The samples hold <whole> whole frames of <channels> channels, so they have no <frames> frames to push.`.
 - A stream of a plugin raises `The native part of its plugin pushes the samples of this audio stream, so a script only reads it. Make a stream that a script pushes into with "audio.newStream".`.
 
@@ -2090,6 +2093,9 @@ end)
 | `A request of the audio session mixes with other apps only in the category "playback", since "ambient" always mixes and "soloAmbient" never does.` | The function `audio.addSessionRequest` got `mixWithOthers` with another category. |
 | `Audio data is not a file of a sound format that the engine or a plugin decodes, which are <extensions>.` | The function `audio.newSound` or a `sound` asset got bytes that are not a sound file. |
 | `Audio data contains no samples.` | The function `audio.newSound` got a file or raw samples without a sample. |
+| `The sound "<name>" holds a sample that is not a finite number, which would silence the bus that plays it. Make the sound again without such samples.` | A `sound` asset, `audio.newSound` or `audio.openStreamAsync` got a sound of floats with such a sample. A decoded sound does not load, and the voice of a streamed one ends where it reaches the sample. A sound without a name starts the sentence with `The sound holds`. |
+| `The samples of an audio stream must be finite numbers, so the stream takes none of these.` | The method `stream:push` got a sample that is not a finite number. |
+| `The sound declares <count> channels, while a sound takes from 1 to 254. Convert the sound to fewer channels, such as 2.` | The function `audio.newSound` or a `sound` asset got a file that decodes whole and declares more channels. |
 | `A waveform takes from 1 to 65536 columns.` | The method `sound:waveformAsync` got a count of columns outside that range. |
 | `The sound declares a sample rate of <rate> with <count> channels, while a streamed sound takes a sample rate from 1 to 384000 and from 1 to 254 channels. Convert the sound to a format in that range, such as 48000 with 2 channels.` | The function `audio.newSound` or an asset with `stream = true` got a file whose header declares such a format. |
 | `The option "format" of "newSound" is invalid: unknown value '<format>'.` | The option `format` of `audio.newSound` names another format. |
