@@ -306,6 +306,10 @@ int Editor::edit(const char* operations, const std::uint32_t* buffers, int count
 
         io::OverlayPackage& overlay = Player::getOverlay();
         for (Edit& change : edits) {
+            if (change.kind == Edit::Kind::Rename && change.target == change.path) {
+                continue;
+            }
+
             if (change.kind == Edit::Kind::Write) {
                 overlay.setFile(change.path, std::move(change.bytes));
             } else if (change.kind == Edit::Kind::Remove) {
