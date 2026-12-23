@@ -596,6 +596,34 @@ renderer.setDynamicResolution(haylen::graphics3d::DynamicResolution3D::Options{.
 - Each new size makes the images of the view again, so an effect of the screen starts its history over at a change. The antialiasing goes on when the camera upscales with `'temporal'`.
 - A device that does not measure the time of the GPU, as the capability `gpuTiming` of [`graphics.capabilities()`](../lua-api/graphics.md#graphicscapabilities) tells, keeps every view at its whole size, and the log says so once.
 
+### Variable rate shading
+
+A lit surface costs most in its fragment stage, which works out the light of each pixel. In a flat wall or in what moves fast, neighbor pixels come out almost alike, and one shading could cover them. The variable rate shading does that: it cuts the view into small square tiles, and a tile where nobody sees the difference shades once for two or for four pixels. The edges of the surfaces and their depth keep every pixel, so shapes stay as sharp as before. It is off until the camera asks for it.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+-- One shading covers two or four pixels where the light between neighbors changes by less than 5 percent.
+camera.variableRateShading = true
+camera.shadingRateContrast = 0.05
+
+-- The answer of this device, with the reason where it is not supported.
+local rates = graphics3d.capabilities().features.variableRateShading
+print(rates.state, rates.reason)
+```
+
+In C++, `Camera3D::variableRateShading` and `Camera3D::shadingRateContrast` are the same two options, and `Renderer3D::getCapabilities` gives the same answer under `Degradation3D::Kind::VariableRateShading`.
+
+- A compute program picks the rate of each tile in every frame, along each side of the tile on its own. It reads the light that the view drew in the frame before, follows the motion of the surfaces to where they were, and compares the light of neighbor pixels.
+- The number `shadingRateContrast` is the share of the light that one shading may lose, from 0 to 1. A higher number saves more time and shows softer textures.
+- A display blurs what moves along the direction that it moves in, so the faster a tile moves, the more contrast one shading may lose along that direction.
+- Each tile shades every pixel once in 16 frames while the picture changes, so detail that one shading hid, such as a new decal, comes back.
+- Only the opaque lit surfaces take the rates. The masked, hashed and blended ones, the sky, the surfaces that fade between levels of detail and a view with logarithmic depth shade every pixel.
+- The first frame of a view and the frame after a [cut](../lua-api/graphics3d.md#cameracut) or a new size of the view shade every pixel, since they hold no light of the frame before. So do the [captures](#captures), a [debug view](performance.md#seeing-why-with-a-debug-view) and the two eyes that draw in one pass.
+- The view keeps a G-buffer with the motion of its surfaces and the light of the frame before, as the [effects of the screen](post-processing.md#effects-of-the-screen) do. A view without such effects or `'temporal'` antialiasing pays for them, so the shading saves time where its surfaces are costly, such as with many lights and soft shadows. Compare the time of the GPU with and without it, in a [GPU capture](../tools/developer-tools.md#gpu-captures) or a [trace](../lua-api/debug.md), before you keep it on.
+
+It runs on Direct3D 12 and on Vulkan, on the GPUs that hold the rates of the tiles in an image, which the number `shadingRateTile` of [`graphics.capabilities()`](../lua-api/graphics.md#graphicscapabilities) tells. On every other device the capability is `unsupported`, the view shades every pixel, and the log says so once. The rate maps of Metal give whole rows and columns of a view one rate, so they cannot follow contrast or motion. On Apple devices, on the web and on every device without the rates, the [dynamic resolution](#dynamic-resolution) and the upscaling [`'temporal'`](#upscaling) save the same kind of work.
+
 ## Captures
 
 A capture draws a world through a camera into an image of its own, such as a poster, a still for a store page or a picture larger than the screen. Since a device holds images only up to a size, often 4096, 8192 or 16384 pixels on a side, the capture draws the image in tiles over the next frames and joins them. Each tile draws its part through the projection of that part of the whole view, and draws a guard band of 384 pixels around it too, so the effects that read the pixels around each pixel find what lies there. Only the part inside the band reaches the image, so the tiles meet without a seam:
@@ -844,7 +872,7 @@ A [GPU capture](../tools/developer-tools.md#gpu-captures) shows the passes of ea
 | `haylen-culling3d` | Test the copies of large batches and runs, and draw the depth of the occluders with its pyramid, on a device that [culls on the GPU](performance.md#culling-on-the-gpu). |
 | `haylen-shadows3d` | Draw the shadow tiles and the moments of the lights that cast shadows. |
 | `haylen-gbuffer3d` | Draw the thin G-buffer, the occlusion of anchors, the depth that the GPU simulates with, the masks of outlines and the masks of the effects of the lens. |
-| `haylen-effects3d` | Run the effects of the screen, each in a group of its name, such as `ambientOcclusion`. |
+| `haylen-effects3d` | Run the effects of the screen, each in a group of its name, such as `ambientOcclusion`, and pick the [shading rates](#variable-rate-shading) of the tiles. |
 | `haylen-surfaces3d` | Light the surfaces of the view, then weigh and reveal its blended surfaces, and draw its surfaces without tone mapping. |
 | `haylen-post3d` | Run the effects of the lens, each in a group of its name, such as `bloom`, then the antialiasing, the history, the exposure, the resolution scale and the display. |
 

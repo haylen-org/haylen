@@ -283,7 +283,11 @@ TEST_F(Renderer3DTest, SmoothsTheEdgesWithTheAntialiasingThatTheCameraNames) {
     EXPECT_NE(lua("graphics3d.setDynamicResolution({minimum = 2})").find("The smallest scale of the dynamic resolution must be a number from 0.25 to 1."), std::string::npos);
     fixture.runLua("camera.dynamicResolution = nil graphics3d.setDynamicResolution(nil)");
     EXPECT_EQ(lua("return tostring(graphics3d.dynamicResolution())"), "nil");
-    fixture.runLua("camera.antialiasing = nil");
+    fixture.runLua("camera.variableRateShading = true camera.shadingRateContrast = 0.1");
+    EXPECT_EQ(lua("local plain = graphics3d.newCamera() return string.format('%s %.2f %s %.2f %s', camera.variableRateShading, camera.shadingRateContrast, plain.variableRateShading, plain.shadingRateContrast, graphics3d.capabilities().features.variableRateShading.state)"), "true 0.10 false 0.05 supported");
+    EXPECT_EQ(render("graphics3d.render(world, camera)"), "nil");
+    EXPECT_NE(lua("camera.shadingRateContrast = 2").find("The contrast of the shading rates of a camera must be a number from 0 to 1."), std::string::npos);
+    fixture.runLua("camera.variableRateShading = false camera.antialiasing = nil");
     EXPECT_EQ(lua("return tostring(camera.antialiasing)"), "nil");
 
     fixture.runLua("camera.antialiasing = 'steady' owner = nil collectgarbage() collectgarbage()");

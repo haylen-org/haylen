@@ -1882,6 +1882,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/SessionViews3D.cpp
     src/3d/graphics/ShaderEffect3D.cpp
     src/3d/graphics/Shaders3D.cpp
+    src/3d/graphics/ShadingRates3D.cpp
     src/3d/graphics/ShadowAtlas3D.cpp
     src/3d/graphics/ShadowCache3D.cpp
     src/3d/graphics/ShadowPlanner3D.cpp
@@ -2252,6 +2253,7 @@ if(HAYLEN_PLUGIN_GRAPHICS3D)
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/contact3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/reflection3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/history3d.glsl")
+  haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/shadingrate3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/screenshadows3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/sky3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/environment3d.glsl")

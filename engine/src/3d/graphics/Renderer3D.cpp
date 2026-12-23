@@ -52,6 +52,7 @@
 #include "3d/graphics/ScreenPass3D.hpp"
 #include "3d/graphics/ScreenShadows3D.hpp"
 #include "3d/graphics/SessionViews3D.hpp"
+#include "3d/graphics/ShadingRates3D.hpp"
 #include "3d/graphics/ShadowCache3D.hpp"
 #include "3d/graphics/ShadowPlanner3D.hpp"
 #include "3d/graphics/SplatDrawer3D.hpp"
@@ -283,7 +284,7 @@ struct Renderer3D::State {
         Weighted,
     };
 
-    // The render state that a material sets on its pipelines: how its blended light lays over what lies behind it, its test and bias of depth, the channels it writes and its stencil, with whether the view that it draws in holds a stencil beside its depth, whose format every pipeline of the view takes. The equation is the one of the mode `Custom` alone, so materials that blend the same way share their pipelines, and the reference of the stencil stays out, since each draw applies its own.
+    // The render state that a material sets on its pipelines: how its blended light lays over what lies behind it, its test and bias of depth, the channels it writes and its stencil, with whether the view that it draws in holds a stencil beside its depth, whose format every pipeline of the view takes, and whether the surface shades at the rates of the tiles of its view. The equation is the one of the mode `Custom` alone, so materials that blend the same way share their pipelines, and the reference of the stencil stays out, since each draw applies its own.
     struct RenderState {
         Material3D::Blend blend = Material3D::Blend::Normal;
         Material3D::BlendEquation equation{};
@@ -293,6 +294,7 @@ struct Renderer3D::State {
         Material3D::ColorWrite colorWrite{};
         std::optional<Material3D::Stencil> stencil{};
         bool stencilDepth = false;
+        bool coarse = false;
 
         [[nodiscard]] static RenderState of(const Material3D::Options& options) noexcept {
             std::optional<Material3D::Stencil> stencil = options.stencil;
@@ -1097,6 +1099,11 @@ struct Renderer3D::State {
         int surfaceHeight = 0;
         int surfaceViews = 1;
         gpu::Device::PixelFormat surfaceDepthFormat = gpu::Device::PixelFormat::Depth32Float;
+
+        // The shading rates of the tiles of the view, whether its opaque lit surfaces follow them and whether the frame measured them, so its pass takes them.
+        ShadingRates3D shadingRates;
+        bool coarse = false;
+        bool measuredRates = false;
 
         // The frame that the slot drew last, the count of the frames that the slot drew before this one, which the jitter of its antialiasing and the noise of its effects follow, the projection without the jitter of this frame and of the frame before, the matrices and the numbers of the view in the frame before, whether the slot holds that frame of the same area, and whether it drew it at the same size too, which the effects that keep images of the size of the view need, the frames in a row that drew the same camera, instances, surfaces and lights, the frames in a row of those whose effects kept their results, which the antialiasing gathers as one image, whether the antialiasing of the still view stopped settling, so it shows the image it kept and the view draws without jitter while it holds still, whether the frame jittered, and whether an effect or the antialiasing of the view still settles.
         std::uint64_t drawnFrame = 0;
@@ -1987,6 +1994,9 @@ struct Renderer3D::State {
     void measureSurfaces(View& view);
     void prepareSurfaces(View& view);
     static void releaseSteps(View& view);
+    void prepareShadingRates(View& view);
+    void measureShadingRates(View& view);
+    [[nodiscard]] static bool shadesCoarsely(const View& view, const MeshState& meshState, std::uint64_t bits) noexcept;
     [[nodiscard]] graphics::GpuObject<gpu::Device::Image> makeStepImage(const View& view, int width, int height, gpu::Device::PixelFormat format, std::string_view label);
     void checkEffects(const Camera3D& camera) const;
     void findEffects(View& view);
@@ -2383,6 +2393,7 @@ struct Renderer3D::State {
     std::optional<graphics::Shader> resolveShader;
     std::optional<graphics::Shader> exposureShader;
     std::optional<graphics::Shader> historyShader;
+    std::optional<graphics::ComputeProgram> shadingRateProgram;
     std::optional<graphics::Shader> skyShader;
     std::optional<graphics::Shader> scaleShader;
     std::optional<graphics::Shader> presentShader;
@@ -4002,6 +4013,7 @@ void Renderer3D::State::prepareSurfaces(View& view) {
         view.stepViews = getViews(view);
     }
 
+    prepareShadingRates(view);
     prepareAntialiasing(view);
     prepareFrameData(view);
     preparePostEffects(view);
@@ -4077,6 +4089,29 @@ void Renderer3D::State::prepareSurfaces(View& view) {
     view.history = view.history && !resized && !made;
 }
 
+// A view whose camera asks for variable rate shading shades its tiles by the light that it drew in the frame before and the motion of its surfaces, so its G-buffer keeps both. The passes of the two eyes of a pair draw both at once, which takes no image of rates, the tiles and the panoramas of a capture and the faces of a probe draw few frames, and a debug view shows no light.
+void Renderer3D::State::prepareShadingRates(View& view) {
+    const bool asked = view.camera.variableRateShading && view.debugView == DebugView3D::None && view.eyeLayer == -1 && view.capture == 0 && !view.probeFace && !view.prepares;
+    const ViewEffect3D::Support support = asked ? deviceSupport.getSupport(Degradation3D::Kind::VariableRateShading) : ViewEffect3D::Support{};
+    const bool runs = support.state == ViewEffect3D::Support::State::Supported;
+    degradations.add(Degradation3D::Kind::VariableRateShading, runs ? 0 : 1, support.reason, core::Log::Level::Info);
+    if (!asked || !runs) {
+        view.shadingRates = {};
+        return;
+    }
+
+    if (!shadingRateProgram) {
+        graphics::Shader shader = shaders.get("shadingrate3d");
+        shader.prepare(device);
+        shadingRateProgram.emplace(device, std::move(shader), "shadingrate3d");
+    }
+
+    view.coarse = true;
+    view.needs.motion = true;
+    view.needs.previousLight = true;
+    view.shadingRates.prepare(device, view.width, view.height);
+}
+
 // The images of the steps between the surfaces of a view and its output leave, and the next frame that needs them makes them again.
 void Renderer3D::State::releaseSteps(View& view) {
     view.cleared = {};
@@ -4087,6 +4122,7 @@ void Renderer3D::State::releaseSteps(View& view) {
     view.reactive = {};
     view.colors = {};
     view.scaled = {};
+    view.shadingRates = {};
 }
 
 // An image of a step between the surfaces of a view and its output holds one layer, or a layer for each eye of a view of two eyes, which the steps draw in passes of two views.
@@ -4286,9 +4322,9 @@ math::Mat4 Renderer3D::State::applyJitter(const math::Mat4& projection, math::Ve
     return jittered;
 }
 
-// A view draws a G-buffer when its effects or the volumes and planar shadows of its lights read it, its soft or transmissive surfaces read its depth, its antialiasing follows the motion of its surfaces, an effect of its lens reads their depth, it measures the anchors of its camera, it draws the depth that the GPU simulates with or it shows a debug view.
+// A view draws a G-buffer when its effects or the volumes and planar shadows of its lights read it, its soft or transmissive surfaces read its depth, its antialiasing follows the motion of its surfaces, an effect of its lens reads their depth, it measures the anchors of its camera, it draws the depth that the GPU simulates with, it shades its tiles at rates of their own or it shows a debug view.
 bool Renderer3D::State::drawsGBuffer(const View& view) noexcept {
-    return view.debugView != DebugView3D::None || view.softDraws > 0 || view.transmits || !view.effects.empty() || view.screenShadowCount > 0 || view.antialiasingNeeds.motion || view.antialiasingNeeds.reactive || view.postNeeds.depth || view.postNeeds.normals || view.postNeeds.motion || view.anchorCamera != nullptr || view.sceneDepth || !view.outlineDraws.empty() || view.debugTests;
+    return view.debugView != DebugView3D::None || view.softDraws > 0 || view.transmits || !view.effects.empty() || view.screenShadowCount > 0 || view.antialiasingNeeds.motion || view.antialiasingNeeds.reactive || view.postNeeds.depth || view.postNeeds.normals || view.postNeeds.motion || view.anchorCamera != nullptr || view.sceneDepth || !view.outlineDraws.empty() || view.debugTests || view.coarse;
 }
 
 // Every effect of the post chain that the camera names must be connected and take the settings that the camera gives it.
@@ -5241,7 +5277,7 @@ void Renderer3D::State::answerLevels(View& view) {
 // What picks the programs of the opaque surfaces of a view besides their meshes and materials.
 std::uint64_t Renderer3D::State::foldPrograms(const View& view) const {
     const bool screen = readsScreenLight(view);
-    const std::array<bool, 7> traits{view.shadows.hasTiles(), view.shadows.pcss, view.shadows.moments, screen, view.prepassed, view.stencilDepth, drawsGBuffer(view) && view.motion.isValid()};
+    const std::array<bool, 8> traits{view.shadows.hasTiles(), view.shadows.pcss, view.shadows.moments, screen, view.prepassed, view.stencilDepth, drawsGBuffer(view) && view.motion.isValid(), view.coarse};
     std::uint64_t digest = fold(fold(fold(0, getViewBits(view)), static_cast<std::uint64_t>(view.samples)), static_cast<std::uint64_t>(view.format));
     digest = fold(digest, drawsGBuffer(view) ? 1U : 0U);
     for (const bool trait : traits) {
@@ -9237,6 +9273,21 @@ void Renderer3D::State::keepLight(const View& view) {
     ++stats.drawCalls;
 }
 
+// The tiles take their rates once the program compiled, in a view that holds the light of the frame before at its size, and every other frame shades every pixel.
+void Renderer3D::State::measureShadingRates(View& view) {
+    if (!view.coarse || !shadingRateProgram->isReady(device) || !view.history) {
+        return;
+    }
+
+    view.shadingRates.measure(device, composer, shadingRateProgram->getPipeline(device), {.previousLight = view.previousLight.get(), .motion = view.motion.get()});
+    view.measuredRates = true;
+}
+
+// The opaque lit surfaces of a view shade once for several pixels of its tiles, while a surface that leaves points out, and one that writes its own depth, would leave out or move whole blocks of pixels.
+bool Renderer3D::State::shadesCoarsely(const View& view, const MeshState& meshState, std::uint64_t bits) noexcept {
+    return view.coarse && meshState.alpha == AlphaDraw::Solid && (bits & kLitBit) != 0 && (bits & (kMaskBit | kLogDepthBit)) == 0;
+}
+
 // The numbers of `ViewEffect3D::Reconstruction`: the size of the view and whether its depth is logarithmic, the entries of the projection, stored by columns, that place a point along x and y and give the w of clip space, and the numbers that turn a depth of the depth image into a distance: the entries of the projection that give the depth of clip space with the scale and offset of the range of depth of the graphics API, or the settings of logarithmic depth.
 ViewEffect3D::Reconstruction Renderer3D::State::makeReconstruction(const View& view) const noexcept {
     const std::array<float, 16>& projection = view.projection.values;
@@ -9298,7 +9349,7 @@ void Renderer3D::State::drawView(const View& view) {
     const bool weighing = view.weightedDraws > 0;
     gpu::Device::ColorAttachment color = getViewColor(view, true, !view.split, view.transmits);
     const gpu::Device::DepthStencilAttachment depthAttachment = getViewDepth(view, true, !view.split);
-    composer.beginPass({.colors = std::span(&color, 1), .depthStencil = depthAttachment, .label = "haylen-view3d-pass", .views = getViews(view)});
+    composer.beginPass({.colors = std::span(&color, 1), .depthStencil = depthAttachment, .label = "haylen-view3d-pass", .views = getViews(view), .shadingRates = view.measuredRates ? view.shadingRates.getImage() : gpu::Device::Image{}});
     ++stats.passes;
 
     const math::Rect2D pixels{0.0F, 0.0F, static_cast<float>(view.width), static_cast<float>(view.height)};
@@ -10353,7 +10404,8 @@ gpu::Device::Pipeline Renderer3D::State::getMeshPipeline(const graphics::Shader&
     const int samples = view.samples;
     const gpu::Device::PixelFormat format = meshState.alpha == AlphaDraw::Weighted ? kSumsFormat : view.format;
     const std::uint64_t stateBits = static_cast<std::uint64_t>(meshState.faces) | (meshState.writesDepth ? 1ULL << 2U : 0U) | (static_cast<std::uint64_t>(meshState.depthTest) << 3U) | (static_cast<std::uint64_t>(meshState.alpha) << 5U);
-    const RenderState render = getViewState(view, meshState.render);
+    RenderState render = getViewState(view, meshState.render);
+    render.coarse = shadesCoarsely(view, meshState, bits);
     const std::uint64_t key = getStateKey(bits | (static_cast<std::uint64_t>(samples) << 21U) | (static_cast<std::uint64_t>(format) << 32U) | (stateBits << 42U) | (meshState.adds ? kAddsKey : 0U), render);
     if (const gpu::Device::Pipeline found = shader.findPipeline(key); found.isValid()) {
         return found;
@@ -10404,6 +10456,7 @@ gpu::Device::Pipeline Renderer3D::State::getMeshPipeline(const graphics::Shader&
         .frontFace = getFrontFace(bits),
         .sampleCount = samples,
         .alphaToCoverage = meshState.alpha == AlphaDraw::Coverage,
+        .coarseShading = render.coarse,
         .compileQueue = &device.getPipelineQueue(),
         .label = "haylen-mesh3d",
     });
@@ -10423,7 +10476,7 @@ std::uint64_t Renderer3D::State::getStateKey(std::uint64_t key, const RenderStat
 std::size_t Renderer3D::State::StateKeyHash::operator()(const StateKey& entry) const noexcept {
     const RenderState& render = entry.state;
     const Material3D::BlendEquation& equation = render.equation;
-    std::uint64_t digest = fold(entry.key, static_cast<std::uint64_t>(render.blend) | (static_cast<std::uint64_t>(render.depthTest) << 8U) | (static_cast<std::uint64_t>(getWriteMask(render.colorWrite)) << 16U) | (render.stencilDepth ? 1ULL << 24U : 0U));
+    std::uint64_t digest = fold(entry.key, static_cast<std::uint64_t>(render.blend) | (static_cast<std::uint64_t>(render.depthTest) << 8U) | (static_cast<std::uint64_t>(getWriteMask(render.colorWrite)) << 16U) | (render.stencilDepth ? 1ULL << 24U : 0U) | (render.coarse ? 1ULL << 25U : 0U));
     digest = fold(digest, static_cast<std::uint64_t>(equation.colorOperation) | (static_cast<std::uint64_t>(equation.sourceColor) << 8U) | (static_cast<std::uint64_t>(equation.destinationColor) << 16U) | (static_cast<std::uint64_t>(equation.alphaOperation) << 24U) | (static_cast<std::uint64_t>(equation.sourceAlpha) << 32U) | (static_cast<std::uint64_t>(equation.destinationAlpha) << 40U));
     digest = fold(fold(digest, std::bit_cast<std::uint32_t>(render.depthBias)), std::bit_cast<std::uint32_t>(render.depthBiasSlope));
     if (render.stencil) {
@@ -11063,6 +11116,8 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     view.givenCamera = given;
     view.drawnFrame = frame;
     view.waiting = false;
+    view.coarse = false;
+    view.measuredRates = false;
     view.world = world;
     view.camera = camera;
     view.camera.position = sight.position;
@@ -13255,6 +13310,11 @@ void Renderer3D::upload(graphics::FrameComposer& composer) {
         const bool still = view.history && view.cameraKept && lightsKept && timeKept && drawsKept && view.steadyProjection == view.previousSteadyProjection && view.viewMatrix == view.previousViewMatrix && !buffer.changed && !buffer.deformations.hasChanged();
         view.stillFrames = still ? view.stillFrames + 1 : 0;
 
+        if (view.coarse) {
+            view.shadingRates.write(current.device, {.width = view.width, .height = view.height, .contrast = view.camera.shadingRateContrast, .exposure = view.exposure, .number = view.slotFrame, .stillFrames = view.stillFrames});
+            current.stats.uploadedBytes += ShadingRates3D::kBlockSize;
+        }
+
         // The second eye of a pair that draws in one pass of two views reads the lights and the shadows of the first.
         if (view.eyeLayer == 1) {
             continue;
@@ -13382,6 +13442,7 @@ void Renderer3D::State::renderView(View& view) {
         composer.pushDebugGroup("haylen-effects3d");
         runEffects(view);
         drawScreenShadows(view);
+        measureShadingRates(view);
         composer.popDebugGroup();
 
         composer.pushDebugGroup("haylen-surfaces3d");

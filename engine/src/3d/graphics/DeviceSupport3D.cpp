@@ -6,6 +6,7 @@
 #include "3d/graphics/EnvironmentBaker3D.hpp"
 #include "3d/graphics/SceneDepthPass3D.hpp"
 #include "3d/graphics/ScreenShadows3D.hpp"
+#include "3d/graphics/ShadingRates3D.hpp"
 #include "3d/graphics/ShadowPlanner3D.hpp"
 
 namespace haylen::graphics3d {
@@ -148,6 +149,8 @@ std::string_view DeviceSupport3D::getReason(Kind kind) const noexcept {
         return "This device samples no depth image of 3D views, so 3D anchors cannot tell when surfaces cover them and always show.";
     case Kind::SceneDepth:
         return "This device samples no depth image of 3D views or draws into no images of one float, so what simulates on the GPU, such as the particles that collide with the depth of a view, passes through what the view shows.";
+    case Kind::VariableRateShading:
+        return !ShadingRates3D::runs(capabilities) ? "This device shades no tiles of a view at rates of their own, which only Direct3D 12 and Vulkan do, on the GPUs that hold those rates in an image, so the 3D views whose cameras ask for variable rate shading shade every pixel." : "This device samples no depth image of 3D views or draws into no images of half floats, which hold the motion that variable rate shading follows, so the 3D views whose cameras ask for it shade every pixel.";
     case Kind::Effect:
     case Kind::PostEffect:
     case Kind::Antialiasing:
@@ -246,6 +249,8 @@ bool DeviceSupport3D::runs(Kind kind) const noexcept {
         return screenStencilFormat.has_value();
     case Kind::Caustics:
         return tier == Tier3D::Modern;
+    case Kind::VariableRateShading:
+        return ShadingRates3D::runs(capabilities) && samplesDepth() && capabilities.getFormat(ViewEffect3D::kMotionFormat).render;
     case Kind::Effect:
     case Kind::PostEffect:
     case Kind::Antialiasing:

@@ -132,6 +132,7 @@ In C++, `Renderer3D::getCapabilities` returns a `graphics3d::Capabilities3D`. Th
 | `streamedLevels` | Streamed textures and meshes that show smaller levels because the [budget](../lua-api/graphics.md#graphicsstreaming) is full. | Textures and meshes |
 | `reflectionProbes` | The [reflection probes](reflection-probes.md), which give their surfaces no light. | Probes |
 | `reflectionProbeTiles` | The reflection probes that show their captures at a smaller resolution because the probes in sight ask for more room than their pages have. | Probes |
+| `variableRateShading` | The [variable rate shading](rendering.md#variable-rate-shading), which shades every pixel instead. | Views |
 
 The lights, decals and reflection probes past their limits and the draws that wait for their pipelines are numbers of their own, `lightsCut`, `decalsCut`, `reflectionProbesCut` and `waitingDraws`.
 
@@ -145,7 +146,7 @@ The lights, decals and reflection probes past their limits and the draws that wa
 | Surfaces that others hide, such as the rooms of a building | [Occluders](#occluders), and the [culling on the GPU](#culling-on-the-gpu) for large batches. |
 | Moving instances | [Bulk moves](#moving-many-instances) from a float buffer, or the [crowds](surfaces.md#crowds) whose clips play in the vertex stage. |
 | Lights that cast shadows | A shorter `shadowDistance`, fewer `shadowCascades`, casters that hold still, whose tiles the [atlas](lighting.md#how-a-view-draws-shadows) keeps, `castsShadows = false` on small things and `receivesShadows = false` on what no shadow reaches. |
-| Pixels | A lower [resolution scale](rendering.md#resolution-scale), which the [dynamic resolution](rendering.md#dynamic-resolution) picks by the time of the GPU, a lighter [antialiasing](rendering.md#antialiasing), fewer [effects of the screen](post-processing.md#effects-of-the-screen) and the cheap [models](materials.md#models-of-a-material) `lambert` and `blinnPhong`. |
+| Pixels | A lower [resolution scale](rendering.md#resolution-scale), which the [dynamic resolution](rendering.md#dynamic-resolution) picks by the time of the GPU, the [variable rate shading](rendering.md#variable-rate-shading) for costly surfaces, a lighter [antialiasing](rendering.md#antialiasing), fewer [effects of the screen](post-processing.md#effects-of-the-screen) and the cheap [models](materials.md#models-of-a-material) `lambert` and `blinnPhong`. |
 | Blended surfaces over each other | The alpha mode `mask` or `hashed`, which hide what lies behind them. |
 | The time of the first draws | The [features](rendering.md#features-of-3d) that the app lists, which leave out the variants that it never draws, the [pipelines that compile in the background](#pipelines-that-compile-in-the-background), and a [world that is ready before it shows](#a-world-that-is-ready-before-it-shows). |
 

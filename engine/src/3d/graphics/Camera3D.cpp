@@ -374,9 +374,16 @@ void Camera3D::checkSharpness(float value) {
     }
 }
 
+void Camera3D::checkShadingRateContrast(float value) {
+    if (!(value >= 0.0F && value <= 1.0F)) {
+        throw std::invalid_argument("The contrast of the shading rates of a camera must be a number from 0 to 1.");
+    }
+}
+
 void Camera3D::checkScale() const {
     checkResolutionScale(resolutionScale);
     checkSharpness(sharpness);
+    checkShadingRateContrast(shadingRateContrast);
     if (renderHeight) {
         checkRenderHeight(*renderHeight);
     }

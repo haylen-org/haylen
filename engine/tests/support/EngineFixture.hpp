@@ -147,7 +147,7 @@ class EngineFixture {
         int storageBuffers = 0;
     };
 
-    static constexpr std::array<ViewProgram, 8> kViewPrograms{{{"clusters3d", "clusters3d_count", 2}, {"clusters3d", "clusters3d_scan", 2}, {"clusters3d", "clusters3d_fill", 2}, {"culling3d", "culling3d_frustum", 4}, {"culling3d", "culling3d_occlusion", 5}, {"culling3d", "culling3d_first_level", 1}, {"culling3d", "culling3d_level", 1}, {"preskin3d", "preskin3d", 1}}};
+    static constexpr std::array<ViewProgram, 9> kViewPrograms{{{"clusters3d", "clusters3d_count", 2}, {"clusters3d", "clusters3d_scan", 2}, {"clusters3d", "clusters3d_fill", 2}, {"culling3d", "culling3d_frustum", 4}, {"culling3d", "culling3d_occlusion", 5}, {"culling3d", "culling3d_first_level", 1}, {"culling3d", "culling3d_level", 1}, {"preskin3d", "preskin3d", 1}, {"shadingrate3d", "shadingrate3d", 1}}};
 
     // The time that a device may take to compile them.
     static constexpr std::chrono::seconds kCompileTimeout{60};

@@ -393,6 +393,12 @@ class Camera3D final {
     // How much contrast of fine detail the upscalings `Sharp` and `Temporal` bring back at the size of the area, from 0 for none to 1, also in a view that draws at that size, so a scale that changes while the app runs keeps its look.
     float sharpness = 0.5F;
 
+    // Whether the opaque lit surfaces of the view shade once for two or four pixels in the tiles where nobody sees it, which the light of the frame before and the motion of the surfaces tell, while their edges and their depth keep every pixel. A device that shades no tiles at rates of their own shades every pixel, and the log says once why, as do captures and the views of two eyes that draw in one pass.
+    bool variableRateShading = false;
+
+    // The largest share of the light between two neighbors that one shading over both may lose under the variable rate shading, from 0 for tiles of one color alone to 1. A higher contrast saves more time and shows softer textures.
+    float shadingRateContrast = 0.05F;
+
     // The format of the image that the view draws its light into: half floats with alpha, packed floats without alpha at half the memory, so the view covers what lies under it, or 8 bits of sRGB, which keep the light compressed as x / (1 + x) on each channel, so light far above white survives, while translucent surfaces and the edges that the samples of a pixel smooth mix the compressed light and come out darker over bright light than in floats. None takes half floats where the device draws, blends and filters them, and 8 bits elsewhere.
     std::optional<gpu::Device::PixelFormat> colorFormat{};
 
@@ -485,7 +491,10 @@ class Camera3D final {
     // Throws `std::invalid_argument` for a sharpness that is not a number from 0 to 1.
     static void checkSharpness(float value);
 
-    // Throws `std::invalid_argument` for a resolution scale, a render height or a sharpness that cannot draw.
+    // Throws `std::invalid_argument` for a contrast that is not a number from 0 to 1.
+    static void checkShadingRateContrast(float value);
+
+    // Throws `std::invalid_argument` for a resolution scale, a render height, a sharpness or a contrast of the shading rates that cannot draw.
     void checkScale() const;
 
     // Throws `std::invalid_argument` for a duration that is not a finite number of 0 or more.

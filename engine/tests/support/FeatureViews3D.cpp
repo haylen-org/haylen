@@ -118,6 +118,7 @@ void FeatureViews3D::addCameras() {
     graphics3d::Camera3D features = camera;
     features.transparency = graphics3d::Camera3D::Transparency::Weighted;
     features.autoExposure = graphics3d::Camera3D::AutoExposure{};
+    features.variableRateShading = true;
     cameras.push_back(features);
 
     graphics3d::Camera3D effects = camera;

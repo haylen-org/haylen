@@ -757,6 +757,47 @@ TEST_F(Renderer3DTest, DrawsTheViewsOfTheScreenAtTheScaleOfTheDynamicResolution)
     ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
 }
 
+// The tiles of a view shade at rates of their own once it holds the light of the frame before, and only its opaque surfaces take them, since a cut surface would lose blocks of its edges.
+TEST_F(Renderer3DTest, ShadesTheOpaqueSurfacesOfAViewAtTheRatesOfItsTiles) {
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
+    static_cast<void>(addAt({1.0F, 0.0F, 0.0F}, Material3D::create({.alphaMode = Material3D::AlphaMode::Mask})));
+    // clang-format off
+    const auto countRates = [this] {
+        const std::vector<gpu::NullDevice::PassRecord>& passes = getGpu().getLastFrame().passes;
+        std::pair<std::ptrdiff_t, int> counted{std::ranges::count_if(passes, &gpu::NullDevice::PassRecord::shadingRates), 0};
+        for (const gpu::NullDevice::PassRecord& pass : passes) {
+            counted.second += pass.coarseDraws;
+        }
+
+        return counted;
+    };
+    // clang-format on
+    const std::pair<std::ptrdiff_t, int> whole{0, 0};
+    const std::pair<std::ptrdiff_t, int> tiles{1, 1};
+    renderWorldEachFrame();
+    fixture.frames(2);
+    EXPECT_EQ(countRates(), whole);
+
+    camera.variableRateShading = true;
+    fixture.frames(3);
+    EXPECT_EQ(countRates(), tiles);
+    camera.cut();
+    fixture.frames(1);
+    EXPECT_EQ(countRates(), whole);
+    fixture.frames(1);
+    EXPECT_EQ(countRates(), tiles);
+
+    // Logarithmic depth writes the depth of each pixel in the fragment stage.
+    camera.logarithmicDepth = true;
+    fixture.frames(3);
+    EXPECT_EQ(countRates().second, 0);
+    camera.logarithmicDepth = false;
+    camera.variableRateShading = false;
+    fixture.frames(3);
+    EXPECT_EQ(countRates(), whole);
+    ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
+}
+
 TEST_F(Renderer3DTest, GathersAViewOfAnyScaleAtTheSizeOfItsAreaThroughItsAntialiasing) {
     static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
     const auto recording = std::make_shared<RecordingAntialiasing>();

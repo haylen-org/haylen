@@ -74,18 +74,19 @@ TEST_F(Capabilities3DTest, TellsWhatTheViewsOfEachDeviceDraw) {
             capabilities.maxFragmentStorageBuffers = 0;
             capabilities.compute = false;
             capabilities.multisampledTextures = false;
-        }, .reduced = {{Kind::SampleResolve, fallback}, {Kind::Caustics, none}}},
+        }, .reduced = {{Kind::SampleResolve, fallback}, {Kind::Caustics, none}, {Kind::VariableRateShading, none}}},
         {.name = "no half floats", .limit = [](Device::Capabilities& capabilities) {
             capabilities.getFormat(Format::Rgba16Float).render = false;
             capabilities.getFormat(Format::Rgba16Float).blend = false;
             capabilities.getFormat(Format::Rgba16Float).mipmaps = false;
-        }, .reduced = {{Kind::ColorFormat, fallback}, {Kind::Environment, none}, {Kind::ReflectionProbes, none}, {Kind::Transparency, fallback}, {Kind::Splats, fallback}, {Kind::ShadowFilter, fallback}, {Kind::ShadowTransmittance, none}, {Kind::Caustics, none}}},
+        }, .reduced = {{Kind::ColorFormat, fallback}, {Kind::Environment, none}, {Kind::ReflectionProbes, none}, {Kind::Transparency, fallback}, {Kind::Splats, fallback}, {Kind::ShadowFilter, fallback}, {Kind::ShadowTransmittance, none}, {Kind::Caustics, none}, {Kind::VariableRateShading, none}}},
         {.name = "no sampled depth", .limit = [](Device::Capabilities& capabilities) {
             limitDepths(capabilities, [](Device::FormatSupport& support) { support.sample = false; });
-        }, .reduced = {{Kind::Transmission, none}, {Kind::TransmissionBlur, none}, {Kind::Outlines, none}, {Kind::Shadows, none}, {Kind::ShadowAtlas, none}, {Kind::ShadowEdges, none}, {Kind::ShadowFilter, none}, {Kind::ShadowTransmittance, none}, {Kind::ScreenShadows, none}, {Kind::Caustics, none}, {Kind::Anchors, fallback}, {Kind::SceneDepth, none}}, .effects = false},
+        }, .reduced = {{Kind::Transmission, none}, {Kind::TransmissionBlur, none}, {Kind::Outlines, none}, {Kind::Shadows, none}, {Kind::ShadowAtlas, none}, {Kind::ShadowEdges, none}, {Kind::ShadowFilter, none}, {Kind::ShadowTransmittance, none}, {Kind::ScreenShadows, none}, {Kind::Caustics, none}, {Kind::Anchors, fallback}, {Kind::SceneDepth, none}, {Kind::VariableRateShading, none}}, .effects = false},
         {.name = "broken comparisons", .limit = [](Device::Capabilities& capabilities) {
             capabilities.depthReadsBesideComparisons = false;
         }, .reduced = {{Kind::Transmission, none}, {Kind::TransmissionBlur, none}, {Kind::Shadows, none}, {Kind::ShadowAtlas, none}, {Kind::ShadowEdges, none}, {Kind::ShadowFilter, none}, {Kind::ShadowTransmittance, none}, {Kind::Caustics, none}}},
+        {.name = "no shading rates", .limit = [](Device::Capabilities& capabilities) { capabilities.shadingRateTile = 0; }, .reduced = {{Kind::VariableRateShading, none}}},
         {.name = "one sample", .limit = [](Device::Capabilities& capabilities) { limitSamples(capabilities, 1); }, .reduced = {{Kind::Samples, none}, {Kind::SampleResolve, none}}},
         {.name = "two samples", .limit = [](Device::Capabilities& capabilities) { limitSamples(capabilities, 3); }, .reduced = {{Kind::Samples, fallback}}},
         {.name = "small images", .limit = [](Device::Capabilities& capabilities) { capabilities.maxImageSize = 2048; }, .reduced = {{Kind::ShadowAtlas, fallback}}},
