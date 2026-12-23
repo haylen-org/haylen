@@ -35,6 +35,9 @@ class AppTextField final {
     void edit(State state);
     void finish();
 
+    // Gives the native field the text of the app again, for when the app missed what the user typed.
+    void publishAgain();
+
     // Whether the field of the app edits, which it does not while a text field of the UI holds the keyboard.
     [[nodiscard]] bool isEditing() const noexcept {
         return editing && !takenOver;

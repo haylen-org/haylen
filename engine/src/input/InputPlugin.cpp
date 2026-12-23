@@ -15,6 +15,7 @@
 #include "haylen/core/Names.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/core/Stages.hpp"
+#include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/input/ActionMap.hpp"
 #include "haylen/input/ActionSourcesClient.hpp"
@@ -83,6 +84,9 @@ void InputPlugin::start(core::Engine& owner) {
     events.on<core::Engine::WindowFocusLost>([this](const core::Engine::WindowFocusLost&, core::EventBus::Event&) { leaveInput(); }, first);
     events.on<core::Engine::AppInactive>([this](const core::Engine::AppInactive&, core::EventBus::Event&) { leaveInput(); }, first);
     events.on<core::Engine::AppBackground>([this](const core::Engine::AppBackground&, core::EventBus::Event&) { leaveInput(); }, first);
+
+    // An app that lost its GPU device hears no input until the next one, so what is held lets go too, the buttons of the gamepads that are down then stay hidden until they are released, and the native field takes the text of the app again.
+    owner.getGraphics().follow({.released = [this](gpu::Device&) { loseInput(); }, .refill = [this] { appTextField.publishAgain(); }}, getLifetime());
 
     const storage::SettingsSectionsClient sections(sectionsObject);
     if (sections.isPresent()) {
@@ -193,7 +197,7 @@ void InputPlugin::deliverInput(core::Engine& owner) {
     deliveredInput.clear();
 }
 
-// The sensors run only while the app is in the foreground. The buttons that are already down when an engine first reads the gamepads, such as the ones that ended the hold of a launched app, stay hidden from the app until they are released. A gamepad that a mapping of a plugin or the app names takes its labels from the mapping, before the labels that its system reports.
+// The sensors run only while the app is in the foreground. The buttons that are already down when an engine first reads the gamepads, such as the ones that ended the hold of a launched app, or reads them again after a lost GPU device, stay hidden from the app until they are released. A gamepad that a mapping of a plugin or the app names takes its labels from the mapping, before the labels that its system reports.
 void InputPlugin::readGamepads(core::Engine& owner) {
     gamepadMotion.update(owner.getAppState() != core::Engine::AppState::Background);
     gamepads.update(gamepadStates);
@@ -240,6 +244,11 @@ void InputPlugin::leaveInput() {
     pointerEmulation.releaseAll();
     input.getRecognizers().cancel();
     virtualInput.clear();
+}
+
+void InputPlugin::loseInput() {
+    leaveInput();
+    gamepadsRead = false;
 }
 
 } // namespace haylen::input

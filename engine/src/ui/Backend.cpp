@@ -161,6 +161,13 @@ void Backend::setFocused(bool value) {
     scrollArbiter->addWheel({}, true, platform::Event::ScrollPhase::Ended, platform::InputClock::toSeconds(platform::InputClock::now()));
 }
 
+void Backend::loseInput() {
+    setFocused(false);
+    if (textSession->getActiveField() != 0) {
+        textSession->notePress();
+    }
+}
+
 void Backend::setKeyboardArea(const math::Rect2D& designArea) {
     textSession->setKeyboardFrame(designArea.isEmpty() ? math::Rect2D{} : math::Rect2D::fromMinMax(toUi(designArea.getMin()), toUi(designArea.getMax())));
 }

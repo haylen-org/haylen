@@ -233,7 +233,7 @@ bool Player::openGpuDevice() {
     return runtime.openedDevice != nullptr;
 }
 
-// A device that stopped working, after a reset of the GPU, the removal of the adapter or a lost context, gives way to a new one, on which the app goes on with its whole state once the window prepared it. The lost device goes first, since a window takes one device at a time.
+// A device that stopped working, after a reset of the GPU, the removal of the adapter or a lost context, gives way to a new one, on which the app goes on with its whole state once the window prepared it. The lost device goes first, since a window takes one device at a time. The app lets go of what the player holds before it waits, since it hears no input until then.
 void Player::replaceLostDevice() {
     if (engine == nullptr || (!recovering && !engine->getGraphics().getGpu().isLost())) {
         return;
@@ -250,6 +250,10 @@ void Player::replaceLostDevice() {
                 core::Log::info("The window lost the context of its graphics API, such as a canvas whose WebGL2 context the browser took, so the app goes on once the context comes back.");
             }
 
+            for (const Event& release : heldInput.release()) {
+                hand(release);
+            }
+
             engine->loseGraphics(gpu::Devices::createLost(engine->getGraphics().getGpu()));
             recovering = true;
             Process::getCurrent().getEmbedding().report(core::EmbeddingClient::ReportKind::DeviceChanged);
@@ -264,7 +268,7 @@ void Player::replaceLostDevice() {
 }
 
 // The objects of an app belong to the features and the formats of the GPU that they were made for, so an app whose graphics API starts no more, or whose adapter is gone, starts again on the device that took its place.
-// The app hears what it missed before anything newer, so an event that arrives while it hears the others waits behind them.
+// The app hears the news that it missed before anything newer, so an event that arrives while it hears the others waits behind them.
 void Player::restoreGraphics() {
     if (!engine->getGraphics().canRestore(*openedDevice)) {
         core::Log::warning("The app starts again, since another GPU or graphics API took the place of the lost one.");
@@ -821,6 +825,7 @@ void Player::close() noexcept {
     engine.reset();
     recovering = false;
     missed.clear();
+    heldInput.clear();
 
     if (playing) {
         Process::getCurrent().getEmbedding().report(core::EmbeddingClient::ReportKind::Stopped);
@@ -834,20 +839,53 @@ void Player::deliver(const Event& event) {
         return;
     }
 
-    // An app that waits for a GPU device hears what it missed once the next one took its place, besides a quit, which it could not answer.
     if (recovering) {
-        if (event.type == Event::Type::QuitRequested) {
-            appWindow.closeWindow();
-        }
-
-        missed.push_back(event);
+        keepMissed(event);
         return;
     }
 
     hand(event);
 }
 
+// An app that waits for a GPU device hears the news of the system and of the window once the next one took its place, besides a quit, which it could not answer. The picture stands still meanwhile, so what the player presses and types over it goes nowhere, and the plain keyboard only keeps up with the text of its field.
+void Player::keepMissed(const Event& event) {
+    if (event.isInput()) {
+        if (event.type == Event::Type::TextEdited && event.textEdit.field == TextInput::kKeyboardField) {
+            static_cast<void>(appWindow.translateKeyboard(event));
+        }
+
+        return;
+    }
+
+    if (event.type == Event::Type::QuitRequested) {
+        appWindow.closeWindow();
+    }
+
+    if (isLatestAlone(event.type)) {
+        std::erase_if(missed, [&event](const Event& earlier) { return earlier.type == event.type && earlier.output == event.output; });
+    }
+
+    missed.push_back(event);
+}
+
+// The app reads the state that these events tell of as it hears them, so only the last of several counts.
+bool Player::isLatestAlone(Event::Type type) noexcept {
+    switch (type) {
+    case Event::Type::Resized:
+    case Event::Type::WindowMoved:
+    case Event::Type::KeyboardChanged:
+    case Event::Type::DisplaysChanged:
+    case Event::Type::OutputChanged:
+    case Event::Type::NetworkChanged:
+        return true;
+    default:
+        return false;
+    }
+}
+
 void Player::hand(const Event& event) {
+    heldInput.follow(event);
+
     // The swapchain follows the drawable of the window before the app hears that it changed.
     if (event.type == Event::Type::Resized && event.output == 0) {
         followSurface();

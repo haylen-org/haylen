@@ -1170,7 +1170,7 @@ class Device {
     // The bytes of memory that the device holds for later beyond what its objects take, such as memory blocks that hold no object and the chunks of its upload rings that its last frames left empty, which `trim` gives back. A reader may ask in every frame, since the answer allocates nothing.
     [[nodiscard]] virtual std::size_t getSpareBytes() const noexcept = 0;
 
-    // Whether the device stopped working, such as after a reset of the GPU or a lost context, after which the platform creates a new device that takes over the objects of the lost one. A lost device records nothing and fails its reads, without throwing. Each object that it is asked to make takes a handle of its own that names nothing there, under which the new device makes the object, and each import returns an empty handle.
+    // Whether the device stopped working, such as after a reset of the GPU or a lost context, after which the platform creates a new device that takes over the objects of the lost one. A lost device records nothing and fails its reads, without throwing. Each object that it is asked to make or to import takes a handle of its own that names nothing there, under which the new device makes the object.
     [[nodiscard]] virtual bool isLost() const noexcept = 0;
 
     [[nodiscard]] virtual Buffer makeBuffer(const BufferDesc& desc) = 0;

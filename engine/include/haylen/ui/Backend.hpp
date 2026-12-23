@@ -100,6 +100,9 @@ class Backend final {
     // Follows the focus of the window, which the engine publishes as `windowFocusGained` and `windowFocusLost`.
     void setFocused(bool value);
 
+    // Lets go of what the player holds when the GPU device is lost, after which the UI hears no input until the next one, and gives the native field the text of the field being edited again.
+    void loseInput();
+
     // Follows the area of the on-screen keyboard in design units, empty while it is hidden, which the engine publishes as `keyboardShown` and `keyboardHidden`.
     void setKeyboardArea(const math::Rect2D& designArea);
 

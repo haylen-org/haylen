@@ -37,6 +37,13 @@ void AppTextField::finish() {
     }
 }
 
+void AppTextField::publishAgain() {
+    if (published) {
+        ++field.revision;
+        textInput.edit(field);
+    }
+}
+
 void AppTextField::setTakenOver(bool value) {
     if (std::exchange(takenOver, value) == value) {
         return;

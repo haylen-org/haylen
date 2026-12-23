@@ -713,7 +713,11 @@ A page gets its WebGL2 context back from the browser instead of making another o
 
 ### The app goes on
 
-The app keeps running on the device that replaces the lost one, with its scripts, its scenes and everything it computed on the CPU, and the apps that it [embeds](../platform/embedded-apps.md) go on the same way. It plays no frame until the new device starts, and hears the events that arrived meanwhile before its next frame. The engine brings back what the GPU held:
+The app keeps running on the device that replaces the lost one, with its scripts, its scenes and everything it computed on the CPU, and the apps that it [embeds](../platform/embedded-apps.md) go on the same way. It plays no frame until the new device starts.
+
+The picture stands still while the app waits, so the input of that time is not kept: a click, a key or a finger over it never acts on a screen that the person did not see. What the person held when the device was lost lets go before the app waits. The app hears its keys and mouse buttons go up, its fingers cancelled and the pointer leave the window, nothing of the UI clicks, and a button of a gamepad that is still down counts again once it was let go. A text field that edits goes on with the text it had, which the native field takes again. The news of the system and of the window, such as a pause, the focus, a display, a link or a request to quit, wait and reach the app in their order before its next frame. Only the last of several sizes or places of the window counts.
+
+The engine brings back what the GPU held:
 
 | What | How it comes back |
 | --- | --- |

@@ -2284,6 +2284,7 @@ add_library(haylen-portable-runtime STATIC
   src/runtime/ProcessorCheck.cpp
   src/runtime/RuntimePlugin.cpp
   src/runtime/SharedTextInput.cpp
+  src/runtime/HeldInput.cpp
   src/runtime/ReportedState.cpp
   src/runtime/SupportedOrientations.cpp
   src/runtime/SurfaceCheck.cpp

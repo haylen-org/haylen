@@ -31,6 +31,7 @@
 #include "haylen/platform/WindowClient.hpp"
 #include "platform/LaunchStack.hpp"
 #include "runtime/GraphicsStartup.hpp"
+#include "runtime/HeldInput.hpp"
 #include "runtime/ReportedState.hpp"
 #include "runtime/ServiceWindow.hpp"
 
@@ -222,6 +223,8 @@ class Player final {
     void returnToLauncher();
     void deliver(const Event& event);
     void hand(const Event& event);
+    void keepMissed(const Event& event);
+    [[nodiscard]] static bool isLatestAlone(Event::Type type) noexcept;
 
     Options allowed;
     DesktopClient desktop;
@@ -253,8 +256,9 @@ class Player final {
     // Whether the app that plays lost its GPU device and waits for the platform to prepare the next one, while it runs no frame and hears nothing.
     bool recovering = false;
 
-    // The events that the platform reported while the app waited for a GPU device.
+    // What the platform reported while the app waited for a GPU device, without the input of the player, and what the player held as the app heard it.
     std::vector<Event> missed;
+    HeldInput heldInput;
 
     // Whether the app took the last press of the back button, so its release goes to the same place.
     bool backTaken = false;

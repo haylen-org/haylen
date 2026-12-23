@@ -41,6 +41,7 @@
 #include "haylen/gpu/SurfaceKind.hpp"
 #include "haylen/input/Input.hpp"
 #include "haylen/input/Key.hpp"
+#include "haylen/input/MouseButton.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/math/Insets.hpp"
 #include "haylen/platform/Event.hpp"
@@ -556,7 +557,7 @@ class PlayerTest : public ::testing::Test {
         return heard == expected && paused && resumed ? Outcome::Clean : Outcome::ReportsMissed;
     }
 
-    // Plays an app whose GPU device stops working twice within moments, and tells whether the app went on with the same engine on a new device after the first loss and ended with the status 1 once that replacement stopped working too.
+    // Plays an app whose GPU device stops working twice within moments, and tells whether the app went on with the same engine on a new device after the first loss, with nothing that the player held or pressed meanwhile, and ended with the status 1 once that replacement stopped working too.
     [[nodiscard]] static Outcome loseDevices(const std::filesystem::path& userData) {
         const auto platform = std::make_shared<Platform>(userData);
         if (!startProcess(platform)) {
@@ -587,16 +588,22 @@ class PlayerTest : public ::testing::Test {
         core::EventBus& events = startedEngines.back()->getEvents();
         events.on<core::Engine::AppBackground>([&states](const core::Engine::AppBackground&, core::EventBus::Event&) { states.emplace_back("background"); }, {.owner = listeners.getLifetime()});
         events.on<core::Engine::AppActive>([&states](const core::Engine::AppActive&, core::EventBus::Event&) { states.emplace_back("active"); }, {.owner = listeners.getLifetime()});
+        // The key goes down before the loss and its release never arrives, and a button goes down over the picture that stands still.
+        const input::Input& input = startedEngines.back()->getService<input::Input>();
+        Player::handleEvent({.type = Event::Type::KeyDown, .key = input::Key::W});
+        const bool held = input.isKeyDown(input::Key::W);
         made.back()->lose();
         devicesReady = false;
         Player::frame(1.0 / 60.0);
+        Player::handleEvent({.type = Event::Type::MouseDown});
         Player::setPaused(true);
         devicesReady = true;
         Player::frame(1.0 / 60.0);
         Player::setPaused(false);
         Player::frame(1.0 / 60.0);
         const bool ordered = states == std::vector<std::string_view>{"background", "active"};
-        const bool replaced = ordered && made.size() == 2 && startedEngines.size() == 1 && Player::getEngine() == startedEngines.back() && Player::isPlaying();
+        const bool released = held && !input.isKeyDown(input::Key::W) && !input.isMouseDown(input::MouseButton::Left);
+        const bool replaced = ordered && released && made.size() == 2 && startedEngines.size() == 1 && Player::getEngine() == startedEngines.back() && Player::isPlaying();
 
         made.back()->lose();
         Player::frame(1.0 / 60.0);
