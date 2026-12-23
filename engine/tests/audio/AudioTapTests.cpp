@@ -304,6 +304,7 @@ TEST_F(AudioTapTest, HearsTheTimeThatAMixerWithoutSoundKeeps) {
 // The output waits until the tap is open and the voice plays, and then plays fewer frames than the tap holds, so the tap hears the first frame of the voice and loses none, however late the test thread runs. The positions of the voice appear once in what the output played and place the whole stretch that the tap heard.
 TEST_F(AudioTapTest, HearsWhatTheOutputOfThePlatformPlays) {
     constexpr int kPeriods = 40;
+    constexpr std::size_t kHeardFrames = std::size_t{kPeriods} * kPeriod;
     std::vector<float> heard;
     recording.allow(0);
     {
@@ -319,13 +320,15 @@ TEST_F(AudioTapTest, HearsWhatTheOutputOfThePlatformPlays) {
         pulled.play(decode(makePositions(kRate * 4)), {.bus = Mixer::kMusic});
         pulled.update(0.0F);
         recording.allow(kPeriods);
-        while (tap->getAvailableFrames() < kPeriods * kPeriod && std::chrono::steady_clock::now() < deadline) {
+        while (tap->getAvailableFrames() < kHeardFrames && std::chrono::steady_clock::now() < deadline) {
             pulled.update(0.0F);
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
         }
 
-        ASSERT_EQ(tap->getAvailableFrames(), kPeriods * kPeriod);
-        heard = drain(*tap);
+        // The device mixes the next period as soon as the output took one, so the tap may already hold a period that the output never asks for.
+        ASSERT_GE(tap->getAvailableFrames(), kHeardFrames);
+        heard.resize(kHeardFrames * tap->getChannels());
+        ASSERT_EQ(tap->read(heard), kHeardFrames);
 
         // The tap hears each block when the mix makes it, and the output plays it in periods of its own afterwards, so the test waits until the record holds every frame that the tap heard.
         while (std::chrono::steady_clock::now() < deadline) {
