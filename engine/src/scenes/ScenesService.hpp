@@ -15,6 +15,7 @@
 #include "haylen/core/TransitionEffect.hpp"
 #include "haylen/math/EasingCurve.hpp"
 #include "haylen/scenes/SceneClient.hpp"
+#include "haylen/scenes/SceneObject.hpp"
 #include "haylen/scenes/ScenesClient.hpp"
 #include "haylen/scenes/ScenesProvider.hpp"
 #include "haylen/scenes/TransitionClient.hpp"
@@ -31,7 +32,7 @@ namespace haylen::scenes {
 // The provider of `haylen.scenes.Scenes`, which changes the stack of the scenes plugin with scenes of the types that plugins added and with the scenes, transitions and loading views that the engine lends, such as those of scripts, and refuses those of other implementations with `unsupported`. A change keeps its callback until it ends or its owner ends, and the handle of a scene goes stale once the scene left the stack and unloaded.
 class ScenesService final : public ScenesProvider {
   public:
-    ScenesService(core::SceneManager& manager, const SceneTypesService& sceneTypes) noexcept : stack(manager), types(sceneTypes) {}
+    ScenesService(core::SceneManager& manager, const SceneTypesService& sceneTypes) : stack(manager), types(sceneTypes) {}
 
     // Takes the engine, whose easing curves the transitions ease with, and the owners of the kernel once the engine starts the plugin.
     void start(const core::Engine& owner, core::LifetimesService& owners) noexcept {
@@ -94,6 +95,7 @@ class ScenesService final : public ScenesProvider {
     core::LifetimesService* lifetimes = nullptr;
     core::EasingRegistry standardCurves;
     core::SlotMap<std::weak_ptr<PluginScene>> made;
+    std::shared_ptr<SceneObject::Spares> lentScenes = std::make_shared<SceneObject::Spares>();
 };
 
 } // namespace haylen::scenes

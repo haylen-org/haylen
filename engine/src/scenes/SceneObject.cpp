@@ -19,12 +19,37 @@ SceneClient SceneObject::lend(std::shared_ptr<core::Scene> scene) {
     return lent->getClient();
 }
 
+// The spares take room for every object that was made, so an object that returns to them never allocates.
+SceneClient SceneObject::lend(std::shared_ptr<core::Scene> scene, const std::shared_ptr<Spares>& spares) {
+    if (!scene) {
+        throw std::invalid_argument("A scene to lend needs a scene.");
+    }
+
+    if (spares->empty()) {
+        spares->reserve(spares->capacity() + 1);
+        spares->push_back(std::unique_ptr<SceneObject>(new SceneObject(nullptr)));
+    }
+
+    SceneObject* lent = spares->back().release();
+    spares->pop_back();
+    lent->scene = std::move(scene);
+    lent->home = spares;
+    return lent->getClient();
+}
+
 SceneObject* SceneObject::find(const SceneClient& scene) noexcept {
     return dynamic_cast<SceneObject*>(SceneProvider::findProvider(scene.getObject()));
 }
 
 void SceneObject::release() noexcept {
-    delete this;
+    scene.reset();
+    const std::shared_ptr<Spares> spares = std::move(home);
+    if (!spares) {
+        delete this;
+        return;
+    }
+
+    spares->push_back(std::unique_ptr<SceneObject>(this));
 }
 
 } // namespace haylen::scenes

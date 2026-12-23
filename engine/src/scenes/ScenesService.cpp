@@ -116,7 +116,7 @@ SceneClient ScenesService::getScene(std::uint32_t index) {
     }
 
     const std::shared_ptr<core::Scene>& scene = *(stack.begin() + index);
-    return SceneObject::lend(scene);
+    return SceneObject::lend(scene, lentScenes);
 }
 
 float ScenesService::getLoadingViewOpacity() noexcept {
