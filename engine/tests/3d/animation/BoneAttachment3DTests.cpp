@@ -92,7 +92,7 @@ TEST_F(BoneAttachment3DTest, HidesWithABoneThatAClipScalesToZeroAndShowsAgainWit
     Character character = addCharacter(*tree);
     std::vector<Track3D> tracks;
     tracks.push_back(Track3D({.target = "Hand", .property = "scale", .type = Track3D::Type::Vec3, .interpolation = animation::Interpolation::Step, .times = {0.0F, 0.5F}, .values = {0.0F, 0.0F, 0.0F, 1.0F, 1.0F, 1.0F}}));
-    character.animator.addClip(std::make_shared<const Clip3D>(Clip3D({.name = "draw", .tracks = std::move(tracks)})));
+    character.animator.addClip(std::make_shared<const Clip3D>(Clip3D({.name = "draw", .tracks = std::move(tracks), .duration = 1.0F})));
     character.animator.setClip("draw");
     app.frames(10, 1.0 / 60.0);
     expectNear(character.sword.getScale(), {0.0F, 0.0F, 0.0F});
