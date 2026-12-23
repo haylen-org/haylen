@@ -766,7 +766,7 @@ void Device::validateData(const TextureData& data, Texture::Options options) con
     for (std::size_t level = 0; level < data.levels.size(); ++level) {
         const std::size_t expected = gpu::ImageInfo::getLevelBytes(shape, static_cast<int>(level));
         if (data.levels[level].size() != expected) {
-            throw std::invalid_argument(std::format("The level {} of a texture of {} by {} pixels of the format \"{}\" holds {} bytes, and it needs {}.", level + 1, data.width, data.height, format, data.levels[level].size(), expected));
+            throw std::invalid_argument(std::format("The mip level {} of a texture of {} by {} pixels of the format \"{}\" holds {} bytes, and it needs {}.", level, data.width, data.height, format, data.levels[level].size(), expected));
         }
     }
 }

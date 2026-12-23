@@ -13,6 +13,7 @@
 #include <utility>
 #include <vector>
 
+#include "gpu/ImageInfo.hpp"
 #include "gpu/NullDevice.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JobSystem.hpp"
@@ -51,7 +52,9 @@ class TextureCompressionTest : public ::testing::Test {
     }
 
     [[nodiscard]] static Texture makeTexture(Device& device, Format format, int side) {
-        return device.createTexture(Device::TextureData{.width = side, .height = side, .format = format}, math::Color::white(), {.mipmaps = false});
+        const std::vector<std::byte> pixels(gpu::ImageInfo::getLevelBytes({.width = side, .height = side, .format = format}, 0));
+        const std::array<std::span<const std::byte>, 1> levels{std::span(pixels)};
+        return device.createTexture(Device::TextureData{.width = side, .height = side, .format = format, .levels = levels}, {.mipmaps = false});
     }
 
     // The sentence of the refusal of a call, or an empty text when it goes through.

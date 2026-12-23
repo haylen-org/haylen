@@ -64,7 +64,7 @@ std::vector<std::uint8_t> KtxWriter::write(const Format& format, const Shape& sh
         const int rows = std::max(1, shape.height >> level);
         const int layers = shape.type == gpu::Device::TextureType::Volume ? std::max(1, shape.depth >> level) : shape.layers;
         if (levels[level].size() != getLevelBytes(format, columns, rows) * static_cast<std::size_t>(layers)) {
-            throw std::invalid_argument(std::format("The level {} of a KTX2 texture of {} by {} pixels needs the blocks of {} by {} pixels for each of its layers.", level, shape.width, shape.height, columns, rows));
+            throw std::invalid_argument(std::format("The mip level {} of a KTX2 texture of {} by {} pixels needs the blocks of {} by {} pixels for each of its layers.", level, shape.width, shape.height, columns, rows));
         }
 
         compressed.push_back(compress(levels[level], compression));
