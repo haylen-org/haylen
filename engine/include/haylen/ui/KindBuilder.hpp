@@ -231,7 +231,7 @@ template <typename Kind> class KindBuilder final {
         const KindDescriptor::Options& options = property.getOptions();
         const Number minimum = toBound<Number>(options.minimum, true);
         const Number maximum = toBound<Number>(options.maximum, false);
-        if (value < minimum || value > maximum) {
+        if (!(value >= minimum && value <= maximum)) {
             throw std::invalid_argument(PropertyReader::describeProperty(std::string(component.getKind()) + "." + property.getName()) + " " + PropertyReader::describeRange(minimum, maximum) + ".");
         }
     }
