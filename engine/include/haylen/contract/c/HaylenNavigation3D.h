@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `47091289ede555b5ad6e8a1250dd147b00baba881817d1bca47813a9ac235ef5`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `bd816fecbc26edeb0b7a242b6fdf48248555545de9e64b4bb4772df15ab89368`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -384,7 +384,7 @@ typedef struct HaylenNavigation3DCrowd3DTable {
     HaylenResult (*setVelocity)(void* self, uint32_t agent, HaylenVec3 velocity, HaylenError* error);
     // Stops an agent.
     HaylenResult (*clearTarget)(void* self, uint32_t agent, HaylenError* error);
-    // Moves an agent to the point of the mesh closest to a position at once and returns whether a polygon is near it.
+    // Moves an agent to the point of the mesh closest to a position at once and returns whether a polygon is near it. An agent that gets there over the mesh within its `pathOptimizationRange` keeps its velocity and its path, and any other one starts from rest and plans its target again from there.
     HaylenResult (*setPosition)(void* self, uint32_t agent, HaylenVec3 position, bool* result, HaylenError* error);
     // Lets an agent that waits at the start of a link go on from its end and returns whether it waited there.
     HaylenResult (*completeLink)(void* self, uint32_t agent, bool* result, HaylenError* error);

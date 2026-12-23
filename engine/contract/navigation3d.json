@@ -296,7 +296,7 @@
         },
         {
           "name": "setPosition",
-          "documentation": "Moves an agent to the point of the mesh closest to a position at once and returns whether a polygon is near it.",
+          "documentation": "Moves an agent to the point of the mesh closest to a position at once and returns whether a polygon is near it. An agent that gets there over the mesh within its `pathOptimizationRange` keeps its velocity and its path, and any other one starts from rest and plans its target again from there.",
           "thread": "frame",
           "errors": ["invalid"],
           "parameters": [

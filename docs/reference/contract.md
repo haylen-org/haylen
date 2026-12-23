@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 289 of the contract.
+The engine follows version 290 of the contract.
 
 ## The context ai
 
@@ -5589,7 +5589,7 @@ In Lua: Scripts reach the part of a crowd through the methods of the `Crowd3D` t
 | `setTarget(agent: u32, target: vec3)` | `bool` | `frame` | `invalid` | Sends an agent to the point of the mesh near a target and returns whether a polygon is near it. |
 | `setVelocity(agent: u32, velocity: vec3)` | Nothing | `frame` | `invalid` | Moves an agent at a velocity instead of toward its target. |
 | `clearTarget(agent: u32)` | Nothing | `frame` | `invalid` | Stops an agent. |
-| `setPosition(agent: u32, position: vec3)` | `bool` | `frame` | `invalid` | Moves an agent to the point of the mesh closest to a position at once and returns whether a polygon is near it. |
+| `setPosition(agent: u32, position: vec3)` | `bool` | `frame` | `invalid` | Moves an agent to the point of the mesh closest to a position at once and returns whether a polygon is near it. An agent that gets there over the mesh within its `pathOptimizationRange` keeps its velocity and its path, and any other one starts from rest and plans its target again from there. |
 | `completeLink(agent: u32)` | `bool` | `frame` | `invalid` | Lets an agent that waits at the start of a link go on from its end and returns whether it waited there. |
 | `step(deltaSeconds: f32)` | Nothing | `frame` | `invalid`, `failed` | Moves every agent over a step of time, through the jobs of `haylen.core.Jobs` where the crowd spreads its work. |
 | `getAgent(agent: u32)` | `struct<AgentFacts>` | `frame` | `invalid` | Returns where an agent is and what it does. |
