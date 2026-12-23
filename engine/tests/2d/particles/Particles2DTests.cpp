@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <functional>
 #include <limits>
+#include <map>
 #include <memory>
 #include <optional>
 #include <span>
@@ -91,6 +92,17 @@ class Particles2DTest : public ::testing::Test {
         return HAYLEN_RESULT_OK;
     }
 
+    // The package of the app, whose effect files name the modules of plugins.
+    [[nodiscard]] static std::map<std::string, std::string> getFiles() {
+        const std::vector<std::uint8_t> png = test::TestFiles::pngImage(4, 4, 0xFFFFFFFFU);
+        return {
+            {"content/effects/windy.particles", R"({"texture": "spark.png", "modules": ["test.wind"], "subEmitters": [{"effect": "calm.particles", "trigger": "death"}]})"},
+            {"content/effects/calm.particles", R"({"texture": "spark.png", "modules": ["test.wind"]})"},
+            {"content/effects/lost.particles", R"({"texture": "spark.png", "modules": ["test.lost"]})"},
+            {"content/effects/spark.png", std::string(png.begin(), png.end())},
+        };
+    }
+
     [[nodiscard]] graphics::Texture texture(int width = 4, int height = 4) {
         return fixture.engine().getGraphics().createTexture(graphics::Image(width, height, math::Color::white()));
     }
@@ -113,7 +125,7 @@ class Particles2DTest : public ::testing::Test {
         return stats;
     }
 
-    test::EngineFixture fixture;
+    test::EngineFixture fixture{getFiles()};
     physics2d::box2d::Backend2D backend;
 };
 
@@ -831,24 +843,19 @@ TEST_F(Particles2DTest, RunsTheModulesOfPluginsThatTheEmittersName) {
 
 // The `modules` of an effect file name the modules of plugins, which the effect finds as it loads.
 TEST_F(Particles2DTest, EffectFilesNameTheModulesOfPlugins) {
-    // The module outlives the engine, which keeps the entry of the owner 0 until it stops.
+    const core::LifetimesClient lifetimes = fixture.engine().getClient<core::LifetimesClient>();
     Wind wind;
-    const std::vector<std::uint8_t> png = test::TestFiles::pngImage(4, 4, 0xFFFFFFFFU);
-    test::EngineFixture loaded({
-        {"content/effects/windy.particles", R"({"texture": "spark.png", "modules": ["test.wind"], "subEmitters": [{"effect": "calm.particles", "trigger": "death"}]})"},
-        {"content/effects/calm.particles", R"({"texture": "spark.png", "modules": ["test.wind"]})"},
-        {"content/effects/lost.particles", R"({"texture": "spark.png", "modules": ["test.lost"]})"},
-        {"content/effects/spark.png", std::string(png.begin(), png.end())},
-    });
-    static_cast<void>(loaded.engine().getClient<ModulesClient>().add("test.wind", wind.getClient(), 0));
+    const HaylenOwner owner = lifetimes.create({.parent = 0, .next = nullptr});
+    static_cast<void>(fixture.engine().getClient<ModulesClient>().add("test.wind", wind.getClient(), owner));
 
-    assets::Manager& assets = loaded.engine().getAssets();
+    assets::Manager& assets = fixture.engine().getAssets();
     const auto effect = assets.load<std::shared_ptr<Effect>>("particles2d", "effects/windy.particles");
     ASSERT_EQ(effect->config.modules.size(), 1U);
     EXPECT_EQ(effect->config.modules.front().name, "test.wind");
     EXPECT_TRUE(effect->config.modules.front().client.isPresent());
     EXPECT_TRUE(effect->config.subEmitters.front().config->modules.front().client.isPresent());
     EXPECT_THROW(static_cast<void>(assets.load<std::shared_ptr<Effect>>("particles2d", "effects/lost.particles")), std::exception);
+    lifetimes.end(owner);
 }
 
 TEST_F(Particles2DTest, SubEmittersSpawnOnEveryTrigger) {

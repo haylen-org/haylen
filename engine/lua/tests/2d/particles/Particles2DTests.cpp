@@ -97,9 +97,11 @@ TEST(Particles2DTest, NamesTheModulesOfPluginsInTheOptionsOfAnEmitter) {
         graphics = require('haylen.graphics')
         counted = particles2d.newEmitter({texture = graphics.whiteTexture(), rate = 0, bursts = {{time = 0, count = 5}}, lifetime = 1, modules = {'test.counter'}})
         counted:update(0.1)
+        counted:update(0.1)
     )");
     // clang-format on
 
+    // The modules run before the births of an update, so the module meets the particles of the first update in the second one.
     EXPECT_EQ(counter.particles, 5U);
     EXPECT_EQ(fixture.lua("local names = counted.config.modules return #names .. ' ' .. names[1]"), "1 test.counter");
     EXPECT_NE(fixture.lua("particles2d.newEmitter({texture = graphics.whiteTexture(), modules = {'test.lost'}})").find("No particle module is named \"test.lost\""), std::string::npos);
