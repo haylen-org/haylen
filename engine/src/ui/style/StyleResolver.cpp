@@ -220,12 +220,14 @@ void StyleResolver::writeEffects(const Context& context, const Effects& effects,
     out.clip = effects.clip.value_or(Effects::Clip::None);
     out.mask.reset();
     if (effects.mask) {
-        ResolvedStyle::Mask& mask = out.mask.emplace();
+        ResolvedStyle::Mask mask;
         mask.mode = effects.mask->mode;
         mask.image = effects.mask->image;
         if (effects.mask->gradient) {
             mask.gradient = toGradient(context, *effects.mask->gradient);
         }
+
+        out.mask = std::move(mask);
     }
 
     out.backdrop.reset();
