@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <vector>
 
-#include "model/KtxFileWriter.hpp"
+#include "graphics/KtxWriter.hpp"
 #include "model/TextureLevels.hpp"
 
 struct astcenc_context;
@@ -14,7 +14,7 @@ namespace haylen::tools::model {
 class AstcEncoder final {
   public:
     // The blocks of each level in the format, at a quality from 0 for the fastest search to 1 for the most thorough one. Throws `std::runtime_error` when the encoder fails.
-    [[nodiscard]] static std::vector<std::vector<std::uint8_t>> encode(const TextureLevels& levels, const KtxFileWriter::Format& format, double quality);
+    [[nodiscard]] static std::vector<std::vector<std::uint8_t>> encode(const TextureLevels& levels, const graphics::KtxWriter::Format& format, double quality);
 
   private:
     // Frees a context of the encoder.

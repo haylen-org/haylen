@@ -14,7 +14,7 @@ void AstcEncoder::ContextRelease::operator()(astcenc_context* context) const noe
 }
 
 // The encoder searches from its fastest preset at a quality of 0 to its thorough preset at 1, and every thread of the machine encodes a share of the blocks of each level.
-std::vector<std::vector<std::uint8_t>> AstcEncoder::encode(const TextureLevels& levels, const KtxFileWriter::Format& format, double quality) {
+std::vector<std::vector<std::uint8_t>> AstcEncoder::encode(const TextureLevels& levels, const graphics::KtxWriter::Format& format, double quality) {
     const astcenc_profile profile = levels.isHdr() ? ASTCENC_PRF_HDR_RGB_LDR_A : levels.isSrgb() ? ASTCENC_PRF_LDR_SRGB : ASTCENC_PRF_LDR;
     const auto effort = static_cast<float>(ASTCENC_PRE_FASTEST + quality * (ASTCENC_PRE_THOROUGH - ASTCENC_PRE_FASTEST));
     astcenc_config config{};
@@ -42,7 +42,7 @@ std::vector<std::vector<std::uint8_t>> AstcEncoder::encode(const TextureLevels& 
         }
 
         astcenc_image image{.dim_x = static_cast<unsigned>(level.width), .dim_y = static_cast<unsigned>(level.height), .dim_z = 1, .data_type = levels.isHdr() ? ASTCENC_TYPE_F16 : ASTCENC_TYPE_U8, .data = &pixels};
-        std::vector<std::uint8_t>& blocks = encoded.emplace_back(KtxFileWriter::getLevelBytes(format, level.width, level.height));
+        std::vector<std::uint8_t>& blocks = encoded.emplace_back(graphics::KtxWriter::getLevelBytes(format, level.width, level.height));
         // clang-format off
         EncoderThreads::run(threads, [&](unsigned thread) {
             check(astcenc_compress_image(context.get(), &image, &kSwizzle, blocks.data(), blocks.size(), thread));

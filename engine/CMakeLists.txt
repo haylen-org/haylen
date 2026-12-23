@@ -536,6 +536,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/graphics/Image.cpp
   src/graphics/ImageOutline.cpp
   src/graphics/KtxTexture.cpp
+  src/graphics/KtxWriter.cpp
   src/graphics/BasisTexture.cpp
   src/graphics/ComponentTextures.cpp
   src/graphics/NativeInteropService.cpp

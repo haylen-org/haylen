@@ -6,10 +6,10 @@
 #include <span>
 #include <vector>
 
-namespace haylen::tools::model {
+namespace haylen::graphics {
 
 // Writes the KTX2 file of a flat texture in a format of the GPU, whose mip levels are each supercompressed with Zstandard, which the textures of the engine read on every device: 8 bits for each channel, half floats of linear light, BC6H, BC7 or a block size of ASTC, each with the data format descriptor of its format.
-class KtxFileWriter final {
+class KtxWriter final {
   public:
     // How the values of a format hold their color, which its data format descriptor tells.
     enum class Kind : std::uint8_t {
@@ -58,4 +58,4 @@ class KtxFileWriter final {
     static void putLong(std::vector<std::uint8_t>& bytes, std::size_t offset, std::uint64_t value);
 };
 
-} // namespace haylen::tools::model
+} // namespace haylen::graphics

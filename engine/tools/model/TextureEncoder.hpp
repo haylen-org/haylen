@@ -9,10 +9,10 @@
 #include <string_view>
 #include <vector>
 
+#include "graphics/KtxWriter.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/graphics/Image.hpp"
-#include "model/KtxFileWriter.hpp"
 #include "model/TextureLevels.hpp"
 
 namespace haylen::tools::model {

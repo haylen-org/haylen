@@ -61,7 +61,6 @@ add_library(haylen-model-tool STATIC
   GltfFileWriter.cpp
   GltfRepacker.cpp
   ImagePreparer.cpp
-  KtxFileWriter.cpp
   ModelMetadata.cpp
   ModelPreparer.cpp
   ModelTool.cpp

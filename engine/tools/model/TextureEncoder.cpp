@@ -34,7 +34,7 @@ TextureEncoder::Result TextureEncoder::encode(std::span<const std::uint8_t> imag
     Result result{.width = largest.width, .height = largest.height, .levels = levels.getLevels().size()};
 
     std::vector<std::vector<std::uint8_t>> blocks;
-    KtxFileWriter::Format format;
+    graphics::KtxWriter::Format format;
     switch (choose(levels, formats, options, file)) {
     case Format::Uastc:
         result.encoding = levels.isHdr() ? "UASTC HDR 4x4" : "UASTC";
@@ -46,18 +46,18 @@ TextureEncoder::Result TextureEncoder::encode(std::span<const std::uint8_t> imag
         return result;
     case Format::Astc: {
         const int side = findAstcBlock(levels, options);
-        format = KtxFileWriter::Format::astc(side, side, levels.isSrgb(), levels.isHdr());
+        format = graphics::KtxWriter::Format::astc(side, side, levels.isSrgb(), levels.isHdr());
         result.encoding = std::format("ASTC {}{}x{}", levels.isHdr() ? "HDR " : "", format.blockWidth, format.blockHeight);
         blocks = AstcEncoder::encode(levels, format, options.quality);
         break;
     }
     case Format::Bc:
-        format = levels.isHdr() ? KtxFileWriter::Format::bc6h() : KtxFileWriter::Format::bc7(levels.isSrgb());
+        format = levels.isHdr() ? graphics::KtxWriter::Format::bc6h() : graphics::KtxWriter::Format::bc7(levels.isSrgb());
         result.encoding = levels.isHdr() ? "BC6H" : "BC7";
         blocks = BcEncoder::encode(levels, options.quality);
         break;
     case Format::None:
-        format = levels.isHdr() ? KtxFileWriter::Format::rgba16Float() : KtxFileWriter::Format::rgba8(levels.isSrgb());
+        format = levels.isHdr() ? graphics::KtxWriter::Format::rgba16Float() : graphics::KtxWriter::Format::rgba8(levels.isSrgb());
         result.encoding = levels.isHdr() ? "half floats" : "8 bits for each channel";
         for (std::size_t level = 0; level < levels.getLevels().size(); ++level) {
             blocks.push_back(levels.isHdr() ? toBytes(levels.toHalves(level, -math::HalfFloat::kLargest)) : levels.toBytes(level));
@@ -65,7 +65,7 @@ TextureEncoder::Result TextureEncoder::encode(std::span<const std::uint8_t> imag
         break;
     }
 
-    result.file = KtxFileWriter::write(format, result.width, result.height, blocks);
+    result.file = graphics::KtxWriter::write(format, result.width, result.height, blocks);
     return result;
 }
 
