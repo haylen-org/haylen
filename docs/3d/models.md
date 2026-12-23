@@ -247,13 +247,13 @@ A mesh that the tool cannot keep exactly as it was stays as it is. Such a mesh d
 
 ### Clouds of points
 
-A mesh of more than 100,000 points gains an [octree](gltf.md#points-with-an-octree), so a view reads and draws only the points that it can tell apart. The build does so for every glTF file of the content that no rule matches or whose rule names a profile. The key `octree` changes that:
+A mesh of more than 100,000 points gains an [octree](gltf.md#points-with-an-octree), so C++ code reads the points of one node at a time. The build does so for every glTF file of the content that no rule matches or whose rule names a profile. The key `octree` changes that:
 
 | Value | What it does |
 | --- | --- |
 | Absent | Splits the clouds of more than 100,000 points. |
 | `true` | Splits every cloud of the model. |
-| `false` | Leaves every cloud as it is, so the app draws all its points at once. |
+| `false` | Leaves every cloud as it is. |
 
 ```json
 {
@@ -264,7 +264,7 @@ A mesh of more than 100,000 points gains an [octree](gltf.md#points-with-an-octr
 }
 ```
 
-The octree changes the order of the points, and points that lie closer together than two millionths of the size of the cloud become one. Normals keep one byte for each axis and colors at most 16 bits for each channel. The points stay plain in the file under every value of `compress`, since a view reads a part of them at a time. Points that a skin or morph targets move stay as they are. A mesh that holds triangles or lines beside its clouds keeps them as they are too, and the build says why.
+The octree changes the order of the points, and points that lie closer together than two millionths of the size of the cloud become one. Normals keep one byte for each axis and colors at most 16 bits for each channel. The points stay plain in the file under every value of `compress`, since the octree reads a part of them at a time. Points that a skin or morph targets move stay as they are. A mesh that holds triangles or lines beside its clouds keeps them as they are too, and the build says why.
 
 ### Images
 
