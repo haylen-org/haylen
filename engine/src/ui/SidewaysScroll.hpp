@@ -31,8 +31,8 @@ class SidewaysScroll final {
     // Glides to an offset within the range, or jumps there where the system reduces motion.
     void moveTo(Context& context, double offset);
 
-    // Moves the least that shows a span of the content whole, or its start when it is longer than the view.
-    void reveal(Context& context, double start, double length, double view);
+    // Glides, or jumps without `gliding`, the least that shows a span of the content whole, or its start when it is longer than the view.
+    void reveal(Context& context, double start, double length, double view, bool gliding = true);
 
     [[nodiscard]] double getOffset() const noexcept {
         return motion.getOffset();

@@ -347,6 +347,8 @@ ui.mount(ui.column{
 
 Tabs show a strip of tabs over the child of the selected tab. Give the node one child per item, in the order of the items. Only the child of the selected tab shows. Picking another tab reports `select`, with the item id as `item`.
 
+Tabs wider than their node scroll sideways with a finger, the wheel and a trackpad. The strip shows no bar and fades along each edge where more tabs follow. The selected tab and the tab with the focus glide into view, or jump there when the system reduces motion.
+
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `items` | items | empty | The tabs. Items use `id`, `text` and `enabled`. |
@@ -3019,7 +3021,7 @@ The lane takes room from the content only while the content is longer than its a
 
 The layout never changes back and forth as the bar comes and goes. A scroll decides from the size of its content at the whole width. A collection and a text area take the lane from the frame after their content grew longer than the view, and show the bar from then on.
 
-Every area that scrolls fades its content out to transparent along each edge where the content continues past the area: a `scroll`, a `collection`, a `textArea`, a popup and the body of a `dialog`. The fade is a mask on the alpha of the content, not a color painted over it, so whatever lies below shows through: a card, a gradient, an image or the page. The fade is as long as the theme metric `scrollFade`, and it shows whether a bar shows or not. It grows in as the content moves away from that end, and it is gone once the content rests at that end. Content that rests at both ends, or fits, fades nothing and costs nothing. An area inside another area that scrolls fades inside the fade of the outer area. A theme sets the metric to `0` to draw no fade.
+Every area that scrolls fades its content out to transparent along each edge where the content continues past the area: a `scroll`, a `collection`, a `textArea`, the strip of `tabs`, a popup and the body of a `dialog`. The fade is a mask on the alpha of the content, not a color painted over it, so whatever lies below shows through: a card, a gradient, an image or the page. The fade is as long as the theme metric `scrollFade`, and it shows whether a bar shows or not. It grows in as the content moves away from that end, and it is gone once the content rests at that end. Content that rests at both ends, or fits, fades nothing and costs nothing. An area inside another area that scrolls fades inside the fade of the outer area. A theme sets the metric to `0` to draw no fade.
 
 The thumb runs in a groove along the whole bar, as wide as the thumb and with the same round ends. So the bar shows how long the content is and where the view lies in it. The colors `scrollbar` and `scrollbarHover` paint the thumb, and `scrollbarTrack` paints the groove, which a transparent color leaves out. The [surfaces](#theme-surfaces) `scrollbar`, `scrollbarHover` and `scrollbarTrack` paint the thumb and its groove with images in the same place. A `style` changes all of them for one node and the nodes inside it.
 

@@ -698,6 +698,7 @@ set(HAYLEN_TEST_SOURCES
   ui/ComponentAssetTests.cpp
   ui/components/containers/SplitterTests.cpp
   ui/components/containers/SplitterTouchTests.cpp
+  ui/components/containers/TabsTests.cpp
   ui/ConstraintsTests.cpp
   ui/DataGridTests.cpp
   ui/DatePickerTests.cpp

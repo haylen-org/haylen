@@ -40,10 +40,12 @@ void SidewaysScroll::moveTo(Context& context, double offset) {
     context.requestFrame();
 }
 
-void SidewaysScroll::reveal(Context& context, double start, double length, double view) {
+void SidewaysScroll::reveal(Context& context, double start, double length, double view, bool gliding) {
     const double shift = Scroller::getNearestShift(start - motion.getOffset(), length, view);
-    if (shift != 0.0) {
+    if (shift != 0.0 && gliding) {
         moveTo(context, motion.getOffset() + shift);
+    } else if (shift != 0.0) {
+        motion.jumpTo(motion.getOffset() + shift);
     }
 }
 
