@@ -24,6 +24,8 @@ class DeviceFarmUiTests:
     # The longest that one device runs the tests, which Device Farm bills by the minute.
     JOB_MINUTES = 30
     POLL_SECONDS = 15
+    # The bound of the download of one file of a job.
+    DOWNLOAD_SECONDS = 300
     RESULT_COLUMNS = (Terminal.Column("Device"), Terminal.Column("Result"), Terminal.Column("Message", shrink=1))
 
     def __init__(self, context: ToolingContext) -> None:
@@ -110,15 +112,13 @@ class DeviceFarmUiTests:
             self.context.clock.sleep(DeviceFarmUiTests.POLL_SECONDS)
 
     def follow(self, run: str, devices: int, output: Path) -> list[dict[str, str]]:
-        """Waits until the run completes, which the minutes of its jobs bound, prints what each job ended with and copies the files of every job into the output folder."""
-        deadline = self.context.clock.monotonic() + DeviceFarmUiTests.JOB_MINUTES * 60 * devices + DeviceFarmUiTests.UPLOAD_SECONDS
-        status = ""
-        while status != "COMPLETED":
-            if self.context.clock.monotonic() > deadline:
-                self.aws("stop-run", "--arn", run)
-                raise BuildError("The run of Device Farm did not complete within the minutes of its jobs, so the run stopped it.")
-            self.context.clock.sleep(DeviceFarmUiTests.POLL_SECONDS)
-            status = self.aws("get-run", "--arn", run)["run"]["status"]
+        """Waits until the run completes, prints what each job ended with and copies the files of every job into the output folder."""
+        try:
+            self.complete(run, devices)
+        except BaseException:
+            # The deletion of a project leaves its run going, which Device Farm bills, so a wait that failed or that was interrupted stops the run first.
+            self.aws("stop-run", "--arn", run)
+            raise
 
         Folders.remove(output)
         output.mkdir(parents=True)
@@ -133,6 +133,16 @@ class DeviceFarmUiTests:
         self.context.terminal.group("Results", len(results))
         self.context.terminal.table(DeviceFarmUiTests.RESULT_COLUMNS, [DeviceFarmUiTests.result_row(result) for result in results])
         return results
+
+    def complete(self, run: str, devices: int) -> None:
+        """Waits until the run completes, which the minutes of its jobs bound."""
+        deadline = self.context.clock.monotonic() + DeviceFarmUiTests.JOB_MINUTES * 60 * devices + DeviceFarmUiTests.UPLOAD_SECONDS
+        status = ""
+        while status != "COMPLETED":
+            if self.context.clock.monotonic() > deadline:
+                raise BuildError("The run of Device Farm did not complete within the minutes of its jobs, so the command stopped it.")
+            self.context.clock.sleep(DeviceFarmUiTests.POLL_SECONDS)
+            status = self.aws("get-run", "--arn", run)["run"]["status"]
 
     @staticmethod
     def result_row(result: dict[str, str]) -> tuple[str | Terminal.Cell, ...]:
@@ -160,7 +170,7 @@ class DeviceFarmUiTests:
         folder.mkdir(parents=True, exist_ok=True)
         for artifact in self.aws("list-artifacts", "--arn", job, "--type", "FILE")["artifacts"]:
             target = folder / f"{artifact['name'].replace(' ', '-').lower()}.{artifact['extension']}"
-            with urllib.request.urlopen(artifact["url"]) as response:
+            with urllib.request.urlopen(artifact["url"], timeout=DeviceFarmUiTests.DOWNLOAD_SECONDS) as response:
                 target.write_bytes(response.read())
 
     def delete(self, project: str) -> None:

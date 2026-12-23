@@ -1,3 +1,4 @@
+import dataclasses
 import json
 import re
 from typing import ClassVar
@@ -7,6 +8,7 @@ import pytest
 from haylen.core.errors.build_error import BuildError
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.pipeline.device_farm_ui_tests import DeviceFarmUiTests
+from tests.support.manual_clock import ManualClock
 from tests.support.recorded_commands import RecordedCommands
 
 
@@ -32,6 +34,18 @@ class DeviceFarmUiTestsTest:
         assert recorded.commands[0] == ["aws", "devicefarm", "delete-project", "--arn", "arn:project", "--region", "us-west-2", "--output", "json"]
         remaining["projects"] = []
         DeviceFarmUiTests(recorded.context).delete("arn:project")
+
+    def test_a_wait_that_fails_stops_the_run_that_device_farm_bills(self, tmp_path):
+        def answer(command: list[str]) -> str:
+            if "get-run" in command:
+                raise BuildError('The command "aws" failed with exit code 255.')
+            return ""
+
+        recorded = RecordedCommands(tmp_path, answer=answer)
+        context = dataclasses.replace(recorded.context, clock=ManualClock())
+        with pytest.raises(BuildError, match="exit code 255"):
+            DeviceFarmUiTests(context).follow("arn:run", 1, tmp_path / "output")
+        assert [command[2] for command in recorded.commands][-1] == "stop-run"
 
     def test_the_files_of_every_test_that_did_not_pass_go_into_a_folder_of_their_own(self, tmp_path, monkeypatch):
         tests = [{"arn": "arn:passed", "name": "testA", "result": "PASSED"}, {"arn": "arn:failed", "name": "testB", "result": "FAILED", "message": "PermissionTests failed"}]
