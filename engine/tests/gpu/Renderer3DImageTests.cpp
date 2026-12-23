@@ -5169,6 +5169,150 @@ TEST_P(GpuRenderer3DTest, GathersAStillHashedSurfaceIntoItsAlphaInEveryPixel) {
     EXPECT_LT(farthest, 0.02F);
 }
 
+// The gray wall under a sun straight above scatters its 0.214 of the light by the model of Lambert, and the model of Blinn and Phong adds the peak of its highlight, (sharpness + 8) / 8 of its reflectance of 0.04, with a sharpness of 0 at a roughness of 1 and of 30 at 0.5.
+TEST_P(GpuRenderer3DTest, LightsTheCheapModelsOfLambertAndOfBlinnAndPhong) {
+    using Model = graphics3d::Material3D::Model;
+    const graphics3d::Mesh3D wall = makeWall(true);
+    const float gray = kGray.getLinear().g;
+    const std::array<std::tuple<Model, float, float>, 3> cases{{{Model::Lambert, 0.5F, gray}, {Model::BlinnPhong, 1.0F, gray + 0.04F}, {Model::BlinnPhong, 0.5F, gray + 0.19F}}};
+    for (const auto& [model, roughness, expected] : cases) {
+        world = std::make_shared<graphics3d::RenderWorld3D>();
+        static_cast<void>(world->add({.mesh = wall, .materials = {graphics3d::Material3D::create({.model = model, .baseColor = kGray, .roughness = roughness})}}));
+        static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = {0.0F, 0.0F, -1.0F}}));
+        EXPECT_NEAR(readLight(readScene(), kSize / 2, kSize / 2), expected, kLightTolerance) << core::EnumNames<Model>::name(model) << " " << roughness;
+    }
+}
+
+// Two bands light the wall alike under a sun at 20 and at 50 degrees and leave it dark at 75, and a ramp of blue and white shades it blue at 75 degrees and white at 20.
+TEST_P(GpuRenderer3DTest, ShadesAToonInItsBandsAndInTheShadesOfItsRamp) {
+    graphics::Image ramp(2, 1);
+    ramp.setPixel(0, 0, {.r = 0.0F, .g = 0.0F, .b = 1.0F, .a = 1.0F});
+    ramp.setPixel(1, 0, math::Color::white());
+    const std::array<const graphics::Image*, 1> images{&ramp};
+    const graphics::Texture layers = graphics3d::MapTexture3D::create(fixture->engine().getGraphics(), images);
+    const graphics3d::Mesh3D wall = makeWall(true);
+
+    // clang-format off
+    const auto readShade = [&](float degrees, int layer) {
+        const graphics3d::Material3D toon = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Toon, .baseColor = kGray, .roughness = 1.0F, .toonBands = 2.0F, .toonSoftness = 0.0F, .specular = 0.0F, .mapTexture = layers, .toonRampMap = {.layer = layer}});
+        const float angle = degrees * math::Math::kPi / 180.0F;
+        world = std::make_shared<graphics3d::RenderWorld3D>();
+        static_cast<void>(world->add({.mesh = wall, .materials = {toon}}));
+        static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = {std::sin(angle), 0.0F, -std::cos(angle)}}));
+        return readScene().getPixel(kSize / 2, kSize / 2).getLinear();
+    };
+    // clang-format on
+    const float gray = kGray.getLinear().g;
+    EXPECT_NEAR(readShade(20.0F, -1).g, gray, kLightTolerance);
+    EXPECT_NEAR(readShade(50.0F, -1).g, gray, kLightTolerance);
+    EXPECT_NEAR(readShade(75.0F, -1).g, 0.0F, kLightTolerance);
+
+    const math::Color bright = readShade(20.0F, 0);
+    EXPECT_NEAR(bright.r, gray, kLightTolerance);
+    EXPECT_NEAR(bright.b, gray, kLightTolerance);
+    const math::Color dark = readShade(75.0F, 0);
+    EXPECT_NEAR(dark.r, 0.0F, kLightTolerance);
+    EXPECT_NEAR(dark.b, gray, kLightTolerance);
+}
+
+// A floor that shows only shadows turns black under the cube that floats over it and shows the color behind it beside the cube.
+TEST_P(GpuRenderer3DTest, ShowsOnlyTheShadowsOfAnInvisibleFloor) {
+    if (!castsShadows()) {
+        GTEST_SKIP() << kNoShadows;
+    }
+
+    graphics3d::MeshData3D floorData;
+    floorData.positions = {{-20.0F, 0.0F, 20.0F}, {20.0F, 0.0F, 20.0F}, {20.0F, 0.0F, -20.0F}, {-20.0F, 0.0F, -20.0F}};
+    floorData.normals.assign(4, {0.0F, 1.0F, 0.0F});
+    floorData.indices = {0, 1, 2, 0, 2, 3};
+    const graphics3d::Material3D shadows = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::ShadowOnly, .baseColor = math::Color::black(), .alphaMode = graphics3d::Material3D::AlphaMode::Blend});
+    static_cast<void>(world->add({.mesh = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), floorData), .materials = {shadows}}));
+    addLit(makeCube(1.0F), math::Mat4::compose({0.0F, 1.5F, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F}));
+    static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = {0.0F, -1.0F, 0.0F}, .castsShadows = true}));
+    camera.position = {0.0F, 6.0F, 6.0F};
+    camera.lookAt({0.0F, 0.0F, 0.0F});
+    camera.clearColor = kGray;
+    const math::Rect2D destination{0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)};
+    const math::Vec3 under = camera.project({0.0F, 0.0F, 0.0F}, destination);
+    const math::Vec3 beside = camera.project({-2.0F, 0.0F, 1.5F}, destination);
+    const graphics::Image image = readScene();
+    expectColor(image, static_cast<int>(under.x), static_cast<int>(under.y), math::Color::black());
+    expectColor(image, static_cast<int>(beside.x), static_cast<int>(beside.y), kGray);
+}
+
+// Without any light, a wall that faces the camera at 4 meters shows its normal of (0, 0, 1) as (0.5, 0.5, 1) and three quarters of the range from 2 to 10 meters, which the depth keeps toward the corner while the distance from the camera grows there.
+TEST_P(GpuRenderer3DTest, ShowsTheNormalTheDepthAndTheDistanceOfASurface) {
+    using Model = graphics3d::Material3D::Model;
+    const graphics3d::Mesh3D wall = makeWall(true);
+
+    // clang-format off
+    const auto readModel = [&](Model model) {
+        world = std::make_shared<graphics3d::RenderWorld3D>();
+        static_cast<void>(world->add({.mesh = wall, .materials = {graphics3d::Material3D::create({.model = model, .rangeStart = 2.0F, .rangeEnd = 10.0F})}}));
+        return readScene();
+    };
+    // clang-format on
+    const math::Color normal = readModel(Model::Normal).getPixel(kSize / 2, kSize / 2).getLinear();
+    EXPECT_NEAR(normal.r, 0.5F, kLightTolerance);
+    EXPECT_NEAR(normal.g, 0.5F, kLightTolerance);
+    EXPECT_NEAR(normal.b, 1.0F, kLightTolerance);
+
+    const graphics::Image depth = readModel(Model::Depth);
+    EXPECT_NEAR(readLight(depth, kSize / 2, kSize / 2), 0.75F, kLightTolerance);
+    EXPECT_NEAR(readLight(depth, 1, 1), 0.75F, kLightTolerance);
+    const graphics::Image distance = readModel(Model::Distance);
+    EXPECT_NEAR(readLight(distance, kSize / 2, kSize / 2), 0.75F, kLightTolerance);
+    EXPECT_LT(readLight(distance, 1, 1), 0.72F);
+}
+
+// A matcap of four colors gives each quarter of a sphere the color of its quarter of the picture, whichever side the camera looks from.
+TEST_P(GpuRenderer3DTest, ShowsTheQuartersOfAMatcapOnASphereFromEverySide) {
+    const std::array<math::Color, 4> quarters{math::Color::fromHex(0xFF0000FFU), math::Color::fromHex(0x00FF00FFU), math::Color::fromHex(0x0000FFFFU), math::Color::white()};
+    graphics::Image picture(2, 2);
+    for (int index = 0; index < 4; ++index) {
+        picture.setPixel(index % 2, index / 2, quarters[static_cast<std::size_t>(index)]);
+    }
+
+    const graphics::Texture ball = fixture->engine().getGraphics().createTexture(picture, {.filter = graphics::Texture::Filter::Nearest});
+    static_cast<void>(world->add({.mesh = makeSphere(1.0F), .materials = {graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Matcap, .matcapTexture = ball})}}));
+    const math::Rect2D destination{0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)};
+    for (const math::Vec3 eye : {math::Vec3{0.0F, 0.0F, 4.0F}, math::Vec3{4.0F, 0.0F, 0.0F}}) {
+        camera.position = eye;
+        camera.lookAt({0.0F, 0.0F, 0.0F});
+        const graphics::Image image = readScene();
+        const math::Vec3 middle = camera.project({0.0F, 0.0F, 0.0F}, destination);
+        for (int index = 0; index < 4; ++index) {
+            const int x = static_cast<int>(middle.x) + (index % 2 == 0 ? -8 : 8);
+            const int y = static_cast<int>(middle.y) + (index / 2 == 0 ? -8 : 8);
+            expectColor(image, x, y, quarters[static_cast<std::size_t>(index)]);
+        }
+    }
+}
+
+// An unlit gray surface takes the blue sky of its material times its 0.214, half of each in a mix, and half of the sky over its own color in a sum, along the reflection and the refraction alike.
+TEST_P(GpuRenderer3DTest, LaysTheSkyOverAnUnlitSurfaceByItsEnvironmentMapping) {
+    const Device::FormatSupport& halves = fixture->engine().getGraphics().getGpu().getCapabilities().getFormat(Device::PixelFormat::Rgba16Float);
+    if (!halves.render || !halves.filter || !halves.mipmaps) {
+        GTEST_SKIP() << "The device draws, filters or makes the mip levels of no images of half floats, so it bakes no environments.";
+    }
+
+    using Blend = graphics3d::Material3D::EnvironmentBlend;
+    using Mapping = graphics3d::Material3D::EnvironmentMapping;
+    const lighting3d::Environment3D blue = lighting3d::Environment3D::create({.sky = lighting3d::Environment3D::Sky::Color, .color = {.r = 0.0F, .g = 0.0F, .b = 1.0F, .a = 1.0F}, .resolution = 16});
+    const float gray = kGray.getLinear().g;
+    const std::array<std::tuple<Blend, float, float, float>, 3> cases{{{Blend::Multiply, 1.0F, 0.0F, gray}, {Blend::Mix, 0.5F, gray * 0.5F, gray * 0.5F + 0.5F}, {Blend::Add, 0.5F, gray, gray + 0.5F}}};
+    const graphics3d::Mesh3D wall = makeWall(true);
+    for (const Mapping mapping : {Mapping::Reflection, Mapping::Refraction}) {
+        for (const auto& [blend, strength, red, blueShare] : cases) {
+            world = std::make_shared<graphics3d::RenderWorld3D>();
+            static_cast<void>(world->add({.mesh = wall, .materials = {graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = kGray, .roughness = 0.0F, .environmentMapping = mapping, .environmentBlend = blend, .environmentStrength = strength, .reflectionEnvironment = blue})}}));
+            const math::Color seen = readScene().getPixel(kSize / 2, kSize / 2).getLinear();
+            EXPECT_NEAR(seen.r, red, kLightTolerance) << core::EnumNames<Blend>::name(blend);
+            EXPECT_NEAR(seen.b, blueShare, kLightTolerance) << core::EnumNames<Blend>::name(blend);
+        }
+    }
+}
+
 INSTANTIATE_TEST_SUITE_P(Devices, GpuRenderer3DTest, ::testing::ValuesIn(test::GpuFixture::getTestedApis()), test::GpuFixture::nameApi);
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(GpuRenderer3DTest);
 

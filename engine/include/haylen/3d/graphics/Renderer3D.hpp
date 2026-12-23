@@ -95,7 +95,7 @@ class Renderer3D final : public graphics::FrameSource {
     static constexpr std::size_t kMaxViewOccluders = 8;
 
     // The header of the lights of one view that its programs read, which the GPU takes again only in a frame that changes it: the camera, the counts, the depth, the distance of a fragment of logarithmic depth, the settings of the clusters, the shares of the light of the screen, the settings and the turn of the environment and the nine spherical harmonics of its ambient light in nineteen rows of four numbers.
-    static constexpr std::size_t kLightsBlockSize = 19 * 16;
+    static constexpr std::size_t kLightsBlockSize = 20 * 16;
 
     // The record of each light that the view takes, four rows of four numbers, which the GPU takes again with the header.
     static constexpr std::size_t kLightRecordSize = 4 * 16;

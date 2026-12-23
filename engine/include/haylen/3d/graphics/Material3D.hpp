@@ -31,10 +31,33 @@ namespace haylen::graphics3d {
 // Shared handle to how a surface of a mesh draws: its base color, multiplied by its base color texture and the colors of the vertices, how light reflects from it, the light it gives off, and how its alpha draws, which also picks the queue it draws in, unless it draws over everything in the overlay queue. A material with a surface shader of its own draws through it in place of the standard surface, with the values of its uniforms and textures. Every handle sees the changes of the others from the next frame.
 class Material3D final {
   public:
-    // A lit surface reflects the lights of its world by the metallic and roughness model of glTF, and an unlit one shows its color as it is, whatever lights its world holds.
+    // How light reaches the surface. A lit surface reflects the lights of its world by the metallic and roughness model of glTF, and an unlit one shows its color as it is, whatever lights its world holds. The models of Lambert, a matte surface, and of Blinn and Phong, which adds a highlight, cost a fraction of the lit one, for old phones and far or small things, and take the same options, so a material turns cheap by its model alone. A toon surface steps the light into flat bands or into the shades of its ramp with a hard highlight, and a hair surface shows the two shifted highlights of its strands. A surface that shows only shadows lets everything behind it through but darkens where a shadow falls on it, as the invisible floor under the objects of an augmented reality does. The rest show a value in place of the lights: the normal in the world, the distance along the camera, the distance from the camera, and a matcap, the picture of a lit ball that the camera sees from any side.
     enum class Model : std::uint8_t {
         Lit,
         Unlit,
+        Lambert,
+        BlinnPhong,
+        Toon,
+        Hair,
+        ShadowOnly,
+        Normal,
+        Depth,
+        Distance,
+        Matcap,
+    };
+
+    // The sky of the environment that an unlit surface or one of the cheap lit models shows, which reflect nothing by themselves: none, the sky along the reflection of the view, as on polished metal, or along the view bent into the surface by its index of refraction, as through a glass ball.
+    enum class EnvironmentMapping : std::uint8_t {
+        None,
+        Reflection,
+        Refraction,
+    };
+
+    // How the sky of the environment mapping joins the color of the surface: multiplied with it, as a tinted mirror shows it, mixed with it by its strength, or added to it, as a varnish shows it.
+    enum class EnvironmentBlend : std::uint8_t {
+        Multiply,
+        Mix,
+        Add,
     };
 
     // An opaque surface ignores its alpha, a masked one draws only where its alpha reaches the cutoff, as leaves and fences do, with the edges of its cut turned into the share of the samples of each pixel that it covers in a view with several samples, a hashed one draws each point where its alpha passes a threshold of noise that stays on the surface, so the share of the points it covers follows its alpha, as hair and fading leaves do, and a blended one draws over what lies behind it, sorted from back to front.
@@ -175,6 +198,23 @@ class Material3D final {
         float projectionSharpness = 4.0F;
         bool stochasticTiling = false;
 
+        // The number of flat bands of light of a toon surface, the share of a band that the edges between them soften over, from 0 for a hard cut to 1, and how far the two highlights of a hair surface shift along its normal, from -1 to 1, one toward the roots of the strands and one toward their tips. The strands run along the tangents of the mesh, turned by the rotation of the anisotropy.
+        float toonBands = 3.0F;
+        float toonSoftness = 0.05F;
+        float hairShift = 0.1F;
+
+        // The picture of the model `Matcap`, a lit ball that fills its texture, whose color each point takes where the ball faces the camera as the point does, times its base color.
+        graphics::Texture matcapTexture{};
+
+        // The range in meters of the models `Depth` and `Distance`, white up to its start and black from its end on. A start past the end turns the shades around.
+        float rangeStart = 0.0F;
+        float rangeEnd = 10.0F;
+
+        // The sky that a surface of the models `Unlit`, `Lambert` and `BlinnPhong` shows, that of its reflection environment or of the environment of its view, sharp at a roughness of 0 and blurred as it grows, how it joins the color and how much of it does, from 0 to 1. A view without an environment leaves the color as it is.
+        EnvironmentMapping environmentMapping = EnvironmentMapping::None;
+        EnvironmentBlend environmentBlend = EnvironmentBlend::Multiply;
+        float environmentStrength = 1.0F;
+
         AlphaMode alphaMode = AlphaMode::Opaque;
         float alphaCutoff = 0.5F;
         DepthWrite depthWrite = DepthWrite::Auto;
@@ -293,6 +333,7 @@ class Material3D final {
         Map retroreflectionMap{};
         Map bumpMap{};
         Map displacementMap{};
+        Map toonRampMap{};
 
         // Whether the back faces draw too, which a surface seen from both sides, such as a leaf, needs. A blended surface of a view that sorts its blended surfaces draws its back faces before its front faces, so its far side shows through its near side.
         bool doubleSided = false;
@@ -309,7 +350,7 @@ class Material3D final {
         // The distance in meters over which a blended surface of a surface shader fades where it meets the opaque surfaces behind it, so its edge never cuts through them, as soft particles, smoke and fog do, and 0 for a hard edge. A soft surface makes its view draw a G-buffer, whose depth it reads.
         float softDistance = 0.0F;
 
-        // The environment whose sky the surface reflects, which takes the place of the environment of its view for the reflections of a lit surface and for the sky that shows through a transmissive one, while its ambient light stays that of the view, as a car under the studio of its showroom in a scene that the sun lights. A material without one reflects the environment of its view.
+        // The environment whose sky the surface reflects, which takes the place of the environment of its view for the reflections of a lit surface, for its environment mapping and for the sky that shows through a transmissive one, while its ambient light stays that of the view, as a car under the studio of its showroom in a scene that the sun lights. A material without one reflects the environment of its view.
         std::optional<lighting3d::Environment3D> reflectionEnvironment{};
 
         // A shader of the app or a plugin, a `.shader` package compiled from a source that includes `haylen/3d/surface3d.glsl`, a surface shader, which gives each point of the surface its color, alpha, normal and the rest of the model of glTF in place of the standard surface and may move each vertex, or from a source that includes `haylen/3d/raw3d.glsl` and declares the program `raw3d`, a raw shader, which writes its own vertex and fragment stages and draws its color as it is, unlit. Its uniforms and textures take their values through `set` and `setTexture`, while the options keep the model, the alpha mode with its cutoff, the depth write, the faces and the overlay queue. The textures and factors of the standard surface stay unread, and a transmission above 0 draws a surface shader in the transmissive pass, whose share the shader gives.
@@ -330,7 +371,7 @@ class Material3D final {
     static constexpr int kMinRenderOrder = -128;
     static constexpr int kMaxRenderOrder = 127;
 
-    // Makes a material of the options. Throws `std::invalid_argument` for a shader that is neither a surface shader nor a raw shader or that declares a multisampled texture, a raw shader of a lit material, with a soft distance, flat shading or a dither, a cutoff, a metallic share, a roughness, an occlusion strength or a transmission outside 0 to 1, an index of refraction below 1, a thickness below 0, an attenuation distance that is not above 0, a transmission above 0 or a reflection environment for an unlit surface, a transmission above 0 for a masked or hashed one, a color, a normal scale or an emissive strength that is not finite, an emissive strength below 0, a soft distance that is not a finite number of 0 or more or that a material without a surface shader or with transmission asks for, fade distances that are not finite numbers of 0 or more or that differ for a material with a shader of its own or an alpha mode other than `Hashed` and `Blend`, a texture that is not flat, a metallic and roughness, normal or occlusion texture whose color space is not `Linear`, a strength, roughness or share of a layer or its flakes outside 0 to 1, a dispersion or a thickness of the thin film below 0, an index of refraction of the thin film below 1, a flake density that is not above 0, a subsurface radius that is not above 0, a subsurface anisotropy that does not lie between -1 and 1, a value of a layer that is not finite, a map texture that is not a texture array of the color space `Linear`, a texture transform whose texture coordinates are neither 0 nor 1 or whose offset, turn or scale is not finite, a depth bias or slope that is not finite, a render order outside `kMinRenderOrder` to `kMaxRenderOrder`, a blend other than `Normal` for a surface that is not blended, a blend equation that reads the blend color, an empty tag, or a map of the material whose layer the map texture lacks or that wraps to a border.
+    // Makes a material of the options. Throws `std::invalid_argument` for a shader that is neither a surface shader nor a raw shader or that declares a multisampled texture, a raw shader of a lit material, with a soft distance, flat shading or a dither, a cutoff, a metallic share, a roughness, an occlusion strength or a transmission outside 0 to 1, an index of refraction below 1, a thickness below 0, an attenuation distance that is not above 0, a transmission above 0 for a model that lets no light through or for a masked or hashed surface, a reflection environment for a surface that shows no sky, a surface that shows only shadows without the alpha mode `Blend`, a matcap without its texture, a model besides `Lit` and `Unlit` or an environment mapping with a shader, a color, a normal scale or an emissive strength that is not finite, an emissive strength below 0, a soft distance that is not a finite number of 0 or more or that a material without a surface shader or with transmission asks for, fade distances that are not finite numbers of 0 or more or that differ for a material with a shader of its own or an alpha mode other than `Hashed` and `Blend`, a texture that is not flat, a metallic and roughness, normal or occlusion texture whose color space is not `Linear`, a strength, roughness or share of a layer or its flakes outside 0 to 1, a dispersion or a thickness of the thin film below 0, an index of refraction of the thin film below 1, a flake density that is not above 0, a subsurface radius that is not above 0, a subsurface anisotropy that does not lie between -1 and 1, a value of a layer that is not finite, a map texture that is not a texture array of the color space `Linear`, a texture transform whose texture coordinates are neither 0 nor 1 or whose offset, turn or scale is not finite, a depth bias or slope that is not finite, a render order outside `kMinRenderOrder` to `kMaxRenderOrder`, a blend other than `Normal` for a surface that is not blended, a blend equation that reads the blend color, an empty tag, or a map of the material whose layer the map texture lacks or that wraps to a border.
     [[nodiscard]] static Material3D create(const Options& options);
     [[nodiscard]] static Material3D create();
 
@@ -370,10 +411,22 @@ class Material3D final {
     // Grows with every change of the options, of a value or of a texture of the surface shader.
     [[nodiscard]] std::uint32_t getVersion() const noexcept;
 
+    // Whether the lights of the world reach a surface of the model.
+    [[nodiscard]] static bool isLit(Model model) noexcept;
+
+    // Whether the model is one of the cheap ones, `Lambert` and `BlinnPhong`, which the standard surface draws through the variants of the feature `simpleModels`.
+    [[nodiscard]] static bool isSimple(Model model) noexcept;
+
+    // Whether the standard surface shows a value or the sky in place of the lights, through the variants of the feature `displayModels`: the models `Normal`, `Depth`, `Distance` and `Matcap`, and an unlit surface with an environment mapping.
+    [[nodiscard]] static bool isDisplay(const Options& options) noexcept;
+
+    // Whether light passes through the surface, which only the models `Lit`, `Toon` and `Hair` let it, so it draws after the opaque and masked surfaces and the sky.
+    [[nodiscard]] static bool isTransmissive(const Options& options) noexcept;
+
     // Whether the material has a texture besides its base color texture, which a lit surface reads.
     [[nodiscard]] bool hasSurfaceTextures() const noexcept;
 
-    // Whether the material has a layer that changes how its surface reflects, retroreflection included, a map texture, flakes, subsurface scattering, a projection or stochastic tiling, so its standard surface draws through the variants of the extensions.
+    // Whether the material has a layer that changes how its surface reflects, retroreflection included, a map texture, flakes, subsurface scattering, a projection or stochastic tiling, or shades as a toon, as hair or by its shadows alone, so its standard surface draws through the variants of the extensions. The cheap models and the models without lights leave the layers out, so only their maps, their projection and their normals in the space of the mesh ask for those variants.
     [[nodiscard]] bool hasExtensions() const noexcept;
 
     // Whether the alpha of the standard surface comes through the variants of the extensions, from a map texture, a projection or stochastic tiling, so the passes that read only its alpha, its shadows, its depth and its outlines, read it through them too.
@@ -382,8 +435,8 @@ class Material3D final {
     // Whether the displacement map of the standard surface moves the vertices of its mesh, so every pass draws it through the variants of the displacement.
     [[nodiscard]] bool isDisplaced() const noexcept;
 
-    // The maps of the material in the order of the rows that the standard surface reads them in: the clear coat, its roughness and its normal, the sheen color and roughness, the specular strength and color, the thin film and its thickness, the anisotropy, the diffuse transmission and its color, the subsurface and its color, the alpha, the height, the detail color and normal, the light map, the transmission, the thickness, the retroreflection, the bump and the displacement.
-    [[nodiscard]] static std::array<const Map*, 24> getMaps(const Options& options) noexcept;
+    // The maps of the material in the order of the rows that the standard surface reads them in: the clear coat, its roughness and its normal, the sheen color and roughness, the specular strength and color, the thin film and its thickness, the anisotropy, the diffuse transmission and its color, the subsurface and its color, the alpha, the height, the detail color and normal, the light map, the transmission, the thickness, the retroreflection, the bump, the displacement and the ramp of a toon surface.
+    [[nodiscard]] static std::array<const Map*, 25> getMaps(const Options& options) noexcept;
 
     // The transforms of the textures of the material in the order of the rows that the standard surface reads them in: the base color, the metallic and roughness, the normal, the occlusion and the emissive texture.
     [[nodiscard]] static std::array<const TextureTransform*, 5> getTransforms(const Options& options) noexcept;
@@ -437,6 +490,7 @@ class Material3D final {
     static void checkShader(const graphics::Shader& shader);
     static void checkBlendEquation(const BlendEquation& equation);
     static void checkRaw(const Options& options);
+    static void checkModel(const Options& options);
     [[nodiscard]] static bool isRawShader(const graphics::Shader& shader);
     static void checkTexture(const graphics::Texture& texture, std::string_view role);
     static void checkData(const graphics::Texture& texture, std::string_view role);
@@ -453,7 +507,15 @@ class Material3D final {
 namespace haylen::core {
 
 template <> struct EnumNames<haylen::graphics3d::Material3D::Model> : EnumTable<haylen::graphics3d::Material3D::Model> {
-    static constexpr std::array<Entry, 2> kNames{{{"lit", Value::Lit}, {"unlit", Value::Unlit}}};
+    static constexpr std::array<Entry, 11> kNames{{{"lit", Value::Lit}, {"unlit", Value::Unlit}, {"lambert", Value::Lambert}, {"blinnPhong", Value::BlinnPhong}, {"toon", Value::Toon}, {"hair", Value::Hair}, {"shadowOnly", Value::ShadowOnly}, {"normal", Value::Normal}, {"depth", Value::Depth}, {"distance", Value::Distance}, {"matcap", Value::Matcap}}};
+};
+
+template <> struct EnumNames<haylen::graphics3d::Material3D::EnvironmentMapping> : EnumTable<haylen::graphics3d::Material3D::EnvironmentMapping> {
+    static constexpr std::array<Entry, 3> kNames{{{"none", Value::None}, {"reflection", Value::Reflection}, {"refraction", Value::Refraction}}};
+};
+
+template <> struct EnumNames<haylen::graphics3d::Material3D::EnvironmentBlend> : EnumTable<haylen::graphics3d::Material3D::EnvironmentBlend> {
+    static constexpr std::array<Entry, 3> kNames{{{"multiply", Value::Multiply}, {"mix", Value::Mix}, {"add", Value::Add}}};
 };
 
 template <> struct EnumNames<haylen::graphics3d::Material3D::AlphaMode> : EnumTable<haylen::graphics3d::Material3D::AlphaMode> {

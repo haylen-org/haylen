@@ -43,6 +43,14 @@ void MaterialFile3D::readOptions(const core::JsonReader& file) {
     file.readInto("projectionSharpness", options.projectionSharpness);
     file.readInto("stochasticTiling", options.stochasticTiling);
     file.readInto("imageLayout", options.imageLayout);
+    file.readInto("toonBands", options.toonBands);
+    file.readInto("toonSoftness", options.toonSoftness);
+    file.readInto("hairShift", options.hairShift);
+    file.readInto("rangeStart", options.rangeStart);
+    file.readInto("rangeEnd", options.rangeEnd);
+    file.readInto("environmentMapping", options.environmentMapping);
+    file.readInto("environmentBlend", options.environmentBlend);
+    file.readInto("environmentStrength", options.environmentStrength);
     file.readInto("alphaMode", options.alphaMode);
     file.readInto("alphaCutoff", options.alphaCutoff);
     file.readInto("depthWrite", options.depthWrite);
@@ -132,6 +140,7 @@ void MaterialFile3D::readOptions(const core::JsonReader& file) {
     readMap(file, "retroreflectionMap", options.retroreflectionMap);
     readMap(file, "bumpMap", options.bumpMap);
     readMap(file, "displacementMap", options.displacementMap);
+    readMap(file, "toonRampMap", options.toonRampMap);
 
     if (const std::optional<core::JsonReader> equation = file.find("blendEquation")) {
         options.blendEquation = readBlendEquation(*equation);

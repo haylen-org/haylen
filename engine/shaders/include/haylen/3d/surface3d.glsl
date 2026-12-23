@@ -89,10 +89,10 @@ flat out vec4 haylen_motion_pixels;
 #if defined(HAYLEN_MASK) || defined(HAYLEN_EXTENSIONS)
 out vec3 haylen_object_position;
 #endif
-#if defined(HAYLEN_EXTENSIONS) && !defined(HAYLEN_LIT)
+#if defined(HAYLEN_EXTENSIONS) && !defined(HAYLEN_LIT) && !defined(HAYLEN_DISPLAY)
 out vec3 haylen_object_normal;
 #endif
-#if defined(HAYLEN_EXTENSIONS) && defined(HAYLEN_LIT)
+#if defined(HAYLEN_EXTENSIONS) && (defined(HAYLEN_LIT) || defined(HAYLEN_DISPLAY))
 // The columns of the matrix that takes a normal of the space of the mesh into the world, with the scale of the instance in the fourth number of the first.
 out vec4 haylen_normal_column0;
 out vec3 haylen_normal_column1;
@@ -247,11 +247,11 @@ void main() {
 #if defined(HAYLEN_MASK) || defined(HAYLEN_EXTENSIONS)
     haylen_object_position = position;
 #endif
-#if defined(HAYLEN_EXTENSIONS) && !defined(HAYLEN_LIT)
+#if defined(HAYLEN_EXTENSIONS) && !defined(HAYLEN_LIT) && !defined(HAYLEN_DISPLAY)
     // The transpose of the world matrix takes a normal of the world back into the space of the mesh, whatever the scale of each axis, up to its length.
     haylen_object_normal = transpose(mat3(model)) * v.world_normal;
 #endif
-#if defined(HAYLEN_EXTENSIONS) && defined(HAYLEN_LIT)
+#if defined(HAYLEN_EXTENSIONS) && (defined(HAYLEN_LIT) || defined(HAYLEN_DISPLAY))
     // The normal matrix keeps a length near 1, so its numbers stay well inside the range of the fragment stage at any scale of the instance.
     float normal_length = max(max(length(v.normal_matrix[0]), length(v.normal_matrix[1])), max(length(v.normal_matrix[2]), 1e-30));
     haylen_normal_column0 = vec4(v.normal_matrix[0] / normal_length, haylen_instance_scale(model));
@@ -297,10 +297,10 @@ flat in vec4 haylen_motion_pixels;
 #if defined(HAYLEN_MASK) || defined(HAYLEN_EXTENSIONS)
 in vec3 haylen_object_position;
 #endif
-#if defined(HAYLEN_EXTENSIONS) && !defined(HAYLEN_LIT)
+#if defined(HAYLEN_EXTENSIONS) && !defined(HAYLEN_LIT) && !defined(HAYLEN_DISPLAY)
 in vec3 haylen_object_normal;
 #endif
-#if defined(HAYLEN_EXTENSIONS) && defined(HAYLEN_LIT)
+#if defined(HAYLEN_EXTENSIONS) && (defined(HAYLEN_LIT) || defined(HAYLEN_DISPLAY))
 in vec4 haylen_normal_column0;
 in vec3 haylen_normal_column1;
 in vec3 haylen_normal_column2;
@@ -333,10 +333,13 @@ const int kHaylenRefractionThin = 0;
 const int kHaylenRefractionSphere = 1;
 const int kHaylenRefractionPlanar = 2;
 
-// The shading models of a lit surface, which `shading` of a surface takes in a variant with `extensions`: the metallic and roughness model of glTF, the flat bands of light and the hard highlight of a toon surface, and the two shifted highlights of hair along the direction of the stretch of the surface.
+// The shading models of a lit surface, which `shading` of a surface takes in a variant with `extensions`: the metallic and roughness model of glTF, the flat bands of light and the hard highlight of a toon surface, the two shifted highlights of hair along the direction of the stretch of the surface, and a surface that shows only the shadows that fall on it, as its base color with an alpha that grows with the light they hold back. A variant with `HAYLEN_SIMPLE` takes the cheap models of Lambert, a matte surface, and of Blinn and Phong, with a highlight.
 const int kHaylenShadingStandard = 0;
 const int kHaylenShadingToon = 1;
 const int kHaylenShadingHair = 2;
+const int kHaylenShadingShadowOnly = 3;
+const int kHaylenShadingLambert = 4;
+const int kHaylenShadingBlinnPhong = 5;
 
 @include_block haylen_view3d
 @include_block haylen_gamut3d
@@ -368,7 +371,7 @@ struct HaylenFragment {
     float time;
 };
 
-// What a point of the surface shows: the point of the world it shows, which only a source that declares `fragdepth` moves, its base color in linear light and its alpha, its metallic share and roughness, its normal in the world, the share of the light from every side that reaches it, the light it gives off in linear light, the light that passes through it with the spread of its colors, the layers over its model that `HaylenLayers` of `haylen/3d/lighting3d.glsl` describes, which a variant without `extensions` leaves unlit, as the options of a material describe them, the shading model of `kHaylenShadingStandard`, `kHaylenShadingToon` or `kHaylenShadingHair`, which only a variant with `extensions` lights, with the number of bands of a toon surface and the share of a band that its edges soften over, how far the highlights of hair shift along the normal, the light from every side that a light map baked for it in linear light with the share of the light of the sky that it takes the place of, and the share of its light that a blended surface adds to what lies behind it instead of covering it, as fire and sparks do. The tint of the instance multiplies the base color and the alpha after the hook.
+// What a point of the surface shows: the point of the world it shows, which only a source that declares `fragdepth` moves, its base color in linear light and its alpha, its metallic share and roughness, its normal in the world, the share of the light from every side that reaches it, the light it gives off in linear light, the light that passes through it with the spread of its colors, the layers over its model that `HaylenLayers` of `haylen/3d/lighting3d.glsl` describes, which a variant without `extensions` leaves unlit, as the options of a material describe them, the shading model of `kHaylenShadingStandard`, `kHaylenShadingToon`, `kHaylenShadingHair` or `kHaylenShadingShadowOnly`, which only a variant with `extensions` lights, with the number of bands of a toon surface and the share of a band that its edges soften over, how far the highlights of hair shift along the normal, the light from every side that a light map baked for it in linear light with the share of the light of the sky that it takes the place of, and the share of its light that a blended surface adds to what lies behind it instead of covering it, as fire and sparks do. The tint of the instance multiplies the base color and the alpha after the hook.
 struct HaylenSurface {
     vec3 position;
     vec3 base_color;
@@ -469,7 +472,7 @@ HaylenFragment haylen_fragment() {
 #endif
     f.normal_matrix = mat3(1.0);
     f.instance_scale = 1.0;
-#if defined(HAYLEN_EXTENSIONS) && defined(HAYLEN_LIT)
+#if defined(HAYLEN_EXTENSIONS) && (defined(HAYLEN_LIT) || defined(HAYLEN_DISPLAY))
     vec3 first_column = haylen_normal_column0.xyz;
     f.normal_matrix = mat3(first_column, haylen_normal_column1, haylen_normal_column2);
     f.instance_scale = haylen_model_scale;
@@ -561,7 +564,7 @@ vec3 haylen_map_normal(HaylenFragment f, vec3 tangent_normal) {
     return normalize(haylen_tangent_frame(f, f.face_normal) * tangent_normal);
 }
 
-#if defined(HAYLEN_EXTENSIONS) && defined(HAYLEN_LIT)
+#if defined(HAYLEN_EXTENSIONS) && (defined(HAYLEN_LIT) || defined(HAYLEN_DISPLAY))
 // Takes a normal of the space of the mesh, as a normal texture baked in object space holds it, from -1 to 1 along the axes of the mesh, into the world, turned with the face toward the side the camera sees.
 vec3 haylen_object_map_normal(HaylenFragment f, vec3 object_normal) {
     vec3 turned = normalize(f.normal_matrix * object_normal);
@@ -623,6 +626,12 @@ vec2 haylen_scene_place() {
 #endif
 
 @include_block surface_fragment
+
+#if defined(HAYLEN_LAYERS) && !defined(HAYLEN_TOON_RAMP)
+vec3 haylen_toon_ramp(float n_dot_l, float bands, float softness) {
+    return haylen_toon_steps(n_dot_l, bands, softness);
+}
+#endif
 
 #ifdef HAYLEN_LIGHTING
 // The point and the surface that the lights of the pixel reach, which the `haylen_light` hook of the source takes with each light.
@@ -723,6 +732,11 @@ void main() {
     result.rgb = haylen_light_surface(s.normal, f.view_direction, f.world_position, f.face_normal, s.base_color, s.metallic, roughness, s.occlusion, s.transmission, s.ior, layers, s.baked_light) + s.emission;
 #ifdef HAYLEN_TRANSMISSION
     result.rgb += haylen_transmit_light(s.normal, f.view_direction, f.world_position, s.base_color, s.metallic, s.roughness, s.transmission, s.ior, s.dispersion, s.refraction, s.thickness * haylen_model_scale, s.attenuation_color, s.attenuation, haylen_draw_depth);
+#endif
+#ifdef HAYLEN_LAYERS
+    if (s.shading == kHaylenShadingShadowOnly) {
+        result = vec4(s.base_color, s.alpha * haylen_held_light());
+    }
 #endif
 #endif
     // Opaque surfaces and the points that a hashed surface draws hide what lies behind them.

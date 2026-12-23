@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 241 of the contract.
+The engine follows version 242 of the contract.
 
 ## The context ai
 
@@ -3585,6 +3585,14 @@ How light reaches a surface.
 | --- | --- |
 | `lit` | The lights of the view light it. |
 | `unlit` | It shows its color as it is. |
+| `lambert` | A matte surface that the lights reach by their diffuse light alone, cheap to draw. |
+| `blinnPhong` | A matte surface with a highlight, cheap to draw. |
+| `toon` | The lights step into flat bands with a hard highlight. |
+| `hair` | The lights show the two shifted highlights of the strands of hair. |
+| `shadowOnly` | It shows only the shadows that fall on it, over what lies behind it. |
+| `normal` | It shows its normal in the world. |
+| `depth` | It shows its distance along the camera, white near and black far. |
+| `distance` | It shows its distance from the camera, white near and black far. |
 
 #### The enum `Materials3D.AlphaMode` of graphics3d
 

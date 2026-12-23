@@ -76,6 +76,38 @@
             {
               "name": "unlit",
               "documentation": "It shows its color as it is."
+            },
+            {
+              "name": "lambert",
+              "documentation": "A matte surface that the lights reach by their diffuse light alone, cheap to draw."
+            },
+            {
+              "name": "blinnPhong",
+              "documentation": "A matte surface with a highlight, cheap to draw."
+            },
+            {
+              "name": "toon",
+              "documentation": "The lights step into flat bands with a hard highlight."
+            },
+            {
+              "name": "hair",
+              "documentation": "The lights show the two shifted highlights of the strands of hair."
+            },
+            {
+              "name": "shadowOnly",
+              "documentation": "It shows only the shadows that fall on it, over what lies behind it."
+            },
+            {
+              "name": "normal",
+              "documentation": "It shows its normal in the world."
+            },
+            {
+              "name": "depth",
+              "documentation": "It shows its distance along the camera, white near and black far."
+            },
+            {
+              "name": "distance",
+              "documentation": "It shows its distance from the camera, white near and black far."
             }
           ]
         },

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `ca98e149a8256b6b6017b68cc5a4271a592120b39a52cc44da848803cbd87243`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `8b85c7970f32418cef5cff3bedeb3255cd9e088178006bf328c6c79a72d7dbf7`.
 #pragma once
 
 #include <array>
@@ -23,6 +23,14 @@ class Materials3DClient final {
     enum class Model : std::uint32_t {
         Lit,
         Unlit,
+        Lambert,
+        BlinnPhong,
+        Toon,
+        Hair,
+        ShadowOnly,
+        Normal,
+        Depth,
+        Distance,
     };
 
     // How the alpha of a surface draws, which also picks the queue it draws in.
@@ -269,7 +277,7 @@ class Materials3DClient final {
 namespace haylen::core {
 
 template <> struct EnumNames<haylen::graphics3d::Materials3DClient::Model> : EnumTable<haylen::graphics3d::Materials3DClient::Model> {
-    static constexpr std::array<Entry, 2> kNames{{{"lit", Value::Lit}, {"unlit", Value::Unlit}}};
+    static constexpr std::array<Entry, 10> kNames{{{"lit", Value::Lit}, {"unlit", Value::Unlit}, {"lambert", Value::Lambert}, {"blinnPhong", Value::BlinnPhong}, {"toon", Value::Toon}, {"hair", Value::Hair}, {"shadowOnly", Value::ShadowOnly}, {"normal", Value::Normal}, {"depth", Value::Depth}, {"distance", Value::Distance}}};
 };
 
 template <> struct EnumNames<haylen::graphics3d::Materials3DClient::AlphaMode> : EnumTable<haylen::graphics3d::Materials3DClient::AlphaMode> {

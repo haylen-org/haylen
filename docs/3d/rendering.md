@@ -46,14 +46,16 @@ The shaders of 3D compile into many variants, one for each mix of what a surface
 | Feature | What it keeps |
 | --- | --- |
 | `alphaMask` | Surfaces that draw only where their alpha reaches the cutoff, and hashed alpha. |
+| `displayModels` | The [models](#models-of-a-material) `matcap`, `normal`, `depth` and `distance` and the [environment mapping](#environment-mapping) of unlit surfaces, whose normal textures and maps need `materialTextures` and `materialExtensions` too. |
 | `logarithmicDepth` | Cameras that spread their depth by the logarithm of the distance. |
 | `materialDisplacement` | The [displacement maps](#relief-details-and-baked-light) of materials, which move the vertices of a surface in every pass, with `materialExtensions` and, for lit materials, `materialTextures`. |
-| `materialExtensions` | The layers of lit materials, the specular layer, the clear coat, the sheen, the thin film, the anisotropy, the diffuse transmission and the flakes, with their map textures and the tangents and second texture coordinates of their meshes, and the projections and stochastic tiling of textures, on meshes with texture coordinates and without them. |
+| `materialExtensions` | The [models](#models-of-a-material) `toon`, `hair` and `shadowOnly` and the layers of lit materials, the specular layer, the clear coat, the sheen, the thin film, the anisotropy, the diffuse transmission and the flakes, with their map textures and the tangents and second texture coordinates of their meshes, and the projections and stochastic tiling of textures, on meshes with texture coordinates and without them. |
 | `materialTextures` | The metallic and roughness, normal, occlusion and emissive textures of lit materials, with the tangents of their meshes. |
 | `morphTargets` | Meshes whose morph targets move their vertices on the GPU by the weights of their instances. |
 | `outlines` | The [outlines](#outlines) of mesh instances and the [masks of effects](#masks-of-effects), which read the thin G-buffer, so an app that draws them declares `screenEffects` too. |
 | `screenEffects` | The thin G-buffer, the motion of each pixel and the effects that read them: ambient occlusion, contact shadows, reflections and global illumination of the screen, and the occlusion of [anchors](anchors.md). |
 | `shadows` | The shadows of lights, with the [shadows of transparent surfaces](#shadows-of-transparent-surfaces), and with `screenEffects` the [stencil volumes](#shadow-volumes) and [planar shadows](#planar-shadows). |
+| `simpleModels` | The cheap [models](#models-of-a-material) `lambert` and `blinnPhong`, whose textures and maps need `materialTextures` and `materialExtensions` too. |
 | `skinning` | Meshes whose joints bend their vertices on the GPU by the palettes of their instances. |
 | `softShadows` | The `pcss`, `vsm` and `evsm` shadow filters of lights, with the `shadows` feature. |
 | `stereoViews` | The views of the two eyes of an [XR session](../xr/rendering.md) drawn in passes of two views, on a device that draws several views at once: the world, the background of each eye with its depth, the logarithmic depth, the G-buffer that the effects of the screen, the soft surfaces, the outlines, the masks of the effects, the antialiasing and the effects of the lens read, the effects of the screen, the volumes and planar shadows of the lights, the soft surfaces, the weighted transparency, the transmissive surfaces with the copy of the light behind them, the light that blended surfaces add, the outlines, the masks of the effects, the depth test of debug drawings, the antialiasing, the effects of the lens, the display and the output, the automatic exposure, which both eyes share, and the resolution scale. Without it each eye draws in passes of its own. |
@@ -493,6 +495,66 @@ The layers of a material add the extensions of materials of glTF over that model
 A highlight narrower than a pixel would sparkle as a surface moves, along the creases of a normal texture or on the curve of a small shiny object. So each pixel widens the roughness of its surface by how much the normal turns across it, and a sharp highlight spreads over the pixel instead of flickering in and out of it.
 
 The normals of a mesh tell each point which way it faces, and the renderer turns them by the matrix of the instance, so a mesh scaled more on one axis keeps the right normals. A lit mesh without normals takes the normal of each face, so its faces look flat, as the sides of a crystal do. The back face of a surface drawn from both sides faces the other way.
+
+### Models of a material
+
+The `model` of a material picks how light reaches its surface. The model `'lit'`, the default, is the full one of the sections above, and the others answer other needs with the same options, so a material changes its model alone:
+
+| Model | What it shows |
+| --- | --- |
+| `'lit'` | The metallic and roughness model of glTF with its layers and the reflection of the sky. |
+| `'lambert'` | A matte surface: the base color under every light, its shadows and the light of the sky from every side, without a highlight. |
+| `'blinnPhong'` | The matte surface with one highlight for each light, as sharp as `roughness` is low and tinted by the base color as far as `metallic` goes. The metallic and roughness texture then works as a map of the highlight, its strength in the blue channel and its spread in the green one. |
+| `'toon'` | The light in flat shades, in `toonBands` bands or in the shades of `toonRampMap`, with one hard highlight. |
+| `'hair'` | Two highlights across the strands of the mesh, a white one and one in the color of the hair, over a diffuse light that wraps past the edge of the light. |
+| `'shadowOnly'` | Nothing but the shadows that fall on the surface. |
+| `'unlit'` | The color as it is. |
+| `'matcap'` | The picture of a lit ball, `matcapTexture`, times the base color, where the ball faces the camera as the surface does. |
+| `'normal'` | The normal in the world as a color, from 0 for -1 to 1 for 1 along each axis. |
+| `'depth'` | The distance along the camera, white up to `rangeStart` meters and black from `rangeEnd` on. |
+| `'distance'` | The distance from the camera itself in the same shades. |
+
+The models `'lambert'` and `'blinnPhong'` cost a fraction of the lit one, for modest phones, crowds and things far from the camera. They leave out the layers, the transmission and the reflection of the sky, and a metal keeps its base color as a matte one, so it never turns black without a sky. The models `'toon'` and `'hair'` take the maps and layers of the lit one and draw through the same variants, which the feature `materialExtensions` keeps, as does `'shadowOnly'`.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local far = graphics3d.newMaterial({model = 'lambert', baseColorTexture = rockColor})
+local plastic = graphics3d.newMaterial({model = 'blinnPhong', baseColor = {0.1, 0.4, 0.8, 1}, roughness = 0.3})
+local hero = graphics3d.newMaterial({model = 'toon', baseColor = {0.95, 0.5, 0.2, 1}, toonBands = 3, toonSoftness = 0.05})
+local mane = graphics3d.newMaterial({model = 'hair', baseColor = {0.35, 0.18, 0.08, 1}, roughness = 0.4, hairShift = 0.1})
+local clay = graphics3d.newMaterial({model = 'matcap', matcapTexture = clayBall})
+local fog = graphics3d.newMaterial({model = 'depth', rangeStart = 2, rangeEnd = 40, toneMapped = false})
+```
+
+The bands of a toon go from dark, next to the side turned away from the light, to its full light, and 1 band lights the whole side that faces it. The edges between them soften over `toonSoftness` of a band, 0 for a hard cut. The layer of `toonRampMap` in the map texture replaces the bands with a row of shades in sRGB, from the side turned away from a light at its left to the side that faces it at its right, so shadows turn blue or skin stays warm:
+
+```lua
+local shades = graphics3d.newMapTexture({graphics.newImage('textures/skin-ramp.png')})
+local skin = graphics3d.newMaterial({model = 'toon', mapTexture = shades, toonRampMap = {layer = 1}})
+```
+
+The strands of hair run along the tangents of the mesh, the direction in which the first texture coordinate grows, and `anisotropyRotation` turns them, so a mesh of hair needs texture coordinates. The option `hairShift` moves the two highlights apart along the normal.
+
+A surface of the model `'shadowOnly'` is an invisible floor: whatever lies behind it shows through, darkened where a shadow falls, as under a chair that an [XR session](../xr/rendering.md) places in a real room or a character over a painted background. It takes the alpha mode `'blend'`, its base color is the color of the shadow and the alpha of that color its strength, and the light that reaches the point past the shadow, such as that of the sky, lightens it. It casts no shadow of its own.
+
+```lua
+local floor = graphics3d.newMaterial({model = 'shadowOnly', alphaMode = 'blend', baseColor = {0, 0, 0, 0.6}})
+```
+
+The models `'normal'`, `'depth'`, `'distance'` and `'matcap'` show a value in place of the lights, so they look the same in a world without any. A view maps them through its exposure and its tone mapping like any color, unless the material sets `toneMapped` to `false`, which shows their exact values. The feature `displayModels` of `graphics3d.features` keeps them and the environment mapping of unlit surfaces, and `simpleModels` keeps `'lambert'` and `'blinnPhong'`. All of these read the maps, the projection and the stochastic tiling of a material only on a mesh with normals and texture coordinates, and another mesh fails at its first draw with the sentence that says what it lacks.
+
+A material with a [shader](surfaces.md) of its own shades in that shader, whose field `shading` picks the same models, so it takes only the models `'lit'` and `'unlit'`.
+
+### Environment mapping
+
+An unlit surface and the models `'lambert'` and `'blinnPhong'` reflect no sky by themselves. The option `environmentMapping` lays the sky of the view, or that of the `reflectionEnvironment` of the material, on their color: `'reflection'` along the mirrored view, as on chrome or a polished floor, and `'refraction'` along the view bent by `ior`, as through a glass ball. The option `environmentBlend` multiplies the color with that sky by `'multiply'`, mixes the two by `'mix'` or adds the sky by `'add'`, each as far as `environmentStrength` goes, and `roughness` blurs the sky. A view without an environment leaves the color as it is.
+
+```lua
+local chrome = graphics3d.newMaterial({model = 'unlit', baseColor = {0.9, 0.9, 0.95, 1}, roughness = 0, environmentMapping = 'reflection'})
+local varnish = graphics3d.newMaterial({model = 'lambert', baseColor = {0.5, 0.1, 0.1, 1}, roughness = 0.1, environmentMapping = 'reflection', environmentBlend = 'add', environmentStrength = 0.2})
+local marble = graphics3d.newMaterial({model = 'unlit', ior = 1.5, roughness = 0, environmentMapping = 'refraction'})
+```
 
 ### Layers of materials
 

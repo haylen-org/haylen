@@ -63,7 +63,7 @@ void Material3D::describe(core::TypeBuilder<Material3D>& type) {
     const core::TypeDescriptor::Range share{.min = 0.0, .max = 1.0};
     type.name("Material3D").validity<&Material3D::isValid>();
 
-    describeOption<&Options::model>(type, "model", {.group = "Surface", .hint = "Whether the surface reflects the lights of its world or shows its color as it is."});
+    describeOption<&Options::model>(type, "model", {.group = "Surface", .hint = "How light reaches the surface, from the full model to cheap ones, a toon, hair, shadows alone or a value in place of the lights."});
     describeOption<&Options::baseColor>(type, "baseColor", {.group = "Surface", .hint = "The color of the surface, which tints the reflections of a metal."});
     describeOption<&Options::metallic>(type, "metallic", {.range = share, .group = "Surface", .hint = "From 0 for a dielectric, such as plastic or wood, to 1 for a metal."});
     describeOption<&Options::roughness>(type, "roughness", {.range = share, .group = "Surface", .hint = "From 0 for a mirror to 1 for a matte surface."});
@@ -143,7 +143,48 @@ void Material3D::describe(core::TypeBuilder<Material3D>& type) {
     describeOption<&Options::displacementScale>(type, "displacementScale", {.unit = "meters", .group = "Relief", .hint = "How far the white of the displacement map moves the vertices past its black."});
     describeOption<&Options::displacementBias>(type, "displacementBias", {.unit = "meters", .group = "Relief", .hint = "How far the black of the displacement map moves the vertices."});
     describeOption<&Options::lightMapRange>(type, "lightMapRange", {.group = "Light map", .hint = "The scale of the light that the light map holds."});
+
+    describeOption<&Options::toonBands>(type, "toonBands", {.group = "Shading", .hint = "The number of flat bands of light of a toon surface, from 1 upward."});
+    describeOption<&Options::toonSoftness>(type, "toonSoftness", {.range = share, .group = "Shading", .hint = "The share of a band that the edges between the bands soften over."});
+    describeOption<&Options::hairShift>(type, "hairShift", {.range = core::TypeDescriptor::Range{.min = -1.0, .max = 1.0}, .group = "Shading", .hint = "How far the two highlights of hair shift along its strands."});
+    describeOption<&Options::rangeStart>(type, "rangeStart", {.unit = "meters", .group = "Shading", .hint = "The distance up to which the depth and distance models show white."});
+    describeOption<&Options::rangeEnd>(type, "rangeEnd", {.unit = "meters", .group = "Shading", .hint = "The distance from which the depth and distance models show black."});
+    describeOption<&Options::environmentMapping>(type, "environmentMapping", {.group = "Environment mapping", .hint = "The sky that an unlit surface or a cheap lit model shows, reflected or refracted."});
+    describeOption<&Options::environmentBlend>(type, "environmentBlend", {.group = "Environment mapping", .hint = "Whether the sky multiplies the color, mixes with it or adds to it."});
+    describeOption<&Options::environmentStrength>(type, "environmentStrength", {.range = share, .group = "Environment mapping", .hint = "How much of the sky joins the color."});
     type.defaults<static_cast<Material3D (*)()>(&Material3D::create)>();
+}
+
+bool Material3D::isLit(Model model) noexcept {
+    switch (model) {
+    case Model::Lit:
+    case Model::Lambert:
+    case Model::BlinnPhong:
+    case Model::Toon:
+    case Model::Hair:
+    case Model::ShadowOnly:
+        return true;
+    case Model::Unlit:
+    case Model::Normal:
+    case Model::Depth:
+    case Model::Distance:
+    case Model::Matcap:
+        break;
+    }
+
+    return false;
+}
+
+bool Material3D::isSimple(Model model) noexcept {
+    return model == Model::Lambert || model == Model::BlinnPhong;
+}
+
+bool Material3D::isDisplay(const Options& options) noexcept {
+    return !isLit(options.model) && (options.model != Model::Unlit || options.environmentMapping != EnvironmentMapping::None);
+}
+
+bool Material3D::isTransmissive(const Options& options) noexcept {
+    return options.transmission > 0.0F && (options.model == Model::Lit || options.model == Model::Toon || options.model == Model::Hair);
 }
 
 bool Material3D::hasSurfaceTextures() const noexcept {
@@ -155,7 +196,12 @@ bool Material3D::hasExtensions() const noexcept {
     const Options& options = state->options;
     const bool reflects = options.specular != 1.0F || options.specularColor != math::Color::white() || options.clearcoat > 0.0F || options.sheenColor != math::Color::black() || options.iridescence > 0.0F || options.anisotropy > 0.0F || options.retroreflection > 0.0F;
     const bool objectNormals = options.normalSpace == NormalSpace::Object && options.normalTexture.isValid();
-    return reflects || objectNormals || options.diffuseTransmission > 0.0F || options.flakes > 0.0F || options.subsurface > 0.0F || hasExtendedAlpha();
+    if (isSimple(options.model) || isDisplay(options)) {
+        return objectNormals || hasExtendedAlpha();
+    }
+
+    const bool shades = options.model == Model::Toon || options.model == Model::Hair || options.model == Model::ShadowOnly;
+    return shades || reflects || objectNormals || options.diffuseTransmission > 0.0F || options.flakes > 0.0F || options.subsurface > 0.0F || hasExtendedAlpha();
 }
 
 bool Material3D::hasExtendedAlpha() const noexcept {
@@ -168,8 +214,8 @@ bool Material3D::isDisplaced() const noexcept {
     return !options.shader.isValid() && options.displacementMap.layer >= 0 && (options.displacementScale != 0.0F || options.displacementBias != 0.0F);
 }
 
-std::array<const Material3D::Map*, 24> Material3D::getMaps(const Options& options) noexcept {
-    return {&options.clearcoatMap, &options.clearcoatRoughnessMap, &options.clearcoatNormalMap, &options.sheenColorMap, &options.sheenRoughnessMap, &options.specularMap, &options.specularColorMap, &options.iridescenceMap, &options.iridescenceThicknessMap, &options.anisotropyMap, &options.diffuseTransmissionMap, &options.diffuseTransmissionColorMap, &options.subsurfaceMap, &options.subsurfaceColorMap, &options.alphaMap, &options.heightMap, &options.detailColorMap, &options.detailNormalMap, &options.lightMap, &options.transmissionMap, &options.thicknessMap, &options.retroreflectionMap, &options.bumpMap, &options.displacementMap};
+std::array<const Material3D::Map*, 25> Material3D::getMaps(const Options& options) noexcept {
+    return {&options.clearcoatMap, &options.clearcoatRoughnessMap, &options.clearcoatNormalMap, &options.sheenColorMap, &options.sheenRoughnessMap, &options.specularMap, &options.specularColorMap, &options.iridescenceMap, &options.iridescenceThicknessMap, &options.anisotropyMap, &options.diffuseTransmissionMap, &options.diffuseTransmissionColorMap, &options.subsurfaceMap, &options.subsurfaceColorMap, &options.alphaMap, &options.heightMap, &options.detailColorMap, &options.detailNormalMap, &options.lightMap, &options.transmissionMap, &options.thicknessMap, &options.retroreflectionMap, &options.bumpMap, &options.displacementMap, &options.toonRampMap};
 }
 
 std::array<const Material3D::TextureTransform*, 5> Material3D::getTransforms(const Options& options) noexcept {
@@ -354,13 +400,7 @@ void Material3D::check(const Options& options) {
         throw std::invalid_argument("The attenuation distance of a material must be above 0, or infinite for light that keeps its color.");
     }
 
-    if (options.transmission > 0.0F && options.model == Model::Unlit) {
-        throw std::invalid_argument("An unlit material lets no light through, so its transmission must be 0. Make it lit, or set its transmission to 0.");
-    }
-
-    if (options.reflectionEnvironment && options.model == Model::Unlit) {
-        throw std::invalid_argument("An unlit material reflects nothing, so it takes no reflection environment. Make it lit, or leave out its reflection environment.");
-    }
+    checkModel(options);
 
     if (options.transmission > 0.0F && !options.toneMapped) {
         throw std::invalid_argument("A material without tone mapping draws after the light of its view, so no light passes through it. Turn on its tone mapping, or set its transmission to 0.");
@@ -423,10 +463,57 @@ void Material3D::check(const Options& options) {
     checkTexture(options.normalTexture, "normal");
     checkTexture(options.occlusionTexture, "occlusion");
     checkTexture(options.emissiveTexture, "emissive");
+    checkTexture(options.matcapTexture, "matcap");
     checkData(options.metallicRoughnessTexture, "metallic and roughness");
     checkData(options.normalTexture, "normal");
     checkData(options.occlusionTexture, "occlusion");
     checkExtensions(options);
+}
+
+// Each model takes the options that it shows, and an option that it would leave out in silence stops the material.
+void Material3D::checkModel(const Options& options) {
+    const Model model = options.model;
+    const std::string_view name = core::EnumNames<Model>::name(model);
+    if (options.transmission > 0.0F && !isTransmissive(options)) {
+        throw std::invalid_argument(std::format("A material of the model \"{}\" lets no light through, so its transmission must be 0. Give it the model \"lit\", \"toon\" or \"hair\", or set its transmission to 0.", name));
+    }
+
+    const bool maps = options.environmentMapping != EnvironmentMapping::None;
+    if (maps && model != Model::Unlit && !isSimple(model)) {
+        throw std::invalid_argument(std::format("Only a material of the model \"unlit\", \"lambert\" or \"blinnPhong\" takes an environment mapping, since the model \"{}\" reflects the environment by itself or shows no color of its own. Give it one of those models, or set its environment mapping to \"none\".", name));
+    }
+
+    const bool reflects = model == Model::Lit || model == Model::Toon || model == Model::Hair;
+    if (options.reflectionEnvironment && !reflects && !maps) {
+        throw std::invalid_argument(std::format("A material of the model \"{}\" reflects no sky, so it takes no reflection environment. Give it an environment mapping, make it lit, or leave out its reflection environment.", name));
+    }
+
+    if (options.shader.isValid() && ((model != Model::Lit && model != Model::Unlit) || maps)) {
+        throw std::invalid_argument("Only the standard surface draws the models besides \"lit\" and \"unlit\" and an environment mapping, so a material with a shader of its own shades in its shader. Set its model to \"lit\" or \"unlit\" and its environment mapping to \"none\", or leave out its shader.");
+    }
+
+    if (model == Model::ShadowOnly && options.alphaMode != AlphaMode::Blend) {
+        throw std::invalid_argument("A material of the model \"shadowOnly\" shows what lies behind it wherever no shadow falls, so it takes the alpha mode \"blend\".");
+    }
+
+    if (model == Model::Matcap && !options.matcapTexture.isValid()) {
+        throw std::invalid_argument("A material of the model \"matcap\" shows the picture of a lit ball, so it needs its matcap texture. Set the texture before the model, or both at once.");
+    }
+
+    if (!(std::isfinite(options.toonBands) && options.toonBands >= 1.0F)) {
+        throw std::invalid_argument("The toon bands of a material must be a finite number of 1 or more.");
+    }
+
+    if (!(options.hairShift >= -1.0F && options.hairShift <= 1.0F)) {
+        throw std::invalid_argument("The hair shift of a material must lie from -1 to 1.");
+    }
+
+    if (!(std::isfinite(options.rangeStart) && options.rangeStart >= 0.0F && std::isfinite(options.rangeEnd) && options.rangeEnd >= 0.0F && options.rangeStart != options.rangeEnd)) {
+        throw std::invalid_argument("The start and the end of the range of a material must be two different finite numbers of meters of 0 or more.");
+    }
+
+    checkShare(options.toonSoftness, "toon softness");
+    checkShare(options.environmentStrength, "environment strength");
 }
 
 // The layers follow the ranges of their extensions of glTF, and their maps the layers of one texture array.

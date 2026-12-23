@@ -91,11 +91,11 @@ std::uint32_t ShadowPlanner3D::getCasterBits(const Mesh3D& mesh, const Material3
 
 ShadowPlanner3D::Cast ShadowPlanner3D::getCast(const Material3D& material) const noexcept {
     const Material3D::Options& options = material.getOptions();
-    if (options.overlay) {
+    if (options.overlay || options.model == Material3D::Model::ShadowOnly) {
         return Cast::None;
     }
 
-    const bool transmits = options.model == Material3D::Model::Lit && options.transmission > 0.0F;
+    const bool transmits = Material3D::isTransmissive(options);
     const bool blends = options.alphaMode == Material3D::AlphaMode::Blend;
     if (!transmits && !blends) {
         return Cast::Depth;

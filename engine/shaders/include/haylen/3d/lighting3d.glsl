@@ -2,6 +2,10 @@
 @include haylen/3d/brdf3d.glsl
 @block haylen_lighting3d
 @include_block haylen_brdf3d
+// A lit surface with extensions reads the layers over its model, while the simple models of `HAYLEN_SIMPLE` leave them out.
+#if defined(HAYLEN_LIT) && defined(HAYLEN_EXTENSIONS) && !defined(HAYLEN_SIMPLE)
+#define HAYLEN_LAYERS
+#endif
 #ifdef HAYLEN_LIT
 // The lights of the view, at most 2048, which match `RenderSettings3D::kMaxLights`, the most that the light budget of the renderer takes, four vectors each: its position and range, the direction its light travels and its type, its linear color times its intensity with the intensity of its shadows, and the cosine of the outer angle of a spot with the scale of its fade, the first tile of its shadows plus 1 and the channel of the occlusion image that holds its contact shadows, or the linear ground color of a hemisphere times its intensity, or for a point light with a profile the place of its profile plus 1 and its packed width axis before its shadows. The profiles of the point lights, at most 8, which match `RenderWorld3D::kMaxLightProfiles`, lie before the records of the lights, 256 vectors each: the shares of the peak intensity of a light along 64 vertical angles from its direction to its back, each a row of 16 horizontal angles around a whole turn from its width axis, four to a vector. The clusters of the lights with a position lie in words of 32 bits: two for each cluster, the first of its lights in the list and their count, and after them the list, the place of each light in 16 bits, two to a word. The linearly transformed cosines of the reflection of GGX that rectangle lights read lie in two layers of 64 by 64 cells across the roughness and down the square root of 1 minus the cosine of the view: the inverse matrix by its entries at the corners in the first layer, and the share of light that the reflection keeps, the share that Fresnel adds at a grazing view and the middle entry of the matrix in the second. A device with storage buffers reads the three from storage buffers, and the others read them from one data image of floats 1024 texels wide, so the lights of a surface take one texture unit: the cells in its first 8 rows, which match `kLtcRows` of the renderer, the vectors of the profiles one to a texel in the next 2 rows, which match `kProfileRows`, the vectors of the lights one to a texel in the next 8 rows, which match `kLightRows`, and the words under them, two to a texel as their lower and upper halves of 16 bits.
 #ifdef HAYLEN_STORAGE_BUFFERS
@@ -113,7 +117,8 @@ vec4 haylen_ltc_lookup(int layer, vec2 place) {
     vec4 bottom = mix(haylen_ltc_cell(first + 64), haylen_ltc_cell(first + 65), share.x);
     return mix(top, bottom, share.y);
 }
-
+#endif
+#if defined(HAYLEN_LIT) || defined(HAYLEN_DISPLAY)
 // The sampler that blends the four nearest texels and the two nearest mip levels, which the moments of the shadows and the reflection cube of the environment read through, since the vertex stage of a skinned or morphed mesh takes the slot of another sampler.
 layout(binding=9) uniform sampler haylen_linear_sampler;
 
@@ -266,7 +271,7 @@ struct HaylenLayers {
     float retroreflection;
 };
 
-// What every light of a point reflects, worked out once for the point: the diffuse color and the reflectance at a head-on and a grazing view with the width of the highlight, the share of the light of a sky of one radiance that the reflection sends toward the eye as a scale of the reflectance at a head-on view and a bias, and the scale that gives the reflection back the light that it loses between the microfacets of a rough surface, and with the layers the reflectance of the thin film, the frame and widths of a stretched highlight, the clear coat with the share of the light under it that it lets through, the sheen with the share of the light under it that it lets through, the diffuse light that passes from behind, and the light that scatters under the surface with its color, how far it wraps past the edge between light and shadow for each color, its radius, its anisotropy and the thickness that the light behind it crosses at least, and the shading model with the bands and the softness of a toon surface, the shift of the highlights of hair and the color of the hair that tints its second highlight, and the share of the retroreflection of the base.
+// What every light of a point reflects, worked out once for the point: the diffuse color and the reflectance at a head-on and a grazing view with the width of the highlight, the share of the light of a sky of one radiance that the reflection sends toward the eye as a scale of the reflectance at a head-on view and a bias, and the scale that gives the reflection back the light that it loses between the microfacets of a rough surface, and with the layers the reflectance of the thin film, the frame and widths of a stretched highlight, the clear coat with the share of the light under it that it lets through, the sheen with the share of the light under it that it lets through, the diffuse light that passes from behind, and the light that scatters under the surface with its color, how far it wraps past the edge between light and shadow for each color, its radius, its anisotropy and the thickness that the light behind it crosses at least, and the shading model with the bands and the softness of a toon surface, the shift of the highlights of hair and the color of the hair that tints its second highlight, and the share of the retroreflection of the base. A simple surface keeps the sharpness of its highlight of Blinn and Phong, or -1 for a surface of Lambert, which shows none.
 struct HaylenLobes {
     vec3 diffuse_color;
     vec3 f0;
@@ -274,7 +279,10 @@ struct HaylenLobes {
     float alpha;
     vec2 sky_share;
     vec3 energy;
-#ifdef HAYLEN_EXTENSIONS
+#ifdef HAYLEN_SIMPLE
+    float shininess;
+#endif
+#ifdef HAYLEN_LAYERS
     vec3 film;
     float iridescence;
     float anisotropy;
@@ -307,13 +315,13 @@ struct HaylenLobes {
 
 vec3 haylen_fresnel(HaylenLobes lobes, float v_dot_h) {
     vec3 fresnel = haylen_fresnel_schlick(lobes.f0, lobes.f90, v_dot_h);
-#ifdef HAYLEN_EXTENSIONS
+#ifdef HAYLEN_LAYERS
     fresnel = mix(fresnel, lobes.film, lobes.iridescence);
 #endif
     return fresnel;
 }
 
-#ifdef HAYLEN_EXTENSIONS
+#ifdef HAYLEN_LAYERS
 // The turn of the colors of the space XYZ into the primaries of sRGB.
 const mat3 kHaylenXyzToSrgb = mat3(3.2404542, -0.9692660, 0.0556434, -1.5371385, 1.8760108, -0.2040259, -0.4985314, 0.0415560, 1.0572252);
 
@@ -413,6 +421,16 @@ HaylenLobes haylen_make_lobes(vec3 n, vec3 v, vec3 base, float metallic, float r
     HaylenLobes lobes;
     float reflectance = (ior - 1.0) / (ior + 1.0);
     vec3 dielectric = min(vec3(reflectance * reflectance) * layers.specular_color, vec3(1.0)) * layers.specular;
+#ifdef HAYLEN_SIMPLE
+    // A simple surface scatters all of its base color, a metal too, since it reflects no sky, and its highlight of Blinn and Phong takes the sharpness that the roughness gives the highlight of GGX.
+    lobes.diffuse_color = base;
+    lobes.f0 = mix(dielectric, base, metallic);
+    lobes.f90 = lobes.f0;
+    lobes.alpha = max(roughness * roughness, kHaylenMinAlpha);
+    lobes.sky_share = vec2(0.0);
+    lobes.energy = vec3(1.0);
+    lobes.shininess = layers.shading == kHaylenShadingBlinnPhong ? 2.0 / (lobes.alpha * lobes.alpha) - 2.0 : -1.0;
+#else
     lobes.diffuse_color = base * (1.0 - metallic) * (1.0 - transmission);
     lobes.f0 = mix(dielectric, base, metallic);
     lobes.f90 = mix(vec3(layers.specular), vec3(1.0), metallic);
@@ -422,7 +440,7 @@ HaylenLobes haylen_make_lobes(vec3 n, vec3 v, vec3 base, float metallic, float r
     float n_dot_v = max(dot(n, v), 1e-4);
     lobes.sky_share = haylen_reflect_sky(n_dot_v, roughness);
     lobes.energy = haylen_multiple_scattering(lobes.f0, lobes.sky_share);
-#ifdef HAYLEN_EXTENSIONS
+#ifdef HAYLEN_LAYERS
     lobes.iridescence = layers.iridescence;
     lobes.film = layers.iridescence > 0.0 ? haylen_film_reflectance(layers.iridescence_ior, layers.iridescence_thickness, n_dot_v, lobes.f0) : lobes.f0;
     lobes.anisotropy = layers.anisotropy;
@@ -454,22 +472,34 @@ HaylenLobes haylen_make_lobes(vec3 n, vec3 v, vec3 base, float metallic, float r
     lobes.hair_color = base;
     lobes.retroreflection = layers.retroreflection;
 #endif
+#endif
     return lobes;
 }
 
-#ifdef HAYLEN_EXTENSIONS
-// The light that a toon surface sends toward the eye for each lux that reaches it along `l`: the diffuse light of Lambert stepped into its bands, each edge as soft as its softness, and a highlight of GGX turned into a spot of half the brightness of its peak where the highlight passes half its peak, so the shape of the light stays while its shades turn flat.
+#ifdef HAYLEN_LAYERS
+// The shade of a toon surface where the cosine between its normal and a light is `n_dot_l`: the cosine stepped into bands from dark at the edge of the light to its full light, each edge as soft as its softness, while one band is lit whole.
+vec3 haylen_toon_steps(float n_dot_l, float bands, float softness) {
+    if (bands < 1.5) {
+        return vec3(1.0);
+    }
+
+    float level = n_dot_l * bands;
+    float band = floor(level);
+    float edge = clamp((level - band - 1.0) / max(softness, 1e-3) + 1.0, 0.0, 1.0);
+    return vec3(min((band + edge) / (bands - 1.0), 1.0));
+}
+
+// The shade that a toon surface takes from each light, by the steps of its bands or by the ramp of a source that defines the hook, which `haylen/3d/surface3d.glsl` gives after the hooks of the source.
+vec3 haylen_toon_ramp(float n_dot_l, float bands, float softness);
+
+// The light that a toon surface sends toward the eye for each lux that reaches it along `l`: the diffuse light of Lambert in the shades of its ramp, and a highlight of GGX turned into a spot of half the brightness of its peak where the highlight passes half its peak, so the shape of the light stays while its shades turn flat.
 vec3 haylen_reflect_toon(HaylenLobes lobes, vec3 n, vec3 v, vec3 l) {
     float n_dot_l = dot(n, l);
     if (n_dot_l <= 0.0) {
         return vec3(0.0);
     }
 
-    float level = n_dot_l * lobes.toon_bands;
-    float band = floor(level);
-    float edge = clamp((level - band - 1.0) / max(lobes.toon_softness, 1e-3) + 1.0, 0.0, 1.0);
-    float stepped = min((band + edge) / lobes.toon_bands, 1.0);
-
+    vec3 shade = haylen_toon_ramp(n_dot_l, lobes.toon_bands, lobes.toon_softness);
     vec3 h = normalize(l + v);
     float n_dot_v = max(dot(n, v), 0.0001);
     float peak = haylen_distribution_ggx(1.0, lobes.alpha);
@@ -477,7 +507,7 @@ vec3 haylen_reflect_toon(HaylenLobes lobes, vec3 n, vec3 v, vec3 l) {
     float spot = clamp((shape - 0.5) / max(lobes.toon_softness, 1e-3) + 0.5, 0.0, 1.0);
     vec3 fresnel = haylen_fresnel(lobes, max(dot(v, h), 0.0));
     vec3 highlight = fresnel * (spot * 0.5 * peak * haylen_visibility_smith(n_dot_l, n_dot_v, lobes.alpha) * n_dot_l);
-    return (1.0 - fresnel) * lobes.diffuse_color * (stepped / kHaylenPi) + highlight;
+    return (1.0 - fresnel) * lobes.diffuse_color * shade / kHaylenPi + highlight;
 }
 
 // How much a strand along `along` reflects toward the half vector `h`, the sine of the angle between them raised to the sharpness of the highlight and scaled so its energy stays as the sharpness changes.
@@ -513,7 +543,7 @@ vec3 haylen_reflect_base(HaylenLobes lobes, vec3 n, vec3 v, vec3 l, float n_dot_
     vec3 fresnel = haylen_fresnel(lobes, max(dot(v, h), 0.0));
     float diffuse_share = 1.0;
     float specular = 0.0;
-#ifdef HAYLEN_EXTENSIONS
+#ifdef HAYLEN_LAYERS
     diffuse_share = 1.0 - lobes.diffuse_transmission;
     if (lobes.anisotropy > 0.0) {
         specular = haylen_stretched_reflection(lobes, n, v, l, h, n_dot_l, n_dot_v);
@@ -528,7 +558,17 @@ vec3 haylen_reflect_base(HaylenLobes lobes, vec3 n, vec3 v, vec3 l, float n_dot_
 }
 
 vec3 haylen_reflect_light(HaylenLobes lobes, vec3 n, vec3 v, vec3 l) {
-#ifdef HAYLEN_EXTENSIONS
+#ifdef HAYLEN_SIMPLE
+    // The diffuse light of Lambert, and the highlight of Blinn and Phong scaled so its energy stays as its sharpness changes.
+    float facing = max(dot(n, l), 0.0);
+    vec3 reflected = lobes.diffuse_color / kHaylenPi;
+    if (lobes.shininess >= 0.0) {
+        float along = max(dot(n, normalize(l + v)), 1e-4);
+        reflected += lobes.f0 * ((lobes.shininess + 8.0) / (8.0 * kHaylenPi) * pow(along, lobes.shininess));
+    }
+    return reflected * facing;
+#else
+#ifdef HAYLEN_LAYERS
     if (lobes.shading == kHaylenShadingToon) {
         return haylen_reflect_toon(lobes, n, v, l);
     }
@@ -544,14 +584,14 @@ vec3 haylen_reflect_light(HaylenLobes lobes, vec3 n, vec3 v, vec3 l) {
     vec3 fresnel = haylen_fresnel(lobes, v_dot_h);
     if (n_dot_l > 0.0) {
         result = haylen_reflect_base(lobes, n, v, l, n_dot_l);
-#ifdef HAYLEN_EXTENSIONS
+#ifdef HAYLEN_LAYERS
         // A retroreflective base reflects as it would toward the reflection of the view about the normal, so its highlight sits where the light comes from.
         if (lobes.retroreflection > 0.0) {
             result = mix(result, haylen_reflect_base(lobes, n, haylen_retro_view(n, v), l, n_dot_l), lobes.retroreflection);
         }
 #endif
     }
-#ifdef HAYLEN_EXTENSIONS
+#ifdef HAYLEN_LAYERS
     vec3 wrap = lobes.scatter_wrap;
     vec3 wrapped = clamp((n_dot_l + wrap) / ((1.0 + wrap) * (1.0 + wrap)), 0.0, 1.0);
     result += (1.0 - fresnel) * lobes.scatter_color * wrapped / kHaylenPi;
@@ -571,9 +611,10 @@ vec3 haylen_reflect_light(HaylenLobes lobes, vec3 n, vec3 v, vec3 l) {
     }
 #endif
     return result;
+#endif
 }
 
-#ifdef HAYLEN_EXTENSIONS
+#ifdef HAYLEN_LAYERS
 // The light that reaches a scattering surface from behind along `l` and leaves toward the eye, over the thickness in meters that it crosses: each color fades over its radius, and the light turns toward the eye by the phase of Henyey and Greenstein of the anisotropy, scaled so that light that scatters every way keeps all of it, then passes the sheen and the clear coat.
 vec3 haylen_scatter_through(HaylenLobes lobes, vec3 n, vec3 v, vec3 l, float thickness) {
     float behind = -dot(n, l);
@@ -872,7 +913,7 @@ vec3 haylen_sample_sun_shadow(int first, vec3 p, vec3 surface_normal, vec3 l) {
     return mix(vec3(1.0), lit, fade);
 }
 
-#ifdef HAYLEN_EXTENSIONS
+#ifdef HAYLEN_LAYERS
 // The distance in meters that the light of a tile crosses inside its casters before it reaches a point: how far the point lies from the light past the nearest caster of its texel, which the light that scatters through a surface fades over, so a thin ear lets the light through and a head or another body in front of the light holds it back.
 float haylen_shadow_thickness(int tile, vec3 p) {
     vec4 info = haylen_shadow_tiles[tile];
@@ -950,11 +991,16 @@ float haylen_integrate_rectangle(mat3 to_local, vec3 p, vec3 corners[4]) {
     return max(-sum.z, 0.0);
 }
 
-// The reflection of GGX of the light of a rectangle through the linearly transformed cosine of the width of the highlight and the angle of the view, as the share of the light that it keeps and the share that Fresnel adds at a grazing view.
-vec2 haylen_reflect_rectangle(vec3 n, vec3 v, vec3 p, float alpha, vec3 corners[4], out float gathered) {
+// The matrix that takes a direction of the world into the frame of a normal and a view, whose x runs along the view over the surface and whose z along the normal.
+mat3 haylen_view_frame(vec3 n, vec3 v) {
     vec3 tangent = v - n * dot(v, n);
     tangent = dot(tangent, tangent) > 1e-8 ? normalize(tangent) : normalize(cross(n, abs(n.x) < 0.9 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0)));
-    mat3 frame = transpose(mat3(tangent, cross(n, tangent), n));
+    return transpose(mat3(tangent, cross(n, tangent), n));
+}
+
+// The reflection of GGX of the light of a rectangle through the linearly transformed cosine of the width of the highlight and the angle of the view, as the share of the light that it keeps and the share that Fresnel adds at a grazing view.
+vec2 haylen_reflect_rectangle(vec3 n, vec3 v, vec3 p, float alpha, vec3 corners[4], out float gathered) {
+    mat3 frame = haylen_view_frame(n, v);
 
     // The table runs across the roughness and down the square root of 1 minus the cosine of the view, from the middle of its first cell to the middle of its last.
     vec2 cell = vec2(sqrt(alpha), sqrt(1.0 - clamp(dot(n, v), 0.0, 1.0))) * 63.0;
@@ -980,6 +1026,23 @@ vec3 haylen_direct_light(HaylenLobes lobes, vec3 n, vec3 v, vec3 l, vec3 color, 
 #endif
 }
 
+#ifdef HAYLEN_LAYERS
+// The light that reaches a surface that shows only its shadows, as a luminance: without the shadows of its lights in the first number and with them in the second.
+vec2 haylen_shadow_light = vec2(0.0);
+
+const vec3 kHaylenShadowWeights = vec3(0.2126, 0.7152, 0.0722);
+
+// Gathers one light of a cosine to the surface, with the share of it that its distance and its cone leave in `open` and the share that its shadows leave of that in `kept`.
+void haylen_gather_shadow(float n_dot_l, vec3 color, float open, vec3 kept) {
+    haylen_shadow_light += max(n_dot_l, 0.0) * vec2(open * dot(color, kHaylenShadowWeights), dot(color * kept, kHaylenShadowWeights));
+}
+
+// The share of the light of the surface that its shadows hold back, from 0 in full light to 1 where no light arrives.
+float haylen_held_light() {
+    return haylen_shadow_light.x > 0.0 ? clamp(1.0 - haylen_shadow_light.y / haylen_shadow_light.x, 0.0, 1.0) : 0.0;
+}
+#endif
+
 // The light of a rectangle light, whose luminance reaches the point from every point of its lit side: the reflection of GGX, scaled by the share it keeps with the Fresnel reflection, and the diffuse light of a plain cosine, and with the layers the retroreflection of the base, the light of the thin film at a head-on view and the reflection of the clear coat over them. A rectangle light reflects the highlight of a stretched surface as wide along every direction and leaves the sheen unlit.
 vec3 haylen_light_rectangle(int index, HaylenLobes lobes, vec3 n, vec3 v, vec3 p) {
     vec4 place = haylen_light_position(index);
@@ -990,10 +1053,16 @@ vec3 haylen_light_rectangle(int index, HaylenLobes lobes, vec3 n, vec3 v, vec3 p
     vec3 center = place.xyz;
     vec3 corners[4] = vec3[4](center - across - up, center + across - up, center + across + up, center - across + up);
 
+#ifdef HAYLEN_SIMPLE
+    // A simple surface takes the light of the rectangle from its center, with the energy that the rectangle gives a diffuse surface.
+    float diffuse = haylen_integrate_rectangle(haylen_view_frame(n, v), p, corners);
+    vec3 simple_light = normalize(center - p);
+    vec3 lit = haylen_reflect_light(lobes, n, v, simple_light) * (kHaylenPi * diffuse / max(dot(n, simple_light), 1e-3));
+#else
     float diffuse = 0.0;
     vec2 shares = haylen_reflect_rectangle(n, v, p, lobes.alpha, corners, diffuse);
     vec3 f0 = lobes.f0;
-#ifdef HAYLEN_EXTENSIONS
+#ifdef HAYLEN_LAYERS
     if (lobes.retroreflection > 0.0) {
         float gathered = 0.0;
         shares = mix(shares, haylen_reflect_rectangle(n, haylen_retro_view(n, v), p, lobes.alpha, corners, gathered), lobes.retroreflection);
@@ -1002,7 +1071,7 @@ vec3 haylen_light_rectangle(int index, HaylenLobes lobes, vec3 n, vec3 v, vec3 p
     diffuse *= 1.0 - lobes.diffuse_transmission;
 #endif
     vec3 lit = (f0 * shares.x + (lobes.f90 - f0) * shares.y) * lobes.energy + lobes.diffuse_color * diffuse;
-#ifdef HAYLEN_EXTENSIONS
+#ifdef HAYLEN_LAYERS
     lit += lobes.scatter_color * diffuse;
     if (lobes.clearcoat > 0.0) {
         float unused = 0.0;
@@ -1016,11 +1085,20 @@ vec3 haylen_light_rectangle(int index, HaylenLobes lobes, vec3 n, vec3 v, vec3 p
         lit = haylen_reflect_light(lobes, n, v, l) * (kHaylenPi * diffuse / max(dot(n, l), 1e-3));
     }
 #endif
+#endif
 
     float distance = length(center - p);
     float ratio = distance / place.w;
     float ratio2 = ratio * ratio;
     float window = clamp(1.0 - ratio2 * ratio2, 0.0, 1.0);
+#ifdef HAYLEN_LAYERS
+    // A rectangle light casts no shadows, so its light stays whole.
+    if (lobes.shading == kHaylenShadingShadowOnly) {
+        float reached = kHaylenPi * diffuse * window * window;
+        haylen_gather_shadow(1.0, haylen_light_color(index).rgb, reached, vec3(reached));
+        return vec3(0.0);
+    }
+#endif
 #ifdef HAYLEN_LIGHTING
     // The hook of a surface shader takes the light of the rectangle from its center, with the energy that the rectangle gives a diffuse surface.
     vec3 to_center = normalize(center - p);
@@ -1057,6 +1135,9 @@ vec3 haylen_light_point(int index, HaylenLobes lobes, vec3 n, vec3 v, vec3 p, ve
         fade *= haylen_light_profile(int(extra.x + 0.5) - 1, -l, haylen_light_direction(index).xyz, extra.y);
     }
     vec4 light_color = haylen_light_color(index);
+#ifdef HAYLEN_LAYERS
+    float open = fade;
+#endif
 #ifdef HAYLEN_OCCLUSION
     fade *= mix(1.0, haylen_contact_share(index), light_color.a);
 #endif
@@ -1074,8 +1155,14 @@ vec3 haylen_light_point(int index, HaylenLobes lobes, vec3 n, vec3 v, vec3 p, ve
     }
 #endif
     vec3 color = light_color.rgb;
+#ifdef HAYLEN_LAYERS
+    if (lobes.shading == kHaylenShadingShadowOnly) {
+        haylen_gather_shadow(dot(n, l), color, open, shaded);
+        return vec3(0.0);
+    }
+#endif
     vec3 lit = haylen_direct_light(lobes, n, v, l, color, shaded);
-#ifdef HAYLEN_EXTENSIONS
+#ifdef HAYLEN_LAYERS
     // The light behind a scattering surface passes through it whatever shadow its own body casts, over the thickness that the shadows of the light measure.
     if (fade > 0.0 && dot(n, l) < 0.0 && max(max(lobes.scatter_color.r, lobes.scatter_color.g), lobes.scatter_color.b) > 0.0) {
         float through = lobes.scatter_thickness;
@@ -1123,7 +1210,7 @@ vec3 haylen_light_surface(vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 base
     HaylenLobes lobes = haylen_make_lobes(n, v, base, metallic, roughness, transmission, ior, layers);
     float n_dot_v = max(dot(n, v), 0.0001);
     vec3 facing = n;
-#ifdef HAYLEN_EXTENSIONS
+#ifdef HAYLEN_LAYERS
     if (lobes.anisotropy > 0.0) {
         vec3 bent_tangent = cross(lobes.across, v);
         vec3 bent_normal = cross(bent_tangent, lobes.across);
@@ -1167,8 +1254,14 @@ vec3 haylen_light_surface(vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 base
             lit *= haylen_contact_share(index);
 #endif
             lit = mix(vec3(1.0), lit, haylen_light_color(index).a);
+#ifdef HAYLEN_LAYERS
+            if (lobes.shading == kHaylenShadingShadowOnly) {
+                haylen_gather_shadow(dot(n, -direction.xyz), color, 1.0, lit);
+                continue;
+            }
+#endif
             direct += haylen_direct_light(lobes, n, v, -direction.xyz, color, lit);
-#ifdef HAYLEN_EXTENSIONS
+#ifdef HAYLEN_LAYERS
             if (dot(n, direction.xyz) > 0.0 && max(max(lobes.scatter_color.r, lobes.scatter_color.g), lobes.scatter_color.b) > 0.0) {
                 float through = lobes.scatter_thickness;
 #ifdef HAYLEN_SHADOWS
@@ -1181,8 +1274,10 @@ vec3 haylen_light_surface(vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 base
 #endif
         } else {
             ambient += haylen_sky_color(index, n);
+#ifndef HAYLEN_SIMPLE
             sky += haylen_sky_color(index, reflected);
-#ifdef HAYLEN_EXTENSIONS
+#endif
+#ifdef HAYLEN_LAYERS
             coat_sky += haylen_sky_color(index, coat_reflected);
             behind += haylen_sky_color(index, -n);
             if (lobes.retroreflection > 0.0) {
@@ -1216,8 +1311,10 @@ vec3 haylen_light_surface(vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 base
     // The environment adds the illuminance of its ambient light and the light of its sky along the reflection, filtered at the roughness of the reflection, which the accumulation of the sky keeps as the illuminance of a sky of that radiance.
     if (haylen_environment.x > 0.0 || haylen_environment.z > 0.0) {
         ambient += haylen_environment_irradiance(n);
+#ifndef HAYLEN_SIMPLE
         sky += haylen_environment_light(reflected, roughness) * kHaylenPi;
-#ifdef HAYLEN_EXTENSIONS
+#endif
+#ifdef HAYLEN_LAYERS
         coat_sky += haylen_environment_light(coat_reflected, layers.clearcoat_roughness) * kHaylenPi;
         behind += haylen_environment_irradiance(-n);
         if (lobes.retroreflection > 0.0) {
@@ -1232,6 +1329,21 @@ vec3 haylen_light_surface(vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 base
     // A sky that gives a surface facing it the illuminance E has the radiance E / pi in every direction. The light that a light map baked takes the place of the light of the sky by its share.
     ambient = mix(ambient, baked_light.rgb, baked_light.a);
     vec3 diffuse_light = ambient * occlusion;
+#ifdef HAYLEN_LAYERS
+    // The light of the sky reaches the shadows of the lights too, so it lightens them, and the occlusion of the screen darkens it.
+    if (lobes.shading == kHaylenShadingShadowOnly) {
+        haylen_shadow_light += vec2(dot(ambient, kHaylenShadowWeights), dot(diffuse_light, kHaylenShadowWeights));
+        return vec3(0.0);
+    }
+#endif
+#ifdef HAYLEN_SIMPLE
+    // A simple surface takes the light from every side by its diffuse share alone, with the indirect light that the screen found.
+#ifdef HAYLEN_OCCLUSION
+    vec4 gathered = haylen_screen_texel(haylen_view_indirect, min(ivec2(gl_FragCoord.xy), haylen_screen_last(haylen_view_indirect)));
+    diffuse_light = diffuse_light * (1.0 - gathered.a) + gathered.rgb;
+#endif
+    return direct + lobes.diffuse_color / kHaylenPi * diffuse_light;
+#else
     vec3 mirrored = sky / kHaylenPi * haylen_occlude_reflection(n_dot_v, roughness, occlusion);
 
     // A normal that a normal texture tilts reflects some directions from under the surface of the mesh, where no light of the sky comes from, so the reflection fades as it dips under the horizon of the mesh.
@@ -1247,7 +1359,7 @@ vec3 haylen_light_surface(vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 base
 #endif
     // The light of the sky that the reflection takes leaves the diffuse light the rest.
     vec3 f0 = lobes.f0;
-#ifndef HAYLEN_EXTENSIONS
+#ifndef HAYLEN_LAYERS
     vec3 reflected_share = f0 * lobes.sky_share.x + lobes.f90 * lobes.sky_share.y;
     return direct + lobes.diffuse_color / kHaylenPi * diffuse_light * (1.0 - reflected_share) + mirrored * reflected_share * lobes.energy;
 #else
@@ -1268,6 +1380,7 @@ vec3 haylen_light_surface(vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 base
     float coat_horizon = clamp(1.0 + dot(coat_reflected, surface_normal), 0.0, 1.0);
     vec3 coat = coat_sky / kHaylenPi * haylen_occlude_reflection(coat_n_dot_v, layers.clearcoat_roughness, occlusion) * (coat_horizon * coat_horizon * layers.clearcoat * (0.04 * coat_share.x + coat_share.y));
     return direct + under * lobes.clearcoat_cover + coat;
+#endif
 #endif
 }
 #endif

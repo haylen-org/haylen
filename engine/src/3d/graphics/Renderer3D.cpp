@@ -274,11 +274,12 @@ struct Renderer3D::State {
         Stream shadowStream{};
     };
 
-    // The lights block of the mesh program, laid out under the std140 rules: the position of the camera with the exposure of the view, the count of the lights without a position, which come first, and of those with one, the row of the view matrix that gives the depth of a point along the camera, the settings of logarithmic depth, the numbers that give the distance of a fragment from its position with logarithmic depth, the settings of the clusters of the lights, 1 in the first number of the row of the screen when the effects of the view write the ambient occlusion, and the environment of the view: its reflection intensity, the count of the mip levels of its reflection cube less 1 and 1 when it gives ambient light, the inverse of the rotation of its sky as a quaternion, which takes a direction of the world back into its cube, with the nine spherical harmonics of the illuminance of its ambient light turned with its sky. The third number of the counts is 1 for a view of 8 bits, which keeps its light compressed, and the fourth is 1 for a view whose format holds no light below 0, whose surfaces bring their light into the gamut of sRGB before they write it.
+    // The lights block of the mesh program, laid out under the std140 rules: the position of the camera with the exposure of the view, the count of the lights without a position, which come first, and of those with one, the row of the view matrix that gives the depth of a point along the camera and the row that gives its place to the right of the camera, the settings of logarithmic depth, the numbers that give the distance of a fragment from its position with logarithmic depth, the settings of the clusters of the lights, 1 in the first number of the row of the screen when the effects of the view write the ambient occlusion, and the environment of the view: its reflection intensity, the count of the mip levels of its reflection cube less 1 and 1 when it gives ambient light, the inverse of the rotation of its sky as a quaternion, which takes a direction of the world back into its cube, with the nine spherical harmonics of the illuminance of its ambient light turned with its sky. The third number of the counts is 1 for a view of 8 bits, which keeps its light compressed, and the fourth is 1 for a view whose format holds no light below 0, whose surfaces bring their light into the gamut of sRGB before they write it.
     struct LightsBlock {
         std::array<float, 4> eye{};
         std::array<float, 4> counts{};
         std::array<float, 4> depthRow{};
+        std::array<float, 4> sideRow{};
         std::array<float, 4> logDepth{};
         std::array<float, 4> fragmentDistance{};
         std::array<float, 4> clusterTiles{};
@@ -805,6 +806,8 @@ struct Renderer3D::State {
         std::array<float, 4> attenuation{};
         std::array<float, 4> volume{};
         std::array<float, 4> projection{};
+        std::array<float, 4> model{};
+        std::array<float, 4> sky{};
         std::array<std::array<float, 4>, 10> textures{};
     };
 
@@ -828,7 +831,8 @@ struct Renderer3D::State {
         std::array<float, 4> subsurfaceRadius{};
         std::array<float, 4> relief{};
         std::array<float, 4> displacement{};
-        std::array<std::array<float, 4>, 48> maps{};
+        std::array<float, 4> shading{};
+        std::array<std::array<float, 4>, 50> maps{};
     };
 
     // The block of the transmission of the mesh program: the turn of the world into the clip space of the view, the row that gives the depth of a point along its camera, and the size of the view in pixels with the count of the mip levels of the copy of its light in its fourth number.
@@ -1185,6 +1189,12 @@ struct Renderer3D::State {
     // A standard surface whose displacement map moves its vertices, which every pass draws through variants of their own.
     static constexpr std::uint64_t kDisplacedBit = 1ULL << 60U;
 
+    // The cheap models of the lights, and the standard surfaces that show a value or the sky in place of the lights, which the views draw through variants of their own. The surface of a matcap reads its picture in the slot of the metallic and roughness texture, which it never reads.
+    static constexpr std::uint64_t kSimpleBit = 1ULL << 61U;
+    static constexpr std::uint64_t kDisplayBit = 1ULL << 62U;
+    static constexpr std::size_t kMatcapSlot = 1;
+    static constexpr std::size_t kNormalTextureSlot = 2;
+
     // The format of the transmittance map of the shadows, which a device draws into and blends for it, as half floats that keep the depth of the nearest transparent caster in their alpha.
     static constexpr gpu::Device::PixelFormat kTransmittanceFormat = gpu::Device::PixelFormat::Rgba16Float;
 
@@ -1302,7 +1312,7 @@ struct Renderer3D::State {
     static constexpr std::string_view kPreskinnedFeature = "preskinned";
 
     // The features of the surface program that the bits of a draw ask for, in no order, since a variant takes the features in the order that its shader declares them.
-    static constexpr std::array<std::pair<std::uint64_t, std::string_view>, 24> kFeatureBits{{{kDisplacedBit, "displaced"}, {kSoftBit, "soft"}, {kProjectedBit, "projected"}, {kLitBit, "lit"}, {kExtensionsBit, kExtensionsFeature}, {kNormalBit, "normal"}, {kTangentBit, "tangent"}, {kMapsBit, "maps"}, {kTextureBit, "uv"}, {kColorBit, "color"}, {kMaskBit, "mask"}, {kShadowBit, "shadows"}, {kPcssBit, "pcss"}, {kMomentsBit, "moments"}, {kOcclusionBit, "occlusion"}, {kTransmissionBit, "transmission"}, {kMotionBit, "motion"}, {kLogDepthBit, "logdepth"}, {kSkinBit, "skin"}, {kMorphBit, "morph"}, {kTransmittanceBit, "transmittance"}, {kCausticsBit, "caustics"}, {kStereoBit, "stereo"}, {kPreskinnedBit, kPreskinnedFeature}}};
+    static constexpr std::array<std::pair<std::uint64_t, std::string_view>, 26> kFeatureBits{{{kDisplacedBit, "displaced"}, {kSimpleBit, "simple"}, {kDisplayBit, "display"}, {kSoftBit, "soft"}, {kProjectedBit, "projected"}, {kLitBit, "lit"}, {kExtensionsBit, kExtensionsFeature}, {kNormalBit, "normal"}, {kTangentBit, "tangent"}, {kMapsBit, "maps"}, {kTextureBit, "uv"}, {kColorBit, "color"}, {kMaskBit, "mask"}, {kShadowBit, "shadows"}, {kPcssBit, "pcss"}, {kMomentsBit, "moments"}, {kOcclusionBit, "occlusion"}, {kTransmissionBit, "transmission"}, {kMotionBit, "motion"}, {kLogDepthBit, "logdepth"}, {kSkinBit, "skin"}, {kMorphBit, "morph"}, {kTransmittanceBit, "transmittance"}, {kCausticsBit, "caustics"}, {kStereoBit, "stereo"}, {kPreskinnedBit, kPreskinnedFeature}}};
     // The feature of a source whose hook moves the points it shows and writes their depth, which every draw of such a source asks for, of a source whose coverage hook cuts its points, which every draw asks for too, and of a source whose light hook reflects each light, which its lit draws ask for.
     static constexpr std::string_view kFragmentDepth = "fragdepth";
     static constexpr std::string_view kCoverageFeature = "coverage";
@@ -1344,7 +1354,6 @@ struct Renderer3D::State {
 
     // The bits that pick the pipeline of a submesh: the variant of the program, whether back faces draw, how the mesh lays out its vertices, which attributes it has and the size of its indices.
     [[nodiscard]] static std::uint64_t getPipelineBits(const Mesh3D& mesh, const Material3D& material, bool shadowed, bool transmits) noexcept;
-    [[nodiscard]] static bool isTransmissive(const Material3D::Options& options) noexcept;
     [[nodiscard]] static std::uint64_t getSurfaceBits(const Mesh3D& mesh, const Material3D& material, std::uint64_t pipelineBits) noexcept;
     [[nodiscard]] static std::uint64_t getRevealBits(const Mesh3D& mesh, const Material3D& material, std::uint64_t pipelineBits) noexcept;
     [[nodiscard]] static bool readsBaseColor(std::uint64_t bits) noexcept;
@@ -1352,6 +1361,9 @@ struct Renderer3D::State {
     [[nodiscard]] static std::uint64_t getCasterVariant(std::uint32_t casterBits) noexcept;
     [[nodiscard]] static std::string getProgram(const graphics::Shader& shader);
     [[nodiscard]] static std::uint32_t getDeformBits(const Mesh3D& mesh) noexcept;
+    [[nodiscard]] static std::uint64_t getPlainBits(const Mesh3D& mesh, const Material3D& material, bool shadowed) noexcept;
+    [[nodiscard]] static std::uint64_t getMeshBits(const Mesh3D& mesh, const Material3D::Options& options) noexcept;
+    [[nodiscard]] static int getModelNumber(Material3D::Model model) noexcept;
     [[nodiscard]] static std::optional<IndexRange> getIndexRange(const Mesh3D& mesh, const MeshData3D::Submesh& submesh) noexcept;
     [[nodiscard]] const graphics::Shader& getSurfaceShader(const Material3D& material) const noexcept;
     [[nodiscard]] static bool drawsMoments(const gpu::Device::Capabilities& capabilities) noexcept;
@@ -1820,7 +1832,7 @@ Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, g
 }
 
 Renderer3D::State::Queue Renderer3D::State::getQueue(const Material3D& material) noexcept {
-    if (isTransmissive(material.getOptions())) {
+    if (Material3D::isTransmissive(material.getOptions())) {
         return Queue::Blend;
     }
 
@@ -1857,10 +1869,17 @@ const Material3D& Renderer3D::State::getDrawMaterial(const View& view, const Ren
 std::uint64_t Renderer3D::State::getPipelineBits(const Mesh3D& mesh, const Material3D& material, bool shadowed, bool transmits) noexcept {
     const Material3D::Options& options = material.getOptions();
     const bool coordinates = mesh.has(MeshData3D::Semantic::Uv0);
-    const bool lit = options.model == Material3D::Model::Lit;
+    const bool lit = Material3D::isLit(options.model);
     const bool shaded = material.hasShader();
     const bool projected = !shaded && !coordinates && options.projection != Material3D::Projection::Uv;
-    const bool layered = !shaded && lit && coordinates && (options.mapTexture.isValid() || options.flakes > 0.0F);
+    const bool simple = Material3D::isSimple(options.model);
+    const bool display = !shaded && Material3D::isDisplay(options);
+    if (simple || display) {
+        return getPlainBits(mesh, material, shadowed) | (simple ? kSimpleBit | kLitBit : kDisplayBit) | getMeshBits(mesh, options);
+    }
+
+    const bool stretched = options.anisotropy > 0.0F || options.model == Material3D::Model::Hair;
+    const bool layered = !shaded && lit && coordinates && (options.mapTexture.isValid() || options.flakes > 0.0F || stretched);
     const bool displaced = material.isDisplaced();
     const bool maps = !shaded && lit && coordinates && (material.hasSurfaceTextures() || displaced || (transmits && (options.baseColorTexture.isValid() || layered)));
     std::uint64_t variant = (projected ? kProjectedBit : 0U) | (displaced ? kDisplacedBit | kNormalBit : 0U);
@@ -1903,6 +1922,34 @@ std::uint64_t Renderer3D::State::getPipelineBits(const Mesh3D& mesh, const Mater
         variant |= kMaskBit;
     }
 
+    return variant | getMeshBits(mesh, options);
+}
+
+// The cheap models and the models without lights compile fewer variants than the lit one. They read their textures alone or together, never tangents, and the maps of their material on a mesh with normals and texture coordinates, as `checkCoordinates` asks. A surface without lights reads the normal texture alone past the base color.
+std::uint64_t Renderer3D::State::getPlainBits(const Mesh3D& mesh, const Material3D& material, bool shadowed) noexcept {
+    const Material3D::Options& options = material.getOptions();
+    const bool lit = Material3D::isLit(options.model);
+    const bool normals = mesh.has(MeshData3D::Semantic::Normal);
+    std::uint64_t variant = (normals ? kNormalBit : 0U) | (lit && shadowed ? kShadowBit : 0U) | (mesh.has(MeshData3D::Semantic::Color) ? kColorBit : 0U);
+    if (options.alphaMode == Material3D::AlphaMode::Mask || options.alphaMode == Material3D::AlphaMode::Hashed) {
+        variant |= kMaskBit;
+    }
+
+    if (material.isDisplaced()) {
+        variant |= kDisplacedBit;
+    }
+
+    if (mesh.has(MeshData3D::Semantic::Uv0)) {
+        const bool surface = lit ? material.hasSurfaceTextures() : options.normalTexture.isValid();
+        const bool maps = surface || material.hasExtensions() || (!normals && options.baseColorTexture.isValid());
+        variant |= maps ? kMapsBit | kTextureBit : (options.baseColorTexture.isValid() ? kTextureBit : 0U);
+    }
+
+    return variant;
+}
+
+// The layout of the vertices of the mesh, the sides that the material draws and the skin and morph targets of the mesh, which name a pipeline besides the features of its variant.
+std::uint64_t Renderer3D::State::getMeshBits(const Mesh3D& mesh, const Material3D::Options& options) noexcept {
     std::uint32_t attributes = 0;
     for (std::size_t index = 0; index < Mesh3D::kAttributes.size(); ++index) {
         if (mesh.has(Mesh3D::kAttributes[index])) {
@@ -1913,8 +1960,7 @@ std::uint64_t Renderer3D::State::getPipelineBits(const Mesh3D& mesh, const Mater
     const std::uint32_t sided = options.doubleSided ? 1U : 0U;
     const std::uint32_t layout = mesh.getLayout() == Mesh3D::Layout::SeparatePositions ? 1U : 0U;
     const std::uint32_t wide = mesh.getIndexType() == gpu::Device::IndexType::Uint32 ? 1U : 0U;
-    const std::uint32_t meshBits = (sided << 8U) | (layout << 9U) | (attributes << 10U) | (wide << 16U) | getDeformBits(mesh);
-    return variant | meshBits;
+    return (sided << 8U) | (layout << 9U) | (attributes << 10U) | (wide << 16U) | getDeformBits(mesh);
 }
 
 // The base color texture reaches a surface along its texture coordinates or along its projection, and the textures past it reach a lit surface with the maps of its material or a lit surface that projects them.
@@ -2333,22 +2379,17 @@ std::uint64_t Renderer3D::State::makeKey(Queue queue, std::uint64_t pipeline, co
     const auto order = static_cast<std::uint64_t>(options.renderOrder - Material3D::kMinRenderOrder);
     const std::uint64_t distanceBits = getOrderedBits(distance);
     if (queue == Queue::Blend || queue == Queue::Overlay) {
-        const std::uint64_t later = isTransmissive(options) ? 0U : 1ULL << 61U;
+        const std::uint64_t later = Material3D::isTransmissive(options) ? 0U : 1ULL << 61U;
         return queueBits | later | (order << 53U) | ((0x7FFFFFFFULL - distanceBits) << 22U);
     }
 
     return queueBits | (order << 54U) | (static_cast<std::uint64_t>(pipeline & 0x1FFFFU) << 37U) | (static_cast<std::uint64_t>(material.getId() & 0xFFFFU) << 21U) | (static_cast<std::uint64_t>(mesh.getId() & 0xFFFU) << 9U) | (distanceBits >> 23U);
 }
 
-// A lit surface with transmission shows the light behind it, so it draws after the opaque and masked surfaces and the sky.
-bool Renderer3D::State::isTransmissive(const Material3D::Options& options) noexcept {
-    return options.model == Material3D::Model::Lit && options.transmission > 0.0F;
-}
-
 // A blended surface with a soft distance fades into the depth of the G-buffer, and a transmissive one reads the light behind it instead.
 bool Renderer3D::State::isSoft(const Material3D& material) noexcept {
     const Material3D::Options& options = material.getOptions();
-    return options.softDistance > 0.0F && getQueue(material) == Queue::Blend && !isTransmissive(options);
+    return options.softDistance > 0.0F && getQueue(material) == Queue::Blend && !Material3D::isTransmissive(options);
 }
 
 // A material reads the time of the world only through a shader of its own whose programs read it, so a view of the standard surface and of shaders that never read the time holds still while the time goes on.
@@ -2413,6 +2454,7 @@ void Renderer3D::State::foldSurface(View& view, const Mesh3D& mesh, const Materi
     foldTexture(view, options.normalTexture);
     foldTexture(view, options.occlusionTexture);
     foldTexture(view, options.emissiveTexture);
+    foldTexture(view, options.matcapTexture);
     foldTexture(view, options.mapTexture);
 }
 
@@ -2462,6 +2504,31 @@ std::uint64_t Renderer3D::State::getIdentity(const RenderWorld3D::Instances& ins
     return (static_cast<std::uint64_t>(instances.generations[slot]) << 32U) | slot;
 }
 
+// The number of a model as the standard surface reads it, a shading model of `haylen/3d/surface3d.glsl` for the models that the lights reach, and what a surface without lights shows for the others, by the numbers of `mesh3d.glsl`.
+int Renderer3D::State::getModelNumber(Material3D::Model model) noexcept {
+    switch (model) {
+    case Material3D::Model::Lit:
+    case Material3D::Model::Unlit:
+        break;
+    case Material3D::Model::Toon:
+    case Material3D::Model::Matcap:
+        return 1;
+    case Material3D::Model::Hair:
+    case Material3D::Model::Normal:
+        return 2;
+    case Material3D::Model::ShadowOnly:
+    case Material3D::Model::Depth:
+        return 3;
+    case Material3D::Model::Lambert:
+    case Material3D::Model::Distance:
+        return 4;
+    case Material3D::Model::BlinnPhong:
+        return 5;
+    }
+
+    return 0;
+}
+
 // A texture of sRGB values that the sampler does not decode, such as the bytes of an image or the half floats of an image of Display P3, reaches the program as it is, and the program decodes it. A material without a normal texture takes a normal scale of 0, so the white texture in its place leaves the normal of the surface as it is.
 Renderer3D::State::MaterialBlock Renderer3D::State::makeMaterialBlock(const Material3D::Options& options, AlphaDraw alpha, float noise) noexcept {
     const math::Color base = options.baseColor.getLinear();
@@ -2483,6 +2550,8 @@ Renderer3D::State::MaterialBlock Renderer3D::State::makeMaterialBlock(const Mate
         .attenuation = {attenuation.r, attenuation.g, attenuation.b, static_cast<float>(options.refraction)},
         .volume = {options.dispersion, options.fadeStart, fadeScale, fades ? 1.0F : 0.0F},
         .projection = {static_cast<float>(options.projection), options.projectionScale, options.projectionSharpness, options.stochasticTiling ? 1.0F : 0.0F},
+        .model = {static_cast<float>(getModelNumber(options.model)), options.rangeStart, 1.0F / (options.rangeEnd - options.rangeStart), options.matcapTexture.isSampledEncoded() ? 1.0F : 0.0F},
+        .sky = {static_cast<float>(options.environmentMapping), static_cast<float>(options.environmentBlend), options.environmentStrength, 0.0F},
     };
 
     // Every texture reads the half of its eye by the layout of the material, in the fourth number of its first row.
@@ -2534,11 +2603,24 @@ void Renderer3D::State::checkCoordinates(const Mesh3D& mesh, const Material3D& m
             throw std::invalid_argument("A material that tiles its textures at random along their texture coordinates draws on a mesh with texture coordinates, which the mesh it draws lacks. Give the mesh texture coordinates, or project the textures of the material along the world or the mesh with its \"projection\".");
         }
 
+        if (projects && (Material3D::isSimple(options.model) || Material3D::isDisplay(options))) {
+            throw std::invalid_argument(std::format("A material of the model \"{}\" projects its textures on a mesh with texture coordinates, which the mesh it draws lacks. Give the mesh texture coordinates, or the material the model \"lit\" or \"unlit\".", core::EnumNames<Material3D::Model>::name(options.model)));
+        }
+
+        if (options.model == Material3D::Model::Hair) {
+            throw std::invalid_argument("The strands of a material of the model \"hair\" run along the texture coordinates of the mesh it draws, which the mesh lacks. Give the mesh texture coordinates.");
+        }
+
         if (options.mapTexture.isValid() || options.flakes > 0.0F) {
             throw std::invalid_argument("The maps and the flakes of a material read the texture coordinates of the mesh it draws, which the mesh lacks. Give the mesh texture coordinates, or leave the map texture and the flakes out of the material.");
         }
 
         return;
+    }
+
+    const bool plain = Material3D::isSimple(options.model) || Material3D::isDisplay(options);
+    if (plain && material.hasExtensions() && !mesh.has(MeshData3D::Semantic::Normal)) {
+        throw std::invalid_argument(std::format("A material of the model \"{}\" reads its maps, its projection, its stochastic tiling and its normals in the space of the mesh on a mesh with normals, which the mesh it draws lacks. Give the mesh normals, or the material the model \"lit\" or \"unlit\".", core::EnumNames<Material3D::Model>::name(options.model)));
     }
 
     if (material.isDisplaced() && !mesh.has(MeshData3D::Semantic::Normal)) {
@@ -2574,9 +2656,10 @@ Renderer3D::State::ExtensionsBlock Renderer3D::State::makeExtensionsBlock(const 
         .subsurfaceRadius = {radius * radiusScale.r, radius * radiusScale.g, radius * radiusScale.b, options.subsurfaceAnisotropy},
         .relief = {options.heightScale, options.detailNormalScale, options.lightMapRange, options.bumpScale},
         .displacement = {options.displacementScale, options.displacementBias, options.normalSpace == Material3D::NormalSpace::Object && options.normalTexture.isValid() ? 1.0F : 0.0F, 0.0F},
+        .shading = {options.toonBands, options.toonSoftness, options.hairShift, 0.0F},
     };
 
-    const std::array<const Material3D::Map*, 24> maps = Material3D::getMaps(options);
+    const std::array<const Material3D::Map*, 25> maps = Material3D::getMaps(options);
     for (std::size_t index = 0; index < maps.size(); ++index) {
         const Material3D::Map& map = *maps[index];
         TransformRows rows = makeTransformRows(map.transform);
@@ -3602,7 +3685,7 @@ void Renderer3D::State::listDraw(View& view, const Draw& draw, const Mesh3D& mes
     view.weightedDraws += isWeighted(view, material, getDrawQueue(draw)) ? 1U : 0U;
     view.blendedDraws += getQueue(material) == Queue::Blend && !isUntoned(material) ? 1U : 0U;
     view.untonedDraws += isUntoned(material) ? 1U : 0U;
-    view.transmissiveDraws += isTransmissive(material.getOptions()) ? 1U : 0U;
+    view.transmissiveDraws += Material3D::isTransmissive(material.getOptions()) ? 1U : 0U;
     view.readsTime = view.readsTime || readsTime(material);
     view.softDraws += isSoft(material) ? 1U : 0U;
     if (const std::optional<lighting3d::Environment3D>& environment = material.getOptions().reflectionEnvironment) {
@@ -4224,6 +4307,7 @@ void Renderer3D::State::buildClusters(View& view, std::size_t globals, std::size
     LightsBlock& block = view.lights;
     const std::array<float, 16>& rows = sightMatrix.values;
     block.depthRow = stereo ? std::array<float, 4>{-rows[2], -rows[6], -rows[10], -rows[14]} : view.block.depthRow;
+    block.sideRow = {rows[0], rows[4], rows[8], rows[12]};
     block.logDepth = view.logDepth;
     block.fragmentDistance = view.fragmentDistance;
     block.clusterTiles = view.clusters.getTiles();
@@ -6593,10 +6677,10 @@ gpu::Device::DepthStencilAttachment Renderer3D::State::getViewDepth(const View& 
     };
 }
 
-// A blended surface that writes no depth takes the weighted transparency of a view that weighs, while one that writes its depth needs its place in the order and draws sorted in the pass of the view, as overlays do after the weighted surfaces.
+// A blended surface that writes no depth takes the weighted transparency of a view that weighs, while one that writes its depth, or whose alpha comes from the shadows that fall on it, which the revealage cannot read, needs its place in the order and draws sorted in the pass of the view, as overlays do after the weighted surfaces.
 bool Renderer3D::State::isWeighted(const View& view, const Material3D& material, Queue queue) noexcept {
     const Material3D::Options& options = material.getOptions();
-    return view.weighs && options.toneMapped && getQueue(material) == Queue::Blend && queue != Queue::Overlay && !writesDepth(options) && !isTransmissive(options) && RenderState::of(options).isDefault();
+    return view.weighs && options.toneMapped && getQueue(material) == Queue::Blend && queue != Queue::Overlay && !writesDepth(options) && !Material3D::isTransmissive(options) && options.model != Material3D::Model::ShadowOnly && RenderState::of(options).isDefault();
 }
 
 // A pass that names tags draws the submeshes whose material holds one of them.
@@ -6922,14 +7006,15 @@ void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Me
     const View& leader = views[view.leader];
     const bool shadowed = leader.shadows.hasTiles();
     const bool screen = view.outputs.reflections || view.outputs.indirect || view.outputs.occlusion != gpu::Device::ColorMask::None || view.screenShadowCount > 0;
-    const bool transmits = view.transmits && isTransmissive(material.getOptions());
+    const bool transmits = view.transmits && Material3D::isTransmissive(material.getOptions());
     std::uint64_t bits = getPipelineBits(mesh, material, shadowed, transmits) | getViewBits(view);
     if ((bits & kLitBit) != 0 && screen) {
         bits |= kOcclusionBit;
     }
 
     checkCoordinates(mesh, material);
-    const bool extended = material.hasShader() ? (bits & kLitBit) != 0 : material.hasExtensions();
+    const bool plain = (bits & (kSimpleBit | kDisplayBit)) != 0;
+    const bool extended = material.hasShader() ? (bits & kLitBit) != 0 : material.hasExtensions() && (!plain || (bits & kMapsBit) != 0);
     if (extended) {
         bits |= kExtensionsBit;
     }
@@ -6978,7 +7063,7 @@ void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Me
         bindings.samplers[kLightSamplerSlot] = clusterSampler;
     }
 
-    if ((bits & kLitBit) != 0) {
+    if ((bits & (kLitBit | kDisplayBit)) != 0) {
         bindings.samplers[kLinearSamplerSlot] = linearSampler;
         if (reflection != nullptr) {
             bindings.textures[kEnvironmentSlot] = reflection->bake->cube;
@@ -6994,7 +7079,12 @@ void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Me
         bindTexture(bindings, 0, options.baseColorTexture);
     }
 
-    if (readsSurfaceTextures(bits)) {
+    if ((bits & kDisplayBit) != 0) {
+        bindTexture(bindings, kMatcapSlot, options.matcapTexture);
+        if ((bits & kMapsBit) != 0) {
+            bindTexture(bindings, kNormalTextureSlot, options.normalTexture);
+        }
+    } else if (readsSurfaceTextures(bits)) {
         const std::array<const graphics::Texture*, kSurfaceTextures> surfaceTextures{&options.metallicRoughnessTexture, &options.normalTexture, &options.occlusionTexture, &options.emissiveTexture};
         for (std::size_t index = 0; index < surfaceTextures.size(); ++index) {
             bindTexture(bindings, index + 1, *surfaceTextures[index]);
@@ -7122,7 +7212,7 @@ gpu::Device::Pipeline Renderer3D::State::getMeshPipeline(const graphics::Shader&
         return found;
     }
 
-    const std::string name = getVariant(shader, bits & (kVariantBits | kLogDepthBit | kOcclusionBit | kTransmissionBit | kSoftBit | kPcssBit | kMomentsBit | kDeformBits | kExtensionsBit | kProjectedBit | kStereoBit | kDisplacedBit), meshState.adds ? Pass::Additive : Pass::View);
+    const std::string name = getVariant(shader, bits & (kVariantBits | kLogDepthBit | kOcclusionBit | kTransmissionBit | kSoftBit | kPcssBit | kMomentsBit | kDeformBits | kExtensionsBit | kProjectedBit | kStereoBit | kDisplacedBit | kSimpleBit | kDisplayBit), meshState.adds ? Pass::Additive : Pass::View);
     const graphics::Shader::Program& program = shader.getProgram(device, name, (bits & kStereoBit) != 0 ? gpu::Device::kMultiviewViews : 1);
     const VertexInputs inputs = getVertexInputs(shader, name, mesh);
 

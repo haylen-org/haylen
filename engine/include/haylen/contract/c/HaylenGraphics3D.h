@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `af3dd3694cce7664cacb96733ca29c8406717e2b33a8d55de4632cfd7bc4d689`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `32dbb54bb69d54abbe12f4386ece3ad26fab8386046fccbcc599b5d148598a5b`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -64,7 +64,7 @@ typedef struct HaylenGraphics3DAntialiasing3DResult {
 static const uint64_t HAYLEN_GRAPHICS3D_ANTIALIASING3D_RESULT_TYPE = 0xC3654C0643351A8CULL;
 
 // How light reaches a surface.
-enum HaylenGraphics3DMaterials3DModel { HAYLEN_GRAPHICS3D_MATERIALS3D_MODEL_LIT = 0, HAYLEN_GRAPHICS3D_MATERIALS3D_MODEL_UNLIT = 1 };
+enum HaylenGraphics3DMaterials3DModel { HAYLEN_GRAPHICS3D_MATERIALS3D_MODEL_LIT = 0, HAYLEN_GRAPHICS3D_MATERIALS3D_MODEL_UNLIT = 1, HAYLEN_GRAPHICS3D_MATERIALS3D_MODEL_LAMBERT = 2, HAYLEN_GRAPHICS3D_MATERIALS3D_MODEL_BLINN_PHONG = 3, HAYLEN_GRAPHICS3D_MATERIALS3D_MODEL_TOON = 4, HAYLEN_GRAPHICS3D_MATERIALS3D_MODEL_HAIR = 5, HAYLEN_GRAPHICS3D_MATERIALS3D_MODEL_SHADOW_ONLY = 6, HAYLEN_GRAPHICS3D_MATERIALS3D_MODEL_NORMAL = 7, HAYLEN_GRAPHICS3D_MATERIALS3D_MODEL_DEPTH = 8, HAYLEN_GRAPHICS3D_MATERIALS3D_MODEL_DISTANCE = 9 };
 
 // How the alpha of a surface draws, which also picks the queue it draws in.
 enum HaylenGraphics3DMaterials3DAlphaMode { HAYLEN_GRAPHICS3D_MATERIALS3D_ALPHA_MODE_OPAQUE = 0, HAYLEN_GRAPHICS3D_MATERIALS3D_ALPHA_MODE_MASK = 1, HAYLEN_GRAPHICS3D_MATERIALS3D_ALPHA_MODE_HASHED = 2, HAYLEN_GRAPHICS3D_MATERIALS3D_ALPHA_MODE_BLEND = 3 };
