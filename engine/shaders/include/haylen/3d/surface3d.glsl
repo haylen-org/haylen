@@ -374,14 +374,7 @@ const int kHaylenRefractionThin = 0;
 const int kHaylenRefractionSphere = 1;
 const int kHaylenRefractionPlanar = 2;
 
-// The shading models of a lit surface, which `shading` of a surface takes in a variant with `extensions`: the metallic and roughness model of glTF, the flat bands of light and the hard highlight of a toon surface, the two shifted highlights of hair along the direction of the stretch of the surface, and a surface that shows only the shadows that fall on it, as its base color with an alpha that grows with the light they hold back. A variant with `HAYLEN_SIMPLE` takes the cheap models of Lambert, a matte surface, and of Blinn and Phong, with a highlight.
-const int kHaylenShadingStandard = 0;
-const int kHaylenShadingToon = 1;
-const int kHaylenShadingHair = 2;
-const int kHaylenShadingShadowOnly = 3;
-const int kHaylenShadingLambert = 4;
-const int kHaylenShadingBlinnPhong = 5;
-
+@include_block haylen_shadings3d
 @include_block haylen_view3d
 @include_block haylen_gamut3d
 @include_block haylen_view_lights3d
