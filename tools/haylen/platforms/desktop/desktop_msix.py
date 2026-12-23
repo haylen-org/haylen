@@ -1,3 +1,4 @@
+import io
 import shutil
 import xml.etree.ElementTree as ElementTree
 from pathlib import Path
@@ -86,8 +87,9 @@ class DesktopMsix:
     @staticmethod
     def manifest(template: str, app: DesktopApp, origin: str, publisher: str, architecture: str, minimum: str, schemes: tuple[str, ...], file_types: tuple[FileType, ...]) -> str:
         """Completes the package manifest of the template with the values of the app. Each URL scheme is a protocol that hands the app its link after `--link`, and each type of file an association named by its identifier that hands the app the path of a file after `--file`, as the installer does."""
-        names = {"": DesktopMsix.FOUNDATION, "uap": DesktopMsix.UAP, "uap3": DesktopMsix.UAP3, "rescap": DesktopMsix.RESTRICTED}
-        for prefix, uri in names.items():
+        # A manifest of the app names more namespaces, such as `desktop`, whose prefixes `IgnorableNamespaces` lists, so each one keeps its prefix.
+        declared = {prefix: uri for _, (prefix, uri) in ElementTree.iterparse(io.StringIO(template), events=["start-ns"])}
+        for prefix, uri in {**declared, "": DesktopMsix.FOUNDATION, "uap": DesktopMsix.UAP, "uap3": DesktopMsix.UAP3, "rescap": DesktopMsix.RESTRICTED}.items():
             ElementTree.register_namespace(prefix, uri)
         root = ElementTree.fromstring(template)
         foundation = f"{{{DesktopMsix.FOUNDATION}}}"
@@ -122,6 +124,9 @@ class DesktopMsix:
                 for file_extension in file_type.extensions:
                     ElementTree.SubElement(supported, f"{uap}FileType", {"ContentType": file_type.mime_types[0]}).text = f".{file_extension.lower()}"
                 ElementTree.SubElement(association, f"{uap}DisplayName").text = file_type.name
+        # The text of the manifest declares only the namespaces that its elements use, so the list of the ones to ignore names no other.
+        written = ElementTree.tostring(root, encoding="unicode")
+        root.set("IgnorableNamespaces", " ".join(prefix for prefix in root.get("IgnorableNamespaces", "").split() if f"xmlns:{prefix}=" in written))
         ElementTree.indent(root, "  ")
         return '<?xml version="1.0" encoding="utf-8"?>\n' + ElementTree.tostring(root, encoding="unicode") + "\n"
 

@@ -6,12 +6,14 @@ from types import MappingProxyType
 import pytest
 
 from haylen.core.errors.invalid_option_error import InvalidOptionError
+from haylen.model.app_manifest import AppManifest
 from haylen.model.build_product import BuildProduct
 from haylen.model.configuration import Configuration
 from haylen.model.package_request import PackageRequest
 from haylen.model.preparation_state import PreparationState
 from haylen.model.prepared_project import PreparedProject
 from haylen.platforms.desktop import desktop_msix
+from haylen.platforms.desktop.desktop_app import DesktopApp
 from haylen.platforms.desktop.desktop_backend import DesktopBackend
 from haylen.platforms.desktop.desktop_msix import DesktopMsix
 from haylen.platforms.desktop.desktop_project import DesktopProject
@@ -74,6 +76,18 @@ class DesktopMsixTest:
         associations = list(root.iterfind("m:Applications/m:Application/m:Extensions/uap3:Extension/uap3:FileTypeAssociation", names | {"uap3": DesktopMsix.UAP3}))
         assert [(association.get("Name"), association.get("Parameters")) for association in associations] == [("com-example-note", '--file "%1"')]
         assert [(file_type.text, file_type.get("ContentType")) for file_type in associations[0].iterfind("uap:SupportedFileTypes/uap:FileType", names)] == [(".note", "text/x-note")]
+
+    def test_a_manifest_of_the_app_keeps_the_namespaces_of_its_own_extensions(self, fixture: DesktopFixture):
+        desktop = "http://schemas.microsoft.com/appx/manifest/desktop/windows10"
+        unused = "http://schemas.microsoft.com/appx/manifest/com/windows10"
+        template = (DesktopProject.template("windows") / DesktopMsix.RESOURCES / DesktopMsix.MANIFEST).read_text(encoding="utf-8")
+        template = template.replace('IgnorableNamespaces="uap rescap"', f'xmlns:desktop="{desktop}" xmlns:com="{unused}" IgnorableNamespaces="uap rescap desktop com"')
+        template = template.replace("</Application>", '<Extensions><desktop:Extension Category="windows.startupTask"/></Extensions></Application>')
+        app = DesktopApp.of(AppManifest.load(fixture.app({}, "notes")))
+        manifest = DesktopMsix.manifest(template, app, "haylen.json", "CN=Notes", "x64", "10.0.19041.0", (), ())
+        assert f'xmlns:desktop="{desktop}"' in manifest
+        assert '<desktop:Extension Category="windows.startupTask"' in manifest
+        assert 'IgnorableNamespaces="uap rescap desktop"' in manifest
 
     def test_only_windows_builds_take_the_format(self, fixture: DesktopFixture):
         product = fixture.resolve(fixture.app({}, "notes"), "linux", Configuration.RELEASE)
