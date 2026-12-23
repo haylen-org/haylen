@@ -66,7 +66,6 @@ int Text3DBinding::addText(lua_State* L) {
 
 void Text3DBinding::readStyle(lua_State* L, int index, Text3D::Options& options) {
     options.style = lua::TypeConverter::readTextStyle(L, index, {lua::text::ColorRunReader::kFields});
-    options.colors.clear();
     lua::text::ColorRunReader::read(L, index, options.colors);
 }
 

@@ -11,6 +11,7 @@
 namespace haylen::lua::text {
 
 void ColorRunReader::read(lua_State* L, int index, std::vector<haylen::text::ColorRun>& colors) {
+    colors.clear();
     if (lua_type(L, index) != LUA_TTABLE) {
         return;
     }

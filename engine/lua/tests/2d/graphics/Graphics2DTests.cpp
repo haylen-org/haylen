@@ -900,7 +900,7 @@ TEST_F(Graphics2DTest, DrawsEveryKindOfDrawWithoutAllocating) {
         graphics2d.pushClip({0, 0, 10, 10}) graphics2d.pushFade({0, 0, 10, 10}, {length = 2, left = 1}) graphics2d.pushLayerOffset(2)
         graphics2d.popLayerOffset() graphics2d.popFade() graphics2d.popClip()
         graphics2d.pushTransform(placement) graphics2d.pushTint('#80FFFFFF') graphics2d.pushClip({0, 0, 40, 20}, 4)
-        graphics2d.drawText(laid, 0, 0, {color = '#FFFFFFFF', layer = 1})
+        graphics2d.drawText(laid, 0, 0, {color = '#FFFFFFFF', layer = 1, colors = {{from = 0, to = 2, color = '#FFFF0000'}}})
         graphics2d.popClip() graphics2d.popTint() graphics2d.popTransform()
         path:fill(0, 0, {color = '#FFFFFFFF', rotation = 0.1})
         path:fill(0, 0, {fillRule = 'evenOdd', scaleX = 2, scaleY = 2})

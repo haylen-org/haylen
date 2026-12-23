@@ -18,6 +18,7 @@
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/debug/Picking.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/text/ColorRun.hpp"
 #include "runtime/Owners.hpp"
 
 struct lua_State;
@@ -89,7 +90,7 @@ class Graphics2DBinding final {
     // Reads the name of a color vision on top of the stack.
     [[nodiscard]] static haylen::graphics::ColorVision::Kind readColorVision(lua_State* L);
 
-    // Kept from draw to draw on the frame thread, so the lists of points, colors, outlines, vertices and sprites that a frame draws allocate nothing once they have grown.
+    // Kept from draw to draw on the frame thread, so the lists of points, colors, outlines, vertices, sprites and colors of texts that a frame draws allocate nothing once they have grown.
     inline static std::vector<haylen::math::Vec2> pointScratch;
     inline static std::vector<haylen::math::Color> colorScratch;
     inline static std::vector<std::uint32_t> countScratch;
@@ -98,6 +99,7 @@ class Graphics2DBinding final {
     inline static std::vector<haylen::graphics2d::SpriteInstance> batchSprites;
     inline static std::vector<haylen::graphics2d::PartColors> batchPartColors;
     inline static std::vector<haylen::graphics2d::SpriteData> batchData;
+    inline static std::vector<haylen::text::ColorRun> colorRuns;
     inline static haylen::lighting2d::Occluder occluderScratch;
 
     // Returns the font at the index, or the default font of the engine where the argument is nil.

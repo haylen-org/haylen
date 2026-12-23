@@ -662,13 +662,12 @@ int Graphics2DBinding::drawMesh(lua_State* L) {
 
 // Draws text with `drawText(font, text, x, y, style)`, where the font is a `Font`, a `FontFamily` or `nil` for the default font, and the style also takes the keys of the draw order and the `colors` of ranges of the text. A family draws what its faces lack from its fallbacks. A `TextLayout` of `haylen.text` draws with `drawText(layout, x, y, style)`, whose style gives the paint of the text, its colors and the draw order.
 int Graphics2DBinding::drawText(lua_State* L) {
-    std::vector<haylen::text::ColorRun> colors;
     if (const haylen::text::Layout* layout = lua::Userdata::test<const haylen::text::Layout>(L, 1)) {
         const haylen::math::Vec2 at{lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)};
         const haylen::text::Style paint = lua::TypeConverter::readTextStyle(L, 4, {lua::TypeConverter2D::kDrawOrderFields, lua::text::ColorRunReader::kFields});
         const haylen::graphics2d::DrawOrder order = lua::TypeConverter2D::readDrawOrder(L, 4, {lua::TypeConverter::kTextStyleFields, lua::text::ColorRunReader::kFields});
-        lua::text::ColorRunReader::read(L, 4, colors);
-        getRenderer(L).drawText(*layout, at, paint, colors, order);
+        lua::text::ColorRunReader::read(L, 4, colorRuns);
+        getRenderer(L).drawText(*layout, at, paint, colorRuns, order);
         return 0;
     }
 
@@ -676,22 +675,21 @@ int Graphics2DBinding::drawText(lua_State* L) {
     const haylen::math::Vec2 position{lua::Stack::read<float>(L, 3), lua::Stack::read<float>(L, 4)};
     const haylen::text::Style style = lua::TypeConverter::readTextStyle(L, 5, {lua::TypeConverter2D::kDrawOrderFields, lua::text::ColorRunReader::kFields});
     const haylen::graphics2d::DrawOrder order = lua::TypeConverter2D::readDrawOrder(L, 5, {lua::TypeConverter::kTextStyleFields, lua::text::ColorRunReader::kFields});
-    lua::text::ColorRunReader::read(L, 5, colors);
+    lua::text::ColorRunReader::read(L, 5, colorRuns);
     haylen::text::FontFamily* family = lua::Userdata::test<haylen::text::FontFamily>(L, 1);
     const std::shared_ptr<const haylen::text::Layout> laid = family != nullptr ? family->layout(content, style) : fontArgument(L, 1).layout(content, style);
-    getRenderer(L).drawText(*laid, position, style, colors, order);
+    getRenderer(L).drawText(*laid, position, style, colorRuns, order);
     return 0;
 }
 
 // Draws text along a text path with `drawTextOnPath(font, text, path, style)` or `drawTextOnPath(layout, path, style)`, whose fonts and style are those of `drawText`.
 int Graphics2DBinding::drawTextOnPath(lua_State* L) {
-    std::vector<haylen::text::ColorRun> colors;
     if (const haylen::text::Layout* layout = lua::Userdata::test<const haylen::text::Layout>(L, 1)) {
         const haylen::graphics2d::TextPath2D& path = lua::Userdata::check<haylen::graphics2d::TextPath2D>(L, 2);
         const haylen::text::Style paint = lua::TypeConverter::readTextStyle(L, 3, {lua::TypeConverter2D::kDrawOrderFields, lua::text::ColorRunReader::kFields});
         const haylen::graphics2d::DrawOrder order = lua::TypeConverter2D::readDrawOrder(L, 3, {lua::TypeConverter::kTextStyleFields, lua::text::ColorRunReader::kFields});
-        lua::text::ColorRunReader::read(L, 3, colors);
-        getRenderer(L).drawTextOnPath(*layout, path, paint, colors, order);
+        lua::text::ColorRunReader::read(L, 3, colorRuns);
+        getRenderer(L).drawTextOnPath(*layout, path, paint, colorRuns, order);
         return 0;
     }
 
@@ -699,10 +697,10 @@ int Graphics2DBinding::drawTextOnPath(lua_State* L) {
     const haylen::graphics2d::TextPath2D& path = lua::Userdata::check<haylen::graphics2d::TextPath2D>(L, 3);
     const haylen::text::Style style = lua::TypeConverter::readTextStyle(L, 4, {lua::TypeConverter2D::kDrawOrderFields, lua::text::ColorRunReader::kFields});
     const haylen::graphics2d::DrawOrder order = lua::TypeConverter2D::readDrawOrder(L, 4, {lua::TypeConverter::kTextStyleFields, lua::text::ColorRunReader::kFields});
-    lua::text::ColorRunReader::read(L, 4, colors);
+    lua::text::ColorRunReader::read(L, 4, colorRuns);
     haylen::text::FontFamily* family = lua::Userdata::test<haylen::text::FontFamily>(L, 1);
     const std::shared_ptr<const haylen::text::Layout> laid = family != nullptr ? family->layout(content, style) : fontArgument(L, 1).layout(content, style);
-    getRenderer(L).drawTextOnPath(*laid, path, style, colors, order);
+    getRenderer(L).drawTextOnPath(*laid, path, style, colorRuns, order);
     return 0;
 }
 

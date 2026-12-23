@@ -15,7 +15,7 @@ class ColorRunReader final {
   public:
     static constexpr std::array<std::string_view, 1> kFields{"colors"};
 
-    // Writes the ranges of the style table at the index into the list, which stays as it is without them.
+    // Writes the ranges of the style table at the index into the list, which is empty without them.
     static void read(lua_State* L, int index, std::vector<haylen::text::ColorRun>& colors);
 
   private:
