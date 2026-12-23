@@ -8,8 +8,7 @@ import random
 from collections.abc import Callable
 from pathlib import Path
 
-from color_mesh import ColorMesh
-
+from haylen_art.color_mesh import ColorMesh
 from haylen_art.mesh_shape import MeshShape
 from haylen_art.vector_math import VectorMath
 
@@ -120,7 +119,7 @@ class PropModels:
         mesh.add(MeshShape.rounded_box((0.05, 0.62, 0.26), 0.02, 2), ColorMesh.plain(PropModels.WOOD_DARK), (0.0, -0.08, 1.92))
         mesh.limb((0.0, 0.46, 1.90), (0.0, 0.52, 1.52), (0.03, 0.026), ColorMesh.plain(PropModels.WOOD_DARK))
         mesh.limb((0.0, 0.76, -1.95), (0.0, 0.98, -1.95), (0.028, 0.022), ColorMesh.plain(PropModels.IRON))
-        mesh.ellipsoid((0.0, 1.06, -1.95), (0.085, 0.10, 0.085), ColorMesh.plain(PropModels.GLOW), glow=True)
+        mesh.ellipsoid((0.0, 1.06, -1.95), (0.085, 0.10, 0.085), ColorMesh.plain(PropModels.GLOW), part="glow")
         mesh.revolve([(1.13, 0.0), (1.13, 0.11), (1.15, 0.115), (1.22, 0.03), (1.23, 0.0)], ColorMesh.plain(PropModels.IRON), shape=lambda point: (point[0], point[1], point[2] - 1.95))
         return mesh
 
@@ -189,7 +188,7 @@ class PropModels:
         mesh.ellipsoid((0.28, 1.0, 1.62), (0.045, 0.045, 0.045), ColorMesh.plain(PropModels.ACCENT), rings=6, segments=10)
         for side in (-1.0, 1.0):
             mesh.add(MeshShape.rounded_box((0.74, 0.74, 0.10), 0.03, 2), ColorMesh.plain(PropModels.WOOD_DARK), (side * 1.12, 1.45, 1.50))
-            mesh.add(MeshShape.rounded_box((0.58, 0.58, 0.10), 0.02, 2), ColorMesh.plain(PropModels.GLOW), (side * 1.12, 1.45, 1.525), glow=True)
+            mesh.add(MeshShape.rounded_box((0.58, 0.58, 0.10), 0.02, 2), ColorMesh.plain(PropModels.GLOW), (side * 1.12, 1.45, 1.525), part="glow")
             mesh.add(MeshShape.rounded_box((0.05, 0.58, 0.05), 0.01, 1), ColorMesh.plain(PropModels.WOOD_DARK), (side * 1.12, 1.45, 1.57))
             mesh.add(MeshShape.rounded_box((0.58, 0.05, 0.05), 0.01, 1), ColorMesh.plain(PropModels.WOOD_DARK), (side * 1.12, 1.45, 1.57))
         return mesh
@@ -210,7 +209,7 @@ class PropModels:
         mesh.limb((0.0, -0.45, 0.0), (0.0, 0.78, 0.0), (0.024, 0.021), ColorMesh.plain(PropModels.WOOD_DARK))
         mesh.tube([(0.0, 0.76, 0.0), (0.0, 0.86, 0.02), (0.0, 0.90, 0.09), (0.0, 0.87, 0.17), (0.0, 0.81, 0.19)], [0.018, 0.018, 0.016, 0.015, 0.013], ColorMesh.plain(PropModels.IRON))
         mesh.revolve([(0.80, 0.0), (0.79, 0.03), (0.75, 0.085), (0.735, 0.088), (0.73, 0.0)], ColorMesh.plain(PropModels.IRON), segments=16, shape=PropModels.hung)
-        mesh.revolve([(0.74, 0.0), (0.73, 0.062), (0.67, 0.074), (0.61, 0.062), (0.60, 0.0)], ColorMesh.plain(PropModels.GLOW), segments=16, shape=PropModels.hung, glow=True)
+        mesh.revolve([(0.74, 0.0), (0.73, 0.062), (0.67, 0.074), (0.61, 0.062), (0.60, 0.0)], ColorMesh.plain(PropModels.GLOW), segments=16, shape=PropModels.hung, part="glow")
         mesh.revolve([(0.61, 0.0), (0.605, 0.075), (0.575, 0.072), (0.57, 0.0)], ColorMesh.plain(PropModels.IRON), segments=16, shape=PropModels.hung)
         return mesh
 

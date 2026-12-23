@@ -1,4 +1,5 @@
 import math
+from typing import ClassVar
 
 from haylen_art.gltf_builder import GltfBuilder
 from haylen_art.srgb import Srgb
@@ -6,14 +7,23 @@ from haylen_art.vector_math import VectorMath
 
 
 class ColorMesh:
-    """Builds the painted meshes of the models of the game: closed surfaces whose vertices carry their color, so a whole model draws with one material, besides the parts that glow."""
+    """Builds the painted meshes of the models of a sample: closed surfaces whose vertices carry their color, so a whole model draws with one material, besides the parts that glow, shine or change while the app runs."""
+
+    # The materials that the parts of a model name. The colors of the vertices give each one its color.
+    MATERIALS: ClassVar[dict[str, dict]] = {
+        "paint": {"roughness": 0.85},
+        "glow": {"roughness": 0.85, "emissive": "#FFB648", "strength": 4.0},
+        "gloss": {"roughness": 0.30},
+        "metal": {"roughness": 0.35, "metallic": 1.0},
+        "glass": {"roughness": 0.08},
+    }
 
     def __init__(self) -> None:
         self.parts = {}
 
-    def part(self, glow: bool) -> dict:
-        """Returns the lists of the painted part or of the glowing part of the model."""
-        return self.parts.setdefault("glow" if glow else "paint", {"positions": [], "normals": [], "colors": [], "joints": [], "weights": [], "indices": []})
+    def lists(self, part: str) -> dict:
+        """Returns the lists of a part of the model, which draws with the material of its name."""
+        return self.parts.setdefault(part, {"positions": [], "normals": [], "colors": [], "joints": [], "weights": [], "indices": []})
 
     def influences(self, bones: list) -> tuple:
         """Returns the joints and the weights of a vertex, which a model without a skeleton leaves empty."""
@@ -53,8 +63,8 @@ class ColorMesh:
                 total += VectorMath.dot(a, VectorMath.cross(b, c)) + VectorMath.dot(a, VectorMath.cross(c, d))
         return total
 
-    def surface(self, rings: int, segments: int, point, paint, bones=None, glow: bool = False) -> None:
-        """Adds a closed surface, a grid that `point(u, v)` places from one end at `u` of zero to the other at one, around by `v`. The function `paint(position, normal)` colors each vertex in sRGB, and `bones(position)` gives the bones that a rigged model follows."""
+    def surface(self, rings: int, segments: int, point, paint, bones=None, part: str = "paint") -> None:
+        """Adds a closed surface, a grid that `point(u, v)` places from one end at `u` of zero to the other at one, around by `v`. The function `paint(position, normal)` colors each vertex in sRGB, and `bones(position)` gives the bones that a rigged model follows. The `part` names the material of the surface."""
         grid = [[point(ring / rings, segment / segments) for segment in range(segments)] for ring in range(rings + 1)]
         for ring in grid:
             ring.append(ring[0])
@@ -63,42 +73,42 @@ class ColorMesh:
         for ring, row in enumerate(normals):
             if None in row:
                 normals[ring] = [ColorMesh.pole_normal(normals, ring)] * (segments + 1)
-        part = self.part(glow)
-        first = len(part["positions"])
+        lists = self.lists(part)
+        first = len(lists["positions"])
         for ring in range(rings + 1):
             for segment in range(segments + 1):
                 normal = tuple(side * value for value in normals[ring][segment])
-                self.vertex(part, grid[ring][segment], normal, paint, bones)
+                self.vertex(lists, grid[ring][segment], normal, paint, bones)
         for ring in range(rings):
             for segment in range(segments):
                 a = first + ring * (segments + 1) + segment
                 b = a + segments + 1
                 for triangle in ((a, b, b + 1), (a, b + 1, a + 1)):
-                    ColorMesh.triangle(part, triangle if side > 0 else (triangle[0], triangle[2], triangle[1]))
+                    ColorMesh.triangle(lists, triangle if side > 0 else (triangle[0], triangle[2], triangle[1]))
 
-    def vertex(self, part: dict, position: tuple, normal: tuple, paint, bones=None) -> None:
+    def vertex(self, lists: dict, position: tuple, normal: tuple, paint, bones=None) -> None:
         joints, weights = self.influences(bones(position) if bones else [])
-        part["positions"].append(position)
-        part["normals"].append(normal)
-        part["colors"].append(Srgb.linear_color(paint(position, normal)))
-        part["joints"].append(joints)
-        part["weights"].append(weights)
+        lists["positions"].append(position)
+        lists["normals"].append(normal)
+        lists["colors"].append(Srgb.linear_color(paint(position, normal)))
+        lists["joints"].append(joints)
+        lists["weights"].append(weights)
 
     @staticmethod
-    def triangle(part: dict, triangle: tuple) -> None:
+    def triangle(lists: dict, triangle: tuple) -> None:
         """Adds a triangle and drops one whose corners meet."""
-        p0, p1, p2 = (part["positions"][corner] for corner in triangle)
+        p0, p1, p2 = (lists["positions"][corner] for corner in triangle)
         cross = VectorMath.cross(ColorMesh.subtract(p1, p0), ColorMesh.subtract(p2, p0))
         if VectorMath.dot(cross, cross) > 1e-14:
-            part["indices"].extend(triangle)
+            lists["indices"].extend(triangle)
 
-    def add(self, mesh: dict, paint, offset: tuple = (0.0, 0.0, 0.0), bones=None, glow: bool = False) -> None:
+    def add(self, mesh: dict, paint, offset: tuple = (0.0, 0.0, 0.0), bones=None, part: str = "paint") -> None:
         """Adds a mesh of `MeshShape`, moved by the offset."""
-        part = self.part(glow)
-        first = len(part["positions"])
+        lists = self.lists(part)
+        first = len(lists["positions"])
         for position, normal in zip(mesh["positions"], mesh["normals"], strict=True):
-            self.vertex(part, tuple(value + move for value, move in zip(position, offset, strict=True)), normal, paint, bones)
-        part["indices"].extend(first + index for index in mesh["indices"])
+            self.vertex(lists, tuple(value + move for value, move in zip(position, offset, strict=True)), normal, paint, bones)
+        lists["indices"].extend(first + index for index in mesh["indices"])
 
     @staticmethod
     def ellipsoid_point(center: tuple, radii: tuple, u: float, v: float) -> tuple:
@@ -106,8 +116,8 @@ class ColorMesh:
         unit = (math.sin(polar) * math.sin(angle), math.cos(polar), math.sin(polar) * math.cos(angle))
         return tuple(center[axis] + unit[axis] * radii[axis] for axis in range(3))
 
-    def ellipsoid(self, center: tuple, radii: tuple, paint, bones=None, rings: int = 12, segments: int = 18, glow: bool = False) -> None:
-        self.surface(rings, segments, lambda u, v: ColorMesh.ellipsoid_point(center, radii, u, v), paint, bones, glow)
+    def ellipsoid(self, center: tuple, radii: tuple, paint, bones=None, rings: int = 12, segments: int = 18, part: str = "paint") -> None:
+        self.surface(rings, segments, lambda u, v: ColorMesh.ellipsoid_point(center, radii, u, v), paint, bones, part)
 
     @staticmethod
     def frame(start: tuple, end: tuple) -> tuple:
@@ -132,10 +142,10 @@ class ColorMesh:
         angle = 2.0 * math.pi * v
         return tuple(start[axis] + (end[axis] - start[axis]) * along / length + radius * (frame[0][axis] * math.cos(angle) + frame[1][axis] * math.sin(angle)) for axis in range(3))
 
-    def limb(self, start: tuple, end: tuple, radii: tuple, paint, bones=None, rings: int = 16, segments: int = 14, glow: bool = False) -> None:
+    def limb(self, start: tuple, end: tuple, radii: tuple, paint, bones=None, rings: int = 16, segments: int = 14, part: str = "paint") -> None:
         """Adds a rounded limb from `start` to `end` whose radius goes from the first of `radii` to the second."""
         frame = ColorMesh.frame(start, end)
-        self.surface(rings, segments, lambda u, v: ColorMesh.limb_point(start, end, radii, frame, u, v), paint, bones, glow)
+        self.surface(rings, segments, lambda u, v: ColorMesh.limb_point(start, end, radii, frame, u, v), paint, bones, part)
 
     @staticmethod
     def profile_point(profile: list, u: float, v: float) -> tuple:
@@ -143,10 +153,10 @@ class ColorMesh:
         angle = 2.0 * math.pi * v
         return (radius * math.sin(angle), height, radius * math.cos(angle))
 
-    def revolve(self, profile: list, paint, bones=None, segments: int = 24, shape=None, glow: bool = False) -> None:
+    def revolve(self, profile: list, paint, bones=None, segments: int = 24, shape=None, part: str = "paint") -> None:
         """Adds a profile, pairs of a height and a radius, turned around `y`, whose points the function `shape` may move. The profile starts and ends on the axis, so the surface closes."""
         place = shape or (lambda position: position)
-        self.surface(len(profile) - 1, segments, lambda u, v: place(ColorMesh.profile_point(profile, u, v)), paint, bones, glow)
+        self.surface(len(profile) - 1, segments, lambda u, v: place(ColorMesh.profile_point(profile, u, v)), paint, bones, part)
 
     def tube(self, points: list, radii: list, paint, segments: int = 10) -> None:
         """Adds a bent tube through the points with the radius of each, closed at both ends."""
@@ -168,39 +178,54 @@ class ColorMesh:
 
     @staticmethod
     def two_tone(light: tuple, dark: tuple, edge: float = 0.0):
-        """Returns the paint of the style of the game: the light color on what faces the sky and the dark one below, with a short blend."""
+        """Returns the paint of the family style of the samples: the light color on what faces the sky and the dark one below, with a short blend."""
         return lambda position, normal: ColorMesh.blend(dark, light, ColorMesh.smooth(edge - 0.25, edge + 0.25, normal[1]))
 
     @staticmethod
     def blend(first: tuple, second: tuple, share: float) -> tuple:
         return tuple(a + (b - a) * share for a, b in zip(first, second, strict=True))
 
+    @staticmethod
+    def material(builder: GltfBuilder, name: str) -> int:
+        """Returns the place in the file of the material of a part, which the meshes of the file share."""
+        for index, known in enumerate(builder.document.get("materials", [])):
+            if known["name"] == name:
+                return index
+        look = ColorMesh.MATERIALS[name]
+        material = {"name": name, "pbrMetallicRoughness": {"metallicFactor": look.get("metallic", 0.0), "roughnessFactor": look["roughness"]}}
+        if "emissive" in look:
+            material["emissiveFactor"] = Srgb.linear_factors(look["emissive"])
+            material["extensions"] = {"KHR_materials_emissive_strength": {"emissiveStrength": look["strength"]}}
+            builder.document["extensionsUsed"] = ["KHR_materials_emissive_strength"]
+        return builder.add("materials", material)
+
     def primitives(self, builder: GltfBuilder) -> list:
         """Adds the accessors and the materials of the parts and returns the primitives of the mesh."""
         result = []
-        for name, part in self.parts.items():
+        for name, lists in self.parts.items():
             attributes = {
-                "POSITION": builder.accessor(part["positions"], "float", "VEC3", target=GltfBuilder.ARRAY_BUFFER),
-                "NORMAL": builder.accessor(part["normals"], "float", "VEC3", target=GltfBuilder.ARRAY_BUFFER, bounds=False),
-                "COLOR_0": builder.accessor(part["colors"], "float", "VEC4", target=GltfBuilder.ARRAY_BUFFER, bounds=False),
+                "POSITION": builder.accessor(lists["positions"], "float", "VEC3", target=GltfBuilder.ARRAY_BUFFER),
+                "NORMAL": builder.accessor(lists["normals"], "float", "VEC3", target=GltfBuilder.ARRAY_BUFFER, bounds=False),
+                "COLOR_0": builder.accessor(lists["colors"], "float", "VEC4", target=GltfBuilder.ARRAY_BUFFER, bounds=False),
             }
-            if part["joints"][0]:
-                attributes["JOINTS_0"] = builder.accessor(part["joints"], "unsignedByte", "VEC4", target=GltfBuilder.ARRAY_BUFFER, bounds=False)
-                attributes["WEIGHTS_0"] = builder.accessor(part["weights"], "float", "VEC4", target=GltfBuilder.ARRAY_BUFFER, bounds=False)
-            material = {"name": name, "pbrMetallicRoughness": {"metallicFactor": 0.0, "roughnessFactor": 0.85}}
-            if name == "glow":
-                material["emissiveFactor"] = Srgb.linear_factors("#FFB648")
-                material["extensions"] = {"KHR_materials_emissive_strength": {"emissiveStrength": 4.0}}
-                builder.document["extensionsUsed"] = ["KHR_materials_emissive_strength"]
-            kind = "unsignedShort" if len(part["positions"]) < 65536 else "unsignedInt"
-            indices = builder.accessor(part["indices"], kind, "SCALAR", target=GltfBuilder.ELEMENT_ARRAY_BUFFER)
-            result.append({"attributes": attributes, "indices": indices, "material": builder.add("materials", material)})
+            if lists["joints"][0]:
+                attributes["JOINTS_0"] = builder.accessor(lists["joints"], "unsignedByte", "VEC4", target=GltfBuilder.ARRAY_BUFFER, bounds=False)
+                attributes["WEIGHTS_0"] = builder.accessor(lists["weights"], "float", "VEC4", target=GltfBuilder.ARRAY_BUFFER, bounds=False)
+            kind = "unsignedShort" if len(lists["positions"]) < 65536 else "unsignedInt"
+            indices = builder.accessor(lists["indices"], kind, "SCALAR", target=GltfBuilder.ELEMENT_ARRAY_BUFFER)
+            result.append({"attributes": attributes, "indices": indices, "material": ColorMesh.material(builder, name)})
         return result
 
-    def glb(self, name: str) -> bytes:
-        """Returns the file of a model without a skeleton: one node with one mesh."""
+    def glb(self, name: str, children: tuple = ()) -> bytes:
+        """Returns the file of a model without a skeleton: a node with this mesh, and under it a node for each of the `children`, tuples of a name, a place and a `ColorMesh`, such as the wheels of a car, where equal meshes share one."""
         builder = GltfBuilder()
-        mesh = builder.add("meshes", {"name": name, "primitives": self.primitives(builder)})
-        builder.add("scenes", {"nodes": [builder.add("nodes", {"name": name, "mesh": mesh})]})
+        root = builder.add("nodes", {"name": name, "mesh": builder.add("meshes", {"name": name, "primitives": self.primitives(builder)})})
+        shared = {}
+        for child, place, mesh in children:
+            if id(mesh) not in shared:
+                shared[id(mesh)] = builder.add("meshes", {"name": child, "primitives": mesh.primitives(builder)})
+            node = builder.add("nodes", {"name": child, "translation": list(place), "mesh": shared[id(mesh)]})
+            builder.document["nodes"][root].setdefault("children", []).append(node)
+        builder.add("scenes", {"nodes": [root]})
         builder.document["scene"] = 0
         return builder.glb()

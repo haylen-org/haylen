@@ -6,7 +6,7 @@ The crab is made for the game: a wide red shell with a cream belly and dark spot
 import math
 from pathlib import Path
 
-from rig_model import RigModel
+from haylen_art.rig_model import RigModel
 
 
 class CrabModel(RigModel):

@@ -1,13 +1,12 @@
 import math
 from itertools import pairwise
 
-from color_mesh import ColorMesh
-
+from haylen_art.color_mesh import ColorMesh
 from haylen_art.gltf_builder import GltfBuilder
 
 
 class RigModel(ColorMesh):
-    """Builds a skinned character of the game: the painted surfaces of `ColorMesh` bent by a skeleton, and the clips that move its bones, baked at 30 keys a second."""
+    """Builds a skinned character of a sample: the painted surfaces of `ColorMesh` bent by a skeleton, and the clips that move its bones, baked at 30 keys a second."""
 
     RATE = 30
     X = (1.0, 0.0, 0.0)
