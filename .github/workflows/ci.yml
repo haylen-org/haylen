@@ -115,11 +115,17 @@ jobs:
         uses: ./.github/actions/build-environment
         with:
           dependencies: tests-Linux
+          shaders: linux-debug
           engine-packages: "true"
           packages: ${{ env.MESA_PACKAGES }} sway
           save-tools: sccache shader-compiler
       - name: Start a Wayland compositor
         uses: ./.github/actions/wayland-compositor
+      - name: Shaders
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine build --cmake-target haylen-shader-packages
+      - name: Save the stages of the shaders
+        uses: ./.github/actions/shader-stages
+        if: always()
       - name: Engine tests
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test
       - name: Dependencies of cached objects
@@ -147,7 +153,13 @@ jobs:
         uses: ./.github/actions/build-environment
         with:
           dependencies: tests-macOS
+          shaders: macos-debug
           save-tools: sccache shader-compiler
+      - name: Shaders
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine build --cmake-target haylen-shader-packages
+      - name: Save the stages of the shaders
+        uses: ./.github/actions/shader-stages
+        if: always()
       - name: Engine tests
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test
       - name: GPU tests on Metal
@@ -174,12 +186,18 @@ jobs:
         uses: ./.github/actions/build-environment
         with:
           dependencies: tests-Windows
+          shaders: windows-debug
           save-tools: sccache shader-compiler
       - name: Install the Direct3D debug layer
         shell: pwsh
         run: |
           if (-not (Test-Path "$env:SystemRoot\System32\d3d12SDKLayers.dll")) { Add-WindowsCapability -Online -Name Tools.Graphics.DirectX~~~~0.0.1.0 }
           if (-not (Test-Path "$env:SystemRoot\System32\d3d12SDKLayers.dll")) { throw "The Graphics Tools of Windows did not install the debug layer of Direct3D." }
+      - name: Shaders
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine build --cmake-target haylen-shader-packages
+      - name: Save the stages of the shaders
+        uses: ./.github/actions/shader-stages
+        if: always()
       - name: Engine tests
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test
       - name: GPU tests on Direct3D 12
@@ -209,10 +227,14 @@ jobs:
         uses: ./.github/actions/build-environment
         with:
           emscripten: "true"
+          shaders: web-debug
       - name: Set up the browser
         uses: ./.github/actions/browser
       - name: GPU tests on WebGPU
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --gpu --target web --graphics-api webGpu
+      - name: Save the stages of the shaders
+        uses: ./.github/actions/shader-stages
+        if: always()
       - name: GPU tests on WebGL2
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --gpu --target web --graphics-api webGl2
       - name: Report the compiler cache
@@ -293,10 +315,16 @@ jobs:
         uses: ./.github/actions/build-environment
         with:
           dependencies: sanitizers-${{ matrix.sanitizer }}
+          shaders: linux-debug
           engine-packages: "true"
           packages: sway
       - name: Start a Wayland compositor
         uses: ./.github/actions/wayland-compositor
+      - name: Shaders
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine build --cmake-target haylen-shader-packages --sanitizer ${{ matrix.sanitizer }}
+      - name: Save the stages of the shaders
+        uses: ./.github/actions/shader-stages
+        if: always()
       - name: Engine tests
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --sanitizer ${{ matrix.sanitizer }} --shard ${{ matrix.shard }}
       - name: Report the compiler cache
@@ -318,6 +346,7 @@ jobs:
         uses: ./.github/actions/build-environment
         with:
           dependencies: gcc
+          shaders: linux-debug
           engine-packages: "true"
       - name: Compile with GCC
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine build --compiler gcc
@@ -340,6 +369,7 @@ jobs:
         uses: ./.github/actions/build-environment
         with:
           dependencies: tidy
+          shaders: linux-debug
           engine-packages: "true"
           packages: clang-tidy
       - name: Check the rules of the code
@@ -362,6 +392,7 @@ jobs:
         uses: ./.github/actions/build-environment
         with:
           dependencies: fuzz
+          shaders: linux-debug
           engine-packages: "true"
       - name: Fuzz each parser for a minute
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine fuzz --seconds 60 --llvm /usr/bin
@@ -384,6 +415,7 @@ jobs:
         uses: ./.github/actions/build-environment
         with:
           dependencies: port
+          shaders: linux-debug
           engine-packages: "true"
       - name: Prove an external port
         env:
@@ -410,6 +442,7 @@ jobs:
         uses: ./.github/actions/build-environment
         with:
           dependencies: gltf
+          shaders: linux-release
           engine-packages: "true"
           packages: ${{ env.MESA_PACKAGES }}
       - name: Prove the support of glTF

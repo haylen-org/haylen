@@ -68,6 +68,7 @@ jobs:
         uses: ./.github/actions/build-environment
         with:
           emscripten: "true"
+          shaders: web-release
       - name: Take the web SDK
         uses: ./.github/actions/sdk
         with:

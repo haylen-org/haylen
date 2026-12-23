@@ -197,6 +197,8 @@ HAYLEN_SHADER_COMPILER=~/haylen-shader-compiler/build/haylen-shaderc haylen engi
 
 The compiler keeps every stage that it compiles in the folder `haylen-shader-stages` of the CPM source cache, which the builds of the engine and the shaders of apps share: its SPIR-V, its translation for each shader language, its DXIL and its Metal library. It finds a stage by the code that the stage compiles from, with everything else that decides its result, such as the target, the version of the Metal toolchain and the compiler itself, and never by the time of a file. So the first build of a machine compiles every stage, the build of another tree with the same shaders compiles none, and a change of `mesh3d.glsl` compiles only the stages whose code it reaches. The folder keeps at most 5 GiB, lets go of the stages that no build used for the longest time and may be deleted at any time. Another folder comes from `HAYLEN_SHADER_STAGES_DIR` of the [CMake options](#cmake-options), and an empty value compiles every stage in every build.
 
+The CMake target `haylen-shader-packages` builds every shader package of a tree and nothing else, such as with `haylen engine build --cmake-target haylen-shader-packages`, and CI keeps the stages that its jobs made between its runs, as [the stages of the shaders](testing.md#the-stages-of-the-shaders) describes.
+
 In a Debug build a stage also holds the lines of its source, so a line that a change adds compiles again the stages whose code follows it.
 
 ## Engine SDKs

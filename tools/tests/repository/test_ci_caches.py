@@ -13,6 +13,8 @@ from types import SimpleNamespace
 from typing import ClassVar
 
 import pytest
+from bucket import Bucket
+from sources import DependencySources
 
 from haylen.core.repository import Repository
 
@@ -136,15 +138,6 @@ class CiCachesTest:
             pass
 
     @staticmethod
-    def sources_class() -> type:
-        specification = importlib.util.spec_from_file_location("sources", CiCachesTest.ACTIONS / "caches" / "sources.py")
-        assert specification is not None
-        assert specification.loader is not None
-        module = importlib.util.module_from_spec(specification)
-        specification.loader.exec_module(module)
-        return module.DependencySources
-
-    @staticmethod
     def add_package(cache: Path, name: str, kind: str, pin: str) -> tuple[Path, bool]:
         """Finds the source of a package as CPM does, in the folder of its key or in the shortest start of the hash of its origin whose file holds that hash, and downloads it when the folder is missing."""
         package = cache / name
@@ -170,7 +163,7 @@ class CiCachesTest:
         tree = workspace / "build" / "engine"
         tree.mkdir(parents=True)
         temporary.mkdir()
-        sources = CiCachesTest.sources_class()(bucket, cache, workspace, temporary)
+        sources = DependencySources(bucket, cache, workspace, temporary)
         sources.restore("Linux", pins)
 
         downloaded = []
@@ -304,7 +297,7 @@ class CiCachesTest:
         server = ThreadingHTTPServer(("127.0.0.1", 0), CiCachesTest.ResettingObject)
         serving = threading.Thread(target=server.serve_forever)
         serving.start()
-        bucket = CiCachesTest.sources_class().Bucket("haylen-ci", f"http://127.0.0.1:{server.server_address[1]}", "auto")
+        bucket = Bucket("haylen-ci", f"http://127.0.0.1:{server.server_address[1]}", "auto")
         archive = tmp_path / "source.tar.zst"
 
         try:
@@ -325,7 +318,7 @@ class CiCachesTest:
         archive = tmp_path / "source.tar.zst"
         archive.write_bytes(b"source")
 
-        created = CiCachesTest.sources_class().Bucket("haylen-ci", "https://bucket.example", "auto").create(archive, "dependencies/sources/Linux/packages/volk/origin-0427.tar.zst")
+        created = Bucket("haylen-ci", "https://bucket.example", "auto").create(archive, "dependencies/sources/Linux/packages/volk/origin-0427.tar.zst")
 
         assert created is False
 
@@ -333,14 +326,13 @@ class CiCachesTest:
         bucket = CiCachesTest.Bucket()
         packages = [("harfbuzz", "origin", CiCachesTest.HARFBUZZ), ("sdl3", "key", CiCachesTest.SDL), ("lua", "key", "5dba9aaabd2c7745")]
         CiCachesTest.job(tmp_path / "first", bucket, "pins", packages)
-        sources = CiCachesTest.sources_class()
-        bucket.failure = sources.BucketError
+        bucket.failure = Bucket.Error
         bucket.failing = {f"dependencies/sources/Linux/packages/harfbuzz/origin-{CiCachesTest.HARFBUZZ}.tar.zst", f"dependencies/sources/Linux/packages/sdl3/key-{CiCachesTest.SDL}.tar.zst"}
         (tmp_path / "second").mkdir()
         capsys.readouterr()
 
         with pytest.raises(SystemExit) as stop:
-            sources(bucket, tmp_path / "second" / "cpm", tmp_path / "second", tmp_path / "second").restore("Linux", "pins")
+            DependencySources(bucket, tmp_path / "second" / "cpm", tmp_path / "second", tmp_path / "second").restore("Linux", "pins")
         log = capsys.readouterr().out
 
         assert str(stop.value) == "::error::2 of the 3 sources did not restore from the bucket."

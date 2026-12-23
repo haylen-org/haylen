@@ -1,5 +1,5 @@
 name: Build environment
-description: Installs what a job builds the engine with, restores the sources of the dependencies, their prebuilt packages, the Android dependencies of Gradle and the tools that the builds download from the bucket "haylen-ci", and compiles through sccache with the compiler cache of the same bucket.
+description: Installs what a job builds the engine with, restores the sources of the dependencies, their prebuilt packages, the Android dependencies of Gradle, the compiled stages of the shaders and the tools that the builds download from the bucket "haylen-ci", and compiles through sccache with the compiler cache of the same bucket.
 
 inputs:
   engine-packages:
@@ -22,6 +22,9 @@ inputs:
     default: "false"
   dependencies:
     description: The name of the prebuilt packages of the dependencies of the job, such as "linux-sdk", for a job that builds the engine. The job restores them before it builds and, in the runs of the default branch, saves those it made with the action "caches" at its end.
+    default: ""
+  shaders:
+    description: The kind of the stages of shaders of the job, its system or its slice with the configuration of its build, such as "linux-debug", for a job that compiles the shaders of the engine. The job restores the stages of that kind before it builds and saves those it made with the action "shader-stages" right after the step that compiled them, or with the action "caches" at its end.
     default: ""
   ndk:
     description: Whether the prebuilt packages of the job build with the Android NDK, whose pin and options they depend on.
@@ -212,6 +215,12 @@ runs:
           bash "$caches" restore "tools/gradle-$system-${{ hashFiles('tools/haylen/toolchains/gradle.py') }}" "$(downloads "${{ contains(inputs.save-tools, 'gradle') }}")" ".tools/gradle-*"
           bash "$caches" restore "dependencies/gradle-${{ inputs.gradle }}-$system-${{ hashFiles('**/*.gradle.kts', '**/plugin.json', '**/verification-metadata.xml', 'tools/haylen/toolchains/gradle.py') }}" "$(downloads true)" .cache/gradle/caches/modules-2/files-2.1 ".cache/gradle/caches/modules-2/metadata-*"
         fi
+
+    # The stages that the shader compiler made live under the prefix "shaders/", one layer for each kind, and the compiler finds a stage by the code that it compiles from, so the stages of an earlier commit spare every stage whose code stayed the same and never give another one.
+    - name: Restore the stages of the shaders
+      if: env.SCCACHE_ENDPOINT != '' && inputs.shaders != ''
+      shell: bash
+      run: python "${{ github.action_path }}/../caches/stages.py" restore "${{ inputs.shaders }}" "${{ hashFiles('engine/shaders/**', 'engine/tests/**/*.glsl', 'engine/tests/**/*.materialgraph', 'engine/cmake/haylen-shaders.cmake', 'engine/cmake/haylen-shader-compiler.json') }}"
 
     # Apple builds of the engine precompile the shaders of the renderer with the Metal toolchain, a component of Xcode that a runner image may lack.
     - name: Install the Metal toolchain

@@ -52,4 +52,5 @@ markers = [
 ]
 python_classes = ["*Test"]
 python_files = ["test_*.py"]
-pythonpath = ["tools"]
+# The tests of the caches of CI import the scripts of their action.
+pythonpath = ["tools", ".github/actions/caches"]

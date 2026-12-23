@@ -70,7 +70,7 @@ if(APPLE AND "metal" IN_LIST HAYLEN_GRAPHICS_APIS)
   endif()
 endif()
 
-# Compiles a source of the Haylen shader language into a shader package with every variant that the source declares and the code of the shader languages that the build draws with, with the Metal libraries of an Apple build. With `SYMBOL` the package is embedded in the target as the static method `SYMBOL` of `haylen::core::EmbeddedFiles`, and without it the package is a file of `DIRECTORY`, or of `HAYLEN_SHADERS_DIR` without one, that the target depends on, named after the source or after `FILE`, which the property `HAYLEN_SHADER_FILES` of the target lists. `DEPENDS` names the files of other folders that the source includes, and `WITHOUT` the features whose variants the package leaves out. The shader tool of a port with a device of its own writes the code of that device into the package through the compiler. The command line of the compiler never grows with the variants, which the source declares.
+# Compiles a source of the Haylen shader language into a shader package with every variant that the source declares and the code of the shader languages that the build draws with, with the Metal libraries of an Apple build. With `SYMBOL` the package is embedded in the target as the static method `SYMBOL` of `haylen::core::EmbeddedFiles`, and without it the package is a file of `DIRECTORY`, or of `HAYLEN_SHADERS_DIR` without one, that the target depends on, named after the source or after `FILE`, which the property `HAYLEN_SHADER_FILES` of the target lists. The property `HAYLEN_SHADER_PACKAGES` of the target lists every package, which `haylen_join_shaders` builds. `DEPENDS` names the files of other folders that the source includes, and `WITHOUT` the features whose variants the package leaves out. The shader tool of a port with a device of its own writes the code of that device into the package through the compiler. The command line of the compiler never grows with the variants, which the source declares.
 function(haylen_compile_shader target)
   cmake_parse_arguments(PARSE_ARGV 1 SHADER "" "SOURCE;SYMBOL;FILE;DIRECTORY" "DEPENDS;WITHOUT")
   get_filename_component(name "${SHADER_SOURCE}" NAME_WE)
@@ -122,4 +122,16 @@ function(haylen_compile_shader target)
   else()
     set_property(TARGET ${target} APPEND PROPERTY HAYLEN_SHADER_FILES "${output}")
   endif()
+  set_property(TARGET ${target} APPEND PROPERTY HAYLEN_SHADER_PACKAGES "${output}")
+endfunction()
+
+# Adds the target `name`, which builds every shader package that `haylen_compile_shader` gave a target before it and which that target depends on, and joins it to `haylen-shader-packages`, which builds the packages of the whole tree and nothing else, as CI does before it compiles any C++.
+function(haylen_join_shaders name target)
+  get_target_property(packages ${target} HAYLEN_SHADER_PACKAGES)
+  add_custom_target(${name} DEPENDS ${packages})
+  add_dependencies(${target} ${name})
+  if(NOT TARGET haylen-shader-packages)
+    add_custom_target(haylen-shader-packages)
+  endif()
+  add_dependencies(haylen-shader-packages ${name})
 endfunction()

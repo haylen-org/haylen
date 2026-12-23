@@ -13,10 +13,15 @@ runs:
       uses: ./.github/actions/build-environment
       with:
         dependencies: apple-slice-${{ inputs.slice }}
+        shaders: ${{ inputs.slice }}-release
 
     - name: Build the slice
       shell: bash
       run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} sdk build --target ${{ inputs.slice }} --output build/slices/${{ inputs.slice }}
+
+    - name: Save the stages of the shaders
+      uses: ./.github/actions/shader-stages
+      if: always()
 
     - name: Hand over the slice
       uses: ./.github/actions/sdk

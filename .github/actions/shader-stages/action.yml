@@ -1,0 +1,10 @@
+name: Shader stages
+description: Saves into the bucket "haylen-ci" the stages of shaders that the job compiled and the bucket lacks, right after the step that compiled them, so a job that fails or runs out of time later has saved them. A job that made no stage uploads nothing.
+
+runs:
+  using: composite
+  steps:
+    - name: Save the stages of the shaders
+      if: env.SCCACHE_ENDPOINT != ''
+      shell: bash
+      run: python "${{ github.action_path }}/../caches/stages.py" save

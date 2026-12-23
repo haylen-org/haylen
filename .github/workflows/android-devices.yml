@@ -69,6 +69,7 @@ jobs:
         uses: ./.github/actions/build-environment
         with:
           dependencies: android-gpu
+          shaders: android-debug
           ndk: "true"
           android: "true"
           gradle: android-gpu
@@ -79,6 +80,9 @@ jobs:
           name: haylen-gpu-tests
       - name: GPU tests on the emulator
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --gpu --target android
+      - name: Save the stages of the shaders
+        uses: ./.github/actions/shader-stages
+        if: always()
       - name: Tests of the Android libraries
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --libraries --target android
       - name: Report the compiler cache
