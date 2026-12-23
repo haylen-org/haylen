@@ -1,0 +1,169 @@
+-- A match from its first connection to the last splash. It plays bots on this device or an online match through its entry, and draws all of them alike.
+local graphics2d = require('haylen.graphics2d')
+local input = require('haylen.input')
+local scene = require('haylen.scene')
+local ui = require('haylen.ui')
+local viewport = require('haylen.viewport')
+local window = require('haylen.window')
+
+local Command = require('rules.command')
+local Entry = require('online.entry')
+local Hud = require('ui.hud')
+local Practice = require('matches.practice')
+local Stage = require('view.stage')
+local Water = require('view.water')
+local preferences = require('systems.preferences')
+local sound = require('systems.sound')
+local widgets = require('ui.widgets')
+
+local Match = {}
+Match.__index = Match
+
+-- Takes the mode, the way in, `practice`, `host`, `join` or `enter`, and the invite code of a join.
+function Match.new(request)
+    return setmetatable({request = request, time = 0}, Match)
+end
+
+function Match:enter()
+    window.setBackLeavesApp(false)
+    self:mountNotice()
+    if self.request.way == 'practice' then
+        self.match = Practice.new(self.request.mode, preferences.profile())
+    else
+        self.entry = Entry.new(self.request, preferences.server(), preferences.profile(), self)
+    end
+end
+
+-- The panel that shows while nobody plays: the search for the server, the invite code or what went wrong.
+function Match:mountNotice()
+    self.notice = ui.mount(ui.column{
+        justify = 'center',
+        padding = 48,
+        onCancel = function()
+            self:leave()
+        end,
+        ui.panel{
+            width = 860,
+            align = 'center',
+            gap = 24,
+            ui.label{id = 'title', text = widgets.text('match.connecting'), font = 'heading', textAlign = 'center', align = 'stretch'},
+            ui.label{id = 'code', text = '', font = 'title', color = 'warningText', textAlign = 'center', align = 'stretch', visible = false, style = {fonts = {title = {font = 'lilita', size = 120}}}},
+            ui.label{id = 'text', text = '', color = 'textMuted', textAlign = 'center', align = 'stretch', visible = false},
+            ui.busyIndicator{id = 'busy', size = 72, align = 'center'},
+            ui.column{width = 420, align = 'center', widgets.button('cancel', 'start.back', function()
+                self:leave()
+            end, {variant = 'default', sound = 'back'})},
+        },
+    }, {owner = self})
+    self.notice.visible = false
+end
+
+function Match:update(dt)
+    self.time = self.time + dt
+    if self.leaving then
+        return
+    end
+
+    if self.entry then
+        self.entry:update()
+        self.match = self.entry.match
+    end
+    if self.match and not (self.entry and self.entry.failure) then
+        self.match:update(dt, self:command())
+    end
+    self:show(dt)
+end
+
+-- Reads the devices into the bits of one step. The dash stays wanted for a moment, so a press counts even when the rider cannot dash yet.
+function Match:command()
+    if self.hud and self.hud.asking or not self.hud then
+        return Command.none
+    end
+
+    if input.pressed('leave') then
+        self.hud:ask(true)
+        return Command.none
+    end
+    local x, y = input.vector('move')
+    return Command.pack(x, y, input.down('dash'), input.down('guard'))
+end
+
+-- Shows the raft once somebody rides on it, and the notice until then.
+function Match:show(dt)
+    local playing = self.match and next(self.match.world.riders) ~= nil and not (self.entry and self.entry.failure)
+    if playing and not self.stage then
+        self.stage = Stage.new(self.match)
+        self.hud = Hud.new(self, function()
+            self:leave()
+        end)
+    end
+
+    self.notice.visible = not playing
+    if playing then
+        self.stage:update(dt)
+        self.hud:update(self.match, self.entry and self.entry:code())
+        self:announce(self.match.world.phase)
+    else
+        self:explain()
+    end
+end
+
+function Match:announce(phase)
+    if phase ~= self.phase then
+        self.phase = phase
+        if phase == 'play' and self.request.mode ~= 'arena' then
+            sound.play('go')
+        elseif phase == 'over' then
+            sound.play('star')
+        end
+    end
+end
+
+-- Tells what the player waits for. The code shows until the friend comes, and a failure stays until the player goes back.
+function Match:explain()
+    local failure, code = self.entry.failure, self.entry:code()
+    local state = failure or code and self.request.way == 'host' and 'invite' or self.match and 'joining' or 'connecting'
+    if state == self.explained then
+        return
+    end
+
+    self.explained = state
+    if self.hud then
+        self.hud:close()
+        self.hud, self.stage = nil, nil
+    end
+    self.notice:set('title', {text = widgets.text('match.' .. (failure and 'failed' or state))})
+    self.notice:set('code', {visible = state == 'invite', text = code or ''})
+    self.notice:set('text', {visible = failure ~= nil or state == 'invite', text = widgets.text(failure and 'failure.' .. failure or 'match.waiting')})
+    self.notice:set('busy', {visible = not failure})
+    self.notice:command('cancel', 'focus')
+end
+
+function Match:leave()
+    if not self.leaving then
+        self.leaving = true
+        scene.pop({duration = 0.6, color = '#FF1E1B33'})
+    end
+end
+
+function Match:exit()
+    if self.entry then
+        self.entry:close()
+    else
+        self.match:close()
+    end
+    input.clearVirtual()
+end
+
+function Match:render()
+    if self.stage then
+        self.stage:draw()
+        return
+    end
+
+    local visible = viewport.visibleRect()
+    graphics2d.beginScreen()
+    Water.draw(self.time, visible.x, visible.y, visible.width, visible.height)
+end
+
+return Match

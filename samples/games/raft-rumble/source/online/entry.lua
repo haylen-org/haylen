@@ -1,0 +1,114 @@
+-- The way into an online match: a lobby with an invite code for a duel or a party, or the server of the arena. It makes the match once the player is in.
+local haylen = require('haylen')
+local log = require('haylen.log')
+local net = require('haylen.net')
+
+local Address = require('online.address')
+local Authority = require('matches.authority')
+local Mirror = require('matches.mirror')
+local Prediction = require('matches.prediction')
+local RollbackMatch = require('matches.rollback-match')
+
+local Entry = {lobbies = 'raft-rumble.Lobbies', members = {duel = 2, party = 8}}
+Entry.__index = Entry
+
+-- Takes the mode, the way in, `host`, `join` or `enter`, the invite code of a join, the address of the server and what the others see of the player.
+function Entry.new(request, server, profile, owner)
+    local self = setmetatable({request = request, server = server, profile = profile, owner = owner}, Entry)
+    if request.way == 'enter' then
+        self.match = Prediction.new(self:connect('arena'), profile)
+    else
+        self:meet()
+    end
+    return self
+end
+
+-- Pages reach the server over WebSocket, and native apps over UDP, which loses no time on packets that came too late.
+function Entry:connect(place)
+    if haylen.platform == 'web' or Address.isWhole(self.server) then
+        self.socket = net.connectWebSocket(Address.socket(self.server, place), {owner = self.owner})
+        return self.socket:addPeer()
+    end
+
+    self.session = net.newUdpSession({host = self.server, port = Address[place .. 'Session']})
+    return self.session:addPeer()
+end
+
+function Entry:meet()
+    self.connection = net.connectLobbies(Entry.lobbies, {
+        peer = self:connect('lobby'),
+        playerName = self.profile.name,
+        iceServers = {{urls = {'stun:' .. Address.host(self.server) .. ':' .. Address.lobbySession}}},
+        owner = self.owner,
+    })
+    if self.request.way == 'join' then
+        self.lobby = net.joinLobby(Entry.lobbies, self.request.code)
+    else
+        self.lobby = net.hostLobby(Entry.lobbies, {maxMembers = Entry.members[self.request.mode], visibility = 'private', data = {mode = self.request.mode}})
+    end
+end
+
+-- Returns the invite code of the lobby, or nothing in the arena and before the player is in.
+function Entry:code()
+    return self.lobby and self.lobby.state == 'entered' and self.lobby.code or nil
+end
+
+function Entry:update()
+    if self.failure then
+        return
+    end
+
+    if self.match and self.match.ended then
+        self.failure = self.match.ended
+    elseif self.connection and self.connection.state == 'closed' then
+        self:fail('server', self.connection.message)
+    elseif self.lobby and (self.lobby.state == 'failed' or self.lobby.state == 'closed') then
+        self:fail('code', self.lobby.message)
+    elseif self.lobby and self.lobby.state == 'entered' and not self.match then
+        self.match = self:open()
+    elseif not self.lobby then
+        self:watchServer()
+    end
+end
+
+-- The lobby knows its mode, so an invite code works from every screen.
+function Entry:open()
+    local mode = self.lobby.data.mode
+    if mode == 'duel' then
+        return RollbackMatch.new(self:join('member'), self.profile)
+    elseif self.lobby.owner == self.lobby.localMember then
+        return Authority.new(self:join('server'), mode, self.profile)
+    end
+    return Mirror.new(self:join('client'), self.profile)
+end
+
+function Entry:join(role)
+    return net.newPeer(Entry.lobbies, role, {lobby = self.lobby.id})
+end
+
+function Entry:watchServer()
+    if self.socket and self.socket.state == 'closed' then
+        self:fail('server', 'The WebSocket of the arena closed.')
+    end
+    for _, notice in ipairs(self.session and self.session:receive() or {}) do
+        self:fail('server', notice.text)
+    end
+end
+
+-- Keeps the reason for the player, and writes the sentence of the network to the log for whoever runs the server.
+function Entry:fail(failure, message)
+    self.failure = failure
+    log.warning(message)
+end
+
+function Entry:close()
+    if self.match then
+        self.match:close()
+    end
+    if self.lobby then
+        self.lobby:close()
+        self.connection:close()
+    end
+end
+
+return Entry

@@ -1,0 +1,32 @@
+{
+    "name": "Haylen Raft",
+    "identifier": "com.haylen.app.raft",
+    "version": "1.0.0",
+    "category": "game",
+    "orientation": "landscape",
+    "window": {
+        "title": "Haylen Raft",
+        "width": 1280,
+        "height": 720,
+        "resizable": true,
+        "systemGestures": "deferred"
+    },
+    "design": {
+        "width": 1920,
+        "height": 1080,
+        "scaling": "expand"
+    },
+    "clearColor": "#FF2FB3C4",
+    "localization": {
+        "folder": "locale",
+        "fallback": "en"
+    },
+    "graphics3d": {
+        "features": []
+    },
+    "platforms": {
+        "ios": {"infoPlist": {"NSLocalNetworkUsageDescription": "Haylen Raft plays with a server on your network."}},
+        "macos": {"infoPlist": {"NSLocalNetworkUsageDescription": "Haylen Raft plays with a server on your network."}},
+        "server": {"executableName": "raft-server"}
+    }
+}

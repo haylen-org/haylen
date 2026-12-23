@@ -1,0 +1,51 @@
+{
+    "title": "Haylen Raft",
+    "modes": {
+        "duel": {"title": "Duel", "text": "Two riders on a raft that shrinks. Push the other one into the water three times."},
+        "party": {"title": "Star party", "text": "Up to eight riders and a minute and a half. Hold the most stars, and keep dry, since a splash costs half of them."},
+        "arena": {"title": "Open arena", "text": "Everyone on one server. Come and go as you like, and count a point for every rider you push into the water."}
+    },
+    "menu": {"settings": "Settings", "quit": "Quit"},
+    "start": {
+        "practice": "Play against bots",
+        "host": "Invite a friend",
+        "hostParty": "Invite friends",
+        "enter": "Enter the arena",
+        "code": "Invite code",
+        "join": "Join",
+        "back": "Back"
+    },
+    "settings": {
+        "title": "Settings",
+        "name": "Your name",
+        "server": "Server",
+        "effects": "Sound",
+        "language": "Language",
+        "touch": "Touch controls",
+        "back": "Back"
+    },
+    "match": {
+        "connecting": "Looking for the server",
+        "failed": "That did not work",
+        "joining": "Swimming to the raft",
+        "invite": "Tell your friend this code",
+        "waiting": "The duel starts as soon as your friend is here.",
+        "code": "Invite code {code}",
+        "leave": "Leave",
+        "leaveTitle": "Leave the raft?",
+        "stay": "Stay",
+        "round": "First to 3",
+        "go": "Go!",
+        "scores": "{name} scores!",
+        "nobody": "Both fell in!",
+        "wins": "{name} wins!",
+        "draw": "It is a draw!"
+    },
+    "failure": {
+        "server": "The server did not answer. Check its address in the settings, and that this app may use your network.",
+        "code": "No raft with a free place answers to this code. Check it and try again.",
+        "full": "The raft is full right now. Try again in a moment.",
+        "left": "The connection to the other side ended.",
+        "differ": "The two sides no longer show the same match. Start a new one."
+    }
+}

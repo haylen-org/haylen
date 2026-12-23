@@ -1,0 +1,51 @@
+{
+    "title": "Haylen Raft",
+    "modes": {
+        "duel": {"title": "Duelo", "text": "Dois bichos em uma jangada que encolhe. Derrube o outro na água três vezes."},
+        "party": {"title": "Festa das estrelas", "text": "Até oito bichos e um minuto e meio. Junte mais estrelas e não se molhe, porque cada queda custa metade delas."},
+        "arena": {"title": "Arena aberta", "text": "Todos em um servidor. Entre e saia quando quiser e ganhe um ponto por bicho que você derrubar na água."}
+    },
+    "menu": {"settings": "Ajustes", "quit": "Sair"},
+    "start": {
+        "practice": "Jogar contra robôs",
+        "host": "Convidar um amigo",
+        "hostParty": "Convidar amigos",
+        "enter": "Entrar na arena",
+        "code": "Código do convite",
+        "join": "Entrar",
+        "back": "Voltar"
+    },
+    "settings": {
+        "title": "Ajustes",
+        "name": "Seu nome",
+        "server": "Servidor",
+        "effects": "Som",
+        "language": "Idioma",
+        "touch": "Controles na tela",
+        "back": "Voltar"
+    },
+    "match": {
+        "connecting": "Procurando o servidor",
+        "failed": "Não deu certo",
+        "joining": "Nadando até a jangada",
+        "invite": "Passe este código ao seu amigo",
+        "waiting": "O duelo começa assim que o seu amigo chegar.",
+        "code": "Código do convite {code}",
+        "leave": "Sair",
+        "leaveTitle": "Sair da jangada?",
+        "stay": "Ficar",
+        "round": "Vence quem fizer 3",
+        "go": "Já!",
+        "scores": "Ponto de {name}!",
+        "nobody": "Os dois caíram!",
+        "wins": "{name} venceu!",
+        "draw": "Empate!"
+    },
+    "failure": {
+        "server": "O servidor não respondeu. Confira o endereço nos ajustes e se este app pode usar a sua rede.",
+        "code": "Nenhuma jangada com lugar livre atende por este código. Confira e tente de novo.",
+        "full": "A jangada está cheia agora. Tente de novo daqui a pouco.",
+        "left": "A conexão com o outro lado terminou.",
+        "differ": "Os dois lados não mostram mais a mesma partida. Comece uma nova."
+    }
+}

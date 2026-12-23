@@ -31,7 +31,7 @@ These questions settle most cases:
 - **Do players join in the middle, or is the world large?** Take a server. A new player receives the objects around it, and each player receives only what concerns it.
 - **Does nothing need a fast answer?** Take replicated state alone, or no model at all. A card game or a turn sends one reliable message for each move.
 
-The engine holds the pieces of a model, and the model itself is Lua code of the app or of a plugin. The examples below are whole models in one or two files each, so take them into your app and change them.
+The engine holds the pieces of a model, and the model itself is Lua code of the app or of a plugin. The examples below are whole models in one or two files each, so take them into your app and change them. The sample Haylen Raft in `samples/games/raft-rumble` plays each of the three models in a mode of its own, over one set of rules, with bots, invite codes and a dedicated server.
 
 ## The match of the examples
 

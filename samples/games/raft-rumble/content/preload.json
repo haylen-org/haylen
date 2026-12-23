@@ -1,0 +1,12 @@
+{
+    "groups": {
+        "game": [
+            "riders/",
+            "world/",
+            "ui/icons/",
+            "fonts/lilita-one-regular.ttf",
+            "audio/ui/",
+            "audio/effects/"
+        ]
+    }
+}
