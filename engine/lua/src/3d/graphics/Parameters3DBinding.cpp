@@ -114,10 +114,10 @@ int Parameters3DBinding::getCameraCollections(lua_State* L) {
 
 int Parameters3DBinding::setCameraCollections(lua_State* L) {
     Camera3D& camera = lua::Userdata::check<Camera3D>(L, 1);
-    luaL_checktype(L, 2, LUA_TTABLE);
+    luaL_checktype(L, 3, LUA_TTABLE);
     Parameters3D parameters;
     lua_pushnil(L);
-    while (lua_next(L, 2) != 0) {
+    while (lua_next(L, 3) != 0) {
         if (lua_type(L, -2) != LUA_TSTRING) {
             throw std::runtime_error("Tables of parameters only accept string keys.");
         }

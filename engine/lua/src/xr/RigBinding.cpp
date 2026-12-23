@@ -50,7 +50,7 @@ template <float Rig::Options::* Field> int RigBinding::getOption(lua_State* L) {
 template <float Rig::Options::* Field> int RigBinding::setOption(lua_State* L) {
     Rig& rig = lua::Userdata::check<Rig>(L, 1);
     Rig::Options options = rig.getOptions();
-    options.*Field = lua::Stack::read<float>(L, 2);
+    options.*Field = lua::Stack::read<float>(L, 3);
     rig.setOptions(options);
     return 0;
 }
@@ -63,7 +63,7 @@ int RigBinding::turning(lua_State* L) {
 int RigBinding::setTurning(lua_State* L) {
     Rig& rig = lua::Userdata::check<Rig>(L, 1);
     Rig::Options options = rig.getOptions();
-    options.turning = lua::Stack::read<Rig::Turning>(L, 2);
+    options.turning = lua::Stack::read<Rig::Turning>(L, 3);
     rig.setOptions(options);
     return 0;
 }
@@ -74,7 +74,7 @@ int RigBinding::position(lua_State* L) {
 }
 
 int RigBinding::setPosition(lua_State* L) {
-    lua::Userdata::check<Rig>(L, 1).setPosition(lua::Stack::read<haylen::math::Vec3>(L, 2));
+    lua::Userdata::check<Rig>(L, 1).setPosition(lua::Stack::read<haylen::math::Vec3>(L, 3));
     return 0;
 }
 
@@ -84,7 +84,7 @@ int RigBinding::yaw(lua_State* L) {
 }
 
 int RigBinding::setYaw(lua_State* L) {
-    lua::Userdata::check<Rig>(L, 1).setYaw(lua::Stack::read<float>(L, 2));
+    lua::Userdata::check<Rig>(L, 1).setYaw(lua::Stack::read<float>(L, 3));
     return 0;
 }
 
@@ -94,7 +94,7 @@ int RigBinding::heightOffset(lua_State* L) {
 }
 
 int RigBinding::setHeightOffset(lua_State* L) {
-    lua::Userdata::check<Rig>(L, 1).setHeightOffset(lua::Stack::read<float>(L, 2));
+    lua::Userdata::check<Rig>(L, 1).setHeightOffset(lua::Stack::read<float>(L, 3));
     return 0;
 }
 
@@ -104,7 +104,7 @@ int RigBinding::reducedMotion(lua_State* L) {
 }
 
 int RigBinding::setReducedMotion(lua_State* L) {
-    lua::Userdata::check<Rig>(L, 1).setReducedMotion(lua::Stack::read<bool>(L, 2));
+    lua::Userdata::check<Rig>(L, 1).setReducedMotion(lua::Stack::read<bool>(L, 3));
     return 0;
 }
 

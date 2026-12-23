@@ -53,7 +53,7 @@ int XrHands3DBinding::joints(lua_State* L) {
 int XrHands3DBinding::setJoints(lua_State* L) {
     XrHands3D& hands = lua::Userdata::check<XrHands3D>(L, 1);
     XrHands3D::Options options = hands.getOptions();
-    options.joints = lua::Stack::read<bool>(L, 2);
+    options.joints = lua::Stack::read<bool>(L, 3);
     hands.setOptions(options);
     return 0;
 }
@@ -66,7 +66,7 @@ int XrHands3DBinding::bones(lua_State* L) {
 int XrHands3DBinding::setBones(lua_State* L) {
     XrHands3D& hands = lua::Userdata::check<XrHands3D>(L, 1);
     XrHands3D::Options options = hands.getOptions();
-    options.bones = lua::Stack::read<bool>(L, 2);
+    options.bones = lua::Stack::read<bool>(L, 3);
     hands.setOptions(options);
     return 0;
 }

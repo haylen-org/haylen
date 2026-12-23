@@ -54,7 +54,7 @@ template <float TeleportArc3D::Options::* Field> int TeleportArcBinding::getOpti
 template <float TeleportArc3D::Options::* Field> int TeleportArcBinding::setOption(lua_State* L) {
     TeleportArc3D& arc = lua::Userdata::check<TeleportArc3D>(L, 1);
     TeleportArc3D::Options options = arc.getOptions();
-    options.*Field = lua::Stack::read<float>(L, 2);
+    options.*Field = lua::Stack::read<float>(L, 3);
     arc.setOptions(options);
     return 0;
 }
@@ -67,7 +67,7 @@ int TeleportArcBinding::segments(lua_State* L) {
 int TeleportArcBinding::setSegments(lua_State* L) {
     TeleportArc3D& arc = lua::Userdata::check<TeleportArc3D>(L, 1);
     TeleportArc3D::Options options = arc.getOptions();
-    options.segments = lua::Stack::read<int>(L, 2);
+    options.segments = lua::Stack::read<int>(L, 3);
     arc.setOptions(options);
     return 0;
 }

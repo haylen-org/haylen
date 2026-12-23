@@ -332,6 +332,23 @@ TEST_F(Navigation3DTest, ThrowsATeleportArcThatLandsOnTheFloorOfAWorldAndOnTheMe
     EXPECT_NE(lua("arc.segments = 0").find("The \"segments\" of the arc of a teleport are from 1 to 256."), std::string::npos);
 }
 
+// Every option of an arc that an app writes reads back as it was written.
+TEST_F(Navigation3DTest, WritesTheOptionsOfATeleportArc) {
+    // clang-format off
+    EXPECT_EQ(lua(R"(
+        local arc, kept, wrong = navigation3d.newTeleportArc(), {}, {}
+        local values = {maxSeconds = 3.5, maxSlope = 0.5, meshDistance = 0.25}
+        for name, value in pairs(values) do
+            arc[name] = value
+        end
+        for name, value in pairs(values) do
+            table.insert(arc[name] == value and kept or wrong, name)
+        end
+        return #kept .. ' ' .. table.concat(wrong, ' ')
+    )"), "3 ");
+    // clang-format on
+}
+
 // The bakes, rebuilds and searches that answer a promise give their call up when the owner ends or the cancellation is cancelled first, and the app goes on.
 TEST_F(Navigation3DTest, GivesUpBakesRebuildsAndSearchesWhenTheOwnerOrTheCancellationEndsFirst) {
     // clang-format off

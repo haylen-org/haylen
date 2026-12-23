@@ -225,7 +225,8 @@ TEST_F(XrTest, ShowsTheControllersAndTheRaysOfASession) {
     EXPECT_NE(fixture.lua("local ok, message = pcall(controllers.on, controllers, 'hover', function() end) return message"), "");
     fixture.runLua("controllers.models = false controllers.rayLength = 2 controllers:update(session, camera)");
     EXPECT_EQ(fixture.lua("return tostring(controllers.models) .. ' ' .. controllers.rays[1].ray.length"), "false 2.0");
-    EXPECT_NE(fixture.lua("local ok, message = pcall(function() controllers.rayLength = 0 end) return message"), "");
+    EXPECT_NE(fixture.lua("controllers.rayLength = 0").find("The rays of the controllers need a length in meters above 0."), std::string::npos);
+    EXPECT_EQ(fixture.lua("controllers.beams = true return tostring(controllers.beams)"), "true");
     fixture.runLua("session:close()");
     provided->report(haylen::xr::Session::State::Ended);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
@@ -256,6 +257,24 @@ TEST_F(XrTest, EntersThroughTheButtonOfTheUi) {
     fixture.frames(2);
     EXPECT_EQ(fixture.lua("return table.concat(heard, ', ')"), "enter, exit");
     EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
+// Every property of a rig that an app writes reads back as it was written.
+TEST_F(XrTest, WritesThePropertiesOfARig) {
+    test::LuaFixture fixture;
+    // clang-format off
+    EXPECT_EQ(fixture.lua(R"(
+        local rig, kept, wrong = require('haylen.xr').newRig(), {}, {}
+        local values = {turning = 'smooth', snapAngle = 0.5, turnSpeed = 1.25, moveSpeed = 3.5, eyeHeight = 1.75, position = require('haylen.math').vec3(1, 2, 3), yaw = 0.75, heightOffset = -0.5, reducedMotion = true}
+        for name, value in pairs(values) do
+            rig[name] = value
+        end
+        for name, value in pairs(values) do
+            table.insert(rig[name] == value and kept or wrong, name)
+        end
+        return #kept .. ' ' .. table.concat(wrong, ' ')
+    )"), "9 ");
+    // clang-format on
 }
 
 // A rig carries the session through the world around the head that the session reads, and the bounds of the area arrive with their event and measure a point of the session.
@@ -296,7 +315,7 @@ TEST_F(XrTest, MovesARigAroundTheHeadAndMeasuresTheBoundsOfTheArea) {
     EXPECT_EQ(fixture.lua("return calibrated"), "5.00 3.20 5.00");
     EXPECT_EQ(fixture.lua("return turned"), "5.00 3.20 5.00 -1.57 0.40");
     EXPECT_EQ(fixture.lua("return string.format('%.2f %s %s', rig.heightOffset, rig.turning, tostring(rig.reducedMotion))"), "-0.40 smooth false");
-    EXPECT_NE(fixture.lua("local ok, message = pcall(function() rig.vignetteStrength = 2 end) return message"), "");
+    EXPECT_NE(fixture.lua("rig.vignetteStrength = 2").find("The \"vignetteStrength\" of a rig of XR is a strength from 0 to 1."), std::string::npos);
 
     runtime.bounds = {{-1.0F, -1.0F}, {1.0F, -1.0F}, {1.0F, 1.0F}, {-1.0F, 1.0F}};
     provided->reportBounds();
@@ -340,6 +359,7 @@ TEST_F(XrTest, ReadsWhatTheExtensionsTrackAndKeepsTheAnchorsOfTheApp) {
 
     fixture.runLua("graphics3d = require('haylen.graphics3d') world = graphics3d.renderWorld(require('haylen.nodes').newWorld()) hands = graphics3d.newXrHands(world, {bones = false}) hands:update(session, graphics3d.newCamera())");
     EXPECT_EQ(fixture.lua("return world.size .. ' ' .. tostring(hands.joints) .. ' ' .. tostring(hands.bones)"), "100 true false");
+    EXPECT_EQ(fixture.lua("hands.joints = false hands.bones = true return tostring(hands.joints) .. ' ' .. tostring(hands.bones)"), "false true");
     EXPECT_NE(fixture.lua("graphics3d.newXrHands(world, {rays = true})").find("Unknown option \"rays\"."), std::string::npos);
 
     fixture.runLua("placed = session:addAnchor({position = m.vec3(0, 1, -2), owner = owner})");

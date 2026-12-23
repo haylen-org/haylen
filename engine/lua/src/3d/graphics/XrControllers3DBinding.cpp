@@ -163,7 +163,7 @@ int XrControllers3DBinding::models(lua_State* L) {
 int XrControllers3DBinding::setModels(lua_State* L) {
     XrControllers3D& controllers = lua::Userdata::check<XrControllers3D>(L, 1);
     XrControllers3D::Options options = controllers.getOptions();
-    options.models = lua::Stack::read<bool>(L, 2);
+    options.models = lua::Stack::read<bool>(L, 3);
     controllers.setOptions(options);
     return 0;
 }
@@ -176,7 +176,7 @@ int XrControllers3DBinding::beams(lua_State* L) {
 int XrControllers3DBinding::setBeams(lua_State* L) {
     XrControllers3D& controllers = lua::Userdata::check<XrControllers3D>(L, 1);
     XrControllers3D::Options options = controllers.getOptions();
-    options.beams = lua::Stack::read<bool>(L, 2);
+    options.beams = lua::Stack::read<bool>(L, 3);
     controllers.setOptions(options);
     return 0;
 }
@@ -189,7 +189,7 @@ int XrControllers3DBinding::rayLength(lua_State* L) {
 int XrControllers3DBinding::setRayLength(lua_State* L) {
     XrControllers3D& controllers = lua::Userdata::check<XrControllers3D>(L, 1);
     XrControllers3D::Options options = controllers.getOptions();
-    options.rayLength = lua::Stack::read<float>(L, 2);
+    options.rayLength = lua::Stack::read<float>(L, 3);
     controllers.setOptions(options);
     return 0;
 }
