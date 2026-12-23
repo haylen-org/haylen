@@ -6,23 +6,26 @@
 
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
+#include "haylen/math/DVec3.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/math/Vec4.hpp"
 
 namespace haylen::lua::math {
 
-// Installs the `Vec3` and `Vec4` classes of `haylen.math` with their constructors and the directions of the 3D axes.
+// Installs the `Vec3`, `DVec3` and `Vec4` classes of `haylen.math` with their constructors and the directions of the 3D axes.
 class VectorBinding final {
   public:
     static void install(lua_State* L);
 
-    // Sets `vec3`, `vec4`, `right`, `up` and `forward` on the module table at the top of the stack.
+    // Sets `vec3`, `dvec3`, `vec4`, `right`, `up` and `forward` on the module table at the top of the stack.
     static void addFunctions(lua_State* L);
 
   private:
     static int newVec3(lua_State* L);
+    static int newDVec3(lua_State* L);
     static int newVec4(lua_State* L);
     static int vec3ToString(lua_State* L);
+    static int dvec3ToString(lua_State* L);
     static int vec4ToString(lua_State* L);
 
     template <typename Vector> static int add(lua_State* L) {
@@ -80,6 +83,8 @@ class VectorBinding final {
     }
 
     static int vec3Unpack(lua_State* L);
+    static int dvec3Scale(lua_State* L);
+    static int dvec3Unpack(lua_State* L);
     static int vec4Unpack(lua_State* L);
 };
 

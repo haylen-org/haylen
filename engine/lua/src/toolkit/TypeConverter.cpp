@@ -36,11 +36,20 @@ float TypeConverter::numberComponent(lua_State* L, int table, const char* name, 
         return *fallback;
     }
 
+    return Converter<float>::fromNumber(popNumber(L, name));
+}
+
+double TypeConverter::preciseComponent(lua_State* L, int table, const char* name, lua_Integer position) {
+    pushComponent(L, table, name, position);
+    return popNumber(L, name);
+}
+
+lua_Number TypeConverter::popNumber(lua_State* L, const char* name) {
     if (lua_type(L, -1) != LUA_TNUMBER) {
         throw std::runtime_error(std::format("Expected a number in field \"{}\".", name));
     }
 
-    const auto value = Converter<float>::fromNumber(lua_tonumber(L, -1));
+    const lua_Number value = lua_tonumber(L, -1);
     lua_pop(L, 1);
     return value;
 }
@@ -88,6 +97,27 @@ haylen::math::Vec3 Converter<haylen::math::Vec3>::read(lua_State* L, int index) 
 
 bool Converter<haylen::math::Vec3>::is(lua_State* L, int index) {
     return Userdata::test<haylen::math::Vec3>(L, index) != nullptr || lua_istable(L, index);
+}
+
+haylen::math::DVec3 Converter<haylen::math::DVec3>::read(lua_State* L, int index) {
+    if (const haylen::math::DVec3* value = Userdata::test<haylen::math::DVec3>(L, index)) {
+        return *value;
+    }
+
+    if (const haylen::math::Vec3* value = Userdata::test<haylen::math::Vec3>(L, index)) {
+        return haylen::math::DVec3::fromVec3(*value);
+    }
+
+    if (!lua_istable(L, index)) {
+        ValueCheck::failType(L, index, "DVec3, Vec3 or table with x, y and z");
+    }
+
+    const int table = lua_absindex(L, index);
+    return {TypeConverter::preciseComponent(L, table, "x", 1), TypeConverter::preciseComponent(L, table, "y", 2), TypeConverter::preciseComponent(L, table, "z", 3)};
+}
+
+bool Converter<haylen::math::DVec3>::is(lua_State* L, int index) {
+    return Userdata::test<haylen::math::DVec3>(L, index) != nullptr || Converter<haylen::math::Vec3>::is(L, index);
 }
 
 haylen::math::Vec4 Converter<haylen::math::Vec4>::read(lua_State* L, int index) {

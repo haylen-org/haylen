@@ -39,6 +39,7 @@
 #include "haylen/math/Circle2D.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/ColorSpace.hpp"
+#include "haylen/math/DVec3.hpp"
 #include "haylen/math/DualQuat.hpp"
 #include "haylen/math/Easing.hpp"
 #include "haylen/math/EasingCurve.hpp"
@@ -102,6 +103,10 @@ class TypeConverter final {
     // Reads a named component, or the positional one when the name is absent, so `{x = 1, y = 2}` and `{1, 2}` both work.
     static void pushComponent(lua_State* L, int table, const char* name, lua_Integer position);
     [[nodiscard]] static float numberComponent(lua_State* L, int table, const char* name, lua_Integer position, std::optional<float> fallback = std::nullopt);
+    [[nodiscard]] static double preciseComponent(lua_State* L, int table, const char* name, lua_Integer position);
+
+    // Takes the number of a component off the top of the stack, and throws the error that names its field for any other value.
+    [[nodiscard]] static lua_Number popNumber(lua_State* L, const char* name);
     [[nodiscard]] static haylen::math::Vec2 pointComponent(lua_State* L, int table, const char* name, lua_Integer position);
 
     // Reads the numbers of a matrix from a table that lists them by columns.
@@ -116,6 +121,11 @@ template <> struct Type<haylen::math::Vec2> {
 template <> struct Type<haylen::math::Vec3> {
     static constexpr const char* kName = "haylen.Vec3";
     using Storage = haylen::math::Vec3;
+};
+
+template <> struct Type<haylen::math::DVec3> {
+    static constexpr const char* kName = "haylen.DVec3";
+    using Storage = haylen::math::DVec3;
 };
 
 template <> struct Type<haylen::math::Vec4> {
@@ -283,6 +293,15 @@ template <> struct Converter<haylen::math::Vec3> {
         Userdata::emplace<haylen::math::Vec3>(L, value);
     }
     static haylen::math::Vec3 read(lua_State* L, int index);
+    static bool is(lua_State* L, int index);
+};
+
+// Points in 64 bits accept a `DVec3`, a `Vec3` or a table with `x`, `y` and `z` fields or the three values in order, whose numbers keep every bit that Lua holds.
+template <> struct Converter<haylen::math::DVec3> {
+    static void push(lua_State* L, haylen::math::DVec3 value) {
+        Userdata::emplace<haylen::math::DVec3>(L, value);
+    }
+    static haylen::math::DVec3 read(lua_State* L, int index);
     static bool is(lua_State* L, int index);
 };
 

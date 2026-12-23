@@ -1,0 +1,60 @@
+#pragma once
+
+#include <cmath>
+
+#include "haylen/math/Vec3.hpp"
+
+namespace haylen::math {
+
+// A 3D point in numbers of 64 bits, which keep far below a millimeter over the whole width of a solar system, such as a place in a world of many kilometers, whose nodes, bodies and cameras are `Vec3` near an origin of this type.
+struct DVec3 {
+    double x = 0.0;
+    double y = 0.0;
+    double z = 0.0;
+
+    [[nodiscard]] static constexpr DVec3 fromVec3(Vec3 value) noexcept {
+        return {value.x, value.y, value.z};
+    }
+
+    // Returns the nearest `Vec3`, which is exact to well below a millimeter only within some kilometers of zero, so a caller first subtracts the point that the result is relative to.
+    [[nodiscard]] constexpr Vec3 toVec3() const noexcept {
+        return {static_cast<float>(x), static_cast<float>(y), static_cast<float>(z)};
+    }
+
+    [[nodiscard]] constexpr DVec3 operator-() const noexcept {
+        return {-x, -y, -z};
+    }
+    [[nodiscard]] constexpr DVec3 operator+(DVec3 other) const noexcept {
+        return {x + other.x, y + other.y, z + other.z};
+    }
+    [[nodiscard]] constexpr DVec3 operator-(DVec3 other) const noexcept {
+        return {x - other.x, y - other.y, z - other.z};
+    }
+    [[nodiscard]] constexpr DVec3 operator*(double scalar) const noexcept {
+        return {x * scalar, y * scalar, z * scalar};
+    }
+    [[nodiscard]] constexpr bool operator==(const DVec3&) const noexcept = default;
+
+    constexpr DVec3& operator+=(DVec3 other) noexcept {
+        return *this = *this + other;
+    }
+    constexpr DVec3& operator-=(DVec3 other) noexcept {
+        return *this = *this - other;
+    }
+
+    [[nodiscard]] double getLength() const noexcept {
+        return std::hypot(x, y, z);
+    }
+    [[nodiscard]] constexpr bool isZero() const noexcept {
+        return x == 0.0 && y == 0.0 && z == 0.0;
+    }
+    [[nodiscard]] bool isFinite() const noexcept {
+        return std::isfinite(x) && std::isfinite(y) && std::isfinite(z);
+    }
+
+    [[nodiscard]] static double distance(DVec3 lhs, DVec3 rhs) noexcept {
+        return (lhs - rhs).getLength();
+    }
+};
+
+} // namespace haylen::math

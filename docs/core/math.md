@@ -142,6 +142,16 @@ local asDirection = m.vec4(offset, 0)
 print(asPoint.w, asDirection.w) -- 1.0 0.0
 ```
 
+A `Vec3` holds each number in 32 bits, which keeps the millimeters within some kilometers of zero and loses them beyond. A [`DVec3`](../lua-api/math.md#dvec3) holds the three numbers in 64 bits, for the places of a world of many kilometers. The world keeps such a place as a `DVec3`, and what draws or moves near the player is a `Vec3` relative to an origin near it.
+
+```lua
+local m = require('haylen.math')
+
+local origin = m.dvec3(4000000, 0, 0)
+local lighthouse = m.dvec3(4000012.25, 0, -30)
+print((lighthouse - origin):toVec3()) -- Vec3(12.25, 0.0, -30.0)
+```
+
 ## Dot and cross products
 
 Two products answer most questions about directions. The dot product tells how much two directions agree: for directions of length one it is the cosine of the angle between them, so it is positive in front, zero to the side and negative behind. The cross product returns a direction at a right angle to both, by the right hand, such as the normal of a triangle from two of its edges.

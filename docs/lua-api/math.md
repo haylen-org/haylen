@@ -15,7 +15,7 @@ The examples name the module `m`, so the standard `math` library keeps its name.
 These value types carry positions, areas, colors and transforms through the whole engine:
 
 - A [`Vec2`](#vec2) is a 2D vector with `x` and `y`. It is a point, such as a position, or a direction with a length, such as a velocity.
-- A [`Vec3`](#vec3) is a 3D vector with `x`, `y` and `z`, and a [`Vec4`](#vec4) adds `w`. The [3D math guide](../core/math.md) explains how they carry points and directions.
+- A [`Vec3`](#vec3) is a 3D vector with `x`, `y` and `z`, a [`DVec3`](#dvec3) holds the same three numbers in 64 bits for places many kilometers away, and a [`Vec4`](#vec4) adds `w`. The [3D math guide](../core/math.md) explains how they carry points and directions.
 - A [`Mat3`](#mat3) or a [`Mat4`](#mat4) is a matrix that places, views or projects 3D space, a [`Quat`](#quat) is a 3D rotation and a [`Plane3D`](#plane3d) is an infinite flat surface. A [`Spherical`](#spherical) or a [`Cylindrical`](#cylindrical) holds a point by its angles around the up axis, and [`SphericalHarmonics`](#sphericalharmonics) hold the light that arrives from every direction. A [`Transform3D`](#transform3d) places an object in 3D, and a [`DualQuat`](#dualquat) blends the joints of a skinned mesh. The [3D shapes](#3d-shapes) are rays, segments, boxes, spheres, oriented boxes, capsules, triangles and frustums.
 - A [`Rect2D`](#rect2d) is a rectangle that is not rotated, with its top left corner at `x`, `y` and a `width` and `height`.
 - A [`Color`](#color) has red, green, blue and alpha components from 0 to 1. Alpha is the opacity, 0 for invisible and 1 for solid.
@@ -44,6 +44,7 @@ Every function of every engine module accepts plain tables wherever it expects o
 | --- | --- |
 | `Vec2` | A `Vec2`, `{x = 10, y = 20}` or `{10, 20}`. |
 | `Vec3` | A `Vec3`, `{x = 1, y = 2, z = 3}` or `{1, 2, 3}`. |
+| `DVec3` | A `DVec3`, a `Vec3`, `{x = 1, y = 2, z = 3}` or `{1, 2, 3}`. |
 | `Vec4` | A `Vec4`, `{x = 1, y = 2, z = 3, w = 4}` or `{1, 2, 3, 4}`. |
 | `Mat3`, `Mat4` | A matrix of the type, or a table of its 9 or 16 numbers by columns. |
 | `Quat` | A `Quat`, `{x = 0, y = 0, z = 0, w = 1}` or `{0, 0, 0, 1}`. |
@@ -51,7 +52,7 @@ Every function of every engine module accepts plain tables wherever it expects o
 | `Rect2D` | A `Rect2D`, `{x = 0, y = 0, width = 100, height = 50}` or `{0, 0, 100, 50}`. |
 | `Color` | A `Color`, `'#AARRGGBB'` or `'#RRGGBB'` text where the `#` is optional, `{r = 1, g = 0.5, b = 0, a = 1}` or `{1, 0.5, 0}`. Components go from `0` to `1`, and alpha is `1` when a table leaves it out. |
 
-The functions `m.vec2`, `m.vec3`, `m.vec4`, `m.mat3`, `m.mat4`, `m.quat`, `m.rect2d` and `m.color` take the same forms as a single argument, which also copies an existing value. These errors come from wrong values:
+The functions `m.vec2`, `m.vec3`, `m.dvec3`, `m.vec4`, `m.mat3`, `m.mat4`, `m.quat`, `m.rect2d` and `m.color` take the same forms as a single argument, which also copies an existing value. These errors come from wrong values:
 
 - A table with a missing component or one that is not a number raises `Expected a number in field "y".`, with the name of the field.
 - A value of another type raises an error such as `bad argument #2 to 'drawRect' (Color, color text or table with r, g and b expected, got number)`.
@@ -70,7 +71,7 @@ print(red:lerp({0, 0, 1}, 0.5), red == m.color('FF0000')) -- #FF800080 true
 
 #### Shared values
 
-The values `Vec2`, `Vec3`, `Vec4`, `Mat3`, `Mat4`, `Quat`, `Plane3D`, `Spherical`, `Cylindrical`, `SphericalHarmonics`, `Transform3D`, `DualQuat`, `Rect2D`, `Color`, `Transform2D`, `Random` and `Noise2D` are userdata, objects that the engine owns. Assigning one to another variable shares the same object, so a change made through one variable shows through the other. Operators and methods always return new values, and engine functions copy the values they receive. Copy a value with its constructor, such as `m.vec2(other)`.
+The values `Vec2`, `Vec3`, `DVec3`, `Vec4`, `Mat3`, `Mat4`, `Quat`, `Plane3D`, `Spherical`, `Cylindrical`, `SphericalHarmonics`, `Transform3D`, `DualQuat`, `Rect2D`, `Color`, `Transform2D`, `Random` and `Noise2D` are userdata, objects that the engine owns. Assigning one to another variable shares the same object, so a change made through one variable shows through the other. Operators and methods always return new values, and engine functions copy the values they receive. Copy a value with its constructor, such as `m.vec2(other)`.
 
 Reading a member that a value does not have raises `The type "haylen.Vec2" has no member "z".`, and assigning one raises `The type "haylen.Vec2" has no writable property "z".`, with the type name of the value.
 
@@ -1738,6 +1739,115 @@ local position = m.vec3(0, 1, 0)
 local velocity = m.vec3(2, 2, -4)
 position = position + velocity * 0.5
 print(position, -velocity, position == m.vec3(1, 2, -2)) -- Vec3(1.0, 2.0, -2.0) Vec3(-2.0, -2.0, 4.0) true
+```
+
+## DVec3
+
+A `DVec3` is a 3D point whose `x`, `y` and `z` hold 64 bits each, as the numbers of Lua do, while a [`Vec3`](#vec3) holds 32. It keeps a place in a world of many kilometers, where a `Vec3` has lost the millimeters and then the centimeters. Nodes, bodies and cameras are `Vec3` near an origin of this type, and only the places of the whole world are `DVec3`. Make one with `m.dvec3`.
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `x`, `y`, `z` | number | read and write | The three components. |
+
+```lua
+local m = require('haylen.math')
+
+local harbor = m.dvec3(4000000.125, 0, -250000)
+local origin = m.dvec3(4000000, 0, -250000)
+print((harbor - origin):toVec3()) -- Vec3(0.125, 0.0, 0.0)
+```
+
+### m.dvec3(x, y, z)
+
+Returns a new `DVec3`. Every component is `0` when left out.
+
+```lua
+local m = require('haylen.math')
+
+print(m.dvec3(1500000.5, 0, 2)) -- DVec3(1500000.5, 0.0, 2.0)
+```
+
+### m.dvec3(value)
+
+Returns a new `DVec3` from any form that a `DVec3` argument accepts: a `DVec3`, a `Vec3`, `{x = 1, y = 2, z = 3}` or `{1, 2, 3}`. A `DVec3` gives an independent copy.
+
+```lua
+local m = require('haylen.math')
+
+print(m.dvec3(m.vec3(1, 2, 3))) -- DVec3(1.0, 2.0, 3.0)
+```
+
+### dvec3:toVec3()
+
+Returns the nearest `Vec3`. Subtract the origin first, since a `Vec3` keeps the millimeters only within some kilometers of zero.
+
+```lua
+local m = require('haylen.math')
+
+local place = m.dvec3(9000000.25, 10, 0)
+print((place - {9000000, 0, 0}):toVec3()) -- Vec3(0.25, 10.0, 0.0)
+```
+
+### dvec3:length()
+
+Returns the distance from zero.
+
+```lua
+local m = require('haylen.math')
+
+print(m.dvec3(2, 3, 6):length()) -- 7.0
+```
+
+### dvec3:distance(other)
+
+Returns the distance to another point.
+
+```lua
+local m = require('haylen.math')
+
+print(m.dvec3(4000000, 0, 0):distance({4000000.5, 0, 0})) -- 0.5
+```
+
+### dvec3:isZero()
+
+Returns `true` when every component is `0`.
+
+```lua
+local m = require('haylen.math')
+
+print(m.dvec3():isZero()) -- true
+```
+
+### dvec3:isFinite()
+
+Returns `true` when no component is infinite or not a number.
+
+```lua
+local m = require('haylen.math')
+
+print(m.dvec3(1 / 0, 0, 0):isFinite()) -- false
+```
+
+### dvec3:unpack()
+
+Returns `x`, `y` and `z` as three numbers.
+
+```lua
+local m = require('haylen.math')
+
+local x, y, z = m.dvec3(1, 2, 3):unpack()
+print(x + y + z) -- 6.0
+```
+
+### DVec3 operators
+
+The operators `a + b` and `a - b` add and subtract component by component, `p * s` and `s * p` scale by a number, `-p` negates, `a == b` compares every component and `tostring(p)` gives `DVec3(x, y, z)`. The operand that is not a `DVec3` may be a `Vec3` or a table, and every operator returns a new `DVec3`.
+
+```lua
+local m = require('haylen.math')
+
+local station = m.dvec3(4000000, 0, 0)
+print(station + m.vec3(0.5, 0, 0), station * 0.5) -- DVec3(4000000.5, 0.0, 0.0) DVec3(2000000.0, 0.0, 0.0)
 ```
 
 ## Vec4
@@ -6292,8 +6402,9 @@ These messages come from the functions and methods of the module. Messages that 
 
 | Message | Cause |
 | --- | --- |
-| `Expected a number in field "<field>".` | A table given as a `Vec2`, a `Vec3`, a `Vec4`, a `Quat`, a `Plane3D`, a `Rect2D`, a `Color` or a circle misses a number. |
+| `Expected a number in field "<field>".` | A table given as a `Vec2`, a `Vec3`, a `DVec3`, a `Vec4`, a `Quat`, a `Plane3D`, a `Rect2D`, a `Color` or a circle misses a number. |
 | `bad argument #<n> to '<function>' (Vec3 or table with x, y and z expected, got <type>)` | A `Vec3` argument has another type. |
+| `bad argument #<n> to '<function>' (DVec3, Vec3 or table with x, y and z expected, got <type>)` | A `DVec3` argument has another type. |
 | `The vector has no direction, because its length is zero.` | A zero vector was normalized. |
 | `The vector has no direction, because one of its components is not a finite number.` | A vector with an infinite component or one that is not a number was normalized. |
 | `A vector projects only onto a vector with a direction, and this one has a zero or infinite length.` | The vector of `vec3:project` or the normal of `vec3:projectOnPlane` has no direction. |
