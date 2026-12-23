@@ -6939,7 +6939,7 @@ TEST_P(GpuRenderer3DTest, LeavesWakesInTheirPlaceAndCarriesThemWithTheCurrent) {
     constexpr int kSteps = 30;
     constexpr float kTexel = 0.1F;
     struct Wake {
-        std::vector<float> values;
+        std::vector<float> values{};
         int column = 0;
         int row = 0;
 
