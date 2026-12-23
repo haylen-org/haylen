@@ -3953,7 +3953,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 5
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** Os modelos `unlit`, `lambert`, `blinnPhong`, `toon`, `hair`, `shadowOnly`, `normal`, `depth`, `distance` e `matcap` estão no `main`, com o reflexo e a refração por mapa de ambiente. Falta o pelo por cascas, com densidade, comprimento e vento.
+- **Progress:** Os modelos `unlit`, `lambert`, `blinnPhong`, `toon`, `hair`, `shadowOnly`, `normal`, `depth`, `distance` e `matcap` estão no `main`, com o reflexo e a refração por mapa de ambiente e o pelo por cascas, com densidade, comprimento e vento. Os pontos e as linhas estão no KB-083 e no KB-204, e os sprites no KB-102. Falta o contorno do `toon` pelo casco invertido.
 
 #### Description
 
