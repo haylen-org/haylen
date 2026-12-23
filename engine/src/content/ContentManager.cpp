@@ -173,6 +173,10 @@ void ContentManager::resumeOnline() {
         return;
     }
 
+    if (lostWanted) {
+        bringBackLost();
+    }
+
     if (restorer) {
         restorer->resume();
     }
@@ -214,29 +218,40 @@ void ContentManager::bringBackLost() {
 
     const std::shared_ptr<const ReleasePackage::Content> content = release->getContent();
     // clang-format off
-    engine.getJobs().run([store = release->getStore(), content, chunks = Updater::getChunks(*content->catalog, Delivery::Required, settings)] {
+    engine.getJobs().run([store = release->getStore(), content, wanted = lostWanted, chunks = Updater::getChunks(*content->catalog, Delivery::Required, settings)] {
         const std::size_t lost = store->forgetLostRecords();
-        return std::pair(lost, lost > 0 ? Downloader::findMissing(*content->shards, chunks) : std::vector<Catalog::Chunk>{});
+        return std::pair(lost, lost > 0 || wanted ? Downloader::findMissing(*content->shards, chunks) : std::vector<Catalog::Chunk>{});
     }, [this, owner = lifetime.getLifetime(), content](core::JobSystem::Result<std::pair<std::size_t, std::vector<Catalog::Chunk>>> found) {
-        if (owner.isEnded() || !found.isOk() || found.value->first == 0) {
+        if (owner.isEnded() || !found.isOk()) {
             return;
         }
 
-        core::Log::warning("The device removed {} downloaded records of the content while the app was in the background, so the content it needs comes down again.", found.value->first);
+        if (found.value->first > 0) {
+            core::Log::warning("The device removed {} downloaded records of the content while the app was in the background, so the content it needs comes down again.", found.value->first);
 
-        if (!prefetching && !inBackground) {
-            prefetchRules();
+            if (!prefetching && !inBackground) {
+                prefetchRules();
+            }
         }
 
         if (found.value->second.empty()) {
+            lostWanted = false;
             return;
         }
 
         downloader->fetch(content->shards, found.value->second, [this](const ShardReference& pack) { return locate(pack); }, {
             .onProgress = {},
             .onComplete = [this, owner](std::optional<Error> failure) {
-                if (!owner.isEnded() && failure) {
+                if (owner.isEnded()) {
+                    return;
+                }
+
+                const bool failedBefore = std::exchange(lostWanted, failure.has_value());
+                if (failure) {
                     fail(*failure);
+                } else if (failedBefore && status == Status::Failed) {
+                    status = installed ? Status::Ready : Status::Idle;
+                    error.reset();
                 }
             },
         }, Downloader::Priority::Foreground, Downloader::Use::Read);

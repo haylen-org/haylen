@@ -460,6 +460,23 @@ TEST_F(ContentManagerTest, BringsBackTheContentThatTheDeviceRemovedInTheBackgrou
     EXPECT_EQ(engine->getContent().getStatus(), haylen::content::ContentManager::Status::Idle);
 }
 
+TEST_F(ContentManagerTest, BringsBackTheRemovedContentOnceTheNetworkReturns) {
+    run(shipWithoutContent());
+    ASSERT_TRUE(frameUntil([this] { return hasStarted() && engine->getContent().getStatistics().pendingDownloads == 0; }));
+
+    engine->handleEvent({.type = haylen::platform::Event::Type::Suspended});
+    std::filesystem::remove_all(storeFolder.getPath() / "segments");
+    setPacksStatus(503);
+    engine->handleEvent({.type = haylen::platform::Event::Type::Resumed});
+    ASSERT_TRUE(frameUntil([this] { return engine->getContent().getStatus() == haylen::content::ContentManager::Status::Failed; }));
+
+    setPacksStatus(0);
+    engine->handleEvent({.type = haylen::platform::Event::Type::NetworkChanged, .online = false});
+    engine->handleEvent({.type = haylen::platform::Event::Type::NetworkChanged, .online = true});
+    ASSERT_TRUE(frameUntil([this] { return engine->getContent().isLocal("data/config.json"); }));
+    EXPECT_EQ(engine->getContent().getStatus(), haylen::content::ContentManager::Status::Idle);
+}
+
 TEST_F(ContentManagerTest, RefusesToBringAnAssetWithoutRoomForIt) {
     storeRoom = 1024;
     run(ship());
