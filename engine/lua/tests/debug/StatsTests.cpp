@@ -657,7 +657,7 @@ TEST_F(StatsWindowTest, DrawsEverySectionOfTheOverlay) {
     EXPECT_EQ(plugin.getStatsMode(), haylen::debug::StatsDisplay::Mode::Full);
 }
 
-// The statistics window shows its texts, charts and rows again only when they changed, so frames that show the same rows with every section open allocate no more than frames without the window. The charts of the frames and the monitors take one more value each frame until their histories are full, so the frames that repeat come after that. The profiler measures with a clock of fixed steps, so the times it shows are the same in every frame however busy the machine is.
+// The statistics window shows its texts, charts and rows again only when they changed, so frames that show the same rows with every section open allocate no more than frames without the window. The charts of the frames and the monitors take one more value each frame until their histories are full, so the frames that repeat come after that. The profiler measures with a clock of fixed steps, so the times it shows are the same in every frame however busy the machine is, and every frame takes the time of one fixed step, so each one runs the same scopes.
 TEST_F(StatsWindowTest, DrawsTheOverlayWithoutAllocating) {
     std::vector<std::string> entries;
     double now = 0.0;
@@ -671,9 +671,9 @@ TEST_F(StatsWindowTest, DrawsTheOverlayWithoutAllocating) {
     haylen::debug::DebugPlugin& plugin = fixture.engine().getService<haylen::debug::DebugPlugin>();
     // clang-format off
     const auto measure = [&fixture] {
-        fixture.frames(static_cast<int>(std::max(haylen::debug::Profiler::kHistoryFrames, haylen::debug::Monitor::kHistoryValues)), 1.0 / 240.0);
+        fixture.frames(static_cast<int>(std::max(haylen::debug::Profiler::kHistoryFrames, haylen::debug::Monitor::kHistoryValues)));
         const test::AllocationTracker tracker;
-        fixture.frames(10, 1.0 / 240.0);
+        fixture.frames(10);
         return tracker.getTotal();
     };
     // clang-format on

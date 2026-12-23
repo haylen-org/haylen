@@ -394,6 +394,7 @@ void GuiHost::drawDebugWindows() {
         return;
     }
 
+    const Context::UncountedScope uncounted(context);
     const math::Rect2D safe = backend.getSafeRect();
     if (!debugLayer.getSurfaces().empty()) {
         context.beginPane({.id = DebugLayer::kSurfacesPane, .area = safe, .group = static_cast<const Layer*>(&debugLayer)});

@@ -4333,7 +4333,7 @@ ui.clearEventLog()
 
 #### ui.counters()
 
-Returns how much work the UI did in the last frame, so a frame that lays out or paints more than it should shows in numbers. The table holds three groups:
+Returns how much work the UI did in the last frame, so a frame that lays out or paints more than it should shows in numbers. The windows of the debug tools stay out of them. The table holds three groups:
 
 | Field | Description |
 | --- | --- |

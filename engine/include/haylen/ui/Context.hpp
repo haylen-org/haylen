@@ -665,6 +665,26 @@ class Context final {
         return lastPaintStats;
     }
 
+    // While it lives, the work of the GUIs that draw stays out of the counters, as that of the windows of the debug tools does, so the counters tell the work of the GUIs of the app alone.
+    class UncountedScope final {
+      public:
+        explicit UncountedScope(Context& context) noexcept : owner(context), layout(context.layoutStats), style(context.styleStats), paint(context.paintStats) {}
+        ~UncountedScope() {
+            owner.layoutStats = layout;
+            owner.styleStats = style;
+            owner.paintStats = paint;
+        }
+
+        UncountedScope(const UncountedScope&) = delete;
+        UncountedScope& operator=(const UncountedScope&) = delete;
+
+      private:
+        Context& owner;
+        LayoutStats layout;
+        StyleStats style;
+        PaintStats paint;
+    };
+
     // The inspector of the GUIs, which the development tools read.
     [[nodiscard]] GuiInspector& getInspector() noexcept {
         return inspector;
