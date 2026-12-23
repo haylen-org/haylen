@@ -337,6 +337,9 @@ class FrameRules final {
     void writeBuffer(Device::Buffer handle, Device::BufferUpdate update);
     void copyBuffer(Device::Buffer destination);
 
+    // Throws `ContractError` of the rule `ImageWrite` inside a pass or a compute pass. The copy is recorded between the passes around it.
+    void copyBlocks();
+
     // Throws `ContractError` of the rule `ImageWrite` for a write of images after a pass of the frame, after mipmaps of the frame or a second time in a frame.
     void writeImages();
 

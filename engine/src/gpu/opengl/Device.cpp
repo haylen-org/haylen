@@ -261,6 +261,7 @@ void Device::readCapabilities() {
         support.filter = !pixel.depth && support.sample && (!pixel.floating || (features.textureFloatLinear && !noFloatFiltering));
         support.storage = isStorage(format);
         support.mipmaps = support.render && support.filter;
+        support.blockCopies = pixel.compressed && support.sample && features.compute;
         support.compareFilter = pixel.depth && support.sample;
         support.sampleCounts = renderable ? getSampleCounts(pixel) : std::uint8_t{0};
         support.sampledCounts = renderable && !pixel.depth && multisampledTextures ? static_cast<std::uint8_t>(getSampledCounts(pixel) & support.sampleCounts) : std::uint8_t{0};
@@ -1302,6 +1303,42 @@ void Device::copyBuffer(Buffer source, std::size_t sourceOffset, Buffer destinat
     state.bindBuffer(Gl::kCopyReadBuffer, from.name);
     state.bindBuffer(Gl::kCopyWriteBuffer, to.name);
     gl.copyBufferSubData(Gl::kCopyReadBuffer, Gl::kCopyWriteBuffer, static_cast<Gl::IntPtr>(sourceOffset), static_cast<Gl::IntPtr>(destinationOffset), static_cast<Gl::SizeiPtr>(size));
+}
+
+// The buffer binds as the pixel unpack buffer, from which each row of blocks goes into the level by a call of its own, since OpenGL ES reads compressed rows only one right after the other. The barrier of the dispatch that wrote the buffer covers that read, and the last row ends at the edge of the level, which may lie inside its blocks.
+void Device::copyBlocks(Buffer source, std::size_t offset, Image destination, int mipLevel, int layer) {
+    if (isLost()) {
+        return;
+    }
+
+    rules.requireNoPass(ContractError::Rule::ImageWrite);
+    const BufferRecord& from = buffers.get(source.id);
+    const ImageRecord& image = images.get(destination.id);
+    ImageRules::checkBlocks(from.description, offset, image.description, mipLevel, layer, capabilities);
+    rules.copyBlocks();
+
+    const PixelFormat format = image.description.format;
+    const TextureType type = image.description.type;
+    const ImageInfo::Extent level = image.description.getLevelExtent(mipLevel);
+    const int blockHeight = ImageInfo::getBlock(format).height;
+    const std::size_t rowPitch = ImageInfo::getBlockRowPitch(format, level.width);
+    const auto rowBytes = static_cast<Gl::Sizei>(ImageInfo::getRowBytes(format, level.width));
+    const Gl::Enum face = type == TextureType::Cube ? Gl::kTextureCubeMapPositiveX + static_cast<Gl::Enum>(layer) : image.target;
+    state.bindBuffer(Gl::kPixelUnpackBuffer, from.name);
+    state.bindTexture(0, image.target, image.name);
+
+    for (int row = 0; row < ImageInfo::getRowCount(format, level.height); ++row) {
+        const int top = row * blockHeight;
+        const int height = std::min(blockHeight, level.height - top);
+        const auto* blocks = reinterpret_cast<const void*>(offset + static_cast<std::size_t>(row) * rowPitch);
+        if (type == TextureType::Flat || type == TextureType::Cube) {
+            gl.compressedTexSubImage2D(face, mipLevel, 0, top, level.width, height, image.pixel.internalFormat, rowBytes, blocks);
+        } else {
+            gl.compressedTexSubImage3D(image.target, mipLevel, 0, top, layer, level.width, height, 1, image.pixel.internalFormat, rowBytes, blocks);
+        }
+    }
+
+    state.bindBuffer(Gl::kPixelUnpackBuffer, 0);
 }
 
 std::size_t Device::checkImageWrites(std::span<const ImageWrite> writes) {

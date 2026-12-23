@@ -214,6 +214,10 @@ void EmbeddedDevice::copyBuffer(Buffer source, std::size_t sourceOffset, Buffer 
     host->copyBuffer(source, sourceOffset, destination, destinationOffset, size);
 }
 
+void EmbeddedDevice::copyBlocks(Buffer source, std::size_t offset, Image destination, int mipLevel, int layer) {
+    host->copyBlocks(source, offset, destination, mipLevel, layer);
+}
+
 void EmbeddedDevice::writeImages(std::span<const ImageWrite> writes) {
     host->writeImages(writes);
 }

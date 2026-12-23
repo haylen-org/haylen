@@ -255,6 +255,7 @@ void Device::readCapabilities() {
         capabilities.formats[index].compareFilter = depth && (view.Support1 & D3D12_FORMAT_SUPPORT1_SHADER_SAMPLE_COMPARISON) != 0;
         capabilities.formats[index].storage = !depth && (view.Support1 & D3D12_FORMAT_SUPPORT1_TYPED_UNORDERED_ACCESS_VIEW) != 0;
         capabilities.formats[index].mipmaps = capabilities.formats[index].filter && capabilities.formats[index].render && (view.Support1 & D3D12_FORMAT_SUPPORT1_MIP) != 0;
+        capabilities.formats[index].blockCopies = ImageInfo::isCompressed(format) && capabilities.formats[index].sample;
         capabilities.formats[index].sampleCounts = capabilities.formats[index].render ? std::uint8_t{1} : std::uint8_t{0};
 
         const D3D12_FORMAT_SUPPORT1 multisampled = depth ? D3D12_FORMAT_SUPPORT1_MULTISAMPLE_RENDERTARGET : D3D12_FORMAT_SUPPORT1_MULTISAMPLE_RENDERTARGET | D3D12_FORMAT_SUPPORT1_MULTISAMPLE_RESOLVE;
@@ -1393,6 +1394,47 @@ void Device::copyBuffer(Buffer source, std::size_t sourceOffset, Buffer destinat
     }
 
     copyIntoBuffer(to, destinationOffset, *from.resource.Get(), from.range.offset + sourceOffset, size);
+}
+
+// The buffer is the footprint of a texture of the size of the level in whole blocks, and only the subresource of the mip level and layer leaves its state for the copy.
+void Device::copyBlocks(Buffer source, std::size_t offset, Image destination, int mipLevel, int layer) {
+    if (isLost()) {
+        return;
+    }
+
+    rules.requireNoPass(ContractError::Rule::ImageWrite);
+    BufferRecord& from = buffers.get(source.id);
+    const ImageRecord& image = images.get(destination.id);
+    ImageRules::checkBlocks(from.description, offset, image.description, mipLevel, layer, capabilities);
+    rules.copyBlocks();
+    openFrame();
+
+    if (isWrittenBetweenPasses(from.description)) {
+        setListState(from, getListState(from) | D3D12_RESOURCE_STATE_COPY_SOURCE);
+    }
+
+    const PixelFormat format = image.description.format;
+    const ImageInfo::Extent level = image.description.getLevelExtent(mipLevel);
+    const ImageInfo::Block block = ImageInfo::getBlock(format);
+    const std::size_t columns = ImageInfo::getRowBytes(format, level.width) / block.bytes;
+    D3D12_PLACED_SUBRESOURCE_FOOTPRINT footprint{};
+    footprint.Offset = from.range.offset + offset;
+    footprint.Footprint.Format = Formats::getResourceFormat(format);
+    footprint.Footprint.Width = static_cast<UINT>(columns) * static_cast<UINT>(block.width);
+    footprint.Footprint.Height = static_cast<UINT>(ImageInfo::getRowCount(format, level.height) * block.height);
+    footprint.Footprint.Depth = 1;
+    footprint.Footprint.RowPitch = static_cast<UINT>(ImageInfo::getBlockRowPitch(format, level.width));
+
+    const UINT subresource = getSubresource(image.description, mipLevel, layer);
+    const D3D12_RESOURCE_BARRIER toCopy = makeTransition(image.resource.Get(), image.home, D3D12_RESOURCE_STATE_COPY_DEST, subresource);
+    commands->ResourceBarrier(1, &toCopy);
+
+    const D3D12_TEXTURE_COPY_LOCATION target{.pResource = image.resource.Get(), .Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX, .SubresourceIndex = subresource};
+    const D3D12_TEXTURE_COPY_LOCATION blocks{.pResource = from.resource.Get(), .Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT, .PlacedFootprint = footprint};
+    commands->CopyTextureRegion(&target, 0, 0, 0, &blocks, nullptr);
+
+    const D3D12_RESOURCE_BARRIER toHome = makeTransition(image.resource.Get(), D3D12_RESOURCE_STATE_COPY_DEST, image.home, subresource);
+    commands->ResourceBarrier(1, &toHome);
 }
 
 // The buffer goes from the state that the list gave it to the copy and on to the read states of its usages, so the passes and copies before the copy read the old bytes, those after it the new ones, and two writes of one range land in their order.

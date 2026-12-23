@@ -563,7 +563,7 @@ int GraphicsBinding::capabilities(lua_State* L) {
 int GraphicsBinding::formatSupport(lua_State* L) {
     const auto format = lua::Stack::read<haylen::gpu::Device::PixelFormat>(L, 1);
     const haylen::gpu::Device::FormatSupport& support = lua::Runtime::getEngine(L).getGraphics().getGpu().getCapabilities().getFormat(format);
-    lua_createtable(L, 0, 9);
+    lua_createtable(L, 0, 10);
     setField(L, "sample", support.sample);
     setField(L, "filter", support.filter);
     setField(L, "compareFilter", support.compareFilter);
@@ -571,6 +571,7 @@ int GraphicsBinding::formatSupport(lua_State* L) {
     setField(L, "blend", support.blend);
     setField(L, "storage", support.storage);
     setField(L, "mipmaps", support.mipmaps);
+    setField(L, "blockCopies", support.blockCopies);
     setCounts(L, "sampleCounts", support.sampleCounts);
     setCounts(L, "sampledCounts", support.sampledCounts);
     return 1;

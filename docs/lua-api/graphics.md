@@ -128,6 +128,7 @@ Returns a table of what the GPU device does with a pixel format, so an app picks
 | `blend` | boolean | Whether draws blend into render targets of the format. |
 | `storage` | boolean | Whether shaders write the format as a storage image. |
 | `mipmaps` | boolean | Whether the GPU generates the mipmaps of a texture of the format from its first level, as the option `mipmaps` of a texture made from pixels or from one level asks. Depth and block compressed formats never do. |
+| `blockCopies` | boolean | Whether the GPU writes textures of the block compressed format from blocks that a compute shader encoded. It is `false` for every other format, on devices without compute shaders and for the BC6H and BC7 formats on Direct3D 11. |
 | `sampleCounts` | list of integers | The sample counts that render targets and depth attachments of the format take, from one sample up, such as `{1, 4}`, or an empty list for a format that the device does not draw into. A color format that takes more samples than one also resolves into a texture of one sample. |
 | `sampledCounts` | list of integers | The sample counts above one of the render targets of the color format whose samples shaders read one by one, such as `{2, 4, 8}`, or an empty list where `multisampledTextures` is `false` and for the depth formats. |
 

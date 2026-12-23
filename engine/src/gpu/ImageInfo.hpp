@@ -284,6 +284,15 @@ class ImageInfo final {
         return getRowBytes(format, width) * static_cast<std::size_t>(getRowCount(format, height));
     }
 
+    // The bytes from one row of blocks to the next in a buffer that `Device::copyBlocks` reads, and the bytes that every row of a level of the size takes there.
+    [[nodiscard]] static constexpr std::size_t getBlockRowPitch(Device::PixelFormat format, int width) noexcept {
+        return (getRowBytes(format, width) + Device::kBlockRowAlignment - 1) / Device::kBlockRowAlignment * Device::kBlockRowAlignment;
+    }
+
+    [[nodiscard]] static constexpr std::size_t getBlockCopyBytes(Device::PixelFormat format, int width, int height) noexcept {
+        return getBlockRowPitch(format, width) * static_cast<std::size_t>(getRowCount(format, height));
+    }
+
     [[nodiscard]] static constexpr bool isDepth(Device::PixelFormat format) noexcept {
         return format == Device::PixelFormat::Depth16 || format == Device::PixelFormat::Depth32Float || hasStencil(format);
     }

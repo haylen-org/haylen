@@ -119,6 +119,7 @@ class NullDevice final : public Device {
         std::size_t imageWriteBytes = 0;
         int bufferWrites = 0;
         int bufferCopies = 0;
+        int blockCopies = 0;
         int mipmapGenerations = 0;
 
         // Whether the frame asked to present in one transaction with the changes of the window.
@@ -197,6 +198,7 @@ class NullDevice final : public Device {
 
     void writeBuffer(Buffer buffer, std::size_t offset, std::span<const std::byte> data) override;
     void copyBuffer(Buffer source, std::size_t sourceOffset, Buffer destination, std::size_t destinationOffset, std::size_t size) override;
+    void copyBlocks(Buffer source, std::size_t offset, Image destination, int mipLevel, int layer) override;
     void writeImages(std::span<const ImageWrite> writes) override;
     void generateMipmaps(Image image) override;
 

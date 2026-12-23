@@ -190,6 +190,10 @@ void OffscreenSwapchain::copyBuffer(Buffer source, std::size_t sourceOffset, Buf
     device->copyBuffer(source, sourceOffset, destination, destinationOffset, size);
 }
 
+void OffscreenSwapchain::copyBlocks(Buffer source, std::size_t offset, Image destination, int mipLevel, int layer) {
+    device->copyBlocks(source, offset, destination, mipLevel, layer);
+}
+
 void OffscreenSwapchain::writeImages(std::span<const ImageWrite> writes) {
     device->writeImages(writes);
 }

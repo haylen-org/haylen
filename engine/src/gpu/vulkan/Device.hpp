@@ -137,6 +137,7 @@ class Device final : public gpu::Device {
 
     void writeBuffer(Buffer buffer, std::size_t offset, std::span<const std::byte> data) override;
     void copyBuffer(Buffer source, std::size_t sourceOffset, Buffer destination, std::size_t destinationOffset, std::size_t size) override;
+    void copyBlocks(Buffer source, std::size_t offset, Image destination, int mipLevel, int layer) override;
     void writeImages(std::span<const ImageWrite> writes) override;
     void generateMipmaps(Image image) override;
 
@@ -550,6 +551,7 @@ class Device final : public gpu::Device {
     [[nodiscard]] math::Rect2D getPassPixels(const math::Rect2D& window) const noexcept;
     void uploadLevels(const ImageRecord& record, std::span<const std::span<const std::byte>> levels);
     void clearImage(const ImageRecord& record);
+    void restImage(const ImageRecord& record);
     void uploadBuffer(const BufferRecord& record, std::span<const std::byte> data);
     void writeStream(BufferRecord& record, std::size_t offset, std::span<const std::byte> data);
     void recordBufferCopy(VkBuffer source, VkDeviceSize sourceOffset, BufferRecord& destination, VkDeviceSize destinationOffset, VkDeviceSize size, AccessState::Barrier sourceBarrier);

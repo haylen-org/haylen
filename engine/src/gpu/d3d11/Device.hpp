@@ -31,6 +31,7 @@
 #include "gpu/QueryResults.hpp"
 #include "gpu/RecordedBundles.hpp"
 #include "gpu/SamplerRules.hpp"
+#include "gpu/d3d11/BlockCopier.hpp"
 #include "gpu/d3d11/GpuTimer.hpp"
 #include "gpu/d3d11/UploadRing.hpp"
 #include "gpu/direct3d/DebugMessages.hpp"
@@ -111,6 +112,7 @@ class Device final : public gpu::Device {
 
     void writeBuffer(Buffer buffer, std::size_t offset, std::span<const std::byte> data) override;
     void copyBuffer(Buffer source, std::size_t sourceOffset, Buffer destination, std::size_t destinationOffset, std::size_t size) override;
+    void copyBlocks(Buffer source, std::size_t offset, Image destination, int mipLevel, int layer) override;
     void writeImages(std::span<const ImageWrite> writes) override;
     void generateMipmaps(Image image) override;
 
@@ -424,6 +426,8 @@ class Device final : public gpu::Device {
     Microsoft::WRL::ComPtr<ID3D11InfoQueue> infoQueue;
     std::unique_ptr<direct3d::DebugMessages> messages;
     std::unique_ptr<direct3d::ShaderCompiler> compiler;
+    // The first block compressed image that takes copies makes it.
+    std::unique_ptr<BlockCopier> blockCopier;
     std::string adapterName;
     std::uint64_t adapterLuid = 0;
     Capabilities capabilities;

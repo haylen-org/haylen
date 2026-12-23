@@ -469,6 +469,7 @@ gpu::Device::Capabilities Device::Native::describe(id<MTLDevice> metal) {
             const ImageInfo::Compression compression = ImageInfo::getCompression(format);
             support.sample = compression == ImageInfo::Compression::Bc ? bc : apple && (compression != ImageInfo::Compression::AstcHdr || astcHdr);
             support.filter = support.sample;
+            support.blockCopies = support.sample;
             continue;
         }
 
@@ -1841,6 +1842,30 @@ void Device::copyBuffer(Buffer source, std::size_t sourceOffset, Buffer destinat
     @autoreleasepool {
         const id<MTLBlitCommandEncoder> blit = [native->commands blitCommandEncoder];
         [blit copyFromBuffer:from.buffer sourceOffset:sourceOffset toBuffer:to.buffer destinationOffset:destinationOffset size:size];
+        [blit endEncoding];
+    }
+}
+
+// The blit copies the rows of blocks from the buffer into the level of the slice, whose size in pixels Metal rounds up to whole blocks itself.
+void Device::copyBlocks(Buffer source, std::size_t offset, Image destination, int mipLevel, int layer) {
+    if (isLost()) {
+        return;
+    }
+
+    native->rules.requireNoPass(ContractError::Rule::ImageWrite);
+    const Native::BufferEntry& from = native->requireBuffer(source);
+    const Native::ImageEntry& image = native->requireImage(destination);
+    ImageRules::checkBlocks(from.description, offset, image.description, mipLevel, layer, native->capabilities);
+    native->rules.copyBlocks();
+
+    const ImageInfo::Extent level = image.description.getLevelExtent(mipLevel);
+    const NSUInteger rowBytes = ImageInfo::getBlockRowPitch(image.description.format, level.width);
+    const NSUInteger levelBytes = ImageInfo::getBlockCopyBytes(image.description.format, level.width, level.height);
+    const MTLSize size = MTLSizeMake(static_cast<NSUInteger>(level.width), static_cast<NSUInteger>(level.height), 1);
+    prepareCopy();
+    @autoreleasepool {
+        const id<MTLBlitCommandEncoder> blit = [native->commands blitCommandEncoder];
+        [blit copyFromBuffer:from.buffer sourceOffset:offset sourceBytesPerRow:rowBytes sourceBytesPerImage:levelBytes sourceSize:size toTexture:image.texture destinationSlice:static_cast<NSUInteger>(layer) destinationLevel:static_cast<NSUInteger>(mipLevel) destinationOrigin:MTLOriginMake(0, 0, 0)];
         [blit endEncoding];
     }
 }

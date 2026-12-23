@@ -426,9 +426,35 @@ These rules hold on every device, and breaking one throws `gpu::ContractError` o
 Two calls bring data from the CPU into a frame:
 
 - `writeBuffer(buffer, offset, data)` writes part of a stream or dynamic buffer at an offset that is a multiple of four bytes, as [buffers](#buffers) explain. A frame writes each part of a stream buffer once, before a pass binds the buffer, and the buffer holds in that frame only what the frame wrote. A dynamic buffer takes writes of whole words between passes, which each device stages in its upload memory and copies into the buffer at that place among the passes.
-- `writeImages(writes)` replaces a region of a mip level and a layer of dynamic images, which have any type and any number of mip levels, and keeps their other pixels. Each write names its image, its `mipLevel` and its `layer`, the slice of a volume at that level, its `Region` of whole pixels from the first row and column, and the pixels of the region alone, row after row without a gap. A frame makes one call before its first pass and its first `generateMipmaps`, with at most one write for each mip level and layer of an image, so the device stages every region before it copies any and no copy waits for another. Metal blits each region from its upload arena, Vulkan copies it from its staging arena into the image, which leaves its resting layout with its contents, Direct3D 12 copies it from upload memory at the footprint of its size, Direct3D 11 hands its box to the driver, which discards the old pixels only for a write of the whole image, OpenGL and OpenGL ES copy it from the pixel unpack buffer, and WebGL2 and WebGPU hand it to the browser.
+- `writeImages(writes)` replaces a region of a mip level and a layer of dynamic images of uncompressed formats, which have any type and any number of mip levels, and keeps their other pixels. Each write names its image, its `mipLevel` and its `layer`, the slice of a volume at that level, its `Region` of whole pixels from the first row and column, and the pixels of the region alone, row after row without a gap. A frame makes one call before its first pass and its first `generateMipmaps`, with at most one write for each mip level and layer of an image, so the device stages every region before it copies any and no copy waits for another. Metal blits each region from its upload arena, Vulkan copies it from its staging arena into the image, which leaves its resting layout with its contents, Direct3D 12 copies it from upload memory at the footprint of its size, Direct3D 11 hands its box to the driver, which discards the old pixels only for a write of the whole image, OpenGL and OpenGL ES copy it from the pixel unpack buffer, and WebGL2 and WebGPU hand it to the browser.
 
 Each device moves this data through upload memory of its own for each frame in flight. That memory stays mapped where the API allows it, and it grows only when a frame needs more room, so a frame that writes what the frame before it wrote allocates nothing, even when the GPU falls behind. A device opens its frame, which waits for the frame in flight that used the same memory, before it stages any data. The engine tests check this with `test::AllocationTracker`.
+
+### Blocks from a buffer
+
+A compute program encodes blocks of a compressed format into a storage buffer, and `copyBlocks(source, offset, destination, mipLevel, layer)` copies them into one whole mip level and layer of a dynamic image of that format, so an app compresses a texture that it made on the GPU without a trip through the CPU. The call takes its place among the passes, writes and copies of the frame, like `copyBuffer`. The passes after it sample the new blocks.
+
+The layout of the blocks in the buffer is one for every device:
+
+- The buffer has the usages `storage` and `copySource`.
+- The offset of the first block is a multiple of `Device::kBlockOffsetAlignment`, 512 bytes.
+- Each row of blocks starts a multiple of `Device::kBlockRowAlignment`, 256 bytes, after the row above it, at the nearest multiple that holds the blocks of a row. The last row takes its whole multiple too.
+- The top row comes first, and each block holds the bytes of its format.
+- A mip level rounds up to whole blocks on each side, so a level of 2 by 2 pixels of `Bc7` is one block, which takes a row of 256 bytes.
+
+These are the strictest alignments of the graphics APIs, which come from Direct3D 12, so no device moves the blocks to another layout before the copy. `gpu::ImageInfo::getBlockRowPitch` and `getBlockCopyBytes` tell the bytes of a row and of a level.
+
+An image of a compressed format is dynamic only where `FormatSupport::blockCopies` holds for its format. It takes blocks through this call alone, never through `writeImages`, and a mip level and a layer hold no value until a copy wrote them. Each device copies the blocks with what its graphics API has:
+
+| Device | Copy | `blockCopies` of a compressed format |
+| --- | --- | --- |
+| Metal | `copyFromBuffer:toTexture:` of a blit encoder. | Every format that the GPU samples. |
+| Direct3D 12 | `CopyTextureRegion` from the footprint of the level in the buffer. | Every format that the GPU samples. |
+| Direct3D 11 | `d3d11::BlockCopier` writes each block into a texel of a texture of integers with a small compute program, and `CopySubresourceRegion` copies the texels as blocks, since Direct3D 11 has no copy from a buffer into a texture. | `Bc1` to `Bc5` with their `Srgb` and `Snorm` forms. Direct3D documents no copy between integers and `Bc6hUfloat`, `Bc6hFloat`, `Bc7` or `Bc7Srgb`, so those have none. |
+| Vulkan | `vkCmdCopyBufferToImage`. | Every format that the GPU samples. |
+| OpenGL and OpenGL ES | `glCompressedTexSubImage2D` and `glCompressedTexSubImage3D`, one call for each row of blocks, with the buffer bound as the pixel unpack buffer. | Every format that the context samples, with compute programs, which start with OpenGL 4.3 and OpenGL ES 3.1. |
+| WebGL2 | None, since WebGL2 has no compute programs that write the blocks. | None. |
+| WebGPU | `copyBufferToTexture` of the command encoder. | Every format that the adapter samples, with storage buffers in compute programs. |
 
 ## Views and mip levels
 
@@ -944,7 +970,7 @@ The graphics device of the renderers makes the textures that compute programs wr
 | `maxUniformBlockSize` | The most bytes of one uniform block of a program, whether a uniform buffer feeds it or `applyUniforms` takes it. |
 | `formats` | What the device does with each pixel format, a `FormatSupport` for each value of `PixelFormat`, which `getFormat(format)` returns. |
 
-A `FormatSupport` holds nine values:
+A `FormatSupport` holds ten values:
 
 | Field | Meaning |
 | --- | --- |
@@ -954,6 +980,7 @@ A `FormatSupport` holds nine values:
 | `blend` | Pipelines blend into the color format. |
 | `storage` | Compute programs write the color format as a storage image. |
 | `mipmaps` | The dynamic images and render targets of the format generate their smaller mip levels on the GPU with `generateMipmaps`. |
+| `blockCopies` | The dynamic images of the block compressed format take blocks from a buffer with [`copyBlocks`](#blocks-from-a-buffer). |
 | `compareFilter` | A sampler with a compare function and linear filters blends the comparisons of the four nearest texels of the depth format, as the soft edges of shadow maps need. Metal, WebGPU, OpenGL, OpenGL ES and WebGL2 blend every depth format they sample, Direct3D the formats that report the comparison of samples, and Vulkan the formats whose optimal tiling filters linearly. A depth format without it compares through nearest filters alone. |
 | `sampleCounts` | The sample counts that render targets and depth stencil images of the format take, as bits whose values are the counts, so `5` holds one sample and four. A color format that takes more samples than one also resolves into an image of one sample. |
 | `sampledCounts` | The counts above one of the multisampled render targets of the color format that programs read sample by sample, as bits like `sampleCounts`, on a device with `multisampledTextures`, and none elsewhere. |
@@ -987,7 +1014,7 @@ void ShaderPicker::start(haylen::core::Engine& engine) {
 
 A block compressed image follows rules that hold on every graphics API:
 
-- It is a texture, never a render target, a depth stencil image or a dynamic image.
+- It is a texture, or a dynamic image that takes its blocks [from a buffer](#blocks-from-a-buffer) where `FormatSupport::blockCopies` holds, and never a render target, a depth stencil image or a storage image.
 - It is flat, an array or a cube, never a volume, since most APIs have no compressed volumes.
 - Its width and height hold whole blocks, as Direct3D and WebGPU require. Its smaller mip levels round up to whole blocks.
 - Its format is one that the device samples. A device that lacks the format of an image refuses it, and the engine never decodes blocks on the CPU in its place. An app ships the formats of each target, as the [texture guide](rendering.md#compressed-textures) explains.
@@ -1068,7 +1095,8 @@ A frame capture records every command of the device during some frames into a fi
 
 - Objects exist when they are used, and images fit their type, size, layers, mip levels, sample count, format and kind, with cube arrays only on a device that has them and no depth volume.
 - A view takes a type that its image has a view of and a range of mip levels and layers that the image holds, on a device with views, and goes with its image.
-- An image of a block compressed format is a texture of whole blocks that is no volume, in a format that the device samples, as the [pixel formats](#pixel-formats) say.
+- An image of a block compressed format is a texture, or a dynamic image where the device copies blocks, of whole blocks that is no volume, in a format that the device samples, as the [pixel formats](#pixel-formats) say.
+- A copy of blocks reads whole rows of blocks inside a storage buffer that is a copy source, at an aligned offset, and fills a mip level and a layer that a dynamic image of the format holds, outside a pass.
 - A sampler follows the [rules of samplers](#samplers): anisotropy within the device and with linear filters, levels of detail in order, a bias within the device and border colors only where the device has them.
 - Passes open and close in turn, with attachments of one size and sample count, and a pipeline draws only in a pass whose attachments match it.
 - A pipeline of a queue draws only once it compiled, and the swapchain takes none. The null device compiles every pipeline at once, and `holdPipelines` keeps the pipelines of its queues compiling until a test lets them finish.
@@ -1135,6 +1163,7 @@ The matrix lists what each device reports. "From the GPU" means that the device 
 | BC formats | Every Mac, and Apple GPUs that report them from 16.4 on | Yes | With `textureCompressionBC` | BC4 to BC7, and BC1 to BC3 with S3TC | With their extensions | With their extensions | With the feature `texture-compression-bc` |
 | ETC2 and EAC formats | Apple GPUs | No | With `textureCompressionETC2` | Yes | Yes | With `WEBGL_compressed_texture_etc` | With the feature `texture-compression-etc2` |
 | ASTC formats | Apple GPUs | No | With `textureCompressionASTC_LDR` | With `GL_KHR_texture_compression_astc_ldr` | From OpenGL ES 3.2 or with its extension | With `WEBGL_compressed_texture_astc` | With the feature `texture-compression-astc` |
+| Blocks from a buffer | Every compressed format it samples | Every BC format on Direct3D 12, and `Bc1` to `Bc5` on Direct3D 11 | Every compressed format it samples | Every compressed format it samples | From OpenGL ES 3.1, every compressed format it samples | No | Every compressed format it samples |
 | HDR profile of ASTC | From the A13 and M1 on | No | With the feature of Vulkan 1.3 or its extension | With `GL_KHR_texture_compression_astc_hdr` | With `GL_KHR_texture_compression_astc_hdr` | No | No |
 | Compute programs | Yes | Yes | Yes | Yes | From OpenGL ES 3.1 where the device runs the `glsl310es` code | No | Yes |
 | Storage images | The uncompressed color formats | From the GPU | From the GPU | The formats of the image units | From OpenGL ES 3.1 | No | `Rgba8`, `Rgba16Float`, `R32Float`, `Rg32Float` and `Rgba32Float` |

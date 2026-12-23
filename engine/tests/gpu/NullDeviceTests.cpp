@@ -844,10 +844,11 @@ TEST_F(NullDeviceTest, ChecksSamplersAgainstTheCapabilities) {
     EXPECT_NO_THROW(static_cast<void>(full.makeSampler({.wrapU = Device::Wrap::ClampToBorder, .lodBias = -2.0F, .borderColor = Device::BorderColor::OpaqueWhite, .label = "border"})));
 }
 
-// A block compressed format makes only textures whose sides hold whole blocks and whose levels hold their rows of blocks, never an attachment or a volume, and only on a device that samples it.
+// A block compressed format makes only textures whose sides hold whole blocks and whose levels hold their rows of blocks, never an attachment or a volume, only on a device that samples it, and as a dynamic image only where the device copies blocks into it.
 TEST_F(NullDeviceTest, MakesCompressedTexturesOfWholeBlocks) {
     Device::Capabilities capabilities = NullDevice::getDefaultCapabilities();
     capabilities.getFormat(Device::PixelFormat::Astc6x6).sample = false;
+    capabilities.getFormat(Device::PixelFormat::Bc5).blockCopies = false;
     NullDevice device(Language::None, capabilities);
 
     // A level of 8 by 8 pixels holds four blocks of BC7, and its second level of 4 by 4 pixels one block.
@@ -865,7 +866,7 @@ TEST_F(NullDeviceTest, MakesCompressedTexturesOfWholeBlocks) {
     const std::array<std::span<const std::byte>, 1> one{small};
     EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makeImage({.width = 6, .height = 4, .format = Device::PixelFormat::Bc1, .levels = one, .label = "partial"})); }), gpu::ContractError::Rule::Image);
     EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makeImage({.width = 4, .height = 4, .format = Device::PixelFormat::Bc7, .kind = Device::ImageKind::RenderTarget, .label = "target"})); }), gpu::ContractError::Rule::Image);
-    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makeImage({.width = 4, .height = 4, .format = Device::PixelFormat::Bc7, .kind = Device::ImageKind::Dynamic, .label = "dynamic"})); }), gpu::ContractError::Rule::Image);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makeImage({.width = 4, .height = 4, .format = Device::PixelFormat::Bc5, .kind = Device::ImageKind::Dynamic, .label = "dynamic"})); }), gpu::ContractError::Rule::Image);
     EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makeImage({.type = Device::TextureType::Volume, .width = 4, .height = 4, .format = Device::PixelFormat::Bc7, .levels = one, .label = "volume"})); }), gpu::ContractError::Rule::Image);
     EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makeImage({.width = 4, .height = 4, .format = Device::PixelFormat::Bc1, .levels = one, .label = "short"})); }), gpu::ContractError::Rule::Image);
     EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makeImage({.width = 6, .height = 6, .format = Device::PixelFormat::Astc6x6, .levels = one, .label = "unsupported"})); }), gpu::ContractError::Rule::Image);
@@ -1123,6 +1124,42 @@ TEST_F(NullDeviceTest, WritesCopiesAndReadsDynamicBuffersInWholeWords) {
     const std::unique_ptr<Device::Readback> copy = device.readBuffer(dynamic, 8, 16);
     EXPECT_FALSE(copy->poll().has_value());
     EXPECT_EQ(copy->poll(), std::vector<std::uint8_t>(16, 0));
+}
+
+// A copy of blocks reads whole rows of 256 bytes from an aligned offset of a storage buffer that is a copy source and fills a whole mip level and layer of a dynamic compressed image between passes, whose blocks no other write reaches.
+TEST_F(NullDeviceTest, CopiesBlocksIntoWholeLevelsOfDynamicCompressedImages) {
+    NullDevice device;
+    const Device::Buffer blocks = device.makeBuffer({.size = 1536, .usage = {.storage = true, .copySource = true}, .update = Device::BufferUpdate::Dynamic, .label = "blocks"});
+    const Device::Buffer unread = device.makeBuffer({.size = 1536, .usage = {.storage = true}, .update = Device::BufferUpdate::Dynamic, .label = "unread"});
+    const Device::Buffer unwritten = device.makeBuffer({.size = 1536, .usage = {.copySource = true, .copyDestination = true}, .update = Device::BufferUpdate::Dynamic, .label = "unwritten"});
+    const Device::Image image = device.makeImage({.type = Device::TextureType::Array, .width = 16, .height = 16, .layers = 2, .mipLevels = 5, .format = Device::PixelFormat::Bc7, .kind = Device::ImageKind::Dynamic, .label = "image"});
+    const Device::Image plain = device.makeImage({.width = 16, .height = 16, .kind = Device::ImageKind::Dynamic, .label = "plain"});
+    const std::vector<std::byte> texture(16);
+    const std::array<std::span<const std::byte>, 1> levels{texture};
+    const Device::Image fixed = device.makeImage({.width = 4, .height = 4, .format = Device::PixelFormat::Bc7, .levels = levels, .label = "fixed"});
+    const auto copy = [&device](Device::Buffer source, std::size_t offset, Device::Image destination, int mipLevel, int layer) { return test::ContractRule::of([&] { device.copyBlocks(source, offset, destination, mipLevel, layer); }); };
+
+    // The first level takes four rows of blocks, so it fits from the offsets 0 and 512 on, while the smallest one takes a row of 256 bytes for its one block.
+    device.copyBlocks(blocks, 512, image, 0, 1);
+    device.copyBlocks(blocks, 1024, image, 4, 0);
+    EXPECT_EQ(copy(blocks, 1024, image, 0, 0), gpu::ContractError::Rule::ImageWrite);
+    EXPECT_EQ(copy(blocks, 256, image, 4, 0), gpu::ContractError::Rule::ImageWrite);
+    EXPECT_EQ(copy(blocks, 0, image, 5, 0), gpu::ContractError::Rule::ImageWrite);
+    EXPECT_EQ(copy(blocks, 0, image, 0, 2), gpu::ContractError::Rule::ImageWrite);
+    EXPECT_EQ(copy(unread, 0, image, 0, 0), gpu::ContractError::Rule::ImageWrite);
+    EXPECT_EQ(copy(unwritten, 0, image, 0, 0), gpu::ContractError::Rule::ImageWrite);
+    EXPECT_EQ(copy(blocks, 0, plain, 0, 0), gpu::ContractError::Rule::ImageWrite);
+    EXPECT_EQ(copy(blocks, 0, fixed, 0, 0), gpu::ContractError::Rule::ImageWrite);
+
+    const std::vector<std::byte> whole(256);
+    const std::array<Device::ImageWrite, 1> writes{{{.image = image, .region = {.width = 16, .height = 16}, .pixels = whole}}};
+    EXPECT_EQ(test::ContractRule::of([&] { device.writeImages(writes); }), gpu::ContractError::Rule::ImageWrite);
+
+    device.beginPass({});
+    EXPECT_EQ(copy(blocks, 0, image, 0, 0), gpu::ContractError::Rule::ImageWrite);
+    device.endPass();
+    device.commit();
+    EXPECT_EQ(device.getLastFrame().blockCopies, 2);
 }
 
 // A uniform block reads a uniform buffer at an aligned offset with room for the block, or bytes of its size at its slot, never both since the pipeline was applied.

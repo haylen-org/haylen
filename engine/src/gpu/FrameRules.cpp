@@ -541,6 +541,11 @@ void FrameRules::copyBuffer(Device::Buffer destination) {
     noteWritten(frameBuffers, destination.id);
 }
 
+void FrameRules::copyBlocks() {
+    requireNoPass(ContractError::Rule::ImageWrite);
+    interrupted = true;
+}
+
 void FrameRules::writeImages() {
     if (isInsidePass() || passes > 0 || mipmapsGenerated || imagesWritten) {
         throw ContractError(ContractError::Rule::ImageWrite);

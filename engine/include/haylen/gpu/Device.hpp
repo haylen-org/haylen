@@ -357,7 +357,7 @@ class Device {
         friend bool operator==(const BufferUsage&, const BufferUsage&) = default;
     };
 
-    // A texture keeps the pixels it was made with, a dynamic image of any type takes new pixels for regions of a mip level and a layer of it through `writeImages`, a render target is a color attachment of offscreen passes that draws sample later, a depth stencil image is the depth and stencil attachment of offscreen passes, and a storage image is a flat, array or volume image of one sample that compute programs write a mip level at a time through storage image slots and that draws and compute programs sample later, of a format whose `FormatSupport::storage` holds on a device with `Capabilities::compute`. Dynamic images, render targets and storage images of a format whose `FormatSupport::mipmaps` holds fill their smaller mip levels from their first one through `generateMipmaps`.
+    // A texture keeps the pixels it was made with, a dynamic image of any type takes new pixels for regions of a mip level and a layer of it through `writeImages`, a render target is a color attachment of offscreen passes that draws sample later, a depth stencil image is the depth and stencil attachment of offscreen passes, and a storage image is a flat, array or volume image of one sample that compute programs write a mip level at a time through storage image slots and that draws and compute programs sample later, of a format whose `FormatSupport::storage` holds on a device with `Capabilities::compute`. Dynamic images, render targets and storage images of a format whose `FormatSupport::mipmaps` holds fill their smaller mip levels from their first one through `generateMipmaps`. A dynamic image of a block compressed format takes its blocks through `copyBlocks` alone, holds no value in a mip level and a layer until a copy wrote them, and needs a format whose `FormatSupport::blockCopies` holds.
     enum class ImageKind : std::uint8_t {
         Texture,
         Dynamic,
@@ -463,11 +463,15 @@ class Device {
     // The offsets of the uniform buffers that blocks read are multiples of this many bytes, the strictest alignment of the graphics APIs.
     static constexpr std::size_t kUniformBufferAlignment = 256;
 
+    // The rows of blocks that `copyBlocks` reads start at multiples of this many bytes from each other, and the first one at a multiple of `kBlockOffsetAlignment` in its buffer, the strictest alignments of the graphics APIs.
+    static constexpr std::size_t kBlockRowAlignment = 256;
+    static constexpr std::size_t kBlockOffsetAlignment = 512;
+
     // The bytes of a record of the arguments of an indirect draw, without indices and with them.
     static constexpr std::size_t kDrawArgumentsSize = 16;
     static constexpr std::size_t kIndexedDrawArgumentsSize = 20;
 
-    // What a device does with one pixel format. A texture of the format is made and sampled with `sample`, filtered linearly through texture slots of the type `SampleType::Float` with `filter`, while the others are sampled only through slots of `SampleType::UnfilterableFloat` with samplers of `SamplerType::NonFiltering`, drawn into as a render target or a depth stencil image with `render`, blended into with `blend`, written by shaders as a storage image with `storage`, and its dynamic images and render targets fill their smaller mip levels on the GPU through `generateMipmaps` with `mipmaps`. A depth format with `compareFilter` takes samplers with a compare function and linear filters, which blend the comparisons of the four nearest texels, as the soft edges of shadow maps need, while a depth format without it compares through nearest filters alone. The sample counts that its attachments take are bits whose values are the counts, so 5 holds one sample and four, and a multisampled color format also resolves into an image of one sample, while a format that the device does not draw into takes none. The sampled counts are the counts above one of the multisampled images of the format that programs read sample by sample through multisampled texture slots, on a device with `Capabilities::multisampledTextures`, and none elsewhere.
+    // What a device does with one pixel format. A texture of the format is made and sampled with `sample`, filtered linearly through texture slots of the type `SampleType::Float` with `filter`, while the others are sampled only through slots of `SampleType::UnfilterableFloat` with samplers of `SamplerType::NonFiltering`, drawn into as a render target or a depth stencil image with `render`, blended into with `blend`, written by shaders as a storage image with `storage`, and its dynamic images and render targets fill their smaller mip levels on the GPU through `generateMipmaps` with `mipmaps`. The dynamic images of a block compressed format with `blockCopies` take the blocks that compute programs encode through `copyBlocks`. A depth format with `compareFilter` takes samplers with a compare function and linear filters, which blend the comparisons of the four nearest texels, as the soft edges of shadow maps need, while a depth format without it compares through nearest filters alone. The sample counts that its attachments take are bits whose values are the counts, so 5 holds one sample and four, and a multisampled color format also resolves into an image of one sample, while a format that the device does not draw into takes none. The sampled counts are the counts above one of the multisampled images of the format that programs read sample by sample through multisampled texture slots, on a device with `Capabilities::multisampledTextures`, and none elsewhere.
     struct FormatSupport {
         bool sample = false;
         bool filter = false;
@@ -475,6 +479,7 @@ class Device {
         bool blend = false;
         bool storage = false;
         bool mipmaps = false;
+        bool blockCopies = false;
         bool compareFilter = false;
         std::uint8_t sampleCounts = 0;
         std::uint8_t sampledCounts = 0;
@@ -1229,7 +1234,10 @@ class Device {
     // Copies bytes from a buffer that is a copy source into another one that is a copy destination outside a pass, at offsets and of a size that are multiples of 4, which the passes and copies after it read.
     virtual void copyBuffer(Buffer source, std::size_t sourceOffset, Buffer destination, std::size_t destinationOffset, std::size_t size) = 0;
 
-    // Replaces the pixels of regions of mip levels and layers of dynamic images, every image of a frame in one call before its first pass and its first `generateMipmaps`, so a device stages them all before it copies any of them. Each mip level and layer of an image takes at most one write in the call, whose region lies inside it, so a device copies only the pixels that changed and no copy of the call waits for another.
+    // Copies the blocks of a whole mip level and layer from a storage buffer that is a copy source into a dynamic image of a block compressed format with `FormatSupport::blockCopies`, at any point between passes, which the passes after it sample. The buffer holds the rows of blocks of the level from the offset on, the top row first, each block in the bytes of its format. The offset is a multiple of `kBlockOffsetAlignment`, every row takes the bytes of its blocks rounded up to a multiple of `kBlockRowAlignment`, the last one too, and a level smaller than a block holds one whole block on each side it lacks, so a compute program writes one layout for every graphics API.
+    virtual void copyBlocks(Buffer source, std::size_t offset, Image destination, int mipLevel, int layer) = 0;
+
+    // Replaces the pixels of regions of mip levels and layers of dynamic images, none of them in a block compressed format, every image of a frame in one call before its first pass and its first `generateMipmaps`, so a device stages them all before it copies any of them. Each mip level and layer of an image takes at most one write in the call, whose region lies inside it, so a device copies only the pixels that changed and no copy of the call waits for another.
     virtual void writeImages(std::span<const ImageWrite> writes) = 0;
 
     // Fills every smaller mip level of every layer of a dynamic image or a render target from its first level, each level a box filter of the level above it, outside a pass, which the passes after it read. The format of the image takes `FormatSupport::mipmaps`, and the image has more than one mip level and one sample.

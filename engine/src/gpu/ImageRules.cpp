@@ -157,7 +157,7 @@ void ImageRules::checkViewLayers(const Description& image, const Device::ViewDes
 }
 
 void ImageRules::checkWrite(const Description& image, const Device::ImageWrite& write) {
-    if (image.isView() || image.kind != Device::ImageKind::Dynamic || write.mipLevel < 0 || write.mipLevel >= image.mipLevels) {
+    if (image.isView() || image.kind != Device::ImageKind::Dynamic || ImageInfo::isCompressed(image.format) || write.mipLevel < 0 || write.mipLevel >= image.mipLevels) {
         throw ContractError(ContractError::Rule::ImageWrite);
     }
 
@@ -179,6 +179,19 @@ void ImageRules::checkDistinctWrites(std::span<const Device::ImageWrite> writes)
         if (repeated) {
             throw ContractError(ContractError::Rule::ImageWrite);
         }
+    }
+}
+
+void ImageRules::checkBlocks(const BufferRules::Description& source, std::size_t offset, const Description& image, int mipLevel, int layer, const Device::Capabilities& capabilities) {
+    if (image.isView() || image.kind != Device::ImageKind::Dynamic || !capabilities.getFormat(image.format).blockCopies || mipLevel < 0 || mipLevel >= image.mipLevels || layer < 0 || layer >= image.layers) {
+        throw ContractError(ContractError::Rule::ImageWrite);
+    }
+
+    const ImageInfo::Extent level = image.getLevelExtent(mipLevel);
+    const std::size_t size = ImageInfo::getBlockCopyBytes(image.format, level.width, level.height);
+    const bool holds = offset <= source.size && size <= source.size - offset;
+    if (!source.usage.storage || !source.usage.copySource || offset % Device::kBlockOffsetAlignment != 0 || !holds) {
+        throw ContractError(ContractError::Rule::ImageWrite);
     }
 }
 
@@ -270,7 +283,7 @@ void ImageRules::checkShape(const Device::ImageDesc& desc, const Device::Capabil
     }
 }
 
-// Depth formats belong to depth stencil images alone, which are no volume since no graphics API has depth volumes, a storage image is flat, an array or a volume of one sample in a format that the device writes, block compressed formats to textures that are no volume and whose sides hold whole blocks, only textures come with pixels, only attachments take samples and are transient, a transient image is flat with one mip level and one layer, as the memory of the tiles of a pass holds it, and the format is one the device makes images of that kind in.
+// Depth formats belong to depth stencil images alone, which are no volume since no graphics API has depth volumes, a storage image is flat, an array or a volume of one sample in a format that the device writes, block compressed formats to textures, and to dynamic images where the device copies blocks into them, that are no volume and whose sides hold whole blocks, only textures come with pixels, only attachments take samples and are transient, a transient image is flat with one mip level and one layer, as the memory of the tiles of a pass holds it, and the format is one the device makes images of that kind in.
 void ImageRules::checkKind(const Device::ImageDesc& desc, const Device::Capabilities& capabilities) {
     if (ImageInfo::isDepth(desc.format) != (desc.kind == Device::ImageKind::DepthStencil)) {
         throw ContractError(ContractError::Rule::Image);
@@ -282,7 +295,8 @@ void ImageRules::checkKind(const Device::ImageDesc& desc, const Device::Capabili
 
     if (ImageInfo::isCompressed(desc.format)) {
         const ImageInfo::Block block = ImageInfo::getBlock(desc.format);
-        if (desc.kind != Device::ImageKind::Texture || desc.type == Device::TextureType::Volume || desc.width % block.width != 0 || desc.height % block.height != 0) {
+        const bool taken = desc.kind == Device::ImageKind::Texture || (desc.kind == Device::ImageKind::Dynamic && capabilities.getFormat(desc.format).blockCopies);
+        if (!taken || desc.type == Device::TextureType::Volume || desc.width % block.width != 0 || desc.height % block.height != 0) {
             throw ContractError(ContractError::Rule::Image);
         }
     }

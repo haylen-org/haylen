@@ -28,6 +28,7 @@ namespace haylen::gpu {
 class GpuTextureTest : public test::GpuFixture {
   protected:
     static constexpr math::Color kColor{0.8F, 0.4F, 0.2F, 0.6F};
+    static constexpr std::size_t kBlockLevelBytes = 2 * Device::kBlockOffsetAlignment;
     static constexpr std::array<Device::PixelFormat, 13> kColorFormats{
         Device::PixelFormat::R8, Device::PixelFormat::Rg8, Device::PixelFormat::Rgba8, Device::PixelFormat::Rgba8Srgb, Device::PixelFormat::Bgra8, Device::PixelFormat::Rgb10A2, Device::PixelFormat::Rg11B10Float, Device::PixelFormat::R16Float, Device::PixelFormat::Rg16Float, Device::PixelFormat::Rgba16Float, Device::PixelFormat::R32Float, Device::PixelFormat::Rg32Float, Device::PixelFormat::Rgba32Float,
     };
@@ -191,6 +192,22 @@ class GpuTextureTest : public test::GpuFixture {
         const Device::Sampler sampler = device().makeSampler(desc);
         samplers.push_back(sampler);
         return sampler;
+    }
+
+    // The blocks of an image of three mip levels of the size, one block repeated, each level from a multiple of `kBlockLevelBytes` on and each row of blocks from a multiple of `Device::kBlockRowAlignment`, with every other byte set.
+    [[nodiscard]] static std::vector<std::byte> makeBlockRows(Device::PixelFormat format, std::span<const std::byte> block, int width, int height) {
+        std::vector<std::byte> bytes(3 * kBlockLevelBytes, std::byte{0xFF});
+        for (int level = 0; level < 3; ++level) {
+            const std::size_t rowBytes = ImageInfo::getRowBytes(format, width >> level);
+            for (int row = 0; row < ImageInfo::getRowCount(format, height >> level); ++row) {
+                const std::size_t start = static_cast<std::size_t>(level) * kBlockLevelBytes + static_cast<std::size_t>(row) * Device::kBlockRowAlignment;
+                for (std::size_t offset = 0; offset < rowBytes; offset += block.size()) {
+                    std::ranges::copy(block, bytes.begin() + static_cast<std::ptrdiff_t>(start + offset));
+                }
+            }
+        }
+
+        return bytes;
     }
 
     // The texels of layers of one color each, the first layer first.
@@ -381,6 +398,53 @@ TEST_P(GpuTextureTest, SamplesEveryCompressedFormatTheDeviceSupports) {
 
     if (sampled == 0) {
         GTEST_SKIP() << "The GPU of this device samples no block compressed format.";
+    }
+}
+
+// The blocks of a storage buffer reach every mip level of a dynamic image in rows of 256 bytes, down to a level smaller than a block, and the layers of an array and the faces of a cube, in every format that the device copies blocks into, and the bytes between the rows and the levels reach no texel.
+TEST_P(GpuTextureTest, CopiesBlocksFromABufferIntoEveryLevelAndLayer) {
+    const Device::Sampler sampler = makeSampler(kNearest);
+    const std::array<std::pair<Device::TextureType, std::string_view>, 3> shapes{{{Device::TextureType::Flat, "textured"}, {Device::TextureType::Array, "array"}, {Device::TextureType::Cube, "cube"}}};
+    int copied = 0;
+    for (std::size_t index = 0; index < Device::kPixelFormatCount; ++index) {
+        const auto format = static_cast<Device::PixelFormat>(index);
+        if (!capabilities().getFormat(format).blockCopies) {
+            continue;
+        }
+
+        const test::CompressedBlocks::Block block = test::CompressedBlocks::make(format);
+        const ImageInfo::Block size = ImageInfo::getBlock(format);
+        const std::vector<std::byte> bytes = makeBlockRows(format, block.bytes, size.width * 2, size.height * 2);
+        const Device::Buffer buffer = device().makeBuffer({.data = bytes, .usage = {.storage = true, .copySource = true}, .label = "haylen-test-blocks"});
+        for (const auto& [type, name] : shapes) {
+            if (type == Device::TextureType::Cube && size.width != size.height) {
+                continue;
+            }
+
+            const int layers = type == Device::TextureType::Flat ? 1 : type == Device::TextureType::Array ? 2 : 6;
+            const Device::Image texture = makeImage({.type = type, .width = size.width * 2, .height = size.height * 2, .layers = layers, .mipLevels = 3, .format = format, .kind = Device::ImageKind::Dynamic, .label = "haylen-test-copied-blocks"});
+            for (int layer = 0; layer < layers; ++layer) {
+                for (int level = 0; level < 3; ++level) {
+                    device().copyBlocks(buffer, static_cast<std::size_t>(level) * kBlockLevelBytes, texture, level, layer);
+                }
+            }
+
+            for (int level = 0; level < 3; ++level) {
+                const int width = (size.width * 2) >> level;
+                const int height = (size.height * 2) >> level;
+                const Pixels pixels = sample(name, texture, sampler, {static_cast<float>(level), static_cast<float>(layers - 1), 0.0F, 1.0F}, width, height);
+                for (int texel = 0; texel < width * height; ++texel) {
+                    EXPECT_TRUE(isNear(pixels.at(texel % width, texel / width), block.sampled, 3)) << core::EnumNames<Device::PixelFormat>::kNames[index].first << ", " << name << ", level " << level << ", texel " << texel;
+                }
+            }
+        }
+
+        device().destroy(buffer);
+        ++copied;
+    }
+
+    if (copied == 0) {
+        GTEST_SKIP() << "This device copies no blocks from a buffer into a compressed image.";
     }
 }
 

@@ -1,8 +1,10 @@
 #pragma once
 
+#include <cstddef>
 #include <span>
 #include <string>
 
+#include "gpu/BufferRules.hpp"
 #include "gpu/ImageInfo.hpp"
 #include "gpu/ProgramSlots.hpp"
 #include "haylen/gpu/Device.hpp"
@@ -83,11 +85,14 @@ class ImageRules final {
     // Throws `ContractError` of the rule `View` for a view that the device lacks, of an image that is a view, is multisampled, is transient, belongs to an owner outside the device or is a frame of a buffer of the platform, of another type than its image allows or of a range that the image does not hold, and returns what a device keeps of the view.
     [[nodiscard]] static Description checkView(const Description& image, const Device::ViewDesc& desc, const Device::Capabilities& capabilities);
 
-    // Throws `ContractError` of the rule `ImageWrite` for a write into an image that is not dynamic, at a mip level or a layer it lacks, of a region outside that level or without a pixel, or with pixels of another size than the region.
+    // Throws `ContractError` of the rule `ImageWrite` for a write into an image that is not dynamic or holds blocks, at a mip level or a layer it lacks, of a region outside that level or without a pixel, or with pixels of another size than the region.
     static void checkWrite(const Description& image, const Device::ImageWrite& write);
 
     // Throws `ContractError` of the rule `ImageWrite` when two writes of one call reach the same mip level and layer of an image.
     static void checkDistinctWrites(std::span<const Device::ImageWrite> writes);
+
+    // Throws `ContractError` of the rule `ImageWrite` for a copy of blocks from a buffer that is no storage buffer or no copy source, from an offset that is no multiple of `Device::kBlockOffsetAlignment` or with fewer bytes after it than the rows of the level take, into an image that is no dynamic image of a format whose `FormatSupport::blockCopies` the device has, or at a mip level or a layer it lacks.
+    static void checkBlocks(const BufferRules::Description& source, std::size_t offset, const Description& image, int mipLevel, int layer, const Device::Capabilities& capabilities);
 
     // Throws `ContractError` of the rule `Mipmaps` for an image that does not generate its mip levels: a view, an image of an owner outside the device, a texture, a depth stencil image, an image of one mip level or of several samples, or one of a format whose `FormatSupport::mipmaps` the device lacks.
     static void checkMipmaps(const Description& image, const Device::Capabilities& capabilities);

@@ -3,6 +3,7 @@ include("${CMAKE_CURRENT_LIST_DIR}/../direct3d/direct3d.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/../renderdoc/renderdoc.cmake")
 
 target_sources(haylen-gpu PRIVATE
+  "${CMAKE_CURRENT_LIST_DIR}/BlockCopier.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/Device.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/GpuTimer.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/Staging.cpp"

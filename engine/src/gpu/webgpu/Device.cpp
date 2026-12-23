@@ -180,6 +180,7 @@ gpu::Device::Capabilities Device::describeCapabilities(const Connection& connect
         if (ImageInfo::isCompressed(format)) {
             support.sample = hasCompression(connection, ImageInfo::getCompression(format));
             support.filter = support.sample;
+            support.blockCopies = support.sample && result.maxComputeStorageBuffers > 0;
             continue;
         }
 
@@ -1139,6 +1140,39 @@ void Device::copyBuffer(Buffer source, std::size_t sourceOffset, Buffer destinat
 
     openEncoder();
     wgpuCommandEncoderCopyBufferToBuffer(encoder, from.buffer, sourceOffset, to.buffer, destinationOffset, size);
+}
+
+// The size of the copy counts whole blocks, so a level smaller than a block copies the whole block that holds it.
+void Device::copyBlocks(Buffer source, std::size_t offset, Image destination, int mipLevel, int layer) {
+    if (isLost()) {
+        return;
+    }
+
+    rules.requireNoPass(ContractError::Rule::ImageWrite);
+    const BufferRecord& from = buffers.get(source.id);
+    const ImageRecord& image = images.get(destination.id);
+    ImageRules::checkBlocks(from.description, offset, image.description, mipLevel, layer, capabilities);
+    rules.copyBlocks();
+
+    const PixelFormat format = image.description.format;
+    const ImageInfo::Extent level = image.description.getLevelExtent(mipLevel);
+    const ImageInfo::Block block = ImageInfo::getBlock(format);
+    const int rows = ImageInfo::getRowCount(format, level.height);
+    const int columns = static_cast<int>(ImageInfo::getRowBytes(format, level.width) / block.bytes);
+
+    WGPUTexelCopyBufferInfo blocks = WGPU_TEXEL_COPY_BUFFER_INFO_INIT;
+    blocks.buffer = from.buffer;
+    blocks.layout.offset = offset;
+    blocks.layout.bytesPerRow = static_cast<std::uint32_t>(ImageInfo::getBlockRowPitch(format, level.width));
+    blocks.layout.rowsPerImage = static_cast<std::uint32_t>(rows);
+    WGPUTexelCopyTextureInfo target = WGPU_TEXEL_COPY_TEXTURE_INFO_INIT;
+    target.texture = image.texture;
+    target.mipLevel = static_cast<std::uint32_t>(mipLevel);
+    target.origin = {.x = 0, .y = 0, .z = static_cast<std::uint32_t>(layer)};
+    const WGPUExtent3D extent{.width = static_cast<std::uint32_t>(columns * block.width), .height = static_cast<std::uint32_t>(rows * block.height), .depthOrArrayLayers = 1};
+
+    openEncoder();
+    wgpuCommandEncoderCopyBufferToTexture(encoder, &blocks, &target, &extent);
 }
 
 // Every write is checked before the first one reaches the queue, and each writes its region into its mip level at the layer of an array or a cube, or the slice of a volume, that its origin names.

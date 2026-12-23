@@ -110,6 +110,7 @@ class Device final : public gpu::Device {
 
     void writeBuffer(Buffer buffer, std::size_t offset, std::span<const std::byte> data) override;
     void copyBuffer(Buffer source, std::size_t sourceOffset, Buffer destination, std::size_t destinationOffset, std::size_t size) override;
+    void copyBlocks(Buffer source, std::size_t offset, Image destination, int mipLevel, int layer) override;
     void writeImages(std::span<const ImageWrite> writes) override;
     void generateMipmaps(Image image) override;
 

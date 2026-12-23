@@ -243,6 +243,7 @@ void Device::fillCapabilities() {
         support.compareFilter = depth && support.sample && context->hasFormatFeatures(vulkanFormat, VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT);
         support.storage = !depth && !compressed && context->hasFormatFeatures(vulkanFormat, VK_FORMAT_FEATURE_STORAGE_IMAGE_BIT);
         support.mipmaps = support.filter && !compressed && context->hasFormatFeatures(vulkanFormat, VK_FORMAT_FEATURE_BLIT_SRC_BIT | VK_FORMAT_FEATURE_BLIT_DST_BIT);
+        support.blockCopies = compressed && support.sample;
         support.sampleCounts = support.render ? getSampleCounts(vulkanFormat, depth) : std::uint8_t{0};
         support.render = support.sampleCounts != 0;
         support.sampledCounts = support.render && !depth ? getSampledCounts(vulkanFormat, support.sampleCounts) : std::uint8_t{0};
@@ -1448,6 +1449,8 @@ gpu::Device::Image Device::makeImage(const ImageDesc& desc) {
 
         if (desc.kind == ImageKind::Texture && !desc.levels.empty()) {
             uploadLevels(record, desc.levels);
+        } else if (ImageInfo::isCompressed(desc.format)) {
+            restImage(record);
         } else {
             clearImage(record);
         }
@@ -1613,6 +1616,13 @@ void Device::clearImage(const ImageRecord& record) {
 
     const VkImageMemoryBarrier toRest = ImageLayouts::makeBarrier(record.image, range, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, record.restLayout);
     vk.vkCmdPipelineBarrier(commands, VK_PIPELINE_STAGE_TRANSFER_BIT, ImageLayouts::getStages(record.restLayout), 0, 0, nullptr, 0, nullptr, 1, &toRest);
+}
+
+// Vulkan clears no block compressed image, whose mip levels and layers hold no value until `copyBlocks` writes them, so the image only enters its resting layout.
+void Device::restImage(const ImageRecord& record) {
+    const VkImageSubresourceRange range{.aspectMask = record.aspects, .baseMipLevel = 0, .levelCount = VK_REMAINING_MIP_LEVELS, .baseArrayLayer = 0, .layerCount = VK_REMAINING_ARRAY_LAYERS};
+    const VkImageMemoryBarrier toRest = ImageLayouts::makeBarrier(record.image, range, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_UNDEFINED, record.restLayout);
+    vk.vkCmdPipelineBarrier(frames[frameIndex].uploads, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, ImageLayouts::getStages(record.restLayout), 0, 0, nullptr, 0, nullptr, 1, &toRest);
 }
 
 gpu::Device::Sampler Device::makeSampler(const SamplerDesc& desc) {
@@ -2288,6 +2298,41 @@ void Device::copyBuffer(Buffer source, std::size_t sourceOffset, Buffer destinat
     }
 
     recordBufferCopy(from.buffer, sourceOffset, to, destinationOffset, size, from.access.read(Accesses::of(Accesses::Kind::CopyRead)));
+}
+
+// The mip level and the layer leave their resting layout without their contents, which the copy replaces whole, and return to it for the passes after the copy.
+void Device::copyBlocks(Buffer source, std::size_t offset, Image destination, int mipLevel, int layer) {
+    if (isLost()) {
+        return;
+    }
+
+    rules.requireNoPass(ContractError::Rule::ImageWrite);
+    BufferRecord& from = buffers.get(source.id);
+    const ImageRecord& image = images.get(destination.id);
+    ImageRules::checkBlocks(from.description, offset, image.description, mipLevel, layer, capabilities);
+    rules.copyBlocks();
+    if (!ensureFrame()) {
+        return;
+    }
+
+    endSwapchainRendering();
+    recordBarrier(from.access.read(Accesses::of(Accesses::Kind::CopyRead)));
+
+    const PixelFormat format = image.description.format;
+    const ImageInfo::Extent level = image.description.getLevelExtent(mipLevel);
+    const ImageInfo::Block block = ImageInfo::getBlock(format);
+    const std::size_t rowBlocks = ImageInfo::getBlockRowPitch(format, level.width) / block.bytes;
+    const VkCommandBuffer commands = frames[frameIndex].graphics;
+    const VkImageSubresourceRange range{.aspectMask = image.aspects, .baseMipLevel = static_cast<std::uint32_t>(mipLevel), .levelCount = 1, .baseArrayLayer = static_cast<std::uint32_t>(layer), .layerCount = 1};
+    const VkImageMemoryBarrier toCopy = ImageLayouts::makeBarrier(image.image, range, image.restLayout, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+    vk.vkCmdPipelineBarrier(commands, ImageLayouts::getStages(image.restLayout), VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 0, nullptr, 1, &toCopy);
+
+    // The row length counts texels, and the size of the copy reaches the edges of the level, which may lie inside its last blocks.
+    const VkBufferImageCopy copy{.bufferOffset = offset, .bufferRowLength = static_cast<std::uint32_t>(rowBlocks) * static_cast<std::uint32_t>(block.width), .bufferImageHeight = 0, .imageSubresource = {.aspectMask = image.aspects, .mipLevel = range.baseMipLevel, .baseArrayLayer = range.baseArrayLayer, .layerCount = 1}, .imageOffset = {0, 0, 0}, .imageExtent = {static_cast<std::uint32_t>(level.width), static_cast<std::uint32_t>(level.height), 1U}};
+    vk.vkCmdCopyBufferToImage(commands, from.buffer, image.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &copy);
+
+    const VkImageMemoryBarrier toRest = ImageLayouts::makeBarrier(image.image, range, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, image.restLayout);
+    vk.vkCmdPipelineBarrier(commands, VK_PIPELINE_STAGE_TRANSFER_BIT, ImageLayouts::getStages(image.restLayout), 0, 0, nullptr, 0, nullptr, 1, &toRest);
 }
 
 // A copy into a buffer runs outside rendering, so it ends the rendering that a swapchain pass left open. It waits for what the states of its source and its destination ask, and makes its write visible to every read that the usages of the destination allow, since a pass that reads it may follow.

@@ -215,6 +215,7 @@ void Device::readCapabilities() {
         capabilities.formats[index].compareFilter = depth && (view & static_cast<UINT>(D3D11_FORMAT_SUPPORT_SHADER_SAMPLE_COMPARISON)) != 0;
         capabilities.formats[index].storage = !depth && (view & static_cast<UINT>(D3D11_FORMAT_SUPPORT_TYPED_UNORDERED_ACCESS_VIEW)) != 0;
         capabilities.formats[index].mipmaps = !depth && (view & static_cast<UINT>(D3D11_FORMAT_SUPPORT_MIP_AUTOGEN)) != 0;
+        capabilities.formats[index].blockCopies = capabilities.formats[index].sample && BlockCopier::takes(format);
         capabilities.formats[index].sampleCounts = capabilities.formats[index].render ? std::uint8_t{1} : std::uint8_t{0};
 
         const UINT multisampled = static_cast<UINT>(depth ? D3D11_FORMAT_SUPPORT_MULTISAMPLE_RENDERTARGET : D3D11_FORMAT_SUPPORT_MULTISAMPLE_RENDERTARGET | D3D11_FORMAT_SUPPORT_MULTISAMPLE_RESOLVE);
@@ -517,6 +518,10 @@ gpu::Device::Image Device::makeImage(const ImageDesc& desc) {
     const D3D11_USAGE usage = desc.kind == ImageKind::Texture ? D3D11_USAGE_IMMUTABLE : D3D11_USAGE_DEFAULT;
     const std::vector<D3D11_SUBRESOURCE_DATA> data = desc.kind == ImageKind::Texture ? describeLevels(desc) : std::vector<D3D11_SUBRESOURCE_DATA>{};
     const D3D11_SUBRESOURCE_DATA* initial = data.empty() ? nullptr : data.data();
+
+    if (desc.kind == ImageKind::Dynamic && ImageInfo::isCompressed(desc.format) && blockCopier == nullptr) {
+        blockCopier = std::make_unique<BlockCopier>(*device.Get(), *compiler);
+    }
 
     ImageRecord record{.description = description};
     if (desc.type == TextureType::Volume) {
@@ -1057,6 +1062,28 @@ void Device::copyBuffer(Buffer source, std::size_t sourceOffset, Buffer destinat
 
     const D3D11_BOX box{.left = static_cast<UINT>(sourceOffset), .top = 0, .front = 0, .right = static_cast<UINT>(sourceOffset + size), .bottom = 1, .back = 1};
     context->CopySubresourceRegion(to.buffer.Get(), 0, static_cast<UINT>(destinationOffset), 0, 0, from.buffer.Get(), 0, &box);
+}
+
+// Direct3D 11 copies no buffer into a texture, so `BlockCopier` turns the blocks into the texels of a texture of integers, which it copies into the level.
+void Device::copyBlocks(Buffer source, std::size_t offset, Image destination, int mipLevel, int layer) {
+    if (isLost()) {
+        return;
+    }
+
+    rules.requireNoPass(ContractError::Rule::ImageWrite);
+    const BufferRecord& from = buffers.get(source.id);
+    const ImageRecord& image = images.get(destination.id);
+    ImageRules::checkBlocks(from.description, offset, image.description, mipLevel, layer, capabilities);
+    rules.copyBlocks();
+    openFrame();
+    unbindTextures();
+    bound.compute = nullptr;
+
+    const PixelFormat format = image.description.format;
+    const ImageInfo::Extent level = image.description.getLevelExtent(mipLevel);
+    const std::size_t bytes = ImageInfo::getBlock(format).bytes;
+    const BlockCopier::Region region{.offset = static_cast<UINT>(offset), .rowPitch = static_cast<UINT>(ImageInfo::getBlockRowPitch(format, level.width)), .blockBytes = static_cast<UINT>(bytes), .columns = static_cast<UINT>(ImageInfo::getRowBytes(format, level.width) / bytes), .rows = static_cast<UINT>(ImageInfo::getRowCount(format, level.height))};
+    blockCopier->copy(*context.Get(), *from.storageView.Get(), region, *image.resource.Get(), getSubresource(image.description, mipLevel, layer));
 }
 
 // Direct3D 11 copies no buffer into a texture, so the driver stages the pixels of the box in the subresource of the mip level and layer, or in the slice of a volume, and a write of the whole of an image of one subresource lets it hand the GPU a fresh copy instead of waiting for the frames that read the old one.

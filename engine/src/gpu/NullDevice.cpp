@@ -66,6 +66,7 @@ Device::Capabilities NullDevice::getDefaultCapabilities() noexcept {
         support.blend = color && !wide;
         support.storage = color && pixelFormat != PixelFormat::Rgba8Srgb && pixelFormat != PixelFormat::Bgra8;
         support.mipmaps = color && support.filter;
+        support.blockCopies = compressed;
         support.compareFilter = depth;
         support.sampleCounts = compressed ? std::uint8_t{0} : kSampleCounts;
         support.sampledCounts = color ? static_cast<std::uint8_t>(kSampleCounts & ~1U) : std::uint8_t{0};
@@ -510,6 +511,18 @@ void NullDevice::recordBarrier(const AccessState::Barrier& barrier, const std::s
     record.before = barrier.before;
     record.after = barrier.after;
     record.resource.assign(resource);
+}
+
+void NullDevice::copyBlocks(Buffer source, std::size_t offset, Image destination, int mipLevel, int layer) {
+    if (isLost()) {
+        return;
+    }
+
+    rules.requireNoPass(ContractError::Rule::ImageWrite);
+    ImageRules::checkBlocks(getBuffer(source).description, offset, getImage(destination), mipLevel, layer, features);
+    rules.copyBlocks();
+    useBuffer(source, Accesses::of(Accesses::Kind::CopyRead));
+    ++currentFrame.blockCopies;
 }
 
 void NullDevice::writeImages(std::span<const ImageWrite> writes) {
