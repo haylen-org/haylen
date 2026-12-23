@@ -362,7 +362,7 @@ An occlusion query tells whether any sample of some draws passed the depth and s
 
 ```cpp
 const gpu::Device::QuerySet queries = device.makeQuerySet({.count = 1, .label = "lamp"});
-device.beginPass({.depth = {.image = depth, .load = gpu::Device::LoadAction::Load}, .label = "lamp", .queries = queries});
+device.beginPass({.depthStencil = gpu::Device::DepthStencilAttachment{.image = depth, .depthLoad = gpu::Device::Load::Keep, .depthStore = gpu::Device::Store::Store}, .label = "lamp", .queries = queries});
 device.applyPipeline(depthOnly);
 device.applyUniforms(0, std::as_bytes(std::span(boxMatrix)));
 device.beginOcclusionQuery(0);
