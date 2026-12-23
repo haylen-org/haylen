@@ -5133,7 +5133,7 @@ Measures the shapes and writes the texture, replacing what the field held. The t
 | `circles` | list of Circle | Circles, such as `{center = {x, y}, radius = r}`. |
 | `boxes` | list of Rect | Rectangles. |
 
-Shapes outside the area count through the cells of its border. A build that runs every frame allocates nothing once its lists stopped growing. A circle without a positive radius raises `A circle of a distance field needs a positive radius.`, a box without a size raises `A box of a distance field needs a width and a height.`, and an occluder with too few points raises the error of [`lighting2d.newOccluder`](lighting2d.md#lighting2dnewoccluderproperties).
+Shapes outside the area count through the cells of its border. A build that runs every frame allocates nothing once its lists stopped growing. A circle without a positive radius raises `A circle of a distance field needs a center of finite numbers and a positive radius.`, a box without a size raises `A box of a distance field needs a corner of finite numbers, a width and a height.`, and an occluder with too few points raises the error of [`lighting2d.newOccluder`](lighting2d.md#lighting2dnewoccluderproperties).
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
@@ -5274,8 +5274,9 @@ These messages come from the functions and methods of the module, besides the er
 | `Image blends, metaballs and distance fields do not take a material.` | An image blend, metaballs or a distance field got a `material`. |
 | `A distance field needs an area with a width and a height.` | The `area` of `graphics2d.newDistanceField` has no size. |
 | `A distance field has from 2 to 2048 columns and rows, while it was given <columns> by <rows>.` | The `columns` or `rows` of `graphics2d.newDistanceField` are out of range. |
-| `A circle of a distance field needs a positive radius.` | A circle of `field:build` has no radius. |
-| `A box of a distance field needs a width and a height.` | A box of `field:build` has no size. |
+| `A circle of a distance field needs a center of finite numbers and a positive radius.` | A circle of `field:build` has no radius, or its center is not a number. |
+| `A box of a distance field needs a corner of finite numbers, a width and a height.` | A box of `field:build` has no size, or its corner is not a number. |
+| `An occluder of a distance field needs points of finite numbers.` | A point of an occluder of `field:build` is not a number. |
 | `A distance field draws once its texture is on the device. Upload the field after it builds.` | The function `graphics2d.drawDistanceField` got a field that never built. |
 | `The outline width and the glow radius of a distance field draw must be zero or more.` | The `outlineWidth` or `glowRadius` of a distance field draw is negative. |
 | `The softness of the shadows of a distance field draw must be positive.` | The `softness` of a distance field draw is not positive. |

@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -39,7 +40,7 @@ class DistanceField2D final {
     // Throws `std::invalid_argument` for an area without size and for a count of columns or rows outside `kMinSide` to `kMaxSide`.
     explicit DistanceField2D(const Options& options);
 
-    // Measures the shapes, replacing what the field held. Throws `std::invalid_argument` for an occluder that `Occluder::validate` refuses, a circle without a positive radius and a box without size.
+    // Measures the shapes, replacing what the field held. Throws `std::invalid_argument` for an occluder that `Occluder::validate` refuses, a circle without a positive radius, a box without size and a shape whose numbers are not finite.
     void build(const Shapes& shapes);
 
     // Makes the texture of the field on the device the first time and writes the distances of the last build into it afterwards. Call it on the frame thread.
@@ -92,6 +93,12 @@ class DistanceField2D final {
 
     // Offers the cells around a point of an edge the nearest point of the edge, through the cells of the border for a point outside the area.
     template <typename Nearest> void seedAround(math::Vec2 point, const Nearest& nearest);
+
+    // Offers every cell the nearest point of an edge, for an edge far longer than the field, whose walk would take more work than the cells.
+    template <typename Nearest> void seedEvery(const Nearest& nearest);
+
+    // The steps of the walk along an edge of a length, or nothing for an edge that every cell measures on its own.
+    [[nodiscard]] std::optional<int> countSteps(float length) const noexcept;
     void seedSegment(math::Vec2 from, math::Vec2 to);
     void seedCircle(const math::Circle2D& circle);
     void offer(std::size_t cell, math::Vec2 point) noexcept;

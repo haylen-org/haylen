@@ -7,6 +7,7 @@
 #include <format>
 #include <limits>
 #include <numbers>
+#include <optional>
 #include <stdexcept>
 
 #include "haylen/graphics/Device.hpp"
@@ -34,15 +35,18 @@ DistanceField2D::DistanceField2D(const Options& options) : area(options.area), c
 void DistanceField2D::build(const Shapes& shapes) {
     for (const lighting2d::Occluder& occluder : shapes.occluders) {
         occluder.validate();
+        if (!std::ranges::all_of(occluder.points, [&occluder](math::Vec2 point) { return occluder.toWorld(point).isFinite(); })) {
+            throw std::invalid_argument("An occluder of a distance field needs points of finite numbers.");
+        }
     }
     for (const math::Circle2D& circle : shapes.circles) {
-        if (!(circle.radius > 0.0F && std::isfinite(circle.radius))) {
-            throw std::invalid_argument("A circle of a distance field needs a positive radius.");
+        if (!(circle.radius > 0.0F && std::isfinite(circle.radius) && circle.center.isFinite())) {
+            throw std::invalid_argument("A circle of a distance field needs a center of finite numbers and a positive radius.");
         }
     }
     for (const math::Rect2D& box : shapes.boxes) {
-        if (!(box.width > 0.0F && box.height > 0.0F)) {
-            throw std::invalid_argument("A box of a distance field needs a width and a height.");
+        if (!(box.width > 0.0F && box.height > 0.0F && box.getMin().isFinite() && box.getMax().isFinite())) {
+            throw std::invalid_argument("A box of a distance field needs a corner of finite numbers, a width and a height.");
         }
     }
 
@@ -145,11 +149,34 @@ template <typename Nearest> void DistanceField2D::seedAround(math::Vec2 point, c
     }
 }
 
-// The edge is walked in steps of half the smaller side of a cell, so every cell it crosses and every cell beside one is offered its nearest point.
+template <typename Nearest> void DistanceField2D::seedEvery(const Nearest& nearestOf) {
+    for (int row = 0; row < rows; ++row) {
+        for (int column = 0; column < columns; ++column) {
+            const std::size_t cell = static_cast<std::size_t>(row) * static_cast<std::size_t>(columns) + static_cast<std::size_t>(column);
+            offer(cell, nearestOf(getCenter(column, row)));
+        }
+    }
+}
+
+// The steps are half the smaller side of a cell, so a walk along an edge offers its nearest point to every cell it crosses and to every cell beside one. An edge with more steps than the field has cells takes no walk.
+std::optional<int> DistanceField2D::countSteps(float length) const noexcept {
+    const float steps = std::ceil(length / (std::min(cellSize.x, cellSize.y) * 0.5F));
+    if (!(steps <= static_cast<float>(values.size()))) {
+        return std::nullopt;
+    }
+
+    return static_cast<int>(steps);
+}
+
 void DistanceField2D::seedSegment(math::Vec2 from, math::Vec2 to) {
-    const float spacing = std::min(cellSize.x, cellSize.y) * 0.5F;
-    const auto steps = static_cast<int>(std::ceil((to - from).getLength() / spacing));
     const auto nearestOf = [from, to](math::Vec2 center) { return nearestOnSegment(center, from, to); };
+    const std::optional<int> counted = countSteps((to - from).getLength());
+    if (!counted) {
+        seedEvery(nearestOf);
+        return;
+    }
+
+    const int steps = *counted;
     for (int step = 0; step <= steps; ++step) {
         const float share = steps == 0 ? 0.0F : static_cast<float>(step) / static_cast<float>(steps);
         seedAround(from + (to - from) * share, nearestOf);
@@ -157,9 +184,14 @@ void DistanceField2D::seedSegment(math::Vec2 from, math::Vec2 to) {
 }
 
 void DistanceField2D::seedCircle(const math::Circle2D& circle) {
-    const float spacing = std::min(cellSize.x, cellSize.y) * 0.5F;
-    const auto steps = std::max(static_cast<int>(std::ceil(2.0F * std::numbers::pi_v<float> * circle.radius / spacing)), 8);
     const auto nearestOf = [&circle](math::Vec2 center) { return nearestOnCircle(center, circle); };
+    const std::optional<int> counted = countSteps(2.0F * std::numbers::pi_v<float> * circle.radius);
+    if (!counted) {
+        seedEvery(nearestOf);
+        return;
+    }
+
+    const int steps = std::max(*counted, 8);
     for (int step = 0; step < steps; ++step) {
         const float angle = 2.0F * std::numbers::pi_v<float> * static_cast<float>(step) / static_cast<float>(steps);
         seedAround(circle.center + math::Vec2{std::cos(angle), std::sin(angle)} * circle.radius, nearestOf);

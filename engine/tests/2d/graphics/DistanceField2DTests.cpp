@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cmath>
+#include <limits>
 #include <stdexcept>
 #include <vector>
 
@@ -86,6 +87,20 @@ TEST_F(DistanceField2DTest, IsFarAndFlatWithoutShapes) {
     EXPECT_TRUE(field.getNormal({50.5F, 50.5F}).isZero());
 }
 
+// Shapes far larger than the field, such as a planet under a small view or a floor that goes on past every screen, measure like small ones.
+TEST_F(DistanceField2DTest, MeasuresShapesFarLargerThanItsArea) {
+    DistanceField2D field = makeField();
+    const std::array circles{math::Circle2D{{50.0F, 1.0e5F + 40.0F}, 1.0e5F}};
+    field.build({.circles = circles});
+    EXPECT_NEAR(field.getDistance({50.5F, 10.5F}), 29.5F, 0.2F);
+    EXPECT_NEAR(field.getDistance({50.5F, 90.5F}), -50.5F, 0.2F);
+
+    const std::array boxes{math::Rect2D{-1.0e5F, 60.0F, 2.0e5F, 1.0e5F}};
+    field.build({.boxes = boxes});
+    EXPECT_NEAR(field.getDistance({50.5F, 40.5F}), 19.5F, 0.05F);
+    EXPECT_LT(field.getDistance({50.5F, 80.5F}), 0.0F);
+}
+
 // A field that measures its shapes again reuses its storage.
 TEST_F(DistanceField2DTest, BuildsAgainWithoutAllocating) {
     DistanceField2D field = makeField();
@@ -110,6 +125,8 @@ TEST_F(DistanceField2DTest, RefusesAreasCountsAndShapesItCannotMeasure) {
     EXPECT_THROW(field.build({.boxes = boxes}), std::invalid_argument);
     const std::array occluders{lighting2d::Occluder{.points = {{0.0F, 0.0F}, {5.0F, 0.0F}}}};
     EXPECT_THROW(field.build({.occluders = occluders}), std::invalid_argument);
+    const std::array nowhere{makeSquare({std::numeric_limits<float>::quiet_NaN(), 0.0F}, 5.0F, true)};
+    EXPECT_THROW(field.build({.occluders = nowhere}), std::invalid_argument);
 }
 
 } // namespace haylen::graphics2d

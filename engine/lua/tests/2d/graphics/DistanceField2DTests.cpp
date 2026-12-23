@@ -85,7 +85,7 @@ TEST_F(DistanceField2DTest, NamesWhatItCannotMeasureOrDraw) {
     EXPECT_NE(lua("graphics2d.newDistanceField({area = {0, 0, 0, 10}})").find("A distance field needs an area with a width and a height."), std::string::npos);
     EXPECT_NE(lua("graphics2d.newDistanceField({area = {0, 0, 10, 10}, columns = 1})").find("A distance field has from 2 to 2048 columns and rows, while it was given 1 by 256."), std::string::npos);
     EXPECT_NE(lua("graphics2d.newDistanceField({area = {0, 0, 10, 10}, size = 4})").find("Unknown option \"size\""), std::string::npos);
-    EXPECT_NE(lua("field:build({circles = {{center = {0, 0}, radius = 0}}})").find("A circle of a distance field needs a positive radius."), std::string::npos);
+    EXPECT_NE(lua("field:build({circles = {{center = {0, 0}, radius = 0}}})").find("A circle of a distance field needs a center of finite numbers and a positive radius."), std::string::npos);
     EXPECT_NE(lua("field:build({spheres = {}})").find("Unknown option \"spheres\""), std::string::npos);
     EXPECT_NE(lua("graphics2d.beginScreen() graphics2d.drawDistanceField(field)").find("A distance field draws once its texture is on the device."), std::string::npos);
     EXPECT_NE(lua("field:build({}) graphics2d.beginScreen() graphics2d.drawDistanceField(field, {softness = 0})").find("The softness of the shadows of a distance field draw must be positive."), std::string::npos);
