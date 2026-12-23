@@ -30,17 +30,12 @@ class ExrConverter final {
     [[nodiscard]] static graphics::HdrImage decode(std::span<const std::uint8_t> encoded, int maxSide, std::string_view file = {});
 
   private:
-    // Frees what the reader of OpenEXR made with the allocator of C.
-    struct Release {
-        void operator()(void* memory) const noexcept;
-    };
-
     // Destroys a context of the reader of OpenEXR, which holds its limits of memory.
     struct ContextRelease {
         void operator()(exr_context* context) const noexcept;
     };
 
-    // Frees an image that the reader of OpenEXR loaded, with everything it holds.
+    // Frees everything that an image of the reader of OpenEXR holds.
     struct ImageRelease {
         void operator()(exr_image* image) const noexcept;
     };

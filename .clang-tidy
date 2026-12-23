@@ -13,6 +13,8 @@ CheckOptions:
   readability-identifier-naming.NamespaceCase: lower_case
   readability-identifier-naming.ClassCase: CamelCase
   readability-identifier-naming.StructCase: CamelCase
+  # The types of the C libraries of X11 and Wayland, which a header declares by the names of those libraries.
+  readability-identifier-naming.StructIgnoredRegexp: '^(_XRR|wl_)[A-Za-z_]+$'
   readability-identifier-naming.UnionCase: CamelCase
   readability-identifier-naming.EnumCase: CamelCase
   readability-identifier-naming.EnumConstantCase: CamelCase

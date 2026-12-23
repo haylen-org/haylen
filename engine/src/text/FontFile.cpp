@@ -171,7 +171,7 @@ const FontFace& FontFile::getSharedFace(void* shared) noexcept {
 }
 
 void FontFile::releaseFace(void* shared) {
-    platform::BoundaryGuard::run(__func__, [&] { delete static_cast<std::shared_ptr<const FontFace>*>(shared); });
+    platform::BoundaryGuard::run(__func__, [&] { const std::unique_ptr<std::shared_ptr<const FontFace>> face(static_cast<std::shared_ptr<const FontFace>*>(shared)); });
 }
 
 hb_blob_t* FontFile::findNoTable(hb_face_t*, hb_tag_t, void*) {

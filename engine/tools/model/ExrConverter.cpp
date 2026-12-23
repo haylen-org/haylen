@@ -16,17 +16,12 @@
 
 namespace haylen::tools::model {
 
-void ExrConverter::Release::operator()(void* memory) const noexcept {
-    std::free(memory);
-}
-
 void ExrConverter::ContextRelease::operator()(exr_context* context) const noexcept {
     exr_context_destroy(context);
 }
 
 void ExrConverter::ImageRelease::operator()(exr_image* image) const noexcept {
     exr_image_free(image);
-    delete image;
 }
 
 bool ExrConverter::isExr(std::span<const std::uint8_t> encoded) noexcept {
@@ -44,7 +39,8 @@ graphics::HdrImage ExrConverter::decode(std::span<const std::uint8_t> encoded, i
     const auto side = static_cast<std::uint64_t>(maxSide);
     const std::uint64_t maxImageBytes = std::min(side * side * 16U, std::uint64_t{graphics::KtxTexture::kMaxBytes} * 2U);
     check(exr_context_set_max_image_bytes(context.get(), maxImageBytes), subject);
-    const std::unique_ptr<exr_image, ImageRelease> image(new exr_image{});
+    exr_image loaded{};
+    const std::unique_ptr<exr_image, ImageRelease> image(&loaded);
     check(exr_load_from_memory_ctx(context.get(), encoded.data(), encoded.size(), nullptr, image.get()), subject);
     if (image->num_parts < 1 || image->parts == nullptr) {
         throw std::runtime_error(subject + " is damaged, or it is not an OpenEXR file.");
@@ -124,7 +120,7 @@ std::vector<float> ExrConverter::readLight(const exr_part& part, const std::stri
     int channels = 4;
     const bool chroma = exr_part_is_luminance_chroma(&part) != 0;
     const exr_result result = chroma ? exr_part_yc_to_rgba_float(nullptr, &part, &read, &width, &height) : exr_part_to_rgba_float(nullptr, &part, &read, &width, &height, &channels);
-    const std::unique_ptr<float, Release> owned(read);
+    const std::unique_ptr<float, decltype(&std::free)> owned(read, &std::free);
     check(result, subject);
     if (owned == nullptr || width != part.width || height != part.height || (!chroma && channels != part.header.num_channels)) {
         throw std::runtime_error(subject + " is damaged, or it is not an OpenEXR file.");

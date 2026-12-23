@@ -57,6 +57,6 @@ void Main::releaseOutputWindow(Accessibility& accessibility, std::uint32_t outpu
 
 } // namespace haylen::platform::linux
 
-int main(int argc, char* argv[]) {
+int main(int argc, char** argv) {
     return haylen::platform::BoundaryGuard::run(__func__, EXIT_FAILURE, [&] { return haylen::platform::linux::Main::run(argc, argv); });
 }

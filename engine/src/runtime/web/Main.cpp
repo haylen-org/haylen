@@ -73,6 +73,6 @@ void Main::scroll(math::Vec2 value, bool precise, int modifiers, double millisec
 
 } // namespace haylen::platform::web
 
-int main(int argc, char* argv[]) {
+int main(int argc, char** argv) {
     return haylen::platform::BoundaryGuard::run(__func__, EXIT_FAILURE, [&] { return haylen::platform::web::Main::run(argc, argv); });
 }
