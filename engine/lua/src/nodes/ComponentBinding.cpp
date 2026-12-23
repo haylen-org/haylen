@@ -48,11 +48,14 @@ void ComponentBinding::push(lua_State* L, const haylen::nodes::Component& compon
     lua::Userdata::emplace<haylen::nodes::Component>(L, component);
 }
 
+std::shared_ptr<const haylen::nodes::ComponentType> ComponentBinding::findType(lua_State* L, int index) {
+    return lua::Runtime::getEngine(L).getService<haylen::nodes::NodesPlugin>().getComponentTypes().find(lua::Stack::read<std::string_view>(L, index));
+}
+
 std::shared_ptr<const haylen::nodes::ComponentType> ComponentBinding::checkType(lua_State* L, int index) {
-    const std::string_view name = lua::Stack::read<std::string_view>(L, index);
-    std::shared_ptr<const haylen::nodes::ComponentType> found = lua::Runtime::getEngine(L).getService<haylen::nodes::NodesPlugin>().getComponentTypes().find(name);
+    std::shared_ptr<const haylen::nodes::ComponentType> found = findType(L, index);
     if (!found) {
-        throw std::runtime_error(std::format("No component type is named \"{}\". Register it in the component types of the nodes plugin.", name));
+        throw std::runtime_error(std::format("No component type is named \"{}\". Register it in the component types of the nodes plugin.", lua::Stack::read<std::string_view>(L, index)));
     }
 
     return found;
@@ -91,6 +94,7 @@ haylen::core::Json ComponentBinding::readOptions(lua_State* L, int index, const 
 }
 
 int ComponentBinding::addType(lua_State* L) {
+    lua_settop(L, 2);
     ScriptedComponentType::Definition definition = readType(L, 1);
     lua_getfield(L, 1, "run");
     if (!lua_isfunction(L, -1)) {
@@ -195,7 +199,9 @@ int ComponentBinding::addComponent(lua_State* L) {
 }
 
 int ComponentBinding::component(lua_State* L) {
-    push(L, NodeBinding::checkNode(L, 1).findComponent(checkType(L, 2)));
+    const haylen::nodes::Node& owner = NodeBinding::checkNode(L, 1);
+    const std::shared_ptr<const haylen::nodes::ComponentType> componentType = findType(L, 2);
+    push(L, componentType ? owner.findComponent(componentType) : haylen::nodes::Component{});
     return 1;
 }
 
@@ -212,7 +218,10 @@ int ComponentBinding::components(lua_State* L) {
 
 int ComponentBinding::removeComponent(lua_State* L) {
     const haylen::nodes::Node& owner = NodeBinding::checkNode(L, 1);
-    owner.getTree().getComponents().remove(owner, *checkType(L, 2));
+    if (const std::shared_ptr<const haylen::nodes::ComponentType> componentType = findType(L, 2)) {
+        owner.getTree().getComponents().remove(owner, *componentType);
+    }
+
     return 0;
 }
 

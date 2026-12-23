@@ -38,7 +38,7 @@ TEST(NodeComponentTest, AddsReadsAndSavesComponentsOfRegisteredTypes) {
     EXPECT_EQ(fixture.lua("local saved = wheel:saveComponents() local other = tree:add({}) other:loadComponents(saved) return other:component('spinner'):get('speed') .. ' ' .. saved.spinner.axis[2]"), "6.0 1.0");
     EXPECT_EQ(fixture.lua("spin:set('speed', 2) wheel:removeComponent('spinner') return tostring(spin.valid) .. ' ' .. tostring(wheel:component('spinner'))"), "false nil");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(wheel.addComponent, wheel, 'rocket') return message:match('No component.*')"), "No component type is named \"rocket\". Register it in the component types of the nodes plugin.");
-    EXPECT_EQ(fixture.lua("local ok, message = pcall(wheel.addComponent, wheel, 'spinner', {speed = 'fast'}) return message:match('A spinner.*')"), "A spinner takes a number \"speed\" and a vector \"axis\".");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(wheel.addComponent, wheel, 'spinner', {speed = 'fast'}) return message:match('The property.*')"), "The property \"speed\" of the \"spinner\" component takes a number.");
 }
 
 // A component type of Lua keeps its values in C++ and calls its script once for each phase with the nodes that are on, until its owner ends, which takes its components out of every tree.

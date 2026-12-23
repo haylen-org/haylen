@@ -143,6 +143,7 @@ int BehaviorTreeBinding::action(lua_State* L) {
 
 // Describes a node of a kind that a plugin added with `node(name[, options[, children]])`.
 int BehaviorTreeBinding::node(lua_State* L) {
+    lua_settop(L, 3);
     const auto name = lua::Stack::read<std::string_view>(L, 1);
     if (name.find('.') == std::string_view::npos) {
         throw std::runtime_error("The kind of a node of a plugin is its name, which starts with the id of the plugin and a dot, such as \"combat.attack\".");

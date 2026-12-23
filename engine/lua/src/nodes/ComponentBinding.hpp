@@ -33,6 +33,9 @@ class ComponentBinding final {
 
     static void push(lua_State* L, const haylen::nodes::Component& component);
 
+    // Returns the registered component type with the name at the index, or null for a name that no type has.
+    [[nodiscard]] static std::shared_ptr<const haylen::nodes::ComponentType> findType(lua_State* L, int index);
+
     // Returns the registered component type with the name at the index, or raises an error that names it.
     [[nodiscard]] static std::shared_ptr<const haylen::nodes::ComponentType> checkType(lua_State* L, int index);
 
