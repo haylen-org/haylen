@@ -97,6 +97,34 @@ class FontFileTest : public ::testing::Test {
         return exponent == 0 ? std::ldexp(mantissa, -24) : std::ldexp(1.0F + mantissa / 1024.0F, exponent - 15);
     }
 
+    // How far the distances of a field stray at most from the distance to the nearest of the lines, in pixels, and the least distance of a pixel that lies two pixels or more inside them.
+    struct Error {
+        float largest = 0.0F;
+        float leastInside = 0.0F;
+    };
+
+    [[nodiscard]] static Error compare(const DistanceField& field, const std::vector<std::vector<math::Vec2>>& lines, float reach) {
+        Error error{.leastInside = reach};
+        const auto width = static_cast<std::size_t>(field.width);
+        for (std::size_t index = 0; index < field.distances.size(); ++index) {
+            const math::Vec2 point{static_cast<float>(index % width) + static_cast<float>(field.offsetX) + 0.5F, static_cast<float>(index / width) + static_cast<float>(field.offsetY) + 0.5F};
+            float nearest = reach;
+            for (const std::vector<math::Vec2>& line : lines) {
+                for (std::size_t corner = 0; corner < line.size(); ++corner) {
+                    nearest = std::min(nearest, math::Geometry2D::distanceToSegment({line[corner], line[(corner + 1) % line.size()]}, point));
+                }
+            }
+
+            const float distance = (toFloat(field.distances[index]) - 0.5F) * reach * 2.0F;
+            error.largest = std::max(error.largest, std::abs(std::abs(distance) - nearest));
+            if (distance > 0.0F && nearest >= 2.0F) {
+                error.leastInside = std::min(error.leastInside, distance);
+            }
+        }
+
+        return error;
+    }
+
     // Fills the pixels of a field that the glyph covers once a synthetic bold moves it left and right by the weight, reading the field between its pixels along each row.
     [[nodiscard]] static std::vector<bool> spread(const DistanceField& field, float weight) {
         // clang-format off
@@ -404,7 +432,7 @@ TEST_F(FontFileTest, MeasuresFontsWithTruncatedAdvancesAndNoEmSquare) {
     EXPECT_GT(width, 0.0F);
 }
 
-// The inside of a distance field covers the pixels the glyph covers, for the quadratic curves of TrueType outlines and the cubic curves of CFF outlines alike, and for kana whose edge nearest to the corner of their box ends in a corner.
+// The inside of a distance field covers the pixels the glyph covers, and every pixel holds its distance to the outline, for the quadratic curves of TrueType outlines and the cubic curves of CFF outlines alike, and for kana whose edge nearest to the corner of their box ends in a corner.
 TEST_F(FontFileTest, BuildsDistanceFieldsFromWholeOutlines) {
     const std::array<std::pair<std::string_view, std::u32string_view>, 4> fonts{{
         {"default", U"Sphinx&@8Og"},
@@ -457,6 +485,26 @@ TEST_F(FontFileTest, BuildsDistanceFieldsFromWholeOutlines) {
 
             EXPECT_NEAR(area, covered, covered * 0.02F) << name << " " << static_cast<int>(character);
         }
+
+        // The other two kana cross themselves, so no single line of theirs is the edge of the glyph there.
+        for (const char32_t character : name == "noto-sans-cjk-regular.otf" ? std::u32string_view(U"\u3089") : characters) {
+            const std::uint32_t glyph = file.findGlyph(character);
+            const std::optional<DistanceField> field = DistanceField::build(file, glyph, scale, 8, 4096);
+            ASSERT_TRUE(field.has_value()) << name;
+            EXPECT_LT(compare(*field, DistanceField::readOutlines(file, glyph, scale, 0.05F), 8.0F).largest, 0.1F) << name << " " << static_cast<int>(character);
+        }
+    }
+}
+
+// The letters of the default font with a descender or an accent draw it as a contour of its own over the letter, and the edges of one part inside the other leave no line in the field.
+TEST_F(FontFileTest, KeepsOverlappingContoursWholeInside) {
+    const FontFile file = open(read("default"));
+    const float scale = scaleFor(file, 64.0F);
+    for (const char32_t character : std::u32string_view(U"\u0498\u049A\u04A2\u01FA")) {
+        const std::uint32_t glyph = file.findGlyph(character);
+        const std::optional<DistanceField> field = DistanceField::build(file, glyph, scale, 8, 4096);
+        ASSERT_TRUE(field.has_value());
+        EXPECT_GT(compare(*field, math::Polygon2D::unite(DistanceField::readOutlines(file, glyph, scale, 0.05F)), 8.0F).leastInside, 1.0F) << static_cast<int>(character);
     }
 }
 

@@ -2,18 +2,17 @@
 
 #include <algorithm>
 #include <cmath>
-#include <limits>
 #include <stdexcept>
 #include <string>
 #include <utility>
 
-#include <core/ShapeDistanceFinder.h>
-#include <msdfgen.h>
+#include <core/Shape.h>
 
 #include "math/CurveFlattener.hpp"
 #include "math/HalfFloat.hpp"
 #include "platform/BoundaryGuard.hpp"
 #include "text/FontFile.hpp"
+#include "text/OutlineDistances.hpp"
 
 namespace haylen::text {
 
@@ -104,27 +103,17 @@ msdfgen::Shape DistanceField::readShape(const FontFile& font, std::uint32_t glyp
     return shape;
 }
 
-// Contours that wind the same way and share part of their boxes may overlap, which only the slower way of combining contours keeps whole inside, while holes and separate parts never need it.
-bool DistanceField::mayOverlap(const msdfgen::Shape& shape) {
-    constexpr double kFar = std::numeric_limits<double>::max();
-    std::vector<std::pair<msdfgen::Shape::Bounds, int>> contours;
-    for (const msdfgen::Contour& contour : shape.contours) {
-        msdfgen::Shape::Bounds box{kFar, kFar, -kFar, -kFar};
-        contour.bound(box.l, box.b, box.r, box.t);
-        contours.emplace_back(box, contour.winding());
-    }
-
-    for (std::size_t first = 0; first < contours.size(); ++first) {
-        for (std::size_t second = first + 1; second < contours.size(); ++second) {
-            const auto& [a, aWinding] = contours[first];
-            const auto& [b, bWinding] = contours[second];
-            if (aWinding == bWinding && a.l < b.r && b.l < a.r && a.b < b.t && b.b < a.t) {
-                return true;
-            }
+// TrueType and CFF outlines wind their contours in opposite directions, which the sign of the area of the outline tells.
+msdfgen::Shape DistanceField::readFilledShape(const FontFile& font, std::uint32_t glyph, float scale) {
+    msdfgen::Shape shape = readShape(font, glyph, scale);
+    shape.normalize();
+    if (fillsBackward(shape)) {
+        for (msdfgen::Contour& outline : shape.contours) {
+            outline.reverse();
         }
     }
 
-    return false;
+    return shape;
 }
 
 // The box of the outline rounds out to whole pixels, with y pointing down.
@@ -155,45 +144,28 @@ std::optional<DistanceField> DistanceField::build(const FontFile& font, std::uin
         throw std::runtime_error("The glyph is larger than the largest font atlas the device can hold.");
     }
 
-    msdfgen::Shape shape = readShape(font, glyph, scale);
+    const msdfgen::Shape shape = readFilledShape(font, glyph, scale);
     if (shape.contours.empty()) {
         return std::nullopt;
     }
 
-    shape.normalize();
-    shape.setYAxisOrientation(msdfgen::Y_DOWNWARD);
-
-    // TrueType and CFF outlines wind their contours in opposite directions, which the sign of the area of the outline tells.
-    if (fillsBackward(shape)) {
-        for (msdfgen::Contour& outline : shape.contours) {
-            outline.reverse();
-        }
-    }
-
     // Each pixel samples its center, and distances across twice the spread fill the range from 0 to 1.
     std::vector<float> samples(static_cast<std::size_t>(field->width) * static_cast<std::size_t>(field->height));
-    const msdfgen::BitmapSection<float, 1> output(samples.data(), field->width, field->height, msdfgen::Y_DOWNWARD);
-    const msdfgen::Projection projection(msdfgen::Vector2(1.0), msdfgen::Vector2(-field->offsetX, -field->offsetY));
-    msdfgen::generateSDF(output, shape, msdfgen::SDFTransformation(projection, msdfgen::Range(spread * 2.0)), msdfgen::GeneratorConfig(mayOverlap(shape)));
-
-    // The nearest edge of a pixel where overlapping contours meet may lie on either side, so the fill of the whole outline settles which side each pixel is on.
-    msdfgen::distanceSignCorrection(output, shape, projection, 0.5F, msdfgen::FILL_NONZERO);
+    OutlineDistances(shape, spread).write(samples, field->width, field->height, field->offsetX, field->offsetY);
     field->distances.resize(samples.size());
     std::ranges::transform(samples, field->distances.begin(), [](float distance) { return math::HalfFloat::fromFloat(std::clamp(distance, 0.0F, 1.0F)); });
     return field;
 }
 
-// The distance takes the sign of the side of the outline a point lies on, positive outside an outline that fills backward, so the middle lies in a hole when its sign is the sign of the outside.
 float DistanceField::measureHole(const FontFile& font, std::uint32_t glyph, float scale) {
-    msdfgen::Shape shape = readShape(font, glyph, scale);
+    const msdfgen::Shape shape = readFilledShape(font, glyph, scale);
     if (shape.contours.empty()) {
         return 0.0F;
     }
 
-    shape.normalize();
     const msdfgen::Shape::Bounds bounds = shape.getBounds();
-    const double middle = msdfgen::SimpleTrueShapeDistanceFinder::oneShotDistance(shape, msdfgen::Point2((bounds.l + bounds.r) * 0.5, (bounds.b + bounds.t) * 0.5));
-    return fillsBackward(shape) == (middle > 0.0) ? static_cast<float>(std::fabs(middle) * 2.0) : 0.0F;
+    const double middle = OutlineDistances(shape, 1).measure({(bounds.l + bounds.r) * 0.5, (bounds.b + bounds.t) * 0.5});
+    return middle < 0.0 ? static_cast<float>(middle * -2.0) : 0.0F;
 }
 
 math::Vec2 DistanceField::toVec2(const msdfgen::Vector2& point) noexcept {

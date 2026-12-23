@@ -1032,6 +1032,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/text/LineHeights.cpp
   src/text/MarkupParser.cpp
   src/text/OpenTypeFormat.cpp
+  src/text/OutlineDistances.cpp
   src/text/Outlines.cpp
   src/text/Pattern.cpp
   src/text/PhraseBreaker.cpp
@@ -1441,7 +1442,7 @@ target_include_directories(haylen-engine
 
 target_link_libraries(haylen-engine
   PUBLIC nlohmann_json::nlohmann_json varn-runtime
-  PRIVATE Clipper2 msdfgen::msdfgen-core haylen-harfbuzz haylen-sheenbidi haylen-unibreak haylen-pcre2 haylen-miniaudio haylen-stb haylen-nanosvg haylen-fast-float haylen-monocypher haylen-basis-transcoder libzip::zip ZLIB::ZLIB libzstd_static webpdecoder
+  PRIVATE Clipper2 haylen-msdfgen haylen-harfbuzz haylen-sheenbidi haylen-unibreak haylen-pcre2 haylen-miniaudio haylen-stb haylen-nanosvg haylen-fast-float haylen-monocypher haylen-basis-transcoder libzip::zip ZLIB::ZLIB libzstd_static webpdecoder
 )
 
 if(HAYLEN_QUIC)

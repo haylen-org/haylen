@@ -61,8 +61,9 @@ struct DistanceField {
     static void cubicTo(hb_draw_funcs_t* funcs, void* outline, hb_draw_state_t* state, float firstX, float firstY, float secondX, float secondY, float toX, float toY, void* user);
 
     [[nodiscard]] static msdfgen::Shape readShape(const FontFile& font, std::uint32_t glyph, float scale);
+    // Reads the outline ready to measure, whose contours have an edge on every side and fill on the side that a positive distance lies on, whichever way the font winds them.
+    [[nodiscard]] static msdfgen::Shape readFilledShape(const FontFile& font, std::uint32_t glyph, float scale);
     [[nodiscard]] static math::Vec2 toVec2(const msdfgen::Vector2& point) noexcept;
-    [[nodiscard]] static bool mayOverlap(const msdfgen::Shape& shape);
     [[nodiscard]] static bool fillsBackward(const msdfgen::Shape& shape);
 };
 

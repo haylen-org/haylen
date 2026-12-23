@@ -318,13 +318,12 @@ CPMAddPackage(
   DOWNLOAD_ONLY YES
 )
 
-# The core of msdfgen builds the signed distance fields of font glyphs from their whole outlines, the cubic curves of OpenType CFF fonts included.
+# msdfgen measures how far a point lies from the edges of the outline of a glyph, the cubic curves of OpenType CFF fonts included.
 CPMAddPackage(
   NAME msdfgen
   URL "https://github.com/Chlumsky/msdfgen/archive/refs/tags/v1.13.tar.gz"
   URL_HASH SHA256=93cd1ad8918c1a78c5c96e82d4f4c77f0eb86c2e7e8579a0967e54196c4b7167
-  OPTIONS "MSDFGEN_CORE_ONLY ON" "MSDFGEN_BUILD_STANDALONE OFF" "MSDFGEN_USE_VCPKG OFF" "MSDFGEN_USE_SKIA OFF" "MSDFGEN_INSTALL OFF" "MSDFGEN_DYNAMIC_RUNTIME ON"
-  SYSTEM YES
+  DOWNLOAD_ONLY YES
 )
 
 # HarfBuzz shapes text with the OpenType tables of its font: ligatures, contextual forms, mark positioning and kerning.
@@ -714,6 +713,14 @@ add_library(haylen-harfbuzz STATIC "${harfbuzz_SOURCE_DIR}/src/harfbuzz.cc" "${h
 target_include_directories(haylen-harfbuzz SYSTEM PUBLIC "${harfbuzz_SOURCE_DIR}/src")
 target_compile_definitions(haylen-harfbuzz PRIVATE HB_MINI HB_NO_BITMAP HB_NO_SVG)
 
+# Only the outlines of msdfgen build, with the distance to each of their edges, since the engine makes the fields itself.
+set(msdfgen_sources Contour convergent-curve-ordering edge-segments EdgeHolder equation-solver Scanline Shape)
+list(TRANSFORM msdfgen_sources PREPEND "${msdfgen_SOURCE_DIR}/core/")
+list(TRANSFORM msdfgen_sources APPEND ".cpp")
+add_library(haylen-msdfgen STATIC ${msdfgen_sources})
+target_include_directories(haylen-msdfgen SYSTEM PUBLIC "${msdfgen_SOURCE_DIR}")
+target_compile_definitions(haylen-msdfgen PUBLIC MSDFGEN_PUBLIC= MSDFGEN_USE_CPP11)
+
 add_library(haylen-sheenbidi STATIC "${sheenbidi_SOURCE_DIR}/Source/SheenBidi.c")
 target_include_directories(haylen-sheenbidi SYSTEM PUBLIC "${sheenbidi_SOURCE_DIR}/Headers" PRIVATE "${sheenbidi_SOURCE_DIR}/Source")
 target_compile_definitions(haylen-sheenbidi PRIVATE SB_CONFIG_UNITY)
@@ -915,7 +922,7 @@ target_compile_definitions(haylen-basis-transcoder PRIVATE BASISD_SUPPORT_PVRTC1
 target_compile_definitions(haylen-basis-transcoder PUBLIC BASISU_DISABLE_ANDROID_ASTC_DECOMP=1)
 haylen_disable_warnings(haylen-basis-transcoder)
 
-haylen_check_dependency_memory(haylen-nanosvg haylen-harfbuzz haylen-sheenbidi haylen-unibreak haylen-pcre2 haylen-monocypher haylen-miniaudio haylen-stb-vorbis haylen-recast haylen-mikktspace haylen-meshoptimizer haylen-draco-decoder haylen-manifold haylen-xatlas haylen-basis-transcoder)
+haylen_check_dependency_memory(haylen-nanosvg haylen-harfbuzz haylen-msdfgen haylen-sheenbidi haylen-unibreak haylen-pcre2 haylen-monocypher haylen-miniaudio haylen-stb-vorbis haylen-recast haylen-mikktspace haylen-meshoptimizer haylen-draco-decoder haylen-manifold haylen-xatlas haylen-basis-transcoder)
 
 # The loader of volk declares the functions of the surfaces of the windows of each platform, which the Vulkan device makes its swapchains on.
 if("vulkan" IN_LIST HAYLEN_GRAPHICS_APIS)
