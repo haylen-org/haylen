@@ -17,6 +17,7 @@
 #include "haylen/graphics/FramePass.hpp"
 #include "haylen/graphics/FrameSource.hpp"
 #include "haylen/graphics/FrameTarget.hpp"
+#include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/RenderGraph.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/graphics/Viewport.hpp"
@@ -205,6 +206,29 @@ TEST_F(FrameComposerTest, EndsAFailedFrameAndLetsEverySourceDropIt) {
     composer.beginFrame(fixture.engine().getService<graphics::Viewport>(), math::Color::black());
     composer.endFrame(false);
     EXPECT_EQ(getGpu().getLastFrame().passes.size(), 1U);
+}
+
+// A capture of the screen that the app asked for before a frame that failed takes the picture of the next frame, since the failed one drew nothing that it could read.
+TEST_F(FrameComposerTest, AnswersTheReadsOfAFailedFrameWithTheNextOne) {
+    composer.addSource(first);
+    first.failing = true;
+    int answers = 0;
+    composer.readScreen([&answers](std::optional<Image>, const std::string&) { ++answers; });
+    composer.beginFrame(fixture.engine().getService<graphics::Viewport>(), math::Color::black());
+    static_cast<void>(composer.addEntry(first, 0, 0));
+    EXPECT_THROW(composer.endFrame(false), std::runtime_error);
+    composer.processReads();
+    EXPECT_EQ(fixture.engine().getGraphics().getPendingReadCount(), 0U);
+
+    first.failing = false;
+    composer.beginFrame(fixture.engine().getService<graphics::Viewport>(), math::Color::black());
+    static_cast<void>(composer.addEntry(first, 0, 0));
+    composer.endFrame(false);
+    EXPECT_EQ(log[log.size() - 2], "first composite 0 image");
+    composer.processReads();
+    EXPECT_FALSE(composer.isReadingScreen());
+    ASSERT_TRUE(fixture.frameUntil([&answers] { return answers > 0; }));
+    EXPECT_EQ(answers, 1);
 }
 
 // A group pushed between passes reaches the device with the next pass, so a group around no pass never shows, and the screen stands in a group of its own.

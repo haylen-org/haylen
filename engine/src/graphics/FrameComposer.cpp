@@ -5,6 +5,7 @@
 #include <cmath>
 #include <format>
 #include <functional>
+#include <iterator>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -181,11 +182,12 @@ struct FrameComposer::State {
     std::vector<PassInfo> passes;
     std::size_t passCount = 0;
 
-    // The image the screen draws into while an entry reads what lies under it, and the image of the visible area that the frame reads back, with the reads it answers and the ones that wait for the next frame.
+    // The image the screen draws into while an entry reads what lies under it, and the image of the visible area that the frame reads back, with the reads it answers, the ones that wait for the next frame and whether the frame rendered what they read.
     RenderTarget screenImage;
     RenderTarget readImage;
     std::vector<Device::ReadCallback> waitingReads;
     std::vector<Device::ReadCallback> frameReads;
+    bool rendered = false;
 
     std::optional<Shader> filter;
     bool passOpen = false;
@@ -243,22 +245,24 @@ ScreenCanvas& FrameComposer::getScreenCanvas() const {
     return *state->screenCanvas;
 }
 
-// A frame that reads the screen back sends every entry into an image of the visible area, which then covers the screen.
+// A frame that reads the screen back sends every entry into an image of the visible area, which then covers the screen. It also answers the reads that the frame before it left, since that frame failed, was dropped or drew on a device that was lost.
 void FrameComposer::beginFrame(const Viewport& viewport, math::Color clearColor) {
     state->needs = state->presenter.getNeeds();
     state->viewport = viewport;
     state->clearColor = clearColor;
     state->stats = {};
+    state->rendered = false;
     state->graph.clear();
     state->sourcePasses.clear();
     std::erase(state->sources, nullptr);
     visitSources([this](FrameSource& source) { source.beginFrame(*this); });
 
-    if (state->waitingReads.empty()) {
+    std::ranges::move(state->waitingReads, std::back_inserter(state->frameReads));
+    state->waitingReads.clear();
+    if (state->frameReads.empty()) {
         return;
     }
 
-    std::swap(state->frameReads, state->waitingReads);
     const math::Vec2 size = viewport.getPixelRect().getSize();
     const int width = std::max(1, static_cast<int>(std::lround(size.x)));
     const int height = std::max(1, static_cast<int>(std::lround(size.y)));
@@ -683,6 +687,7 @@ void FrameComposer::renderFrame() {
         }
 
         current.submitting = false;
+        current.rendered = true;
     } catch (...) {
         closeFailedFrame();
         throw;
@@ -748,11 +753,14 @@ void FrameComposer::processReads() {
     }
 
     current.device.processCapture();
-    for (Device::ReadCallback& done : current.frameReads) {
-        current.device.readTarget(current.readImage, std::move(done));
+    if (current.rendered) {
+        for (Device::ReadCallback& done : current.frameReads) {
+            current.device.readTarget(current.readImage, std::move(done));
+        }
+
+        current.frameReads.clear();
     }
 
-    current.frameReads.clear();
     current.device.processReads(current.jobs);
 }
 
