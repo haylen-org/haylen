@@ -1,7 +1,7 @@
 @include haylen/output.glsl
 
-@feature lit HAYLEN_LIT
 @feature filtered HAYLEN_BLEND_FILTERED
+@feature lit HAYLEN_LIT
 
 @vs blend_vs
 layout(binding=0) uniform blend_vs_params {

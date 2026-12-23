@@ -10,8 +10,6 @@
 #include <string>
 #include <vector>
 
-#include "2d/graphics/BlendDraw.hpp"
-#include "2d/graphics/Program.hpp"
 #include "2d/graphics/RendererState.hpp"
 #include "gpu/NullDevice.hpp"
 #include "haylen/2d/graphics/BlurMap2D.hpp"
@@ -43,11 +41,11 @@ class Group2DTest : public ::testing::Test {
     }
 
     // Returns the stats of a frame that draws two overlapping squares inside a group with the options.
-    [[nodiscard]] Renderer2D::Stats renderGroup(const Renderer2D::GroupOptions& options) {
+    [[nodiscard]] Renderer2D::Stats renderGroup(const Renderer2D::GroupOptions& options, const Renderer2D::CanvasOptions& canvas = {}) {
         // clang-format off
-        return test::FrameRenderer::renderOnce(fixture, [this, options](core::Engine& engine) {
+        return test::FrameRenderer::renderOnce(fixture, [this, options, canvas](core::Engine& engine) {
             Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
-            renderer.beginWorld(camera);
+            renderer.beginWorld(camera, canvas);
             renderer.drawRect({-60.0F, -60.0F, 120.0F, 120.0F}, math::Color::white());
             renderer.beginGroup(options);
             renderer.drawRect({-20.0F, -20.0F, 40.0F, 40.0F}, math::Color(0.9F, 0.3F, 0.1F, 1.0F));
@@ -285,12 +283,9 @@ TEST_F(Group2DTest, GradesTheColorsOfAGroupAsItComposites) {
     EXPECT_EQ(graded.passes, plain.passes);
     EXPECT_EQ(graded.drawCalls, plain.drawCalls);
 
-    EXPECT_EQ(RendererState::getProgramName(Program::ImageBlend, false, 0), "blend");
-    EXPECT_EQ(RendererState::getProgramName(Program::ImageBlend, false, BlendDraw::kFilteredFeature), "blend_filtered");
-    EXPECT_EQ(RendererState::getProgramName(Program::ImageBlend, true, BlendDraw::kFilteredFeature), "blend_filtered_lit");
-    EXPECT_EQ(RendererState::getProgramName(Program::Backdrop, false, BlendDraw::kFilteredFeature), "backdrop_filtered");
-
-    // A group that blends with what lies below grades its image in the variant of the program of backdrops.
+    // A group of a lit canvas and one that blends with what lies below grade their images in variants of their own.
+    static_cast<void>(renderGroup({.filter = makeFilter({{.kind = Filter2D::Kind::Sepia, .amount = 1.0F}})}, {.ambientLight = math::Color(0.5F, 0.5F, 0.5F, 1.0F)}));
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
     static_cast<void>(renderGroup({.order = {.layer = 1, .blend = graphics::BlendMode::Type::Overlay}, .filter = makeFilter({{.kind = Filter2D::Kind::Invert, .amount = 1.0F}})}));
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
