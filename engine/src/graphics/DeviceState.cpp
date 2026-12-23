@@ -103,7 +103,7 @@ Texture DeviceState::createStagedTexture(const Device::TextureData& data, Textur
     resource->type = data.type;
     resource->layers = layers;
     resource->dynamic = dynamic;
-    resource->generatesMipmaps = mipmaps;
+    resource->generatesMipmaps = resource->mipLevels > 1;
     resource->staged.resize(static_cast<std::size_t>(layers));
 
     if (!dynamic && options.keepContent) {
@@ -264,7 +264,7 @@ Texture DeviceState::createTargetTexture(gpu::Device::ImageDesc shape, Texture::
 
     texture->tracked.setBytes(bytes);
     texture->mipLevels = levels;
-    texture->generatesMipmaps = mipmaps;
+    texture->generatesMipmaps = levels > 1;
     texture->sampler = samplers.get(options);
     texture->width = shape.width;
     texture->height = shape.height;

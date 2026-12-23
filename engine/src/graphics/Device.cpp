@@ -987,7 +987,7 @@ void Device::replaceTexture(const Texture& texture, const Image& image) {
     std::size_t bytes = DeviceState::getImageBytes(image.getWidth(), image.getHeight(), gpu::Device::PixelFormat::Rgba8);
     int mipLevels = 1;
     const TextureData shape{.width = image.getWidth(), .height = image.getHeight()};
-    GpuObject<gpu::Device::Image> created = resource->dynamic ? state->createStagedImage(shape, resource->generatesMipmaps, mipLevels) : state->createTextureImage(image, resource->options, bytes, mipLevels);
+    GpuObject<gpu::Device::Image> created = resource->dynamic ? state->createStagedImage(shape, resource->options.mipmaps.value_or(false), mipLevels) : state->createTextureImage(image, resource->options, bytes, mipLevels);
     StreamedTexture::end(*resource);
     resource->image = std::move(created);
     resource->content.reset();
@@ -1003,6 +1003,7 @@ void Device::replaceTexture(const Texture& texture, const Image& image) {
 
     // The region that waited for an upload belongs to the old image, so the new pixels go whole.
     if (resource->dynamic) {
+        resource->generatesMipmaps = mipLevels > 1;
         TextureUploads::discard(*resource, 0);
         state->uploads.stage(resource, 0, image.getPixels(), {0, 0, image.getWidth(), image.getHeight()});
         return;

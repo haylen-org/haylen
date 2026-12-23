@@ -445,6 +445,9 @@ class Device final {
     // A simulation makes the images of its states and copies textures into them.
     friend class TextureSimulation;
 
+    // The render graph checks the size of the images of a frame as the device checks that of a texture.
+    friend class RenderGraph;
+
     // Notes that the shader decodes code of its package, which `followShaderCode` lets go of later.
     void keepShaderCode(const ShaderResource& shader);
 

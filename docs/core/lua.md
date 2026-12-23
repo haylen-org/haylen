@@ -420,7 +420,7 @@ An error that escapes the function of `async.spawn` or `async.run` stops the app
 
 A promise that rejects while nothing awaits it, catches it or passes it to a combinator such as `async.all` is an error of the app too. The work that the app started failed, and nobody heard of it. Varn checks once the code that ran when the promise rejected returns to the event loop, so a task that awaits the promise a little later still observes it. The error screen then shows the message of the promise after the sentence `A promise rejected, and nothing awaited or caught it.`, unless its failure has the code `cancelled`. It shows the stack that the rejection carries, such as the stack of the task of `async.promise` that failed, and no stack when native code rejected it, such as a failed request.
 
-- Work whose failure does not matter catches it with `promise:catch(fn)`, which returns a new promise of what `fn(err)` returns.
+- Work whose failure does not matter catches it with `promise:catch(fn)`, which returns a new promise of what `fn(message, failure)` returns, where `failure` is the table `{code, message, data}`.
 - Promises meant to settle together are awaited with `async.all` or `async.allSettled`. Awaiting them one after another would leave the later ones unobserved while the task waits for the first.
 
 ```lua

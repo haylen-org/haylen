@@ -2017,6 +2017,7 @@ struct Renderer3D::State {
     void planShadows(View& view, std::size_t taken) const;
     void placeDepth(View& view) const;
     void buildClusters(View& view, std::size_t globals, std::size_t taken) const;
+    void prepareLightBuffers(View& view);
     void prepareClusters(View& view);
     [[nodiscard]] int writeLightRecords(View& view);
     void writeLightProfiles(View& view);
@@ -6320,21 +6321,27 @@ void Renderer3D::State::buildClusters(View& view, std::size_t globals, std::size
     block.clusterSlices = view.clusters.getSlices();
 }
 
+// Every view writes the block of its lights, which the programs of its surfaces declare, a view that picks included, whose surfaces take no light.
+void Renderer3D::State::prepareLightBuffers(View& view) {
+    if (view.lightsBuffer.isValid()) {
+        return;
+    }
+
+    view.lightsBuffer = device.createBuffer(sizeof(LightsBlock), {.usage = {.uniform = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-lights3d", .announcesLoss = false});
+    view.writtenLights.reset();
+    view.writtenRecords.clear();
+    view.writtenProfiles.clear();
+    view.shadowsBuffer = device.createBuffer(sizeof(ShadowPlanner3D::Block), {.usage = {.uniform = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-shadows3d", .announcesLoss = false});
+    view.writtenShadows.reset();
+    if (tier == Tier3D::Modern) {
+        view.lightRecordsBuffer = device.createBuffer(kProfilesVectors * 4 * sizeof(float) + (2 * lightBudget + RenderWorld3D::kMaxViewDecals * kDecalRecords) * sizeof(LightRecord), {.usage = {.storage = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-lights3d-records", .announcesLoss = false});
+    }
+}
+
 // The records of the lights of a view lie in a storage buffer, or in the first rows of its data image, as large as the light budget, each light with its details, with the most decals of a view, and the words of its clusters in a storage buffer, or under the records, that keeps its rows while the lists fit them and grows to twice its rows when they do not, up to the rows of a view whose lights each reach every cluster. On a device with compute the dispatches of the frame list the lights of the clusters into their storage buffer, from the boxes that the view planned. A frame whose records or clusters changed writes them, before the images of the frame upload, while the lights block and the shadows block go with the upload when they changed.
 void Renderer3D::State::prepareClusters(View& view) {
     const bool storage = tier == Tier3D::Modern;
     bool made = false;
-    if (!view.lightsBuffer.isValid()) {
-        view.lightsBuffer = device.createBuffer(sizeof(LightsBlock), {.usage = {.uniform = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-lights3d", .announcesLoss = false});
-        view.writtenLights.reset();
-        view.writtenRecords.clear();
-        view.writtenProfiles.clear();
-        view.shadowsBuffer = device.createBuffer(sizeof(ShadowPlanner3D::Block), {.usage = {.uniform = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-shadows3d", .announcesLoss = false});
-        view.writtenShadows.reset();
-        if (storage) {
-            view.lightRecordsBuffer = device.createBuffer(kProfilesVectors * 4 * sizeof(float) + (2 * lightBudget + RenderWorld3D::kMaxViewDecals * kDecalRecords) * sizeof(LightRecord), {.usage = {.storage = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-lights3d-records", .announcesLoss = false});
-        }
-    }
 
     const int rows = view.clusters.getRows();
     if (rows > view.clusterRows) {
@@ -12684,8 +12691,14 @@ void Renderer3D::prepare(graphics::FrameComposer&) {
     }
 
     for (std::size_t index = 0; index < current.viewCount; ++index) {
-        if (current.views[index].eyeLayer != 1 && !current.views[index].picks) {
-            current.prepareClusters(current.views[index]);
+        State::View& view = current.views[index];
+        if (view.eyeLayer == 1) {
+            continue;
+        }
+
+        current.prepareLightBuffers(view);
+        if (!view.picks) {
+            current.prepareClusters(view);
         }
     }
 

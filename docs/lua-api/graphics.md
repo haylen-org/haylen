@@ -2311,11 +2311,11 @@ water:set('heights', simulation:texture('height'))
 
 ### simulation:set(name, value) and simulation:get(name)
 
-Set and return the value of a uniform or a texture of the shader, which the steps from then on read. A field of the name does the same, such as `simulation.spring = {1 / 60, 4, 0, 0}`. The texture of a state is not set this way, and [`simulation:write`](#simulationwritestate-texture) fills it.
+Set and return the value of a uniform or a texture of the shader, which the steps from then on read. A field of the name does the same, such as `simulation.spring = {1 / 60, 4, 0, 0}`. The texture of a state is not set this way, and [`simulation:write`](#simulationwritestate-texture) fills it. A `vec4` comes back as a `Color`, whose `r`, `g`, `b` and `a` are its four numbers.
 
 ```lua
 simulation:set('spring', {1 / 60, 4, 0, 0})
-print(simulation:get('spring')[2])
+print(simulation:get('spring').g)
 ```
 
 ### Properties
@@ -2576,6 +2576,7 @@ These messages come from the functions and methods of the module.
 | `The "states" of "graphics.newTextureSimulation" name each state with a table of its options, such as {position = {}, velocity = {}}.` | The `states` are missing or hold something else. |
 | `The shader "<shader>" holds no program "<program>", which steps a state of the simulation. ...` | A state or a step names a program that the shader lacks. |
 | `The program "<program>" of the shader "<shader>" steps no state of a simulation. ...` | The program is a compute program, reads the attributes of a mesh or a storage buffer, or writes more than one color. |
+| `The program "<program>" of the shader "<shader>" compares depths, which only a renderer does. Read the texture with a plain sampler.` | A program of a simulation declares a sampler of the type `comparison`. |
 | `The simulation has no state "<state>".` | A step, `simulation:write` or `simulation:texture` names another state. |
 | `The texture "<name>" of the shader "<shader>" reads the state of that name. Fill the state from a texture with "write".` | A value of the simulation takes the name of a state. |
 | `The state "<state>" of the simulation takes a flat texture of colors of <width> by <height> pixels.` | The texture of `simulation:write` has another kind or size. |

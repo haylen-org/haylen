@@ -57,14 +57,21 @@ void TextureReads::clear() noexcept {
     shader.reset();
 }
 
-// Each program takes the name of the kind of texture that it reads, and its variants the name of their feature after it.
+// Each program takes the name of the kind of texture that it reads, and its variants the names of their features after it.
 std::string TextureReads::getProgramName(gpu::Device::TextureType type, Output output) {
-    std::string name(core::EnumNames<gpu::Device::TextureType>::name(type));
-    if (output != Output::Bytes) {
-        name += output == Output::Floats ? "_floats" : "_view";
+    const std::string_view name = core::EnumNames<gpu::Device::TextureType>::name(type);
+    switch (output) {
+    case Output::Bytes:
+        break;
+    case Output::Floats:
+        return std::format("{}_floats", name);
+    case Output::Picture:
+        return std::format("{}_view", name);
+    case Output::DepthPicture:
+        return std::format("{}_view_depth", name);
     }
 
-    return name;
+    return std::string(name);
 }
 
 bool TextureReads::holdsLight(gpu::Device::PixelFormat format) noexcept {
@@ -162,7 +169,8 @@ void TextureReads::copy(FrameComposer& composer, const Texture& source, gpu::Dev
 void TextureReads::show(FrameComposer& composer, const Texture& source, const TextureDisplay& display, const RenderTarget& picture) {
     Device& device = composer.getDevice();
     const std::shared_ptr<TextureResource>& resource = source.getResource();
-    FrameComposer::ImagePass pass{.image = picture.getColorAttachment(0), .width = picture.getWidth(), .height = picture.getHeight(), .pipeline = getPipeline(device, source.getType(), Output::Picture), .label = "haylen-texture-picture", .owner = picture.getResource()};
+    const Output output = gpu::ImageInfo::isDepth(source.getFormat()) ? Output::DepthPicture : Output::Picture;
+    FrameComposer::ImagePass pass{.image = picture.getColorAttachment(0), .width = picture.getWidth(), .height = picture.getHeight(), .pipeline = getPipeline(device, source.getType(), output), .label = "haylen-texture-picture", .owner = picture.getResource()};
     pass.bindings.textures[kImageSlot] = resource->getImage();
     pass.bindings.samplers[kSamplerSlot] = device.getSampler({.filter = Texture::Filter::Nearest, .mipmaps = true});
 
@@ -186,7 +194,7 @@ void TextureReads::show(FrameComposer& composer, const Texture& source, const Te
 
 // The targets hold 8 bits whatever the texture does, so one pipeline serves each kind of texture for each output.
 gpu::Device::Pipeline TextureReads::getPipeline(Device& device, gpu::Device::TextureType type, Output output) {
-    constexpr std::uint64_t kOutputs = 3;
+    constexpr std::uint64_t kOutputs = 4;
     const std::uint64_t key = static_cast<std::uint64_t>(type) * kOutputs + static_cast<std::uint64_t>(output);
     return getPipeline(device, key, getProgramName(type, output), gpu::Device::PixelFormat::Rgba8, output == Output::Floats ? kChannels : 1);
 }

@@ -105,8 +105,14 @@ void GraphicsPlugin::addTextures(assets::Manager& assets, Device& device) {
         .options = listTextureOptions(),
         .normalize = [](const core::Json& options) {
             core::Json written = TextureAssetOptions::write(TextureAssetOptions::read(TextureAssetOptions::pick(options)));
-            if (streamsLevels(options)) {
-                written["stream"] = true;
+            if (!streamsLevels(options)) {
+                return written;
+            }
+
+            // A texture that streams keeps the levels of its file unless the app turns them off, so the mipmaps that nobody named stay open until the file tells its levels.
+            written["stream"] = true;
+            if (!options.contains("mipmaps")) {
+                written.erase("mipmaps");
             }
 
             return written;

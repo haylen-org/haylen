@@ -267,7 +267,7 @@ gpu::Device::Pipeline ComputeProgram::getPipeline(Device& device) const {
     return state->shader.keepPipeline(state->pipelineKey, std::move(pipeline));
 }
 
-// Each sampler of the program takes the sampler of the texture it samples.
+// Each sampler of the program takes the sampler of the texture it samples, and one that the program declares and samples nothing with takes a plain one.
 gpu::Device::ComputeBindings ComputeProgram::bind(Device& device, const Dispatch& dispatch) const {
     read(device);
     gpu::Device::ComputeBindings bound;
@@ -295,10 +295,14 @@ gpu::Device::ComputeBindings ComputeProgram::bind(Device& device, const Dispatch
 
     for (const auto& [sampler, texture] : state->shader.getProgram(device, state->name).samplers) {
         const auto found = std::ranges::find_if(state->bindings, [texture](const Binding& binding) { return binding.kind == Kind::Texture && binding.slot == texture; });
-        if (found != state->bindings.end()) {
-            const Resource& resource = dispatch.resources[static_cast<std::size_t>(found - state->bindings.begin())];
-            bound.samplers[static_cast<std::size_t>(sampler)] = resource.texture.getResource()->getSampler();
+        gpu::Device::Sampler& taken = bound.samplers[static_cast<std::size_t>(sampler)];
+        if (found == state->bindings.end()) {
+            taken = device.getSampler({.filter = Texture::Filter::Nearest});
+            continue;
         }
+
+        const Resource& resource = dispatch.resources[static_cast<std::size_t>(found - state->bindings.begin())];
+        taken = resource.texture.getResource()->getSampler();
     }
 
     return bound;

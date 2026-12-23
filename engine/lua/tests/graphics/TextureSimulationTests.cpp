@@ -45,8 +45,8 @@ TEST_F(TextureSimulationTest, StepsAndReadsItsStates) {
     fixture.frames(1);
 
     EXPECT_EQ(fixture.engine().getError(), nullptr);
-    EXPECT_EQ(fixture.device().getGpu().getLastFrame().passes.size(), idle - 2 + 8) << "Three steps of two states and two of one, without the clears of the frame before.";
-    EXPECT_EQ(fixture.lua("local t = simulation:texture('position') return t.width .. ' ' .. t.height .. ' ' .. t.format .. ' ' .. simulation.states.velocity.format .. ' ' .. string.format('%.1f', simulation.spring[1])"), "8 4 rgba16Float rgba32Float 0.2");
+    EXPECT_EQ(fixture.device().getGpu().getLastFrame().passes.size(), idle - 4 + 8) << "Three steps of two states and two of one, without the clears of the frame before.";
+    EXPECT_EQ(fixture.lua("local t = simulation:texture('position') return t.width .. ' ' .. t.height .. ' ' .. t.format .. ' ' .. simulation.states.velocity.format .. ' ' .. string.format('%.1f', simulation.spring.r)"), "8 4 rgba16Float rgba32Float 0.2");
     EXPECT_NE(fixture.lua("return select(2, pcall(simulation.step, simulation, {programs = {color = 'halt'}}))").find("has no state \"color\""), std::string::npos);
 }
 

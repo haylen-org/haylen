@@ -1,8 +1,13 @@
-// Copies the pixels of one layer of one mip level of a texture of any kind into images of 8 bits that every GPU device reads back, one program for each kind of texture. The programs write formats of 8 bits as their bytes, and the variant `floats` writes the bits of the float of each channel into an image of its own, so every other format reaches the CPU as the GPU samples it. The variant `view` draws the layer as a picture of any size for a person to look at, with the channels and the range of values that it picks.
+// Copies the pixels of one layer of one mip level of a texture of any kind into images of 8 bits that every GPU device reads back, one program for each kind of texture. The programs write formats of 8 bits as their bytes, and the variant `floats` writes the bits of the float of each channel into an image of its own, so every other format reaches the CPU as the GPU samples it. The variant `view` draws the layer as a picture of any size for a person to look at, with the channels and the range of values that it picks, and `depth` with it reads a texture of depths, which show as gray.
 @include haylen/screen.glsl
 @feature floats HAYLEN_FLOATS
 @feature view HAYLEN_VIEW
-@variants * [floats|view]
+@feature depth HAYLEN_DEPTH
+@variants flat [floats|view|view depth]
+@variants array [floats|view|view depth]
+@variants volume [floats|view]
+@variants cube [floats|view|view depth]
+@variants cubeArray [floats|view|view depth]
 
 @block texels_out
 // The mip level, the layer, face or slice, the side of the faces of a cube in pixels, and 1 for colors in linear light, which take the curve of sRGB. A picture adds the pixels of the level that one of its own covers with the value that shows black and what brings the range to 1, the weights of the channel that it shows as gray, and 1 for a picture that keeps the alpha, for colors multiplied by their alpha and for one channel alone.
@@ -52,6 +57,9 @@ layout(location=0) out vec4 frag_color;
 #ifdef HAYLEN_VIEW
 // The picture is a render target, whose colors are multiplied by their alpha.
 void texels_write(vec4 texel) {
+#ifdef HAYLEN_DEPTH
+    texel = vec4(texel.rrr, 1.0);
+#endif
     float alpha = texels_picture.x > 0.5 ? clamp(texel.a, 0.0, 1.0) : 1.0;
     vec3 color = texel.rgb;
     if (texels_picture.z > 0.5) {
@@ -100,66 +108,74 @@ vec3 texels_direction(int face) {
 }
 @end
 
+// The texture that a program of depths reads as well, which takes a name for each sample type.
+@block texels_input
+#ifdef HAYLEN_DEPTH
+@sample_type texels_depths depth
+#define texels_source texels_depths
+#else
+@sample_type texels_colors unfilterable_float
+#define texels_source texels_colors
+#endif
+@sampler_type texels_sampler nonfiltering
+@end
+
 @fs texels_flat_fs
 @include_block texels_out
-@sample_type texels_image unfilterable_float
-@sampler_type texels_sampler nonfiltering
-layout(binding=0) uniform texture2D texels_image;
+@include_block texels_input
+layout(binding=0) uniform texture2D texels_source;
 layout(binding=0) uniform sampler texels_sampler;
 
 void main() {
-    texels_write(texelFetch(sampler2D(texels_image, texels_sampler), texels_pixel(), int(texels_place.x)));
+    texels_write(texelFetch(sampler2D(texels_source, texels_sampler), texels_pixel(), int(texels_place.x)));
 }
 @end
 
 @fs texels_array_fs
 @include_block texels_out
-@sample_type texels_image unfilterable_float
-@sampler_type texels_sampler nonfiltering
-layout(binding=0) uniform texture2DArray texels_image;
+@include_block texels_input
+layout(binding=0) uniform texture2DArray texels_source;
 layout(binding=0) uniform sampler texels_sampler;
 
 void main() {
-    texels_write(texelFetch(sampler2DArray(texels_image, texels_sampler), ivec3(texels_pixel(), texels_place.y), int(texels_place.x)));
+    texels_write(texelFetch(sampler2DArray(texels_source, texels_sampler), ivec3(texels_pixel(), texels_place.y), int(texels_place.x)));
 }
 @end
 
 @fs texels_volume_fs
 @include_block texels_out
-@sample_type texels_image unfilterable_float
+@sample_type texels_colors unfilterable_float
 @sampler_type texels_sampler nonfiltering
-layout(binding=0) uniform texture3D texels_image;
+layout(binding=0) uniform texture3D texels_colors;
 layout(binding=0) uniform sampler texels_sampler;
 
 void main() {
-    texels_write(texelFetch(sampler3D(texels_image, texels_sampler), ivec3(texels_pixel(), texels_place.y), int(texels_place.x)));
+    texels_write(texelFetch(sampler3D(texels_colors, texels_sampler), ivec3(texels_pixel(), texels_place.y), int(texels_place.x)));
 }
 @end
 
 @fs texels_cube_fs
 @include_block texels_out
+@include_block texels_input
 @include_block texels_direction
-@sample_type texels_image unfilterable_float
-@sampler_type texels_sampler nonfiltering
-layout(binding=0) uniform textureCube texels_image;
+layout(binding=0) uniform textureCube texels_source;
 layout(binding=0) uniform sampler texels_sampler;
 
 void main() {
-    texels_write(textureLod(samplerCube(texels_image, texels_sampler), texels_direction(int(texels_place.y)), texels_place.x));
+    texels_write(textureLod(samplerCube(texels_source, texels_sampler), texels_direction(int(texels_place.y)), texels_place.x));
 }
 @end
 
 @fs texels_cube_array_fs
 @include_block texels_out
+@include_block texels_input
 @include_block texels_direction
-@sample_type texels_image unfilterable_float
-@sampler_type texels_sampler nonfiltering
-layout(binding=0) uniform textureCubeArray texels_image;
+layout(binding=0) uniform textureCubeArray texels_source;
 layout(binding=0) uniform sampler texels_sampler;
 
 void main() {
     int layer = int(texels_place.y);
-    texels_write(textureLod(samplerCubeArray(texels_image, texels_sampler), vec4(texels_direction(layer % 6), float(layer / 6)), texels_place.x));
+    texels_write(textureLod(samplerCubeArray(texels_source, texels_sampler), vec4(texels_direction(layer % 6), float(layer / 6)), texels_place.x));
 }
 @end
 

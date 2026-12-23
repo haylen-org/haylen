@@ -45,6 +45,7 @@ RenderGraph::Resource RenderGraph::createImage(std::string_view name, const Imag
         throw std::invalid_argument(std::format("The image \"{}\" of the render graph needs a width and a height of 1 pixel or more.", name));
     }
 
+    Device::validateSize(desc.width, desc.height, device.getMaxTextureSize());
     const auto image = static_cast<std::uint32_t>(images.size());
     const auto version = static_cast<std::uint32_t>(versions.size());
     images.push_back({.name = name, .desc = desc, .last = version});

@@ -225,6 +225,10 @@ void TextureSimulation::checkProgram(Device& device, std::string_view name) cons
             throw std::invalid_argument(std::format("The program \"{}\" of the shader \"{}\" reads the texture \"{}\", which only a renderer binds. Give the texture another name and one sample.", name, shader.getName(), texture.name));
         }
     }
+
+    if (std::ranges::find(layout.samplers, gpu::Device::SamplerType::Comparison, &ShaderResource::SamplerInfo::type) != layout.samplers.end()) {
+        throw std::invalid_argument(std::format("The program \"{}\" of the shader \"{}\" compares depths, which only a renderer does. Read the texture with a plain sampler.", name, shader.getName()));
+    }
 }
 
 gpu::Device::Pipeline TextureSimulation::getPipeline(Device& device, const Program& program, gpu::Device::PixelFormat format) const {
@@ -291,7 +295,7 @@ void TextureSimulation::step(FrameComposer& composer, int count, std::span<const
     }
 }
 
-// A texture that nothing set reads the white texture of its kind, as it does in a material.
+// A texture that nothing set reads the white texture of its kind, as it does in a material. A program may keep a sampler that it declares and samples nothing with, which still needs one.
 void TextureSimulation::draw(FrameComposer& composer, const Slot& slot, gpu::Device::PixelFormat format, const Program& program) const {
     Device& device = composer.getDevice();
     const Shader& shader = data->options.shader;
@@ -315,6 +319,10 @@ void TextureSimulation::draw(FrameComposer& composer, const Slot& slot, gpu::Dev
     }
 
     FrameComposer::ImagePass pass{.image = slot.next.get(), .width = data->options.width, .height = data->options.height, .pipeline = getPipeline(device, program, format), .label = program.name, .owner = data};
+    for (const ShaderResource::SamplerInfo& sampler : layout.samplers) {
+        pass.bindings.samplers[static_cast<std::size_t>(sampler.slot)] = device.getSampler({.filter = Texture::Filter::Nearest});
+    }
+
     for (const ShaderResource::TextureInfo& texture : layout.textures) {
         const Texture set = data->values.getTexture(shader, texture.name);
         const Texture& bound = set.isValid() ? set : device.getWhiteTexture(texture.type);

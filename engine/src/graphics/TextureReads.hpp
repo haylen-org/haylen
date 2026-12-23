@@ -77,11 +77,12 @@ class TextureReads final {
     static constexpr int kTurnBlock = 1;
     static constexpr std::size_t kChannels = 4;
 
-    // What a program writes: the bytes of a pixel, the bits of the floats of its channels, or a picture of it.
+    // What a program writes: the bytes of a pixel, the bits of the floats of its channels, or a picture of its colors or of its depths.
     enum class Output : std::uint8_t {
         Bytes,
         Floats,
         Picture,
+        DepthPicture,
     };
 
     // The first key of the pipelines of copies, which each format follows, after the keys of the kinds of textures.

@@ -397,10 +397,8 @@ class NullDevice final : public Device {
         framesHeld = value;
     }
 
-    // Holds the pipelines that compile in the background in their compilation or lets them finish, as every other device does, so `isPipelineCompiling` answers `true` for them while they are held.
-    void holdPipelines(bool value) noexcept {
-        pipelinesHeld = value;
-    }
+    // Holds the pipelines that are made to compile in the background from now on in their compilation, or lets every one finish, so `isPipelineCompiling` answers `true` for those that are held. A pipeline that compiled stays ready, as on every other device.
+    void holdPipelines(bool value);
 
     // Gives the device the capability `passTiming` and every pass that it measures from now on the seconds.
     void measurePasses(double seconds) noexcept {
@@ -449,7 +447,7 @@ class NullDevice final : public Device {
     struct PipelineState {
         PipelineRules::Description description{};
         ColorMask firstMask = ColorMask::All;
-        bool background = false;
+        bool compiling = false;
     };
 
     struct SamplerState {
