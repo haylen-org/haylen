@@ -286,9 +286,9 @@ world.environment = lighting3d.newEnvironment({
 | `color` | A color that the light of the clouds takes on, such as a grey for smoke. |
 | `shadow` | How much of the shadow of the clouds falls on the world, from 0 for none to 1. |
 
-A layer is a thin shell around the planet, so its clouds come closer together toward the horizon and melt into the air there. A camera can fly through a layer and see it from above. The layer has no thickness of its own, so it fades within 50 meters of the camera as the camera passes through it.
+A layer is a thin shell around the planet, so its clouds come closer together toward the horizon and melt into the air there. A camera can fly through a layer and see it from above. A layer without a `thickness` is flat, so it fades within 50 meters of the camera as the camera passes through it.
 
-The clouds are a part of the sky, and the sky lies behind everything. So the meshes of the world always show in front of the clouds: a mountain higher than the layer never sinks into it, and from a plane over the clouds the ground that is a mesh stays in sight. Leave the ground out, or end it with the `farPlane` of the camera, where a camera flies over the clouds.
+Flat clouds are a part of the sky, and the sky lies behind everything. So the meshes of the world always show in front of the clouds: a mountain higher than the layer never sinks into it, and from a plane over the clouds the ground that is a mesh stays in sight. Leave the ground out, or end it with the `farPlane` of the camera, where a camera flies over the clouds.
 
 The clouds drift with the time of the world. A world whose `timeScale` is 0 stands still, and so do its clouds. Every device shows the same clouds at the same time. A `wind` that changes moves them on from where they are, so nothing jumps, and every option can change in each frame, such as the `coverage` of a storm that comes in over ten seconds:
 
@@ -299,6 +299,25 @@ end
 ```
 
 The other skies hold a picture or colors of their own and take no clouds, so `clouds` over them raises an error. To change such an environment to another sky, set its `clouds` to `nil` first.
+
+### Clouds with a body
+
+A `thickness` gives the clouds of one layer a body, which rises from the `height` of the layer by that many meters. The clouds then stand in the world: a mountain sinks into them, a plane flies through them, and their sides show from beside and from above. The other layer stays flat, such as a thin veil high over them.
+
+```lua
+environment.clouds = {
+    {coverage = 0.5, density = 24, height = 1500, thickness = 2000, size = 3000, wind = m.vec2(10, 3)},
+    {coverage = 0.4, density = 1, height = 8000, size = 6000},
+}
+```
+
+The clouds stand in the same places as the flat clouds of the same layer, with the same `density` from the bottom to the top, so an app turns the `thickness` on without painting its sky again. A thick cloud fills its layer, and a thin one stays low. The option `erosion` tells how much the edges fray: 0 leaves them round and soft, and 1 tears them into wisps. A `density` of 20 or more suits clouds with a body, since the sun has a long way through them.
+
+The camera marches through the layer: it takes up to 64 steps along the ray of each pixel of an image of half the size of the view, up to the surface that the pixel shows, and up to 6 steps from each of them toward the sun and the moon. From 20 to 30 kilometers away the clouds give way to the flat form of their layer, which looks the same there. The flat form also shows in the ambient light and the reflections, in a view that traces paths, in a camera without a perspective and on the [portable tier](post-processing.md).
+
+The clouds read the depth of the surfaces, so an app that lists `graphics3d.features` keeps the feature `screenEffects` for them, as the [rendering guide](rendering.md#features-of-3d) explains. Their shape comes from two volumes of noise of 2.5 MB together, which draw once and leave when no view shows such clouds.
+
+### The light and the motion of clouds
 
 **The shadow.** The first layer that shows, with a `coverage` and a `density` above 0, throws the shapes of its clouds on the world, along the light of the sun and of the moon. A second layer dims that light evenly, by as much as its clouds take on average. The shadow needs no shadow map, so it reaches as far as the camera sees. Three cases take the even light for that layer too:
 

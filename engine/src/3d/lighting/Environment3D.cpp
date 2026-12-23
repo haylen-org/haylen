@@ -188,6 +188,10 @@ void Environment3D::checkAtmosphere(const Atmosphere& atmosphere) {
 }
 
 void Environment3D::checkClouds(const Options& options) {
+    if (std::ranges::count_if(options.clouds, [](const std::optional<CloudLayer>& layer) { return layer && layer->isVolume(); }) > 1) {
+        throw std::invalid_argument("An environment takes one layer of clouds with a thickness. Leave the thickness of the other layer at 0, which keeps it flat.");
+    }
+
     for (const std::optional<CloudLayer>& layer : options.clouds) {
         if (!layer) {
             continue;
@@ -201,7 +205,7 @@ void Environment3D::checkClouds(const Options& options) {
             throw std::invalid_argument("The color of a layer of clouds must hold finite numbers.");
         }
 
-        const std::array<std::pair<float, std::string_view>, 2> shares{{{layer->coverage, "coverage"}, {layer->shadow, "shadow"}}};
+        const std::array<std::pair<float, std::string_view>, 3> shares{{{layer->coverage, "coverage"}, {layer->erosion, "erosion"}, {layer->shadow, "shadow"}}};
         for (const auto& [value, name] : shares) {
             if (!(value >= 0.0F && value <= 1.0F)) {
                 throw std::invalid_argument(std::format("The {} of a layer of clouds must be a number from 0 to 1.", name));
@@ -214,6 +218,10 @@ void Environment3D::checkClouds(const Options& options) {
 
         if (!(layer->height > 0.0F && layer->height < options.atmosphere.thickness)) {
             throw std::invalid_argument("The height of a layer of clouds must be a number of meters above 0 and under the thickness of its atmosphere.");
+        }
+
+        if (!(layer->thickness >= 0.0F && layer->height + layer->thickness < options.atmosphere.thickness)) {
+            throw std::invalid_argument("The thickness of a layer of clouds must be a number of meters of at least 0 whose top lies under the thickness of its atmosphere.");
         }
 
         if (!std::isfinite(layer->size) || layer->size < 1.0F) {

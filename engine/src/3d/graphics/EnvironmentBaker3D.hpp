@@ -76,6 +76,9 @@ class EnvironmentBaker3D final {
     [[nodiscard]] CloudLayers3D& getClouds() noexcept {
         return clouds;
     }
+    [[nodiscard]] const CloudLayers3D& getClouds() const noexcept {
+        return clouds;
+    }
 
     // Bakes the sky of an environment without an atmosphere again that the frame asked for, whose textures took other pixels while its options stayed the same, such as render targets that drew again.
     void refresh(const lighting3d::Environment3D& environment);

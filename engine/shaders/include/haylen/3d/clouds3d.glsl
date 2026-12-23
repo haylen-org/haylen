@@ -12,6 +12,10 @@ const float kCloudFray = 0.16;
 const float kCloudPass = 0.35;
 const float kCloudBack = 0.1125;
 
+// The meters from the eye over which the clouds with a body give way to the flat form of their layer.
+const float kCloudNear = 20000.0;
+const float kCloudFar = 30000.0;
+
 // The thickness of a cloud from 0 to 1 for a shape, its puffs and the coverage of its layer.
 float haylen_cloud_thickness(float shape, float puffs, float coverage) {
     return clamp((shape + (puffs - 0.5) * kCloudFray - 1.0 + coverage) / kCloudEdge, 0.0, 1.0) * step(1e-4, coverage);
@@ -163,6 +167,7 @@ void haylen_lay_clouds(vec3 direction, inout vec3 light, inout float through) {
 
         float slant = max(abs(haylen_air_climb(air, eye, direction.y, meters[layer], height)), 0.1);
         float hidden = covers * (1.0 - exp(-cloud_shape[layer].y * thickness / slant)) * clamp(abs(height - eye) / kCloudPassage, 0.0, 1.0);
+        hidden *= mix(1.0, smoothstep(kCloudNear, kCloudFar, meters[layer]), cloud_color[layer].w);
         if (hidden <= 0.0) {
             continue;
         }

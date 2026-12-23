@@ -33,7 +33,7 @@ class Environment3DBinding final {
     static constexpr std::array<std::string_view, 3> kGradientFields{"zenithColor", "horizonColor", "groundColor"};
     static constexpr std::array<std::string_view, 17> kAtmosphereFields{"airDensity", "hazeDensity", "ozoneDensity", "airScattering", "airHeight", "hazeScattering", "hazeAbsorption", "hazeHeight", "hazeAnisotropy", "ozoneAbsorption", "groundColor", "planetRadius", "thickness", "seaLevel", "dimsLights", "moonPhases", "aerialPerspective"};
     static constexpr const char* kCloudsList = "The clouds of an environment need a list of one or two layers, each a table of its options.";
-    static constexpr std::array<std::string_view, 7> kCloudFields{"coverage", "density", "height", "size", "wind", "color", "shadow"};
+    static constexpr std::array<std::string_view, 9> kCloudFields{"coverage", "density", "height", "size", "wind", "color", "shadow", "thickness", "erosion"};
     static constexpr std::array<std::string_view, 4> kBackgroundFields{"blur", "intensity", "rotation", "ground"};
     static constexpr std::array<std::string_view, 3> kGroundFields{"center", "radius", "height"};
 

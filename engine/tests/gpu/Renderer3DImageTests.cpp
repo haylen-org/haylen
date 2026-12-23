@@ -9454,6 +9454,39 @@ TEST_P(GpuRenderer3DTest, CoversTheShareOfTheSkyThatItsCloudsName) {
     }
 }
 
+// Clouds with a body stand in the world: a wall a kilometer away sinks into a closed layer that rises from 200 to 600 meters, while its foot and a wall closer than the layer stay in sight, and an eye inside the layer sees the wall no more.
+TEST_P(GpuRenderer3DTest, SinksATallWallIntoCloudsWithABody) {
+    if (!bakesEnvironments()) {
+        GTEST_SKIP() << kNoEnvironments;
+    }
+
+    if (fixture->engine().getService<haylen::graphics3d::Renderer3D>().getTier() != graphics3d::Tier3D::Modern) {
+        GTEST_SKIP() << "The device marches through no clouds, which only the modern tier does.";
+    }
+
+    static_cast<void>(world->addLight({.intensity = 8.0F, .direction = {0.0F, -1.0F, 0.0F}}));
+    lighting3d::Environment3D::Options options{.sky = lighting3d::Environment3D::Sky::Atmosphere, .resolution = 16};
+    options.clouds = {lighting3d::Environment3D::CloudLayer{.coverage = 1.0F, .density = 200.0F, .height = 200.0F, .size = 100.0F, .color = math::Color::black(), .thickness = 400.0F, .erosion = 0.0F}};
+    world->setEnvironment(lighting3d::Environment3D::create(options));
+    const graphics3d::Material3D white = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = math::Color::white()});
+    const math::Quat still = math::Quat::identity();
+    static_cast<void>(world->add({.mesh = makeWall(false), .materials = {white}, .transform = math::Mat4::compose({0.0F, 0.0F, -1000.0F}, still, {200.0F, 200.0F, 1.0F})}));
+    static_cast<void>(world->add({.mesh = makeWall(false), .materials = {white}, .transform = math::Mat4::compose({-100.0F, 100.0F, -50.0F}, still, {10.0F, 10.0F, 1.0F})}));
+    camera.clear = graphics3d::Camera3D::Clear::Environment;
+    camera.fieldOfView = math::Math::kPi * 0.5F;
+    camera.farPlane = 5000.0F;
+    camera.position = {0.0F, 100.0F, 0.0F};
+    camera.lookAt(camera.position + math::Vec3{0.0F, 0.0F, -1.0F});
+    const graphics::Image under = readScene();
+    EXPECT_GT(readLight(under, kSize * 3 / 4, kSize * 5 / 8), 0.95F);
+    EXPECT_LT(readLight(under, kSize * 3 / 4, kSize / 8), 0.5F);
+    EXPECT_GT(readLight(under, kSize / 4, kSize / 8), 0.95F);
+
+    camera.position.y = 400.0F;
+    camera.lookAt(camera.position + math::Vec3{0.0F, 0.0F, -1.0F});
+    EXPECT_LT(readLight(readScene(), kSize * 3 / 4, kSize / 2), 0.5F);
+}
+
 // A closed layer of clouds hides the disk of the sun, and takes the warm light of a sun that sets, while clouds under a high sun stay white.
 TEST_P(GpuRenderer3DTest, HidesTheSunBehindCloudsAndLightsThemByIt) {
     if (!bakesEnvironments()) {

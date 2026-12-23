@@ -74,8 +74,8 @@ TEST_F(Environment3DTest, TakesItsOptionsAsProperties) {
     EXPECT_EQ(lua("return environment.background.ground"), "nil");
 
     // The layers of clouds read back with their defaults and leave with `nil`.
-    fixture.runLua("environment.clouds = {{coverage = 0.75, wind = m.vec2(5, -2)}, {height = 6000}}");
-    EXPECT_EQ(lua("local first, second = environment.clouds[1], environment.clouds[2] return #environment.clouds .. ' ' .. first.coverage .. ' ' .. first.wind.y .. ' ' .. first.height .. ' ' .. second.height .. ' ' .. second.shadow"), "2 0.75 -2.0 2000.0 6000.0 1.0");
+    fixture.runLua("environment.clouds = {{coverage = 0.75, wind = m.vec2(5, -2)}, {height = 6000, thickness = 1500, erosion = 0.25}}");
+    EXPECT_EQ(lua("local first, second = environment.clouds[1], environment.clouds[2] return #environment.clouds .. ' ' .. first.coverage .. ' ' .. first.wind.y .. ' ' .. first.height .. ' ' .. second.height .. ' ' .. second.shadow .. ' ' .. first.thickness .. ' ' .. second.thickness .. ' ' .. second.erosion"), "2 0.75 -2.0 2000.0 6000.0 1.0 0.0 1500.0 0.25");
     EXPECT_NE(lua("environment.clouds = {{}, {}, {}}").find("The clouds of an environment need a list of one or two layers"), std::string::npos);
     EXPECT_NE(lua("environment.clouds = {{cover = 1}}").find("Unknown option \"cover\"."), std::string::npos);
     fixture.runLua("environment.clouds = nil");

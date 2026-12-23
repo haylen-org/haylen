@@ -125,6 +125,8 @@ The keys of each layer in the `clouds` of an environment, whose [guide](../3d/en
 | `wind` | `Vec2` | `(0, 0)` | The speed of the clouds along the x and the z axis of the world in meters per second. |
 | `color` | `Color` | white | The sRGB color that the light of the clouds takes on. |
 | `shadow` | number | `1` | The share of the shadow of the clouds that falls on the world, from 0 to 1. |
+| `thickness` | number | `0` | How far the clouds rise over the `height`, in meters, or 0 for a flat layer. The [clouds with a body](../3d/environment.md#clouds-with-a-body) of one layer end under the `thickness` of the atmosphere. |
+| `erosion` | number | `0.5` | How much the edges of clouds with a body fray, from 0 to 1. |
 
 ## Fog3D
 
@@ -336,11 +338,13 @@ print(time.sunDirection.y > 0 and 'Night' or 'Day')
 | `The clouds of an environment need a list of one or two layers, each a table of its options.` | Raised for `clouds` that are an empty or a longer list, or no list. |
 | `The layers of clouds of an environment need a sky of the kind "atmosphere", whose air, sun and moon light them.` | Raised for `clouds` with another `sky`. |
 | `The color of a layer of clouds must hold finite numbers.` | Raised for a `color` of a layer that is not finite. |
-| `The <option> of a layer of clouds must be a number from 0 to 1.` | Raised for a `coverage` or a `shadow` outside its range. |
+| `The <option> of a layer of clouds must be a number from 0 to 1.` | Raised for a `coverage`, a `shadow` or an `erosion` outside its range. |
 | `The density of a layer of clouds must be a finite number of at least 0.` | Raised for a `density` below 0 or not finite. |
 | `The height of a layer of clouds must be a number of meters above 0 and under the thickness of its atmosphere.` | Raised for a `height` outside its range. |
 | `The size of the clouds of a layer must be a finite number of at least 1 meter.` | Raised for a `size` below 1 or not finite. |
 | `The wind of a layer of clouds must be a finite velocity in meters per second.` | Raised for a `wind` that is not finite. |
+| `The thickness of a layer of clouds must be a number of meters of at least 0 whose top lies under the thickness of its atmosphere.` | Raised for a `thickness` outside its range. |
+| `An environment takes one layer of clouds with a thickness. Leave the thickness of the other layer at 0, which keeps it flat.` | Raised for two layers with a `thickness`. |
 | `The resolution of an environment must be a power of 2 from 16 to 2048, the side of the faces of the cube that its sky bakes into.` | Raised for another `resolution`. |
 | `A 3D camera that clears to the environment needs an environment, of its own or of the world it draws. Give the camera or the world an environment, or clear to a color.` | Raised when a camera that clears to `'environment'` draws a world without an environment and has none of its own. |
 | `The harmonics of a light need a list of nine colors, one for each harmonic of the first three bands.` | Raised by `lighting3d.newLightHarmonics` for a list of another length. |

@@ -81,7 +81,8 @@ CloudLayers3D::Shadow CloudLayers3D::findShadow(const lighting3d::Environment3D&
             continue;
         }
 
-        const float under = std::clamp(static_cast<float>(sight.clouds[index].y) / kPassage, 0.0F, 1.0F);
+        const float middle = layer->thickness * 0.5F;
+        const float under = std::clamp((static_cast<float>(sight.clouds[index].y) + middle) / kPassage, 0.0F, 1.0F);
         const float mean = 1.0F - under * layer->shadow * (1.0F - getMeanLight(*layer));
         const float climb = std::clamp((body.toward.y - kLowLight) / (kHighLight - kLowLight), 0.0F, 1.0F);
         const float thrown = &*layer == caster && !throwsPicture ? climb * climb * (3.0F - 2.0F * climb) : 0.0F;
@@ -96,7 +97,7 @@ CloudLayers3D::Shadow CloudLayers3D::findShadow(const lighting3d::Environment3D&
         const math::DVec3& origin = sight.world->getOrigin();
         shadow.picture = field->shadow.getTexture();
         shadow.area = static_cast<float>(area);
-        shadow.level = static_cast<float>(static_cast<double>(layer->height) + options.atmosphere.seaLevel - origin.y);
+        shadow.level = static_cast<float>(static_cast<double>(layer->height) + static_cast<double>(middle) + options.atmosphere.seaLevel - origin.y);
         shadow.offset = {getSharedOffset(origin.x - field->drift[index].x, area, index), getSharedOffset(origin.z - field->drift[index].z, area, index)};
         shadow.strength = thrown / light;
     }
@@ -105,7 +106,7 @@ CloudLayers3D::Shadow CloudLayers3D::findShadow(const lighting3d::Environment3D&
 }
 
 // The clouds draw from the farthest layer to the closest one, and each layer takes the light that the layers over it let through.
-CloudLayers3D::Block CloudLayers3D::makeBlock(const lighting3d::Environment3D::Options& options, const SkySight3D& sight, float scale) noexcept {
+CloudLayers3D::Block CloudLayers3D::makeBlock(const lighting3d::Environment3D::Options& options, const SkySight3D& sight, float scale, bool marches) noexcept {
     std::array<std::size_t, lighting3d::Environment3D::kMaxCloudLayers> order{0, 1};
     if (std::abs(sight.clouds[1].y) > std::abs(sight.clouds[0].y)) {
         std::swap(order[0], order[1]);
@@ -128,7 +129,7 @@ CloudLayers3D::Block CloudLayers3D::makeBlock(const lighting3d::Environment3D::O
         const math::Color color = layer->color.getLinear();
         block.place[count] = {getSharedOffset(sight.clouds[index].x, area, index), getSharedOffset(sight.clouds[index].z, area, index), static_cast<float>(1.0 / area), layer->height};
         block.shape[count] = {layer->coverage, layer->density, getMeanThickness(*layer), above};
-        block.color[count] = {color.r, color.g, color.b, 0.0F};
+        block.color[count] = {color.r, color.g, color.b, marches && layer->isVolume() ? 1.0F : 0.0F};
         ++count;
     }
 
