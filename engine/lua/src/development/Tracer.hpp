@@ -146,6 +146,9 @@ class Tracer final {
     lua_State* main = nullptr;
     bool errorsWatched = false;
     bool hooked = false;
+
+    // Whether the hooked coroutines report the returns of their functions too, which a coroutine that waits needs to notice that its current function goes on.
+    bool returnsHooked = false;
     bool suspended = false;
 
     // Whether the tracer runs code itself, such as the condition of a breakpoint, or the app halts, while no hook may halt again.

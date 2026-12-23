@@ -61,7 +61,7 @@ class Autoloads final {
     void ui();
     void overlay();
 
-    // Calls `stop` on the autoload of the name takes it out of `haylen.autoloads` and ends what it owns, such as the autoload of a plugin whose owner ended. A name of no autoload does nothing, since the app stops every autoload as it stops.
+    // Calls `stop` on the autoload of the name, takes it out of `haylen.autoloads` and ends what it owns, such as the autoload of a plugin whose owner ended. A name of no autoload does nothing, since the app stops every autoload as it stops.
     void remove(haylen::core::Engine& engine, std::string_view name);
 
     // Calls `stop` on every autoload, the last one first, and lets go of them.

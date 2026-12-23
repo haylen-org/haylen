@@ -1,5 +1,6 @@
 #include "development/Tracer.hpp"
 
+#include <limits>
 #include <utility>
 
 #include "development/Debugger.hpp"
@@ -54,7 +55,7 @@ void Tracer::setStep(Step value, lua_State* thread, int level) {
     }
 }
 
-// A coroutine that stops being watched drops its hook at its next event, so ending a watch costs no walk of the heap, while starting one does.
+// A coroutine that stops being watched drops its hook at its next event, so ending a watch costs no walk of the heap, while starting one does, and so does the first watch that needs the returns of the functions.
 void Tracer::refresh(lua_State* L) {
     if (state == nullptr) {
         return;
@@ -65,11 +66,15 @@ void Tracer::refresh(lua_State* L) {
         return;
     }
 
-    if (!hooked) {
+    const bool returns = needsReturns();
+    if (!hooked || (returns && !returnsHooked)) {
         hookAll(L);
         hooked = true;
+        returnsHooked = returns;
         return;
     }
+
+    returnsHooked = returns;
 
     lua_Debug info{};
     if (lua_getstack(L, 0, &info) != 0 && lua_getinfo(L, "S", &info) != 0) {
@@ -200,11 +205,17 @@ void Tracer::enter(lua_State* L, lua_Debug* ar) {
     halt({.thread = L, .level = 1, .reason = Reason::Error, .text = std::move(text)});
 }
 
-// A coroutine whose last level returns ends, so the step of a coroutine that ended halts at the next line anywhere, while the main thread goes back to the engine and halts at its next line of the app.
+// A coroutine whose last level returns ends, so the step of a coroutine that ended halts at the next line anywhere, while the main thread goes back to the engine and halts at its next line of the app, however deep the engine calls it.
 void Tracer::leave(lua_State* L, lua_Debug*) {
     lua_Debug caller{};
     if (lua_getstack(L, 1, &caller) == 0) {
-        if (step != Step::None && L == stepThread && L != main) {
+        if (step == Step::None || L != stepThread) {
+            return;
+        }
+
+        if (L == main) {
+            stepDepth = std::numeric_limits<int>::max();
+        } else {
             step = Step::Pause;
             stepThread = nullptr;
             stepAnchor.reset();

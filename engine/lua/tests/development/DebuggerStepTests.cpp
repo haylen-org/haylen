@@ -104,6 +104,41 @@ TEST_F(DebuggerStepTest, PausesInACoroutineThatWaitedBeforeTheDebuggerWatched) {
     EXPECT_EQ(fixture.lua("return resumed"), "1");
 }
 
+// A coroutine that waited while the debugger watched only the errors halts at a breakpoint that the person sets on the line where it goes on.
+TEST_F(DebuggerStepTest, HaltsAtABreakpointWhereAWaitingCoroutineGoesOn) {
+    client.connect(fixture.lua());
+    client.request("setExceptionBreakpoints", {{"filters", {"uncaught"}}});
+    client.getDebugger().update(fixture.lua());
+    EXPECT_EQ(run(fixture.lua(), "generator = coroutine.wrap(require('generator')) generator()"), "");
+
+    client.request("setBreakpoints", {{"source", {{"path", "source/generator.lua"}}}, {"breakpoints", {{{"line", 4}}}}});
+    client.getDebugger().update(fixture.lua());
+    client.then([](test::DebugClient& debug) { debug.request("continue"); });
+    EXPECT_EQ(run(fixture.lua(), "generator()"), "");
+    EXPECT_EQ(client.getEvents("stopped").size(), 1U);
+}
+
+// A step out of a function that the engine called halts at the next line of the app that the engine runs.
+TEST_F(DebuggerStepTest, StepsOutOfAFunctionThatTheEngineCalled) {
+    client.connect(fixture.lua());
+    fixture.runLua("body = require('mod').loop");
+    client.request("setBreakpoints", breakpoints({{{"line", 12}}}));
+    client.getDebugger().update(fixture.lua());
+    client.then([](test::DebugClient& debug) { debug.request("stepOut"); });
+    client.then([](test::DebugClient& debug) { debug.request("continue"); });
+
+    lua_State* L = fixture.lua();
+    lua_getglobal(L, "body");
+    ASSERT_EQ(lua_pcall(L, 0, 0, 0), LUA_OK) << lua_tostring(L, -1);
+    EXPECT_EQ(client.getEvents("stopped").size(), 1U);
+
+    lua_getglobal(L, "body");
+    client.request("setBreakpoints", breakpoints({}));
+    client.getDebugger().update(L);
+    ASSERT_EQ(lua_pcall(L, 0, 0, 0), LUA_OK) << lua_tostring(L, -1);
+    EXPECT_EQ(client.getEvents("stopped").size(), 2U);
+}
+
 // A step into a coroutine that yields waits for it to go on, and a coroutine that the app drops meanwhile stays whole while the lines of the app ask whether the step is done.
 TEST_F(DebuggerStepTest, StepsInAtTheYieldOfACoroutineThatTheAppThenDrops) {
     client.connect(fixture.lua());
