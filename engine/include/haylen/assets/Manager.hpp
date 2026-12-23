@@ -779,6 +779,7 @@ class Manager final {
     void loadGroup(const std::string& groupName, std::uint64_t generation, std::vector<Request> requests);
     [[nodiscard]] static float getProgress(const Group& group) noexcept;
     void reportGroupProgress(Group& group) const;
+    // Hands the end of a load to every part that waits for it, even when one fails, and then throws the first failure.
     void finish(const std::string& key, const std::shared_ptr<void>& asset, const std::optional<LoadError>& error);
 
     // Drops every pending callback and group listener without running them, before the systems they point into shut down.

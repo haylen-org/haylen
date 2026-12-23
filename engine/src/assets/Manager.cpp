@@ -12,6 +12,7 @@
 #include <string>
 #include <utility>
 
+#include "core/FailureList.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/JsonValidator.hpp"
@@ -1098,9 +1099,12 @@ void Manager::finish(const std::string& key, const std::shared_ptr<void>& asset,
         pending.erase(found);
     }
 
+    core::FailureList failures;
     for (const Waiter& waiter : waiters) {
-        waiter.done(asset, error);
+        failures.attempt([&] { waiter.done(asset, error); });
     }
+
+    failures.raise();
 }
 
 bool Manager::isWanted(const std::string& key) const {
@@ -1363,11 +1367,15 @@ void Manager::loadGroup(const std::string& groupName, std::uint64_t generation, 
             }
 
             ++target.completed;
-            reportGroupProgress(target);
+            const bool complete = target.completed == target.total;
+            core::FailureList failures;
+            failures.attempt([&] { reportGroupProgress(target); });
 
-            if (target.completed == target.total) {
-                completeGroup(groupName, generation);
+            if (complete) {
+                failures.attempt([&] { completeGroup(groupName, generation); });
             }
+
+            failures.raise();
         };
         const auto isLoading = [this, groupName, generation] { return groups.at(groupName).generation == generation; };
         // clang-format on
@@ -1394,9 +1402,12 @@ float Manager::getProgress(const Group& group) noexcept {
 void Manager::reportGroupProgress(Group& group) const {
     const float fraction = getProgress(group);
     const std::vector<GroupProgress> listeners = group.progressListeners;
+    core::FailureList failures;
     for (const GroupProgress& listener : listeners) {
-        listener(fraction);
+        failures.attempt([&] { listener(fraction); });
     }
+
+    failures.raise();
 }
 
 void Manager::completeGroup(const std::string& name, std::uint64_t generation) {
@@ -1410,9 +1421,12 @@ void Manager::completeGroup(const std::string& name, std::uint64_t generation) {
     group.progressListeners.clear();
     const std::vector<GroupCompletion> listeners = std::exchange(group.completionListeners, {});
     const std::vector<std::string> errors = group.errors;
+    core::FailureList failures;
     for (const GroupCompletion& listener : listeners) {
-        listener(errors);
+        failures.attempt([&] { listener(errors); });
     }
+
+    failures.raise();
 }
 
 void Manager::unloadGroup(std::string_view name) {
@@ -1437,9 +1451,12 @@ void Manager::unloadGroup(std::string_view name) {
     if (!waiting.empty()) {
         // clang-format off
         jobs.postToFrame([waiting = std::move(waiting), errors = std::vector<std::string>{"The asset group \"" + std::string(name) + "\" was unloaded before it finished loading."}] {
+            core::FailureList failures;
             for (const GroupCompletion& listener : waiting) {
-                listener(errors);
+                failures.attempt([&] { listener(errors); });
             }
+
+            failures.raise();
         });
         // clang-format on
     }

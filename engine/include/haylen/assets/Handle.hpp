@@ -1,5 +1,6 @@
 #pragma once
 
+#include <exception>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -98,7 +99,7 @@ template <typename T> class Handle final {
 
     explicit Handle(std::shared_ptr<Shared> state) : shared(std::move(state)) {}
 
-    // Ends the load with the asset or the error, then calls the listeners that wait, which may start other loads.
+    // Ends the load with the asset or the error, then calls the listeners that wait, which may start other loads, every one even when one fails, and throws the first failure once the last one ran.
     void settle(std::optional<T> value, std::optional<LoadError> error) const {
         shared->cancelling.disconnect();
         shared->state = value ? LoadState::Ready : LoadState::Failed;
@@ -107,8 +108,17 @@ template <typename T> class Handle final {
 
         const std::vector<std::shared_ptr<Listener>> waiting = std::move(shared->listeners);
         shared->listeners.clear();
+        std::exception_ptr failure;
         for (const std::shared_ptr<Listener>& listener : waiting) {
-            listener->call(*this);
+            try {
+                listener->call(*this);
+            } catch (const std::exception&) {
+                failure = failure ? failure : std::current_exception();
+            }
+        }
+
+        if (failure) {
+            std::rethrow_exception(failure);
         }
     }
 
