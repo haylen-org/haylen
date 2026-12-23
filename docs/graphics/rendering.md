@@ -453,6 +453,8 @@ Each texture takes the first format that the device samples, in this order:
 
 The colors of a file that names the color space of sRGB reach the shaders as those of a PNG image do, encoded with the curve of sRGB, so a sprite draws the same colors from either file. The base color and emissive images of a glTF model take the sRGB variant of their format, such as `bc7Srgb`, whose colors the sampler turns into linear light for the 3D renderer. A device that samples none of the compressed formats takes the pixels uncompressed, as the last format of its row, which keeps the texture working at four or eight times the memory, and the log reports each such texture with the memory it takes. UASTC HDR 4x4 and ASTC HDR 6x6 are formats of ASTC HDR themselves, so a device that samples ASTC HDR reads their files as they are, and any other device transcodes them.
 
+The GPU generates no mipmaps of a compressed format. So a file of one level draws with that level alone, also with `mipmaps = true`, and it shimmers where it is drawn much smaller than its size. Keep every mip level in the file, as `haylen-model texture --mipmaps` writes it.
+
 ```lua
 local assets = require('haylen.assets')
 
