@@ -124,7 +124,58 @@ class HaylenUiTestCase: XCTestCase {
     }
 #elseif !os(tvOS)
     func tap(_ label: String, file: StaticString = #filePath, line: UInt = #line) {
-        waitFor(element(label), file: file, line: line).tap()
+        let target = waitFor(element(label), file: file, line: line)
+        bringIntoView(target, file: file, line: line)
+        target.tap()
+    }
+
+    // The most drags that bring an element into view, and the share of the height of the app that each one moves the content by.
+    static let viewDrags = 16
+    static let viewDragShare: CGFloat = 0.2
+
+    // Scrolls the area that hides an element until the element shows, as a person does. A GUI keeps the element of a control that its area scrolled out of sight without a size, so the element beside it in the order of reading tells where the area is. A slow drag from the one before it brings up what lies below the area, and once that moves nothing, a drag from the one after it brings down what lies above. An element that shows stays as it is.
+    func bringIntoView(_ target: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        var below = true
+        for _ in 0..<Self.viewDrags where target.frame.isEmpty {
+            guard let anchor = visibleNeighbor(of: target, before: below) else {
+                guard below else {
+                    break
+                }
+                below = false
+                continue
+            }
+
+            let distance = app.frame.height * Self.viewDragShare * (below ? -1 : 1)
+            let start = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: anchor.frame.midX - app.frame.minX, dy: anchor.frame.midY - app.frame.minY))
+            start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: distance)), withVelocity: .slow, thenHoldForDuration: 0.2)
+            let next = visibleNeighbor(of: target, before: below)
+            if below && next?.label == anchor.label && next?.frame == anchor.frame {
+                below = false
+            }
+        }
+        XCTAssertFalse(target.frame.isEmpty, "\(target.description) lies out of view, and \(Self.viewDrags) drags of the elements beside it do not bring it into view.", file: file, line: line)
+    }
+
+    // The nearest element with a label that shows before or after the target in the order of reading. A slider follows the finger that drags it, so it never scrolls its area.
+    func visibleNeighbor(of target: XCUIElement, before: Bool) -> XCUIElementSnapshot? {
+        guard let root = try? app.snapshot(), let goal = try? target.snapshot() else {
+            return nil
+        }
+
+        var leaves: [XCUIElementSnapshot] = []
+        var pending: [XCUIElementSnapshot] = [root]
+        while let node = pending.popLast() {
+            if node.children.isEmpty && !node.label.isEmpty {
+                leaves.append(node)
+            }
+            pending.append(contentsOf: node.children.reversed())
+        }
+        guard let place = leaves.firstIndex(where: { $0.label == goal.label && $0.elementType == goal.elementType }) else {
+            return nil
+        }
+
+        let side = before ? Array(leaves[..<place].reversed()) : Array(leaves[(place + 1)...])
+        return side.first { !$0.frame.isEmpty && root.frame.contains($0.frame) && $0.elementType != .slider }
     }
 #endif
 
@@ -142,6 +193,7 @@ class HaylenUiTestCase: XCTestCase {
 #elseif os(macOS)
         view.click()
 #else
+        bringIntoView(view, file: file, line: line)
         view.tap()
 #endif
     }

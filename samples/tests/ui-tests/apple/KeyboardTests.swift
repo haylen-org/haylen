@@ -15,10 +15,13 @@ class KeyboardTests: TestProjectCase {
         try saveScreenshot("keyboard-keys")
     }
 
-    // The test shows how many keys went down and which modifiers are held on its status line, followed by the characters typed, which only some platforms type without a text field.
+    // The test shows how many keys went down and which modifiers are held on its status line, followed by the characters typed, which only some platforms type without a text field. A failure tells what the line reads and which element holds the focus of the keyboard, so it shows whether the key never went down or went to another view.
     func expectPresses(_ text: String, file: StaticString = #filePath, line: UInt = #line) {
-        let status = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", text)).firstMatch
-        waitFor(status, timeout: 10, file: file, line: line)
+        let status = element(startingWith: "The keyboard saw")
+        let focused = app.descendants(matching: .any).matching(NSPredicate(format: "hasKeyboardFocus == true")).firstMatch
+        waitUntil("The status line does not start with \"\(text)\". It reads \"\(status.exists ? status.label : "nothing")\", while \(focused.exists ? focused.debugDescription : "no element") holds the focus of the keyboard.", timeout: 10, file: file, line: line) {
+            status.exists && status.label.hasPrefix(text)
+        }
     }
 }
 #endif
