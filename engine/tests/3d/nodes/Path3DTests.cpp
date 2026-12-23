@@ -199,6 +199,28 @@ TEST_F(Path3DTest, FollowsAnotherNodeWithTheChosenParts) {
     app.frames(1, 0.1);
     expectNear(middle.getPosition(), {5.0F, 3.0F, 0.0F});
     expectNear(tip.getWorldPosition(), {2.0F, 3.0F, 0.0F});
+
+    // A chain of 20,000 followers that came in from its end settles in one frame too, whatever the stack of the thread holds.
+    constexpr int kSide = 28;
+    std::vector<Node3D> links;
+    std::vector<std::string> paths;
+    for (int root = 0; root < kSide; ++root) {
+        const Node3D trunk = tree->add({.name = std::to_string(root)});
+        for (int branch = 0; branch < kSide; ++branch) {
+            const Node3D limb = tree->add(trunk, {.name = std::to_string(branch)});
+            for (int leaf = 0; leaf < kSide; ++leaf) {
+                links.push_back(tree->add(limb, {.name = std::to_string(leaf)}));
+                paths.push_back(links.back().getPath());
+            }
+        }
+    }
+    for (std::size_t index = links.size() - 1; index > 0; --index) {
+        static_cast<void>(add(links[index], "follow3d", {{"target", paths[index - 1]}}));
+    }
+
+    links.front().setPosition({7.0F, 0.0F, 0.0F});
+    app.frames(1, 0.1);
+    expectNear(links.back().getWorldPosition(), {7.0F, 0.0F, 0.0F});
 }
 
 } // namespace haylen::nodes3d

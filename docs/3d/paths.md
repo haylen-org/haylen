@@ -78,7 +78,7 @@ The property `turning` decides how much of the path the rotation of the node tak
 
 With `facesTravel` the node looks where it goes, so it turns around on the way back. The vector `offsetPosition` keeps it beside the curve, `x` to the right, `y` up and `z` back, such as two lanes of one road.
 
-Everything about the trip lives in the properties. An app without a speed sets `distance` itself, such as a lift that follows a lever, and a save, a clone or a [snapshot](../lua-api/snapshots.md) goes on from the same place in the same direction. The followers move in the phase `update`, before the scene updates. A follower that carries a kinematic body takes `fixedStep = true`, so it moves with the steps of the physics, and what stands on the platform rides along.
+Everything about the trip lives in the properties. An app without a speed sets `distance` itself, such as a lift that follows a lever, and a save, a clone or a [snapshot](../lua-api/snapshots.md) goes on from the same place in the same direction. The followers move in the phase `update`, before the scene updates. A follower that carries a kinematic body takes `fixedStep = true`, so it moves with the steps of the physics, and what stands on the platform rides along. A follower with `fixedStep` and without a body moves in steps too, so set `interpolate` on its node to draw it evenly on a faster display, as [smooth motion of the fixed step](nodes.md#smooth-motion-of-the-fixed-step) explains.
 
 ## Following another node
 

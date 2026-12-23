@@ -65,15 +65,23 @@ class FollowComponent3D final : public nodes::ComponentType {
         void run(nodes::Phase phase, const Batch& batch) override;
 
       private:
-        // Places a follower after those of the nodes that it and its target hang from, so a chain of them settles in one run. A follower that leads back to itself reads its target where it stands.
-        void place(std::size_t index, std::span<const std::uint8_t> active);
-        void placeChain(const Node3D& node, std::span<const std::uint8_t> active);
+        // A follower that waits for its turn, or one whose own followers are settled and that takes its place next.
+        struct Step {
+            std::size_t index = 0;
+            bool settled = false;
+        };
+
+        // Puts a follower on the stack under those of the nodes that it and its target hang from, so a chain of them settles in one run. A follower that leads back to itself reads its target where it stands.
+        void expand(std::size_t index);
+        void pushChain(const Node3D& node);
+        static void place(const Entry& entry);
         [[nodiscard]] const Node3D& findTarget(Entry& entry) const;
 
         std::vector<Entry> entries;
 
         // The place of the component of each node by the slot of the node.
         std::unordered_map<std::uint32_t, std::size_t> bySlot;
+        std::vector<Step> steps;
         std::uint64_t runs = 0;
     };
 

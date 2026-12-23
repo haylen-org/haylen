@@ -1,5 +1,7 @@
 #include "3d/nodes/FollowComponent3D.hpp"
 
+#include <algorithm>
+#include <cstddef>
 #include <utility>
 
 #include "3d/nodes/NodePlacer3D.hpp"
@@ -48,10 +50,54 @@ void FollowComponent3D::Pool::apply(std::size_t index) {
     settings.offsetRotation = NodePlacer3D::checkRotation("The follower", settings.offsetRotation);
 }
 
+// The followers wait on a stack of the pool instead of calling each other, since a chain is as long as the app makes it.
 void FollowComponent3D::Pool::run(nodes::Phase, const Batch& batch) {
     ++runs;
+    steps.clear();
     for (std::size_t index = 0; index < entries.size(); ++index) {
-        place(index, batch.active);
+        steps.push_back({.index = index});
+        while (!steps.empty()) {
+            const Step step = steps.back();
+            steps.pop_back();
+            if (step.settled) {
+                place(entries[step.index]);
+            } else if (std::exchange(entries[step.index].placed, runs) != runs && batch.active[step.index] != 0) {
+                expand(step.index);
+            }
+        }
+    }
+}
+
+// The step that comes last on the stack runs first, so the follower itself goes under those that it waits for.
+void FollowComponent3D::Pool::expand(std::size_t index) {
+    Entry& entry = entries[index];
+    if (entry.settings.target.empty()) {
+        return;
+    }
+
+    const Node3D& target = findTarget(entry);
+    if (!target.isValid()) {
+        if (!entry.warned) {
+            core::Log::warning("The \"follow3d\" of \"{}\" finds no node at \"{}\", so it stays where it is.", entry.node.getPath(), entry.settings.target);
+            entry.warned = true;
+        }
+
+        return;
+    }
+
+    entry.warned = false;
+    steps.push_back({.index = index, .settled = true});
+    const std::size_t first = steps.size();
+    pushChain(target);
+    pushChain(entry.node.getParent());
+    std::reverse(steps.begin() + static_cast<std::ptrdiff_t>(first), steps.end());
+}
+
+void FollowComponent3D::Pool::pushChain(const Node3D& node) {
+    for (Node3D above = node; above.isValid(); above = above.getParent()) {
+        if (const auto found = bySlot.find(above.getIndex()); found != bySlot.end() && entries[found->second].placed != runs) {
+            steps.push_back({.index = found->second});
+        }
     }
 }
 
@@ -64,40 +110,9 @@ const Node3D& FollowComponent3D::Pool::findTarget(Entry& entry) const {
     return entry.target;
 }
 
-void FollowComponent3D::Pool::placeChain(const Node3D& node, std::span<const std::uint8_t> active) {
-    for (Node3D above = node; above.isValid(); above = above.getParent()) {
-        if (const auto found = bySlot.find(above.getIndex()); found != bySlot.end()) {
-            place(found->second, active);
-        }
-    }
-}
-
-void FollowComponent3D::Pool::place(std::size_t index, std::span<const std::uint8_t> active) {
-    Entry& entry = entries[index];
-    if (entry.placed == runs) {
-        return;
-    }
-
-    entry.placed = runs;
-    if (active[index] == 0 || entry.settings.target.empty()) {
-        return;
-    }
-
-    const Node3D target = findTarget(entry);
-    if (!target.isValid()) {
-        if (!entry.warned) {
-            core::Log::warning("The \"follow3d\" of \"{}\" finds no node at \"{}\", so it stays where it is.", entry.node.getPath(), entry.settings.target);
-            entry.warned = true;
-        }
-
-        return;
-    }
-
-    entry.warned = false;
-    placeChain(target, active);
-    placeChain(entry.node.getParent(), active);
+void FollowComponent3D::Pool::place(const Entry& entry) {
     const Settings& settings = entry.settings;
-    NodePlacer3D::place(entry.node, target, math::Mat4::compose(settings.offsetPosition, settings.offsetRotation, {1.0F, 1.0F, 1.0F}), settings.parts);
+    NodePlacer3D::place(entry.node, entry.target, math::Mat4::compose(settings.offsetPosition, settings.offsetRotation, {1.0F, 1.0F, 1.0F}), settings.parts);
 }
 
 } // namespace haylen::nodes3d

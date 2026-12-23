@@ -671,9 +671,11 @@ void Graphics3DPlugin::beginFrame(core::Engine& engine, const core::Plugin::Stag
     billboards->setReading(accessibility.textCurve, accessibility.highContrast);
     renderer.setPixelsPerPoint(engine.getWindow().getDpiScale());
     renderer.setScreenHeadroom(extendedRange ? engine.getDisplays().getWindowDisplay().headroom : 1.0F);
-    visibility->beginFrame();
     const input::GestureRecognizer* gestures = engine.findService<input::GestureRecognizer>();
     nodePointers->beginFrame(engine.getClock().getUnscaledDelta(), gestures != nullptr ? gestures->getSettings() : input::GestureRecognizer::Settings{}, engine.getWindow().getDpiScale());
+
+    // Its listeners run code of the app, which may throw, so they come last.
+    visibility->beginFrame();
 }
 
 // The app plays a frame at every refresh of its display, or at the frame rate that it asks for where that is slower. A display that tells no refresh counts as one of 60 hertz. A session of XR that runs paces the frames instead, at the rate of its runtime where it tells one.
