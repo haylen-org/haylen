@@ -3,26 +3,21 @@
 #include <algorithm>
 #include <array>
 #include <bit>
-#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
-#include <memory>
 #include <optional>
 #include <span>
 #include <string>
 #include <utility>
 #include <vector>
 
-#include "gpu/EmbeddedDevice.hpp"
 #include "gpu/ImageInfo.hpp"
 #include "gpu/support/CompressedBlocks.hpp"
-#include "gpu/support/GpuFixture.hpp"
+#include "gpu/support/GraphicsFixture.hpp"
 #include "graphics/KtxTexture.hpp"
-#include "haylen/core/JobSystem.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
-#include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/TextureWriter.hpp"
 #include "haylen/math/ColorSpace.hpp"
@@ -31,72 +26,21 @@
 namespace haylen::graphics {
 
 // Reads the layers of textures back through the graphics device on the device of each graphics API, whose programs draw what a sampler sees into images that every device reads back.
-class GpuTextureReadTest : public test::GpuFixture {
+class GpuTextureReadTest : public test::GraphicsFixture {
   protected:
     static constexpr int kSide = 4;
     static constexpr int kLevels = 3;
 
-    void SetUp() override {
-        GpuFixture::SetUp();
-        if (IsSkipped() || HasFatalFailure()) {
-            return;
-        }
-
-        wrapped = std::make_unique<Device>(std::make_unique<gpu::EmbeddedDevice>(device(), census), jobs);
-    }
-
-    void TearDown() override {
-        wrapped.reset();
-        GpuFixture::TearDown();
-    }
-
-    [[nodiscard]] Device& getGraphics() noexcept {
-        return *wrapped;
-    }
-
-    [[nodiscard]] Image readPixels(const Texture& texture, Device::TextureLayer place = {}) {
-        std::optional<Image> read;
-        // clang-format off
-        wrapped->readTexture(texture, place, [&read](std::optional<Image> image, const std::string& error) {
-            EXPECT_TRUE(image.has_value()) << error;
-            read = image ? std::move(image) : Image(1, 1, math::Color::transparent());
-        });
-        // clang-format on
-        finish(read);
-        return read.value_or(Image(1, 1, math::Color::transparent()));
-    }
-
-    [[nodiscard]] std::vector<float> readLight(const Texture& texture, Device::TextureLayer place = {}) {
-        std::optional<std::vector<float>> read;
-        // clang-format off
-        wrapped->readTextureLight(texture, place, [&read](std::optional<Device::TargetLight> light, const std::string& error) {
-            EXPECT_TRUE(light.has_value()) << error;
-            read = light ? std::move(light->values) : std::vector<float>{};
-        });
-        // clang-format on
-        finish(read);
-        return read.value_or(std::vector<float>{});
-    }
-
     [[nodiscard]] std::vector<std::uint8_t> writeFile(const Texture& texture, TextureWriter::Format format) {
         std::optional<std::vector<std::uint8_t>> written;
         // clang-format off
-        TextureWriter::encode(*wrapped, jobs, texture, format, {}, [&written](std::optional<std::vector<std::uint8_t>> file, const std::string& error) {
+        TextureWriter::encode(getGraphics(), getJobs(), texture, format, {}, [&written](std::optional<std::vector<std::uint8_t>> file, const std::string& error) {
             EXPECT_TRUE(file.has_value()) << error;
             written = file ? std::move(file) : std::vector<std::uint8_t>{};
         });
         // clang-format on
         finish(written);
         return written.value_or(std::vector<std::uint8_t>{});
-    }
-
-    // A target of one pixel that a pass cleared to the color, which it holds multiplied by its alpha.
-    [[nodiscard]] Texture clearTarget(gpu::Device::PixelFormat format, math::Color color) {
-        const RenderTarget target = wrapped->createRenderTarget(1, 1, {}, {.colors = {format}});
-        const std::array<gpu::Device::ColorAttachment, 1> colors{{{.image = target.getColorAttachment(0), .clear = color}}};
-        device().beginPass({.colors = colors, .label = "haylen-test-clear"});
-        device().endPass();
-        return target.getTexture();
     }
 
     // The four bytes of a texel of a layer of a level, which no other texel of a texture of the tests holds.
@@ -123,25 +67,8 @@ class GpuTextureReadTest : public test::GpuFixture {
         }
 
         const std::vector<std::span<const std::byte>> spans(levels.begin(), levels.end());
-        return wrapped->createTexture({.type = type, .width = kSide, .height = kSide, .layers = volume ? 1 : layers, .depth = volume ? layers : 1, .levels = spans});
+        return getGraphics().createTexture({.type = type, .width = kSide, .height = kSide, .layers = volume ? 1 : layers, .depth = volume ? layers : 1, .levels = spans});
     }
-
-    // Draws the reads that wait and plays frames until the one that fills the result arrived.
-    template <typename Result> void finish(const std::optional<Result>& result) {
-        wrapped->drawTextureReads();
-        const auto deadline = std::chrono::steady_clock::now() + kReadTimeout;
-        while (!result) {
-            ASSERT_LT(std::chrono::steady_clock::now(), deadline) << "The read of the texture did not finish within " << kReadTimeout.count() << " seconds.";
-            device().commit();
-            wrapped->processReads(jobs);
-            jobs.poll(std::chrono::milliseconds(1));
-        }
-    }
-
-  private:
-    core::JobSystem jobs{[](const std::string& error) { ADD_FAILURE() << error; }};
-    gpu::EmbeddedDevice::Census census;
-    std::unique_ptr<Device> wrapped;
 };
 
 // Each layer, face and slice of each mip level of every kind of texture reads the texels it holds, with the top row first.
@@ -279,7 +206,7 @@ TEST_P(GpuTextureReadTest, WritesEveryKindOfTextureIntoAFile) {
 TEST_P(GpuTextureReadTest, WritesTheStraightColorsOfRenderTargets) {
     const gpu::Device::FormatSupport light = capabilities().getFormat(gpu::Device::PixelFormat::Rgba16Float);
     if (light.render && light.filter) {
-        const KtxTexture read = KtxTexture::read(writeFile(clearTarget(gpu::Device::PixelFormat::Rgba16Float, {4.0F, 0.5F, 0.0F, 0.5F}), TextureWriter::Format::Ktx2), Image::kMaxSide, capabilities());
+        const KtxTexture read = KtxTexture::read(writeFile(clearTarget(1, 1, gpu::Device::PixelFormat::Rgba16Float, {4.0F, 0.5F, 0.0F, 0.5F}), TextureWriter::Format::Ktx2), Image::kMaxSide, capabilities());
         ASSERT_EQ(read.format, gpu::Device::PixelFormat::Rgba16Float);
         ASSERT_EQ(read.levels.front().size(), 8U);
         const std::array<float, 4> expected{8.0F, 1.0F, 0.0F, 0.5F};
@@ -289,7 +216,7 @@ TEST_P(GpuTextureReadTest, WritesTheStraightColorsOfRenderTargets) {
         }
     }
 
-    const Image image = Image::decode(writeFile(clearTarget(gpu::Device::PixelFormat::Rgba8, {0.5F, 0.0F, 0.0F, 0.5F}), TextureWriter::Format::Png));
+    const Image image = Image::decode(writeFile(clearTarget(1, 1, gpu::Device::PixelFormat::Rgba8, {0.5F, 0.0F, 0.0F, 0.5F}), TextureWriter::Format::Png));
     EXPECT_TRUE(isNear(image.getPixel(0, 0), {1.0F, 0.0F, 0.0F, 0.5F}, 2));
 }
 

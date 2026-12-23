@@ -752,7 +752,7 @@ The engine brings back what the GPU held:
 | Meshes | From a copy of their bytes, and a dynamic mesh with its last update. |
 | Fonts, the shapes and the gradients of the UI, the frame of a video, the terrain and its weights | From what the CPU keeps of them. |
 | Programs and pipelines | From the shader packages. |
-| Dynamic textures, storage textures, render targets and dynamic buffers | Empty, with the same size and the same handle. |
+| Dynamic textures, storage textures, textures that [compressed](rendering.md#compressing-textures-while-the-app-runs) while the app ran, render targets and dynamic buffers | Empty, with the same size and the same handle. |
 | The states of a [simulation](../lua-api/graphics.md#texturesimulation) | At zero, as a new simulation starts. |
 | Particles that the GPU simulates | Their emitters go on and start without particles. |
 | Views of 3D | They draw again what the GPU held, such as shadows, reflections of the sky and the records of the instances. Effects that gather frames start over, and the automatic exposure measures the light anew. |

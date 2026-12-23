@@ -18,6 +18,7 @@
 #include "graphics/SamplerCache.hpp"
 #include "graphics/StreamFrames.hpp"
 #include "graphics/Streaming.hpp"
+#include "graphics/TextureCompressor.hpp"
 #include "graphics/TextureReads.hpp"
 #include "graphics/TextureUploads.hpp"
 #include "haylen/core/JobSystem.hpp"
@@ -97,6 +98,7 @@ struct DeviceState {
     Streaming streaming;
     Readbacks readbacks;
     TextureReads textureReads;
+    TextureCompressor compressor;
     ImageClears imageClears;
     CaptureRequest capture;
     Texture white;
@@ -147,6 +149,9 @@ struct DeviceState {
 
     // Creates a texture whose image takes the pixels of the first level of each layer with the next upload, which keeps them for later uploads when the texture is dynamic. With `mipmaps` the image holds every mip level, which the GPU generates after each upload.
     [[nodiscard]] Texture createStagedTexture(const Device::TextureData& data, Texture::Options options, bool dynamic);
+
+    // Creates a texture whose image takes the blocks that a compression encodes on the GPU, of the shape of a dynamic image in a compressed format, and holds no value until then.
+    [[nodiscard]] Texture createBlockTexture(const gpu::Device::ImageDesc& shape, Texture::Options options);
 
     // Makes the image of a staged texture of the shape, with every mip level when the GPU generates them.
     [[nodiscard]] GpuObject<gpu::Device::Image> createStagedImage(const Device::TextureData& data, bool mipmaps, int& mipLevels);

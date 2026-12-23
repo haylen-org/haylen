@@ -19,6 +19,7 @@
 #include "graphics/ComputeProgramBinding.hpp"
 #include "graphics/GpuAlgorithmsBinding.hpp"
 #include "graphics/ImageBinding.hpp"
+#include "graphics/TextureCompressionBinding.hpp"
 #include "graphics/TextureSimulationBinding.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JobSystem.hpp"
@@ -1108,6 +1109,8 @@ int GraphicsBinding::open(lua_State* L) {
         {"streaming", &lua::Binding::native<&streaming>},
         {"capabilities", &lua::Binding::native<&capabilities>},
         {"formatSupport", &lua::Binding::native<&formatSupport>},
+        {"compressTextureAsync", &lua::Binding::native<&TextureCompressionBinding::compressTexture>},
+        {"compressionSupport", &lua::Binding::native<&TextureCompressionBinding::compressionSupport>},
         {"depthRange", &lua::Binding::native<&depthRange>},
         {"renderGraph", &lua::Binding::native<&renderGraph>},
         {"newFontFamily", &lua::Binding::native<&lua::text::FontBinding::newFontFamily>},

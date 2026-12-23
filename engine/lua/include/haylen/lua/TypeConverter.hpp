@@ -88,7 +88,9 @@ class TypeConverter final {
 
     // Reads a text gradient from `{stops = {{offset, color}, ...}}` or `{colors = {...}}` with an optional `angle`, into the fixed room of its stops, so reading it for every draw allocates nothing.
     [[nodiscard]] static haylen::text::Gradient readTextGradient(lua_State* L, int index);
-    [[nodiscard]] static haylen::graphics::Texture::Options readTextureOptions(lua_State* L, int index, std::initializer_list<Table::FieldNames> extraFields = {});
+
+    // Reads the sampling options of a texture, whose keys that the table lacks take the values of the defaults.
+    [[nodiscard]] static haylen::graphics::Texture::Options readTextureOptions(lua_State* L, int index, std::initializer_list<Table::FieldNames> extraFields = {}, const haylen::graphics::Texture::Options& defaults = {});
 
     // Reads the bytes of a Lua string, of a float buffer, whose floats are four bytes each, or of a live data view of Varn, which share their memory instead of copying it, valid while the value stays on the stack. Throws `std::invalid_argument` for any other value.
     [[nodiscard]] static std::string_view readBytes(lua_State* L, int index);

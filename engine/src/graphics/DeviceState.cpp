@@ -120,6 +120,30 @@ Texture DeviceState::createStagedTexture(const Device::TextureData& data, Textur
     return Texture(std::move(resource));
 }
 
+Texture DeviceState::createBlockTexture(const gpu::Device::ImageDesc& shape, Texture::Options options) {
+    settleColorSpace(options, shape.format);
+    options = samplers.settle(options);
+    auto resource = std::make_shared<TextureResource>();
+    resource->image = makeImage(shape);
+    std::size_t bytes = 0;
+    for (int level = 0; level < shape.mipLevels; ++level) {
+        bytes += gpu::ImageInfo::getLevelBytes(shape, level);
+    }
+
+    resource->tracked.setBytes(bytes);
+    resource->sampler = samplers.get(options);
+    resource->width = shape.width;
+    resource->height = shape.height;
+    addTexture(resource);
+    resource->options = options;
+    setFormat(*resource, shape.format);
+    resource->type = shape.type;
+    resource->layers = shape.layers;
+    resource->mipLevels = shape.mipLevels;
+    resource->blocks = true;
+    return Texture(std::move(resource));
+}
+
 // A texture that an image replaced since brings its pixels with that image, one that shows the frames of a stream waits for the next frame, a view shows what its texture holds, and the state of a simulation starts at zero again.
 void DeviceState::restoreTextures() {
     unwritten.clear();
@@ -129,7 +153,7 @@ void DeviceState::restoreTextures() {
         }
 
         const bool waiting = TextureUploads::isWaitingWhole(*resource);
-        const bool drawn = resource->target || resource->storage || resource->simulated;
+        const bool drawn = resource->target || resource->storage || resource->simulated || resource->blocks;
         resource->emptied = !waiting && (resource->dynamic || drawn || !resource->options.keepContent);
         if (resource->emptied && (drawn || resource->frame)) {
             unwritten.emplace(resource->getImage().id, resource);

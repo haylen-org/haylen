@@ -534,6 +534,55 @@ haylen-model texture --input content/stone.png --output build/stone.ktx2 --forma
 haylen-model texture --input content/stone-normal.png --output build/stone-normal.ktx2 --formats bc --mipmaps --normal-map
 ```
 
+### Compressing textures while the app runs
+
+The build cannot encode a texture that the app makes, such as a painting of the person, a terrain that was edited or a sky that a probe captured. The function [`graphics.compressTextureAsync`](../lua-api/graphics.md#graphicscompresstextureasynctexture-options), `graphics::Device::compressTexture` in C++, compresses such a texture on the GPU while the app plays on, and hands over a new texture. Colors take a quarter of the memory of RGBA8 or less, light an eighth of the memory of half floats, and one or two channels of bytes half.
+
+```lua
+local async = require('async')
+local graphics = require('haylen.graphics')
+
+local painting = graphics.newRenderTarget(1024, 1024, {filter = 'linear'})
+local shown = painting.texture
+
+async.spawn(function()
+    -- A device that compresses no textures keeps the painting as it is.
+    if graphics.compressionSupport(painting.texture).state == 'supported' then
+        shown = graphics.compressTextureAsync(painting.texture):await()
+        painting = nil
+    end
+end)
+```
+
+```cpp
+const graphics::TextureCompression options{.alpha = false};
+if (device.getCompressionSupport(terrain, options).format) {
+    device.compressTexture(terrain, options, [this](std::optional<graphics::Texture> texture, const std::string& error) {
+        if (texture) {
+            ground = *texture;
+        }
+    }, getLifetime());
+}
+```
+
+The GPU copies the pixels in the frame that asks, so the source may change or go right after. Compute programs then encode at most the blocks of 512 by 512 pixels in each frame, so a texture of 2048 by 2048 pixels takes 16 frames and holds none of them up. The first compression in a format also compiles its program, which takes a moment on some drivers, so ask for it while a loading screen shows.
+
+Every mip level, every layer of an array and every face of a cube compresses. The sides of the texture are multiples of 4, the pixels of a block, and a volume has no compressed form. Without the option `format`, each texture takes the first format of its row that the device has:
+
+| Texture | Formats |
+| --- | --- |
+| Colors, such as `rgba8`, with alpha | `bc7`, `astc4x4`, `etc2Rgba8`, `bc3` |
+| Colors with `alpha = false` | `bc7`, `astc4x4`, `etc2Rgb8`, `bc1` |
+| Light, such as `rgba16Float` | `bc6hUfloat`, which keeps no alpha and no light below 0 |
+| One channel, such as `r8` | `bc4`, `eacR11` |
+| Two channels, such as `rg8` | `bc5`, `eacRg11` |
+
+The blocks look about as close to the picture as those of the fastest search of a build, and a build has the time to search for closer ones. So art that ships with the app still belongs in the [profiles of the build](#encoding-textures). The formats of ETC2 blur hard edges between two strong colors the most.
+
+A device without compute programs, such as WebGL2, compresses nothing, and Direct3D 11 takes no blocks of `bc6hUfloat` and `bc7`, as the [RHI guide](rhi.md#blocks-from-a-buffer) lists. The engine never hands over the uncompressed texture in place of a compressed one, so the app asks `graphics.compressionSupport` first and samples its texture as it is where the answer is `'unsupported'`.
+
+The option `target` takes a texture that a compression made before and puts the new blocks in it, all in one frame, so everything that draws with the texture shows the new pixels at once and nothing changes its reference. Only the GPU holds the blocks. After the system lost the GPU, the compressed texture comes back empty, and [`graphicsRestored`](rhi.md#the-app-goes-on) names it, so the app draws its source again and compresses it into the same `target`.
+
 ## Streaming
 
 A game holds far more detail than one frame shows. The option `stream = true` of an asset keeps the detail in the package until a frame needs it, for two kinds of resources:

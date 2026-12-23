@@ -24,6 +24,7 @@
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/graphics/Texture.hpp"
+#include "haylen/graphics/TextureCompression.hpp"
 #include "haylen/graphics/TextureImage.hpp"
 
 namespace haylen::core {
@@ -307,6 +308,21 @@ class Device final {
     // Reads the light of one layer of a texture the way `readTexture` reads its pixels, with every channel exactly as the format of the texture holds it, above 1, below 0 or infinite, such as the half floats of an environment or the data that a renderer keeps in a texture. A format of 8 bits a channel gives its bytes over 255.
     void readTextureLight(const Texture& texture, TextureLayer place, LightReadCallback done, core::Lifetime owner = {});
 
+    // Receives the compressed texture, or nothing with the reason.
+    using CompressCallback = std::function<void(std::optional<Texture> texture, const std::string& error)>;
+
+    // Tells whether the device compresses the texture with the options, and the format that the compressed texture takes or the sentence that says why the device cannot, such as one that runs no compute programs, where the app samples the texture as it is. Throws `std::invalid_argument` for a texture and options that no device compresses: a texture that is not valid, that holds depth or that is compressed already, a volume, one that streams its levels, sides that are no multiples of 4, a format that no program encodes, mipmaps that the texture lacks, and a target of another shape or that no compression made.
+    [[nodiscard]] TextureCompression::Support getCompressionSupport(const Texture& texture, const TextureCompression& options = {}) const;
+
+    // Compresses the colors or values of a texture of any kind but a volume into the blocks of a compressed format on the GPU, such as a painting of the person or the capture of a probe, and hands over the texture that holds them once a frame copied its last block, on the frame thread. The texture is read as the frame that asks leaves it, so it may change or go after that, and a bounded number of blocks compresses in each frame, those of 512 by 512 pixels. A lost device takes the blocks with it, so the texture comes back empty and `graphicsRestored` names it, and the app compresses into it again as the `target` of the options. A compression whose owner ended by then never calls back. Throws `std::invalid_argument` as `getCompressionSupport` does, and `std::runtime_error` with the reason on a device that does not compress the texture this way.
+    void compressTexture(const Texture& texture, const TextureCompression& options, CompressCallback done, core::Lifetime owner = {});
+
+    // Encodes the blocks of the frame. The composer calls it once per frame, after the passes of the frame that render into textures.
+    void drawCompressions();
+
+    // Returns how many compressions have not reached their callback yet.
+    [[nodiscard]] std::size_t getPendingCompressionCount() const noexcept;
+
     // Draws one layer of one mip level of a texture of any kind and any format, a depth too, over the whole of a render target of one color of the format `Rgba8`, whatever its size, at the start of the frame that the app draws now, with the channels and the range of values of the display. The nearest pixel of the level shows, and colors in linear light take the curve of sRGB while they show as colors. Throws `std::invalid_argument` for a texture or a target that is not valid, for the frames of a stream of the system, for a range whose low value is not below its high one, and for a level or a layer that the texture does not have or did not load.
     void displayTexture(FrameComposer& composer, const Texture& texture, const TextureDisplay& display, const RenderTarget& picture);
 
@@ -322,10 +338,10 @@ class Device final {
     // Draws the layers of the textures that the frame asked to read into the targets that `processReads` copies. The composer calls it once per frame, after the passes of the frame that render into textures.
     void drawTextureReads();
 
-    // Starts the copies the frame asked for and hands over the finished ones. The engine calls it once per frame, after the frame was submitted.
+    // Starts the copies the frame asked for, and hands over the finished ones and the textures whose compression finished. The engine calls it once per frame, after the frame was submitted.
     void processReads(core::JobSystem& jobs);
 
-    // Drops every read that has not reached its callback, which never runs, such as when the app stops.
+    // Drops every read and every compression that has not reached its callback, which never runs, such as when the app stops.
     void cancelReads() noexcept;
 
     // Returns how many reads have not reached their callback yet.
@@ -482,6 +498,9 @@ class Device final {
 
     // What the callbacks of the reads hear once the GPU device was lost before they finished.
     static constexpr std::string_view kLostRead = "The graphics device was lost before the read finished. Read again once the app drew on the new one.";
+
+    // What the callback of a compression hears once the GPU device was lost before it finished.
+    static constexpr std::string_view kLostCompression = "The graphics device was lost before the compression finished. Compress again once the app drew on the new one.";
 
     // What the callback of a capture hears once the GPU device that it recorded was lost.
     static constexpr std::string_view kLostCapture = "The graphics device was lost while the capture recorded its frames. Capture again once the app drew on the new one.";

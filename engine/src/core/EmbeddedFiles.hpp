@@ -41,6 +41,7 @@ class EmbeddedFiles final {
     // The shader package of the program that converts the frames of streams into images of the engine, which every renderer samples.
     [[nodiscard]] static std::span<const std::uint8_t> getStreamShader();
     [[nodiscard]] static std::span<const std::uint8_t> getTexelsShader();
+    [[nodiscard]] static std::span<const std::uint8_t> getCompressionShader();
     [[nodiscard]] static std::span<const std::uint8_t> getAlgorithmsShader();
 
     // The shader package of the blocks of the shader library of 3D that no shader of the engine reads, which only the check of the surface shaders of apps reads, so no app carries it.

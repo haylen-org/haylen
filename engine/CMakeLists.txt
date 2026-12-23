@@ -608,6 +608,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/graphics/TextureAssetOptions.cpp
   src/graphics/TextureImage.cpp
   src/graphics/TextureResource.cpp
+  src/graphics/TextureCompressor.cpp
   src/graphics/TextureReads.cpp
   src/graphics/TextureSimulation.cpp
   src/graphics/TextureStream.cpp
@@ -2159,6 +2160,7 @@ haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/filter.glsl" SYMBOL ge
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/stream.glsl" SYMBOL getStreamShader)
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/texels.glsl" SYMBOL getTexelsShader)
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/algorithms.glsl" SYMBOL getAlgorithmsShader)
+haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/compression.glsl" SYMBOL getCompressionShader)
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/2d/effect.glsl" SYMBOL getEffectShader)
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/2d/light.glsl" SYMBOL getLightShader)
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/2d/particles2d.glsl" SYMBOL getParticles2DShader)

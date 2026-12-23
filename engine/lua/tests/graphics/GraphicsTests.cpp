@@ -4,6 +4,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -497,6 +498,42 @@ TEST(GraphicsTest, ReadsTheLayersOfTextures) {
     EXPECT_NE(fixture.lua("cube:readAsync({mipLevel = 4})").find("The texture has 4 mip levels, counted from 0, so a read of the level 4 finds none."), std::string::npos);
     EXPECT_NE(fixture.lua("cube:readLightAsync({layer = 6})").find("The mip level 0 of the texture has 6 layers, counted from 0, so a read of the layer 6 finds none."), std::string::npos);
     EXPECT_NE(fixture.lua("cube:readAsync({level = 1})").find("Unknown option \"level\"."), std::string::npos);
+}
+
+// The compression of a texture resolves with a texture in the format that the support names, with the sampling of its source and what the options change, and rejects as `unsupported` with the reason where the device takes no such blocks.
+TEST(GraphicsTest, CompressesTexturesOnTheGpu) {
+    // clang-format off
+    const auto makeDevice = []() -> std::unique_ptr<haylen::gpu::Device> {
+        haylen::gpu::Device::Capabilities capabilities = haylen::gpu::NullDevice::getDefaultCapabilities();
+        capabilities.getFormat(haylen::gpu::Device::PixelFormat::Astc4x4).blockCopies = false;
+        return std::make_unique<haylen::gpu::NullDevice>(haylen::gpu::Language::None, capabilities);
+    };
+    // clang-format on
+    test::LuaFixture fixture{{}, nullptr, {.gpuDevice = makeDevice}};
+    // clang-format off
+    fixture.runLua(R"(
+        graphics, haylen = require('haylen.graphics'), require('haylen')
+        painting = graphics.newTexture(64, 32, {filter = 'linear', mipmaps = true})
+        require('async').spawn(function()
+            local support = graphics.compressionSupport(painting, {alpha = false})
+            local made = graphics.compressTextureAsync(painting, {alpha = false}):await()
+            local plain = graphics.compressTextureAsync(painting, {format = 'bc1', filter = 'nearest', mipmaps = false}):await()
+            local same = graphics.compressTextureAsync(painting, {target = made}):await()
+            local refused = graphics.compressionSupport(painting, {format = 'astc4x4'})
+            local _, message, failure = graphics.compressTextureAsync(painting, {format = 'astc4x4'}):await()
+            local cancellation = haylen.newCancellation()
+            local given = graphics.compressTextureAsync(painting, {cancel = cancellation})
+            cancellation:cancel()
+            local _, _, ended = given:await()
+            made = {support.state, support.format, made.format, made.filter, made.mipLevels, plain.format, plain.filter, plain.mipLevels, tostring(same == made), refused.state, tostring(refused.reason == message), failure.code, ended.code}
+            done = table.concat(made, ' ')
+        end)
+    )");
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return done") != "nil" || fixture.engine().getError() != nullptr; }));
+    ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
+    EXPECT_EQ(fixture.lua("return done"), "supported bc7 bc7 linear 7 bc1 nearest 1 true unsupported true unsupported cancelled");
+    EXPECT_NE(fixture.lua("graphics.compressTextureAsync(painting, {quality = 1})").find("Unknown option \"quality\"."), std::string::npos);
 }
 
 // The file of a texture reaches Lua as its bytes and the user storage under a path, whose extension names the format unless the option does, and a call that its owner gives up writes nothing.

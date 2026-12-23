@@ -19,6 +19,7 @@ namespace haylen::graphics {
 class ContentCopy;
 class Device;
 class StreamedTexture;
+class TextureCompressor;
 class TextureSimulation;
 class TextureUploads;
 struct DeviceState;
@@ -91,6 +92,11 @@ class TextureResource final {
         return viewed != nullptr ? viewed->storage : storage;
     }
 
+    // Whether the image of the texture takes the blocks that a compression encodes on the GPU, which nothing else changes.
+    [[nodiscard]] bool takesBlocks() const noexcept {
+        return blocks;
+    }
+
     // Whether the texture reads its larger levels from its file as draws ask for them. Its image then holds the levels from the first loaded one on alone, while its size and its mip levels are those of the file.
     [[nodiscard]] bool isStreamed() const noexcept {
         return streamed != nullptr;
@@ -147,6 +153,7 @@ class TextureResource final {
   private:
     friend class Device;
     friend class StreamedTexture;
+    friend class TextureCompressor;
     friend class TextureSimulation;
     friend class TextureUploads;
     friend struct DeviceState;
@@ -171,6 +178,7 @@ class TextureResource final {
     bool target = false;
     bool storage = false;
     bool simulated = false;
+    bool blocks = false;
     int baseMipLevel = 0;
     int baseLayer = 0;
     std::uint64_t revision = 0;

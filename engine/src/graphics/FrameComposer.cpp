@@ -749,7 +749,12 @@ void FrameComposer::buildGraph() {
         addCapture(current.closedCaptures[nextCapture++]);
     }
 
-    current.graph.addStep("haylen-texture-reads", [this](const RenderGraph&) { state->device.drawTextureReads(); });
+    // clang-format off
+    current.graph.addStep("haylen-texture-reads", [this](const RenderGraph&) {
+        state->device.drawCompressions();
+        state->device.drawTextureReads();
+    });
+    // clang-format on
     if (current.windowShown) {
         addScreen(current.transparent);
     }

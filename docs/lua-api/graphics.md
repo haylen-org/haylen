@@ -468,6 +468,49 @@ if graphics.capabilities().compute then
 end
 ```
 
+### graphics.compressTextureAsync(texture, options)
+
+Compresses a texture on the GPU and returns a promise of a new `Texture` with its pixels in a block compressed format, which takes a quarter of the memory of `'rgba8'` or less. The [rendering guide](../graphics/rendering.md#compressing-textures-while-the-app-runs) explains when to use it and which formats it picks. It takes a flat texture, an array or a cube of colors or values, the texture of a render target too, with sides that are multiples of 4. The texture is read as the current frame leaves it, so it may change or go after the call. The table `options` is optional, and an unknown option raises `Unknown option "<key>".`:
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `format` | string | the best one of the device for the texture | The format of the blocks, `'bc1'`, `'bc3'`, `'bc4'`, `'bc5'`, `'bc6hUfloat'`, `'bc7'`, `'etc2Rgb8'`, `'etc2Rgba8'`, `'eacR11'`, `'eacRg11'` or `'astc4x4'`. A texture whose format decodes sRGB, such as `'rgba8Srgb'`, takes the form of sRGB of it, such as `'bc7Srgb'`. |
+| `alpha` | boolean | `true` | Whether the blocks keep the alpha. Turn it off for a texture without transparent pixels, whose colors then come out closer. |
+| `target` | `Texture` | none | A texture that a compression made before, of the kind, size and layers of `texture`, which takes the new blocks in place of its own in one frame. The promise resolves with the same texture, which keeps its format and its sampling, so it goes with none of the options of a texture. |
+| `filter`, `wrap` and the other options of a texture | | those of `texture` | The sampling of the new texture, as [`graphics.newTexture`](#graphicsnewtexturewidth-height-options) takes it. The option `mipmaps` set to `false` keeps the largest mip level alone, and every level of `texture` compresses otherwise. |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
+
+The promise rejects with the code `unsupported` and the reason of [`graphics.compressionSupport`](#graphicscompressionsupporttexture-options) on a device that does not compress the texture this way. It rejects with `The graphics device was lost before the compression finished. Compress again once the app drew on the new one.` when the GPU goes away first. A texture and options that no device compresses raise the [errors](#errors) of the module.
+
+```lua
+local async = require('async')
+local graphics = require('haylen.graphics')
+
+local map = graphics.newRenderTarget(512, 512, {filter = 'linear'})
+local small
+
+async.spawn(function()
+    small = graphics.compressTextureAsync(map.texture, {alpha = false}):await()
+    print(small.format, small.width, small.filter)
+
+    -- The map changed later, and everything that draws with "small" shows it.
+    graphics.compressTextureAsync(map.texture, {target = small}):await()
+end)
+```
+
+### graphics.compressionSupport(texture, options)
+
+Tells whether this device compresses the texture with the options, which are those of [`graphics.compressTextureAsync`](#graphicscompresstextureasynctexture-options). It returns `{state = 'supported', format = 'bc7'}` with the format that the compressed texture takes, or `{state = 'unsupported', reason = '...'}` with a sentence that says what the device lacks, such as compute programs. An app keeps the texture as it is then.
+
+```lua
+local graphics = require('haylen.graphics')
+
+local sketch = graphics.newTexture(256, 256, {filter = 'linear'})
+local support = graphics.compressionSupport(sketch)
+print(support.state, support.format or support.reason)
+```
+
 ### Properties
 
 | Property | Type | Access | Meaning |
@@ -2465,6 +2508,16 @@ These messages come from the functions and methods of the module.
 | `A texture that streams its levels has no views, since its image changes with the levels that it holds. Load it without "stream" to make views of it.` | The method `texture:view` got a streamed texture. |
 | `The texture "<path>" streams its levels and holds them from the level <first> on, so the level <level> cannot be read. Ask for it with "requestLevels" in every frame until it arrived.` | A read of a streamed texture names a level that it does not hold. |
 | `The texture "<path>" let go of the level <level> before the frame read it.` | A streamed texture gave up the level between the call and the frame that reads it. |
+| `A compression takes a texture of colors or values that are not compressed, not one of the format "<format>".` | The texture of `graphics.compressTextureAsync` or `graphics.compressionSupport` holds depth or blocks. |
+| `The blocks of a compressed texture hold no slices of a volume. Compress a flat texture, an array or a cube.` | The texture of a compression is a volume. |
+| `The texture "<path>" streams its levels from its file, so it holds only some of them. Compress its file when the app is built, with the "textures" of "haylen.json".` | The texture of a compression streams its levels. |
+| `A compressed texture holds whole blocks of 4 by 4 pixels, so the sides of its source are multiples of 4, not <width> by <height>.` | The texture of a compression has another size. |
+| `A compression keeps the mipmaps of its source, and this texture has none. Make the texture with "mipmaps" set to true.` | The options of a compression ask for `mipmaps` that its texture lacks. |
+| `A compression encodes the formats "bc1", ... and "astc4x4", not "<format>".` | The `format` of a compression is another one. |
+| `The target of a compression is a texture that a compression made before, whose blocks it replaces.` | The `target` of a compression is another texture. |
+| `The target of a compression keeps its sampling and its mipmaps, so leave the options of the texture out or compress into a new one.` | A compression with a `target` takes options of a texture. |
+| `The target of a compression keeps its format "<format>", so leave the "format" out or compress into a new texture.` | A compression with a `target` names another `format`. |
+| `The target of a compression has the kind, the size and the layers of its source and no more mip levels than it, and this one is ...` | The `target` of a compression has another shape than its texture. |
 | `A capture needs a valid render target.` | The target of `graphics.beginCapture` is not valid. |
 | `A capture draws into the first color of a render target, of the format "<format>", which the graphics API "<api>" of this device does not blend into. ...` | The first color of the target of `graphics.beginCapture` is in a format that the device does not blend into. |
 | `The "endCapture" call has no matching "beginCapture".` | The function `graphics.endCapture` had no open capture. |

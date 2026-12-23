@@ -109,10 +109,9 @@ TextureDisplay::Channels TextureReads::getChannels(const Texture& texture) noexc
 }
 
 // A streamed texture may have let go of the level since the app asked for it, which the callback then hears.
-// One triangle covers a target of the size of the level, whose every pixel the program writes, so the pass keeps nothing of what the target held. The target and the pipeline are made before the pass opens, so a failure leaves no pass open.
+// The target and the pipeline are made before the pass opens, so a failure leaves no pass open.
 RenderTarget TextureReads::drawLayer(Device& device, const Texture& texture, Device::TextureLayer place, bool floats) {
-    const int level = place.mipLevel - texture.getResource()->getLoadedLevel();
-    if (level < 0) {
+    if (place.mipLevel < texture.getResource()->getLoadedLevel()) {
         throw std::runtime_error(std::format("The texture \"{}\" let go of the level {} before the frame read it.", texture.getLabel(), place.mipLevel));
     }
 
@@ -127,8 +126,21 @@ RenderTarget TextureReads::drawLayer(Device& device, const Texture& texture, Dev
         colors[index] = {.image = target.getColorAttachment(index), .load = gpu::Device::Load::DontCare};
     }
 
+    drawPass(device, texture, place, pipeline, std::span(colors).first(count), true);
+    return target;
+}
+
+void TextureReads::copyLayer(Device& device, const Texture& texture, Device::TextureLayer place, gpu::Device::Image image, gpu::Device::PixelFormat format) {
+    const gpu::Device::ColorAttachment color{.image = image, .mipLevel = place.mipLevel, .load = gpu::Device::Load::DontCare};
+    drawPass(device, texture, place, getCopyPipeline(device, texture.getType(), format), std::span(&color, 1), false);
+}
+
+// One triangle covers the attachments, whose every pixel the program writes, so the pass keeps nothing of what they held.
+void TextureReads::drawPass(Device& device, const Texture& texture, Device::TextureLayer place, gpu::Device::Pipeline pipeline, std::span<const gpu::Device::ColorAttachment> colors, bool encoded) {
+    const int width = std::max(1, texture.getWidth() >> place.mipLevel);
+    const int height = std::max(1, texture.getHeight() >> place.mipLevel);
     gpu::Device& gpu = device.getGpu();
-    gpu.beginPass({.colors = std::span(colors).first(count), .label = "haylen-texture-read"});
+    gpu.beginPass({.colors = colors, .label = "haylen-texture-read"});
 
     const math::Rect2D area{0.0F, 0.0F, static_cast<float>(width), static_cast<float>(height)};
     gpu.applyViewport(area);
@@ -140,8 +152,9 @@ RenderTarget TextureReads::drawLayer(Device& device, const Texture& texture, Dev
     bindings.samplers[kSamplerSlot] = device.getSampler({.filter = Texture::Filter::Nearest, .mipmaps = true});
     gpu.applyBindings(bindings);
 
-    const bool decoded = gpu::ImageInfo::isSrgb(texture.getFormat());
-    const PlaceParams params{.place = {static_cast<float>(level), static_cast<float>(place.layer), static_cast<float>(width), decoded ? 1.0F : 0.0F}};
+    const int level = place.mipLevel - texture.getResource()->getLoadedLevel();
+    const bool encodes = encoded && gpu::ImageInfo::isSrgb(texture.getFormat());
+    const PlaceParams params{.place = {static_cast<float>(level), static_cast<float>(place.layer), static_cast<float>(width), encodes ? 1.0F : 0.0F}};
     gpu.applyUniforms(kPlaceBlock, std::as_bytes(std::span(&params, 1)));
 
     // Only the images of a swapchain turn, so the positions of a render target stay as they are.
@@ -149,13 +162,12 @@ RenderTarget TextureReads::drawLayer(Device& device, const Texture& texture, Dev
     gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(&turn, 1)));
     gpu.draw(0, 3, 1);
     gpu.endPass();
-    return target;
 }
 
 // The image holds the texels in linear order as the sampler hands them over, so nothing takes the curve of sRGB back.
 void TextureReads::copy(FrameComposer& composer, const Texture& source, gpu::Device::Image image, gpu::Device::PixelFormat format, std::shared_ptr<const void> owner) {
     Device& device = composer.getDevice();
-    FrameComposer::ImagePass pass{.image = image, .width = source.getWidth(), .height = source.getHeight(), .pipeline = getPipeline(device, kCopyKey + static_cast<std::uint64_t>(format), getProgramName(gpu::Device::TextureType::Flat, Output::Bytes), format, 1), .label = "haylen-texture-copy", .owner = std::move(owner)};
+    FrameComposer::ImagePass pass{.image = image, .width = source.getWidth(), .height = source.getHeight(), .pipeline = getCopyPipeline(device, gpu::Device::TextureType::Flat, format), .label = "haylen-texture-copy", .owner = std::move(owner)};
     pass.bindings.textures[kImageSlot] = source.getResource()->getImage();
     pass.bindings.samplers[kSamplerSlot] = device.getSampler({.filter = Texture::Filter::Nearest, .mipmaps = true});
 
@@ -197,6 +209,13 @@ gpu::Device::Pipeline TextureReads::getPipeline(Device& device, gpu::Device::Tex
     constexpr std::uint64_t kOutputs = 4;
     const std::uint64_t key = static_cast<std::uint64_t>(type) * kOutputs + static_cast<std::uint64_t>(output);
     return getPipeline(device, key, getProgramName(type, output), gpu::Device::PixelFormat::Rgba8, output == Output::Floats ? kChannels : 1);
+}
+
+// The images of a copy take the channels as floats, whatever their format, so the program that writes the bytes of a pixel fills them.
+gpu::Device::Pipeline TextureReads::getCopyPipeline(Device& device, gpu::Device::TextureType type, gpu::Device::PixelFormat format) {
+    constexpr std::uint64_t kFormats = core::EnumNames<gpu::Device::PixelFormat>::kNames.size();
+    const std::uint64_t key = kCopyKey + (static_cast<std::uint64_t>(type) * kFormats) + static_cast<std::uint64_t>(format);
+    return getPipeline(device, key, getProgramName(type, Output::Bytes), format, 1);
 }
 
 // The program is made the first time that an app reads or copies such a texture, since most apps read none.

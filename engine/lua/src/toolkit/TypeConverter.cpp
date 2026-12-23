@@ -721,8 +721,8 @@ std::string_view TypeConverter::readBytes(lua_State* L, int index) {
     throw std::invalid_argument(std::string("Bytes come as a string, a float buffer or a data view that was not released, not as a ") + luaL_typename(L, index) + ".");
 }
 
-haylen::graphics::Texture::Options TypeConverter::readTextureOptions(lua_State* L, int index, std::initializer_list<Table::FieldNames> extraFields) {
-    haylen::graphics::Texture::Options options;
+haylen::graphics::Texture::Options TypeConverter::readTextureOptions(lua_State* L, int index, std::initializer_list<Table::FieldNames> extraFields, const haylen::graphics::Texture::Options& defaults) {
+    haylen::graphics::Texture::Options options = defaults;
     if (lua_isnoneornil(L, index)) {
         return options;
     }
@@ -767,7 +767,10 @@ haylen::graphics::Texture::Options TypeConverter::readTextureOptions(lua_State* 
         }
     });
     // clang-format on
-    options.setWrap(wraps[0].value_or(haylen::graphics::Texture::Wrap::Clamp));
+    if (wraps[0]) {
+        options.setWrap(*wraps[0]);
+    }
+
     options.wrapU = wraps[1].value_or(options.wrapU);
     options.wrapV = wraps[2].value_or(options.wrapV);
     options.wrapW = wraps[3].value_or(options.wrapW);

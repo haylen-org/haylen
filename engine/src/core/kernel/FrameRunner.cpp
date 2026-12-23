@@ -107,7 +107,7 @@ bool FrameRunner::isRedrawNeeded() const {
         return true;
     }
 
-    return state.composer->isReadingScreen() || state.graphics->isCapturing() || state.graphics->getPendingReadCount() > 0;
+    return state.composer->isReadingScreen() || state.graphics->isCapturing() || state.graphics->getPendingReadCount() > 0 || state.graphics->getPendingCompressionCount() > 0;
 }
 
 // The fixed steps the clock owes run first, then the frame update of the plugins, where the timers fire and the tweens advance first and the scenes last, and then their late update.

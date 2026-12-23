@@ -267,6 +267,17 @@ class ImageInfo final {
         return core::EnumNames<Device::PixelFormat>::fromName(name).value_or(format);
     }
 
+    // The format whose samples the GPU decodes from the curve of sRGB for the same bytes, such as `Bc7Srgb` for `Bc7`, which is any format without one itself.
+    [[nodiscard]] static constexpr Device::PixelFormat getDecoded(Device::PixelFormat format) noexcept {
+        for (const auto& [name, value] : core::EnumNames<Device::PixelFormat>::kNames) {
+            if (isSrgb(value) && getEncoded(value) == format) {
+                return value;
+            }
+        }
+
+        return format;
+    }
+
     // The bytes of one row of blocks of pixels of the width, whose last block may hold columns beyond it.
     [[nodiscard]] static constexpr std::size_t getRowBytes(Device::PixelFormat format, int width) noexcept {
         const Block block = getBlock(format);

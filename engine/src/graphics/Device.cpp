@@ -27,6 +27,7 @@
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/gpu/Device.hpp"
+#include "haylen/graphics/TextureCompression.hpp"
 #include "haylen/graphics/TextureDisplay.hpp"
 #include "haylen/graphics/TextureImage.hpp"
 #include "haylen/graphics/TextureResource.hpp"
@@ -186,6 +187,7 @@ Device::~Device() {
     state->retained.clear();
     state->streams.clear();
     state->textureReads.clear();
+    state->compressor.clear();
     state->imageClears.clear();
     if (state->gpu != nullptr) {
         state->graveyard->collect(*state->gpu, state->objects);
@@ -228,6 +230,7 @@ std::vector<std::exception_ptr> Device::releaseObjects(gpu::Device& standIn) {
         failures.add(std::move(failure));
     }
 
+    state->compressor.failAll(std::string(kLostCompression), failures);
     state->textureReads.failAll(std::string(kLostRead), failures);
     state->readbacks.failAll(std::string(kLostRead), failures);
     state->streams.clear();
@@ -1128,6 +1131,7 @@ void Device::takeImage(const std::shared_ptr<TextureResource>& texture, TextureR
     resource.mipLevels = made.mipLevels;
     resource.layers = made.layers;
     resource.generatesMipmaps = made.generatesMipmaps;
+    resource.blocks = made.blocks;
     state->uploads.move(made, texture);
     resource.tracked.setBytes(made.tracked.getBytes());
     resource.emptied = false;
@@ -1261,15 +1265,55 @@ void Device::drawImageClears(FrameComposer& composer) {
     state->imageClears.draw(composer);
 }
 
+TextureCompression::Support Device::getCompressionSupport(const Texture& texture, const TextureCompression& options) const {
+    return TextureCompressor::getSupport(texture, options, state->gpu->getCapabilities());
+}
+
+// A texture without colors of sRGB in its format keeps them encoded in its bytes, as its color space tells, which its blocks then hold as they are.
+void Device::compressTexture(const Texture& texture, const TextureCompression& options, CompressCallback done, core::Lifetime owner) {
+    checkThread();
+    const TextureCompression::Support support = getCompressionSupport(texture, options);
+    if (!support.format) {
+        throw std::runtime_error(support.reason);
+    }
+
+    Texture target = options.target;
+    if (!target.isValid()) {
+        const gpu::Device::PixelFormat format = *support.format;
+        const int mipLevels = TextureCompressor::getMipLevels(texture, options);
+        Texture::Options sampling = options.sampling.value_or(TextureCompression::getSampling(texture));
+        sampling.mipmaps = mipLevels > 1;
+        validateSampling(format, sampling);
+        if (!sampling.colorSpace && !gpu::ImageInfo::isSrgb(texture.getFormat())) {
+            sampling.colorSpace = texture.getColorSpace();
+        }
+
+        target = state->createBlockTexture({.type = texture.getType(), .width = texture.getWidth(), .height = texture.getHeight(), .layers = texture.getLayers(), .mipLevels = mipLevels, .format = format, .kind = gpu::Device::ImageKind::Dynamic, .label = "haylen-compressed-texture"}, sampling);
+    }
+
+    done = owner.guard(std::move(done));
+    state->compressor.compress(*this, texture, target, options.alpha, std::move(done), std::move(owner));
+}
+
+std::size_t Device::getPendingCompressionCount() const noexcept {
+    return state->compressor.getPendingCount();
+}
+
+void Device::drawCompressions() {
+    state->compressor.draw(*this, *state, state->textureReads);
+}
+
 void Device::drawTextureReads() {
     state->textureReads.draw(*this, state->readbacks);
 }
 
 void Device::processReads(core::JobSystem& jobs) {
+    state->compressor.finish();
     state->readbacks.process(*state->gpu, jobs);
 }
 
 void Device::cancelReads() noexcept {
+    state->compressor.cancel();
     state->textureReads.cancel();
     state->readbacks.cancel();
 }

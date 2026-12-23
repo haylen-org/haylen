@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -31,6 +32,9 @@ class TextureReads final {
 
     // Draws the first level of a flat texture over an image of its size and of a format that the device draws into, in the frame of the composer before its dispatches, with every channel as the texture holds it. The owner keeps the image.
     void copy(FrameComposer& composer, const Texture& source, gpu::Device::Image image, gpu::Device::PixelFormat format, std::shared_ptr<const void> owner);
+
+    // Draws one layer of one mip level of a texture of any kind over the same level of a flat image of the size of the texture and of a format that the device draws into, at once and between passes, with every channel as the texture holds it.
+    void copyLayer(Device& device, const Texture& texture, Device::TextureLayer place, gpu::Device::Image image, gpu::Device::PixelFormat format);
 
     // Draws a layer of a texture as a picture over the whole of a render target of one color, before the dispatches of the frame of the composer.
     void show(FrameComposer& composer, const Texture& source, const TextureDisplay& display, const RenderTarget& picture);
@@ -85,7 +89,7 @@ class TextureReads final {
         DepthPicture,
     };
 
-    // The first key of the pipelines of copies, which each format follows, after the keys of the kinds of textures.
+    // The first key of the pipelines of copies, which each kind of texture follows with a key for each format, after the keys of the other outputs.
     static constexpr std::uint64_t kCopyKey = 256;
 
     [[nodiscard]] static std::string getProgramName(gpu::Device::TextureType type, Output output);
@@ -97,6 +101,10 @@ class TextureReads final {
     [[nodiscard]] static TextureDisplay::Channels getChannels(const Texture& texture) noexcept;
     [[nodiscard]] RenderTarget drawLayer(Device& device, const Texture& texture, Device::TextureLayer place, bool floats);
     [[nodiscard]] gpu::Device::Pipeline getPipeline(Device& device, gpu::Device::TextureType type, Output output);
+    [[nodiscard]] gpu::Device::Pipeline getCopyPipeline(Device& device, gpu::Device::TextureType type, gpu::Device::PixelFormat format);
+
+    // Draws the layer over the whole of the attachments of the size in a pass of its own, with the colors of a format of sRGB encoded again when the target holds them so.
+    static void drawPass(Device& device, const Texture& texture, Device::TextureLayer place, gpu::Device::Pipeline pipeline, std::span<const gpu::Device::ColorAttachment> colors, bool encoded);
 
     // The pipeline of a program that draws into the count of colors of the format, which the shader keeps under the key.
     [[nodiscard]] gpu::Device::Pipeline getPipeline(Device& device, std::uint64_t key, std::string_view program, gpu::Device::PixelFormat format, std::size_t colors);
