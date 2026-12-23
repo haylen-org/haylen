@@ -2,6 +2,7 @@
 @include haylen/particles.glsl
 @include haylen/3d/particlekernel3d.glsl
 @include haylen/3d/copies3d.glsl
+@include haylen/3d/solid3d.glsl
 @include haylen/3d/view3d.glsl
 
 @block particles3d_params
@@ -152,7 +153,6 @@ const int kReportWords = 7;
 
 // The words of the heights that the particles fall on: the samples along each side, the scale and whether samples are holes, then the heights and one bit for each sample.
 const int kHeightHeader = 8;
-const int kFieldHeader = 8;
 @end
 
 @block particles3d_reading
@@ -637,42 +637,19 @@ void collide_with_heights(inout Particle3D particle) {
     }
 }
 
-// A distance of a field, which packs two samples in a word.
-float field_sample(ivec3 at) {
-    int place = (at.z * int(ground_words[1]) + at.y) * int(ground_words[0]) + at.x;
-    vec2 pair = unpackHalf2x16(ground_words[kFieldHeader + place / 2]);
-    return place % 2 == 0 ? pair.x : pair.y;
+uint solid_word(int index) {
+    return ground_words[index];
 }
 
-// Stops a particle on the surface of the distance field, as `ParticleMotion3D::collideWithField` does, toward where the blend of the samples around it grows. A particle deeper than the band of the field stays as it is.
+@include_block haylen_solid3d
+
+// Stops a particle on the surface of the distance field, as `ParticleMotion3D::collideWithField` does. A particle deeper than the band of the field stays as it is.
 void collide_with_field(inout Particle3D particle) {
-    ivec3 samples = ivec3(int(ground_words[0]), int(ground_words[1]), int(ground_words[2]));
-    if (samples.x < 2) {
-        return;
-    }
-
     vec3 point = to_world(particle.position);
-    vec3 lowest = field_place.xyz + uintBitsToFloat(uvec3(ground_words[4], ground_words[5], ground_words[6]));
-    vec3 inside = (point - lowest) / uintBitsToFloat(ground_words[3]);
-    if (!all(greaterThanEqual(inside, vec3(0.0))) || !all(lessThanEqual(inside, vec3(samples - 1)))) {
-        return;
-    }
-
-    ivec3 corner = min(ivec3(inside), samples - 2);
-    vec3 share = inside - vec3(corner);
-    vec4 near = vec4(field_sample(corner), field_sample(corner + ivec3(0, 1, 0)), field_sample(corner + ivec3(0, 0, 1)), field_sample(corner + ivec3(0, 1, 1)));
-    vec4 far = vec4(field_sample(corner + ivec3(1, 0, 0)), field_sample(corner + ivec3(1, 1, 0)), field_sample(corner + ivec3(1, 0, 1)), field_sample(corner + ivec3(1, 1, 1)));
-    vec4 rows = mix(near, far, share.x);
-    vec2 layers = mix(rows.xz, rows.yw, share.y);
-    float gap = mix(layers.x, layers.y, share.z) - contact_radius(particle);
-    vec4 across = far - near;
-    vec2 across_layers = mix(across.xz, across.yw, share.y);
-    vec2 up = rows.yw - rows.xz;
-    vec3 slope = vec3(mix(across_layers.x, across_layers.y, share.z), mix(up.x, up.y, share.z), layers.y - layers.x);
-    float steepness = length(slope);
-    if (gap < 0.0 && steepness > 0.0) {
-        vec3 normal = slope / steepness;
-        collide(particle, from_world(point - normal * gap), from_world_direction(normal));
+    vec4 solid = haylen_find_solid(point - field_place.xyz);
+    float gap = solid.w - contact_radius(particle);
+    if (gap < 0.0) {
+        collide(particle, from_world(point - solid.xyz * gap), from_world_direction(solid.xyz));
     }
 }
 
