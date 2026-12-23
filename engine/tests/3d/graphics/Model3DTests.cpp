@@ -549,6 +549,32 @@ TEST_F(Model3DTest, BuildsThePrefabsThatNameIt) {
     EXPECT_TRUE(build().find("sky/Comet").isValid());
 }
 
+// A listener hears of a model once its instance stands with its changes, so it may add to the model or take it away.
+TEST_F(Model3DTest, StandsWholeBeforeAListenerHearsOfItsPrefab) {
+    auto& nodes = app.engine().getService<nodes::NodesPlugin>();
+    const nodes3d::Node3D level = tree->add({.name = "level"});
+    std::vector<std::string> heard;
+    // clang-format off
+    static_cast<void>(level.on(nodes::NodeEvent::ChildAdded, [&heard](const nodes::Node& child) {
+        nodes3d::Node3D model = nodes3d::Node3D::from(child);
+        heard.emplace_back(model.getName());
+        if (heard.size() == 1) {
+            static_cast<void>(model.add({.name = "badge"}));
+        } else {
+            model.destroy();
+        }
+    }));
+    // clang-format on
+    const core::Json description = core::Json::parse(R"({"dimension": 3, "prefab": "cube.glb", "name": "crate", "children": [{"name": "flag"}]})");
+    const auto build = [&] { return nodes::NodeSerializer::load(*tree, level, description, nodes.getComponentTypes(), nodes.getPrefabKinds()); };
+    const nodes::Node crate = build();
+    EXPECT_TRUE(crate.find("badge").isValid());
+    EXPECT_TRUE(crate.find("flag").isValid());
+    EXPECT_FALSE(build().isValid());
+    EXPECT_EQ(level.getChildCount(), 1U);
+    EXPECT_EQ(heard, (std::vector<std::string>{"crate", "crate"}));
+}
+
 // The nodes of each copy match the nodes of the reloaded file by their paths of names, so a node that stays keeps the transform and the children that the app gave it, a node that the file lost goes and a node that the file gained joins the copy.
 TEST_F(Model3DTest, MatchesTheNodesOfItsCopiesWhenItsFileReloads) {
     test::GltfFiles::File file = test::GltfFiles::triangle();

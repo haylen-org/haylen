@@ -242,8 +242,33 @@ class NodeTree : public std::enable_shared_from_this<NodeTree> {
         details[index].origin = std::move(value);
     }
 
-    // Tells the listeners of the parent that a child joined.
+    // Tells the listeners of the parent that a child joined, or keeps it for the `HeldChildren` of the tree.
     void announceChild(const Node& parent, const Node& child);
+
+    // Keeps the children that join the tree from the listeners of their parents while it lives, so what builds many nodes at once finds them as it made them, before any code of the app reaches one. The tree outlives it.
+    class HeldChildren final {
+      public:
+        explicit HeldChildren(NodeTree& tree) noexcept : nodes(tree), previous(std::exchange(tree.heldChildren, this)) {}
+        ~HeldChildren() {
+            end();
+        }
+
+        HeldChildren(const HeldChildren&) = delete;
+        HeldChildren& operator=(const HeldChildren&) = delete;
+
+        // Ends the hold and tells the listeners of each child that still lies under its parent, in the order in which they joined.
+        void announce();
+
+      private:
+        friend class NodeTree;
+
+        void end() noexcept;
+
+        NodeTree& nodes;
+        HeldChildren* previous;
+        std::vector<std::pair<Node, Node>> children;
+        bool ended = false;
+    };
 
     // Returns the index of a live node of this tree, and throws for a destroyed one.
     [[nodiscard]] std::uint32_t check(const Node& node) const;
@@ -415,6 +440,9 @@ class NodeTree : public std::enable_shared_from_this<NodeTree> {
     std::vector<std::uint32_t> restoring;
     std::vector<std::int32_t> walk;
     std::unordered_map<std::uint64_t, std::shared_ptr<Watchers>> watchers;
+
+    // What keeps the children that join from their listeners now, or null.
+    HeldChildren* heldChildren = nullptr;
 
     // The tags by name, the name of each tag and the slots of the nodes of each tag.
     std::unordered_map<std::string, std::uint32_t, NameHash, std::equal_to<>> tagIds;

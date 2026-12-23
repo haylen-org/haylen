@@ -162,7 +162,28 @@ void NodeTree::notify(std::uint64_t nodeKey, NodeEvent event, const Node& subjec
 }
 
 void NodeTree::announceChild(const Node& parent, const Node& child) {
+    if (heldChildren != nullptr) {
+        heldChildren->children.emplace_back(parent, child);
+        return;
+    }
+
     notify(parent.getKey(), NodeEvent::ChildAdded, child);
+}
+
+void NodeTree::HeldChildren::announce() {
+    end();
+    for (const auto& [parent, child] : children) {
+        if (child.isValid() && child.getParent() == parent) {
+            nodes.announceChild(parent, child);
+        }
+    }
+}
+
+void NodeTree::HeldChildren::end() noexcept {
+    if (!ended) {
+        ended = true;
+        nodes.heldChildren = previous;
+    }
 }
 
 std::uint32_t NodeTree::check(const Node& node) const {

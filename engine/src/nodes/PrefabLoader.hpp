@@ -36,6 +36,7 @@ class PrefabLoader final {
 
     // Builds under the parent, or at the root of the tree for an invalid one. The types outlive the loader.
     PrefabLoader(std::shared_ptr<NodeTree> owner, const Node& under, std::shared_ptr<const PrefabNode> description, const ComponentTypes& registry, Root rootState);
+
     // Checks or builds the next node and returns whether every node stands. Throws `std::invalid_argument` naming the node for a key, a value or a component that the tree does not take, and as the components do, and takes the nodes that it made away first.
     bool advance();
 

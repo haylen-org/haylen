@@ -177,13 +177,14 @@ void PrefabLoader::buildNode(const PrefabNode& node, const Node& parent) {
 
 void PrefabLoader::buildAsset(const PrefabNode& node, const Node& parent) {
     const PrefabContent& content = *node.builder;
+    NodeTree::HeldChildren held(*tree);
     const Node made = content.getBuild()(*tree, parent);
     setRoot(made);
     if (state == Root::OffUntilComplete && &node == plan.get()) {
         root.setEnabled(false);
     }
 
-    // Both trees walk the same way, so each live node meets its entry at the same place.
+    // Both trees walk the same way, so each live node meets its entry at the same place, since no listener reached a node of the asset yet.
     Placed placed;
     std::vector<std::pair<const PrefabNode*, Node>> walk{{&content.getRoot(), made}};
     while (!walk.empty()) {
@@ -201,6 +202,7 @@ void PrefabLoader::buildAsset(const PrefabNode& node, const Node& parent) {
     }
 
     adopt(node, made, content, placed);
+    held.announce();
 }
 
 void PrefabLoader::adopt(const PrefabNode& node, const Node& live, const PrefabContent& content, const Placed& placed) {
