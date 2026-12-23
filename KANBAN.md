@@ -4845,7 +4845,7 @@ Este cartão traz também o componente de nós 3D de sonda de reflexo, registrad
 - **Priority:** medium
 - **Complexity:** 7
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** Estão na `main`, lidos linha a linha: as grades de luz indireta, os sensores que as preenchem e o mapa de cada malha para a luz assada, igual em toda máquina e no tamanho pedido. Escritos e lidos em ramos locais, à espera da entrada conjunta dos shaders do `mesh3d`: o assador de lightmaps com `haylen app bake lightmaps`, igual byte a byte em toda máquina, a parte do lightmap que cabe a cada cópia de uma malha e as grades que acompanham o mundo por raios na placa de vídeo. Em escrita: a luz com direção e as máscaras das luzes mistas, as grades e os sensores assados e, em outra linha, o assador de lightmaps na placa de vídeo. As páginas `G3D-068` e `G3D-071` esperam as capturas em ramos locais.
+- **Progress:** Estão na `main`, lidos linha a linha: as grades de luz indireta, os sensores que as preenchem e o mapa de cada malha para a luz assada, igual em toda máquina e no tamanho pedido. Escritos e lidos em ramos locais, à espera da entrada conjunta dos shaders do `mesh3d`: o assador de lightmaps com `haylen app bake lightmaps`, a parte do lightmap que cabe a cada cópia de uma malha, as grades que acompanham o mundo por raios na placa de vídeo, a luz com direção, as máscaras das luzes mistas e a leitura bicúbica. O assador de lightmaps na placa de vídeo, com `graphics3d.bakeLightmapAsync`, está escrito e lido e entra logo depois. Em escrita: as grades e os sensores assados, e as grades vivas que acompanham o jogador em níveis. Depois delas vem um volume único do mundo, que serve os cones e os campos de distância. O rebote por mapas de sombra refletivos fica como medição de janeiro. As páginas `G3D-068` e `G3D-071` esperam as capturas em ramos locais.
 
 #### Description
 
@@ -24324,7 +24324,7 @@ O que um mundo de física recebe pertence a ele, como os corpos e as juntas, nas
 - **Priority:** high
 - **Complexity:** 5
 - **Parent:** None
-- **Progress:** Aberto em 2026-12-23 com o resultado da primeira rodada. A linha do core escreve.
+- **Progress:** Estão na `main` e lidos linha a linha: os limites de malhas comprimidas, medidos nos dados decodificados, e as texturas KTX2 de um nível só, que desenham com o nível que têm. Decidido: o modelo `AnimationPointerUVs` repete alvos de animação, o que a regra do glTF proíbe, então a prova espera a recusa com o motivo. Falta a prova desenhar com menos anisotropia em máquinas sem placa de vídeo, onde os modelos grandes em KTX são lentos e não travados, e a nova rodada da prova no Linux depois da entrada do novo compilador de shaders.
 
 #### Description
 
