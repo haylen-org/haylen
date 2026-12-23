@@ -37,7 +37,7 @@ ModelData3D ModelData3D::fromGltf(const gltf::Document& document, const gpu::Dev
     data.textures = std::move(materials.textures);
     data.materials = std::move(materials.materials);
     data.skippedVideos = materials.skippedVideos;
-    data.skippedProcedurals = std::move(materials.skippedProcedurals);
+    data.proceduralNotes = std::move(materials.proceduralNotes);
     data.environment = GltfEnvironment3D::read(document, decoders, data.textures);
     data.readShapes(document);
     data.readBehaviors(document);

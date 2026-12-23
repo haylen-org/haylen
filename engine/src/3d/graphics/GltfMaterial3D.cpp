@@ -27,7 +27,7 @@ GltfMaterial3D::Result GltfMaterial3D::read(const gltf::Document& document, cons
     GltfProcedurals3D procedurals(document, decoders, {.size = proceduralSize, .largestSide = device.maxImageSize});
     const Decoding decoding{.device = device, .decoders = decoders, .procedurals = procedurals};
     Result result = GltfMaterial3D(document, &decoding).readMaterials();
-    result.skippedProcedurals = procedurals.takeSkipped();
+    result.proceduralNotes = procedurals.takeNotes();
     return result;
 }
 

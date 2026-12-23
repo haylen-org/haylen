@@ -609,7 +609,12 @@ TEST_F(Model3DTest, PaintsTheProceduralGraphsOfItsMaterials) {
     EXPECT_GT(cloth.maps->pixels[63 * 4], 251);
 
     EXPECT_EQ(data.textures.at(data.materials[2].baseColorTexture.value()).image.getImage().getPixel(0, 0), math::Color::fromRgba8(128, 128, 128));
-    EXPECT_EQ(data.skippedProcedurals, (std::vector<std::string>{"The procedural graph 2 \"World\" of the glTF file \"texture-procedural.glb\" does not show, and its textures keep the images of the file: its node 0 \"place\" reads the position of the surface."}));
+    EXPECT_EQ(data.proceduralNotes, (std::vector<std::string>{"The procedural graph 2 \"World\" of the glTF file \"texture-procedural.glb\" does not show, and its textures keep the images of the file: its node 0 \"place\" reads the position of the surface."}));
+
+    // A device of small textures paints fewer texels than the load asks for, which a sentence tells.
+    const ModelData3D small = ModelData3D::fromGltf(gltf::Reader::read(*files, "texture-procedural.glb"), {.maxImageSize = 32}, kDecoders, {.proceduralSize = 64});
+    EXPECT_EQ(small.textures.at(small.materials[0].baseColorTexture.value()).image.getImage().getWidth(), 32);
+    EXPECT_EQ(small.proceduralNotes.front(), "The procedural graph 0 \"Checkers\" of the glTF file \"texture-procedural.glb\" paints 32 texels along each side of a repeat of its texture instead of the 64 that \"proceduralSize\" asks for, since more would take too much work or a larger texture than Haylen paints.");
 }
 
 // The image-based light of the scene of a file becomes the environment of its model: a sky of its sharp faces in linear light, RGBD faces divided by their alpha, ambient harmonics of the radiance that its irradiance gives through the cosine lobe of each band, its intensity for both, and its whole rotation, here a tilt of a quarter turn around the x axis.

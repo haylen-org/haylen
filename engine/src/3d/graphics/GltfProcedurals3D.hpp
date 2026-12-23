@@ -47,9 +47,9 @@ class GltfProcedurals3D final {
     // The painting of a texture of a material in the color space of its slot, which lives as long as this object, or null for a texture without a graph and for a graph that keeps its image.
     [[nodiscard]] const Painting* paint(const gltf::Material::TextureInfo& info, std::size_t material, graphics::Texture::ColorSpace colorSpace);
 
-    // One sentence for each graph that keeps the image of its textures, each once.
-    [[nodiscard]] std::vector<std::string> takeSkipped() noexcept {
-        return std::move(skipped);
+    // One sentence for each graph that keeps the image of its textures or paints with fewer texels than the options ask for, each once.
+    [[nodiscard]] std::vector<std::string> takeNotes() noexcept {
+        return std::move(notes);
     }
 
   private:
@@ -73,7 +73,7 @@ class GltfProcedurals3D final {
         std::unique_ptr<const Painting> painting{};
     };
 
-    // The longest side of a painting that covers several repeats, unless one repeat takes more.
+    // The longest side of a painting.
     static constexpr int kLargestSide = 2048;
     static constexpr int kSmallestSide = 16;
 
@@ -90,8 +90,13 @@ class GltfProcedurals3D final {
     [[nodiscard]] const Program& compile(std::size_t graph, const std::string& output);
     [[nodiscard]] const procedural3d::TextureGraph3D& readGraph(std::size_t graph);
     [[nodiscard]] Pictures readPictures(const Program& program);
-    [[nodiscard]] Painting makePainting(const Program& program, const Area& area, graphics::Texture::ColorSpace colorSpace);
+    [[nodiscard]] Painting makePainting(std::size_t graph, const Program& program, const Area& area, graphics::Texture::ColorSpace colorSpace);
     [[nodiscard]] std::array<int, 2> pickSides(const Program& program, const math::Vec2& size);
+    void noteReduction(std::size_t graph, std::array<int, 2> sides, const math::Vec2& size);
+    void addNote(std::string sentence);
+
+    // The place of a graph and its name, or the place alone for a graph without one.
+    [[nodiscard]] std::string describe(std::size_t graph) const;
     [[nodiscard]] const Area& measureArea(std::size_t material, std::uint32_t set);
     [[nodiscard]] static bool repeats(const Program& program, const Pictures& pictures, const Area& area, math::Vec2 step);
     [[nodiscard]] static graphics::Image paintImage(const Program& program, const Pictures& pictures, const Painting& place, std::array<int, 2> sides, graphics::Texture::ColorSpace colorSpace);
@@ -107,7 +112,7 @@ class GltfProcedurals3D final {
     std::map<std::size_t, procedural3d::TexturePicture3D> decoded{};
     std::map<std::pair<std::size_t, std::uint32_t>, Area> areas{};
     std::vector<Entry> entries{};
-    std::vector<std::string> skipped{};
+    std::vector<std::string> notes{};
     std::uint64_t workLeft = kFileWork;
 };
 

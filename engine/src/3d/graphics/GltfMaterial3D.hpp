@@ -31,8 +31,8 @@ class GltfMaterial3D final {
         // The maps of the layers whose texture plays a video, as `ModelData3D::skippedVideos` counts them.
         std::size_t skippedVideos = 0;
 
-        // What each procedural graph that keeps the image of its textures does, as `ModelData3D::skippedProcedurals` holds them.
-        std::vector<std::string> skippedProcedurals{};
+        // What each procedural graph that does not paint as the load asks does instead, as `ModelData3D::proceduralNotes` holds them.
+        std::vector<std::string> proceduralNotes{};
     };
 
     // Paints the procedural graphs of the file with `proceduralSize` texels along each side of a repeat of the texture coordinates. Throws as `ModelData3D::fromGltf` does.

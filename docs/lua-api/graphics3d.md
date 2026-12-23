@@ -2629,7 +2629,7 @@ Returns a promise of a new `Model3D` of the bytes of a GLB file, or of a `.gltf`
 | `barycentrics` | boolean | `false` | Whether the meshes of the model take the coordinates of [`meshTools.addBarycentrics`](#mesh-tools), which the [wireframes](../3d/materials.md#wireframes) of materials read. |
 | `edgeAngle` | number | `0` | The angle in radians between two faces below which their edge draws no line, as the option of `meshTools.addBarycentrics`. |
 | `mergeStatic` | boolean | `false` | Whether the meshes that never move join into few meshes, one draw each, as the [models guide](../3d/models.md#loading-a-model) explains. |
-| `proceduralSize` | integer | `1024` | The texels along each side of one repeat of the textures that the [procedural graphs](../3d/models.md#procedural-textures-of-gltf) of the file paint, from 16 to 8192. Any other number rejects the promise with `The procedural size of a model must be a whole number from 16 to 8192, but it is <number>.`. |
+| `proceduralSize` | integer | `1024` | The texels along each side of one repeat of the textures that the [procedural graphs](../3d/models.md#procedural-textures-of-gltf) of the file paint, from 16 to 2048. Any other number rejects the promise with `The procedural size of a model must be a whole number from 16 to 2048, but it is <number>.`. |
 | `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. |
 | `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
 

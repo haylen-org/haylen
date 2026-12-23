@@ -394,7 +394,7 @@ void Graphics3DPlugin::warnOfSkippedParts(const ModelData3D& data) {
         core::Log::warning("The materials of the model \"{}\" play {} videos in the maps of their layers, such as a clearcoat or a sheen, where Haylen shows the image of the texture. Play the video in the base color, the metallic and roughness, the normal, the occlusion or the emissive texture to see it.", data.file, data.skippedVideos);
     }
 
-    for (const std::string& sentence : data.skippedProcedurals) {
+    for (const std::string& sentence : data.proceduralNotes) {
         core::Log::warning("{}", sentence);
     }
 

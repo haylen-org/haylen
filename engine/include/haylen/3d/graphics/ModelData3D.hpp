@@ -54,7 +54,7 @@ class ModelData3D final {
     };
 
     static constexpr int kMinProceduralSize = 16;
-    static constexpr int kMaxProceduralSize = 8192;
+    static constexpr int kMaxProceduralSize = 2048;
 
     // The video of `KHR_texture_video` that a texture plays: the place of the texture in the file, the video file of the package or the bytes of the video inside the glTF file, the time in seconds that it starts at, whether it plays by itself and starts again at its end, and the picture that the texture shows until its first frame, the image of the texture or one pixel that leaves the material as it is.
     struct Video {
@@ -176,8 +176,8 @@ class ModelData3D final {
     // The maps of the layers of the materials whose texture plays a video, which show the image of the texture, or no map for a texture without one, since the maps of a material share one texture of layers.
     std::size_t skippedVideos = 0;
 
-    // A sentence for each procedural graph of `KHR_texture_procedurals` that no image shows, such as one that reads the position of the surface, whose textures keep the images that the file gives them.
-    std::vector<std::string> skippedProcedurals{};
+    // A sentence for each procedural graph of `KHR_texture_procedurals` that no image shows, such as one that reads the position of the surface, whose textures keep the images that the file gives them, and for each one that paints with fewer texels than the options ask for.
+    std::vector<std::string> proceduralNotes{};
 
     // The image-based light of the scene of the file, or none.
     std::optional<Environment> environment{};

@@ -39,11 +39,9 @@ const GltfProcedurals3D::Painting* GltfProcedurals3D::paint(const gltf::Material
 
     const auto index = link->find("index");
     const std::size_t graph = index != link->end() && index->is_number_unsigned() ? index->get<std::size_t>() : std::numeric_limits<std::size_t>::max();
-    std::string name;
     try {
         // The output comes by its name, or by its place in the list form of the draft.
         const procedural3d::TextureGraph3D& read = readGraph(graph);
-        name = read.name;
         std::string output;
         if (const auto wanted = link->find("output"); wanted != link->end()) {
             if (wanted->is_string()) {
@@ -55,13 +53,19 @@ const GltfProcedurals3D::Painting* GltfProcedurals3D::paint(const gltf::Material
 
         return findPainting(graph, output, material, colorSpace);
     } catch (const std::invalid_argument& failure) {
-        const std::string label = name.empty() ? std::format("{}", graph) : std::format("{} \"{}\"", graph, name);
-        std::string sentence = std::format("The procedural graph {} of the glTF file \"{}\" does not show, and its textures keep the images of the file: {}", label, document.file, failure.what());
-        if (std::ranges::find(skipped, sentence) == skipped.end()) {
-            skipped.push_back(std::move(sentence));
-        }
-
+        addNote(std::format("The procedural graph {} of the glTF file \"{}\" does not show, and its textures keep the images of the file: {}", describe(graph), document.file, failure.what()));
         return nullptr;
+    }
+}
+
+std::string GltfProcedurals3D::describe(std::size_t graph) const {
+    const auto found = graphs.find(graph);
+    return found == graphs.end() || found->second.name.empty() ? std::format("{}", graph) : std::format("{} \"{}\"", graph, found->second.name);
+}
+
+void GltfProcedurals3D::addNote(std::string sentence) {
+    if (std::ranges::find(notes, sentence) == notes.end()) {
+        notes.push_back(std::move(sentence));
     }
 }
 
@@ -74,7 +78,7 @@ const GltfProcedurals3D::Painting* GltfProcedurals3D::findPainting(std::size_t g
         }
     }
 
-    auto painting = std::make_unique<const Painting>(makePainting(program, area, colorSpace));
+    auto painting = std::make_unique<const Painting>(makePainting(graph, program, area, colorSpace));
     entries.push_back({.graph = graph, .output = output, .colorSpace = colorSpace, .area = area, .painting = std::move(painting)});
     return entries.back().painting.get();
 }
@@ -120,7 +124,7 @@ GltfProcedurals3D::Pictures GltfProcedurals3D::readPictures(const Program& progr
 }
 
 // A graph whose colors come back after one repeat of the coordinates paints that repeat alone, and any other graph paints all the repeats that the material shows.
-GltfProcedurals3D::Painting GltfProcedurals3D::makePainting(const Program& program, const Area& area, graphics::Texture::ColorSpace colorSpace) {
+GltfProcedurals3D::Painting GltfProcedurals3D::makePainting(std::size_t graph, const Program& program, const Area& area, graphics::Texture::ColorSpace colorSpace) {
     Painting painting;
     const Pictures pictures = readPictures(program);
     if (!program.getCoordinates()) {
@@ -132,12 +136,21 @@ GltfProcedurals3D::Painting GltfProcedurals3D::makePainting(const Program& progr
     painting.repeats = {repeats(program, pictures, area, {1.0F, 0.0F}), repeats(program, pictures, area, {0.0F, 1.0F})};
     painting.corner = {painting.repeats[0] ? 0.0F : area.corner.x, painting.repeats[1] ? 0.0F : area.corner.y};
     painting.size = {painting.repeats[0] ? 1.0F : area.size.x, painting.repeats[1] ? 1.0F : area.size.y};
-    painting.image = paintImage(program, pictures, painting, pickSides(program, painting.size), colorSpace);
+    const std::array<int, 2> sides = pickSides(program, painting.size);
+    noteReduction(graph, sides, painting.size);
+    painting.image = paintImage(program, pictures, painting, sides, colorSpace);
     return painting;
 }
 
+void GltfProcedurals3D::noteReduction(std::size_t graph, std::array<int, 2> sides, const math::Vec2& size) {
+    const int painted = static_cast<int>(std::min(static_cast<float>(sides[0]) / size.x, static_cast<float>(sides[1]) / size.y));
+    if (painted < options.size) {
+        addNote(std::format("The procedural graph {} of the glTF file \"{}\" paints {} texels along each side of a repeat of its texture instead of the {} that \"proceduralSize\" asks for, since more would take too much work or a larger texture than Haylen paints.", describe(graph), document.file, painted, options.size));
+    }
+}
+
 std::array<int, 2> GltfProcedurals3D::pickSides(const Program& program, const math::Vec2& size) {
-    const int largest = std::min(std::max(options.size, kLargestSide), options.largestSide);
+    const int largest = std::min(kLargestSide, options.largestSide);
     std::array<int, 2> sides{};
     for (std::size_t axis = 0; axis < sides.size(); ++axis) {
         const float wanted = static_cast<float>(options.size) * (axis == 0 ? size.x : size.y);
