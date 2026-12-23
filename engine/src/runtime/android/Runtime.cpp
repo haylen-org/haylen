@@ -173,13 +173,29 @@ void Runtime::onDestroy(GameActivity* gameActivity) {
         Runtime& runtime = from(gameActivity);
         gameActivity->instance = nullptr;
         const bool relaunching = runtime.parts.activity->isRelaunching(gameActivity->javaGameActivity);
-        runtime.messages.waitHandled(runtime.messages.push(MessageQueue::Detached{.activity = gameActivity, .relaunching = relaunching}));
-        const std::scoped_lock lock(runtime.threadMutex);
-        if (!runtime.running && runtime.thread.joinable()) {
-            runtime.thread.join();
-        }
+        runtime.finishWith(MessageQueue::Detached{.activity = gameActivity, .relaunching = relaunching});
     });
     // clang-format on
+}
+
+// A frame thread that stops handles what came before it stopped and then lets go of everything, so its end answers for a message that it takes no more.
+void Runtime::finishWith(const MessageQueue::Payload& payload) {
+    std::optional<std::uint64_t> sequence;
+    {
+        const std::scoped_lock lock(threadMutex);
+        if (running) {
+            sequence = messages.push(payload);
+        }
+    }
+
+    if (sequence) {
+        messages.waitHandled(*sequence);
+    }
+
+    const std::scoped_lock lock(threadMutex);
+    if (!running && thread.joinable()) {
+        thread.join();
+    }
 }
 
 // The focus of the window changes while a dialog or the notification shade covers the app, in order with the input, so the axes of controllers that it releases never come back from an event before it.
@@ -197,13 +213,8 @@ void Runtime::onNativeWindowResized(GameActivity* gameActivity, ANativeWindow* n
 }
 
 // Android destroys the window once this returns, so the frame thread lets go of it first.
-void Runtime::onNativeWindowDestroyed(GameActivity* gameActivity, ANativeWindow*) {
-    // clang-format off
-    BoundaryGuard::run(__func__, [&] {
-        Runtime& runtime = from(gameActivity);
-        runtime.messages.waitHandled(runtime.messages.push(MessageQueue::Signal::WindowDestroyed));
-    });
-    // clang-format on
+void Runtime::onNativeWindowDestroyed(GameActivity* gameActivity, ANativeWindow* nativeWindow) {
+    BoundaryGuard::run(__func__, [&] { from(gameActivity).finishWith(MessageQueue::WindowDestroyed{.window = nativeWindow}); });
 }
 
 // The history of a motion event lives in buffers that GameActivity reuses for the next event, so the copy keeps only its current axes.
@@ -383,6 +394,8 @@ void Runtime::handleMessages() {
             handle(*signal);
         } else if (const auto* change = std::get_if<MessageQueue::Window>(&message.payload)) {
             openWindow(*change);
+        } else if (const auto* destroyed = std::get_if<MessageQueue::WindowDestroyed>(&message.payload)) {
+            closeWindow(*destroyed);
         } else if (const auto* attached = std::get_if<MessageQueue::Attached>(&message.payload)) {
             attachActivity(*attached->activity);
         } else if (const auto* detached = std::get_if<MessageQueue::Detached>(&message.payload)) {
@@ -418,9 +431,6 @@ void Runtime::handle(MessageQueue::Signal signal) {
         parts.gamepads->releaseAxes();
         Player::handleEvent({.type = Event::Type::FocusLost});
         break;
-    case MessageQueue::Signal::WindowDestroyed:
-        closeWindow();
-        break;
     case MessageQueue::Signal::Held:
         break;
     }
@@ -450,16 +460,19 @@ void Runtime::detachActivity(const MessageQueue::Detached& detached) {
             attaching = true;
         }
 
-        if (attaching || (!ended && Player::getKernel().getEngineHolds().isHeld())) {
-            Player::handleEvent({.type = Event::Type::WindowDetached});
-            return;
+        if (!attaching && (ended || !Player::getKernel().getEngineHolds().isHeld())) {
+            running = false;
+            stopping = true;
         }
-
-        running = false;
-        stopping = true;
     }
 
-    end();
+    if (stopping) {
+        end();
+        return;
+    }
+
+    // The app may hold the engine or hand the frame thread work as it hears this, which takes the lock.
+    Player::handleEvent({.type = Event::Type::WindowDetached});
 }
 
 // A window that the app cannot draw into ends the app, which explains why in the log.
@@ -485,7 +498,12 @@ void Runtime::openWindow(const MessageQueue::Window& message) {
     Player::handleEvent({.type = Event::Type::Resized});
 }
 
-void Runtime::closeWindow() {
+// The window of an older activity that goes after a newer one opened its own changes nothing.
+void Runtime::closeWindow(const MessageQueue::WindowDestroyed& message) {
+    if (window.getNative() != message.window) {
+        return;
+    }
+
     graphics.detachWindow(Player::getGpuDevice());
     window.close();
     pacer.setWindow(false);
@@ -551,7 +569,6 @@ void Runtime::startApp() {
     Player::initialize();
 }
 
-// The app of an activity starts with the first frame, when the activity first shows its window.
 // The pacer measures the seconds since the last offer or tick, so the offers that play no frame keep their time in the driver for the frame that plays next.
 void Runtime::offerFrame(double now) {
     const FrameDriverClient::Start start = Process::getCurrent().getFrameDriver().offer(now, pacer.takeElapsed(now));
@@ -560,6 +577,7 @@ void Runtime::offerFrame(double now) {
     }
 }
 
+// The app of an activity starts with the first frame, when the activity first shows its window.
 void Runtime::drawFrame(double seconds) {
     if (ended) {
         return;

@@ -199,7 +199,6 @@ class Player final {
 
     [[nodiscard]] static Player& getCurrent() noexcept;
 
-    // The execution budget of the development session, which times every call of the player into the engine, or null for an app that plays as it ships.
     [[nodiscard]] App load(const std::function<std::shared_ptr<io::Package>()>& open);
     [[nodiscard]] App makeStopped(std::shared_ptr<io::Package> source);
     [[nodiscard]] std::unique_ptr<core::Application> createApplication(std::string_view kind);

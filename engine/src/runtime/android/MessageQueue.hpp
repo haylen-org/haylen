@@ -22,7 +22,6 @@ class MessageQueue final {
         Paused,
         FocusGained,
         FocusLost,
-        WindowDestroyed,
         // A hold of the engine began or ended.
         Held,
     };
@@ -32,6 +31,11 @@ class MessageQueue final {
         ANativeWindow* window = nullptr;
         int width = 0;
         int height = 0;
+    };
+
+    // The end of the window of an activity.
+    struct WindowDestroyed {
+        ANativeWindow* window = nullptr;
     };
 
     // A new activity that shows the app that runs, and an activity that is destroyed.
@@ -50,7 +54,7 @@ class MessageQueue final {
         std::function<void()> run;
     };
 
-    using Payload = std::variant<Signal, Window, Attached, Detached, Task, GameActivityMotionEvent, GameActivityKeyEvent>;
+    using Payload = std::variant<Signal, Window, WindowDestroyed, Attached, Detached, Task, GameActivityMotionEvent, GameActivityKeyEvent>;
 
     struct Message {
         std::uint64_t sequence = 0;

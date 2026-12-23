@@ -130,6 +130,8 @@ class Runtime final {
     static int onMessages(int descriptor, int events, void* data);
     static void onFrameCallback(std::int64_t frameNanoseconds, void* data);
 
+    // Hands the frame thread the end of a window or an activity from the UI thread, and returns once the frame thread let go of it or stopped.
+    void finishWith(const MessageQueue::Payload& payload);
     void start(GameActivity* first);
     void run();
     void loop();
@@ -139,7 +141,7 @@ class Runtime final {
     void attachActivity(GameActivity& attached);
     void detachActivity(const MessageQueue::Detached& detached);
     void openWindow(const MessageQueue::Window& message);
-    void closeWindow();
+    void closeWindow(const MessageQueue::WindowDestroyed& message);
     void requestFrame();
     void voteFrameRate();
     [[nodiscard]] float getHighestRefreshRate() const;

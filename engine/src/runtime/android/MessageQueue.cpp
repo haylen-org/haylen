@@ -64,8 +64,7 @@ bool MessageQueue::isEnding() {
     const std::scoped_lock lock(mutex);
     for (std::size_t index = 0; index < count; ++index) {
         const Payload& payload = items[(head + index) % items.size()].payload;
-        const Signal* signal = std::get_if<Signal>(&payload);
-        if (std::holds_alternative<Detached>(payload) || (signal != nullptr && *signal == Signal::WindowDestroyed)) {
+        if (std::holds_alternative<Detached>(payload) || std::holds_alternative<WindowDestroyed>(payload)) {
             return true;
         }
     }
