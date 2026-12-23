@@ -494,6 +494,7 @@ void PortableState3D::checkJoint(const JointEntry& joint) {
     }
 }
 
+// The values of a joint wake the bodies that it holds, so the sleep of the bodies comes after every joint.
 void PortableState3D::apply(World& world, const Parts& parts, const Contents& contents) {
     world.setGravity(contents.gravity);
     for (std::size_t index = 0; index < parts.bodies.size(); ++index) {
@@ -503,9 +504,13 @@ void PortableState3D::apply(World& world, const Parts& parts, const Contents& co
     for (std::size_t index = 0; index < parts.joints.size(); ++index) {
         applyJoint(world, parts.joints[index].id, contents.joints[index]);
     }
+
+    for (std::size_t index = 0; index < parts.bodies.size(); ++index) {
+        world.changeSimulation().setBodyFlag(parts.bodies[index], Body::Flag::Awake, contents.bodies[index].awake);
+    }
 }
 
-// A dynamic body takes new locks before its type, and any other body after, so a body never stands dynamic without a free axis. Writing a mass, an inertia or a center of mass marks it as set by the app, so only one that differs from what the body has is written, and the sleep comes last, since other values wake the body.
+// A dynamic body takes new locks before its type, and any other body after, so a body never stands dynamic without a free axis. Writing a mass, an inertia or a center of mass marks it as set by the app, so only one that differs from what the body has is written.
 void PortableState3D::applyBody(World& world, Simulation::BodyId id, const BodyEntry& body) {
     Simulation& simulation = world.changeSimulation();
     const bool dynamic = body.type == Body::Type::Dynamic;
@@ -560,7 +565,6 @@ void PortableState3D::applyBody(World& world, Simulation::BodyId id, const BodyE
     }
 
     simulation.setBodyFlag(id, Body::Flag::Enabled, body.enabled);
-    simulation.setBodyFlag(id, Body::Flag::Awake, body.awake);
 }
 
 void PortableState3D::applyJoint(World& world, Simulation::JointId id, const JointEntry& joint) {
