@@ -23,7 +23,7 @@ void FormField::describe(KindBuilder<FormField>& builder) {
     builder.property<&FormField::required>("required", {.invalidation = measured, .flags = {.inspect = true}});
 }
 
-// The label is one line centered in a line of its font at the top of the field, and its baseline is the baseline of the field, so a row that aligns by baselines lines up the label with the text beside the field.
+// The label is one line centered in a line of its font at the top of the field, and its baseline is the baseline of the field, so a row that aligns by baselines lines up the label with the text beside the field. The field is as wide as the widest of its label, its control and its note, so a small control leaves both of them their room.
 math::Vec2 FormField::measureContent(LayoutContext& layout, const Constraints& constraints) {
     Context& context = layout.getContext();
     const float availableWidth = constraints.getAvailableWidth();
@@ -36,16 +36,18 @@ math::Vec2 FormField::measureContent(LayoutContext& layout, const Constraints& c
             reportBaseline((lineHeight - laid->size.y) * 0.5F + laid->lines.front().baseline);
         }
 
-        size.y += lineHeight + spacing;
+        const float labelWidth = Typography::measure(context, Theme::Font::Caption, getLabelText(context)).x;
+        size = {std::min(labelWidth, availableWidth), lineHeight + spacing};
     }
 
     if (!getChildren().empty()) {
         const math::Vec2 control = getChildren().front()->measure(layout, Constraints::forWidth(availableWidth));
-        size = {control.x, size.y + control.y};
+        size = {std::max(size.x, control.x), size.y + control.y};
     }
 
     if (const std::string_view note = getNoteText(context); !note.empty()) {
-        size.y += spacing + Typography::measureParagraph(context, Theme::Font::Caption, note, availableWidth).y;
+        const math::Vec2 paragraph = Typography::measureParagraph(context, Theme::Font::Caption, note, availableWidth);
+        size = {std::max(size.x, paragraph.x), size.y + spacing + paragraph.y};
     }
 
     return size;
@@ -85,13 +87,7 @@ void FormField::paint(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
     const math::Rect2D& bounds = paintContext.getContent();
     if (!label.isEmpty()) {
-        std::string& labelText = context.getFrameText();
-        labelText.append(context.getText(label));
-        if (required) {
-            labelText.append(" *");
-        }
-
-        Typography::drawAligned(painter, context, Theme::Font::Caption, {bounds.x, bounds.y, bounds.width, Typography::getLineHeight(context, Theme::Font::Caption)}, context.getColor(Theme::Color::TextMuted), labelText, Alignment::Start);
+        Typography::drawAligned(painter, context, Theme::Font::Caption, {bounds.x, bounds.y, bounds.width, Typography::getLineHeight(context, Theme::Font::Caption)}, context.getColor(Theme::Color::TextMuted), getLabelText(context), Alignment::Start);
     }
 
     painter.drawChildren();
@@ -99,6 +95,18 @@ void FormField::paint(PaintContext& paintContext, Painter& painter) {
     if (const std::string_view note = getNoteText(context); !note.empty()) {
         Typography::drawParagraph(painter, context, Theme::Font::Caption, {bounds.x, bounds.y + noteTop, bounds.width, noteHeight}, context.getColor(error.isEmpty() ? Theme::Color::TextMuted : Theme::Color::DangerText), note, Alignment::Start);
     }
+}
+
+// The label ends with a mark while the field is required.
+std::string_view FormField::getLabelText(Context& context) const {
+    const std::string_view shown = context.getText(label);
+    if (!required) {
+        return shown;
+    }
+
+    std::string& marked = context.getFrameText();
+    marked.append(shown).append(" *");
+    return marked;
 }
 
 std::string_view FormField::getNoteText(Context& context) const {

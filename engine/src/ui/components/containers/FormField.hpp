@@ -29,6 +29,7 @@ class FormField final : public Component {
     void paint(PaintContext& paintContext, Painter& painter) override;
 
   private:
+    [[nodiscard]] std::string_view getLabelText(Context& context) const;
     [[nodiscard]] std::string_view getNoteText(Context& context) const;
 
     TextValue label;
