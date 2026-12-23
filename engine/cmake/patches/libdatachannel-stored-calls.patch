@@ -1,0 +1,31 @@
+Keeps the call that waits for a callback under the lock of the callback when another callback takes its place.
+
+--- a/include/rtc/utils.hpp
++++ b/include/rtc/utils.hpp
+@@ -110,15 +110,23 @@
+ 	template <typename... CArgs>
+ 	synchronized_stored_callback(CArgs &&...cargs)
+ 	    : synchronized_callback<Args...>(std::forward<CArgs>(cargs)...) {}
++	synchronized_stored_callback(const synchronized_stored_callback &) = default;
+ 	~synchronized_stored_callback() {}
+ 
++	// The base assigns the callback under its lock and hands it the call that waits, so an assignment
++	// never touches that call outside the lock, where another thread may be storing it.
++	synchronized_stored_callback &operator=(const synchronized_stored_callback &cb) {
++		synchronized_callback<Args...>::operator=(cb);
++		return *this;
++	}
++
+ private:
+ 	void set(std::function<void(Args...)> func) {
+ 		synchronized_callback<Args...>::set(func);
+-		if (func && stored) {
++		if (func && stored)
+ 			std::apply(func, std::move(*stored));
+-			stored.reset();
+-		}
++
++		stored.reset();
+ 	}
+ 
+ 	bool call(Args... args) const {

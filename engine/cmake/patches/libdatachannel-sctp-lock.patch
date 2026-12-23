@@ -1,0 +1,212 @@
+Covers every call into usrsctp, its timers included, with one lock, since usrsctp reads the timers and the associations of one thread while another one writes them under another of its locks.
+
+--- a/src/impl/sctptransport.cpp
++++ b/src/impl/sctptransport.cpp
+@@ -13,12 +13,14 @@
+ #include "utils.hpp"
+ 
+ #include <algorithm>
++#include <atomic>
+ #include <chrono>
+ #include <cstdarg>
+ #include <cstdio>
+ #include <exception>
+ #include <iostream>
+ #include <limits>
++#include <mutex>
+ #include <shared_mutex>
+ #include <thread>
+ #include <unordered_set>
+@@ -84,8 +86,53 @@
+ 
+ SctpTransport::InstancesSet* SctpTransport::Instances = nullptr;
+ 
++// usrsctp reads the timers, the associations and the sockets of a thread while another one writes
++// them under another of its locks, so this lock covers every call into it, its timers included. It is
++// recursive because usrsctp calls back while it holds it.
++class SctpLock {
++public:
++	SctpLock() : mLock(Mutex()) {}
++
++private:
++	static std::recursive_mutex &Mutex() {
++		static auto *mutex = new std::recursive_mutex; // threads may still use it at exit
++		return *mutex;
++	}
++
++	std::lock_guard<std::recursive_mutex> mLock;
++};
++
++// Runs the timers of usrsctp under the lock, instead of the thread that usrsctp would start.
++class SctpTimers {
++public:
++	SctpTimers() : mThread([this]() { run(); }) {}
++	~SctpTimers() {
++		mStopped = true;
++		mThread.join();
++	}
++
++private:
++	void run() {
++		utils::this_thread::set_name("RTC SCTP timer");
++		auto last = steady_clock::now();
++		while (!mStopped) {
++			std::this_thread::sleep_for(10ms);
++			const auto elapsed = duration_cast<milliseconds>(steady_clock::now() - last);
++			last += elapsed;
++			SctpLock lock;
++			usrsctp_handle_timers(to_uint32(elapsed.count()));
++		}
++	}
++
++	std::atomic<bool> mStopped = false;
++	std::thread mThread;
++};
++
++static SctpTimers *Timers = nullptr;
++
+ void SctpTransport::Init() {
+-	usrsctp_init(0, SctpTransport::WriteCallback, SctpTransport::DebugCallback);
++	SctpLock lock;
++	usrsctp_init_nothreads(0, SctpTransport::WriteCallback, SctpTransport::DebugCallback);
+ 	usrsctp_sysctl_set_sctp_pr_enable(1);  // Enable Partial Reliability Extension (RFC 3758)
+ 	usrsctp_sysctl_set_sctp_ecn_enable(0); // Disable Explicit Congestion Notification
+ #ifndef SCTP_ACCEPT_ZERO_CHECKSUM
+@@ -96,9 +143,11 @@
+ #endif
+ 
+ 	Instances = new InstancesSet;
++	Timers = new SctpTimers;
+ }
+ 
+ void SctpTransport::SetSettings(const SctpSettings &s) {
++	SctpLock lock;
+ 	// The send and receive window size of usrsctp is 256KiB, which is too small for realistic RTTs,
+ 	// therefore we increase it to 1MiB by default for better performance.
+ 	// See https://bugzilla.mozilla.org/show_bug.cgi?id=1051685
+@@ -148,9 +197,16 @@
+ }
+ 
+ void SctpTransport::Cleanup() {
+-	while (usrsctp_finish())
++	// The timers end the associations that are still closing, so they run until usrsctp is done.
++	const auto finish = []() {
++		SctpLock lock;
++		return usrsctp_finish();
++	};
++	while (finish())
+ 		std::this_thread::sleep_for(100ms);
+ 
++	delete Timers;
++	Timers = nullptr;
+ 	delete Instances;
+ 	Instances = nullptr;
+ }
+@@ -166,6 +222,7 @@
+ 
+ 	PLOG_DEBUG << "Initializing SCTP transport";
+ 
++	SctpLock lock;
+ 	mSock = usrsctp_socket(AF_CONN, SOCK_STREAM, IPPROTO_SCTP, nullptr, nullptr, 0, nullptr);
+ 	if (!mSock)
+ 		throw std::runtime_error("Could not create SCTP socket, errno=" + std::to_string(errno));
+@@ -325,9 +382,12 @@
+ 
+ 	unregisterIncoming();
+ 
+-	usrsctp_close(mSock);
++	{
++		SctpLock lock;
++		usrsctp_close(mSock);
++		usrsctp_deregister_address(this);
++	}
+ 
+-	usrsctp_deregister_address(this);
+ 	Instances->erase(this);
+ }
+ 
+@@ -358,6 +418,7 @@
+ 	           << ", remote port=" << mPorts.remote << ")";
+ 	changeState(State::Connecting);
+ 
++	SctpLock lock;
+ 	auto local = getSockAddrConn(mPorts.local);
+ 	if (usrsctp_bind(mSock, reinterpret_cast<struct sockaddr *>(&local), sizeof(local)))
+ 		throw std::runtime_error("Could not bind usrsctp socket, errno=" + std::to_string(errno));
+@@ -428,7 +489,7 @@
+ 		mProcessor.enqueue(&SctpTransport::flush, shared_from_this());
+ 	} else if (state() == State::Connecting) {
+ 		PLOG_DEBUG << "SCTP early shutdown";
+-		if (usrsctp_shutdown(mSock, SHUT_RDWR)) {
++		if (SctpLock lock; usrsctp_shutdown(mSock, SHUT_RDWR)) {
+ 			if (errno == ENOTCONN) {
+ 				PLOG_VERBOSE << "SCTP already shut down";
+ 			} else {
+@@ -466,6 +527,7 @@
+ 
+ 	PLOG_VERBOSE << "Incoming size=" << message->size();
+ 
++	SctpLock lock;
+ 	usrsctp_conninput(this, message->data(), message->size(), 0);
+ }
+ 
+@@ -488,8 +550,13 @@
+ 			socklen_t infolen = sizeof(info);
+ 			unsigned int infotype = 0;
+ 			int flags = 0;
+-			ssize_t len = usrsctp_recvv(mSock, buffer, bufferSize, nullptr, &fromlen, &info,
+-			                            &infolen, &infotype, &flags);
++			ssize_t len;
++			{
++				SctpLock lock;
++				len = usrsctp_recvv(mSock, buffer, bufferSize, nullptr, &fromlen, &info, &infolen,
++				                    &infotype, &flags);
++			}
++
+ 			if (len < 0) {
+ 				if (errno == EWOULDBLOCK || errno == EAGAIN || errno == ECONNRESET)
+ 					break;
+@@ -584,7 +651,13 @@
+ 
+ 	if (!mSendQueue.running() && !std::exchange(mSendShutdown, true)) {
+ 		PLOG_DEBUG << "SCTP shutdown";
+-		if (usrsctp_shutdown(mSock, SHUT_WR)) {
++		int ret;
++		{
++			SctpLock lock;
++			ret = usrsctp_shutdown(mSock, SHUT_WR);
++		}
++
++		if (ret) {
+ 			if (errno == ENOTCONN) {
+ 				PLOG_VERBOSE << "SCTP already shut down";
+ 			} else {
+@@ -673,10 +746,12 @@
+ 
+ 	ssize_t ret;
+ 	if (!message->empty()) {
++		SctpLock lock;
+ 		ret = usrsctp_sendv(mSock, message->data(), message->size(), nullptr, 0, &spa, sizeof(spa),
+ 		                    SCTP_SENDV_SPA, 0);
+ 	} else {
+ 		const char zero = 0;
++		SctpLock lock;
+ 		ret = usrsctp_sendv(mSock, &zero, 1, nullptr, 0, &spa, sizeof(spa), SCTP_SENDV_SPA, 0);
+ 	}
+ 
+@@ -736,6 +811,7 @@
+ 	srs.srs_number_streams = 1;
+ 	srs.srs_stream_list[0] = streamId;
+ 
++	SctpLock lock;
+ 	if (usrsctp_setsockopt(mSock, IPPROTO_SCTP, SCTP_RESET_STREAMS, &srs, len)) {
+ 		if (errno == EINVAL) {
+ 			PLOG_DEBUG << "SCTP stream " << streamId << " already reset";
+@@ -958,6 +1034,7 @@
+ 
+ 	struct sctp_status status = {};
+ 	socklen_t len = sizeof(status);
++	SctpLock lock;
+ 	if (usrsctp_getsockopt(mSock, IPPROTO_SCTP, SCTP_STATUS, &status, &len))
+ 		return nullopt;
+ 

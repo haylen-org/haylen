@@ -130,10 +130,15 @@ endif()
 # The data channels of WebRTC of the platforms without a browser come from libdatachannel, which joins the streams of SCTP of usrsctp and the paths of ICE of libjuice under the DTLS of the OpenSSL that Varn builds, so a build without the TLS of Varn, such as the web, whose browser brings WebRTC, and a port take none of them. The three projects compile into libraries of the engine from their sources, without the media, the WebSockets, the servers and the programs that they also bring, and with nothing of their own checks of the system, since what the headers of each platform hold is known.
 # The project of usrsctp publishes no releases, so its latest commit of the fork that libdatachannel builds with is pinned, and plog is the log of libdatachannel, whose headers no source of the engine reaches.
 if(VARN_ENABLE_TLS AND NOT HAYLEN_PORT_PLATFORM)
+  set(datachannel_patches "${CMAKE_CURRENT_LIST_DIR}/patches/libdatachannel-sctp-lock.patch" "${CMAKE_CURRENT_LIST_DIR}/patches/libdatachannel-stored-calls.patch")
+  set(datachannel_hash 319a49bce81255bbac4ee28d1e3a8e12b1466030705319de4a4ed566541dc34a)
+  haylen_patched_package_key(datachannel_cache_key ${datachannel_hash} ${datachannel_patches})
   CPMAddPackage(
     NAME libdatachannel
     URL "https://github.com/paullouisageneau/libdatachannel/archive/refs/tags/v0.25.0.tar.gz"
-    URL_HASH SHA256=319a49bce81255bbac4ee28d1e3a8e12b1466030705319de4a4ed566541dc34a
+    URL_HASH SHA256=${datachannel_hash}
+    PATCHES ${datachannel_patches}
+    CUSTOM_CACHE_KEY ${datachannel_cache_key}
     DOWNLOAD_ONLY YES
   )
   CPMAddPackage(
