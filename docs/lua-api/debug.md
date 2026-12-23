@@ -746,7 +746,7 @@ The promise rejects with the table `{code, message}`, which `await` returns as i
 | `unsupported` | The GPU device has no capture tool. The message says what is missing and how to get it, such as `RenderDoc is not loaded into the app. Launch the app from RenderDoc, through its "Launch Application" panel or "renderdoccmd capture", which loads it before the graphics API starts, and capture again.` |
 | `busy` | A capture records already, with `A GPU capture is already recording. Wait for it to end before capturing again.`. |
 | `failed` | The capture tool refused to start or wrote no file, or the GPU was lost while the capture recorded, with the reason, which the log shows too. |
-| `cancelled` | The owner or the cancellation gave the call up first, with `The call "debug.captureGpuAsync" was cancelled.`. The capture still records its frames and writes its file, whose path the log shows, since a capture tool cannot stop halfway. |
+| `cancelled` | The owner or the cancellation gave the call up first, with `The call "debug.captureGpuAsync" was cancelled.`. The capture still records its frames and writes its file, whose path the log shows, since a capture tool cannot stop halfway, while a call that is given up from the start records nothing. |
 
 An unknown option raises `Unknown option "<key>".`.
 

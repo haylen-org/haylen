@@ -56,6 +56,12 @@ int GpuCaptureBinding::captureGpuAsync(lua_State* L) {
         return 1;
     }
 
+    promise.tie(L, 1, "debug.captureGpuAsync");
+    promise.push(L);
+    if (promise.isSettled()) {
+        return 1;
+    }
+
     lua_State* main = lua::Runtime::getMainThread(L);
     const std::string_view tool = haylen::core::EnumNames<haylen::gpu::CaptureTool>::kNames[static_cast<std::size_t>(support.tool)].first;
     const int count = static_cast<int>(frames);
@@ -80,8 +86,6 @@ int GpuCaptureBinding::captureGpuAsync(lua_State* L) {
         reject(L, promise, "failed", *refusal, false);
     }
 
-    promise.tie(L, 1, "debug.captureGpuAsync");
-    promise.push(L);
     return 1;
 }
 
