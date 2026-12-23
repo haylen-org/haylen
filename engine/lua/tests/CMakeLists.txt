@@ -274,6 +274,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   ui/AnchorTests.cpp
   ui/CollectionTests.cpp
   ui/components/containers/SplitterTests.cpp
+  ui/ComponentKindReloadTests.cpp
   ui/ComponentTests.cpp
   ui/GestureTests.cpp
   ui/GuiReloadTests.cpp
