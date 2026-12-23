@@ -216,7 +216,9 @@ template <typename T> class TypeBuilder final {
     }
 
     template <typename Enum> [[nodiscard]] static std::string_view enumNameOf(std::int64_t value) {
-        return EnumNames<Enum>::name(static_cast<Enum>(value));
+        const std::optional<std::size_t> found = EnumNames<Enum>::indexOf(static_cast<Enum>(value));
+        const bool held = found && static_cast<std::int64_t>(EnumNames<Enum>::kNames[*found].second) == value;
+        return held ? EnumNames<Enum>::kNames[*found].first : std::string_view();
     }
     static void readDefaults(TypeDescriptor::Definition& described) {
         const T fresh{};
