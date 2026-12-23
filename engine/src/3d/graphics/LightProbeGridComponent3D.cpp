@@ -25,6 +25,7 @@ void LightProbeGridComponent3D::Settings::describe(core::TypeBuilder<Settings>& 
     type.nested<&Settings::value, &Grid::updateInterval>("updateInterval", {.flags = saved, .unit = "seconds"});
     type.nested<&Settings::value, &Grid::probesPerFrame>("probesPerFrame", {.flags = saved});
     type.nested<&Settings::value, &Grid::bounces>("bounces", {.flags = saved});
+    type.nested<&Settings::value, &Grid::levels>("levels", {.flags = saved});
     type.nested<&Settings::value, &Grid::raysPerProbe>("raysPerProbe", {.flags = saved});
     type.nested<&Settings::value, &Grid::hysteresis>("hysteresis", {.flags = saved});
     type.nested<&Settings::value, &Grid::layers>("layers", {.flags = saved});

@@ -1252,6 +1252,7 @@ The properties of the `lightProbeGrid3d` component, which `node:addComponent('li
 | `updateInterval` | number | `0` | The seconds between the captures of `'interval'`. |
 | `probesPerFrame` | integer | `1` | The probes that one frame captures. Until the app shows its first complete frame, a frame captures 8. |
 | `bounces` | integer | `2` | How often a capture goes over the grid. |
+| `levels` | integer | `1` | The boxes of a `'live'` grid around the node, each twice as large as the one before it. |
 | `raysPerProbe` | integer | `64` | The rays that each probe of a `'live'` grid sends each time that the rays go over the grid. |
 | `hysteresis` | number | `0.9` | The share of its light that a probe of a `'live'` grid keeps from the pass before. |
 | `layers` | integer | every layer | The layers of the instances that take the light of the grid. |
@@ -1842,7 +1843,7 @@ Returns a table with what the 3D views of the last frame drew and the memory tha
 | `reflectionProbes` | integer | The reflection probes that the views took. |
 | `reflectionProbesCut` | integer | The reflection probes past the limit of a view. |
 | `reflectionProbeFaces` | integer | The faces of the captures of reflection probes that the frame drew. |
-| `lightProbeGrids` | integer | The grids of light probes that the views took. |
+| `lightProbeGrids` | integer | The grids of light probes that the views took, where each level of a grid counts as one. |
 | `lightProbeGridsCut` | integer | The grids of light probes past the limit of a view. |
 | `lightProbeFaces` | integer | The faces of the captures of light probes that the frame drew. |
 | `lightProbeRays` | integer | The rays that the grids of light probes that follow their world sent in the frame. |
@@ -6026,6 +6027,7 @@ A grid of light probes of a render world, which keeps its world alive and gives 
 | `updateInterval` | number | `0` | The seconds from the start of a capture to the next one with `'interval'`, 0 or more, where 0 starts the next one as soon as the last one ends. Another value raises `The update interval of a grid of light probes must be a finite number of seconds of 0 or more.` |
 | `probesPerFrame` | integer | `1` | The probes that one frame captures. Until the app shows its first complete frame, a frame captures 8. A count outside 1 to 8 raises `A grid of light probes captures from 1 to 8 probes in a frame.` |
 | `bounces` | integer | `2` | How often a capture goes over the grid, where each pass after the first adds the light that comes around one more corner. A count outside 1 to 8 raises `The light of a grid of light probes takes from 1 to 8 bounces.` |
+| `levels` | integer | `1` | The boxes of a `'live'` grid [around its position](../3d/light-probes.md#a-grid-around-the-player), each with the `counts` of the grid and twice as large as the one before it. A grid of more than one keeps the axes of the world and fades each level over its last cell instead of the `blendDistance`, and a view counts each level as a grid. Any other grid has its first level alone. A count outside 1 to 4 raises `A grid of light probes has from 1 to 4 levels.` |
 | `raysPerProbe` | integer | `64` | The rays that each probe of a `'live'` grid sends each time that the rays go over the grid. A count outside 16 to 256 raises `Each probe of a grid of light probes sends from 16 to 256 rays.` |
 | `hysteresis` | number | `0.9` | The share of its light that a probe of a `'live'` grid keeps from the pass before, so a higher one holds stiller and follows a change later. Another value raises `The hysteresis of a grid of light probes must be a number from 0 to 0.99.` |
 | `layers` | integer | every layer | The layers of the instances that take the light of the grid, as bits. |
@@ -7976,6 +7978,7 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `The update interval of a grid of light probes must be a finite number of seconds of 0 or more.` | Raised by [LightProbeGridInstance3D](#lightprobegridinstance3d), as its section explains. |
 | `A grid of light probes captures from 1 to 8 probes in a frame.` | Raised by [LightProbeGridInstance3D](#lightprobegridinstance3d), as its section explains. |
 | `The light of a grid of light probes takes from 1 to 8 bounces.` | Raised by [LightProbeGridInstance3D](#lightprobegridinstance3d), as its section explains. |
+| `A grid of light probes has from 1 to 4 levels.` | Raised by [LightProbeGridInstance3D](#lightprobegridinstance3d), as its section explains. |
 | `Each probe of a grid of light probes sends from 16 to 256 rays.` | Raised by [LightProbeGridInstance3D](#lightprobegridinstance3d), as its section explains. |
 | `The hysteresis of a grid of light probes must be a number from 0 to 0.99.` | Raised by [LightProbeGridInstance3D](#lightprobegridinstance3d), as its section explains. |
 | `The near plane of a grid of light probes must be above 0 meters and its far plane a finite distance beyond it.` | Raised by [LightProbeGridInstance3D](#lightprobegridinstance3d), as its section explains. |

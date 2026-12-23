@@ -131,7 +131,7 @@ void haylen_read_seen_probes(vec4 corner, vec4 maps, vec3 counts, vec3 cell, vec
 }
 #endif
 
-// The light of one grid of light probes for a surface that faces a direction and for one that faces away from it, as illuminance, with the share of the grid as the result. The records of a grid take the places of two lights: its box, the corner of its light in a page in texels with the heights in a column and its layer, the counts of its probes with the distance along the normal of a surface at which it reads the light, its intensity with its layers, and for a grid that follows its world the corner of the maps of what its probes see with the maps of a row and their layer, whose count is 0 for any other grid. Seven texels hold a probe, as `haylen_probe_harmonics3d` describes, so a lookup blends four probes and a probe inside a wall counts for nothing. A grid without counts captures its first light and gives none.
+// The light of one grid of light probes for a surface that faces a direction and for one that faces away from it, as illuminance, with the share of the grid as the result. The records of a grid take the places of two lights: its box, the corner of its light in a page in texels with the heights in a column and its layer, the counts of its probes with the distance along the normal of a surface at which it reads the light, its intensity with 1 for a level of a grid of several, which fades over its last cells, and its layers, and for a grid that follows its world the corner of the maps of what its probes see with the maps of a row and their layer, whose count is 0 for any other grid. Seven texels hold a probe, as `haylen_probe_harmonics3d` describes, so a lookup blends four probes and a probe inside a wall counts for nothing. A grid without counts captures its first light and gives none.
 float haylen_read_grid(int record, vec3 p, vec3 surface_normal, vec3 n, out vec3 front, out vec3 back) {
     front = vec3(0.0);
     back = vec3(0.0);
@@ -140,8 +140,16 @@ float haylen_read_grid(int record, vec3 p, vec3 surface_normal, vec3 n, out vec3
         return 0.0;
     }
 
-    float share = haylen_place_box(record, p).w;
+    vec4 placed = haylen_place_box(record, p);
+    float share = placed.w;
     vec4 counts = haylen_light(record + 1, 1);
+#ifdef HAYLEN_STORAGE_BUFFERS
+    if (settings.y > 0.5) {
+        vec3 half_size = haylen_light(record, 3).xyz;
+        vec3 edge = (half_size - abs(placed.xyz)) * (counts.xyz - 1.0) / (2.0 * half_size);
+        share = min(share, min(edge.x, min(edge.y, edge.z)));
+    }
+#endif
     if (share <= 0.0 || counts.x < 0.5) {
         return share;
     }

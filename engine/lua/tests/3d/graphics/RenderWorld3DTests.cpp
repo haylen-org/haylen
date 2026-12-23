@@ -379,8 +379,8 @@ TEST_F(RenderWorld3DTest, LightProbeGridsReadAndWriteTheirWorldAndLightAroundNod
     // The baked probes bring their own counts, and the grid takes its own back once they leave.
     fixture.runLua("lighting3d = require('haylen.lighting3d') light = {} for probe = 1, 8 do light[probe] = lighting3d.newLightHarmonics() end baked = lighting3d.newLightProbes({counts = {2, 2, 2}, harmonics = light}) hall.probes = baked");
     EXPECT_EQ(lua("return tostring(hall.probes == baked) .. ' ' .. f(hall.counts.x)"), "true 2.00");
-    fixture.runLua("hall.probes = nil hall.priority = 2 hall.bounces = 3 hall.captureLayers = 5 hall.update = 'live' hall.raysPerProbe = 128 hall.hysteresis = 0.5 hall:refresh()");
-    EXPECT_EQ(lua("return tostring(hall.probes) .. ' ' .. f(hall.counts.x) .. ' ' .. hall.priority .. ' ' .. hall.bounces .. ' ' .. hall.captureLayers .. ' ' .. hall.update .. ' ' .. hall.raysPerProbe .. ' ' .. f(hall.hysteresis)"), "nil 5.00 2 3 5 live 128 0.50");
+    fixture.runLua("hall.probes = nil hall.priority = 2 hall.bounces = 3 hall.captureLayers = 5 hall.update = 'live' hall.levels = 3 hall.raysPerProbe = 128 hall.hysteresis = 0.5 hall:refresh()");
+    EXPECT_EQ(lua("return tostring(hall.probes) .. ' ' .. f(hall.counts.x) .. ' ' .. hall.priority .. ' ' .. hall.bounces .. ' ' .. hall.captureLayers .. ' ' .. hall.update .. ' ' .. hall.levels .. ' ' .. hall.raysPerProbe .. ' ' .. f(hall.hysteresis)"), "nil 5.00 2 3 5 live 3 128 0.50");
     EXPECT_NE(lua("hall.resolution = 100").find("The resolution of a grid of light probes must be a power of 2 from 8 to 64."), std::string::npos);
     EXPECT_NE(lua("hall.counts = {2.5, 2, 2}").find("The counts of the probes of a grid must be whole numbers from 2 to 64."), std::string::npos);
     EXPECT_NE(lua("world:addLightProbeGrid({box = true})").find("Unknown option \"box\"."), std::string::npos);

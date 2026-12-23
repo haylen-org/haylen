@@ -1,5 +1,6 @@
 #include "haylen/3d/lighting/LightProbeGrid3D.hpp"
 
+#include <algorithm>
 #include <bit>
 #include <cmath>
 #include <format>
@@ -28,6 +29,10 @@ LightProbeGrid3D LightProbeGrid3D::check(const LightProbeGrid3D& value) {
     }
 
     LightProbes3D::checkCounts(value.counts);
+    if (value.levels < 1 || value.levels > kMaxLevels) {
+        throw std::invalid_argument(std::format("A grid of light probes has from 1 to {} levels.", kMaxLevels));
+    }
+
     if (!isAmount(value.blendDistance) || !isAmount(value.normalBias)) {
         throw std::invalid_argument("The blend distance and the normal bias of a grid of light probes must be finite numbers of meters of 0 or more.");
     }
@@ -83,6 +88,20 @@ math::Vec3 LightProbeGrid3D::getProbeOffset(const std::array<int, 3>& counts, ma
 
 math::Vec3 LightProbeGrid3D::getProbePosition(std::size_t index) const noexcept {
     return position + rotation.rotate(getProbeOffset(getCounts(), size, index));
+}
+
+math::Vec3 LightProbeGrid3D::getLevelSize(int level) const noexcept {
+    return size * static_cast<float>(1 << level);
+}
+
+math::Vec3 LightProbeGrid3D::getLevelCell(int level) const noexcept {
+    const std::array<int, 3>& held = getCounts();
+    return getLevelSize(level) / math::Vec3{static_cast<float>(held[0] - 1), static_cast<float>(held[1] - 1), static_cast<float>(held[2] - 1)};
+}
+
+float LightProbeGrid3D::getReach(int level) const noexcept {
+    const float slack = getLevelCount() > 1 ? getLevelCell(level).getLength() * kLevelSlack : 0.0F;
+    return getLevelSize(level).getLength() * 0.5F + std::max(slack, blendDistance);
 }
 
 } // namespace haylen::lighting3d
