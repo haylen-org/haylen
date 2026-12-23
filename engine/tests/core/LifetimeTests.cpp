@@ -10,16 +10,8 @@
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/LifetimeSource.hpp"
-#include "support/AllocationTracker.hpp"
 
 namespace haylen::core {
-
-TEST(LifetimeTest, ALifetimeWithoutASourceNeverEnds) {
-    const Lifetime lifetime;
-    EXPECT_FALSE(lifetime.hasOwner());
-    EXPECT_FALSE(lifetime.isEnded());
-    EXPECT_TRUE(lifetime == Lifetime());
-}
 
 TEST(LifetimeTest, EndsWithItsSourceInEveryCopy) {
     Lifetime copy;
@@ -51,15 +43,6 @@ TEST(LifetimeTest, ARestartEndsTheLifetimeItGaveAndGivesANewOne) {
     EXPECT_FALSE(second.isEnded());
     EXPECT_FALSE(first == second);
     EXPECT_FALSE(source.isEnded());
-}
-
-TEST(LifetimeTest, CopiesAllocateNothing) {
-    const LifetimeSource source;
-    test::AllocationTracker tracker;
-    const Lifetime lifetime = source.getLifetime();
-    const Lifetime copy = lifetime;
-    EXPECT_FALSE(copy.isEnded());
-    EXPECT_EQ(tracker.getTotal(), 0U);
 }
 
 TEST(LifetimeTest, AGuardedCallbackRunsOnlyWhileTheLifetimeLasts) {

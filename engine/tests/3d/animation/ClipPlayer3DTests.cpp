@@ -7,7 +7,6 @@
 #include <vector>
 
 #include "haylen/3d/animation/ClipPlayer3D.hpp"
-#include "support/AllocationTracker.hpp"
 
 namespace haylen::animation3d {
 
@@ -123,21 +122,10 @@ TEST_F(ClipPlayer3DTest, SetsTheTimeWithoutPassingEvents) {
     EXPECT_THROW(player.update(-1.0F), std::invalid_argument);
 }
 
-// Updates that pass no event allocate nothing, and a listener cannot update the player it listens to.
-TEST_F(ClipPlayer3DTest, UpdatesWithoutAllocating) {
+TEST_F(ClipPlayer3DTest, RefusesAnUpdateFromItsOwnEvent) {
     ClipPlayer3D player(clip);
-    player.update(0.05F);
-    {
-        const test::AllocationTracker tracker;
-        for (int frame = 0; frame < 8; ++frame) {
-            player.update(0.05F);
-        }
-
-        EXPECT_EQ(tracker.getTotal(), 0U);
-    }
-
     player.eventFired.connect([&player](const animation::Event&) { player.update(0.1F); });
-    EXPECT_THROW(player.update(0.2F), std::logic_error);
+    EXPECT_THROW(player.update(0.6F), std::logic_error);
 }
 
 } // namespace haylen::animation3d

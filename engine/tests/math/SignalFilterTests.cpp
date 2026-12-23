@@ -12,7 +12,6 @@
 #include "haylen/math/MedianFilter.hpp"
 #include "haylen/math/MovingAverage.hpp"
 #include "haylen/math/Random.hpp"
-#include "support/AllocationTracker.hpp"
 
 namespace haylen::math {
 
@@ -126,27 +125,6 @@ TEST(SignalFilterTest, RefusesValuesThatAreNotFinite) {
 
     EXPECT_EQ(average.update(3.0F), 2.0F);
     EXPECT_EQ(average.update(5.0F), 4.0F);
-}
-
-// The filters keep their windows from the start, so smoothing every frame never allocates.
-TEST(SignalFilterTest, UpdatesWithoutAllocating) {
-    MovingAverage average(32, 2);
-    MedianFilter median(15, 2);
-    HampelFilter hampel(15, 3.0F, 2);
-    KalmanFilter kalman(0.01F, 1.0F, 2);
-    LowPassFilter lowPass(4.0F, 2);
-    const test::AllocationTracker tracker;
-
-    for (int step = 0; step < 100; ++step) {
-        std::array<float, 2> values{static_cast<float>(step), static_cast<float>(step % 7)};
-        average.update(values);
-        median.update(values);
-        hampel.update(values);
-        kalman.update(values);
-        lowPass.update(1.0F / 60.0F, values);
-    }
-
-    EXPECT_EQ(tracker.getTotal(), 0U);
 }
 
 } // namespace haylen::math

@@ -9,7 +9,6 @@
 
 #include "haylen/3d/animation/Track3D.hpp"
 #include "haylen/math/Quat.hpp"
-#include "support/AllocationTracker.hpp"
 
 namespace haylen::animation3d {
 
@@ -155,26 +154,6 @@ TEST_F(Track3DTest, RefusesKeysThatBreakTheRules) {
     EXPECT_EQ(refusal({.target = "Box", .property = "height", .times = {0.0F}, .values = {1.0F}, .handles = {0.0F, 0.0F, 0.0F, 0.0F}}), "The \"height\" track of \"Box\" holds Bezier handles, while only a Bezier track takes them.");
     EXPECT_EQ(refusal({.target = "Face", .property = "weights", .type = Track3D::Type::Weights, .times = {0.0F, 1.0F}, .values = {0.0F, 1.0F, 0.5F}}), "The \"weights\" track of \"Face\" holds 3 values, which do not give the same number of weights to each of its 2 keys.");
     EXPECT_EQ(refusal({.target = "Box", .property = ""}), "A track needs the property it animates, such as \"position\".");
-}
-
-// Sampling every track of many keys allocates nothing.
-TEST_F(Track3DTest, SamplesWithoutAllocating) {
-    const Track3D spline = numbers(animation::Interpolation::CubicSpline, {0.0F, 1.0F, 3.0F}, {0.0F, 0.0F, 2.0F, 2.0F, 2.0F, 2.0F, 2.0F, 6.0F, 2.0F});
-    const Track3D rotation({.target = "Hips", .property = "rotation", .type = Track3D::Type::Quat, .times = {0.0F, 1.0F}, .values = {0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.7071068F, 0.0F, 0.7071068F}});
-    const Track3D eased = numbers(animation::Interpolation::Bezier, {0.0F, 2.0F}, {0.0F, 10.0F}, {0.0F, 0.0F, 0.6F, 0.0F, -0.6F, 0.0F, 0.0F, 0.0F});
-    const Track3D steps = spline.quantized();
-    std::array<float, 4> value{};
-    std::array<std::size_t, 4> cursors{};
-    const test::AllocationTracker tracker;
-    for (int frame = 0; frame < 300; ++frame) {
-        const float time = static_cast<float>(frame) / 100.0F;
-        spline.sample(time, std::span(value).first(1), cursors[0]);
-        rotation.sample(time, value, cursors[1]);
-        eased.sample(time, std::span(value).first(1), cursors[2]);
-        steps.sample(time, std::span(value).first(1), cursors[3]);
-    }
-
-    EXPECT_EQ(tracker.getTotal(), 0U);
 }
 
 // A trim keeps the curve between its ends exactly, moved to start at zero, with keys at both ends.

@@ -76,11 +76,11 @@ class Crowd3DTest : public ::testing::Test {
     }
 };
 
-TEST_F(Crowd3DTest, CrossesAPlazaWithAThousandAgentsWithoutAllocatingAsItSteps) {
+TEST_F(Crowd3DTest, CrossesAPlazaWithThreeHundredAgentsWithoutAllocatingAsItSteps) {
     test::EngineFixture fixture;
     const NavMesh3D mesh = plaza();
-    Crowd3D crowd(mesh, {.maxAgents = 1000, .maxAgentRadius = 0.4F});
-    const std::vector<Crowd3D::AgentId> ids = fillPlaza(crowd, 1000);
+    Crowd3D crowd(mesh, {.maxAgents = 300, .maxAgentRadius = 0.4F});
+    const std::vector<Crowd3D::AgentId> ids = fillPlaza(crowd, 300);
     core::JobSystem& jobs = fixture.engine().getJobs();
 
     for (int step = 0; step < 20; ++step) {

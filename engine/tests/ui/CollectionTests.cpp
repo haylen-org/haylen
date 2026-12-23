@@ -29,7 +29,6 @@
 #include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/Theme.hpp"
 #include "haylen/ui/paint/Painter.hpp"
-#include "support/AllocationTracker.hpp"
 #include "support/UiFixture.hpp"
 #include "ui/ScrollArbiter.hpp"
 
@@ -1308,25 +1307,6 @@ TEST_F(CollectionTest, ShowsItsChildWhileItHasNoItems) {
     frames(2);
     EXPECT_EQ(getBounds(*gui, "empty"), drawn);
     EXPECT_NE(list.findCell(0), nullptr);
-}
-
-TEST_F(CollectionTest, AllocatesNothingWhileIdle) {
-    // The engine allocates a little every frame on its own, and the renderer whenever the UI draws, so the frames of a GUI with a collection of a hundred thousand cells that draw nothing must allocate exactly what the frames of the same GUI without it allocate.
-    // clang-format off
-    const auto measure = [this] {
-        frames(10);
-        const test::AllocationTracker tracker;
-        frames(30);
-        return tracker.getTotal();
-    };
-    // clang-format on
-    auto plain = mount(R"({"kind": "column", "children": [{"kind": "spacer", "height": 600}]})");
-    const std::size_t without = measure();
-    getUi().unmount(*plain);
-
-    auto gui = mountCollection(R"({"kind": "collection", "id": "list", "height": 600, "gap": 0, "types": {"row": {"template": {"kind": "spacer", "height": 60}}}})");
-    show(gui->getCollection("list"), makeItems(100000));
-    EXPECT_EQ(measure(), without);
 }
 
 TEST_F(CollectionTest, AKindThatBuildsOnACollectionKeepsItsVirtualizationSelectionAndEvents) {

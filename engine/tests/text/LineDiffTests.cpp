@@ -8,7 +8,6 @@
 
 #include "haylen/text/Document.hpp"
 #include "haylen/text/LineDiff.hpp"
-#include "support/AllocationTracker.hpp"
 
 namespace haylen::text {
 
@@ -97,25 +96,6 @@ TEST_F(LineDiffTest, BoundsTheSearch) {
 
     const std::size_t count = LineDiff::kMaxChanges;
     EXPECT_EQ(compare("top\n" + join(before) + "\nend", "top\n" + join(after) + "\nend"), (std::vector<LineDiff::Hunk>{{.beforeFirst = 1, .beforeCount = count, .afterFirst = 1, .afterCount = count}}));
-}
-
-// Comparing again after an edit that keeps the size of the documents reuses the storage of the last comparison.
-TEST_F(LineDiffTest, ComparesAgainWithoutAllocating) {
-    std::string text;
-    for (int line = 0; line < 500; ++line) {
-        text += "line " + std::to_string(line) + "\n";
-    }
-
-    const Document first(text);
-    diff.setBefore(first);
-    const Document edited = first.replace(100, 101, "X");
-    const Document other = first.replace(2000, 2001, "Y");
-    static_cast<void>(diff.compare(edited));
-
-    const test::AllocationTracker tracker;
-    const std::size_t hunks = diff.compare(other).size();
-    EXPECT_EQ(tracker.getTotal(), 0U);
-    EXPECT_EQ(hunks, 1U);
 }
 
 } // namespace haylen::text

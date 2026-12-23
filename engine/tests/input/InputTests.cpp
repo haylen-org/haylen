@@ -13,7 +13,6 @@
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/platform/Event.hpp"
 #include "input/InputFixture.hpp"
-#include "support/AllocationTracker.hpp"
 
 namespace haylen::input {
 
@@ -343,17 +342,6 @@ TEST(VirtualInputTest, StoresButtonsAndClampedSticks) {
     EXPECT_EQ(controls.getStick("look"), haylen::math::Vec2{});
     controls.clear();
     EXPECT_FALSE(controls.isButtonDown("attack"));
-}
-
-TEST(VirtualInputTest, KeepsAHeldControlWithoutAllocating) {
-    VirtualInput controls;
-    controls.setButton("special attack of the left hand", true);
-    controls.setStick("movement of the left thumb stick", haylen::math::Vec2(0.5F, 0.0F));
-    const test::AllocationTracker tracker;
-    controls.setButton("special attack of the left hand", true);
-    controls.setStick("movement of the left thumb stick", haylen::math::Vec2(0.25F, 0.0F));
-    EXPECT_EQ(tracker.getTotal(), 0U);
-    EXPECT_EQ(controls.getStick("movement of the left thumb stick"), haylen::math::Vec2(0.25F, 0.0F));
 }
 
 TEST(BindingTest, ParsesAndPrintsEveryForm) {

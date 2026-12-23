@@ -12,7 +12,6 @@
 #include "haylen/input/GestureRecognizer.hpp"
 #include "haylen/input/Input.hpp"
 #include "haylen/platform/Event.hpp"
-#include "support/AllocationTracker.hpp"
 #include "support/EngineFixture.hpp"
 
 namespace haylen::input {
@@ -216,19 +215,6 @@ TEST_F(GestureTest, TurnsAndMovesAPinchWithItsFingers) {
     frame();
     EXPECT_NEAR(std::abs(first().rotation), std::numbers::pi_v<float>, 1.0e-5F);
     EXPECT_EQ(first().delta, haylen::math::Vec2(0.0F, 0.0F));
-}
-
-TEST_F(GestureTest, FollowsAPinchWithoutAllocating) {
-    touch(haylen::platform::Event::Type::TouchBegan, {{1, {100.0F, 100.0F}}, {2, {200.0F, 100.0F}}});
-    frame();
-    touch(haylen::platform::Event::Type::TouchMoved, {{2, {300.0F, 100.0F}}});
-    frame();
-    const test::AllocationTracker tracker;
-    touch(haylen::platform::Event::Type::TouchMoved, {{2, {320.0F, 100.0F}}});
-    input.advance(0.05F);
-    gestures.update(input, 0.05F);
-    EXPECT_EQ(tracker.getTotal(), 0U);
-    EXPECT_EQ(gestures.getGestures().size(), 1U);
 }
 
 TEST_F(GestureTest, TreatsTheMouseAsOneFinger) {

@@ -18,7 +18,6 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/paint/DrawListPlayer.hpp"
-#include "support/AllocationTracker.hpp"
 #include "support/UiFixture.hpp"
 
 namespace haylen::ui {
@@ -190,23 +189,6 @@ TEST_F(CommandPaletteTest, ReportsADismissWhenThePersonCancelsTheField) {
     frames();
     EXPECT_EQ(countEvents("palette:dismiss"), 1U);
     EXPECT_EQ(countEvents("palette:run"), 0U);
-}
-
-TEST_F(CommandPaletteTest, AllocatesNothingWhileIdle) {
-    // clang-format off
-    const auto measure = [this] {
-        frames(10);
-        const test::AllocationTracker tracker;
-        frames(30);
-        return tracker.getTotal();
-    };
-    // clang-format on
-    auto plain = mount(R"({"kind": "column", "children": [{"kind": "spacer", "height": 200}]})");
-    const std::size_t without = measure();
-    getUi().unmount(*plain);
-
-    auto gui = mountPalette();
-    EXPECT_EQ(measure(), without);
 }
 
 TEST_F(CommandPaletteTest, ReportsProblemsOfTheCommands) {

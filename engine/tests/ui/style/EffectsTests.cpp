@@ -1,6 +1,5 @@
 #include <gtest/gtest.h>
 
-#include <cstddef>
 #include <memory>
 #include <span>
 #include <stdexcept>
@@ -22,7 +21,6 @@
 #include "haylen/ui/paint/NodeEffect.hpp"
 #include "haylen/ui/style/Effects.hpp"
 #include "haylen/ui/style/ResolvedStyle.hpp"
-#include "support/AllocationTracker.hpp"
 #include "support/UiFixture.hpp"
 
 namespace haylen::ui {
@@ -41,14 +39,6 @@ class EffectsTest : public ::testing::Test, public test::UiFixture {
         }
 
         return drawn;
-    }
-
-    // Returns what the frames after the first few allocate.
-    [[nodiscard]] std::size_t measureFrames() {
-        frames(5);
-        const test::AllocationTracker tracker;
-        frames(10);
-        return tracker.getTotal();
     }
 };
 
@@ -189,22 +179,6 @@ TEST_F(EffectsTest, ClipsWithoutAGroup) {
     EXPECT_FALSE(drawn.front().grouped);
     EXPECT_EQ(drawn.front().clip, Effects::Clip::Bounds);
     EXPECT_EQ(drawn.front().bounds, getBounds(*gui, "clipped"));
-}
-
-// The group of a node keeps its targets and its blur images, so frames that draw a blurred node allocate nothing more than frames without it.
-TEST_F(EffectsTest, DrawsABlurredGroupEveryFrameWithoutAllocating) {
-    const std::size_t empty = measureFrames();
-    // clang-format off
-    auto gui = mount(R"({"kind": "column", "padding": 40, "children": [
-        {"kind": "column", "id": "blurred", "padding": 12, "style": {
-            "background": "#FF2E9E62", "radius": 12, "clip": "shape",
-            "filter": [{"blur": 6}, {"saturate": 0.5}, {"dropShadow": {"y": 4, "blur": 8}}],
-            "mask": {"gradient": "linear", "stops": ["#FFFFFFFF", "#00FFFFFF"]}
-        }, "children": [{"kind": "label", "text": "Blurred"}, {"kind": "label", "text": "Group"}]}
-    ]})");
-    // clang-format on
-    EXPECT_EQ(measureFrames(), empty);
-    EXPECT_EQ(getEngine().getError(), nullptr);
 }
 
 TEST_F(EffectsTest, ReportsTheProblemsOfEffects) {

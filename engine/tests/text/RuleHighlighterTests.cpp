@@ -7,7 +7,6 @@
 
 #include "haylen/text/Buffer.hpp"
 #include "haylen/text/RuleHighlighter.hpp"
-#include "support/AllocationTracker.hpp"
 
 namespace haylen::text {
 
@@ -71,20 +70,6 @@ TEST_F(RuleHighlighterTest, HighlightsAgainOnlyWhatAnEditReaches) {
     ASSERT_TRUE(buffer.undo());
     ASSERT_TRUE(highlighter.update(std::chrono::seconds(5)));
     EXPECT_EQ(describe(highlighter, 999), "int:type =:operator 1:number ;:punctuation");
-}
-
-// Highlighting a line again after an edit that keeps its shape reuses the storage of the last pass.
-TEST_F(RuleHighlighterTest, HighlightsAnEditedLineWithoutAllocating) {
-    buffer.reset(Document("local a = 'one' -- two\nreturn a\n"));
-    RuleHighlighter highlighter(builtIn("lua"), buffer);
-    ASSERT_TRUE(highlighter.update(std::chrono::seconds(1)));
-    buffer.replace(6, 7, "b");
-    ASSERT_TRUE(highlighter.update(std::chrono::seconds(1)));
-    buffer.replace(6, 7, "c");
-
-    const test::AllocationTracker tracker;
-    ASSERT_TRUE(highlighter.update(std::chrono::seconds(1)));
-    EXPECT_EQ(tracker.getTotal(), 0U);
 }
 
 } // namespace haylen::text

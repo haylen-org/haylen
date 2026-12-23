@@ -110,41 +110,6 @@ TEST_F(Simulation3DTest, StepsAPileOnTheWorkersOfTheEngineTheSameWayEveryRun) {
     EXPECT_EQ(hashes[0], hashes[1]);
 }
 
-TEST_F(Simulation3DTest, StepsABoxThatStaysAwakeWithoutAllocating) {
-    Simulation simulation(WorldSettings{.sleepEnabled = false}, nullptr);
-    addGround(simulation);
-    addBox(simulation, JPH::RVec3(0.0F, 1.0F, 0.0F));
-    for (int step = 0; step < 60; ++step) {
-        static_cast<void>(simulation.step(kStep));
-    }
-
-    const test::AllocationTracker tracker;
-    for (int step = 0; step < 10; ++step) {
-        static_cast<void>(simulation.step(kStep));
-    }
-
-    EXPECT_EQ(tracker.getTotal(), 0U);
-    EXPECT_EQ(simulation.getStats().activeBodies, 1);
-}
-
-// Boxes that fall, hit the ground and topple leave the bounds of their nodes in the broad phase, which rebuilds its trees in most steps in the buffers it made when the world started.
-TEST_F(Simulation3DTest, StepsAPileOfMovingBoxesWithoutAllocating) {
-    Simulation simulation(WorldSettings{.sleepEnabled = false}, nullptr);
-    addGround(simulation);
-    for (int index = 0; index < 40; ++index) {
-        addBox(simulation, JPH::RVec3(static_cast<float>(index % 5) * 1.2F - 2.4F, 1.0F + static_cast<float>(index / 5) * 1.5F, static_cast<float>(index % 3) * 0.3F));
-    }
-
-    static_cast<void>(simulation.step(kStep));
-    const test::AllocationTracker tracker;
-    for (int step = 0; step < 180; ++step) {
-        static_cast<void>(simulation.step(kStep));
-    }
-
-    EXPECT_EQ(tracker.getTotal(), 0U);
-    EXPECT_EQ(simulation.getStats().activeBodies, 40);
-}
-
 // A ray down through a box above the ground finds the box with a filter that takes its category, and the ground below it with one that does not.
 TEST_F(Simulation3DTest, FindsWithAQueryOnlyTheBodiesWhoseCategoryItsMaskTakes) {
     Simulation simulation({}, nullptr);

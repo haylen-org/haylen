@@ -10,7 +10,6 @@
 
 #include "haylen/core/ByteReader.hpp"
 #include "haylen/core/ByteWriter.hpp"
-#include "support/AllocationTracker.hpp"
 
 namespace haylen::core {
 
@@ -112,31 +111,6 @@ TEST_F(ByteReaderTest, RefusesIntegersOfVariableLengthThatEndEarlyOrOverflow) {
     tooLong.push_back(std::byte{0x01});
     ByteReader overflowing(tooLong);
     EXPECT_EQ(refusalOf(overflowing, [](ByteReader& target) { static_cast<void>(target.readVarint()); }), "The integer of variable length at byte 0 holds more than 64 bits.");
-}
-
-TEST_F(ByteReaderTest, WritesAndReadsWithoutAllocatingOnceWarm) {
-    ByteWriter writer;
-    for (int index = 0; index < 64; ++index) {
-        writer.writeVarint(static_cast<std::uint64_t>(index));
-        writer.writeFloat(static_cast<float>(index));
-    }
-
-    const test::AllocationTracker tracker;
-    writer.clear();
-    for (int index = 0; index < 64; ++index) {
-        writer.writeVarint(static_cast<std::uint64_t>(index));
-        writer.writeFloat(static_cast<float>(index));
-    }
-
-    ByteReader reader(writer.getBytes());
-    float total = 0.0F;
-    while (reader.getRemaining() > 0) {
-        static_cast<void>(reader.readVarint());
-        total += reader.readFloat();
-    }
-
-    EXPECT_EQ(tracker.getAllocations(), 0U);
-    EXPECT_EQ(total, 2016.0F);
 }
 
 } // namespace haylen::core

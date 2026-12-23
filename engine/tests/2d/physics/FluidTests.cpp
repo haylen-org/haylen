@@ -107,25 +107,6 @@ TEST_F(Fluid2DTest, StepsAParticleThatRestsOnTheCenterOfARoundSolid) {
     EXPECT_TRUE(std::isfinite(fluid.getPositions()[0].x) && std::isfinite(fluid.getPositions()[0].y));
 }
 
-TEST_F(Fluid2DTest, FloatsLightBodiesAndSinksHeavyOnes) {
-    // Particles push the bodies they hit, so a crate lighter than the liquid floats on it and a denser one goes to the bottom.
-    tank(300.0F, 400.0F);
-    Fluid2D fluid(world, {.radius = 4.0F, .smoothingRadius = 16.0F, .density = 1.0F, .maxParticles = 2000});
-    fluid.fill({-150.0F, -220.0F, 300.0F, 220.0F});
-    simulate(2.0F);
-    float surface = 0.0F;
-    for (const math::Vec2 position : fluid.getPositions()) {
-        surface = std::min(surface, position.y);
-    }
-
-    const Body2D cork = world.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{{48.0F, 32.0F}}), .material = {.density = 0.3F}, .position = {-70.0F, surface - 60.0F}});
-    const Body2D stone = world.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{{32.0F, 32.0F}}), .material = {.density = 4.0F}, .position = {70.0F, surface - 60.0F}});
-    simulate(4.0F);
-
-    EXPECT_LT(cork.getPosition().y, surface + 25.0F);
-    EXPECT_GT(stone.getPosition().y, -60.0F);
-}
-
 TEST_F(Fluid2DTest, RestsWithoutGainingEnergyOrVolume) {
     // A deep tank settles and stays still: the bottom holds the weight of the column without squeezing the liquid to half its depth, and no particle is thrown out through the floor.
     tank(300.0F, 400.0F);
@@ -170,8 +151,8 @@ TEST_F(Fluid2DTest, SlowTouchesNeverSplash) {
     EXPECT_EQ(countOutside(fluid, 320.0F), 0U);
 }
 
-TEST_F(Fluid2DTest, FloatsVeryLightBodiesCalmly) {
-    // Many particles push a light body at once, and their pushes together never throw it back faster than they hit it, so crates far lighter than the liquid float still, lighter ones higher.
+TEST_F(Fluid2DTest, FloatsLightBodiesCalmlyAndSinksHeavyOnes) {
+    // Many particles push a body at once, and their pushes together never throw it back faster than they hit it, so crates lighter than the liquid float still, lighter ones higher, while a stone denser than the liquid goes to the bottom.
     tank(420.0F, 400.0F);
     Fluid2D fluid(world, {.radius = 4.0F, .smoothingRadius = 16.0F, .viscosity = 0.25F, .maxParticles = 2500});
     fluid.fill({-210.0F, -160.0F, 420.0F, 160.0F});
@@ -183,8 +164,10 @@ TEST_F(Fluid2DTest, FloatsVeryLightBodiesCalmly) {
         crates.push_back(world.addBody({.shape = box, .material = {.density = density}, .position = {-130.0F + static_cast<float>(crates.size()) * 130.0F, surface - 24.0F}}));
     }
 
+    const Body2D stone = world.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{{32.0F, 32.0F}}), .material = {.density = 4.0F}, .position = {-65.0F, surface - 24.0F}});
     simulate(5.0F);
 
+    EXPECT_GT(stone.getPosition().y, -60.0F);
     for (const Body2D& crate : crates) {
         EXPECT_LT(crate.getLinearVelocity().getLength(), 40.0F);
         EXPECT_LT(std::abs(crate.getAngularVelocity()), 1.0F);

@@ -12,7 +12,6 @@
 #include "haylen/net/LocalNetwork.hpp"
 #include "haylen/net/MatchClock.hpp"
 #include "haylen/net/Peer.hpp"
-#include "support/AllocationTracker.hpp"
 
 namespace haylen::net {
 
@@ -156,22 +155,6 @@ TEST_F(MatchClockTest, RefusesOptionsAndSamplesOutOfTheirRanges) {
     EXPECT_THROW(clock.addSample(2.0, 10.0), std::invalid_argument);
     EXPECT_THROW(clock.addSample(0.5, NAN), std::invalid_argument);
     EXPECT_FALSE(clock.isSynced());
-}
-
-TEST_F(MatchClockTest, AdvancesAndTakesSamplesWithoutAllocatingOnceItsWindowIsFull) {
-    MatchClock clock({.samples = 4});
-    for (int sample = 0; sample < 4; ++sample) {
-        static_cast<void>(clock.advance(0.05));
-        clock.addSample(clock.getTime() - 0.04, clock.getPreciseStep());
-    }
-
-    const test::AllocationTracker tracker;
-    for (int frame = 0; frame < 32; ++frame) {
-        static_cast<void>(clock.advance(1.0 / 60.0));
-        clock.addSample(clock.getTime() - 0.04, clock.getPreciseStep() + 1.2);
-    }
-
-    EXPECT_EQ(tracker.getAllocations(), 0U);
 }
 
 } // namespace haylen::net

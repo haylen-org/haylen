@@ -239,27 +239,22 @@ TEST_F(AppConfigTest, RefusesNumbersThatTheirFieldsCannotHold) {
 }
 
 // An app asks for the GPU that uses the least power of a machine that has two, or for the software rasterizer, and draws on the most powerful GPU otherwise.
-TEST_F(AppConfigTest, ReadsTheAdapterThatTheAppDrawsWith) {
-    EXPECT_EQ(AppConfig::fromJson(Json::object()).window.adapter, gpu::DeviceOptions::Adapter::HighPerformance);
-    const AppConfig config = AppConfig::fromJson(Json::parse(R"({"window": {"adapter": "lowPower"}})"));
+TEST_F(AppConfigTest, ReadsTheAdapterTheRangeAndTheColorSpaceOfTheWindow) {
+    const AppConfig plain = AppConfig::fromJson(Json::object());
+    EXPECT_EQ(plain.window.adapter, gpu::DeviceOptions::Adapter::HighPerformance);
+    EXPECT_EQ(plain.window.dynamicRange, platform::Window::DynamicRange::Standard);
+    EXPECT_EQ(plain.window.colorSpace, platform::Window::ColorSpace::Srgb);
+
+    const Json window{{"adapter", "lowPower"}, {"dynamicRange", "extended"}, {"colorSpace", "displayP3"}};
+    const AppConfig config = AppConfig::fromJson(Json{{"window", window}});
     EXPECT_EQ(config.window.adapter, gpu::DeviceOptions::Adapter::LowPower);
-    EXPECT_EQ(config.toJson().at("window").at("adapter"), "lowPower");
-}
-
-// An app asks for a window of extended range, and its window shows standard range otherwise.
-TEST_F(AppConfigTest, ReadsTheDynamicRangeOfTheWindow) {
-    EXPECT_EQ(AppConfig::fromJson(Json::object()).window.dynamicRange, platform::Window::DynamicRange::Standard);
-    const AppConfig config = AppConfig::fromJson(Json::parse(R"({"window": {"dynamicRange": "extended"}})"));
     EXPECT_EQ(config.window.dynamicRange, platform::Window::DynamicRange::Extended);
-    EXPECT_EQ(config.toJson().at("window").at("dynamicRange"), "extended");
-}
-
-// An app asks for a window of Display P3, and its window shows the colors of sRGB otherwise.
-TEST_F(AppConfigTest, ReadsTheColorSpaceOfTheWindow) {
-    EXPECT_EQ(AppConfig::fromJson(Json::object()).window.colorSpace, platform::Window::ColorSpace::Srgb);
-    const AppConfig config = AppConfig::fromJson(Json::parse(R"({"window": {"colorSpace": "displayP3"}})"));
     EXPECT_EQ(config.window.colorSpace, platform::Window::ColorSpace::DisplayP3);
-    EXPECT_EQ(config.toJson().at("window").at("colorSpace"), "displayP3");
+
+    const Json written = config.toJson().at("window");
+    for (const auto& [key, value] : window.items()) {
+        EXPECT_EQ(written.at(key), value) << key;
+    }
 }
 
 // The window tries the graphics APIs of the list first, each named once, and an empty list leaves the order of the platform.

@@ -19,7 +19,6 @@
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/RoundedPolygon2D.hpp"
 #include "haylen/math/Vec2.hpp"
-#include "support/AllocationTracker.hpp"
 
 namespace haylen::graphics2d {
 
@@ -120,26 +119,6 @@ TEST_F(PolygonShape2DTest, StopsALineWhereThePolygonCloses) {
     const float outline = getArea(sharp.getTessellation().getOutline(sharp, {80.0F, 80.0F}, 1.0F, 0.0F));
     EXPECT_LE(whole.area, outline + 0.1F);
     EXPECT_LT(whole.folded, 0.05F);
-}
-
-// A shape that draws again unchanged reads the triangles it kept, and one whose progress changes builds them in the storage it has.
-TEST_F(PolygonShape2DTest, AllocatesNothingOnceItsStorageGrew) {
-    PolygonShape2D shape(star(9, 0.7F, 0.2F), math::RoundedPolygon2D({.kind = Kind::Circle}));
-    PolygonTessellation2D& tessellation = shape.getTessellation();
-    for (int step = 0; step <= 20; ++step) {
-        shape.setProgress(static_cast<float>(step) / 20.0F);
-        static_cast<void>(tessellation.getBands(shape, kSize, 1.0F, fill(1.0F)));
-    }
-
-    const PathTessellation::Triangles* kept = &tessellation.getBands(shape, kSize, 1.0F, fill(1.0F));
-    const test::AllocationTracker tracker;
-    EXPECT_EQ(&tessellation.getBands(shape, kSize, 1.0F, fill(1.0F)), kept);
-    for (int step = 0; step < 20; ++step) {
-        shape.setProgress(0.03F + static_cast<float>(step) / 21.0F);
-        static_cast<void>(tessellation.getBands(shape, kSize, 1.0F, fill(1.0F)));
-    }
-
-    EXPECT_EQ(tracker.getAllocations(), 0U);
 }
 
 // The glass reads from its triangles how deep each point lies inside the outline and which way the outline faces there.

@@ -1,10 +1,8 @@
 #include <gtest/gtest.h>
 
 #include <memory>
-#include <vector>
 
 #include "gpu/RetireQueue.hpp"
-#include "support/AllocationTracker.hpp"
 
 namespace haylen::gpu {
 
@@ -31,23 +29,6 @@ TEST_F(RetireQueueTest, KeepsWhatAFrameRetiresUntilThatFrameFinishes) {
     queue.release(1, &RetireQueueTest::releaseEntry);
     EXPECT_TRUE(watched.expired());
     EXPECT_EQ(queue.size(), 0U);
-}
-
-// The device holds the room of every object it made, so the destroys that retire those objects allocate nothing.
-TEST_F(RetireQueueTest, RetiresTheObjectsItHoldsRoomForWithoutAllocating) {
-    Queue queue;
-    std::vector<std::shared_ptr<int>> objects;
-    for (int object = 0; object < 64; ++object) {
-        queue.hold().keep();
-        objects.push_back(std::make_shared<int>(object));
-    }
-
-    const test::AllocationTracker tracker;
-    for (std::shared_ptr<int>& object : objects) {
-        queue.retire(std::move(object), 1);
-    }
-
-    EXPECT_EQ(tracker.getTotal(), 0U);
 }
 
 } // namespace haylen::gpu

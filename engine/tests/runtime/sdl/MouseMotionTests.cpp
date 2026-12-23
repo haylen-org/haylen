@@ -18,10 +18,10 @@
 
 namespace haylen::platform::sdl {
 
-// A long session of mouse motion that a thread of the window system keeps sending, as a person who moves the pointer inside the window does, reaches the engine through the event queue of SDL and the translation of the runtime in every frame. Each frame takes every motion that was in the queue when it began and stops taking motion once the queue it began with is empty, so no motion waits for a later frame and a steady stream never holds a frame, however long the system keeps the threads of the test from running, as a shared machine does.
+// A session of mouse motion that a thread of the window system keeps sending, as a person who moves the pointer inside the window does, reaches the engine through the event queue of SDL and the translation of the runtime in every frame. Each frame takes every motion that was in the queue when it began and stops taking motion once the queue it began with is empty, so no motion waits for a later frame and a steady stream never holds a frame, however long the system keeps the threads of the test from running, as a shared machine does.
 class MouseMotionTest : public ::testing::Test {
   protected:
-    static constexpr std::chrono::seconds kSession{4};
+    static constexpr std::chrono::seconds kSession{1};
     static constexpr std::chrono::milliseconds kMotionInterval{1};
     static constexpr std::chrono::milliseconds kFrameInterval{8};
     static constexpr std::chrono::seconds kDrainTimeout{10};

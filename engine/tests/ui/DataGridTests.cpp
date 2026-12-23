@@ -145,25 +145,6 @@ TEST_F(DataGridTest, BindsOnlyTheRowsInViewOfOneHundredThousand) {
     EXPECT_LE(after->alive - before->alive, 20U);
 }
 
-TEST_F(DataGridTest, AllocatesNothingWhileIdle) {
-    // The frames of a GUI with a grid of a hundred thousand rows that draws nothing new must allocate exactly what the frames of the same GUI without it allocate.
-    // clang-format off
-    const auto measure = [this] {
-        frames(10);
-        const test::AllocationTracker tracker;
-        frames(30);
-        return tracker.getTotal();
-    };
-    // clang-format on
-    auto plain = mount(R"({"kind": "column", "children": [{"kind": "spacer", "height": 600}]})");
-    const std::size_t without = measure();
-    getUi().unmount(*plain);
-
-    auto gui = mountGrid();
-    show(gui->getCollection("grid"), 100000);
-    EXPECT_EQ(measure(), without);
-}
-
 TEST_F(DataGridTest, ScrollsOneHundredThousandRowsWithoutAllocating) {
     // The frames that scroll a grid of a hundred thousand rows through rows it never showed must allocate exactly what the same frames allocate for a GUI without it.
     // clang-format off

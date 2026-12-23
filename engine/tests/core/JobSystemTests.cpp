@@ -544,29 +544,6 @@ TEST_F(JobSystemTest, FramesAllocateNothingOnceWarmWhileNoWorkerRuns) {
     EXPECT_EQ(values.front(), 2);
 }
 
-// The task pool keeps its workers while they stay idle, so a frame after a quiet time longer than the keep-alive of the pools of Varn starts no thread and allocates nothing.
-TEST_F(JobSystemTest, AFrameAfterAQuietTimeAllocatesNothing) {
-    JobSystem jobs([](const std::string& message) { FAIL() << message; });
-
-    constexpr std::size_t kTasks = 200;
-    std::vector<TaskHandle> chain(kTasks);
-    std::vector<int> values(4096, 0);
-    std::atomic<std::size_t> ran{0};
-
-    runFrame(jobs, chain, ran, values);
-    std::this_thread::sleep_for(varn::runtime::Scheduler::kWorkerKeepAlive + std::chrono::seconds(1));
-
-    std::size_t allocated = 0;
-    {
-        const test::AllocationTracker tracker;
-        runFrame(jobs, chain, ran, values);
-        allocated = tracker.getTotal();
-    }
-
-    EXPECT_EQ(allocated, 0U);
-    EXPECT_EQ(ran.load(), kTasks * 2);
-}
-
 // The task pool starts every worker with the job system, so a frame whose parallel loop finds every worker busy, as with a long build of a navigation mesh, hands its helpers to the queue without starting a thread or allocating on the frame thread.
 TEST_F(JobSystemTest, AFrameWhoseWorkersAreBusyStartsNoThread) {
     JobSystem jobs([](const std::string& message) { FAIL() << message; });

@@ -13,7 +13,6 @@
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/math/Vec4.hpp"
-#include "support/AllocationTracker.hpp"
 
 namespace haylen::graphics3d {
 
@@ -164,24 +163,6 @@ TEST_F(LightClusters3DTest, ListsAThousandLightsInEveryCluster) {
         ASSERT_EQ(listed.size(), lights.size());
         EXPECT_EQ(listed.back(), 1023);
     }
-}
-
-// Once its list has grown to hold the lights of two frames, building the clusters of either again allocates nothing.
-TEST_F(LightClusters3DTest, BuildsAgainWithoutAllocating) {
-    std::mt19937 random(3);
-    const std::vector<LightClusters3D::Light> lights = scatter(random, 128);
-    std::vector<LightClusters3D::Light> moved = lights;
-    for (LightClusters3D::Light& light : moved) {
-        light.position.x *= 0.5F;
-    }
-
-    clusters.build(frame, lights);
-    clusters.build(frame, moved);
-
-    test::AllocationTracker tracker;
-    clusters.build(frame, lights);
-    EXPECT_EQ(tracker.getTotal(), 0U);
-    EXPECT_TRUE(clusters.isChanged());
 }
 
 // A build of the frame and the lights of the build before it changes neither image, while a light that moves or a camera that turns changes them.

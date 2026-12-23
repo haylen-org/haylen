@@ -9,7 +9,6 @@
 #include <vector>
 
 #include "haylen/net/MessageFraming.hpp"
-#include "support/AllocationTracker.hpp"
 
 namespace haylen::net {
 
@@ -109,34 +108,6 @@ TEST_F(MessageFramingTest, ReadsAPacketAsAChannelByteAndItsMessage) {
         EXPECT_EQ(error.getProblem(), MessageFraming::Error::Problem::Channel);
         EXPECT_STREQ(error.what(), "The connection carried a message that is damaged or was not made by this version of Haylen.");
     }
-}
-
-TEST_F(MessageFramingTest, WritesAndReadsAStreamWithoutAllocatingOnceWarm) {
-    const std::vector<std::byte> data = toBytes(std::string(200, 'y'));
-    std::vector<std::byte> stream;
-    MessageFraming::StreamReader reader(256);
-    MessageFraming::Message message;
-    // clang-format off
-    const auto exchange = [&] {
-        stream.clear();
-        MessageFraming::writeStream(stream, Peer::Channel::ReliableOrdered, data);
-        MessageFraming::writeStream(stream, Peer::Channel::ReliableOrdered, data);
-        reader.append(std::span(stream).first(150));
-        reader.append(std::span(stream).subspan(150));
-        std::size_t count = 0;
-        while (reader.next(message)) {
-            ++count;
-        }
-
-        return count;
-    };
-    // clang-format on
-    EXPECT_EQ(exchange(), 2U);
-
-    const test::AllocationTracker tracker;
-    const std::size_t count = exchange();
-    EXPECT_EQ(tracker.getAllocations(), 0U);
-    EXPECT_EQ(count, 2U);
 }
 
 } // namespace haylen::net

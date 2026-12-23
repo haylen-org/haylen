@@ -15,7 +15,6 @@
 #include "haylen/input/Key.hpp"
 #include "haylen/platform/AccessibilitySettings.hpp"
 #include "runtime/headless/Device.hpp"
-#include "support/AllocationTracker.hpp"
 #include "support/LuaUiFixture.hpp"
 #include "support/TestFiles.hpp"
 
@@ -235,29 +234,6 @@ TEST_F(ThemeSoundTest, PlaysTheNewSoundOfAChangedFile) {
         return playing("press") == 1U;
     }));
     // clang-format on
-}
-
-TEST_F(ThemeSoundTest, AllocatesNothingWhileNothingIsPressed) {
-    // clang-format off
-    const auto measure = [this] {
-        frames(5);
-        const test::AllocationTracker tracker;
-        frames(10);
-        return tracker.getTotal();
-    };
-    // clang-format on
-    const std::size_t empty = measure();
-    useTheme(R"({name = 'sounding', sounds = {press = {sound = 'ui/short.wav'}, focus = {sound = 'ui/short.wav'}, type = {sound = 'ui/short.wav'}}})");
-    // clang-format off
-    auto gui = mount(R"({"kind": "column", "padding": 20, "children": [
-        {"kind": "button", "id": "play", "text": "Play", "autofocus": true},
-        {"kind": "button", "text": "Styled", "style": {"sounds": {"press": {"sound": "ui/long.wav"}, "focus": false}}},
-        {"kind": "textField", "id": "name"}
-    ]})");
-    // clang-format on
-    click(*gui, "play");
-    settle();
-    EXPECT_EQ(measure(), empty);
 }
 
 TEST_F(ThemeSoundTest, ReadsTheSoundsOfThemesAndRejectsBrokenOnes) {

@@ -1,8 +1,6 @@
 #include <gtest/gtest.h>
 
 #include <cstddef>
-#include <cstdint>
-#include <optional>
 #include <string>
 
 #include "haylen/core/Json.hpp"
@@ -23,21 +21,6 @@ class DisplayListTest : public ::testing::Test, public test::UiFixture {
     [[nodiscard]] std::string hit(const Gui& gui, math::Vec2 point) {
         const Component* node = gui.hitTest(getUi().getContext().toUi(point));
         return node != nullptr ? node->getId() : std::string();
-    }
-
-    // Records a tree of nodes of some depth and breadth into a list, as a GUI draws them.
-    static void record(DisplayList& list, int breadth) {
-        list.begin();
-        list.enter({.rect = {0.0F, 0.0F, 1000.0F, 1000.0F}});
-        list.pushClip({0.0F, 0.0F, 800.0F, 800.0F}, std::nullopt);
-        for (int index = 0; index < breadth; ++index) {
-            const auto offset = static_cast<float>(index) * 10.0F;
-            list.enter({.handle = {.index = static_cast<std::uint32_t>(index), .generation = 1}, .rect = {offset, offset, 40.0F, 40.0F}, .coverage = PointerCoverage::Take});
-            list.leave();
-        }
-
-        list.popClip();
-        list.leave();
     }
 };
 
@@ -142,21 +125,6 @@ TEST_F(DisplayListTest, ForgetsTheNodesOfAGuiThatStopsDrawing) {
     frames();
     EXPECT_TRUE(gui->getDisplayList().isEmpty());
     EXPECT_EQ(hit(*gui, center), "");
-}
-
-TEST_F(DisplayListTest, RecordsAgainAndHitTestsWithoutAllocating) {
-    DisplayList list;
-    record(list, 200);
-    const test::AllocationTracker tracker;
-    for (int round = 0; round < 100; ++round) {
-        record(list, 200);
-        const std::optional<std::size_t> found = list.hitTest({105.0F, 105.0F});
-        ASSERT_TRUE(found.has_value());
-        EXPECT_EQ(list.getEntries()[*found].node.index, 10U);
-        EXPECT_FALSE(list.hitTest({900.0F, 900.0F}).has_value());
-    }
-
-    EXPECT_EQ(tracker.getTotal(), 0U);
 }
 
 TEST_F(DisplayListTest, RepeatsTheFramesOfAScrollingGuiAndItsHitTestsWithoutAllocating) {

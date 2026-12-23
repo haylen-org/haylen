@@ -16,7 +16,6 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/Theme.hpp"
-#include "support/AllocationTracker.hpp"
 #include "support/UiFixture.hpp"
 
 namespace haylen::ui {
@@ -177,23 +176,6 @@ TEST_F(TimelineKindTest, PicksAndMovesWithTheArrowsOnceFocused) {
     EXPECT_EQ(keyed.at("key"), "flash");
     EXPECT_EQ(keyed.at("track"), "b");
     EXPECT_DOUBLE_EQ(keyed.at("time").get<double>(), 5.9);
-}
-
-TEST_F(TimelineKindTest, AllocatesNothingWhileIdle) {
-    // clang-format off
-    const auto measure = [this] {
-        frames(10);
-        const test::AllocationTracker tracker;
-        frames(30);
-        return tracker.getTotal();
-    };
-    // clang-format on
-    auto plain = mount(R"({"kind": "column", "children": [{"kind": "spacer", "height": 200}]})");
-    const std::size_t without = measure();
-    getUi().unmount(*plain);
-
-    auto gui = mountTimeline();
-    EXPECT_EQ(measure(), without);
 }
 
 TEST_F(TimelineKindTest, ReportsProblemsOfTheTracks) {

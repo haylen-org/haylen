@@ -76,21 +76,7 @@ TEST_F(ContentBuilderTest, KeepsTheFilesOfEachDeliveryInShardsOfTheirOwn) {
     EXPECT_EQ(test::CatalogFiles::find(catalog, "content/b.json").delivery, Delivery::OnDemand);
 }
 
-TEST_F(ContentBuilderTest, BuildsTheSameBytesInEveryCleanBuild) {
-    const Files files = makeFiles();
-    const ContentBuilder::Result first = build(directory.getPath() / "first", files);
-    const ContentBuilder::Result second = build(directory.getPath() / "second", files);
-    EXPECT_EQ(first.catalog, second.catalog);
-    ASSERT_EQ(first.shards, second.shards);
-
-    for (const ShardReference& shard : first.shards) {
-        EXPECT_EQ(test::TestFiles::read(directory.getPath() / "first" / shard.getFileName()), test::TestFiles::read(directory.getPath() / "second" / shard.getFileName()));
-    }
-
-    EXPECT_GE(first.statistics.newChunks, 21U + 12 * kMegabyte / Chunker::kMaximumSize);
-}
-
-TEST_F(ContentBuilderTest, IgnoresTheOrderOfItsInputs) {
+TEST_F(ContentBuilderTest, BuildsTheSameBytesInEveryCleanBuildWhateverTheOrderOfItsInputs) {
     const Files files = makeFiles();
     const ContentBuilder::Result ordered = build(directory.getPath() / "ordered", files);
 
@@ -102,7 +88,12 @@ TEST_F(ContentBuilderTest, IgnoresTheOrderOfItsInputs) {
 
     const ContentBuilder::Result reversed = builder.build(io::MemoryPackage("source", files), std::move(inputs));
     EXPECT_EQ(reversed.catalog, ordered.catalog);
-    EXPECT_EQ(reversed.shards, ordered.shards);
+    ASSERT_EQ(reversed.shards, ordered.shards);
+    for (const ShardReference& shard : ordered.shards) {
+        EXPECT_EQ(test::TestFiles::read(directory.getPath() / "ordered" / shard.getFileName()), test::TestFiles::read(directory.getPath() / "reversed" / shard.getFileName()));
+    }
+
+    EXPECT_GE(ordered.statistics.newChunks, 21U + 12 * kMegabyte / Chunker::kMaximumSize);
     EXPECT_THROW(static_cast<void>(ContentBuilder(directory.getPath() / "twice", keys.get(keyId)).build(io::MemoryPackage("source", files), {{.path = "content/data/item1.json"}, {.path = "content/data/item1.json"}})), std::invalid_argument);
 }
 

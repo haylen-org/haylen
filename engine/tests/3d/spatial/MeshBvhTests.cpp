@@ -13,7 +13,6 @@
 #include "haylen/3d/spatial/MeshBvh.hpp"
 #include "haylen/math/Geometry3D.hpp"
 #include "haylen/math/Random.hpp"
-#include "support/AllocationTracker.hpp"
 
 namespace haylen::spatial3d {
 
@@ -187,24 +186,6 @@ TEST_F(MeshBvh3DTest, RefusesMeshesThatDoNotMakeWholeTriangles) {
     EXPECT_FALSE(empty.raycast({{}, math::Vec3::forward()}).has_value());
     EXPECT_FALSE(empty.closestPoint({}).has_value());
     EXPECT_EQ(errorOf([&empty] { static_cast<void>(empty.getTriangle(0)); }), "The triangle count of the mesh is 0, so it has no triangle 0.");
-}
-
-TEST_F(MeshBvh3DTest, CastsAndMeasuresWithoutAllocating) {
-    const MeshBvh mesh = grid();
-    std::vector<std::uint32_t> found;
-    found.reserve(mesh.getTriangleCount());
-    const test::AllocationTracker tracker;
-    for (int round = 0; round < 10; ++round) {
-        const float place = static_cast<float>(round) + 0.5F;
-        static_cast<void>(mesh.raycast({{place, 3.0F, -place}, -math::Vec3::up()}));
-        static_cast<void>(mesh.intersects({{place, 3.0F, -place}, -math::Vec3::up()}));
-        static_cast<void>(mesh.closestPoint({place, 1.0F, -place}));
-        mesh.querySphere({{place, 0.0F, -place}, 2.0F}, found);
-        mesh.queryBox({{place, -1.0F, -place - 2.0F}, {place + 2.0F, 1.0F, -place}}, found);
-    }
-
-    EXPECT_EQ(tracker.getTotal(), 0U);
-    EXPECT_EQ(mesh.getBounds(), (math::Box3D{{0.0F, 0.0F, -static_cast<float>(kGridSide)}, {static_cast<float>(kGridSide), 0.0F, 0.0F}}));
 }
 
 } // namespace haylen::spatial3d

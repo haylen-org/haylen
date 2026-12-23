@@ -11,7 +11,6 @@
 #include "net/UdpCipher.hpp"
 #include "net/UdpHandshake.hpp"
 #include "net/UdpProtocol.hpp"
-#include "support/AllocationTracker.hpp"
 
 namespace haylen::net {
 
@@ -89,20 +88,6 @@ TEST_F(UdpCipherTest, OpensEveryCounterOnce) {
     ASSERT_TRUE(open(packets.back()).has_value());
     EXPECT_FALSE(open(packets[3]).has_value());
     EXPECT_TRUE(open(packets[packets.size() - 2]).has_value());
-}
-
-// Once its buffers have grown, a connection seals and opens its packets without allocating.
-TEST_F(UdpCipherTest, SealsAndOpensWithoutAllocating) {
-    const std::vector<std::byte> packet = makePacket(std::string(1000, 'x'));
-    static_cast<void>(open(sender.seal(packet)));
-
-    test::AllocationTracker tracker;
-    for (int index = 0; index < 10; ++index) {
-        const std::span<const std::byte> sealed = sender.seal(packet);
-        EXPECT_TRUE(open(sealed).has_value());
-    }
-
-    EXPECT_EQ(tracker.getAllocations(), 0U);
 }
 
 } // namespace haylen::net

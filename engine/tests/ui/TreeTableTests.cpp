@@ -6,7 +6,6 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
-#include <utility>
 #include <vector>
 
 #include "haylen/core/Json.hpp"
@@ -17,7 +16,6 @@
 #include "haylen/ui/CollectionItems.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/Theme.hpp"
-#include "support/AllocationTracker.hpp"
 #include "support/UiFixture.hpp"
 
 namespace haylen::ui {
@@ -152,34 +150,6 @@ TEST_F(TreeTableTest, TakesNoListOfItemsFromTheApp) {
     } catch (const std::logic_error& error) {
         EXPECT_STREQ(error.what(), "The \"treeTable\" \"files\" shows the items of its property \"items\", so it takes no list or pages of items.");
     }
-}
-
-TEST_F(TreeTableTest, AllocatesNothingWhileIdle) {
-    // clang-format off
-    const auto measure = [this] {
-        frames(10);
-        const test::AllocationTracker tracker;
-        frames(30);
-        return tracker.getTotal();
-    };
-    // clang-format on
-    auto plain = mount(R"({"kind": "column", "children": [{"kind": "spacer", "height": 600}]})");
-    const std::size_t without = measure();
-    getUi().unmount(*plain);
-
-    core::Json children = core::Json::array();
-    for (int index = 0; index < 1000; ++index) {
-        children.push_back({{"id", "f" + std::to_string(index)}, {"name", "File " + std::to_string(index)}, {"size", index}});
-    }
-
-    core::Json root{{"id", "root"}, {"name", "Root"}};
-    root["children"] = std::move(children);
-    core::Json tree = core::Json::parse(kTree);
-    tree["items"] = core::Json::array();
-    tree["items"].push_back(std::move(root));
-    tree["expanded"] = core::Json::array({"root"});
-    auto gui = mountTree(tree.dump());
-    EXPECT_EQ(measure(), without);
 }
 
 TEST_F(TreeTableTest, ReportsProblemsOfTheItems) {

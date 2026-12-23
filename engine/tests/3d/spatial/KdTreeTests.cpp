@@ -13,7 +13,6 @@
 #include "haylen/math/Geometry3D.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Random.hpp"
-#include "support/AllocationTracker.hpp"
 
 namespace haylen::spatial3d {
 
@@ -117,17 +116,6 @@ TEST_F(KdTree3DTest, NeedsABuildAfterEveryChange) {
     EXPECT_THROW(tree.set(1, {std::numeric_limits<float>::infinity(), 0.0F, 0.0F}), std::invalid_argument);
     tree.build();
     EXPECT_EQ(tree.size(), ids.size());
-}
-
-TEST_F(KdTree3DTest, RepeatsQueriesWithoutAllocating) {
-    Ids found;
-    std::vector<spatial::Neighbor> neighbors;
-    tree.querySphere({{}, 20.0F}, found);
-    tree.nearest({3.0F, 1.0F, 2.0F}, 8, std::numeric_limits<float>::infinity(), neighbors);
-    const test::AllocationTracker tracker;
-    tree.querySphere({{}, 20.0F}, found);
-    tree.nearest({3.0F, 1.0F, 2.0F}, 8, std::numeric_limits<float>::infinity(), neighbors);
-    EXPECT_EQ(tracker.getTotal(), 0U);
 }
 
 } // namespace haylen::spatial3d

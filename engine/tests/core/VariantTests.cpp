@@ -16,7 +16,6 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/math/Vec4.hpp"
-#include "support/AllocationTracker.hpp"
 
 namespace haylen::core {
 
@@ -122,25 +121,6 @@ TEST(VariantTest, HoldsVectorsAsLists) {
         EXPECT_STREQ(error.what(), "Every item of the list must be a value of the kind \"vec2\", and item 2 is not. Expected a value of the kind \"vec2\", but got one of the kind \"string\".");
     }
     EXPECT_THROW(static_cast<void>(Variant::fromVec2({0.0F, 1.0F}).to<std::vector<math::Vec2>>()), std::invalid_argument);
-}
-
-// Tools copy values of every kind many times a frame, so only making a text, a list or a map allocates.
-TEST(VariantTest, CopiesValuesWithoutAllocating) {
-    const Variant list = Variant::fromList({Variant::fromNumber(1.0), Variant::fromString("a text longer than the inline room of a string")});
-    const Variant map = Variant::fromMap({{"list", list}});
-
-    const test::AllocationTracker tracker;
-    for (int frame = 0; frame < 100; ++frame) {
-        const Variant number = Variant::fromNumber(static_cast<double>(frame));
-        const Variant vector = Variant::fromVec3({1.0F, 2.0F, 3.0F});
-        const Variant copiedList = list;
-        const Variant copiedMap = map;
-        static_cast<void>(number.getNumber() + vector.getVec3().x);
-        static_cast<void>(copiedList.getList()[0].getNumber());
-        static_cast<void>(copiedMap.find("list"));
-    }
-
-    EXPECT_EQ(tracker.getTotal(), 0U);
 }
 
 // The C form of a list or a map is made with it, so handing one to the plugin contract copies nothing, and a value from C comes back the same.

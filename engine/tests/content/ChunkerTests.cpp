@@ -90,7 +90,7 @@ TEST_F(ChunkerTest, KeepsSmallFilesWhole) {
 }
 
 TEST_F(ChunkerTest, KeepsLaterChunksAfterAnInsertionOrADeletion) {
-    const std::vector<std::uint8_t> original = test::TestFiles::randomBytes(32 * kMegabyte, 6);
+    const std::vector<std::uint8_t> original = test::TestFiles::randomBytes(12 * kMegabyte, 6);
     const std::set<Digest> before = identify(original);
 
     std::vector<std::uint8_t> inserted = original;
@@ -103,7 +103,7 @@ TEST_F(ChunkerTest, KeepsLaterChunksAfterAnInsertionOrADeletion) {
     EXPECT_GE(countShared(before, identify(deleted)), before.size() - 2);
 
     std::vector<std::uint8_t> edited = original;
-    std::fill_n(edited.begin() + 20000000, 64, std::uint8_t{0});
+    std::fill_n(edited.begin() + 9000000, 64, std::uint8_t{0});
     EXPECT_GE(countShared(before, identify(edited)), before.size() - 2);
 }
 

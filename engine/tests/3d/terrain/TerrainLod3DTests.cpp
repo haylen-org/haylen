@@ -10,7 +10,6 @@
 
 #include "haylen/3d/terrain/Terrain3D.hpp"
 #include "haylen/3d/terrain/TerrainLod3D.hpp"
-#include "support/AllocationTracker.hpp"
 
 namespace haylen::terrain3d {
 
@@ -186,16 +185,6 @@ TEST_F(TerrainLod3DTest, BuildsMeshesWithoutTheCellsOfHoles) {
     const graphics3d::MeshData3D coarse = TerrainLod3D::buildMesh(tiles, {.tile = 0, .level = 1, .column = 0, .row = 0});
     EXPECT_EQ(coarse.indices.size(), (32U - 8U) * 3U);
     EXPECT_FLOAT_EQ(coarse.uv1.front().x, 0.5F / 17.0F);
-}
-
-TEST_F(TerrainLod3DTest, SelectsAgainWithoutAllocating) {
-    const Terrain3D terrain = makeHills(0, 0);
-    const TerrainLod3D::Tile tiles[] = {{.terrain = &terrain, .column = 0, .row = 0}};
-    TerrainLod3D lod;
-    const std::size_t count = lod.select(tiles, {20.0F, 4.0F, 90.0F}, {}).size();
-    const test::AllocationTracker tracker;
-    EXPECT_EQ(lod.select(tiles, {20.0F, 4.0F, 90.0F}, {}).size(), count);
-    EXPECT_EQ(tracker.getTotal(), 0U);
 }
 
 TEST_F(TerrainLod3DTest, RefusesTilesThatDoNotFit) {

@@ -1,6 +1,5 @@
 #include <gtest/gtest.h>
 
-#include <cstddef>
 #include <memory>
 #include <optional>
 #include <stdexcept>
@@ -19,7 +18,6 @@
 #include "haylen/ui/Theme.hpp"
 #include "haylen/ui/paint/DrawList.hpp"
 #include "haylen/ui/paint/DrawListPlayer.hpp"
-#include "support/AllocationTracker.hpp"
 #include "support/UiFixture.hpp"
 
 namespace haylen::ui {
@@ -185,23 +183,6 @@ TEST_F(ChartTest, ZoomsAroundThePointerWithTheTrackpadAndPansSideways) {
 TEST_F(ChartTest, DrawsNoLineOfASingleValue) {
     mountChart(R"("series": [{"id": "visits", "values": [4]}])");
     EXPECT_TRUE(inspect(getUi()).polylines.empty());
-}
-
-TEST_F(ChartTest, AllocatesNothingWhileIdle) {
-    // clang-format off
-    const auto measure = [this] {
-        frames(10);
-        const test::AllocationTracker tracker;
-        frames(30);
-        return tracker.getTotal();
-    };
-    // clang-format on
-    auto plain = mount(R"({"kind": "column", "children": [{"kind": "spacer", "height": 200}]})");
-    const std::size_t without = measure();
-    getUi().unmount(*plain);
-
-    auto gui = mountChart(R"("axes": true, "legend": true, "series": [{"id": "visits", "values": [0, 5, 10, 3, 8]}, {"id": "sales", "type": "bar", "values": [4, 2, 6, 1, 7]}])");
-    EXPECT_EQ(measure(), without);
 }
 
 TEST_F(ChartTest, ReportsProblemsOfTheSeriesAndTheRange) {

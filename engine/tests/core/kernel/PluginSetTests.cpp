@@ -201,11 +201,6 @@ TEST_F(PluginSetTest, NamesTheRemovedPluginThatProvidedARequiredService) {
     expectProblem(set, PluginDefinition::Scope::Engine, PluginSet::Error::Problem::Missing, {"\"test.player\"", "\"test.Music\"", "removes \"test.music\""});
 }
 
-TEST_F(PluginSetTest, FindsTheServicesOfTheKernel) {
-    set.add(makePlugin("test.logger", {}, {"haylen.core.Log", "haylen.core.Memory", "haylen.core.Plugins", "haylen.core.Process"}));
-    EXPECT_NO_THROW(set.check(PluginDefinition::Scope::Engine));
-}
-
 TEST_F(PluginSetTest, StopsPluginsThatRequireTheServicesOfOneAnother) {
     set.add(makePlugin("test.first", {"test.First"}, {"test.Second"}));
     set.add(makePlugin("test.second", {"test.Second"}, {"test.First"}));

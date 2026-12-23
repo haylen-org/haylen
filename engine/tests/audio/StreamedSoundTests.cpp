@@ -261,8 +261,9 @@ TEST_F(StreamedSoundTest, EndsAVoiceWhoseReadsFail) {
 }
 
 TEST_F(StreamedSoundTest, StartsNoFillAfterAFillFailed) {
+    const std::vector<std::uint8_t> file = makePositions(1);
     // clang-format off
-    const SoundData::Content sound{.openStream = [] { return getDecoders().open(std::make_shared<FailingReader>(makePositions(kRate), 0)); }, .channels = 2, .sampleRate = kRate, .frames = kRate};
+    const SoundData::Content sound{.openStream = [&file] { return getDecoders().open(std::make_shared<FailingReader>(file, 0)); }, .channels = 2, .sampleRate = kRate, .frames = kRate};
     // clang-format on
 
     // The frame thread keeps asking for fills while the fill fails on another thread, so the failure lands at every point of a request.
