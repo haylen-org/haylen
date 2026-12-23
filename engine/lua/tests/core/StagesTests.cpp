@@ -20,7 +20,7 @@ TEST_F(StagesTest, RunsFunctionsAmongTheHooksOfThePluginsThatTheirOrderNames) {
     // clang-format off
     fixture.runLua(R"(
         owner = {}
-        timer.every(0.01, function() log[#log + 1] = 'timer' end)
+        timer.every(1 / 60, function() log[#log + 1] = 'timer' end)
         stages.add('haylen.stage.update', function() log[#log + 1] = 'after' end, {after = {'haylen.timers'}, owner = owner})
         early = stages.add('haylen.stage.update', function() log[#log + 1] = 'before' end, {before = {'haylen.timers'}})
         stages.add('haylen.stage.fixedUpdate', function(step) fixedStep = step end)

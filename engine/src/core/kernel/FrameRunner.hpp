@@ -19,14 +19,14 @@ class FrameRunner final {
 
     // Starts a frame, which draws when the platform can draw it, unless an app that redraws on change skips it.
     void beginFrame(bool canDraw) noexcept;
-    void runPlatformStage(float delta);
-    void runInputStage(float delta);
+    void runPlatformStage(double delta);
+    void runInputStage(double delta);
     void runEventLoop(double frameSeconds);
 
     // Decides whether the frame updates, and draws only then, and returns whether it updates.
     [[nodiscard]] bool takeUpdate(bool taking);
-    void runPreUpdateStage(float delta);
-    void updateApp(float delta);
+    void runPreUpdateStage(double delta);
+    void updateApp(double delta);
 
     // Renders the frame, which the platform then shows, and records whether it drew the app complete.
     void drawFrame();
@@ -45,7 +45,7 @@ class FrameRunner final {
     static constexpr std::chrono::nanoseconds kMaximumPollBudget = std::chrono::milliseconds(8);
 
     [[nodiscard]] static std::chrono::nanoseconds getPollBudget(double frameSeconds) noexcept;
-    [[nodiscard]] HaylenStageContext makeStageContext(float delta, float step, const HaylenScenesViewsView* view) const noexcept;
+    [[nodiscard]] HaylenStageContext makeStageContext(double delta, double step, const HaylenScenesViewsView* view) const noexcept;
     [[nodiscard]] bool takeRedraw();
     [[nodiscard]] bool isRedrawNeeded() const;
     void render();

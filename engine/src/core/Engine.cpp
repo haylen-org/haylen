@@ -371,7 +371,7 @@ void Engine::frame(double frameSeconds) {
     const bool taking = platform.isTakingFrames();
     runner.beginFrame(platform.canDraw());
     current.clock.advance(halted ? 0.0 : frameSeconds);
-    const auto delta = static_cast<float>(current.clock.getDelta());
+    const double delta = current.clock.getDelta();
 
     debug::Profiler& profiler = current.profiler;
     profiler.beginFrame(frameSeconds);

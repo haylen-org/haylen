@@ -20,7 +20,7 @@ void FrameRunner::beginFrame(bool canDraw) noexcept {
 }
 
 // An app that waited for its holds starts first, as a lifecycle step, so it hears the news of its first frame. Window changes, the events of the plugins of the process and the replies of the platform arrive before the app updates, and their callbacks may fail like any app code. The replies of the platform settle their promises before the event loop runs, so a coroutine that awaits a native call resumes in the frame its reply reaches, and whatever arrived asks an app that redraws on change for this frame.
-void FrameRunner::runPlatformStage(float delta) {
+void FrameRunner::runPlatformStage(double delta) {
     if (state.recovering) {
         engine.leaveErrorScreen();
     }
@@ -42,14 +42,14 @@ void FrameRunner::runPlatformStage(float delta) {
         requestRedraw();
     }
 
-    state.plugins->runStage(PluginScope::Stage::Platform, makeStageContext(delta, 0.0F, nullptr));
+    state.plugins->runStage(PluginScope::Stage::Platform, makeStageContext(delta, 0.0, nullptr));
 }
 
 // The input plugin takes the input of the player first in its stage, and the plugins hear it after.
-void FrameRunner::runInputStage(float delta) {
+void FrameRunner::runInputStage(double delta) {
     const debug::ProfileScope scope(state.profiler, "input");
     try {
-        state.plugins->runStage(PluginScope::Stage::Input, makeStageContext(delta, 0.0F, nullptr));
+        state.plugins->runStage(PluginScope::Stage::Input, makeStageContext(delta, 0.0, nullptr));
     } catch (const std::exception& exception) {
         engine.reportError(exception);
     }
@@ -111,9 +111,9 @@ bool FrameRunner::isRedrawNeeded() const {
 }
 
 // The fixed steps the clock owes run first, then the frame update of the plugins, where the timers fire and the tweens advance first and the scenes last, and then their late update.
-void FrameRunner::updateApp(float delta) {
+void FrameRunner::updateApp(double delta) {
     debug::Profiler& profiler = state.profiler;
-    const auto step = static_cast<float>(state.clock.getFixedStep());
+    const double step = state.clock.getFixedStep();
     while (state.clock.consumeFixedStep()) {
         const debug::ProfileScope scope(profiler, "fixedUpdate");
         state.plugins->runStage(PluginScope::Stage::FixedUpdate, makeStageContext(delta, step, nullptr));
@@ -121,15 +121,15 @@ void FrameRunner::updateApp(float delta) {
 
     const debug::ProfileScope scope(profiler, "update");
 
-    state.plugins->runStage(PluginScope::Stage::Update, makeStageContext(delta, 0.0F, nullptr));
-    state.plugins->runStage(PluginScope::Stage::LateUpdate, makeStageContext(delta, 0.0F, nullptr));
+    state.plugins->runStage(PluginScope::Stage::Update, makeStageContext(delta, 0.0, nullptr));
+    state.plugins->runStage(PluginScope::Stage::LateUpdate, makeStageContext(delta, 0.0, nullptr));
 }
 
-void FrameRunner::runPreUpdateStage(float delta) {
-    state.plugins->runStage(PluginScope::Stage::PreUpdate, makeStageContext(delta, 0.0F, nullptr));
+void FrameRunner::runPreUpdateStage(double delta) {
+    state.plugins->runStage(PluginScope::Stage::PreUpdate, makeStageContext(delta, 0.0, nullptr));
 }
 
-HaylenStageContext FrameRunner::makeStageContext(float delta, float step, const HaylenScenesViewsView* view) const noexcept {
+HaylenStageContext FrameRunner::makeStageContext(double delta, double step, const HaylenScenesViewsView* view) const noexcept {
     return {.header = {}, .stage = 0, .frame = state.clock.getFrameIndex(), .delta = delta, .step = step, .view = view};
 }
 
@@ -167,7 +167,7 @@ void FrameRunner::render() {
     platform.paintStatusBar();
 
     try {
-        state.plugins->runStage(PluginScope::Stage::Overlay, makeStageContext(0.0F, 0.0F, nullptr));
+        state.plugins->runStage(PluginScope::Stage::Overlay, makeStageContext(0.0, 0.0, nullptr));
     } catch (const std::exception& exception) {
         engine.reportError(exception);
     }
@@ -196,7 +196,7 @@ void FrameRunner::render() {
     }
 
     try {
-        state.plugins->runStage(PluginScope::Stage::EndFrame, makeStageContext(0.0F, 0.0F, nullptr));
+        state.plugins->runStage(PluginScope::Stage::EndFrame, makeStageContext(0.0, 0.0, nullptr));
     } catch (const std::exception& exception) {
         engine.reportError(exception);
     }
@@ -204,20 +204,20 @@ void FrameRunner::render() {
 
 // Each view of `haylen.scenes.Views` runs the drawing and then the interface of the plugins, which the provider opens and closes around them, so the views before the last one of a transition render into their own images. Without a provider the frame has one view, the current one.
 void FrameRunner::renderViews() {
-    state.plugins->runStage(PluginScope::Stage::PrepareRender, makeStageContext(0.0F, 0.0F, nullptr));
+    state.plugins->runStage(PluginScope::Stage::PrepareRender, makeStageContext(0.0, 0.0, nullptr));
 
     const scenes::ViewsClient views = engine.findClient<scenes::ViewsClient>();
     if (!views.isPresent()) {
-        state.plugins->runStage(PluginScope::Stage::Render, makeStageContext(0.0F, 0.0F, &kSingleView));
-        state.plugins->runStage(PluginScope::Stage::Ui, makeStageContext(0.0F, 0.0F, &kSingleView));
+        state.plugins->runStage(PluginScope::Stage::Render, makeStageContext(0.0, 0.0, &kSingleView));
+        state.plugins->runStage(PluginScope::Stage::Ui, makeStageContext(0.0, 0.0, &kSingleView));
         return;
     }
 
     const std::uint32_t count = views.getCount();
     for (std::uint32_t index = 0; index < count; ++index) {
         const HaylenScenesViewsView view = scenes::ViewsClient::View::toC(views.beginView(index));
-        state.plugins->runStage(PluginScope::Stage::Render, makeStageContext(0.0F, 0.0F, &view));
-        state.plugins->runStage(PluginScope::Stage::Ui, makeStageContext(0.0F, 0.0F, &view));
+        state.plugins->runStage(PluginScope::Stage::Render, makeStageContext(0.0, 0.0, &view));
+        state.plugins->runStage(PluginScope::Stage::Ui, makeStageContext(0.0, 0.0, &view));
         views.endView(index);
     }
 }
