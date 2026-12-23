@@ -11,6 +11,8 @@ from haylen.model.verification_check import VerificationCheck
 from haylen.native.elf_file import ElfFile
 from haylen.native.symbol_files import SymbolFiles
 from haylen.native.symbol_resolution import SymbolResolution
+from haylen.platforms.android.android_apk import AndroidApk
+from haylen.platforms.android.android_gradle_build import AndroidGradleBuild
 from haylen.platforms.android.android_verifier import AndroidVerifier
 from haylen.platforms.apple.dsym_symbols import DsymSymbols
 from haylen.platforms.web.wasm_symbols import WasmSymbols
@@ -184,6 +186,21 @@ class SymbolsTest:
         assert ElfFile(stripped, "test").unstripped_sections() == []
         unstripped = NativeBinaries.sections([(".text", 1, b"", 0), (".symtab", 2, b"", 4), (".debug_line", 1, b"", 0), (".strtab", 3, b"", 0)])
         assert ElfFile(unstripped, "test").unstripped_sections() == [".symtab", ".debug_line"]
+
+    def test_the_symbols_of_an_android_release_are_those_of_the_library_that_the_apk_holds(self, tmp_path: Path):
+        folders = SimpleNamespace(build=tmp_path / "build", symbols=tmp_path / "symbols")
+        prepared = SimpleNamespace(folders=folders, product=SimpleNamespace(projects=[SimpleNamespace(target=SimpleNamespace(abi="arm64-v8a"))]))
+        libraries = {name: NativeBinaries.sections([NativeBinaries.build_id(name.encode()), (".symtab", 2, b"", 3), (".strtab", 3, b"", 0)]) for name in ("1older", "2shipped", "3another")}
+        for name, library in libraries.items():
+            tree = folders.build / "cxx" / "Release" / name / "arm64-v8a" / "symbols" / "haylen-app"
+            tree.mkdir(parents=True)
+            (tree / "libhaylen-app.so").write_bytes(library)
+        apk = tmp_path / "app.apk"
+        with zipfile.ZipFile(apk, "w") as archive:
+            archive.writestr("lib/arm64-v8a/libhaylen-app.so", NativeBinaries.sections([NativeBinaries.build_id(b"2shipped")]))
+
+        placed = AndroidGradleBuild.symbols(prepared, AndroidApk(apk))
+        assert (placed / "arm64-v8a" / "libhaylen-app.so").read_bytes() == libraries["2shipped"]
 
     def test_the_bundle_of_a_release_carries_the_debug_information_of_each_abi(self, tmp_path: Path):
         abis = ("arm64-v8a", "x86_64")

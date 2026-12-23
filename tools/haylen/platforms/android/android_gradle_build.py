@@ -9,7 +9,9 @@ from haylen.model.build_product import BuildProduct
 from haylen.model.configuration import Configuration
 from haylen.model.prepared_project import PreparedProject
 from haylen.model.product_component import ProductComponent
+from haylen.native.elf_file import ElfFile
 from haylen.native.symbol_files import SymbolFiles
+from haylen.platforms.android.android_apk import AndroidApk
 from haylen.platforms.android.android_companion import AndroidCompanion
 from haylen.platforms.android.android_native_build import AndroidNativeBuild
 from haylen.platforms.android.android_plugin_parts import AndroidPluginParts
@@ -80,7 +82,7 @@ class AndroidGradleBuild:
             shutil.copy2(built_companion, AndroidCompanion.apk(products, product.app.identifier))
 
         components = tuple(ProductComponent(target=project.target, path=apk, kind="abi") for project in product.projects)
-        symbols = (AndroidGradleBuild.symbols(prepared),) if product.configuration is Configuration.RELEASE else ()
+        symbols = (AndroidGradleBuild.symbols(prepared, AndroidApk(apk)),) if product.configuration is Configuration.RELEASE else ()
         return BuildProduct(prepared=prepared, path=apk, kind="apk", components=components, auxiliary=symbols)
 
     def bundle_only(self, prepared: PreparedProject) -> Path:
@@ -118,15 +120,20 @@ class AndroidGradleBuild:
         return found[-1]
 
     @staticmethod
-    def symbols(prepared: PreparedProject) -> Path:
-        """Places the library of the app of a release for each ABI as it links, with its symbol table and the line tables of the app and of the engine, in a folder per ABI of the symbols of the product. The external native build keeps it in the symbols folder of its tree, while Gradle strips the library that it packs."""
+    def symbols(prepared: PreparedProject, apk: AndroidApk) -> Path:
+        """Places the library of the app of a release for each ABI as it links, with its symbol table and the line tables of the app and of the engine, in a folder per ABI of the symbols of the product. The external native build keeps it in the symbols folder of its tree, while Gradle strips the library that it packs. Gradle keeps a tree for every set of settings that the app was built with, so the identity of the library in the APK tells which one it came from."""
         library = f"lib{AndroidNativeBuild.APP_LIBRARY}.so"
         built = sorted((prepared.folders.build / "cxx").glob(f"**/symbols/*/{library}"))
+        packed = apk.entries()
         files = {}
         for project in prepared.product.projects:
             abi = project.target.abi
-            found = [path for path in built if abi in path.parts]
-            if not found:
-                raise BuildError(f'The native build of "{abi}" kept no "{library}" with its symbols, although it succeeded. Build the app again with "--verbose" to see the output of Gradle.')
+            entry = f"lib/{abi}/{library}"
+            identity = ElfFile(apk.read(entry), f'"{entry}" of `{Repository.shown(apk.path)}`').build_id() if entry in packed else None
+            found = [path for path in built if abi in path.parts and ElfFile.read(path).build_id() == identity]
+            if identity is None or not found:
+                raise BuildError(
+                    f'The native build of "{abi}" kept no symbols of the "{library}" that the APK holds, although it succeeded. Build the app again with "--verbose" to see the output of Gradle.'
+                )
             files[f"{abi}/{library}"] = found[0]
         return SymbolFiles.place(prepared.folders.symbols, files)

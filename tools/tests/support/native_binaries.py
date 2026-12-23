@@ -14,6 +14,7 @@ class NativeBinaries:
     SYMBOLS = 2
     STRINGS = 3
     DYNAMIC = 6
+    NOTE = 7
     DYNAMIC_SYMBOLS = 11
     NEEDED = 1
     # A constant of a long, which takes two entries of the constant pool, and an attribute, so the reader skips both.
@@ -106,6 +107,11 @@ class NativeBinaries:
         entry_format = "<qQ" if wide else "<iI"
         dynamic = b"".join(struct.pack(entry_format, NativeBinaries.NEEDED, offsets[name]) for name in libraries) + struct.pack(entry_format, 0, 0)
         return NativeBinaries.sections([(".dynstr", NativeBinaries.STRINGS, strings, 0), (".dynsym", NativeBinaries.DYNAMIC_SYMBOLS, table, 1), (".dynamic", NativeBinaries.DYNAMIC, dynamic, 1)], wide)
+
+    @staticmethod
+    def build_id(identity: bytes) -> tuple[str, int, bytes, int]:
+        """The section with the identity that a linker writes into an ELF file."""
+        return ".note.gnu.build-id", NativeBinaries.NOTE, struct.pack("<III", 4, len(identity), 3) + b"GNU\0" + identity, 0
 
     @staticmethod
     def loaded(machine: int, alignment: int, section: str | None = None) -> bytes:

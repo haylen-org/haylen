@@ -7,7 +7,7 @@ from elftools.common.exceptions import ELFError, ELFParseError
 from elftools.dwarf.dwarfinfo import DWARFInfo
 from elftools.elf.dynamic import DynamicSection
 from elftools.elf.elffile import ELFFile
-from elftools.elf.sections import SymbolTableSection
+from elftools.elf.sections import NoteSection, SymbolTableSection
 
 from haylen.core.errors.build_error import BuildError
 from haylen.core.repository import Repository
@@ -57,6 +57,14 @@ class ElfFile:
         try:
             tables = [section for section in self.elf.iter_sections() if isinstance(section, SymbolTableSection) and section["sh_type"] == "SHT_DYNSYM"]
             return {symbol.name for table in tables for symbol in table.iter_symbols() if symbol.name and symbol["st_shndx"] != "SHN_UNDEF"}
+        except ElfFile.DAMAGED as error:
+            raise self.damaged() from error
+
+    def build_id(self) -> str | None:
+        """The identity that the linker wrote into the file, which a stripped copy of it keeps, or nothing when the linker wrote none."""
+        try:
+            notes = [note for section in self.elf.iter_sections() if isinstance(section, NoteSection) for note in section.iter_notes()]
+            return next((str(note["n_desc"]) for note in notes if note["n_type"] == "NT_GNU_BUILD_ID"), None)
         except ElfFile.DAMAGED as error:
             raise self.damaged() from error
 
