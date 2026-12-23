@@ -109,7 +109,7 @@ local props = graphics3d.newMeshPool()
 local stone = graphics3d.newMaterial({roughness = 0.9})
 local world = graphics3d.renderWorld(scene.world(self))
 for size = 1, 200 do
-    local rock = graphics3d.newMesh(primitives.icosphere({radius = size * 0.01, tangents = false}), {pool = props})
+    local rock = graphics3d.newMesh(primitives.icosphere({radius = size * 0.01}), {pool = props})
     world:add({mesh = rock, materials = {stone}})
 end
 ```
@@ -118,7 +118,7 @@ The meshes stay ordinary meshes. Each one has its own instances, bounds, culling
 
 The renderer groups the meshes of a pool by their material. On a device with indirect draws whose records start at any instance, each group takes one draw for each pass, whatever the count of its meshes. Any other device draws each mesh alone and saves only the changes of buffers between them, with the same image. The table of the [indirect draws](../graphics/rhi.md#indirect-draws) tells what each graphics API does. Blended surfaces always draw one at a time, from back to front, surfaces that draw in shells keep a draw of their own too, and both eyes of an XR view draw each mesh alone.
 
-Give the meshes of a pool the same attributes. Meshes of other attributes go into another pool, and a mesh with a skin or morph targets keeps buffers of its own.
+A pool holds the position, normal, tangent and uv0 of its meshes, which every primitive makes, and each mesh of the pool brings exactly the attributes of the pool. An app that wants smaller vertices names its attributes, such as `newMeshPool({attributes = {'position', 'normal', 'uv0'}})` for primitives made with `tangents = false`, since only normal maps, anisotropy and hair read the tangents. Meshes of other attributes go into another pool, and a mesh with a skin or morph targets keeps buffers of its own.
 
 ## Dynamic meshes
 

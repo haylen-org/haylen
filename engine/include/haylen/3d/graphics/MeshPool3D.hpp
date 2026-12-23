@@ -22,7 +22,7 @@ class MeshPool3D final {
   public:
     // The attributes that every mesh of the pool holds, the layout of its vertex buffers, and the vertices and the indices it has room for before its buffers grow. The indices take 32 bits.
     struct Options {
-        std::vector<MeshData3D::Semantic> attributes{MeshData3D::Semantic::Position, MeshData3D::Semantic::Normal, MeshData3D::Semantic::Uv0};
+        std::vector<MeshData3D::Semantic> attributes{MeshData3D::Semantic::Position, MeshData3D::Semantic::Normal, MeshData3D::Semantic::Tangent, MeshData3D::Semantic::Uv0};
         Mesh3D::Layout layout = Mesh3D::Layout::Interleaved;
         std::uint32_t vertices = 65536;
         std::uint32_t indices = 262144;

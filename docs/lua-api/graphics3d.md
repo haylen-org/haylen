@@ -2965,21 +2965,21 @@ Returns a new [`MeshPool3D`](#meshpool3d). The table of options is optional, and
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `attributes` | list of strings | `{'position', 'normal', 'uv0'}` | The attributes that every mesh of the pool holds, of `position`, `normal`, `tangent`, `uv0`, `uv1` and `color`. |
+| `attributes` | list of strings | `{'position', 'normal', 'tangent', 'uv0'}` | The attributes that every mesh of the pool holds, of `position`, `normal`, `tangent`, `uv0`, `uv1` and `color`. |
 | `layout` | string | `'interleaved'` | `'interleaved'` or `'separatePositions'`, how the vertex buffers hold the attributes. |
 | `vertices` | integer | `65536` | The vertices that the pool has room for at first. |
 | `indices` | integer | `262144` | The indices that the pool has room for at first. |
 | `label` | string | none | The name of the buffers in the tools that capture frames of the GPU. |
 
-A mesh that lies in the pool holds exactly these attributes. The primitives generate tangents, so make them with `tangents = false` for a pool of the default attributes, or name `'tangent'` in `attributes` for materials with normal maps. A pool that is full copies its buffers into larger ones on the GPU, so the two sizes are no limits. A pool made with the room that its meshes need never copies.
+A mesh that lies in the pool holds exactly these attributes. The default ones are what every primitive makes. For smaller vertices, leave `'tangent'` out of `attributes` and make the primitives with `tangents = false`, since only normal maps, anisotropy and hair read the tangents. A pool that is full copies its buffers into larger ones on the GPU, so the two sizes are no limits. A pool made with the room that its meshes need never copies.
 
 ```lua
 local graphics3d = require('haylen.graphics3d')
 local primitives = graphics3d.primitives
 
 local props = graphics3d.newMeshPool({vertices = 20000, indices = 60000})
-local crate = graphics3d.newMesh(primitives.box({tangents = false}), {pool = props})
-local barrel = graphics3d.newMesh(primitives.cylinder({tangents = false}), {pool = props})
+local crate = graphics3d.newMesh(primitives.box(), {pool = props})
+local barrel = graphics3d.newMesh(primitives.cylinder(), {pool = props})
 print(props.meshCount) -- 2
 ```
 

@@ -919,7 +919,7 @@ class Render3DBenchmark final {
         constexpr int kSide = 100;
         graphics::Device& device = engine.getGraphics();
         const graphics3d::Material3D plaster = graphics3d::Material3D::create({.baseColor = {0.85F, 0.78F, 0.68F, 1.0F}, .roughness = 0.8F});
-        const graphics3d::MeshPool3D pool = graphics3d::MeshPool3D::create(device);
+        const graphics3d::MeshPool3D pool = graphics3d::MeshPool3D::create(device, {.attributes = {graphics3d::MeshData3D::Semantic::Position, graphics3d::MeshData3D::Semantic::Normal, graphics3d::MeshData3D::Semantic::Uv0}});
         const auto separate = std::make_shared<graphics3d::RenderWorld3D>();
         const auto pooled = std::make_shared<graphics3d::RenderWorld3D>();
         const auto joined = std::make_shared<graphics3d::RenderWorld3D>();
