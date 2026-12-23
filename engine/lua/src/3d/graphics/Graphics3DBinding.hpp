@@ -6,6 +6,7 @@
 #include <string>
 #include <string_view>
 
+#include "haylen/3d/graphics/Fur3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/3d/graphics/Wind3D.hpp"
 #include "haylen/lua/Promise.hpp"
@@ -76,7 +77,7 @@ class Graphics3DBinding final {
     [[nodiscard]] static haylen::core::Lifetime getLifetime(lua_State* L, int owner);
     static void pushConnection(lua_State* L, int owner, haylen::core::Connection connection);
 
-    // Returns the surface shader of the engine of the name with `surfaceShader(name)`, `'foliage'`, `'impostor'`, `'particle'`, `'terrain'`, `'trail'` or `'water'`, which a material takes as its `shader`.
+    // Returns the surface shader of the engine of the name with `surfaceShader(name)`, `'foliage'`, `'fur'`, `'impostor'`, `'particle'`, `'terrain'`, `'trail'` or `'water'`, which a material takes as its `shader`.
     static int surfaceShader(lua_State* L);
 
     // Writes Gerstner waves into a material of the water surface shader with `setWaves(material, waves, time)`, the waves of `math.newGerstnerWaves3D` or a list of their tables, at the time in seconds of the waves of the physics.
@@ -88,7 +89,14 @@ class Graphics3DBinding final {
     // Writes a wind into a material of the foliage surface shader with `setWind(material, {direction, strength, frequency, gustLength, flutter, bendHeight, benders})`, whose benders are up to 4 tables `{center, radius}`.
     static int setWind(lua_State* L);
     [[nodiscard]] static haylen::graphics3d::Wind3D readWind(lua_State* L, int index);
+
+    // Writes the wind of the scene, which surfaces such as fur share, into the renderer with `setSceneWind(wind)`, a table as `setWind` takes it.
+    static int setSceneWind(lua_State* L);
     static void readBenders(lua_State* L, haylen::graphics3d::Wind3D& wind);
+
+    // Writes a coat into a material of the fur surface shader with `setFur(material, {length, lengthVariation, density, thickness, droop, windInfluence, color, texture, rootShade, roughness, shadeVariation})`.
+    static int setFur(lua_State* L);
+    static constexpr std::array<std::string_view, 11> kFurFields{"length", "lengthVariation", "density", "thickness", "droop", "windInfluence", "color", "texture", "rootShade", "roughness", "shadeVariation"};
 
     // Makes the quad of the impostor surface shader with `newImpostorMesh()`.
     static int newImpostorMesh(lua_State* L);

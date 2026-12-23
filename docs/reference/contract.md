@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 246 of the contract.
+The engine follows version 247 of the contract.
 
 ## The context ai
 
@@ -3774,6 +3774,7 @@ How a material draws.
 | `depthBiasSlope` | `f32` | How far the surface moves toward the camera for each step of its slope. |
 | `colorWrite` | `struct<ColorWrite>` | The channels of the image of a view that the surface writes, each one that the plugin sets to true. |
 | `renderOrder` | `i32` | The order of the surface among the surfaces of its queue, from -128 to 127, lowest first. |
+| `shells` | `i32` | How many times a surface shader that draws in shells, such as fur, draws the surface from the skin outward, from 1 to 64, and 0 for one. |
 | `tags` | `list<string>` | The names that the passes of `Passes3D` pick the surfaces they draw by. |
 | `flatShading` | `bool` | Whether a lit surface shows each face with the normal of its plane. |
 | `dither` | `bool` | Whether the light of the surface takes a noise of one step of a byte, which hides the bands of a smooth gradient. |

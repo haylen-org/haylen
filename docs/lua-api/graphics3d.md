@@ -36,6 +36,8 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.newMaterial(options)`](#graphics3dnewmaterialoptions) | A new material | [Material3D](#material3d) |
 | [`graphics3d.newMapTexture(images)`](#graphics3dnewmaptextureimages) | The texture array of the maps of a material | [Material3D](#material3d) |
 | [`graphics3d.surfaceShader(name)`](#graphics3dsurfaceshadername) | A surface shader of the engine | [Surface shaders](#surface-shaders) |
+| [`graphics3d.setFur(material, fur)`](#graphics3dsetfurmaterial-fur) | Nothing | [Surface shaders](#surface-shaders) |
+| [`graphics3d.setSceneWind(wind)`](#graphics3dsetscenewindwind) | Nothing | [Surface shaders](#surface-shaders) |
 | [`graphics3d.setWaterExclusions(material, boxes)`](#graphics3dsetwaterexclusionsmaterial-boxes) | Nothing | [Surface shaders](#surface-shaders) |
 | [`graphics3d.setWaves(material, waves, time)`](#graphics3dsetwavesmaterial-waves-time) | Nothing | [Surface shaders](#surface-shaders) |
 | [`graphics3d.setWind(material, wind)`](#graphics3dsetwindmaterial-wind) | Nothing | [Surface shaders](#surface-shaders) |
@@ -647,17 +649,52 @@ Gives a [`Component`](nodes.md#component) of the type `camera3d` the [`Camera3D`
 
 ### Surface shaders
 
-A surface shader gives a material its own look, as the [surface shaders guide](../3d/surfaces.md) explains. The engine brings surfaces for water, foliage, impostors, terrains, particles and trails, and these functions write their uniforms from the types of the engine.
+A surface shader gives a material its own look, as the [surface shaders guide](../3d/surfaces.md) explains. The engine brings surfaces for water, foliage, fur, impostors, terrains, particles and trails, and these functions write their uniforms from the types of the engine.
 
 #### graphics3d.surfaceShader(name)
 
-Returns the surface shader of the engine of the name: `'foliage'`, `'impostor'`, `'particle'`, `'terrain'`, `'trail'` or `'water'`, which a material takes in its `shader` option. Another name raises `The engine has no surface shader "<name>". The surface shaders are "foliage", "impostor", "particle", "terrain", "trail" and "water".`
+Returns the surface shader of the engine of the name: `'foliage'`, `'fur'`, `'impostor'`, `'particle'`, `'terrain'`, `'trail'` or `'water'`, which a material takes in its `shader` option. Another name raises `The engine has no surface shader "<name>". The surface shaders are "foliage", "fur", "impostor", "particle", "terrain", "trail" and "water".`
 
 ```lua
 local graphics3d = require('haylen.graphics3d')
 
 local sea = graphics3d.newMaterial({shader = graphics3d.surfaceShader('water'), alphaMode = 'blend'})
 sea:set('water_color', {0.02, 0.12, 0.16, 0.85})
+```
+
+#### graphics3d.setFur(material, fur)
+
+Writes a coat into a material of the fur surface, whose option `shells` counts the slices of the strands, as the [surface shaders guide](../3d/surfaces.md#fur) explains. The table `fur` takes these keys:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `length` | number | `0.04` | The length of the longest strands in meters, which the scale of an instance multiplies. |
+| `lengthVariation` | number | `0.4` | How much shorter the shortest strands are, from 0 for a coat cut to one length to 1. |
+| `density` | `Vec2` | `{200, 200}` | The strands along each texture coordinate from 0 to 1, each 1 or more. |
+| `thickness` | number | `0.7` | The thickness of a strand at its root as a share of the room between two strands, from 0 to 1. |
+| `droop` | number | `0.4` | How far gravity pulls the strands down, 0 for bristles that stand out of the skin, where 1 pulls the tips as hard as the skin holds them up. |
+| `windInfluence` | number | `1` | How much of the wind of [`graphics3d.setSceneWind`](#graphics3dsetscenewindwind) the strands take, from 0 up. |
+| `color` | color | white | The color of the coat, whose alpha is a share of the length of every strand. |
+| `texture` | `Texture` | none | The colors of the coat, whose alpha gives the length of the strands at each point as a share of `length`, 0 for bare skin. |
+| `rootShade` | number | `0.7` | How much the coat darkens toward the roots, from 0 to 1. |
+| `roughness` | number | `0.45` | The roughness of the strands, from 0 to 1. |
+| `shadeVariation` | number | `0.25` | How much the strands differ in their shade, from 0 to 1. |
+
+A key that the table leaves out takes its default. A material of another shader raises `Only a material with the fur surface shader of "graphics3d.surfaceShader" takes a coat of fur.`, one of another alpha mode raises `The shells of fur show its strands by what their alpha cuts away, so a material of fur takes the alpha mode "mask" or "hashed".`, values out of range raise `A coat of fur needs finite numbers, a length, a droop and a wind influence of 0 or more and a density of 1 strand or more along each texture coordinate.` or `The length variation, the thickness, the root shade, the roughness and the shade variation of a coat of fur must lie from 0 to 1.`, and an unknown key raises `Unknown option "<key>".`
+
+```lua
+local m = require('haylen.math')
+
+local coat = graphics3d.newMaterial({shader = graphics3d.surfaceShader('fur'), alphaMode = 'mask', shells = 32})
+graphics3d.setFur(coat, {length = 0.05, density = m.vec2(160, 160), color = {0.75, 0.5, 0.3, 1}})
+```
+
+#### graphics3d.setSceneWind(wind)
+
+Sets the wind of the scene, which every coat of fur and every surface shader with the uniform block `scene_haylen_wind` leans in from the next frame. The table `wind` takes the keys of [`graphics3d.setWind`](#graphics3dsetwindmaterial-wind) with their errors, and its values are the collection `haylen_wind` of [`graphics3d.parameters`](#graphics3dparametersname). The call `graphics3d.removeParameters('haylen_wind')` takes the wind away. A material of foliage keeps the wind that `graphics3d.setWind` wrote into it.
+
+```lua
+graphics3d.setSceneWind({direction = m.vec3(1, 0, 0), strength = 0.4, gustLength = 3})
 ```
 
 #### graphics3d.setWaterExclusions(material, boxes)
@@ -2315,6 +2352,7 @@ How a surface of a mesh draws. Every handle of one material is the same material
 | `dither` | boolean | `false` | Whether the light of the surface takes a noise of one step of a byte, which hides the bands of a smooth gradient, such as a sky dome or a soft glow. A raw shader with `flatShading` or `dither` raises `The raw shader "<name>" writes its color as it is, so it shades no faces flat and dithers nothing. Set the "flatShading" and "dither" of its material to false.` |
 | `reactive` | boolean | `true` | Whether a blended surface writes its alpha into the reactive mask of the views whose antialiasing reads it, such as an upscaler of a plugin, which then trusts the history of the pixels it covers less, so smoke, sparks and glass that move apart from the surfaces behind them leave no trails, as the [graphics guide](../3d/rendering.md#the-frame-data-of-upscalers) explains. A blended surface that moves with what lies behind it, such as a decal, turns it off. |
 | `shader` | `Shader` or `nil` | `nil` | A surface shader, which gives each point its color, alpha, normal and the rest of the model of glTF in place of the standard surface and may move each vertex, as the [surface shaders guide](../3d/surfaces.md) explains, or a raw shader, which writes its own vertex and fragment stages and draws its color as it is, as the [raw shaders guide](../3d/raw-shaders.md) explains. The options above keep the model, the alpha mode, the depth write, the faces, the overlay queue and a transmission above 0, while the factors and textures of the standard surface stay unread. A shader that is neither raises `The shader "<name>" is neither a surface shader nor a raw shader of 3D. Compile it from a source that includes "haylen/3d/surface3d.glsl" and declares no program of its own, or that includes "haylen/3d/raw3d.glsl" and declares the program "raw3d".`, a raw shader of a material whose `model` is `'lit'` raises `The raw shader "<name>" draws its color as it is, without the lights of its world. Set the "model" of its material to "unlit".`, one with a `softDistance` above 0 raises `The raw shader "<name>" reads no depth of its view, so it does not fade softly. Set the "softDistance" of its material to 0.`, and a shader compiled with another version of the shader library fails at its first draw with `The shader "<name>" was compiled with another version of the shader library. Run the app with "haylen app run", which compiles its shaders again.` |
+| `shells` | integer | `1` | The copies of its mesh that a surface shader with the feature `shells`, such as the fur of [`graphics3d.surfaceShader`](#graphics3dsurfaceshadername), draws from the skin outward in one draw, from 1 to 64, as the [surface shaders guide](../3d/surfaces.md#shells) explains. Another count raises `The shells of a material must be a whole number from 1 to 64.`, and more than one on a material of another shader raises `Only a material whose surface shader draws in shells, such as the fur of "graphics3d.surfaceShader", takes more than one shell. Give it such a shader, or set its shells to 1.` |
 | `softDistance` | number | `0` | The meters over which a blended surface of a surface shader fades where it meets the opaque surfaces behind it, as soft particles do, and 0 for a hard edge. A soft surface makes its view draw a G-buffer. A value below 0 raises `The soft distance of a material must be a finite number of meters of 0 or more.`, and one on a material without a surface shader or with transmission raises `Only a material with a surface shader and without transmission fades softly, so give it a shader, such as the particles of "graphics3d.surfaceShader", or set its soft distance to 0.` |
 
 A base color that is not finite raises `The base color of a material must hold finite numbers.`, a share of a layer outside 0 to 1 raises a sentence such as `The clear coat of a material must lie from 0 to 1.`, and a color of a layer, the clear coat normal scale or the anisotropy rotation that is not finite raises `The colors, the clear coat normal scale and the anisotropy rotation of a material must hold finite numbers.`
@@ -3950,6 +3988,8 @@ camera.effects = {'ambientOcclusion', 'wideBounce'}
 | `The raw shader "<name>" reads no depth of its view, so it does not fade softly. Set the "softDistance" of its material to 0.` | Raised by [Material3D](#material3d), as its section explains. |
 | `The soft distance of a material must be a finite number of meters of 0 or more.` | Raised by [Material3D](#material3d), as its section explains. |
 | `Only a material with a surface shader and without transmission fades softly, so give it a shader, such as the particles of "graphics3d.surfaceShader", or set its soft distance to 0.` | Raised by [Material3D](#material3d), as its section explains. |
+| `The shells of a material must be a whole number from 1 to 64.` | Raised by [Material3D](#material3d), as its section explains. |
+| `Only a material whose surface shader draws in shells, such as the fur of "graphics3d.surfaceShader", takes more than one shell. Give it such a shader, or set its shells to 1.` | Raised by [Material3D](#material3d), as its section explains. |
 | `The base color of a material must hold finite numbers.` | Raised by [Material3D](#material3d), as its section explains. |
 | `The dispersion of a material must be a finite number of 0 or more.` | Raised by [Material3D](#material3d), as its section explains. |
 | `The <layer> of a material must lie from 0 to 1.` | Raised by [Material3D](#material3d), as its section explains. |
@@ -4051,7 +4091,11 @@ camera.effects = {'ambientOcclusion', 'wideBounce'}
 | `The colors of a light must hold finite numbers.` | Raised by [LightInstance3D](#lightinstance3d), as its section explains. |
 | `The transform of an occluder must hold finite numbers.` | Raised by [OccluderInstance3D](#occluderinstance3d), as its section explains. |
 | `The size of an occluder must have finite sides above 0.` | Raised by [OccluderInstance3D](#occluderinstance3d), as its section explains. |
-| `The engine has no surface shader "<name>". The surface shaders are "foliage", "impostor", "particle", "terrain", "trail" and "water".` | Raised by `graphics3d.surfaceShader`, as its section explains. |
+| `The engine has no surface shader "<name>". The surface shaders are "foliage", "fur", "impostor", "particle", "terrain", "trail" and "water".` | Raised by `graphics3d.surfaceShader`, as its section explains. |
+| `Only a material with the fur surface shader of "graphics3d.surfaceShader" takes a coat of fur.` | Raised by `graphics3d.setFur`, as its section explains. |
+| `The shells of fur show its strands by what their alpha cuts away, so a material of fur takes the alpha mode "mask" or "hashed".` | Raised by `graphics3d.setFur`, as its section explains. |
+| `A coat of fur needs finite numbers, a length, a droop and a wind influence of 0 or more and a density of 1 strand or more along each texture coordinate.` | Raised by `graphics3d.setFur`, as its section explains. |
+| `The length variation, the thickness, the root shade, the roughness and the shade variation of a coat of fur must lie from 0 to 1.` | Raised by `graphics3d.setFur`, as its section explains. |
 | `Only a material with the water surface shader of "graphics3d.surfaceShader" takes boxes that keep the water out.` | Raised by `graphics3d.setWaterExclusions`, as its section explains. |
 | `The water surface cuts away at most 8 boxes, while the list holds <count>.` | Raised by `graphics3d.setWaterExclusions`, as its section explains. |
 | `A box that keeps the water out needs a finite center and rotation and half extents above zero.` | Raised by `graphics3d.setWaterExclusions`, as its section explains. |
@@ -4067,9 +4111,9 @@ camera.effects = {'ambientOcclusion', 'wideBounce'}
 | `The parameters "<collection>" of the scene hold no "<name>", which the shader "<shader>" reads. Set it with "graphics3d.setParameters".` | Raised by the first draw of a surface whose shared block reads a uniform that its collection lacks, with `view` and `camera:setParameters` for a block of the camera. |
 | `The uniform "<name>" of the shader "<shader>" takes <count> numbers, but the parameters "<collection>" of the scene give it <count>.` | Raised by the first draw of a surface whose collection gives a uniform another count of numbers, with `view` for a block of the camera. |
 | `Only a material with the foliage surface shader of "graphics3d.surfaceShader" takes a wind.` | Raised by `graphics3d.setWind`, as its section explains. |
-| `A wind needs finite numbers, a strength and a frequency of 0 or more, a flutter from 0 to 1 and a gust length and a bend height above 0.` | Raised by `graphics3d.setWind`, as its section explains. |
-| `A bender of a wind needs a finite center and a radius of 0 or more.` | Raised by `graphics3d.setWind`, as its section explains. |
-| `A wind takes at most 4 benders, not <count>.` | Raised by `graphics3d.setWind`, as its section explains. |
+| `A wind needs finite numbers, a strength and a frequency of 0 or more, a flutter from 0 to 1 and a gust length and a bend height above 0.` | Raised by `graphics3d.setWind` and `graphics3d.setSceneWind`, as their sections explain. |
+| `A bender of a wind needs a finite center and a radius of 0 or more.` | Raised by `graphics3d.setWind` and `graphics3d.setSceneWind`, as their sections explain. |
+| `A wind takes at most 4 benders, not <count>.` | Raised by `graphics3d.setWind` and `graphics3d.setSceneWind`, as their sections explain. |
 | `A 3D view draws only while the frame draws, such as in the render hook of a scene.` | Raised by `graphics3d.render`, as its section explains. |
 | `This device samples no depth image of the format of 3D views, so a camera on it cannot take effects, which read the depth of its surfaces.` | Raised by `graphics3d.render`, as its section explains. |
 | `No tone mapping of 3D views has the name "<name>". Add the tone mapping with "addToneMapping" before a camera names it.` | Raised by `graphics3d.render`, as its section explains. |

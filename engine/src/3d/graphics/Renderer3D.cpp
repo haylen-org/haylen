@@ -123,6 +123,10 @@ struct Renderer3D::State {
         std::uint32_t copies = 1;
         std::uint32_t first = 0;
         std::uint32_t pass = 0;
+
+        // How many shells each copy of a surface shader that draws in shells draws, with the first of the shells of the draw in the shells of its stream, and 0 for every other material.
+        std::uint32_t shells = 0;
+        std::uint32_t firstShell = 0;
     };
 
     // A light of a view that casts its shadows as volumes or onto a plane: its place among the lights of the world and its channel of the occlusion image, 1 for green, 2 for blue and 3 for alpha.
@@ -258,6 +262,24 @@ struct Renderer3D::State {
         std::vector<InstanceRecord> records{};
     };
 
+    // The record of an instance with the shell that it draws, from 0 for the skin to 1 for the outermost, as the portable tier reads the shells of a draw.
+    struct ShellRecord {
+        InstanceRecord record{};
+        float shell = 0.0F;
+
+        [[nodiscard]] bool operator==(const ShellRecord&) const noexcept = default;
+    };
+
+    // The shells of the draws of surfaces that draw in shells, one after another from the skin of each copy outward: the place of the instance of each one, and its entry, whose low 24 bits hold the place of its record, in the records of its world or of its batch, and whose high 8 bits hold its shell from 0 to 255, which the modern tier reads as they are, with what the buffer holds.
+    struct ShellStream {
+        std::vector<std::uint32_t> places{};
+        std::vector<std::uint32_t> entries{};
+        std::vector<std::uint32_t> writtenEntries{};
+        std::vector<ShellRecord> records{};
+        graphics::Buffer buffer;
+        std::size_t capacity = 0;
+    };
+
     // A stream of the records of the runs of a list of draws, one after another, gathered from the copy of the records of a world: the places whose records the runs draw, in the order of the runs, the places and the records that the stream holds, and the revision of the records of its world that it holds.
     struct Stream {
         std::vector<std::uint32_t> runPlaces{};
@@ -266,6 +288,13 @@ struct Renderer3D::State {
         graphics::Buffer buffer;
         std::size_t capacity = 0;
         std::uint64_t revision = 0;
+        ShellStream shells{};
+
+        void clear() noexcept {
+            runPlaces.clear();
+            shells.places.clear();
+            shells.entries.clear();
+        }
     };
 
     // The vertex buffer that holds the record of every instance of a world, one at each place of the world, the buffers of the batches at the places of batched instances, whether a view of the frame draws the world and whether the instances changed in the frame. It keeps the world matrix that each record holds, which becomes the matrix of the frame before when the instance moves, and the places whose records hold a matrix of the frame before that differs from their own, which take their own as that of the frame before in the next frame. It keeps the time of the world in this frame and in the frame before, which the surface shaders read. It keeps a copy of every record, which the streams of the views gather the runs of their draws from, the revision of the records, which every write of a record moves to a number that no buffer held before, and the stream of the runs of the casters of the tiles of the shadow cache that draw the world in the frame.
@@ -1096,6 +1125,7 @@ struct Renderer3D::State {
     static constexpr std::array<int, 4> kLuminanceSides{64, 16, 4, 1};
 
     static_assert(sizeof(InstanceRecord) == kInstanceRecordSize);
+    static_assert(sizeof(ShellRecord) == kInstanceRecordSize + sizeof(float));
     static_assert(sizeof(LightsBlock) == kLightsBlockSize);
     static_assert(sizeof(LightRecord) == kLightRecordSize);
 
@@ -1349,6 +1379,11 @@ struct Renderer3D::State {
     static constexpr std::array<std::string_view, 8> kInstanceInputs{"haylen_instance_row0", "haylen_instance_row1", "haylen_instance_row2", "haylen_instance_tint", "haylen_previous_row0", "haylen_previous_row1", "haylen_previous_row2", "haylen_instance_custom_data"};
     static constexpr std::string_view kDeformInput = "haylen_instance_deform";
 
+    // The input of the shell of a record on the portable tier, and the bits of an entry of the shells on the modern one that hold the place of its record, above which lie the bits of its shell.
+    static constexpr std::string_view kShellInput = "haylen_instance_shell";
+    static constexpr unsigned kShellPlaceBits = 24;
+    static constexpr std::uint32_t kLastShell = 255;
+
     // On the modern tier the records of the instances lie in a storage buffer, and the vertex stream of the instances holds the index of the record of each, in 32 bits.
     static constexpr std::string_view kInstanceIndexInput = "haylen_instance_index";
     static constexpr std::size_t kInstanceRecordsStorage = 2;
@@ -1371,7 +1406,7 @@ struct Renderer3D::State {
     // The vertex buffers and attributes of a pipeline of a mesh: those of the mesh, and the stream of the records of the instances after them.
     struct VertexInputs {
         std::array<gpu::Device::VertexBufferLayout, gpu::Device::kMaxVertexBuffers> layouts{};
-        std::array<gpu::Device::VertexAttribute, kInputs.size() + kInstanceInputs.size() + 1> attributes{};
+        std::array<gpu::Device::VertexAttribute, kInputs.size() + kInstanceInputs.size() + 2> attributes{};
         std::size_t bufferCount = 0;
         std::size_t attributeCount = 0;
     };
@@ -1563,10 +1598,14 @@ struct Renderer3D::State {
     [[nodiscard]] SplatDrawer3D::Look getSplatLook(const View& view) const;
     [[nodiscard]] static std::uint32_t chooseLevel(std::span<const MeshData3D::Lod> lods, float share, std::uint32_t current) noexcept;
     static void sortDraws(std::vector<Draw>& draws);
+    [[nodiscard]] static Draw makeCaster(const ShadowPlanner3D::Caster& caster, const RenderWorld3D::Instances& instances);
     static void joinRuns(std::vector<Draw>& draws, Stream& stream, const RenderWorld3D::Instances& instances, bool casters);
     [[nodiscard]] static bool sharesDraw(const Draw& draw, const Draw& run, const RenderWorld3D::Instances& instances) noexcept;
     void writeStream(Stream& stream, const WorldBuffer& buffer);
     void writeStreamIndices(Stream& stream);
+    static void addShells(Draw& draw, std::span<const Draw> members, Stream& stream, const RenderWorld3D::Instances& instances);
+    void writeShells(ShellStream& stream, const WorldBuffer& buffer, const RenderWorld3D::Instances& instances);
+    void bindShells(gpu::Device::Bindings& bindings, std::size_t slot, const WorldBuffer& buffer, const Stream& stream, const Draw& draw, const RenderWorld3D::Instances& instances) const;
     void chooseLights(View& view) const;
     void writeLights(View& view, std::size_t taken) const;
     void planShadows(View& view, std::size_t taken) const;
@@ -1582,7 +1621,7 @@ struct Renderer3D::State {
     void writeInstances(WorldBuffer& buffer, RenderWorld3D& world);
     void writeAllInstances(WorldBuffer& buffer, const RenderWorld3D& world);
     void writeDirectories(WorldBuffer& buffer, const RenderWorld3D& world);
-    void writeRecords(const graphics::Buffer& buffer, std::span<const InstanceRecord> records);
+    template <typename Record> void writeRecords(const graphics::Buffer& buffer, std::span<const Record> records);
     [[nodiscard]] bool writeBatch(WorldBuffer& buffer, const RenderWorld3D::Instances& instances, std::uint32_t place);
     [[nodiscard]] graphics::Buffer::Options getRecordOptions(std::string_view label) const noexcept;
     void reserveIndices(std::size_t count);
@@ -2205,6 +2244,12 @@ int Renderer3D::State::bindMesh(gpu::Device::Bindings& bindings, const Mesh3D& m
     }
 
     const std::size_t records = vertexBuffers.size();
+    if (draw.shells > 0) {
+        bindShells(bindings, records, buffer, stream, draw, instances);
+        const std::uint32_t copies = instances.batches[draw.place].batched ? instances.getCopyCount(draw.place, isMirrored(draw)) : draw.copies;
+        return static_cast<int>(copies * draw.shells);
+    }
+
     if (tier == Tier3D::Modern) {
         return bindInstanceIndices(bindings, records, buffer, stream, draw, instances);
     }
@@ -2247,6 +2292,19 @@ int Renderer3D::State::bindInstanceIndices(gpu::Device::Bindings& bindings, std:
     bindings.storageBuffers[kInstanceRecordsStorage] = batch.buffer.getGpuBuffer();
     bindings.vertexOffsets[slot] = static_cast<int>(getFirstCopy(draw, instances) * kInstanceIndexSize);
     return static_cast<int>(instances.getCopyCount(draw.place, isMirrored(draw)));
+}
+
+// The shells of a draw read the entries of its stream on the modern tier, whose records lie in the storage buffer of its world or of its batch, and the records of the shells themselves on the portable one.
+void Renderer3D::State::bindShells(gpu::Device::Bindings& bindings, std::size_t slot, const WorldBuffer& buffer, const Stream& stream, const Draw& draw, const RenderWorld3D::Instances& instances) const {
+    bindings.vertexBuffers[slot] = stream.shells.buffer.getGpuBuffer();
+    if (tier != Tier3D::Modern) {
+        bindings.vertexOffsets[slot] = static_cast<int>(draw.firstShell * sizeof(ShellRecord));
+        return;
+    }
+
+    const bool batched = instances.batches[draw.place].batched;
+    bindings.storageBuffers[kInstanceRecordsStorage] = (batched ? buffer.batches[draw.place].buffer : buffer.buffer).getGpuBuffer();
+    bindings.vertexOffsets[slot] = static_cast<int>(draw.firstShell * kInstanceIndexSize);
 }
 
 // The features of a variant follow the order that its shader declares them in, which the packages name their variants by. The standard surface reads its texture coordinates through its maps once it has them. A surface shader of its own reads the attributes of the mesh that its variants take, so the variant takes the most of the normals, tangents, texture coordinates and colors of the mesh that a variant of the shader takes, as a program leaves out the attributes it does not read.
@@ -2327,12 +2385,15 @@ std::optional<std::string> Renderer3D::State::findVariant(const graphics::Shader
         }
     }
 
-    // A source whose variants write the depth of the points that its hook moves writes it in every pass, a source whose variants cut its points by its coverage hook cuts them in every pass, and a source whose variants reflect the lights by its light hook does so wherever it is lit.
+    // A source whose variants write the depth of the points that its hook moves writes it in every pass, a source whose variants cut its points by its coverage hook cuts them in every pass, a source whose variants draw in shells draws them in every pass, and a source whose variants reflect the lights by its light hook does so wherever it is lit.
     if (std::ranges::find(declared, kFragmentDepth) != declared.end()) {
         asked.push_back(kFragmentDepth);
     }
     if (std::ranges::find(declared, kCoverageFeature) != declared.end()) {
         asked.push_back(kCoverageFeature);
+    }
+    if (std::ranges::find(declared, Material3D::kShellsFeature) != declared.end()) {
+        asked.push_back(Material3D::kShellsFeature);
     }
     if (std::ranges::find(declared, kLightingFeature) != declared.end() && std::ranges::find(asked, "lit") != asked.end()) {
         asked.push_back(kLightingFeature);
@@ -3813,6 +3874,7 @@ void Renderer3D::State::listDraw(View& view, const Draw& draw, const RenderWorld
     for (const bool mirrored : {false, true}) {
         if (instances.getCopyCount(draw.place, mirrored) != 0) {
             view.draws.push_back(draw);
+            view.draws.back().shells = static_cast<std::uint32_t>(material.getShells());
             view.draws.back().key |= mirrored ? ShadowPlanner3D::kMirroredKey : 0U;
             ++listed;
         }
@@ -4022,7 +4084,7 @@ void Renderer3D::State::cull(View& view) const {
     }
 
     sortDraws(view.draws);
-    view.stream.runPlaces.clear();
+    view.stream.clear();
     joinRuns(view.draws, view.stream, instances, false);
     for (std::size_t tile = 0; tile < view.casters.size(); ++tile) {
         std::vector<Draw>& casters = view.casters[tile];
@@ -4040,11 +4102,18 @@ void Renderer3D::State::cull(View& view) const {
     }
 }
 
+// The draw of a caster of a shadow map, with the shells of its material.
+Renderer3D::State::Draw Renderer3D::State::makeCaster(const ShadowPlanner3D::Caster& caster, const RenderWorld3D::Instances& instances) {
+    const MeshData3D::Submesh& submesh = instances.meshes[caster.place].getSubmeshes(caster.level)[caster.submesh];
+    const Material3D& material = getMaterial(instances.materials[caster.place], submesh.material);
+    return {.key = caster.key, .place = caster.place, .submesh = caster.submesh, .level = caster.level, .shells = static_cast<std::uint32_t>(material.getShells())};
+}
+
 // The casters of a cascade become draws, and the digest of the view folds in each one and its surface.
 void Renderer3D::State::gatherCasters(View& view, std::size_t tile, std::span<const ShadowPlanner3D::Caster> planned, std::vector<Draw>& casters) const {
     const RenderWorld3D::Instances instances = view.world->getInstances();
     for (const ShadowPlanner3D::Caster& caster : planned) {
-        casters.push_back({.key = caster.key, .place = caster.place, .submesh = caster.submesh, .level = caster.level});
+        casters.push_back(makeCaster(caster, instances));
         const Mesh3D& mesh = instances.meshes[caster.place];
         const Material3D& material = getMaterial(instances.materials[caster.place], mesh.getSubmeshes(caster.level)[caster.submesh].material);
         view.digest = fold(fold(fold(fold(view.digest, tile), caster.place), caster.submesh), caster.level);
@@ -4091,7 +4160,7 @@ void Renderer3D::State::follow(View& view, const View& leader) const {
     view.softDraws = leader.softDraws;
     view.splatDraws = leader.splatDraws;
     view.readsTime = leader.readsTime;
-    view.stream.runPlaces.clear();
+    view.stream.clear();
     for (std::vector<Draw>& casters : view.casters) {
         casters.clear();
     }
@@ -4349,12 +4418,33 @@ void Renderer3D::State::joinRuns(std::vector<Draw>& draws, Stream& stream, const
             }
         }
 
+        if (run.shells > 0) {
+            addShells(run, std::span(draws).subspan(index, end - index), stream, instances);
+        }
+
         draws[kept] = run;
         ++kept;
         index = end;
     }
 
     draws.resize(kept);
+}
+
+// The shells of a draw follow one another for each of its copies, from the skin outward, so a blended coat draws over its own skin. The shells spread evenly from 0 to 1.
+void Renderer3D::State::addShells(Draw& draw, std::span<const Draw> members, Stream& stream, const RenderWorld3D::Instances& instances) {
+    draw.firstShell = static_cast<std::uint32_t>(stream.shells.entries.size());
+    const std::uint32_t last = std::max(draw.shells - 1, 1U);
+    for (const Draw& member : members) {
+        const RenderWorld3D::Batch& batch = instances.batches[member.place];
+        const std::uint32_t first = batch.batched ? getFirstCopy(member, instances) : member.place;
+        const std::uint32_t copies = batch.batched ? instances.getCopyCount(member.place, isMirrored(member)) : 1U;
+        for (std::uint32_t record = first; record < first + copies; ++record) {
+            for (std::uint32_t shell = 0; shell < draw.shells; ++shell) {
+                stream.shells.places.push_back(member.place);
+                stream.shells.entries.push_back((shell * kLastShell / last) << kShellPlaceBits | record);
+            }
+        }
+    }
 }
 
 // The keys of two draws that share a run differ at most in the steps of distance of their low bits, which lie below the bit of the mirrored copies.
@@ -4830,7 +4920,7 @@ void Renderer3D::State::cacheShadows() {
     }
 
     for (WorldBuffer& buffer : buffers) {
-        buffer.shadowStream.runPlaces.clear();
+        buffer.shadowStream.clear();
     }
 
     localCasters.resize(entries.size());
@@ -4854,16 +4944,17 @@ void Renderer3D::State::cacheShadows() {
             ++owner;
         }
 
+        const RenderWorld3D::Instances instances = entry.key.world->getInstances();
         for (const ShadowPlanner3D::Caster& caster : entry.tile.casters) {
-            casters.push_back({.key = caster.key, .place = caster.place, .submesh = caster.submesh, .level = caster.level});
+            casters.push_back(makeCaster(caster, instances));
         }
 
         for (const ShadowPlanner3D::Caster& caster : entry.tile.transparent) {
-            transparent.push_back({.key = caster.key, .place = caster.place, .submesh = caster.submesh, .level = caster.level});
+            transparent.push_back(makeCaster(caster, instances));
         }
 
-        joinRuns(casters, buffers[entry.buffer].shadowStream, entry.key.world->getInstances(), true);
-        joinRuns(transparent, buffers[entry.buffer].shadowStream, entry.key.world->getInstances(), true);
+        joinRuns(casters, buffers[entry.buffer].shadowStream, instances, true);
+        joinRuns(transparent, buffers[entry.buffer].shadowStream, instances, true);
         localViews[index] = owner;
     }
 }
@@ -5031,7 +5122,7 @@ void Renderer3D::State::writeInstances(WorldBuffer& buffer, RenderWorld3D& world
         writeDirectories(buffer, world);
     }
 
-    writeRecords(buffer.buffer, buffer.records);
+    writeRecords<InstanceRecord>(buffer.buffer, buffer.records);
     std::swap(buffer.moved, buffer.moving);
     world.clearChanged();
 }
@@ -5145,7 +5236,7 @@ void Renderer3D::State::writeStream(Stream& stream, const WorldBuffer& buffer) {
         changedRecords.push_back(static_cast<std::uint32_t>(index));
     }
 
-    writeRecords(stream.buffer, stream.records);
+    writeRecords<InstanceRecord>(stream.buffer, stream.records);
     stream.places.assign(stream.runPlaces.begin(), stream.runPlaces.end());
 }
 
@@ -5166,8 +5257,56 @@ void Renderer3D::State::writeStreamIndices(Stream& stream) {
     stream.places.assign(stream.runPlaces.begin(), stream.runPlaces.end());
 }
 
+// The modern tier takes the entries of the shells once they change, and the portable one the records that differ from the ones its buffer holds, gathered from the records of the world and of its batches.
+void Renderer3D::State::writeShells(ShellStream& stream, const WorldBuffer& buffer, const RenderWorld3D::Instances& instances) {
+    if (stream.entries.empty()) {
+        return;
+    }
+
+    const bool modern = tier == Tier3D::Modern;
+    const std::size_t count = stream.entries.size();
+    const std::size_t size = modern ? kInstanceIndexSize : sizeof(ShellRecord);
+    if (!stream.buffer.isValid() || stream.capacity < count) {
+        stream.capacity = std::max({kInitialCapacity, count, stream.capacity * 2});
+        stream.buffer = device.createBuffer(stream.capacity * size, {.usage = {.vertex = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-shells3d"});
+        stream.writtenEntries.clear();
+        stream.records.clear();
+    }
+
+    if (modern) {
+        if (stream.writtenEntries != stream.entries) {
+            const std::span<const std::byte> written = std::as_bytes(std::span(stream.entries));
+            device.writeBuffer(stream.buffer, 0, written);
+            stats.uploadedBytes += written.size_bytes();
+            stream.writtenEntries.assign(stream.entries.begin(), stream.entries.end());
+        }
+
+        return;
+    }
+
+    const std::size_t written = stream.records.size();
+    stream.records.resize(count);
+    changedRecords.clear();
+    for (std::size_t index = 0; index < count; ++index) {
+        const std::uint32_t place = stream.places[index];
+        const std::uint32_t entry = stream.entries[index];
+        const std::uint32_t kept = entry & ((1U << kShellPlaceBits) - 1U);
+        const InstanceRecord& record = instances.batches[place].batched ? buffer.batches[place].records[kept] : buffer.records[kept];
+        const float shell = static_cast<float>(entry >> kShellPlaceBits) / static_cast<float>(kLastShell);
+        ShellRecord& target = stream.records[index];
+        if (index < written && target.record == record && target.shell == shell) {
+            continue;
+        }
+
+        target = {.record = record, .shell = shell};
+        changedRecords.push_back(static_cast<std::uint32_t>(index));
+    }
+
+    writeRecords<ShellRecord>(stream.buffer, stream.records);
+}
+
 // Writes the records at the indices of `changedRecords` in spans of the records next to each other, and joins two spans whose gap is narrower than the share of the records that `kRecordWrites` leaves, so the writes of a frame stay bounded however the changed records scatter.
-void Renderer3D::State::writeRecords(const graphics::Buffer& buffer, std::span<const InstanceRecord> records) {
+template <typename Record> void Renderer3D::State::writeRecords(const graphics::Buffer& buffer, std::span<const Record> records) {
     std::ranges::sort(changedRecords);
     const std::size_t gap = records.size() / kRecordWrites;
     std::size_t index = 0;
@@ -5179,8 +5318,8 @@ void Renderer3D::State::writeRecords(const graphics::Buffer& buffer, std::span<c
             ++index;
         }
 
-        const std::span<const InstanceRecord> written = records.subspan(first, last - first + 1);
-        device.writeBuffer(buffer, first * kInstanceRecordSize, std::as_bytes(written));
+        const std::span<const Record> written = records.subspan(first, last - first + 1);
+        device.writeBuffer(buffer, first * sizeof(Record), std::as_bytes(written));
         stats.uploadedBytes += written.size_bytes();
     }
 }
@@ -7630,7 +7769,9 @@ Renderer3D::State::VertexInputs Renderer3D::State::getVertexInputs(const graphic
         return inputs;
     }
 
-    inputs.layouts[strides.size()] = {.stride = static_cast<int>(kInstanceRecordSize), .perInstance = true};
+    const std::vector<std::string_view> features = shader.getFeatures();
+    const bool shells = std::ranges::find(features, Material3D::kShellsFeature) != features.end();
+    inputs.layouts[strides.size()] = {.stride = static_cast<int>(shells ? sizeof(ShellRecord) : kInstanceRecordSize), .perInstance = true};
     for (std::size_t row = 0; row < kInstanceInputs.size(); ++row) {
         if (const std::optional<int> location = shader.findAttribute(device, program, kInstanceInputs[row])) {
             inputs.attributes[inputs.attributeCount++] = {.location = *location, .buffer = records, .offset = static_cast<int>(row * 16), .format = gpu::Device::VertexFormat::Float4};
@@ -7639,6 +7780,10 @@ Renderer3D::State::VertexInputs Renderer3D::State::getVertexInputs(const graphic
 
     if (const std::optional<int> location = shader.findAttribute(device, program, kDeformInput)) {
         inputs.attributes[inputs.attributeCount++] = {.location = *location, .buffer = records, .offset = static_cast<int>(kInstanceInputs.size() * 16), .format = gpu::Device::VertexFormat::Float};
+    }
+
+    if (const std::optional<int> location = shader.findAttribute(device, program, kShellInput)) {
+        inputs.attributes[inputs.attributeCount++] = {.location = *location, .buffer = records, .offset = static_cast<int>(kInstanceRecordSize), .format = gpu::Device::VertexFormat::Float};
     }
 
     return inputs;
@@ -9655,11 +9800,16 @@ void Renderer3D::upload(graphics::FrameComposer&) {
 
     for (std::size_t index = 0; index < current.viewCount; ++index) {
         State::View& view = current.views[index];
-        current.writeStream(view.stream, current.buffers[view.buffer]);
+        const State::WorldBuffer& buffer = current.buffers[view.buffer];
+        current.writeStream(view.stream, buffer);
+        current.writeShells(view.stream.shells, buffer, view.world->getInstances());
     }
 
     for (State::WorldBuffer& buffer : current.buffers) {
         current.writeStream(buffer.shadowStream, buffer);
+        if (!buffer.shadowStream.shells.entries.empty()) {
+            current.writeShells(buffer.shadowStream.shells, buffer, buffer.world.lock()->getInstances());
+        }
     }
 
     current.debugLines.begin();

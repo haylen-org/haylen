@@ -16,11 +16,13 @@
 
 #include "gpu/NullDevice.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
+#include "haylen/3d/graphics/Fur3D.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/Impostor3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
+#include "haylen/3d/graphics/Parameters3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/3d/graphics/Shaders3D.hpp"
@@ -76,7 +78,13 @@ class SurfaceShaders3DTest : public ::testing::Test {
     [[nodiscard]] Material3D makeMaterial(std::string_view surface) {
         Material3D::Options options;
         options.shader = getShaders().getSurface(surface);
-        options.alphaMode = surface == "trail" ? Material3D::AlphaMode::Blend : Material3D::AlphaMode::Opaque;
+        if (surface == "trail") {
+            options.alphaMode = Material3D::AlphaMode::Blend;
+        } else if (surface == "fur") {
+            options.alphaMode = Material3D::AlphaMode::Mask;
+            options.shells = 8;
+        }
+
         Material3D material = Material3D::create(options);
         if (surface == "terrain") {
             graphics::Device& device = fixture.engine().getGraphics();
@@ -231,7 +239,7 @@ TEST_F(SurfaceShaders3DTest, RefusesASurfaceThatTheEngineDoesNotHaveAndNamesTheO
         static_cast<void>(getShaders().getSurface("lava"));
         FAIL() << "The surface was not refused.";
     } catch (const std::invalid_argument& error) {
-        EXPECT_STREQ(error.what(), "The engine has no surface shader \"lava\". The surface shaders are \"foliage\", \"impostor\", \"particle\", \"terrain\", \"trail\" and \"water\".");
+        EXPECT_STREQ(error.what(), "The engine has no surface shader \"lava\". The surface shaders are \"foliage\", \"fur\", \"impostor\", \"particle\", \"terrain\", \"trail\" and \"water\".");
     }
 }
 
@@ -340,6 +348,100 @@ TEST_F(SurfaceShaders3DTest, FoliageTakesTheWindOnTheGroundAndItsBenders) {
 
     wind.flutter = 2.0F;
     EXPECT_THROW(wind.writeTo(foliage), std::invalid_argument);
+}
+
+// The wind of the scene reaches the parameters of the renderer, which the fur reads, with the numbers that a material of foliage takes, and a wind that a material refuses leaves them as they are.
+TEST_F(SurfaceShaders3DTest, TheRendererKeepsTheWindOfTheScene) {
+    Renderer3D& renderer = fixture.engine().getService<graphics3d::Renderer3D>();
+    Wind3D wind{.direction = {0.0F, 0.0F, 2.0F}, .strength = 0.3F};
+    wind.writeTo(renderer);
+    const Parameters3D::Collection* collection = renderer.getParameters().find(Wind3D::kCollection);
+    ASSERT_NE(collection, nullptr);
+    ASSERT_EQ(collection->values.size(), 3U);
+    EXPECT_EQ(collection->values[0].name, "wind_direction");
+    EXPECT_EQ(collection->values[0].numbers, (std::vector<float>{0.0F, 0.0F, 1.0F, 0.3F}));
+
+    wind.strength = -1.0F;
+    EXPECT_THROW(wind.writeTo(renderer), std::invalid_argument);
+    EXPECT_EQ(renderer.getParameters().find(Wind3D::kCollection)->values[0].numbers[3], 0.3F);
+}
+
+// A draw of fur holds the shells of every copy it draws, in the view and in the shadow map of the sun, on both tiers of the renderer: two instances in one draw, a batch of three copies in another.
+TEST_F(SurfaceShaders3DTest, DrawsTheShellsOfFurInOneDrawForEveryCopyOfItsMesh) {
+    // clang-format off
+    const auto makePortable = [] {
+        gpu::Device::Capabilities capabilities = gpu::NullDevice::getDefaultCapabilities();
+        capabilities.maxVertexStorageBuffers = 0;
+        capabilities.maxFragmentStorageBuffers = 0;
+        return std::make_unique<gpu::NullDevice>(gpu::Language::None, capabilities);
+    };
+    // clang-format on
+    test::EngineFixture portable({}, nullptr, test::EngineFixture::Options{.gpuDevice = makePortable});
+    ASSERT_TRUE(portable.readShaders3D());
+    ASSERT_EQ(portable.engine().getService<graphics3d::Renderer3D>().getTier(), Tier3D::Portable);
+    for (test::EngineFixture* tier : {&fixture, &portable}) {
+        core::Engine& engine = tier->engine();
+        MeshData3D data;
+        data.positions = {{-0.5F, 0.0F, 0.0F}, {0.5F, 0.0F, 0.0F}, {0.0F, 1.0F, 0.0F}};
+        data.normals.assign(3, {0.0F, 0.0F, 1.0F});
+        data.uv0 = {{0.0F, 1.0F}, {1.0F, 1.0F}, {0.5F, 0.0F}};
+        data.indices = {0, 1, 2};
+        const Mesh3D mesh = Mesh3D::create(engine.getGraphics(), data);
+        const graphics::Shader shader = engine.getService<graphics3d::Graphics3DPlugin>().getShaders().getSurface("fur");
+        const Material3D coat = Material3D::create({.alphaMode = Material3D::AlphaMode::Mask, .shells = 12, .shader = shader});
+        const auto fluffy = std::make_shared<RenderWorld3D>();
+        static_cast<void>(fluffy->add({.mesh = mesh, .materials = {coat}}));
+        static_cast<void>(fluffy->add({.mesh = mesh, .materials = {coat}}));
+        const std::array<math::Mat4, 3> copies{math::Mat4::identity(), math::Mat4::identity(), math::Mat4::identity()};
+        fluffy->setBatch(fluffy->add({.mesh = mesh, .materials = {coat}}), copies, {});
+        static_cast<void>(fluffy->addLight({.direction = math::Vec3{0.0F, -1.0F, -1.0F}.getNormalized(), .castsShadows = true}));
+
+        // clang-format off
+        engine.getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&fluffy, this](core::Engine& drawn) {
+            drawn.getService<graphics3d::Renderer3D>().render(fluffy, camera);
+        }));
+        // clang-format on
+        tier->device().getGpu().setRecordingDraws(true);
+        ASSERT_NO_THROW(tier->frames(2));
+
+        int pairs = 0;
+        int batches = 0;
+        for (const gpu::NullDevice::DrawRecord& draw : tier->device().getGpu().getLastDraws()) {
+            pairs += draw.vertices == 3 && draw.instances == 2 * 12 ? 1 : 0;
+            batches += draw.vertices == 3 && draw.instances == 3 * 12 ? 1 : 0;
+        }
+
+        EXPECT_GE(pairs, 2);
+        EXPECT_EQ(batches, pairs);
+    }
+}
+
+TEST_F(SurfaceShaders3DTest, RefusesShellsThatNoSurfaceDrawsAndCoatsThatNoFurHas) {
+    EXPECT_THROW(static_cast<void>(Material3D::create({.shells = 2})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Material3D::create({.shells = 0})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Material3D::create({.shells = 4, .shader = getShaders().getSurface("foliage")})), std::invalid_argument);
+    EXPECT_EQ(makeMaterial("foliage").getShells(), 0);
+
+    Material3D coat = makeMaterial("fur");
+    EXPECT_EQ(coat.getShells(), 8);
+    Material3D::Options options = coat.getOptions();
+    options.shells = Material3D::kMaxShells + 1;
+    EXPECT_THROW(coat.setOptions(options), std::invalid_argument);
+
+    Fur3D fur;
+    fur.density = {30.0F, 40.0F};
+    fur.writeTo(coat);
+    EXPECT_FLOAT_EQ(coat.get("fur_strands")[1], 40.0F);
+    fur.thickness = 1.5F;
+    EXPECT_THROW(fur.writeTo(coat), std::invalid_argument);
+    fur.thickness = 0.5F;
+    fur.length = -1.0F;
+    EXPECT_THROW(fur.writeTo(coat), std::invalid_argument);
+
+    Material3D foliage = makeMaterial("foliage");
+    EXPECT_THROW(Fur3D{}.writeTo(foliage), std::invalid_argument);
+    Material3D solid = Material3D::create({.shader = getShaders().getSurface("fur")});
+    EXPECT_THROW(Fur3D{}.writeTo(solid), std::invalid_argument);
 }
 
 // An impostor stands on its root, so a copy placed on the ground shows its whole height above it.

@@ -513,6 +513,11 @@
               "documentation": "The order of the surface among the surfaces of its queue, from -128 to 127, lowest first."
             },
             {
+              "name": "shells",
+              "type": "i32",
+              "documentation": "How many times a surface shader that draws in shells, such as fur, draws the surface from the skin outward, from 1 to 64, and 0 for one."
+            },
+            {
               "name": "tags",
               "type": "list<string>",
               "documentation": "The names that the passes of `Passes3D` pick the surfaces they draw by."

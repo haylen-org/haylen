@@ -37,6 +37,7 @@
 #include "haylen/3d/graphics/Anchor3D.hpp"
 #include "haylen/3d/graphics/Bloom3D.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
+#include "haylen/3d/graphics/Fur3D.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/Impostor3D.hpp"
 #include "haylen/3d/graphics/LensFlares3D.hpp"
@@ -288,8 +289,8 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Api> {
         static_cast<void>(world->add({.mesh = mesh, .materials = {graphics3d::Material3D::create(options)}}));
     }
 
-    // A sphere of the radius with its normals, made of rings from the top to the bottom, whose triangles run counter-clockwise seen from outside.
-    [[nodiscard]] graphics3d::Mesh3D makeSphere(float radius) {
+    // A sphere of the radius with its normals, and with texture coordinates that run around it and down it when asked, made of rings from the top to the bottom, whose triangles run counter-clockwise seen from outside.
+    [[nodiscard]] graphics3d::Mesh3D makeSphere(float radius, bool withCoordinates = false) {
         constexpr std::uint32_t kRings = 24;
         constexpr std::uint32_t kSegments = 48;
         graphics3d::MeshData3D data;
@@ -300,6 +301,9 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Api> {
                 const math::Vec3 normal{std::sin(polar) * std::sin(azimuth), std::cos(polar), std::sin(polar) * std::cos(azimuth)};
                 data.positions.push_back(normal * radius);
                 data.normals.push_back(normal);
+                if (withCoordinates) {
+                    data.uv0.push_back({static_cast<float>(segment) / static_cast<float>(kSegments), static_cast<float>(ring) / static_cast<float>(kRings)});
+                }
             }
         }
 
@@ -4502,6 +4506,82 @@ TEST_P(GpuRenderer3DTest, BendsTheTipOfABladeOfFoliageAlongItsWind) {
         const graphics::Image image = readScene();
         EXPECT_EQ(readLight(image, static_cast<int>(besideTip.x), static_cast<int>(besideTip.y)) > 0.5F, bent) << "with a strength of " << strength;
         EXPECT_LT(readLight(image, static_cast<int>(besideRoot.x), static_cast<int>(besideRoot.y)), 0.01F) << "with a strength of " << strength;
+    }
+}
+
+// The shells of the fur surface of the engine grow a coat out of the skin of its mesh, for the instances that share a draw and for the copies of a batch alike, while one shell shows the skin alone.
+TEST_P(GpuRenderer3DTest, GrowsACoatOfFurOutOfEveryCopyOfItsMesh) {
+    const graphics3d::Mesh3D ball = makeSphere(0.25F, true);
+    graphics3d::Material3D::Options options{.model = graphics3d::Material3D::Model::Unlit, .alphaMode = graphics3d::Material3D::AlphaMode::Mask};
+    options.shader = fixture->engine().getService<haylen::graphics3d::Graphics3DPlugin>().getShaders().getSurface("fur");
+    graphics3d::Material3D coat = graphics3d::Material3D::create(options);
+
+    // Strands far thinner than a pixel show the body of the coat, which fills three quarters of its length.
+    graphics3d::Fur3D fur;
+    fur.length = 0.3F;
+    fur.lengthVariation = 0.0F;
+    fur.density = {4000.0F, 4000.0F};
+    fur.droop = 0.0F;
+    fur.rootShade = 0.0F;
+    fur.shadeVariation = 0.0F;
+    fur.writeTo(coat);
+
+    const auto place = [](float x, float y) { return math::Mat4::compose({x, y, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F}); };
+    static_cast<void>(world->add({.mesh = ball, .materials = {coat}, .transform = place(-1.0F, -1.0F)}));
+    static_cast<void>(world->add({.mesh = ball, .materials = {coat}, .transform = place(1.0F, -1.0F)}));
+    const graphics3d::MeshInstance3D batch = world->add({.mesh = ball, .materials = {coat}});
+    const std::array copies{place(-1.0F, 1.0F), place(1.0F, 1.0F)};
+    world->setBatch(batch, copies, {});
+
+    const math::Rect2D destination{0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)};
+    for (const int shells : {1, 16}) {
+        options.shells = shells;
+        coat.setOptions(options);
+        const graphics::Image image = readScene();
+        for (const math::Vec2 center : {math::Vec2{-1.0F, -1.0F}, math::Vec2{1.0F, -1.0F}, math::Vec2{-1.0F, 1.0F}, math::Vec2{1.0F, 1.0F}}) {
+            const math::Vec3 skin = camera.project({center.x, center.y, 0.0F}, destination);
+            const math::Vec3 above = camera.project({center.x, center.y + 0.4F, 0.0F}, destination);
+            EXPECT_GT(readLight(image, static_cast<int>(skin.x), static_cast<int>(skin.y)), 0.5F) << "at " << center.x << ", " << center.y << " with " << shells << " shells";
+            EXPECT_EQ(readLight(image, static_cast<int>(above.x), static_cast<int>(above.y)) > 0.5F, shells > 1) << "at " << center.x << ", " << center.y << " with " << shells << " shells";
+        }
+        EXPECT_LT(readLight(image, kSize / 2, kSize / 2), 0.01F);
+    }
+}
+
+// The wind of the scene, which the renderer keeps, leans a strand of fur to its side, so the bright tip of a thick strand that grows out of the middle of a wall leaves the middle.
+TEST_P(GpuRenderer3DTest, LeansTheStrandsOfFurInTheWindOfTheScene) {
+    graphics3d::MeshData3D skin;
+    skin.positions = {{-0.5F, -0.5F, 0.0F}, {0.5F, -0.5F, 0.0F}, {0.5F, 0.5F, 0.0F}, {-0.5F, 0.5F, 0.0F}};
+    skin.normals.assign(4, {0.0F, 0.0F, 1.0F});
+    skin.uv0 = {{0.0F, 1.0F}, {1.0F, 1.0F}, {1.0F, 0.0F}, {0.0F, 0.0F}};
+    skin.indices = {0, 1, 2, 0, 2, 3};
+    graphics3d::Material3D::Options options{.model = graphics3d::Material3D::Model::Unlit, .alphaMode = graphics3d::Material3D::AlphaMode::Mask, .shells = 32};
+    options.shader = fixture->engine().getService<haylen::graphics3d::Graphics3DPlugin>().getShaders().getSurface("fur");
+    graphics3d::Material3D coat = graphics3d::Material3D::create(options);
+
+    // One strand as thick as its cell stands in the middle of the wall, black at its root and white at its tip.
+    graphics3d::Fur3D fur;
+    fur.length = 1.0F;
+    fur.lengthVariation = 0.0F;
+    fur.density = {1.0F, 1.0F};
+    fur.thickness = 1.0F;
+    fur.droop = 0.0F;
+    fur.rootShade = 1.0F;
+    fur.shadeVariation = 0.0F;
+    fur.writeTo(coat);
+    static_cast<void>(world->add({.mesh = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), skin), .materials = {coat}}));
+
+    camera.position = {0.0F, 0.0F, 4.0F};
+    const math::Rect2D destination{0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)};
+    const math::Vec3 left = camera.project({-0.25F, 0.0F, 0.0F}, destination);
+    const math::Vec3 right = camera.project({0.25F, 0.0F, 0.0F}, destination);
+    graphics3d::Renderer3D& renderer = fixture->engine().getService<graphics3d::Renderer3D>();
+    for (const auto& [strength, leans] : {std::pair{0.0F, false}, std::pair{2.0F, true}}) {
+        graphics3d::Wind3D wind{.direction = {-1.0F, 0.0F, 0.0F}, .strength = strength, .frequency = 0.0F, .gustLength = 1.0e6F, .flutter = 0.0F};
+        wind.writeTo(renderer);
+        const graphics::Image image = readScene();
+        const float tilt = readLight(image, static_cast<int>(left.x), static_cast<int>(left.y)) - readLight(image, static_cast<int>(right.x), static_cast<int>(right.y));
+        EXPECT_EQ(tilt > 0.15F, leans) << "a tilt of " << tilt << " with a strength of " << strength;
     }
 }
 

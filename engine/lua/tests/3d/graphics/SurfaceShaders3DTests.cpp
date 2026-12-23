@@ -38,7 +38,7 @@ TEST_F(SurfaceShaders3DTest, GivesMaterialsTheSurfacesOfTheEngineAndTheirUniform
         return tostring(water.shader ~= nil) .. ' ' .. string.format('%.1f %.1f', color.b, color.a)
     )"), "true 0.4 0.8");
     // clang-format on
-    EXPECT_EQ(lua("local ok, message = pcall(graphics3d.surfaceShader, 'lava') return message"), "The engine has no surface shader \"lava\". The surface shaders are \"foliage\", \"impostor\", \"particle\", \"terrain\", \"trail\" and \"water\".");
+    EXPECT_EQ(lua("local ok, message = pcall(graphics3d.surfaceShader, 'lava') return message"), "The engine has no surface shader \"lava\". The surface shaders are \"foliage\", \"fur\", \"impostor\", \"particle\", \"terrain\", \"trail\" and \"water\".");
 }
 
 TEST_F(SurfaceShaders3DTest, WritesWavesOfWaterAndTheWindOfFoliage) {
@@ -55,6 +55,22 @@ TEST_F(SurfaceShaders3DTest, WritesWavesOfWaterAndTheWindOfFoliage) {
     )"), "1 4 3 1 0.3");
     // clang-format on
     EXPECT_NE(lua("local foliage = graphics3d.newMaterial({shader = graphics3d.surfaceShader('foliage')}) local ok, message = pcall(graphics3d.setWind, foliage, {gusts = 1}) return message").find("Unknown option \"gusts\"."), std::string::npos);
+}
+
+TEST_F(SurfaceShaders3DTest, WritesACoatOfFurAndTheWindOfTheScene) {
+    // clang-format off
+    EXPECT_EQ(lua(R"(
+        local coat = graphics3d.newMaterial({shader = graphics3d.surfaceShader('fur'), alphaMode = 'mask', shells = 24})
+        graphics3d.setFur(coat, {length = 0.06, density = m.vec2(90, 60), droop = 0.5, thickness = 0.5, lengthVariation = 0.25})
+        graphics3d.setSceneWind({direction = m.vec3(0, 0, 2), strength = 0.5})
+        local shape, strands = coat:get('fur_shape'), coat:get('fur_strands')
+        local wind = graphics3d.parameters('haylen_wind').wind_direction
+        return string.format('%d %.2f %g %g %g %g %g', coat.shells, shape.r, shape.g, strands.r, strands.g, wind[3], wind[4])
+    )"), "24 0.06 0.5 90 60 1 0.5");
+    // clang-format on
+    EXPECT_NE(lua("graphics3d.newMaterial({shells = 4})").find("Only a material whose surface shader draws in shells"), std::string::npos);
+    EXPECT_NE(lua("graphics3d.setFur(graphics3d.newMaterial(), {})").find("Only a material with the fur surface shader"), std::string::npos);
+    EXPECT_NE(lua("local coat = graphics3d.newMaterial({shader = graphics3d.surfaceShader('fur'), alphaMode = 'mask'}) graphics3d.setFur(coat, {strands = 4})").find("Unknown option \"strands\"."), std::string::npos);
 }
 
 TEST_F(SurfaceShaders3DTest, WritesTheBoxesThatKeepTheWaterOut) {

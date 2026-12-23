@@ -53,6 +53,7 @@ HaylenHandle Materials3DService::create(HaylenOwner owner, const Materials3DClie
     made.depthBiasSlope = options.depthBiasSlope;
     made.colorWrite = {.red = options.colorWrite.red, .green = options.colorWrite.green, .blue = options.colorWrite.blue, .alpha = options.colorWrite.alpha};
     made.renderOrder = options.renderOrder;
+    made.shells = options.shells == 0 ? 1 : options.shells;
     made.tags = readTags(options.tags);
     made.flatShading = options.flatShading;
     made.dither = options.dither;

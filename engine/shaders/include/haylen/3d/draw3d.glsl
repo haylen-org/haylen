@@ -48,7 +48,7 @@ layout(binding=0) uniform haylen_surface_view {
 @end
 
 @block haylen_instance3d
-// The data of the instance, which the renderer keeps for every instance of a world, and for every member of a batch: the rows of its world matrix, its tint in linear light, the rows of its world matrix in the frame before, the four numbers of its custom data, and for a skinned or morphed mesh the first texel of its directory in the deformation image of its world, which the copies of a batch share with their instance with its custom data. A device with storage buffers keeps the records of 33 floats, which match `kInstanceRecordSize` of the renderer, in a storage buffer, and a vertex buffer that steps once for each instance gives the index of the record of each instance, while the other devices take the records themselves from that vertex buffer.
+// The data of the instance, which the renderer keeps for every instance of a world, and for every member of a batch: the rows of its world matrix, its tint in linear light, the rows of its world matrix in the frame before, the four numbers of its custom data, and for a skinned or morphed mesh the first texel of its directory in the deformation image of its world, which the copies of a batch share with their instance with its custom data. A device with storage buffers keeps the records of 33 floats, which match `kInstanceRecordSize` of the renderer, in a storage buffer, and a vertex buffer that steps once for each instance gives the index of the record of each instance, while the other devices take the records themselves from that vertex buffer. A surface that draws in shells also takes the shell of each copy, from 0 for the skin to 1 for the outermost, in the high 8 bits of its index or in a number after its record.
 #ifdef HAYLEN_STORAGE_BUFFERS
 in uint haylen_instance_index;
 layout(binding=2) readonly buffer haylen_instance_records {
@@ -73,8 +73,17 @@ vec4 haylen_instance_vector(int first) {
     return vec4(haylen_instance_floats[first], haylen_instance_floats[first + 1], haylen_instance_floats[first + 2], haylen_instance_floats[first + 3]);
 }
 
+#ifdef HAYLEN_SHELLS
+float haylen_instance_shell;
+#endif
+
 void haylen_read_instance() {
+#ifdef HAYLEN_SHELLS
+    int first = int(haylen_instance_index & 0xFFFFFFu) * 33;
+    haylen_instance_shell = float(haylen_instance_index >> 24u) / 255.0;
+#else
     int first = int(haylen_instance_index) * 33;
+#endif
     haylen_instance_row0 = haylen_instance_vector(first);
     haylen_instance_row1 = haylen_instance_vector(first + 4);
     haylen_instance_row2 = haylen_instance_vector(first + 8);
@@ -102,6 +111,9 @@ in vec4 haylen_previous_row2;
 in vec4 haylen_instance_custom_data;
 #if defined(HAYLEN_SKIN) || defined(HAYLEN_MORPH) || defined(HAYLEN_PRESKINNED)
 in float haylen_instance_deform;
+#endif
+#ifdef HAYLEN_SHELLS
+in float haylen_instance_shell;
 #endif
 #endif
 

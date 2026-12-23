@@ -73,6 +73,7 @@ The vertex hook takes a `HaylenVertex` and changes the fields it wants to change
 | `normal_matrix` | `mat3` | The matrix that takes a normal of the space of the mesh into the world, not of unit length, which reaches the surface hook of a lit surface in the variants of `extensions`. It holds the turn and the scale of the instance alone, and `haylen_deform_turn(v.previous)` gives the turn of the skin of the vertex. |
 | `tint` | `vec4` | The tint of the instance in linear light. |
 | `custom_data` | `vec4` | The [custom data](#custom-data-of-instances) of the instance, which the copies of a batch share. |
+| `shell` | `float` | The place of the copy among the [shells](#shells) of its material, from 0 on the skin to 1 on the outermost shell, in the variants of `shells`, and 0 elsewhere. |
 | `time` | `float` | The time of the world in seconds, or its time in the frame before. |
 | `eye`, `right`, `up` | `vec3` | The position of the camera and its right and up axes in the world. |
 | `previous` | `bool` | Whether this is the vertex of the frame before. |
@@ -239,7 +240,7 @@ The options of the material still decide how the surface draws: its model, lit o
 
 The contract declares the variants of a source that declares none of its own: unlit and lit surfaces with or without texture coordinates, vertex colors, a mask, normals and tangents, shadows with the soft filters of their lights and the light of the screen, transmission, the G-buffer with its motion, weighted transparency, the shadow maps with the moments of the variance filters and the transmittance of transparent surfaces, soft surfaces, the blended surfaces of views that clear only their depth, skinned and morphed meshes, the mask of [outlines](rendering.md#outlines) and every one of them again for the passes that draw both eyes of an XR session at once, but the shadow maps, whose casters of planar shadows they take without the moments and the transmittance. The renderer picks the variant of each draw by its mesh, its material and its view, so a source compiles everything it may need once, except the variants of the [features of 3D](rendering.md#features-of-3d) that the app leaves out, which the tooling never compiles.
 
-A source that only draws some of them declares them with `@variants surface3d`, as the surfaces of the engine do, so its package stays small. The features of the contract are `gbuffer`, `caster`, `reveal`, `lit`, `extensions`, `normal`, `tangent`, `uv`, `color`, `mask`, `shadows`, `pcss`, `moments`, `transmittance`, `caustics`, `occlusion`, `transmission`, `additive`, `motion`, `logdepth`, `soft`, `skin`, `morph`, `preskinned`, `outline`, `stereo`, `fragdepth`, `coverage` and `lighting`, and each one defines its macro, such as `HAYLEN_UV`, which the hooks test to read what only some meshes have. The feature `stereo` draws the two eyes of an [XR session](../xr/rendering.md#drawing-a-session) in one pass of two views, where `ray_direction`, the lights, the light of the screen, the depth that a soft surface fades over and the light behind a transmissive surface follow the eye that draws each pixel, so a source that leaves it out of its `@variants surface3d` lines, or whose variants take `fragdepth`, draws each eye in a pass of its own. The function `haylen_draw_eye_index()` gives the eye that sees each pixel, 0 for the left and 1 for the right, the eye of its view in a pass of two views and the [`stereoEye`](cameras.md#panoramas-around-the-view) of the camera otherwise, so a shader that reads a stereo image picks the half of that eye. The features `pcss` and `moments` read the [soft shadow filters](rendering.md#shadow-filters) of the lights of a view, which a lit surface with `shadows` takes whenever one of those lights uses them, and `moments` with `caster` writes the moments of the variance filters, so a source that leaves them out of its `@variants surface3d` lines draws no lit surface in such a view. The feature `transmittance` with `caster` writes what a blended or transmissive surface lets through into the [transmittance map](rendering.md#shadows-of-transparent-surfaces), so a source of such a surface that leaves it out of its `@variants surface3d` lines raises the sentence of a missing variant at its first shadow, unless its instances set `castsShadows` to `false`. The feature `caustics` with `caster` and `transmittance` brightens that light where a volume focuses it, for a material with [caustics](rendering.md#caustics), and the contract declares its variants with the normals and tangents of the mesh, which bend the light. A caster variant takes the normals and tangents of the mesh where the source declares them with `caster`, as the trail, whose strip turns along its tangents, does, and leaves them out otherwise. The features `skin` and `morph` bend and move the vertices of a [skinned or morphed mesh](meshes.md#skinned-and-morphed-meshes) before the vertex hook runs, in every pass, so a surface shader of an app draws such meshes in their pose without code of its own, and a source that leaves them out of its `@variants surface3d` lines draws no such mesh:
+A source that only draws some of them declares them with `@variants surface3d`, as the surfaces of the engine do, so its package stays small. The features of the contract are `gbuffer`, `caster`, `reveal`, `lit`, `extensions`, `normal`, `tangent`, `uv`, `color`, `mask`, `shadows`, `pcss`, `moments`, `transmittance`, `caustics`, `occlusion`, `transmission`, `additive`, `motion`, `logdepth`, `soft`, `skin`, `morph`, `preskinned`, `outline`, `stereo`, `fragdepth`, `coverage`, `lighting` and `shells`, and each one defines its macro, such as `HAYLEN_UV`, which the hooks test to read what only some meshes have. The feature `stereo` draws the two eyes of an [XR session](../xr/rendering.md#drawing-a-session) in one pass of two views, where `ray_direction`, the lights, the light of the screen, the depth that a soft surface fades over and the light behind a transmissive surface follow the eye that draws each pixel, so a source that leaves it out of its `@variants surface3d` lines, or whose variants take `fragdepth`, draws each eye in a pass of its own. The function `haylen_draw_eye_index()` gives the eye that sees each pixel, 0 for the left and 1 for the right, the eye of its view in a pass of two views and the [`stereoEye`](cameras.md#panoramas-around-the-view) of the camera otherwise, so a shader that reads a stereo image picks the half of that eye. The features `pcss` and `moments` read the [soft shadow filters](rendering.md#shadow-filters) of the lights of a view, which a lit surface with `shadows` takes whenever one of those lights uses them, and `moments` with `caster` writes the moments of the variance filters, so a source that leaves them out of its `@variants surface3d` lines draws no lit surface in such a view. The feature `transmittance` with `caster` writes what a blended or transmissive surface lets through into the [transmittance map](rendering.md#shadows-of-transparent-surfaces), so a source of such a surface that leaves it out of its `@variants surface3d` lines raises the sentence of a missing variant at its first shadow, unless its instances set `castsShadows` to `false`. The feature `caustics` with `caster` and `transmittance` brightens that light where a volume focuses it, for a material with [caustics](rendering.md#caustics), and the contract declares its variants with the normals and tangents of the mesh, which bend the light. A caster variant takes the normals and tangents of the mesh where the source declares them with `caster`, as the trail, whose strip turns along its tangents, does, and leaves them out otherwise. The features `skin` and `morph` bend and move the vertices of a [skinned or morphed mesh](meshes.md#skinned-and-morphed-meshes) before the vertex hook runs, in every pass, so a surface shader of an app draws such meshes in their pose without code of its own, and a source that leaves them out of its `@variants surface3d` lines draws no such mesh:
 
 ```glsl
 // Water takes the normals of its grid, blends or transmits the light behind it, and draws in the revealage of weighted transparency, the G-buffer and the shadow maps.
@@ -305,6 +306,40 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
 ```
 
 A surface that writes its depth turns off the early depth test of the GPU for its pixels, so its mesh should stay close around the shape. The renderer gives it the depth of the pass, its distance along the camera and the eye of the pass through the draw, and a source that leaves `fragdepth` out keeps the depth of its mesh.
+
+## Shells
+
+A source draws the surface of its mesh several times in one draw, each copy a little farther out, when it declares the feature `shells` in its `@variants surface3d` lines. The option `shells` of the material counts the copies, from 1 to 64, and the vertex hook reads the place of each one in `v.shell`, 0 on the skin and 1 on the outermost, and moves it out as far as it wants. The surface hook then cuts each shell by its alpha, so the slices read as a volume, such as fur, moss, a carpet or a thick layer of dust. The renderer draws every shell of every instance of a mesh in one draw, in the views and in the shadow maps, and asks for the feature in every draw of the source, as it does for `fragdepth`.
+
+```glsl
+// Snow that lies 5 centimeters thick, melts toward its edge and thins out upward.
+@include haylen/3d/surface3d.glsl
+
+@block surface_vertex
+void haylen_vertex(inout HaylenVertex v) {
+    v.world_position += normalize(v.world_normal) * (0.05 * v.shell);
+    v.custom0 = vec4(v.shell);
+}
+@end
+
+@block surface_fragment
+void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
+    float left = 1.0 - length(f.uv * 2.0 - 1.0);
+    s.alpha = step(f.custom0.x, left);
+    s.base_color = vec3(0.9, 0.95, 1.0);
+}
+@end
+
+@variants surface3d (shells) (lit) (normal) (uv) (mask) [shadows] [occlusion]
+@variants surface3d (shells) (gbuffer) (normal) (uv) (mask) [motion]
+@variants surface3d (shells) (caster) (normal) (uv) (mask)
+```
+
+```lua
+local snow = graphics3d.newMaterial({shader = assets.shader('shaders/snow.shader'), alphaMode = 'mask', shells = 12})
+```
+
+Every shell draws the triangles of the mesh again, so the cost grows with the shells and with the pixels they cover. Fewer shells do for a mesh that is small on the screen. A material of a shader without the feature takes 1 shell alone. The mesh reaches past its bounds by the distance that the hook moves its shells, so an app grows the bounds with [`mesh:setBounds`](../lua-api/graphics3d.md#meshsetboundsbox), or the renderer leaves the mesh out while its shells still show at the edge of a view.
 
 ## Coverage and light hooks
 
@@ -472,13 +507,14 @@ The function `graphics3d.surfaceShader(name)` returns a surface shader of the en
 | Name | What it draws | Helpers |
 | --- | --- | --- |
 | `'foliage'` | Grass, bushes and trees that bend in the wind, with gusts that roll across the world, a flutter of the leaves and up to 4 benders that push the stems away, such as characters that walk through the grass. Its color is `foliage_color` in linear light times the texture `foliage_texture` and the colors of the vertices, and a mask cuts its leaves. | [`graphics3d.setWind`](../lua-api/graphics3d.md#graphics3dsetwindmaterial-wind) |
+| `'fur'` | The fur of an animal, a carpet, plush or moss, in the [shells](#shells) of its material, with strands that hang, lean in the wind of the scene and reflect the light as hair does. | [`graphics3d.setFur`](../lua-api/graphics3d.md#graphics3dsetfurmaterial-fur), [`graphics3d.setSceneWind`](../lua-api/graphics3d.md#graphics3dsetscenewindwind) |
 | `'impostor'` | A far model as a quad that stands upright and turns around its vertical axis toward the camera, showing the frame of the atlas `impostor_atlas` that faces the camera most, so a far tree costs two triangles. The first number of the uniform `impostor_frames` holds the count of the frames, which lie in one row, the first seen from the positive `z` axis of the model and the next ones turning counter-clockwise seen from above. | [`graphics3d.newImpostorMesh`](../lua-api/graphics3d.md#graphics3dnewimpostormesh) |
 | `'particle'` | Particles, each copy of a batch a quad that faces the camera, as the [particles guide](particles.md) explains. | [`haylen.particles3d`](../lua-api/particles3d.md) |
 | `'terrain'` | A terrain with up to 8 paint layers that blend by their heights, take their textures along the axes of the world on steep slopes, grow their tiles with the distance and hide their repeats with stochastic tiling, as the [terrain guide](terrain.md#surfaces) explains. | [`terrain3d.newSurface`](../lua-api/terrain3d.md#terrain3dnewsurfaceoptions) |
 | `'trail'` | Trails and ribbons, a strip that turns toward the camera or lies across its alignment, as the [particles guide](particles.md#trails) explains. | [`haylen.particles3d`](../lua-api/particles3d.md) |
 | `'water'` | Water, a flat grid that Gerstner waves move, with ripples, foam on the sharp crests and the light that passes through it. | [`graphics3d.setWaves`](../lua-api/graphics3d.md#graphics3dsetwavesmaterial-waves-time) |
 
-An unknown name raises `The engine has no surface shader "<name>". The surface shaders are "foliage", "impostor", "particle", "terrain", "trail" and "water".`
+An unknown name raises `The engine has no surface shader "<name>". The surface shaders are "foliage", "fur", "impostor", "particle", "terrain", "trail" and "water".`
 
 ### Water
 
@@ -533,13 +569,41 @@ grassMaterial:set('foliage_color', {0.35, 0.6, 0.2, 1})
 graphics3d.setWind(grassMaterial, {direction = m.vec3(1, 0, 0.3), strength = 0.15, gustLength = 15, benders = {{center = player.position, radius = 0.8}}})
 ```
 
+### Fur
+
+The fur surface grows a coat out of a mesh with normals and texture coordinates. Its material draws the mesh in shells, and each shell shows one slice of the strands, so 24 to 48 shells read as hairs. The function `graphics3d.setFur(material, fur)` writes the coat: the length of its strands in meters, how many grow along each texture coordinate, how thick they are, how far they hang, their color and a texture. The material takes the alpha mode `'mask'`, or `'hashed'` for the softest edges, since the shells show the strands by what they cut away.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local m = require('haylen.math')
+
+local coat = graphics3d.newMaterial({shader = graphics3d.surfaceShader('fur'), alphaMode = 'mask', shells = 32})
+graphics3d.setFur(coat, {length = 0.05, density = m.vec2(160, 160), color = {0.75, 0.5, 0.3, 1}, droop = 0.6})
+
+local ball = graphics3d.newMesh(graphics3d.primitives.sphere({radius = 0.3, widthSegments = 64, heightSegments = 32}))
+ball:setBounds(m.box3d({-0.35, -0.35, -0.35}, {0.35, 0.35, 0.35}))
+world:add({mesh = ball, materials = {coat}})
+```
+
+The alpha of the texture gives the length of the strands at each point as a share of `length`, 0 for bare skin, so one image paints the colors of a cat and leaves its nose and its paws bare. The colors of the vertices do the same. A strand keeps its length when it bends and never enters the skin. Where the camera is so far that a pixel holds more than one strand, the coat turns into a smooth body as thick as its strands on average, so it never shimmers.
+
+Every coat leans in one wind, the wind of the scene, which `graphics3d.setSceneWind(wind)` sets for all of them at once with the table that [`graphics3d.setWind`](../lua-api/graphics3d.md#graphics3dsetwindmaterial-wind) takes. Its benders comb the fur they touch, such as a hand that strokes a cat. The option `windInfluence` of a coat tells how much of that wind it takes, and a scene without a wind keeps the strands still. A surface shader of an app reads the same wind from a uniform block named `scene_haylen_wind`, as [parameters that materials share](#parameters-that-materials-share) explain, with the uniforms `vec4 wind_direction`, `vec4 wind_settings` and `vec4 wind_benders[4]`.
+
+```lua
+function scene:update(dt)
+    graphics3d.setSceneWind({direction = m.vec3(1, 0, 0.2), strength = 0.4, frequency = 0.6, gustLength = 3, benders = {{center = hand.position, radius = 0.12}}})
+end
+```
+
+An app that lists its [features of 3D](rendering.md#features-of-3d) keeps `alphaMask` for fur, and `materialExtensions` for fur that takes light.
+
 ### Impostors
 
 An impostor stands in for a far model, such as a tree of a forest, with an atlas of views of the model taken around it. The function `graphics3d.newImpostorMesh()` makes its quad, from `-0.5` to `0.5` along `x` and from `0` to `1` along `y`, and the matrix of each copy gives its width with its `x` axis and its height with its `y` axis. An app renders the views of the atlas itself, such as through `graphics3d.captureAsync` with a camera that turns around the model, and draws the near models and the far impostors as two batches that a distance splits.
 
 ## From C++
 
-A surface shader is a `graphics::Shader` in `graphics3d::Material3D::Options::shader`, and `Material3D::set`, `setTexture`, `get` and `getTexture` take the values. `graphics3d::Shaders3D::getSurface` returns the surfaces of the engine, `graphics3d::WaterWaves3D::write`, `graphics3d::WaterExclusions3D::write` and `graphics3d::Wind3D::writeTo` write the waves of water, the boxes that keep it out and the wind, `graphics3d::Impostor3D::makeQuad` makes the quad of impostors and `graphics3d::RenderWorld3D::setBatch`, `setTime` and `setTimeScale` draw batches and move the time.
+A surface shader is a `graphics::Shader` in `graphics3d::Material3D::Options::shader`, and `Material3D::set`, `setTexture`, `get` and `getTexture` take the values. `graphics3d::Shaders3D::getSurface` returns the surfaces of the engine, `graphics3d::WaterWaves3D::write`, `graphics3d::WaterExclusions3D::write` and `graphics3d::Wind3D::writeTo` write the waves of water, the boxes that keep it out and the wind, of a material of foliage or of the scene for a renderer, `graphics3d::Fur3D::writeTo` writes a coat of fur, `graphics3d::Impostor3D::makeQuad` makes the quad of impostors and `graphics3d::RenderWorld3D::setBatch`, `setTime` and `setTimeScale` draw batches and move the time.
 
 ```cpp
 #include "haylen/3d/graphics/Material3D.hpp"
@@ -554,5 +618,27 @@ void plantGrass(haylen::graphics3d::RenderWorld3D& world, haylen::graphics3d::Me
     wind.writeTo(material);
     world.setMaterials(grass, {material});
     world.setBatch(grass, places);
+}
+```
+
+```cpp
+#include "haylen/3d/graphics/Fur3D.hpp"
+#include "haylen/3d/graphics/Graphics3DPlugin.hpp"
+#include "haylen/3d/graphics/Renderer3D.hpp"
+#include "haylen/3d/graphics/Wind3D.hpp"
+#include "haylen/core/Engine.hpp"
+
+haylen::graphics3d::Material3D makeCoat(haylen::core::Engine& engine) {
+    const haylen::graphics::Shader shader = engine.getService<haylen::graphics3d::Graphics3DPlugin>().getShaders().getSurface("fur");
+    haylen::graphics3d::Material3D material = haylen::graphics3d::Material3D::create({.alphaMode = haylen::graphics3d::Material3D::AlphaMode::Mask, .shells = 32, .shader = shader});
+    haylen::graphics3d::Fur3D fur;
+    fur.length = 0.05F;
+    fur.color = haylen::math::Color{0.75F, 0.5F, 0.3F, 1.0F};
+    fur.writeTo(material);
+
+    haylen::graphics3d::Wind3D wind;
+    wind.strength = 0.4F;
+    wind.writeTo(engine.getService<haylen::graphics3d::Renderer3D>());
+    return material;
 }
 ```

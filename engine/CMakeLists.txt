@@ -1534,6 +1534,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/Features3D.cpp
     src/3d/graphics/FlyControl3D.cpp
     src/3d/graphics/FollowControl3D.cpp
+    src/3d/graphics/Fur3D.cpp
     src/3d/graphics/Fxaa3D.cpp
     src/3d/graphics/Gizmo3D.cpp
     src/3d/graphics/GltfEnvironment3D.cpp
@@ -1825,7 +1826,7 @@ haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/2d/particles2d.glsl" S
 if(HAYLEN_PLUGIN_GRAPHICS3D)
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/mesh3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/weighted3d.glsl")
-  foreach(surface terrain3d water3d foliage3d impostor3d particle3d trail3d)
+  foreach(surface terrain3d water3d foliage3d fur3d impostor3d particle3d trail3d)
     haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/${surface}.glsl")
   endforeach()
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/splat3d.glsl")

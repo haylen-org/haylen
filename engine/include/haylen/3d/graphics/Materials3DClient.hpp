@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `8b85c7970f32418cef5cff3bedeb3255cd9e088178006bf328c6c79a72d7dbf7`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `5ee76df664524f973d963cfe8d05bca0078730ff50f7f56d6599fb5b91a97f71`.
 #pragma once
 
 #include <array>
@@ -172,6 +172,7 @@ class Materials3DClient final {
         float depthBiasSlope{};
         Materials3DClient::ColorWrite colorWrite{};
         std::int32_t renderOrder{};
+        std::int32_t shells{};
         std::span<const HaylenString> tags{};
         bool flatShading{};
         bool dither{};
@@ -199,6 +200,7 @@ class Materials3DClient final {
             result.depthBiasSlope = value.depthBiasSlope;
             result.colorWrite = Materials3DClient::ColorWrite::toC(value.colorWrite);
             result.renderOrder = value.renderOrder;
+            result.shells = value.shells;
             result.tags = value.tags.data();
             result.tagsCount = value.tags.size();
             result.flatShading = value.flatShading;
@@ -225,6 +227,7 @@ class Materials3DClient final {
             result.depthBiasSlope = value.depthBiasSlope;
             result.colorWrite = Materials3DClient::ColorWrite::fromC(value.colorWrite);
             result.renderOrder = value.renderOrder;
+            result.shells = value.shells;
             result.tags = value.tagsCount == 0 ? std::span<const HaylenString>() : std::span<const HaylenString>(value.tags, value.tagsCount);
             result.flatShading = value.flatShading;
             result.dither = value.dither;

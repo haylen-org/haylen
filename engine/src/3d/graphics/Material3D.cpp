@@ -26,6 +26,11 @@ struct Material3D::State {
     std::uint32_t packedVersion = 0;
     std::uint32_t packedShader = 0;
 
+    // Whether the variants of the surface shader draw in shells, read again once the material or its shader changed, so a frame asks for it without allocating.
+    bool drawsShells = false;
+    std::uint32_t shellsVersion = 0;
+    std::uint32_t shellsShader = 0;
+
     void pack();
 
     // The numbers taken so far, from any thread that makes materials.
@@ -85,11 +90,13 @@ void Material3D::describe(core::TypeBuilder<Material3D>& type) {
     describeOption<&Options::toneMapped>(type, "toneMapped", {.group = "Render", .hint = "Whether the light of the surface takes the exposure, the grading and the tone mapping of its view."});
 
     const core::TypeDescriptor::Range order{.min = kMinRenderOrder, .max = kMaxRenderOrder};
+    const core::TypeDescriptor::Range shells{.min = 1, .max = kMaxShells};
     describeOption<&Options::blend>(type, "blend", {.group = "Render", .hint = "How a blended surface lays its light over what lies behind it."});
     describeOption<&Options::depthTest>(type, "depthTest", {.group = "Render", .hint = "Which depth of the view lets a point of the surface draw."});
     describeOption<&Options::depthBias>(type, "depthBias", {.group = "Render", .hint = "How many of the smallest steps of depth the surface moves toward the camera."});
     describeOption<&Options::depthBiasSlope>(type, "depthBiasSlope", {.group = "Render", .hint = "How far the surface moves toward the camera for each step of its slope."});
     describeOption<&Options::renderOrder>(type, "renderOrder", {.range = order, .group = "Render", .hint = "The order of the surface among the surfaces of its queue, from the lowest."});
+    describeOption<&Options::shells>(type, "shells", {.range = shells, .group = "Render", .hint = "How many times a surface shader that draws in shells, such as fur, draws the surface from the skin outward."});
     describeOption<&Options::flatShading>(type, "flatShading", {.group = "Render", .hint = "Whether a lit surface shows each face with the normal of its plane."});
     describeOption<&Options::dither>(type, "dither", {.group = "Render", .hint = "Whether the light of the surface takes a noise that hides the bands of a smooth gradient."});
     describeOption<&Options::reactive>(type, "reactive", {.group = "Render", .hint = "Whether a blended surface writes its alpha into the reactive mask that an upscaler reads."});
@@ -280,6 +287,26 @@ bool Material3D::hasShader() const noexcept {
     return state->options.shader.isValid();
 }
 
+int Material3D::getShells() const {
+    const graphics::Shader& shader = state->options.shader;
+    if (!shader.isValid()) {
+        return 0;
+    }
+
+    if (state->shellsVersion != state->version || state->shellsShader != shader.getVersion()) {
+        state->drawsShells = drawsShells(shader);
+        state->shellsVersion = state->version;
+        state->shellsShader = shader.getVersion();
+    }
+
+    return state->drawsShells ? state->options.shells : 0;
+}
+
+bool Material3D::drawsShells(const graphics::Shader& shader) {
+    const std::vector<std::string_view> features = shader.getFeatures();
+    return std::ranges::find(features, kShellsFeature) != features.end();
+}
+
 const graphics::Shader& Material3D::getValuedShader() const {
     const graphics::Shader& shader = state->options.shader;
     if (!shader.isValid()) {
@@ -463,6 +490,14 @@ void Material3D::check(const Options& options) {
 
     if (isRawShader(options.shader)) {
         checkRaw(options);
+    }
+
+    if (options.shells < 1 || options.shells > kMaxShells) {
+        throw std::invalid_argument(std::format("The shells of a material must be a whole number from 1 to {}.", kMaxShells));
+    }
+
+    if (options.shells > 1 && !(options.shader.isValid() && drawsShells(options.shader))) {
+        throw std::invalid_argument("Only a material whose surface shader draws in shells, such as the fur of \"graphics3d.surfaceShader\", takes more than one shell. Give it such a shader, or set its shells to 1.");
     }
 
     checkTexture(options.baseColorTexture, "base color");

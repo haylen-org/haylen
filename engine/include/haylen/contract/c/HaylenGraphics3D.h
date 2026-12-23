@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `470ef934956773821862fb581c1f935a0e503cd20ec906809db6d90f835a17ce`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `c60c5969c1fe8284c496f393c1beee242c1c2233f43b828600ad2b63a4a6d2bd`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -167,6 +167,7 @@ typedef struct HaylenGraphics3DMaterials3DOptions {
     float depthBiasSlope;
     HaylenGraphics3DMaterials3DColorWrite colorWrite;
     int32_t renderOrder;
+    int32_t shells;
     const HaylenString* tags;
     size_t tagsCount;
     bool flatShading;

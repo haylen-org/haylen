@@ -237,6 +237,9 @@ class Material3D final {
         // The names that the passes of the views pick the surfaces they draw by, such as `water` or `outlined`.
         std::vector<std::string> tags{};
 
+        // How many times a material whose surface shader draws in shells, such as the fur of the engine, draws its surface in one draw, from the skin outward, which the vertex hook of the shader moves apart, from 1 to `kMaxShells`. More shells give a smoother coat and cost as much as the surface for each one.
+        int shells = 1;
+
         // Whether a lit surface shows each face with the normal of its plane, as a low polygon model or a cut gem does, whatever normals its mesh holds, and whether the light of the surface takes a noise of one step of the precision of the image of its view, so a smooth gradient, such as a sky dome or a soft glow, shows no bands.
         bool flatShading = false;
         bool dither = false;
@@ -376,7 +379,11 @@ class Material3D final {
     static constexpr int kMinRenderOrder = -128;
     static constexpr int kMaxRenderOrder = 127;
 
-    // Makes a material of the options. Throws `std::invalid_argument` for a shader that is neither a surface shader nor a raw shader or that declares a multisampled texture, a raw shader of a lit material, with a soft distance, flat shading or a dither, a cutoff, a metallic share, a roughness, an occlusion strength or a transmission outside 0 to 1, an index of refraction below 1, a thickness below 0, an attenuation distance that is not above 0, a transmission above 0 for a model that lets no light through or for a masked or hashed surface, a reflection environment for a surface that shows no sky, a surface that shows only shadows without the alpha mode `Blend`, a matcap without its texture, a model besides `Lit` and `Unlit` or an environment mapping with a shader, a color, a normal scale or an emissive strength that is not finite, an emissive strength below 0, a soft distance that is not a finite number of 0 or more or that a material without a surface shader or with transmission asks for, fade distances that are not finite numbers of 0 or more or that differ for a material with a shader of its own or an alpha mode other than `Hashed` and `Blend`, a texture that is not flat, a metallic and roughness, normal or occlusion texture whose color space is not `Linear`, a strength, roughness or share of a layer or its flakes outside 0 to 1, a dispersion or a thickness of the thin film below 0, an index of refraction of the thin film below 1, a flake density that is not above 0, a subsurface radius that is not above 0, a subsurface or transmission scatter anisotropy that does not lie between -1 and 1, a value of a layer that is not finite, a map texture that is not a texture array of the color space `Linear`, a texture transform whose texture coordinates are neither 0 nor 1 or whose offset, turn or scale is not finite, a depth bias or slope that is not finite, a render order outside `kMinRenderOrder` to `kMaxRenderOrder`, a blend other than `Normal` for a surface that is not blended, a blend equation that reads the blend color, an empty tag, or a map of the material whose layer the map texture lacks or that wraps to a border.
+    // The most shells that a material draws its surface in, and the feature that the variants of a surface shader that draws in shells take.
+    static constexpr int kMaxShells = 64;
+    static constexpr std::string_view kShellsFeature = "shells";
+
+    // Makes a material of the options. Throws `std::invalid_argument` for a shader that is neither a surface shader nor a raw shader or that declares a multisampled texture, a raw shader of a lit material, with a soft distance, flat shading or a dither, a cutoff, a metallic share, a roughness, an occlusion strength or a transmission outside 0 to 1, an index of refraction below 1, a thickness below 0, an attenuation distance that is not above 0, a transmission above 0 for a model that lets no light through or for a masked or hashed surface, a reflection environment for a surface that shows no sky, a surface that shows only shadows without the alpha mode `Blend`, a matcap without its texture, a model besides `Lit` and `Unlit` or an environment mapping with a shader, a color, a normal scale or an emissive strength that is not finite, an emissive strength below 0, a soft distance that is not a finite number of 0 or more or that a material without a surface shader or with transmission asks for, fade distances that are not finite numbers of 0 or more or that differ for a material with a shader of its own or an alpha mode other than `Hashed` and `Blend`, a texture that is not flat, a metallic and roughness, normal or occlusion texture whose color space is not `Linear`, a strength, roughness or share of a layer or its flakes outside 0 to 1, a dispersion or a thickness of the thin film below 0, an index of refraction of the thin film below 1, a flake density that is not above 0, a subsurface radius that is not above 0, a subsurface or transmission scatter anisotropy that does not lie between -1 and 1, a value of a layer that is not finite, a map texture that is not a texture array of the color space `Linear`, a texture transform whose texture coordinates are neither 0 nor 1 or whose offset, turn or scale is not finite, a depth bias or slope that is not finite, a render order outside `kMinRenderOrder` to `kMaxRenderOrder`, shells outside 1 to `kMaxShells` or more than one for a material whose shader draws none, a blend other than `Normal` for a surface that is not blended, a blend equation that reads the blend color, an empty tag, or a map of the material whose layer the map texture lacks or that wraps to a border.
     [[nodiscard]] static Material3D create(const Options& options);
     [[nodiscard]] static Material3D create();
 
@@ -451,6 +458,9 @@ class Material3D final {
 
     [[nodiscard]] bool hasShader() const noexcept;
 
+    // How many shells a draw of the material holds: `shells` for a surface shader whose variants take the feature `shells`, and 0 for every other material, whose surface draws once.
+    [[nodiscard]] int getShells() const;
+
     // Sets a uniform of the surface shader by name: a number fills a `float` or `int`, a vector fills a `vec2` or `vec3`, a color fills a `vec3` with its red, green and blue or a `vec4` with all four, and a matrix fills a `mat4`. Every number of a uniform at once fills an array or a matrix in column order. Throws `std::logic_error` for a material without a shader and `std::invalid_argument` when the shader has no such uniform or the value does not fit its type.
     void set(std::string_view name, float value);
     void set(std::string_view name, math::Vec2 value);
@@ -497,6 +507,7 @@ class Material3D final {
     static void checkRaw(const Options& options);
     static void checkModel(const Options& options);
     [[nodiscard]] static bool isRawShader(const graphics::Shader& shader);
+    [[nodiscard]] static bool drawsShells(const graphics::Shader& shader);
     static void checkTexture(const graphics::Texture& texture, std::string_view role);
     static void checkData(const graphics::Texture& texture, std::string_view role);
     static void checkExtensions(const Options& options);
