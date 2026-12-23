@@ -29,7 +29,7 @@ class PostMaterial3DBinding final {
     // Creates a post material with `newPostMaterial(shader, [options])`, whose options are its `stage`, its `passes` and the values of its uniforms and textures by name.
     static int create(lua_State* L);
 
-    // Reads the list of the option `passes` of the table at the index, each a table of the `features` of its variant and its `scale`, which antialiasing materials take too.
+    // Reads the list of the option `passes` of the table at the index, each a table of the `features` of its variant and its `scale`, which antialiasing and effect materials take too.
     [[nodiscard]] static std::vector<haylen::graphics3d::PostMaterial3D::Pass> readPasses(lua_State* L, int index);
 
   private:

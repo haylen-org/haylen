@@ -5,6 +5,7 @@
 #include "3d/graphics/AmbientOcclusion3DBinding.hpp"
 #include "3d/graphics/AntialiasingMaterial3DBinding.hpp"
 #include "3d/graphics/ContactShadows3DBinding.hpp"
+#include "3d/graphics/EffectMaterial3DBinding.hpp"
 #include "3d/graphics/Fxaa3DBinding.hpp"
 #include "3d/graphics/ScreenGlobalIllumination3DBinding.hpp"
 #include "3d/graphics/ScreenReflections3DBinding.hpp"
@@ -32,6 +33,10 @@ std::shared_ptr<haylen::graphics3d::ViewEffect3D> ViewEffect3DBinding::checkEffe
 
     if (lua::Userdata::test<haylen::graphics3d::ScreenGlobalIllumination3D>(L, index) != nullptr) {
         return lua::Userdata::checkShared<haylen::graphics3d::ScreenGlobalIllumination3D>(L, index);
+    }
+
+    if (lua::Userdata::test<haylen::graphics3d::EffectMaterial3D>(L, index) != nullptr) {
+        return lua::Userdata::checkShared<haylen::graphics3d::EffectMaterial3D>(L, index);
     }
 
     luaL_typeerror(L, index, "an effect of 3D views");

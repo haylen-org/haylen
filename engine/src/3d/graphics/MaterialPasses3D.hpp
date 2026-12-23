@@ -27,15 +27,16 @@ namespace haylen::graphics3d {
 
 class Parameters3D;
 
-// The passes of a material that runs a shader of an app or a plugin over the image of a 3D view, a post material or an antialiasing material: the program of each pass, its images for each slot of a view, the bytes of its values and what its programs declare of the images of the view. The library `haylen/3d/post3d.glsl` gives the shader its first uniform block and the images at its first bindings, and the material binds the images and the blocks that its own library adds.
+// The passes of a material that runs a shader of an app or a plugin over the image of a 3D view, a post material, an antialiasing material or an effect material: the program of each pass, its images for each slot of a view, the bytes of its values and what its programs declare of the images of the view. The library `haylen/3d/post3d.glsl` gives the shader its first uniform block and the images at its first bindings, and the material binds the images and the blocks that its own library adds.
 class MaterialPasses3D final {
   public:
-    // How the errors name the material with its article, such as `a post material`, the library that its source includes and the first bindings of the uniform blocks and the textures of its own.
+    // How the errors name the material with its article, such as `a post material`, the library that its source includes, the first bindings of the uniform blocks and the textures of its own, and whether its last pass may draw an image smaller than the view.
     struct Kind {
         std::string_view name;
         std::string_view library;
         int firstOwnBlock = 0;
         int firstOwnTexture = 0;
+        bool scalesLast = false;
     };
 
     // An image of the view at its binding, with the filter of its sampler.
@@ -45,7 +46,7 @@ class MaterialPasses3D final {
         graphics::Texture::Filter filter = graphics::Texture::Filter::Nearest;
     };
 
-    // What the passes draw for: the slot of the view, the size of each eye and the format of its light, the eyes, the depth where no surface drew, the exposure that the light holds, the pixels of the view in a point of the screen, whether the light is compressed, the place of the view in the image that it draws a part of, and the images of the view and the blocks that the library of the material adds, each bound only where the program of a pass declares it.
+    // What the passes draw for: the slot of the view, the size of each eye and the format of the images between the passes, the eyes, the depth where no surface drew, the exposure that the light holds, the pixels of the view in a point of the screen, whether the light is compressed, the place of the view in the image that it draws a part of, and the images of the view and the blocks that the library of the material adds, each bound only where the program of a pass declares it.
     struct Frame {
         graphics::FrameComposer& composer;
         std::size_t view = 0;
@@ -60,6 +61,15 @@ class MaterialPasses3D final {
         ViewTile3D tile{};
         std::span<const ViewImage> images;
         std::span<const ScreenPass3D::Uniforms> blocks;
+    };
+
+    // The image that the last pass draws into, with its size, its format and the channels that it takes, which keeps the others.
+    struct Target {
+        gpu::Device::Image image{};
+        int width = 1;
+        int height = 1;
+        gpu::Device::PixelFormat format = gpu::Device::PixelFormat::Rgba16Float;
+        gpu::Device::ColorMask channels = gpu::Device::ColorMask::All;
     };
 
     // The bindings of `haylen/3d/post3d.glsl`: the image that a pass reads and the image of the view, which the passes bind themselves, and the depth, normals and motion of its G-buffer.
@@ -79,7 +89,7 @@ class MaterialPasses3D final {
     [[nodiscard]] std::uint64_t pack(const graphics::ShaderValues& values, const Parameters3D& ofCamera, const Parameters3D& ofScene);
 
     // Draws every pass with the values that `pack` packed, from the source into the target.
-    void draw(const Frame& frame, const graphics::ShaderValues& values, gpu::Device::Image source, gpu::Device::Image target, std::string_view label);
+    void draw(const Frame& frame, const graphics::ShaderValues& values, gpu::Device::Image source, const Target& target, std::string_view label);
 
   private:
     // The program of a pass, its variant with `stereo` for a view of two eyes, which a source that names its variants may leave out, and the number that divides the size of the view into the size of its image.

@@ -47,7 +47,9 @@
 #include "haylen/3d/graphics/ColorLook3D.hpp"
 #include "haylen/3d/graphics/ColorVision3D.hpp"
 #include "haylen/3d/graphics/Crt3D.hpp"
+#include "haylen/3d/graphics/Denoiser3D.hpp"
 #include "haylen/3d/graphics/EdgeLines3D.hpp"
+#include "haylen/3d/graphics/EffectMaterial3D.hpp"
 #include "haylen/3d/graphics/FlashReduction3D.hpp"
 #include "haylen/3d/graphics/Fur3D.hpp"
 #include "haylen/3d/graphics/Glitch3D.hpp"
@@ -5316,7 +5318,7 @@ TEST_P(GpuRenderer3DTest, CastsTheShadowOfThePointsThatAShaderMarchesTo) {
     }
 }
 
-// A shader that marches to a sphere writes the depth and the normal of its points into the G-buffer, so the ambient occlusion of every method darkens the floor beside the sphere inside its cube as it darkens the floor beside a mesh of the same sphere. The sphere is red and the light is read in green, so the floor there shows only when the depth of the sphere, not the faces of its cube, hides it, and the radius of the occlusion reaches past the side of the sphere, whose points the horizons weigh less toward the end of the radius.
+// A shader that marches to a sphere writes the depth and the normal of its points into the G-buffer, so the ambient occlusion of every method and that of an effect material darken the floor beside the sphere inside its cube as they darken the floor beside a mesh of the same sphere. The sphere is red and the light is read in green, so the floor there shows only when the depth of the sphere, not the faces of its cube, hides it, and the radius of the occlusion reaches past the side of the sphere, whose points the horizons weigh less toward the end of the radius.
 TEST_P(GpuRenderer3DTest, DarkensTheFloorBesideTheSphereThatAShaderMarchesTo) {
     constexpr int kSide = 128;
     target = fixture->engine().getGraphics().createRenderTarget(kSide, kSide);
@@ -5328,6 +5330,12 @@ TEST_P(GpuRenderer3DTest, DarkensTheFloorBesideTheSphereThatAShaderMarchesTo) {
     for (const auto method : {graphics3d::AmbientOcclusion3D::Method::Hemisphere, graphics3d::AmbientOcclusion3D::Method::Horizons}) {
         methods.push_back(renderer.addEffect(std::string(core::EnumNames<graphics3d::AmbientOcclusion3D::Method>::name(method)), std::make_shared<graphics3d::AmbientOcclusion3D>(graphics, graphics3d::AmbientOcclusion3D::Options{.radius = 1.0F, .method = method})));
     }
+
+    const auto material = std::make_shared<graphics3d::EffectMaterial3D>(graphics, graphics3d::EffectMaterial3D::Options{.shader = graphics::Shader::parse(core::EmbeddedFiles::getEffectCornersShader()), .passes = {{.features = {}, .scale = 2}}, .denoise = graphics3d::Denoiser3D::Options{}});
+    const std::array one{1.0F};
+    material->set("radius", one);
+    material->set("strength", one);
+    methods.push_back(renderer.addEffect("material", material));
 
     // A sphere of 0.4 meters that rests on the floor, once as a mesh and once marched inside a cube of 1.2 meters, whose faces cover the floor 0.2 meters past the side of the sphere.
     const math::Vec3 center{0.0F, 0.4F, 0.0F};
@@ -5352,7 +5360,7 @@ TEST_P(GpuRenderer3DTest, DarkensTheFloorBesideTheSphereThatAShaderMarchesTo) {
         const graphics3d::RenderWorld3D::InstanceOptions marched{.mesh = makeCube(1.2F), .materials = {makeMarchedSphere(shader, math::Color{1.0F, 0.0F, 0.0F, 1.0F}, center, 0.4F)}, .transform = mesh.transform};
         const float open = lightBeside(marched, {});
         EXPECT_GT(open, 0.1F) << "The floor beside the sphere of the " << kind << " shader does not show through its cube.";
-        for (const std::string_view method : {"hemisphere", "horizons"}) {
+        for (const std::string_view method : {"hemisphere", "horizons", "material"}) {
             const float occluded = lightBeside(marched, method);
             EXPECT_LT(occluded, open * 0.95F) << "by " << method << " with the " << kind << " shader";
             EXPECT_NEAR(occluded, lightBeside(mesh, method), 0.01F) << "by " << method << " with the " << kind << " shader";

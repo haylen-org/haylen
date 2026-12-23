@@ -415,7 +415,7 @@ Shaders of 3D  25
   Package     Variants  Bytes
   bloom3d     4 of 4    7 KB of 7 KB
   contact3d   0 of 2    0 KB of 8 KB
-  denoise3d   0 of 2    0 KB of 9 KB
+  denoise3d   0 of 3    0 KB of 10 KB
   exposure3d  3 of 3    4 KB of 4 KB
 ```
 

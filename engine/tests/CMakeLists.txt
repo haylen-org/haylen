@@ -114,6 +114,7 @@ set(HAYLEN_TEST_SOURCES
   3d/graphics/Camera3DTests.cpp
   3d/graphics/CameraControl3DTests.cpp
   3d/graphics/Captions3DTests.cpp
+  3d/graphics/EffectMaterial3DTests.cpp
   3d/graphics/Frame3DTests.cpp
   3d/graphics/Gizmo3DTests.cpp
   3d/graphics/Graphics3DContractTests.cpp
@@ -816,7 +817,7 @@ endif()
 # The shader tests read the shaders of apps in `data/shaders`, which the build compiles with the pinned compiler as the engine compiles its own, the font tests read subsets of open fonts in `data/fonts` that keep the characters the tests use, the audio tests read short tones made for them in `data/audio`, in every compressed format the engine decodes, and the video tests read a clip made for them in `data/video`, the glTF tests read the files of `data/gltf`, which `haylen_art.gltf_fixtures` writes, and the WebP tests read the images of `data/images`.
 # The checkout is the folder that holds the engine, without a separator at its end, so the paths that start from it join with one separator.
 cmake_path(GET HAYLEN_ENGINE_DIR PARENT_PATH haylen_checkout_dir)
-foreach(haylen_test_shader IN ITEMS antialiasing-gather compute fog glow particles-wind post-glow post-parameters post-scanlines raw-flat raw-pattern samples simulation sky soft-tone surface-attributes surface-edges surface-glow surface-glow-edited surface-hooked surface-moved surface-parameters tint)
+foreach(haylen_test_shader IN ITEMS antialiasing-gather compute effect-corners fog glow particles-wind post-glow post-parameters post-scanlines raw-flat raw-pattern samples simulation sky soft-tone surface-attributes surface-edges surface-glow surface-glow-edited surface-hooked surface-moved surface-parameters tint)
   haylen_compile_shader(haylen-test-support SOURCE "${CMAKE_CURRENT_LIST_DIR}/data/shaders/${haylen_test_shader}.glsl" DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/shaders")
 endforeach()
 get_target_property(haylen_test_shader_files haylen-test-support HAYLEN_SHADER_FILES)

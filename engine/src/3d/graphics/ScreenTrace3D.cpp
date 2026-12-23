@@ -52,7 +52,6 @@ gpu::Device::Pipeline ScreenTrace3D::getPipeline(std::size_t program, int views)
     return ScreenPass3D::getPipeline(device, *shader, program, name, ViewEffect3D::kLightFormat, gpu::Device::ColorMask::All, views);
 }
 
-// The columns of the matrix that takes a point of the space of the camera of an eye in this frame to the clip space of that eye in the frame before.
 std::array<std::array<float, 4>, 4> ScreenTrace3D::getReprojection(const ViewEffect3D::Eye& eye, const ViewEffect3D::Eye& previous) {
     const math::Mat4 reproject = previous.projection * previous.viewMatrix * eye.viewMatrix.getInverse();
     const std::array<float, 16>& columns = reproject.values;

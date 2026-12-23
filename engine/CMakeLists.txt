@@ -1681,6 +1681,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/DepthOfField3D.cpp
     src/3d/graphics/DepthPyramid3D.cpp
     src/3d/graphics/EdgeLines3D.cpp
+    src/3d/graphics/EffectMaterial3D.cpp
     src/3d/graphics/EnvironmentBaker3D.cpp
     src/3d/graphics/EnvironmentComponent3D.cpp
     src/3d/graphics/FaceSorter3D.cpp

@@ -130,9 +130,9 @@ PostMaterial3D::Result PostMaterial3D::draw(const Frame& frame, const graphics::
         .blocks = {},
     };
     const std::uint64_t parameters = current.passes.pack(values, frame.camera.parameters, frame.parameters);
-    current.passes.draw(drawing, values, frame.light, frame.output, "haylen-post-material3d-pass");
+    current.passes.draw(drawing, values, frame.light, {.image = frame.output, .width = frame.width, .height = frame.height, .format = frame.format}, "haylen-post-material3d-pass");
     if (frame.additive.isValid()) {
-        current.passes.draw(drawing, values, frame.additive, frame.additiveOutput, "haylen-post-material3d-added-pass");
+        current.passes.draw(drawing, values, frame.additive, {.image = frame.additiveOutput, .width = frame.width, .height = frame.height, .format = frame.format}, "haylen-post-material3d-added-pass");
     }
 
     // An effect of the scene that changes the light of a still view, such as after new values, lets the antialiasing gather its frames again.

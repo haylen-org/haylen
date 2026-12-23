@@ -641,11 +641,86 @@ graphics3d.addEffect('longReflections', mirror)
 print(graphics3d.tier(), graphics3d.newScreenGlobalIllumination():support().state)
 ```
 
+### Effects of an app
+
+An app writes an effect of its own as an effect material, a shader that measures the light of the screen on the surfaces of a view, such as an ambient occlusion, reflections or indirect light. It is written like a [post material](#post-materials), with the same blocks for the depth, the normals and the motion of the view, and includes `haylen/3d/effect3d.glsl` instead. The surfaces have no light yet when an effect runs, so its first pass reads white from `p.color`. The library adds these functions:
+
+| Block | Function | What it gives |
+| --- | --- | --- |
+| `haylen_effect3d_frame` | `haylen_effect_turn(direction)` | A direction of the world, such as the one that `haylen_post_normal` reads, in the space of the camera, where `haylen_post_position` gives its points. |
+| `haylen_effect3d_frame` | `haylen_effect_noise(p, shift)` | A number from 0 to 1 for the pixel, spread evenly among the pixels around it. Each `shift` gives another number for the same pixel. |
+| `haylen_effect3d_frame` | `haylen_effect_project(point)` | The place from 0 to 1 on the image where a point of the space of the camera lands, with 1 in `z` where the image shows it. |
+| `haylen_effect3d_light` | `haylen_effect_read_light(point)` | The light that the view showed in the frame before at a point of the space of the camera, with 1 in its alpha, or 0 where that frame did not show it. |
+
+The block of the light holds the functions of the frame too, so a stage pastes one of the two. The uniform blocks of the source start at binding 3 and its textures at binding 6. The option `output` names the image that the material writes, and so what `haylen_post` returns:
+
+| Output | What the shader returns |
+| --- | --- |
+| `occlusion` | The share of the light of the sky that reaches the pixel in the red channel, from 0 to 1. |
+| `reflections` | The light that the surface mirrors, without exposure, premultiplied by the share in its alpha that it replaces of the reflection of the sky. |
+| `indirect` | The light that other surfaces bounce onto the pixel, premultiplied the same way by the share that it replaces of the light of the sky. |
+
+A material that measures each pixel with a few samples is noisy. The option `denoise` gives it a [denoiser](#history-and-motion) of its own, which gathers the samples over the frames, for which the noise of the library changes in every frame. With a denoiser, the last pass may also draw at a `scale`, such as 2 for half the size of the view, and the result reaches the size of the view without crossing the edges of surfaces. This occlusion spreads 8 points over the hemisphere of each pixel at half the size and counts those that lie behind what the view sees:
+
+```glsl
+@include haylen/3d/effect3d.glsl
+
+@fs corners_fs
+@include_block haylen_post3d_fragment
+@include_block haylen_post3d_depth
+@include_block haylen_post3d_normals
+@include_block haylen_effect3d_frame
+
+layout(binding=3) uniform corners_params {
+    float radius;
+};
+
+vec4 haylen_post(HaylenPost p) {
+    if (!haylen_post_surface(p.uv)) {
+        return vec4(1.0);
+    }
+
+    vec3 origin = haylen_post_position(p.uv);
+    vec3 normal = haylen_effect_turn(haylen_post_normal(p.uv));
+    float hidden = 0.0;
+    for (int index = 0; index < 8; ++index) {
+        float angle = 6.2831853 * fract(haylen_effect_noise(p, 0.0) + float(index) * 0.618);
+        float height = 1.0 - 2.0 * fract(haylen_effect_noise(p, 31.0) + float(index) / 8.0);
+        float across = sqrt(max(1.0 - height * height, 0.0));
+        vec3 direction = normalize(normal + 0.99 * vec3(cos(angle) * across, sin(angle) * across, height));
+        vec3 point = origin + direction * radius * fract(haylen_effect_noise(p, 57.0) + float(index) * 0.755);
+        vec3 landing = haylen_effect_project(point);
+        if (landing.z > 0.5 && haylen_post_surface(landing.xy)) {
+            float behind = -point.z - haylen_post_distance(landing.xy);
+            hidden += behind > 0.03 * radius && behind < radius ? 1.0 : 0.0;
+        }
+    }
+    return vec4(vec3(1.0 - hidden / 8.0), 1.0);
+}
+@include_block haylen_post3d_main
+@end
+
+@program corners haylen_post3d_vs corners_fs
+```
+
+```lua
+local corners = graphics3d.newEffectMaterial(assets.shader('shaders/corners.shader'), {
+    output = 'occlusion',
+    passes = {{scale = 2}},
+    denoise = {history = 0.9, spatialPasses = 2},
+    radius = 0.5,
+})
+graphics3d.addEffect('corners', corners, {owner = self})
+camera.effects = {'corners'}
+```
+
+A material with a denoiser stops measuring once a still view gathered every pattern of the noise, and a change of one of its values starts that gathering over, while the history goes on toward the new values. A value that changes in every frame, such as a time, therefore keeps its noise low too. A material without a denoiser draws every frame as it is, its noise stays in place, and its last pass has the size of the view. The occlusion keeps the contact shadows of the other channels, so both effects work together, while two effects that write the same image of a view leave the one that the camera names last. In C++ the class is `EffectMaterial3D`.
+
 ### Effects of plugins
 
 The renderer offers the effects by name. It offers the built-in ones as `ambientOcclusion`, `contactShadows`, `screenReflections` and `screenGlobalIllumination`, and an app or a plugin adds more with `addEffect`, the same way, so an effect of a plugin reads the same G-buffer and writes the same images as the built-in ones. An effect added with an owner leaves with it, and a camera that names an effect that nobody added raises `No effect of 3D views has the name "<name>". Add the effect with "addEffect" before a camera names it.` A camera with an `obliquePlane` cannot take effects, since the oblique plane bends the depth that the effects read distances from. A device that samples no depth image of the format of the views takes no effects either, which the error of the camera says.
 
-A plugin writes an effect in C++ as a `graphics3d::ViewEffect3D`. It tells how it runs on the tier and the capabilities of the device, what it reads of a view, the motion and the light of the frame before, and the images it writes. Its `render` receives the G-buffer, the matrices of the view in this frame and the one before, the numbers that place its pixels, the images of the light of the screen and the lights with contact shadows, draws its passes through the frame composer and returns `true` while its images still change in a view that holds still. Its programs read the G-buffer with the functions of `haylen/3d/view3d.glsl` of the [shader library](../graphics/shaders.md), which unfold the normals and turn a pixel and its depth into a point in the space of the camera on every graphics API, with reversed or logarithmic depth, and a `Denoiser3D` of its own gathers its samples.
+A plugin writes an effect in C++ as a `graphics3d::ViewEffect3D`. It tells how it runs on the tier and the capabilities of the device, what it reads of a view, the motion and the light of the frame before, and the images it writes. Its `render` receives the G-buffer, the matrices of the view in this frame and the one before, the numbers that place its pixels, the images of the light of the screen and the lights with contact shadows, draws its passes through the frame composer and returns `true` while its images still change in a view that holds still. Its programs read the G-buffer with the functions of `haylen/3d/view3d.glsl` of the [shader library](../graphics/shaders.md), which unfold the normals and turn a pixel and its depth into a point in the space of the camera on every graphics API, with reversed or logarithmic depth, and a `Denoiser3D` of its own gathers its samples, whose `upsample` brings an image smaller than the view to its size.
 
 ```cpp
 #include "haylen/3d/graphics/Denoiser3D.hpp"
@@ -666,7 +741,7 @@ class Haze final : public haylen::graphics3d::ViewEffect3D {
         return {.indirect = true};
     }
     bool render(const Surfaces& surfaces) override {
-        // Draw passes that read surfaces.depth and surfaces.normals through surfaces.composer with noise that turns by surfaces.frame % kNoiseFrames, denoise them and write surfaces.indirect, and skip the passes while denoiser.keeps(surfaces).
+        // Draw passes that read surfaces.depth and surfaces.normals through surfaces.composer with noise that turns by surfaces.frame % kNoiseFrames, denoise them and write surfaces.indirect with denoiser.upsample, and skip the passes while denoiser.keeps(surfaces).
         return denoiser.isSettling(surfaces);
     }
 

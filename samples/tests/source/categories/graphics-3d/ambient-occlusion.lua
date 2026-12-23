@@ -1,4 +1,5 @@
--- Ambient occlusion: a corner of two walls on the plinth of the stage with boxes, a stack and spheres on its floor under the sky, shown without ambient occlusion on the left of a line that the person drags and with it on the right. The person sets the radius and the strength of the occlusion and how it measures, drags a ball and a box across the floor toward the walls and each other, and a tap rolls the ball to where it lands. The code card shows the calls with the values on screen.
+-- Ambient occlusion: a corner of two walls on the plinth of the stage with boxes, a stack and spheres on its floor under the sky, shown without ambient occlusion on the left of a line that the person drags and with it on the right. The person sets the radius and the strength of the occlusion and how it measures, by a method of the engine or by a shader of the test project, drags a ball and a box across the floor toward the walls and each other, and a tap rolls the ball to where it lands. The code card shows the calls with the values on screen.
+local assets = require('haylen.assets')
 local debugging = require('haylen.debug')
 local graphics3d = require('haylen.graphics3d')
 local haylen = require('haylen')
@@ -10,7 +11,7 @@ local WipeStage = require('categories.graphics-3d.wipe-stage')
 
 local AmbientOcclusion = haylen.class('AmbientOcclusion', WipeStage)
 
-AmbientOcclusion.methods = {{id = 'horizons', text = 'Horizons'}, {id = 'hemisphere', text = 'Hemisphere'}}
+AmbientOcclusion.methods = {{id = 'horizons', text = 'Horizons'}, {id = 'hemisphere', text = 'Hemisphere'}, {id = 'shader', text = 'A shader of the app'}}
 
 AmbientOcclusion.yaw = math.rad(30)
 AmbientOcclusion.pitch = math.rad(26)
@@ -60,20 +61,32 @@ function AmbientOcclusion:enter()
     rig.sun.shadowDistance = 14
     self.occlusion = graphics3d.newAmbientOcclusion({radius = 0.5, intensity = 1, method = 'horizons'})
     graphics3d.addEffect('roomOcclusion', self.occlusion, {owner = self})
+    self.corners = graphics3d.newEffectMaterial(assets.shader('shaders/effect-corners.shader'), {passes = {{scale = 2}}, denoise = {}, radius = 0.5, strength = 1})
+    graphics3d.addEffect('corners', self.corners, {owner = self})
+    self.method = 'horizons'
     self:eye().effects = {'roomOcclusion'}
     self:setLabels('Without occlusion', 'With occlusion')
 
     self:addHandle({id = 'ball', text = 'Ball', color = Test.warm, get = function() return self.ballPoint end, set = function(point) self:moveBall(point) end})
     self:addHandle({id = 'box', text = 'Box', color = Test.accent, get = function() return self.boxPoint end, set = function(point) self:moveBox(point) end})
     self:frame({
-        hint = 'With occlusion the creases of the room, the floor under the spheres and the gaps between the boxes darken softly, while the open floor and the walls keep their light. Push the ball or the box against a wall or another object and a soft shadow grows in the gap. A larger radius darkens wider gaps.',
+        hint = 'With occlusion the creases of the room, the floor under the spheres and the gaps between the boxes darken softly, while the open floor and the walls keep their light. Push the ball or the box against a wall or another object and a soft shadow grows in the gap. A larger radius darkens wider gaps. The shader of the app measures the same creases with 8 points in each pixel, which its denoiser gathers over the frames.',
         act = 'Roll the ball to a point of the floor',
         controls = {
-            ui.formField{label = 'Radius in meters', ui.slider{id = 'radius', min = 0.1, max = 1.5, step = 0.05, value = 0.5, showValue = true, onChange = function(event) self.occlusion.radius = event.value end}},
-            ui.formField{label = 'Strength', ui.slider{id = 'intensity', min = 0, max = 2, step = 0.1, value = 1, showValue = true, onChange = function(event) self.occlusion.intensity = event.value end}},
-            ui.formField{label = 'Method', ui.stepper{id = 'method', items = AmbientOcclusion.methods, selected = 'horizons', wrap = true, onChange = function(event) self.occlusion.method = event.value end}},
+            ui.formField{label = 'Radius in meters', ui.slider{id = 'radius', min = 0.1, max = 1.5, step = 0.05, value = 0.5, showValue = true, onChange = function(event) self.occlusion.radius, self.corners.radius = event.value, event.value end}},
+            ui.formField{label = 'Strength', ui.slider{id = 'intensity', min = 0, max = 2, step = 0.1, value = 1, showValue = true, onChange = function(event) self.occlusion.intensity, self.corners.strength = event.value, event.value end}},
+            ui.formField{label = 'Method', ui.stepper{id = 'method', items = AmbientOcclusion.methods, selected = 'horizons', wrap = true, onChange = function(event) self:choose(event.value) end}},
         },
     })
+end
+
+-- The occlusion of the engine measures by either of its methods, and the shader of the app takes its place in the camera.
+function AmbientOcclusion:choose(method)
+    self.method = method
+    if method ~= 'shader' then
+        self.occlusion.method = method
+    end
+    self:eye().effects = {method == 'shader' and 'corners' or 'roomOcclusion'}
 end
 
 -- Keeps a point of the floor inside the walls, at the height that an object of the half size stands at.
@@ -108,6 +121,13 @@ function AmbientOcclusion:showCode()
         "graphics3d.addEffect('roomOcclusion', occlusion, {owner = self})",
         "camera.effects = {'roomOcclusion'}",
     }
+    if self.method == 'shader' then
+        lines = {
+            string.format('local corners = graphics3d.newEffectMaterial(shader, {passes = {{scale = 2}}, denoise = {}, radius = %.2f, strength = %.1f})', occlusion.radius, occlusion.intensity),
+            "graphics3d.addEffect('corners', corners, {owner = self})",
+            "camera.effects = {'corners'}",
+        }
+    end
     local source = table.concat(lines, '\n')
     if source ~= self.shownCode then
         self.shownCode = source
@@ -119,7 +139,7 @@ function AmbientOcclusion:update(dt)
     AmbientOcclusion.super.update(self, dt)
     self:showCode()
     local rendering = debugging.stats().rendering
-    self:status(string.format('Radius %.2f m, strength %.1f, method %s, effects %d, passes %d', self.occlusion.radius, self.occlusion.intensity, self.occlusion.method, rendering.effects3D or 0, rendering.passes or 0))
+    self:status(string.format('Radius %.2f m, strength %.1f, method %s, effects %d, passes %d', self.occlusion.radius, self.occlusion.intensity, self.method, rendering.effects3D or 0, rendering.passes or 0))
 end
 
 return AmbientOcclusion

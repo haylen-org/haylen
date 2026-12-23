@@ -36,6 +36,9 @@ class ScreenTrace3D final {
     // Writes every pixel of the destination, an image of `ViewEffect3D::kLightFormat` of the size of the view, and returns true while the result still changes in a view that holds still. A view without the light of its frame before writes no light there.
     bool render(const ViewEffect3D::Surfaces& surfaces, const Settings& settings, gpu::Device::Image destination);
 
+    // The columns of the matrix that takes a point of the space of the camera of an eye in this frame to the clip space of that eye in the frame before.
+    [[nodiscard]] static std::array<std::array<float, 4>, 4> getReprojection(const ViewEffect3D::Eye& eye, const ViewEffect3D::Eye& previous);
+
   private:
     // The image of half the size of a view, an array of a layer for each eye of a view of two eyes, which keeps its size and count of views while the view does.
     struct Half {
@@ -87,7 +90,6 @@ class ScreenTrace3D final {
 
     [[nodiscard]] const Half& prepareHalf(std::size_t view, int width, int height, int views);
     [[nodiscard]] gpu::Device::Pipeline getPipeline(std::size_t program, int views);
-    [[nodiscard]] static std::array<std::array<float, 4>, 4> getReprojection(const ViewEffect3D::Eye& eye, const ViewEffect3D::Eye& previous);
     [[nodiscard]] static StereoBlock makeStereoBlock(const Block& block, std::span<const ViewEffect3D::Eye> eyes, std::span<const ViewEffect3D::Eye> previousEyes);
 
     graphics::Device& device;

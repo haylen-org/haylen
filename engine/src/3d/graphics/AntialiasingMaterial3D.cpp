@@ -113,7 +113,8 @@ void AntialiasingMaterial3D::State::draw(const Frame& frame, const MaterialPasse
     const std::array<graphics::GpuObject<gpu::Device::Image>, 2>& kept = added ? slot.added : slot.images;
     const bool keeps = kept[0].isValid();
     const gpu::Device::Image source = added ? frame.additive : frame.light;
-    const gpu::Device::Image target = added ? frame.additiveOutput : frame.output;
+    const gpu::Device::Image output = added ? frame.additiveOutput : frame.output;
+    const MaterialPasses3D::Target target{.image = keeps ? kept[slot.index ^ 1U].get() : output, .width = frame.width, .height = frame.height, .format = frame.format};
     const std::array<MaterialPasses3D::ViewImage, 3> images{{
         {.slot = MaterialPasses3D::kDepthSlot, .image = frame.depth},
         {.slot = MaterialPasses3D::kMotionSlot, .image = frame.motion},
@@ -121,7 +122,7 @@ void AntialiasingMaterial3D::State::draw(const Frame& frame, const MaterialPasse
     }};
     MaterialPasses3D::Frame drawing = shared;
     drawing.images = images;
-    passes.draw(drawing, values, source, keeps ? kept[slot.index ^ 1U].get() : target, added ? "haylen-antialiasing-material3d-added-pass" : "haylen-antialiasing-material3d-pass");
+    passes.draw(drawing, values, source, target, added ? "haylen-antialiasing-material3d-added-pass" : "haylen-antialiasing-material3d-pass");
 }
 
 AntialiasingMaterial3D::AntialiasingMaterial3D(graphics::Device& device, Options options) {

@@ -24,6 +24,14 @@ class Denoiser3D final {
         void check() const;
     };
 
+    // An image of the size of the view that `upsample` writes, with its format, the channels it takes, which keeps the others, and the value that it takes where no surface drew.
+    struct Target {
+        gpu::Device::Image image{};
+        gpu::Device::PixelFormat format = gpu::Device::PixelFormat::Rgba16Float;
+        gpu::Device::ColorMask channels = gpu::Device::ColorMask::All;
+        float empty = 0.0F;
+    };
+
     // Throws `std::invalid_argument` for options that `Options::check` refuses and for a format that the device does not draw into and filter.
     Denoiser3D(graphics::Device& device, gpu::Device::PixelFormat format, const Options& options);
     ~Denoiser3D();
@@ -44,6 +52,9 @@ class Denoiser3D final {
 
     // Denoises an image of the format of the denoiser that covers the view of the surfaces at its size or at a share of it, `width` by `height` pixels, and returns the image that holds the result, which stays until the denoiser takes the next frame of the same slot of a view.
     [[nodiscard]] gpu::Device::Image denoise(const ViewEffect3D::Surfaces& surfaces, gpu::Device::Image noisy, int width, int height);
+
+    // Brings an image that covers the view at a share of its size, `width` by `height` pixels, such as the one that `denoise` returned, to the size of the view in every pixel of the target. Each pixel takes the values of its own surface, so nothing bleeds across the edges of surfaces.
+    void upsample(const ViewEffect3D::Surfaces& surfaces, gpu::Device::Image image, int width, int height, const Target& target);
 
     // Whether the history of the slot of a view still gathers samples, which it does until the slot keeps its result.
     [[nodiscard]] bool isSettling(const ViewEffect3D::Surfaces& surfaces) const noexcept;

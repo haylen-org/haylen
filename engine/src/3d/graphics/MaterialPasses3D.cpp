@@ -63,7 +63,7 @@ void MaterialPasses3D::checkPass(const PostMaterial3D::Pass& pass, bool last, co
         throw std::invalid_argument(std::format("The scale of a pass of {} divides the size of the view and must be a whole number from 1 to {}.", kind.name, PostMaterial3D::kMaxScale));
     }
 
-    if (last && pass.scale != 1) {
+    if (last && pass.scale != 1 && !kind.scalesLast) {
         throw std::invalid_argument(std::format("The last pass of {} draws the image of the view, so its scale must be 1.", kind.name));
     }
 }
@@ -196,7 +196,7 @@ std::uint64_t MaterialPasses3D::pack(const graphics::ShaderValues& values, const
 }
 
 // Each pass draws its program over its image: the block of the library at slot 0 gives the size of that image and the numbers of the view, and the blocks of the shader that the program declares take the packed values. A texture that the values leave unset reads the white texture of its kind. A view of two eyes draws both eyes in each pass, a pass of two views into images of two layers.
-void MaterialPasses3D::draw(const Frame& frame, const graphics::ShaderValues& values, gpu::Device::Image source, gpu::Device::Image target, std::string_view label) {
+void MaterialPasses3D::draw(const Frame& frame, const graphics::ShaderValues& values, gpu::Device::Image source, const Target& target, std::string_view label) {
     const std::size_t count = programs.size();
     const int views = static_cast<int>(frame.eyes.size());
     const Images* images = count > 1 ? &prepareImages(frame, views) : nullptr;
@@ -206,17 +206,15 @@ void MaterialPasses3D::draw(const Frame& frame, const graphics::ShaderValues& va
     gpu::Device::Image read = source;
     for (std::size_t index = 0; index < count; ++index) {
         const bool last = index + 1 == count;
-        const int width = last ? frame.width : images->sizes[index][0];
-        const int height = last ? frame.height : images->sizes[index][1];
-        const gpu::Device::Image output = last ? target : images->images[index].get();
+        const Target drawn = last ? target : Target{.image = images->images[index].get(), .width = images->sizes[index][0], .height = images->sizes[index][1], .format = frame.format};
         const std::string& name = getProgramName(index, views);
         const graphics::Shader::Program& program = shader.getProgram(device, name);
         const auto takes = [&program](int slot) { return std::ranges::find(program.blocks, slot) != program.blocks.end(); };
 
-        library[0] = static_cast<float>(width);
-        library[1] = static_cast<float>(height);
-        library[2] = 1.0F / static_cast<float>(width);
-        library[3] = 1.0F / static_cast<float>(height);
+        library[0] = static_cast<float>(drawn.width);
+        library[1] = static_cast<float>(drawn.height);
+        library[2] = 1.0F / library[0];
+        library[3] = 1.0F / library[1];
         uniforms.clear();
         uniforms.push_back({.slot = 0, .bytes = std::as_bytes(numbers)});
         for (const ScreenPass3D::Uniforms& block : frame.blocks) {
@@ -259,10 +257,11 @@ void MaterialPasses3D::draw(const Frame& frame, const graphics::ShaderValues& va
             bindings.samplers[static_cast<std::size_t>(slot.slot)] = device.getSampler(bound.getOptions());
         }
 
-        const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, shader, index, name, frame.format, gpu::Device::ColorMask::All, views);
-        const gpu::Device::ColorAttachment color{.image = output, .load = gpu::Device::Load::DontCare};
-        ScreenPass3D::drawUniforms(device, frame.composer, color, width, height, pipeline, bindings, uniforms, label, views);
-        read = output;
+        const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, shader, index, name, drawn.format, drawn.channels, views);
+        const bool whole = drawn.channels == gpu::Device::ColorMask::All;
+        const gpu::Device::ColorAttachment color{.image = drawn.image, .load = whole ? gpu::Device::Load::DontCare : gpu::Device::Load::Keep};
+        ScreenPass3D::drawUniforms(device, frame.composer, color, drawn.width, drawn.height, pipeline, bindings, uniforms, label, views);
+        read = drawn.image;
     }
 }
 

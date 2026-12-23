@@ -8364,7 +8364,9 @@ void Renderer3D::State::runEffects(View& view) {
         .reflections = view.outputs.reflections ? view.reflections.get() : gpu::Device::Image{},
         .indirect = view.outputs.indirect ? view.indirect.get() : gpu::Device::Image{},
         .contactLights = std::span(view.contactLights.data(), view.contactCount),
+        .pixelsPerPoint = getViewPixelsPerPoint(view),
         .tile = view.tile,
+        .parameters = parameters,
     };
 
     for (std::size_t index = 0; index < view.effects.size(); ++index) {

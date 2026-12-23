@@ -1,12 +1,13 @@
-// The denoiser of the effects of 3D views, which takes the noise out of an image that an effect measured with few samples in each pixel, at the size of the view or a share of it. The program `denoise3d` blends each pixel with the history of the view where the motion of the view and the depth of the frame before show that the history holds the same surface, after it clips the history to the spread of the values around the pixel, and `denoise3d_spatial`, compiled with `HAYLEN_SPATIAL`, blurs the image over a widening step across surfaces of one depth and one facing only. Both programs also compile with `stereo` for a view of two eyes, which denoises both eyes at once in the layers of its images, each eye through its own numbers. Every lookup stays inside its image.
+// The denoiser of the effects of 3D views, which takes the noise out of an image that an effect measured with few samples in each pixel, at the size of the view or a share of it. The program `denoise3d` blends each pixel with the history of the view where the motion of the view and the depth of the frame before show that the history holds the same surface, after it clips the history to the spread of the values around the pixel, and `denoise3d_spatial`, compiled with `HAYLEN_SPATIAL`, blurs the image over a widening step across surfaces of one depth and one facing only. The program `denoise3d_upsample`, compiled with `HAYLEN_UPSAMPLE`, brings an image smaller than the view to the size of the view without crossing the edges of its surfaces. Every program also compiles with `stereo` for a view of two eyes, which draws both eyes at once in the layers of its images, each eye through its own numbers. Every lookup stays inside its image.
 @feature spatial HAYLEN_SPATIAL
+@feature upsample HAYLEN_UPSAMPLE
 @include haylen/3d/stereo3d.glsl
 @include haylen/3d/view3d.glsl
 
 @fs denoise3d_fs
 @include_block haylen_stereo3d
 
-// The numbers of the view that place its pixels, the depth numbers of the frame before in the same four rows, the settings: the share of the history that a pixel keeps, the depth that the depth image holds where no surface drew, 1 when the view holds its frame before, and the step of the blur in pixels, the size of the image and the pixels of the view across each of its pixels, and 1 when the blur narrows with the roughness of each surface, with 1 when the view holds still, so the history holds what the frame shows. A view of two eyes holds the numbers of each eye now and in the frame before in arrays of two, which the names of one view read for the eye of the pixel.
+// The numbers of the view that place its pixels, the depth numbers of the frame before in the same four rows, the settings: the share of the history that a pixel keeps, the depth that the depth image holds where no surface drew, 1 when the view holds its frame before, and the step of the blur in pixels, the size of the image and the pixels of the view across each of its pixels, and 1 when the blur narrows with the roughness of each surface, with 1 when the view holds still, so the history holds what the frame shows, and the value that the upsampling writes where no surface drew. A view of two eyes holds the numbers of each eye now and in the frame before in arrays of two, which the names of one view read for the eye of the pixel.
 layout(binding=0) uniform haylen_denoise3d_params {
 #ifdef HAYLEN_STEREO
     vec4 eye_size[2];
@@ -54,7 +55,7 @@ layout(binding=2) uniform sampler depth_sampler;
 @sampler_type normals_sampler nonfiltering
 layout(binding=3) uniform haylen_layer_texture normals_image;
 layout(binding=3) uniform sampler normals_sampler;
-#else
+#elif !defined(HAYLEN_UPSAMPLE)
 layout(binding=1) uniform haylen_layer_texture history_image;
 layout(binding=1) uniform sampler history_sampler;
 @sampler_type motion_sampler nonfiltering
@@ -127,6 +128,43 @@ void main() {
 
     frag_color = weights > 0.0 ? sum / weights : own;
 }
+#elif defined(HAYLEN_UPSAMPLE)
+// Each pixel of the view takes the 16 pixels of the image around it, weighted by how near they lie and by how near their depth lies to its own, so the values of one surface never bleed onto another. An image of the size of the view keeps its values.
+void main() {
+    ivec2 texel = ivec2(gl_FragCoord.xy);
+    float depth = read_depth(texel);
+    if (depth == settings.y) {
+        frag_color = vec4(blur.z);
+        return;
+    }
+
+    if (image_size.z <= 1.0 && image_size.w <= 1.0) {
+        frag_color = read_noisy(texel);
+        return;
+    }
+
+    float distance = haylen_view_distance(depth, view_size, view_offsets, view_depth);
+    vec2 center = gl_FragCoord.xy / image_size.zw - 0.5;
+    ivec2 base = ivec2(floor(center)) - 1;
+    ivec2 last = ivec2(image_size.xy) - 1;
+    vec4 sum = vec4(0.0);
+    float weights = 0.0;
+    for (int y = 0; y < 4; ++y) {
+        for (int x = 0; x < 4; ++x) {
+            ivec2 tap = clamp(base + ivec2(x, y), ivec2(0), last);
+            float tap_depth = read_depth(view_texel(tap));
+            if (tap_depth != settings.y) {
+                float tap_distance = haylen_view_distance(tap_depth, view_size, view_offsets, view_depth);
+                vec2 offset = vec2(tap) - center;
+                float weight = exp(-0.5 * dot(offset, offset)) * exp(-abs(tap_distance - distance) / (0.05 * distance)) + 1e-5;
+                sum += read_noisy(tap) * weight;
+                weights += weight;
+            }
+        }
+    }
+
+    frag_color = weights > 0.0 ? sum / weights : vec4(blur.z);
+}
 #else
 // The history follows the motion of the pixel to where its surface lay in the frame before, and holds only where the depth of that frame shows the same surface there and the view held its frame before. It is clipped to the mean of the values around the pixel within the spread they show, so a surface that changed takes its new values at once. While the view holds still, the history holds the same surfaces as the frame, whose noise alone changed, so it gathers their plain average without a test or a clip.
 void main() {
@@ -186,4 +224,4 @@ void main() {
 @end
 
 @program denoise3d stereo3d_vs denoise3d_fs
-@variants denoise3d [spatial] [stereo]
+@variants denoise3d [spatial|upsample] [stereo]

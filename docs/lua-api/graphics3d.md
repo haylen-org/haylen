@@ -113,6 +113,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.newScreenGlobalIllumination(options)`](#graphics3dnewscreenglobalilluminationoptions) | A new global illumination of the screen | [ScreenGlobalIllumination3D](#screenglobalillumination3d) |
 | [`graphics3d.tier()`](#graphics3dtier) | A string | [Effects](#effects) |
 | [`graphics3d.addEffect(name, effect, options)`](#graphics3daddeffectname-effect-options) | A `Connection` | [Effects](#effects) |
+| [`graphics3d.newEffectMaterial(shader, options)`](#graphics3dneweffectmaterialshader-options) | A new effect material | [EffectMaterial3D](#effectmaterial3d) |
 | [`graphics3d.addPass(name, pass, options)`](#graphics3daddpassname-pass-options) | A `Connection` | [Passes](#passes) |
 | [`graphics3d.addDebugDrawer(name, fn, options)`](#graphics3dadddebugdrawername-fn-options) | A `Connection` | [Debug drawings](#debug-drawings) |
 | [`graphics3d.addToneMapping(name, shader, options)`](#graphics3daddtonemappingname-shader-options) | A `Connection` | [Tone mappings](#tone-mappings) |
@@ -1486,7 +1487,7 @@ end
 
 #### graphics3d.addEffect(name, effect, options)
 
-Offers the effect, an `AmbientOcclusion3D`, `ContactShadows3D`, `ScreenReflections3D` or `ScreenGlobalIllumination3D`, to the cameras of 3D views under the name and returns the `Connection` that removes it. Another value raises an argument error that names an effect of 3D views. The effect leaves with its owner, and without one it takes the default owner of the code that adds it.
+Offers the effect, an `AmbientOcclusion3D`, `ContactShadows3D`, `ScreenReflections3D`, `ScreenGlobalIllumination3D` or an [`EffectMaterial3D`](#effectmaterial3d) of a shader of the app, to the cameras of 3D views under the name and returns the `Connection` that removes it. Another value raises an argument error that names an effect of 3D views. The effect leaves with its owner, and without one it takes the default owner of the code that adds it.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -5780,6 +5781,54 @@ local bounce = graphics3d.newScreenGlobalIllumination({distance = 4})
 graphics3d.addEffect('wideBounce', bounce)
 camera.effects = {'ambientOcclusion', 'wideBounce'}
 ```
+
+## EffectMaterial3D
+
+An effect material, a shader of the app that measures the light of the screen on the surfaces of a view before they light themselves, such as an ambient occlusion, reflections or indirect light, as the [post-processing guide](../3d/post-processing.md#effects-of-an-app) explains. Its property `shader`, which only reads, is its `Shader`. It has the method `material:support()` of every effect. Its uniforms and textures take their values through `set` and `get`, and they also read and write as fields of the material by their names in the source, as those of a [`PostMaterial3D`](#postmaterial3d) do.
+
+### graphics3d.newEffectMaterial(shader, options)
+
+Returns a new `EffectMaterial3D` that runs the shader, a `.shader` package compiled from a source that includes `haylen/3d/effect3d.glsl` and declares one program. The options hold these fields and the values of the uniforms and textures of the shader by their names in the source:
+
+| Field | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `denoise` | table | none | The options of a denoiser that gathers what the shader measures over the frames, where `{}` takes their defaults. Without it the material writes what its last pass draws. |
+| `output` | string | `'occlusion'` | The image that the material writes: `'occlusion'`, `'reflections'` or `'indirect'`. |
+| `passes` | list of tables | one pass | The passes of the material in order, as [`graphics3d.newPostMaterial`](#graphics3dnewpostmaterialshader-options) takes them. With `denoise` the last pass takes a `scale` too. |
+
+The options of `denoise` are:
+
+| Field | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `followsRoughness` | boolean | `false` | Whether the blur narrows with the roughness of each surface, which keeps the reflection of a mirror sharp. |
+| `history` | number | `0.9` | The share of the history that each frame keeps, from 0, which gathers no frames, to 0.98. |
+| `spatialPasses` | integer | `2` | The passes of the blur across each surface, from 0 to 4, each twice as wide as the one before it. |
+
+```lua
+local assets = require('haylen.assets')
+local graphics3d = require('haylen.graphics3d')
+
+local corners = graphics3d.newEffectMaterial(assets.shader('shaders/corners.shader'), {
+    passes = {{scale = 2}},
+    denoise = {history = 0.95},
+    radius = 0.5,
+})
+graphics3d.addEffect('corners', corners, {owner = self})
+camera.effects = {'corners'}
+corners.radius = 0.8
+```
+
+A value of `denoise` out of its range raises `The history of a denoiser must be a share from 0 to 0.98 of the light that each frame keeps.` or `The spatial passes of a denoiser must be a whole number from 0 to 4.`, and an unknown field raises `Unknown option "<key>".` The shader and the passes raise the sentences of `graphics3d.newPostMaterial` with `an effect material` in place of `a post material`, the library `haylen/3d/effect3d.glsl` in place of `haylen/3d/post3d.glsl`, the uniform blocks of the material from binding 3 and its textures from binding 6.
+
+The method `material:support()` answers `'unsupported'` with the reason on a device that draws into or filters no images of half floats, unless the material writes an occlusion without `denoise` and its shader reads neither the motion nor the light of the frame before.
+
+### effectMaterial:set(name, value)
+
+Sets a uniform or a texture of the shader by its name in the source, as [`postMaterial:set`](#postmaterialsetname-value) does. A change of a value starts the gathering of a still view over.
+
+### effectMaterial:get(name)
+
+Returns the value of a uniform of the shader, zero until it is set, or the texture set, or `nil`, as [`material:get`](#materialgetname) does.
 
 ## Errors
 

@@ -21,6 +21,13 @@ namespace haylen::graphics3d {
 
 // The programs and pipelines of the denoiser and the images it keeps for each slot of a view.
 struct Denoiser3D::State {
+    // The programs of the denoiser in the order of their features.
+    enum class Program : std::uint8_t {
+        Temporal,
+        Spatial,
+        Upsample,
+    };
+
     // The images of one slot of a view, arrays of a layer for each eye of a view of two eyes: the history of this frame and of the frame before, which swap every frame, and two images that the passes of the spatial step take turns writing, with the frames that its history weighs as, the frames in a row that it gathered while the view held still, the image it returned last, and whether the settings of its effect changed since its last frame.
     struct Slot {
         std::array<graphics::GpuObject<gpu::Device::Image>, 2> history;
@@ -37,7 +44,7 @@ struct Denoiser3D::State {
         bool restarted = false;
     };
 
-    // The block of both programs, laid out under the std140 rules, whose rows `denoise3d.glsl` describes.
+    // The block of the programs, laid out under the std140 rules, whose rows `denoise3d.glsl` describes.
     struct Block {
         ViewEffect3D::Reconstruction reconstruction;
         ViewEffect3D::Reconstruction previous;
@@ -46,7 +53,7 @@ struct Denoiser3D::State {
         std::array<float, 4> blur{};
     };
 
-    // The block of both programs for a view of two eyes, laid out under the std140 rules as the variants with `stereo` declare it: the numbers of each eye and of each eye in the frame before as arrays of two, one for each eye, and then the rows that both eyes share.
+    // The block of the programs for a view of two eyes, laid out under the std140 rules as the variants with `stereo` declare it: the numbers of each eye and of each eye in the frame before as arrays of two, one for each eye, and then the rows that both eyes share.
     struct StereoBlock {
         std::array<std::array<float, 4>, 2> size{};
         std::array<std::array<float, 4>, 2> projection{};
@@ -61,6 +68,8 @@ struct Denoiser3D::State {
         std::array<float, 4> blur{};
     };
 
+    static constexpr std::array<std::string_view, 3> kFeatures{"", "spatial", "upsample"};
+    static constexpr std::array<std::string_view, 3> kLabels{"haylen-denoise3d-temporal-pass", "haylen-denoise3d-spatial-pass", "haylen-denoise3d-upsample-pass"};
     static constexpr std::size_t kNoisySlot = 0;
     static constexpr std::size_t kHistorySlot = 1;
     static constexpr std::size_t kDepthSlot = 2;
@@ -77,8 +86,9 @@ struct Denoiser3D::State {
     [[nodiscard]] const Slot* findSlot(std::size_t view) const noexcept;
     [[nodiscard]] bool continues(const Slot& slot, const ViewEffect3D::Surfaces& surfaces) const noexcept;
     [[nodiscard]] bool holds(const Slot& slot, const ViewEffect3D::Surfaces& surfaces) const noexcept;
-    void drawPass(graphics::FrameComposer& composer, gpu::Device::Image destination, int width, int height, bool spatial, const gpu::Device::Bindings& bindings, const Block& block, std::span<const ViewEffect3D::Eye> eyes, std::span<const ViewEffect3D::Eye> previousEyes);
-    [[nodiscard]] const std::string& getProgram(bool spatial, int views);
+    void drawPass(const ViewEffect3D::Surfaces& surfaces, Program program, const Target& target, int width, int height, const gpu::Device::Bindings& bindings, const Block& block);
+    [[nodiscard]] const std::string& getProgram(Program program, int views);
+    [[nodiscard]] static Block makeBlock(const ViewEffect3D::Surfaces& surfaces, int width, int height);
     [[nodiscard]] static std::uint64_t getGatheringFrames(float history) noexcept;
     [[nodiscard]] static float getShare(float history, std::uint64_t gathered) noexcept;
 
@@ -88,8 +98,8 @@ struct Denoiser3D::State {
     std::optional<graphics::Shader> shader;
     std::vector<Slot> slots;
 
-    // The names of the variants of the temporal and the spatial program, for one view and for two, which the denoiser finds the first time a view of that count draws.
-    std::array<std::array<std::string, 2>, 2> programs;
+    // The names of the variants of the programs, for one view and for two, which the denoiser finds the first time a view of that count draws.
+    std::array<std::array<std::string, kFeatures.size()>, 2> programs;
 };
 
 Denoiser3D::State::State(graphics::Device& graphics, gpu::Device::PixelFormat imageFormat, const Options& settings) : device(graphics), format(imageFormat), options(settings) {}
@@ -167,31 +177,41 @@ float Denoiser3D::State::getShare(float history, std::uint64_t gathered) noexcep
     return static_cast<float>(gathered) / static_cast<float>(gathered + 1);
 }
 
-const std::string& Denoiser3D::State::getProgram(bool spatial, int views) {
-    std::string& name = programs[static_cast<std::size_t>(views - 1)][spatial ? 1U : 0U];
+const std::string& Denoiser3D::State::getProgram(Program program, int views) {
+    const auto index = static_cast<std::size_t>(program);
+    std::string& name = programs[static_cast<std::size_t>(views - 1)][index];
     if (name.empty()) {
-        constexpr std::array<std::string_view, 1> kSpatial{"spatial"};
-        name = ScreenPass3D::getVariant(*shader, "denoise3d", spatial ? std::span<const std::string_view>(kSpatial) : std::span<const std::string_view>(), views);
+        const std::span<const std::string_view> features = std::span(kFeatures).subspan(index, program == Program::Temporal ? 0U : 1U);
+        name = ScreenPass3D::getVariant(*shader, "denoise3d", features, views);
     }
 
     return name;
 }
 
+// The numbers of the view in this frame and in the frame before, with the size of an image that covers the view and the pixels of the view across each of its pixels.
+Denoiser3D::State::Block Denoiser3D::State::makeBlock(const ViewEffect3D::Surfaces& surfaces, int width, int height) {
+    const float scaleX = static_cast<float>(surfaces.width) / static_cast<float>(width);
+    const float scaleY = static_cast<float>(surfaces.height) / static_cast<float>(height);
+    return {.reconstruction = surfaces.eyes.front().reconstruction, .previous = surfaces.previousEyes.front().reconstruction, .settings = {0.0F, surfaces.farDepth, 0.0F, 1.0F}, .imageSize = {static_cast<float>(width), static_cast<float>(height), scaleX, scaleY}};
+}
+
 // A view of two eyes draws the pass as a pass of two views through the numbers of each eye, and every other view through the block of one view.
-void Denoiser3D::State::drawPass(graphics::FrameComposer& composer, gpu::Device::Image destination, int width, int height, bool spatial, const gpu::Device::Bindings& bindings, const Block& block, std::span<const ViewEffect3D::Eye> eyes, std::span<const ViewEffect3D::Eye> previousEyes) {
+void Denoiser3D::State::drawPass(const ViewEffect3D::Surfaces& surfaces, Program program, const Target& target, int width, int height, const gpu::Device::Bindings& bindings, const Block& block) {
+    const std::span<const ViewEffect3D::Eye> eyes = surfaces.eyes;
     const int views = static_cast<int>(eyes.size());
-    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, *shader, spatial ? 1U : 0U, getProgram(spatial, views), format, gpu::Device::ColorMask::All, views);
-    const gpu::Device::ColorAttachment color{.image = destination, .load = gpu::Device::Load::DontCare};
-    const std::string_view label = spatial ? "haylen-denoise3d-spatial-pass" : "haylen-denoise3d-temporal-pass";
+    const auto index = static_cast<std::size_t>(program);
+    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, *shader, index, getProgram(program, views), target.format, target.channels, views);
+    const bool whole = target.channels == gpu::Device::ColorMask::All;
+    const gpu::Device::ColorAttachment color{.image = target.image, .load = whole ? gpu::Device::Load::DontCare : gpu::Device::Load::Keep};
     if (views == 1) {
-        ScreenPass3D::draw(device, composer, color, width, height, pipeline, bindings, std::as_bytes(std::span(&block, 1)), label);
+        ScreenPass3D::draw(device, surfaces.composer, color, width, height, pipeline, bindings, std::as_bytes(std::span(&block, 1)), kLabels[index]);
         return;
     }
 
     StereoBlock stereo{.settings = block.settings, .imageSize = block.imageSize, .blur = block.blur};
     for (std::size_t eye = 0; eye < eyes.size(); ++eye) {
         const ViewEffect3D::Reconstruction& numbers = eyes[eye].reconstruction;
-        const ViewEffect3D::Reconstruction& previous = previousEyes[eye].reconstruction;
+        const ViewEffect3D::Reconstruction& previous = surfaces.previousEyes[eye].reconstruction;
         stereo.size[eye] = numbers.size;
         stereo.projection[eye] = numbers.projection;
         stereo.offsets[eye] = numbers.offsets;
@@ -202,7 +222,7 @@ void Denoiser3D::State::drawPass(graphics::FrameComposer& composer, gpu::Device:
         stereo.previousDepth[eye] = previous.depth;
     }
 
-    ScreenPass3D::draw(device, composer, color, width, height, pipeline, bindings, std::as_bytes(std::span(&stereo, 1)), label, views);
+    ScreenPass3D::draw(device, surfaces.composer, color, width, height, pipeline, bindings, std::as_bytes(std::span(&stereo, 1)), kLabels[index], views);
 }
 
 Denoiser3D::Denoiser3D(graphics::Device& device, gpu::Device::PixelFormat format, const Options& options) {
@@ -273,9 +293,9 @@ gpu::Device::Image Denoiser3D::denoise(const ViewEffect3D::Surfaces& surfaces, g
     slot.restarted = false;
     slot.current ^= 1U;
 
-    const float scaleX = static_cast<float>(surfaces.width) / static_cast<float>(width);
-    const float scaleY = static_cast<float>(surfaces.height) / static_cast<float>(height);
-    State::Block block{.reconstruction = surfaces.eyes.front().reconstruction, .previous = surfaces.previousEyes.front().reconstruction, .settings = {share, surfaces.farDepth, continues ? 1.0F : 0.0F, 1.0F}, .imageSize = {static_cast<float>(width), static_cast<float>(height), scaleX, scaleY}, .blur = {current.options.followsRoughness ? 1.0F : 0.0F, holds ? 1.0F : 0.0F, 0.0F, 0.0F}};
+    State::Block block = State::makeBlock(surfaces, width, height);
+    block.settings = {share, surfaces.farDepth, continues ? 1.0F : 0.0F, 1.0F};
+    block.blur = {current.options.followsRoughness ? 1.0F : 0.0F, holds ? 1.0F : 0.0F, 0.0F, 0.0F};
 
     const gpu::Device::Sampler nearest = current.device.getSampler({.filter = graphics::Texture::Filter::Nearest});
     const gpu::Device::Sampler linear = current.device.getSampler({.filter = graphics::Texture::Filter::Linear, .mipmaps = false});
@@ -293,7 +313,7 @@ gpu::Device::Image Denoiser3D::denoise(const ViewEffect3D::Surfaces& surfaces, g
         temporal.textures[State::kPreviousDepthSlot] = surfaces.previousDepth;
         temporal.samplers[State::kPreviousDepthSlot] = nearest;
         result = slot.history[slot.current].get();
-        current.drawPass(surfaces.composer, result, width, height, false, temporal, block, surfaces.eyes, surfaces.previousEyes);
+        current.drawPass(surfaces, State::Program::Temporal, {.image = result, .format = current.format}, width, height, temporal, block);
     }
 
     for (int pass = 0; pass < current.options.spatialPasses; ++pass) {
@@ -306,12 +326,27 @@ gpu::Device::Image Denoiser3D::denoise(const ViewEffect3D::Surfaces& surfaces, g
         spatial.textures[State::kNormalsSlot] = surfaces.normals;
         spatial.samplers[State::kNormalsSlot] = nearest;
         const gpu::Device::Image written = slot.passes[static_cast<std::size_t>(pass) & 1U].get();
-        current.drawPass(surfaces.composer, written, width, height, true, spatial, block, surfaces.eyes, surfaces.previousEyes);
+        current.drawPass(surfaces, State::Program::Spatial, {.image = written, .format = current.format}, width, height, spatial, block);
         result = written;
     }
 
     slot.result = result;
     return result;
+}
+
+void Denoiser3D::upsample(const ViewEffect3D::Surfaces& surfaces, gpu::Device::Image image, int width, int height, const Target& target) {
+    State& current = *state;
+    current.loadShader(surfaces.shaders);
+    State::Block block = State::makeBlock(surfaces, width, height);
+    block.blur[2] = target.empty;
+
+    const gpu::Device::Sampler nearest = current.device.getSampler({.filter = graphics::Texture::Filter::Nearest});
+    gpu::Device::Bindings bindings;
+    bindings.textures[State::kNoisySlot] = image;
+    bindings.samplers[State::kNoisySlot] = nearest;
+    bindings.textures[State::kDepthSlot] = surfaces.depth;
+    bindings.samplers[State::kDepthSlot] = nearest;
+    current.drawPass(surfaces, State::Program::Upsample, target, surfaces.width, surfaces.height, bindings, block);
 }
 
 // A view settles once the slot keeps its result, and a slot whose noise holds its place has nothing to gather.
