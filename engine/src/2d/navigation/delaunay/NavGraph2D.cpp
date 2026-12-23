@@ -43,6 +43,7 @@ void NavGraph2D::build(std::span<const NavTile2D::Mesh> tiles, std::span<const M
     nodes.clear();
     edges.clear();
     walls.clear();
+    areaBorders.clear();
     tileFirstNodes.clear();
     tileGenerations.clear();
 
@@ -101,13 +102,31 @@ void NavGraph2D::build(std::span<const NavTile2D::Mesh> tiles, std::span<const M
         }
         ++node.edgeCount;
         edges.push_back(entry.edge);
+
+        // Both triangles hold an edge across their border, and one of them adds it.
+        const std::uint8_t area = nodes[entry.from].area;
+        const std::uint8_t otherArea = nodes[entry.edge.to].area;
+        if (entry.edge.link == 0 && entry.from < entry.edge.to && area != otherArea) {
+            areaBorders.push_back({.side = {entry.edge.right, entry.edge.left}, .left = area, .right = otherArea});
+        }
     }
 
+    // clang-format off
+    const auto addBox = [&boxes](const math::Segment2D& side) {
+        boxes.push_back(math::Rect2D::fromMinMax(math::Vec2::min(side.start, side.end), math::Vec2::max(side.start, side.end)));
+    };
+    // clang-format on
     boxes.clear();
     for (const math::Segment2D& wall : walls) {
-        boxes.push_back(math::Rect2D::fromMinMax(math::Vec2::min(wall.start, wall.end), math::Vec2::max(wall.start, wall.end)));
+        addBox(wall);
     }
     wallGrid.build(boxes, bounds);
+
+    boxes.clear();
+    for (const AreaBorder& border : areaBorders) {
+        addBox(border.side);
+    }
+    borderGrid.build(boxes, bounds);
 }
 
 void NavGraph2D::connectBorders(std::vector<BorderSide>& borders, std::vector<Pending>& pending) {
@@ -276,6 +295,10 @@ std::optional<NavGraph2D::Nearest> NavGraph2D::findNearest(math::Vec2 point, mat
 
 void NavGraph2D::collectWalls(const math::Rect2D& area, std::vector<std::uint32_t>& found) const {
     wallGrid.collect(area, found);
+}
+
+void NavGraph2D::collectAreaBorders(const math::Rect2D& area, std::vector<std::uint32_t>& found) const {
+    borderGrid.collect(area, found);
 }
 
 } // namespace haylen::navigation2d::delaunay

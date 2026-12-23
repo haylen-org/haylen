@@ -3,20 +3,23 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
-#include <utility>
 #include <vector>
 
+#include "2d/navigation/delaunay/CellLocator2D.hpp"
+#include "2d/navigation/delaunay/ClearCell2D.hpp"
 #include "2d/navigation/delaunay/NavGraph2D.hpp"
+#include "2d/navigation/delaunay/TautPath2D.hpp"
 #include "haylen/2d/navigation/NavMesh2D.hpp"
 #include "haylen/2d/navigation/NavQueryFilter2D.hpp"
 #include "haylen/2d/navigation/NavRayHit2D.hpp"
 #include "haylen/math/Random.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Segment2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::navigation2d::delaunay {
 
-// The queries of a navigation mesh of 2D over its graph, with the buffers they reuse, which grow to the largest query and then stay. Paths run through the corridors of triangles with A* by the cost of their areas, keep the radius of the agent from every wall by passing each edge only through its part that is clear of the walls near it, and are pulled straight with the funnel algorithm, turning around circles of the radius at the corners of the walls.
+// The queries of a navigation mesh of 2D over its graph, with the buffers they reuse, which grow to the largest query and then stay. Paths run through the corridors of triangles with A* by the cost of their areas. An agent with a radius passes each triangle only between the openings that the walls near it leave together, so it fits everywhere the search goes, and the way it finds is then pulled tight around the ends of the walls.
 class NavMeshQuery2D final {
   public:
     // Fills the path and returns how many triangles the search visited.
@@ -30,39 +33,42 @@ class NavMeshQuery2D final {
     [[nodiscard]] std::optional<NavMesh2D::Location> findRandomPointAround(const NavGraph2D& graph, math::Vec2 center, float radius, math::Random& random, const NavMesh2D::QueryOptions& options);
 
   private:
-    struct OpenNode {
+    struct OpenState {
         float estimate = 0.0F;
-        std::uint32_t node = 0;
+        std::uint32_t state = 0;
     };
 
-    // The part of an edge that an agent of the radius passes, with the corner of the wall that bounds each end and the radius to turn around it, which is 0 for an end that no wall bounds.
-    struct Clearance {
-        bool open = false;
+    // One region of a triangle in a search: the cost to reach it, the point the search enters it by and the state and the edge it comes from.
+    struct State {
+        std::uint32_t node = 0;
+        std::uint32_t region = 0;
+        float score = 0.0F;
+        math::Vec2 entry;
+        std::uint32_t parent = 0;
+        std::uint32_t edge = 0;
+        bool settled = false;
+    };
+
+    // The part of an edge that an agent of the radius passes from one region of its triangle.
+    struct Gate {
+        std::uint32_t edge = 0;
+        std::uint32_t region = 0;
         math::Vec2 right;
         math::Vec2 left;
-        math::Vec2 rightCorner;
-        math::Vec2 leftCorner;
-        float rightRadius = 0.0F;
-        float leftRadius = 0.0F;
     };
 
-    // The part of an edge that one wall blocks, from `low` to `high` along it.
-    struct Block {
-        float low = 0.0F;
-        float high = 0.0F;
-        std::uint32_t wall = 0;
+    // What a search holds of a triangle it opened: its states, one for each region and the last one for places that no opening leads to, and its gates.
+    struct Cell {
+        std::uint32_t firstState = 0;
+        std::uint32_t regionCount = 0;
+        std::uint32_t firstGate = 0;
+        std::uint32_t gateCount = 0;
     };
 
-    // A corner the path turns around, on its left with `side` 1 and on its right with `side` -1.
-    struct Turn {
-        math::Vec2 corner;
-        float side = 0.0F;
-        float radius = 0.0F;
-    };
-
-    // The end of the search: the triangle it reached or the one closest to the goal, whether it reached the goal and how many triangles it visited.
+    // The end of the search: the state it reached or the one closest to the goal, the point the path ends at, whether it reached the goal and how many states it visited.
     struct Search {
         std::uint32_t last = 0;
+        math::Vec2 end;
         bool reached = false;
         std::size_t visited = 0;
     };
@@ -77,6 +83,7 @@ class NavMeshQuery2D final {
     };
 
     static constexpr std::uint32_t kNoEdge = 0xFFFFFFFFU;
+    static constexpr std::uint32_t kNoState = 0xFFFFFFFFU;
 
     // A move slides along at most this many walls, such as a wall and then the other wall of a corner.
     static constexpr std::size_t kMaxSlides = 3;
@@ -87,16 +94,7 @@ class NavMeshQuery2D final {
     static const NavQueryFilter2D kDefaultFilter;
 
     [[nodiscard]] static const NavQueryFilter2D& getFilter(const NavMesh2D::QueryOptions& options) noexcept;
-    [[nodiscard]] static bool isWorse(const OpenNode& lhs, const OpenNode& rhs) noexcept;
-
-    // Returns twice the signed area of the triangle `a, b, c` in the orientation the funnel algorithm uses.
-    [[nodiscard]] static float area(math::Vec2 a, math::Vec2 b, math::Vec2 c) noexcept;
-
-    // Returns the direction of the line from the point that passes the target at the signed offset, positive on its left, turning a right angle when the target is closer than the offset.
-    [[nodiscard]] static math::Vec2 tangentDirection(math::Vec2 from, math::Vec2 to, float offset);
-
-    // Returns the part of the segment from `start` along `direction` that lies closer than the radius to the wall, in shares of the direction, or nothing.
-    [[nodiscard]] static std::optional<std::pair<float, float>> findBlock(math::Vec2 start, math::Vec2 direction, const math::Segment2D& wall, float radius) noexcept;
+    [[nodiscard]] static bool isWorse(const OpenState& lhs, const OpenState& rhs) noexcept;
 
     // These add the points where a segment or a second circle crosses the circle of the radius around the center.
     static void addCrossings(const math::Segment2D& piece, math::Vec2 center, float radius, std::vector<math::Vec2>& crossings);
@@ -107,19 +105,35 @@ class NavMeshQuery2D final {
     // Stamps a new search, so no buffer needs clearing, and grows the buffers to the graph.
     void beginSearch(const NavGraph2D& graph);
 
-    [[nodiscard]] Clearance getClearance(const NavGraph2D& graph, std::uint32_t edge, float radius);
+    // Fills `nearWalls` with the walls that reach the area.
+    void collectNearWalls(const NavGraph2D& graph, const math::Rect2D& reach);
 
     // Returns the point itself when it is the radius away from every wall, otherwise the closest point within twice the radius that is, when the point can step straight to it.
     [[nodiscard]] std::optional<NavGraph2D::Nearest> findRoom(const NavGraph2D& graph, const NavGraph2D::Nearest& point, float radius, const NavQueryFilter2D& filter);
     [[nodiscard]] bool hasRoom(math::Vec2 spot, float radius) const noexcept;
     [[nodiscard]] bool canStep(math::Vec2 from, math::Vec2 to) const noexcept;
 
-    [[nodiscard]] Search search(const NavGraph2D& graph, const NavGraph2D::Nearest& from, const NavGraph2D::Nearest& to, const NavMesh2D::QueryOptions& options);
+    // Fills `spots` with the places where the spot with room closest to the point may lie.
+    void collectSpots(math::Vec2 point, float radius);
 
-    // Pulls the path straight from `from` through the edges of the corridor from `begin` to `end` to `to`, and adds its points to the path.
-    void pullString(const NavGraph2D& graph, math::Vec2 from, math::Vec2 to, std::size_t begin, std::size_t end, float radius, NavMesh2D::Path& path);
-    void bendAroundTurns(math::Vec2 start, math::Vec2 goal, NavMesh2D::Path& path);
-    static void addPoint(NavMesh2D::Path& path, math::Vec2 point);
+    // Makes `cell` the clear parts of the triangle for the radius, with the walls near it in `nearWalls`.
+    void buildCell(const NavGraph2D& graph, std::uint32_t node, float radius);
+
+    // Adds the states and the gates of a triangle that the search meets for the first time.
+    void openCell(const NavGraph2D& graph, std::uint32_t node, float radius);
+    [[nodiscard]] std::uint32_t findState(const NavGraph2D& graph, std::uint32_t node, math::Vec2 point, float radius);
+
+    // Returns the state that the gate leads to on the other side of its edge, or `kNoState`.
+    [[nodiscard]] std::uint32_t crossGate(const NavGraph2D& graph, const Gate& gate, std::uint32_t from, float radius);
+    [[nodiscard]] Search search(const NavGraph2D& graph, const NavGraph2D::Nearest& from, const NavGraph2D::Nearest& to, const NavMesh2D::QueryOptions& options);
+    void expand(const NavGraph2D& graph, std::uint32_t current, math::Vec2 goal, const NavMesh2D::QueryOptions& options);
+    void reach(std::uint32_t state, std::uint32_t parent, std::uint32_t edge, math::Vec2 entry, float score, math::Vec2 goal);
+
+    // Returns the point of the state closest to the goal that has room.
+    [[nodiscard]] math::Vec2 findEnd(const NavGraph2D& graph, std::uint32_t state, math::Vec2 goal, float radius);
+
+    // Ends the search at the settled state whose closest point to the goal is the closest of all.
+    void endNearGoal(const NavGraph2D& graph, math::Vec2 goal, float radius, Search& result);
 
     [[nodiscard]] static Walk walk(const NavGraph2D& graph, std::uint32_t node, math::Vec2 origin, math::Vec2 end, const NavQueryFilter2D& filter);
 
@@ -128,14 +142,14 @@ class NavMeshQuery2D final {
 
     std::vector<std::uint32_t> visits;
     std::uint32_t visit = 0;
-    std::vector<float> scores;
-    std::vector<std::uint32_t> parentEdges;
-    std::vector<std::uint32_t> parents;
-    std::vector<math::Vec2> entries;
-    std::vector<OpenNode> open;
-    std::vector<std::uint32_t> clearanceVisits;
-    std::vector<Clearance> clearances;
-    std::vector<Block> blocks;
+    std::vector<Cell> cells;
+    std::vector<State> states;
+    std::vector<Gate> gates;
+    std::vector<OpenState> open;
+    std::vector<OpenState> ends;
+    ClearCell2D cell;
+    CellLocator2D locator;
+    TautPath2D taut;
     std::vector<std::uint32_t> found;
     std::vector<math::Segment2D> nearWalls;
     std::vector<math::Segment2D> offsets;
@@ -143,11 +157,6 @@ class NavMeshQuery2D final {
     std::vector<std::uint32_t> corridor;
     std::vector<std::uint32_t> queue;
     std::vector<float> weights;
-
-    // The funnel of one stretch of the path: the ends of its edges, the corners and radii they turn around, and the turns it makes.
-    std::vector<Clearance> portals;
-    std::vector<Turn> turns;
-    std::vector<math::Vec2> directions;
 };
 
 } // namespace haylen::navigation2d::delaunay

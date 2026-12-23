@@ -18,7 +18,7 @@
 
 namespace haylen::navigation2d::delaunay {
 
-// The graph that the queries of a navigation mesh of 2D walk: a node for every triangle of every tile, the edges between triangles of a tile, between triangles that meet across the border of two tiles and along links, the walls, which are the sides that lead nowhere, and the grids that find nodes and walls by place. It is made again from the tiles whenever a tile or a link changes.
+// The graph that the queries of a navigation mesh of 2D walk: a node for every triangle of every tile, the edges between triangles of a tile, between triangles that meet across the border of two tiles and along links, the walls, which are the sides that lead nowhere, the borders between areas, and the grids that find nodes, walls and borders by place. It is made again from the tiles whenever a tile or a link changes.
 class NavGraph2D final {
   public:
     // A triangle with its corners counterclockwise in a y-up frame, its tile, its index in the tile, its edges and its area.
@@ -39,6 +39,13 @@ class NavGraph2D final {
         std::uint8_t area = 0;
         math::Vec2 right;
         math::Vec2 left;
+    };
+
+    // A side where two triangles of different areas meet, with the area on its left and the one on its right in a y-up frame.
+    struct AreaBorder {
+        math::Segment2D side;
+        std::uint8_t left = 0;
+        std::uint8_t right = 0;
     };
 
     // A point of the graph and its node.
@@ -73,6 +80,9 @@ class NavGraph2D final {
     [[nodiscard]] const std::vector<math::Segment2D>& getWalls() const noexcept {
         return walls;
     }
+    [[nodiscard]] const std::vector<AreaBorder>& getAreaBorders() const noexcept {
+        return areaBorders;
+    }
 
     // The reference of a node holds its tile, the generation of the tile and its triangle, so it stays valid until its tile rebuilds.
     [[nodiscard]] std::uint64_t getReference(std::uint32_t node) const noexcept;
@@ -90,6 +100,9 @@ class NavGraph2D final {
 
     // Fills the list with the walls whose bounds reach the area.
     void collectWalls(const math::Rect2D& area, std::vector<std::uint32_t>& found) const;
+
+    // Fills the list with the area borders whose bounds reach the area.
+    void collectAreaBorders(const math::Rect2D& area, std::vector<std::uint32_t>& found) const;
 
   private:
     // A side of a triangle on a border line of the grid of tiles, from `low` to `high` along the line.
@@ -118,10 +131,12 @@ class NavGraph2D final {
     std::vector<Node> nodes;
     std::vector<Edge> edges;
     std::vector<math::Segment2D> walls;
+    std::vector<AreaBorder> areaBorders;
     std::vector<std::uint32_t> tileFirstNodes;
     std::vector<std::uint32_t> tileGenerations;
     BucketGrid2D nodeGrid;
     BucketGrid2D wallGrid;
+    BucketGrid2D borderGrid;
 };
 
 } // namespace haylen::navigation2d::delaunay

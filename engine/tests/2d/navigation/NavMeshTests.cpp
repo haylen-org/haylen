@@ -561,7 +561,7 @@ TEST_F(NavMesh2DTest, DrawsTheEdgesLinksAndObstaclesOfAMeshWithoutAllocating) {
     mesh.debugDraw(plain.getClient());
     ASSERT_GT(plain.lines, 0U);
 
-    static_cast<void>(mesh.addObstacle(NavObstacle2D::box({250.0F, 150.0F}, {10.0F, 10.0F})));
+    static_cast<void>(mesh.addObstacle(NavObstacle2D::circle({250.0F, 150.0F}, 10.0F)));
     static_cast<void>(mesh.addLink({.start = {20.0F, 20.0F}, .end = {60.0F, 20.0F}}));
     mesh.update(nullptr);
     Recording carved;

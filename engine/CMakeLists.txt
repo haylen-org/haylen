@@ -1486,6 +1486,8 @@ haylen_add_plugin(haylen.navigation2d CLASS haylen::navigation2d::Navigation2DPl
 haylen_add_plugin(haylen.navigation2d.delaunay CLASS haylen::navigation2d::delaunay::Delaunay2DPlugin HEADER haylen/2d/navigation/delaunay/Delaunay2DPlugin.hpp NEEDS haylen.navigation2d SOURCES
     src/2d/navigation/delaunay/Backend2D.cpp
     src/2d/navigation/delaunay/BucketGrid2D.cpp
+    src/2d/navigation/delaunay/CellLocator2D.cpp
+    src/2d/navigation/delaunay/ClearCell2D.cpp
     src/2d/navigation/delaunay/ConstrainedTriangulation.cpp
     src/2d/navigation/delaunay/CrowdBackend2D.cpp
     src/2d/navigation/delaunay/CrowdState2D.cpp
@@ -1496,6 +1498,7 @@ haylen_add_plugin(haylen.navigation2d.delaunay CLASS haylen::navigation2d::delau
     src/2d/navigation/delaunay/NavMeshQuery2D.cpp
     src/2d/navigation/delaunay/NavMeshState2D.cpp
     src/2d/navigation/delaunay/NavTile2D.cpp
+    src/2d/navigation/delaunay/TautPath2D.cpp
     src/2d/navigation/delaunay/TileGrid2D.cpp
 )
 haylen_add_plugin(haylen.gltf CLASS haylen::gltf::GltfPlugin HEADER haylen/3d/gltf/GltfPlugin.hpp LIBRARIES haylen-fast-float haylen-meshoptimizer haylen-draco-decoder SOURCES

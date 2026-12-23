@@ -117,7 +117,7 @@ class Backends2DTest : public ::testing::Test {
     }
 
     [[nodiscard]] static std::vector<math::Vec2> walk(const NavMesh2D& mesh) {
-        return mesh.findPath({20.0F, 20.0F}, {280.0F, 180.0F}).points;
+        return mesh.findPath({20.0F, 20.0F}, {280.0F, 20.0F}).points;
     }
 
     // Starts an app with the relay plugin whose `haylen.json` names the backend of its meshes.

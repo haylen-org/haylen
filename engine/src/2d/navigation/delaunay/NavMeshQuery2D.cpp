@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
-#include <numbers>
+#include <span>
 
 #include "haylen/math/Geometry2D.hpp"
 #include "haylen/math/Rect2D.hpp"
@@ -16,12 +16,8 @@ const NavQueryFilter2D& NavMeshQuery2D::getFilter(const NavMesh2D::QueryOptions&
     return options.filter != nullptr ? *options.filter : kDefaultFilter;
 }
 
-bool NavMeshQuery2D::isWorse(const OpenNode& lhs, const OpenNode& rhs) noexcept {
-    return lhs.estimate != rhs.estimate ? lhs.estimate > rhs.estimate : lhs.node > rhs.node;
-}
-
-float NavMeshQuery2D::area(math::Vec2 a, math::Vec2 b, math::Vec2 c) noexcept {
-    return math::Vec2::cross(c - a, b - a);
+bool NavMeshQuery2D::isWorse(const OpenState& lhs, const OpenState& rhs) noexcept {
+    return lhs.estimate != rhs.estimate ? lhs.estimate > rhs.estimate : lhs.state > rhs.state;
 }
 
 NavMesh2D::Location NavMeshQuery2D::locate(const NavGraph2D& graph, std::uint32_t node, math::Vec2 point) const {
@@ -32,146 +28,22 @@ void NavMeshQuery2D::beginSearch(const NavGraph2D& graph) {
     const std::size_t count = graph.getNodes().size();
     if (visits.size() < count) {
         visits.resize(count, 0);
-        scores.resize(count);
-        parentEdges.resize(count);
-        parents.resize(count);
-        entries.resize(count);
-    }
-    if (clearanceVisits.size() < graph.getEdgeCount()) {
-        clearanceVisits.resize(graph.getEdgeCount(), 0);
-        clearances.resize(graph.getEdgeCount());
+        cells.resize(count);
     }
 
-    // Each search stamps the triangles it opens with `visit` and the ones it settles with `visit + 1`.
-    visit += 2;
-    if (visit < 2) {
+    // Each search stamps the triangles it meets with `visit`.
+    if (++visit == 0) {
         std::ranges::fill(visits, 0U);
-        std::ranges::fill(clearanceVisits, 0U);
-        visit = 2;
+        visit = 1;
     }
 }
 
-std::optional<std::pair<float, float>> NavMeshQuery2D::findBlock(math::Vec2 start, math::Vec2 direction, const math::Segment2D& wall, float radius) noexcept {
-    // The points closer than the radius to a wall form a capsule, which is convex, so the part of a line inside it is the span of its parts inside the two circles and the band between them.
-    float low = std::numeric_limits<float>::infinity();
-    float high = -std::numeric_limits<float>::infinity();
-    const float squared = direction.getLengthSquared();
-    for (const math::Vec2 center : {wall.start, wall.end}) {
-        const math::Vec2 offset = start - center;
-        const float half = math::Vec2::dot(direction, offset);
-        const float discriminant = half * half - squared * (offset.getLengthSquared() - radius * radius);
-        if (discriminant > 0.0F) {
-            const float root = std::sqrt(discriminant);
-            low = std::min(low, (-half - root) / squared);
-            high = std::max(high, (-half + root) / squared);
-        }
-    }
-
-    const math::Vec2 along = wall.end - wall.start;
-    const float length = along.getLength();
-    if (length > 0.0F) {
-        const math::Vec2 axis = along / length;
-        const math::Vec2 offset = start - wall.start;
-        float bandLow = -std::numeric_limits<float>::infinity();
-        float bandHigh = std::numeric_limits<float>::infinity();
-        // clang-format off
-        const auto clip = [&](float base, float slope, float minimum, float maximum) {
-            if (std::fabs(slope) <= std::numeric_limits<float>::epsilon()) {
-                if (base < minimum || base > maximum) {
-                    bandLow = 1.0F;
-                    bandHigh = 0.0F;
-                }
-                return;
-            }
-
-            const float first = (minimum - base) / slope;
-            const float second = (maximum - base) / slope;
-            bandLow = std::max(bandLow, std::min(first, second));
-            bandHigh = std::min(bandHigh, std::max(first, second));
-        };
-        // clang-format on
-        clip(math::Vec2::dot(offset, axis), math::Vec2::dot(direction, axis), 0.0F, length);
-        clip(math::Vec2::cross(axis, offset), math::Vec2::cross(axis, direction), -radius, radius);
-        if (bandLow < bandHigh) {
-            low = std::min(low, bandLow);
-            high = std::max(high, bandHigh);
-        }
-    }
-
-    if (!(low < high) || high <= 0.0F || low >= 1.0F) {
-        return std::nullopt;
-    }
-
-    return std::pair{std::max(low, 0.0F), std::min(high, 1.0F)};
-}
-
-NavMeshQuery2D::Clearance NavMeshQuery2D::getClearance(const NavGraph2D& graph, std::uint32_t edge, float radius) {
-    const NavGraph2D::Edge& current = graph.getEdge(edge);
-    if (radius <= 0.0F) {
-        return {.open = true, .right = current.right, .left = current.left, .rightCorner = current.right, .leftCorner = current.left, .rightRadius = 0.0F, .leftRadius = 0.0F};
-    }
-    if (clearanceVisits[edge] == visit) {
-        return clearances[edge];
-    }
-
-    // The walls cut the edge into parts an agent of the radius passes, and the widest of them is the one the path takes.
-    const math::Vec2 direction = current.left - current.right;
-    const float length = direction.getLength();
-    const math::Rect2D reach = math::Rect2D::fromMinMax(math::Vec2::min(current.right, current.left), math::Vec2::max(current.right, current.left)).expanded(radius);
+void NavMeshQuery2D::collectNearWalls(const NavGraph2D& graph, const math::Rect2D& reach) {
     graph.collectWalls(reach, found);
-    blocks.clear();
-    const std::vector<math::Segment2D>& walls = graph.getWalls();
+    nearWalls.clear();
     for (const std::uint32_t wall : found) {
-        if (const std::optional<std::pair<float, float>> block = findBlock(current.right, direction, walls[wall], radius - NavGraph2D::kEdgeTolerance)) {
-            blocks.push_back({.low = block->first, .high = block->second, .wall = wall});
-        }
+        nearWalls.push_back(graph.getWalls()[wall]);
     }
-    std::ranges::sort(blocks, {}, &Block::low);
-
-    float bestLow = 0.0F;
-    float bestHigh = 0.0F;
-    std::uint32_t bestLowWall = kNoEdge;
-    std::uint32_t bestHighWall = kNoEdge;
-    float reached = 0.0F;
-    std::uint32_t reachedWall = kNoEdge;
-    // clang-format off
-    const auto consider = [&](float low, float high, std::uint32_t highWall) {
-        if (high - low > bestHigh - bestLow) {
-            bestLow = low;
-            bestHigh = high;
-            bestLowWall = reachedWall;
-            bestHighWall = highWall;
-        }
-    };
-    // clang-format on
-    for (const Block& block : blocks) {
-        if (block.low > reached) {
-            consider(reached, block.low, block.wall);
-        }
-        if (block.high > reached) {
-            reached = block.high;
-            reachedWall = block.wall;
-        }
-    }
-    if (reached < 1.0F) {
-        consider(reached, 1.0F, kNoEdge);
-    }
-
-    Clearance& clearance = clearances[edge];
-    clearanceVisits[edge] = visit;
-    clearance = {};
-    if ((bestHigh - bestLow) * length <= NavGraph2D::kEdgeTolerance) {
-        return clearance;
-    }
-
-    clearance.open = true;
-    clearance.right = current.right + direction * bestLow;
-    clearance.left = current.right + direction * bestHigh;
-    clearance.rightCorner = bestLowWall == kNoEdge ? clearance.right : math::Geometry2D::closestPoint(walls[bestLowWall], clearance.right);
-    clearance.leftCorner = bestHighWall == kNoEdge ? clearance.left : math::Geometry2D::closestPoint(walls[bestHighWall], clearance.left);
-    clearance.rightRadius = bestLowWall == kNoEdge ? 0.0F : radius;
-    clearance.leftRadius = bestHighWall == kNoEdge ? 0.0F : radius;
-    return clearance;
 }
 
 bool NavMeshQuery2D::hasRoom(math::Vec2 spot, float radius) const noexcept {
@@ -221,22 +93,7 @@ void NavMeshQuery2D::addCrossings(math::Vec2 center, math::Vec2 other, float rad
     crossings.push_back(middle - across);
 }
 
-std::optional<NavGraph2D::Nearest> NavMeshQuery2D::findRoom(const NavGraph2D& graph, const NavGraph2D::Nearest& point, float radius, const NavQueryFilter2D& filter) {
-    if (radius <= 0.0F) {
-        return point;
-    }
-
-    const float reach = radius * 2.0F;
-    graph.collectWalls(math::Rect2D::fromCenter(point.point, math::Vec2{reach + radius, reach + radius} * 2.0F), found);
-    nearWalls.clear();
-    for (const std::uint32_t wall : found) {
-        nearWalls.push_back(graph.getWalls()[wall]);
-    }
-
-    if (hasRoom(point.point, radius)) {
-        return point;
-    }
-
+void NavMeshQuery2D::collectSpots(math::Vec2 point, float radius) {
     // Every spot the radius away from the walls lies on the walls moved by the radius to their walkable side or on the circles of the radius around their ends. The closest one is the foot of the point on one of those pieces or a point where two of them cross.
     offsets.clear();
     spots.clear();
@@ -247,11 +104,11 @@ std::optional<NavGraph2D::Nearest> NavMeshQuery2D::findRoom(const NavGraph2D& gr
 
     for (std::size_t index = 0; index < offsets.size(); ++index) {
         const math::Vec2 corner = nearWalls[index].start;
-        spots.push_back(math::Geometry2D::closestPoint(offsets[index], point.point));
+        spots.push_back(math::Geometry2D::closestPoint(offsets[index], point));
 
         // A point right on the corner lies the radius away from every spot of the circle around it, and the feet on the moved walls are such spots already.
-        if (point.point != corner) {
-            spots.push_back(corner + (point.point - corner).getNormalized() * radius);
+        if (point != corner) {
+            spots.push_back(corner + (point - corner).getNormalized() * radius);
         }
 
         for (std::size_t other = index + 1; other < offsets.size(); ++other) {
@@ -264,7 +121,20 @@ std::optional<NavGraph2D::Nearest> NavMeshQuery2D::findRoom(const NavGraph2D& gr
             addCrossings(corner, nearWalls[other].start, radius, spots);
         }
     }
+}
 
+std::optional<NavGraph2D::Nearest> NavMeshQuery2D::findRoom(const NavGraph2D& graph, const NavGraph2D::Nearest& point, float radius, const NavQueryFilter2D& filter) {
+    if (radius <= 0.0F) {
+        return point;
+    }
+
+    const float reach = radius * 2.0F;
+    collectNearWalls(graph, math::Rect2D::fromCenter(point.point, math::Vec2{reach + radius, reach + radius} * 2.0F));
+    if (hasRoom(point.point, radius)) {
+        return point;
+    }
+
+    collectSpots(point.point, radius);
     std::optional<NavGraph2D::Nearest> room;
     float roomDistance = reach;
     for (const math::Vec2 spot : spots) {
@@ -287,207 +157,227 @@ std::optional<NavGraph2D::Nearest> NavMeshQuery2D::findRoom(const NavGraph2D& gr
     return room;
 }
 
-NavMeshQuery2D::Search NavMeshQuery2D::search(const NavGraph2D& graph, const NavGraph2D::Nearest& from, const NavGraph2D::Nearest& to, const NavMesh2D::QueryOptions& options) {
-    const NavQueryFilter2D& filter = getFilter(options);
-    const std::vector<NavGraph2D::Node>& nodes = graph.getNodes();
-    beginSearch(graph);
-    const std::uint32_t settled = visit + 1;
-    // clang-format off
-    const auto reset = [this, settled](std::uint32_t node) {
-        if (visits[node] != visit && visits[node] != settled) {
-            visits[node] = visit;
-            scores[node] = std::numeric_limits<float>::infinity();
-            parentEdges[node] = kNoEdge;
-        }
-    };
-    // clang-format on
+void NavMeshQuery2D::buildCell(const NavGraph2D& graph, std::uint32_t node, float radius) {
+    const std::array<math::Vec2, 3>& corners = graph.getNodes()[node].corners;
+    collectNearWalls(graph, math::Geometry2D::bounds(corners).expanded(radius));
+    cell.build(corners, nearWalls, radius - NavGraph2D::kEdgeTolerance);
+}
 
-    reset(from.node);
-    scores[from.node] = 0.0F;
-    entries[from.node] = from.point;
-    open.assign(1, {.estimate = math::Vec2::distance(from.point, to.point), .node = from.node});
+void NavMeshQuery2D::openCell(const NavGraph2D& graph, std::uint32_t node, float radius) {
+    if (visits[node] == visit) {
+        return;
+    }
 
-    Search result{.last = from.node, .reached = false, .visited = 0};
-    float closest = math::Vec2::distance(graph.getClosestPoint(from.node, to.point), to.point);
-    while (!open.empty()) {
-        std::ranges::pop_heap(open, &NavMeshQuery2D::isWorse);
-        const OpenNode current = open.back();
-        open.pop_back();
-        if (visits[current.node] == settled) {
+    // Without a radius, or with no wall within it, every edge of the triangle is open from end to end.
+    visits[node] = visit;
+    if (radius > 0.0F) {
+        buildCell(graph, node, radius);
+    }
+    const bool blocked = radius > 0.0F && cell.isBlocked();
+    Cell& opened = cells[node];
+    opened = {.firstState = static_cast<std::uint32_t>(states.size()), .regionCount = blocked ? cell.getRegionCount() : 1U, .firstGate = static_cast<std::uint32_t>(gates.size()), .gateCount = 0};
+    for (std::uint32_t region = 0; region <= opened.regionCount; ++region) {
+        states.push_back({.node = node, .region = region, .score = std::numeric_limits<float>::infinity(), .entry = {}, .parent = kNoState, .edge = kNoEdge, .settled = false});
+    }
+
+    const std::array<math::Vec2, 3>& corners = graph.getNodes()[node].corners;
+    const std::uint32_t firstEdge = graph.getEdgeIndex(node);
+    const std::span<const NavGraph2D::Edge> edges = graph.getEdges(node);
+    for (std::size_t index = 0; index < edges.size(); ++index) {
+        const NavGraph2D::Edge& edge = edges[index];
+        const std::uint32_t edgeIndex = firstEdge + static_cast<std::uint32_t>(index);
+        if (!blocked || edge.link != 0) {
+            const std::uint32_t region = blocked ? std::min(locator.find(cell, edge.right), opened.regionCount) : 0U;
+            gates.push_back({.edge = edgeIndex, .region = region, .right = edge.right, .left = edge.left});
             continue;
         }
 
-        visits[current.node] = settled;
-        ++result.visited;
-        const float distance = math::Vec2::distance(graph.getClosestPoint(current.node, to.point), to.point);
-        if (distance < closest) {
+        // An edge toward another tile takes only a part of its side, so each opening of the side counts as far as it lies on the edge.
+        const math::Vec2 start = corners[edge.side];
+        const math::Vec2 along = corners[(edge.side + 1U) % 3U] - start;
+        const float squared = along.getLengthSquared();
+        const float low = math::Vec2::dot(edge.right - start, along) / squared;
+        const float high = math::Vec2::dot(edge.left - start, along) / squared;
+        for (const ClearCell2D::Opening& opening : cell.getOpenings()) {
+            const float from = std::max(low, opening.low);
+            const float to = std::min(high, opening.high);
+            if (opening.side == edge.side && (to - from) * std::sqrt(squared) > NavGraph2D::kEdgeTolerance) {
+                gates.push_back({.edge = edgeIndex, .region = opening.region, .right = start + along * from, .left = start + along * to});
+            }
+        }
+    }
+    opened.gateCount = static_cast<std::uint32_t>(gates.size()) - opened.firstGate;
+}
+
+std::uint32_t NavMeshQuery2D::findState(const NavGraph2D& graph, std::uint32_t node, math::Vec2 point, float radius) {
+    openCell(graph, node, radius);
+    if (radius <= 0.0F) {
+        return cells[node].firstState;
+    }
+
+    buildCell(graph, node, radius);
+    return cells[node].firstState + std::min(locator.find(cell, point), cells[node].regionCount);
+}
+
+std::uint32_t NavMeshQuery2D::crossGate(const NavGraph2D& graph, const Gate& gate, std::uint32_t from, float radius) {
+    // Both triangles see the same walls along their edge, so the gate has the same place in both.
+    const std::uint32_t node = graph.getEdge(gate.edge).to;
+    openCell(graph, node, radius);
+    const Cell& entered = cells[node];
+    if (radius <= 0.0F) {
+        return entered.firstState;
+    }
+
+    const math::Vec2 middle = (gate.right + gate.left) * 0.5F;
+    std::uint32_t state = kNoState;
+    float closest = math::Vec2::distance(gate.right, gate.left);
+    for (const Gate& other : std::span<const Gate>(gates).subspan(entered.firstGate, entered.gateCount)) {
+        const NavGraph2D::Edge& edge = graph.getEdge(other.edge);
+        const float distance = math::Vec2::distance((other.right + other.left) * 0.5F, middle);
+        if (edge.link == 0 && edge.to == from && distance < closest) {
             closest = distance;
-            result.last = current.node;
-        }
-        if (current.node == to.node) {
-            result.last = current.node;
-            result.reached = true;
-            break;
-        }
-        if (result.visited >= options.maxNodes) {
-            break;
-        }
-
-        const float cost = filter.getCost(nodes[current.node].area);
-        const std::uint32_t firstEdge = graph.getEdgeIndex(current.node);
-        const std::span<const NavGraph2D::Edge> edges = graph.getEdges(current.node);
-        for (std::size_t index = 0; index < edges.size(); ++index) {
-            const NavGraph2D::Edge& edge = edges[index];
-            if (filter.isExcluded(nodes[edge.to].area) || (edge.link != 0 && filter.isExcluded(edge.area))) {
-                continue;
-            }
-
-            reset(edge.to);
-            if (visits[edge.to] == settled) {
-                continue;
-            }
-
-            // Corridors enter each triangle through the middle of the clear part of the shared edge, which keeps the search cheap and close to the true length, and a link costs its length in its own area.
-            float score = scores[current.node];
-            math::Vec2 entry;
-            if (edge.link != 0) {
-                score += math::Vec2::distance(entries[current.node], edge.right) * cost + math::Vec2::distance(edge.right, edge.left) * filter.getCost(edge.area);
-                entry = edge.left;
-            } else {
-                const Clearance clearance = getClearance(graph, firstEdge + static_cast<std::uint32_t>(index), options.radius);
-                if (!clearance.open) {
-                    continue;
-                }
-
-                entry = (clearance.right + clearance.left) * 0.5F;
-                score += math::Vec2::distance(entries[current.node], entry) * cost;
-            }
-
-            if (score < scores[edge.to]) {
-                scores[edge.to] = score;
-                parentEdges[edge.to] = firstEdge + static_cast<std::uint32_t>(index);
-                parents[edge.to] = current.node;
-                entries[edge.to] = entry;
-                open.push_back({.estimate = score + math::Vec2::distance(entry, to.point), .node = edge.to});
-                std::ranges::push_heap(open, &NavMeshQuery2D::isWorse);
-            }
+            state = entered.firstState + other.region;
         }
     }
 
-    return result;
+    return state;
 }
 
-void NavMeshQuery2D::addPoint(NavMesh2D::Path& path, math::Vec2 point) {
-    if (path.points.empty() || path.points.back() != point) {
-        path.points.push_back(point);
-        path.links.push_back(0);
+void NavMeshQuery2D::reach(std::uint32_t state, std::uint32_t parent, std::uint32_t edge, math::Vec2 entry, float score, math::Vec2 goal) {
+    State& reached = states[state];
+    if (reached.settled || score >= reached.score) {
+        return;
+    }
+
+    reached.score = score;
+    reached.entry = entry;
+    reached.parent = parent;
+    reached.edge = edge;
+    open.push_back({.estimate = score + math::Vec2::distance(entry, goal), .state = state});
+    std::ranges::push_heap(open, &NavMeshQuery2D::isWorse);
+}
+
+void NavMeshQuery2D::expand(const NavGraph2D& graph, std::uint32_t current, math::Vec2 goal, const NavMesh2D::QueryOptions& options) {
+    // The states and the gates grow while the search opens triangles, so nothing here keeps a reference to one.
+    const NavQueryFilter2D& filter = getFilter(options);
+    const std::vector<NavGraph2D::Node>& nodes = graph.getNodes();
+    const State from = states[current];
+    const Cell opened = cells[from.node];
+    const float cost = filter.getCost(nodes[from.node].area);
+    for (std::uint32_t index = 0; index < opened.gateCount; ++index) {
+        const Gate gate = gates[opened.firstGate + index];
+        const NavGraph2D::Edge& edge = graph.getEdge(gate.edge);
+        if (gate.region != from.region || filter.isExcluded(nodes[edge.to].area) || (edge.link != 0 && filter.isExcluded(edge.area))) {
+            continue;
+        }
+
+        // Corridors enter each triangle through the middle of the clear part of the shared edge, which keeps the search cheap and close to the true length, and a link costs its length in its own area.
+        if (edge.link != 0) {
+            const float score = from.score + math::Vec2::distance(from.entry, edge.right) * cost + math::Vec2::distance(edge.right, edge.left) * filter.getCost(edge.area);
+            reach(findState(graph, edge.to, edge.left, options.radius), current, gate.edge, edge.left, score, goal);
+            continue;
+        }
+
+        const std::uint32_t state = crossGate(graph, gate, from.node, options.radius);
+        if (state != kNoState) {
+            const math::Vec2 entry = (gate.right + gate.left) * 0.5F;
+            reach(state, current, gate.edge, entry, from.score + math::Vec2::distance(from.entry, entry) * cost, goal);
+        }
     }
 }
 
-// A turn on the point the line starts from, which an agent without a radius standing on a corner makes, has no line, and its corner lies on that point whatever the direction, so it takes none.
-math::Vec2 NavMeshQuery2D::tangentDirection(math::Vec2 from, math::Vec2 to, float offset) {
-    const math::Vec2 toward = to - from;
-    if (toward.isZero()) {
-        return {};
+math::Vec2 NavMeshQuery2D::findEnd(const NavGraph2D& graph, std::uint32_t state, math::Vec2 goal, float radius) {
+    const State& last = states[state];
+    if (radius <= 0.0F) {
+        return graph.getClosestPoint(last.node, goal);
     }
 
-    const float distance = toward.getLength();
-    const float sine = distance > std::fabs(offset) ? offset / distance : std::copysign(1.0F, offset);
-    return toward.getNormalized().rotated(-std::asin(sine));
+    buildCell(graph, last.node, radius);
+    if (!cell.isBlocked()) {
+        return graph.getClosestPoint(last.node, goal);
+    }
+
+    // The closest place with room is a spot inside the region, the closest point of one of its openings or, where neither is closer, the point the search came in by.
+    math::Vec2 end = last.entry;
+    float closest = math::Vec2::distance(end, goal);
+    for (const ClearCell2D::Opening& opening : cell.getOpenings()) {
+        const math::Vec2 point = math::Geometry2D::closestPoint({cell.getPoint(opening.side, opening.low), cell.getPoint(opening.side, opening.high)}, goal);
+        if (opening.region == last.region && math::Vec2::distance(point, goal) < closest) {
+            closest = math::Vec2::distance(point, goal);
+            end = point;
+        }
+    }
+
+    collectSpots(goal, radius);
+    for (const math::Vec2 spot : spots) {
+        const float distance = math::Vec2::distance(spot, goal);
+        if (distance < closest && graph.isInside(last.node, spot) && hasRoom(spot, radius) && std::min(locator.find(cell, spot), cell.getRegionCount()) == last.region) {
+            closest = distance;
+            end = spot;
+        }
+    }
+
+    return end;
 }
 
-void NavMeshQuery2D::pullString(const NavGraph2D& graph, math::Vec2 from, math::Vec2 to, std::size_t begin, std::size_t end, float radius, NavMesh2D::Path& path) {
-    portals.assign(1, {.open = true, .right = from, .left = from, .rightCorner = from, .leftCorner = from, .rightRadius = 0.0F, .leftRadius = 0.0F});
-    for (std::size_t step = begin; step < end; ++step) {
-        portals.push_back(getClearance(graph, corridor[step], radius));
+void NavMeshQuery2D::endNearGoal(const NavGraph2D& graph, math::Vec2 goal, float radius, Search& result) {
+    // No point of a state is closer than its triangle, so the states in the order of their triangles end the look once none that follows can win.
+    ends.clear();
+    for (std::uint32_t state = 0; state < states.size(); ++state) {
+        if (states[state].settled) {
+            ends.push_back({.estimate = math::Vec2::distance(graph.getClosestPoint(states[state].node, goal), goal), .state = state});
+        }
     }
-    portals.push_back({.open = true, .right = to, .left = to, .rightCorner = to, .leftCorner = to, .rightRadius = 0.0F, .leftRadius = 0.0F});
+    std::ranges::sort(ends, [](const OpenState& lhs, const OpenState& rhs) { return isWorse(rhs, lhs); });
 
-    // A funnel from the apex tightens through the portals and turns at a corner whenever one of its sides crosses the other.
-    turns.clear();
-    math::Vec2 apex = from;
-    math::Vec2 left = from;
-    math::Vec2 right = from;
-    std::size_t apexIndex = 0;
-    std::size_t leftIndex = 0;
-    std::size_t rightIndex = 0;
-
-    // A side that never left the apex and the goal add no turn, and a corner the funnel wraps over several portals is one turn. A portal end that widens a side by less than the edge tolerance still tightens it, so the vertices along a straight wall never become turns.
-    // clang-format off
-    const auto addTurn = [&](std::size_t portal, bool onLeft) {
-        if (portal == apexIndex || portal + 1 == portals.size()) {
+    float closest = std::numeric_limits<float>::infinity();
+    for (const OpenState& candidate : ends) {
+        if (candidate.estimate >= closest) {
             return;
         }
 
-        const Clearance& current = portals[portal];
-        const math::Vec2 corner = onLeft ? current.leftCorner : current.rightCorner;
-        if (turns.empty() || turns.back().corner != corner) {
-            turns.push_back({.corner = corner, .side = onLeft ? 1.0F : -1.0F, .radius = onLeft ? current.leftRadius : current.rightRadius});
-        }
-    };
-    // clang-format on
-    for (std::size_t index = 1; index < portals.size(); ++index) {
-        const Clearance& portal = portals[index];
-        if (area(apex, right, portal.right) <= NavGraph2D::kEdgeTolerance * math::Vec2::distance(apex, portal.right)) {
-            if (apex == right || area(apex, left, portal.right) > 0.0F) {
-                right = portal.right;
-                rightIndex = index;
-            } else {
-                addTurn(leftIndex, true);
-                apex = left;
-                apexIndex = leftIndex;
-                right = apex;
-                rightIndex = apexIndex;
-                index = apexIndex;
-                continue;
-            }
-        }
-
-        if (area(apex, left, portal.left) >= -NavGraph2D::kEdgeTolerance * math::Vec2::distance(apex, portal.left)) {
-            if (apex == left || area(apex, right, portal.left) < 0.0F) {
-                left = portal.left;
-                leftIndex = index;
-            } else {
-                addTurn(rightIndex, false);
-                apex = right;
-                apexIndex = rightIndex;
-                left = apex;
-                leftIndex = apexIndex;
-                index = apexIndex;
-                continue;
-            }
+        const math::Vec2 end = findEnd(graph, candidate.state, goal, radius);
+        const float distance = math::Vec2::distance(end, goal);
+        if (distance < closest) {
+            closest = distance;
+            result.last = candidate.state;
+            result.end = end;
         }
     }
-
-    bendAroundTurns(from, to, path);
 }
 
-void NavMeshQuery2D::bendAroundTurns(math::Vec2 start, math::Vec2 goal, NavMesh2D::Path& path) {
-    // Consecutive turns share the line that touches both circles, on the side of the path each corner needs, and the first and last lines touch the start and the goal.
-    directions.clear();
-    math::Vec2 from = start;
-    float fromOffset = 0.0F;
-    for (const Turn& turn : turns) {
-        directions.push_back(tangentDirection(from, turn.corner, turn.side * turn.radius - fromOffset));
-        from = turn.corner;
-        fromOffset = turn.side * turn.radius;
-    }
-    directions.push_back(tangentDirection(from, goal, -fromOffset));
+NavMeshQuery2D::Search NavMeshQuery2D::search(const NavGraph2D& graph, const NavGraph2D::Nearest& from, const NavGraph2D::Nearest& to, const NavMesh2D::QueryOptions& options) {
+    beginSearch(graph);
+    states.clear();
+    gates.clear();
+    open.clear();
+    const std::uint32_t goal = findState(graph, to.node, to.point, options.radius);
+    const std::uint32_t start = findState(graph, from.node, from.point, options.radius);
+    reach(start, kNoState, kNoEdge, from.point, 0.0F, to.point);
 
-    // Each turn becomes the corners of a polygon around its circle, whose sides touch the circle, one corner for turns up to a right angle and two for wider ones.
-    addPoint(path, start);
-    for (std::size_t index = 0; index < turns.size(); ++index) {
-        const math::Vec2 in = directions[index];
-        const math::Vec2 out = directions[index + 1];
-        const float angle = std::atan2(math::Vec2::cross(in, out), math::Vec2::dot(in, out));
-        const int count = std::fabs(angle) > std::numbers::pi_v<float> * 0.5F ? 2 : 1;
-        const float slice = angle / static_cast<float>(count);
-        const float reach = turns[index].side * turns[index].radius / std::cos(slice * 0.5F);
-        for (int part = 0; part < count; ++part) {
-            addPoint(path, turns[index].corner - in.rotated(slice * (static_cast<float>(part) + 0.5F)).getPerpendicular() * reach);
+    Search result{.last = start, .end = from.point, .reached = false, .visited = 0};
+    while (!open.empty() && result.visited < options.maxNodes) {
+        std::ranges::pop_heap(open, &NavMeshQuery2D::isWorse);
+        const std::uint32_t current = open.back().state;
+        open.pop_back();
+        if (states[current].settled) {
+            continue;
         }
+
+        states[current].settled = true;
+        ++result.visited;
+        if (current == goal) {
+            result.last = current;
+            result.end = to.point;
+            result.reached = true;
+            return result;
+        }
+
+        expand(graph, current, to.point, options);
     }
-    addPoint(path, goal);
+
+    endNearGoal(graph, to.point, options.radius, result);
+    return result;
 }
 
 std::size_t NavMeshQuery2D::findPath(const NavGraph2D& graph, math::Vec2 start, math::Vec2 goal, const NavMesh2D::QueryOptions& options, NavMesh2D::Path& path) {
@@ -511,29 +401,28 @@ std::size_t NavMeshQuery2D::findPath(const NavGraph2D& graph, math::Vec2 start, 
 
     const Search result = search(graph, *fromRoom, *toRoom, options);
 
-    // The corridor runs back from the last triangle along the edges that reached each one first.
+    // The corridor runs back from the last state along the edges that reached each one first.
     corridor.clear();
-    for (std::uint32_t node = result.last; parentEdges[node] != kNoEdge; node = parents[node]) {
-        corridor.push_back(parentEdges[node]);
+    std::uint32_t last = result.last;
+    for (std::uint32_t state = last; states[state].parent != kNoState; state = states[state].parent) {
+        corridor.push_back(states[state].edge);
     }
     std::ranges::reverse(corridor);
 
     bool partial = !result.reached;
-    std::uint32_t last = result.last;
+    math::Vec2 end = result.end;
     if (corridor.size() + 1 > options.maxPolygons) {
+        for (std::size_t step = corridor.size() + 1; step > options.maxPolygons; --step) {
+            last = states[last].parent;
+        }
+
         corridor.resize(options.maxPolygons - 1);
-        last = corridor.empty() ? fromRoom->node : graph.getEdge(corridor.back()).to;
+        end = findEnd(graph, last, toRoom->point, options.radius);
         partial = true;
     }
 
-    math::Vec2 end = toRoom->point;
-    if (partial) {
-        const NavGraph2D::Nearest closest{.node = last, .point = graph.getClosestPoint(last, toRoom->point)};
-        end = findRoom(graph, closest, options.radius, filter).value_or(closest).point;
-    }
-
     // The path splits at every link, whose start it reaches and whose end it goes on from.
-    addPoint(path, from->point);
+    TautPath2D::addPoint(path, from->point);
     math::Vec2 stretch = fromRoom->point;
     std::size_t begin = 0;
     for (std::size_t step = 0; step < corridor.size(); ++step) {
@@ -542,14 +431,14 @@ std::size_t NavMeshQuery2D::findPath(const NavGraph2D& graph, math::Vec2 start, 
             continue;
         }
 
-        pullString(graph, stretch, edge.right, begin, step, options.radius, path);
+        taut.pull(graph, filter, std::span<const std::uint32_t>(corridor).subspan(begin, step - begin), stretch, edge.right, options.radius, path);
         path.links.back() = edge.link;
         stretch = edge.left;
         begin = step + 1;
     }
-    pullString(graph, stretch, end, begin, corridor.size(), options.radius, path);
+    taut.pull(graph, filter, std::span<const std::uint32_t>(corridor).subspan(begin), stretch, end, options.radius, path);
     if (!partial) {
-        addPoint(path, to->point);
+        TautPath2D::addPoint(path, to->point);
     }
 
     if (path.points.size() > options.maxPoints) {
