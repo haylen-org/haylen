@@ -14,6 +14,7 @@ class ShaderCompiler:
     VARIABLE = "HAYLEN_SHADER_COMPILER"
     SCRIPT = Repository.ENGINE / "cmake" / "haylen-shader-compiler.cmake"
     PIN = Repository.ENGINE / "cmake" / "haylen-shader-compiler.json"
+    STAGES = "haylen-shader-stages"
     # The compiler that this command found, which the script of the engine looks up once per command.
     found: ClassVar[dict[str, Path]] = {}
 
@@ -22,6 +23,16 @@ class ShaderCompiler:
         if "compiler" not in ShaderCompiler.found:
             ShaderCompiler.found["compiler"] = ShaderCompiler.locate(context)
         return ShaderCompiler.found["compiler"]
+
+    @staticmethod
+    def source_cache(context: ToolingContext) -> Path:
+        """The folder of the sources of the dependencies, which every tree shares."""
+        return Path(context.environment.get("CPM_SOURCE_CACHE", str(Repository.ROOT / ".cache" / "cpm")))
+
+    @staticmethod
+    def stages(context: ToolingContext) -> Path:
+        """The folder where the compiler keeps every stage that it compiled, which the builds of the engine share with the apps."""
+        return ShaderCompiler.source_cache(context) / ShaderCompiler.STAGES
 
     @staticmethod
     def identity(context: ToolingContext) -> bytes:
@@ -43,13 +54,12 @@ class ShaderCompiler:
             return compiler.resolve()
         with tempfile.TemporaryDirectory() as folder:
             result = Path(folder) / "compiler"
-            cache_folder = context.environment.get("CPM_SOURCE_CACHE", str(Repository.ROOT / ".cache" / "cpm"))
             context.process.run(
                 [
                     "cmake",
                     f"-DHAYLEN_SHADERC_CACHE={Repository.TOOLS.as_posix()}",
                     f"-DHAYLEN_SHADERC_RESULT={result.as_posix()}",
-                    f"-DCPM_SOURCE_CACHE={Path(cache_folder).as_posix()}",
+                    f"-DCPM_SOURCE_CACHE={ShaderCompiler.source_cache(context).as_posix()}",
                     "-P",
                     ShaderCompiler.SCRIPT,
                 ]

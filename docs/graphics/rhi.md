@@ -261,6 +261,7 @@ device.drawIndirect({.arguments = arguments, .count = 2});
 The contract keeps to what every graphics API takes:
 
 - The first instance of every record is 0 on a device without `Capabilities::indirectFirstInstance`, such as OpenGL ES without `GL_EXT_base_instance` and a browser whose WebGPU lacks the feature `indirect-first-instance`. A device with it moves the reads of the vertex buffers that step once for each instance to that instance.
+- A shader reads `gl_InstanceIndex` only in draws that start at the instance 0, where it counts the instances from 0 on every device. In a draw that starts at a later instance the graphics APIs differ: Metal, Vulkan and WebGPU count from that instance on, and Direct3D and OpenGL still count from 0. A shader for such draws reads its instance from a vertex attribute that steps once for each instance, as the pooled meshes of 3D do with `haylen_instance_index`.
 - The index buffer of an indexed draw sits at offset 0 of the bindings, since OpenGL reads indices from the start of their buffer, and the first index of each record counts from there.
 - The offsets and the stride are multiples of 4, and a stride is never shorter than a record.
 - The pass draws one view, since Metal draws each instance once for each view of a pass of two views.

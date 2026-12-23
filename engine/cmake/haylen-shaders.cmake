@@ -18,6 +18,9 @@ else()
   set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_LIST_DIR}/haylen-shader-compiler.json")
 endif()
 
+# The compiler keeps every stage that it compiles here, by its code and never by a time, so a build compiles only the stages that a change reaches and the build trees of a machine share them.
+set(HAYLEN_SHADER_STAGES_DIR "${HAYLEN_SHADERC_CACHE}/haylen-shader-stages" CACHE PATH "Folder where the shader compiler keeps the stages that it compiled, or empty to compile every stage in every build.")
+
 # The folder of the shader packages that the engine reads as files, the packages of 3D, which the SDK installs in the same place next to the folder `bin` of its players and every app takes the variants it declares of.
 set(HAYLEN_SHADERS_DIR "${CMAKE_BINARY_DIR}/share/haylen/shaders/haylen-shaders" CACHE INTERNAL "Folder of the shader packages of the engine that apps carry as files.")
 
@@ -82,6 +85,9 @@ function(haylen_compile_shader target)
     set(output "${HAYLEN_SHADERS_DIR}/${name}.shader")
   endif()
   set(arguments "")
+  if(HAYLEN_SHADER_STAGES_DIR)
+    list(APPEND arguments --cache "${HAYLEN_SHADER_STAGES_DIR}")
+  endif()
   foreach(language IN LISTS HAYLEN_SHADER_LANGUAGES)
     list(APPEND arguments --target "${language}")
   endforeach()

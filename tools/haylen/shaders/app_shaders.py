@@ -236,7 +236,8 @@ class AppShaders:
         port = self.port_arguments(port_tool) if port_tool is not None else []
         # A surface or raw shader leaves out the variants of the features of 3D that the app does not draw with, as the content tool keeps the shaders of 3D of the engine.
         without = [part for feature in self.features.left_out for part in ("--without", feature)] if raw or AppShaders.SURFACE.search(text) else []
-        command = [str(ShaderCompiler.path(self.context)), str(source.resolve()), "--output", str(output.resolve()), "--include", str(AppShaders.LIBRARY), *port, *without]
+        stages = ["--cache", str(ShaderCompiler.stages(self.context))]
+        command = [str(ShaderCompiler.path(self.context)), str(source.resolve()), "--output", str(output.resolve()), "--include", str(AppShaders.LIBRARY), *stages, *port, *without]
         compiled = self.context.process.attempt(command, seconds=AppShaders.COMPILE_SECONDS)
         if compiled.code != 0:
             output_text = f"{compiled.text}{compiled.error_text}".strip()
