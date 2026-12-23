@@ -188,7 +188,7 @@ void DataValidator::validateAccessor(std::size_t accessor) const {
 
         if (!check.colors.empty()) {
             for (std::size_t component = 0; component < components; ++component) {
-                if (values[component] < 0.0 || values[component] > 1.0) {
+                if (values[component] < -boundsTolerances[accessor] || values[component] > 1.0 + boundsTolerances[accessor]) {
                     fail(Problem::NotClamped, accessor, element, check.colors, "holds a color outside the range from 0 to 1");
                 }
             }
@@ -359,6 +359,9 @@ void DataValidator::validateSkinning() const {
 void DataValidator::validateInfluences(const Mesh::Primitive& primitive, std::uint64_t joints, const std::string& owner) const {
     std::vector<std::vector<std::uint32_t>> jointSets;
     std::vector<std::vector<float>> weightSets;
+
+    // The largest sum of what the compression of a mesh moves the weights of one vertex by.
+    double tolerance = 0.0;
     for (std::uint32_t set = 0;; ++set) {
         const std::optional<std::size_t> jointAccessor = primitive.findAttribute("JOINTS_" + std::to_string(set));
         const std::optional<std::size_t> weightAccessor = primitive.findAttribute("WEIGHTS_" + std::to_string(set));
@@ -368,6 +371,7 @@ void DataValidator::validateInfluences(const Mesh::Primitive& primitive, std::ui
 
         jointSets.push_back(AccessorReader::readUnsigned(document, *jointAccessor));
         weightSets.push_back(AccessorReader::readFloats(document, *weightAccessor));
+        tolerance += boundsTolerances[*weightAccessor] * 4.0;
     }
 
     if (jointSets.empty()) {
@@ -378,7 +382,7 @@ void DataValidator::validateInfluences(const Mesh::Primitive& primitive, std::ui
     std::vector<std::uint32_t> seen;
     for (std::size_t vertex = 0; vertex < vertices; ++vertex) {
         float sum = 0.0F;
-        double threshold = 0.0;
+        double threshold = tolerance;
         seen.clear();
         for (std::size_t component = 0; component < 4; ++component) {
             for (std::size_t set = 0; set < jointSets.size(); ++set) {
