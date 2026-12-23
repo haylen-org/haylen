@@ -68,6 +68,10 @@ class DesktopProjectTest:
         assert "set(HAYLEN_MSVC_RUNTIME [[MultiThreadedDLL]])" in values
         assert 'haylen_add_app(main LUA CONTENT "${HAYLEN_APP_CONTENT}")' in values
 
+    def test_the_install_folder_and_the_shortcuts_of_windows_take_a_name_that_a_file_holds(self, fixture: DesktopFixture):
+        project = self.prepare(fixture, fixture.app({"name": "Island: Day/Night?"}, "island"), "windows")
+        assert "set(HAYLEN_APP_FILE_NAME [[Island Day-Night]])" in (project / "app.cmake").read_text(encoding="utf-8")
+
     def test_the_certificate_of_each_build_signs_the_windows_app(self, fixture: DesktopFixture):
         # The project reads the certificate from its values, so a build with one signs in the tree that a build without one configured.
         unsigned = self.prepare(fixture, fixture.app({}, "unsigned"), "windows")

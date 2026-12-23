@@ -153,6 +153,7 @@ class DesktopProject:
         if platform == "windows":
             debug = product.request.engine_configuration is Configuration.DEBUG
             values["HAYLEN_MSVC_RUNTIME"] = "MultiThreadedDebugDLL" if debug else "MultiThreadedDLL"
+            values["HAYLEN_APP_FILE_NAME"] = app.file_name
             values["HAYLEN_APP_SIGNED"] = "ON" if self.signed else "OFF"
             values["HAYLEN_APP_MINIMUM_SYSTEM"] = str(product.primary.minimum_system_version.value)
         lines = [

@@ -55,6 +55,12 @@ class DesktopApp:
             launcher=launcher or executable,
         )
 
+    @property
+    def file_name(self) -> str:
+        """The name of the app as Windows takes it for a folder or a shortcut, with a dash for each slash and without the other characters that no file name of Windows holds, or the name of the executable when nothing of it stays."""
+        name = re.sub(r'[<>:"|?*;]', "", re.sub(r"[/\\]", "-", self.name))
+        return " ".join(name.split()).rstrip(". ") or self.executable
+
     @staticmethod
     def executable_of(app: AppManifest) -> str:
         name = re.sub(r"[^a-z0-9]+", "-", app.folder.name.lower()).strip("-")
