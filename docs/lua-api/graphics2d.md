@@ -61,6 +61,8 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics2d.newMesh(texture, vertices, indices)`](#graphics2dnewmeshtexture-vertices-indices) | A mesh | [Mesh](#mesh) |
 | [`graphics2d.newGridMesh(texture, columns, rows, options)`](#graphics2dnewgridmeshtexture-columns-rows-options) | A mesh of a grid of cells | [Mesh](#mesh) |
 | [`graphics2d.newPath()`](#graphics2dnewpath) | An empty path | [Path](#path) |
+| [`graphics2d.newPolygon(options)`](#graphics2dnewpolygonoptions) | The shape of a rounded polygon | [PolygonShape2D](#polygonshape2d) |
+| [`graphics2d.newMorph(start, finish)`](#graphics2dnewmorphstart-finish) | The shape of a morph between two polygons | [PolygonShape2D](#polygonshape2d) |
 | [`graphics2d.drawText(font, text, x, y, style)`](#graphics2ddrawtextfont-text-x-y-style) | Nothing | [Text](#text) |
 | [`graphics2d.drawText(layout, x, y, style)`](#graphics2ddrawtextlayout-x-y-style) | Nothing | [Text](#text) |
 | [`graphics2d.measureText(font, text, style)`](#graphics2dmeasuretextfont-text-style) | The width and height of a text block | [Text](#text) |
@@ -967,6 +969,7 @@ Draws a rectangle with rounded corners or an ellipse, turned around its center, 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `kind` | string | `'rectangle'` | The kind `'rectangle'` rounds its corners by `radius`, and `'ellipse'` fills `rect` with an ellipse and leaves `radius` unused. |
+| `polygon` | [PolygonShape2D](#polygonshape2d) | none | A rounded polygon or a morph that fills `rect` in place of the rectangle or the ellipse, whose `kind` and `radius` it leaves unused. It draws whole, so it takes no `sweep`. |
 | `radius` | number or table | `0` | The radius of every corner, or four radii from the top-left corner clockwise. A radius past half the shorter side rounds the whole end, so a radius of half the height makes a pill. |
 | `rotation` | number | `0` | Turns the shape around the center of `rect`, in radians, clockwise. |
 | `startAngle` | number | `0` | Where the sector that the sweep keeps starts, in radians clockwise from the x axis of the shape after its rotation. |
@@ -1012,6 +1015,7 @@ Draws a box of an interface over `rect`, such as a card, a button, a chip or a p
 | `border` | table | none | The border, with the keys of the next table. |
 | `radius` | number or table | `0` | One radius for both axes of every corner, a pair `{x, y}` of a horizontal and a vertical radius for every corner, or four corners from the top-left one clockwise, each a radius or a pair. Radii that do not fit a side shrink together, and a corner without a radius on one axis is sharp. |
 | `cornerShape` | string, number or table | `'round'` | The shape of every corner, or a list of four from the top-left corner clockwise. The shape `'round'` follows an ellipse, `'cut'` a straight line, `'superellipse'` the curve of exponent 4 and `'continuous'` a smooth curve that starts a little further along the sides. A number is the exponent of a superellipse from 1 to 32, where 2 is round and a larger one squarer. |
+| `polygon` | [PolygonShape2D](#polygonshape2d) | none | A rounded polygon or a morph that fills `rect` in place of the box, whose `radius` and `cornerShape` it leaves unused. The background, the border, the shadows and the outline follow its form, and the whole border takes the width and the color of the top side. |
 | `shadows` | list | none | The shadows from the one on top, each a table with the keys of the shadow table below. |
 | `outline` | table | none | A line around the box outside the border, with the keys of the outline table below. |
 
@@ -1122,7 +1126,7 @@ Draws a surface of glass in a shape over what lies behind it: what the canvas dr
 | `refraction` | number | `0` | Bends the image near the edge. The edge shows what lies this far past it, and the bend fades inward over three times the distance. |
 | `filter` | list | none | A [filter](#filters) for the image behind, such as `{{blur = 12}, {grayscale = 0.5}}`. Its colors grade the image after the saturation and the brightness, and its blur replaces `blur`. A glass takes no drop shadow. |
 
-The `color` of the shape multiplies the glass, and its alpha fades the whole glass. Its `borderWidth` and `borderColor` draw a border over the glass along the edge. Its `kind`, `radius`, `rotation`, `startAngle`, `sweep` and `softness` shape it like any shape, and the edge fades over one pixel of the destination.
+The `color` of the shape multiplies the glass, and its alpha fades the whole glass. Its `borderWidth` and `borderColor` draw a border over the glass along the edge. Its `kind`, `polygon`, `radius`, `rotation`, `startAngle`, `sweep` and `softness` shape it like any shape, and the edge fades over one pixel of the destination.
 
 A [material](#material) in the options replaces the look of the glass with a shader of the app. The shader runs as its `shape` program and reads the image behind the glass with `haylen_backdrop(shift)`, as the [shader guide](../graphics/shaders.md#the-shader-library) explains. The image behind is ready up to `refraction` units past the edge of the shape, so a material that reads farther sets `refraction` to how far it reads.
 
@@ -4313,6 +4317,104 @@ local shape, closed = leaf:outlines(0.5)
 print(#shape, closed[1], m.polygon.area(shape))
 ```
 
+## PolygonShape2D
+
+A `PolygonShape2D` is a polygon whose corners round into arcs, such as a star with soft points, a hexagon or a pill, or the morph from one polygon to another. The option `polygon` of [`drawShape`](#graphics2ddrawshaperect-options), [`drawBox`](#graphics2ddrawboxrect-options) and [`drawGlass`](#graphics2ddrawglassrect-options) draws it, and the [`polygon` of a `UiTransform`](ui.md#uitransform) gives it to a node of a GUI. It has no size of its own and fills the rectangle that it draws in, so one shape serves every size. The [rendering guide](../2d/graphics.md#rounded-polygons-and-morphs) explains how it rounds, morphs and draws. Make a shape once and keep it, since it keeps its triangles between draws.
+
+### graphics2d.newPolygon(options)
+
+Returns the shape of a polygon. The table `options` takes these keys:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `kind` | string | `'regular'` | The kind `'regular'` has equal sides, `'star'` alternates its corners between two circles, and `'circle'` is round. These three lie centered in the largest square of the rectangle, the first two with a corner at the top. The kinds `'rectangle'`, `'pill'` and `'custom'`, a polygon of the `vertices`, fill the rectangle. |
+| `points` | integer | `6` | The corners of a regular polygon or the outer corners of a star, from 3 to 128. |
+| `innerRadius` | number | `0.5` | The radius of the inner corners of a star as a share of the outer ones, above 0 and at most 1. |
+| `rounding` | number | `0` | The radius of the corners as a share of half the shorter side of the rectangle. A radius that does not fit the sides beside its corner shrinks. A circle and a pill leave it out. |
+| `innerRounding` | number | `rounding` | The rounding of the inner corners of a star. |
+| `smoothing` | number | `0` | How much of each arc turns into a curve that leaves the sides without a kink, from 0 to 1. |
+| `rotation` | number | `0` | Turns the outline around the middle of the rectangle, in radians, clockwise. |
+| `vertices` | list | none | The corners of the kind `'custom'`, from 3 to 128, each a table with `x` and `y`, shares of the width and the height of the rectangle from its top-left corner, and an optional `rounding` and `smoothing` of its own. The sides cannot cross. |
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+
+local badge = graphics2d.newPolygon({kind = 'star', points = 8, innerRadius = 0.8, rounding = 0.3})
+local arrow = graphics2d.newPolygon({kind = 'custom', rounding = 0.2, vertices = {
+    {x = 0, y = 0}, {x = 0.7, y = 0}, {x = 1, y = 0.5, rounding = 0.4}, {x = 0.7, y = 1}, {x = 0, y = 1},
+}})
+
+scene.push({
+    ui = function(self)
+        graphics2d.beginScreen()
+        graphics2d.drawShape({100, 100, 160, 160}, {polygon = badge, color = '#FFFFC93C', borderWidth = 6, borderColor = '#FFFFFFFF'})
+        graphics2d.drawBox({320, 100, 240, 160}, {polygon = arrow, background = '#FF2F86F6', shadows = {{y = 6, blur = 18, color = '#50000000'}}})
+    end,
+})
+```
+
+These errors come from a wrong polygon:
+
+| Error | Cause |
+| --- | --- |
+| `A polygon has 3 to 128 corners, and this one has <count>.` | The `points` or the count of `vertices` is out of range. |
+| `The inner radius of a star is a share of its outer radius above 0 and at most 1.` | The `innerRadius` of a star is out of range. |
+| `The rounding of a polygon must be zero or more.` | A rounding is negative or not finite. |
+| `The smoothing of a polygon goes from 0 to 1.` | A smoothing is out of range. |
+| `The rotation of a polygon must be a finite number.` | The `rotation` is not finite. |
+| `The vertices of a polygon must be finite numbers.` | A coordinate of a vertex is not finite. |
+| `The side of a polygon from its vertex <index> repeats a vertex or meets another side, so it encloses no area of its own.` | The `vertices` repeat a point or their sides cross. |
+| `The option "vertices" of a polygon is a list of tables with "x", "y" and an optional "rounding" and "smoothing".` | The `vertices` are not a list. |
+| `A polygon is a shape that "graphics2d.newPolygon" or "graphics2d.newMorph" made, or a table with the options of "graphics2d.newPolygon".` | An end of a morph, or the `polygon` of a [`UiTransform`](ui.md#uitransform), is another value. |
+| `The progress of a morph must be a finite number.` | The `progress` is not finite. |
+| `The option "polygon" takes a shape that "graphics2d.newPolygon" or "graphics2d.newMorph" made.` | The option `polygon` of a shape, a box or a glass is another value, such as a table. |
+| `A shape with a polygon draws whole, so it takes no sweep below a full turn.` | A shape or a glass has a `polygon` and a `sweep`. |
+| `A glass with a polygon draws with the program of the renderer and takes no material. Draw a glass without the polygon instead.` | A glass has a `polygon` and a `material`. |
+
+### graphics2d.newMorph(start, finish)
+
+Returns the shape that turns from `start` into `finish` as its `progress` goes from 0 to 1. Each end is a shape or a table with the options of [`graphics2d.newPolygon`](#graphics2dnewpolygonoptions). A morph as an end counts as what it shows at the moment of the call, so a change that starts in the middle of another one goes on from there. The ends may have any count of points: the corners that lie closest and point the same way turn into each other.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+local tween = require('haylen.tween')
+
+local morph = graphics2d.newMorph({kind = 'circle'}, {kind = 'star', points = 5, innerRadius = 0.6, rounding = 0.3})
+tween.to(morph, 0.8, {progress = 1}, {ease = 'backOut', repeatCount = -1, loopMode = 'yoyo'})
+
+scene.push({
+    ui = function(self)
+        graphics2d.beginScreen()
+        graphics2d.drawShape({100, 100, 200, 200}, {polygon = morph, color = '#FF6FDCA0'})
+    end,
+})
+```
+
+### Properties of PolygonShape2D
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `morph` | boolean | read | Whether the shape is a morph. |
+| `progress` | number | read and write | How far the morph has come, from `0`, the start, to `1`, the finish. A progress past either end carries the way on, as a spring that swings past its goal does. It is a native property, so [`haylen.tween`](tween.md#native-properties) animates it without running Lua. A shape that is no morph keeps its form at any progress. |
+
+### polygon:contains(rect, x, y)
+
+Returns whether the point lies inside the shape that fills `rect`, such as for a press on a star.
+
+### polygon:trace(rect, path)
+
+Adds the outline of the shape that fills `rect` to the [`Path`](#path) `path` as one closed outline of curves, and returns the path, which fills, strokes and carries text like any path.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+
+local star = graphics2d.newPolygon({kind = 'star', points = 5, rounding = 0.2})
+local outline = star:trace({0, 0, 200, 200}, graphics2d.newPath())
+print(star:contains({0, 0, 200, 200}, 100, 100), outline.empty)
+```
+
 ## TextPath2D
 
 A `TextPath2D` is a line that text follows, such as the curve of a banner, the rim of a badge or the edge of a road. The baseline of the first line of the text sits on the path from its start toward its end, and every glyph turns by the direction of the path at its middle, so no glyph bends or stretches. The [rendering guide](../2d/graphics.md#text-on-paths) explains how text follows a path.
@@ -5193,6 +5295,8 @@ These messages come from the functions and methods of the module, besides the er
 | `A sprite layout needs at least one field.` | A list of sprite fields is empty. |
 | `A sprite layout names each field once, and "<name>" comes twice.` | A list of sprite fields names a field twice. |
 | `A "drawBatch" call with a float buffer needs the fields each sprite takes, such as "fields = {'x', 'y'}".` | The layout of `graphics2d.drawBatch` lacks `fields`. |
+| `A shape with a polygon draws whole, so it takes no sweep below a full turn.` | A shape or a glass has a `polygon` and a `sweep`. |
+| `The option "polygon" takes a shape that "graphics2d.newPolygon" or "graphics2d.newMorph" made.` | The option `polygon` of a shape, a box or a glass is another value, such as a table. |
 | `A shape needs corner radii, a border width and a softness of zero or more.` | A value of `graphics2d.drawShape` is negative. |
 | `A glass needs corner radii, a border width and a softness of zero or more.` | A value of the shape of `graphics2d.drawGlass` is negative. |
 | `A glass needs a blur, a saturation, a brightness, a rim width and a refraction of zero or more.` | A value of the glass of `graphics2d.drawGlass` is negative. |

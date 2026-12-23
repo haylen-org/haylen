@@ -13,6 +13,7 @@
 #include "haylen/ui/style/Corners.hpp"
 #include "haylen/ui/style/Edges.hpp"
 #include "haylen/ui/style/Paint.hpp"
+#include "haylen/ui/style/Polygon.hpp"
 #include "haylen/ui/style/Shadow.hpp"
 
 namespace haylen::ui {
@@ -59,6 +60,9 @@ struct BoxStyle {
     std::optional<Corners> radius;
     std::optional<graphics2d::Box2D::CornerShape> cornerShape;
     std::optional<float> cornerExponent;
+
+    // The polygon that the box takes as its form, whose background, border, shadows and outline then follow it in place of the corners.
+    std::optional<Polygon> polygon;
     std::optional<std::vector<Shadow>> shadows;
 
     // A level of the elevation of the theme from 0 to 5, which casts the shadows of that level under the shadows of the box.

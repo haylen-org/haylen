@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `2627e467946dcd395a9bac7bba7ed978f248ff4e5cf0883a14820b0d401718e6`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `013cf3a46bc01ebed680953f1df72b740b8aae91671e592fcc6b8136f677b120`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -33,6 +33,46 @@ typedef struct HaylenGraphics2DCanvases2DCamera {
 
 // The id of the type of `HaylenGraphics2DCanvases2DCamera`, the hash of `haylen.graphics2d.Canvases2D.Camera`.
 static const uint64_t HAYLEN_GRAPHICS2D_CANVASES2D_CAMERA_TYPE = 0xCBC9064D0ED773E8ULL;
+
+// What a polygon is.
+enum HaylenGraphics2DPolygonShapes2DKind { HAYLEN_GRAPHICS2D_POLYGON_SHAPES2D_KIND_REGULAR = 0, HAYLEN_GRAPHICS2D_POLYGON_SHAPES2D_KIND_STAR = 1, HAYLEN_GRAPHICS2D_POLYGON_SHAPES2D_KIND_CIRCLE = 2, HAYLEN_GRAPHICS2D_POLYGON_SHAPES2D_KIND_RECTANGLE = 3, HAYLEN_GRAPHICS2D_POLYGON_SHAPES2D_KIND_PILL = 4, HAYLEN_GRAPHICS2D_POLYGON_SHAPES2D_KIND_CUSTOM = 5 };
+
+// A corner of a custom polygon.
+typedef struct HaylenGraphics2DPolygonShapes2DVertex {
+    HaylenStruct header;
+    HaylenVec2 position;
+    float rounding;
+    float smoothing;
+} HaylenGraphics2DPolygonShapes2DVertex;
+
+// The id of the type of `HaylenGraphics2DPolygonShapes2DVertex`, the hash of `haylen.graphics2d.PolygonShapes2D.Vertex`.
+static const uint64_t HAYLEN_GRAPHICS2D_POLYGON_SHAPES2D_VERTEX_TYPE = 0xD116C83D977B9CD3ULL;
+
+// A polygon whose corners round into arcs, without a size of its own.
+typedef struct HaylenGraphics2DPolygonShapes2DPolygon {
+    HaylenStruct header;
+    uint32_t kind;
+    uint32_t points;
+    float innerRadius;
+    float rounding;
+    float innerRounding;
+    float smoothing;
+    float rotation;
+    const HaylenGraphics2DPolygonShapes2DVertex* vertices;
+    size_t verticesCount;
+} HaylenGraphics2DPolygonShapes2DPolygon;
+
+// The id of the type of `HaylenGraphics2DPolygonShapes2DPolygon`, the hash of `haylen.graphics2d.PolygonShapes2D.Polygon`.
+static const uint64_t HAYLEN_GRAPHICS2D_POLYGON_SHAPES2D_POLYGON_TYPE = 0xD0D7B99A2A370F95ULL;
+
+// How a morph is made.
+typedef struct HaylenGraphics2DPolygonShapes2DMorph {
+    HaylenStruct header;
+    float progress;
+} HaylenGraphics2DPolygonShapes2DMorph;
+
+// The id of the type of `HaylenGraphics2DPolygonShapes2DMorph`, the hash of `haylen.graphics2d.PolygonShapes2D.Morph`.
+static const uint64_t HAYLEN_GRAPHICS2D_POLYGON_SHAPES2D_MORPH_TYPE = 0x957CDF3F70E0EC09ULL;
 
 // The outline of a shape.
 enum HaylenGraphics2DDrawLists2DShapeKind { HAYLEN_GRAPHICS2D_DRAW_LISTS2D_SHAPE_KIND_RECTANGLE = 0, HAYLEN_GRAPHICS2D_DRAW_LISTS2D_SHAPE_KIND_ELLIPSE = 1 };
@@ -70,7 +110,7 @@ typedef struct HaylenGraphics2DDrawLists2DOptions {
 // The id of the type of `HaylenGraphics2DDrawLists2DOptions`, the hash of `haylen.graphics2d.DrawLists2D.Options`.
 static const uint64_t HAYLEN_GRAPHICS2D_DRAW_LISTS2D_OPTIONS_TYPE = 0x7289CFE455726B66ULL;
 
-// A rectangle with rounded corners or an ellipse, turned around its center, whose edge fades over one pixel of the screen at any size, zoom and rotation, such as a circle, a capsule, a ring or an arc.
+// A rectangle with rounded corners or an ellipse, turned around its center, whose edge fades over one pixel of the screen at any size, zoom and rotation, such as a circle, a capsule, a ring or an arc, or a rounded polygon.
 typedef struct HaylenGraphics2DDrawLists2DShape {
     HaylenStruct header;
     uint32_t kind;
@@ -84,6 +124,7 @@ typedef struct HaylenGraphics2DDrawLists2DShape {
     HaylenColor borderColor;
     float softness;
     uint32_t blend;
+    HaylenHandle polygon;
 } HaylenGraphics2DDrawLists2DShape;
 
 // The id of the type of `HaylenGraphics2DDrawLists2DShape`, the hash of `haylen.graphics2d.DrawLists2D.Shape`.
@@ -166,6 +207,7 @@ typedef struct HaylenGraphics2DDrawLists2DBox {
     float outlineOffset;
     const HaylenGraphics2DDrawLists2DShadow* shadows;
     size_t shadowsCount;
+    HaylenHandle polygon;
 } HaylenGraphics2DDrawLists2DBox;
 
 // The id of the type of `HaylenGraphics2DDrawLists2DBox`, the hash of `haylen.graphics2d.DrawLists2D.Box`.
@@ -238,6 +280,23 @@ typedef struct HaylenGraphics2DCanvases2DTable {
     // Draws a list into the canvas that is open, in one call, in the order it recorded its draws.
     HaylenResult (*draw)(void* self, HaylenHandle list, HaylenError* error);
 } HaylenGraphics2DCanvases2DTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenGraphics2DPolygonShapes2DTable`.
+static const char HAYLEN_GRAPHICS2D_POLYGON_SHAPES2D_SERVICE[] = "haylen.graphics2d.PolygonShapes2D";
+
+// The rounded polygons of plugins and the morphs between them, each kept with its triangles until it is released or its owner ends. The shapes and boxes of `DrawLists2D` take one as their form by its handle, and a morph shows its progress as its list draws, so a plugin that moves it records nothing again.
+typedef struct HaylenGraphics2DPolygonShapes2DTable {
+    // Makes a polygon, kept until it is released or the owner ends.
+    HaylenResult (*create)(void* self, HaylenOwner owner, const HaylenGraphics2DPolygonShapes2DPolygon* options, HaylenHandle* result, HaylenError* error);
+    // Makes the morph from what one shape shows to what another one shows.
+    HaylenResult (*createMorph)(void* self, HaylenOwner owner, HaylenHandle start, HaylenHandle finish, const HaylenGraphics2DPolygonShapes2DMorph* options, HaylenHandle* result, HaylenError* error);
+    // Lets go of a shape, which the draws that hold it keep until their list clears.
+    HaylenResult (*release)(void* self, HaylenHandle shape, HaylenError* error);
+    // Moves a morph, which every draw that holds it follows. A shape that does not morph keeps its form at any progress.
+    HaylenResult (*setProgress)(void* self, HaylenHandle shape, float progress, HaylenError* error);
+    // Tells whether a point lies inside the shape that fills an area.
+    HaylenResult (*contains)(void* self, HaylenHandle shape, HaylenRect area, HaylenVec2 point, bool* result, HaylenError* error);
+} HaylenGraphics2DPolygonShapes2DTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenGraphics2DDrawLists2DTable`.
 static const char HAYLEN_GRAPHICS2D_DRAW_LISTS2D_SERVICE[] = "haylen.graphics2d.DrawLists2D";

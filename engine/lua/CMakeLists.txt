@@ -26,6 +26,7 @@ set(HAYLEN_LUA_SOURCES
   src/2d/graphics/ParallaxBinding.cpp
   src/2d/graphics/PathBinding.cpp
   src/2d/graphics/PixelCanvasBinding.cpp
+  src/2d/graphics/PolygonShape2DBinding.cpp
   src/2d/graphics/RichTextBinding.cpp
   src/2d/graphics/SpriteBatchBinding.cpp
   src/2d/graphics/SpriteBinding.cpp

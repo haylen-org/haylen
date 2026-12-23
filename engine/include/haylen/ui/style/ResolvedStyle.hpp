@@ -12,6 +12,7 @@
 #include "haylen/2d/graphics/Box2D.hpp"
 #include "haylen/2d/graphics/Filter2D.hpp"
 #include "haylen/2d/graphics/Glass.hpp"
+#include "haylen/2d/graphics/PolygonShape2D.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/graphics/BlendMode.hpp"
 #include "haylen/graphics/Gradient.hpp"
@@ -41,6 +42,10 @@ class ResolvedStyle final {
         // The box with its background color and gradient, border, corner shapes, shadows and outline, whose corners take their radii from `radius` once the size of the box is known.
         graphics2d::Box2D box;
         Corners radius;
+
+        // The morph between the polygons of two looks that the part moves between, which the box draws, and how far that look stands on its way.
+        std::shared_ptr<graphics2d::PolygonShape2D> morph;
+        float morphProgress = 0.0F;
 
         // The framed image of the theme surface that the background names, drawn in the background color when the image colors itself, and the color that paints over the image inside the corners of the box.
         const Theme::Image* image = nullptr;

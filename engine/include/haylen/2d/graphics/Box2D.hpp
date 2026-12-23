@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <string_view>
 #include <utility>
@@ -13,6 +14,8 @@
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::graphics2d {
+
+class PolygonShape2D;
 
 // The look of a box of the interface, such as a card, a button or a panel: a background of a color or a gradient, a border with a width and a color for each side, solid, dashed or dotted, corners with a horizontal and a vertical radius and a shape each, outer and inner shadows and an outline. The renderer draws it with exact edges that fade over one pixel at any size and zoom, and a box that only rounds its corners alike with one solid border draws as a shape.
 struct Box2D {
@@ -94,6 +97,9 @@ struct Box2D {
 
     // The corners from the top-left one clockwise.
     std::array<Corner, 4> corners{};
+
+    // A rounded polygon, or the morph between two, that fills the rectangle in place of the box with its corners. The whole border takes the width and the color of the top side, and the shadows and the outline follow the polygon.
+    std::shared_ptr<const PolygonShape2D> polygon{};
 
     // The shadows from the one on top, where the outer ones fall below the box and the inner ones over its background.
     std::vector<Shadow> shadows;

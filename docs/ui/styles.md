@@ -17,7 +17,7 @@ ui.mount(ui.column{
 
 The values fall into three groups:
 
-- Box values paint the box of the node or of a part: the background layers, the border with its sides, the corner radii and the corner shape, the shadows, the elevation and the outline. Padding, margin and sizes take room in the layout. Everything a node holds lies inside its padding: its children, its text, its pictures and the parts of a control, such as the track of a slider. The background of the node, the surface of a control, such as the field of a text field or the pill of a chip, and the press of a control take its whole box, so a button with a padding presses anywhere on it.
+- Box values paint the box of the node or of a part: the background layers, the border with its sides, the corner radii and the corner shape, or the [polygon](#polygons) that takes their place, the shadows, the elevation and the outline. Padding, margin and sizes take room in the layout. Everything a node holds lies inside its padding: its children, its text, its pictures and the parts of a control, such as the track of a slider. The background of the node, the surface of a control, such as the field of a text field or the pill of a chip, and the press of a control take its whole box, so a button with a padding presses anywhere on it.
 - Text values are `color`, `font`, `size`, `bold` and `italic`. They pass to every node inside, as the text of nested elements does.
 - Effects are `opacity`, `tint`, `transform`, `filter`, `backdrop`, `blendMode`, `mask` and `clip`, which apply to the node and everything it draws, as [effects](#effects) explains.
 - Motion is `transition` and `transitions`, which move the other values when the style changes, as [motion](#motion) explains.
@@ -83,6 +83,32 @@ ui.mount(ui.button{text = 'Bold', variant = 'toolbar', style = {
 ```
 
 The built-in kinds write their fills under their surfaces in this way. A checked toolbar or icon button also paints the `selection` color over its image.
+
+## Polygons
+
+The value `polygon` gives a box the form of a rounded polygon in place of its rectangle: a star, a hexagon, a circle, a pill or any polygon of your own. Its options are those of [`graphics2d.newPolygon`](../lua-api/graphics2d.md#graphics2dnewpolygonoptions). The polygon fills the box that the layout gives the node, and the kinds `'regular'`, `'star'` and `'circle'` lie centered in the largest square of it.
+
+```lua
+local ui = require('haylen.ui')
+
+ui.mount(ui.row{gap = 24,
+    ui.button{text = 'Play', width = 120, height = 120, style = {
+        polygon = {kind = 'circle'},
+        transition = {spring = 'motion.bouncy'},
+        hovered = {polygon = {kind = 'star', points = 8, innerRadius = 0.8, rounding = 0.3}},
+        pressed = {polygon = {kind = 'regular', points = 6, rounding = 0.3}},
+    }},
+    ui.image{image = 'images/photo.png', width = 120, height = 120, fit = 'cover', style = {
+        clip = 'shape', polygon = {kind = 'star', points = 7, innerRadius = 0.75, rounding = 0.5},
+    }},
+})
+```
+
+Everything of the box follows the form: the background, the border, which takes the width and the color of its top side all around, the shadows, the outline, the blurred `backdrop` and the focus ring, whose line runs around the polygon even in a theme that draws its ring with an image. The node takes the pointer only inside the polygon, so a press between two points of a star reaches what lies below. With `clip = 'shape'` the polygon also cuts a picture and the nodes inside, for the eye and for the pointer.
+
+A change from one polygon to another morphs with the transition of `radius`, from the form on the screen, so a hover that ends halfway turns back from there. A box that takes a polygon in place of its corners switches halfway, and the kind `'rectangle'` with a `rounding` gives a rectangle that morphs. For a form that an app moves by itself, such as a mark that shows that something loads, give the [`polygon` of the transform](../lua-api/ui.md#uitransform) of the node a morph and tween its `progress`.
+
+Three things keep their form. A polygon is not mirrored in a right-to-left layout, the children of a node lay out in its rectangle, so its padding keeps them inside a star, and a native view that a node shows keeps the corners of its style, since the system rounds it.
 
 ## States and conditions
 
@@ -188,7 +214,7 @@ ui.mount(ui.column{gap = 12,
 
 A transition is a curve or a spring. A curve takes a duration and an easing, the tokens of the theme or a cubic Bézier curve of your own. A spring takes a stiffness, a damping and a mass, or the springs `motion.snappy` and `motion.bouncy` of the theme, and has no duration: it settles when its values come to rest. A spring keeps its speed when its target changes, so a card that the pointer leaves halfway through its lift turns back smoothly. Every motion starts from the look on the screen, so a curve that changes direction never jumps either.
 
-Values move in the way that keeps them natural. Colors blend in Oklab with premultiplied alpha, so blue never passes through gray on its way to yellow and a color that fades keeps its hue. Gradients move stop by stop over the stops of both, a list of shadows that grows takes the new shadow out of a transparent copy of itself, lengths move side by side and corner by corner, and a corner that changes its shape passes through superellipses. Values that have no numbers between them, such as the style of a border, switch halfway.
+Values move in the way that keeps them natural. Colors blend in Oklab with premultiplied alpha, so blue never passes through gray on its way to yellow and a color that fades keeps its hue. Gradients move stop by stop over the stops of both, a list of shadows that grows takes the new shadow out of a transparent copy of itself, lengths move side by side and corner by corner, a corner that changes its shape passes through superellipses, and one [polygon](#polygons) morphs into another. Values that have no numbers between them, such as the style of a border, switch halfway.
 
 The style properties of a kind move the same way. The `transition` of a style moves them with every other value, a `transition` with `properties` moves the style properties it names, and `transitions` gives a style property a transition of its own by its name. A color blends in Oklab and a number moves straight, from the value on the screen, by a curve or a spring, and the paint of the kind receives the value of each frame: the function `paint` of a kind of a script, `getStyleColor` and `getStyleNumber` of the painter of a kind of a plugin and the resolved style that `Component::getStyle` gives a kind of C++.
 
@@ -269,7 +295,7 @@ The effects of a style change how the node and every node inside it draw togethe
 - The `blur` of a `filter` and of a `backdrop` takes a number or a [progressive blur](../graphics/effects.md#progressive-blur) over the box of the node, such as `{{blur = {stops = {{0, 24}, {1, 0}}}}}` for a header that melts into the page under it.
 - `blendMode` mixes the image of the node with what lies below, such as `'multiply'`, `'screen'` or `'overlay'`, as a layer of a drawing program does.
 - `mask` cuts the node by a gradient or a picture over its box, such as a gradient from white to transparent that fades a list out at its bottom. A mask whose picture is still loading shows nothing of the node.
-- `clip` keeps the content of the node and the nodes inside it within its box: `'bounds'` clips to its rectangle and `'shape'` to its corners and corner shapes. The shadows and the outline of the box stay whole, and a clip alone draws no group.
+- `clip` keeps the content of the node and the nodes inside it within its box: `'bounds'` clips to its rectangle and `'shape'` to its corners and corner shapes or to its [polygon](#polygons). The shadows and the outline of the box stay whole, and a clip alone draws no group.
 
 ```lua
 local ui = require('haylen.ui')

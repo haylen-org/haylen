@@ -28,9 +28,14 @@ class Engine;
 
 namespace haylen::graphics2d {
 
+class PolygonShapes2DService;
+
 // The provider of `haylen.graphics2d.DrawLists2D`, which keeps the draw lists of plugins by their handles, each one recorded into a `DrawList2D` that `Canvases2DService` sends to the 2D renderer in one call. A list ends once it is released or its owner ends.
 class DrawLists2DService final : public DrawLists2DProvider {
   public:
+    // Takes the service whose polygons and morphs the shapes and boxes of the lists name, which outlives this one.
+    explicit DrawLists2DService(const PolygonShapes2DService& polygonShapes) noexcept : polygons(&polygonShapes) {}
+
     // Takes the engine, whose kernel turns the owners of the contract into lifetimes, whose text plugin lays the texts out and whose platform plugin finds the video streams of plugins, once the plugin starts.
     void start(core::Engine& owner) noexcept {
         engine = &owner;
@@ -79,13 +84,14 @@ class DrawLists2DService final : public DrawLists2DProvider {
 
     // Returns the map of a progressive blur, or nothing for one without stops.
     [[nodiscard]] std::optional<BlurMap2D> toBlurMap(const DrawLists2DClient::BlurMap& map) const;
-    [[nodiscard]] static Shape toShape(const DrawLists2DClient::Shape& shape);
-    [[nodiscard]] static Box2D toBox(const DrawLists2DClient::Box& box);
+    [[nodiscard]] Shape toShape(const DrawLists2DClient::Shape& shape) const;
+    [[nodiscard]] Box2D toBox(const DrawLists2DClient::Box& box) const;
     [[nodiscard]] static Filter2D::ColorMatrix toMatrix(std::span<const float> colors);
 
     // Copies the points of a call into the storage of a command, which keeps its room between recordings.
     static void copyPoints(std::span<const HaylenVec2> points, std::vector<math::Vec2>& target);
 
+    const PolygonShapes2DService* polygons;
     core::Engine* engine = nullptr;
     std::map<HaylenHandle, std::unique_ptr<List>> lists;
     HaylenHandle next = 1;

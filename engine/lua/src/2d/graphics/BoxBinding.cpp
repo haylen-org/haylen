@@ -35,6 +35,8 @@ int BoxBinding::drawBox(lua_State* L) {
                 readRadius(L, scratch.corners);
             } else if (key == "cornerShape") {
                 readCornerShape(L, scratch.corners);
+            } else if (key == "polygon") {
+                scratch.polygon = lua::TypeConverter2D::readPolygon(L);
             } else if (key == "shadows") {
                 readShadows(L, scratch.shadows);
             } else if (key == "outline") {
@@ -46,12 +48,14 @@ int BoxBinding::drawBox(lua_State* L) {
 
     haylen::graphics2d::Renderer2D& renderer = lua::Runtime::getEngine(L).getService<haylen::graphics2d::Renderer2D>();
     renderer.drawBox(rect, scratch, lua::TypeConverter2D::readDrawOrder(L, 2, {kBoxFields}));
+    scratch.polygon.reset();
     return 0;
 }
 
 void BoxBinding::reset(Box2D& box) noexcept {
     box.background.color = haylen::math::Color::transparent();
     box.background.gradient.reset();
+    box.polygon.reset();
     box.border.sides = {};
     box.border.gradient.reset();
     box.border.style = Box2D::BorderStyle::Solid;

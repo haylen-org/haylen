@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <string_view>
 #include <utility>
@@ -13,6 +14,8 @@
 #include "haylen/math/Rect2D.hpp"
 
 namespace haylen::graphics2d {
+
+class PolygonShape2D;
 
 // A rectangle with rounded corners or an ellipse, turned around its center, which draws circles, capsules, rings and arcs too. The shader works out how much of every pixel the shape covers from its distance to the edge, so the edge fades over one pixel of the screen at any size, zoom and rotation.
 struct Shape {
@@ -26,6 +29,9 @@ struct Shape {
 
     // The area of the shape before it turns.
     math::Rect2D bounds{};
+
+    // A rounded polygon, or the morph between two, that fills the bounds in place of the rectangle or the ellipse, whose kind and radii it leaves unused. It draws whole, without a sector.
+    std::shared_ptr<const PolygonShape2D> polygon{};
 
     // The radius of the top-left, top-right, bottom-right and bottom-left corners, each at most half the shorter side.
     std::array<float, 4> radii{};

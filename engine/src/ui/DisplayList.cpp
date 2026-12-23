@@ -18,7 +18,7 @@ void DisplayList::enter(const Node& node) {
     }
 
     openEntries.push_back(static_cast<std::int32_t>(entries.size()));
-    entries.push_back({.node = node.handle, .parent = parent, .clip = clip, .rect = node.rect, .pane = node.pane, .coverage = node.coverage, .ignoresPointer = ignoresPointer, .enabled = enabled, .part = node.part, .claims = node.claims});
+    entries.push_back({.node = node.handle, .parent = parent, .clip = clip, .rect = node.rect, .pane = node.pane, .coverage = node.coverage, .ignoresPointer = ignoresPointer, .enabled = enabled, .part = node.part, .claims = node.claims, .polygon = node.polygon, .clipsContent = node.clipsContent});
 }
 
 void DisplayList::leave() noexcept {
@@ -65,15 +65,34 @@ bool DisplayList::isInsideClip(const Entry& entry, math::Vec2 point) const noexc
     return entry.clip == kNone || clips[static_cast<std::size_t>(entry.clip)].rect.contains(point);
 }
 
+// A pane of its own, such as a popup, lies outside the polygon of the node that opened it.
+bool DisplayList::isInsidePolygons(const Entry& entry, math::Vec2 point) const {
+    if (entry.polygon != nullptr && !entry.polygon->contains(entry.rect, point)) {
+        return false;
+    }
+
+    for (std::int32_t index = entry.parent; index != kNone;) {
+        const Entry& outer = entries[static_cast<std::size_t>(index)];
+        const bool cuts = outer.pane == entry.pane && (outer.clipsContent || outer.node == entry.node);
+        if (cuts && outer.polygon != nullptr && !outer.polygon->contains(outer.rect, point)) {
+            return false;
+        }
+
+        index = outer.parent;
+    }
+
+    return true;
+}
+
 math::Rect2D DisplayList::getShownRect(const Entry& entry) const noexcept {
     return entry.clip == kNone ? entry.rect : clips[static_cast<std::size_t>(entry.clip)].rect.intersection(entry.rect);
 }
 
 // The list lies in paint order, so the last entry that takes the point is the one the person saw on top.
-std::optional<std::size_t> DisplayList::hitTest(math::Vec2 point, std::optional<Panes::Id> pane) const noexcept {
+std::optional<std::size_t> DisplayList::hitTest(math::Vec2 point, std::optional<Panes::Id> pane) const {
     for (std::size_t index = entries.size(); index > 0; --index) {
         const Entry& entry = entries[index - 1];
-        if (entry.pane != pane || entry.ignoresPointer || entry.coverage == PointerCoverage::Pass || !entry.rect.contains(point) || !isInsideClip(entry, point)) {
+        if (entry.pane != pane || entry.ignoresPointer || entry.coverage == PointerCoverage::Pass || !entry.rect.contains(point) || !isInsideClip(entry, point) || !isInsidePolygons(entry, point)) {
             continue;
         }
 
@@ -83,7 +102,7 @@ std::optional<std::size_t> DisplayList::hitTest(math::Vec2 point, std::optional<
     return std::nullopt;
 }
 
-std::optional<std::size_t> DisplayList::hitTest(math::Vec2 point) const noexcept {
+std::optional<std::size_t> DisplayList::hitTest(math::Vec2 point) const {
     if (entries.empty()) {
         return std::nullopt;
     }

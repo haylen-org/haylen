@@ -128,8 +128,13 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/graphics/PixelCanvas.cpp
   src/2d/graphics/MeshFringe.cpp
   src/2d/graphics/Path.cpp
+  src/2d/graphics/OutlineFront2D.cpp
   src/2d/graphics/PathTessellation.cpp
   src/2d/graphics/PolygonMesh.cpp
+  src/2d/graphics/PolygonPainter2D.cpp
+  src/2d/graphics/PolygonShape2D.cpp
+  src/2d/graphics/PolygonShapes2DService.cpp
+  src/2d/graphics/PolygonTessellation2D.cpp
   src/2d/graphics/PostProcess.cpp
   src/2d/graphics/Renderer2D.cpp
   src/2d/graphics/RendererState.cpp
@@ -648,6 +653,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/math/Mat4.cpp
   src/math/MatrixBatch.cpp
   src/math/MedianFilter.cpp
+  src/math/Morph2D.cpp
   src/math/MovingAverage.cpp
   src/math/Noise2D.cpp
   src/math/Noise3D.cpp
@@ -667,6 +673,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/math/Random.cpp
   src/math/Ray3D.cpp
   src/math/Raycast2D.cpp
+  src/math/RoundedPolygon2D.cpp
   src/math/ShuffleBag.cpp
   src/math/SignalFilterHelper.cpp
   src/math/Spherical.cpp
@@ -1169,6 +1176,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/style/ComponentStyle.cpp
   src/ui/style/Effects.cpp
   src/ui/style/PartStyle.cpp
+  src/ui/style/Polygon.cpp
   src/ui/style/ResolvedStyle.cpp
   src/ui/style/StyleBlock.cpp
   src/ui/style/StyleCache.cpp

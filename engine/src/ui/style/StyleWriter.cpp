@@ -73,6 +73,10 @@ void StyleWriter::writeBox(const BoxStyle& box, core::Json& out) {
         out["cornerShape"] = core::EnumNames<graphics2d::Box2D::CornerShape>::name(*box.cornerShape);
     }
 
+    if (box.polygon) {
+        out["polygon"] = writePolygon(*box.polygon);
+    }
+
     if (box.shadows) {
         core::Json shadows = core::Json::array();
         for (const Shadow& shadow : *box.shadows) {
@@ -260,6 +264,54 @@ core::Json StyleWriter::writeGradient(const Paint::Gradient& gradient) {
         out["radius"] = {{"x", gradient.radius.x}, {"y", gradient.radius.y}};
     }
 
+    return out;
+}
+
+core::Json StyleWriter::writePolygon(const Polygon& polygon) {
+    if (polygon.getShape() == nullptr) {
+        return StyleReader::kNone;
+    }
+
+    if (!polygon.getFinish()) {
+        return writePolygonEnd(polygon.getStart());
+    }
+
+    return {{"start", writePolygonEnd(polygon.getStart())}, {"finish", writePolygonEnd(*polygon.getFinish())}, {"progress", polygon.getProgress()}};
+}
+
+core::Json StyleWriter::writePolygonEnd(const Polygon::Description& polygon) {
+    using Kind = math::RoundedPolygon2D::Kind;
+    core::Json out = {{"kind", core::EnumNames<Kind>::name(polygon.kind)}, {"rounding", polygon.rounding}, {"smoothing", polygon.smoothing}, {"rotation", polygon.rotation}};
+    if (polygon.kind == Kind::Regular || polygon.kind == Kind::Star) {
+        out["points"] = polygon.points;
+    }
+
+    if (polygon.kind == Kind::Star) {
+        out["innerRadius"] = polygon.innerRadius;
+        if (polygon.innerRounding) {
+            out["innerRounding"] = *polygon.innerRounding;
+        }
+    }
+
+    if (polygon.kind != Kind::Custom) {
+        return out;
+    }
+
+    core::Json vertices = core::Json::array();
+    for (const math::RoundedPolygon2D::Vertex& vertex : polygon.vertices) {
+        core::Json written = {{"x", vertex.position.x}, {"y", vertex.position.y}};
+        if (vertex.rounding) {
+            written["rounding"] = *vertex.rounding;
+        }
+
+        if (vertex.smoothing) {
+            written["smoothing"] = *vertex.smoothing;
+        }
+
+        vertices.push_back(std::move(written));
+    }
+
+    out["vertices"] = std::move(vertices);
     return out;
 }
 

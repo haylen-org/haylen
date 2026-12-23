@@ -161,6 +161,7 @@ void StyleResolver::flatten(Context& context, const StyleBlock& values, Resolved
         corner.exponent = box.cornerExponent.value_or(graphics2d::Box2D::kDefaultExponent);
     }
 
+    out.box.polygon = box.polygon ? box.polygon->getShape() : nullptr;
     out.box.outline = {};
     if (box.outline) {
         out.box.outline = {.width = box.outline->width, .color = toColor(context, box.outline->color), .style = box.outline->style, .offset = box.outline->offset};

@@ -340,7 +340,7 @@ vec4 haylen_shape_paint(vec4 fill) {
 
 @include_block haylen_output
 
-#ifdef HAYLEN_SHAPE
+#if defined(HAYLEN_SHAPE) || defined(HAYLEN_MESH)
 // What lies behind a glass draw at the pixel of the fragment moved by a shift in units of the canvas, which turns into pixels through how the point of the canvas changes from one pixel to the next. The texture of a glass draw is the image behind it with the size of its destination, so the pixel of the fragment reads it on every graphics API whichever way its rows run.
 vec4 haylen_backdrop(vec2 shift) {
     vec2 across = dFdx(haylen_output_point);

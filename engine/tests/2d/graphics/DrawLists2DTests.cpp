@@ -12,6 +12,8 @@
 #include "haylen/2d/graphics/Canvases2DClient.hpp"
 #include "haylen/2d/graphics/DrawList2D.hpp"
 #include "haylen/2d/graphics/DrawLists2DClient.hpp"
+#include "haylen/2d/graphics/PolygonShape2D.hpp"
+#include "haylen/2d/graphics/PolygonShapes2DClient.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/2d/graphics/Stroke.hpp"
@@ -24,6 +26,7 @@
 #include "haylen/graphics/ExternalTexture.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Rect2D.hpp"
+#include "haylen/math/RoundedPolygon2D.hpp"
 #include "haylen/platform/PlatformPlugin.hpp"
 #include "haylen/platform/PluginStreams.hpp"
 #include "haylen/platform/VideoStream.hpp"
@@ -58,6 +61,7 @@ class DrawLists2DTest : public ::testing::Test {
     test::EngineFixture fixture;
     DrawLists2DClient lists = fixture.engine().getClient<DrawLists2DClient>();
     Canvases2DClient canvases = fixture.engine().getClient<Canvases2DClient>();
+    PolygonShapes2DClient polygons = fixture.engine().getClient<PolygonShapes2DClient>();
 };
 
 // A glass of a draw list takes the stops of a progressive blur, which add the passes of its sizes, and refuses more stops than a blur holds and a stream that no plugin opened.
@@ -134,6 +138,73 @@ TEST_F(DrawLists2DTest, DrawsTheSameFrameAsTheCommandsOfTheRenderer) {
     EXPECT_EQ(sent.stats.drawCalls, drawn.stats.drawCalls);
     EXPECT_EQ(sent.stats.vertices, drawn.stats.vertices);
     lists.release(list);
+}
+
+// A shape and a box of a list take the polygon of a plugin as their form, draw as the same commands of the renderer do, and follow the progress of a morph that moves after the list recorded it.
+TEST_F(DrawLists2DTest, DrawsThePolygonsOfPluginsAtTheirProgress) {
+    const HaylenHandle star = polygons.create(0, {.kind = PolygonShapes2DClient::Kind::Star, .points = 8, .innerRadius = 0.7F, .rounding = 0.1F, .innerRounding = -1.0F});
+    const HaylenHandle circle = polygons.create(0, {.kind = PolygonShapes2DClient::Kind::Circle});
+    const HaylenHandle morph = polygons.createMorph(0, star, circle, {.progress = 0.25F});
+    const HaylenHandle list = lists.create(0, {.capacity = 2});
+    lists.addShape(list, {.bounds = kArea, .color = math::Color::white(), .polygon = morph});
+    lists.addBox(list, kArea, {.color = math::Color::black(), .polygon = star});
+
+    auto direct = std::make_shared<PolygonShape2D>(math::RoundedPolygon2D({.kind = math::RoundedPolygon2D::Kind::Star, .points = 8, .innerRadius = 0.7F, .rounding = 0.1F}), math::RoundedPolygon2D({.kind = math::RoundedPolygon2D::Kind::Circle}));
+    Box2D box;
+    box.background.color = math::Color::black();
+    box.polygon = std::make_shared<PolygonShape2D>(math::RoundedPolygon2D({.kind = math::RoundedPolygon2D::Kind::Star, .points = 8, .innerRadius = 0.7F, .rounding = 0.1F}));
+    for (const float progress : {0.25F, 0.8F}) {
+        polygons.setProgress(morph, progress);
+        direct->setProgress(progress);
+        // clang-format off
+        test::FrameRenderer::renderOnce(fixture, [this, list](core::Engine&) {
+            canvases.beginScreen({.order = 0, .sort = Canvases2DClient::Sort::Layer});
+            canvases.draw(list);
+        });
+        const Recorded sent = record();
+        test::FrameRenderer::renderOnce(fixture, [&direct, &box](core::Engine& engine) {
+            Renderer2D& renderer = engine.getService<Renderer2D>();
+            renderer.beginScreen();
+            renderer.drawShape({.bounds = kArea, .polygon = direct});
+            renderer.drawBox(kArea, box);
+        });
+        // clang-format on
+        const Recorded drawn = record();
+        EXPECT_GT(sent.stats.vertices, 0U);
+        EXPECT_EQ(sent.stats.vertices, drawn.stats.vertices);
+        EXPECT_EQ(sent.stats.drawCalls, drawn.stats.drawCalls);
+        EXPECT_EQ(polygons.contains(morph, kArea, {15.0F, 30.0F}), direct->contains(kArea, {15.0F, 30.0F}));
+    }
+
+    EXPECT_TRUE(polygons.contains(star, kArea, {40.0F, 30.0F}));
+    EXPECT_FALSE(polygons.contains(star, kArea, {11.0F, 11.0F}));
+
+    // The list keeps a shape that the plugin released, and a new draw refuses it.
+    polygons.release(morph);
+    // clang-format off
+    test::FrameRenderer::renderOnce(fixture, [this, list](core::Engine&) {
+        canvases.beginScreen({.order = 0, .sort = Canvases2DClient::Sort::Layer});
+        canvases.draw(list);
+    });
+    // clang-format on
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+    EXPECT_THROW(lists.addShape(list, {.bounds = kArea, .polygon = morph}), core::ContractError);
+    EXPECT_THROW(polygons.setProgress(morph, 0.5F), core::ContractError);
+    lists.release(list);
+}
+
+TEST_F(DrawLists2DTest, RefusesPolygonsThatEncloseNoAreaAndEndsThemWithTheirOwner) {
+    const std::array<HaylenGraphics2DPolygonShapes2DVertex, 4> crossed{PolygonShapes2DClient::Vertex::toC({.position = {0.0F, 0.0F}}), PolygonShapes2DClient::Vertex::toC({.position = {1.0F, 1.0F}}), PolygonShapes2DClient::Vertex::toC({.position = {1.0F, 0.0F}}), PolygonShapes2DClient::Vertex::toC({.position = {0.0F, 1.0F}})};
+    EXPECT_THROW(static_cast<void>(polygons.create(0, {.kind = PolygonShapes2DClient::Kind::Custom, .vertices = crossed})), core::ContractError);
+    EXPECT_THROW(static_cast<void>(polygons.create(0, {.kind = PolygonShapes2DClient::Kind::Regular, .points = 2})), core::ContractError);
+    EXPECT_THROW(static_cast<void>(polygons.create(0, {.kind = static_cast<PolygonShapes2DClient::Kind>(40)})), core::ContractError);
+
+    const core::LifetimesClient lifetimes = fixture.engine().getClient<core::LifetimesClient>();
+    const HaylenOwner owner = lifetimes.create({});
+    const HaylenHandle pill = polygons.create(owner, {.kind = PolygonShapes2DClient::Kind::Pill});
+    EXPECT_TRUE(polygons.contains(pill, kArea, {40.0F, 30.0F}));
+    lifetimes.end(owner);
+    EXPECT_THROW(static_cast<void>(polygons.contains(pill, kArea, {40.0F, 30.0F})), core::ContractError);
 }
 
 TEST_F(DrawLists2DTest, LaysTextOutOnceInAFamilyOfTheFontLibrary) {

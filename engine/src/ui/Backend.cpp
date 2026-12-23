@@ -46,7 +46,7 @@ void Backend::popEffectClip(graphics2d::Renderer2D& renderer, const NodeEffect& 
 bool Backend::isRoundClip(const graphics2d::Box2D& shape) noexcept {
     const graphics2d::Box2D::Corner& first = shape.corners.front();
     // clang-format off
-    return std::ranges::all_of(shape.corners, [&first](const graphics2d::Box2D::Corner& corner) {
+    return shape.polygon == nullptr && std::ranges::all_of(shape.corners, [&first](const graphics2d::Box2D::Corner& corner) {
         return corner.shape == graphics2d::Box2D::CornerShape::Round && corner.radius.x == first.radius.x && corner.radius.y == first.radius.x;
     });
     // clang-format on

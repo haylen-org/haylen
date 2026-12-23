@@ -2,10 +2,12 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <span>
 #include <vector>
 
+#include "haylen/2d/graphics/PolygonShape2D.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/NodeHandle.hpp"
@@ -19,7 +21,7 @@ class DisplayList final {
   public:
     static constexpr std::int32_t kNone = -1;
 
-    // A node as it was drawn, or a part of a node that a press presses on its own, such as the arrow of a stepper or a row of a list, which takes the pointer for its node and wants its tap, or claims the pointer at once when the part drags, such as the knob of a slider, named by the id its node gives it, where 0 is no part. A node with a null handle, such as the cell of a collection, takes no pointer itself, and one that ignores the pointer or is disabled passes that on to every node inside it.
+    // A node as it was drawn, or a part of a node that a press presses on its own, such as the arrow of a stepper or a row of a list, which takes the pointer for its node and wants its tap, or claims the pointer at once when the part drags, such as the knob of a slider, named by the id its node gives it, where 0 is no part. A node with a null handle, such as the cell of a collection, takes no pointer itself, and one that ignores the pointer or is disabled passes that on to every node inside it. A node whose box is a polygon takes a point only inside it, and so do its parts, and with `clipsContent` the nodes inside it that it cuts to its form.
     struct Entry {
         NodeHandle node;
         std::int32_t parent = kNone;
@@ -31,6 +33,8 @@ class DisplayList final {
         bool enabled = true;
         std::uint32_t part = 0;
         bool claims = false;
+        std::shared_ptr<const graphics2d::PolygonShape2D> polygon{};
+        bool clipsContent = false;
     };
 
     // What a node or a part is drawn with as it enters the list.
@@ -43,6 +47,8 @@ class DisplayList final {
         bool enabled = true;
         std::uint32_t part = 0;
         bool claims = false;
+        std::shared_ptr<const graphics2d::PolygonShape2D> polygon{};
+        bool clipsContent = false;
     };
 
     // Starts the list of a frame, keeping the storage of the last one.
@@ -60,13 +66,16 @@ class DisplayList final {
     void clear() noexcept;
 
     // Returns the place of the topmost node that takes a point in UI units in a pane: a node of the last frame drawn in the pane that does not ignore the pointer, whose coverage takes or blocks the pointer, which covers the point inside its clips. Nodes that pass the pointer let it through to what lies under them.
-    [[nodiscard]] std::optional<std::size_t> hitTest(math::Vec2 point, std::optional<Panes::Id> pane) const noexcept;
+    [[nodiscard]] std::optional<std::size_t> hitTest(math::Vec2 point, std::optional<Panes::Id> pane) const;
 
     // Returns the place of the topmost node that takes a point in any pane of the list, where the panes of its nodes, such as a popup, lie above the pane of the GUI, which its first node drew in.
-    [[nodiscard]] std::optional<std::size_t> hitTest(math::Vec2 point) const noexcept;
+    [[nodiscard]] std::optional<std::size_t> hitTest(math::Vec2 point) const;
 
     // Whether a point in UI units lies inside the clips of an entry.
     [[nodiscard]] bool isInsideClip(const Entry& entry, math::Vec2 point) const noexcept;
+
+    // Whether a point in UI units lies inside the polygon of an entry and of every node around it that cuts it to one.
+    [[nodiscard]] bool isInsidePolygons(const Entry& entry, math::Vec2 point) const;
 
     // The part of the rectangle of an entry that its clips show, in UI units.
     [[nodiscard]] math::Rect2D getShownRect(const Entry& entry) const noexcept;

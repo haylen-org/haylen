@@ -406,7 +406,10 @@ void FrameSubmitter::append(const DrawItem& item) {
         const auto first = state.indices.begin() + static_cast<std::ptrdiff_t>(item.first);
         FrameStorage::reserveFor(state.uploadIndices, state.uploadIndices.size() + item.count);
         state.uploadIndices.insert(state.uploadIndices.end(), first, first + static_cast<std::ptrdiff_t>(item.count));
-    } else if (item.program == Program::ImageBlend || item.program == Program::Backdrop || item.program == Program::Metaball || item.program == Program::Glass || item.program == Program::DistanceField || item.program == Program::ShadowedDistanceField) {
+    } else if (item.program == Program::Glass) {
+        command.first = item.first;
+        placePolygon(state.glasses[item.first]);
+    } else if (item.program == Program::ImageBlend || item.program == Program::Backdrop || item.program == Program::Metaball || item.program == Program::DistanceField || item.program == Program::ShadowedDistanceField) {
         command.first = item.first;
     } else if (item.batch == nullptr) {
         command.first = static_cast<std::uint32_t>(instanceCursor);
@@ -430,6 +433,19 @@ void FrameSubmitter::append(const DrawItem& item) {
     }
 
     FrameStorage::append(state.commands, command);
+}
+
+// The triangles of a glass with a polygon move into the indices of the frame as those of a mesh do, and the glass takes their place there.
+void FrameSubmitter::placePolygon(GlassDraw& draw) {
+    if (!draw.polygon) {
+        return;
+    }
+
+    const auto first = state.indices.begin() + static_cast<std::ptrdiff_t>(draw.polygon->first);
+    const auto placed = static_cast<std::uint32_t>(state.uploadIndices.size());
+    FrameStorage::reserveFor(state.uploadIndices, state.uploadIndices.size() + draw.polygon->count);
+    state.uploadIndices.insert(state.uploadIndices.end(), first, first + static_cast<std::ptrdiff_t>(draw.polygon->count));
+    draw.polygon->first = placed;
 }
 
 // The splats of metaball fields and the shapes of glass follow the instances of the draws in the same buffer.
@@ -1664,7 +1680,7 @@ std::optional<math::Rect2D> FrameSubmitter::getCommandBounds(const Command& comm
     return std::nullopt;
 }
 
-// The shape draws over the image behind it, read at its own pixels, with the program of the glass or the shape program of its material.
+// The shape, or the triangles of its polygon, draws over the image behind it, read at its own pixels, with the program of the glass or the shape program of its material.
 void FrameSubmitter::drawGlass(const Canvas& canvas, const Command& command, const Matrix& matrix, const math::Rect2D& passRect) {
     const GlassDraw& draw = state.glasses[command.first];
     if (draw.read.isEmpty()) {
@@ -1675,7 +1691,7 @@ void FrameSubmitter::drawGlass(const Canvas& canvas, const Command& command, con
     const Shade& shade = state.shades[command.shade];
     const auto blend = static_cast<std::uint8_t>(command.blend);
     const PassTarget2D pass = PassTarget2D::Offscreen;
-    state.getGpu().applyPipeline(shade.material != nullptr ? state.getMaterialPipeline(*shade.material, Program::Glass, blend, pass, passLayout) : state.getPipeline(Program::Glass, blend, pass, passLayout));
+    state.getGpu().applyPipeline(shade.material != nullptr ? state.getMaterialPipeline(*shade.material, Program::Glass, blend, pass, passLayout) : state.getPipeline(Program::Glass, blend, pass, passLayout, draw.polygon ? GlassDraw::kPolygonFeature : 0));
     applyClip(canvas, command.clip, passRect);
     const graphics::TextureResource& behind = *targets.image.getTexture().getResource();
     applyUniforms(matrix, command.blend, passRect.getSize());
@@ -1683,9 +1699,15 @@ void FrameSubmitter::drawGlass(const Canvas& canvas, const Command& command, con
     applyShade(shade, pass, Program::Glass, command.blend);
 
     gpu::Device::Bindings bindings;
-    bindings.vertexBuffers[0] = state.quad.get();
-    bindings.vertexBuffers[1] = state.instanceBuffer.get();
-    bindings.vertexOffsets[1] = static_cast<int>((glassBase + draw.instance) * sizeof(GpuInstance));
+    if (draw.polygon) {
+        bindings.vertexBuffers[0] = state.vertexBuffer.get();
+        bindings.indexBuffer = state.indexBuffer.get();
+    } else {
+        bindings.vertexBuffers[0] = state.quad.get();
+        bindings.vertexBuffers[1] = state.instanceBuffer.get();
+        bindings.vertexOffsets[1] = static_cast<int>((glassBase + draw.instance) * sizeof(GpuInstance));
+    }
+
     if (shade.material != nullptr) {
         bindMaterial(bindings, shade, behind, pass, Program::Glass);
     } else {
@@ -1698,11 +1720,26 @@ void FrameSubmitter::drawGlass(const Canvas& canvas, const Command& command, con
             .rim = {glass.rimWidth, 0.0F, 0.0F, 0.0F},
             .grade = getGradeParams(getGlassGrade(glass)),
         };
-        applyBlock(RendererState::kFragmentBlock, params);
+        if (draw.polygon) {
+            const GlassDraw::Polygon& polygon = *draw.polygon;
+            applyBlock(RendererState::kFragmentBlock, PolygonGlassParams{
+                                                          .glass = params,
+                                                          .form = {polygon.ramp, polygon.borderWidth, polygon.half, polygon.rotation},
+                                                          .fill = {polygon.fill.r, polygon.fill.g, polygon.fill.b, polygon.fill.a},
+                                                          .border = {polygon.border.r, polygon.border.g, polygon.border.b, polygon.border.a},
+                                                      });
+        } else {
+            applyBlock(RendererState::kFragmentBlock, params);
+        }
     }
 
     state.getGpu().applyBindings(bindings);
-    state.getGpu().draw(0, 4, 1);
+    if (draw.polygon) {
+        state.getGpu().draw(static_cast<int>(draw.polygon->first), static_cast<int>(draw.polygon->count), 1);
+    } else {
+        state.getGpu().draw(0, 4, 1);
+    }
+
     ++state.stats.drawCalls;
 }
 

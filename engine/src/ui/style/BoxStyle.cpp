@@ -20,6 +20,7 @@ void BoxStyle::apply(const BoxStyle& over) {
     overwrite(radius, over.radius);
     overwrite(cornerShape, over.cornerShape);
     overwrite(cornerExponent, over.cornerExponent);
+    overwrite(polygon, over.polygon);
     overwrite(shadows, over.shadows);
     overwrite(elevation, over.elevation);
     overwrite(outline, over.outline);
@@ -105,7 +106,7 @@ bool BoxStyle::hasLayoutValues() const noexcept {
 }
 
 bool BoxStyle::isEmpty() const noexcept {
-    const bool painted = background || border.style || border.dash || border.gap || borderAlign || radius || cornerShape || cornerExponent || shadows || elevation || outline;
+    const bool painted = background || border.style || border.dash || border.gap || borderAlign || radius || cornerShape || cornerExponent || polygon || shadows || elevation || outline;
     return !painted && !hasLayoutValues();
 }
 

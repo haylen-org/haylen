@@ -106,7 +106,7 @@ class Widgets final {
     static void showFocusRing(Context& context, const math::Rect2D& bounds, ItemStack::Id id, float radius);
 
     // Paints a focus ring of the outline of the `focusRing` part of the node around the ring rectangle, with corners that round by the radius of its control, the offset and the width of the outline, and a ring that the clip of its window cuts in the clip of its own, so an item at the edge of a scrolled area still shows it whole.
-    static void paintFocusRing(Painter& painter, Context& context, const math::Rect2D& ring, float radius, bool clipped, const graphics2d::Box2D::Outline& outline);
+    static void paintFocusRing(Painter& painter, Context& context, const math::Rect2D& ring, float radius, bool clipped, const graphics2d::Box2D::Outline& outline, const std::shared_ptr<const graphics2d::PolygonShape2D>& polygon = nullptr);
 
     // Gives the focus to a part, which lets a menu start with its first button selected. The ring keeps its visibility, and shows at once when the player last used a gamepad or has no pointer device.
     static void focusItem(Context& context, ItemStack::Id part, const math::Rect2D& bounds);

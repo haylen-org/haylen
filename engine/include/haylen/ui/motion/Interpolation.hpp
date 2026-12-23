@@ -15,7 +15,7 @@
 
 namespace haylen::ui {
 
-// How the look of a part moves from one style to another: every property and every style property of the kind becomes a list of numbers that move one by one, and what has no number between two looks switches halfway. Colors move in Oklab with premultiplied alpha, gradients stop by stop over the stops of both, shadow lists padded with transparent shadows to one length, lengths side by side and corner by corner, corner shapes through the exponent of a superellipse, and the transform by its move and its scale.
+// How the look of a part moves from one style to another: every property and every style property of the kind becomes a list of numbers that move one by one, and what has no number between two looks switches halfway. Colors move in Oklab with premultiplied alpha, gradients stop by stop over the stops of both, shadow lists padded with transparent shadows to one length, lengths side by side and corner by corner, corner shapes through the exponent of a superellipse, polygons through the morph between them, and the transform by its move and its scale.
 class Interpolation final {
   public:
     using Part = ResolvedStyle::Part;
@@ -30,7 +30,7 @@ class Interpolation final {
     [[nodiscard]] static std::array<float, 4> toOklab(math::Color color) noexcept;
     [[nodiscard]] static math::Color fromOklab(const std::array<float, 4>& lab) noexcept;
 
-    // Gives two looks of a property lists of one shape, so their numbers pair one by one: the shorter list of shadows takes transparent copies of the shadows of the longer, and gradients take the stops of both.
+    // Gives two looks of a property lists of one shape, so their numbers pair one by one: the shorter list of shadows takes transparent copies of the shadows of the longer, gradients take the stops of both, and two polygons take the morph between them.
     static void align(Part& first, Part& second, Transition::Property property);
 
     // Appends the numbers of a property of a part that the other part holds too, in an order that two aligned parts share.
@@ -71,6 +71,7 @@ class Interpolation final {
     [[nodiscard]] static graphics::Gradient resample(const graphics::Gradient& gradient, std::span<const float> offsets);
     [[nodiscard]] static graphics::Gradient solid(const graphics::Gradient& shape, math::Color color);
     [[nodiscard]] static graphics::Gradient copyShape(graphics::Gradient gradient, const graphics::Gradient& shape);
+    static void alignPolygons(Part& first, Part& second);
     static void alignShadows(std::vector<graphics2d::Box2D::Shadow>& first, const std::vector<graphics2d::Box2D::Shadow>& second);
     [[nodiscard]] static bool isLength(const std::optional<float>& length) noexcept;
     [[nodiscard]] static float toLinear(float channel) noexcept;

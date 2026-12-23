@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `2eae32a413cce3748aa128626594e69a4084b70e436428694f7b31282fa3dcb3`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `bdbcb23e6ceef1b8d8e5383cf36688a77a7523f96e9a290388cffab01bcaf0a3`.
 #pragma once
 
 #include <array>
@@ -116,7 +116,7 @@ class DrawLists2DClient final {
         }
     };
 
-    // A rectangle with rounded corners or an ellipse, turned around its center, whose edge fades over one pixel of the screen at any size, zoom and rotation, such as a circle, a capsule, a ring or an arc.
+    // A rectangle with rounded corners or an ellipse, turned around its center, whose edge fades over one pixel of the screen at any size, zoom and rotation, such as a circle, a capsule, a ring or an arc, or a rounded polygon.
     struct Shape {
         DrawLists2DClient::ShapeKind kind{};
         haylen::math::Rect2D bounds{};
@@ -129,6 +129,7 @@ class DrawLists2DClient final {
         haylen::math::Color borderColor{};
         float softness{};
         DrawLists2DClient::Blend blend{};
+        HaylenHandle polygon{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGraphics2DDrawLists2DShape toC(const Shape& value) noexcept {
@@ -146,6 +147,7 @@ class DrawLists2DClient final {
             result.borderColor = haylen::core::ContractValues::toC(value.borderColor);
             result.softness = value.softness;
             result.blend = static_cast<std::uint32_t>(value.blend);
+            result.polygon = value.polygon;
             return result;
         }
         [[nodiscard]] static Shape fromC(const HaylenGraphics2DDrawLists2DShape& value) noexcept {
@@ -161,6 +163,7 @@ class DrawLists2DClient final {
             result.borderColor = haylen::core::ContractValues::fromC(value.borderColor);
             result.softness = value.softness;
             result.blend = static_cast<DrawLists2DClient::Blend>(value.blend);
+            result.polygon = value.polygon;
             result.next = value.header.next;
             return result;
         }
@@ -327,6 +330,7 @@ class DrawLists2DClient final {
         haylen::math::Color outlineColor{};
         float outlineOffset{};
         std::span<const HaylenGraphics2DDrawLists2DShadow> shadows{};
+        HaylenHandle polygon{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGraphics2DDrawLists2DBox toC(const Box& value) noexcept {
@@ -348,6 +352,7 @@ class DrawLists2DClient final {
             result.outlineOffset = value.outlineOffset;
             result.shadows = value.shadows.data();
             result.shadowsCount = value.shadows.size();
+            result.polygon = value.polygon;
             return result;
         }
         [[nodiscard]] static Box fromC(const HaylenGraphics2DDrawLists2DBox& value) noexcept {
@@ -366,6 +371,7 @@ class DrawLists2DClient final {
             result.outlineColor = haylen::core::ContractValues::fromC(value.outlineColor);
             result.outlineOffset = value.outlineOffset;
             result.shadows = value.shadowsCount == 0 ? std::span<const HaylenGraphics2DDrawLists2DShadow>() : std::span<const HaylenGraphics2DDrawLists2DShadow>(value.shadows, value.shadowsCount);
+            result.polygon = value.polygon;
             result.next = value.header.next;
             return result;
         }

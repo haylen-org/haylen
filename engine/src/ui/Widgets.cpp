@@ -185,17 +185,25 @@ void Widgets::showFocusRing(Context& context, const math::Rect2D& bounds, ItemSt
     const graphics2d::Box2D::Outline& outline = node->getPartStyle("focusRing").box.outline;
     const float distance = outline.offset + outline.width;
     const math::Rect2D ring = bounds.intersection(*clip).expanded(distance);
-    node->setFocusRing(ring, radius, !clip->contains(ring));
+
+    // The ring of an item that covers its whole node follows the polygon of the node, and an item that the clip cuts shows the frame of what is left of it.
+    const bool whole = bounds == node->getBounds() && bounds.intersection(*clip) == bounds;
+    node->setFocusRing(ring, radius, !clip->contains(ring), whole ? node->getPolygon() : nullptr);
 }
 
-// A theme with a focus ring surface frames the control with its image instead of the line.
-void Widgets::paintFocusRing(Painter& painter, Context& context, const math::Rect2D& ring, float radius, bool clipped, const graphics2d::Box2D::Outline& outline) {
+// A theme with a focus ring surface frames the control with its image instead of the line, besides a control in the form of a polygon, which the line follows.
+void Widgets::paintFocusRing(Painter& painter, Context& context, const math::Rect2D& ring, float radius, bool clipped, const graphics2d::Box2D::Outline& outline, const std::shared_ptr<const graphics2d::PolygonShape2D>& polygon) {
     if (clipped) {
         painter.pushClip(ring, 0.0F, Painter::ClipMode::Replace);
     }
 
     const float rounding = radius + outline.offset + outline.width;
-    if (const Theme::Image* image = context.getSurface(Theme::Surface::FocusRing)) {
+    if (polygon != nullptr) {
+        graphics2d::Box2D box;
+        box.polygon = polygon;
+        box.outline = outline;
+        painter.drawBox(ring.expanded(-outline.offset - outline.width), box);
+    } else if (const Theme::Image* image = context.getSurface(Theme::Surface::FocusRing)) {
         Surfaces::drawNineSlice(painter, context, *image, ring, outline.color);
     } else {
         painter.drawShape({.bounds = ring, .radii = {rounding, rounding, rounding, rounding}, .color = math::Color::transparent(), .borderWidth = outline.width, .borderColor = outline.color});

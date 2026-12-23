@@ -30,6 +30,7 @@ TEST_F(StyleWriterTest, WritesEveryValueThatTheReaderReadsBack) {
         "borderAlign": "outside",
         "radius": {"topStart": 4, "topEnd": "radius.medium", "bottomEnd": "50%", "bottomStart": {"x": 3, "y": 6}},
         "cornerShape": {"shape": "superellipse", "exponent": 4},
+        "polygon": {"start": {"kind": "star", "points": 9, "innerRadius": 0.8, "rounding": 0.2, "innerRounding": 0.1, "smoothing": 0.5, "rotation": 0.3}, "finish": {"kind": "custom", "rounding": 0.1, "vertices": [{"x": 0, "y": 0}, {"x": 1, "y": 0, "rounding": 0.4}, {"x": 0.5, "y": 1, "smoothing": 1}]}, "progress": 0.25},
         "shadows": [{"x": 1, "y": 2, "blur": 6, "spread": -1, "color": {"r": 0.1, "g": 0.2, "b": 0.3, "a": 0.4}, "inset": true}],
         "elevation": "elevation.2",
         "outline": {"width": 2, "color": "focus", "style": "dotted", "offset": 1},
@@ -54,13 +55,14 @@ TEST_F(StyleWriterTest, WritesEveryValueThatTheReaderReadsBack) {
 }
 
 TEST_F(StyleWriterTest, WritesTheValuesOfABlockOfStates) {
-    const core::Json source = core::Json::parse(R"({"hovered": {"padding": 4, "transition": "none", "backdrop": "glass", "filter": [{"colorMatrix": [1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0.5, 0]}]}})");
+    const core::Json source = core::Json::parse(R"({"hovered": {"padding": 4, "transition": "none", "backdrop": "glass", "polygon": "none", "filter": [{"colorMatrix": [1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0.5, 0]}]}})");
     const ComponentStyle style = read(source);
     const StyleBlock& block = style.getNode().getBlocks().front().second;
 
     EXPECT_EQ(readBack(block), block);
     EXPECT_EQ(StyleWriter::write(block).at("transition"), "none");
     EXPECT_EQ(StyleWriter::write(block).at("backdrop"), "glass");
+    EXPECT_EQ(StyleWriter::write(block).at("polygon"), "none");
 }
 
 TEST_F(StyleWriterTest, KeepsTheNamesOfThemeColorsAndTokens) {

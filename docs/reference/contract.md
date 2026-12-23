@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 251 of the contract.
+The engine follows version 252 of the contract.
 
 ## The context ai
 
@@ -3256,6 +3256,66 @@ The view of a canvas of a world.
 | `zoom` | `f32` | The zoom of the view, above 0. |
 | `rotation` | `f32` | The turn of the view, in radians. |
 
+### `haylen.graphics2d.PolygonShapes2D`
+
+A singleton service. The rounded polygons of plugins and the morphs between them, each kept with its triangles until it is released or its owner ends. The shapes and boxes of `DrawLists2D` take one as their form by its handle, and a morph shows its progress as its list draws, so a plugin that moves it records nothing again. The C++ layer calls it through `graphics2d::PolygonShapes2DClient` and implements it through `graphics2d::PolygonShapes2DProvider`.
+
+In Lua: Scripts make the same shapes with `newPolygon` and `newMorph` of `haylen.graphics2d`, which tweens animate.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `create(owner: owner, options: struct<Polygon>)` | `handle<PolygonShape2D>` | `frame` | `invalid`, `unsupported` | Makes a polygon, kept until it is released or the owner ends. |
+| `createMorph(owner: owner, start: handle<PolygonShape2D>, finish: handle<PolygonShape2D>, options: struct<Morph>)` | `handle<PolygonShape2D>` | `frame` | `stale`, `invalid`, `unsupported` | Makes the morph from what one shape shows to what another one shows. |
+| `release(shape: handle<PolygonShape2D>)` | Nothing | `frame` | `stale` | Lets go of a shape, which the draws that hold it keep until their list clears. |
+| `setProgress(shape: handle<PolygonShape2D>, progress: f32)` | Nothing | `frame` | `stale`, `invalid` | Moves a morph, which every draw that holds it follows. A shape that does not morph keeps its form at any progress. |
+| `contains(shape: handle<PolygonShape2D>, area: rect, point: vec2)` | `bool` | `frame` | `stale` | Tells whether a point lies inside the shape that fills an area. |
+
+#### The enum `PolygonShapes2D.Kind` of graphics2d
+
+What a polygon is.
+
+| Value | Description |
+| --- | --- |
+| `regular` | A polygon of equal sides with a corner at the top, centered in the largest square of its area. |
+| `star` | A star with a corner at the top, centered in the largest square of its area. |
+| `circle` | A circle centered in the largest square of its area. |
+| `rectangle` | A rectangle that fills its area. |
+| `pill` | A rectangle that fills its area, whose shorter sides are half circles. |
+| `custom` | A polygon of the vertices it lists. |
+
+#### The struct `PolygonShapes2D.Vertex` of graphics2d
+
+A corner of a custom polygon.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `position` | `vec2` | The share of the width and of the height of the area where the corner lies, from (0, 0) at the top left to (1, 1) at the bottom right. |
+| `rounding` | `f32` | The rounding of the corner, or a number below 0 for the rounding of the polygon. |
+| `smoothing` | `f32` | The smoothing of the corner, or a number below 0 for the smoothing of the polygon. |
+
+#### The struct `PolygonShapes2D.Polygon` of graphics2d
+
+A polygon whose corners round into arcs, without a size of its own.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `kind` | `enum<Kind>` | What the polygon is. |
+| `points` | `u32` | The corners of a regular polygon or the outer corners of a star, from 3 to 128. The other kinds leave it out. |
+| `innerRadius` | `f32` | The radius of the inner corners of a star as a share of its outer radius, above 0 and at most 1. The other kinds leave it out. |
+| `rounding` | `f32` | The radius of the corners as a share of half the shorter side of the area, which shrinks where two corners do not fit the side between them. A circle and a pill leave it out. |
+| `innerRounding` | `f32` | The rounding of the inner corners of a star, or a number below 0 for the rounding of the polygon. |
+| `smoothing` | `f32` | The share of each arc, from 0 to 1, that turns into a curve that leaves the sides without a kink. |
+| `rotation` | `f32` | The clockwise turn of the outline around the middle of the area, in radians. |
+| `vertices` | `list<struct<Vertex>>` | The corners of a custom polygon around its outline, from 3 to 128, whose sides never cross. The other kinds leave them out. |
+
+#### The struct `PolygonShapes2D.Morph` of graphics2d
+
+How a morph is made.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `progress` | `f32` | How far the morph has come when it is made, from 0, its start, to 1, its finish. A progress past either end carries the way on. |
+
 ### `haylen.graphics2d.DrawLists2D`
 
 A singleton service. The draw lists of plugins, each a command buffer of 2D draws in units of the canvas that draws it, kept until it is released or its owner ends. A list records once and draws every frame through `Canvases2D.draw` until what it draws changes, and clearing it keeps its storage, so a list that records the same draws again allocates nothing. The C++ layer calls it through `graphics2d::DrawLists2DClient` and implements it through `graphics2d::DrawLists2DProvider`.
@@ -3393,7 +3453,7 @@ How a list is made.
 
 #### The struct `DrawLists2D.Shape` of graphics2d
 
-A rectangle with rounded corners or an ellipse, turned around its center, whose edge fades over one pixel of the screen at any size, zoom and rotation, such as a circle, a capsule, a ring or an arc.
+A rectangle with rounded corners or an ellipse, turned around its center, whose edge fades over one pixel of the screen at any size, zoom and rotation, such as a circle, a capsule, a ring or an arc, or a rounded polygon.
 
 | Field | Type | Description |
 | --- | --- | --- |
@@ -3408,6 +3468,7 @@ A rectangle with rounded corners or an ellipse, turned around its center, whose 
 | `borderColor` | `color` | The color of the border. |
 | `softness` | `f32` | Widens the fade of the edge to this many units, centered on the edge, such as for a soft shadow. |
 | `blend` | `enum<Blend>` | How the shape mixes with what lies below it. |
+| `polygon` | `handle<PolygonShape2D>` | The shape of `PolygonShapes2D` that fills the bounds in place of the rectangle or the ellipse, or 0 for none. It draws whole and leaves out the start angle and the sweep. |
 
 #### The struct `DrawLists2D.BlurStop` of graphics2d
 
@@ -3482,6 +3543,7 @@ The look of a box of an interface, such as a card, a button or a panel, whose ed
 | `outlineColor` | `color` | The color of the outline. |
 | `outlineOffset` | `f32` | How far outside the border the outline runs. |
 | `shadows` | `list<struct<Shadow>>` | The shadows from the one on top, where the outer ones fall below the box and the inner ones over its background. |
+| `polygon` | `handle<PolygonShape2D>` | The shape of `PolygonShapes2D` that fills the rectangle in place of the box with its corners, or 0 for none. Its whole border takes the width of the top side. |
 
 #### The struct `DrawLists2D.Line` of graphics2d
 

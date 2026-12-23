@@ -6,6 +6,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "2d/graphics/PolygonShapes2DService.hpp"
 #include "core/ContractEnums.hpp"
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/2d/graphics/Stroke.hpp"
@@ -15,6 +16,7 @@
 #include "haylen/core/Kernel.hpp"
 #include "haylen/graphics/BlendMode.hpp"
 #include "haylen/graphics/ExternalTexture.hpp"
+#include "haylen/math/Math.hpp"
 #include "haylen/platform/PlatformPlugin.hpp"
 #include "haylen/platform/PluginStreams.hpp"
 #include "haylen/platform/VideoStream.hpp"
@@ -278,14 +280,15 @@ std::optional<BlurMap2D> DrawLists2DService::toBlurMap(const DrawLists2DClient::
     return converted;
 }
 
-Shape DrawLists2DService::toShape(const DrawLists2DClient::Shape& shape) {
+Shape DrawLists2DService::toShape(const DrawLists2DClient::Shape& shape) const {
     return {
         .kind = core::ContractEnums::convert<Shape::Kind>(shape.kind, "shape kind"),
         .bounds = shape.bounds,
+        .polygon = polygons->getShape(shape.polygon),
         .radii = {shape.radii.x, shape.radii.y, shape.radii.z, shape.radii.w},
         .rotation = shape.rotation,
         .startAngle = shape.startAngle,
-        .sweep = shape.sweep,
+        .sweep = shape.polygon == 0 ? shape.sweep : math::Math::kTau,
         .color = shape.color,
         .borderWidth = shape.borderWidth,
         .borderColor = shape.borderColor,
@@ -294,7 +297,7 @@ Shape DrawLists2DService::toShape(const DrawLists2DClient::Shape& shape) {
 }
 
 // The exponent shapes only superellipse corners, so the other shapes keep the default one.
-Box2D DrawLists2DService::toBox(const DrawLists2DClient::Box& box) {
+Box2D DrawLists2DService::toBox(const DrawLists2DClient::Box& box) const {
     const Box2D::CornerShape corner = core::ContractEnums::convert<Box2D::CornerShape>(box.corner, "corner shape");
     const bool superellipse = corner == Box2D::CornerShape::Superellipse;
     if (superellipse && !(box.exponent >= Box2D::kMinExponent && box.exponent <= Box2D::kMaxExponent)) {
@@ -307,6 +310,7 @@ Box2D DrawLists2DService::toBox(const DrawLists2DClient::Box& box) {
 
     Box2D converted;
     converted.background.color = box.color;
+    converted.polygon = polygons->getShape(box.polygon);
     for (std::size_t index = 0; index < converted.corners.size(); ++index) {
         converted.corners[index] = {.radius = {radii[index], radii[index]}, .shape = corner, .exponent = exponent};
         converted.border.sides[index] = {.width = widths[index], .color = box.borderColor};

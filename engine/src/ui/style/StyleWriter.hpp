@@ -36,6 +36,8 @@ class StyleWriter final {
     [[nodiscard]] static core::Json writeLiteral(math::Color color);
     [[nodiscard]] static core::Json writePaint(const Paint& paint);
     [[nodiscard]] static core::Json writeGradient(const Paint::Gradient& gradient);
+    [[nodiscard]] static core::Json writePolygon(const Polygon& polygon);
+    [[nodiscard]] static core::Json writePolygonEnd(const Polygon::Description& polygon);
     [[nodiscard]] static core::Json writeBorder(const BoxStyle::Border& border);
     [[nodiscard]] static core::Json writeSide(const BorderSide& side);
     [[nodiscard]] static core::Json writeCorners(const Corners& corners, std::span<const std::optional<Theme::Length>, 4> tokens);

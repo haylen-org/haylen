@@ -585,6 +585,9 @@ class Component {
     // The margin and the sizes of the node, which its style sets over the properties of the node, and the padding of its style, which keeps what the kind lays out and draws inside the box of the node.
     [[nodiscard]] math::Insets getMargin(bool rightToLeft) const noexcept;
     [[nodiscard]] math::Insets getStylePadding() const noexcept;
+
+    // The polygon that the box of the node takes as its form, the one of its transform before the one of its style, or null for a box with corners.
+    [[nodiscard]] std::shared_ptr<const graphics2d::PolygonShape2D> getPolygon() const noexcept;
     [[nodiscard]] float getMarginWidth() const noexcept;
     [[nodiscard]] float getMarginHeight() const noexcept;
     [[nodiscard]] float getMarginTop() const noexcept;
@@ -605,7 +608,7 @@ class Component {
     void addPartState(ItemStack::Id item, const InteractionState& state) noexcept;
 
     // Keeps the focus ring the node shows this frame around an item, in UI coordinates, with the corner radius of the item and whether the clip of its window cuts it, which the node paints into its focus layer once it moves or changes.
-    void setFocusRing(const math::Rect2D& ring, float radius, bool clipped) noexcept;
+    void setFocusRing(const math::Rect2D& ring, float radius, bool clipped, std::shared_ptr<const graphics2d::PolygonShape2D> polygon) noexcept;
 
     // A kind whose paint follows the pointer and the presses, such as a link whose label changes color under the pointer, records its whole paint again when they change.
     [[nodiscard]] virtual bool isPaintInteractive() const noexcept {
@@ -1053,6 +1056,7 @@ class Component {
         math::Rect2D bounds;
         float radius = 0.0F;
         bool clipped = false;
+        std::shared_ptr<const graphics2d::PolygonShape2D> polygon{};
 
         friend bool operator==(const FocusRing&, const FocusRing&) = default;
     };
@@ -1082,6 +1086,9 @@ class Component {
     std::optional<FocusRing> pendingFocusRing;
     bool paintDirty = true;
     bool highlightDirty = true;
+
+    // The polygon of the transform that the box of the node was recorded with.
+    std::shared_ptr<const graphics2d::PolygonShape2D> recordedPolygon;
 
     // The resolved styles of the node, made the first time it resolves, the one it draws with, the key it was resolved for and the roles of its text that the node pushed while it draws.
     std::unique_ptr<StyleCache> styleCache;

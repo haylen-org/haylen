@@ -907,10 +907,47 @@ void RendererState::addBoxShadow(const BoxInstance::Part& part, const Box2D::Sha
     addInstances(Program::BoxShadow, order, white, records, standingY, features);
 }
 
-// The glass reads the corners of its turned rectangle, moved out by the reach of its quad, where its edge fades, and by its refraction, which reads that far past the edge, placed in its canvas by the transform of the draw.
 void RendererState::addGlass(const Shape& shape, const Glass& glass, const DrawOrder& order) {
     const float margin = getPixelSize() + shape.softness * 0.5F;
-    const GpuInstance packed = GpuInstance::makeShape(shape, margin);
+    recordGlass(shape, glass, margin, order).instance = static_cast<std::uint32_t>(glassInstances.size());
+    FrameStorage::append(glassInstances, GpuInstance::makeShape(shape, margin));
+}
+
+// The program turns the normals of the triangles with the shape. The indices wait among those of the meshes until the glass draws, and the tint of the draw reaches its colors through its uniforms.
+void RendererState::addPolygonGlass(const Shape& shape, const Glass& glass, const PathTessellation::Triangles& triangles, const math::Transform2D& placement, const DrawOrder& order) {
+    if (triangles.indices.empty()) {
+        return;
+    }
+
+    const float pixel = getPixelSize();
+    const math::Vec2 size = shape.bounds.getSize();
+    GlassDraw& draw = recordGlass(shape, glass, pixel + shape.softness * 0.5F, order);
+    draw.polygon = GlassDraw::Polygon{
+        .first = static_cast<std::uint32_t>(indices.size()),
+        .count = static_cast<std::uint32_t>(triangles.indices.size()),
+        .fill = shape.color,
+        .border = shape.borderColor,
+        .borderWidth = shape.borderWidth,
+        .ramp = std::max(pixel, shape.softness),
+        .half = std::min(size.x, size.y) * 0.5F,
+        .rotation = shape.rotation,
+    };
+
+    const auto base = static_cast<std::uint32_t>(vertices.size());
+    FrameStorage::reserveFor(vertices, vertices.size() + triangles.vertices.size());
+    for (const GpuVertex& vertex : triangles.vertices) {
+        const math::Vec2 position = placement.apply({vertex.position[0], vertex.position[1]});
+        vertices.push_back({{position.x, position.y}, {vertex.uv[0], vertex.uv[1]}, vertex.color});
+    }
+
+    FrameStorage::reserveFor(indices, indices.size() + triangles.indices.size());
+    for (const std::uint32_t index : triangles.indices) {
+        indices.push_back(base + index);
+    }
+}
+
+// The glass reads the corners of its turned rectangle, moved out by the reach of its quad, where its edge fades, and by its refraction, which reads that far past the edge, placed in its canvas by the transform of the draw.
+GlassDraw& RendererState::recordGlass(const Shape& shape, const Glass& glass, float margin, const DrawOrder& order) {
     const math::Vec2 center = shape.bounds.getCenter();
     const math::Vec2 half = shape.bounds.getSize() * 0.5F + math::Vec2{margin + glass.refraction, margin + glass.refraction};
     const float cosine = std::cos(shape.rotation);
@@ -932,8 +969,8 @@ void RendererState::addGlass(const Shape& shape, const Glass& glass, const DrawO
     DrawItem& item = addItem(Program::Glass, order, white.getResource().get(), lowest);
     item.first = static_cast<std::uint32_t>(glasses.size());
     item.count = 1;
-    FrameStorage::append(glasses, {.glass = glass, .instance = static_cast<std::uint32_t>(glassInstances.size()), .corners = corners, .blurPixels = progressive ? progressive->getLargestRadius() : glass.blur * pixels, .refractionPixels = glass.refraction * pixels, .progressive = std::move(progressive)});
-    FrameStorage::append(glassInstances, packed);
+    FrameStorage::append(glasses, {.glass = glass, .corners = corners, .blurPixels = progressive ? progressive->getLargestRadius() : glass.blur * pixels, .refractionPixels = glass.refraction * pixels, .progressive = std::move(progressive)});
+    return glasses.back();
 }
 
 // The radii of the map and its area follow the transforms pushed around the draw.
@@ -969,14 +1006,14 @@ void RendererState::scaleCoverage(std::span<GpuVertex> data, float distortion) n
     }
 }
 
-void RendererState::addMesh(const graphics::Texture& texture, std::span<const GpuVertex> meshVertices, std::span<const std::uint32_t> meshIndices, const DrawOrder& order) {
+void RendererState::addMesh(const graphics::Texture& texture, std::span<const GpuVertex> meshVertices, std::span<const std::uint32_t> meshIndices, const DrawOrder& order, std::optional<float> standingY) {
     if (meshVertices.empty() || meshIndices.empty()) {
         return;
     }
 
     const auto lowest = std::max_element(meshVertices.begin(), meshVertices.end(), [](const GpuVertex& lhs, const GpuVertex& rhs) { return lhs.position[1] < rhs.position[1]; });
     retain(texture);
-    DrawItem& item = addItem(Program::Mesh, order, texture.getResource().get(), lowest->position[1]);
+    DrawItem& item = addItem(Program::Mesh, order, texture.getResource().get(), standingY.value_or(lowest->position[1]));
     const auto base = static_cast<std::uint32_t>(vertices.size());
     item.first = static_cast<std::uint32_t>(indices.size());
     item.count = static_cast<std::uint32_t>(meshIndices.size());
@@ -990,6 +1027,18 @@ void RendererState::addMesh(const graphics::Texture& texture, std::span<const Gp
     for (const std::uint32_t index : meshIndices) {
         indices.push_back(base + index);
     }
+}
+
+void RendererState::addPlacedMesh(const graphics::Texture& texture, std::span<const GpuVertex> meshVertices, std::span<const std::uint32_t> meshIndices, const math::Transform2D& placement, const DrawOrder& order, float standingY) {
+    std::vector<GpuVertex>& packed = scratchVertices;
+    packed.assign(meshVertices.begin(), meshVertices.end());
+    for (GpuVertex& vertex : packed) {
+        const math::Vec2 position = placement.apply({vertex.position[0], vertex.position[1]});
+        vertex.position[0] = position.x;
+        vertex.position[1] = position.y;
+    }
+
+    addMesh(texture, packed, meshIndices, order, standingY);
 }
 
 void RendererState::addTintedMesh(const graphics::Texture& texture, std::span<const GpuVertex> meshVertices, std::span<const std::uint32_t> meshIndices, math::Color color, const math::Transform2D& placement, const DrawOrder& order) {
@@ -1073,13 +1122,14 @@ gpu::Device::Blend RendererState::lightBlend(std::uint8_t blend) noexcept {
     return {};
 }
 
-// A recolored sprite, a sprite with an effect, a sprite of a batch and a glyph with a gradient take two records of the instance stream, the sprite or glyph and then its part colors, its effect, its data or its gradient, which two buffers read at the same instance.
+// A glass with a polygon reads its triangles as a mesh does. A recolored sprite, a sprite with an effect, a sprite of a batch and a glyph with a gradient take two records of the instance stream, the sprite or glyph and then its part colors, its effect, its data or its gradient, which two buffers read at the same instance.
 RendererState::Layout RendererState::describeLayout(Program program, std::uint8_t features) {
     constexpr int kCorner = 8;
     constexpr int kInstance = static_cast<int>(sizeof(GpuInstance));
     constexpr int kPaired = 2 * kInstance;
     Layout layout;
-    switch (program) {
+    const bool polygon = program == Program::Glass && (features & GlassDraw::kPolygonFeature) != 0;
+    switch (polygon ? Program::Mesh : program) {
     case Program::Mesh:
         layout.buffers[0] = {.stride = static_cast<int>(sizeof(GpuVertex))};
         layout.bufferCount = 1;
@@ -1283,6 +1333,10 @@ std::string_view RendererState::getProgramName(Program program, bool lit, std::u
 
     if ((features & BlendDraw::kFilteredFeature) != 0 && program == Program::Backdrop) {
         return "backdrop_filtered";
+    }
+
+    if ((features & GlassDraw::kPolygonFeature) != 0 && program == Program::Glass) {
+        return "glass_mesh";
     }
 
     const ProgramSource& source = kPrograms[static_cast<std::size_t>(program)];

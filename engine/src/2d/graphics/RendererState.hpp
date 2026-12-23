@@ -35,6 +35,7 @@
 #include "2d/graphics/MetaballDraw.hpp"
 #include "2d/graphics/PassLayout2D.hpp"
 #include "2d/graphics/PassTarget2D.hpp"
+#include "2d/graphics/PathTessellation.hpp"
 #include "2d/graphics/PolygonMesh.hpp"
 #include "2d/graphics/Program.hpp"
 #include "2d/graphics/Shade.hpp"
@@ -389,14 +390,23 @@ struct RendererState {
     // Records a box: its outer shadows from the last one up, its body, its inner shadows from the last one up and its outline, each with the shape program where it can and otherwise with the variant of the box program of its features. Every part stands on the bottom of the body.
     void addBox(const math::Rect2D& rect, const Box2D& box, const DrawOrder& order);
 
+    // Records one part of a box.
+    void addBoxPart(const BoxInstance::Part& part, float margin, const DrawOrder& order, float standingY);
+
     // Records a glass of the shape, which stands where the shape would and reads the corners of the shape moved out by the reach of its quad and of its refraction.
     void addGlass(const Shape& shape, const Glass& glass, const DrawOrder& order);
+
+    // Records a glass of the polygon of the shape, from triangles that `PolygonTessellation2D::getGlass` made, which the placement takes into the units of the draw.
+    void addPolygonGlass(const Shape& shape, const Glass& glass, const PathTessellation::Triangles& triangles, const math::Transform2D& placement, const DrawOrder& order);
 
     // Returns a progressive blur of the open canvas as the frame draws it, with its radii in pixels of the destination and its area, given in the coordinates of the pushed transforms, in the units of the canvas.
     [[nodiscard]] BlurDraw2D makeProgressiveBlur(const BlurMap2D& map, float radius, const std::optional<math::Transform2D>& area);
 
-    // Meshes stand on their lowest vertex.
-    void addMesh(const graphics::Texture& texture, std::span<const GpuVertex> meshVertices, std::span<const std::uint32_t> meshIndices, const DrawOrder& order);
+    // Meshes stand on their lowest vertex unless the draw names the y it stands on.
+    void addMesh(const graphics::Texture& texture, std::span<const GpuVertex> meshVertices, std::span<const std::uint32_t> meshIndices, const DrawOrder& order, std::optional<float> standingY = std::nullopt);
+
+    // Adds a mesh placed by the transform, which stands on the y.
+    void addPlacedMesh(const graphics::Texture& texture, std::span<const GpuVertex> meshVertices, std::span<const std::uint32_t> meshIndices, const math::Transform2D& placement, const DrawOrder& order, float standingY);
 
     // Adds a mesh of white vertices whose alpha holds their coverage, tinted by the color and placed by the transform.
     void addTintedMesh(const graphics::Texture& texture, std::span<const GpuVertex> meshVertices, std::span<const std::uint32_t> meshIndices, math::Color color, const math::Transform2D& placement, const DrawOrder& order);
@@ -491,14 +501,16 @@ struct RendererState {
     static void checkOrder(Program program, const DrawOrder& order, std::span<const graphics::Texture> textures, const Canvas& canvas);
     void requireReadableSources(Program program, const DrawOrder& order, const graphics::TextureResource* texture, std::span<const graphics::Texture> textures, const Canvas& canvas);
 
+    // Records a glass that reads around the shape out to the margin and its refraction, and returns its draw.
+    GlassDraw& recordGlass(const Shape& shape, const Glass& glass, float margin, const DrawOrder& order);
+
     // Returns the index of the shade of a draw, reusing the last shade when the draw shades the same way.
     [[nodiscard]] std::uint32_t getShade(Program program, const DrawOrder& order, std::span<const graphics::Texture> textures);
     [[nodiscard]] std::uint32_t pushShade(Shade shade, const Material& material);
     [[nodiscard]] static Layout describeLayout(Program program, std::uint8_t features);
     [[nodiscard]] static Layout describeBoxLayout(Program program, std::uint8_t features);
 
-    // Records one part of a box and one shadow of a box.
-    void addBoxPart(const BoxInstance::Part& part, float margin, const DrawOrder& order, float standingY);
+    // Records one shadow of a box.
     void addBoxShadow(const BoxInstance::Part& part, const Box2D::Shadow& shadow, float margin, const DrawOrder& order, float standingY);
     [[nodiscard]] static std::span<const Input> getPairedInputs(Program program) noexcept;
     [[nodiscard]] Targets describeTargets(std::uint8_t blend, PassTarget2D target, const PassLayout2D& layout) const;

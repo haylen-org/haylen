@@ -1,9 +1,11 @@
 #pragma once
 
 #include <array>
+#include <memory>
 #include <optional>
 
 #include "haylen/2d/graphics/NineSlice.hpp"
+#include "haylen/2d/graphics/PolygonShape2D.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Insets.hpp"
 #include "haylen/math/Rect2D.hpp"
@@ -24,6 +26,9 @@ class Surfaces final {
 
     // Draws the resolved box of a node or of a part: the framed image of its theme surface in its background color when it has one, with its image cover painted over it inside the corners of the box, a shape when it only rounds its corners alike with one solid border inside its edge, as the surfaces of the built-in themes do, and otherwise a box with every value of its style.
     static void drawBox(Painter& painter, Context& context, const math::Rect2D& bounds, const ResolvedStyle::Part& part);
+
+    // Draws the box with a polygon as its form, or with its corners for null, whatever polygon its style names.
+    static void drawBox(Painter& painter, Context& context, const math::Rect2D& bounds, const ResolvedStyle::Part& part, const std::shared_ptr<const graphics2d::PolygonShape2D>& polygon);
 
     // Draws a surface whose corners round by their own radii, each at most half the shorter side, top-left first and clockwise.
     static void draw(Painter& painter, Context& context, Theme::Surface role, const math::Rect2D& bounds, math::Color fill, std::optional<math::Color> border, const std::array<float, 4>& radii);
@@ -67,7 +72,7 @@ class Surfaces final {
 
   private:
     // Whether a box draws as a shape: a background of one color, round corners alike on both axes, every side of its border alike, solid and inside its edge, and no shadow or outline.
-    [[nodiscard]] static bool isShape(const graphics2d::Box2D& box, const std::array<math::Vec2, 4>& radii) noexcept;
+    [[nodiscard]] static bool isShape(const graphics2d::Box2D& box, const std::array<math::Vec2, 4>& radii, bool polygonal) noexcept;
 
     // The horizontal radius of each corner of a box that draws as a shape, at most half its shorter side.
     [[nodiscard]] static std::array<float, 4> getShapeRadii(const math::Rect2D& bounds, const std::array<math::Vec2, 4>& radii) noexcept;

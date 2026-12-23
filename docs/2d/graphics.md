@@ -593,6 +593,60 @@ class CardScene final : public haylen::core::Scene {
 };
 ```
 
+### Rounded polygons and morphs
+
+A rounded polygon, `graphics2d::PolygonShape2D` (`engine/include/haylen/2d/graphics/PolygonShape2D.hpp`), takes the place of the rectangle of a shape, a box or a glass. It holds a `math::RoundedPolygon2D`, a regular polygon, a star, a circle, a rectangle, a pill or a polygon of its own vertices, whose corners round by a share of half the shorter side. A smoothing turns the ends of each arc into curves that leave the sides without a kink. The polygon has no size of its own, so one shape serves every rectangle.
+
+A morph holds two polygons and a `progress`. Its corners find their partners first: the corners of both outlines that point the same way and lie closest turn into each other, in their order around the outline. The curves between two partners are cut at the same shares of the way on both sides, so each curve has one to turn into, whatever the counts of points, and no point runs across the shape. The outline of any progress is then one blend of curves. A progress past either end carries the way on, so a spring may swing past its goal.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+local tween = require('haylen.tween')
+
+local morph = graphics2d.newMorph({kind = 'pill'}, {kind = 'star', points = 6, innerRadius = 0.7, rounding = 0.4})
+tween.to(morph, 0.6, {progress = 1}, {ease = 'backOut'})
+
+scene.push({
+    ui = function(self)
+        graphics2d.beginScreen()
+        graphics2d.drawBox({200, 200, 160, 160}, {polygon = morph, background = '#FF2A9D8F', shadows = {{y = 6, blur = 20, color = '#50000000'}}})
+    end,
+})
+```
+
+```cpp
+#include <memory>
+
+#include "haylen/2d/graphics/PolygonShape2D.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
+#include "haylen/2d/graphics/Shape.hpp"
+#include "haylen/math/RoundedPolygon2D.hpp"
+
+using haylen::graphics2d::PolygonShape2D;
+using haylen::math::RoundedPolygon2D;
+
+std::shared_ptr<PolygonShape2D> makeBadge() {
+    const RoundedPolygon2D circle({.kind = RoundedPolygon2D::Kind::Circle});
+    const RoundedPolygon2D star({.kind = RoundedPolygon2D::Kind::Star, .points = 6, .innerRadius = 0.7F, .rounding = 0.4F});
+    return std::make_shared<PolygonShape2D>(circle, star);
+}
+
+void drawBadge(haylen::graphics2d::Renderer2D& renderer, const std::shared_ptr<PolygonShape2D>& badge, float progress) {
+    badge->setProgress(progress);
+    renderer.drawShape({.bounds = {200.0F, 200.0F, 160.0F, 160.0F}, .polygon = badge, .color = haylen::math::Color::white(), .borderWidth = 4.0F, .borderColor = haylen::math::Color::black()});
+}
+```
+
+This is how a polygon draws:
+
+- The fill and a solid border are one mesh of triangles, whose edges fade over one pixel of the destination as every edge does, and which merges with the other draws of its texture.
+- The shape keeps the triangles of the sizes that it drew at last, so a polygon that draws again copies them. A morph whose progress changes builds them again in the same storage, so a morph that plays allocates nothing once it has grown.
+- A gradient shows through a mask of the polygon, a dashed or dotted line runs along the outline a whole number of times, and a shadow blurs the polygon in a group. A mask and a group each take a pass of their own, so a list of many shadowed polygons costs more than one of shadowed boxes.
+- Glass measures the distance to the edge of the polygon for its rim and its bend.
+
+A polygon draws whole, without a sector, and glass in a polygon takes no material.
+
 ### GPU time of boxes
 
 The table below is for the GPU time of a box that covers a screen of 1080 by 2280 pixels in each variant. Nobody measured it yet on the two modest devices it is for, so every cell is empty until a run on them fills it.
@@ -1620,7 +1674,7 @@ void drawBadges(haylen::graphics2d::Renderer2D& renderer, const haylen::graphics
 
 ### Draw lists of plugins of any language
 
-Plugins of every language that calls C record and draw lists through the services `haylen.graphics2d.DrawLists2D` and `haylen.graphics2d.Canvases2D` of the plugin contract. `DrawLists2D` makes a list under an owner and records shapes, glass, boxes with their borders and shadows, polygons, lines and texts into it, with the clips, fades and filters around them, and `Canvases2D` begins a canvas of the screen or of a world and draws a list into the canvas that is open in one call, such as in a hook of the stage `haylen.stage.render`. A text lays out once as the list records it, in a family of the font library such as `default` or one that the app added. A list draws only once every clip, fade and filter it pushed is popped, and a list whose owner ends is gone. Scripts draw through the canvases and the functions of `haylen.graphics2d` instead.
+Plugins of every language that calls C record and draw lists through the services `haylen.graphics2d.DrawLists2D` and `haylen.graphics2d.Canvases2D` of the plugin contract. `DrawLists2D` makes a list under an owner and records shapes, glass, boxes with their borders and shadows, polygons, lines and texts into it, with the clips, fades and filters around them, and `Canvases2D` begins a canvas of the screen or of a world and draws a list into the canvas that is open in one call, such as in a hook of the stage `haylen.stage.render`. A text lays out once as the list records it, in a family of the font library such as `default` or one that the app added. A list draws only once every clip, fade and filter it pushed is popped, and a list whose owner ends is gone. The service `haylen.graphics2d.PolygonShapes2D` makes the [rounded polygons and the morphs](#rounded-polygons-and-morphs) of plugins, whose handles the shapes and boxes of a list take in `polygon`, and a morph shows its newest progress each time a list draws, so a plugin that moves it records nothing again. Scripts draw through the canvases and the functions of `haylen.graphics2d` instead.
 
 ```cpp
 #include "haylen/2d/graphics/Canvases2DClient.hpp"

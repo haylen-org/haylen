@@ -14,6 +14,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   2d/graphics/MeshFringeTests.cpp
   2d/graphics/PartMaskTests.cpp
   2d/graphics/PathTests.cpp
+  2d/graphics/PolygonShape2DTests.cpp
   2d/graphics/PostProcessTests.cpp
   2d/graphics/ScreenEffectsTests.cpp
   2d/graphics/ShapeTests.cpp

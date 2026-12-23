@@ -198,6 +198,8 @@ void DrawListPlayer::collect(const Segment& segment, const DrawList& list, Range
             drawn.shapes.push_back(transformShape(segment, shape->shape));
         } else if (const auto* glass = std::get_if<graphics2d::DrawList2D::Glass>(&command)) {
             drawn.shapes.push_back(transformShape(segment, glass->shape));
+        } else if (const auto* box = std::get_if<graphics2d::DrawList2D::Box>(&command)) {
+            drawn.boxes.push_back(*box);
         } else if (const auto* line = std::get_if<graphics2d::DrawList2D::Polyline>(&command)) {
             graphics2d::DrawList2D::Polyline& placed = drawn.polylines.emplace_back(*line);
             for (math::Vec2& point : placed.points) {

@@ -646,8 +646,16 @@ void Component::addPartState(ItemStack::Id item, const InteractionState& state) 
     pendingPartSignature.mix(value);
 }
 
-void Component::setFocusRing(const math::Rect2D& ring, float radius, bool clipped) noexcept {
-    pendingFocusRing = FocusRing{.bounds = ring, .radius = radius, .clipped = clipped};
+void Component::setFocusRing(const math::Rect2D& ring, float radius, bool clipped, std::shared_ptr<const graphics2d::PolygonShape2D> polygon) noexcept {
+    pendingFocusRing = FocusRing{.bounds = ring, .radius = radius, .clipped = clipped, .polygon = std::move(polygon)};
+}
+
+std::shared_ptr<const graphics2d::PolygonShape2D> Component::getPolygon() const noexcept {
+    if (transform->polygon != nullptr) {
+        return transform->polygon;
+    }
+
+    return getStyle().getNode().box.polygon;
 }
 
 DrawList& Component::beginLayer(PaintLayer layer) {
@@ -683,6 +691,11 @@ void Component::recordPaint(Context& context) {
     const math::Rect2D area = getPaintArea();
     const math::Insets padding = getStylePadding();
     const bool repainting = isRepaintDue(context);
+    if (transform->polygon != recordedPolygon) {
+        recordedPolygon = transform->polygon;
+        highlightDirty = true;
+    }
+
     PaintStats& stats = context.getPaintStats();
     if (repainting) {
         ++stats.records;
@@ -711,7 +724,7 @@ void Component::recordPaint(Context& context) {
         highlightDirty = false;
         PaintContext paintContext(context, area, padding, drawnBounds.getMin() - layoutBounds.getMin());
         Painter painter(beginLayer(PaintLayer::Highlight));
-        Surfaces::drawBox(painter, context, area, getStyle().getNode());
+        Surfaces::drawBox(painter, context, area, getStyle().getNode(), getPolygon());
         paintHighlight(paintContext, painter);
     }
 
@@ -732,7 +745,7 @@ void Component::recordFocusRing(Context& context, bool repainting) {
     focusRing = ring;
     Painter painter(beginLayer(PaintLayer::Focus));
     if (focusRing) {
-        Widgets::paintFocusRing(painter, context, focusRing->bounds, focusRing->radius, focusRing->clipped, getPartStyle("focusRing").box.outline);
+        Widgets::paintFocusRing(painter, context, focusRing->bounds, focusRing->radius, focusRing->clipped, getPartStyle("focusRing").box.outline, focusRing->polygon);
     }
 }
 
@@ -1017,7 +1030,7 @@ void Component::draw(Context& context) {
     DisplayList* displayList = context.getDisplayList();
     const bool ignoresPointer = common.pointer == Pointer::None || lifted.has_value();
     if (displayList != nullptr) {
-        displayList->enter({.handle = handle, .rect = bounds, .pane = context.getPointerPane(), .coverage = getPointerCoverage(), .ignoresPointer = ignoresPointer, .enabled = common.enabled});
+        displayList->enter({.handle = handle, .rect = bounds, .pane = context.getPointerPane(), .coverage = getPointerCoverage(), .ignoresPointer = ignoresPointer, .enabled = common.enabled, .polygon = getPolygon(), .clipsContent = getStyle().getNode().clip == Effects::Clip::Shape});
     }
 
     if (ignoresPointer) {
@@ -1282,6 +1295,7 @@ std::size_t Component::pushEffect(Context& context, const math::Rect2D& bounds, 
 
     const std::array<math::Vec2, 4> radii = own.radius.resolve({bounds.width, bounds.height}, context.isRightToLeft());
     effect->shape.background.color = math::Color::white();
+    effect->shape.polygon = getPolygon();
     for (std::size_t index = 0; index < radii.size(); ++index) {
         graphics2d::Box2D::Corner& corner = effect->shape.corners[index];
         corner = own.box.corners[index];

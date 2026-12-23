@@ -218,4 +218,34 @@ TEST_F(UiTransformTest, RefusesValuesThatAreNotFinite) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
+// The polygon of a transform takes a made shape, whose progress a tween moves, a table of a polygon or nil, which gives the node back the form of its style.
+TEST_F(UiTransformTest, GivesANodeTheFormOfAPolygon) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        ui = require('haylen.ui')
+        graphics2d = require('haylen.graphics2d')
+        tween = require('haylen.tween')
+        gui = ui.mount(ui.column{padding = 100, ui.button{id = 'play', width = 120, height = 120}}, {placement = 'screen'})
+        transform = gui:transform('play')
+        plain = transform.polygon
+        morph = graphics2d.newMorph({kind = 'star', points = 6}, {kind = 'circle'})
+        transform.polygon = morph
+        tween.to(morph, 1, {progress = 1})
+    )");
+    // clang-format on
+    fixture.frames(4, 0.125);
+    ASSERT_EQ(fixture.engine().getError(), nullptr);
+    EXPECT_EQ(fixture.lua("return tostring(plain) .. ' ' .. tostring(transform.polygon.morph) .. ' ' .. string.format('%.2f', morph.progress)"), "nil true 0.50");
+    EXPECT_EQ(fixture.lua("return tostring(transform.polygon.progress == morph.progress)"), "true");
+    fixture.frames(5, 0.125);
+    EXPECT_EQ(fixture.lua("return morph.progress"), "1.0");
+
+    EXPECT_EQ(fixture.lua("transform.polygon = {points = 5, rounding = 0.2} return tostring(transform.polygon.morph)"), "false");
+    EXPECT_EQ(fixture.lua("transform.polygon = nil return tostring(transform.polygon)"), "nil");
+    EXPECT_NE(fixture.lua("transform.polygon = 5").find("A polygon is a shape that \"graphics2d.newPolygon\" or \"graphics2d.newMorph\" made, or a table with the options of \"graphics2d.newPolygon\"."), std::string::npos);
+    EXPECT_NE(fixture.lua("transform.polygon = {sides = 5}").find("Unknown option \"sides\"."), std::string::npos);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
 } // namespace haylen::lua::ui

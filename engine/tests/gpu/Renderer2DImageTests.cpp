@@ -33,6 +33,7 @@
 #include "haylen/2d/graphics/Filter2D.hpp"
 #include "haylen/2d/graphics/Glass.hpp"
 #include "haylen/2d/graphics/Material.hpp"
+#include "haylen/2d/graphics/PolygonShape2D.hpp"
 #include "haylen/2d/graphics/PostProcess.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/Shape.hpp"
@@ -59,6 +60,7 @@
 #include "haylen/math/Circle2D.hpp"
 #include "haylen/math/ColorSpace.hpp"
 #include "haylen/math/Rect2D.hpp"
+#include "haylen/math/RoundedPolygon2D.hpp"
 #include "haylen/math/Transform2D.hpp"
 #include "haylen/text/Font.hpp"
 #include "haylen/text/FontLibrary.hpp"
@@ -1264,6 +1266,63 @@ TEST_P(GpuRenderer2DTest, DrawsBoxesWithOuterAndInnerShadows) {
         renderer.drawBox({72.0F, 70.0F, 40.0F, 40.0F}, cut);
     });
     // clang-format on
+}
+
+// A polygon covers the pixels that its own test of a point takes, with its border as wide as asked inside its outline, and glass shows only inside its form.
+TEST_P(GpuRenderer2DTest, DrawsPolygonsInTheirForm) {
+    const auto circle = std::make_shared<graphics2d::PolygonShape2D>(math::RoundedPolygon2D({.kind = math::RoundedPolygon2D::Kind::Circle}));
+    const auto star = std::make_shared<graphics2d::PolygonShape2D>(math::RoundedPolygon2D({.kind = math::RoundedPolygon2D::Kind::Star, .points = 5, .innerRadius = 0.5F, .rounding = 0.2F, .innerRounding = 0.3F}), math::RoundedPolygon2D({.kind = math::RoundedPolygon2D::Kind::Rectangle, .rounding = 0.3F}));
+    star->setProgress(0.4F);
+    const math::Rect2D area{14.0F, 14.0F, 100.0F, 100.0F};
+    std::optional<graphics::Image> bordered;
+    std::optional<graphics::Image> filled;
+    std::optional<graphics::Image> glass;
+    // clang-format off
+    readScene("polygon border", [&](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
+        renderer.beginTarget(into, topLeft(), {.clear = math::Color::black()});
+        renderer.drawShape({.bounds = area, .polygon = circle, .color = math::Color(1.0F, 0.0F, 0.0F, 1.0F), .borderWidth = 8.0F, .borderColor = math::Color(0.0F, 0.0F, 1.0F, 1.0F)});
+    }, bordered);
+    readScene("polygon fill", [&](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
+        renderer.beginTarget(into, topLeft(), {.clear = math::Color::black()});
+        renderer.drawShape({.bounds = area, .polygon = star, .color = math::Color::white()});
+    }, filled);
+    readScene("polygon glass", [&](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
+        renderer.beginTarget(into, topLeft(), {.clear = math::Color::black()});
+        renderer.drawGlass({.bounds = area, .polygon = star}, {.blur = 4.0F, .tint = math::Color::white(), .rim = 0.0F});
+    }, glass);
+    // clang-format on
+    ASSERT_TRUE(bordered && filled && glass);
+
+    std::size_t compared = 0;
+    for (int row = 0; row < 128; ++row) {
+        for (int column = 0; column < 128; ++column) {
+            const math::Vec2 point{static_cast<float>(column) + 0.5F, static_cast<float>(row) + 0.5F};
+            const float distance = (point - area.getCenter()).getLength();
+            const math::Color ring = bordered->getPixel(column, row);
+            if (distance < 40.5F) {
+                EXPECT_NEAR(ring.r, 1.0F, 0.02F) << "The pixel " << column << ", " << row << ".";
+            } else if (distance > 43.5F && distance < 48.5F) {
+                EXPECT_NEAR(ring.b, 1.0F, 0.02F) << "The pixel " << column << ", " << row << ".";
+            } else if (distance > 51.5F) {
+                EXPECT_NEAR(ring.r + ring.b, 0.0F, 0.02F) << "The pixel " << column << ", " << row << ".";
+            }
+
+            // The pixels that the edge fades over lie on both sides of the outline, so they tell nothing about the form.
+            const bool inside = star->contains(area, point);
+            bool clear = true;
+            for (const math::Vec2 step : {math::Vec2{1.5F, 0.0F}, math::Vec2{-1.5F, 0.0F}, math::Vec2{0.0F, 1.5F}, math::Vec2{0.0F, -1.5F}, math::Vec2{1.1F, 1.1F}, math::Vec2{-1.1F, 1.1F}, math::Vec2{1.1F, -1.1F}, math::Vec2{-1.1F, -1.1F}}) {
+                clear = clear && star->contains(area, point + step) == inside;
+            }
+
+            if (clear) {
+                ++compared;
+                EXPECT_NEAR(filled->getPixel(column, row).g, inside ? 1.0F : 0.0F, 0.02F) << "The pixel " << column << ", " << row << ".";
+                EXPECT_NEAR(glass->getPixel(column, row).g, inside ? 1.0F : 0.0F, 0.02F) << "The pixel " << column << ", " << row << ".";
+            }
+        }
+    }
+
+    EXPECT_GT(compared, 14000U);
 }
 
 // Eight groups of the same bands of color, each graded by one color function of a filter as it composites: grayscale, sepia, saturate, hue rotate, invert, brightness, contrast and a color matrix that swaps red and blue.

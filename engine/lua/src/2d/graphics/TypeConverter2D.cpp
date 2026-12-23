@@ -9,6 +9,7 @@
 #include <string_view>
 
 #include "haylen/lua/Stack.hpp"
+#include "haylen/lua/Userdata.hpp"
 
 namespace haylen::lua {
 
@@ -190,9 +191,20 @@ void TypeConverter2D::readRadii(lua_State* L, std::array<float, 4>& radii) {
     }
 }
 
+// A draw takes only a made polygon, since one read from a table in every frame would build its triangles again each time.
+std::shared_ptr<const haylen::graphics2d::PolygonShape2D> TypeConverter2D::readPolygon(lua_State* L) {
+    if (Userdata::test<haylen::graphics2d::PolygonShape2D>(L, -1) == nullptr) {
+        throw std::invalid_argument("The option \"polygon\" takes a shape that \"graphics2d.newPolygon\" or \"graphics2d.newMorph\" made.");
+    }
+
+    return Userdata::checkShared<haylen::graphics2d::PolygonShape2D>(L, -1);
+}
+
 void TypeConverter2D::readShapeField(lua_State* L, std::string_view key, haylen::graphics2d::Shape& shape) {
     if (key == "kind") {
         Table::readValue(L, key, shape.kind);
+    } else if (key == "polygon") {
+        shape.polygon = readPolygon(L);
     } else if (key == "radius") {
         readRadii(L, shape.radii);
     } else if (key == "rotation") {

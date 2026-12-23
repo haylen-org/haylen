@@ -18,6 +18,7 @@
 #include "haylen/2d/graphics/NineSlice.hpp"
 #include "haylen/2d/graphics/Parallax.hpp"
 #include "haylen/2d/graphics/PartColors.hpp"
+#include "haylen/2d/graphics/PolygonShape2D.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/2d/graphics/Sprite.hpp"
@@ -41,7 +42,7 @@ class TypeConverter2D final {
     static constexpr std::array<std::string_view, 8> kSpriteEffectFields{"dissolve", "dissolveEdge", "dissolveSize", "dissolveColor", "outlineWidth", "outlineColor", "glowSize", "glowColor"};
     static constexpr std::array<std::string_view, 14> kSpriteInstanceFields{"x", "y", "width", "height", "source", "pivotX", "pivotY", "rotation", "tilt", "color", "flash", "flipHorizontal", "flipVertical", "flipDiagonal"};
     static constexpr std::array<std::string_view, 4> kPartColorFields{"red", "green", "blue", "yellow"};
-    static constexpr std::array<std::string_view, 10> kShapeFields{"kind", "radius", "rotation", "startAngle", "sweep", "color", "texture", "borderWidth", "borderColor", "softness"};
+    static constexpr std::array<std::string_view, 11> kShapeFields{"kind", "polygon", "radius", "rotation", "startAngle", "sweep", "color", "texture", "borderWidth", "borderColor", "softness"};
 
     // Option readers accept `nil` for the defaults and reject keys outside their own fields and the extra fields the caller reads from the same table.
     [[nodiscard]] static haylen::graphics2d::DrawOrder readDrawOrder(lua_State* L, int index, std::initializer_list<Table::FieldNames> extraFields = {});
@@ -51,6 +52,9 @@ class TypeConverter2D final {
 
     // Reads the value on top of the stack into the field of the shape that the option names, one of `kShapeFields`, the options of `graphics2d.drawShape`.
     static void readShapeField(lua_State* L, std::string_view key, haylen::graphics2d::Shape& shape);
+
+    // Returns the polygon on top of the stack, the value of the option `polygon` of a draw. Throws `std::invalid_argument` for any other value.
+    [[nodiscard]] static std::shared_ptr<const haylen::graphics2d::PolygonShape2D> readPolygon(lua_State* L);
 
   private:
     static void readRadii(lua_State* L, std::array<float, 4>& radii);
@@ -99,6 +103,11 @@ template <> struct Type<haylen::graphics2d::Sprite> {
 template <> struct Type<haylen::graphics2d::SpriteBatch> {
     static constexpr const char* kName = "haylen.SpriteBatch";
     using Storage = std::shared_ptr<haylen::graphics2d::SpriteBatch>;
+};
+
+template <> struct Type<haylen::graphics2d::PolygonShape2D> {
+    static constexpr const char* kName = "haylen.PolygonShape2D";
+    using Storage = std::shared_ptr<haylen::graphics2d::PolygonShape2D>;
 };
 
 template <> struct Type<haylen::graphics2d::StaticSpriteBatch> {

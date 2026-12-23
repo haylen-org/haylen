@@ -724,6 +724,55 @@
             ],
             "description": "\"round\", \"cut\", \"superellipse\" or \"continuous\", or a table with the \"shape\" and the \"exponent\" from 1 to 32."
         },
+        "polygonShape": {
+            "type": "object",
+            "description": "A polygon whose corners round into arcs, which fills the box at any size.",
+            "additionalProperties": false,
+            "properties": {
+                "kind": {"enum": ["regular", "star", "circle", "rectangle", "pill", "custom"], "description": "What the polygon is, a regular one without a kind. A regular polygon, a star and a circle lie centered in the largest square of the box, and the other kinds fill it."},
+                "points": {"type": "integer", "minimum": 3, "maximum": 128, "description": "The corners of a regular polygon or the outer corners of a star, from 3 to 128, 6 without a value."},
+                "innerRadius": {"type": "number", "exclusiveMinimum": 0, "maximum": 1, "description": "The radius of the inner corners of a star as a share of its outer radius, above 0 and at most 1, 0.5 without a value."},
+                "rounding": {"type": "number", "minimum": 0, "description": "The radius of the corners as a share of half the shorter side of the box."},
+                "innerRounding": {"type": "number", "minimum": 0, "description": "The rounding of the inner corners of a star, which take the rounding of the polygon without one."},
+                "smoothing": {"type": "number", "minimum": 0, "maximum": 1, "description": "The share of each arc, from 0 to 1, that turns into a curve that leaves the sides without a kink."},
+                "rotation": {"type": "number", "description": "The clockwise turn of the outline around the middle of the box, in radians."},
+                "vertices": {
+                    "type": "array",
+                    "minItems": 3,
+                    "maxItems": 128,
+                    "description": "The corners of a custom polygon around its outline, from 3 to 128, whose sides never cross.",
+                    "items": {
+                        "type": "object",
+                        "description": "A corner of a custom polygon.",
+                        "additionalProperties": false,
+                        "required": ["x", "y"],
+                        "properties": {
+                            "x": {"type": "number", "description": "The share of the width of the box, from 0 at its left edge to 1 at its right one."},
+                            "y": {"type": "number", "description": "The share of the height of the box, from 0 at its top edge to 1 at its bottom one."},
+                            "rounding": {"type": "number", "minimum": 0, "description": "The rounding of this corner in place of that of the polygon."},
+                            "smoothing": {"type": "number", "minimum": 0, "maximum": 1, "description": "The smoothing of this corner in place of that of the polygon."}
+                        }
+                    }
+                }
+            }
+        },
+        "polygon": {
+            "anyOf": [
+                {"enum": ["none"]},
+                {"$ref": "#/$defs/polygonShape"},
+                {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["start", "finish"],
+                    "properties": {
+                        "start": {"$ref": "#/$defs/polygonShape", "description": "The polygon at the progress 0."},
+                        "finish": {"$ref": "#/$defs/polygonShape", "description": "The polygon at the progress 1."},
+                        "progress": {"type": "number", "description": "How far the box is on the way from \"start\" to \"finish\", 0 without a value."}
+                    }
+                }
+            ],
+            "description": "A table of a polygon, a way between two polygons with \"start\", \"finish\" and \"progress\", or \"none\" for a box that keeps its corners."
+        },
         "shadow": {
             "type": "object",
             "description": "A shadow of the box.",
@@ -850,6 +899,7 @@
                 "borderAlign": {"enum": ["inside", "center", "outside"], "description": "Where the border lies on the edge of the box: \"inside\", \"center\" or \"outside\"."},
                 "radius": {"$ref": "#/$defs/radius", "description": "The radius of the corners: a length, a percentage of the side such as \"50%\", or a table of the corners."},
                 "cornerShape": {"$ref": "#/$defs/cornerShape", "description": "The shape of the corners: \"round\", \"cut\", \"superellipse\" or \"continuous\", or a table with the \"shape\" and the \"exponent\" of a superellipse."},
+                "polygon": {"$ref": "#/$defs/polygon", "description": "The rounded polygon that the box takes as its form in place of its rectangle and its corners: a table of the polygon, a way between two polygons with \"start\", \"finish\" and \"progress\", or \"none\" for the corners."},
                 "shadows": {"type": "array", "items": {"$ref": "#/$defs/shadow"}, "description": "The shadows of the box, from the one under every other."},
                 "elevation": {"$ref": "#/$defs/elevation", "description": "The level of the elevation scale of the theme that the box rises to, whose shadows and surface tint it takes."},
                 "outline": {"$ref": "#/$defs/outline", "description": "The line around the box outside its border, such as a focus ring: a width, or a table with \"width\", \"color\", \"style\" and \"offset\"."},
@@ -881,6 +931,7 @@
                 "borderAlign": {"enum": ["inside", "center", "outside"], "description": "Where the border lies on the edge of the box: \"inside\", \"center\" or \"outside\"."},
                 "radius": {"$ref": "#/$defs/radius", "description": "The radius of the corners: a length, a percentage of the side such as \"50%\", or a table of the corners."},
                 "cornerShape": {"$ref": "#/$defs/cornerShape", "description": "The shape of the corners: \"round\", \"cut\", \"superellipse\" or \"continuous\", or a table with the \"shape\" and the \"exponent\" of a superellipse."},
+                "polygon": {"$ref": "#/$defs/polygon", "description": "The rounded polygon that the box takes as its form in place of its rectangle and its corners: a table of the polygon, a way between two polygons with \"start\", \"finish\" and \"progress\", or \"none\" for the corners."},
                 "shadows": {"type": "array", "items": {"$ref": "#/$defs/shadow"}, "description": "The shadows of the box, from the one under every other."},
                 "elevation": {"$ref": "#/$defs/elevation", "description": "The level of the elevation scale of the theme that the box rises to, whose shadows and surface tint it takes."},
                 "outline": {"$ref": "#/$defs/outline", "description": "The line around the box outside its border, such as a focus ring: a width, or a table with \"width\", \"color\", \"style\" and \"offset\"."},
@@ -914,6 +965,7 @@
                 "borderAlign": {"enum": ["inside", "center", "outside"], "description": "Where the border lies on the edge of the box: \"inside\", \"center\" or \"outside\"."},
                 "radius": {"$ref": "#/$defs/radius", "description": "The radius of the corners: a length, a percentage of the side such as \"50%\", or a table of the corners."},
                 "cornerShape": {"$ref": "#/$defs/cornerShape", "description": "The shape of the corners: \"round\", \"cut\", \"superellipse\" or \"continuous\", or a table with the \"shape\" and the \"exponent\" of a superellipse."},
+                "polygon": {"$ref": "#/$defs/polygon", "description": "The rounded polygon that the box takes as its form in place of its rectangle and its corners: a table of the polygon, a way between two polygons with \"start\", \"finish\" and \"progress\", or \"none\" for the corners."},
                 "shadows": {"type": "array", "items": {"$ref": "#/$defs/shadow"}, "description": "The shadows of the box, from the one under every other."},
                 "elevation": {"$ref": "#/$defs/elevation", "description": "The level of the elevation scale of the theme that the box rises to, whose shadows and surface tint it takes."},
                 "outline": {"$ref": "#/$defs/outline", "description": "The line around the box outside its border, such as a focus ring: a width, or a table with \"width\", \"color\", \"style\" and \"offset\"."},
@@ -952,6 +1004,7 @@
                 "borderAlign": {"enum": ["inside", "center", "outside"], "description": "Where the border lies on the edge of the box: \"inside\", \"center\" or \"outside\"."},
                 "radius": {"$ref": "#/$defs/radius", "description": "The radius of the corners: a length, a percentage of the side such as \"50%\", or a table of the corners."},
                 "cornerShape": {"$ref": "#/$defs/cornerShape", "description": "The shape of the corners: \"round\", \"cut\", \"superellipse\" or \"continuous\", or a table with the \"shape\" and the \"exponent\" of a superellipse."},
+                "polygon": {"$ref": "#/$defs/polygon", "description": "The rounded polygon that the box takes as its form in place of its rectangle and its corners: a table of the polygon, a way between two polygons with \"start\", \"finish\" and \"progress\", or \"none\" for the corners."},
                 "shadows": {"type": "array", "items": {"$ref": "#/$defs/shadow"}, "description": "The shadows of the box, from the one under every other."},
                 "elevation": {"$ref": "#/$defs/elevation", "description": "The level of the elevation scale of the theme that the box rises to, whose shadows and surface tint it takes."},
                 "outline": {"$ref": "#/$defs/outline", "description": "The line around the box outside its border, such as a focus ring: a width, or a table with \"width\", \"color\", \"style\" and \"offset\"."},
@@ -995,6 +1048,7 @@
                 "borderAlign": {"enum": ["inside", "center", "outside"], "description": "Where the border lies on the edge of the box: \"inside\", \"center\" or \"outside\"."},
                 "radius": {"$ref": "#/$defs/radius", "description": "The radius of the corners: a length, a percentage of the side such as \"50%\", or a table of the corners."},
                 "cornerShape": {"$ref": "#/$defs/cornerShape", "description": "The shape of the corners: \"round\", \"cut\", \"superellipse\" or \"continuous\", or a table with the \"shape\" and the \"exponent\" of a superellipse."},
+                "polygon": {"$ref": "#/$defs/polygon", "description": "The rounded polygon that the box takes as its form in place of its rectangle and its corners: a table of the polygon, a way between two polygons with \"start\", \"finish\" and \"progress\", or \"none\" for the corners."},
                 "shadows": {"type": "array", "items": {"$ref": "#/$defs/shadow"}, "description": "The shadows of the box, from the one under every other."},
                 "elevation": {"$ref": "#/$defs/elevation", "description": "The level of the elevation scale of the theme that the box rises to, whose shadows and surface tint it takes."},
                 "outline": {"$ref": "#/$defs/outline", "description": "The line around the box outside its border, such as a focus ring: a width, or a table with \"width\", \"color\", \"style\" and \"offset\"."},

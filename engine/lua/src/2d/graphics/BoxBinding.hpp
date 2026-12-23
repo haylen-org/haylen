@@ -15,11 +15,11 @@ namespace haylen::lua::graphics2d {
 // The function of `haylen.graphics2d` that draws boxes.
 class BoxBinding final {
   public:
-    // Draws a box with `drawBox(rect, {background, border, radius, cornerShape, shadows, outline, layer, depth, ...})`.
+    // Draws a box with `drawBox(rect, {background, border, radius, cornerShape, polygon, shadows, outline, layer, depth, ...})`.
     static int drawBox(lua_State* L);
 
   private:
-    static constexpr std::array<std::string_view, 6> kBoxFields{"background", "border", "radius", "cornerShape", "shadows", "outline"};
+    static constexpr std::array<std::string_view, 7> kBoxFields{"background", "border", "radius", "cornerShape", "polygon", "shadows", "outline"};
     static constexpr std::array<std::string_view, 10> kBorderFields{"width", "color", "style", "align", "dash", "gap", "top", "right", "bottom", "left"};
     static constexpr std::array<std::string_view, 2> kSideFields{"width", "color"};
     static constexpr std::array<std::string_view, 6> kShadowFields{"x", "y", "blur", "spread", "color", "inset"};

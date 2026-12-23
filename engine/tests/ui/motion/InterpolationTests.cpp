@@ -1,12 +1,15 @@
 #include <gtest/gtest.h>
 
 #include <cstddef>
+#include <memory>
 #include <vector>
 
 #include "haylen/2d/graphics/Box2D.hpp"
+#include "haylen/2d/graphics/PolygonShape2D.hpp"
 #include "haylen/graphics/Gradient.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Insets.hpp"
+#include "haylen/math/RoundedPolygon2D.hpp"
 #include "haylen/ui/motion/Interpolation.hpp"
 #include "haylen/ui/motion/Transition.hpp"
 #include "haylen/ui/style/Corners.hpp"
@@ -84,6 +87,24 @@ TEST_F(InterpolationTest, MovesGradientsStopByStop) {
     const Part grown = lerp(plain, to, 0.0F, Property::Background);
     ASSERT_TRUE(grown.box.background.gradient.has_value());
     expectColor(grown.box.background.gradient->getStops()[0].color, green);
+}
+
+// Two polygons morph into each other with the radius of the box, a box that takes a polygon in place of its corners switches halfway, and a polygon that stays draws as it is.
+TEST_F(InterpolationTest, MorphsThePolygonsOfTwoLooks) {
+    Part star;
+    star.box.polygon = std::make_shared<graphics2d::PolygonShape2D>(math::RoundedPolygon2D({.kind = math::RoundedPolygon2D::Kind::Star, .points = 6}));
+    Part circle;
+    circle.box.polygon = std::make_shared<graphics2d::PolygonShape2D>(math::RoundedPolygon2D({.kind = math::RoundedPolygon2D::Kind::Circle}));
+
+    const Part middle = lerp(star, circle, 0.4F, Property::Radius);
+    ASSERT_NE(middle.box.polygon, nullptr);
+    EXPECT_TRUE(middle.box.polygon->isMorph());
+    EXPECT_NEAR(middle.box.polygon->getProgress(), 0.4F, 1.0e-6F);
+
+    const Part plain;
+    EXPECT_EQ(lerp(plain, star, 0.4F, Property::Radius).box.polygon, nullptr);
+    EXPECT_EQ(lerp(plain, star, 0.6F, Property::Radius).box.polygon, star.box.polygon);
+    EXPECT_EQ(lerp(star, star, 0.5F, Property::Radius).box.polygon, star.box.polygon);
 }
 
 // A shadow that only the target has grows out of a transparent copy of itself.

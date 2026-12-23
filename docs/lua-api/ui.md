@@ -3340,6 +3340,7 @@ A style gives one node its own look on top of its theme, as the [styles guide](.
 | `borderAlign` | string | `'inside'`, `'center'` or `'outside'`. |
 | `radius` | length, percentage or table | One radius for every corner, a percentage of the side such as `'50%'`, or a table of the corners `topStart`, `topEnd`, `bottomStart` and `bottomEnd`, each a radius or `{x, y}`. Radii that together run longer than a side shrink alike, so `999` rounds the ends of any box into half circles. |
 | `cornerShape` | string or table | `'round'`, `'cut'`, `'superellipse'` or `'continuous'`, or `{shape, exponent}` with an exponent from 1 to 32. |
+| `polygon` | table or string | A rounded polygon that the box takes as its form in place of its corners, a table with the options of [`graphics2d.newPolygon`](graphics2d.md#graphics2dnewpolygonoptions), such as `{kind = 'star', points = 8, rounding = 0.2}`, or a table with the polygons `start` and `finish` and the `progress` between them. The value `'none'` gives the box back its corners. |
 | `shadows` | list | Shadows, each a table with `x`, `y`, `blur`, `spread`, `color`, which defaults to the theme color `shadow`, and `inset`. |
 | `elevation` | number from 0 to 5 | Casts the shadow of the theme for that level under the shadows of the box. Level 2 casts the shadow of a dialog. |
 | `outline` | width or table | A line outside the border, a width or a table with `width`, `color`, which defaults to the theme color `focus`, `style` and `offset`. It takes no room. |
@@ -3358,7 +3359,7 @@ A style gives one node its own look on top of its theme, as the [styles guide](.
 | `backdrop` | string, table or list | Blurs what lies behind the box: `'glass'` for the glass of the theme, a table with `blur`, `saturation`, `brightness`, `tint`, `rim`, `rimWidth` and `refraction`, or a list of filter functions without a drop shadow. Its `blur` takes the table of a progressive blur as `filter` does. |
 | `blendMode` | string | A blend mode of the [draw order](graphics2d.md#blend-modes), such as `'multiply'` or `'overlay'`, which mixes the node with what lies below as one group. |
 | `mask` | table | A gradient paint over the box, or `{image = 'path'}`, each with a `mode` of `'inside'` or `'outside'`, which cuts the node and everything inside it as one group. |
-| `clip` | string | `'none'`, `'bounds'`, which clips the content of the node and every node inside it to its box, or `'shape'`, which clips to its corners too. The shadows and the outline of the box stay whole. |
+| `clip` | string | `'none'`, `'bounds'`, which clips the content of the node and every node inside it to its box, or `'shape'`, which clips to its corners or its polygon too. The shadows and the outline of the box stay whole. |
 | `properties` | table | The values of the [style properties](../ui/styles.md#style-properties) that the kind declares, each a color or a number by its name, such as `{needle = 'accent', needleWidth = 3}`. They move through `transition` and `transitions` like the other values. |
 | `colors`, `metrics`, `fonts`, `surfaces`, `sounds` | table | Theme roles for the node and every node inside it, as the sections of a [theme file](#theme-files) give them. |
 
@@ -3377,7 +3378,7 @@ A transition is `'none'`, a number of seconds, a duration of the theme (`'motion
 | `motion` | string | `'decorative'` | The value `'decorative'` ends at once under reduced motion. The value `'essential'` becomes a short cross-fade of the colors and the opacity there, while its geometry changes at once. |
 | `properties` | list | every value | The values that `transition` moves: `'background'`, `'border'`, `'radius'`, `'shadows'`, `'outline'`, `'color'`, `'opacity'`, `'tint'`, `'transform'`, `'padding'`, `'margin'`, `'width'` and `'height'`. |
 
-A value moves from the look on the screen, so a press that ends halfway turns back from where it is. Colors blend in Oklab, gradients stop by stop, shadows one by one, lengths side by side and corner by corner, corner shapes through the exponent of a superellipse, and values without a number, such as the style of a border, switch halfway. Text values other than `color` and the sections of theme roles change at once. The [styles guide](../ui/styles.md#motion) explains how motion works.
+A value moves from the look on the screen, so a press that ends halfway turns back from where it is. Colors blend in Oklab, gradients stop by stop, shadows one by one, lengths side by side and corner by corner, corner shapes through the exponent of a superellipse, two polygons morph into each other with `radius`, a box that takes a polygon or gives it up switches halfway, and values without a number, such as the style of a border, switch halfway. Text values other than `color` and the sections of theme roles change at once. The [styles guide](../ui/styles.md#motion) explains how motion works.
 
 The keys `appear` and `disappear`, at the top of a style or of a part, hold the values that the node moves from by its transitions when it shows for the first time and moves to when it leaves its GUI, such as `appear = {opacity = 0, transform = {translateY = 12}}`. They hold values only. A node that disappears stays on the screen, without input and focus and hidden from screen readers, until its motion ends.
 
@@ -3445,6 +3446,8 @@ Each error of a style starts with the property that holds it, such as `The prope
 - `... must be a width or a table with "width", "color", "style" and the sides.`, `... must give each side as a width or a table with "width" and "color".`, `... must give its width as a non-negative number.` and `... must give its style as "solid", "dashed" or "dotted".`
 - `... must be a non-negative length, a percentage of the side such as "50%", or a table of the corners "topStart", "topEnd", "bottomStart" and "bottomEnd", each a radius or {x, y}.`
 - `... must be "round", "cut", "superellipse" or "continuous", or a table with the "shape" and the "exponent" from 1 to 32.`
+- `... must be "none", a table of a polygon such as {kind = "star", points = 8, rounding = 0.2}, or a table with a polygon in "start", one in "finish" and the "progress" between them.`, `... must give the polygons at both ends of its way, "start" and "finish".`, `... must name its kind "regular", "star", "circle", "rectangle", "pill" or "custom".`, `... must give its "points" as a whole number from 3 to 128.` and `... must list its "vertices" as tables with the shares "x" and "y" of the box and an optional "rounding" and "smoothing".`
+- `... "style.polygon" ... describes no polygon.`, followed by the sentence that [`graphics2d.newPolygon`](graphics2d.md#graphics2dnewpolygonoptions) gives for its wrong value.
 - `... must be a list of shadows, each a table with "x", "y", "blur", "spread", "color" and "inset".`
 - `... must be a width or a table with "width", "color", "style" and "offset".`
 - `... must be one, two or four non-negative numbers, or a table of sides such as "top" and "start".`, the same without `non-negative` for `margin`, and `... sets either "start" and "end" or "left" and "right", never both.`
@@ -7135,10 +7138,24 @@ A `UiTransform`, named `haylen.UiTransform` in messages, moves, scales, fades an
 | `scale` | Vec2 | `(1, 1)` | Scales what the node draws around its center. |
 | `opacity` | number | `1` | Multiplies the alpha of what the node draws, from `0` to `1`. |
 | `tint` | Color | white | Multiplies the colors of what the node draws. |
+| `polygon` | [PolygonShape2D](graphics2d.md#polygonshape2d), table or nil | `nil` | The form of the box of the node in place of the one of its style: a shape or a morph, or a table with the options of [`graphics2d.newPolygon`](graphics2d.md#graphics2dnewpolygonoptions), which the transform turns into a shape. The value `nil` gives the node back the form of its style. |
 
-Scale, opacity and tint change only how the node looks, so its input areas keep their layout size. They reach everything the node draws in its GUI, the content of the scroll areas inside it included, with its pictures, shapes and text. Popups, tooltips, dialogs and windows float in windows of their own, so they keep their look whatever the transforms around them. The four properties are native properties, so [`haylen.tween`](tween.md#native-properties) animates them without running Lua every frame. Replacing the node with `replaceChildren` releases its transform. Reading it then raises `This "haylen.UiTransform" was already released.`, a tween on it stops, and `gui:transform` returns the transform of the new node.
+Scale, opacity and tint change only how the node looks, so its input areas keep their layout size. They reach everything the node draws in its GUI, the content of the scroll areas inside it included, with its pictures, shapes and text. Popups, tooltips, dialogs and windows float in windows of their own, so they keep their look whatever the transforms around them. The first four properties are native properties, so [`haylen.tween`](tween.md#native-properties) animates them without running Lua every frame. Replacing the node with `replaceChildren` releases its transform. Reading it then raises `This "haylen.UiTransform" was already released.`, a tween on it stops, and `gui:transform` returns the transform of the new node.
 
 Every property takes only finite numbers, whether a script sets it or a tween writes it. A value with a NaN or an infinite number raises `The offset of a UI transform needs finite coordinates.`, `The scale of a UI transform needs finite coordinates.`, `The opacity of a UI transform is a finite number.` or `The tint of a UI transform needs finite channels.`, and the transform keeps its value. A negative scale mirrors the node along that axis.
+
+The background, the border, the shadows, the focus ring and the area that takes the pointer follow the `polygon`, and so does the content of a node whose style clips it with `clip = 'shape'`. The children keep their own forms. A tween of the `progress` of a morph moves the form without running Lua and without laying the GUI out again:
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local tween = require('haylen.tween')
+local ui = require('haylen.ui')
+
+local gui = ui.mount(ui.button{id = 'record', text = 'Record', width = 140, height = 140, align = 'center'})
+local morph = graphics2d.newMorph({kind = 'circle'}, {kind = 'rectangle', rounding = 0.3})
+gui:transform('record').polygon = morph
+tween.to(morph, 0.4, {progress = 1}, {ease = 'backOut'})
+```
 
 ```lua
 local math2d = require('haylen.math')

@@ -207,6 +207,14 @@ class FrameSubmitter final {
         GradeParams grade{};
     };
 
+    // What the glass program reads for the triangles of a polygon after the parameters of every glass: the length its edge fades over, the width of its border, half its shorter side and its turn, and the colors of its fill and its border.
+    struct PolygonGlassParams {
+        GlassParams glass{};
+        Vector form{};
+        Vector fill{};
+        Vector border{};
+    };
+
     // The passes of a composite: the whole image, the image before bloom and blur, the rest of it, and the tones of an image that its materials finished.
     enum class Stage : std::uint8_t {
         Whole,
@@ -260,6 +268,7 @@ class FrameSubmitter final {
     void castShadows();
     void buildCommands();
     void append(const DrawItem& item);
+    void placePolygon(GlassDraw& draw);
     void appendCanvas(const std::vector<std::uint32_t>& order, bool distortion, std::uint32_t& expected, bool& inOrder);
     void writeInstances(std::span<const GpuInstance> data, std::size_t offset);
     void writeBuffer(graphics::GpuObject<gpu::Device::Buffer>& buffer, std::size_t& capacity, std::span<const std::byte> data, std::size_t elementSize, bool indexBuffer);

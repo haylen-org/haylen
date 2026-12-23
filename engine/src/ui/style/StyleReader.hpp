@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "haylen/core/Json.hpp"
+#include "haylen/math/RoundedPolygon2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/PropertyReader.hpp"
 #include "haylen/ui/Theme.hpp"
@@ -17,6 +18,7 @@
 #include "haylen/ui/motion/Transition.hpp"
 #include "haylen/ui/style/ComponentStyle.hpp"
 #include "haylen/ui/style/PartStyle.hpp"
+#include "haylen/ui/style/Polygon.hpp"
 
 namespace haylen::ui {
 
@@ -29,13 +31,13 @@ class StyleReader final {
     // Parses a color of the style grammar: a color such as `#FF2E7D32`, `#F80` or `oklch(0.7 0.15 250)`, a table `{r, g, b, a}` from 0 to 1, the name of a theme color role or a color of the palette, and answers nothing for any other value.
     [[nodiscard]] static std::optional<Style::Color> parseColor(const core::Json& value);
 
-    // The word of a transition of no motion and of a border without sides, and the backdrop of the plain glass.
+    // The word of a transition of no motion, of a border without sides and of a box without a polygon, and the backdrop of the plain glass.
     static constexpr std::string_view kNone = "none";
     static constexpr std::string_view kGlass = "glass";
 
     // The keys of a style table that hold values, in the order the docs list them.
-    static constexpr std::array<std::string_view, 32> kValueKeys{
-        "background", "border", "borderAlign", "radius", "cornerShape", "shadows", "elevation", "outline", "padding", "margin", "width", "height", "minWidth", "maxWidth", "minHeight", "maxHeight", "color", "font", "size", "bold", "italic", "opacity", "tint", "transform", "transition", "transitions", "filter", "backdrop", "blendMode", "mask", "clip", "properties",
+    static constexpr std::array<std::string_view, 33> kValueKeys{
+        "background", "border", "borderAlign", "radius", "cornerShape", "polygon", "shadows", "elevation", "outline", "padding", "margin", "width", "height", "minWidth", "maxWidth", "minHeight", "maxHeight", "color", "font", "size", "bold", "italic", "opacity", "tint", "transform", "transition", "transitions", "filter", "backdrop", "blendMode", "mask", "clip", "properties",
     };
 
     // Reads a transition: `none`, a number of seconds, a duration or a spring of the theme such as "motion.short" or "motion.snappy", or a table with its `duration`, `delay`, `easing` or `spring` and `motion`, where the table of `transition` may also name the `properties` it moves. The key names the value in the errors.
@@ -45,6 +47,7 @@ class StyleReader final {
     static constexpr std::array<std::string_view, 5> kRoleKeys{"colors", "metrics", "fonts", "surfaces", "sounds"};
 
   private:
+    static constexpr std::string_view kVertexProblem = "must list its \"vertices\" as tables with the shares \"x\" and \"y\" of the box and an optional \"rounding\" and \"smoothing\"";
     static constexpr std::string_view kColorProblem = "must be a color such as \"#FF2E7D32\", \"oklch(0.7 0.15 250)\" or {r = 1, g = 0.5, b = 0, a = 1}, a theme color such as \"accent\", or a color of the palette of the theme such as \"palette.ocean\"";
 
     // Reads the values and the blocks of a part, or of the node when the style is given, whose other keys are parts.
@@ -87,6 +90,9 @@ class StyleReader final {
     [[nodiscard]] static Corners::Corner readCorner(const PropertyReader& reader, std::string_view key, const core::Json& value, std::optional<Theme::Length>& token);
     [[nodiscard]] static std::optional<float> readRadius(const core::Json& value, bool& percent) noexcept;
     static void readCornerShape(PropertyReader& reader, BoxStyle& box);
+    [[nodiscard]] static Polygon readPolygon(const PropertyReader& reader, const core::Json& value);
+    [[nodiscard]] static Polygon::Description readPolygonEnd(const PropertyReader& reader, const core::Json& value);
+    [[nodiscard]] static math::RoundedPolygon2D::Vertex readVertex(const PropertyReader& reader, const core::Json& value);
     [[nodiscard]] static std::vector<Shadow> readShadows(const PropertyReader& reader, std::string_view key, const core::Json& value);
     [[nodiscard]] static BoxStyle::Outline readOutline(const PropertyReader& reader, std::string_view key, const core::Json& value);
     [[nodiscard]] static Edges readEdges(const PropertyReader& reader, std::string_view key, const core::Json& value, bool negative, std::span<std::optional<Theme::Length>, 4> tokens);

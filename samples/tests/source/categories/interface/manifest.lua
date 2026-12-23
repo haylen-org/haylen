@@ -66,5 +66,6 @@ return {
                 web = 'Each browser flings the areas of a page by a curve of its own.',
                 headless = 'The headless platform loads no native parts of plugins.',
             }},
+        {code = 'GUI-058', dimension = '2d', title = 'Polygons and morphs', description = 'Buttons in rounded forms that morph on springs as the pointer or the focus reaches them and as they press, a picture cut to a flower, a mark that a tween carries through a round of forms, and a polygon or a star of the person, whose points, inner radius, rounding and smoothing sliders set. A press counts only inside the form.', module = 'polygons'},
     },
 }

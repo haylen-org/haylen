@@ -29,6 +29,8 @@ set(HAYLEN_TEST_SOURCES
   2d/graphics/NineSliceTests.cpp
   2d/graphics/NodeDrawer2DTests.cpp
   2d/graphics/PathTests.cpp
+  2d/graphics/PolygonPainter2DTests.cpp
+  2d/graphics/PolygonShape2DTests.cpp
   2d/graphics/Renderer2DPlacementTests.cpp
   2d/graphics/ShapeTests.cpp
   2d/graphics/SkeletonRenderer2DTests.cpp
@@ -382,6 +384,7 @@ set(HAYLEN_TEST_SOURCES
   math/GerstnerWaves3DTests.cpp
   math/MathTests.cpp
   math/MatrixTests.cpp
+  math/Morph2DTests.cpp
   math/Noise3DTests.cpp
   math/PolygonSampler2DTests.cpp
   math/Polygon2DTests.cpp
@@ -389,6 +392,7 @@ set(HAYLEN_TEST_SOURCES
   math/QuatTests.cpp
   math/Raycast2DTests.cpp
   math/ParametricCurve3DTests.cpp
+  math/RoundedPolygon2DTests.cpp
   math/Spline3DTests.cpp
   math/SignalFilterTests.cpp
   math/SphericalCoordinatesTests.cpp
@@ -625,6 +629,7 @@ set(HAYLEN_TEST_SOURCES
   ui/NodeTableTests.cpp
   ui/OverlayTests.cpp
   ui/PaintTests.cpp
+  ui/PolygonNodeTests.cpp
   ui/PopupPlacementTests.cpp
   ui/PopupTests.cpp
   ui/PropertyReaderTests.cpp

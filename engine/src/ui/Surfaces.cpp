@@ -84,6 +84,10 @@ void Surfaces::draw(Painter& painter, Context& context, Theme::Surface role, con
 }
 
 void Surfaces::drawBox(Painter& painter, Context& context, const math::Rect2D& bounds, const ResolvedStyle::Part& part) {
+    drawBox(painter, context, bounds, part, part.box.polygon);
+}
+
+void Surfaces::drawBox(Painter& painter, Context& context, const math::Rect2D& bounds, const ResolvedStyle::Part& part, const std::shared_ptr<const graphics2d::PolygonShape2D>& polygon) {
     if (bounds.isEmpty() || !part.isPainted()) {
         return;
     }
@@ -102,7 +106,7 @@ void Surfaces::drawBox(Painter& painter, Context& context, const math::Rect2D& b
             glass.blurMap.reset();
         }
 
-        painter.drawGlass({.bounds = bounds, .radii = getShapeRadii(bounds, radii)}, glass);
+        painter.drawGlass({.bounds = bounds, .polygon = polygon, .radii = getShapeRadii(bounds, radii)}, glass);
         if (!part.isBoxPainted()) {
             return;
         }
@@ -111,20 +115,21 @@ void Surfaces::drawBox(Painter& painter, Context& context, const math::Rect2D& b
     if (part.image != nullptr) {
         drawNineSlice(painter, context, *part.image, bounds, part.box.background.color);
         if (part.imageCover.a > 0.0F) {
-            painter.drawShape({.bounds = bounds, .radii = getShapeRadii(bounds, radii), .color = part.imageCover});
+            painter.drawShape({.bounds = bounds, .polygon = polygon, .radii = getShapeRadii(bounds, radii), .color = part.imageCover});
         }
 
         return;
     }
 
-    if (isShape(part.box, radii)) {
+    if (isShape(part.box, radii, polygon != nullptr)) {
         const graphics2d::Box2D::Side& side = part.box.border.sides.front();
         const bool bordered = side.width > 0.0F && side.color.a > 0.0F;
-        painter.drawShape({.bounds = bounds, .radii = getShapeRadii(bounds, radii), .color = part.box.background.color, .borderWidth = bordered ? side.width : 0.0F, .borderColor = bordered ? side.color : math::Color::transparent()});
+        painter.drawShape({.bounds = bounds, .polygon = polygon, .radii = getShapeRadii(bounds, radii), .color = part.box.background.color, .borderWidth = bordered ? side.width : 0.0F, .borderColor = bordered ? side.color : math::Color::transparent()});
         return;
     }
 
     graphics2d::Box2D box = part.box;
+    box.polygon = polygon;
     for (std::size_t index = 0; index < radii.size(); ++index) {
         box.corners[index].radius = radii[index];
     }
@@ -132,12 +137,13 @@ void Surfaces::drawBox(Painter& painter, Context& context, const math::Rect2D& b
     painter.drawBox(bounds, box);
 }
 
-bool Surfaces::isShape(const graphics2d::Box2D& box, const std::array<math::Vec2, 4>& radii) noexcept {
+bool Surfaces::isShape(const graphics2d::Box2D& box, const std::array<math::Vec2, 4>& radii, bool polygonal) noexcept {
     const graphics2d::Box2D::Side& first = box.border.sides.front();
     for (std::size_t index = 0; index < radii.size(); ++index) {
         const graphics2d::Box2D::Side& side = box.border.sides[index];
         const bool sameSide = side.width == first.width && (side.color == first.color || side.width <= 0.0F);
-        if (!sameSide || radii[index].x != radii[index].y || box.corners[index].shape != graphics2d::Box2D::CornerShape::Round) {
+        const bool rounded = polygonal || (radii[index].x == radii[index].y && box.corners[index].shape == graphics2d::Box2D::CornerShape::Round);
+        if (!sameSide || !rounded) {
             return false;
         }
     }

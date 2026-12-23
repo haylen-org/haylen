@@ -20,6 +20,7 @@
 #include "2d/graphics/FrameSubmitter.hpp"
 #include "2d/graphics/PathTessellation.hpp"
 #include "2d/graphics/PolygonMesh.hpp"
+#include "2d/graphics/PolygonPainter2D.hpp"
 #include "2d/graphics/RendererState.hpp"
 #include "2d/graphics/TextPainter.hpp"
 #include "2d/lighting/ShadowMap.hpp"
@@ -1041,7 +1042,13 @@ void Renderer2D::drawShape(const Shape& shape, const DrawOrder& order) {
         throw std::invalid_argument("A shape needs corner radii, a border width and a softness of zero or more.");
     }
 
-    if (shape.bounds.width > 0.0F && shape.bounds.height > 0.0F && state->accepts(order)) {
+    if (!(shape.bounds.width > 0.0F && shape.bounds.height > 0.0F && state->accepts(order))) {
+        return;
+    }
+
+    if (shape.polygon) {
+        PolygonPainter2D(*this, *state).drawShape(shape, order);
+    } else {
         state->addShape(shape, order);
     }
 }
@@ -1056,7 +1063,13 @@ void Renderer2D::drawBox(const math::Rect2D& rect, const Box2D& box, const DrawO
         throw std::invalid_argument("A box draws no distortion. Draw a shape with the distortion instead.");
     }
 
-    if (rect.width > 0.0F && rect.height > 0.0F && state->accepts(order)) {
+    if (!(rect.width > 0.0F && rect.height > 0.0F && state->accepts(order))) {
+        return;
+    }
+
+    if (box.polygon) {
+        PolygonPainter2D(*this, *state).drawBox(rect, box, order);
+    } else {
         state->addBox(rect, box, order);
     }
 }
@@ -1083,7 +1096,13 @@ void Renderer2D::drawGlass(const Shape& shape, const Glass& glass, const DrawOrd
         throw std::invalid_argument("A glass needs a rim from 0 to 1.");
     }
 
-    if (shape.bounds.width > 0.0F && shape.bounds.height > 0.0F && state->accepts(order)) {
+    if (!(shape.bounds.width > 0.0F && shape.bounds.height > 0.0F && state->accepts(order))) {
+        return;
+    }
+
+    if (shape.polygon) {
+        PolygonPainter2D(*this, *state).drawGlass(shape, glass, order);
+    } else {
         state->addGlass(shape, glass, order);
     }
 }

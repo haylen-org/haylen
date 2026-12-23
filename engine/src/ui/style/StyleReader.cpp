@@ -8,6 +8,7 @@
 #include <memory>
 #include <numbers>
 #include <span>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -130,6 +131,10 @@ void StyleReader::readBox(PropertyReader& reader, BoxStyle& box) {
     }
 
     readCornerShape(reader, box);
+
+    if (const core::Json* value = reader.take("polygon", none)) {
+        box.polygon = readPolygon(reader, *value);
+    }
 
     if (const core::Json* value = reader.take("shadows", none)) {
         box.shadows = readShadows(reader, "shadows", *value);
@@ -1210,6 +1215,112 @@ void StyleReader::readCornerShape(PropertyReader& reader, BoxStyle& box) {
     }
 
     box.cornerShape = *found;
+}
+
+// A polygon is `none`, the table of one polygon, or the way from the polygon `start` to the polygon `finish` at a `progress`.
+Polygon StyleReader::readPolygon(const PropertyReader& reader, const core::Json& value) {
+    if (value.is_string() && value.get_ref<const std::string&>() == kNone) {
+        return {};
+    }
+
+    if (!value.is_object()) {
+        reader.fail("polygon", "must be \"none\", a table of a polygon such as {kind = \"star\", points = 8, rounding = 0.2}, or a table with a polygon in \"start\", one in \"finish\" and the \"progress\" between them");
+    }
+
+    std::optional<Polygon::Description> finish;
+    float progress = 0.0F;
+    const bool moving = value.contains("start") || value.contains("finish");
+    if (moving) {
+        requireKeys(reader, "polygon", value, {"start", "finish", "progress"});
+        if (!value.contains("start") || !value.contains("finish")) {
+            reader.fail("polygon", "must give the polygons at both ends of its way, \"start\" and \"finish\"");
+        }
+
+        finish = readPolygonEnd(reader, value.at("finish"));
+        progress = value.contains("progress") ? readNumber(reader, "polygon", value.at("progress"), "must give its \"progress\" as a number", std::numeric_limits<float>::lowest()) : 0.0F;
+    }
+
+    // The polygon checks its own values, whose sentence tells what is wrong with them.
+    Polygon::Description start = readPolygonEnd(reader, moving ? value.at("start") : value);
+    std::string problem;
+    try {
+        return finish ? Polygon(std::move(start), std::move(*finish), progress) : Polygon(std::move(start));
+    } catch (const std::invalid_argument& refused) {
+        problem = refused.what();
+    }
+
+    throw std::invalid_argument(std::format("{} describes no polygon. {}", PropertyReader::describeProperty(reader.getQualifiedName("polygon")), problem));
+}
+
+Polygon::Description StyleReader::readPolygonEnd(const PropertyReader& reader, const core::Json& value) {
+    using Kind = math::RoundedPolygon2D::Kind;
+    if (!value.is_object()) {
+        reader.fail("polygon", "must give each polygon as a table such as {kind = \"star\", points = 8, rounding = 0.2}");
+    }
+
+    requireKeys(reader, "polygon", value, {"kind", "points", "innerRadius", "rounding", "innerRounding", "smoothing", "rotation", "vertices"});
+    Polygon::Description polygon;
+    if (value.contains("kind")) {
+        const core::Json& kind = value.at("kind");
+        const std::optional<Kind> found = kind.is_string() ? core::EnumNames<Kind>::fromName(kind.get_ref<const std::string&>()) : std::nullopt;
+        if (!found) {
+            reader.fail("polygon", "must name its kind \"regular\", \"star\", \"circle\", \"rectangle\", \"pill\" or \"custom\"");
+        }
+
+        polygon.kind = *found;
+    }
+
+    if (value.contains("points")) {
+        const core::Json& points = value.at("points");
+        const float number = readNumber(reader, "polygon", points, "must give its \"points\" as a whole number", 0.0F);
+        if (number != std::floor(number) || number > static_cast<float>(math::RoundedPolygon2D::kMaxPoints)) {
+            reader.fail("polygon", std::format("must give its \"points\" as a whole number from {} to {}", math::RoundedPolygon2D::kMinPoints, math::RoundedPolygon2D::kMaxPoints));
+        }
+
+        polygon.points = static_cast<int>(number);
+    }
+
+    constexpr float kAny = std::numeric_limits<float>::lowest();
+    for (const auto& [field, target] : {std::pair{"innerRadius", &polygon.innerRadius}, std::pair{"rounding", &polygon.rounding}, std::pair{"smoothing", &polygon.smoothing}, std::pair{"rotation", &polygon.rotation}}) {
+        if (value.contains(field)) {
+            *target = readNumber(reader, "polygon", value.at(field), std::format("must give its \"{}\" as a number", field), kAny);
+        }
+    }
+
+    if (value.contains("innerRounding")) {
+        polygon.innerRounding = readNumber(reader, "polygon", value.at("innerRounding"), "must give its \"innerRounding\" as a number", kAny);
+    }
+
+    if (value.contains("vertices")) {
+        const core::Json& vertices = value.at("vertices");
+        if (!PropertyReader::isList(vertices)) {
+            reader.fail("polygon", kVertexProblem);
+        }
+
+        for (const core::Json& vertex : vertices) {
+            polygon.vertices.push_back(readVertex(reader, vertex));
+        }
+    }
+
+    return polygon;
+}
+
+math::RoundedPolygon2D::Vertex StyleReader::readVertex(const PropertyReader& reader, const core::Json& value) {
+    if (!value.is_object() || !value.contains("x") || !value.contains("y")) {
+        reader.fail("polygon", kVertexProblem);
+    }
+
+    requireKeys(reader, "polygon", value, {"x", "y", "rounding", "smoothing"});
+    constexpr float kAny = std::numeric_limits<float>::lowest();
+    math::RoundedPolygon2D::Vertex vertex;
+    vertex.position = {readNumber(reader, "polygon", value.at("x"), kVertexProblem, kAny), readNumber(reader, "polygon", value.at("y"), kVertexProblem, kAny)};
+    for (const auto& [field, target] : {std::pair{"rounding", &vertex.rounding}, std::pair{"smoothing", &vertex.smoothing}}) {
+        if (value.contains(field)) {
+            *target = readNumber(reader, "polygon", value.at(field), kVertexProblem, kAny);
+        }
+    }
+
+    return vertex;
 }
 
 std::vector<Shadow> StyleReader::readShadows(const PropertyReader& reader, std::string_view key, const core::Json& value) {

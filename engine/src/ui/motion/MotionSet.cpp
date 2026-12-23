@@ -82,6 +82,11 @@ void MotionSet::addStyleChannels(Slot& slot, std::size_t part, bool reduced) {
 
         const Channel channel{.part = static_cast<std::uint16_t>(part), .property = property, .transition = transition};
         addChannel(slot, channel, fromNumbers, toNumbers);
+
+        // The speed of the last morph ran along its own way, so the way of a new one starts at rest.
+        if (property == Transition::Property::Radius && from.morph != nullptr) {
+            slot.velocity.back() = 0.0F;
+        }
     }
 }
 

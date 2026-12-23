@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <memory>
 #include <utility>
 
 namespace haylen::ui {
@@ -84,6 +85,9 @@ void Interpolation::align(Part& first, Part& second, Transition::Property proper
             alignGradients(first.box.border.gradient, first.box.border.sides[0].color, second.box.border.gradient, second.box.border.sides[0].color);
         }
         break;
+    case Transition::Property::Radius:
+        alignPolygons(first, second);
+        break;
     case Transition::Property::Shadows:
         alignShadows(first.box.shadows, second.box.shadows);
         alignShadows(second.box.shadows, first.box.shadows);
@@ -91,6 +95,22 @@ void Interpolation::align(Part& first, Part& second, Transition::Property proper
     default:
         break;
     }
+}
+
+// The morph starts from what the first look shows, so a look that is on its way to another one goes on from there.
+void Interpolation::alignPolygons(Part& first, Part& second) {
+    const std::shared_ptr<const graphics2d::PolygonShape2D> from = first.box.polygon;
+    const std::shared_ptr<const graphics2d::PolygonShape2D> to = second.box.polygon;
+    first.morph.reset();
+    second.morph.reset();
+    if (from == nullptr || to == nullptr || from->isSameForm(*to)) {
+        return;
+    }
+
+    first.morph = std::make_shared<graphics2d::PolygonShape2D>(*from, *to);
+    first.morphProgress = 0.0F;
+    second.morph = first.morph;
+    second.morphProgress = 1.0F;
 }
 
 // A color background meets a gradient as a gradient of that one color, and two gradients meet over the offsets of the stops of both.
@@ -235,6 +255,10 @@ void Interpolation::gatherBox(const Part& part, const Part& other, Transition::P
 
             numbers.push_back(toExponent(box.corners[index]));
         }
+
+        if (part.morph != nullptr) {
+            numbers.push_back(part.morphProgress);
+        }
         break;
     }
     case Transition::Property::Shadows:
@@ -368,6 +392,13 @@ void Interpolation::scatterBox(Reader& reader, const Part& from, const Part& to,
 
             box.corners[index].shape = graphics2d::Box2D::CornerShape::Superellipse;
             box.corners[index].exponent = std::clamp(exponent, graphics2d::Box2D::kMinExponent, graphics2d::Box2D::kMaxExponent);
+        }
+
+        // A box that takes a polygon in place of its corners, or gives one up, switches halfway.
+        box.polygon = discrete.box.polygon;
+        if (from.morph != nullptr) {
+            from.morph->setProgress(reader.take());
+            box.polygon = from.morph;
         }
         break;
     }

@@ -71,6 +71,9 @@ class DrawListPlayer final {
     // What the segments of the frame draw, in UI coordinates, in the order the renderer took them and then the segments that no window took, for tools and tests that read where the UI draws.
     struct Drawn {
         std::vector<graphics2d::Shape> shapes;
+
+        // The boxes with the values their list gave them, which are those of a style that no single shape draws, such as a box with shadows or an outline.
+        std::vector<graphics2d::DrawList2D::Box> boxes;
         std::vector<DrawnText> texts;
         std::vector<graphics2d::DrawList2D::Image> images;
         std::vector<graphics2d::DrawList2D::NineSlice> nineSlices;

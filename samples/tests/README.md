@@ -1008,6 +1008,7 @@ Every component of "haylen.ui" with its themes, focus navigation and text entry.
 | `GUI-055` | Drag and drop | A market stall and a basket whose rows trade fruit, a crate whose slots take them too, a bin that takes every item and a stone that only the quarry accepts, which the mouse, a finger, the keyboard, a gamepad, a remote and a screen reader move. |  |
 | `GUI-056` | Painted kinds | A chart of the catch of three harbors that a kind of the app paints from its properties in one list of drawings, with a bar for each harbor that its slider moves and the goal of the harbors, whose bars screen readers read and pick through the elements that the app describes for the chart. |  |
 | `GUI-057` | Beside the list of the system | A list of the GUI beside a list that the system scrolls, a scroll view of UIKit or a RecyclerView of Android, to flick with the same movement, with how far and how fast the last fling of each one went. | iOS and Android |
+| `GUI-058` | Polygons and morphs | Buttons in rounded forms that morph on springs as the pointer or the focus reaches them and as they press, a picture cut to a flower, a mark that a tween carries through a round of forms, and a polygon or a star of the person, whose points, inner radius, rounding and smoothing sliders set. A press counts only inside the form. |  |
 
 #### Accessibility (ACC)
 
