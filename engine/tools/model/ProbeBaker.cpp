@@ -157,8 +157,7 @@ LightmapRegion ProbeBaker::bakeFace(const ProbeRooms::Room& room, const View& vi
     });
     // clang-format on
 
-    LightmapFilter::smooth(region, options.threads);
-    LightmapFilter::fill(region);
+    LightmapFilter::finish(region, [this](int rows, LightmapFilter::RowFunction row) { EncoderThreads::runEach(options.threads, rows, row); });
     return region;
 }
 

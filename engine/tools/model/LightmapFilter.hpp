@@ -5,24 +5,37 @@
 #include <span>
 #include <vector>
 
+#include "haylen/3d/graphics/MeshData3D.hpp"
+#include "haylen/core/FunctionRef.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/math/Vec4.hpp"
 #include "model/LightmapRegion.hpp"
 
 namespace haylen::tools::model {
 
-// Finishes the light of a region of a lightmap on the processor. It takes the noise that the samples left out with a filter that widens over three passes and blends only texels of one chart whose normals and light agree, by as much as the variance of their light says that noise tells them apart, so no light crosses the edge of a chart, a crease or a shadow. Then it fills the texels whose light does not count from those around them.
+// Finishes the light of a region of a lightmap on the processor. It takes the noise that the samples left out with a filter that widens over three passes and blends only texels of one chart whose normals and light agree, by as much as the variance of their light says that noise tells them apart, so no light crosses the edge of a chart, a crease or a shadow. Then it fills the texels whose light does not count from those around them and joins the light of both sides of every edge that the charts cut.
 class LightmapFilter final {
   public:
     LightmapFilter() = delete;
 
-    // Runs on that many threads, which change nothing of the light.
-    static void smooth(LightmapRegion& region, unsigned threads);
+    using RowFunction = core::FunctionRef<void(int row)>;
+
+    // Calls a function for each of so many rows, from as many threads as it likes, which change nothing of the light, and returns once every row ended.
+    using RowRunner = core::FunctionRef<void(int rows, RowFunction row)>;
+
+    // Finishes a region that no chart cuts, such as the picture that a face of a reflection probe holds, which has no edges to join.
+    static void finish(LightmapRegion& region, RowRunner run);
+
+    // The mesh is the one whose lightmap coordinates place the region.
+    static void finish(const graphics3d::MeshData3D& mesh, LightmapRegion& region, RowRunner run);
+
+  private:
+    static void smooth(LightmapRegion& region, RowRunner run);
 
     // Gives each texel whose light does not count the mean of its neighbors that count, first inside its chart and then past the edges of the charts, and the mean of the whole region where neither reaches.
     static void fill(LightmapRegion& region);
+    static void stitch(const graphics3d::MeshData3D& mesh, LightmapRegion& region);
 
-  private:
     // What a texel holds of the light.
     struct Texel {
         math::Vec3 light{};
@@ -38,11 +51,12 @@ class LightmapFilter final {
     // The texels past the charts that the filter of a sampler and the levels of the texture read.
     static constexpr int kBorder = 8;
 
-    static void pass(const LightmapRegion& region, LightmapRegion& result, int step, unsigned threads);
+    static void pass(const LightmapRegion& region, LightmapRegion& result, int step, RowRunner run);
     static void filterTexel(const LightmapRegion& region, LightmapRegion& result, int step, int column, int row);
 
     // The variance around a texel, since that of one texel is noise itself.
     [[nodiscard]] static float getVariance(const LightmapRegion& region, int column, int row) noexcept;
+    [[nodiscard]] static float getLuminance(math::Vec3 light) noexcept;
     static void grow(LightmapRegion& region, bool insideCharts);
     [[nodiscard]] static bool growTexel(const LightmapRegion& region, std::span<const std::uint8_t> counts, bool insideCharts, std::size_t texel, Texel& grown) noexcept;
 };

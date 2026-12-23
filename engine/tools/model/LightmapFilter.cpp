@@ -2,35 +2,40 @@
 
 #include <algorithm>
 #include <array>
-#include <atomic>
 #include <cmath>
 #include <utility>
 
+#include "haylen/3d/graphics/MeshTools3D.hpp"
 #include "haylen/math/Math.hpp"
-#include "model/EncoderThreads.hpp"
-#include "model/LightSampling.hpp"
 #include "model/LightmapTexels.hpp"
 
 namespace haylen::tools::model {
 
-void LightmapFilter::smooth(LightmapRegion& region, unsigned threads) {
+void LightmapFilter::finish(LightmapRegion& region, RowRunner run) {
+    smooth(region, run);
+    fill(region);
+}
+
+void LightmapFilter::finish(const graphics3d::MeshData3D& mesh, LightmapRegion& region, RowRunner run) {
+    finish(region, run);
+    stitch(mesh, region);
+}
+
+void LightmapFilter::smooth(LightmapRegion& region, RowRunner run) {
     LightmapRegion result = region;
     for (int index = 0; index < kPasses; ++index) {
-        pass(region, result, 1 << index, threads);
+        pass(region, result, 1 << index, run);
         std::swap(region.light, result.light);
         std::swap(region.variance, result.variance);
         std::swap(region.directions, result.directions);
     }
 }
 
-void LightmapFilter::pass(const LightmapRegion& region, LightmapRegion& result, int step, unsigned threads) {
-    std::atomic<int> next = 0;
+void LightmapFilter::pass(const LightmapRegion& region, LightmapRegion& result, int step, RowRunner run) {
     // clang-format off
-    EncoderThreads::run(std::min(threads, static_cast<unsigned>(region.height)), [&](unsigned) {
-        for (int row = next++; row < region.height; row = next++) {
-            for (int column = 0; column < region.width; ++column) {
-                filterTexel(region, result, step, column, row);
-            }
+    run(region.height, [&](int row) {
+        for (int column = 0; column < region.width; ++column) {
+            filterTexel(region, result, step, column, row);
         }
     });
     // clang-format on
@@ -44,7 +49,7 @@ void LightmapFilter::filterTexel(const LightmapRegion& region, LightmapRegion& r
         return;
     }
 
-    const float luminance = LightSampling::getLuminance(region.light[texel]);
+    const float luminance = getLuminance(region.light[texel]);
     const float scale = 1.0F / (kSpread * std::sqrt(getVariance(region, column, row)) + 1.0e-6F + luminance * 1.0e-4F);
     const bool directional = !region.directions.empty();
     math::Vec3 light;
@@ -70,7 +75,7 @@ void LightmapFilter::filterTexel(const LightmapRegion& region, LightmapRegion& r
                 agreement *= agreement;
             }
 
-            const float difference = std::abs(LightSampling::getLuminance(region.light[other]) - luminance) * scale;
+            const float difference = std::abs(getLuminance(region.light[other]) - luminance) * scale;
             const float weight = kKernel[static_cast<std::size_t>(std::abs(across))] * kKernel[static_cast<std::size_t>(std::abs(down))] * agreement * math::Math::exp(-difference);
             light = light + region.light[other] * weight;
             directions += directional ? region.directions[other] * weight : math::Vec4{};
@@ -105,6 +110,10 @@ float LightmapFilter::getVariance(const LightmapRegion& region, int column, int 
     return variance / whole;
 }
 
+float LightmapFilter::getLuminance(math::Vec3 light) noexcept {
+    return math::Vec3::dot(light, {0.2126F, 0.7152F, 0.0722F});
+}
+
 void LightmapFilter::fill(LightmapRegion& region) {
     math::Vec3 sum;
     float count = 0.0F;
@@ -122,6 +131,20 @@ void LightmapFilter::fill(LightmapRegion& region) {
         if (region.counts[texel] == 0) {
             region.light[texel] = mean;
         }
+    }
+}
+
+// A stitch pulls the texels beside a seam by either sign, and no light is less than none.
+void LightmapFilter::stitch(const graphics3d::MeshData3D& mesh, LightmapRegion& region) {
+    std::vector<float> texels;
+    texels.reserve(region.light.size() * 4);
+    for (const math::Vec3& light : region.light) {
+        texels.insert(texels.end(), {light.x, light.y, light.z, 1.0F});
+    }
+
+    graphics3d::MeshTools3D::stitchLightmap(mesh, {.width = region.width, .height = region.height, .texels = texels}, {});
+    for (std::size_t texel = 0; texel < region.light.size(); ++texel) {
+        region.light[texel] = {std::max(texels[texel * 4], 0.0F), std::max(texels[texel * 4 + 1], 0.0F), std::max(texels[texel * 4 + 2], 0.0F)};
     }
 }
 

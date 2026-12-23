@@ -12,6 +12,9 @@ class EncoderThreads final {
 
     // Runs the work once on each of `count` threads with the index of its thread, waits for all of them and throws the first failure of a thread once every thread ended.
     static void run(unsigned count, const std::function<void(unsigned index)>& work);
+
+    // Runs the work for each item, one after another on each of at most `count` threads, as `run` does.
+    static void runEach(unsigned count, int items, const std::function<void(int item)>& work);
 };
 
 } // namespace haylen::tools::model
