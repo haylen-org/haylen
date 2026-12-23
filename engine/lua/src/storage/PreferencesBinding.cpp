@@ -37,8 +37,9 @@ int PreferencesBinding::get(lua_State* L) {
 
 int PreferencesBinding::set(lua_State* L) {
     const auto key = lua::Stack::read<std::string_view>(L, 1);
-    const std::string value = lua::JsonConverter::read(L, 2).dump();
-    getPreferences(L).set(key, value);
+    const haylen::core::Json value = lua::JsonConverter::read(L, 2);
+    haylen::storage::StoredJson::validate(value);
+    getPreferences(L).set(key, value.dump());
     return 0;
 }
 
