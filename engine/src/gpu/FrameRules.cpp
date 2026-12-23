@@ -400,7 +400,7 @@ void FrameRules::applyUniforms(int slot, std::size_t size) {
     appliedBlocks |= bit;
 }
 
-// The indices of a draw lie inside their buffer, and every buffer that steps once for each instance holds a record for each instance of the draw past its offset.
+// The indices of a draw lie inside their buffer, every buffer that steps once for each instance holds a record for each instance of the draw past its offset, and a draw without indices finds each of its vertices inside the other buffers, while only the GPU knows the vertices that indices name.
 void FrameRules::draw(int first, int count, int instances) const {
     const PipelineRules::Description& applied = requirePipeline();
 
@@ -409,17 +409,20 @@ void FrameRules::draw(int first, int count, int instances) const {
     }
 
     requireDrawInputs(applied);
-    if (applied.indexType != Device::IndexType::None) {
+    const std::size_t end = static_cast<std::size_t>(first) + static_cast<std::size_t>(count);
+    const bool indexed = applied.indexType != Device::IndexType::None;
+    if (indexed) {
         const std::size_t indexSize = applied.indexType == Device::IndexType::Uint16 ? 2 : 4;
-        const std::size_t end = indexOffset + ((static_cast<std::size_t>(first) + static_cast<std::size_t>(count)) * indexSize);
-        if (end > indexBytes) {
+        if (indexOffset + end * indexSize > indexBytes) {
             raise(ContractError::Rule::Draw, ContractError::Hazard::OutOfBounds, indexLabel);
         }
     }
 
+    const std::size_t vertices = indexed ? 0 : end;
     for (std::size_t index = 0; index < applied.bufferCount; ++index) {
         const Device::VertexBufferLayout& layout = applied.buffers[index];
-        if (layout.perInstance && static_cast<std::size_t>(instances) * static_cast<std::size_t>(layout.stride) > vertexBytes[index]) {
+        const std::size_t records = layout.perInstance ? static_cast<std::size_t>(instances) : vertices;
+        if (records * static_cast<std::size_t>(layout.stride) > vertexBytes[index]) {
             raise(ContractError::Rule::Draw, ContractError::Hazard::OutOfBounds, vertexLabels[index]);
         }
     }
