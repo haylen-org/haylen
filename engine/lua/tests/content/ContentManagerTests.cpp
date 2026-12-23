@@ -584,6 +584,29 @@ TEST_F(ContentManagerTest, UpdatesFromTheChannelAndAppliesTheUpdateOnRestart) {
     EXPECT_EQ(engine->getAssets().text("data/config.json"), R"({"level": 2})");
 }
 
+TEST_F(ContentManagerTest, AppliesTheInstalledUpdateAlsoOnceACheckFoundNewerContent) {
+    Files update = game;
+    update["content/data/config.json"] = test::TestFiles::bytes(R"({"level": 2})");
+    publish(update);
+    run(ship());
+    engine->frame(1.0 / 60.0);
+    std::optional<std::optional<haylen::content::Error>> downloaded;
+    engine->getContent().download({}, [&downloaded](std::optional<haylen::content::Error> error) { downloaded = std::move(error); });
+    ASSERT_TRUE(frameUntil([&downloaded] { return downloaded.has_value(); }));
+    ASSERT_FALSE(*downloaded) << (*downloaded)->what();
+
+    update["content/data/config.json"] = test::TestFiles::bytes(R"({"level": 3})");
+    publish(update);
+    std::optional<haylen::content::ContentManager::Update> found;
+    engine->getContent().check([&found](std::optional<haylen::content::ContentManager::Update> newer, std::optional<haylen::content::Error>) { found = newer; });
+    ASSERT_TRUE(frameUntil([&found] { return found.has_value(); }));
+    EXPECT_EQ(found->generation, 3U);
+    EXPECT_EQ(engine->getContent().getStatus(), haylen::content::ContentManager::Status::Ready);
+
+    engine->getContent().apply();
+    EXPECT_EQ(engine->getContent().getGeneration(), 2U) << "The content of the third generation is not on the device.";
+}
+
 TEST_F(ContentManagerTest, PlaysTheContentItShipsWhenADownloadedUpdateCannotComeBack) {
     Files update = game;
     update["content/data/config.json"] = test::TestFiles::bytes(R"({"level": 2})");

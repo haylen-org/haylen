@@ -298,7 +298,10 @@ class ContentManager final {
     std::unique_ptr<Downloader> downloader;
     std::unique_ptr<Updater> updater;
     std::unique_ptr<ContentRestorer> restorer;
-    std::unique_ptr<UpdateOffer> offer;
+    std::shared_ptr<const UpdateOffer> offer;
+
+    // The update that was installed last, which a restart plays, also once a check found newer content.
+    std::shared_ptr<const UpdateOffer> readyUpdate;
     std::shared_ptr<core::LifetimeSource> startHold;
     core::ScopedConnection recoveryReport;
     std::vector<core::ScopedConnection> listeners;
@@ -311,7 +314,6 @@ class ContentManager final {
     std::optional<Error> error;
     Progress progress;
     bool holdingStart = false;
-    bool installed = false;
     bool inBackground = false;
     bool lostWanted = false;
     bool prefetchWanted = false;

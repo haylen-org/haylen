@@ -250,7 +250,7 @@ void ContentManager::bringBackLost() {
                 if (failure) {
                     fail(*failure);
                 } else if (failedBefore && status == Status::Failed) {
-                    status = installed ? Status::Ready : Status::Idle;
+                    status = readyUpdate ? Status::Ready : Status::Idle;
                     error.reset();
                 }
             },
@@ -824,15 +824,14 @@ void ContentManager::check(std::function<void(std::optional<Update>, std::option
             return;
         }
 
-        status = installed ? Status::Ready : Status::Idle;
+        status = readyUpdate ? Status::Ready : Status::Idle;
 
         if (!found) {
             done(std::nullopt, std::nullopt);
             return;
         }
 
-        offer = std::make_unique<UpdateOffer>(std::move(*found));
-        installed = false;
+        offer = std::make_shared<const UpdateOffer>(std::move(*found));
         engine.getEvents().emit(ContentUpdateAvailable{.generation = offer->generation, .downloadBytes = offer->downloadBytes});
         done(getUpdate(), std::nullopt);
     });
@@ -867,7 +866,7 @@ void ContentManager::installOffer(ProgressCallback onProgress, Completion done) 
         if (onProgress) {
             onProgress(progress);
         }
-    }, [this, owner = lifetime.getLifetime(), done = std::move(done)](std::optional<Error> failure) {
+    }, [this, owner = lifetime.getLifetime(), installing = offer, done = std::move(done)](std::optional<Error> failure) {
         if (owner.isEnded()) {
             return;
         }
@@ -880,19 +879,19 @@ void ContentManager::installOffer(ProgressCallback onProgress, Completion done) 
         }
 
         status = Status::Ready;
-        installed = true;
-        engine.getEvents().emit(ContentUpdateReady{.generation = offer->generation});
+        readyUpdate = installing;
+        engine.getEvents().emit(ContentUpdateReady{.generation = readyUpdate->generation});
         done(std::nullopt);
     });
     // clang-format on
 }
 
 void ContentManager::apply() {
-    if (!installed) {
+    if (!readyUpdate) {
         throw std::logic_error("No content update is ready to apply. Download one first.");
     }
 
-    release->mount(offer->content);
+    release->mount(readyUpdate->content);
     engine.requestRestart();
 }
 
