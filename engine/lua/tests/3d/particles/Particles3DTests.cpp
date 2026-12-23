@@ -176,4 +176,19 @@ TEST_F(Particles3DTest, LeavesATrailBehindAMovingPoint) {
     // clang-format on
 }
 
+TEST_F(Particles3DTest, RefusesATrailWhoseTextureOrColorTimesDoNotFit) {
+    // clang-format off
+    EXPECT_EQ(lua(R"(
+        local graphics = require('haylen.graphics')
+        local trail = particles3d.newTrail({colors = {'#FFFF0000', '#FF0000FF'}, colorTimes = {0.25, 0.5}, texture = graphics.newTexture(4, 4)})
+        local _, clamped = pcall(trail.configure, trail, {textureMode = 'tile'})
+        local _, uneven = pcall(trail.configure, trail, {colorTimes = {0.5}})
+        assert(clamped:find('The texture does not repeat, so a trail of 3D cannot tile it.', 1, true), clamped)
+        assert(uneven:find('Particle color times need one time from 0 to 1 for each color', 1, true), uneven)
+        trail:configure({textureMode = 'tile', texture = graphics.newTexture(4, 4, {wrap = 'repeat'})})
+        return trail.config.textureMode .. ' ' .. trail.config.colorTimes[1] .. ' ' .. trail.config.colorTimes[2]
+    )"), "tile 0.25 0.5");
+    // clang-format on
+}
+
 } // namespace haylen::lua::particles3d

@@ -37,8 +37,12 @@ class ParticleLook3D final {
     // Cuts the frames of a configuration out of its texture, each one the corner and the size of its region from 0 to 1.
     static void cutFrames(const EmitterConfig3D& config, std::vector<math::Vec4>& frames);
 
-    // The color at a share of the way through colors that lie evenly apart.
+    // The color at a share of the way through colors that lie evenly apart, or at their times.
     [[nodiscard]] static math::Color blend(std::span<const math::Color> colors, float share) noexcept;
+    [[nodiscard]] static math::Color blend(std::span<const math::Color> colors, std::span<const float> times, float share) noexcept;
+
+    // Throws `std::invalid_argument` unless the times are one for each color, from 0 to 1 and in growing order, or empty, which spreads the colors evenly.
+    static void checkTimes(std::span<const float> times, std::size_t colors);
 
   private:
     [[nodiscard]] static math::Color getColorAt(const EmitterConfig3D& config, float life) noexcept;

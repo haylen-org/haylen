@@ -4,6 +4,8 @@
 #include <cmath>
 #include <format>
 #include <stdexcept>
+#include <string>
+#include <string_view>
 #include <utility>
 
 #include "3d/particles/ParticleKit3D.hpp"
@@ -37,6 +39,7 @@ void Trail3D::check(const Options& settings) {
         throw std::invalid_argument("A trail of 3D needs a positive lifetime, a minimum distance and widths of at least 0 and at least one color of finite numbers.");
     }
 
+    ParticleLook3D::checkTimes(settings.colorTimes, settings.colors.size());
     if (!isAboveZero(settings.tileLength) || !settings.alignment.isFinite() || settings.alignment.isZero()) {
         throw std::invalid_argument("A trail of 3D needs a positive tile length and an alignment that is a finite vector with a length above 0.");
     }
@@ -51,6 +54,16 @@ void Trail3D::check(const Options& settings) {
 
     if (settings.texture.isValid() && settings.texture.getType() != gpu::Device::TextureType::Flat) {
         throw std::invalid_argument("A trail of 3D needs a flat texture.");
+    }
+
+    // A texture that stops at its edge smears the pixels of that edge over every repeat after the first.
+    if (settings.textureMode == TextureMode::Tile && settings.texture.isValid()) {
+        const graphics::Texture::Wrap wrap = settings.texture.getOptions().wrapU;
+        if (wrap != graphics::Texture::Wrap::Repeat && wrap != graphics::Texture::Wrap::Mirror) {
+            const std::string_view label = settings.texture.getLabel();
+            const std::string name = label.empty() ? std::string("The texture") : std::format("The texture \"{}\"", label);
+            throw std::invalid_argument(std::format("{} does not repeat, so a trail of 3D cannot tile it. Load the texture with the option \"wrap\" set to \"repeat\" or \"mirror\".", name));
+        }
     }
 }
 
@@ -150,16 +163,19 @@ void Trail3D::write() {
     ribbon->clear();
     ribbon->start(options.facing == Facing::Aligned ? std::optional(options.alignment.getNormalized()) : std::nullopt);
     const bool tiles = options.textureMode == TextureMode::Tile;
+    const float tail = count > 0 ? at(count - 1).way : 0.0F;
+    const float length = count > 0 ? at(0).way - tail : 0.0F;
 
     // The texture of a tiled ribbon counts from a whole number of tiles near its tail, so its coordinates stay small however far the trail went.
-    const float base = tiles && count > 0 ? std::floor(at(count - 1).way / options.tileLength) : 0.0F;
+    const float base = tiles ? std::floor(tail / options.tileLength) : 0.0F;
     for (std::size_t index = 0; index < count; ++index) {
         const Point& point = at(index);
         const float life = std::clamp(point.age / options.lifetime, 0.0F, 1.0F);
         const float eased = options.widthCurve.isLinear() ? life : options.widthCurve.apply(life);
         const float width = std::max(options.widthStart + (options.widthEnd - options.widthStart) * eased, 0.0F);
-        const float along = tiles ? point.way / options.tileLength - base : static_cast<float>(index) / static_cast<float>(std::max<std::size_t>(count - 1, 1));
-        ribbon->add({.position = point.position, .width = width, .color = ParticleLook3D::blend(options.colors, life), .along = along});
+        const float stretched = length > 0.0F ? (point.way - tail) / length : 0.0F;
+        const float along = tiles ? point.way / options.tileLength - base : stretched;
+        ribbon->add({.position = point.position, .width = width, .color = ParticleLook3D::blend(options.colors, options.colorTimes, life), .along = along});
     }
 
     ribbon->upload(kit->getDevice());

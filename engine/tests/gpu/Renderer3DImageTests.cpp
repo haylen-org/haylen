@@ -6611,6 +6611,61 @@ TEST_P(GpuRenderer3DTest, DrawsATrailThroughThePointsItsHeadDropped) {
     }
 }
 
+// A trail stretches its texture over its length however unevenly its points lie, tiles it by the meters of its way in one place while its oldest points go, takes its width through the points of its curve and changes its colors at their times.
+TEST_P(GpuRenderer3DTest, ShapesATrailByItsTextureItsWidthCurveAndTheTimesOfItsColors) {
+    using Trail3D = particles3d::Trail3D;
+    struct Sample {
+        math::Vec2 at{};
+        math::Color color{};
+    };
+    struct Case {
+        std::string_view name;
+        Trail3D::Options options;
+        std::vector<Sample> samples;
+    };
+
+    const math::Color red{1.0F, 0.0F, 0.0F, 1.0F};
+    const math::Color blue{0.0F, 0.0F, 1.0F, 1.0F};
+    const math::Color white = math::Color::white();
+    const math::Color black = math::Color::black();
+    graphics::Image halves(2, 1, red);
+    halves.setPixel(1, 0, blue);
+    graphics::Texture::Options sampling{.filter = graphics::Texture::Filter::Nearest, .mipmaps = false};
+    sampling.setWrap(graphics::Texture::Wrap::Repeat);
+    const graphics::Texture texture = fixture->engine().getGraphics().createTexture(halves, sampling);
+
+    // clang-format off
+    const std::array<Case, 4> cases{{
+        {"stretched", {.lifetime = 10.0F, .minDistance = 0.01F, .widthStart = 0.4F, .widthEnd = 0.4F, .colors = {white}, .texture = texture}, {{{-1.2F, 0.0F}, red}, {{-0.4F, 0.0F}, red}, {{0.4F, 0.0F}, blue}, {{1.2F, 0.0F}, blue}}},
+        {"tiled", {.lifetime = 10.0F, .minDistance = 0.01F, .maxPoints = 10, .widthStart = 0.4F, .widthEnd = 0.4F, .colors = {white}, .texture = texture, .textureMode = Trail3D::TextureMode::Tile, .facing = Trail3D::Facing::Aligned, .alignment = {0.0F, 0.0F, 1.0F}}, {{{-0.75F, 0.0F}, black}, {{0.25F, 0.0F}, blue}, {{0.75F, 0.0F}, red}, {{1.25F, 0.0F}, blue}}},
+        {"width curve", {.lifetime = 1.0F, .minDistance = 0.01F, .widthStart = 0.1F, .widthEnd = 1.1F, .widthCurve = math::EasingCurve::points({{0.0F, 0.0F}, {0.5F, 1.0F}, {1.0F, 0.0F}}), .colors = {white}}, {{{-1.4F, 0.35F}, black}, {{-0.8F, 0.35F}, white}, {{1.3F, 0.35F}, black}}},
+        {"color times", {.lifetime = 1.0F, .minDistance = 0.01F, .widthStart = 0.4F, .widthEnd = 0.4F, .colors = {red, blue}, .colorTimes = {0.7F, 0.8F}}, {{{-1.4F, 0.0F}, blue}, {{-1.0F, 0.0F}, red}, {{0.5F, 0.0F}, red}}},
+    }};
+    // clang-format on
+
+    const math::Rect2D destination{0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)};
+    for (const Case& shown : cases) {
+        SCOPED_TRACE(shown.name);
+        const std::shared_ptr<Trail3D> trail = fixture->engine().getService<particles3d::Particles3DPlugin>().makeTrail(shown.options);
+
+        // Two thirds of the points lie in the first third of the 3 meters from the left to the right.
+        for (int step = 0; step <= 30; ++step) {
+            const float x = step <= 20 ? static_cast<float>(step) * 0.05F - 1.5F : static_cast<float>(step - 20) * 0.2F - 0.5F;
+            trail->setPosition({x, 0.0F, 0.0F});
+            trail->update(1.0F / 32.0F);
+        }
+
+        world->addPart(trail);
+        const graphics::Image image = readScene();
+        world->removePart(*trail);
+        for (const Sample& sample : shown.samples) {
+            SCOPED_TRACE(sample.at.x);
+            const math::Vec3 pixel = camera.project({sample.at.x, sample.at.y, 0.0F}, destination);
+            expectColor(image, static_cast<int>(pixel.x), static_cast<int>(pixel.y), sample.color);
+        }
+    }
+}
+
 // A lit trail that adds its light turns toward a camera that looks down at it as its head circles under a sun, and brightens the points its head passed while it leaves the middle of its circle dark.
 TEST_P(GpuRenderer3DTest, DrawsALitTrailThatAddsItsLightAlongTheCircleOfItsHead) {
     const std::shared_ptr<particles3d::Trail3D> trail = fixture->engine().getService<particles3d::Particles3DPlugin>().makeTrail({.lifetime = 1.2F, .widthStart = 0.4F, .colors = {{4.0F, 4.0F, 4.0F, 1.0F}, {1.0F, 1.0F, 4.0F, 0.0F}}, .blend = graphics3d::Material3D::Blend::Additive, .lit = true});

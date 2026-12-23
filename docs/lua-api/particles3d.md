@@ -560,10 +560,11 @@ Creates a trail. The optional table `options` takes these keys:
 | `minDistance` | number | `0.05` | The distance the position moves before the trail adds a point. |
 | `maxPoints` | integer | `64` | The most points the trail keeps, from 2 to 16384. The oldest goes when a new one needs room. |
 | `widthStart`, `widthEnd` | number | `0.2`, `0` | The width at the head and at the end of the life of a point. |
-| `widthCurve` | curve | `'linear'` | How the width goes from the one to the other. |
-| `colors` | table | `{'#FFFFFFFF', '#00FFFFFF'}` | Colors spread evenly over the life of a point. |
+| `widthCurve` | curve | `'linear'` | How the width goes from the one to the other, a [curve](math.md) such as `{points = {0, 1, 0}}`, which reaches `widthEnd` in the middle of the life and comes back to `widthStart`. |
+| `colors` | table | `{'#FFFFFFFF', '#00FFFFFF'}` | Colors over the life of a point, spread evenly or at `colorTimes`. |
+| `colorTimes` | table | none | One time from 0 to 1 for each color, in growing order, such as `{0, 0.1, 1}`. An empty table spreads the colors evenly again. |
 | `texture` | Texture | white | The picture of the ribbon, along its way and across its width. |
-| `textureMode` | string | `'stretch'` | The texture stretches once along the ribbon with `'stretch'`, or repeats every `tileLength` meters with `'tile'`, where it stays in place as the head moves on. |
+| `textureMode` | string | `'stretch'` | The texture stretches once over the whole length of the ribbon with `'stretch'`, so it widens as the ribbon grows, or repeats every `tileLength` meters with `'tile'`, where it stays in place as the head moves on. Both run from the tail at its left edge to the head at its right edge. A texture that tiles needs the `wrap` `'repeat'` or `'mirror'`. |
 | `tileLength` | number | `1` | The meters of one repeat of the texture. |
 | `facing` | string | `'camera'` | The ribbon turns toward the camera with `'camera'`, or lies across `alignment` with `'aligned'`. |
 | `alignment` | Vec3 | `{0, 1, 0}` | The direction that an aligned ribbon faces, such as up for tire marks on flat ground. |
@@ -772,7 +773,7 @@ An unknown key raises `Unknown option "<key>".`, a name that is not in its list 
 | `The frames of a particle emitter must lie inside its texture and have a size above 0.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
 | `A particle frame rate must be positive and finite.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
 | `A particle emitter needs at least one color, and colors and tints of finite numbers.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
-| `Particle color times need one time from 0 to 1 for each color, in growing order.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
+| `Particle color times need one time from 0 to 1 for each color, in growing order.` | Raised by the `colorTimes` of the [emitter options](#emitter-options) and of a [`Trail3D`](#trail3d). |
 | `A particle trail holds at most 64 points, 131072 points with the particles themselves across the whole emitter, and needs a positive lifetime, widths of at least 0 and at least one color.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
 | `A particle light needs a positive radius, an intensity and a flicker speed of at least 0 and a flicker amount from 0 to 1.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
 | `Particle lights need a positive radius, an intensity of at least 0 and at most 256 lights.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
@@ -826,6 +827,7 @@ An unknown key raises `Unknown option "<key>".`, a name that is not in its list 
 | `This call needs a component of the type "particles3d".` | Raised by [Particles of nodes](#particles-of-nodes). |
 | `A trail of 3D holds from 2 to 16384 points.` | Raised by the options, the time or the position of a [`Trail3D`](#trail3d). |
 | `A trail of 3D needs a positive lifetime, a minimum distance and widths of at least 0 and at least one color of finite numbers.` | Raised by the options, the time or the position of a [`Trail3D`](#trail3d). |
+| `The texture "<path>" does not repeat, so a trail of 3D cannot tile it. Load the texture with the option "wrap" set to "repeat" or "mirror".` | Raised by the `textureMode` `'tile'` of a [`Trail3D`](#trail3d) with a texture whose `wrap` is `'clamp'`, the default, or `'border'`. |
 | `A trail of 3D needs a positive tile length and an alignment that is a finite vector with a length above 0.` | Raised by the options, the time or the position of a [`Trail3D`](#trail3d). |
 | `A trail of 3D needs a soft distance of at least 0 meters and one of the blends "normal", "additive", "subtractive", "multiply" and "premultiplied".` | Raised by the options, the time or the position of a [`Trail3D`](#trail3d). |
 | `The render order of a trail of 3D must be from -128 to 127.` | Raised by the options, the time or the position of a [`Trail3D`](#trail3d). |

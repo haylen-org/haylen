@@ -29,7 +29,7 @@ class Trail3D final : public graphics3d::RenderWorld3D::Part {
         Aligned,
     };
 
-    // Whether the texture stretches once along the ribbon or repeats every `tileLength` meters of its way. A tiled texture stays where the ribbon was drawn, as the marks of tires do, while the head moves on.
+    // Whether the texture stretches once along the length of the ribbon, from the tail to the head, or repeats every `tileLength` meters of its way. A tiled texture stays where the ribbon was drawn, as the marks of tires do, while the head moves on, and a stretched one changes with the length.
     enum class TextureMode : std::uint8_t {
         Stretch,
         Tile,
@@ -44,7 +44,12 @@ class Trail3D final : public graphics3d::RenderWorld3D::Part {
         float widthStart = 0.2F;
         float widthEnd = 0.0F;
         math::EasingCurve widthCurve{};
+
+        // The colors over the life of a point, spread evenly, or each at its time of `colorTimes` from 0 to 1, in growing order.
         std::vector<math::Color> colors{math::Color::white(), math::Color::transparent()};
+        std::vector<float> colorTimes{};
+
+        // A texture that repeats, `TextureMode::Tile`, needs the wrap `Repeat` or `Mirror` across its width.
         graphics::Texture texture{};
         TextureMode textureMode = TextureMode::Stretch;
         float tileLength = 1.0F;

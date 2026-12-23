@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <stdexcept>
 
 namespace haylen::particles3d {
 
@@ -39,26 +40,49 @@ math::Color ParticleLook3D::blend(std::span<const math::Color> colors, float sha
     return math::Color::lerp(colors[index], colors[index + 1], scaled - static_cast<float>(index));
 }
 
-math::Color ParticleLook3D::getColorAt(const EmitterConfig3D& config, float life) noexcept {
-    const std::vector<math::Color>& colors = config.colors;
-    const std::size_t count = colors.size();
-    const bool steps = config.colorBlend == EmitterConfig3D::ColorBlend::Steps;
-    if (config.colorTimes.empty()) {
-        return steps ? colors[std::min(static_cast<std::size_t>(life * static_cast<float>(count)), count - 1)] : blend(colors, life);
+math::Color ParticleLook3D::blend(std::span<const math::Color> colors, std::span<const float> times, float share) noexcept {
+    if (times.empty()) {
+        return blend(colors, share);
     }
 
-    const std::vector<float>& times = config.colorTimes;
-    const auto after = std::ranges::upper_bound(times, life);
-    if (after == times.begin()) {
+    const auto after = static_cast<std::size_t>(std::ranges::upper_bound(times, share) - times.begin());
+    if (after == 0) {
         return colors.front();
     }
 
-    const auto index = static_cast<std::size_t>(after - times.begin()) - 1;
-    if (index + 1 >= count || steps) {
-        return colors[index];
+    if (after == colors.size()) {
+        return colors.back();
     }
 
-    return math::Color::lerp(colors[index], colors[index + 1], (life - times[index]) / (times[index + 1] - times[index]));
+    const std::size_t before = after - 1;
+    return math::Color::lerp(colors[before], colors[after], (share - times[before]) / (times[after] - times[before]));
+}
+
+void ParticleLook3D::checkTimes(std::span<const float> times, std::size_t colors) {
+    if (times.empty()) {
+        return;
+    }
+
+    const bool inside = std::ranges::all_of(times, [](float time) { return time >= 0.0F && time <= 1.0F; });
+    if (times.size() != colors || !inside || !std::ranges::is_sorted(times)) {
+        throw std::invalid_argument("Particle color times need one time from 0 to 1 for each color, in growing order.");
+    }
+}
+
+math::Color ParticleLook3D::getColorAt(const EmitterConfig3D& config, float life) noexcept {
+    const std::vector<math::Color>& colors = config.colors;
+    const std::vector<float>& times = config.colorTimes;
+    if (config.colorBlend != EmitterConfig3D::ColorBlend::Steps) {
+        return blend(colors, times, life);
+    }
+
+    const std::size_t count = colors.size();
+    if (times.empty()) {
+        return colors[std::min(static_cast<std::size_t>(life * static_cast<float>(count)), count - 1)];
+    }
+
+    const auto after = static_cast<std::size_t>(std::ranges::upper_bound(times, life) - times.begin());
+    return colors[after > 0 ? after - 1 : 0];
 }
 
 math::Color ParticleLook3D::getColor(const EmitterConfig3D& config, const ParticleStore3D& store, std::size_t index) noexcept {

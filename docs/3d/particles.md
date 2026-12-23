@@ -226,9 +226,9 @@ tree:add({name = 'torch', position = {2, 1.5, 0}, components = {particles3d = {e
 
 ## Trails
 
-A `Trail3D` is the streak that a moving point leaves behind, such as the swing of a sword, a comet, the wake of a boat or the marks of tires. The app moves its `position` and updates it. The trail keeps a point for every `minDistance` meters of the way, each point lives `lifetime` seconds, and the width and the colors go over that life, from `widthStart` to `widthEnd` by the `widthCurve`.
+A `Trail3D` is the streak that a moving point leaves behind, such as the swing of a sword, a comet, the wake of a boat or the marks of tires. The app moves its `position` and updates it. The trail keeps a point for every `minDistance` meters of the way, each point lives `lifetime` seconds, and the width and the colors go over that life. The width goes from `widthStart` to `widthEnd` by the `widthCurve`, whose `points` give it any shape, such as a streak that is thin at both ends and wide in the middle. The `colors` are as many as the trail needs, spread evenly over the life or each at its time of `colorTimes`.
 
-The ribbon turns toward the camera, or lies across its `alignment` with `facing = 'aligned'`, as tire marks lie on the ground. Its texture stretches once along the whole ribbon, or repeats every `tileLength` meters with `textureMode = 'tile'`, where each repeat stays in its place while the head moves on.
+The ribbon turns toward the camera, or lies across its `alignment` with `facing = 'aligned'`, as tire marks lie on the ground. Its texture stretches once over the whole length of the ribbon, so it widens as the ribbon grows, or repeats every `tileLength` meters with `textureMode = 'tile'`, where each repeat stays in its place while the head moves on. A texture that repeats loads with `wrap = 'repeat'`.
 
 ```lua
 local slash = particles3d.newTrail({lifetime = 0.4, widthStart = 0.3, colors = {'#FFFFFFFF', '#0066CCFF'}, blend = 'additive'})
@@ -238,6 +238,18 @@ function scene:update(dt)
     slash.position = sword.tip
     slash:update(dt)
 end
+```
+
+This trail leaves the tread of a tire on the ground, with a tread of half a meter that repeats. It stays dark for most of its life and then fades:
+
+```lua
+local tread = assets.load('images/tread.png', nil, {filter = 'linear', wrap = 'repeat'})
+local mark = particles3d.newTrail({
+    lifetime = 8, maxPoints = 512, widthStart = 0.25, widthEnd = 0.25,
+    texture = tread, textureMode = 'tile', tileLength = 0.5, facing = 'aligned',
+    colors = {'#FF202020', '#FF202020', '#00202020'}, colorTimes = {0, 0.7, 1},
+})
+world:add(mark)
 ```
 
 ## Modules of plugins

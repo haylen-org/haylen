@@ -5,6 +5,7 @@
 #include <format>
 #include <stdexcept>
 
+#include "3d/particles/ParticleLook3D.hpp"
 #include "haylen/3d/graphics/Copies3D.hpp"
 #include "haylen/3d/particles/MeshShape3D.hpp"
 #include "haylen/math/Math.hpp"
@@ -242,14 +243,7 @@ void EmitterCheck3D::checkColors(const EmitterConfig3D& config) {
         throw std::invalid_argument("A particle emitter needs at least one color, and colors and tints of finite numbers.");
     }
 
-    if (config.colorTimes.empty()) {
-        return;
-    }
-
-    const bool inside = std::ranges::all_of(config.colorTimes, [](float value) { return isShare(value); });
-    if (config.colorTimes.size() != config.colors.size() || !inside || !std::ranges::is_sorted(config.colorTimes)) {
-        throw std::invalid_argument("Particle color times need one time from 0 to 1 for each color, in growing order.");
-    }
+    ParticleLook3D::checkTimes(config.colorTimes, config.colors.size());
 }
 
 void EmitterCheck3D::checkTrail(const EmitterConfig3D& config) {
