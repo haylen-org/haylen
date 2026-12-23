@@ -4155,6 +4155,8 @@ print(rocks.batchSize) -- 3
 
 Draws the copies that a [compute program](graphics.md#computeprogram) writes, so a batch of a million copies moves without a number of them in Lua, as the [surface shaders guide](../3d/surfaces.md#batches-written-by-compute-programs) explains. The [`Buffer`](graphics.md#buffer) `records` has the usages `storage` and `vertex` and 144 bytes for each copy, which the block `haylen_copies3d` of the shader library writes. Each record holds the place of its copy in the world, so the `transform` of the instance moves nothing. Call it in each frame that writes the records, since the call tells the shadows and the effects of the view that the copies moved. Rays, picks and frustum queries pass through the copies, which only the GPU knows.
 
+The box moves with the [origin](nodes3d.md#treeorigin) of the world, and the records lie on the GPU, so in the frame in which the origin moves the program writes the `model` and the `previous` of every record around the new origin, with the `offset` of [`originShifted`](events.md#3d-nodes). A device whose `compute` of [`graphics.capabilities()`](graphics.md#graphicscapabilities) is `false` runs no program that writes records, so the app draws a [batch of float copies](#worldsetbatchinstance-copies-lists) there. Where the graphics API has no storage buffers, making the buffer raises `The graphics API "<api>" has no storage buffers.`
+
 | Option | Type | Meaning |
 | --- | --- | --- |
 | `count` | integer | How many records draw from the first one on, at most 16777216. A record of zeros draws nothing, so the count may be an upper bound. |

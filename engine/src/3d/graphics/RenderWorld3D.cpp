@@ -67,6 +67,15 @@ void RenderWorld3D::setOrigin(const math::DVec3& value) {
     for (std::uint32_t place = 0; place < transforms.size(); ++place) {
         transforms[place] = offset.rebase(transforms[place]);
         placements[place].factor = 0.0F;
+
+        // The box of written copies stands in the world and follows no transform.
+        Batch& batch = batches[place];
+        if (batch.written) {
+            math::Box3D& box = batch.written->bounds;
+            box = {offset.rebase(box.min), offset.rebase(box.max)};
+            batch.bounds.center = offset.rebase(batch.bounds.center);
+        }
+
         placeInstance(place);
         changed.add(place);
     }

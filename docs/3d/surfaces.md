@@ -681,6 +681,31 @@ function Ring.update(self, dt)
 end
 ```
 
+A world of many kilometers moves its [origin](world-cells.md#worlds-of-many-kilometers), and the box of the batch moves with it. The records lie on the GPU, where only the program changes them. In the frame in which the origin moves, the program writes every record again with both `model` and `previous` around the new origin, so the motion vectors hold no jump. The listener of `originShifted` keeps the `offset` of the move, and the program takes it away from the places that it keeps itself, those of the frame before included:
+
+```lua
+events.on('originShifted', function(event)
+    self.center = event.offset:rebase(self.center)
+    self.centerBefore = event.offset:rebase(self.centerBefore)
+end, {owner = self})
+```
+
+A device without compute programs, such as WebGL2 and OpenGL ES 3.0, writes no records. The app asks `graphics.capabilities().compute` before it makes the program and the buffer, and elsewhere draws a batch of float copies, whose matrices it writes on the CPU, so it takes fewer of them:
+
+```lua
+local collections = require('haylen.collections')
+
+if graphics.capabilities().compute then
+    self.records = graphics.newBuffer(144 * kCopies, {usage = {'storage', 'vertex'}, update = 'dynamic'})
+else
+    self.copies = collections.newFloatBuffer(16 * 2048)
+    Ring.writeCopies(self.copies, self.time)
+    self.world:setBatch(self.beads, self.copies)
+end
+```
+
+Where the graphics API has no storage buffers, `graphics.newBuffer` raises `The graphics API "<api>" has no storage buffers.` for the buffer of the records, and `graphics.newComputeProgram` raises an error that names `compute`.
+
 ## Surfaces of the engine
 
 The function `graphics3d.surfaceShader(name)` returns a surface shader of the engine, which a material takes like any other. Each one comes with its helpers, which write its uniforms from the types of the engine.

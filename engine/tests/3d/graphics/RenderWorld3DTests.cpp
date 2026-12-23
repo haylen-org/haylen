@@ -25,6 +25,7 @@
 #include "haylen/3d/graphics/OccluderMesh3D.hpp"
 #include "haylen/3d/graphics/Primitives3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
+#include "haylen/3d/graphics/WrittenCopies3D.hpp"
 #include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/3d/lighting/LightProfile3D.hpp"
 #include "haylen/core/JobSystem.hpp"
@@ -255,6 +256,9 @@ TEST_F(RenderWorld3DTest, KeepsWhatItHoldsInPlaceAsItsOriginMoves) {
     const LodGroup3D house = world.addLodGroup({.screenSizes = {0.2F}, .bounds = math::Sphere3D{{4101.0F, 0.0F, 0.0F}, 5.0F}});
     const auto beacon = std::make_shared<Beacon>(mesh, material);
     world.addPart(beacon);
+    const MeshInstance3D sparks = addAt(0.0F);
+    const graphics::Buffer records = device.createBuffer(WrittenCopies3D::kRecordSize, {.usage = {.vertex = true, .storage = true}, .update = gpu::Device::BufferUpdate::Dynamic});
+    world.setBatch(sparks, WrittenCopies3D{.records = records, .count = 1, .bounds = {{4100.0F, 0.0F, 0.0F}, {4104.0F, 0.0F, 0.0F}}});
     const std::uint64_t lightsVersion = world.getLightsVersion();
     world.clearChanged();
 
@@ -262,7 +266,8 @@ TEST_F(RenderWorld3DTest, KeepsWhatItHoldsInPlaceAsItsOriginMoves) {
     EXPECT_EQ(world.getOrigin(), (math::DVec3{4096.0, 0.0, 0.0}));
     EXPECT_EQ(world.getTransform(instances[0]).getTranslation(), (math::Vec3{4.0F, 2.0F, 0.0F}));
     EXPECT_NEAR(world.getBounds(instances[0]).center.x, 4.0F, 1e-3F);
-    EXPECT_EQ(world.getChanged().size(), 1U);
+    EXPECT_EQ(world.getBounds(sparks).center, (math::Vec3{6.0F, 0.0F, 0.0F}));
+    EXPECT_EQ(world.getChanged().size(), 2U);
     EXPECT_EQ(world.getLight(lamp).position, (math::Vec3{1.0F, 3.0F, 0.0F}));
     EXPECT_FLOAT_EQ(world.getLight(lamp).shadowPlane.distance, -6.0F);
     EXPECT_NE(world.getLightsVersion(), lightsVersion);
