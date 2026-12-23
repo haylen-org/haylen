@@ -1,9 +1,11 @@
 #pragma once
 
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -59,7 +61,12 @@ class RecordingBehaviorTarget final : public nodes3d::BehaviorTarget3D {
     [[nodiscard]] AnimationRange getAnimationRange(std::size_t animation) const override {
         return animations.at(animation);
     }
+    // Refuses what the clip of a model refuses.
     void applyAnimation(std::size_t animation, double time) override {
+        if (!std::isfinite(time)) {
+            throw std::invalid_argument("The time of an animation is not a finite number.");
+        }
+
         applied.emplace_back(animation, time);
     }
 

@@ -638,7 +638,8 @@ void BehaviorPlayer3D::advanceAnimations() {
             shown = animation.stop;
             done = animation.stopDone;
         } else if (forward ? time >= animation.end : time <= animation.end) {
-            shown = animation.end;
+            // A speed that carries the time past every number reaches an end without a time of its own, where the animation shows its start.
+            shown = std::isfinite(animation.end) ? animation.end : animation.start;
             done = animation.endDone;
         }
 

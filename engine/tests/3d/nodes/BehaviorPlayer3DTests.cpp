@@ -515,6 +515,30 @@ TEST_F(BehaviorPlayer3DTest, PlaysAnAnimationThatRepeatsOnItsTimeline) {
     EXPECT_EQ(target.takeEvents(), (Events{1}));
 }
 
+// A speed near the largest number carries the time of an endless animation past every number, so the animation ends at its start.
+TEST_F(BehaviorPlayer3DTest, EndsAnAnimationWhoseTimeOverflows) {
+    target.animations = {{.start = 0.0, .end = 2.0}};
+    const std::size_t start = builder.add("event/onStart");
+    const std::size_t playback = builder.add("animation/start");
+    builder.refer(playback, "animation", "/animations/0");
+    builder.set(playback, "startTime", Value::fromFloat(0.5));
+    builder.set(playback, "endTime", Value::fromFloat(std::numeric_limits<double>::infinity()));
+    builder.set(playback, "speed", Value::fromFloat(1e308));
+    builder.flow(start, "out", playback);
+    builder.flow(playback, "done", builder.addMark());
+    target.properties = {{.pointer = "/animations/0", .value = Value::fromReference({.kind = BehaviorReference3D::Kind::Animation, .id = 0}), .writable = false}};
+    BehaviorPlayer3D player = play();
+    player.update(0.0);
+    player.update(4.0);
+    EXPECT_EQ(target.takeEvents(), (Events{0}));
+    ASSERT_FALSE(target.applied.empty());
+    EXPECT_DOUBLE_EQ(target.applied.back().second, 0.5);
+
+    target.applied.clear();
+    player.update(1.0);
+    EXPECT_TRUE(target.applied.empty());
+}
+
 TEST_F(BehaviorPlayer3DTest, StopsAnAnimationNowOrAtATime) {
     target.animations = {{.start = 0.0, .end = 4.0}, {.start = 0.0, .end = 4.0}};
     const BehaviorReference3D first{.kind = BehaviorReference3D::Kind::Animation, .id = 0};

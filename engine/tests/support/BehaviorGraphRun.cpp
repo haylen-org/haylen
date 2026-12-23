@@ -53,7 +53,7 @@ std::string BehaviorGraphRun::play(const core::Json& graph) {
     player.hover(0, 2);
     player.update(0.05);
     player.hover(0, std::nullopt);
-    for (int update = 0; update < 4; ++update) {
+    for (int update = 0; update < 8; ++update) {
         player.update(0.25);
     }
 

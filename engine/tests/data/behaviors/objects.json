@@ -26,11 +26,12 @@
         {"op": "event/onSelect", "extension": "KHR_node_selectability", "outputValueSockets": {"selectedNode": {"type": 3}, "controllerIndex": {"type": 4}, "selectionPoint": {"type": 2}, "selectionRayOrigin": {"type": 2}, "event": {"type": 3}}},
         {"op": "event/stopPropagation"},
         {"op": "event/onHoverIn", "extension": "KHR_node_hoverability", "outputValueSockets": {"hoveredNode": {"type": 3}, "controllerIndex": {"type": 4}, "event": {"type": 3}}},
-        {"op": "event/onHoverOut", "extension": "KHR_node_hoverability", "outputValueSockets": {"hoveredNode": {"type": 3}, "controllerIndex": {"type": 4}, "event": {"type": 3}}}
+        {"op": "event/onHoverOut", "extension": "KHR_node_hoverability", "outputValueSockets": {"hoveredNode": {"type": 3}, "controllerIndex": {"type": 4}, "event": {"type": 3}}},
+        {"op": "math/Inf"}
     ],
     "nodes": [
         {"declaration": 0, "flows": {"out": {"node": 1}}},
-        {"declaration": 1, "flows": {"0": {"node": 2}, "1": {"node": 3}, "2": {"node": 4}, "3": {"node": 8}, "4": {"node": 10}, "5": {"node": 11}, "6": {"node": 12}}},
+        {"declaration": 1, "flows": {"0": {"node": 2}, "1": {"node": 3}, "2": {"node": 4}, "3": {"node": 8}, "4": {"node": 10}, "5": {"node": 11}, "6": {"node": 12}, "7": {"node": 22}}},
         {"declaration": 2, "configuration": {"variable": {"value": [0]}, "useSlerp": {"value": [false]}}, "values": {"value": {"type": 2, "value": [4, 5, 6]}, "duration": {"type": 0, "value": [0.2]}, "p1": {"type": 5, "value": [0.3, 0]}, "p2": {"type": 5, "value": [0.7, 1]}}, "flows": {"done": {"node": 13}, "err": {"node": 13}}},
         {"declaration": 2, "configuration": {"variable": {"value": [1]}, "useSlerp": {"value": [true]}}, "values": {"value": {"type": 6, "value": [0, 1, 0, 0]}, "duration": {"type": 0, "value": [0.2]}, "p1": {"type": 5, "value": [0, 0]}, "p2": {"type": 5, "value": [1, 1]}}, "flows": {"done": {"node": 13}}},
         {"declaration": 3, "values": {"startIndex": {"type": 4, "value": [0]}, "endIndex": {"type": 4, "value": [5]}}, "flows": {"loopBody": {"node": 7}}},
@@ -50,6 +51,8 @@
         {"declaration": 6, "configuration": {"pointer": {"value": ["/{node}/translation"]}, "type": {"value": [2]}}, "values": {"node": {"node": 16, "socket": "selectedNode"}, "value": {"node": 16, "socket": "selectionPoint"}}},
         {"declaration": 16, "configuration": {"nodeIndex": {"value": [2]}}, "flows": {"out": {"node": 21}}},
         {"declaration": 17, "configuration": {"nodeIndex": {"value": [2]}}, "flows": {"out": {"node": 21}}},
-        {"declaration": 11, "configuration": {"event": {"value": [0]}}}
+        {"declaration": 11, "configuration": {"event": {"value": [0]}}},
+        {"declaration": 8, "values": {"animation": {"type": 3, "value": ["/animations/1"]}, "startTime": {"type": 0, "value": [0]}, "endTime": {"node": 23}, "speed": {"type": 0, "value": [2]}}, "flows": {"done": {"node": 13}, "err": {"node": 13}}},
+        {"declaration": 18}
     ]
 }
