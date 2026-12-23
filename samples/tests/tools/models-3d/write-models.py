@@ -659,7 +659,7 @@ class ModelFiles:
     @staticmethod
     def marble_graph() -> dict:
         """Returns the graph of cream marble with teal veins: the lines of a wave that a noise of six octaves bends."""
-        node, linear = ModelFiles.texture_node, ModelFiles.linear
+        node, linear = ModelFiles.texture_node, Srgb.linear_factors
         graph: dict = {"name": "Marble", "nodetype": "nodegraph", "type": "color3", "inputs": {}, "nodes": []}
         place = node(graph, "texcoord", "vector2")
         cloud = node(graph, "fractal2d", "float", texcoord=node(graph, "multiply", "vector2", in1=place, in2=[2.2, 2.2]), octaves=[6], amplitude=[2.2])
@@ -673,7 +673,7 @@ class ModelFiles:
     @staticmethod
     def terrazzo_graph() -> dict:
         """Returns the graph of terrazzo: chips of three colors in cream cement, each chip a cell of a noise with a size and a color of its own."""
-        node, linear = ModelFiles.texture_node, ModelFiles.linear
+        node, linear = ModelFiles.texture_node, Srgb.linear_factors
         graph: dict = {"name": "Terrazzo", "nodetype": "nodegraph", "type": "color3", "inputs": {}, "nodes": []}
         place = node(graph, "multiply", "vector2", in1=node(graph, "texcoord", "vector2"), in2=[9.0, 9.0])
         distance = node(graph, "worleynoise2d", "float", texcoord=place, style=[0])
@@ -688,7 +688,7 @@ class ModelFiles:
     @staticmethod
     def tile_graph() -> dict:
         """Returns the graph of a floor of glazed hexagons in rows that interlock, whose glaze a noise shades."""
-        node, linear = ModelFiles.texture_node, ModelFiles.linear
+        node, linear = ModelFiles.texture_node, Srgb.linear_factors
         graph: dict = {"name": "Tiles", "nodetype": "nodegraph", "type": "color3", "inputs": {}, "nodes": []}
         place = node(graph, "texcoord", "vector2")
         cloud = node(graph, "fractal2d", "float", texcoord=node(graph, "multiply", "vector2", in1=place, in2=[7.0, 7.0]), octaves=[4])
@@ -700,7 +700,7 @@ class ModelFiles:
     @staticmethod
     def boards_file(files: dict) -> None:
         """Adds three boards on wooden feet, whose pictures the graphs of `KHR_texture_procedurals` describe: marble, terrazzo and glazed tiles, each with one gray pixel for readers without the extension."""
-        builder = GltfBuilder()
+        builder = GltfScene()
         builder.document["extensionsUsed"] = ["EXT_texture_procedurals_mx_1_39", "KHR_texture_procedurals"]
         graphs = [ModelFiles.marble_graph(), ModelFiles.terrazzo_graph(), ModelFiles.tile_graph()]
         builder.document["extensions"] = {"KHR_texture_procedurals": {"procedurals": graphs}}
@@ -711,21 +711,21 @@ class ModelFiles:
         # The materials of the pictures come first, in the order of the boards.
         paints = []
         for index, graph in enumerate(graphs):
-            paints.append(ModelFiles.material(builder, graph["name"], "#FFFFFF", (0.25, 0.45, 0.2)[index], texture=fallback))
+            paints.append(builder.material(graph["name"], "#FFFFFF", (0.25, 0.45, 0.2)[index], texture=fallback))
             texture = builder.document["materials"][paints[index]]["pbrMetallicRoughness"]["baseColorTexture"]
             texture["extensions"] = {"KHR_texture_procedurals": {"index": index, "output": "out"}}
-        wood = ModelFiles.material(builder, "Wood", "#B07A45", 0.7)
-        trims = [ModelFiles.material(builder, f"{name} Frame", color, 0.5) for name, color in (("Marble", "#F6E7C8"), ("Terrazzo", "#E8674A"), ("Tiles", "#2F8F8A"))]
-        frame = ModelFiles.place(ModelFiles.rounded_box((1.24, 1.24, 0.12), 0.05, 3), (0, 0.74, 0))
-        picture = ModelFiles.place(ModelFiles.picture_plane(1.08, 1.08), (0, 0.74, 0.0605))
-        feet = ModelFiles.merge(*(ModelFiles.place(ModelFiles.rounded_box((0.14, 0.14, 0.44), 0.035, 2), (side * 0.42, 0.07, 0)) for side in (-1, 1)))
+        wood = builder.material("Wood", "#B07A45", 0.7)
+        trims = [builder.material(f"{name} Frame", color, 0.5) for name, color in (("Marble", "#F6E7C8"), ("Terrazzo", "#E8674A"), ("Tiles", "#2F8F8A"))]
+        frame = MeshShape.place(MeshShape.rounded_box((1.24, 1.24, 0.12), 0.05, 3), (0, 0.74, 0))
+        picture = MeshShape.place(MeshShape.picture_plane(1.08, 1.08), (0, 0.74, 0.0605))
+        feet = MeshShape.merge(*(MeshShape.place(MeshShape.rounded_box((0.14, 0.14, 0.44), 0.035, 2), (side * 0.42, 0.07, 0)) for side in (-1, 1)))
         children = []
         for index, graph in enumerate(graphs):
-            mesh = ModelFiles.add_mesh(builder, graph["name"], [(frame, trims[index]), (picture, paints[index]), (feet, wood)])
-            children.append(ModelFiles.node(builder, graph["name"], mesh=mesh, translation=[1.45 * (index - 1), 0, 0]))
-        root = ModelFiles.node(builder, "Boards")
-        ModelFiles.adopt(builder, root, children)
-        ModelFiles.scene(builder, "Boards", [root])
+            mesh = builder.add_mesh(graph["name"], [(frame, trims[index]), (picture, paints[index]), (feet, wood)])
+            children.append(builder.node(graph["name"], mesh=mesh, translation=[1.45 * (index - 1), 0, 0]))
+        root = builder.node("Boards")
+        builder.adopt(root, children)
+        builder.scene("Boards", [root])
         files["boards.glb"] = builder.glb()
 
     @staticmethod
