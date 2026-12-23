@@ -1655,6 +1655,13 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/ModelData3D.cpp
     src/3d/graphics/ModelInstancer3D.cpp
     src/3d/graphics/ModelCopies3D.cpp
+    src/3d/graphics/ModelExport3D.cpp
+    src/3d/graphics/ModelExporter3D.cpp
+    src/3d/graphics/ModelScene3D.cpp
+    src/3d/graphics/ModelMeshes3D.cpp
+    src/3d/graphics/ModelMaterials3D.cpp
+    src/3d/graphics/ModelClips3D.cpp
+    src/3d/graphics/ModelAccessors3D.cpp
     src/3d/graphics/ModelNodes3D.cpp
     src/3d/graphics/ModelObjects3D.cpp
     src/3d/graphics/ModelParts3D.cpp

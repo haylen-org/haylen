@@ -130,11 +130,16 @@ struct AnimationPointer {
     // Whether a material of a file holds the property of a material that the pointer names, which a property of a layer needs the extension of the layer for and a texture transform the transform of its texture.
     [[nodiscard]] bool isHeldBy(const Material& material) const noexcept;
 
+    // Gives a material the layer or the texture transform that holds the property, at values that change nothing, so a channel may animate it. It never makes a texture, so a property of a texture that the material lacks stays without a holder.
+    void hold(Material& material) const;
+
   private:
     // The index of an object at the start of `rest`, written without leading zeros and followed by a slash, which leaves `rest` after the slash.
     [[nodiscard]] static std::optional<std::size_t> readIndex(std::string_view& rest) noexcept;
     [[nodiscard]] static std::optional<AnimationPointer> parseMaterial(std::size_t index, std::string_view path) noexcept;
-    [[nodiscard]] static const std::optional<Material::TextureInfo>* findTexture(const Material& material, Texture slot) noexcept;
+
+    // The texture of a slot of a material, which is const as the material is, or null for a slot of a layer that the material lacks.
+    template <typename Held> [[nodiscard]] static auto findTexture(Held& material, Texture slot) noexcept -> decltype(&material.baseColorTexture);
 };
 
 } // namespace haylen::gltf

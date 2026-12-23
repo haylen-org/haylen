@@ -61,6 +61,9 @@ class NodeBinding final {
     // Pushes the userdata of a node in the class of its dimension, or nil for a node that is gone.
     static void pushNode(lua_State* L, const haylen::nodes::Node& node);
 
+    // Gives every node of the subtree whose data Lua read the data of its table, so a description holds what Lua changed.
+    static void storeData(lua_State* L, const haylen::nodes::Node& root);
+
     // Builds the node of the table of properties at index 2 under the tree or the node at index 1, which must be of the dimension of the builder, with its data, components and children, and pushes it.
     static int add(lua_State* L, haylen::nodes::Dimension dimension, Builder builder);
 
@@ -124,9 +127,6 @@ class NodeBinding final {
     static bool pushDataTables(lua_State* L, const haylen::nodes::NodeTree* tree, bool create);
     static void forgetData(lua_State* L, const haylen::nodes::NodeTree* tree, std::uint64_t key);
     static void copyData(lua_State* L, const haylen::nodes::NodeTree* tree, std::uint64_t source, std::uint64_t copy);
-
-    // Gives every node of the subtree whose data Lua read the data of its table, so a description holds what Lua changed.
-    static void storeData(lua_State* L, const haylen::nodes::Node& root);
 
     // Builds the node of a table of properties and its children, leaving the node on the stack.
     static haylen::nodes::Node addNode(lua_State* L, haylen::nodes::NodeTree& tree, const haylen::nodes::Node& parent, int properties, Builder builder, haylen::nodes::Node& built);

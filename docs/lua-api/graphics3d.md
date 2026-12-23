@@ -31,6 +31,8 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.newMeshPool(options)`](#graphics3dnewmeshpooloptions) | A new pool of meshes | [MeshPool3D](#meshpool3d) |
 | [`graphics3d.newOccluderMesh(data, options)`](#graphics3dnewoccludermeshdata-options) | A new shape of an occluder | [OccluderMesh3D](#occludermesh3d) |
 | [`graphics3d.newModelAsync(bytes, options)`](#graphics3dnewmodelasyncbytes-options) | A promise of a new model | [Model3D](#model3d) |
+| [`graphics3d.encodeModelAsync(nodes, options)`](#graphics3dencodemodelasyncnodes-options) | A promise of the bytes of a GLB file | [Model3D](#model3d) |
+| [`graphics3d.writeModelAsync(nodes, path, options)`](#graphics3dwritemodelasyncnodes-path-options) | A promise of `true` | [Model3D](#model3d) |
 | [`graphics3d.setMaterialVariant(root, name)`](#graphics3dsetmaterialvariantroot-name) | Nothing | [Model3D](#model3d) |
 | [`graphics3d.materialVariant(root)`](#graphics3dmaterialvariantroot) | A string or `nil` | [Model3D](#model3d) |
 | [`graphics3d.modelVideos(root)`](#graphics3dmodelvideosroot) | A list of `Video` | [Model3D](#model3d) |
@@ -2577,6 +2579,43 @@ async.spawn(function()
     local chair = graphics3d.newModelAsync(bytes, {name = 'chair.glb', owner = self}):await()
     chair:instantiate(tree)
 end)
+```
+
+### graphics3d.encodeModelAsync(nodes, options)
+
+Returns a promise of a GLB file, a string of bytes, that holds the [`Node3D`](nodes3d.md#node3d) `nodes`, or the list of nodes `nodes`, with everything below them as they are now, as the [models guide](../3d/models.md#writing-nodes-into-a-glb-file) describes. The workers encode the file over the frames that follow, and the nodes may change once the call returns. What glTF does not hold stays out of the file, with one line in the log for each kind of it.
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `images` | string | `'png'` | The files that hold the images of the materials. `'png'` keeps every pixel, `'jpeg'` takes less room for photos and keeps PNG for an image with alpha, and `'ktx2'` keeps the pixels with their mip levels, which Haylen reads and few other programs do. |
+| `quality` | integer | `90` | The quality of `'jpeg'` images, from `1` to `100`. |
+| `animations` | boolean | `true` | Whether the file holds the clips of the animators among the nodes. |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
+
+These calls raise an error:
+
+| Call | Message |
+| --- | --- |
+| An empty list | `The export of a model takes at least one node. Pass the node whose tree the file holds.` |
+| A node that is gone | `The export of a model takes nodes that live, and one of the nodes is gone. Pass nodes that the tree still holds.` |
+| A mesh made without `keepData` | `The mesh of the node "<path>" keeps no triangles in memory, which the export of a model writes. Make the mesh with the option "keepData", or load its model with it.` |
+
+```lua
+local async = require('async')
+
+async.spawn(function()
+    local file = graphics3d.encodeModelAsync({chair, table}, {animations = false, owner = self}):await()
+    print('The file has ' .. #file .. ' bytes.')
+end)
+```
+
+### graphics3d.writeModelAsync(nodes, path, options)
+
+Writes the file of [`graphics3d.encodeModelAsync`](#graphics3dencodemodelasyncnodes-options) into the [user storage](storage.md) under `path`, such as `exports/room.glb`, and returns a promise of `true` once it is on the disk. It takes the same options and raises the same errors, and a write that fails rejects the promise.
+
+```lua
+graphics3d.writeModelAsync(room, 'exports/room.glb', {images = 'jpeg', quality = 85})
 ```
 
 ### model:instantiate(parent, properties)

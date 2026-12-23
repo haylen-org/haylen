@@ -11,6 +11,7 @@
 #include "haylen/io/PackageReader.hpp"
 #include "runtime/headless/Device.hpp"
 #include "support/FakeVideoDecoder.hpp"
+#include "support/GiveUpCheck.hpp"
 #include "support/GltfFiles.hpp"
 #include "support/LuaFixture.hpp"
 
@@ -231,6 +232,45 @@ TEST_F(Model3DTest, KeepsTheImageOfATextureWhoseVideoDoesNotPlay) {
     ASSERT_TRUE(fixture.frameUntil([this] { return lua("return screen.state") == "failed"; }));
     EXPECT_EQ(lua("return screen.texture.width"), "8");
     EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
+// A script writes nodes with the data of their tables into the bytes of a GLB file, whose model loads again, or into the user storage, and hears why a node does not go into a file.
+TEST_F(Model3DTest, WritesNodesIntoAFile) {
+    // clang-format off
+    fixture.runLua(R"(
+        storage = require('haylen.storage')
+        box = assets.load('material-variants.glb', nil, {keepData = true}):instantiate(tree, {name = 'Chair'})
+        box.data.price = 120
+        family = assets.load('hierarchy.glb', nil, {keepData = true}):instantiate(tree)
+        async.spawn(function()
+            local file = graphics3d.encodeModelAsync({box, family}, {images = 'jpeg', quality = 80, animations = false}):await()
+            graphics3d.writeModelAsync(box, 'exports/chair.glb'):await()
+            local copy = graphics3d.newModelAsync(file):await():instantiate(tree)
+            done = copy:children()[1].name .. ' ' .. copy:children()[1].data.price .. ' ' .. #copy:children() .. ' ' .. tostring(storage.exists('exports/chair.glb'))
+        end)
+    )");
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([this] { return lua("return done") != "nil" || fixture.engine().getError() != nullptr; }));
+    ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
+    EXPECT_EQ(lua("return done"), "Chair 120 2 true");
+    EXPECT_NE(lua("graphics3d.encodeModelAsync(assets.load('cube.glb'):instantiate(tree))").find("keeps no triangles in memory, which the export of a model writes. Make the mesh with the option \"keepData\", or load its model with it."), std::string::npos);
+    EXPECT_NE(lua("graphics3d.encodeModelAsync({})").find("The export of a model takes at least one node."), std::string::npos);
+    EXPECT_NE(lua("graphics3d.encodeModelAsync({box, 'chair'})").find("haylen.Node3D"), std::string::npos);
+    EXPECT_NE(lua("graphics3d.encodeModelAsync(box, {quality = 80})").find("The option \"quality\" belongs to \"jpeg\" images, and \"png\" images do not take it."), std::string::npos);
+
+    test::GiveUpCheck check(fixture);
+    // clang-format off
+    fixture.runLua(R"(
+        giveUp('graphics3d.encodeModelAsync', 'owner', graphics3d.encodeModelAsync(box, {owner = owner}))
+        giveUp('graphics3d.writeModelAsync', 'cancel', graphics3d.writeModelAsync(box, 'exports/cancelled.glb', {cancel = cancellation}))
+        owner = nil
+        collectgarbage()
+        cancellation:cancel()
+    )");
+    // clang-format on
+    EXPECT_EQ(check.settle(), "");
+    fixture.frames(5);
+    EXPECT_EQ(lua("return storage.exists('exports/cancelled.glb')"), "false");
 }
 
 } // namespace haylen::lua::graphics3d

@@ -33,6 +33,11 @@ class ModelCopies3D final {
     // The videos of the models play for the copies, and must outlive them.
     ModelCopies3D(ModelInstancer3D::Types kinds, ModelVideos3D& playing) noexcept : types(std::move(kinds)), videos(playing) {}
 
+    // The component types that the copies are made of.
+    [[nodiscard]] const ModelInstancer3D::Types& getTypes() const noexcept {
+        return types;
+    }
+
     // Places a copy of the scene at a place among those of the model, or of the scene that its file shows, as `ModelInstancer3D::instantiate` does, and keeps it with the node of the tree of each node of the file while its root lives, which keeps the model too.
     [[nodiscard]] nodes3d::Node3D instantiate(const Model3D& model, nodes3d::NodeTree3D& tree, const nodes3d::Node3D& parent, nodes3d::NodeProperties3D properties, std::optional<std::size_t> scene);
 

@@ -130,6 +130,59 @@ bool AnimationPointer::isBoolean() const noexcept {
     return property == Property::Visible || property == Property::Selectable || property == Property::Hoverable || property == Property::VideoLoop;
 }
 
+template <typename Held> auto AnimationPointer::findTexture(Held& material, Texture slot) noexcept -> decltype(&material.baseColorTexture) {
+    switch (slot) {
+    case Texture::BaseColor:
+        return &material.baseColorTexture;
+    case Texture::MetallicRoughness:
+        return &material.metallicRoughnessTexture;
+    case Texture::Normal:
+        return &material.normalTexture;
+    case Texture::Occlusion:
+        return &material.occlusionTexture;
+    case Texture::Emissive:
+        return &material.emissiveTexture;
+    case Texture::Clearcoat:
+        return material.clearcoat ? &material.clearcoat->texture : nullptr;
+    case Texture::ClearcoatRoughness:
+        return material.clearcoat ? &material.clearcoat->roughnessTexture : nullptr;
+    case Texture::ClearcoatNormal:
+        return material.clearcoat ? &material.clearcoat->normalTexture : nullptr;
+    case Texture::Specular:
+        return material.specular ? &material.specular->texture : nullptr;
+    case Texture::SpecularColor:
+        return material.specular ? &material.specular->colorTexture : nullptr;
+    case Texture::SheenColor:
+        return material.sheen ? &material.sheen->colorTexture : nullptr;
+    case Texture::SheenRoughness:
+        return material.sheen ? &material.sheen->roughnessTexture : nullptr;
+    case Texture::Iridescence:
+        return material.iridescence ? &material.iridescence->texture : nullptr;
+    case Texture::IridescenceThickness:
+        return material.iridescence ? &material.iridescence->thicknessTexture : nullptr;
+    case Texture::Anisotropy:
+        return material.anisotropy ? &material.anisotropy->texture : nullptr;
+    case Texture::DiffuseTransmission:
+        return material.diffuseTransmission ? &material.diffuseTransmission->texture : nullptr;
+    case Texture::DiffuseTransmissionColor:
+        return material.diffuseTransmission ? &material.diffuseTransmission->colorTexture : nullptr;
+    case Texture::ScatterStrength:
+        return material.scatter ? &material.scatter->strengthTexture : nullptr;
+    case Texture::MultiscatterColor:
+        return material.scatter ? &material.scatter->multiscatterColorTexture : nullptr;
+    case Texture::Transmission:
+        return material.transmission ? &material.transmission->texture : nullptr;
+    case Texture::Thickness:
+        return material.volume ? &material.volume->thicknessTexture : nullptr;
+    case Texture::Retroreflection:
+        return material.retroreflection ? &material.retroreflection->texture : nullptr;
+    case Texture::None:
+        break;
+    }
+
+    return nullptr;
+}
+
 // A property of a layer of a material exists once the material has the extension of the layer, and a texture transform once the texture has one.
 bool AnimationPointer::isHeldBy(const Material& material) const noexcept {
     if (texture != Texture::None) {
@@ -187,57 +240,75 @@ bool AnimationPointer::isHeldBy(const Material& material) const noexcept {
     }
 }
 
-const std::optional<Material::TextureInfo>* AnimationPointer::findTexture(const Material& material, Texture slot) noexcept {
-    switch (slot) {
-    case Texture::BaseColor:
-        return &material.baseColorTexture;
-    case Texture::MetallicRoughness:
-        return &material.metallicRoughnessTexture;
-    case Texture::Normal:
-        return &material.normalTexture;
-    case Texture::Occlusion:
-        return &material.occlusionTexture;
-    case Texture::Emissive:
-        return &material.emissiveTexture;
-    case Texture::Clearcoat:
-        return material.clearcoat ? &material.clearcoat->texture : nullptr;
-    case Texture::ClearcoatRoughness:
-        return material.clearcoat ? &material.clearcoat->roughnessTexture : nullptr;
-    case Texture::ClearcoatNormal:
-        return material.clearcoat ? &material.clearcoat->normalTexture : nullptr;
-    case Texture::Specular:
-        return material.specular ? &material.specular->texture : nullptr;
-    case Texture::SpecularColor:
-        return material.specular ? &material.specular->colorTexture : nullptr;
-    case Texture::SheenColor:
-        return material.sheen ? &material.sheen->colorTexture : nullptr;
-    case Texture::SheenRoughness:
-        return material.sheen ? &material.sheen->roughnessTexture : nullptr;
-    case Texture::Iridescence:
-        return material.iridescence ? &material.iridescence->texture : nullptr;
-    case Texture::IridescenceThickness:
-        return material.iridescence ? &material.iridescence->thicknessTexture : nullptr;
-    case Texture::Anisotropy:
-        return material.anisotropy ? &material.anisotropy->texture : nullptr;
-    case Texture::DiffuseTransmission:
-        return material.diffuseTransmission ? &material.diffuseTransmission->texture : nullptr;
-    case Texture::DiffuseTransmissionColor:
-        return material.diffuseTransmission ? &material.diffuseTransmission->colorTexture : nullptr;
-    case Texture::ScatterStrength:
-        return material.scatter ? &material.scatter->strengthTexture : nullptr;
-    case Texture::MultiscatterColor:
-        return material.scatter ? &material.scatter->multiscatterColorTexture : nullptr;
-    case Texture::Transmission:
-        return material.transmission ? &material.transmission->texture : nullptr;
-    case Texture::Thickness:
-        return material.volume ? &material.volume->thicknessTexture : nullptr;
-    case Texture::Retroreflection:
-        return material.retroreflection ? &material.retroreflection->texture : nullptr;
-    case Texture::None:
-        break;
+void AnimationPointer::hold(Material& material) const {
+    if (isHeldBy(material)) {
+        return;
     }
 
-    return nullptr;
+    if (texture != Texture::None) {
+        std::optional<Material::TextureInfo>* info = findTexture(material, texture);
+        if (info != nullptr && info->has_value()) {
+            (*info)->transform.emplace();
+        }
+
+        return;
+    }
+
+    switch (property) {
+    case Property::EmissiveStrength:
+        material.emissiveStrength = 1.0F;
+        break;
+    case Property::Ior:
+        material.ior = 1.5F;
+        break;
+    case Property::Dispersion:
+        material.dispersion = 0.0F;
+        break;
+    case Property::TransmissionFactor:
+        material.transmission.emplace();
+        break;
+    case Property::ThicknessFactor:
+    case Property::AttenuationDistance:
+    case Property::AttenuationColor:
+        material.volume.emplace();
+        break;
+    case Property::ClearcoatFactor:
+    case Property::ClearcoatRoughnessFactor:
+        material.clearcoat.emplace();
+        break;
+    case Property::SpecularFactor:
+    case Property::SpecularColorFactor:
+        material.specular.emplace();
+        break;
+    case Property::SheenColorFactor:
+    case Property::SheenRoughnessFactor:
+        material.sheen.emplace();
+        break;
+    case Property::IridescenceFactor:
+    case Property::IridescenceIor:
+    case Property::IridescenceThicknessMinimum:
+    case Property::IridescenceThicknessMaximum:
+        material.iridescence.emplace();
+        break;
+    case Property::AnisotropyStrength:
+    case Property::AnisotropyRotation:
+        material.anisotropy.emplace();
+        break;
+    case Property::DiffuseTransmissionFactor:
+    case Property::DiffuseTransmissionColorFactor:
+        material.diffuseTransmission.emplace();
+        break;
+    case Property::ScatterStrengthFactor:
+    case Property::MultiscatterColorFactor:
+    case Property::ScatterAnisotropy:
+        material.scatter.emplace();
+        break;
+    case Property::RetroreflectionFactor:
+        material.retroreflection.emplace();
+        break;
+    default:
+        break;
+    }
 }
 
 } // namespace haylen::gltf

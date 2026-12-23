@@ -1,0 +1,274 @@
+#include <gtest/gtest.h>
+
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <span>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "haylen/3d/animation/Animation3DPlugin.hpp"
+#include "haylen/3d/animation/Animator3D.hpp"
+#include "haylen/3d/gltf/Reader.hpp"
+#include "haylen/3d/graphics/Camera3D.hpp"
+#include "haylen/3d/graphics/Graphics3DPlugin.hpp"
+#include "haylen/3d/graphics/Material3D.hpp"
+#include "haylen/3d/graphics/Mesh3D.hpp"
+#include "haylen/3d/graphics/Model3D.hpp"
+#include "haylen/3d/graphics/ModelData3D.hpp"
+#include "haylen/3d/graphics/ModelExport3D.hpp"
+#include "haylen/3d/graphics/RenderWorld3D.hpp"
+#include "haylen/3d/nodes/Node3D.hpp"
+#include "haylen/3d/nodes/NodeProperties3D.hpp"
+#include "haylen/3d/nodes/NodeTree3D.hpp"
+#include "haylen/assets/Manager.hpp"
+#include "haylen/core/Json.hpp"
+#include "haylen/core/LifetimeSource.hpp"
+#include "haylen/graphics/ImageDecoders.hpp"
+#include "haylen/math/Color.hpp"
+#include "haylen/math/Mat4.hpp"
+#include "haylen/nodes/Component.hpp"
+#include "haylen/nodes/NodesPlugin.hpp"
+#include "haylen/nodes/World.hpp"
+#include "support/EngineFixture.hpp"
+#include "support/GltfFiles.hpp"
+
+namespace haylen::graphics3d {
+
+// Places a model of the glTF test files in a world, writes it into a GLB file and places the model of that file in a world of its own, so a test compares the two.
+class ModelExport3DTest : public ::testing::Test {
+  protected:
+    static constexpr float kNear = 1e-3F;
+
+    // A copy of a model alone in a world, by the root of the copy.
+    struct Placed {
+        std::shared_ptr<nodes::World> world;
+        nodes3d::Node3D root{};
+    };
+
+    [[nodiscard]] Graphics3DPlugin& graphics() {
+        return app.engine().getService<Graphics3DPlugin>();
+    }
+
+    [[nodiscard]] Placed place(const Model3D& model, nodes3d::NodeProperties3D properties = {}) {
+        std::shared_ptr<nodes::World> world = app.engine().getService<nodes::NodesPlugin>().createWorld();
+        const nodes3d::Node3D root = graphics().instantiate(model, *world->getTree<nodes3d::NodeTree3D>(), {}, std::move(properties));
+        return {.world = std::move(world), .root = root};
+    }
+
+    [[nodiscard]] Placed placeFile(const std::string& path, nodes3d::NodeProperties3D properties = {}) {
+        return place(app.engine().getAssets().load<Model3D>("model3d", path, core::Json{{"keepData", true}}), std::move(properties));
+    }
+
+    // Writes the copy into a file and places the model that the file gives.
+    [[nodiscard]] Placed writeAndPlace(const Placed& source, const ModelExport3D& options = {}) {
+        std::optional<std::vector<std::uint8_t>> file;
+        std::string failure;
+        bool done = false;
+        // clang-format off
+        graphics().encodeModel(app.engine(), std::span(&source.root, 1), options, [&](std::optional<std::vector<std::uint8_t>> bytes, const std::string& error) {
+            file = std::move(bytes);
+            failure = error;
+            done = true;
+        }, lifetime.getLifetime());
+        // clang-format on
+        if (!app.frameUntil([&done] { return done; }) || !file) {
+            throw std::runtime_error("The export wrote no file. " + failure);
+        }
+
+        const graphics::ImageDecoders decoders;
+        const gltf::Document document = gltf::Reader::read(*file, "export.glb");
+        return place(Graphics3DPlugin::createModel(app.engine().getGraphics(), ModelData3D::fromGltf(document, app.engine().getGraphics().getGpu().getCapabilities(), decoders)));
+    }
+
+    [[nodiscard]] RenderWorld3D::Instances getInstances(const Placed& placed) {
+        return graphics().getRenderWorld(*placed.world)->getInstances();
+    }
+
+    // Plays the clip of the copy to a time and holds it there.
+    void hold(const Placed& placed, const std::string& clip, float time) {
+        animation3d::Animator3D animator(placed.root.findComponent(app.engine().getService<animation3d::Animation3DPlugin>().getAnimatorType()));
+        animator.setClip(clip);
+        animator.setPaused(true);
+        animator.setTime(time);
+    }
+
+    static void expectNear(std::span<const float> actual, std::span<const float> expected) {
+        ASSERT_EQ(actual.size(), expected.size());
+        for (std::size_t place = 0; place < expected.size(); ++place) {
+            EXPECT_NEAR(actual[place], expected[place], kNear) << "at " << place;
+        }
+    }
+
+    static void expectNear(const math::Color& actual, const math::Color& expected) {
+        expectNear(std::vector<float>{actual.r, actual.g, actual.b, actual.a}, std::vector<float>{expected.r, expected.g, expected.b, expected.a});
+    }
+
+    // Expects the nodes to have the same names, places, data, cameras, lights, copies and morph weights, with those of their children.
+    void expectSame(const nodes3d::Node3D& actual, const nodes3d::Node3D& expected) {
+        SCOPED_TRACE(expected.getPath());
+        EXPECT_EQ(actual.getName(), expected.getName());
+        EXPECT_EQ(actual.getData(), expected.getData());
+        EXPECT_EQ(actual.isVisible(), expected.isVisible());
+        expectNear(actual.getWorldMatrix().values, expected.getWorldMatrix().values);
+        expectSameCamera(actual.findComponent(graphics().getCameraType()), expected.findComponent(graphics().getCameraType()));
+        expectSameLight(actual.findComponent(graphics().getLightType()), expected.findComponent(graphics().getLightType()));
+        expectSameMesh(actual.findComponent(graphics().getMeshType()), expected.findComponent(graphics().getMeshType()));
+
+        const std::vector<nodes3d::Node3D> children = actual.getChildren();
+        const std::vector<nodes3d::Node3D> expectedChildren = expected.getChildren();
+        ASSERT_EQ(children.size(), expectedChildren.size());
+        for (std::size_t child = 0; child < children.size(); ++child) {
+            expectSame(children[child], expectedChildren[child]);
+        }
+    }
+
+    void expectSameCamera(const nodes::Component& actual, const nodes::Component& expected) {
+        ASSERT_EQ(actual.isValid(), expected.isValid());
+        if (!expected.isValid()) {
+            return;
+        }
+
+        const Camera3D camera = graphics().getCamera(actual);
+        const Camera3D source = graphics().getCamera(expected);
+        EXPECT_EQ(camera.projection, source.projection);
+        EXPECT_FLOAT_EQ(camera.fieldOfView, source.fieldOfView);
+        EXPECT_FLOAT_EQ(camera.orthographicSize, source.orthographicSize);
+        EXPECT_FLOAT_EQ(camera.nearPlane, source.nearPlane);
+        EXPECT_FLOAT_EQ(camera.farPlane, source.farPlane);
+    }
+
+    void expectSameLight(const nodes::Component& actual, const nodes::Component& expected) {
+        ASSERT_EQ(actual.isValid(), expected.isValid());
+        if (!expected.isValid()) {
+            return;
+        }
+
+        const RenderWorld3D::LightOptions light = graphics().getLight(actual);
+        const RenderWorld3D::LightOptions source = graphics().getLight(expected);
+        EXPECT_EQ(light.type, source.type);
+        EXPECT_FLOAT_EQ(light.intensity, source.intensity);
+        EXPECT_FLOAT_EQ(light.range, source.range);
+        EXPECT_FLOAT_EQ(light.innerConeAngle, source.innerConeAngle);
+        EXPECT_FLOAT_EQ(light.outerConeAngle, source.outerConeAngle);
+        expectNear(light.color, source.color);
+    }
+
+    void expectSameMesh(const nodes::Component& actual, const nodes::Component& expected) {
+        ASSERT_EQ(actual.isValid(), expected.isValid());
+        if (!expected.isValid()) {
+            return;
+        }
+
+        expectNear(graphics().getMorphWeights(actual), graphics().getMorphWeights(expected));
+        ASSERT_EQ(graphics().isBatched(actual), graphics().isBatched(expected));
+        if (!graphics().isBatched(expected)) {
+            return;
+        }
+
+        const std::span<const math::Mat4> copies = graphics().getBatch(actual);
+        const std::span<const math::Mat4> sources = graphics().getBatch(expected);
+        ASSERT_EQ(copies.size(), sources.size());
+        for (std::size_t copy = 0; copy < copies.size(); ++copy) {
+            expectNear(copies[copy].values, sources[copy].values);
+        }
+    }
+
+    test::EngineFixture app{test::GltfFiles::getPackageFiles()};
+    core::LifetimeSource lifetime;
+};
+
+// The file of a copy gives back its nodes with their places, their data, their cameras and lights, the copies of a batch and the morph weights, under the name of the root of the copy.
+TEST_F(ModelExport3DTest, KeepsTheNodesWithWhatTheyHold) {
+    for (const char* const path : {"hierarchy.glb", "camera-light.gltf", "instancing.glb", "morph.glb"}) {
+        SCOPED_TRACE(path);
+        const Placed source = placeFile(path, {.position = {1.0F, 2.0F, 3.0F}});
+        source.root.getChildren()[0].setData({{"price", 120}, {"fabric", "Linen"}});
+        source.root.getChildren()[0].setVisible(false);
+        const std::vector<nodes3d::Node3D> roots = writeAndPlace(source).root.getChildren();
+        ASSERT_EQ(roots.size(), 1U);
+        expectSame(roots[0], source.root);
+    }
+}
+
+// The mesh of a file keeps its triangles, its levels of detail and the options and images of its material, whatever files hold the images.
+TEST_F(ModelExport3DTest, KeepsTheMeshesAndTheirMaterials) {
+    struct Case {
+        const char* path;
+        ModelExport3D options{};
+    };
+
+    const std::vector<Case> cases{{.path = "lod.glb"}, {.path = "textured-materials.glb"}, {.path = "textured-materials.glb", .options = {.images = ModelExport3D::Images::Jpeg, .quality = 80}}, {.path = "textured-materials.glb", .options = {.images = ModelExport3D::Images::Ktx2}}, {.path = "transmission-volume.glb"}};
+    for (const Case& entry : cases) {
+        SCOPED_TRACE(entry.path);
+        const Placed source = placeFile(entry.path);
+        const Placed copy = writeAndPlace(source, entry.options);
+        app.frames(1);
+        ASSERT_EQ(getInstances(copy).meshes.size(), 1U);
+
+        const Mesh3D& mesh = getInstances(copy).meshes[0];
+        const Mesh3D& expected = getInstances(source).meshes[0];
+        EXPECT_EQ(mesh.getIndexCount(), expected.getIndexCount());
+        EXPECT_EQ(mesh.getBox(), expected.getBox());
+        ASSERT_EQ(mesh.getLods().size(), expected.getLods().size());
+        for (std::size_t level = 0; level < mesh.getLods().size(); ++level) {
+            EXPECT_FLOAT_EQ(mesh.getLods()[level].screenSize, expected.getLods()[level].screenSize);
+        }
+
+        const Material3D::Options& material = getInstances(copy).materials[0].at(0).getOptions();
+        const Material3D::Options& options = getInstances(source).materials[0].at(0).getOptions();
+        expectNear(material.baseColor, options.baseColor);
+        EXPECT_FLOAT_EQ(material.metallic, options.metallic);
+        EXPECT_FLOAT_EQ(material.roughness, options.roughness);
+        EXPECT_FLOAT_EQ(material.transmission, options.transmission);
+        EXPECT_FLOAT_EQ(material.thickness, options.thickness);
+        EXPECT_FLOAT_EQ(material.attenuationDistance, options.attenuationDistance);
+        EXPECT_EQ(material.baseColorTexture.isValid(), options.baseColorTexture.isValid());
+        EXPECT_EQ(material.baseColorTexture.getWidth(), options.baseColorTexture.getWidth());
+        EXPECT_EQ(material.normalTexture.getWidth(), options.normalTexture.getWidth());
+        EXPECT_EQ(material.mapTexture.getLayers(), options.mapTexture.getLayers());
+    }
+}
+
+// The clip of a file bends the joints and moves the morph targets of a character as the clip of its source does at every time.
+TEST_F(ModelExport3DTest, KeepsTheMotionOfACharacter) {
+    const Placed source = placeFile("character-morph.glb");
+    const Placed copy = writeAndPlace(source);
+    for (const float time : {0.0F, 0.2F, 0.5F, 0.9F}) {
+        SCOPED_TRACE(time);
+        hold(source, "Wave", time);
+        hold(copy, "Wave", time);
+        app.frames(1);
+        ASSERT_EQ(getInstances(copy).palettes.size(), 1U);
+        ASSERT_FALSE(getInstances(source).palettes[0].empty());
+        expectNear(getInstances(copy).palettes[0], getInstances(source).palettes[0]);
+        expectNear(getInstances(copy).morphWeights[0], getInstances(source).morphWeights[0]);
+    }
+}
+
+// The clip of a file moves the light, the camera and the material that the clip of its source moves.
+TEST_F(ModelExport3DTest, KeepsTheMotionOfWhatTheNodesHold) {
+    const Placed source = placeFile("animation-pointer.glb");
+    const Placed copy = writeAndPlace(source);
+    hold(copy, "Glow", 0.5F);
+    app.frames(1);
+
+    const nodes3d::Node3D root = copy.root.getChildren().at(0);
+    EXPECT_FLOAT_EQ(root.find("Sign").getPosition().y, 1.0F);
+    EXPECT_FLOAT_EQ(graphics().getLight(root.find("Lamp").findComponent(graphics().getLightType())).intensity, 20.0F);
+    EXPECT_FLOAT_EQ(graphics().getCamera(root.find("Lens").findComponent(graphics().getCameraType())).fieldOfView, 1.0F);
+    ASSERT_EQ(getInstances(copy).materials.size(), 1U);
+    const Material3D::Options& material = getInstances(copy).materials[0].at(0).getOptions();
+    EXPECT_NEAR(material.baseColor.getLinear().r, 0.5F, kNear);
+    EXPECT_NEAR(material.baseColor.getLinear().b, 0.5F, kNear);
+    EXPECT_FLOAT_EQ(material.baseColorTransform.offset.x, 0.25F);
+
+    hold(copy, "Glow", 1.0F);
+    app.frames(1);
+    EXPECT_FALSE(root.find("Sign").isVisible());
+}
+
+} // namespace haylen::graphics3d

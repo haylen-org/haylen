@@ -1,0 +1,57 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <span>
+#include <string>
+#include <vector>
+
+#include "3d/graphics/ModelAccessors3D.hpp"
+#include "3d/graphics/ModelCopies3D.hpp"
+#include "3d/graphics/ModelInstancer3D.hpp"
+#include "3d/graphics/ModelPlan3D.hpp"
+#include "haylen/3d/graphics/ModelExport3D.hpp"
+#include "haylen/3d/nodes/Node3D.hpp"
+#include "haylen/core/JobSystem.hpp"
+#include "haylen/core/Lifetime.hpp"
+#include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/Image.hpp"
+
+namespace haylen::graphics3d {
+
+// Writes nodes of 3D into a GLB file. The frame that asks lists what the file holds, the frames after it read the images of the materials from the GPU one at a time, so an export never holds the pixels of more than one, and the task pool encodes each image and writes the triangles, the keys and the file.
+class ModelExporter3D final {
+  public:
+    // What an export reads of the graphics of 3D and of the engine, which live while it runs. The aspect is the width of the view over its height, which the cameras that keep their width take.
+    struct Source {
+        graphics::Device& device;
+        core::JobSystem& jobs;
+        ModelCopies3D& copies;
+        const ModelInstancer3D::Types& types;
+        float aspect = 1.0F;
+    };
+
+    ModelExporter3D() = delete;
+
+    // Hands the file to the callback on the frame thread in a later frame, which a call whose owner ended never does. Throws as `Graphics3DPlugin::encodeModel` does.
+    static void encode(const Source& source, std::span<const nodes3d::Node3D> nodes, const ModelExport3D& options, ModelExport3D::Callback done, core::Lifetime owner);
+
+  private:
+    // One export on its way, whose encoded images stand at the places of the images of its plan.
+    struct Work;
+
+    static void readImage(const std::shared_ptr<Work>& work);
+    static void encodeImage(const std::shared_ptr<Work>& work, graphics::Image image);
+    static void keepImage(const std::shared_ptr<Work>& work, std::vector<std::uint8_t> file);
+    static void finish(const std::shared_ptr<Work>& work);
+
+    // The parts that run on the task pool.
+    [[nodiscard]] static std::vector<std::uint8_t> encodePixels(graphics::Image image, bool encodes, const ModelExport3D& options);
+    [[nodiscard]] static std::vector<std::uint8_t> write(ModelPlan3D& plan, const std::vector<std::vector<std::uint8_t>>& images);
+    static void writeSkin(ModelPlan3D& plan, std::size_t skin, ModelAccessors3D& accessors);
+    static void writeCopies(ModelPlan3D& plan, const ModelPlan3D::Copies& copies, ModelAccessors3D& accessors);
+};
+
+} // namespace haylen::graphics3d

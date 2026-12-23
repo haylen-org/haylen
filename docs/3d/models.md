@@ -448,6 +448,48 @@ for index, splats in ipairs(scan.splats) do
 end
 ```
 
+## Writing nodes into a GLB file
+
+An app writes what a person built or changed in it, such as a chair in the fabric they picked or a room they furnished, into a GLB file that Haylen and the programs that read glTF 2.0 open. The function [`graphics3d.encodeModelAsync`](../lua-api/graphics3d.md#graphics3dencodemodelasyncnodes-options) returns the bytes of the file, for a share sheet or an upload, and [`graphics3d.writeModelAsync`](../lua-api/graphics3d.md#graphics3dwritemodelasyncnodes-path-options) writes it into the storage of the app. Both take a node or a list of nodes and write them with everything below them.
+
+```lua
+local assets = require('haylen.assets')
+local async = require('async')
+local graphics3d = require('haylen.graphics3d')
+
+local Showroom = {}
+
+function Showroom.save(scene, tree)
+    local chair = assets.load('models/chair.glb', {keepData = true})
+    local placed = chair:instantiate(tree)
+    graphics3d.setMaterialVariant(placed, 'Walnut')
+    async.spawn(function()
+        graphics3d.writeModelAsync(placed, 'exports/chair.glb', {images = 'jpeg', owner = scene}):await()
+    end)
+end
+
+return Showroom
+```
+
+The file holds the nodes as they are in the frame of the call. What each part of a node becomes in the file:
+
+| In the tree | In the file |
+| --- | --- |
+| The name, the transform, the visibility and the `data` of a node | The name, the transform, `KHR_node_visibility` and the `extras` of the node. A node that you pass keeps the transform that it has under its parent. |
+| A mesh with its submeshes, morph targets and skin | A mesh with a primitive for each submesh, its morph targets with the weights they have now, and a skin. |
+| The levels of detail of a mesh | The levels of `MSFT_lod`, each on a node of its own. |
+| The copies of a batch | `EXT_mesh_gpu_instancing`, with the tints and the values of the copies in attributes of the app. A hidden copy stays out. |
+| A material | A material with metallic and roughness, or an unlit one, with the extensions of glTF for what it adds, such as a clear coat, a sheen or a transmission. |
+| A texture | An image inside the file, as the option `images` says. A texture that plays a video keeps the picture that it shows now. |
+| A camera and a light | A camera, and a light of `KHR_lights_punctual`. |
+| An animator | The bones of its skeleton as nodes, in the pose that they have now, and its clips as animations. |
+
+A mesh leaves the CPU once it is on the GPU, so the meshes that you export come with the option `keepData = true`, which [`graphics3d.newMesh`](../lua-api/graphics3d.md#graphics3dnewmeshoptions) and both ways of loading a model take. An export of a mesh without its data raises an error that names the node.
+
+A glTF file does not hold everything that Haylen draws, such as the shaders of the app, clouds of splats, texts, decals and rectangle lights. The export leaves such a part out and writes one line about each kind of it in the log.
+
+The call lists the nodes, and the frames after it read the images from the GPU one after another. The workers encode the images, the vertices and the keys, so a large scene holds up no frame. The nodes may change once the call returns.
+
 ## What a model draws
 
 A model draws the triangles of a file, with their strips and fans, and the property `skippedPrimitives` counts the primitives of points and lines that are no [gaussian splats](#gaussian-splats-of-gltf), which the log also reports once when the model is made. The clips of a model move the places, turns and scales of its bones and nodes and everything that the [pointers of its animations](animation.md#clips-of-gltf-files) name, and the property `skippedChannels` counts the channels that its clips do not play, which the log also reports, and the materials take their transmission and volume from their factors. The document of [`haylen.gltf`](../lua-api/gltf.md) holds the cameras and lights of a file with every other object of it, for an app that reads them itself. A model reads the extensions that Haylen knows, while an extension that an app adds with [`gltf.addExtension`](../lua-api/gltf.md#gltfaddextensionname-options) belongs to the documents of `haylen.gltf` that the app reads itself.
@@ -466,6 +508,26 @@ const haylen::nodes3d::Node3D root = graphics.instantiate(ship, tree, {}, {.name
 graphics.setMaterialVariant(root, "Racing");
 const haylen::nodes::Component posts = root.find("Fence").findComponent(graphics.getMeshType());
 const std::span<const haylen::math::Mat4> copies = graphics.getBatch(posts);
+```
+
+The function `Graphics3DPlugin::encodeModel` writes nodes into the bytes of a GLB file with the options of `haylen/3d/graphics/ModelExport3D.hpp`, and hands them to a callback on the frame thread:
+
+```cpp
+#include "haylen/3d/graphics/ModelExport3D.hpp"
+
+const auto keep = [&engine](std::optional<std::vector<std::uint8_t>> file, const std::string& error) {
+    if (!file) {
+        haylen::core::Log::error("{}", error);
+        return;
+    }
+
+    engine.getStorage().writeAsync("exports/ship.glb", std::move(*file), [](const haylen::core::JobSystem::Result<std::monostate>& result) {
+        if (!result.isOk()) {
+            haylen::core::Log::error("{}", result.error);
+        }
+    });
+};
+graphics.encodeModel(engine, std::span(&root, 1), {.images = haylen::graphics3d::ModelExport3D::Images::Jpeg}, keep, getLifetime());
 ```
 
 The function `ModelData3D::fromGltf` builds the data of any `gltf::Document`, so a tool or a plugin that reads a file itself, such as a file that it converts from another format, makes a model of it with `Graphics3DPlugin::createModel` on the frame thread.

@@ -18,6 +18,7 @@
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshInstance3D.hpp"
 #include "haylen/3d/graphics/Model3D.hpp"
+#include "haylen/3d/graphics/ModelExport3D.hpp"
 #include "haylen/3d/graphics/PluginCameraControl3D.hpp"
 #include "haylen/3d/graphics/RenderSettings3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
@@ -220,6 +221,9 @@ class Graphics3DPlugin final : public core::Plugin {
 
     // Places one of the `Model3D::getScenes` of a model by its name in place of the scene that its file shows. Throws `std::invalid_argument` also for a scene that the file lacks.
     nodes3d::Node3D instantiate(const Model3D& model, nodes3d::NodeTree3D& tree, const nodes3d::Node3D& parent, nodes3d::NodeProperties3D properties, std::string_view scene);
+
+    // Writes the nodes with everything below them into the bytes of a GLB file, as `docs/3d/models.md` describes, and hands them to the callback on the frame thread in a later frame, which a call whose owner ended never does. The file holds the nodes as they are in this frame, each of the given ones with the transform it has under its parent: their meshes with their levels, morph targets and skins, the copies of batches, the materials with their images, the lights, the cameras and the clips of their animators, with the data of each node as its `extras`. It warns once of each kind of thing that glTF does not hold. Throws `std::invalid_argument` for no nodes, a node that is gone, invalid options and a mesh without its triangles in memory, which `Mesh3D` keeps with `keepData`.
+    void encodeModel(core::Engine& engine, std::span<const nodes3d::Node3D> nodes, const ModelExport3D& options, ModelExport3D::Callback done, core::Lifetime owner = {});
 
     // Shows a copy of a model that `instantiate` placed with the materials of one of its `Model3D::getMaterialVariants`, such as a color that a product comes in, or with the materials of the file for an empty name, while a material that the app gave a mesh of the copy stays, and the variant that the copy shows, empty for the materials of the file. The copy keeps its variant when hot reload reads the file again and the file still has it. Throws `std::invalid_argument` for a node that is no root of a copy of a model that lives and for a variant that the file lacks.
     void setMaterialVariant(const nodes3d::Node3D& root, std::string_view variant);

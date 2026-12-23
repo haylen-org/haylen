@@ -1,0 +1,254 @@
+#include "3d/graphics/ModelExporter3D.hpp"
+
+#include <algorithm>
+#include <array>
+#include <format>
+#include <string_view>
+#include <utility>
+
+#include "3d/graphics/ModelClips3D.hpp"
+#include "3d/graphics/ModelMaterials3D.hpp"
+#include "3d/graphics/ModelMeshes3D.hpp"
+#include "3d/graphics/ModelScene3D.hpp"
+#include "haylen/3d/animation/Skin3D.hpp"
+#include "haylen/3d/gltf/Accessor.hpp"
+#include "haylen/3d/gltf/Buffer.hpp"
+#include "haylen/3d/gltf/Image.hpp"
+#include "haylen/3d/gltf/Node.hpp"
+#include "haylen/3d/gltf/Writer.hpp"
+#include "haylen/core/Log.hpp"
+#include "haylen/graphics/TextureWriter.hpp"
+#include "haylen/math/ColorSpace.hpp"
+#include "haylen/math/Transform3D.hpp"
+
+namespace haylen::graphics3d {
+
+struct ModelExporter3D::Work {
+    graphics::Device& device;
+    core::JobSystem& jobs;
+    ModelExport3D options{};
+    ModelExport3D::Callback done;
+    core::Lifetime owner{};
+    ModelPlan3D plan{};
+    std::vector<std::vector<std::uint8_t>> images{};
+};
+
+void ModelExporter3D::encode(const Source& source, std::span<const nodes3d::Node3D> nodes, const ModelExport3D& options, ModelExport3D::Callback done, core::Lifetime owner) {
+    options.check();
+    const auto work = std::make_shared<Work>(Work{.device = source.device, .jobs = source.jobs, .options = options, .done = std::move(done), .owner = std::move(owner)});
+    ModelPlan3D& plan = work->plan;
+    plan.document.asset.version = "2.0";
+    plan.document.asset.generator = "Haylen";
+    ModelMaterials3D materials(plan, options.images);
+    ModelScene3D scene(plan, materials, source.types, source.aspect);
+    scene.add(nodes);
+    if (options.animations) {
+        ModelClips3D(plan, scene, materials, source.copies, source.aspect).add();
+    }
+
+    for (const std::string& warning : plan.warnings) {
+        core::Log::warning("{}", warning);
+    }
+
+    readImage(work);
+}
+
+void ModelExporter3D::readImage(const std::shared_ptr<Work>& work) {
+    const std::size_t place = work->images.size();
+    if (place == work->plan.images.size()) {
+        finish(work);
+        return;
+    }
+
+    const ModelPlan3D::Image& image = work->plan.images[place];
+    // clang-format off
+    const auto fail = [work](const std::string& error) {
+        work->done(std::nullopt, error);
+    };
+    if (work->plan.document.images[place].mimeType == "image/ktx2") {
+        graphics::TextureWriter::encode(work->device, work->jobs, image.texture, graphics::TextureWriter::Format::Ktx2, {}, [work, fail](std::optional<std::vector<std::uint8_t>> file, const std::string& error) {
+            if (!file) {
+                fail(error);
+                return;
+            }
+
+            keepImage(work, std::move(*file));
+        }, work->owner);
+        return;
+    }
+
+    work->device.readTexture(image.texture, {.mipLevel = 0, .layer = image.layer}, [work, fail](std::optional<graphics::Image> pixels, const std::string& error) {
+        if (!pixels) {
+            fail(error);
+            return;
+        }
+
+        encodeImage(work, std::move(*pixels));
+    }, work->owner);
+    // clang-format on
+}
+
+void ModelExporter3D::encodeImage(const std::shared_ptr<Work>& work, graphics::Image image) {
+    const bool encodes = work->plan.images[work->images.size()].encodes;
+    // clang-format off
+    work->jobs.run([pixels = std::move(image), encodes, options = work->options]() mutable {
+        return encodePixels(std::move(pixels), encodes, options);
+    }, [work](core::JobSystem::Result<std::vector<std::uint8_t>> result) {
+        if (!result.isOk()) {
+            work->done(std::nullopt, result.error);
+            return;
+        }
+
+        keepImage(work, std::move(*result.value));
+    }, {.owner = work->owner});
+    // clang-format on
+}
+
+void ModelExporter3D::keepImage(const std::shared_ptr<Work>& work, std::vector<std::uint8_t> file) {
+    work->images.push_back(std::move(file));
+    readImage(work);
+}
+
+void ModelExporter3D::finish(const std::shared_ptr<Work>& work) {
+    // clang-format off
+    work->jobs.run([work] {
+        return write(work->plan, work->images);
+    }, [work](core::JobSystem::Result<std::vector<std::uint8_t>> result) {
+        work->done(std::move(result.value), result.error);
+    }, {.owner = work->owner});
+    // clang-format on
+}
+
+// A JPEG file has no alpha, so an image with alpha stays a PNG file.
+std::vector<std::uint8_t> ModelExporter3D::encodePixels(graphics::Image image, bool encodes, const ModelExport3D& options) {
+    if (encodes) {
+        std::vector<std::uint8_t> pixels(image.getPixels().begin(), image.getPixels().end());
+        for (std::size_t byte = 0; byte < pixels.size(); ++byte) {
+            if (byte % 4 != 3) {
+                pixels[byte] = static_cast<std::uint8_t>(math::ColorSpace::encodeSrgb(static_cast<float>(pixels[byte]) / 255.0F) * 255.0F + 0.5F);
+            }
+        }
+
+        image = graphics::Image(image.getWidth(), image.getHeight(), std::move(pixels));
+    }
+
+    const std::span<const std::uint8_t> pixels = image.getPixels();
+    bool opaque = true;
+    for (std::size_t alpha = 3; opaque && alpha < pixels.size(); alpha += 4) {
+        opaque = pixels[alpha] == 255;
+    }
+
+    if (options.images == ModelExport3D::Images::Jpeg && opaque) {
+        return image.encodeJpeg(options.quality.value_or(graphics::Image::kDefaultJpegQuality));
+    }
+
+    return image.encodePng();
+}
+
+std::vector<std::uint8_t> ModelExporter3D::write(ModelPlan3D& plan, const std::vector<std::vector<std::uint8_t>>& images) {
+    ModelAccessors3D accessors(plan.document);
+    for (std::size_t mesh = 0; mesh < plan.meshes.size(); ++mesh) {
+        ModelMeshes3D::write(plan, mesh, accessors);
+    }
+
+    for (std::size_t skin = 0; skin < plan.skins.size(); ++skin) {
+        writeSkin(plan, skin, accessors);
+    }
+
+    for (const ModelPlan3D::Copies& copies : plan.copies) {
+        writeCopies(plan, copies, accessors);
+    }
+
+    for (const ModelPlan3D::Clip& clip : plan.clips) {
+        ModelClips3D::write(plan, clip, accessors);
+    }
+
+    // A file starts with the signature of its format, and those of JPEG files start with this byte.
+    constexpr std::uint8_t kJpegStart = 0xFF;
+    for (std::size_t place = 0; place < images.size(); ++place) {
+        gltf::Image& image = plan.document.images[place];
+        if (images[place].front() == kJpegStart) {
+            image.mimeType = "image/jpeg";
+        }
+
+        image.storage = gltf::Buffer::Storage::BufferView;
+        image.bufferView = accessors.addBytes(std::as_bytes(std::span(images[place])));
+    }
+
+    return gltf::Writer::write(plan.document);
+}
+
+void ModelExporter3D::writeSkin(ModelPlan3D& plan, std::size_t skin, ModelAccessors3D& accessors) {
+    const std::span<const animation3d::Skin3D::Joint> joints = plan.skins[skin]->getJoints();
+    std::vector<float> matrices;
+    matrices.reserve(joints.size() * 16);
+    for (const animation3d::Skin3D::Joint& joint : joints) {
+        matrices.insert(matrices.end(), joint.inverseBindMatrix.values.begin(), joint.inverseBindMatrix.values.end());
+
+        // The last row of an affine matrix holds these numbers exactly in glTF.
+        const std::size_t last = matrices.size() - 16;
+        matrices[last + 3] = 0.0F;
+        matrices[last + 7] = 0.0F;
+        matrices[last + 11] = 0.0F;
+        matrices[last + 15] = 1.0F;
+    }
+
+    plan.document.skins[skin].inverseBindMatrices = accessors.addFloats(matrices, gltf::Accessor::Type::Mat4, ModelAccessors3D::Use::Values);
+}
+
+// The attributes besides the transform keep names of the app, which start with an underscore, and stand in the order of their names.
+void ModelExporter3D::writeCopies(ModelPlan3D& plan, const ModelPlan3D::Copies& copies, ModelAccessors3D& accessors) {
+    using Type = gltf::Accessor::Type;
+    const Copies3D& source = copies.copies;
+    const std::size_t attributes = source.getAttributeCount();
+    std::vector<float> translations;
+    std::vector<float> rotations;
+    std::vector<float> scales;
+    std::vector<float> tints;
+    std::vector<float> data;
+    std::vector<std::vector<float>> values(attributes);
+    for (std::size_t copy = 0; copy < source.transforms.size(); ++copy) {
+        if (!source.isVisible(copy)) {
+            continue;
+        }
+
+        const math::Transform3D transform = math::Transform3D::fromMatrix(source.transforms[copy]);
+        translations.insert(translations.end(), {transform.position.x, transform.position.y, transform.position.z});
+        rotations.insert(rotations.end(), {transform.rotation.x, transform.rotation.y, transform.rotation.z, transform.rotation.w});
+        scales.insert(scales.end(), {transform.scale.x, transform.scale.y, transform.scale.z});
+        if (!source.tints.empty()) {
+            const math::Color tint = source.tints[copy].getLinear();
+            tints.insert(tints.end(), {tint.r, tint.g, tint.b, tint.a});
+        }
+
+        if (!source.customData.empty()) {
+            const math::Vec4& custom = source.customData[copy];
+            data.insert(data.end(), {custom.x, custom.y, custom.z, custom.w});
+        }
+
+        for (std::size_t attribute = 0; attribute < attributes; ++attribute) {
+            const math::Vec4& value = source.attributes[copy * attributes + attribute];
+            values[attribute].insert(values[attribute].end(), {value.x, value.y, value.z, value.w});
+        }
+    }
+
+    std::vector<gltf::Mesh::Attribute>& made = plan.document.nodes[copies.node].instanceAttributes;
+    // clang-format off
+    const auto add = [&made, &accessors](std::string name, const std::vector<float>& floats, Type type) {
+        if (!floats.empty()) {
+            made.push_back({.name = std::move(name), .accessor = accessors.addFloats(floats, type, ModelAccessors3D::Use::Values)});
+        }
+    };
+    // clang-format on
+    add("ROTATION", rotations, Type::Vec4);
+    add("SCALE", scales, Type::Vec3);
+    add("TRANSLATION", translations, Type::Vec3);
+    for (std::size_t attribute = 0; attribute < attributes; ++attribute) {
+        add(std::format("_ATTRIBUTE_{}", attribute), values[attribute], Type::Vec4);
+    }
+
+    add("_COLOR_0", tints, Type::Vec4);
+    add("_CUSTOM_DATA", data, Type::Vec4);
+}
+
+} // namespace haylen::graphics3d

@@ -23,6 +23,7 @@
 #include "3d/graphics/Materials3DService.hpp"
 #include "3d/graphics/MeshComponent3D.hpp"
 #include "3d/graphics/ModelCopies3D.hpp"
+#include "3d/graphics/ModelExporter3D.hpp"
 #include "3d/graphics/ModelInstancer3D.hpp"
 #include "3d/graphics/ModelNodes3D.hpp"
 #include "3d/graphics/ModelVideos3D.hpp"
@@ -408,6 +409,14 @@ nodes3d::Node3D Graphics3DPlugin::instantiate(const Model3D& model, nodes3d::Nod
     }
 
     return copies->instantiate(model, tree, parent, std::move(properties), found);
+}
+
+// A window without an area, such as one that is minimized, gives the cameras a square view.
+void Graphics3DPlugin::encodeModel(core::Engine& engine, std::span<const nodes3d::Node3D> nodes, const ModelExport3D& options, ModelExport3D::Callback done, core::Lifetime owner) {
+    checkRunning();
+    const math::Vec2 size = engine.getWindow().getFramebufferSize();
+    const float aspect = size.x > 0.0F && size.y > 0.0F ? size.x / size.y : 1.0F;
+    ModelExporter3D::encode({.device = engine.getGraphics(), .jobs = engine.getJobs(), .copies = *copies, .types = copies->getTypes(), .aspect = aspect}, nodes, options, std::move(done), std::move(owner));
 }
 
 void Graphics3DPlugin::setMaterialVariant(const nodes3d::Node3D& root, std::string_view variant) {
