@@ -11881,6 +11881,7 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
         view.previousViewMatrix = view.previousViewMatrix * back;
         view.previousViewProjection = view.previousViewProjection * back;
         view.givenCamera.shiftOrigin(moved);
+        parameters.forgetDrawn();
     }
 
     // The renderer counts its frames from 1, so a slot that never drew holds the frame 0 and starts its own count at 0.

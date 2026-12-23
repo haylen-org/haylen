@@ -94,6 +94,10 @@ void Parameters3D::keepDrawn() {
     drawnCollections = collections;
 }
 
+void Parameters3D::forgetDrawn() noexcept {
+    drawnCollections.clear();
+}
+
 std::optional<Parameters3D::Place> Parameters3D::findPlace(const graphics::Shader::Block& block) noexcept {
     const std::string_view name = block.name;
     if (name.starts_with(kScenePrefix)) {

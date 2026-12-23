@@ -228,7 +228,7 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
 
 The function [`graphics3d.setParameters`](../lua-api/graphics3d.md#graphics3dsetparametersname-values) sets the parameters of the scene, and [`camera:updateParameters`](../lua-api/graphics3d.md#cameraupdateparametersname-values) those of a camera, so two views of one world open the walls around two players. A call keeps the uniforms that it leaves out.
 
-A uniform of a `scene_` block whose name ends in `_before` holds what the frame before drew of the parameter without that ending. Haylen fills it by itself, however often the app sets the parameter in a frame, and the app never sets it. A surface that moves its vertices by a parameter reads it where `v.previous` is true, as `wind_push_before` above, so temporal antialiasing and motion blur know how far each point moved. In the first frame of a parameter both uniforms hold the same value.
+A uniform of a `scene_` block whose name ends in `_before` holds what the frame before drew of the parameter without that ending. Haylen fills it by itself, however often the app sets the parameter in a frame, and the app never sets it. A surface that moves its vertices by a parameter reads it where `v.previous` is true, as `wind_push_before` above, so temporal antialiasing and motion blur know how far each point moved. In the first frame of a parameter, and in a frame in which the [origin of the world](physics.md#moving-the-origin) moved, both uniforms hold the value of now, so a parameter may hold a place of the world.
 
 ```lua
 function MyScene:update(dt)

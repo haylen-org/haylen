@@ -3838,9 +3838,10 @@ TEST_P(GpuRenderer3DTest, BlursEachObjectAlongItsOwnMotion) {
     // A wind that turns around in every frame sways the top of a plant, whose motion comes from the parameters that the frame before drew, however often the app wrote them, and ends with the wind.
     constexpr int kSwayingRow = 25;
     constexpr float kSwing = 0.8F;
+    const math::DVec3 offset{64.0, 0.0, 0.0};
     graphics3d::Material3D foliage = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .shader = fixture->engine().getService<graphics3d::Graphics3DPlugin>().getShaders().getSurface("foliage")});
     foliage.set("foliage_color", math::Color::white());
-    foliage.set("foliage_bend", std::array{5.0F, 1.0F, 0.0F, 0.0F});
+    foliage.set("foliage_bend", std::array{5.0F, 1.0F, 0.0F, 1.0F});
     world = std::make_shared<graphics3d::RenderWorld3D>();
     static_cast<void>(world->add({.mesh = makeWall(false), .materials = {foliage}, .transform = getSquare({kSize * 0.5F, kSize * 0.5F}, kReach)}));
     graphics3d::Renderer3D& renderer = fixture->engine().getService<graphics3d::Renderer3D>();
@@ -3856,6 +3857,17 @@ TEST_P(GpuRenderer3DTest, BlursEachObjectAlongItsOwnMotion) {
     // clang-format on
     EXPECT_GE(countSmeared(swaying, kSwayingRow), 4);
     EXPECT_EQ(countSmeared(readScene(), kSwayingRow), 0);
+
+    // A plant that leans away from a bender stands still as the origin of the world moves with everything in it.
+    graphics3d::Wind3D wind{.strength = 0.0F};
+    wind.benders[0] = {.center = {-0.1F, 0.0F, 0.0F}, .radius = 1.0F};
+    wind.writeTo(renderer);
+    drawUntilKept();
+    world->setOrigin(offset);
+    camera.shiftOrigin(offset);
+    wind.shiftOrigin(offset);
+    wind.writeTo(renderer);
+    EXPECT_EQ(countSmeared(readTarget(target), kSwayingRow), 0);
 }
 
 // A radial blur that zooms spreads a white square away from the center of the view and leaves its middle white, and one that spins mixes the border of two walls the more the farther it lies from the center.

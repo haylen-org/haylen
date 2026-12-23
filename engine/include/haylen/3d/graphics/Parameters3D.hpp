@@ -54,6 +54,9 @@ class Parameters3D final {
     // Keeps the values that a frame drew, which the uniforms that end in `_before` read until the next call.
     void keepDrawn();
 
+    // Lets go of the values that the last frame drew, so the uniforms that end in `_before` read those of now, as in a frame in which the origin of the world moved and the places that the last frame drew no longer lie where they say.
+    void forgetDrawn() noexcept;
+
     // Every collection, in the order they were first set.
     [[nodiscard]] const std::vector<Collection>& getCollections() const noexcept {
         return collections;
