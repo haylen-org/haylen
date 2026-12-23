@@ -507,7 +507,7 @@ The worker layer in `engine/src/runtime/worker/` runs the web runtime in the Wor
     - Unless the app is in the background, the hooks of the plugins run. There the graphics plugin uploads the newest frame of every external texture that the app holds, such as a video or a video stream of a plugin, into its texture, after the video plugin pushed the frames of the videos.
 4. **`haylen.stage.fixedUpdate`.** For each step the clock owes, the hooks of the plugins run with the step, where the scenes plugin first runs `fixedUpdate` of the top scene and the tweens plugin then advances the fixed-step tweens.
 5. **`haylen.stage.update`.** The hooks of the plugins run, where the timers plugin first fires the timers that are due and the tweens plugin then advances the tweens. The scenes plugin runs after the other built-in plugins and the scripts, and a plugin of the app that updates before the scenes names `haylen.scenes` in the `before` of its hook. In the hook of the scenes plugin, loads that finished or failed settle, the pending scene change moves through its phases, the loading view updates and the top scene runs `update`.
-6. **`haylen.stage.lateUpdate`.** The hooks of the plugins work on what the scenes changed before anything draws, where the scenes plugin first runs `lateUpdate` of the top scene.
+6. **`haylen.stage.lateUpdate`.** The hooks of the plugins work on what the scenes changed before anything draws. The nodes plugin first runs the components that move nodes, such as bodies, then the scenes plugin runs `lateUpdate` of the top scene and the autoloads follow, and the nodes plugin then runs the components that follow their nodes, such as lights and sounds.
 7. **`haylen.stage.prepareRender`.** The renderer begins the frame, and the hooks of the plugins run before any view draws, where the scenes plugin works out the views of the frame with `SceneManager::prepareViews`, the `core::SceneView` values that plugins read through `getViews`. Without the scenes plugin the frame has one view, the current one.
 8. **`haylen.stage.render` and `haylen.stage.ui`, once for each view.** The hooks of `haylen.stage.render` draw the world of the view, where the scenes plugin first draws the effect of a transition and then the scenes and the loading view, and the hooks of `haylen.stage.ui` draw its UI, where the scenes plugin first draws the UI of the scenes and the loading view. A hook whose drawing belongs to the current scenes, such as the screens of the UI and the autoloads of a Lua app, draws only in the view whose `current` is true.
     - During a scene transition, the scenes before and after the change do this inside a capture of their own image. The plugins draw with the current scenes, the UI draws the GUIs of each scene into its image, and the view of the effect draws the effect on the screen.
@@ -521,6 +521,48 @@ The frame ends with the `FrameQueue`, which runs the calls posted during the fra
 A halted app, which the lifecycle options decide by the app state, skips the stages from `haylen.stage.fixedUpdate` to `haylen.stage.lateUpdate` and advances the clock by zero. An app in the background, or under an opaque screen of a plugin, also skips the stages that draw, like a covered app once it drew its covered frame, as the [lifecycle guide](lifecycle.md) explains. The game pause of `Engine::setPaused` gates scenes, autoloads, timers and tweens by their `ProcessMode` inside those stages.
 
 Once `Engine::frame` returned, `Player::frame` asks the presenter of the engine for `beforeInputSample` of the next frame, and the presenter of the engine waits for the display through `gpu::Device::waitForDisplay`, which returns once the displays can take another frame, as [presenters](../graphics/rendering.md#presenters) describe. Every platform layer reads the events of the next frame only after that, so input reaches the screen as soon as the display allows, as [frame pacing](../graphics/rhi.md#frame-pacing) describes.
+
+### A frame with 3D
+
+A frame that steps physics, plays animations and draws a 3D world, 2D canvases and a GUI runs these steps in this order. Each step reads what the steps before it left, so a character, the sword in its hand and the light on the sword all show the same moment.
+
+| Step | Stage | What happens |
+| --- | --- | --- |
+| Input | `haylen.stage.input` | The action map, the touches and the gestures take the input of the frame. An XR session places its headset and hands before them. |
+| Loads | `haylen.stage.preUpdate` | Assets that finished decoding become GPU objects, tasks and promises resume, and the renderers begin their frame. |
+| Physics | `haylen.stage.fixedUpdate` | For each fixed step, `fixedUpdate` of the scene runs, where the app steps its physics worlds with `world:step(seconds)`. The tweens of the fixed step follow, and then the components of the phase `fixedUpdate`. |
+| Animation | `haylen.stage.update` | Timers and tweens advance, and the animators play their clips, layers and modifiers on their poses. |
+| Scene | `haylen.stage.update` | The `update` of the scene runs last in the stage, so it reads the poses of this frame. |
+| Movers | `haylen.stage.lateUpdate` | The components of the phase `lateUpdate` move their nodes: the attachments to bones, and then the bodies and the vehicles, blended between the last two steps in a world that interpolates. |
+| World places | `haylen.stage.lateUpdate` | Every tree of nodes computes the world places of what changed, large changes on the worker threads. |
+| Late scene | `haylen.stage.lateUpdate` | The `lateUpdate` of the scene and then of the autoloads runs, where a camera follows what moved. The trees then compute the places of what those moved. |
+| Followers | `haylen.stage.lateUpdate` | The components of the phase `afterTransforms` take the places of their nodes: listeners, sounds, lights, environments, sprites, texts and particles. |
+| Meshes | `haylen.stage.prepareRender` | The meshes of the nodes that moved take their new places in the render worlds. |
+| Drawing | `haylen.stage.render`, `haylen.stage.ui` and `haylen.stage.overlay` | The scene hands its cameras to the 3D renderer and draws its canvases, the GUIs draw over them, and the overlays and the debug drawings come last. Nothing reaches the GPU yet. |
+| Submit | `haylen.stage.endFrame` | The frame composer prepares, uploads and draws the frame on the GPU device, as the next list tells. |
+
+The [phases of components](../3d/nodes.md#phases-of-components) say which component runs when, and [scenes](../lua-api/scene.md) list the hooks of a scene. The submit runs the steps of the [frame composition](../graphics/rendering.md#frame-composition), where 3D has this part:
+
+1. **Prepare.** The 3D renderer draws the occluders of every view on the processor, culls the instances and picks their levels of detail in parallel jobs that run no Lua. Then it plans the lights and shadows, writes the lists of draws and makes the images that the views need.
+2. **Views.** Each view draws after the passes of the render graph, in the order the app asked for the views and the 2D canvases. A view bakes the environments that changed and culls the copies of large batches on the GPU, first against its planes and then against the depth of its occluders. Then it draws its shadows, its G-buffer, its effects, its surfaces and its post chain. The view of an eye of a headset draws the same way.
+3. **Screen.** One pass puts the images of the 3D views, the 2D canvases and the GUIs over each other by their `order`, and the outputs on other displays follow.
+4. **Present.** The device presents the frame, and the XR plugin hands the images of the eyes to the runtime of the headset.
+
+A capture of the GPU shows the same order, since each part stands in a debug group of its own, which the page of [3D rendering](../3d/rendering.md#the-frame-in-a-gpu-capture) lists.
+
+```lua
+function Game:fixedUpdate(step)
+    self.world:step(step)
+end
+
+function Game:lateUpdate()
+    self.camera:lookAt(self.car.worldPosition)
+end
+
+function Game:render()
+    graphics3d.render(self.view, self.camera)
+end
+```
 
 ### Frame rate
 
