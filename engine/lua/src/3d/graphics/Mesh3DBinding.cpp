@@ -71,6 +71,7 @@ Mesh3D::Options Mesh3DBinding::readSettings(const lua::Options& fields, std::str
     fields.read("dynamic", settings.dynamic);
     fields.read("pickable", settings.pickable);
     fields.read("shadowVolume", settings.shadowVolume);
+    fields.read("contour", settings.contour);
     fields.read("layout", settings.layout);
     std::optional<gpu::Device::IndexType> indexType;
     fields.read("indexType", indexType);
@@ -130,6 +131,11 @@ int Mesh3DBinding::createAsync(lua_State* L) {
         if (request->steps) {
             prepare(request->data, *request->steps);
         }
+
+        if (request->settings.contour && !request->settings.dynamic) {
+            request->contourNormals = request->data.makeContourNormals();
+        }
+
         return request;
     }, [promise, &engine](haylen::core::JobSystem::Result<std::shared_ptr<Request>> result) {
         if (!result.isOk()) {
@@ -152,6 +158,7 @@ void Mesh3DBinding::finish(haylen::core::Engine& engine, const lua::Promise& pro
     }
 
     request.settings.label = request.label;
+    request.settings.contourNormals = &request.contourNormals;
     request.settings.skinWeights = request.skinWeights ? &*request.skinWeights : nullptr;
     request.settings.morphTargets = request.morphTargets ? &*request.morphTargets : nullptr;
     try {

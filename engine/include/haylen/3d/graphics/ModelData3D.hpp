@@ -67,6 +67,9 @@ class ModelData3D final {
         std::vector<std::optional<std::size_t>> materials{};
         std::vector<std::vector<std::optional<std::size_t>>> variantMaterials{};
         std::optional<animation3d::SkinWeights3D> skinWeights{};
+
+        // The normals of `MeshData3D::makeContourNormals`, which the reader of the file makes away from the frame thread, or nothing for data that leaves them to the upload.
+        std::optional<std::vector<math::Vec3>> contourNormals{};
         std::vector<float> weights{};
         std::string name{};
     };

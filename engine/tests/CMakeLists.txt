@@ -131,6 +131,7 @@ set(HAYLEN_TEST_SOURCES
   3d/graphics/PostMaterial3DTests.cpp
   3d/graphics/Primitives3DTests.cpp
   3d/graphics/RawShaders3DTests.cpp
+  3d/graphics/Contour3DTests.cpp
   3d/graphics/DebugDraw3DTests.cpp
   3d/graphics/RenderPasses3DTests.cpp
   3d/graphics/MaterialMaps3DTests.cpp

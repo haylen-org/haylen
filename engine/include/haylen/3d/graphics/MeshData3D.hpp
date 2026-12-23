@@ -161,6 +161,9 @@ class MeshData3D final {
     // Computes the tangents of the vertices in the MikkTSpace convention from the positions, the normals and the first texture coordinates, the convention that normal maps are baked in, splitting a vertex whose corners take different tangents. The bitangent runs up the image, against the second coordinate, as the normal textures of glTF take it, so a mapping that is not mirrored takes a handedness of 1. Throws `std::invalid_argument` as `validate` does, and for a mesh without normals or first texture coordinates.
     void generateTangents();
 
+    // The normals that the contour of a material moves the vertices out along: for each vertex the mean of the faces around its position, each weighted by the angle of its corner there, so the vertices that share a position move together and a hard edge opens no gap. A mesh whose vertices share their normals wherever they share a position needs none, so it returns no normals for it.
+    [[nodiscard]] std::vector<math::Vec3> makeContourNormals() const;
+
     void recomputeBounds();
 
     // Returns the box around the points and the sphere around them from the middle of the box. Throws `std::invalid_argument` for no points.
@@ -193,6 +196,9 @@ class MeshData3D final {
     };
 
     [[nodiscard]] std::size_t getCount(Semantic semantic) const noexcept;
+
+    // The first vertex at the position of each vertex.
+    [[nodiscard]] std::vector<std::uint32_t> findFirstVertices() const;
     [[nodiscard]] static float readHeight(const graphics::Image& heights, math::Vec2 coordinates) noexcept;
     [[nodiscard]] static int wrapPixel(float value, int size) noexcept;
     void resizeAttribute(Semantic semantic, std::size_t count);

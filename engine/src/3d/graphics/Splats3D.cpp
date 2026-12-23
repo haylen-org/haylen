@@ -196,7 +196,7 @@ Mesh3D Splats3D::makeMesh(graphics::Device& device, const math::Box3D& bounds, s
     data.positions.assign(3, bounds.getCenter());
     data.indices = {0, 1, 2};
     data.submeshes.push_back({.firstIndex = 0, .indexCount = 3, .material = 0});
-    Mesh3D mesh = Mesh3D::create(device, data, {.label = label});
+    Mesh3D mesh = Mesh3D::create(device, data, {.contour = false, .label = label});
     mesh.setBounds(bounds);
     return mesh;
 }

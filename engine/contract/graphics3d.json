@@ -238,6 +238,20 @@
           ]
         },
         {
+          "name": "ContourUnit",
+          "documentation": "What the width of the contour of a material counts.",
+          "values": [
+            {
+              "name": "meters",
+              "documentation": "Meters of the mesh, scaled with its instance, so the line thins with the distance."
+            },
+            {
+              "name": "points",
+              "documentation": "Points of the screen, so the line keeps one width at every distance."
+            }
+          ]
+        },
+        {
           "name": "DepthTest",
           "documentation": "Which depth that a view holds lets a point of a surface draw.",
           "values": [
@@ -536,6 +550,21 @@
               "name": "reactive",
               "type": "bool",
               "documentation": "Whether a blended surface writes its alpha into the reactive mask of its view, which tells an upscaler where the light of a pixel changes without the motion of the surfaces behind it."
+            },
+            {
+              "name": "contourWidth",
+              "type": "f32",
+              "documentation": "The width of the line that the back faces of the mesh draw around the surface and along the edges of its parts, and 0 for no line."
+            },
+            {
+              "name": "contourUnit",
+              "type": "enum<ContourUnit>",
+              "documentation": "What the width of the line counts."
+            },
+            {
+              "name": "contourColor",
+              "type": "color",
+              "documentation": "The color of the line, which no light changes."
             }
           ]
         }

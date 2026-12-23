@@ -168,7 +168,7 @@ TerrainLod3D::Chunk Terrain3DBinding::readChunk(lua_State* L, int index, std::sp
 
 void Terrain3DBinding::pushChunkMesh(lua_State* L, std::span<const TerrainLod3D::Tile> tiles, const TerrainLod3D::Chunk& chunk) {
     const haylen::graphics3d::MeshData3D data = TerrainLod3D::buildMesh(tiles, chunk);
-    haylen::graphics3d::Mesh3D mesh = haylen::graphics3d::Mesh3D::create(lua::Runtime::getEngine(L).getGraphics(), data);
+    haylen::graphics3d::Mesh3D mesh = haylen::graphics3d::Mesh3D::create(lua::Runtime::getEngine(L).getGraphics(), data, {.contour = false});
     lua::Userdata::emplace<haylen::graphics3d::Mesh3D>(L, std::move(mesh));
 }
 

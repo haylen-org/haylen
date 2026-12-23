@@ -83,6 +83,7 @@ GltfMesh3D::Result GltfMesh3D::readLevels(const gltf::Document& document, std::s
 
     result.mesh.weights = document.meshes[meshes.front()].weights;
     result.mesh.weights.resize(result.mesh.data.morphTargets.size(), 0.0F);
+    result.mesh.contourNormals = result.mesh.data.makeContourNormals();
     return result;
 }
 

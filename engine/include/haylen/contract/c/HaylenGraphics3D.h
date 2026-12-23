@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `c60c5969c1fe8284c496f393c1beee242c1c2233f43b828600ad2b63a4a6d2bd`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `50a36151c8f3f493935edf0f007fccd6daa591302b5b67c3191f72a096adddf7`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -112,6 +112,9 @@ enum HaylenGraphics3DMaterials3DAlphaMode { HAYLEN_GRAPHICS3D_MATERIALS3D_ALPHA_
 // How a blended surface lays its light over what lies behind it.
 enum HaylenGraphics3DMaterials3DBlend { HAYLEN_GRAPHICS3D_MATERIALS3D_BLEND_NORMAL = 0, HAYLEN_GRAPHICS3D_MATERIALS3D_BLEND_ADDITIVE = 1, HAYLEN_GRAPHICS3D_MATERIALS3D_BLEND_SUBTRACTIVE = 2, HAYLEN_GRAPHICS3D_MATERIALS3D_BLEND_MULTIPLY = 3, HAYLEN_GRAPHICS3D_MATERIALS3D_BLEND_PREMULTIPLIED = 4, HAYLEN_GRAPHICS3D_MATERIALS3D_BLEND_CUSTOM = 5 };
 
+// What the width of the contour of a material counts.
+enum HaylenGraphics3DMaterials3DContourUnit { HAYLEN_GRAPHICS3D_MATERIALS3D_CONTOUR_UNIT_METERS = 0, HAYLEN_GRAPHICS3D_MATERIALS3D_CONTOUR_UNIT_POINTS = 1 };
+
 // Which depth that a view holds lets a point of a surface draw.
 enum HaylenGraphics3DMaterials3DDepthTest { HAYLEN_GRAPHICS3D_MATERIALS3D_DEPTH_TEST_NEARER = 0, HAYLEN_GRAPHICS3D_MATERIALS3D_DEPTH_TEST_NEARER_OR_EQUAL = 1, HAYLEN_GRAPHICS3D_MATERIALS3D_DEPTH_TEST_EQUAL = 2, HAYLEN_GRAPHICS3D_MATERIALS3D_DEPTH_TEST_FARTHER = 3, HAYLEN_GRAPHICS3D_MATERIALS3D_DEPTH_TEST_FARTHER_OR_EQUAL = 4, HAYLEN_GRAPHICS3D_MATERIALS3D_DEPTH_TEST_NOT_EQUAL = 5, HAYLEN_GRAPHICS3D_MATERIALS3D_DEPTH_TEST_ALWAYS = 6, HAYLEN_GRAPHICS3D_MATERIALS3D_DEPTH_TEST_NEVER = 7 };
 
@@ -173,6 +176,9 @@ typedef struct HaylenGraphics3DMaterials3DOptions {
     bool flatShading;
     bool dither;
     bool reactive;
+    float contourWidth;
+    uint32_t contourUnit;
+    HaylenColor contourColor;
 } HaylenGraphics3DMaterials3DOptions;
 
 // The id of the type of `HaylenGraphics3DMaterials3DOptions`, the hash of `haylen.graphics3d.Materials3D.Options`.

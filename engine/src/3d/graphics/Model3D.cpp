@@ -101,7 +101,8 @@ Material3D Model3D::Upload::makeMaterial(graphics::Device& device, const ModelDa
 
 // A mesh of splats alone holds no triangles, so it has no mesh on the GPU, and only its cloud draws.
 void Model3D::Upload::addMesh(graphics::Device& device, const ModelData3D::Mesh& mesh) {
-    made->meshes.push_back(mesh.data.submeshes.empty() ? Mesh3D{} : Mesh3D::create(device, mesh.data, {.skinWeights = mesh.skinWeights ? &*mesh.skinWeights : nullptr}));
+    const Mesh3D::Options options{.contourNormals = mesh.contourNormals ? &*mesh.contourNormals : nullptr, .skinWeights = mesh.skinWeights ? &*mesh.skinWeights : nullptr};
+    made->meshes.push_back(mesh.data.submeshes.empty() ? Mesh3D{} : Mesh3D::create(device, mesh.data, options));
     std::optional<Splats3D>& splats = made->meshSplats.emplace_back();
     if (std::optional<Splats3D::Upload>& cloud = clouds[meshes]) {
         splats = cloud->finish();

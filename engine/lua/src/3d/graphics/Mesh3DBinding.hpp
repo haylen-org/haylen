@@ -15,6 +15,7 @@
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "haylen/math/Vec3.hpp"
 
 struct lua_State;
 
@@ -70,6 +71,7 @@ class Mesh3DBinding final {
         std::optional<Steps> steps{};
         haylen::graphics3d::Mesh3D::Options settings{};
         std::string label;
+        std::vector<haylen::math::Vec3> contourNormals{};
         std::optional<haylen::animation3d::SkinWeights3D> skinWeights{};
         std::optional<haylen::animation3d::MorphTargets3D> morphTargets{};
         std::optional<haylen::graphics3d::Mesh3D::DrawRange> drawRange{};
@@ -77,7 +79,7 @@ class Mesh3DBinding final {
 
     static constexpr std::array<haylen::graphics3d::MeshData3D::Semantic, 2> kSkinSemantics{haylen::graphics3d::MeshData3D::Semantic::Joints, haylen::graphics3d::MeshData3D::Semantic::Weights};
     static constexpr std::array<haylen::graphics3d::MeshData3D::Semantic, 6> kSemantics{haylen::graphics3d::MeshData3D::Semantic::Position, haylen::graphics3d::MeshData3D::Semantic::Normal, haylen::graphics3d::MeshData3D::Semantic::Tangent, haylen::graphics3d::MeshData3D::Semantic::Uv0, haylen::graphics3d::MeshData3D::Semantic::Uv1, haylen::graphics3d::MeshData3D::Semantic::Color};
-    static constexpr std::array<std::string_view, 9> kOptionFields{"dynamic", "pickable", "shadowVolume", "layout", "indexType", "label", "drawRange", "skinWeights", "morphTargets"};
+    static constexpr std::array<std::string_view, 10> kOptionFields{"dynamic", "pickable", "shadowVolume", "contour", "layout", "indexType", "label", "drawRange", "skinWeights", "morphTargets"};
 
     // Makes the mesh of the data with the options of the table at the index and pushes it.
     static int push(lua_State* L, const haylen::graphics3d::MeshData3D& data, int options, const lua::Options& fields);

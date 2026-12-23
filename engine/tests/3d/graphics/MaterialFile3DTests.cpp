@@ -57,6 +57,8 @@ TEST_F(MaterialFile3DTest, LoadsTheOptionsTexturesShaderAndValuesOfAFile) {
         "alphaMode": "blend",
         "blend": "additive",
         "renderOrder": 3,
+        "contourUnit": "points",
+        "contourColor": "#2040FF",
         "tags": ["glowing"],
         "shader": "shaders/glow.shader",
         "values": {"glow_color": [0.5, 0.25, 1, 1]}
@@ -74,6 +76,8 @@ TEST_F(MaterialFile3DTest, LoadsTheOptionsTexturesShaderAndValuesOfAFile) {
     EXPECT_EQ(options.alphaMode, Material3D::AlphaMode::Blend);
     EXPECT_EQ(options.blend, Material3D::Blend::Additive);
     EXPECT_EQ(options.renderOrder, 3);
+    EXPECT_EQ(options.contourUnit, Material3D::ContourUnit::Points);
+    EXPECT_EQ(options.contourColor, math::Color::parse("#2040FF"));
     EXPECT_EQ(options.tags, std::vector<std::string>{"glowing"});
     ASSERT_TRUE(options.shader.isValid());
     EXPECT_EQ(material.get("glow_color"), (std::vector<float>{0.5F, 0.25F, 1.0F, 1.0F}));

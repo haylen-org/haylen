@@ -31,6 +31,10 @@ struct Material3D::State {
     std::uint32_t shellsVersion = 0;
     std::uint32_t shellsShader = 0;
 
+    // The material of the contour with the version of the options that it follows.
+    Material3D contour;
+    std::uint32_t contourVersion = 0;
+
     void pack();
 
     // The numbers taken so far, from any thread that makes materials.
@@ -45,6 +49,12 @@ void Material3D::State::pack() {
     values.pack(shader, bytes);
     packedVersion = version;
     packedShader = shader.getVersion();
+}
+
+std::array<std::array<float, 4>, 2> Material3D::TextureTransform::getRows() const noexcept {
+    const float cosine = std::cos(rotation);
+    const float sine = std::sin(rotation);
+    return {{{cosine * scale.x, sine * scale.y, offset.x, 0.0F}, {-sine * scale.x, cosine * scale.y, offset.y, static_cast<float>(texCoord)}}};
 }
 
 Material3D Material3D::create(const Options& options) {
@@ -100,6 +110,10 @@ void Material3D::describe(core::TypeBuilder<Material3D>& type) {
     describeOption<&Options::flatShading>(type, "flatShading", {.group = "Render", .hint = "Whether a lit surface shows each face with the normal of its plane."});
     describeOption<&Options::dither>(type, "dither", {.group = "Render", .hint = "Whether the light of the surface takes a noise that hides the bands of a smooth gradient."});
     describeOption<&Options::reactive>(type, "reactive", {.group = "Render", .hint = "Whether a blended surface writes its alpha into the reactive mask that an upscaler reads."});
+
+    describeOption<&Options::contourWidth>(type, "contourWidth", {.group = "Contour", .hint = "The width of the line around the surface and the edges of its parts, in its unit, and 0 for none."});
+    describeOption<&Options::contourUnit>(type, "contourUnit", {.group = "Contour", .hint = "Whether the width counts meters, so the line thins with the distance, or points of the screen."});
+    describeOption<&Options::contourColor>(type, "contourColor", {.group = "Contour", .hint = "The color of the line, which no light changes."});
 
     describeOption<&Options::imageLayout>(type, "imageLayout", {.group = "Projection", .hint = "Whether each eye reads the whole of every texture or its half of a stereo image, side by side or top and bottom."});
     describeOption<&Options::projection>(type, "projection", {.group = "Projection", .hint = "Whether the textures read the texture coordinates of the mesh or the planes of the world or of the mesh."});
@@ -302,6 +316,52 @@ int Material3D::getShells() const {
     return state->drawsShells ? state->options.shells : 0;
 }
 
+bool Material3D::hasContour() const noexcept {
+    return state->options.contourWidth > 0.0F;
+}
+
+void Material3D::prepareContour(const graphics::Shader& shader) const {
+    const Options& options = state->options;
+    if (state->contour.isValid() && state->contourVersion == state->version && state->contour.getOptions().shader == shader) {
+        return;
+    }
+
+    // The line tests and writes the depth as the surface does, in the same queue and order, and a hidden channel hides it too.
+    const Options line{
+        .model = Model::Unlit,
+        .alphaMode = options.alphaMode,
+        .alphaCutoff = options.alphaCutoff,
+        .depthWrite = options.depthWrite,
+        .depthTest = options.depthTest,
+        .depthBias = options.depthBias,
+        .depthBiasSlope = options.depthBiasSlope,
+        .colorWrite = options.colorWrite,
+        .renderOrder = options.renderOrder,
+        .toneMapped = options.toneMapped,
+        .shader = shader,
+    };
+    if (state->contour.isValid()) {
+        state->contour.setOptions(line);
+    } else {
+        state->contour = create(line);
+    }
+
+    const bool opaque = options.alphaMode == AlphaMode::Opaque;
+    const bool fades = options.fadeStart != options.fadeEnd;
+    const math::Color color = options.contourColor.getLinear();
+    const std::array<std::array<float, 4>, 2> rows = options.baseColorTransform.getRows();
+    state->contour.set("contour_shape", std::array<float, 4>{options.contourWidth, options.contourUnit == ContourUnit::Points ? 1.0F : 0.0F, opaque ? 1.0F : 0.0F, 0.0F});
+    state->contour.set("contour_color", std::array<float, 4>{color.r, color.g, color.b, 1.0F});
+    state->contour.set("contour_cut", std::array<float, 4>{options.baseColor.a, options.fadeStart, fades ? 1.0F / (options.fadeEnd - options.fadeStart) : 0.0F, 0.0F});
+    state->contour.set("contour_transform", std::array<float, 8>{rows[0][0], rows[0][1], rows[0][2], rows[0][3], rows[1][0], rows[1][1], rows[1][2], rows[1][3]});
+    state->contour.setTexture("contour_texture", opaque ? graphics::Texture{} : options.baseColorTexture);
+    state->contourVersion = state->version;
+}
+
+const Material3D& Material3D::getContour() const noexcept {
+    return state->contour;
+}
+
 bool Material3D::drawsShells(const graphics::Shader& shader) {
     const std::vector<std::string_view> features = shader.getFeatures();
     return std::ranges::find(features, kShellsFeature) != features.end();
@@ -500,6 +560,7 @@ void Material3D::check(const Options& options) {
         throw std::invalid_argument("Only a material whose surface shader draws in shells, such as the fur of \"graphics3d.surfaceShader\", takes more than one shell. Give it such a shader, or set its shells to 1.");
     }
 
+    checkContour(options);
     checkTexture(options.baseColorTexture, "base color");
     checkTexture(options.metallicRoughnessTexture, "metallic and roughness");
     checkTexture(options.normalTexture, "normal");
@@ -510,6 +571,38 @@ void Material3D::check(const Options& options) {
     checkData(options.normalTexture, "normal");
     checkData(options.occlusionTexture, "occlusion");
     checkExtensions(options);
+}
+
+// The contour draws the mesh again without the shader and the maps of its surface, so a surface that they move or cut takes none.
+void Material3D::checkContour(const Options& options) {
+    if (!(std::isfinite(options.contourWidth) && options.contourWidth >= 0.0F)) {
+        throw std::invalid_argument("The contour width of a material must be a finite number of 0 or more.");
+    }
+
+    if (!isFinite(options.contourColor)) {
+        throw std::invalid_argument("The contour color of a material must hold finite numbers.");
+    }
+
+    if (options.contourWidth == 0.0F) {
+        return;
+    }
+
+    if (options.alphaMode == AlphaMode::Blend || options.transmission > 0.0F || options.overlay) {
+        throw std::invalid_argument("The contour of a material shows its back faces behind the surface that hides them, so only a solid material takes one. Give it the alpha mode \"opaque\", \"mask\" or \"hashed\", no transmission and no overlay, or set its contour width to 0.");
+    }
+
+    if (options.shader.isValid()) {
+        throw std::invalid_argument("Only the standard surface draws a contour, since a shader of its own may move the vertices or cut the surface away from the line. Set the contour width of the material to 0, or leave out its shader.");
+    }
+
+    if (options.displacementMap.layer >= 0) {
+        throw std::invalid_argument("A displacement map moves the surface away from its contour, so a material with a contour takes none. Raise the mesh itself with \"displace\" of its data, or set the contour width to 0.");
+    }
+
+    const bool cuts = options.alphaMode == AlphaMode::Mask || options.alphaMode == AlphaMode::Hashed;
+    if (cuts && (options.alphaMap.layer >= 0 || options.heightMap.layer >= 0 || options.projection != Projection::Uv || options.stochasticTiling || options.imageLayout != ImageLayout3D::Mono)) {
+        throw std::invalid_argument("The contour of a masked or a hashed material is cut by the alpha of its base color texture along the texture coordinates, so the material takes no alpha map, height map, projection, stochastic tiling or stereo image. Leave them out, or set its contour width to 0.");
+    }
 }
 
 // Each model takes the options that it shows, and an option that it would leave out in silence stops the material.

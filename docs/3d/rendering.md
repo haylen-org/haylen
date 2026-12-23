@@ -546,6 +546,23 @@ The models `'normal'`, `'depth'`, `'distance'` and `'matcap'` show a value in pl
 
 A material with a [shader](surfaces.md) of its own shades in that shader, whose field `shading` picks the same models, so it takes only the models `'lit'` and `'unlit'`.
 
+### Contours
+
+A drawn character needs its lines. The option `contourWidth` of a material puts a line of ink around its surface and along every edge of it that stands before another part, so an arm keeps its line where it crosses the body and a nose keeps its line before a cheek:
+
+```lua
+local hero = graphics3d.newMaterial({model = 'toon', baseColor = {0.95, 0.5, 0.2, 1}, contourWidth = 0.015, contourColor = {0.14, 0.1, 0.2, 1}})
+local badge = graphics3d.newMaterial({model = 'unlit', baseColor = {1, 0.8, 0.2, 1}, contourWidth = 2, contourUnit = 'points'})
+```
+
+The renderer draws the mesh once more in the color of the line, only its back faces, moved out along the normals of the mesh by the width. The surface hides the line everywhere but past its own edges, and the depth of the view hides it behind whatever stands in front, as it hides any surface. The line takes the skin, the morph targets and the mirrored copies of its mesh, no light changes its color and it casts no shadow. It costs one more draw for each run of copies of a mesh and no image of its own, so it suits modest phones too.
+
+The width counts meters by default, the unit of the world. Such a line belongs to the character: it grows with the scale of the instance and thins as the character walks away, so a far face stays a face instead of filling with ink. A width from 0.5 to 2 centimeters reads well on a character of the size of a person. The unit `'points'` of the screen keeps one width at every distance, which suits a map, a diagram or a small prop that must stay readable.
+
+The line needs a normal at each vertex. Where a mesh has hard edges, its faces keep a normal each, and faces that moved out apart would leave gaps in the line. So a static mesh joins the normals of the vertices that share a place when it is made, keeps them for its contours alone and shades with its own normals as before. Nobody has to weld or smooth a model for it. Models and [`newMeshAsync`](../lua-api/graphics3d.md#graphics3dnewmeshasyncoptions) join them away from the frame, and the option `contour = false` of a mesh spares them. A dynamic mesh keeps none, and its line follows the normals that its updates bring, so give it normals that its vertices share.
+
+The alpha of the vertex colors thins the line of an opaque surface, from the full width at 1 to none at 0, so an artist paints where the ink swells and where it fades. A masked or a hashed surface cuts its line where the alpha of its base color texture cuts the surface. Only the standard surface with the alpha mode `'opaque'`, `'mask'` or `'hashed'` takes a contour, without transmission, overlay or displacement map, and another material raises the sentence that says so. The [outline](#outlines) of an instance is a different tool: a mark of constant width around the whole silhouette of one instance, such as a selection.
+
 ### Environment mapping
 
 An unlit surface and the models `'lambert'` and `'blinnPhong'` reflect no sky by themselves. The option `environmentMapping` lays the sky of the view, or that of the `reflectionEnvironment` of the material, on their color: `'reflection'` along the mirrored view, as on chrome or a polished floor, and `'refraction'` along the view bent by `ior`, as through a glass ball. The option `environmentBlend` multiplies the color with that sky by `'multiply'`, mixes the two by `'mix'` or adds the sky by `'add'`, each as far as `environmentStrength` goes, and `roughness` blurs the sky. A view without an environment leaves the color as it is.

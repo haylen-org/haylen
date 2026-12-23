@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 249 of the contract.
+The engine follows version 250 of the contract.
 
 ## The context ai
 
@@ -3725,6 +3725,15 @@ How a blended surface lays its light over what lies behind it.
 | `premultiplied` | Over what lies behind it, with light that is already multiplied by its alpha. |
 | `custom` | By the blend equation of the material. |
 
+#### The enum `Materials3D.ContourUnit` of graphics3d
+
+What the width of the contour of a material counts.
+
+| Value | Description |
+| --- | --- |
+| `meters` | Meters of the mesh, scaled with its instance, so the line thins with the distance. |
+| `points` | Points of the screen, so the line keeps one width at every distance. |
+
 #### The enum `Materials3D.DepthTest` of graphics3d
 
 Which depth that a view holds lets a point of a surface draw.
@@ -3824,6 +3833,9 @@ How a material draws.
 | `flatShading` | `bool` | Whether a lit surface shows each face with the normal of its plane. |
 | `dither` | `bool` | Whether the light of the surface takes a noise of one step of a byte, which hides the bands of a smooth gradient. |
 | `reactive` | `bool` | Whether a blended surface writes its alpha into the reactive mask of its view, which tells an upscaler where the light of a pixel changes without the motion of the surfaces behind it. |
+| `contourWidth` | `f32` | The width of the line that the back faces of the mesh draw around the surface and along the edges of its parts, and 0 for no line. |
+| `contourUnit` | `enum<ContourUnit>` | What the width of the line counts. |
+| `contourColor` | `color` | The color of the line, which no light changes. |
 
 ### `haylen.graphics3d.Parameters3D`
 

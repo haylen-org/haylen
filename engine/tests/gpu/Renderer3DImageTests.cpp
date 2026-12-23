@@ -5594,6 +5594,123 @@ TEST_P(GpuRenderer3DTest, ShadesAToonInItsBandsAndInTheShadesOfItsRamp) {
     EXPECT_NEAR(dark.b, gray, kLightTolerance);
 }
 
+// A contour rings its surface in the ink of its material and shows over the parts behind it: a small ball in front of a large one shows its line over the large ball, whose own line rings its silhouette, and nothing past it.
+TEST_P(GpuRenderer3DTest, DrawsTheContourOfASurfaceAroundItAndOverThePartsBehindIt) {
+    const graphics3d::Material3D ink = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .contourWidth = 0.3F, .contourColor = {.r = 1.0F, .g = 0.0F, .b = 0.0F, .a = 1.0F}});
+    static_cast<void>(world->add({.mesh = makeSphere(0.5F), .materials = {ink}}));
+    static_cast<void>(world->add({.mesh = makeSphere(1.8F), .materials = {ink}, .transform = math::Mat4::compose({0.0F, 0.0F, -3.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
+    const graphics::Image image = readScene();
+
+    // The places on the plane of the small ball that show the small ball, its line, the large ball, its line and the background.
+    const math::Rect2D destination{0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)};
+    const std::array<std::pair<float, math::Color>, 5> places{{{0.0F, math::Color::white()}, {0.66F, ink.getOptions().contourColor}, {0.94F, math::Color::white()}, {1.16F, ink.getOptions().contourColor}, {1.6F, math::Color::black()}}};
+    for (const auto& [reach, color] : places) {
+        for (const math::Vec3 direction : {math::Vec3::right(), math::Vec3::up(), math::Vec3{-1.0F, 0.0F, 0.0F}}) {
+            const math::Vec3 seen = camera.project(direction * reach, destination);
+            SCOPED_TRACE(reach);
+            expectColor(image, static_cast<int>(seen.x), static_cast<int>(seen.y), color);
+        }
+    }
+}
+
+// The faces of a hard-edged box keep a normal each, and the contour still closes around its edges and corners from every side and on its mirrored copy: no pixel of the background lies within two pixels of the surface.
+TEST_P(GpuRenderer3DTest, ClosesTheContourOfAHardEdgedBoxAroundItsCorners) {
+    const graphics3d::Material3D ink = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .contourWidth = 0.5F, .contourColor = {.r = 1.0F, .g = 0.0F, .b = 0.0F, .a = 1.0F}});
+    const graphics3d::Mesh3D box = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), graphics3d::Primitives3D::box({}));
+    const math::Quat turned = math::Quat::fromAxisAngle(math::Vec3::right(), 0.5F) * math::Quat::fromAxisAngle(math::Vec3::up(), 0.6F);
+    for (const float mirror : {1.0F, -1.0F}) {
+        world = std::make_shared<graphics3d::RenderWorld3D>();
+        static_cast<void>(world->add({.mesh = box, .materials = {ink}, .transform = math::Mat4::compose({}, turned, {mirror, 1.0F, 1.0F})}));
+        const graphics::Image image = readScene();
+
+        int surface = 0;
+        int line = 0;
+        int gaps = 0;
+        for (int y = 2; y < kSize - 2; ++y) {
+            for (int x = 2; x < kSize - 2; ++x) {
+                const math::Color pixel = image.getPixel(x, y);
+                line += pixel.r > 0.9F && pixel.g < 0.1F ? 1 : 0;
+                if (pixel.g < 0.9F) {
+                    continue;
+                }
+
+                ++surface;
+                for (int place = 0; place < 25; ++place) {
+                    gaps += image.getPixel(x - 2 + place % 5, y - 2 + place / 5).r < 0.1F ? 1 : 0;
+                }
+            }
+        }
+
+        EXPECT_GT(surface, 100) << mirror;
+        EXPECT_GT(line, 100) << mirror;
+        EXPECT_EQ(gaps, 0) << mirror;
+    }
+}
+
+// A line in points of the screen keeps its width as its ball goes away, and one in meters thins with the ball.
+TEST_P(GpuRenderer3DTest, KeepsTheWidthOfAContourInPointsAtEveryDistance) {
+    using Unit = graphics3d::Material3D::ContourUnit;
+    const graphics3d::Mesh3D ball = makeSphere(0.7F);
+
+    // clang-format off
+    const auto countLine = [&](Unit unit, float width, float distance) {
+        const graphics3d::Material3D ink = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .contourWidth = width, .contourUnit = unit, .contourColor = {.r = 1.0F, .g = 0.0F, .b = 0.0F, .a = 1.0F}});
+        world = std::make_shared<graphics3d::RenderWorld3D>();
+        static_cast<void>(world->add({.mesh = ball, .materials = {ink}, .transform = math::Mat4::compose({0.0F, 0.0F, 4.0F - distance}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
+        const graphics::Image image = readScene();
+        float covered = 0.0F;
+        for (int x = kSize / 2; x < kSize; ++x) {
+            const math::Color pixel = image.getPixel(x, kSize / 2).getLinear();
+            covered += pixel.r - pixel.g;
+        }
+
+        return covered;
+    };
+    // clang-format on
+    const float near = countLine(Unit::Points, 5.0F, 4.0F);
+    EXPECT_GT(near, 3.0F);
+    EXPECT_NEAR(countLine(Unit::Points, 5.0F, 9.0F), near, 1.0F);
+    EXPECT_LT(countLine(Unit::Meters, 0.3F, 9.0F), countLine(Unit::Meters, 0.3F, 4.0F) * 0.6F);
+}
+
+// The alpha of the base color texture cuts the line of a masked ball with its upper half, and the alpha of the vertex colors of an opaque ball thins its line down to none there, while the ball itself stays whole.
+TEST_P(GpuRenderer3DTest, CutsAndThinsTheContourByTheAlphaOfItsSurface) {
+    const math::Color red{.r = 1.0F, .g = 0.0F, .b = 0.0F, .a = 1.0F};
+    graphics::Image halves(1, 2);
+    halves.setPixel(0, 0, {.r = 1.0F, .g = 1.0F, .b = 1.0F, .a = 0.0F});
+    halves.setPixel(0, 1, math::Color::white());
+    const graphics::Texture lower = fixture->engine().getGraphics().createTexture(halves, {.filter = graphics::Texture::Filter::Nearest, .mipmaps = false});
+    const math::Rect2D destination{0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)};
+
+    // clang-format off
+    const auto expectAt = [&](const graphics::Image& image, float height, math::Color color) {
+        const math::Vec3 seen = camera.project({0.0F, height, 0.0F}, destination);
+        SCOPED_TRACE(height);
+        expectColor(image, static_cast<int>(seen.x), static_cast<int>(seen.y), color);
+    };
+    // clang-format on
+    const graphics3d::Material3D cut = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColorTexture = lower, .alphaMode = graphics3d::Material3D::AlphaMode::Mask, .contourWidth = 0.3F, .contourColor = red});
+    static_cast<void>(world->add({.mesh = makeSphere(0.5F, true), .materials = {cut}}));
+    const graphics::Image masked = readScene();
+    expectAt(masked, 0.66F, math::Color::black());
+    expectAt(masked, 0.25F, math::Color::black());
+    expectAt(masked, -0.25F, math::Color::white());
+    expectAt(masked, -0.66F, red);
+
+    graphics3d::MeshData3D painted = graphics3d::Primitives3D::sphere({.radius = 0.5F, .widthSegments = 48, .heightSegments = 24});
+    for (const math::Vec3 position : painted.positions) {
+        painted.colors.push_back({.r = 1.0F, .g = 1.0F, .b = 1.0F, .a = position.y > 0.0F ? 0.0F : 1.0F});
+    }
+
+    world = std::make_shared<graphics3d::RenderWorld3D>();
+    const graphics3d::Material3D ink = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .contourWidth = 0.3F, .contourColor = red});
+    static_cast<void>(world->add({.mesh = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), painted), .materials = {ink}}));
+    const graphics::Image thinned = readScene();
+    expectAt(thinned, 0.66F, math::Color::black());
+    expectAt(thinned, 0.25F, math::Color::white());
+    expectAt(thinned, -0.66F, red);
+}
+
 // A floor that shows only shadows turns black under the cube that floats over it and shows the color behind it beside the cube.
 TEST_P(GpuRenderer3DTest, ShowsOnlyTheShadowsOfAnInvisibleFloor) {
     if (!castsShadows()) {

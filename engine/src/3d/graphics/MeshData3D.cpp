@@ -1,9 +1,12 @@
 #include "haylen/3d/graphics/MeshData3D.hpp"
 
 #include <algorithm>
+#include <array>
+#include <bit>
 #include <cmath>
 #include <cstring>
 #include <format>
+#include <limits>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -200,6 +203,81 @@ std::size_t MeshData3D::removeDegenerateTriangles() {
 
     indices = std::move(kept);
     return removed;
+}
+
+std::vector<std::uint32_t> MeshData3D::findFirstVertices() const {
+    // An open table of twice as many places as vertices or more, since every mesh that reaches the GPU goes through it.
+    constexpr std::uint32_t kNone = std::numeric_limits<std::uint32_t>::max();
+    const int bits = std::bit_width(positions.size()) + 1;
+    std::vector<std::uint32_t> table(std::size_t{1} << static_cast<unsigned>(bits), kNone);
+    std::vector<std::uint32_t> firstVertices(positions.size());
+    for (std::uint32_t vertex = 0; vertex < firstVertices.size(); ++vertex) {
+        const CornerKey3D key = CornerKey3D::ofPosition(positions[vertex]);
+        const std::uint64_t spread = static_cast<std::uint64_t>(CornerKey3D::Hash{}(key)) * 0x9E3779B97F4A7C15ULL;
+        std::size_t place = static_cast<std::size_t>(spread >> static_cast<unsigned>(64 - bits));
+        while (table[place] != kNone && CornerKey3D::ofPosition(positions[table[place]]) != key) {
+            place = (place + 1) % table.size();
+        }
+
+        if (table[place] == kNone) {
+            table[place] = vertex;
+        }
+
+        firstVertices[vertex] = table[place];
+    }
+
+    return firstVertices;
+}
+
+std::vector<math::Vec3> MeshData3D::makeContourNormals() const {
+    validate();
+
+    // The cosine of the angle within which two normals count as one.
+    constexpr float kSameNormal = 0.9999F;
+    const std::vector<std::uint32_t> firstVertices = findFirstVertices();
+    bool split = normals.empty();
+    for (std::size_t vertex = 0; vertex < normals.size() && !split; ++vertex) {
+        const math::Vec3 normal = normals[vertex];
+        const math::Vec3 first = normals[firstVertices[vertex]];
+        split = math::Vec3::dot(normal, first) < kSameNormal * normal.getLength() * first.getLength();
+    }
+
+    if (!split) {
+        return {};
+    }
+
+    std::vector<math::Vec3> sums(positions.size());
+    for (std::size_t corner = 0; corner + 2 < getIndexCount(); corner += 3) {
+        const std::array<std::uint32_t, 3> vertices{firstVertices[getCorner(corner)], firstVertices[getCorner(corner + 1)], firstVertices[getCorner(corner + 2)]};
+        const std::array<math::Vec3, 3> points{positions[vertices[0]], positions[vertices[1]], positions[vertices[2]]};
+        const math::Vec3 face = math::Vec3::cross(points[1] - points[0], points[2] - points[0]);
+        const float area = face.getLength();
+        if (!(area > 0.0F)) {
+            continue;
+        }
+
+        for (std::size_t index = 0; index < 3; ++index) {
+            const math::Vec3 toNext = points[(index + 1) % 3] - points[index];
+            const math::Vec3 toPrevious = points[(index + 2) % 3] - points[index];
+            sums[vertices[index]] += face / area * std::atan2(area, math::Vec3::dot(toNext, toPrevious));
+        }
+    }
+
+    // The faces around a position cancel out where the mesh holds both sides of a thin sheet, whose vertices keep the normals of their own sides.
+    std::vector<math::Vec3> result(positions.size());
+    for (std::size_t vertex = 0; vertex < result.size(); ++vertex) {
+        const math::Vec3 sum = sums[firstVertices[vertex]];
+        const float length = sum.getLength();
+        if (length > 1e-4F) {
+            result[vertex] = sum / length;
+        } else if (!normals.empty() && !normals[vertex].isZero()) {
+            result[vertex] = normals[vertex].getNormalized();
+        } else {
+            result[vertex] = math::Vec3::up();
+        }
+    }
+
+    return result;
 }
 
 void MeshData3D::displace(const graphics::Image& heights, const Displacement& options) {

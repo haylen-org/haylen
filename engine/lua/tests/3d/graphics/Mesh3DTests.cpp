@@ -145,7 +145,7 @@ TEST_F(Mesh3DTest, MakesAMeshOnTheWorkers) {
             square.generateNormals = math.pi
             square.label = 'Square'
             local mesh = graphics3d.newMeshAsync(square):await()
-            local fromData = graphics3d.newMeshAsync(graphics3d.primitives.box(), {pickable = true}):await()
+            local fromData = graphics3d.newMeshAsync(graphics3d.primitives.box(), {pickable = true, contour = false}):await()
             local _, message = graphics3d.newMeshAsync({positions = square.positions, indices = {1, 2, 5}}):await()
             result = mesh.vertexCount .. ' ' .. table.concat(mesh.attributes, ' ') .. ' ' .. tostring(fromData.pickable) .. ' ' .. message
             done = true

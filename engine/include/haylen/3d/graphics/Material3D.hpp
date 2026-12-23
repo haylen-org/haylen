@@ -148,12 +148,21 @@ class Material3D final {
         Object,
     };
 
+    // What the width of a contour counts: meters of the mesh, scaled with its instance, so the line belongs to the drawing and thins as it goes away, or points of the screen, so it keeps one width at every distance.
+    enum class ContourUnit : std::uint8_t {
+        Meters,
+        Points,
+    };
+
     // How a texture reads the texture coordinates of the mesh: the set it reads, 0 for the first and 1 for the second, and the offset, the turn in radians and the scale of those coordinates, which the texture transform of glTF gives as the scale, then the turn, then the offset. A set of coordinates that the mesh lacks fails its draw, since a mesh without second coordinates gives the first ones in their place.
     struct TextureTransform {
         int texCoord = 0;
         math::Vec2 offset{};
         float rotation = 0.0F;
         math::Vec2 scale{1.0F, 1.0F};
+
+        // The two rows that turn texture coordinates by the transform, each the factors of both coordinates and the offset, the second with the set it reads, as the surfaces of the engine take them.
+        [[nodiscard]] std::array<std::array<float, 4>, 2> getRows() const noexcept;
 
         friend bool operator==(const TextureTransform&, const TextureTransform&) = default;
     };
@@ -239,6 +248,11 @@ class Material3D final {
 
         // How many times a material whose surface shader draws in shells, such as the fur of the engine, draws its surface in one draw, from the skin outward, which the vertex hook of the shader moves apart, from 1 to `kMaxShells`. More shells give a smoother coat and cost as much as the surface for each one.
         int shells = 1;
+
+        // The contour of the surface, a line of one color, sRGB, around its silhouette and along the edges of its parts that stand before others, as an ink drawing has: the back faces of the mesh draw once more, moved out along its normals by the width, 0 for no contour. The depth of the view hides the line as it hides the surface, no light reaches it and it casts no shadow. The alpha of the colors of the vertices thins the line of an opaque surface, down to none at 0. An opaque, masked or hashed standard surface takes one.
+        float contourWidth = 0.0F;
+        ContourUnit contourUnit = ContourUnit::Meters;
+        math::Color contourColor = math::Color::black();
 
         // Whether a lit surface shows each face with the normal of its plane, as a low polygon model or a cut gem does, whatever normals its mesh holds, and whether the light of the surface takes a noise of one step of the precision of the image of its view, so a smooth gradient, such as a sky dome or a soft glow, shows no bands.
         bool flatShading = false;
@@ -461,6 +475,12 @@ class Material3D final {
     // How many shells a draw of the material holds: `shells` for a surface shader whose variants take the feature `shells`, and 0 for every other material, whose surface draws once.
     [[nodiscard]] int getShells() const;
 
+    [[nodiscard]] bool hasContour() const noexcept;
+
+    // Makes the material that draws the contour with the contour surface of the engine, or takes what changed since into it, which the renderer does on the frame thread before it draws a contour, and returns that material, invalid until then.
+    void prepareContour(const graphics::Shader& shader) const;
+    [[nodiscard]] const Material3D& getContour() const noexcept;
+
     // Sets a uniform of the surface shader by name: a number fills a `float` or `int`, a vector fills a `vec2` or `vec3`, a color fills a `vec3` with its red, green and blue or a `vec4` with all four, and a matrix fills a `mat4`. Every number of a uniform at once fills an array or a matrix in column order. Throws `std::logic_error` for a material without a shader and `std::invalid_argument` when the shader has no such uniform or the value does not fit its type.
     void set(std::string_view name, float value);
     void set(std::string_view name, math::Vec2 value);
@@ -506,6 +526,7 @@ class Material3D final {
     static void checkBlendEquation(const BlendEquation& equation);
     static void checkRaw(const Options& options);
     static void checkModel(const Options& options);
+    static void checkContour(const Options& options);
     [[nodiscard]] static bool isRawShader(const graphics::Shader& shader);
     [[nodiscard]] static bool drawsShells(const graphics::Shader& shader);
     static void checkTexture(const graphics::Texture& texture, std::string_view role);
@@ -540,6 +561,10 @@ template <> struct EnumNames<haylen::graphics3d::Material3D::AlphaMode> : EnumTa
 
 template <> struct EnumNames<haylen::graphics3d::Material3D::Projection> : EnumTable<haylen::graphics3d::Material3D::Projection> {
     static constexpr std::array<Entry, 3> kNames{{{"uv", Value::Uv}, {"world", Value::World}, {"object", Value::Object}}};
+};
+
+template <> struct EnumNames<haylen::graphics3d::Material3D::ContourUnit> : EnumTable<haylen::graphics3d::Material3D::ContourUnit> {
+    static constexpr std::array<Entry, 2> kNames{{{"meters", Value::Meters}, {"points", Value::Points}}};
 };
 
 template <> struct EnumNames<haylen::graphics3d::Material3D::NormalSpace> : EnumTable<haylen::graphics3d::Material3D::NormalSpace> {

@@ -42,7 +42,7 @@ Mesh3D BillboardKit3D::getQuad(const math::Rect2D& rect, const Billboard3D& bill
     data.normals.assign(4, {0.0F, 0.0F, 1.0F});
     data.uv0 = {{0.0F, 0.0F}, {0.0F, 1.0F}, {1.0F, 1.0F}, {1.0F, 0.0F}};
     data.indices = {0, 1, 2, 0, 2, 3};
-    Mesh3D mesh = Mesh3D::create(*device, data);
+    Mesh3D mesh = Mesh3D::create(*device, data, {.contour = false});
     if (turning) {
         mesh.setBounds(Billboard3D::getTurningBounds(mesh.getBox()));
     }

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `5ee76df664524f973d963cfe8d05bca0078730ff50f7f56d6599fb5b91a97f71`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `39b24da5297d067948d0042696158dbeda462327a52076a57332def0e31304d7`.
 #pragma once
 
 #include <array>
@@ -49,6 +49,12 @@ class Materials3DClient final {
         Multiply,
         Premultiplied,
         Custom,
+    };
+
+    // What the width of the contour of a material counts.
+    enum class ContourUnit : std::uint32_t {
+        Meters,
+        Points,
     };
 
     // Which depth that a view holds lets a point of a surface draw.
@@ -177,6 +183,9 @@ class Materials3DClient final {
         bool flatShading{};
         bool dither{};
         bool reactive{};
+        float contourWidth{};
+        Materials3DClient::ContourUnit contourUnit{};
+        haylen::math::Color contourColor{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGraphics3DMaterials3DOptions toC(const Options& value) noexcept {
@@ -206,6 +215,9 @@ class Materials3DClient final {
             result.flatShading = value.flatShading;
             result.dither = value.dither;
             result.reactive = value.reactive;
+            result.contourWidth = value.contourWidth;
+            result.contourUnit = static_cast<std::uint32_t>(value.contourUnit);
+            result.contourColor = haylen::core::ContractValues::toC(value.contourColor);
             return result;
         }
         [[nodiscard]] static Options fromC(const HaylenGraphics3DMaterials3DOptions& value) noexcept {
@@ -232,6 +244,9 @@ class Materials3DClient final {
             result.flatShading = value.flatShading;
             result.dither = value.dither;
             result.reactive = value.reactive;
+            result.contourWidth = value.contourWidth;
+            result.contourUnit = static_cast<Materials3DClient::ContourUnit>(value.contourUnit);
+            result.contourColor = haylen::core::ContractValues::fromC(value.contourColor);
             result.next = value.header.next;
             return result;
         }
@@ -289,6 +304,10 @@ template <> struct EnumNames<haylen::graphics3d::Materials3DClient::AlphaMode> :
 
 template <> struct EnumNames<haylen::graphics3d::Materials3DClient::Blend> : EnumTable<haylen::graphics3d::Materials3DClient::Blend> {
     static constexpr std::array<Entry, 6> kNames{{{"normal", Value::Normal}, {"additive", Value::Additive}, {"subtractive", Value::Subtractive}, {"multiply", Value::Multiply}, {"premultiplied", Value::Premultiplied}, {"custom", Value::Custom}}};
+};
+
+template <> struct EnumNames<haylen::graphics3d::Materials3DClient::ContourUnit> : EnumTable<haylen::graphics3d::Materials3DClient::ContourUnit> {
+    static constexpr std::array<Entry, 2> kNames{{{"meters", Value::Meters}, {"points", Value::Points}}};
 };
 
 template <> struct EnumNames<haylen::graphics3d::Materials3DClient::DepthTest> : EnumTable<haylen::graphics3d::Materials3DClient::DepthTest> {

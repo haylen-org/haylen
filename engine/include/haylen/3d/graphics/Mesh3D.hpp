@@ -18,6 +18,7 @@
 #include "haylen/math/Box3D.hpp"
 #include "haylen/math/Ray3D.hpp"
 #include "haylen/math/Sphere3D.hpp"
+#include "haylen/math/Vec3.hpp"
 
 namespace haylen::animation3d {
 class MorphTargets3D;
@@ -46,6 +47,10 @@ class Mesh3D final {
 
         // Whether the mesh keeps the shadow volume that the lights whose shadow method is `Volume` extrude from it, built from its first level of detail, which a closed mesh that neither bends nor changes holds.
         bool shadowVolume = false;
+
+        // Whether the mesh keeps the normals of `MeshData3D::makeContourNormals` where its hard edges need them, in a vertex buffer that only the contours of materials read, and those normals when the caller made them ahead, such as on the task pool. A dynamic mesh keeps none, since its contours follow the normals that its updates bring.
+        bool contour = true;
+        const std::vector<math::Vec3>* contourNormals = nullptr;
         Layout layout = Layout::Interleaved;
         const animation3d::SkinWeights3D* skinWeights = nullptr;
         const animation3d::MorphTargets3D* morphTargets = nullptr;
@@ -64,6 +69,10 @@ class Mesh3D final {
 
     // The bytes of a vertex of a shadow volume.
     static constexpr int kShadowVolumeStride = 24;
+
+    // The format and the bytes of a normal of the buffer of `getContourNormals`.
+    static constexpr gpu::Device::VertexFormat kContourNormalFormat = gpu::Device::VertexFormat::Short4Normalized;
+    static constexpr int kContourNormalStride = 8;
 
     // Where an attribute lies in the vertex buffers, in the format the programs read.
     struct Attribute {
@@ -131,6 +140,9 @@ class Mesh3D final {
 
     // The shadow volume of a mesh made with the option `shadowVolume`, or nothing.
     [[nodiscard]] const std::optional<ShadowVolume>& getShadowVolume() const noexcept;
+
+    // The normals that a contour of the mesh moves its vertices out along, one for each vertex, or an invalid buffer for a mesh whose contours follow its own normals.
+    [[nodiscard]] const graphics::Buffer& getContourNormals() const noexcept;
 
     // Casts the ray, in the space of the mesh, against the triangles of its first level, and returns the nearest hit. Throws `std::logic_error` for a mesh that is not pickable.
     [[nodiscard]] std::optional<Hit> raycast(const math::Ray3D& ray) const;
@@ -205,6 +217,7 @@ class Mesh3D final {
     void checkUpdate(const char* what) const;
     void buildPicking() const;
     void buildDeformation(graphics::Device& device, const MeshData3D& data, const Options& options) const;
+    void buildContourNormals(graphics::Device& device, const MeshData3D& data, const Options& options) const;
     void buildShadowVolume(graphics::Device& device, const MeshData3D& data, const Options& options) const;
 
     std::shared_ptr<State> state;

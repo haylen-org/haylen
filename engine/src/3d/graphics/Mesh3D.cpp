@@ -3,7 +3,9 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <cstring>
 #include <format>
 #include <limits>
@@ -54,6 +56,7 @@ struct Mesh3D::State {
     std::optional<DrawRange> drawRange;
     std::unique_ptr<Picking> picking;
     std::optional<ShadowVolume> shadowVolume;
+    graphics::Buffer contourNormals;
     Deformation deformation;
     std::vector<JointBounds> jointBounds;
     std::vector<float> morphReaches;
@@ -138,6 +141,7 @@ Mesh3D Mesh3D::create(graphics::Device& device, const MeshData3D& data, const Op
     }
 
     mesh.buildDeformation(device, data, options);
+    mesh.buildContourNormals(device, data, options);
     if (options.shadowVolume) {
         mesh.buildShadowVolume(device, data, options);
     }
@@ -167,6 +171,36 @@ std::uint32_t Mesh3D::getVersion() const noexcept {
 
 const std::optional<Mesh3D::ShadowVolume>& Mesh3D::getShadowVolume() const noexcept {
     return state->shadowVolume;
+}
+
+const graphics::Buffer& Mesh3D::getContourNormals() const noexcept {
+    return state->contourNormals;
+}
+
+void Mesh3D::buildContourNormals(graphics::Device& device, const MeshData3D& data, const Options& options) const {
+    if (!options.contour || options.dynamic) {
+        return;
+    }
+
+    const std::vector<math::Vec3> made = options.contourNormals == nullptr ? data.makeContourNormals() : std::vector<math::Vec3>{};
+    const std::vector<math::Vec3>& normals = options.contourNormals == nullptr ? made : *options.contourNormals;
+    if (normals.empty()) {
+        return;
+    }
+
+    if (normals.size() != data.getVertexCount()) {
+        throw std::invalid_argument(std::format("The contour normals hold {} vertices, while the mesh has {}.", normals.size(), data.getVertexCount()));
+    }
+
+    constexpr float kLargest = std::numeric_limits<std::int16_t>::max();
+    std::vector<std::array<std::int16_t, 4>> packed(normals.size());
+    static_assert(sizeof(packed.front()) == kContourNormalStride);
+    for (std::size_t vertex = 0; vertex < normals.size(); ++vertex) {
+        const math::Vec3 normal = normals[vertex];
+        packed[vertex] = {static_cast<std::int16_t>(std::lround(normal.x * kLargest)), static_cast<std::int16_t>(std::lround(normal.y * kLargest)), static_cast<std::int16_t>(std::lround(normal.z * kLargest)), 0};
+    }
+
+    state->contourNormals = device.createBuffer(std::as_bytes(std::span(packed)), {.usage = {.vertex = true}, .label = options.label});
 }
 
 // A shadow volume follows the triangles that the mesh was made with, so a mesh whose vertices move on the GPU or through updates keeps none.
