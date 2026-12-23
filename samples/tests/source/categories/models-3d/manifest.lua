@@ -17,5 +17,6 @@ return {
         {code = 'MDL-011', dimension = '3d', title = 'Videos', description = 'A television that plays the video of its file by itself, and a theater whose picture runs and goes back with the crank that the person turns.', module = 'videos', platforms = {'macos', 'windows', 'linux', 'ios', 'tvos', 'android', 'web'}, unsupported = {headless = 'The headless platform decodes no video files.'}},
         {code = 'MDL-012', dimension = '3d', title = 'Procedural textures', description = 'Three boards of marble, terrazzo and glazed tiles whose file holds no picture, only the graphs that paint them as sharp as the person asks.', module = 'procedural-textures'},
         {code = 'MDL-013', dimension = '3d', title = 'Sounds', description = 'Two music chests whose file brings the song and the way the lid muffles it, so each one sounds from its place and turns clear as it opens.', module = 'sounds'},
+        {code = 'MDL-014', dimension = '3d', title = 'Streamed detail', description = 'A walk between four vases that start as rough shapes with a blurred glaze and gain their detail from the file as the visitor comes near, within a budget of memory that the person sets.', module = 'streamed-detail', world = true},
     },
 }

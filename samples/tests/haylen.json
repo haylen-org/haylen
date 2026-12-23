@@ -43,6 +43,19 @@
             {"match": "delivery/prefetched/**", "mode": "prefetch"}
         ]
     },
+    "textures": {
+        "profiles": {
+            "glaze": {"mipmaps": true}
+        }
+    },
+    "models": {
+        "profiles": {
+            "streamed": {"weld": true, "optimize": true, "quantize": true, "compress": "meshopt", "levels": [0.2, 0.03], "stream": true, "textures": "glaze"}
+        },
+        "rules": [
+            {"match": "models-3d/streamed/**", "profile": "streamed"}
+        ]
+    },
     "native": {
         "native-test": {
             "cmake": "plugins/native-test/native",

@@ -1,6 +1,6 @@
 """Writes the glTF files of the tests of 3D models into `content/models-3d/`, made for the project in the chunky toy style of the samples.
 
-The files are a cottage as a GLB file and as a `.gltf` file with its buffer and its roof texture beside it, a grid of spheres from smooth to rough and from plastic to metal, blocks that show the samplers of their textures and a WebP texture, a campsite with the cameras and the lights of its file, a crane whose parts hang from each other, a windmill and a sheep with the animations of their file, a cottage whose behavior graph opens its door, lights its lamp and turns its weather vane, a television and a crank theater whose screens play the clip of the video tests, three boards whose pictures procedural graphs paint, a music chest whose lid muffles its song, and the broken files that the reader refuses. The tool encodes the WebP image itself as lossless WebP, whose channels each take at most two values, so each one is a simple prefix code of WebP. Run it from the repository with `uv run samples/tests/tools/models-3d/write-models.py`. The same run always writes the same files.
+The files are a cottage as a GLB file and as a `.gltf` file with its buffer and its roof texture beside it, a grid of spheres from smooth to rough and from plastic to metal, blocks that show the samplers of their textures and a WebP texture, a campsite with the cameras and the lights of its file, a crane whose parts hang from each other, a windmill and a sheep with the animations of their file, a cottage whose behavior graph opens its door, lights its lamp and turns its weather vane, a television and a crank theater whose screens play the clip of the video tests, three boards whose pictures procedural graphs paint, a music chest whose lid muffles its song, four glazed vases with fluted bellies whose fine patterns and relief stream as the camera comes near, and the broken files that the reader refuses. The tool encodes the WebP image itself as lossless WebP, whose channels each take at most two values, so each one is a simple prefix code of WebP. Run it from the repository with `uv run samples/tests/tools/models-3d/write-models.py`. The same run always writes the same files.
 """
 
 import itertools
@@ -9,6 +9,8 @@ import math
 import struct
 from pathlib import Path
 from typing import ClassVar
+
+import numpy
 
 from haylen_art.gltf_builder import GltfBuilder
 from haylen_art.gltf_scene import GltfScene
@@ -45,6 +47,16 @@ class ModelFiles:
         "d": (60, 90, 70),
         "m": (240, 90, 230),
     }
+    # The vases: the name, the radii and the heights of the profile from the foot to the rim in meters, the count and the depth of the flutes of the belly, and the colors of the glaze, of the pattern and of the trim.
+    VASES = (
+        ("Amphora", ((0.2, 0.0), (0.21, 0.05), (0.15, 0.13), (0.3, 0.36), (0.4, 0.62), (0.34, 0.86), (0.16, 1.02), (0.14, 1.16), (0.21, 1.25)), 16, 0.05, ("#2F8F8A", "#F6E7C8", "#D9A441")),
+        ("Gourd", ((0.22, 0.0), (0.23, 0.05), (0.3, 0.18), (0.38, 0.38), (0.3, 0.58), (0.2, 0.7), (0.26, 0.86), (0.2, 1.02), (0.13, 1.12)), 10, 0.09, ("#E8674A", "#FFC93C", "#2B4C7E")),
+        ("Trumpet", ((0.26, 0.0), (0.26, 0.06), (0.17, 0.16), (0.15, 0.4), (0.17, 0.66), (0.2, 0.86), (0.25, 1.04), (0.32, 1.18), (0.4, 1.27)), 20, 0.06, ("#F6E7C8", "#2B4C7E", "#E8674A")),
+        ("Jar", ((0.24, 0.0), (0.26, 0.05), (0.33, 0.16), (0.42, 0.36), (0.44, 0.58), (0.36, 0.78), (0.22, 0.9), (0.2, 0.98), (0.26, 1.05)), 8, 0.07, ("#2B4C7E", "#7BC74D", "#F6E7C8")),
+    )
+    VASE_RINGS = 60
+    VASE_SEGMENTS = 80
+    VASE_TEXELS = 512
 
     @staticmethod
     def picture(width: int, height: int, paint: object) -> Image:
@@ -796,6 +808,127 @@ class ModelFiles:
         files["chest.glb"] = builder.glb()
 
     @staticmethod
+    def vase_profile(points: tuple, share: float) -> tuple[float, float]:
+        """Returns the radius and the height of a vase at a share of its profile, on a smooth curve through its points."""
+        place = share * (len(points) - 1)
+        index = min(int(place), len(points) - 2)
+        t = place - index
+        around = [points[max(0, min(len(points) - 1, index + step))] for step in (-1, 0, 1, 2)]
+        weights = (-0.5 * t + t * t - 0.5 * t**3, 1 - 2.5 * t * t + 1.5 * t**3, 0.5 * t + 2 * t * t - 1.5 * t**3, -0.5 * t * t + 0.5 * t**3)
+        return tuple(sum(weight * point[axis] for weight, point in zip(weights, around, strict=True)) for axis in (0, 1))
+
+    @staticmethod
+    def vase_point(vase: tuple, share: float, turn: float) -> tuple:
+        """Returns a point of the wall of a vase, whose flutes are deepest at the belly and fade toward the foot and the rim."""
+        _, points, flutes, depth, _ = vase
+        radius, height = ModelFiles.vase_profile(points, share)
+        radius *= 1 - depth * math.sin(math.pi * share) ** 2 * (0.5 - 0.5 * math.cos(2 * math.pi * flutes * turn))
+        angle = 2 * math.pi * turn
+        return (radius * math.cos(angle), height, -radius * math.sin(angle))
+
+    @staticmethod
+    def vase_mesh(vase: tuple) -> dict:
+        """Returns the wall of a vase with the smooth normals of its curves, without its foot and its mouth."""
+        rings, segments = ModelFiles.VASE_RINGS, ModelFiles.VASE_SEGMENTS
+        mesh = MeshShape.empty()
+        step = 1.0e-3
+        for ring in range(rings + 1):
+            share = ring / rings
+            low, high = max(0.0, share - step), min(1.0, share + step)
+            for segment in range(segments + 1):
+                turn = segment / segments
+                up = tuple(b - a for a, b in zip(ModelFiles.vase_point(vase, low, turn), ModelFiles.vase_point(vase, high, turn), strict=True))
+                around = tuple(b - a for a, b in zip(ModelFiles.vase_point(vase, share, turn - step), ModelFiles.vase_point(vase, share, turn + step), strict=True))
+                mesh["positions"].append(ModelFiles.vase_point(vase, share, turn))
+                mesh["normals"].append(VectorMath.normalize(VectorMath.cross(around, up)))
+                mesh["uvs"].append((turn, 1 - share))
+        for ring in range(rings):
+            for segment in range(segments):
+                first = ring * (segments + 1) + segment
+                above = first + segments + 1
+                mesh["indices"].extend((first, first + 1, above + 1, first, above + 1, above))
+        return mesh
+
+    @staticmethod
+    def vase_ends(vase: tuple) -> dict:
+        """Returns the flat foot of a vase and the bowl that closes its mouth below the rim."""
+        _, points, _, _, _ = vase
+        (foot, _), (mouth, top) = points[0], points[-1]
+        ends = MeshShape.empty()
+        for rings in (((foot, 0.0), (0.0, 0.0)), ((mouth, top), (mouth * 0.92, top + 0.012), (mouth * 0.82, top - 0.01), (mouth * 0.6, top - 0.09), (0.0, top - 0.12))):
+            for (outer, start), (inner, end) in itertools.pairwise(rings):
+                first = len(ends["positions"])
+                normal = (0.0, -1.0, 0.0) if len(rings) == 2 else VectorMath.normalize((start - end, outer - inner, 0.0))
+                for segment in range(ModelFiles.VASE_SEGMENTS + 1):
+                    angle = 2 * math.pi * segment / ModelFiles.VASE_SEGMENTS
+                    side, front = math.cos(angle), -math.sin(angle)
+                    for radius, height in ((outer, start), (inner, end)):
+                        ends["positions"].append((radius * side, height, radius * front))
+                        ends["normals"].append((normal[0] * side, normal[1], normal[0] * front))
+                        ends["uvs"].append((0.5, 0.01))
+                for segment in range(ModelFiles.VASE_SEGMENTS):
+                    low, high, next_low, next_high = (first + 2 * segment + corner for corner in range(4))
+                    corners = (low, next_low, next_high, low, next_high, high)
+                    ends["indices"].extend(reversed(corners) if len(rings) == 2 else corners)
+        return ends
+
+    @staticmethod
+    def vase_picture(index: int, colors: tuple) -> bytes:
+        """Returns the glaze of a vase as a PNG image: a belly of scales, leaves, waves or flowers between a zigzag and a row of beads, with thin lines of the trim between the bands, painted at twice its size and halved so its edges are smooth."""
+        side = 2 * ModelFiles.VASE_TEXELS
+        glaze, pattern, trim = (numpy.array([int(color[place : place + 2], 16) for place in (1, 3, 5)], numpy.uint8) for color in colors)
+        turn, height = numpy.meshgrid((numpy.arange(side) + 0.5) / side, (numpy.arange(side) + 0.5) / side)
+        pixels = numpy.empty((side, side, 4), numpy.uint8)
+        pixels[..., :3], pixels[..., 3] = glaze, 255
+
+        zigzag = numpy.abs((turn * 24) % 1 - 0.5) * 2
+        across = (height - 0.15) / 0.09
+        pixels[(across > 0) & (across < 1) & (across > zigzag * 0.8 + 0.1), :3] = pattern
+        beads = numpy.hypot((turn * 32) % 1 - 0.5, (height - 0.8) * 32 * 0.45)
+        pixels[beads < 0.34, :3] = pattern
+        pixels[beads < 0.14, :3] = trim
+
+        belly = (height > 0.28) & (height < 0.72)
+        row, column = (height - 0.28) / 0.44, turn
+        if index == 0:
+            shifted = numpy.floor(row * 8) % 2 * 0.5
+            scale = numpy.hypot((column * 16 + shifted) % 1 - 0.5, (row * 8) % 1)
+            motif, line = scale < 0.42, (scale > 0.46) & (scale < 0.52)
+        elif index == 1:
+            leaf = numpy.abs((column * 12 + numpy.floor(row * 4) % 2 * 0.5) % 1 - 0.5) - 0.34 * numpy.sin(numpy.pi * ((row * 4) % 1))
+            motif, line = leaf < -0.05, numpy.abs((column * 12 + numpy.floor(row * 4) % 2 * 0.5) % 1 - 0.5) < 0.02
+        elif index == 2:
+            wave = (row * 9 + 0.35 * numpy.sin(2 * numpy.pi * column * 10)) % 1
+            motif, line = wave < 0.42, (wave > 0.62) & (wave < 0.7)
+        else:
+            x, y = (column * 10 + numpy.floor(row * 4) % 2 * 0.5) % 1 - 0.5, (row * 4) % 1 - 0.5
+            petals = numpy.hypot(x, y) - 0.3 - 0.1 * numpy.cos(6 * numpy.arctan2(y, x))
+            motif, line = petals < 0, numpy.hypot(x, y) < 0.11
+        pixels[belly & motif, :3] = pattern
+        pixels[belly & line, :3] = trim
+        for edge, half in ((0.1, 0.02), (0.13, 0.005), (0.26, 0.005), (0.74, 0.005), (0.86, 0.005), (0.95, 0.05), (0.02, 0.02)):
+            pixels[numpy.abs(height - edge) < half, :3] = trim
+
+        image = Image.blank(side, side)
+        image.pixels[:] = pixels.tobytes()
+        return image.halved().encode()
+
+    @staticmethod
+    def vases_file(files: dict) -> None:
+        """Adds the four glazed vases side by side, each a mesh and a picture of its own. The profile `streamed` of `haylen.json` gives them their levels of detail and their mip levels."""
+        builder = GltfScene()
+        sampler = builder.add("samplers", {"magFilter": ModelFiles.LINEAR, "minFilter": ModelFiles.LINEAR_MIPMAP_LINEAR, "wrapS": ModelFiles.REPEAT, "wrapT": ModelFiles.CLAMP})
+        nodes = []
+        for index, vase in enumerate(ModelFiles.VASES):
+            name, colors = vase[0], vase[4]
+            texture = builder.add("textures", {"name": f"{name} Glaze", "source": builder.image(ModelFiles.vase_picture(index, colors), "image/png"), "sampler": sampler})
+            glaze = builder.material(f"{name} Glaze", "#FFFFFF", 0.25, texture=texture)
+            mesh = builder.add_mesh(name, [(MeshShape.merge(ModelFiles.vase_mesh(vase), ModelFiles.vase_ends(vase)), glaze)])
+            nodes.append(builder.node(name, mesh=mesh, translation=[1.1 * (index - 1.5), 0, 0]))
+        builder.scene("Vases", nodes)
+        files["streamed/vases.glb"] = builder.glb()
+
+    @staticmethod
     def finish_graph(graph: dict) -> dict:
         """Gives a graph of a texture its output, the result of its last node."""
         graph["outputs"] = {"out": {"nodetype": "output", "type": "color3", "node": len(graph["nodes"]) - 1, "output": "out"}}
@@ -850,6 +983,7 @@ class ModelFiles:
         ModelFiles.screens_file(files)
         ModelFiles.boards_file(files)
         ModelFiles.chest_file(files)
+        ModelFiles.vases_file(files)
         ModelFiles.broken_files(files)
         return files
 
