@@ -108,7 +108,7 @@ PluginSet Engine::createPlugins(const Setup& setup, Application& application, st
 }
 
 bool Engine::provides(std::string_view service) noexcept {
-    static constexpr std::array<std::string_view, 16> kServices{kService, PluginsClient::kName, TypesClient::kName, EventsClient::kName, JobsClient::kName, FramesClient::kName, ProfilerClient::kName, StartHoldsClient::kName, StageHooksClient::kName, io::FileSystemsClient::kName, io::MountsClient::kName, assets::TypesClient::kName, assets::AssetsClient::kName, platform::DisplaysClient::kName, platform::SafeAreaClient::kName, graphics::PresenterClient::kName};
+    static constexpr std::array<std::string_view, 20> kServices{kService, PluginsClient::kName, AppConfigClient::kName, TypesClient::kName, EventsClient::kName, JobsClient::kName, FramesClient::kName, ProfilerClient::kName, StartHoldsClient::kName, SnapshotsClient::kName, StageHooksClient::kName, ErrorScreensClient::kName, io::FileSystemsClient::kName, io::MountsClient::kName, assets::TypesClient::kName, assets::AssetsClient::kName, content::PackSourcesClient::kName, platform::DisplaysClient::kName, platform::SafeAreaClient::kName, graphics::PresenterClient::kName};
     return std::ranges::find(kServices, service) != kServices.end();
 }
 
@@ -189,16 +189,19 @@ Engine::Engine(const Setup& setup, std::unique_ptr<gpu::Device> device, std::sha
     current.services.set(graphics::PresenterClient::kName, current.composer->getPresenterObject());
     current.platform->getSafeArea().start(TypesClient(current.typesService->getObject()), EventsClient(current.eventsService->getObject()));
     current.services.set(platform::SafeAreaClient::kName, current.platform->getSafeArea().getObject());
+    current.stageHooksService = std::make_unique<StageHooksService>(lifetimes.getClient());
+    current.services.set(StageHooksClient::kName, current.stageHooksService->getObject());
+    current.errorScreensService = std::make_unique<ErrorScreensService>(*this, lifetimes.getClient());
+    current.services.set(ErrorScreensClient::kName, current.errorScreensService->getObject());
+
+    // Every service of the engine is in place before the scope, since the scope stacks the wrappers of the plugins over the services that it finds.
     // The parts that the plugins of the process start in each engine belong to the app of the window, so an embedded app starts none of them.
     current.plugins = std::make_unique<PluginScope>(std::move(plugins), current.services, current.embedded ? nullptr : current.kernel.getScope());
     current.plugins->setMarkers(&current.frames);
     // The plugins of the app wrap the presenter of the engine as their scope starts, so the frames go through the presenter that the scope resolved.
     current.composer->setPresenter(platform::RuntimeServices::require<graphics::PresenterClient>(current.services));
     current.pluginsService.setScope(current.plugins.get());
-    current.stageHooksService = std::make_unique<StageHooksService>(*current.plugins, lifetimes.getClient());
-    current.services.set(StageHooksClient::kName, current.stageHooksService->getObject());
-    current.errorScreensService = std::make_unique<ErrorScreensService>(*this, lifetimes.getClient());
-    current.services.set(ErrorScreensClient::kName, current.errorScreensService->getObject());
+    current.stageHooksService->setScope(current.plugins.get());
 }
 
 Engine::EntryScope::EntryScope(const Engine& owner, std::string_view stage) noexcept : observer(owner.state->entryObserver) {

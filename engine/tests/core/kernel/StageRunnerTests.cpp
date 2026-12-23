@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <format>
 #include <functional>
 #include <initializer_list>
 #include <map>
@@ -26,8 +27,10 @@
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/core/PluginSet.hpp"
 #include "haylen/core/ScopedConnection.hpp"
+#include "haylen/core/StageHookClient.hpp"
 #include "haylen/core/StageHookProvider.hpp"
 #include "haylen/core/StageHooksClient.hpp"
+#include "haylen/core/StageHooksProvider.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/core/TypeRegistry.hpp"
@@ -77,6 +80,30 @@ class StageRunnerTest : public ::testing::Test {
         std::vector<Hook> hooks;
         std::vector<Declared> declared;
         std::vector<std::string>& log;
+    };
+
+    // Wraps the service that adds hooks and writes each hook that goes through it into the log of the test.
+    class HooksWrapper final : public Plugin, public StageHooksProvider {
+      public:
+        explicit HooksWrapper(std::vector<std::string>& entries) : log(entries) {}
+
+        void define(PluginDefinition& definition) override {
+            definition.setId("test.wrapper");
+            definition.wrap(StageHooksClient::kName, StageHooksProvider::getObject(), wrapped);
+        }
+
+        [[nodiscard]] HaylenHandle add(std::string_view stage, const StageHooksClient::Placement& placement, StageHookClient hook, HaylenOwner owner) override {
+            log.push_back(std::format("test.wrapper adds a hook of {}", placement.plugin));
+            return StageHooksClient(wrapped).add(stage, placement, hook, owner);
+        }
+
+        void remove(HaylenHandle hook) override {
+            StageHooksClient(wrapped).remove(hook);
+        }
+
+      private:
+        std::vector<std::string>& log;
+        HaylenObject wrapped{};
     };
 
     // A hook that the test adds while the app runs, which writes its name into the log of the test and then runs what the test gives it.
@@ -250,6 +277,20 @@ TEST_F(StageRunnerTest, PlacesTheHooksAddedWhileTheAppRunsAmongTheHooksOfThePlug
     static_cast<void>(hooks.add(Stages::kUpdate, {.plugin = "test.remover", .before = beforeA, .after = {}, .next = nullptr}, remover.getClient(), 0));
     app->frames(2);
     EXPECT_EQ(log, (std::vector<std::string>{"test.remover", "test.a", "test.b", "test.remover", "test.a", "test.b"}));
+}
+
+// The scope stacks the wrappers over the services that each engine itself provides too, so the hooks that plugins add go through the wrapper.
+TEST_F(StageRunnerTest, AddsHooksThroughAPluginThatWrapsTheServiceOfTheEngine) {
+    std::vector<std::unique_ptr<Plugin>> added;
+    added.push_back(std::make_unique<HooksWrapper>(log));
+    const std::unique_ptr<test::EngineFixture> app = start(std::move(added));
+    const StageHooksClient hooks(app->engine().findObject(Names::intern(StageHooksClient::kName)));
+    ASSERT_TRUE(hooks.isPresent());
+
+    AddedLogger wrapped("test.added", log);
+    static_cast<void>(hooks.add(Stages::kUpdate, {.plugin = "test.added", .before = {}, .after = {}, .next = nullptr}, wrapped.getClient(), 0));
+    app->frames(1);
+    EXPECT_EQ(log, (std::vector<std::string>{"test.wrapper adds a hook of test.added", "test.added"}));
 }
 
 TEST_F(StageRunnerTest, RefusesAHookAddedToAStageThatDoesNotExistOrAgainstTheOrder) {

@@ -243,8 +243,8 @@ The engine checks the whole set before the first plugin starts, and refuses it w
 | `Unknown` | The app removed a plugin that the set does not hold. |
 | `Choice` | The app chose a provider that the set does not hold or that does not provide the service. |
 | `TwoProviders` | Two plugins provide one service and the app chose none of them. |
-| `Missing` | No plugin provides a service that a plugin requires or wraps. |
-| `EngineService` | A plugin of the process requires a service that only plugins of an engine provide. |
+| `Missing` | Nothing provides a service that a plugin requires or wraps. |
+| `EngineService` | A plugin of the process requires or wraps a service that only an engine or its plugins provide. |
 | `Cycle` | Plugins require each other, or their wrappers stand before and after each other. |
 | `Scope` | A plugin of the process is in the set of an engine, or a plugin of an engine in the set of the process. |
 | `Stage` | A plugin hooks a stage or a launch phase that does not exist, or a plugin of an engine hooks a launch phase. |
@@ -508,7 +508,7 @@ A job ends once: `completed`, `failed` with the sentence that its work gave to `
 
 ## Wrapping a service
 
-A plugin that changes a detail of a service without replacing all of it wraps the service with `wrap`. The engine writes the object that the wrapper stands in front of before the plugin starts, which is the provider or the wrapper inside it, and the wrapper forwards what it does not change. Wrappers stack in the order of the set, the latest outermost, unless their `before` and `after` name other wrappers: a wrapper that stands `before` another is inside it, and one that stands `after` another is outside it. Services of the kernel can be wrapped too.
+A plugin that changes a detail of a service without replacing all of it wraps the service with `wrap`. The engine writes the object that the wrapper stands in front of before the plugin starts, which is the provider or the wrapper inside it, and the wrapper forwards what it does not change. Wrappers stack in the order of the set, the latest outermost, unless their `before` and `after` name other wrappers: a wrapper that stands `before` another is inside it, and one that stands `after` another is outside it. The services of the kernel and those that each engine itself provides, such as `haylen.core.StageHooks` and `haylen.graphics.Presenter`, can be wrapped too, those of an engine by its own plugins alone.
 
 ```cpp
 // Counts every record of the log before the log writes it.

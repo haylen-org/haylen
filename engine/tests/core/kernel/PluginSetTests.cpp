@@ -266,6 +266,18 @@ TEST_F(PluginSetTest, StopsAWrapperOfAServiceThatNoPluginProvides) {
     expectProblem(set, PluginDefinition::Scope::Engine, PluginSet::Error::Problem::Missing, {"\"test.wrapper\"", "\"test.Maps\""});
 }
 
+TEST_F(PluginSetTest, StopsAPluginOfTheProcessThatWrapsAServiceThatEachEngineProvides) {
+    static HaylenObject wrapped{};
+    // clang-format off
+    set.add(std::make_unique<test::DefinedPlugin>([](PluginDefinition& definition) {
+        definition.setId("test.wrapper");
+        definition.setScope(PluginDefinition::Scope::Process);
+        definition.wrap("haylen.core.StageHooks", {&kTable, nullptr}, wrapped);
+    }));
+    // clang-format on
+    expectProblem(set, PluginDefinition::Scope::Process, PluginSet::Error::Problem::EngineService, {"\"test.wrapper\"", "\"haylen.core.StageHooks\"", "each engine provides"});
+}
+
 TEST_F(PluginSetTest, ReadsTheSectionsOfItsPlugins) {
     // clang-format off
     set.add(std::make_unique<test::DefinedPlugin>([](PluginDefinition& definition) {

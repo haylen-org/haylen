@@ -367,7 +367,12 @@ void PluginSet::checkWrappers() const {
             }
 
             const std::string_view service = getText(provision.service);
-            if (resolve(service) == nullptr && !kernel->provides(service)) {
+            const Entry* provider = resolve(service);
+            if (provider == nullptr && isProcess(*entry) && Engine::provides(service)) {
+                throw Error(Error::Problem::EngineService, std::format("The plugin \"{}\" of the process wraps the service \"{}\", which each engine provides. A plugin of the process wraps only services of the process, since it starts before any engine.", entry->id, service));
+            }
+
+            if (provider == nullptr && !kernel->provides(service) && !Engine::provides(service)) {
                 throw Error(Error::Problem::Missing, std::format("The plugin \"{}\" wraps the service \"{}\", which no plugin provides. Add a plugin that provides it.", entry->id, service));
             }
 

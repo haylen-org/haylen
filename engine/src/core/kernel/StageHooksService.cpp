@@ -13,8 +13,12 @@
 
 namespace haylen::core {
 
-StageHooksService::StageHooksService(PluginScope& plugins, LifetimesClient lifetimes) : scope(plugins), entries(StageHooksClient::kName, lifetimes) {
-    entries.setLeaving([this](HaylenHandle handle) { scope.getRunner().removeHook(handle); });
+StageHooksService::StageHooksService(LifetimesClient lifetimes) : entries(StageHooksClient::kName, lifetimes) {
+    entries.setLeaving([this](HaylenHandle handle) { scope->getRunner().removeHook(handle); });
+}
+
+void StageHooksService::setScope(PluginScope* value) noexcept {
+    scope = value;
 }
 
 // A hook that the order of its stage refuses leaves the registry again, which the order never held, so a refused call keeps nothing.
@@ -23,7 +27,7 @@ HaylenHandle StageHooksService::add(std::string_view stage, const StageHooksClie
         throw ContractError(HAYLEN_RESULT_INVALID, std::format("A hook of the stage \"{}\" needs the id of the plugin it belongs to, which the \"before\" and \"after\" of other hooks name.", stage));
     }
 
-    StageRunner& runner = scope.getRunner();
+    StageRunner& runner = scope->getRunner();
     const std::optional<std::size_t> found = runner.find(stage);
     if (!found) {
         throw ContractError(HAYLEN_RESULT_INVALID, std::format("The plugin \"{}\" hooks the stage \"{}\", which the frame does not have. Hook a stage of the frame or a stage that a plugin of the app adds.", placement.plugin, stage));
