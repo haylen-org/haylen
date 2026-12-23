@@ -28,7 +28,7 @@ function GraphEngraving:enter()
     local teapot = graphics3d.primitives.teapot({size = 0.5, segments = 32})
     world:add({mesh = graphics3d.newMesh(teapot), materials = {self:material('body')}, transform = m.compose(m.vec3(-0.7, -teapot.box.min.y, 0))})
     world:add({mesh = graphics3d.newMesh(graphics3d.primitives.sphere({radius = 0.3, widthSegments = 64, heightSegments = 32})), materials = {self:material('accent')}, transform = m.compose(m.vec3(0.25, 0.3, 0.2))})
-    world:add({mesh = graphics3d.newMesh(graphics3d.primitives.torus({radius = 0.27, tube = 0.09, radialSegments = 32, tubularSegments = 96})), materials = {self:material('good')}, transform = m.compose(m.vec3(0.9, 0.36, -0.15), m.fromAxisAngle(m.vec3(0, 1, 0), math.rad(25)))})
+    world:add({mesh = graphics3d.newMesh(graphics3d.primitives.torus({radius = 0.27, tube = 0.09, radialSegments = 32, tubularSegments = 96})), materials = {self:material('good')}, transform = m.compose(m.vec3(0.9, 0.36, -0.15), m.fromAxisAngle(m.up(), math.rad(25)) * m.fromAxisAngle(m.right(), math.rad(90)))})
 
     self.values = {print = 'sepia', line_count = 70, strength = 1}
     self.engraving = graphics3d.newPostMaterial(assets.shader('shaders/engraving.shader'), {stage = 'output'})
