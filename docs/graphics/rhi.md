@@ -1349,6 +1349,17 @@ This table separates what is implemented, what compiles and what was tested, on 
 | WebGL2 | Web | Yes | Yes | In headless Chrome. No other browser. |
 | WebGPU | Web | Yes | Yes | In headless Chrome on SwiftShader and on the Apple GPU of a Mac. No other browser. |
 
+The reference images of the 3D renderer in `engine/tests/data/gpu/3d/` are not part of "Tested" above. This table says where the tests that compare against them, `GpuRenderer3DReferenceTest` and the shadow filters of `GpuRenderer3DTest`, ran and passed. It covers those images alone, not the other GPU tests of 3D.
+
+| Device | Platform | Reference images of 3D |
+| --- | --- | --- |
+| Metal | macOS | All passed on the Apple M4 of a Mac, in a Debug build. |
+| Metal | iOS, iPadOS, Mac Catalyst, tvOS and visionOS | Not run yet. |
+| Direct3D 12 and Direct3D 11 | Windows | Not run yet. |
+| Vulkan | Windows, Linux and Android | Not run yet. |
+| OpenGL and OpenGL ES | Windows, Linux and Android | Not run yet. |
+| WebGL2 and WebGPU | Web | Not run yet. |
+
 The [context loss check of the web](../tools/testing.md#the-context-loss-check-of-the-web) drives the WebGL2 path in headless Chrome with losses that the extension `WEBGL_lose_context` makes, which the browser handles as any other loss. No device of another API has met a real lost device yet. Their paths that replace a lost device run in code, but no GPU reset or removed adapter drove them. No physical iPad or Apple Vision Pro ran any device.
 
 ## Writing a device
