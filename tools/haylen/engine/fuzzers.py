@@ -51,6 +51,7 @@ class Fuzzers:
         "haylen-behavior-graph-fuzzer": ("engine", "tests", "data", "behaviors"),
         "haylen-gltf-fuzzer": ("engine", "tests", "data", "gltf", "content"),
         "haylen-highlight-rules-fuzzer": ("engine", "data", "highlight"),
+        "haylen-image-fuzzer": ("engine", "tests", "data", "images"),
         "haylen-prefab-fuzzer": ("engine", "tests", "data", "prefabs"),
     }
     MAXIMUM_LENGTH = 65536

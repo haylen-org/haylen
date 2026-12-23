@@ -1,3 +1,5 @@
+#include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -6,8 +8,11 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
+#include "3d/gltf/DracoMeshEncoder.hpp"
+#include "3d/gltf/MeshoptEncoder.hpp"
 #include "3d/graphics/GltfSplats3D.hpp"
 #include "3d/physics/jolt/Backend.hpp"
 #include "haylen/3d/animation/Clip3D.hpp"
@@ -27,7 +32,7 @@
 
 namespace haylen::gltf {
 
-// Feeds the glTF reader the inputs libFuzzer generates. An input that starts like a GLB file or a JSON object is a whole file, which covers the container, the JSON and the rules of the document. Any other input gives its first byte to pick a document whose shape is fixed and its other bytes to the data of that document: the binary chunk of a GLB file with accessors of every use, so the rules of the data and the reading of accessors run on hostile bytes, or the text of the `data:` URIs of a buffer and an image. A document that reads has every accessor read, every image decoded within 64 pixels, every light profile read from its text and sampled, every animation made into a clip that samples at times across it and past both ends, every skin made into a skeleton and a skin whose palette bends the vertices of each primitive it bends with 4 and 8 influences, the morph targets of every primitive blended at half their weights, the gaussian splats of every mesh read into a cloud, and the physics of its extensions added to a world of a few bodies and taken out again. Only the failures of reading a file, of physics that the world refuses or cannot hold, of decoding an image, of reading the text of a light profile, of sampling a rotation that a spline passes through zero and of the dual quaternion of a joint whose inverse bind matrix scales an axis to zero may leave, so any other exception, such as a clip or a skin that a valid document does not make, is a bug that the fuzzer reports.
+// Feeds the glTF reader the inputs libFuzzer generates. An input that starts like a GLB file or a JSON object is a whole file, which covers the container, the JSON and the rules of the document. Any other input gives its first byte to pick a document whose shape is fixed and its other bytes to the data of that document: the binary chunk of a GLB file with accessors of every use, so the rules of the data and the reading of accessors run on hostile bytes, the text of the `data:` URIs of a buffer and an image, or the bits that differ from the Draco data of a small mesh or from its streams of meshoptimizer, so damaged data reaches the depths of both decoders and never makes them hold more than the file may. A document that reads has every accessor read, every image decoded within 64 pixels, every light profile read from its text and sampled, every animation made into a clip that samples at times across it and past both ends, every skin made into a skeleton and a skin whose palette bends the vertices of each primitive it bends with 4 and 8 influences, the morph targets of every primitive blended at half their weights, the gaussian splats of every mesh read into a cloud, and the physics of its extensions added to a world of a few bodies and taken out again. Only the failures of reading a file, of physics that the world refuses or cannot hold, of decoding an image, of reading the text of a light profile, of sampling a rotation that a spline passes through zero and of the dual quaternion of a joint whose inverse bind matrix scales an axis to zero may leave, so any other exception, such as a clip or a skin that a valid document does not make, is a bug that the fuzzer reports.
 class GltfFuzzer final {
   public:
     static void run(std::span<const std::uint8_t> input) {
@@ -42,12 +47,20 @@ class GltfFuzzer final {
         }
 
         const std::span<const std::uint8_t> data = input.subspan(1);
-        if (input[0] % 2 == 0) {
+        switch (input[0] % 4) {
+        case 0:
             read(binaryDocument(data));
-            return;
+            break;
+        case 1:
+            read(dataUriDocument(data));
+            break;
+        case 2:
+            read(dracoDocument(data));
+            break;
+        default:
+            read(meshoptDocument(data));
+            break;
         }
-
-        read(dataUriDocument(data));
     }
 
   private:
@@ -62,8 +75,58 @@ class GltfFuzzer final {
         haylen::physics3d::CollisionCategories categories;
     };
 
+    // A sheet of four by four vertices with normals, whose JSON holds what every form of the mesh shares, with its data in one buffer: positions, normals and unsigned short indices.
+    struct Sheet {
+        static constexpr std::size_t kSide = 4;
+        static constexpr std::size_t kVertices = kSide * kSide;
+        static constexpr std::size_t kIndices = (kSide - 1) * (kSide - 1) * 6;
+
+        Sheet() {
+            std::vector<float> floats;
+            for (std::size_t vertex = 0; vertex < kVertices; ++vertex) {
+                floats.insert(floats.end(), {static_cast<float>(vertex % kSide), static_cast<float>(vertex / kSide), 0.0F});
+            }
+
+            for (std::size_t vertex = 0; vertex < kVertices; ++vertex) {
+                floats.insert(floats.end(), {0.0F, 0.0F, 1.0F});
+            }
+
+            std::vector<std::uint16_t> indices;
+            for (std::size_t square = 0; square < (kSide - 1) * (kSide - 1); ++square) {
+                const auto corner = static_cast<std::uint16_t>(square / (kSide - 1) * kSide + square % (kSide - 1));
+                const auto above = static_cast<std::uint16_t>(corner + kSide);
+                const auto right = static_cast<std::uint16_t>(corner + 1);
+                indices.insert(indices.end(), {corner, right, above, right, static_cast<std::uint16_t>(above + 1), above});
+            }
+
+            const std::span<const std::byte> vertexBytes = std::as_bytes(std::span(floats));
+            const std::span<const std::byte> indexBytes = std::as_bytes(std::span(indices));
+            for (const std::span<const std::byte> bytes : {vertexBytes, indexBytes}) {
+                for (const std::byte byte : bytes) {
+                    data.push_back(std::to_integer<std::uint8_t>(byte));
+                }
+            }
+
+            document = haylen::core::Json::parse(R"({"asset":{"version":"2.0"},"meshes":[{"primitives":[{"attributes":{"POSITION":0,"NORMAL":1},"indices":2}]}],"nodes":[{"mesh":0}],"scenes":[{"nodes":[0]}]})");
+            document["accessors"] = {{{"componentType", 5126}, {"count", kVertices}, {"type", "VEC3"}, {"min", {0, 0, 0}}, {"max", {kSide - 1, kSide - 1, 0}}}, {{"componentType", 5126}, {"count", kVertices}, {"type", "VEC3"}}, {{"componentType", 5123}, {"count", kIndices}, {"type", "SCALAR"}}};
+        }
+
+        haylen::core::Json document;
+        std::vector<std::uint8_t> data;
+    };
+
+    // A document with the binary chunk that the inputs damage.
+    struct Compressed {
+        std::string json;
+        std::vector<std::uint8_t> binary;
+    };
+
     // Limits that keep each input fast, which the limits of the reader enforce like any other.
     static constexpr haylen::gltf::Limits kLimits{.maxJsonBytes = 1U << 16U, .maxBufferBytes = 1U << 20U, .maxDataUriBytes = 1U << 16U, .maxImageBytes = 1U << 16U, .maxLightProfileBytes = 1U << 16U, .maxObjects = 4096};
+
+    // The bytes of the positions or the normals of the sheet, and of its indices.
+    static constexpr std::size_t kAttributeBytes = Sheet::kVertices * 3 * sizeof(float);
+    static constexpr std::size_t kIndexBytes = Sheet::kIndices * sizeof(std::uint16_t);
 
     static void read(const std::vector<std::uint8_t>& bytes) {
         try {
@@ -203,6 +266,82 @@ class GltfFuzzer final {
         std::vector<std::uint8_t> binary(data.begin(), data.end());
         binary.resize(kLength, 0);
         return glb(json, binary);
+    }
+
+    [[nodiscard]] static std::vector<std::uint8_t> dracoDocument(std::span<const std::uint8_t> data) {
+        static const Compressed& whole = *new Compressed(compressWithDraco());
+        return damage(whole, data);
+    }
+
+    [[nodiscard]] static std::vector<std::uint8_t> meshoptDocument(std::span<const std::uint8_t> data) {
+        static const Compressed& whole = *new Compressed(compressWithMeshopt());
+        return damage(whole, data);
+    }
+
+    [[nodiscard]] static Compressed compressWithDraco() {
+        const Sheet sheet;
+        haylen::core::Json plain = sheet.document;
+        plain["buffers"] = {{{"byteLength", sheet.data.size()}}};
+        plain["bufferViews"] = {{{"buffer", 0}, {"byteLength", kAttributeBytes}}, {{"buffer", 0}, {"byteOffset", kAttributeBytes}, {"byteLength", kAttributeBytes}}, {{"buffer", 0}, {"byteOffset", kAttributeBytes * 2}, {"byteLength", kIndexBytes}}};
+        for (std::size_t accessor = 0; accessor < 3; ++accessor) {
+            plain["accessors"][accessor]["bufferView"] = accessor;
+        }
+
+        const haylen::gltf::Document document = haylen::gltf::Reader::read(glb(plain.dump(), sheet.data), "sheet.glb");
+        const haylen::gltf::DracoEncoder::Encoded encoded = haylen::gltf::DracoMeshEncoder().encode(document, document.meshes[0].primitives[0]);
+        haylen::core::Json compressed = sheet.document;
+        compressed["extensionsUsed"] = {"KHR_draco_mesh_compression"};
+        compressed["extensionsRequired"] = {"KHR_draco_mesh_compression"};
+        compressed["buffers"] = {{{"byteLength", encoded.bytes.size()}}};
+        compressed["bufferViews"] = {{{"buffer", 0}, {"byteLength", encoded.bytes.size()}}};
+        compressed["accessors"][0]["count"] = encoded.vertexCount;
+        compressed["accessors"][1]["count"] = encoded.vertexCount;
+        compressed["accessors"][2]["count"] = encoded.indexCount;
+        compressed["meshes"][0]["primitives"][0]["extensions"]["KHR_draco_mesh_compression"] = {{"bufferView", 0}, {"attributes", {{"POSITION", 0}, {"NORMAL", 1}}}};
+        std::vector<std::uint8_t> binary = encoded.bytes;
+        binary.resize((binary.size() + 3) / 4 * 4);
+        return {.json = compressed.dump(), .binary = std::move(binary)};
+    }
+
+    // The positions and the indices keep their values, while the normals take the exponential filter, which decodes any bits.
+    [[nodiscard]] static Compressed compressWithMeshopt() {
+        using Mode = haylen::gltf::MeshoptEncoder::Mode;
+        const Sheet sheet;
+        const std::span<const std::uint8_t> data(sheet.data);
+        const std::array<std::vector<std::uint8_t>, 3> streams{haylen::gltf::MeshoptEncoder::encode(Mode::Attributes, data.first(kAttributeBytes), 12), haylen::gltf::MeshoptEncoder::encode(Mode::Attributes, data.subspan(kAttributeBytes, kAttributeBytes), 12), haylen::gltf::MeshoptEncoder::encode(Mode::Triangles, data.subspan(kAttributeBytes * 2, kIndexBytes), 2)};
+        haylen::core::Json document = sheet.document;
+        document["extensionsUsed"] = {"KHR_meshopt_compression"};
+        document["extensionsRequired"] = {"KHR_meshopt_compression"};
+        Compressed compressed;
+        for (std::size_t view = 0; view < streams.size(); ++view) {
+            const bool indices = view == 2;
+            haylen::core::Json stream{{"buffer", 0}, {"byteOffset", compressed.binary.size()}, {"byteLength", streams[view].size()}, {"byteStride", indices ? 2 : 12}, {"count", indices ? Sheet::kIndices : Sheet::kVertices}, {"mode", indices ? "TRIANGLES" : "ATTRIBUTES"}};
+            if (view == 1) {
+                stream["filter"] = "EXPONENTIAL";
+            }
+
+            document["bufferViews"].push_back({{"buffer", 1}, {"byteOffset", view * kAttributeBytes}, {"byteLength", indices ? kIndexBytes : kAttributeBytes}, {"extensions", {{"KHR_meshopt_compression", stream}}}});
+            document["accessors"][view]["bufferView"] = view;
+            compressed.binary.insert(compressed.binary.end(), streams[view].begin(), streams[view].end());
+            compressed.binary.resize((compressed.binary.size() + 3) / 4 * 4);
+        }
+
+        document["buffers"] = {{{"byteLength", compressed.binary.size()}}, {{"byteLength", sheet.data.size()}, {"extensions", {{"KHR_meshopt_compression", {{"fallback", true}}}}}}};
+        compressed.json = document.dump();
+        return compressed;
+    }
+
+    // The first two bytes of an input pick where its other bytes flip the bits of the binary chunk.
+    [[nodiscard]] static std::vector<std::uint8_t> damage(const Compressed& whole, std::span<const std::uint8_t> data) {
+        std::vector<std::uint8_t> binary = whole.binary;
+        if (data.size() > 2) {
+            const std::size_t start = data[0] + (std::size_t{data[1]} << 8U);
+            for (std::size_t index = 2; index < std::min(data.size(), binary.size() + 2); ++index) {
+                binary[(start + index) % binary.size()] ^= data[index];
+            }
+        }
+
+        return glb(whole.json, binary);
     }
 
     // A text document whose buffer and image are `data:` URIs of the fuzzed text, the first half for the buffer and the second for the image.

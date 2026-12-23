@@ -1031,7 +1031,7 @@ if(HAYLEN_BUILD_FUZZERS)
   add_executable(haylen-prefab-fuzzer fuzz/PrefabFuzzer.cpp)
   set_target_properties(haylen-prefab-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
   target_include_directories(haylen-prefab-fuzzer PRIVATE "${HAYLEN_ENGINE_DIR}/src")
-  target_link_libraries(haylen-prefab-fuzzer PRIVATE haylen::engine)
+  target_link_libraries(haylen-prefab-fuzzer PRIVATE haylen::engine haylen-plugins)
   target_link_options(haylen-prefab-fuzzer PRIVATE -fsanitize=fuzzer)
   haylen_enable_warnings(haylen-prefab-fuzzer)
 
