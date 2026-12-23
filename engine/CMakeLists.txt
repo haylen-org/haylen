@@ -1854,6 +1854,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/PointData3D.cpp
     src/3d/graphics/PointListCheck3D.cpp
     src/3d/graphics/PointMesher3D.cpp
+    src/3d/graphics/PointOctree3D.cpp
     src/3d/graphics/Points3D.cpp
     src/3d/graphics/PointScale3D.cpp
     src/3d/graphics/PostEffects3DService.cpp
