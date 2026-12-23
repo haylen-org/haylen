@@ -2838,7 +2838,7 @@ Returns a promise of the `VertexAnimationData3D` of a glTF model, whose bytes ar
 | `heldClips` | list of strings | none | The names of the clips that hold their last frame instead of looping. |
 | `framesPerSecond` | number | `30` | The frames of each second of a clip. |
 | `tangents` | boolean | `false` | Whether to bake the tangents, which a surface that reads normal maps needs. |
-| `lods` | table | none | The options of [`meshTools.generateLods`](#mesh-tools), for levels of detail that move with every frame. |
+| `lods` | table | none | The options of [`meshTools.generateLods`](#mesh-tools), for levels of detail that move with every frame. A model without normals is flat shaded, so its triangles keep corners of their own and it gets no levels. |
 | `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. |
 | `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first. |
 
