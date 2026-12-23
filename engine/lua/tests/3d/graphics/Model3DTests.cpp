@@ -136,7 +136,7 @@ TEST_F(Model3DTest, RepaintsAMaterialOfACopyByItsName) {
         red = graphics3d.newMaterial({baseColor = '#FF0000'})
         local slots = box:meshMaterials(1)
         slots[box:findMaterialSlot(1, 'Top')] = red
-        for _, child in ipairs(copy.children) do
+        for _, child in ipairs(copy:children()) do
             graphics3d.setMesh(child:component('mesh3d'), box.meshes[1], slots)
         end
     )");

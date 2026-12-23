@@ -4039,7 +4039,7 @@ TEST_P(GpuRenderer3DTest, PicksTheSurfaceThatAPointShows) {
     const graphics::Texture cut = fixture->engine().getGraphics().createTexture(half, {.filter = graphics::Texture::Filter::Nearest});
     const graphics3d::Material3D masked = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColorTexture = cut, .alphaMode = graphics3d::Material3D::AlphaMode::Mask});
     const graphics3d::Material3D marker = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .depthTest = graphics3d::Material3D::DepthTest::Always, .overlay = true});
-    const graphics3d::MeshInstance3D wall = world->add({.mesh = square, .materials = {plain}, .transform = placed({0.0F, 0.0F, -2.0F}, 1.0F)});
+    const graphics3d::MeshInstance3D wall = world->add({.mesh = square, .materials = {plain}, .transform = placed({0.0F, 0.0F, -2.0F}, 1.0F), .layers = 1U});
     const graphics3d::MeshInstance3D cubes = world->add({.mesh = makeCube(0.8F), .materials = {plain}});
     world->setBatch(cubes, std::vector{placed({-1.0F, -1.0F, 0.0F}, 1.0F), placed({1.0F, -1.0F, 0.0F}, 1.0F)});
     const graphics3d::MeshInstance3D plate = world->add({.mesh = square, .materials = {masked}, .transform = placed({0.0F, 1.0F, 0.0F}, 0.05F)});
