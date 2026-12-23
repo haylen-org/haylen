@@ -2105,7 +2105,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 7
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** No `main`: os pipelines compilados ficam guardados entre as partidas do app em Vulkan, Direct3D 12, Direct3D 11 e OpenGL, e o Metal e os navegadores guardam os seus sozinhos. Falta a preparação de uma cena antes da hora, `graphics3d.prepareAsync`, que está escrita e ainda não foi enviada.
+- **Progress:** O código, a função `graphics3d.prepareAsync` e a documentação estão na `main`. Falta a cena `G3D-051` do projeto de testes, escrita, que espera as capturas em WebGPU e WebGL2.
 
 #### Description
 
@@ -2118,6 +2118,15 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 #### Acceptance criteria
 
 - [ ] O que a descrição pede está implementado, exportado para Lua quando é API, testado e documentado, sem nada silenciado nem mascarado.
+
+#### Testes pendentes
+
+- [ ] **Mac, Windows e Linux, em cada API gráfica da máquina:** `haylen engine test --gpu`, suíte `GpuPipelineCacheTest`. Esperado: Um segundo dispositivo desenha a mesma imagem com os pipelines guardados pelo primeiro, e um arquivo estragado ou de outra GPU é ignorado sem erro.
+- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`, suítes `CodeStoreTest`, `PipelineFileTest`, `PipelineKeyTest`, `PipelineWritesTest` e `Renderer3DViewsTest`. Esperado: Os pipelines são gravados fora da thread dos quadros, o mundo preparado mostra a primeira vista sem esperar, e a preparação termina junto com o dono.
+- [ ] **Mac, Windows e celular Android:** `haylen engine bench --suite render3d --gpu`, linhas da partida, e no celular a mesma suíte com `--target android`. Esperado: A partida com os pipelines guardados leva menos tempo do que a partida sem eles.
+- [ ] **Desktop com GPU de verdade e navegador:** Precisa da cena `G3D-051` do projeto de testes. Rode `haylen app run samples/tests -- --test G3D-051`, espere os botões ligarem, abra `Left crates` e depois `Right crates`. Esperado: O par da esquerda aparece sem espera, com `waited 0 frames` na etiqueta, e o par da direita mostra quantos quadros a vista esperou.
+- [ ] **Windows com NVIDIA, Direct3D 11 e Direct3D 12:** `haylen engine test --gpu`, suíte `ShaderCompilerTest`. Esperado: O compilador entrega o código que uma partida anterior guardou, sem compilar de novo.
+- [ ] **Linux com Clang:** `haylen engine fuzz`, fuzzer `haylen-code-store-fuzzer`. Esperado: Nenhum arquivo malformado de código guardado derruba o motor.
 
 #### Attachments
 
