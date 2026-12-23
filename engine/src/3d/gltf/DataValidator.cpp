@@ -41,12 +41,17 @@ void DataValidator::collect() {
     for (std::size_t meshIndex = 0; meshIndex < document.meshes.size(); ++meshIndex) {
         const Mesh& mesh = document.meshes[meshIndex];
         if (mesh.source) {
-            describe(mesh);
+            std::ranges::for_each(mesh.primitives, [this](const Mesh::Primitive& primitive) { describe(primitive); });
             continue;
         }
 
         for (std::size_t index = 0; index < mesh.primitives.size(); ++index) {
             const Mesh::Primitive& primitive = mesh.primitives[index];
+            if (primitive.octree && primitive.octree->source) {
+                describe(primitive);
+                continue;
+            }
+
             const std::string owner = Diagnostics::item("primitive", index, Diagnostics::item("mesh", meshIndex));
             const std::uint64_t vertices = document.accessors[primitive.attributes.front().accessor].count;
             const bool compressed = primitive.gaussianSplatting && primitive.gaussianSplatting->spzBufferView;
@@ -122,8 +127,8 @@ void DataValidator::collect() {
     }
 }
 
-// The accessors of a mesh whose bytes stay in the file tell what the file holds, and `MeshSource` checks their data once it reads them.
-void DataValidator::describe(const Mesh& mesh) {
+// The accessors of a primitive whose bytes stay in the file tell what the file holds, and `MeshSource` checks the data of meshes once it reads them.
+void DataValidator::describe(const Mesh::Primitive& primitive) {
     // clang-format off
     const auto mark = [this](std::size_t accessor) {
         const Accessor& entry = document.accessors[accessor];
@@ -133,12 +138,10 @@ void DataValidator::describe(const Mesh& mesh) {
         std::ranges::for_each(attributes, mark, &Mesh::Attribute::accessor);
     };
     // clang-format on
-    for (const Mesh::Primitive& primitive : mesh.primitives) {
-        markAll(primitive.attributes);
-        std::ranges::for_each(primitive.targets, markAll);
-        if (primitive.indices) {
-            mark(*primitive.indices);
-        }
+    markAll(primitive.attributes);
+    std::ranges::for_each(primitive.targets, markAll);
+    if (primitive.indices) {
+        mark(*primitive.indices);
     }
 }
 

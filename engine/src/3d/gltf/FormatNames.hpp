@@ -187,6 +187,7 @@ class FormatNames final {
     static constexpr std::string_view kMaterialsVariants = "KHR_materials_variants";
     static constexpr std::string_view kGaussianSplatting = "KHR_gaussian_splatting";
     static constexpr std::string_view kSpzCompression = "KHR_gaussian_splatting_compression_spz_2";
+    static constexpr std::string_view kPointOctree = "HAYLEN_point_octree";
     static constexpr std::string_view kInteractivity = "KHR_interactivity";
     static constexpr std::string_view kXmp = "KHR_xmp_json_ld";
     static constexpr std::string_view kLod = "MSFT_lod";

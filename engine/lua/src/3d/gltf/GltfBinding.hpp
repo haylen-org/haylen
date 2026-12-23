@@ -169,6 +169,7 @@ class GltfBinding final {
     static void pushPrimitive(lua_State* L, int graph, const haylen::gltf::Document& document, const haylen::gltf::Mesh::Primitive& primitive);
     static void fillDraco(lua_State* L, int graph, const haylen::gltf::Mesh::Primitive::Draco& draco);
     static void fillGaussianSplatting(lua_State* L, int graph, const haylen::gltf::Mesh::Primitive::GaussianSplatting& splatting);
+    static void fillPointOctree(lua_State* L, int graph, const haylen::gltf::Mesh::Primitive::PointOctree& octree);
     static void fillVariantMaterials(lua_State* L, int graph, const haylen::gltf::Document& document, const std::vector<haylen::gltf::Mesh::Primitive::VariantMaterial>& mappings);
     static void fillNode(lua_State* L, int graph, const haylen::gltf::Node& node);
     static void fillSampler(lua_State* L, const haylen::gltf::Sampler& sampler);

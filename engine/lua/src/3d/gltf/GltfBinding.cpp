@@ -815,6 +815,14 @@ void GltfBinding::fillGaussianSplatting(lua_State* L, int graph, const haylen::g
     lua_setfield(L, -2, "gaussianSplatting");
 }
 
+void GltfBinding::fillPointOctree(lua_State* L, int graph, const haylen::gltf::Mesh::Primitive::PointOctree& octree) {
+    lua_createtable(L, 0, 3);
+    setReference(L, graph, "bufferView", "bufferViews", octree.bufferView);
+    set(L, "corner", octree.corner);
+    set(L, "size", octree.size);
+    lua_setfield(L, -2, "octree");
+}
+
 // Each mapping names its variants by their names, which `variants` of the document lists.
 void GltfBinding::fillVariantMaterials(lua_State* L, int graph, const Document& document, const std::vector<haylen::gltf::Mesh::Primitive::VariantMaterial>& mappings) {
     lua_createtable(L, static_cast<int>(mappings.size()), 0);
@@ -1302,6 +1310,10 @@ void GltfBinding::pushPrimitive(lua_State* L, int graph, const Document& documen
 
     if (primitive.gaussianSplatting) {
         fillGaussianSplatting(L, graph, *primitive.gaussianSplatting);
+    }
+
+    if (primitive.octree) {
+        fillPointOctree(L, graph, *primitive.octree);
     }
 
     if (!primitive.variantMaterials.empty()) {

@@ -24,12 +24,13 @@ namespace haylen::gltf {
 class Reader final {
   public:
     // The extensions the reader knows besides the core of glTF 2.0, of which the reader decodes the compressed buffer views and meshes, takes the quantized attributes and reads the layers of materials and the texture transform into `Material`, and the physics of `physics3d::GltfPhysics3D` reads the rigid bodies and the shapes. A file that requires any other extension fails with a sentence that names it, unless the caller names it among the extensions that its code reads, such as those of `gltf::Extensions`, and other extensions that a file only uses are kept as their JSON.
-    static constexpr std::array<std::string_view, 46> kSupportedExtensions{"EXT_lights_ies", "EXT_lights_image_based", "EXT_mesh_gpu_instancing", "EXT_mesh_manifold", "EXT_meshopt_compression", "EXT_texture_procedurals_mx_1_39", "EXT_texture_webp", "HAYLEN_impostor", "HAYLEN_material_shader", "KHR_accessor_float64", "KHR_animation_pointer", "KHR_audio_emitter", "KHR_audio_graph", "KHR_draco_mesh_compression", "KHR_gaussian_splatting", "KHR_gaussian_splatting_compression_spz_2", "KHR_implicit_shapes", "KHR_interactivity", "KHR_lights_punctual", "KHR_materials_anisotropy", "KHR_materials_clearcoat", "KHR_materials_diffuse_transmission", "KHR_materials_dispersion", "KHR_materials_emissive_strength", "KHR_materials_ior", "KHR_materials_iridescence", "KHR_materials_retroreflection", "KHR_materials_scatter", "KHR_materials_sheen", "KHR_materials_specular", "KHR_materials_transmission", "KHR_materials_unlit", "KHR_materials_variants", "KHR_materials_volume", "KHR_mesh_quantization", "KHR_meshopt_compression", "KHR_node_hoverability", "KHR_node_selectability", "KHR_node_visibility", "KHR_physics_rigid_bodies", "KHR_texture_basisu", "KHR_texture_procedurals", "KHR_texture_transform", "KHR_texture_video", "KHR_xmp_json_ld", "MSFT_lod"};
+    static constexpr std::array<std::string_view, 47> kSupportedExtensions{"EXT_lights_ies", "EXT_lights_image_based", "EXT_mesh_gpu_instancing", "EXT_mesh_manifold", "EXT_meshopt_compression", "EXT_texture_procedurals_mx_1_39", "EXT_texture_webp", "HAYLEN_impostor", "HAYLEN_material_shader", "HAYLEN_point_octree", "KHR_accessor_float64", "KHR_animation_pointer", "KHR_audio_emitter", "KHR_audio_graph", "KHR_draco_mesh_compression", "KHR_gaussian_splatting", "KHR_gaussian_splatting_compression_spz_2", "KHR_implicit_shapes", "KHR_interactivity", "KHR_lights_punctual", "KHR_materials_anisotropy", "KHR_materials_clearcoat", "KHR_materials_diffuse_transmission", "KHR_materials_dispersion", "KHR_materials_emissive_strength", "KHR_materials_ior", "KHR_materials_iridescence", "KHR_materials_retroreflection", "KHR_materials_scatter", "KHR_materials_sheen", "KHR_materials_specular", "KHR_materials_transmission", "KHR_materials_unlit", "KHR_materials_variants", "KHR_materials_volume", "KHR_mesh_quantization", "KHR_meshopt_compression", "KHR_node_hoverability", "KHR_node_selectability", "KHR_node_visibility", "KHR_physics_rigid_bodies", "KHR_texture_basisu", "KHR_texture_procedurals", "KHR_texture_transform", "KHR_texture_video", "KHR_xmp_json_ld", "MSFT_lod"};
 
-    // What `loadResources` leaves in the files of a package, for textures and meshes that stream their levels: the KTX2 images, whose `Image::place` then tells where they lie, and the meshes of the finer levels of detail that nothing else draws, whose `Mesh::source` then reads them.
+    // What `loadResources` leaves in the files of a package, for textures, meshes and clouds of points that stream: the KTX2 images, whose `Image::place` then tells where they lie, the meshes of the finer levels of detail that nothing else draws, whose `Mesh::source` then reads them, and the points with an octree, whose `Mesh::Primitive::PointOctree::source` then reads them.
     struct InPlace {
         bool images = false;
         bool meshes = false;
+        bool points = false;
     };
 
     [[nodiscard]] static Reader open(const io::Package& package, std::string_view path, Limits limits = {}, std::span<const std::string> extensions = {});
@@ -75,10 +76,10 @@ class Reader final {
     // Notes where the KTX2 images of the binary chunk lie.
     void placeImages();
 
-    // Hands the meshes that stay in the file a `Mesh::source` that reads them.
-    void placeMeshes();
+    // Hands the meshes and the points that stay in the file the source that reads them.
+    void placeGeometry(InPlace left);
 
-    // Reads the bytes of the buffers that the document still reads, once the images and the meshes that stay in their files let go of theirs.
+    // Reads the bytes of the buffers that the document still reads, once the images, the meshes and the points that stay in their files let go of theirs.
     void loadBufferRanges();
 
     // The file that holds the bytes of a buffer, or none for a buffer of a `data:` URI and for one that compressed streams decode into, and where they start in it.
