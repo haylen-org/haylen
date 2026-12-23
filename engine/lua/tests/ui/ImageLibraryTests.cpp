@@ -105,6 +105,13 @@ TEST_F(ImageLibraryTest, ShowsSvgDocumentsAtTheSizeTheyGiveThemselves) {
     EXPECT_EQ(getEngine().getError(), nullptr);
 }
 
+// A GUI of a surface lays out again as its picture arrives, as a GUI of the screen does.
+TEST_F(ImageLibraryTest, ShowsAPictureThatArrivesOnASurface) {
+    getFixture().runLua("ui = require('haylen.ui') surface = ui.newSurface({width = 200, height = 100}) shown = ui.mount(ui.column{ui.image{id = 'badge', image = 'icons/badge.svg'}}, {surface = surface})");
+    ASSERT_TRUE(getFixture().frameUntil([&] { return getFixture().lua("local area = shown:bounds('badge') return tostring(area ~= nil and area.width > 0)") == "true"; }));
+    EXPECT_EQ(getFixture().lua("local area = shown:bounds('badge') return area.width .. ' ' .. area.height"), "24.0 12.0");
+}
+
 // A frame that leaves the place of a picture empty while it loads is not complete, and the first complete frame shows the picture.
 TEST_F(ImageLibraryTest, CompletesTheFrameOnceEveryPictureItShowsArrived) {
     auto gui = mount(R"({"kind": "column", "children": [{"kind": "image", "id": "square", "image": "icons/square.svg", "width": 64, "height": 64}]})");

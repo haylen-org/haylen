@@ -1176,6 +1176,9 @@ void Ui::noticeLayoutSources() {
     if (images->isWaiting() || sources != layoutSources) {
         layoutSources = sources;
         context->changeLayoutEnvironment();
+        for (const std::unique_ptr<ui::SurfaceRunner>& runner : surfaces) {
+            runner->getContext().changeLayoutEnvironment();
+        }
     }
 }
 
