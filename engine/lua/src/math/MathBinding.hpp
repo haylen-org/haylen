@@ -30,6 +30,7 @@ class MathBinding final {
 
   private:
     static constexpr std::size_t kRandomStateSize = 32;
+
     static constexpr std::array<std::string_view, 10> kGridFields{"kind", "columns", "rows", "x", "y", "step", "octaves", "lacunarity", "gain", "into"};
     static constexpr std::size_t kMaxGridSide = 16384;
     static constexpr std::size_t kMaxGridSamples = std::size_t{1} << 24U;
@@ -39,6 +40,8 @@ class MathBinding final {
     static constexpr std::array<std::string_view, 6> kPoisson3Fields{"volume", "minimumDistance", "attempts", "random", "seed", "accept"};
 
     [[nodiscard]] static bool isWholeValue(lua_State* L);
+    // Pushes the option `name` of the table at `index` and tells whether it is a function. Throws for a value of another type.
+    [[nodiscard]] static bool pushCallback(lua_State* L, int index, const char* name);
 
     static int vec2New(lua_State* L);
     [[nodiscard]] static haylen::math::Vec2 vec2FromAngle(float radians, std::optional<float> magnitude);

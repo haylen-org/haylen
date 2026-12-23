@@ -598,6 +598,15 @@ haylen::math::Random& MathBinding::readGenerator(lua_State* L, int index, haylen
     return local;
 }
 
+bool MathBinding::pushCallback(lua_State* L, int index, const char* name) {
+    const int type = lua_getfield(L, index, name);
+    if (type != LUA_TNIL && type != LUA_TFUNCTION) {
+        throw std::runtime_error(std::format("The option \"{}\" must be a function, not {}.", name, luaL_typename(L, -1)));
+    }
+
+    return type == LUA_TFUNCTION;
+}
+
 // Samples points with `poissonDisk2d({area = rect, minimumDistance = 64, maximumDistance = 128, attempts = 30, random = rng or seed = n, accept = function(point), distance = function(point)})`.
 int MathBinding::poissonDisk2D(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
@@ -611,10 +620,8 @@ int MathBinding::poissonDisk2D(lua_State* L) {
     haylen::math::Random local(0);
     haylen::math::Random& random = readGenerator(L, 1, local);
 
-    lua_getfield(L, 1, "accept");
-    const bool hasPredicate = lua_isfunction(L, -1);
-    const int predicate = lua_gettop(L);
-    if (hasPredicate) {
+    if (pushCallback(L, 1, "accept")) {
+        const int predicate = lua_gettop(L);
         // clang-format off
         options.accept = [L, predicate](haylen::math::Vec2 point) {
             lua_pushvalue(L, predicate);
@@ -627,9 +634,8 @@ int MathBinding::poissonDisk2D(lua_State* L) {
         // clang-format on
     }
 
-    lua_getfield(L, 1, "distance");
-    const int spacing = lua_gettop(L);
-    if (lua_isfunction(L, spacing)) {
+    if (pushCallback(L, 1, "distance")) {
+        const int spacing = lua_gettop(L);
         // clang-format off
         options.distance = [L, spacing](haylen::math::Vec2 point) {
             lua_pushvalue(L, spacing);
@@ -663,9 +669,8 @@ int MathBinding::poissonDisk3D(lua_State* L) {
     haylen::math::Random local(0);
     haylen::math::Random& random = readGenerator(L, 1, local);
 
-    lua_getfield(L, 1, "accept");
-    const int predicate = lua_gettop(L);
-    if (lua_isfunction(L, predicate)) {
+    if (pushCallback(L, 1, "accept")) {
+        const int predicate = lua_gettop(L);
         // clang-format off
         options.accept = [L, predicate](haylen::math::Vec3 point) {
             lua_pushvalue(L, predicate);

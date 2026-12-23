@@ -785,6 +785,7 @@ These errors come from wrong options:
 - A `distance` function without a `maximumDistance` of at least `minimumDistance` raises `A varying Poisson distance needs a maximum distance of at least the minimum distance.`
 - An attempt count outside `1` to `1000` raises `Poisson sampling needs between 1 and 1000 attempts.`
 - A minimum distance so small that the sampling grid of the area would need more than 16777216 cells raises `The minimum distance is too small for the area, whose sampling grid would need more than 16777216 cells.`
+- An `accept` or a `distance` that is not a function raises `The option "<name>" must be a function, not <type>.`
 - A `distance` function that returns something other than a number raises `A Poisson distance function must return a number, not <type>.`, and one that returns a distance that is infinite or not a number raises `A Poisson distance function must return finite distances.`
 - An error raised inside `accept` or `distance` leaves the call.
 
@@ -822,7 +823,7 @@ print(#woods)
 
 #### m.poissonDisk3d(options)
 
-Returns a list of `Vec3` points spread evenly through a box, no two closer than `minimumDistance`, such as trees, rocks or stars. The points come in a random order, and the same seed gives the same points. An empty box or a distance that is not above `0` gives an empty list. Attempts outside `1` to `1000` raise `Poisson sampling needs between 1 and 1000 attempts.`, a distance or a side of the box that is not finite raises `Poisson sampling in 3D needs a finite distance and a box whose sides are finite.`, and a distance so small that the sampling grid would need more than `16777216` cells raises `The minimum distance is too small for the box, whose sampling grid would need more than 16777216 cells.`.
+Returns a list of `Vec3` points spread evenly through a box, no two closer than `minimumDistance`, such as trees, rocks or stars. The points come in a random order, and the same seed gives the same points. An empty box or a distance that is not above `0` gives an empty list. Attempts outside `1` to `1000` raise `Poisson sampling needs between 1 and 1000 attempts.`, a distance or a side of the box that is not finite raises `Poisson sampling in 3D needs a finite distance and a box whose sides are finite.`, and a distance so small that the sampling grid would need more than `16777216` cells raises `The minimum distance is too small for the box, whose sampling grid would need more than 16777216 cells.`. An `accept` that is not a function raises `The option "accept" must be a function, not <type>.`.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -6551,6 +6552,7 @@ These messages come from the functions and methods of the module. Messages that 
 | `A varying Poisson distance needs a maximum distance of at least the minimum distance.` | A `distance` function comes without a valid `maximumDistance`. |
 | `Poisson sampling needs between 1 and 1000 attempts.` | The `attempts` of `m.poissonDisk2d` are out of range. |
 | `The minimum distance is too small for the area, whose sampling grid would need more than 16777216 cells.` | The area of `m.poissonDisk2d` is too large for its distance. |
+| `The option "<name>" must be a function, not <type>.` | The `accept` or the `distance` of a Poisson sampling is another value. |
 | `A Poisson distance function must return a number, not <type>.` | A `distance` function returned something else. |
 | `A Poisson distance function must return finite distances.` | A `distance` function returned an infinite distance or one that is not a number. |
 | `bad argument #2 to 'bounceRay' (the direction must not be zero)` | The direction of `m.bounceRay` is zero. |

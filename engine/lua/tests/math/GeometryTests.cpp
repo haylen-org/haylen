@@ -155,6 +155,7 @@ TEST_F(GeometryTest, WorleyWarpAndVaryingPoisson) {
     )");
     // clang-format on
     EXPECT_EQ(lua("return tostring(left > (#points - left) * 4)"), "true");
+    EXPECT_NE(lua("return m.poissonDisk2d({area = {0, 0, 10, 10}, minimumDistance = 5, distance = 30})").find("The option \"distance\" must be a function, not number."), std::string::npos);
     EXPECT_NE(lua("return m.poissonDisk2d({area = {0, 0, 10, 10}, minimumDistance = 5, maximumDistance = 1, distance = function() return 5 end})").find("maximum distance"), std::string::npos);
 }
 
