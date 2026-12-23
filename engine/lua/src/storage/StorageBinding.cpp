@@ -71,7 +71,7 @@ haylen::storage::CloudSaves& StorageBinding::getCloudSaves(lua_State* L) {
 
 haylen::core::Json StorageBinding::readStorable(lua_State* L, int index) {
     haylen::core::Json value = lua::JsonConverter::read(L, index);
-    haylen::storage::StoredJson::validate(value);
+    haylen::core::JsonValidator::requireWritable(value);
     return value;
 }
 

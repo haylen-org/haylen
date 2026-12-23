@@ -7,6 +7,8 @@
 #include <string>
 #include <utility>
 
+#include "haylen/core/Utf8.hpp"
+
 namespace haylen::core {
 
 void JsonValidator::requireKnownKeys(const Json& object, std::initializer_list<std::string_view> allowed, std::string_view context) {
@@ -83,6 +85,33 @@ std::pair<std::size_t, std::size_t> JsonValidator::locate(std::size_t offset, st
     const std::size_t lineStart = before.rfind('\n');
     const std::size_t column = lineStart == std::string_view::npos ? offset + 1 : offset - lineStart;
     return {line, column};
+}
+
+void JsonValidator::requireWritable(const Json& value) {
+    if (value.is_string() && !Utf8::isValid(value.get_ref<const std::string&>())) {
+        throw std::invalid_argument("A string that is not valid UTF-8 cannot be converted to JSON.");
+    }
+
+    if (value.is_number_float() && !std::isfinite(value.get<double>())) {
+        throw std::invalid_argument("A number that is not finite cannot be converted to JSON.");
+    }
+
+    if (value.is_object()) {
+        for (const auto& [key, member] : value.items()) {
+            requireWritableKey(key);
+            requireWritable(member);
+        }
+    } else if (value.is_array()) {
+        for (const Json& element : value) {
+            requireWritable(element);
+        }
+    }
+}
+
+void JsonValidator::requireWritableKey(std::string_view key) {
+    if (!Utf8::isValid(key)) {
+        throw std::invalid_argument("A key that is not valid UTF-8 cannot be converted to JSON.");
+    }
 }
 
 std::string JsonValidator::quote(const Json& value) {

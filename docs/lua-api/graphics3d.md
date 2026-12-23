@@ -1998,7 +1998,7 @@ dolly.follow = runner
 
 ### graphics3d.newCameraControl(name, camera, options)
 
-Returns a [`CameraControl3D`](#cameracontrol3d) of the kind that a plugin added under the `name`, as [controls of plugins](../3d/cameras.md#controls-of-plugins) explains, for the `Camera3D`. The options `target` and `follow`, those that read the devices and the settings of the kind share the table `options`, and the documentation of the plugin lists its settings. Settings that the kind refuses raise its own sentence, and a name that no plugin added raises `No camera control is named "<name>". Add the plugin that provides it to the app.`
+Returns a [`CameraControl3D`](#cameracontrol3d) of the kind that a plugin added under the `name`, as [controls of plugins](../3d/cameras.md#controls-of-plugins) explains, for the `Camera3D`. The options `target` and `follow`, those that read the devices and the settings of the kind share the table `options`, and the documentation of the plugin lists its settings. Settings reach the plugin as JSON, so a string that is not UTF-8, a number that is not finite, such as `0 / 0`, or a function raises a sentence that names the option. Settings that the kind refuses raise its own sentence, and a name that no plugin added raises `No camera control is named "<name>". Add the plugin that provides it to the app.`
 
 ```lua
 local graphics3d = require('haylen.graphics3d')

@@ -5,7 +5,7 @@
 #include <stdexcept>
 #include <utility>
 
-#include "haylen/storage/StoredJson.hpp"
+#include "haylen/core/JsonValidator.hpp"
 #include "haylen/storage/UserStorage.hpp"
 
 namespace haylen::storage {
@@ -31,7 +31,7 @@ void ResumeState::load() {
 }
 
 void ResumeState::set(core::Json state) {
-    StoredJson::validate(state);
+    core::JsonValidator::requireWritable(state);
     value = std::move(state);
 }
 

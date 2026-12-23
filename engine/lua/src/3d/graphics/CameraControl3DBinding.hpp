@@ -10,6 +10,7 @@
 #include "haylen/3d/graphics/CameraControl3D.hpp"
 #include "haylen/3d/graphics/CameraShake3D.hpp"
 #include "haylen/3d/graphics/CameraTransition3D.hpp"
+#include "haylen/core/Json.hpp"
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Type.hpp"
 #include "haylen/math/Ray3D.hpp"
@@ -48,6 +49,9 @@ class CameraControl3DBinding final {
 
     // Creates a control of a kind that a plugin adds with `newCameraControl(name, camera[, options])`, whose options reach the kind as they are besides the ones that every control takes.
     static int createNamed(lua_State* L);
+
+    // Reads the value on top of the stack as a setting of the kind of a plugin, which receives its settings as JSON text, and leaves the value there.
+    [[nodiscard]] static haylen::core::Json readSetting(lua_State* L, std::string_view option);
 
     // Creates a shake with `newCameraShake([options])`.
     static int createShake(lua_State* L);

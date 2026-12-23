@@ -9,8 +9,8 @@
 #include <utility>
 
 #include "haylen/core/Fnv1a.hpp"
+#include "haylen/core/JsonValidator.hpp"
 #include "haylen/core/Log.hpp"
-#include "haylen/storage/StoredJson.hpp"
 #include "haylen/storage/UserStorage.hpp"
 
 namespace haylen::storage {
@@ -138,8 +138,8 @@ std::optional<SaveSlots::Stored> SaveSlots::load(std::string_view slot) const {
 }
 
 void SaveSlots::requireStorable(const core::Json& data, const core::Json& summary) {
-    StoredJson::validate(data);
-    StoredJson::validate(summary);
+    core::JsonValidator::requireWritable(data);
+    core::JsonValidator::requireWritable(summary);
 }
 
 SaveSlots::Info SaveSlots::write(std::string_view slot, const core::Json& data, const core::Json& summary) {

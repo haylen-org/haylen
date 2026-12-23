@@ -20,6 +20,12 @@ class JsonValidator final {
     // Throws `std::invalid_argument` with `Unknown option "<key>".` for the first option that is not allowed, the message every option table of the engine raises, and names the options in the message for a value that is not an object.
     static void requireKnownOptions(const Json& options, std::initializer_list<std::string_view> allowed, std::string_view context);
 
+    // Throws `std::invalid_argument` for the first string or key of the value that is not valid UTF-8 and the first number that is not finite, which JSON text cannot hold, so a value of an app fails where it is given instead of where its text is written.
+    static void requireWritable(const Json& value);
+
+    // Throws `std::invalid_argument` when a key is not valid UTF-8.
+    static void requireWritableKey(std::string_view key);
+
     // Parses the text of a JSON file of the app, such as `haylen.json` or a map, and throws `std::invalid_argument` with a sentence that names the file and the line and column of its first mistake.
     [[nodiscard]] static Json parse(std::string_view text, std::string_view file);
 

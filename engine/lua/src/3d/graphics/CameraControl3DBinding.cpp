@@ -17,6 +17,7 @@
 #include "haylen/3d/graphics/RailControl3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/JsonValidator.hpp"
 #include "haylen/input/Input.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
@@ -24,6 +25,7 @@
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
+#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/platform/Accessibility.hpp"
@@ -191,6 +193,19 @@ int CameraControl3DBinding::createRail(lua_State* L) {
     return 1;
 }
 
+haylen::core::Json CameraControl3DBinding::readSetting(lua_State* L, std::string_view option) {
+    haylen::core::Json value;
+    lua::Table::readValue(L, option, value);
+    try {
+        haylen::core::JsonValidator::requireWritable(value);
+    } catch (const std::invalid_argument& failure) {
+        lua::Stack::push(L, std::string_view(failure.what()));
+        lua::Table::raiseFieldError(L, option);
+    }
+
+    return value;
+}
+
 // The options that every control takes stay in the engine, and the others are the settings of the kind.
 int CameraControl3DBinding::createNamed(lua_State* L) {
     const std::string name = lua::Stack::read<std::string>(L, 1);
@@ -202,19 +217,23 @@ int CameraControl3DBinding::createNamed(lua_State* L) {
         luaL_checktype(L, 3, LUA_TTABLE);
         lua_newtable(L);
         const int common = lua_gettop(L);
-        lua_newtable(L);
-        const int own = lua_gettop(L);
         for (lua_pushnil(L); lua_next(L, 3) != 0;) {
             luaL_argexpected(L, lua_type(L, -2) == LUA_TSTRING, 3, "a table of named options");
-            const bool shared = std::ranges::find(kNamedFields, std::string_view(lua_tostring(L, -2))) != kNamedFields.end();
+            const auto option = lua::Stack::read<std::string_view>(L, -2);
+            if (std::ranges::find(kNamedFields, option) == kNamedFields.end()) {
+                haylen::core::JsonValidator::requireWritableKey(option);
+                settings[std::string(option)] = readSetting(L, option);
+                lua_pop(L, 1);
+                continue;
+            }
+
             lua_pushvalue(L, -2);
             lua_insert(L, -2);
-            lua_rawset(L, shared ? common : own);
+            lua_rawset(L, common);
         }
 
         fields = lua::Options(L, common, {kNamedFields});
         fields->read("target", target);
-        settings.update(lua::JsonConverter::read(L, own));
     }
 
     auto control = lua::Runtime::getEngine(L).getService<Graphics3DPlugin>().createCameraControl(name, camera, settings.dump());

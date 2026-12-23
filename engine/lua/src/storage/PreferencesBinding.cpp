@@ -8,6 +8,7 @@
 
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/JsonValidator.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/JsonConverter.hpp"
 #include "haylen/lua/Runtime.hpp"
@@ -38,7 +39,7 @@ int PreferencesBinding::get(lua_State* L) {
 int PreferencesBinding::set(lua_State* L) {
     const auto key = lua::Stack::read<std::string_view>(L, 1);
     const haylen::core::Json value = lua::JsonConverter::read(L, 2);
-    haylen::storage::StoredJson::validate(value);
+    haylen::core::JsonValidator::requireWritable(value);
     getPreferences(L).set(key, value.dump());
     return 0;
 }

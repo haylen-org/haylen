@@ -11,7 +11,6 @@
 #include "haylen/content/Error.hpp"
 #include "haylen/core/JsonValidator.hpp"
 #include "haylen/io/Path.hpp"
-#include "haylen/storage/StoredJson.hpp"
 
 namespace haylen::storage {
 
@@ -241,7 +240,7 @@ core::TaskHandle UserStorage::writeTextAsync(std::string path, std::string text,
 
 // The value is checked on the calling thread, so a value that JSON cannot hold fails where it was handed over, and its text is made on the I/O pool.
 core::TaskHandle UserStorage::writeJsonAsync(std::string path, core::Json value, Done<std::monostate> done, core::Lifetime owner) {
-    StoredJson::validate(value);
+    core::JsonValidator::requireWritable(value);
     // clang-format off
     return queue([this, path = std::move(path), value = std::move(value)] {
         writeText(path, value.dump(2));

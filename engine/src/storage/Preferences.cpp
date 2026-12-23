@@ -3,7 +3,7 @@
 #include <stdexcept>
 #include <utility>
 
-#include "haylen/storage/StoredJson.hpp"
+#include "haylen/core/JsonValidator.hpp"
 #include "haylen/storage/UserStorage.hpp"
 
 namespace haylen::storage {
@@ -107,8 +107,8 @@ void Preferences::set(std::string_view key, core::Json value) {
     }
 
     const std::vector<std::string> parts = splitKey(key);
-    StoredJson::validateKey(key);
-    StoredJson::validate(value);
+    core::JsonValidator::requireWritableKey(key);
+    core::JsonValidator::requireWritable(value);
     core::Json* node = &values;
     for (std::size_t index = 0; index + 1 < parts.size(); ++index) {
         core::Json& child = (*node)[parts[index]];
