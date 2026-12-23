@@ -5,10 +5,13 @@
 #include <format>
 #include <stdexcept>
 #include <string>
+#include <utility>
 
 #include "3d/gltf/AccessorView.hpp"
 #include "3d/gltf/FormatNames.hpp"
 #include "haylen/3d/gltf/Reader.hpp"
+#include "haylen/3d/gltf/Writer.hpp"
+#include "model/OutputFile.hpp"
 
 namespace haylen::tools::model {
 
@@ -486,6 +489,39 @@ void GltfRepacker::unmarkExtension(core::Json& json, std::string_view extension)
 
 void GltfRepacker::pad(std::vector<std::uint8_t>& bytes, std::uint8_t value) {
     bytes.resize((bytes.size() + 3U) / 4U * 4U, value);
+}
+
+// The buffer is whole on the disk before the file that names it.
+std::size_t GltfRepacker::save(GltfRepacker::File file, const std::filesystem::path& output) {
+    if (output.extension() == ".glb") {
+        const std::vector<std::uint8_t> bytes = gltf::Writer::pack(file.json, file.binary);
+        OutputFile::write(output, bytes);
+        return bytes.size();
+    }
+
+    if (!file.binary.empty()) {
+        const std::u8string name = output.filename().u8string() + u8".bin";
+        file.json["buffers"][0]["uri"] = toUri(std::string(name.begin(), name.end()));
+        OutputFile::write(output.parent_path() / name, file.binary);
+    }
+
+    const std::string text = file.json.dump(2) + "\n";
+    const std::vector<std::uint8_t> bytes(text.begin(), text.end());
+    OutputFile::write(output, bytes);
+    return bytes.size() + file.binary.size();
+}
+
+std::string GltfRepacker::toUri(std::string_view name) {
+    std::string uri;
+    for (const char character : name) {
+        const bool letter = (character >= 'a' && character <= 'z') || (character >= 'A' && character <= 'Z') || (character >= '0' && character <= '9');
+        if (letter || std::string_view("-._~").find(character) != std::string_view::npos) {
+            uri += character;
+        } else {
+            uri += std::format("%{:02X}", static_cast<unsigned char>(character));
+        }
+    }
+    return uri;
 }
 
 } // namespace haylen::tools::model

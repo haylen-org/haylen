@@ -11,7 +11,6 @@
 
 #include "3d/gltf/FormatNames.hpp"
 #include "model/GltfRepacker.hpp"
-#include "model/ModelPreparer.hpp"
 #include "model/OutputFile.hpp"
 #include "model/ProceduralGraphWriter.hpp"
 
@@ -59,7 +58,7 @@ MaterialShaderWriter::Material MaterialShaderWriter::write(const std::filesystem
     }
 
     const std::string extension(gltf::FormatNames::kMaterialShader);
-    json["materials"][result.material]["extensions"][extension] = {{"uri", ModelPreparer::toUri(name + ".shader")}, {"textures", std::move(textures)}};
+    json["materials"][result.material]["extensions"][extension] = {{"uri", GltfRepacker::toUri(name + ".shader")}, {"textures", std::move(textures)}};
     GltfRepacker::markExtension(json, extension, false);
     for (const auto& [list, added] : {std::pair{"textures", &made.textures}, std::pair{"samplers", &made.samplers}}) {
         for (const core::Json& item : *added) {

@@ -4,8 +4,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <filesystem>
 #include <map>
 #include <set>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -68,6 +70,12 @@ class GltfRepacker final {
 
     // Renames every accessor, image and light profile that the JSON names to its place in the written file, except what a preparation replaced and the primitives and the manifolds of the meshes of `written`, which name the accessors that `add` returned, and returns the file. The indices of the primitives of a manifold mesh keep sharing one buffer view.
     [[nodiscard]] File write(const std::set<std::size_t>& written, bool compress);
+
+    // Writes a file in the form that its extension names, a `.glb` file or a `.gltf` file whose buffer lies beside it under its name with `.bin` after it, and returns its bytes with those of its buffer.
+    static std::size_t save(File file, const std::filesystem::path& output);
+
+    // Writes a file name as the URI of a glTF file names it, with every byte that a URI keeps for itself as `%` and its two hexadecimal digits.
+    [[nodiscard]] static std::string toUri(std::string_view name);
 
     // Adds an extension to the extensions that the file uses, and to those it requires when `required` is true.
     static void markExtension(core::Json& json, std::string_view extension, bool required);

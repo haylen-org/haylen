@@ -81,14 +81,8 @@ class ModelPreparer final {
         std::size_t bytes = 0;
     };
 
-    // The vertex attributes of glTF that a mesh of Haylen keeps, which a prepared mesh writes again.
-    static constexpr std::array<std::string_view, 8> kAttributes{"POSITION", "NORMAL", "TANGENT", "TEXCOORD_0", "TEXCOORD_1", "COLOR_0", "JOINTS_0", "WEIGHTS_0"};
-
     // Prepares a model, whose output may be the file itself. The same request writes the same bytes.
     [[nodiscard]] static Result prepare(const Request& request);
-
-    // Writes a file name as the URI of a glTF file names it, with every byte that a URI keeps for itself as `%` and its two hexadecimal digits.
-    [[nodiscard]] static std::string toUri(std::string_view name);
 
   private:
     // A mesh that the preparation writes again.
@@ -101,35 +95,11 @@ class ModelPreparer final {
     [[nodiscard]] static bool changesMeshes(const Request& request) noexcept;
     // Prepares the meshes of the document into the file of the repacker, and returns the meshes that name their new accessors.
     [[nodiscard]] static std::set<std::size_t> prepareMeshes(GltfRepacker& repacker, const gltf::Document& document, const Request& request, Result& result);
-    // Writes the file in the form that its extension names and returns its bytes with those of its buffer.
-    static std::size_t writeFile(GltfRepacker::File file, const std::filesystem::path& output);
-    [[nodiscard]] static std::string findReason(const gltf::Document& document, std::size_t mesh);
-    [[nodiscard]] static bool joinsByPosition(const gltf::Document& document, const gltf::Mesh& mesh);
-    [[nodiscard]] static std::size_t findJointCount(const gltf::Document& document, std::size_t mesh);
     [[nodiscard]] static bool hasLevels(const gltf::Document& document, std::size_t mesh);
     [[nodiscard]] static graphics3d::MeshData3D transform(graphics3d::MeshData3D data, const Options& options, std::span<const double> levels, bool levelsAllowed, bool manifold);
     static void addLevels(graphics3d::MeshData3D& data, std::span<const double> levels);
     [[nodiscard]] static graphics3d::MeshData3D extractLevel(const graphics3d::MeshData3D& data, std::size_t level);
     [[nodiscard]] static std::vector<std::size_t> writeMesh(GltfRepacker& repacker, const gltf::Document& document, const Prepared& prepared, const Options& options);
-    [[nodiscard]] static core::Json writePrimitives(GltfRepacker& repacker, const core::Json& original, const graphics3d::MeshData3D& data, std::span<const graphics3d::MeshData3D::Submesh> submeshes, const core::Json& attributes, const core::Json& targets, GltfRepacker::Use use);
-    static void writeManifold(GltfRepacker& repacker, core::Json& mesh, const graphics3d::MeshData3D& data, std::size_t positions);
-    [[nodiscard]] static core::Json writePrimitive(const core::Json& original, const core::Json& attributes, std::size_t indices, const core::Json& targets);
-    [[nodiscard]] static core::Json writeAttributes(GltfRepacker& repacker, const graphics3d::MeshData3D& data, bool quantize);
-    [[nodiscard]] static core::Json writeTargets(GltfRepacker& repacker, const graphics3d::MeshData3D& data);
-    [[nodiscard]] static GltfRepacker::Data writeIntegers(std::span<const std::uint32_t> values, std::uint32_t highest, GltfRepacker::Use use);
-    [[nodiscard]] static GltfRepacker::Data writeFloats(std::span<const float> values, gltf::Accessor::Type type, std::size_t count, bool bounds);
-    [[nodiscard]] static GltfRepacker::Data writeNormalized(std::span<const float> values, gltf::Accessor::Type type, std::size_t count, gltf::Accessor::ComponentType componentType);
-    [[nodiscard]] static GltfRepacker::Data writeWeights(std::span<const math::Vec4> weights);
-    [[nodiscard]] static GltfRepacker::Data writeJoints(std::span<const std::array<std::uint16_t, 4>> joints);
-    template <typename T> [[nodiscard]] static std::vector<std::uint8_t> asBytes(std::span<const T> values) {
-        const std::span<const std::byte> bytes = std::as_bytes(values);
-        const auto* first = reinterpret_cast<const std::uint8_t*>(bytes.data());
-        return {first, first + bytes.size()};
-    }
-    // The floats of a list of vectors or colors, which hold floats alone.
-    template <typename T> [[nodiscard]] static std::span<const float> asFloats(const std::vector<T>& values) noexcept {
-        return {reinterpret_cast<const float*>(values.data()), values.size() * sizeof(T) / sizeof(float)};
-    }
 };
 
 } // namespace haylen::tools::model
