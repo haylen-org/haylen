@@ -295,7 +295,7 @@ end)
 | Event | When | Value |
 | --- | --- | --- |
 | `displayConnected`, `displayDisconnected` | A display connected or disconnected, such as a monitor or an external display, or a browser showed the page another screen, as [`haylen.display`](display.md#events) describes. | `{display, name}`, the id and the name of the display. |
-| `displayChanged` | A display changed its bounds, work area, scale, refresh rate, modes or name, such as when the taskbar moved. | `{display, name}` |
+| `displayChanged` | A display changed its bounds, work area, scale, refresh rate, headroom, modes, name or appearance, such as when the taskbar moved. | `{display, name}` |
 | `outputShown`, `outputResized` | An output of the app on another display showed, or its target changed its size, as [`haylen.display`](display.md#events) describes. | `{output, display, width, height, scale}` |
 | `outputHidden` | The platform holds an output back. | `{output}` |
 | `outputClosed` | An output closed. | `{output, display, ending, reason}` |

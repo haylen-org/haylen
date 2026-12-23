@@ -173,7 +173,7 @@ The displays publish these events on [`haylen.events`](events.md#engine-events).
 | --- | --- | --- |
 | `displayConnected` | A display connected, or a browser showed the page another screen. | `{display, name}`, the id and the name of the display. |
 | `displayDisconnected` | A display disconnected. | `{display, name}` |
-| `displayChanged` | A display changed its bounds, work area, scale, refresh rate, modes, name or appearance, such as when the taskbar moved, the resolution changed or a car display turned to night. | `{display, name}` |
+| `displayChanged` | A display changed its bounds, work area, scale, refresh rate, headroom, modes, name or appearance, such as when the taskbar moved, the resolution changed, the brightness of a screen of high dynamic range changed or a car display turned to night. | `{display, name}` |
 | `windowDisplayChanged` | The window moved to another display, as `display.current()` reports it. | `{display}`, the id of the display. |
 | `outputShown` | The display shows an output, the first time or after it was hidden. | `{output, display, width, height, scale}`, where `output` is the `id` of the output and the size is in pixels. |
 | `outputResized` | The target of an output that shows changed its size with its display. | `{output, display, width, height, scale}` |

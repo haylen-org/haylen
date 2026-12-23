@@ -26,6 +26,7 @@
 #include "runtime/Process.hpp"
 
 #import "runtime/apple/BackgroundTaskFrames.hpp"
+#import "runtime/apple/Displays.hpp"
 #import "runtime/apple/Gamepads.hpp"
 #import "runtime/apple/HaylenScrollGesture.h"
 #import "runtime/apple/Orientation.hpp"
@@ -217,6 +218,9 @@ void Application::finishLaunching(Runtime& runtime) {
 }
 
 void Application::followFrame() {
+#if !TARGET_OS_VISION
+    Process::getCurrent().getCapabilities().get<platform::apple::Displays>().followHeadroom();
+#endif
 #if TARGET_OS_TV
     ControllerInput::follow();
 #endif

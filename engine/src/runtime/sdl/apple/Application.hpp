@@ -80,7 +80,7 @@ class Application final {
     // The delegate of the application, which AppKit holds only weakly.
     HaylenAppDelegate* delegate = nil;
 #else
-    // Follows each frame: the remote of an Apple TV, and the surface of the window in debug builds.
+    // Follows each frame: the headroom of the screen of the window, the remote of an Apple TV, and the surface of the window in debug builds.
     void followFrame();
 
     // Checks that the view of the window covers the window and that its drawable has the pixels of the bounds of the view, which debug builds do every frame.

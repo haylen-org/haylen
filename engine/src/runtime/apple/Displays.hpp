@@ -26,6 +26,9 @@ class Displays final {
     void followWindow();
 
 #if !TARGET_OS_VISION
+    // Tells the running app that the headroom of the screen of the window changed, such as when the brightness of the screen changes or the first light above white reaches it. UIKit reports none of these changes, so the application calls it with every frame, on the main thread, and it only reads the headroom.
+    void followHeadroom();
+
     [[nodiscard]] NSString* getId(UIScreen* screen);
 #endif
 
@@ -36,11 +39,14 @@ class Displays final {
 #if !TARGET_OS_VISION
     [[nodiscard]] Display describe(UIScreen* screen);
 
+    // The brightest light that the screen shows now above the white of standard content, which UIKit tells from iOS 16 and tvOS 16.
+    [[nodiscard]] static float getHeadroom(UIScreen* screen);
+
     NSMapTable<UIScreen*, NSString*>* ids = [NSMapTable weakToStrongObjectsMapTable];
     NSUInteger counted = 0;
 #endif
 
-    // The display of the window as the last layout of the window described it.
+    // The display of the window as the last layout of the window described it, with the headroom of the last frame.
     Display windowDisplay;
 };
 
