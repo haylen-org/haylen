@@ -465,6 +465,7 @@ struct HaylenLight {
     vec3 direction;
     vec3 color;
     vec3 attenuation;
+    float specular;
 };
 
 HaylenFragment haylen_fragment() {
@@ -690,8 +691,8 @@ vec3 haylen_toon_ramp(float n_dot_l, float bands, float softness) {
 HaylenFragment haylen_lighting_fragment;
 HaylenSurface haylen_lighting_surface;
 
-vec3 haylen_surface_light(vec3 direction, vec3 color, vec3 attenuation) {
-    return haylen_light(haylen_lighting_fragment, haylen_lighting_surface, HaylenLight(direction, color, attenuation));
+vec3 haylen_surface_light(vec3 direction, vec3 color, vec3 attenuation, float specular) {
+    return haylen_light(haylen_lighting_fragment, haylen_lighting_surface, HaylenLight(direction, color, attenuation, specular));
 }
 #endif
 

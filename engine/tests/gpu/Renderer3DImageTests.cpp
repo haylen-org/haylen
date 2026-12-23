@@ -4689,6 +4689,43 @@ TEST_P(GpuRenderer3DTest, LightsAFloorUnderARectangleLightAsItsReflectionGathers
     }
 }
 
+// Each way in which a light shines gives a wall the light that its units promise, seen straight on under a light one meter above it: a round panel by the share of the half of space that it covers, a lamp in lumens, a lamp that takes light from the sun, lamps that share a layer with the wall or none, a lamp half faded by its distance from the camera, a lamp without highlights over a metal, and the highlight of a smooth metal, as wide as the source of the lamp makes it.
+TEST_P(GpuRenderer3DTest, ShinesEachKindOfLightByItsUnits) {
+    using Light = lighting3d::Light3D;
+    using Type = Light::Type;
+    struct Case {
+        std::string_view name;
+        Light light;
+        float expected = 0.0F;
+        float metallic = 0.0F;
+        float roughness = 1.0F;
+        bool sun = false;
+    };
+
+    // The light that the rough gray wall sends to the camera for each lux, and that of the metal by the peak of GGX, whose squared width the square of half the angle of the source widens.
+    constexpr float kPi = math::Math::kPi;
+    constexpr float kLux = 0.216F / kPi;
+    constexpr math::Vec3 kAbove{0.0F, 0.0F, 1.0F};
+    constexpr math::Vec3 kDown{0.0F, 0.0F, -1.0F};
+    const float peak = kGray.getLinear().g / (4.0F * kPi * (0.0016F + 0.01F));
+    const std::array cases{
+        Case{.name = "disk", .light = {.type = Type::Disk, .intensity = 5.0F, .position = kAbove, .direction = kDown, .range = 100.0F}, .expected = 5.0F * kPi * 0.2F * kLux}, Case{.name = "lumens", .light = {.type = Type::Point, .intensity = 8.0F * kPi, .intensityUnit = Light::IntensityUnit::Lumens, .position = kAbove, .range = 100.0F}, .expected = 2.0F * kLux}, Case{.name = "negative", .light = {.type = Type::Point, .intensity = -1.0F, .position = kAbove, .range = 100.0F}, .expected = (kPi - 1.0F) * kLux, .sun = true}, Case{.name = "stronger negative", .light = {.type = Type::Point, .intensity = -9.0F, .position = kAbove, .range = 100.0F}, .expected = 0.0F, .sun = true}, Case{.name = "shared layer", .light = {.type = Type::Point, .intensity = 2.0F, .layers = 3, .position = kAbove, .range = 100.0F}, .expected = 2.0F * kLux}, Case{.name = "other layer", .light = {.type = Type::Point, .intensity = 2.0F, .layers = 2, .position = kAbove, .range = 100.0F}, .expected = 0.0F}, Case{.name = "distance", .light = {.type = Type::Point, .intensity = 4.0F, .position = kAbove, .range = 100.0F, .maxDistance = 4.0F, .fadeDistance = 2.0F}, .expected = 2.0F * kLux}, Case{.name = "no highlight", .light = {.type = Type::Point, .intensity = 1.2F, .specular = 0.0F, .position = kAbove * 2.0F, .range = 100.0F}, .expected = 0.0F, .metallic = 1.0F, .roughness = 0.2F}, Case{.name = "wide source", .light = {.type = Type::Point, .intensity = 1.2F, .position = kAbove * 2.0F, .range = 100.0F, .sourceRadius = 0.4F}, .expected = 0.3F * peak, .metallic = 1.0F, .roughness = 0.2F},
+    };
+
+    const graphics3d::Mesh3D wall = makeWall(true);
+    for (const Case& entry : cases) {
+        world = std::make_shared<graphics3d::RenderWorld3D>();
+        const graphics3d::Material3D material = graphics3d::Material3D::create({.baseColor = kGray, .metallic = entry.metallic, .roughness = entry.roughness});
+        static_cast<void>(world->add({.mesh = wall, .materials = {material}, .layers = 1}));
+        static_cast<void>(world->addLight(entry.light));
+        if (entry.sun) {
+            static_cast<void>(world->addLight({.intensity = kPi, .direction = kDown}));
+        }
+
+        EXPECT_NEAR(readLight(readScene(), kSize / 2, kSize / 2), entry.expected, std::max(entry.expected * 0.08F, 0.004F)) << entry.name;
+    }
+}
+
 // The chunks of three levels and more that a terrain of hills picks around a viewer at its corner meet without cracks, so the clear color behind the terrain shows through no pixel of a view from above.
 TEST_P(GpuRenderer3DTest, DrawsTheChunksOfATerrainOfMixedLevelsWithoutCracks) {
     constexpr int kResolution = 65;

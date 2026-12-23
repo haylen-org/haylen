@@ -140,10 +140,11 @@ struct Renderer3D::State {
         Added,
     };
 
-    // A light of the world that a view may take, with the rank it takes it by: the lights without a position first, then those that shine strongest at the camera.
+    // A light of the world that a view may take, with the rank it takes it by, the lights without a position first and then those that shine strongest at the camera, and the share of its light that its distance from the camera leaves.
     struct LightCandidate {
         bool positional = false;
         float strength = 0.0F;
+        float share = 1.0F;
         std::uint32_t place = 0;
     };
 
@@ -458,7 +459,7 @@ struct Renderer3D::State {
         [[nodiscard]] bool operator==(const LightsBlock&) const noexcept = default;
     };
 
-    // The four vectors of a light that the mesh program reads, whose color holds the intensity of its shadows in its fourth number and whose extra holds the first tile of its shadows plus 1 in its third number and the channel of the occlusion image of its contact shadows, stencil volumes and planar shadows in its fourth.
+    // The four vectors of a light that the mesh program reads, whose direction holds its type in its fourth number plus `kDetailStep` times the place of the record of its details, whose color holds the intensity of its shadows in its fourth number and whose extra holds the first tile of its shadows plus 1 in its third number and in its fourth the channel of the occlusion image of its contact shadows, stencil volumes and planar shadows plus `kSourceStep` times the radius of its source in whole millimeters. The record of the details of a light holds its specular share and the lower and upper 16 bits of its layers.
     struct LightRecord {
         std::array<float, 4> position{};
         std::array<float, 4> direction{};
@@ -904,10 +905,10 @@ struct Renderer3D::State {
         Stream stream;
         std::vector<LightCandidate> lightCandidates;
 
-        // The decals that the view shows in the order they lie over each other, the count of those it left out, and the layers that some of them ask of an instance while they leave others alone.
+        // The decals that the view shows in the order they lie over each other, the count of those it left out, and the layers that some of its decals and lights ask of an instance while they leave others alone.
         std::vector<DecalCandidate> decals;
         std::size_t decalsCut = 0;
-        std::uint32_t decalLayers = 0;
+        std::uint32_t receiverLayers = 0;
         LightsBlock lights;
         std::optional<EnvironmentBaker3D::Bake> environment;
         math::Quat environmentRotation = math::Quat::identity();
@@ -1453,16 +1454,21 @@ struct Renderer3D::State {
     static constexpr int kLtcSide = 64;
     static constexpr int kLtcRows = 2 * kLtcSide * kLtcSide / LightClusters3D::kWidth;
 
-    // The storage slots of the records of the lights and of the words of their clusters on the modern tier, the records that a decal takes after those of the lights, and the records of a row of the data image of the lights on the portable tier, four texels each, whose rows the lighting of the shader library reads the words of the clusters under.
+    // The storage slots of the records of the lights and of the words of their clusters on the modern tier, the records that a decal takes after those of the lights, before the records of the details of the lights that have any, and the records of a row of the data image of the lights on the portable tier, four texels each, whose rows the lighting of the shader library reads the words of the clusters under.
     static constexpr std::size_t kLightRecordsStorage = 0;
     static constexpr std::size_t kClusterWordsStorage = 1;
     static constexpr std::size_t kLtcStorage = 3;
     static constexpr std::size_t kLightRecordsPerRow = LightClusters3D::kWidth / 4;
     static constexpr std::size_t kLightRowFloats = static_cast<std::size_t>(LightClusters3D::kWidth) * 4;
     static constexpr std::size_t kDecalRecords = 2;
-    static constexpr std::size_t kMaxRecords = RenderSettings3D::kMaxLights + RenderWorld3D::kMaxViewDecals * kDecalRecords;
+    static constexpr std::size_t kMaxRecords = 2 * RenderSettings3D::kMaxLights + RenderWorld3D::kMaxViewDecals * kDecalRecords;
     static constexpr int kLightRows = static_cast<int>(kMaxRecords / kLightRecordsPerRow);
-    static_assert(kLightRows == 10);
+    static_assert(kLightRows == 18);
+
+    // The steps of the numbers that a record packs with the type and the channel of a light, and the largest radius of a source that it holds, in meters.
+    static constexpr std::size_t kDetailStep = 8;
+    static constexpr int kSourceStep = 4;
+    static constexpr float kMaxPackedSource = 1000.0F;
 
     // The profiles of the lights of a view lie before its records, in the storage buffer of the records and in the rows of the data image between the table of rectangle lights and the records: each one its samples four to a vector, which the lighting of the shader library reads by the counts of its grid.
     static constexpr std::size_t kProfileVectors = lighting3d::LightProfile3D::kSampleCount / 4;
@@ -1810,6 +1816,10 @@ struct Renderer3D::State {
     [[nodiscard]] static std::uint64_t getIdentity(const RenderWorld3D::Instances& instances, std::size_t place) noexcept;
     [[nodiscard]] static std::array<float, 4> getLightExtra(const RenderWorld3D& world, const lighting3d::Light3D& light) noexcept;
     [[nodiscard]] static float packProfileWidth(const math::Vec3& axis) noexcept;
+    [[nodiscard]] static float packSource(float radius) noexcept;
+
+    // The channel of the occlusion image that a light takes, or 0 for a light without one.
+    [[nodiscard]] static int getChannel(const LightRecord& record) noexcept;
     [[nodiscard]] static MaterialBlock makeMaterialBlock(const Material3D::Options& options, AlphaDraw alpha, float noise) noexcept;
     [[nodiscard]] static ExtensionsBlock makeExtensionsBlock(const Material3D::Options& options) noexcept;
     [[nodiscard]] static TransformRows makeTransformRows(const Material3D::TextureTransform& transform) noexcept;
@@ -1970,14 +1980,14 @@ struct Renderer3D::State {
     [[nodiscard]] SplatDrawer3D::Look getSplatLook(const View& view) const;
     static void sortDraws(std::vector<Draw>& draws);
     [[nodiscard]] static Draw makeCaster(const ShadowPlanner3D::Caster& caster, const RenderWorld3D::Instances& instances);
-    void joinRuns(std::vector<Draw>& draws, Stream& stream, const RenderWorld3D::Instances& instances, bool casters, std::uint32_t decalLayers = 0) const;
-    static void joinPools(std::vector<Draw>& draws, Stream& stream, const RenderWorld3D::Instances& instances, bool casters, std::uint32_t decalLayers);
+    void joinRuns(std::vector<Draw>& draws, Stream& stream, const RenderWorld3D::Instances& instances, bool casters, std::uint32_t receiverLayers = 0) const;
+    static void joinPools(std::vector<Draw>& draws, Stream& stream, const RenderWorld3D::Instances& instances, bool casters, std::uint32_t receiverLayers);
     [[nodiscard]] static bool isPooled(const Draw& draw, const RenderWorld3D::Instances& instances, bool casters);
-    [[nodiscard]] static bool sharesPool(const Draw& draw, const Draw& first, const RenderWorld3D::Instances& instances, std::uint32_t decalLayers);
+    [[nodiscard]] static bool sharesPool(const Draw& draw, const Draw& first, const RenderWorld3D::Instances& instances, std::uint32_t receiverLayers);
     [[nodiscard]] static std::uint32_t getMaterialId(const Draw& draw, const RenderWorld3D::Instances& instances);
     void writeArguments(Stream& stream);
-    [[nodiscard]] static bool sharesDraw(const Draw& draw, const Draw& run, const RenderWorld3D::Instances& instances, std::uint32_t decalLayers) noexcept;
-    [[nodiscard]] static std::uint32_t getReceiver(std::uint32_t layers, std::uint32_t decalLayers) noexcept;
+    [[nodiscard]] static bool sharesDraw(const Draw& draw, const Draw& run, const RenderWorld3D::Instances& instances, std::uint32_t receiverLayers) noexcept;
+    [[nodiscard]] static std::uint32_t getReceiver(std::uint32_t layers, std::uint32_t receiverLayers) noexcept;
     void writeStream(Stream& stream, const WorldBuffer& buffer);
     void writeStreamIndices(Stream& stream);
     static void addShells(Draw& draw, std::span<const Draw> members, Stream& stream, const RenderWorld3D::Instances& instances);
@@ -3553,31 +3563,50 @@ void Renderer3D::State::bindTexture(gpu::Device::Bindings& bindings, std::size_t
     bindings.samplers[slot] = device.getSampler(bound.getOptions());
 }
 
-// A spot light gives the cosine of its outer angle and the scale that takes the cosines of its cone from 0 at the outer angle to 1 at the inner one, which grows without bound as the angles meet, so the cone ends at a hard edge. A hemisphere light gives its ground color times its intensity.
+// A spot light gives the cosine of its outer angle and the scale that takes the cosines of its cone from 0 at the outer angle to 1 at the inner one, which grows without bound as the angles meet, so the cone ends at a hard edge. A hemisphere light gives its ground color times its intensity, and a directional light half of the angle between the middle and the edge of its source, by which the source widens a highlight.
 std::array<float, 4> Renderer3D::State::getLightExtra(const RenderWorld3D& world, const lighting3d::Light3D& light) noexcept {
     if (light.profile) {
         const std::optional<std::size_t> profile = world.findLightProfile(*light.profile);
-        return {static_cast<float>(profile.value_or(0) + 1), packProfileWidth(light.widthAxis), 0.0F, 0.0F};
+        return {static_cast<float>(profile.value_or(0) + 1), packProfileWidth(light.widthAxis), 0.0F, packSource(light.sourceRadius)};
     }
 
     if (light.type == lighting3d::Light3D::Type::Spot) {
         const float outer = std::cos(light.outerConeAngle);
         const float spread = std::cos(light.innerConeAngle) - outer;
         const float scale = spread > 0.0F ? 1.0F / spread : std::numeric_limits<float>::max();
-        return {outer, scale, 0.0F, 0.0F};
+        return {outer, scale, 0.0F, packSource(light.sourceRadius)};
     }
 
     if (light.type == lighting3d::Light3D::Type::Hemisphere) {
-        const math::Color ground = light.groundColor.getLinear();
+        lighting3d::Light3D below = light;
+        below.color = light.groundColor;
+        const math::Color ground = below.getLinearColor();
         return {ground.r * light.intensity, ground.g * light.intensity, ground.b * light.intensity, 0.0F};
     }
 
-    if (light.type == lighting3d::Light3D::Type::Rectangle) {
+    if (light.type == lighting3d::Light3D::Type::Point) {
+        return {0.0F, 0.0F, 0.0F, packSource(light.sourceRadius)};
+    }
+
+    if (light.type == lighting3d::Light3D::Type::Directional) {
+        return {light.sourceAngle * 0.25F, 0.0F, 0.0F, 0.0F};
+    }
+
+    if (light.isArea()) {
         const math::Vec3 across = light.widthAxis * (light.size.x * 0.5F);
         return {across.x, across.y, across.z, light.size.y * 0.5F};
     }
 
     return {};
+}
+
+// The radius of the source of a point or spot light in whole millimeters, above the channel that shares its number.
+float Renderer3D::State::packSource(float radius) noexcept {
+    return std::round(std::min(radius, kMaxPackedSource) * 1000.0F) * static_cast<float>(kSourceStep);
+}
+
+int Renderer3D::State::getChannel(const LightRecord& record) noexcept {
+    return static_cast<int>(record.extra[3]) % kSourceStep;
 }
 
 // The width axis of a light with a profile in one float, which holds two whole numbers of 12 bits of the octahedral encoding of the axis exactly.
@@ -4880,7 +4909,7 @@ void Renderer3D::State::cull(View& view) const {
 
     sortDraws(view.draws);
     view.stream.clear();
-    joinRuns(view.draws, view.stream, instances, false, view.decalLayers);
+    joinRuns(view.draws, view.stream, instances, false, view.receiverLayers);
     for (std::size_t tile = 0; tile < view.casters.size(); ++tile) {
         std::vector<Draw>& casters = view.casters[tile];
         casters.clear();
@@ -5516,7 +5545,7 @@ void Renderer3D::State::follow(View& view, const View& leader) const {
 
     view.decals = leader.decals;
     view.decalsCut = leader.decalsCut;
-    view.decalLayers = leader.decalLayers;
+    view.receiverLayers = leader.receiverLayers;
     view.lightCandidates = leader.lightCandidates;
     view.lightsCut = leader.lightsCut;
     view.shadowLights = leader.shadowLights;
@@ -5737,7 +5766,7 @@ void Renderer3D::State::keepLevels(View& view) {
 }
 
 // The draws of a run of instances that share a submesh, a mesh and a material, which the sort leaves next to each other, become one draw of every instance of the run, whose records a stream lays out one after another. Blended surfaces keep a draw for each instance, since they draw in the order of their distance, and so does a batched instance, which draws the copies of its batch, while casters draw depth alone, in any order. The instances of a run take the same decals, by the layers that the decals of the view ask for.
-void Renderer3D::State::joinRuns(std::vector<Draw>& draws, Stream& stream, const RenderWorld3D::Instances& instances, bool casters, std::uint32_t decalLayers) const {
+void Renderer3D::State::joinRuns(std::vector<Draw>& draws, Stream& stream, const RenderWorld3D::Instances& instances, bool casters, std::uint32_t receiverLayers) const {
     std::size_t kept = 0;
     std::size_t index = 0;
     while (index < draws.size()) {
@@ -5745,7 +5774,7 @@ void Renderer3D::State::joinRuns(std::vector<Draw>& draws, Stream& stream, const
         const bool blended = (run.key >> 62U) >= static_cast<std::uint64_t>(Queue::Blend);
         std::size_t end = index + 1;
         if ((casters || !blended) && !instances.batches[run.place].batched) {
-            while (end < draws.size() && sharesDraw(draws[end], run, instances, decalLayers)) {
+            while (end < draws.size() && sharesDraw(draws[end], run, instances, receiverLayers)) {
                 ++end;
             }
         }
@@ -5770,12 +5799,12 @@ void Renderer3D::State::joinRuns(std::vector<Draw>& draws, Stream& stream, const
     draws.resize(kept);
     const gpu::Device::Capabilities& capabilities = device.getGpu().getCapabilities();
     if (tier == Tier3D::Modern && capabilities.indirectBuffers && capabilities.indirectFirstInstance) {
-        joinPools(draws, stream, instances, casters, decalLayers);
+        joinPools(draws, stream, instances, casters, receiverLayers);
     }
 }
 
 // The draws of the meshes of one pool that share a material lie next to each other too, and join as the records of one indirect draw, each with its range of the indices and its instances in the stream, where the draws of a single instance take a place as well.
-void Renderer3D::State::joinPools(std::vector<Draw>& draws, Stream& stream, const RenderWorld3D::Instances& instances, bool casters, std::uint32_t decalLayers) {
+void Renderer3D::State::joinPools(std::vector<Draw>& draws, Stream& stream, const RenderWorld3D::Instances& instances, bool casters, std::uint32_t receiverLayers) {
     std::size_t index = 0;
     while (index < draws.size()) {
         const std::size_t first = index;
@@ -5784,7 +5813,7 @@ void Renderer3D::State::joinPools(std::vector<Draw>& draws, Stream& stream, cons
             continue;
         }
 
-        while (index < draws.size() && isPooled(draws[index], instances, casters) && sharesPool(draws[index], draws[first], instances, decalLayers)) {
+        while (index < draws.size() && isPooled(draws[index], instances, casters) && sharesPool(draws[index], draws[first], instances, receiverLayers)) {
             ++index;
         }
 
@@ -5822,14 +5851,14 @@ bool Renderer3D::State::isPooled(const Draw& draw, const RenderWorld3D::Instance
 }
 
 // The meshes of a pool hold the same attributes, so the draws of one material and one pass share their pipeline and their bindings, as long as they take the same decals.
-bool Renderer3D::State::sharesPool(const Draw& draw, const Draw& first, const RenderWorld3D::Instances& instances, std::uint32_t decalLayers) {
+bool Renderer3D::State::sharesPool(const Draw& draw, const Draw& first, const RenderWorld3D::Instances& instances, std::uint32_t receiverLayers) {
     const Mesh3D& mesh = instances.meshes[draw.place];
     const Mesh3D& firstMesh = instances.meshes[first.place];
     if (mesh.getPoolId() != firstMesh.getPoolId() || draw.pass != first.pass || draw.part != first.part || draw.fade != first.fade || getDrawBits(draw, mesh) != getDrawBits(first, firstMesh)) {
         return false;
     }
 
-    return draw.key >> 62U == first.key >> 62U && (draw.pass != 0 || getMaterialId(draw, instances) == getMaterialId(first, instances)) && getReceiver(instances.layers[draw.place], decalLayers) == getReceiver(instances.layers[first.place], decalLayers);
+    return draw.key >> 62U == first.key >> 62U && (draw.pass != 0 || getMaterialId(draw, instances) == getMaterialId(first, instances)) && getReceiver(instances.layers[draw.place], receiverLayers) == getReceiver(instances.layers[first.place], receiverLayers);
 }
 
 std::uint32_t Renderer3D::State::getMaterialId(const Draw& draw, const RenderWorld3D::Instances& instances) {
@@ -5855,12 +5884,12 @@ void Renderer3D::State::addShells(Draw& draw, std::span<const Draw> members, Str
 }
 
 // The keys of two draws that share a run differ at most in the steps of distance of their low bits, which lie below the bit of the mirrored copies.
-bool Renderer3D::State::sharesDraw(const Draw& draw, const Draw& run, const RenderWorld3D::Instances& instances, std::uint32_t decalLayers) noexcept {
+bool Renderer3D::State::sharesDraw(const Draw& draw, const Draw& run, const RenderWorld3D::Instances& instances, std::uint32_t receiverLayers) noexcept {
     if (draw.key / ShadowPlanner3D::kMirroredKey != run.key / ShadowPlanner3D::kMirroredKey) {
         return false;
     }
 
-    if (getReceiver(instances.layers[draw.place], decalLayers) != getReceiver(instances.layers[run.place], decalLayers)) {
+    if (getReceiver(instances.layers[draw.place], receiverLayers) != getReceiver(instances.layers[run.place], receiverLayers)) {
         return false;
     }
 
@@ -5880,9 +5909,9 @@ bool Renderer3D::State::sharesDraw(const Draw& draw, const Draw& run, const Rend
     return draw.pass != 0 || getMaterialId(draw, instances) == getMaterialId(run, instances);
 }
 
-// The layers by which an instance takes the decals of a view: its own among those that some decals ask for, and every other one, so the instances that take the same decals share one value.
-std::uint32_t Renderer3D::State::getReceiver(std::uint32_t layers, std::uint32_t decalLayers) noexcept {
-    return layers | ~decalLayers;
+// The layers by which an instance takes the decals and the lights of a view: its own among those that some decals or lights ask for, and every other one, so the instances that take the same ones share one value.
+std::uint32_t Renderer3D::State::getReceiver(std::uint32_t layers, std::uint32_t receiverLayers) noexcept {
+    return layers | ~receiverLayers;
 }
 
 // A view shows the decals whose boxes it can see within their distance, at most `kMaxViewDecals`: those that cover the most of it by the size of their box over their distance, in the order they lie over each other, and counts the others as cut. Every tile of a capture and every view of a group takes the same decals.
@@ -5890,7 +5919,7 @@ void Renderer3D::State::chooseDecals(View& view) const {
     const std::span<const RenderWorld3D::Decal> decals = view.picks ? std::span<const RenderWorld3D::Decal>{} : view.world->getDecals();
     view.decals.clear();
     view.decalsCut = 0;
-    view.decalLayers = 0;
+    view.receiverLayers = 0;
     if (decals.empty()) {
         return;
     }
@@ -5930,7 +5959,7 @@ void Renderer3D::State::chooseDecals(View& view) const {
 
     for (const DecalCandidate& candidate : view.decals) {
         const std::uint32_t layers = decals[candidate.place].options.layers;
-        view.decalLayers |= layers != kEveryLayer ? layers : 0U;
+        view.receiverLayers |= layers != kEveryLayer ? layers : 0U;
     }
 }
 
@@ -5981,20 +6010,26 @@ void Renderer3D::State::chooseLights(View& view) const {
 
     for (std::uint32_t place = 0; place < lights.size(); ++place) {
         const lighting3d::Light3D& light = lights[place];
-        if (!light.visible) {
+        if (!light.visible || light.layers == 0) {
             continue;
         }
 
-        const bool positional = light.type == lighting3d::Light3D::Type::Point || light.type == lighting3d::Light3D::Type::Spot || light.type == lighting3d::Light3D::Type::Rectangle;
+        const bool positional = light.isPositional();
         if (positional && frustum.classify(math::Sphere3D{.center = light.position, .radius = light.range}) == math::Frustum3D::Containment::Outside) {
             continue;
         }
 
-        const float distanceSquared = positional ? std::max(math::Vec3::distanceSquared(light.position, eye), 1.0F) : 1.0F;
-        // A rectangle light shines about as strongly as a point light of its luminance times its area.
-        const float area = light.type == lighting3d::Light3D::Type::Rectangle ? light.size.x * light.size.y : 1.0F;
-        const float strength = light.intensity * area * light.color.getLuminance() / distanceSquared;
-        view.lightCandidates.push_back({.positional = positional, .strength = strength, .place = place});
+        const float eyeDistanceSquared = math::Vec3::distanceSquared(light.position, eye);
+        const float share = light.getDistanceShare(std::sqrt(eyeDistanceSquared));
+        if (share == 0.0F) {
+            continue;
+        }
+
+        // An area light shines about as strongly as a point light of its luminance times its area, and a light that takes light away changes the view as much as one that gives as much.
+        const float distanceSquared = positional ? std::max(eyeDistanceSquared, 1.0F) : 1.0F;
+        const float area = light.isArea() ? light.getArea() : 1.0F;
+        const float strength = std::abs(light.getStandardIntensity()) * share * area * light.color.getLuminance() / distanceSquared;
+        view.lightCandidates.push_back({.positional = positional, .strength = strength, .share = share, .place = place});
     }
 
     const std::size_t taken = std::min<std::size_t>(view.lightCandidates.size(), lightBudget);
@@ -6010,13 +6045,18 @@ void Renderer3D::State::chooseLights(View& view) const {
     });
     // clang-format on
 
+    for (std::size_t index = 0; index < taken; ++index) {
+        const std::uint32_t layers = lights[view.lightCandidates[index].place].layers;
+        view.receiverLayers |= layers != kEveryLayer ? layers : 0U;
+    }
+
     writeLights(view, taken);
     planShadows(view, taken);
     assignContactShadows(view, taken);
     assignScreenShadows(view, taken);
 }
 
-// The lights block of a view holds the lights it took from its eye: the lights without a position come first, and the clusters of the view list those with one. The records of its decals follow those of its lights.
+// The lights block of a view holds the lights it took from its eye: the lights without a position come first, and the clusters of the view list those with one. The records of its decals follow those of its lights, and after them come the details of the lights whose highlights are scaled or that light only some layers.
 void Renderer3D::State::writeLights(View& view, std::size_t taken) const {
     const std::span<const lighting3d::Light3D> lights = view.world->getLights();
     const math::Vec3 eye = view.camera.position;
@@ -6027,18 +6067,30 @@ void Renderer3D::State::writeLights(View& view, std::size_t taken) const {
 
     view.lightRecords.assign(taken + view.decals.size() * kDecalRecords, {});
     for (std::size_t index = 0; index < taken; ++index) {
-        const lighting3d::Light3D& light = lights[view.lightCandidates[index].place];
-        const math::Color color = light.color.getLinear();
+        const LightCandidate& candidate = view.lightCandidates[index];
+        const lighting3d::Light3D& light = lights[candidate.place];
+        const math::Color color = light.getLinearColor();
+        const float intensity = light.getStandardIntensity() * candidate.share;
         LightRecord& record = view.lightRecords[index];
         record.position = {light.position.x, light.position.y, light.position.z, light.range};
         record.direction = {light.direction.x, light.direction.y, light.direction.z, static_cast<float>(light.type)};
-        record.color = {color.r * light.intensity, color.g * light.intensity, color.b * light.intensity, light.shadowIntensity};
+        record.color = {color.r * intensity, color.g * intensity, color.b * intensity, light.shadowIntensity};
         record.extra = getLightExtra(*view.world, light);
     }
 
     for (std::size_t index = 0; index < view.decals.size(); ++index) {
         const DecalCandidate& candidate = view.decals[index];
         writeDecal(view.world->getDecals()[candidate.place].options, candidate.share, std::span(view.lightRecords).subspan(taken + index * kDecalRecords).first<kDecalRecords>());
+    }
+
+    for (std::size_t index = 0; index < taken; ++index) {
+        const lighting3d::Light3D& light = lights[view.lightCandidates[index].place];
+        if (light.specular == 1.0F && light.layers == kEveryLayer) {
+            continue;
+        }
+
+        view.lightRecords[index].direction[3] += static_cast<float>(kDetailStep * view.lightRecords.size());
+        view.lightRecords.push_back({.position = {light.specular, static_cast<float>(light.layers & 0xFFFFU), static_cast<float>(light.layers >> 16U), 0.0F}});
     }
 
     const bool occludes = (static_cast<std::uint8_t>(view.outputs.occlusion) & static_cast<std::uint8_t>(gpu::Device::ColorMask::Red)) != 0;
@@ -6073,8 +6125,7 @@ void Renderer3D::State::assignContactShadows(View& view, std::size_t taken) cons
     const std::span<const lighting3d::Light3D> lights = view.world->getLights();
     for (std::size_t index = 0; index < taken; ++index) {
         const lighting3d::Light3D& light = lights[view.lightCandidates[index].place];
-        const bool casting = light.type == lighting3d::Light3D::Type::Directional || light.type == lighting3d::Light3D::Type::Spot || light.type == lighting3d::Light3D::Type::Point;
-        if (!light.contactShadows || !casting) {
+        if (!light.contactShadows || !light.canCastShadows()) {
             continue;
         }
 
@@ -6084,7 +6135,7 @@ void Renderer3D::State::assignContactShadows(View& view, std::size_t taken) cons
         }
 
         const int channel = static_cast<int>(view.contactCount) + 1;
-        view.lightRecords[index].extra[3] = static_cast<float>(channel);
+        view.lightRecords[index].extra[3] += static_cast<float>(channel);
         view.contactLights[view.contactCount] = {
             .direction = turnIntoView(view.viewMatrix, light.direction, 0.0F),
             .position = turnIntoView(view.viewMatrix, light.position, 1.0F),
@@ -6104,8 +6155,7 @@ void Renderer3D::State::assignScreenShadows(View& view, std::size_t taken) const
     std::size_t channels = view.contactCount;
     for (std::size_t index = 0; index < taken; ++index) {
         const lighting3d::Light3D& light = lights[view.lightCandidates[index].place];
-        const bool casting = light.type == lighting3d::Light3D::Type::Directional || light.type == lighting3d::Light3D::Type::Spot || light.type == lighting3d::Light3D::Type::Point;
-        if (!light.castsShadows || !casting || light.shadowMethod == lighting3d::Light3D::ShadowMethod::Map) {
+        if (!light.castsShadows || !light.canCastShadows() || light.shadowMethod == lighting3d::Light3D::ShadowMethod::Map) {
             continue;
         }
 
@@ -6114,18 +6164,18 @@ void Renderer3D::State::assignScreenShadows(View& view, std::size_t taken) const
             continue;
         }
 
-        float& channel = view.lightRecords[index].extra[3];
-        if (channel < 0.5F) {
+        LightRecord& record = view.lightRecords[index];
+        if (getChannel(record) == 0) {
             if (channels == view.screenShadows.size()) {
                 ++view.screenShadowsCut;
                 continue;
             }
 
             ++channels;
-            channel = static_cast<float>(channels);
+            record.extra[3] += static_cast<float>(channels);
         }
 
-        view.screenShadows[view.screenShadowCount] = {.place = view.lightCandidates[index].place, .channel = static_cast<int>(channel + 0.5F)};
+        view.screenShadows[view.screenShadowCount] = {.place = view.lightCandidates[index].place, .channel = getChannel(record)};
         ++view.screenShadowCount;
     }
 }
@@ -6209,7 +6259,7 @@ void Renderer3D::State::buildClusters(View& view, std::size_t globals, std::size
     block.clusterSlices = view.clusters.getSlices();
 }
 
-// The records of the lights of a view lie in a storage buffer, or in the first rows of its data image, as large as the light budget with the most decals of a view, and the words of its clusters in a storage buffer, or under the records, that keeps its rows while the lists fit them and grows to twice its rows when they do not, up to the rows of a view whose lights each reach every cluster. On a device with compute the dispatches of the frame list the lights of the clusters into their storage buffer, from the boxes that the view planned. A frame whose records or clusters changed writes them, before the images of the frame upload, while the lights block and the shadows block go with the upload when they changed.
+// The records of the lights of a view lie in a storage buffer, or in the first rows of its data image, as large as the light budget, each light with its details, with the most decals of a view, and the words of its clusters in a storage buffer, or under the records, that keeps its rows while the lists fit them and grows to twice its rows when they do not, up to the rows of a view whose lights each reach every cluster. On a device with compute the dispatches of the frame list the lights of the clusters into their storage buffer, from the boxes that the view planned. A frame whose records or clusters changed writes them, before the images of the frame upload, while the lights block and the shadows block go with the upload when they changed.
 void Renderer3D::State::prepareClusters(View& view) {
     const bool storage = tier == Tier3D::Modern;
     bool made = false;
@@ -6221,7 +6271,7 @@ void Renderer3D::State::prepareClusters(View& view) {
         view.shadowsBuffer = device.createBuffer(sizeof(ShadowPlanner3D::Block), {.usage = {.uniform = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-shadows3d", .announcesLoss = false});
         view.writtenShadows.reset();
         if (storage) {
-            view.lightRecordsBuffer = device.createBuffer(kProfilesVectors * 4 * sizeof(float) + (lightBudget + RenderWorld3D::kMaxViewDecals * kDecalRecords) * sizeof(LightRecord), {.usage = {.storage = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-lights3d-records", .announcesLoss = false});
+            view.lightRecordsBuffer = device.createBuffer(kProfilesVectors * 4 * sizeof(float) + (2 * lightBudget + RenderWorld3D::kMaxViewDecals * kDecalRecords) * sizeof(LightRecord), {.usage = {.storage = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-lights3d-records", .announcesLoss = false});
         }
     }
 
@@ -6362,8 +6412,7 @@ void Renderer3D::State::planShadows(View& view, std::size_t taken) const {
     view.shadowsCut = 0;
     for (std::size_t index = 0; index < taken; ++index) {
         const lighting3d::Light3D& light = lights[view.lightCandidates[index].place];
-        const bool casting = light.type == lighting3d::Light3D::Type::Directional || light.type == lighting3d::Light3D::Type::Spot || light.type == lighting3d::Light3D::Type::Point;
-        if (!light.castsShadows || !casting || light.shadowMethod != lighting3d::Light3D::ShadowMethod::Map) {
+        if (!light.castsShadows || !light.canCastShadows() || light.shadowMethod != lighting3d::Light3D::ShadowMethod::Map) {
             continue;
         }
 
@@ -6391,6 +6440,7 @@ void Renderer3D::State::planShadows(View& view, std::size_t taken) const {
         case lighting3d::Light3D::Type::Ambient:
         case lighting3d::Light3D::Type::Hemisphere:
         case lighting3d::Light3D::Type::Rectangle:
+        case lighting3d::Light3D::Type::Disk:
             break;
         }
     }
@@ -9871,7 +9921,7 @@ void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Ma
         applied.bindings = bindings;
     }
 
-    const std::uint32_t receiver = getReceiver(instances.layers[draw.place], view.decalLayers);
+    const std::uint32_t receiver = getReceiver(instances.layers[draw.place], view.receiverLayers);
     if (applied.material != &material || applied.version != material.getVersion() || applied.receiver != receiver || applied.fade != draw.fade) {
         applyMaterial(pipeline, material, meshState.alpha, view.alphaNoise, view, meshState.steady ? view.steadyBlock.viewProjection : view.block.viewProjection, {}, receiver, std::nullopt, draw.fade);
         applied.material = &material;

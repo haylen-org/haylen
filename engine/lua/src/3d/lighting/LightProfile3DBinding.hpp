@@ -29,6 +29,7 @@ class LightProfile3DBinding final {
 
   private:
     static int getPeakIntensity(lua_State* L);
+    static int getSolidAngle(lua_State* L);
 
     // The share of the peak intensity along a direction with `profile:sample(vertical, horizontal)`, its angles in radians.
     static int sample(lua_State* L);

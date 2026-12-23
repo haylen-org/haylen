@@ -386,6 +386,11 @@ void ModelScene3D::addLight(std::size_t place, const nodes::Component& component
         return;
     }
 
+    if (light.intensity < 0.0F) {
+        plan.warnings.insert("A glTF file holds no light that takes light away, so the export leaves out a light with an intensity below 0.");
+        return;
+    }
+
     gltf::Light made;
     switch (light.type) {
     case lighting3d::Light3D::Type::Directional:
@@ -401,6 +406,7 @@ void ModelScene3D::addLight(std::size_t place, const nodes::Component& component
     case lighting3d::Light3D::Type::Ambient:
     case lighting3d::Light3D::Type::Hemisphere:
     case lighting3d::Light3D::Type::Rectangle:
+    case lighting3d::Light3D::Type::Disk:
         plan.warnings.insert(std::format("A glTF file holds directional, point and spot lights, so the export leaves out a light of the type \"{}\".", core::EnumNames<lighting3d::Light3D::Type>::name(light.type)));
         return;
     }
@@ -409,12 +415,12 @@ void ModelScene3D::addLight(std::size_t place, const nodes::Component& component
         plan.warnings.insert("The export of a model writes a light with a profile as the same light without it.");
     }
 
-    const math::Color color = light.color.getLinear();
+    const math::Color color = light.getLinearColor();
     const float brightness = std::max({1.0F, color.r, color.g, color.b});
     placed[place].brightness = brightness;
     made.name = placed[place].node.getName();
     made.color = math::Vec3{color.r, color.g, color.b} * (1.0F / brightness);
-    made.intensity = light.intensity * brightness;
+    made.intensity = light.getStandardIntensity() * brightness;
     if (made.type != gltf::Light::Type::Directional && std::isfinite(light.range)) {
         made.range = light.range;
     }

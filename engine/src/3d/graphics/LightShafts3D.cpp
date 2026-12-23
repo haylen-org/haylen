@@ -232,7 +232,7 @@ PostEffect3D::Result LightShafts3D::render(const Frame& frame) {
         }
 
         // The light places itself on each eye, and an eye that sees it behind its camera keeps a glow without light.
-        const math::Color color = light.color.getLinear();
+        const math::Color color = light.getLinearColor();
         std::array<State::MaskBlock, gpu::Device::kMultiviewViews> masks{};
         bool placed = false;
         for (std::size_t eye = 0; eye < frame.eyes.size(); ++eye) {

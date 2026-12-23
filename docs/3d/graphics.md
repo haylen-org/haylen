@@ -12,7 +12,7 @@ This guide maps the 3D graphics of Haylen, the module `haylen.graphics3d` and it
 | Camera controls | Orbit, map, arcball, trackball, fly, first-person, follow and rail controls that move a camera from every input device, with shakes and transitions. | [Cameras](cameras.md#camera-controls) |
 | Gizmos | The transform gizmo that moves, rotates and scales a thing with handles drawn through the renderer, and the view gizmo in a corner that turns an orbit to an axis. The gizmo itself, `haylen::graphics::Gizmo`, knows no dimension, and `Gizmo3D` draws it. | [Gizmos](gizmos.md) |
 | Lines and points | Lines with joints, caps and dashes and clouds of points that face the camera, as wide as points of the screen or meters say. | [Lines and points](lines-and-points.md) |
-| Lights | Directional, point, spot, ambient, hemisphere and rectangle lights of a render world in physical units, which light every lit surface of it. | [Render worlds](lighting.md#the-lights-of-a-world) |
+| Lights | Directional, point, spot, ambient, hemisphere, rectangle and disk lights of a render world in physical units, which light every lit surface of it. | [Render worlds](lighting.md#the-lights-of-a-world) |
 | Shadows | The shadows of directional lights through cascades and of spot and point lights, drawn into one shadow atlas before each view. | [Rendering](lighting.md#how-a-view-draws-shadows) |
 | Materials | How a surface draws: its base color, its texture, how it reflects light and its alpha mode, shared by every instance that names it. | [Render worlds](materials.md#what-a-material-says) |
 | Meshes | Triangles in meters with the attributes of their vertices, submeshes and levels of detail, checked on the CPU and kept in buffers of the GPU. | [Meshes](meshes.md) |

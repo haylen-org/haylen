@@ -927,7 +927,7 @@ Returns the [`Environment3D`](lighting3d.md#environment3d) of a [`Component`](no
 
 ### The light component
 
-The `light3d` component of a [3D node](nodes.md#component) shines a light in the render world of the [world](nodes.md#world) of its tree at the world position of its node, along the negative z axis of its node, with the width of a rectangle light along its x axis, so a lamp on a moving node goes where its node goes, as the [lighting guide](../3d/lighting.md#lights-of-nodes) explains. The light joins the world in the next frame, goes dark while its node is off and leaves with its component. A model gives every light of `KHR_lights_punctual` and of `EXT_lights_ies` of its file such a component, and a clone of its node shines with the whole light of its source.
+The `light3d` component of a [3D node](nodes.md#component) shines a light in the render world of the [world](nodes.md#world) of its tree at the world position of its node, along the negative z axis of its node, with the width of a rectangle or disk light along its x axis, so a lamp on a moving node goes where its node goes, as the [lighting guide](../3d/lighting.md#lights-of-nodes) explains. The light joins the world in the next frame, goes dark while its node is off and leaves with its component. A model gives every light of `KHR_lights_punctual` and of `EXT_lights_ies` of its file such a component, and a clone of its node shines with the whole light of its source.
 
 ```lua
 local tree = nodes3d.tree(scene.world(self))
@@ -942,14 +942,20 @@ The properties of the `light3d` component, which `node:addComponent('light3d', o
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `type` | string | `'directional'` | `'directional'`, `'point'`, `'spot'`, `'ambient'`, `'hemisphere'` or `'rectangle'`. |
+| `type` | string | `'directional'` | `'directional'`, `'point'`, `'spot'`, `'ambient'`, `'hemisphere'`, `'rectangle'` or `'disk'`. |
 | `color` | Color | white | The color of the light in sRGB, which tweens animate. |
 | `groundColor` | Color | black | The color of the side of a hemisphere light that faces away from the sky. |
-| `intensity` | number | `1` | The lux, candela or nits of the light, which tweens animate. |
-| `range` | number | `10` | The meters at which a point, spot or rectangle light reaches 0. |
+| `temperature` | number | `6500` | The kelvin of the glow that tints the color, which tweens animate. |
+| `intensity` | number | `1` | The lux, candela, nits or lumens of the light, which tweens animate. |
+| `intensityUnit` | string | `'standard'` | `'standard'` or `'lumens'`. |
+| `specular` | number | `1` | The factor of the highlights that the light gives, which tweens animate. |
+| `layers` | integer | every layer | The layers of the instances that the light lights. |
+| `range` | number | `10` | The meters at which a point, spot, rectangle or disk light reaches 0. |
+| `maxDistance` | number | `math.huge` | The meters from the camera past which the light shines no more. |
+| `fadeDistance` | number | `1` | The meters before that distance over which the light fades. |
 | `innerConeAngle` | number | `0` | The angle in radians where the cone of a spot light starts to fade. |
 | `outerConeAngle` | number | `math.pi / 4` | The angle in radians where the cone of a spot light ends. |
-| `size` | Vec2 | `(1, 1)` | The width and height of a rectangle light in meters. |
+| `size` | Vec2 | `(1, 1)` | The width and height of a rectangle or disk light in meters. |
 | `castsShadows` | boolean | `false` | Whether the light casts the shadows of the instances that cast shadows. |
 | `shadowMethod` | string | `'map'` | `'map'`, `'volume'` or `'planar'`. |
 | `shadowCascades` | integer | `4` | The cascades of the shadows of a directional light. |
@@ -4736,15 +4742,22 @@ A light of a render world, which keeps its world alive and lights every lit surf
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `type` | string | `'directional'` | `'directional'`, `'point'`, `'spot'`, `'ambient'`, `'hemisphere'` or `'rectangle'`, as the [lighting guide](../3d/lighting.md#the-lights-of-a-world) explains. |
+| `type` | string | `'directional'` | `'directional'`, `'point'`, `'spot'`, `'ambient'`, `'hemisphere'`, `'rectangle'` or `'disk'`, as the [lighting guide](../3d/lighting.md#the-lights-of-a-world) explains. |
 | `color` | `Color` | white | The color of the light in sRGB, the color of the sky for a hemisphere light. |
 | `groundColor` | `Color` | black | The color of the ground of a hemisphere light in sRGB, which lights the surfaces that face along its direction. |
-| `intensity` | number | `1` | Lux for a directional, ambient or hemisphere light, candela for a point or spot light and nits for a rectangle light, 0 or more. Another value raises `The intensity of a light must be a finite number of 0 or more.` |
-| `position` | `Vec3` | `(0, 0, 0)` | Where a point or spot light shines from and the center of a rectangle light, in meters. A value that is not finite raises `The position of a light must hold finite numbers.` |
+| `temperature` | number | `6500` | The temperature in kelvin of the glowing body whose tint the `color` and the `groundColor` take, from the orange of a candle at about 1900 to the blue of a clear sky past 10000, without a change of the luminance, while 6500 leaves the colors as they are. A value outside 1000 to 40000 raises `The temperature of a light must run from 1000 to 40000 kelvin.` |
+| `intensity` | number | `1` | How strongly the light shines, in the unit that `intensityUnit` names. A value below 0 takes light away, as the [lighting guide](../3d/lighting.md#lights-that-take-light-away) explains. A value that is not finite raises `The intensity of a light must be a finite number.` |
+| `intensityUnit` | string | `'standard'` | The unit of `intensity`: `'standard'`, the unit of the type, which is lux for a directional, ambient or hemisphere light, candela for a point or spot light and nits for a rectangle or disk light, or `'lumens'`, the light that a point, spot, rectangle or disk light sends out in all, as the [lighting guide](../3d/lighting.md#lumens-and-temperature) explains. Lumens for another type raise `Only a point, spot, rectangle or disk light takes its intensity in lumens, since a directional, ambient or hemisphere light has no end.` |
+| `standardIntensity` | number | | The intensity in the standard unit of the type of the light, whatever its `intensityUnit`. Read only. |
+| `specular` | number | `1` | The factor of the highlights and reflections that the light gives, without a change of its diffuse light, 0 or more, and 0 for a light without highlights. Another value raises `The specular share of a light must be a finite number of 0 or more.` |
+| `layers` | integer | every layer | The layers of the instances that the light lights, one bit for each of the 32 layers, as the [lighting guide](../3d/lighting.md#lights-of-some-layers) explains. The shadows of the light come from every instance that casts them. |
+| `position` | `Vec3` | `(0, 0, 0)` | Where a point or spot light shines from and the center of a rectangle or disk light, in meters. A value that is not finite raises `The position of a light must hold finite numbers.` |
 | `direction` | `Vec3` | `(0, -1, 0)` | Where the light travels, kept at a length of 1. A vector of length 0 raises `The direction of a light must be a finite vector longer than 0.` |
-| `range` | number | `10` | The distance in meters at which a point, spot or rectangle light fades to nothing, above 0. Another value raises `The range of a light must be a finite number of meters above 0.` |
+| `range` | number | `10` | The distance in meters at which a point, spot, rectangle or disk light fades to nothing, above 0. Another value raises `The range of a light must be a finite number of meters above 0.` |
+| `maxDistance` | number | `math.huge` | The distance from the camera in meters past which a point, spot, rectangle or disk light shines no more, measured to its `position`, above 0. |
+| `fadeDistance` | number | `1` | The meters before `maxDistance` over which the light fades away, 0 or more. Other distances raise `The largest distance of a light must be a number of meters above 0, and its fade a finite number of meters of 0 or more.` |
 | `innerConeAngle` | number | `0` | The angle from the direction of a spot light, in radians, where its light starts to fade. |
-| `castsShadows` | boolean | `false` | Whether a directional, spot or point light casts the shadows of the instances that cast them, as the [lighting guide](../3d/lighting.md#lights-that-cast-shadows) explains. A rectangle light casts none and raises `A rectangle light casts no shadows, so it cannot ask to cast them.` A spot light whose `outerConeAngle` reaches `math.pi / 2` raises `The outer angle of a spot light that casts shadows must stay below a right angle, pi / 2 radians, since one shadow map covers its cone.` |
+| `castsShadows` | boolean | `false` | Whether a directional, spot or point light casts the shadows of the instances that cast them, as the [lighting guide](../3d/lighting.md#lights-that-cast-shadows) explains. A rectangle or disk light casts none and raises `A rectangle light casts no shadows, so it cannot ask to cast them.` or `A disk light casts no shadows, so it cannot ask to cast them.` A spot light whose `outerConeAngle` reaches `math.pi / 2` raises `The outer angle of a spot light that casts shadows must stay below a right angle, pi / 2 radians, since one shadow map covers its cone.` |
 | `shadowMethod` | string | `'map'` | How the light casts its shadows: `'map'` through the shadow atlas, `'volume'` through the stencil volumes of the meshes that keep a shadow volume, or `'planar'` flattened onto its `shadowPlane`, as the [lighting guide](../3d/lighting.md#shadow-volumes) explains. Volumes and planar shadows need the features `shadows` and `screenEffects`. |
 | `shadowPlane` | `Plane3D` | the plane `y = 0` facing up | The plane that the shadows of the method `'planar'` fall on, whose front side faces the light, as the [lighting guide](../3d/lighting.md#planar-shadows) explains. Its normal keeps a length of 1. A normal of length 0 or a value that is not finite raises `The shadow plane of a light must have a finite normal longer than 0 and a finite distance.` |
 | `shadowCascades` | integer | `4` | The cascades of the shadows of a directional light, from 1 to 4. Another count raises `The shadows of a light take from 1 to 4 cascades.` |
@@ -4752,16 +4765,16 @@ A light of a render world, which keeps its world alive and lights every lit surf
 | `shadowBias` | number | `1` | How far a point moves toward the light before it looks up its shadow, in texels, 0 or more. |
 | `shadowNormalBias` | number | `1` | How far a point moves along the normal of its surface before it looks up its shadow, as a share of the reach of the filter of the shadows, which grows as the surface turns away from the light, 0 or more. A bias below 0 raises `The shadow biases of a light must be finite numbers of texels of 0 or more.` |
 | `shadowFilter` | string | `'pcf'` | The filter of the shadows: `'pcf'`, `'pcss'`, `'vsm'` or `'evsm'`, as the [lighting guide](../3d/lighting.md#shadow-filters) explains. The soft filters need the feature `softShadows`. |
-| `sourceRadius` | number | `0.05` | The radius in meters of the source of a spot or point light, which sets how the penumbra of `'pcf'` and `'pcss'` widens away from where a caster meets a surface, 0 or more, and 0 for hard shadows. Another value raises `The source radius of a light must be a finite number of meters of 0 or more.` |
-| `sourceAngle` | number | `0.0093` | The angle in radians that the source of a directional light covers in the sky, which sets how the penumbra of `'pcf'` and `'pcss'` widens away from where a caster meets a surface, and 0 for hard shadows. A value outside 0 to 0.5 raises `The source angle of a light must run from 0 to 0.5 radians.` |
+| `sourceRadius` | number | `0.05` | The radius in meters of the source of a spot or point light, which sets how the penumbra of `'pcf'` and `'pcss'` widens away from where a caster meets a surface and how wide its highlight on a smooth surface is, 0 or more, and 0 for hard shadows and the sharpest highlight. Another value raises `The source radius of a light must be a finite number of meters of 0 or more.` |
+| `sourceAngle` | number | `0.0093` | The angle in radians that the source of a directional light covers in the sky, which sets how the penumbra of `'pcf'` and `'pcss'` widens away from where a caster meets a surface and how wide its highlight on a smooth surface is, and 0 for hard shadows and the sharpest highlight. A value outside 0 to 0.5 raises `The source angle of a light must run from 0 to 0.5 radians.` |
 | `shadowBlur` | number | `2` | The radius in texels of the blur of the moments of `'vsm'` and `'evsm'`. A value outside 0 to 8 raises `The shadow blur of a light must run from 0 to 8 texels.` |
 | `shadowIntensity` | number | `1` | How much light the shadows of the light hold back, from 0 for none to 1 for all the light that a caster blocks, as the [lighting guide](../3d/lighting.md#shadow-intensity) shows. A value outside 0 to 1 raises `The shadow intensity of a light must run from 0 to 1.` |
 | `contactShadows` | boolean | `false` | Whether a directional, spot or point light takes the contact shadows of the views whose cameras name `contactShadows`, for the first three such lights of a view, as the [post-processing guide](../3d/post-processing.md#contact-shadows) explains. |
 | `lensFlare` | boolean | `false` | Whether a directional, spot or point light shows the flare of a lens in the views whose cameras name `lensFlares`. |
 | `lightShafts` | boolean | `false` | Whether a directional, spot or point light casts the shafts of light in the views whose cameras name `lightShafts`. |
 | `outerConeAngle` | number | `math.pi / 4` | The angle from the direction of a spot light, in radians, where its light ends. Angles that do not run from 0 or more to a larger outer angle of at most `math.pi / 2` raise `The cone of a light must run from an inner angle of 0 or more to a larger outer angle of at most a right angle, pi / 2 radians.` |
-| `size` | `Vec2` | `(1, 1)` | The width and the height of a rectangle light in meters, above 0. Another value raises `The size of a light must be a finite width and height in meters above 0.` |
-| `widthAxis` | `Vec3` | `(1, 0, 0)` | The direction that the width of a rectangle light runs along, and the direction of the horizontal angle 0 of the profile of a point light, turned to cross its `direction` at a length of 1. A vector along the direction raises `The width axis of a rectangle light must be a finite vector that does not lie along its direction.`, or `The width axis of a light with a profile must be a finite vector that does not lie along its direction.` for a light with a profile. |
+| `size` | `Vec2` | `(1, 1)` | The width and the height of a rectangle light in meters, or of the ellipse of a disk light, above 0. Another value raises `The size of a light must be a finite width and height in meters above 0.` |
+| `widthAxis` | `Vec3` | `(1, 0, 0)` | The direction that the width of a rectangle or disk light runs along, and the direction of the horizontal angle 0 of the profile of a point light, turned to cross its `direction` at a length of 1. A vector along the direction raises `The width axis of a rectangle light must be a finite vector that does not lie along its direction.`, `The width axis of a disk light must be a finite vector that does not lie along its direction.` for a disk light, or `The width axis of a light with a profile must be a finite vector that does not lie along its direction.` for a light with a profile. |
 | `profile` | [`LightProfile3D`](lighting3d.md#lightprofile3d) or `nil` | `nil` | The profile that a point light shines by, so its `intensity` is the one of the brightest direction of the profile and every other direction takes its share of it, with the vertical angles of the profile from its `direction` and its horizontal angles from its `widthAxis`, as the [lighting guide](../3d/lighting.md#light-profiles) explains. Another type of light raises `Only a point light shines by a profile.`, and a profile past the 8 different profiles that the lights of one world shine by raises `The lights of a world shine by at most 8 different profiles.` |
 | `visible` | boolean | `true` | Whether it lights its world. |
 | `valid` | boolean | | Whether it is still in its world. |
@@ -6637,10 +6650,15 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `The palette of a mesh instance must hold finite numbers.` | Raised by `instance:setPalette`, as its section explains. |
 | `A joint of the palette of a mesh instance that bends by dual quaternions scales an axis to zero, which holds no rotation. Bend the instance by matrices, or keep every joint at a scale above zero.` | An instance whose `dualQuaternions` is `true` takes a pose or a palette that scales an axis of a joint to zero, or a posed instance turns `dualQuaternions` on. |
 | `The mesh of the instance has no morph targets, so it takes no morph weights.` | Raised by `instance:writeMorphWeights`, as its section explains. |
-| `The intensity of a light must be a finite number of 0 or more.` | Raised by [LightInstance3D](#lightinstance3d), as its section explains. |
+| `The intensity of a light must be a finite number.` | Raised by [LightInstance3D](#lightinstance3d), as its section explains. |
+| `Only a point, spot, rectangle or disk light takes its intensity in lumens, since a directional, ambient or hemisphere light has no end.` | Raised by [LightInstance3D](#lightinstance3d), as its section explains. |
+| `The temperature of a light must run from 1000 to 40000 kelvin.` | Raised by [LightInstance3D](#lightinstance3d), as its section explains. |
+| `The specular share of a light must be a finite number of 0 or more.` | Raised by [LightInstance3D](#lightinstance3d), as its section explains. |
+| `The largest distance of a light must be a number of meters above 0, and its fade a finite number of meters of 0 or more.` | Raised by [LightInstance3D](#lightinstance3d), as its section explains. |
 | `The position of a light must hold finite numbers.` | Raised by [LightInstance3D](#lightinstance3d), as its section explains. |
 | `The direction of a light must be a finite vector longer than 0.` | Raised by [LightInstance3D](#lightinstance3d), as its section explains. |
 | `The range of a light must be a finite number of meters above 0.` | Raised by [LightInstance3D](#lightinstance3d), as its section explains. |
+| `A disk light casts no shadows, so it cannot ask to cast them.` | Raised by [LightInstance3D](#lightinstance3d), as its section explains. |
 | `A rectangle light casts no shadows, so it cannot ask to cast them.` | Raised by [LightInstance3D](#lightinstance3d), as its section explains. |
 | `The outer angle of a spot light that casts shadows must stay below a right angle, pi / 2 radians, since one shadow map covers its cone.` | Raised by [LightInstance3D](#lightinstance3d), as its section explains. |
 | `The shadows of a light take from 1 to 4 cascades.` | Raised by [LightInstance3D](#lightinstance3d), as its section explains. |
@@ -6651,6 +6669,7 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `The shadow blur of a light must run from 0 to 8 texels.` | Raised by [LightInstance3D](#lightinstance3d), as its section explains. |
 | `The cone of a light must run from an inner angle of 0 or more to a larger outer angle of at most a right angle, pi / 2 radians.` | Raised by [LightInstance3D](#lightinstance3d), as its section explains. |
 | `The size of a light must be a finite width and height in meters above 0.` | Raised by [LightInstance3D](#lightinstance3d), as its section explains. |
+| `The width axis of a disk light must be a finite vector that does not lie along its direction.` | Raised by [LightInstance3D](#lightinstance3d), as its section explains. |
 | `The width axis of a rectangle light must be a finite vector that does not lie along its direction.` | Raised by [LightInstance3D](#lightinstance3d), as its section explains. |
 | `The width axis of a light with a profile must be a finite vector that does not lie along its direction.` | Raised by [LightInstance3D](#lightinstance3d), as its section explains. |
 | `Only a point light shines by a profile.` | Raised by [LightInstance3D](#lightinstance3d), as its section explains. |

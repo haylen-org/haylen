@@ -91,6 +91,7 @@ class DebugShapes3D final {
     static void drawSun(DebugDraw3D& target, const lighting3d::Light3D& light, math::Color color, const DebugDraw3D::Style& style);
     static void drawSpot(DebugDraw3D& target, const lighting3d::Light3D& light, math::Color color, const DebugDraw3D::Style& style);
     static void drawRectangle(DebugDraw3D& target, const lighting3d::Light3D& light, math::Color color, const DebugDraw3D::Style& style);
+    static void drawDisk(DebugDraw3D& target, const lighting3d::Light3D& light, math::Color color, const DebugDraw3D::Style& style);
 
     // The data that a mesh keeps for the lines of its vertices, whose name the message of a mesh without it takes.
     [[nodiscard]] static std::shared_ptr<const Mesh3D::KeptData> getData(const Mesh3D& mesh, std::string_view lines);

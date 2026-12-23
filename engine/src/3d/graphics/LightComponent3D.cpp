@@ -22,8 +22,14 @@ void LightComponent3D::Settings::describe(core::TypeBuilder<Settings>& type) {
     type.nested<&Settings::light, &Light::type>("type", {.flags = saved});
     type.nested<&Settings::light, &Light::color>("color", {.flags = animated});
     type.nested<&Settings::light, &Light::groundColor>("groundColor", {.flags = animated});
+    type.nested<&Settings::light, &Light::temperature>("temperature", {.flags = animated, .unit = "kelvin"});
     type.nested<&Settings::light, &Light::intensity>("intensity", {.flags = animated});
+    type.nested<&Settings::light, &Light::intensityUnit>("intensityUnit", {.flags = saved});
+    type.nested<&Settings::light, &Light::specular>("specular", {.flags = animated});
+    type.nested<&Settings::light, &Light::layers>("layers", {.flags = saved});
     type.nested<&Settings::light, &Light::range>("range", {.flags = animated, .unit = "meters"});
+    type.nested<&Settings::light, &Light::maxDistance>("maxDistance", {.flags = saved, .unit = "meters"});
+    type.nested<&Settings::light, &Light::fadeDistance>("fadeDistance", {.flags = saved, .unit = "meters"});
     type.nested<&Settings::light, &Light::innerConeAngle>("innerConeAngle", {.flags = animated, .unit = "radians"});
     type.nested<&Settings::light, &Light::outerConeAngle>("outerConeAngle", {.flags = animated, .unit = "radians"});
     type.nested<&Settings::light, &Light::size>("size", {.flags = saved, .unit = "meters"});

@@ -67,6 +67,7 @@ The distribution of the light of a point light, read from the photometric data o
 | Property | Type | Meaning |
 | --- | --- | --- |
 | `peakIntensity` | number | The intensity of the brightest direction in candela, the candela values of the file times its candela multiplier and its ballast factors. |
+| `solidAngle` | number | The sum of the shares of every direction in steradians, so `peakIntensity * solidAngle` is the light that the lamp sends out in all, in lumens. |
 
 ### lighting3d.newLightProfile(text, name)
 

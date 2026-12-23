@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <limits>
 #include <optional>
 
 #include "haylen/3d/lighting/LightProfile3D.hpp"
@@ -14,9 +15,9 @@
 
 namespace haylen::lighting3d {
 
-// A light in physical units, whatever the exposure of the cameras, which casts shadows when it asks: the intensity of a directional, ambient or hemisphere light is the illuminance it gives a surface that faces it, in lux, that of a point or spot light its luminous intensity, in candela, which fades with the square of the distance and reaches 0 at its range, in meters, and that of a rectangle light the luminance of every point of its lit side, in nits, a rectangle of its size in meters around its position that faces its direction, with its width along its width axis, whose light reaches 0 at its range from its position. A rectangle light casts no shadows. The direction is where the light travels, and the cone of a spot light runs from its inner angle, where it starts to fade, to its outer angle, where it ends, both measured from its direction in radians. The colors are sRGB, and the ground color lights only the side of a hemisphere light that faces away from the sky. A directional, spot or point light casts the shadows of the instances that cast shadows by its shadow method, through stencil volumes, flattened onto its shadow plane, whose front side faces the light, or through shadow maps: a directional light through cascades of shadow maps that cover the view up to the shadow distance in meters, a spot light through one shadow map of its cone, which then stays below a right angle, and a point light through six shadow maps, the faces of a cube around it. The biases move each point toward the light, in texels of the shadow map, and along the normal of its surface, as a share of the reach of the filter of the shadows that grows as the surface turns away from the light, so a surface never shadows itself. The shadow filter softens the edges of the shadows: the percentage-closer filters widen them away from where a caster meets a surface by the source of the light, a sphere of `sourceRadius` meters around a spot or point light or a disk that covers `sourceAngle` radians of the sky for a directional light, which casts hard shadows at a size of 0, and the variance filters blur the moments of the depth over `shadowBlur` texels. The shadow intensity says how much light its shadows hold back, from 0, which casts none, to 1, which holds back all the light that a caster blocks, so a softer value lets some of the light through, as the light of a cloudy sky or the fill of a stage does. A directional, spot or point light that asks for contact shadows takes the short shadows that the effect `contactShadows` of a view finds where surfaces meet, for the first three such lights of the view. A directional, spot or point light that asks for a lens flare shows the flare that the effect `lensFlares` of a view draws, and one that asks for light shafts casts the shafts that the effect `lightShafts` of a view draws. A point light with a profile shines by it, its intensity the one of the brightest direction of the profile, which every other direction takes its share of, with the vertical angles of the profile measured from its direction and its horizontal angles from its width axis toward the cross product of its direction and its width axis.
+// A light in physical units, whatever the exposure of the cameras, which casts shadows when it asks: in the standard unit of its type, the intensity of a directional, ambient or hemisphere light is the illuminance it gives a surface that faces it, in lux, that of a point or spot light its luminous intensity, in candela, which fades with the square of the distance and reaches 0 at its range, in meters, and that of a rectangle or disk light the luminance of every point of its lit side, in nits, a rectangle of its size in meters around its position, or the ellipse that touches the sides of that rectangle, that faces its direction, with its width along its width axis, whose light reaches 0 at its range from its position. A rectangle or disk light casts no shadows. A light with a position also takes its intensity in lumens, the light that it sends out in all. An intensity below 0 takes light away from the surfaces that it reaches, which never go darker than black. The direction is where the light travels, and the cone of a spot light runs from its inner angle, where it starts to fade, to its outer angle, where it ends, both measured from its direction in radians. The colors are sRGB, the temperature tints the color as a glowing body of that many kelvin beside the white of 6500 kelvin, at the same luminance, and the ground color lights only the side of a hemisphere light that faces away from the sky. A directional, spot or point light casts the shadows of the instances that cast shadows by its shadow method, through stencil volumes, flattened onto its shadow plane, whose front side faces the light, or through shadow maps: a directional light through cascades of shadow maps that cover the view up to the shadow distance in meters, a spot light through one shadow map of its cone, which then stays below a right angle, and a point light through six shadow maps, the faces of a cube around it. The biases move each point toward the light, in texels of the shadow map, and along the normal of its surface, as a share of the reach of the filter of the shadows that grows as the surface turns away from the light, so a surface never shadows itself. The shadow filter softens the edges of the shadows: the percentage-closer filters widen them away from where a caster meets a surface by the source of the light, a sphere of `sourceRadius` meters around a spot or point light or a disk that covers `sourceAngle` radians of the sky for a directional light, which casts hard shadows at a size of 0 and widens the highlights of smooth surfaces by the same size, and the variance filters blur the moments of the depth over `shadowBlur` texels. The shadow intensity says how much light its shadows hold back, from 0, which casts none, to 1, which holds back all the light that a caster blocks, so a softer value lets some of the light through, as the light of a cloudy sky or the fill of a stage does. A directional, spot or point light that asks for contact shadows takes the short shadows that the effect `contactShadows` of a view finds where surfaces meet, for the first three such lights of the view. A directional, spot or point light that asks for a lens flare shows the flare that the effect `lensFlares` of a view draws, and one that asks for light shafts casts the shafts that the effect `lightShafts` of a view draws. A point light with a profile shines by it, its intensity the one of the brightest direction of the profile, which every other direction takes its share of, with the vertical angles of the profile measured from its direction and its horizontal angles from its width axis toward the cross product of its direction and its width axis. A light lights the instances that share a layer with it, while the shadows it casts come from every instance that casts them. The specular share scales the highlights it gives without its diffuse light. A light with a position fades over the last `fadeDistance` meters before its center lies `maxDistance` meters from the camera and lights nothing past them.
 struct Light3D {
-    // A directional light shines from far away along its direction, as the sun does. A point light shines from its position into every direction, and a spot light into a cone around its direction. An ambient light lights every surface alike from every side, and a hemisphere light lights the surfaces that face against its direction with its color and those that face along it with its ground color, as the sky and the ground do.
+    // A directional light shines from far away along its direction, as the sun does. A point light shines from its position into every direction, and a spot light into a cone around its direction. An ambient light lights every surface alike from every side, and a hemisphere light lights the surfaces that face against its direction with its color and those that face along it with its ground color, as the sky and the ground do. A rectangle or disk light shines from every point of one side of a flat area.
     enum class Type : std::uint8_t {
         Directional,
         Point,
@@ -24,6 +25,13 @@ struct Light3D {
         Ambient,
         Hemisphere,
         Rectangle,
+        Disk,
+    };
+
+    // The unit of the intensity of a light: the standard unit of its type, lux, candela or nits, or the lumens that a light with a position sends out in all, which a spot light spreads over its cone, a rectangle or disk light over the half of space it faces, and a light with a profile by the shares of its profile.
+    enum class IntensityUnit : std::uint8_t {
+        Standard,
+        Lumens,
     };
 
     // How a light that casts shadows softens their edges. The percentage-closer filter keeps an edge about a texel wide where an object meets the ground and blends the comparisons of the depths around a point into a penumbra of up to a few texels as the size of the source of the light and the distance from what casts the shadow to what takes it widen it. The percentage-closer soft shadows keep widening that penumbra past a few texels, as wide as the source of the light casts it. The variance and exponential variance filters keep the moments of the depth in an image of their own, blurred, which the GPU filters like any texture, for broad soft edges at the cost of one lookup.
@@ -48,13 +56,24 @@ struct Light3D {
     static constexpr float kMaxShadowBlur = 8.0F;
     static constexpr float kMaxSourceAngle = 0.5F;
 
+    // The coolest and the warmest temperature of a glowing body that a light takes, in kelvin, and the temperature of the white that leaves its color as it is.
+    static constexpr float kMinTemperature = 1000.0F;
+    static constexpr float kMaxTemperature = 40000.0F;
+    static constexpr float kWhiteTemperature = 6500.0F;
+
     Type type = Type::Directional;
     math::Color color = math::Color::white();
     math::Color groundColor = math::Color::black();
+    float temperature = kWhiteTemperature;
     float intensity = 1.0F;
+    IntensityUnit intensityUnit = IntensityUnit::Standard;
+    float specular = 1.0F;
+    std::uint32_t layers = std::numeric_limits<std::uint32_t>::max();
     math::Vec3 position{};
     math::Vec3 direction{0.0F, -1.0F, 0.0F};
     float range = 10.0F;
+    float maxDistance = std::numeric_limits<float>::infinity();
+    float fadeDistance = 1.0F;
     float innerConeAngle = 0.0F;
     float outerConeAngle = math::Math::kPi / 4.0F;
     bool castsShadows = false;
@@ -80,7 +99,32 @@ struct Light3D {
     // A light as a world keeps it, with its direction at a length of 1, or a `std::invalid_argument` whose sentence says what no light takes.
     [[nodiscard]] static Light3D check(const Light3D& value);
 
+    // Whether the light shines from a place of the world out to its range, as point, spot, rectangle and disk lights do.
+    [[nodiscard]] bool isPositional() const noexcept;
+
+    // Whether the light shines from a flat area, as rectangle and disk lights do.
+    [[nodiscard]] bool isArea() const noexcept;
+
+    // Whether the type of the light casts shadows, as directional, point and spot lights do.
+    [[nodiscard]] bool canCastShadows() const noexcept;
+
+    // The lit area of a rectangle or disk light in square meters.
+    [[nodiscard]] float getArea() const noexcept;
+
+    // The intensity in the standard unit of the type of the light, whatever the unit it is given in.
+    [[nodiscard]] float getStandardIntensity() const noexcept;
+
+    // The share of its light that a light with a position keeps at a distance in meters from the camera, by its largest distance and its fade.
+    [[nodiscard]] float getDistanceShare(float distance) const noexcept;
+
+    // The color in linear light with the tint of the temperature, which the intensity scales.
+    [[nodiscard]] math::Color getLinearColor() const noexcept;
+
     friend bool operator==(const Light3D&, const Light3D&) = default;
+
+  private:
+    // The factors of linear red, green and blue that take white to the color of a glowing body of the temperature, at a luminance of 1.
+    [[nodiscard]] static math::Vec3 getTemperatureTint(float kelvin) noexcept;
 };
 
 } // namespace haylen::lighting3d
@@ -96,7 +140,11 @@ template <> struct EnumNames<haylen::lighting3d::Light3D::ShadowFilter> : EnumTa
 };
 
 template <> struct EnumNames<haylen::lighting3d::Light3D::Type> : EnumTable<haylen::lighting3d::Light3D::Type> {
-    static constexpr std::array<Entry, 6> kNames{{{"directional", Value::Directional}, {"point", Value::Point}, {"spot", Value::Spot}, {"ambient", Value::Ambient}, {"hemisphere", Value::Hemisphere}, {"rectangle", Value::Rectangle}}};
+    static constexpr std::array<Entry, 7> kNames{{{"directional", Value::Directional}, {"point", Value::Point}, {"spot", Value::Spot}, {"ambient", Value::Ambient}, {"hemisphere", Value::Hemisphere}, {"rectangle", Value::Rectangle}, {"disk", Value::Disk}}};
+};
+
+template <> struct EnumNames<haylen::lighting3d::Light3D::IntensityUnit> : EnumTable<haylen::lighting3d::Light3D::IntensityUnit> {
+    static constexpr std::array<Entry, 2> kNames{{{"standard", Value::Standard}, {"lumens", Value::Lumens}}};
 };
 
 } // namespace haylen::core

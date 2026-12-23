@@ -488,7 +488,11 @@ TEST_F(RenderWorld3DTest, KeepsTheVersionOfItsLightsForOptionsThatALightHolds) {
 // A refused light leaves the world as it was, and a refused change keeps the light as it was.
 TEST_F(RenderWorld3DTest, RefusesLightsThatCannotShine) {
     constexpr float kNan = std::numeric_limits<float>::quiet_NaN();
-    EXPECT_THROW(static_cast<void>(world.addLight({.intensity = -1.0F})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(world.addLight({.intensity = kNan})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(world.addLight({.temperature = 500.0F})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(world.addLight({.intensityUnit = lighting3d::Light3D::IntensityUnit::Lumens})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(world.addLight({.specular = -1.0F})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(world.addLight({.maxDistance = 0.0F})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(world.addLight({.color = {.r = kNan}})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(world.addLight({.position = {kNan, 0.0F, 0.0F}})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(world.addLight({.direction = {0.0F, 0.0F, 0.0F}})), std::invalid_argument);

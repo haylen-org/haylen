@@ -34,6 +34,9 @@ void DebugShapes3D::drawLight(DebugDraw3D& target, const lighting3d::Light3D& li
     case lighting3d::Light3D::Type::Rectangle:
         drawRectangle(target, light, color, style);
         break;
+    case lighting3d::Light3D::Type::Disk:
+        drawDisk(target, light, color, style);
+        break;
     case lighting3d::Light3D::Type::Ambient:
         target.drawSphere(light.position, kLightMark, color, style);
         break;
@@ -67,6 +70,20 @@ void DebugShapes3D::drawRectangle(DebugDraw3D& target, const lighting3d::Light3D
     const math::Vec3 tall = math::Vec3::cross(light.widthAxis, light.direction) * (light.size.y * 0.5F);
     const std::array<math::Vec3, 4> corners{light.position - wide - tall, light.position + wide - tall, light.position + wide + tall, light.position - wide + tall};
     target.drawPolyline(corners, true, color, style);
+    target.drawArrow(light.position, light.position + light.direction * kLightArrow, color, style);
+}
+
+void DebugShapes3D::drawDisk(DebugDraw3D& target, const lighting3d::Light3D& light, math::Color color, const DebugDraw3D::Style& style) {
+    constexpr std::size_t kSides = 32;
+    const math::Vec3 wide = light.widthAxis * (light.size.x * 0.5F);
+    const math::Vec3 tall = math::Vec3::cross(light.widthAxis, light.direction) * (light.size.y * 0.5F);
+    std::array<math::Vec3, kSides> edge{};
+    for (std::size_t side = 0; side < kSides; ++side) {
+        const float angle = static_cast<float>(side) * 2.0F * math::Math::kPi / static_cast<float>(kSides);
+        edge[side] = light.position + wide * std::cos(angle) + tall * std::sin(angle);
+    }
+
+    target.drawPolyline(edge, true, color, style);
     target.drawArrow(light.position, light.position + light.direction * kLightArrow, color, style);
 }
 

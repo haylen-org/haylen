@@ -20,7 +20,7 @@ class ViewLight3D final {
         bool directional = false;
     };
 
-    // Whether a light is a visible directional, spot or point light, the lights that have a place on a view.
+    // Whether a light is a visible directional, spot or point light that gives light, the lights that have a place on a view.
     [[nodiscard]] static bool isPlaceable(const lighting3d::Light3D& light) noexcept;
 
     // The place of a light on a view, a light at infinity along the opposite of its direction and a light with a place at its place, or nothing for a light behind the camera.

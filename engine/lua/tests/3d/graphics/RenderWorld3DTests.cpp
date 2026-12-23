@@ -196,6 +196,16 @@ TEST_F(RenderWorld3DTest, RectangleLightsTakeTheirSizeAndWidthAxis) {
     EXPECT_NE(lua("panel.size = m.vec2(0, 1)").find("The size of a light must be a finite width and height in meters above 0."), std::string::npos);
 }
 
+// The options of how a light shines read back as they were set, and the unit of the type tells what the lumens of a lamp come to.
+TEST_F(RenderWorld3DTest, LightsTakeLumensATemperatureLayersAndADistance) {
+    fixture.runLua("bulb = world:addLight({type = 'point', intensity = 800, intensityUnit = 'lumens', temperature = 2700, specular = 0.5, layers = 6, maxDistance = 40, fadeDistance = 5})");
+    EXPECT_EQ(lua("return bulb.intensityUnit .. ' ' .. bulb.layers .. ' ' .. f(bulb.intensity, bulb.standardIntensity, bulb.temperature, bulb.specular, bulb.maxDistance, bulb.fadeDistance)"), "lumens 6 800.00 63.66 2700.00 0.50 40.00 5.00");
+
+    fixture.runLua("bulb.intensityUnit = 'standard' bulb.intensity = -4 bulb.type = 'disk'");
+    EXPECT_EQ(lua("return bulb.type .. ' ' .. f(bulb.standardIntensity)"), "disk -4.00");
+    EXPECT_NE(lua("bulb.castsShadows = true").find("A disk light casts no shadows, so it cannot ask to cast them."), std::string::npos);
+}
+
 // A point light shines by a profile that the asset of an IES file or the text of one gives, which keeps its peak and its samples, and the light component of a node loads its profile by the path of its file.
 TEST_F(RenderWorld3DTest, PointLightsShineByTheProfilesOfIesFiles) {
     // clang-format off
@@ -322,7 +332,9 @@ TEST_F(RenderWorld3DTest, AnswersWithClearSentencesForWrongValues) {
     EXPECT_NE(lua("material.occlusionStrength = 2").find("The occlusion strength of a material must lie from 0 to 1."), std::string::npos);
     EXPECT_NE(lua("graphics3d.newMaterial({model = 'glitter'})").find("unknown value 'glitter'"), std::string::npos);
     EXPECT_NE(lua("world:addLight({kind = 'point'})").find("Unknown option \"kind\"."), std::string::npos);
-    EXPECT_NE(lua("world:addLight({intensity = -1})").find("The intensity of a light must be a finite number of 0 or more."), std::string::npos);
+    EXPECT_NE(lua("world:addLight({intensity = 0 / 0})").find("The intensity of a light must be a finite number."), std::string::npos);
+    EXPECT_NE(lua("world:addLight({intensityUnit = 'lumens'})").find("Only a point, spot, rectangle or disk light takes its intensity in lumens"), std::string::npos);
+    EXPECT_NE(lua("world:addLight({temperature = 100})").find("The temperature of a light must run from 1000 to 40000 kelvin."), std::string::npos);
     EXPECT_NE(lua("other:removeLight(world:addLight())").find("This light belongs to another render world."), std::string::npos);
     EXPECT_NE(lua("world:addLight({castsShadows = true, shadowCascades = 6})").find("The shadows of a light take from 1 to 4 cascades."), std::string::npos);
     EXPECT_NE(lua("world:addLight({type = 'spot', outerConeAngle = math.pi / 2, castsShadows = true})").find("The outer angle of a spot light that casts shadows must stay below a right angle"), std::string::npos);

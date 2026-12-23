@@ -29,6 +29,9 @@ class LightProfile3D final {
     // The share of the peak intensity of each direction of the grid.
     [[nodiscard]] std::span<const float> getSamples() const noexcept;
 
+    // The sum of the shares of the peak intensity over every direction, in steradians, which gives the lumens of a light with the profile from its peak intensity in candela.
+    [[nodiscard]] float getSolidAngle() const noexcept;
+
     // The share of the peak intensity that the profile sends along a vertical and a horizontal angle in radians, blended between the four nearest samples of the grid as the renderer blends them.
     [[nodiscard]] float sample(float vertical, float horizontal) const noexcept;
 
@@ -39,8 +42,12 @@ class LightProfile3D final {
   private:
     struct State {
         float peakIntensity = 0.0F;
+        float solidAngle = 0.0F;
         std::vector<float> samples;
     };
+
+    // The integral of the grid as the renderer blends it: each band of directions between two vertical angles takes the mean of its two rows over the solid angle of the band.
+    [[nodiscard]] static float findSolidAngle(std::span<const float> samples) noexcept;
 
     explicit LightProfile3D(std::shared_ptr<const State> value) noexcept;
 

@@ -25,7 +25,7 @@
 
 namespace haylen::graphics3d {
 
-// The `light3d` component type of 3D nodes: a light of the render world of the world of its tree at the world position of its node, which shines along the negative z axis of its node, with the width of a rectangle light along its x axis. After the scenes update, in every frame, it places the light of every component, so a light follows its node wherever it moves, and the light of a node that is off goes dark. The render world keeps the version of its lights while a light holds still.
+// The `light3d` component type of 3D nodes: a light of the render world of the world of its tree at the world position of its node, which shines along the negative z axis of its node, with the width of a rectangle or disk light along its x axis. After the scenes update, in every frame, it places the light of every component, so a light follows its node wherever it moves, and the light of a node that is off goes dark. The render world keeps the version of its lights while a light holds still.
 class LightComponent3D final : public nodes::ComponentType {
   public:
     // The options of the light, whose position, direction and width axis come from the node, and the package path of the IES file of its profile, which a light without a path keeps as its options give it.

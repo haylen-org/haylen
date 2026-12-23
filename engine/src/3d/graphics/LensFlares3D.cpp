@@ -395,7 +395,7 @@ PostEffect3D::Result LensFlares3D::render(const Frame& frame) {
     std::array<float, gpu::Device::kMultiviewViews> strengths{};
     for (std::size_t index = 0; index < current.flaring.size(); ++index) {
         const State::Flaring& entry = current.flaring[index];
-        const math::Color color = entry.light->color.getLinear();
+        const math::Color color = entry.light->getLinearColor();
 
         // Each eye sees the light from its own place, and an eye that the light lies behind keeps no light of it, whose element the vertex stage folds away since that eye sees none of the light.
         for (std::size_t eye = 0; eye < frame.eyes.size(); ++eye) {

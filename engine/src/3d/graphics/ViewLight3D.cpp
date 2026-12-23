@@ -9,7 +9,7 @@ namespace haylen::graphics3d {
 
 bool ViewLight3D::isPlaceable(const lighting3d::Light3D& light) noexcept {
     const bool placed = light.type == lighting3d::Light3D::Type::Directional || light.type == lighting3d::Light3D::Type::Point || light.type == lighting3d::Light3D::Type::Spot;
-    return light.visible && placed;
+    return light.visible && placed && light.intensity > 0.0F;
 }
 
 std::optional<ViewLight3D::Placement> ViewLight3D::place(const lighting3d::Light3D& light, const math::Mat4& viewMatrix, const math::Mat4& projection) {
@@ -26,13 +26,13 @@ std::optional<ViewLight3D::Placement> ViewLight3D::place(const lighting3d::Light
 
 float ViewLight3D::findLightAtCamera(const lighting3d::Light3D& light, math::Vec3 camera) {
     if (light.type == lighting3d::Light3D::Type::Directional) {
-        return light.intensity;
+        return light.getStandardIntensity();
     }
 
     const math::Vec3 toward = camera - light.position;
     const float distance = toward.getLength();
     const float window = light.range > 0.0F ? std::pow(std::clamp(1.0F - std::pow(distance / light.range, 4.0F), 0.0F, 1.0F), 2.0F) : 1.0F;
-    float reaching = light.intensity * window / std::max(distance * distance, 1e-4F);
+    float reaching = light.getStandardIntensity() * light.getDistanceShare(distance) * window / std::max(distance * distance, 1e-4F);
     if (light.type == lighting3d::Light3D::Type::Spot) {
         const float cosine = math::Vec3::dot(light.direction.getNormalized(), toward / std::max(distance, 1e-6F));
         const float outer = std::cos(light.outerConeAngle);

@@ -13,7 +13,7 @@ namespace haylen::lua::lighting3d {
 using haylen::lighting3d::LightProfile3D;
 
 void LightProfile3DBinding::install(lua_State* L) {
-    lua::ClassBuilder<LightProfile3D>(L).property("peakIntensity", &lua::Binding::native<&getPeakIntensity>).function("sample", &lua::Binding::native<&sample>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<LightProfile3D>>).install();
+    lua::ClassBuilder<LightProfile3D>(L).property("peakIntensity", &lua::Binding::native<&getPeakIntensity>).property("solidAngle", &lua::Binding::native<&getSolidAngle>).function("sample", &lua::Binding::native<&sample>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<LightProfile3D>>).install();
 }
 
 int LightProfile3DBinding::create(lua_State* L) {
@@ -29,6 +29,11 @@ void LightProfile3DBinding::push(lua_State* L, const LightProfile3D& profile) {
 
 int LightProfile3DBinding::getPeakIntensity(lua_State* L) {
     lua::Stack::push(L, lua::Userdata::check<LightProfile3D>(L, 1).getPeakIntensity());
+    return 1;
+}
+
+int LightProfile3DBinding::getSolidAngle(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<LightProfile3D>(L, 1).getSolidAngle());
     return 1;
 }
 
