@@ -194,7 +194,7 @@ void Senses3D::listen() {
     heard.clear();
     for (const Noise& noise : noises) {
         const bool sourced = noise.source && noise.source->isValid();
-        const std::optional<std::uint32_t> source = sourced ? std::optional(noise.source->getId()) : std::nullopt;
+        const std::optional<Simulation::BodyId> source = sourced ? std::optional(noise.source->getId()) : std::nullopt;
         const std::uint32_t team = noise.team.value_or(source ? simulation.getBodyFilter(*source).category : ~std::uint32_t{0});
         heard.push_back({.position = noise.position, .range = noise.range, .loudness = noise.loudness, .team = team, .source = source});
     }
