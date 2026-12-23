@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <format>
 #include <limits>
 #include <stdexcept>
@@ -46,12 +47,12 @@ template <typename Keys> std::vector<spatial3d::Cell> VoxelVolume3D::sortChunks(
 
 void VoxelVolume3D::check(const spatial3d::Cell& low, const spatial3d::Cell& high) {
     const std::array<std::pair<int, int>, 3> sides{{{low.x, high.x}, {low.y, high.y}, {low.z, high.z}}};
-    std::size_t count = 1;
+    std::uint64_t count = 1;
     for (const auto& [first, last] : sides) {
         if (first < -kMaxCell || last > kMaxCell || first > last) {
             throw std::invalid_argument(std::format("The voxels of a volume count from {} to {} along each axis, and a box of them runs from its lowest voxel to its highest one.", -kMaxCell, kMaxCell));
         }
-        count = std::min(count, kMaxFill + 1) * static_cast<std::size_t>(last - first + 1);
+        count = std::min(count, std::uint64_t{kMaxFill} + 1) * static_cast<std::uint64_t>(last - first + 1);
     }
 
     if (count > kMaxFill) {
@@ -202,7 +203,7 @@ void VoxelVolume3D::fill(const spatial3d::Cell& low, const spatial3d::Cell& high
 }
 
 std::vector<int> VoxelVolume3D::findTops(const Ground& ground) const {
-    if (ground.width < 1 || ground.depth < 1 || ground.heights.size() != static_cast<std::size_t>(ground.width) * static_cast<std::size_t>(ground.depth)) {
+    if (ground.width < 1 || ground.depth < 1 || ground.heights.size() != static_cast<std::uint64_t>(ground.width) * static_cast<std::uint64_t>(ground.depth)) {
         throw std::invalid_argument("The ground of a voxel volume needs a width and a depth of at least one column and one height for each column.");
     }
 

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <bit>
 #include <cmath>
+#include <cstdint>
 #include <format>
 #include <iterator>
 #include <map>
@@ -30,7 +31,7 @@ SurfaceScatter3D::Surface SurfaceScatter3D::Surface::fromTriangles(std::span<con
 }
 
 SurfaceScatter3D::Surface SurfaceScatter3D::Surface::fromHeights(std::span<const float> heights, int width, int depth, float spacing, math::Vec3 origin) {
-    if (width < 2 || depth < 2 || heights.size() != static_cast<std::size_t>(width) * static_cast<std::size_t>(depth)) {
+    if (width < 2 || depth < 2 || heights.size() != static_cast<std::uint64_t>(width) * static_cast<std::uint64_t>(depth)) {
         throw std::invalid_argument(std::format("The ground of a scatter has {} by {} heights, at least 2 each way, but the list holds {}.", width, depth, heights.size()));
     }
     if (!(spacing > 0.0F) || !std::isfinite(spacing)) {

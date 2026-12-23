@@ -83,9 +83,13 @@ void Primitives3D::checkSegments(int value, int least, const char* what) {
     if (value < least) {
         throw std::invalid_argument(std::format("A primitive needs {} or more {}, but it has {}.", least, what, value));
     }
+
+    if (static_cast<std::size_t>(value) > kMaxVertices) {
+        throw std::invalid_argument(std::format("A primitive takes at most {} {}, but it has {}.", kMaxVertices, what, value));
+    }
 }
 
-void Primitives3D::checkVertices(std::size_t count, const char* what) {
+void Primitives3D::checkVertices(std::uint64_t count, const char* what) {
     if (count > kMaxVertices) {
         throw std::invalid_argument(std::format("A {} of {} vertices passes the most of {} that a primitive makes. Ask for fewer segments.", what, count, kMaxVertices));
     }
@@ -238,9 +242,9 @@ MeshData3D Primitives3D::box(const BoxOptions& options) {
     checkSegments(options.widthSegments, 1, "segments along the width");
     checkSegments(options.heightSegments, 1, "segments along the height");
     checkSegments(options.depthSegments, 1, "segments along the depth");
-    const std::size_t width = static_cast<std::size_t>(options.widthSegments) + 1;
-    const std::size_t height = static_cast<std::size_t>(options.heightSegments) + 1;
-    const std::size_t depth = static_cast<std::size_t>(options.depthSegments) + 1;
+    const std::uint64_t width = static_cast<std::uint64_t>(options.widthSegments) + 1;
+    const std::uint64_t height = static_cast<std::uint64_t>(options.heightSegments) + 1;
+    const std::uint64_t depth = static_cast<std::uint64_t>(options.depthSegments) + 1;
     checkVertices(2 * (width * height + width * depth + height * depth), "box");
 
     // Each face runs `u` and `v` along two axes whose cross product points out of the box.
@@ -296,7 +300,7 @@ MeshData3D Primitives3D::roundedBox(const RoundedBoxOptions& options) {
         throw std::invalid_argument(std::format("The radius of a rounded box must be above 0 and at most {}, half of its smallest side.", smallest));
     }
 
-    const auto cells = static_cast<std::size_t>(2 * options.segments + 1) + 1;
+    const auto cells = static_cast<std::uint64_t>(2 * options.segments + 1) + 1;
     checkVertices(6 * cells * cells, "rounded box");
 
     // clang-format off
@@ -364,7 +368,7 @@ MeshData3D Primitives3D::sphere(const SphereOptions& options) {
     checkSegments(options.widthSegments, 3, "segments around");
     checkSegments(options.heightSegments, 2, "segments from pole to pole");
     checkSize(options.arc, "arc");
-    checkVertices(static_cast<std::size_t>(options.widthSegments + 1) * static_cast<std::size_t>(options.heightSegments + 1), "sphere");
+    checkVertices(static_cast<std::uint64_t>(options.widthSegments + 1) * static_cast<std::uint64_t>(options.heightSegments + 1), "sphere");
 
     // The longitude runs east around `+y` over the arc centered on `-z`, from `+z` for a whole sphere, or west from the other end of the arc for a sphere whose faces look in, so its triangles turn around with it, and the latitude runs from the south pole up to the north pole.
     const float arc = std::min(options.arc, math::Math::kTau);
@@ -404,7 +408,7 @@ MeshData3D Primitives3D::capsule(const CapsuleOptions& options) {
     }
 
     const int rows = 2 * options.capSegments + options.heightSegments;
-    checkVertices(static_cast<std::size_t>(options.radialSegments + 1) * static_cast<std::size_t>(rows + 1), "capsule");
+    checkVertices(static_cast<std::uint64_t>(options.radialSegments + 1) * static_cast<std::uint64_t>(rows + 1), "capsule");
     const float middle = options.height * 0.5F - options.radius;
 
     // clang-format off
@@ -451,7 +455,7 @@ MeshData3D Primitives3D::cylinder(const CylinderOptions& options) {
 
     checkSegments(options.radialSegments, 3, "segments around");
     checkSegments(options.heightSegments, 1, "segments along the side");
-    checkVertices(static_cast<std::size_t>(options.radialSegments + 1) * static_cast<std::size_t>(options.heightSegments + 3), "cylinder");
+    checkVertices(static_cast<std::uint64_t>(options.radialSegments + 1) * static_cast<std::uint64_t>(options.heightSegments + 3), "cylinder");
     const float half = options.height * 0.5F;
     const float slope = (options.bottomRadius - options.topRadius) / options.height;
 
@@ -502,7 +506,7 @@ MeshData3D Primitives3D::plane(const PlaneOptions& options) {
     checkSize(options.size.y, "depth");
     checkSegments(options.widthSegments, 1, "segments along the width");
     checkSegments(options.depthSegments, 1, "segments along the depth");
-    checkVertices(static_cast<std::size_t>(options.widthSegments + 1) * static_cast<std::size_t>(options.depthSegments + 1), "plane");
+    checkVertices(static_cast<std::uint64_t>(options.widthSegments + 1) * static_cast<std::uint64_t>(options.depthSegments + 1), "plane");
 
     // The grid runs `u` along `+x` and `v` toward `-z`, so it faces `+y`.
     MeshData3D mesh;
@@ -545,7 +549,7 @@ MeshData3D Primitives3D::ring(const RingOptions& options) {
 
     checkSegments(options.thetaSegments, 3, "segments around");
     checkSegments(options.radialSegments, 1, "segments across");
-    checkVertices(static_cast<std::size_t>(options.thetaSegments + 1) * static_cast<std::size_t>(options.radialSegments + 1), "ring");
+    checkVertices(static_cast<std::uint64_t>(options.thetaSegments + 1) * static_cast<std::uint64_t>(options.radialSegments + 1), "ring");
 
     // The grid runs `u` around `+y` and `v` from the outer edge in, so it faces `+y`, and the texture spans the square around the ring.
     MeshData3D mesh;
@@ -568,7 +572,7 @@ MeshData3D Primitives3D::torus(const TorusOptions& options) {
     checkSize(options.arc, "arc");
     checkSegments(options.radialSegments, 3, "segments around the tube");
     checkSegments(options.tubularSegments, 3, "segments along the tube");
-    checkVertices(static_cast<std::size_t>(options.radialSegments + 1) * static_cast<std::size_t>(options.tubularSegments + 1), "torus");
+    checkVertices(static_cast<std::uint64_t>(options.radialSegments + 1) * static_cast<std::uint64_t>(options.tubularSegments + 1), "torus");
 
     // The grid runs `u` along the ring and `v` around the tube from its outer side up, so it faces out of the tube.
     MeshData3D mesh;
@@ -595,7 +599,7 @@ MeshData3D Primitives3D::torusKnot(const TorusKnotOptions& options) {
     checkSegments(options.radialSegments, 3, "segments around the tube");
     checkSegments(options.p, 1, "turns around the axis");
     checkSegments(options.q, 1, "turns through the hole");
-    checkVertices(static_cast<std::size_t>(options.radialSegments + 1) * static_cast<std::size_t>(options.tubularSegments + 1), "torus knot");
+    checkVertices(static_cast<std::uint64_t>(options.radialSegments + 1) * static_cast<std::uint64_t>(options.tubularSegments + 1), "torus knot");
 
     // clang-format off
     const auto pointAt = [&options](float t) {
@@ -703,12 +707,12 @@ math::Vec2 Primitives3D::sphericalUv(math::Vec3 direction) noexcept {
 MeshData3D Primitives3D::solid(const Solid& base, float radius, int subdivisions, bool sphere, bool tangents) {
     checkSize(radius, "radius");
     const auto split = static_cast<std::size_t>(subdivisions) + 1;
-    const std::size_t triangles = base.triangles.size() / 3 * split * split;
-    checkVertices(triangles * 3, "polyhedron");
+    const std::uint64_t vertices = std::uint64_t{base.triangles.size()} * split * split;
+    checkVertices(vertices, "polyhedron");
     const bool smooth = sphere || subdivisions > 0;
 
     MeshData3D mesh;
-    mesh.positions.reserve(triangles * 3);
+    mesh.positions.reserve(static_cast<std::size_t>(vertices));
     for (std::size_t corner = 0; corner + 2 < base.triangles.size(); corner += 3) {
         const std::array<std::uint32_t, 3> corners{base.triangles[corner], base.triangles[corner + 1], base.triangles[corner + 2]};
         // clang-format off
@@ -845,7 +849,7 @@ const std::array<math::Vec3, 290> Primitives3D::kTeapotVertices{{
 MeshData3D Primitives3D::teapot(const TeapotOptions& options) {
     checkSize(options.size, "size");
     checkSegments(options.segments, 1, "segments on each side of a patch");
-    checkVertices(kTeapotPatches.size() * static_cast<std::size_t>(options.segments + 1) * static_cast<std::size_t>(options.segments + 1), "teapot");
+    checkVertices(kTeapotPatches.size() * static_cast<std::uint64_t>(options.segments + 1) * static_cast<std::uint64_t>(options.segments + 1), "teapot");
     constexpr float kHeight = 3.15F;
     constexpr float kLidScale = 1.077F;
     const float scale = options.size / kHeight;
@@ -933,7 +937,7 @@ MeshData3D Primitives3D::teapot(const TeapotOptions& options) {
 MeshData3D Primitives3D::surface(std::span<const math::Vec3> points, const SurfaceOptions& options) {
     checkSegments(options.columns, 1, "columns");
     checkSegments(options.rows, 1, "rows");
-    const std::size_t expected = static_cast<std::size_t>(options.columns + 1) * static_cast<std::size_t>(options.rows + 1);
+    const std::uint64_t expected = static_cast<std::uint64_t>(options.columns + 1) * static_cast<std::uint64_t>(options.rows + 1);
     checkVertices(expected, "surface");
     if (points.size() != expected) {
         throw std::invalid_argument(std::format("A surface of {} columns and {} rows takes {} points, but it has {}.", options.columns, options.rows, expected, points.size()));
@@ -961,7 +965,7 @@ MeshData3D Primitives3D::surface(std::span<const math::Vec3> points, const Surfa
 MeshData3D Primitives3D::parametric(const std::function<math::Vec3(float u, float v)>& function, const SurfaceOptions& options) {
     checkSegments(options.columns, 1, "columns");
     checkSegments(options.rows, 1, "rows");
-    checkVertices(static_cast<std::size_t>(options.columns + 1) * static_cast<std::size_t>(options.rows + 1), "surface");
+    checkVertices(static_cast<std::uint64_t>(options.columns + 1) * static_cast<std::uint64_t>(options.rows + 1), "surface");
     std::vector<math::Vec3> points;
     points.reserve(static_cast<std::size_t>(options.columns + 1) * static_cast<std::size_t>(options.rows + 1));
     for (int row = 0; row <= options.rows; ++row) {
@@ -1020,7 +1024,7 @@ MeshData3D Primitives3D::extrude(std::span<const std::vector<math::Vec2>> outlin
         pointCount += outline.size() + 1;
     }
 
-    checkVertices(pointCount * (layers.size() + 2), "extrusion");
+    checkVertices(std::uint64_t{pointCount} * (layers.size() + 2), "extrusion");
     MeshData3D mesh;
     for (const std::vector<math::Vec2>& outline : oriented) {
         // The side walls of an outline share the points of each layer, so the normals smooth along the outline where it turns gently.
@@ -1125,7 +1129,7 @@ MeshData3D Primitives3D::lathe(std::span<const math::Vec2> points, const LatheOp
     }
 
     const auto rows = static_cast<int>(points.size()) - 1;
-    checkVertices(static_cast<std::size_t>(options.segments + 1) * points.size() + 2 * static_cast<std::size_t>(options.segments + 2), "lathe");
+    checkVertices(static_cast<std::uint64_t>(options.segments + 1) * points.size() + 2 * static_cast<std::uint64_t>(options.segments + 2), "lathe");
     std::vector<float> lengths{0.0F};
     for (std::size_t point = 1; point < points.size(); ++point) {
         lengths.push_back(lengths.back() + math::Vec2::distance(points[point - 1], points[point]));
@@ -1171,7 +1175,7 @@ MeshData3D Primitives3D::tube(const math::Spline3D& curve, const TubeOptions& op
     checkSize(options.radius, "radius");
     checkSegments(options.tubularSegments, 1, "segments along the tube");
     checkSegments(options.radialSegments, 3, "segments around the tube");
-    checkVertices(static_cast<std::size_t>(options.tubularSegments + 1) * static_cast<std::size_t>(options.radialSegments + 3), "tube");
+    checkVertices(static_cast<std::uint64_t>(options.tubularSegments + 1) * static_cast<std::uint64_t>(options.radialSegments + 3), "tube");
     const std::vector<math::CurveFrame3D> frames = curve.getFrames(static_cast<std::size_t>(options.tubularSegments) + 1);
 
     // The tube turns away from the binormal as it goes around, so `u` along the curve crossed with `v` around it points out of the tube.
@@ -1209,7 +1213,7 @@ MeshData3D Primitives3D::sweep(std::span<const math::Vec2> profile, const math::
     checkOutlines(single, "sweep");
     checkSegments(options.segments, 1, "segments along the curve");
     const std::vector<math::Vec2> outline = orientOutlines(single).front();
-    checkVertices((outline.size() + 1) * static_cast<std::size_t>(options.segments + 3), "sweep");
+    checkVertices((outline.size() + 1) * static_cast<std::uint64_t>(options.segments + 3), "sweep");
     const std::vector<math::CurveFrame3D> frames = curve.getFrames(static_cast<std::size_t>(options.segments) + 1);
     std::vector<float> lengths{0.0F};
     for (std::size_t point = 0; point < outline.size(); ++point) {
@@ -1296,7 +1300,7 @@ MeshData3D Primitives3D::loft(std::span<const std::vector<math::Vec3>> profiles,
 MeshData3D Primitives3D::nurbs(const math::NurbsSurface& surface, const NurbsOptions& options) {
     checkSegments(options.segmentsU, 1, "segments along u");
     checkSegments(options.segmentsV, 1, "segments along v");
-    checkVertices(static_cast<std::size_t>(options.segmentsU + 1) * static_cast<std::size_t>(options.segmentsV + 1), "surface");
+    checkVertices(static_cast<std::uint64_t>(options.segmentsU + 1) * static_cast<std::uint64_t>(options.segmentsV + 1), "surface");
     MeshData3D mesh;
     // clang-format off
     Grid(mesh, options.segmentsU, options.segmentsV).build([&](int column, int row) {

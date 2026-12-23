@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <limits>
 #include <stdexcept>
 #include <utility>
@@ -183,7 +184,7 @@ class MarchingSquares::Tracer final {
 };
 
 std::vector<std::vector<Vec2>> MarchingSquares::trace(std::span<const float> values, int width, int height, const Options& options) {
-    if (width < 0 || height < 0 || values.size() != static_cast<std::size_t>(width) * static_cast<std::size_t>(height)) {
+    if (width < 0 || height < 0 || values.size() != static_cast<std::uint64_t>(width) * static_cast<std::uint64_t>(height)) {
         throw std::invalid_argument("The field needs width times height values.");
     }
 
@@ -195,7 +196,7 @@ std::vector<std::vector<Vec2>> MarchingSquares::trace(std::span<const float> val
 }
 
 std::vector<std::vector<Vec2>> MarchingSquares::traceBitmap(std::span<const std::uint8_t> pixels, int width, int height, float spacing, Vec2 origin) {
-    if (width < 0 || height < 0 || pixels.size() != static_cast<std::size_t>(width) * static_cast<std::size_t>(height)) {
+    if (width < 0 || height < 0 || pixels.size() != static_cast<std::uint64_t>(width) * static_cast<std::uint64_t>(height)) {
         throw std::invalid_argument("The bitmap needs width times height pixels.");
     }
 

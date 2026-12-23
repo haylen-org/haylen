@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <bit>
 #include <cmath>
+#include <cstdint>
 #include <format>
 #include <limits>
 #include <span>
@@ -88,8 +89,8 @@ void TileMap3D::checkTile(const Tile& tile) const {
 void TileMap3D::checkRoom(const spatial3d::Cell& lowest, const spatial3d::Cell& highest) const {
     const ChunkPlace first = getChunkPlace(lowest);
     const ChunkPlace last = getChunkPlace(highest);
-    const auto held = static_cast<std::size_t>(std::ranges::count_if(chunks, [&](const auto& chunk) { return contains(first, last, chunk.first); }));
-    const std::size_t wanted = static_cast<std::size_t>(last.x - first.x + 1) * static_cast<std::size_t>(last.y - first.y + 1) * static_cast<std::size_t>(last.z - first.z + 1);
+    const auto held = static_cast<std::uint64_t>(std::ranges::count_if(chunks, [&](const auto& chunk) { return contains(first, last, chunk.first); }));
+    const std::uint64_t wanted = static_cast<std::uint64_t>(last.x - first.x + 1) * static_cast<std::uint64_t>(last.y - first.y + 1) * static_cast<std::uint64_t>(last.z - first.z + 1);
     if (wanted - held > kMaxChunks - chunks.size()) {
         throw std::invalid_argument(std::format("The box from the cell ({}, {}, {}) to the cell ({}, {}, {}) does not fit into the tile map, which holds at most {} chunks of {} cells on a side.", lowest.x, lowest.y, lowest.z, highest.x, highest.y, highest.z, kMaxChunks, kChunkCells));
     }

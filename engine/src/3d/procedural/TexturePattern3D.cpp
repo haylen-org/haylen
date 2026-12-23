@@ -284,7 +284,7 @@ void TexturePattern3D::checkSize(int width, int height, int depth) {
     // clang-format off
     const auto isSide = [](int side) { return side >= 1 && side <= graphics::Image::kMaxSide; };
     // clang-format on
-    if (!isSide(width) || !isSide(height) || !isSide(depth) || static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * static_cast<std::size_t>(depth) > kMaxTexels) {
+    if (!isSide(width) || !isSide(height) || !isSide(depth) || static_cast<std::uint64_t>(width) * static_cast<std::uint64_t>(height) * static_cast<std::uint64_t>(depth) > kMaxTexels) {
         throw std::invalid_argument(std::format("The pattern of a texture has sides from 1 to {} texels and at most {} texels together, not {} by {} by {}.", graphics::Image::kMaxSide, kMaxTexels, width, height, depth));
     }
 }

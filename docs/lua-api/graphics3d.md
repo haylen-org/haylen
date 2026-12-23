@@ -306,6 +306,7 @@ A value that a check refuses raises its sentence:
 
 - `The <size> of a primitive must be a finite number above 0.`
 - `A primitive needs <least> or more <segments>, but it has <count>.`
+- `A primitive takes at most 16777216 <segments>, but it has <count>.`
 - `A <primitive> of <count> vertices passes the most of 16777216 that a primitive makes. Ask for fewer segments.`
 - `The radius of a rounded box must be above 0 and at most <radius>, half of its smallest side.`
 - `The height of a capsule must be at least twice its radius, since it holds both of its ends.`

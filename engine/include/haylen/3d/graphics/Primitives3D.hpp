@@ -328,7 +328,7 @@ class Primitives3D final {
 
     static void checkSize(float value, const char* what);
     static void checkSegments(int value, int least, const char* what);
-    static void checkVertices(std::size_t count, const char* what);
+    static void checkVertices(std::uint64_t count, const char* what);
     static void checkOutlines(std::span<const std::vector<math::Vec2>> outlines, const char* what);
     static void finish(MeshData3D& mesh, bool tangents);
     static void appendFan(MeshData3D& mesh, std::span<const math::Vec3> points, math::Vec3 center, math::Vec3 normal, bool reversed);
