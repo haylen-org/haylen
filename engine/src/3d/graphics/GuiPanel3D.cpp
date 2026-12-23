@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <format>
+#include <span>
 #include <stdexcept>
 #include <utility>
 
@@ -410,11 +411,10 @@ void GuiPanel3D::prepare(RenderWorld3D& world) {
 
     RenderWorld3D::InstanceOptions shown;
     shown.mesh = current.mesh;
-    shown.materials = {*current.material};
     shown.transform = options.transform;
     shown.tint = current.layer ? math::Color::transparent() : options.color;
     shown.customData = {0.0F, 0.0F, 1.0F, 1.0F};
-    current.instance.show(world, billboard, std::move(shown));
+    current.instance.show(world, billboard, std::span(current.material.get(), 1), std::move(shown));
     current.changed = false;
 }
 

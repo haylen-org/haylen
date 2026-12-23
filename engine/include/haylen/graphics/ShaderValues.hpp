@@ -17,6 +17,15 @@ namespace haylen::graphics {
 // The values that a draw gives the uniforms and textures of a shader of an app or a plugin, kept by name, as a material of 2D, a material of 3D and a post material of 3D keep them. A value stays by its name when the shader takes new contents, so a reloaded shader takes the values that still fit its uniforms. Every method that names a uniform or a texture checks it against the shader it takes.
 class ShaderValues final {
   public:
+    ShaderValues() = default;
+    ShaderValues(const ShaderValues& other) = default;
+    ShaderValues(ShaderValues&& other) noexcept = default;
+
+    // Values of the same names keep their storage, so what keeps the values of the last draw takes those that move in every frame without allocating.
+    ShaderValues& operator=(const ShaderValues& other);
+    ShaderValues& operator=(ShaderValues&& other) noexcept = default;
+    ~ShaderValues() = default;
+
     // Sets a uniform by name: the numbers of the whole uniform at once, an array or a matrix in column order, and returns whether its numbers changed. Throws `std::invalid_argument` when the shader has no such uniform, the count does not fit its type or a number is not finite.
     bool set(const Shader& shader, std::string_view name, std::span<const float> values);
 
@@ -60,6 +69,8 @@ class ShaderValues final {
     [[nodiscard]] bool operator==(const ShaderValues& other) const = default;
 
   private:
+    template <typename Value> static void assign(std::map<std::string, Value, std::less<>>& target, const std::map<std::string, Value, std::less<>>& source);
+
     [[nodiscard]] static const Shader::Uniform& findUniform(const Shader& shader, std::string_view name);
     [[nodiscard]] static const Shader::TextureSlot& findTexture(const Shader& shader, std::string_view name);
 

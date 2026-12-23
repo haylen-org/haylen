@@ -1,6 +1,7 @@
 #include "haylen/3d/graphics/Sprite3D.hpp"
 
 #include <cmath>
+#include <span>
 #include <stdexcept>
 #include <utility>
 
@@ -176,11 +177,10 @@ void Sprite3D::prepare(RenderWorld3D& world) {
     current.material = current.kit->getSpriteMaterial({.billboard = options.billboard, .alphaMode = options.alphaMode, .alphaCutoff = options.alphaCutoff}, options.texture);
     RenderWorld3D::InstanceOptions shown;
     shown.mesh = current.kit->getQuad(current.getQuad(), options.billboard);
-    shown.materials = {*current.material};
     shown.transform = options.transform * placed;
     shown.tint = options.color;
     shown.customData = current.getRegion();
-    current.instance.show(world, options.billboard, std::move(shown));
+    current.instance.show(world, options.billboard, std::span(current.material.get(), 1), std::move(shown));
     current.changed = false;
 }
 

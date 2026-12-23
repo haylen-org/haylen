@@ -4,6 +4,7 @@
 #include <cmath>
 #include <format>
 #include <numbers>
+#include <span>
 #include <stdexcept>
 #include <utility>
 
@@ -235,11 +236,10 @@ void Lines3D::prepare(RenderWorld3D& world) {
 
     // Dashes in points of the screen take their size from the middle of the lines.
     RenderWorld3D::InstanceOptions shown;
-    shown.materials = {*current.material};
     shown.transform = options.transform;
     shown.tint = options.color;
     shown.customData = math::Vec4::fromVec3(current.box.getCenter(), options.dashOffset);
-    current.body.show(world, options.draw, std::move(shown));
+    current.body.show(world, options.draw, std::span(current.material.get(), 1), std::move(shown));
 }
 
 bool Lines3D::owns(MeshInstance3D instance) const noexcept {

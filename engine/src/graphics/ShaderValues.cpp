@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <cstring>
 #include <format>
+#include <ranges>
 #include <stdexcept>
 #include <utility>
 
@@ -14,6 +15,28 @@
 #include "haylen/graphics/TextureResource.hpp"
 
 namespace haylen::graphics {
+
+ShaderValues& ShaderValues::operator=(const ShaderValues& other) {
+    if (this != &other) {
+        assign(values, other.values);
+        assign(textures, other.textures);
+    }
+
+    return *this;
+}
+
+template <typename Value> void ShaderValues::assign(std::map<std::string, Value, std::less<>>& target, const std::map<std::string, Value, std::less<>>& source) {
+    if (!std::ranges::equal(std::views::keys(target), std::views::keys(source))) {
+        target = source;
+        return;
+    }
+
+    auto place = target.begin();
+    for (const auto& [name, value] : source) {
+        place->second = value;
+        ++place;
+    }
+}
 
 const Shader::Uniform& ShaderValues::findUniform(const Shader& shader, std::string_view name) {
     const Shader::Uniform* uniform = shader.findUniform(name);

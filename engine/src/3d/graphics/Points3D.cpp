@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <numbers>
+#include <span>
 #include <stdexcept>
 #include <utility>
 #include <vector>
@@ -184,10 +185,9 @@ void Points3D::prepare(RenderWorld3D& world) {
     }
 
     RenderWorld3D::InstanceOptions shown;
-    shown.materials = {*current.material};
     shown.transform = current.options.transform;
     shown.tint = current.options.color;
-    current.body.show(world, current.options.draw, std::move(shown));
+    current.body.show(world, current.options.draw, std::span(current.material.get(), 1), std::move(shown));
 }
 
 bool Points3D::owns(MeshInstance3D instance) const noexcept {

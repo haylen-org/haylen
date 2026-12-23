@@ -1,19 +1,21 @@
 #include "3d/graphics/PartInstance3D.hpp"
 
+#include <algorithm>
 #include <utility>
 
 namespace haylen::graphics3d {
 
-void PartInstance3D::show(RenderWorld3D& world, RenderWorld3D::InstanceOptions options) {
+void PartInstance3D::show(RenderWorld3D& world, std::span<const Material3D> materials, RenderWorld3D::InstanceOptions options) {
     if (!instance) {
+        options.materials.assign(materials.begin(), materials.end());
         instance = world.add(options);
         return;
     }
 
     // A part may move the vertices of its mesh in place, so its instance takes the bounds again even with the same mesh.
     world.setMesh(*instance, options.mesh);
-    if (world.getMaterials(*instance) != options.materials) {
-        world.setMaterials(*instance, std::move(options.materials));
+    if (!std::ranges::equal(world.getMaterials(*instance), materials)) {
+        world.setMaterials(*instance, {materials.begin(), materials.end()});
     }
 
     world.setTransform(*instance, options.transform);

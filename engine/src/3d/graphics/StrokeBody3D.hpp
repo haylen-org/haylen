@@ -4,11 +4,13 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <span>
 #include <vector>
 
 #include "3d/graphics/PartInstance3D.hpp"
 #include "3d/graphics/PointScale3D.hpp"
 #include "haylen/3d/graphics/DrawOptions3D.hpp"
+#include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/3d/graphics/MeshInstance3D.hpp"
@@ -59,7 +61,7 @@ class StrokeBody3D final {
     void build(StrokeKit3D& kit, const Shape& shape, const Writers& writers);
 
     // Shows the mesh in the world as the options of the drawing say.
-    void show(RenderWorld3D& world, const DrawOptions3D& draw, RenderWorld3D::InstanceOptions options);
+    void show(RenderWorld3D& world, const DrawOptions3D& draw, std::span<const Material3D> materials, RenderWorld3D::InstanceOptions options);
     void leave(RenderWorld3D& world) noexcept;
     [[nodiscard]] bool holds(MeshInstance3D value) const noexcept {
         return instance.holds(value);

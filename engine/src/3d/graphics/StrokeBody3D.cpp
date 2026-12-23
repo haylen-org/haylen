@@ -49,13 +49,13 @@ void StrokeBody3D::build(StrokeKit3D& kit, const Shape& shape, const Writers& wr
 }
 
 // What keeps its size on the screen covers more of the world the farther it lies, so no sphere of the world holds it and it draws in every view of its layers.
-void StrokeBody3D::show(RenderWorld3D& world, const DrawOptions3D& draw, RenderWorld3D::InstanceOptions options) {
+void StrokeBody3D::show(RenderWorld3D& world, const DrawOptions3D& draw, std::span<const Material3D> materials, RenderWorld3D::InstanceOptions options) {
     options.mesh = mesh;
     options.layers = draw.layers;
     options.castsShadows = draw.castsShadows;
     options.visible = draw.visible;
     options.culled = !draw.screenSize;
-    instance.show(world, std::move(options));
+    instance.show(world, materials, std::move(options));
 }
 
 void StrokeBody3D::leave(RenderWorld3D& world) noexcept {

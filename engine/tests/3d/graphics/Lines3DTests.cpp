@@ -119,9 +119,14 @@ TEST_F(Lines3DTest, WritesMovingPointsIntoAMeshOfItsOwn) {
     const Mesh3D own = world.getInstances().meshes[0];
     EXPECT_NE(own, world.getInstances().meshes[1]);
 
-    data.points[2] = {2.0F, 8.0F, 0.0F};
-    first->setData(data);
-    world.prepareParts();
+    // The null device keeps the room of its records from a frame to the next, so the frame after two moves counts the memory of the lines alone.
+    for (const float height : {7.0F, 8.0F}) {
+        data.points[2] = {2.0F, height, 0.0F};
+        first->setData(data);
+        world.prepareParts();
+    }
+
+    app.frames(1);
     data.points[2] = {2.0F, 9.0F, 0.0F};
     {
         const test::AllocationTracker tracker;

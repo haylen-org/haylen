@@ -143,7 +143,8 @@ PostMaterial3D::Result PostMaterial3D::draw(const Frame& frame, const graphics::
     State::Drawn& drawn = current.drawn[frame.view];
     const bool changed = drawn.values != values || drawn.parameters != parameters;
     if (changed) {
-        drawn = {.values = values, .parameters = parameters};
+        drawn.values = values;
+        drawn.parameters = parameters;
     }
 
     return {.light = frame.output, .additive = frame.additive.isValid() ? frame.additiveOutput : gpu::Device::Image{}, .settling = changed && current.options.stage == Stage::Scene};

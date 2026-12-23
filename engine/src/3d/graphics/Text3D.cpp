@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
 #include <span>
 #include <stdexcept>
 #include <utility>
@@ -48,6 +49,7 @@ struct Text3D::State {
     std::vector<std::uint32_t> indices;
     std::vector<TextMesher3D::Batch> batches;
     std::vector<std::shared_ptr<const Material3D>> materials;
+    std::vector<Material3D> shownMaterials;
     BillboardInstance3D instance;
 
     // Whether the vertices, and whether only the instance, no longer match the options.
@@ -112,6 +114,8 @@ void Text3D::State::buildMesh(const text::Layout& layout) {
     }
 
     materials = std::move(next);
+    shownMaterials.clear();
+    std::ranges::transform(materials, std::back_inserter(shownMaterials), [](const std::shared_ptr<const Material3D>& material) { return *material; });
     if (mesher.getBatches().empty()) {
         mesh = {};
         indices.clear();
@@ -221,13 +225,9 @@ void Text3D::prepare(RenderWorld3D& world) {
 
     RenderWorld3D::InstanceOptions shown;
     shown.mesh = current.mesh;
-    for (const std::shared_ptr<const Material3D>& material : current.materials) {
-        shown.materials.push_back(*material);
-    }
-
     shown.transform = current.options.transform;
     shown.tint = current.isContrasting() ? math::Color::white().withAlpha(current.options.color.a) : current.options.color;
-    current.instance.show(world, current.options.billboard, std::move(shown));
+    current.instance.show(world, current.options.billboard, current.shownMaterials, std::move(shown));
 }
 
 bool Text3D::owns(MeshInstance3D instance) const noexcept {
