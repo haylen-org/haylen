@@ -310,7 +310,7 @@ class GpuEmitter3D final {
     std::size_t current = 0;
     std::array<graphics::Buffer, 2> trails;
     graphics::Buffer state;
-    graphics::Buffer inputs;
+    graphics::ComputePrograms::Words inputs;
     graphics::Buffer arguments;
     graphics::Buffer copies;
     graphics::Buffer keys;

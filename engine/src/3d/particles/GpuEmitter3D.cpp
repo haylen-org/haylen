@@ -107,7 +107,7 @@ bool GpuEmitter3D::isReady() {
 void GpuEmitter3D::refill() {
     const Layout kept = layout;
     build(kept);
-    programs.getDevice().writeBuffer(inputs, 0, std::as_bytes(std::span(inputWords)));
+    programs.writeWords(inputs, inputWords, "haylen-particles3d-settings");
 }
 
 void GpuEmitter3D::setFloat(std::size_t index, float value) noexcept {
@@ -293,13 +293,7 @@ void GpuEmitter3D::writeInputs() {
     measure();
     attractorsMoved = false;
 
-    const std::span<const std::byte> bytes = std::as_bytes(std::span(inputWords));
-    if (inputs.isValid() && inputs.getSize() >= bytes.size()) {
-        programs.getDevice().writeBuffer(inputs, 0, bytes);
-        return;
-    }
-
-    inputs = programs.getDevice().createBuffer(bytes, {.usage = {.storage = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-particles3d-settings", .announcesLoss = false});
+    programs.writeWords(inputs, inputWords, "haylen-particles3d-settings");
 }
 
 float GpuEmitter3D::getLargest(math::FloatRange range) noexcept {
@@ -397,7 +391,7 @@ void GpuEmitter3D::setVectorField(const PlacedVectorField3D& value) {
 }
 
 GpuEmitter3D::Resource GpuEmitter3D::getGround() {
-    return bound(config.collision.type == EmitterConfig3D::Collision::Type::Field ? gpu.getSolid(collisionField.field) : gpu.getGround(heights));
+    return config.collision.type == EmitterConfig3D::Collision::Type::Field ? gpu.getSolid(collisionField.field) : gpu.getGround(heights);
 }
 
 GpuEmitter3D::Resource GpuEmitter3D::getVectors() {
@@ -436,7 +430,7 @@ GpuEmitter3D::Block GpuEmitter3D::makeBlock(const Moment& moment) const {
     block.words = {0, static_cast<std::int32_t>(moment.seed), static_cast<std::int32_t>(trailSlot), static_cast<std::int32_t>(layout.trailLength)};
     block.births[2] = static_cast<std::int32_t>(layout.capacity);
     block.spawnMotion[0][3] = moment.cycle;
-    block.fieldPlace = pack(collisionField.position, 0.0F);
+    block.fieldPlace = pack(config.collision.type == EmitterConfig3D::Collision::Type::Heights && heights ? heights->getOffset() : collisionField.position, 0.0F);
     if (vectorField.field) {
         const math::Box3D& area = vectorField.field->getOptions().area;
         block.vectorLow = pack(area.min, vectorField.getStrength(moment.place.scale));
@@ -676,7 +670,7 @@ void GpuEmitter3D::spawnPlanned(Block block, const GpuEmitter3D* parent) {
     using Program = GpuSimulation3D::Program;
     const Resource live = bound(particles[current]);
     const Resource stateBound = bound(state);
-    const Resource inputsBound = bound(inputs);
+    const Resource inputsBound = programs.readWords(inputs);
     const Resource ground = getGround();
     const Resource vectors = getVectors();
     const Resource depth = getDepth();
@@ -716,7 +710,7 @@ void GpuEmitter3D::step(float deltaSeconds, const std::array<Request, 2>& reques
     const Resource uniforms = writeBlock(block);
     const Resource live = bound(particles[current]);
     const Resource stateBound = bound(state);
-    const Resource inputsBound = bound(inputs);
+    const Resource inputsBound = programs.readWords(inputs);
     const Resource argumentsBound = bound(arguments);
     dispatch(Program::Plan, {{"particles3d_state", stateBound}, {"particles3d_arguments", argumentsBound}}, 1);
     dispatch(Program::Simulate, {{"particles3d_params", uniforms}, {"particles3d_particles", live}, {"particles3d_state", stateBound}, {"particles3d_inputs", inputsBound}, {"particles3d_ground", getGround()}, {"particles3d_vectors", getVectors()}, {"particles3d_depth", getDepth()}}, kParticleGroups);
@@ -796,7 +790,7 @@ void GpuEmitter3D::readBack(const Block& block) {
     std::size_t words = 1;
     if (layout.lights > 0) {
         words = layout.reports + layout.lights * kReportWords;
-        dispatch(GpuSimulation3D::Program::Lights, {{"particles3d_params", writeBlock(block)}, {"particles3d_particles", bound(particles[current])}, {"particles3d_state", bound(state)}, {"particles3d_inputs", bound(inputs)}}, getGroups(layout.lights, GpuSimulation3D::kLightWorkgroupSize));
+        dispatch(GpuSimulation3D::Program::Lights, {{"particles3d_params", writeBlock(block)}, {"particles3d_particles", bound(particles[current])}, {"particles3d_state", bound(state)}, {"particles3d_inputs", programs.readWords(inputs)}}, getGroups(layout.lights, GpuSimulation3D::kLightWorkgroupSize));
     }
 
     reading = true;
@@ -881,7 +875,7 @@ std::optional<graphics3d::WrittenCopies3D> GpuEmitter3D::writeCopies(const Emitt
         sort(uniforms, drawn, groups);
     }
 
-    dispatch(GpuSimulation3D::Program::Copies, {{"particles3d_params", uniforms}, {"particles3d_particles", bound(particles[viewer ? 1 - current : current])}, {"particles3d_state", bound(state)}, {"particles3d_inputs", bound(inputs)}, {"haylen_copies", bound(copies)}}, groups);
+    dispatch(GpuSimulation3D::Program::Copies, {{"particles3d_params", uniforms}, {"particles3d_particles", bound(particles[viewer ? 1 - current : current])}, {"particles3d_state", bound(state)}, {"particles3d_inputs", programs.readWords(inputs)}, {"haylen_copies", bound(copies)}}, groups);
     movingCopies = sinceDrawn > 0.0F || before.position != place.position || before.getRotation() != place.getRotation();
     sinceDrawn = 0.0F;
     drawnPlace = place;
@@ -897,7 +891,7 @@ std::optional<GpuEmitter3D::WrittenTrails> GpuEmitter3D::writeTrails(const Emitt
     const std::size_t drawn = births.getCount(layout.capacity);
     Block block = makeBlock({.place = place});
     block.spawnWords[2] = static_cast<std::int32_t>(drawn);
-    dispatch(GpuSimulation3D::Program::Ribbons, {{"particles3d_params", writeBlock(block)}, {"particles3d_particles", bound(particles[current])}, {"particles3d_state", bound(state)}, {"particles3d_inputs", bound(inputs)}, {"particles3d_trails", bound(trails[current])}, {"particles3d_vertices", bound(vertices)}}, getGroups(drawn * (layout.trailLength + 1)));
+    dispatch(GpuSimulation3D::Program::Ribbons, {{"particles3d_params", writeBlock(block)}, {"particles3d_particles", bound(particles[current])}, {"particles3d_state", bound(state)}, {"particles3d_inputs", programs.readWords(inputs)}, {"particles3d_trails", bound(trails[current])}, {"particles3d_vertices", bound(vertices)}}, getGroups(drawn * (layout.trailLength + 1)));
     const float extent = std::max(config.trail.widthStart, config.trail.widthEnd) * 0.5F * place.scale;
     return WrittenTrails{.count = drawn, .bounds = getPlaces(place).expanded(extent)};
 }

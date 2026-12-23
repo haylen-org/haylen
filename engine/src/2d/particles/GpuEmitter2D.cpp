@@ -97,8 +97,8 @@ void GpuEmitter2D::build(const Layout& planned) {
         trailIndices = device.createBuffer(std::as_bytes(std::span(indices)), {.usage = {.index = true}, .label = "haylen-particles2d-trail-indices"});
     }
 
-    collisionWords.assign(kWorldHeader, 0U);
-    collision = device.createBuffer(std::as_bytes(std::span(collisionWords)), {.usage = {.storage = true}, .update = Update::Dynamic, .label = "haylen-particles2d-world", .announcesLoss = false});
+    writtenCollision.assign(kWorldHeader, 0U);
+    programs.writeWords(collision, writtenCollision, "haylen-particles2d-world");
 
     layout = planned;
     current = 0;
@@ -117,7 +117,7 @@ void GpuEmitter2D::build(const Layout& planned) {
 void GpuEmitter2D::refill() {
     const Layout kept = layout;
     build(kept);
-    programs.getDevice().writeBuffer(inputs, 0, std::as_bytes(std::span(inputWords)));
+    programs.writeWords(inputs, inputWords, "haylen-particles2d-settings");
 }
 
 // Every segment between two points of a ribbon joins the four vertices across each point with three quads, the fade, the core and the other fade.
@@ -205,13 +205,7 @@ std::uint32_t GpuEmitter2D::appendColors(std::vector<std::uint32_t>& words, std:
 
 void GpuEmitter2D::writeInputs(const EmitterConfig& config, const Derived& derived) {
     inputWords = makeInputs(config, derived, layout);
-    const std::span<const std::byte> bytes = std::as_bytes(std::span(inputWords));
-    if (inputs.isValid() && inputs.getSize() >= bytes.size()) {
-        programs.getDevice().writeBuffer(inputs, 0, bytes);
-        return;
-    }
-
-    inputs = programs.getDevice().createBuffer(bytes, {.usage = {.storage = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-particles2d-settings", .announcesLoss = false});
+    programs.writeWords(inputs, inputWords, "haylen-particles2d-settings");
 }
 
 // The settings lie where `particles2d_settings` names them, and the lists that a configuration sizes follow them, each named by its count and its first word.
@@ -460,12 +454,11 @@ void GpuEmitter2D::writeCollision() {
         }
     }
 
-    const std::span<const std::byte> bytes = std::as_bytes(std::span(collisionWords));
-    if (collision.getSize() < bytes.size()) {
-        collision = programs.getDevice().createBuffer(std::max(collision.getSize() * 2, bytes.size()), {.usage = {.storage = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-particles2d-world", .announcesLoss = false});
+    // The steps of a prewarm and those of a world at rest see the same shapes, which the GPU holds already.
+    if (collisionWords != writtenCollision) {
+        std::swap(collisionWords, writtenCollision);
+        programs.writeWords(collision, writtenCollision, "haylen-particles2d-world");
     }
-
-    programs.getDevice().writeBuffer(collision, 0, bytes);
 }
 
 // A field that collides needs its texture on the device, which the field writes when it uploads after a build, and every other emitter binds the white texture in its place.
@@ -578,9 +571,9 @@ void GpuEmitter2D::step(float deltaSeconds, const std::array<Request, 2>& reques
     const graphics::ComputeProgram::Resource before = writeBlock(block);
     const graphics::ComputeProgram::Resource field = getField();
     const graphics::ComputeProgram::Resource stateBound = bound(state);
-    const graphics::ComputeProgram::Resource inputsBound = bound(inputs);
+    const graphics::ComputeProgram::Resource inputsBound = programs.readWords(inputs);
     dispatch(Program::Plan, {{"particles2d_state", stateBound}, {"particles2d_arguments", bound(arguments)}}, std::nullopt);
-    dispatch(Program::Simulate, {{"particles2d_params", before}, {"particles2d_particles", bound(particles[current])}, {"particles2d_state", stateBound}, {"particles2d_inputs", inputsBound}, {"particles2d_collision", bound(collision)}, {"particles2d_field", field}}, kParticleGroups);
+    dispatch(Program::Simulate, {{"particles2d_params", before}, {"particles2d_particles", bound(particles[current])}, {"particles2d_state", stateBound}, {"particles2d_inputs", inputsBound}, {"particles2d_collision", programs.readWords(collision)}, {"particles2d_field", field}}, kParticleGroups);
 
     const std::array<float, 4> moduleStep{deltaSeconds, place.center.x, place.center.y, 0.0F};
     for (const graphics::ComputeProgram& module : modules) {
@@ -605,12 +598,12 @@ void GpuEmitter2D::step(float deltaSeconds, const std::array<Request, 2>& reques
     block.counts[0] = static_cast<std::int32_t>(trailRegion);
     block.counts[2] = static_cast<std::int32_t>(trailSlot);
     const graphics::ComputeProgram::Resource after = writeBlock(block);
-    dispatch(Program::Spawn, {{"particles2d_params", after}, {"particles2d_particles", bound(particles[current])}, {"particles2d_state", stateBound}, {"particles2d_inputs", inputsBound}, {"particles2d_collision", bound(collision)}, {"particles2d_field", field}}, kBirthGroups);
+    dispatch(Program::Spawn, {{"particles2d_params", after}, {"particles2d_particles", bound(particles[current])}, {"particles2d_state", stateBound}, {"particles2d_inputs", inputsBound}, {"particles2d_collision", programs.readWords(collision)}, {"particles2d_field", field}}, kBirthGroups);
     if (hasBirthSubs) {
         block.births[3] = 1;
         const graphics::ComputeProgram::Resource records = writeBlock(block);
         dispatch(Program::Scan, {{"particles2d_params", records}, {"particles2d_state", stateBound}, {"particles2d_arguments", bound(arguments)}, {"particles2d_inputs", inputsBound}}, std::nullopt);
-        dispatch(Program::Spawn, {{"particles2d_params", records}, {"particles2d_particles", bound(particles[current])}, {"particles2d_state", stateBound}, {"particles2d_inputs", inputsBound}, {"particles2d_collision", bound(collision)}, {"particles2d_field", field}}, kBirthGroups);
+        dispatch(Program::Spawn, {{"particles2d_params", records}, {"particles2d_particles", bound(particles[current])}, {"particles2d_state", stateBound}, {"particles2d_inputs", inputsBound}, {"particles2d_collision", programs.readWords(collision)}, {"particles2d_field", field}}, kBirthGroups);
     }
 
     if (sample && layout.trailLength > 0) {
@@ -642,14 +635,14 @@ void GpuEmitter2D::burst(const Request& request, float cycle, std::uint32_t seed
     const graphics::ComputeProgram::Resource uniforms = writeBlock(block);
     const graphics::ComputeProgram::Resource field = getField();
     const graphics::ComputeProgram::Resource stateBound = bound(state);
-    const graphics::ComputeProgram::Resource inputsBound = bound(inputs);
+    const graphics::ComputeProgram::Resource inputsBound = programs.readWords(inputs);
     dispatch(Program::BurstPlan, {{"particles2d_params", uniforms}, {"particles2d_state", stateBound}, {"particles2d_arguments", bound(arguments)}}, std::nullopt);
-    dispatch(Program::Spawn, {{"particles2d_params", uniforms}, {"particles2d_particles", bound(particles[current])}, {"particles2d_state", stateBound}, {"particles2d_inputs", inputsBound}, {"particles2d_collision", bound(collision)}, {"particles2d_field", field}}, kBirthGroups);
+    dispatch(Program::Spawn, {{"particles2d_params", uniforms}, {"particles2d_particles", bound(particles[current])}, {"particles2d_state", stateBound}, {"particles2d_inputs", inputsBound}, {"particles2d_collision", programs.readWords(collision)}, {"particles2d_field", field}}, kBirthGroups);
     if (hasBirthSubs) {
         block.births[3] = 1;
         const graphics::ComputeProgram::Resource records = writeBlock(block);
         dispatch(Program::Scan, {{"particles2d_params", records}, {"particles2d_state", stateBound}, {"particles2d_arguments", bound(arguments)}, {"particles2d_inputs", inputsBound}}, std::nullopt);
-        dispatch(Program::Spawn, {{"particles2d_params", records}, {"particles2d_particles", bound(particles[current])}, {"particles2d_state", stateBound}, {"particles2d_inputs", inputsBound}, {"particles2d_collision", bound(collision)}, {"particles2d_field", field}}, kBirthGroups);
+        dispatch(Program::Spawn, {{"particles2d_params", records}, {"particles2d_particles", bound(particles[current])}, {"particles2d_state", stateBound}, {"particles2d_inputs", inputsBound}, {"particles2d_collision", programs.readWords(collision)}, {"particles2d_field", field}}, kBirthGroups);
     }
 
     ++changes;
@@ -672,7 +665,7 @@ void GpuEmitter2D::spawnFrom(const GpuEmitter2D& parent, std::size_t subEmitter,
     const graphics::ComputeProgram::Resource uniforms = writeBlock(block);
     const graphics::ComputeProgram::Resource field = getField();
     const graphics::ComputeProgram::Resource stateBound = bound(state);
-    const graphics::ComputeProgram::Resource inputsBound = bound(inputs);
+    const graphics::ComputeProgram::Resource inputsBound = programs.readWords(inputs);
     dispatch(Program::BirthsPlan, {{"particles2d_params", uniforms}, {"particles2d_state", stateBound}, {"particles2d_arguments", bound(arguments)}, {"particles2d_parent", bound(parent.state)}}, std::nullopt);
     dispatch(Program::Births, {{"particles2d_params", uniforms}, {"particles2d_particles", bound(particles[current])}, {"particles2d_state", stateBound}, {"particles2d_inputs", inputsBound}, {"particles2d_parent", bound(parent.state)}, {"particles2d_field", field}}, kBirthGroups);
     if (hasBirthSubs) {
@@ -729,7 +722,7 @@ void GpuEmitter2D::writeDraws(graphics2d::Renderer2D& renderer) {
     block.origin[2] = renderer.getPixelSize();
     const graphics::ComputeProgram::Resource uniforms = writeBlock(block);
     const graphics::ComputeProgram::Resource stateBound = bound(state);
-    const graphics::ComputeProgram::Resource inputsBound = bound(inputs);
+    const graphics::ComputeProgram::Resource inputsBound = programs.readWords(inputs);
     const graphics::ComputeProgram::Resource particlesBound = bound(particles[current]);
     dispatch(Program::Finish, {{"particles2d_params", uniforms}, {"particles2d_state", stateBound}, {"particles2d_arguments", bound(arguments)}, {"particles2d_inputs", inputsBound}}, std::nullopt);
     dispatch(Program::Instances, {{"particles2d_params", uniforms}, {"particles2d_particles", particlesBound}, {"particles2d_state", stateBound}, {"particles2d_inputs", inputsBound}, {"particles2d_instances", bound(instances)}}, kLiveGroups);

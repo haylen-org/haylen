@@ -115,11 +115,11 @@ class GpuSimulation3D final {
         return moduleKernels;
     }
 
-    // The buffer of the ground as `particles3d_ground` reads it, which follows the offset of the field, or the one of no ground at all.
-    [[nodiscard]] const graphics::Buffer& getGround(const std::shared_ptr<const HeightField3D>& heights);
+    // The ground as `particles3d_ground` reads it, without the place where it stands, or the one of no ground at all.
+    [[nodiscard]] graphics::ComputeProgram::Resource getGround(const std::shared_ptr<const HeightField3D>& heights);
 
-    // The buffer of the solid of a distance field in the place of the ground, which follows the edits of the field.
-    [[nodiscard]] const graphics::Buffer& getSolid(const std::shared_ptr<const procedural3d::DistanceField3D>& field);
+    // The solid of a distance field in the place of the ground, which follows the edits of the field, while the dispatches before an edit read the field as it was.
+    [[nodiscard]] graphics::ComputeProgram::Resource getSolid(const std::shared_ptr<const procedural3d::DistanceField3D>& field);
 
     // The volume texture of a vector field, or one of a single empty sample without a field.
     [[nodiscard]] const graphics::Texture& getVectors(const std::shared_ptr<const VectorField3D>& field);
@@ -130,18 +130,17 @@ class GpuSimulation3D final {
   private:
     static constexpr std::size_t kGroundHeader = 8;
 
-    // The ground of a field on the GPU, with the offset of the field that it holds.
+    // The ground of a field on the GPU.
     struct Ground {
         std::weak_ptr<const HeightField3D> heights;
         graphics::Buffer buffer;
-        math::Vec3 offset{};
     };
 
     // The distances of a field on the GPU, with the revision of the samples that it holds.
     struct Solid {
         std::weak_ptr<const procedural3d::DistanceField3D> field;
-        graphics::Buffer buffer;
-        std::uint64_t revision = 0;
+        graphics::ComputePrograms::Words words{};
+        std::optional<std::uint64_t> revision{};
     };
 
     struct Vectors {
@@ -154,7 +153,7 @@ class GpuSimulation3D final {
     [[nodiscard]] static std::vector<std::uint32_t> packSolid(const procedural3d::DistanceField3D& field);
     [[nodiscard]] graphics::Buffer makeGround(std::span<const std::uint32_t> words);
     [[nodiscard]] graphics::Texture makeVectors(int width, int height, int depth, std::span<const math::Vec3> values);
-    [[nodiscard]] const graphics::Buffer& getNoGround();
+    [[nodiscard]] graphics::ComputeProgram::Resource getNoGround();
 
     std::optional<std::string> refusal;
     const graphics3d::Shaders3D& shaders;

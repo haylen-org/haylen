@@ -215,15 +215,16 @@ class GpuEmitter2D final {
     std::array<graphics::Buffer, 2> particles;
     std::size_t current = 0;
     graphics::Buffer state;
-    graphics::Buffer inputs;
+    graphics::ComputePrograms::Words inputs;
     graphics::Buffer arguments;
-    graphics::Buffer collision;
+    graphics::ComputePrograms::Words collision;
     graphics::Buffer instances;
     graphics::Buffer lights;
     graphics::Buffer trailVertices;
     graphics::Buffer trailIndices;
     lighting2d::Light lightTemplate;
     std::vector<std::uint32_t> collisionWords;
+    std::vector<std::uint32_t> writtenCollision;
     std::vector<physics2d::Simulation2D::Part> parts;
     std::vector<std::uint32_t> cellCounts;
     const physics2d::World2D* collisionWorld = nullptr;

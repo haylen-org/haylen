@@ -91,40 +91,38 @@ graphics::Buffer GpuSimulation3D::makeGround(std::span<const std::uint32_t> word
     return programs.getDevice().createBuffer(std::as_bytes(words), {.usage = {.storage = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-particles3d-ground", .announcesLoss = false});
 }
 
-// The header of a ground names its samples, its offset, its scale and whether it has holes, as `particles3d_ground` reads them.
+// The header of a ground names its samples, its scale and whether it has holes, as `particles3d_ground` reads them, while each step says where the ground stands.
 std::array<std::uint32_t, GpuSimulation3D::kGroundHeader> GpuSimulation3D::makeGroundHeader(const physics3d::CollisionShape3D::HeightField& field) noexcept {
     // clang-format off
     return {
         static_cast<std::uint32_t>(field.sampleCount),
-        std::bit_cast<std::uint32_t>(field.offset.x), std::bit_cast<std::uint32_t>(field.offset.y), std::bit_cast<std::uint32_t>(field.offset.z),
         std::bit_cast<std::uint32_t>(field.scale.x), std::bit_cast<std::uint32_t>(field.scale.y), std::bit_cast<std::uint32_t>(field.scale.z),
         field.holes.empty() ? 0U : 1U,
+        0U, 0U, 0U,
     };
     // clang-format on
 }
 
-const graphics::Buffer& GpuSimulation3D::getNoGround() {
+graphics::ComputeProgram::Resource GpuSimulation3D::getNoGround() {
     if (!noGround.isValid()) {
         noGround = makeGround(std::array<std::uint32_t, kGroundHeader>{});
     }
 
-    return noGround;
+    return {.buffer = noGround};
 }
 
-// Only the offset of a field changes, which its header holds, so a field that moved writes the header alone.
-const graphics::Buffer& GpuSimulation3D::getGround(const std::shared_ptr<const HeightField3D>& heights) {
+graphics::ComputeProgram::Resource GpuSimulation3D::getGround(const std::shared_ptr<const HeightField3D>& heights) {
     if (!heights) {
         return getNoGround();
     }
 
-    const physics3d::CollisionShape3D::HeightField& field = heights->getField();
-    const std::array<std::uint32_t, kGroundHeader> header = makeGroundHeader(field);
     std::erase_if(grounds, [](const Ground& ground) { return ground.heights.expired(); });
     const auto found = std::ranges::find_if(grounds, [&heights](const Ground& ground) { return ground.heights.lock() == heights; });
     if (found == grounds.end()) {
+        const physics3d::CollisionShape3D::HeightField& field = heights->getField();
         const std::size_t samples = field.heights.size();
         std::vector<std::uint32_t> words(kGroundHeader + samples + (samples + 31) / 32, 0U);
-        std::ranges::copy(header, words.begin());
+        std::ranges::copy(makeGroundHeader(field), words.begin());
         for (std::size_t sample = 0; sample < samples; ++sample) {
             words[kGroundHeader + sample] = std::bit_cast<std::uint32_t>(field.heights[sample]);
         }
@@ -133,16 +131,10 @@ const graphics::Buffer& GpuSimulation3D::getGround(const std::shared_ptr<const H
             words[kGroundHeader + samples + hole / 32] |= 1U << (hole % 32);
         }
 
-        grounds.push_back({.heights = heights, .buffer = makeGround(words), .offset = field.offset});
-        return grounds.back().buffer;
+        return {.buffer = grounds.emplace_back(Ground{.heights = heights, .buffer = makeGround(words)}).buffer};
     }
 
-    if (found->offset != field.offset) {
-        programs.getDevice().writeBuffer(found->buffer, 0, std::as_bytes(std::span(header)));
-        found->offset = field.offset;
-    }
-
-    return found->buffer;
+    return {.buffer = found->buffer};
 }
 
 // The header names the samples along each axis, their spacing and the place of the first one, and two distances share each word after it.
@@ -164,25 +156,23 @@ std::vector<std::uint32_t> GpuSimulation3D::packSolid(const procedural3d::Distan
     return words;
 }
 
-const graphics::Buffer& GpuSimulation3D::getSolid(const std::shared_ptr<const procedural3d::DistanceField3D>& field) {
+graphics::ComputeProgram::Resource GpuSimulation3D::getSolid(const std::shared_ptr<const procedural3d::DistanceField3D>& field) {
     if (!field) {
         return getNoGround();
     }
 
     std::erase_if(solids, [](const Solid& solid) { return solid.field.expired(); });
-    const auto found = std::ranges::find_if(solids, [&field](const Solid& solid) { return solid.field.lock() == field; });
-    if (found == solids.end()) {
-        solids.push_back({.field = field, .buffer = makeGround(packSolid(*field)), .revision = field->getRevision()});
-        return solids.back().buffer;
+    auto solid = std::ranges::find_if(solids, [&field](const Solid& held) { return held.field.lock() == field; });
+    if (solid == solids.end()) {
+        solid = solids.insert(solid, Solid{.field = field});
     }
 
-    if (found->revision != field->getRevision()) {
-        const std::vector<std::uint32_t> words = packSolid(*field);
-        programs.getDevice().writeBuffer(found->buffer, 0, std::as_bytes(std::span(words)));
-        found->revision = field->getRevision();
+    if (solid->revision != field->getRevision()) {
+        programs.writeWords(solid->words, packSolid(*field), "haylen-particles3d-ground");
+        solid->revision = field->getRevision();
     }
 
-    return found->buffer;
+    return programs.readWords(solid->words);
 }
 
 graphics::Texture GpuSimulation3D::makeVectors(int width, int height, int depth, std::span<const math::Vec3> values) {

@@ -5,7 +5,7 @@
 @include haylen/3d/view3d.glsl
 
 @block particles3d_params
-// A step of an emitter: its clock in `step_update.y` after the seconds, where the emitter stands in the world with its scale and its turn, the same of the frame before, the gravity in the world with the damping, the turbulence, and the viewer that the copies sort for, in the space of the particles, with the seconds since the frame before. The words hold the seed of the step in their second place, the slot of the newest point in the rings of the trails and the length of the trails, then the words of its parent where the records of its births wait with their room and the pass of a dispatch that runs twice. Each request of the emission has the way it spawns along with the seconds of the step that its births spread over and the seconds after them, the velocity of the world it passes on with the share of the emission cycle, its tint and its count, and the third count is the copies that a view writes. A move of the origin takes its offset from the two places, the nearest floats of it and what they leave out. The distance field that the particles hit stands at its place, and the vector field that pushes them starts at its lowest corner, with what multiplies its vectors at the scale of the emitter, and spans its size with its grip, from a place in the world, with 1 after it, or in the space of the emitter, with 2, and with 0 when there is none. The view whose depth the particles hit has its eye in the world with how thick its surfaces count, 0 without a view, the axes of its camera, to the right, up and backwards, and the scales and offsets of its projection.
+// A step of an emitter: its clock in `step_update.y` after the seconds, where the emitter stands in the world with its scale and its turn, the same of the frame before, the gravity in the world with the damping, the turbulence, and the viewer that the copies sort for, in the space of the particles, with the seconds since the frame before. The words hold the seed of the step in their second place, the slot of the newest point in the rings of the trails and the length of the trails, then the words of its parent where the records of its births wait with their room and the pass of a dispatch that runs twice. Each request of the emission has the way it spawns along with the seconds of the step that its births spread over and the seconds after them, the velocity of the world it passes on with the share of the emission cycle, its tint and its count, and the third count is the copies that a view writes. A move of the origin takes its offset from the two places, the nearest floats of it and what they leave out. The heights or the distance field that the particles hit stand at their place, and the vector field that pushes them starts at its lowest corner, with what multiplies its vectors at the scale of the emitter, and spans its size with its grip, from a place in the world, with 1 after it, or in the space of the emitter, with 2, and with 0 when there is none. The view whose depth the particles hit has its eye in the world with how thick its surfaces count, 0 without a view, the axes of its camera, to the right, up and backwards, and the scales and offsets of its projection.
 layout(binding=0) uniform particles3d_params {
     vec4 step_update;
     vec4 step_place;
@@ -150,7 +150,7 @@ const int kTriggerWords = 9;
 const int kAttractorWords = 7;
 const int kReportWords = 7;
 
-// The words of the heights that the particles fall on: the samples along each side, the offset, the scale and whether samples are holes, then the heights and one bit for each sample.
+// The words of the heights that the particles fall on: the samples along each side, the scale and whether samples are holes, then the heights and one bit for each sample.
 const int kHeightHeader = 8;
 const int kFieldHeader = 8;
 @end
@@ -591,15 +591,14 @@ layout(binding=3) readonly buffer particles3d_ground {
 @block particles3d_ground
 vec3 ground_sample(int column, int row) {
     int side = int(ground_words[0]);
-    vec3 offset = uintBitsToFloat(uvec3(ground_words[1], ground_words[2], ground_words[3]));
-    vec3 scale = uintBitsToFloat(uvec3(ground_words[4], ground_words[5], ground_words[6]));
-    return offset + scale * vec3(float(column), uintBitsToFloat(ground_words[kHeightHeader + row * side + column]), float(row));
+    vec3 scale = uintBitsToFloat(uvec3(ground_words[1], ground_words[2], ground_words[3]));
+    return field_place.xyz + scale * vec3(float(column), uintBitsToFloat(ground_words[kHeightHeader + row * side + column]), float(row));
 }
 
 bool ground_hole(int column, int row) {
     int side = int(ground_words[0]);
     int place = row * side + column;
-    return ground_words[7] != 0u && ((ground_words[kHeightHeader + side * side + place / 32] >> uint(place % 32)) & 1u) != 0u;
+    return ground_words[4] != 0u && ((ground_words[kHeightHeader + side * side + place / 32] >> uint(place % 32)) & 1u) != 0u;
 }
 
 // Stops a particle on the triangle of the heights under it, as `ParticleMotion3D::collideWithHeights` does, where two triangles share the diagonal of each cell from its first corner to the opposite one.
@@ -610,9 +609,8 @@ void collide_with_heights(inout Particle3D particle) {
     }
 
     vec3 point = to_world(particle.position);
-    vec3 offset = uintBitsToFloat(uvec3(ground_words[1], ground_words[2], ground_words[3]));
-    vec3 scale = uintBitsToFloat(uvec3(ground_words[4], ground_words[5], ground_words[6]));
-    vec2 across = (point.xz - offset.xz) / scale.xz;
+    vec3 scale = uintBitsToFloat(uvec3(ground_words[1], ground_words[2], ground_words[3]));
+    vec2 across = (point.xz - field_place.xz) / scale.xz;
     float last = float(side - 1);
     if (!(across.x >= 0.0 && across.x <= last && across.y >= 0.0 && across.y <= last)) {
         return;

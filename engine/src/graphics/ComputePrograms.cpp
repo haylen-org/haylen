@@ -120,6 +120,34 @@ ComputeProgram::Resource ComputePrograms::writeUniforms(std::span<const std::byt
     return placed;
 }
 
+// The buffers stay for later frames, so words that change several times in every frame make buffers only in the first of them.
+void ComputePrograms::writeWords(Words& words, std::span<const std::uint32_t> values, std::string_view label) {
+    const std::span<const std::byte> bytes = std::as_bytes(values);
+    const auto isUnread = [this](const Words::Copy& copy) { return copy.readIn != frame; };
+    const auto takes = [&](const Words::Copy& copy) { return isUnread(copy) && copy.buffer.getSize() >= bytes.size(); };
+    if (words.current >= words.copies.size() || !takes(words.copies[words.current])) {
+        auto place = std::ranges::find_if(words.copies, takes);
+        if (place == words.copies.end()) {
+            // A buffer that outgrew its room grows by more than it needs, so words that grow a little at a time seldom make one.
+            const std::size_t largest = words.copies.empty() ? 0 : std::ranges::max(words.copies, {}, [](const Words::Copy& copy) { return copy.buffer.getSize(); }).buffer.getSize();
+            const std::size_t grown = largest >= bytes.size() ? largest : std::min(largest * 2, device.getGpu().getCapabilities().maxStorageBufferSize);
+            place = std::ranges::find_if(words.copies, isUnread);
+            place = place == words.copies.end() ? words.copies.emplace(place) : place;
+            place->buffer = device.createBuffer(std::max(bytes.size(), grown), {.usage = {.storage = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = label, .announcesLoss = false});
+        }
+
+        words.current = static_cast<std::size_t>(place - words.copies.begin());
+    }
+
+    device.writeBuffer(words.copies[words.current].buffer, 0, bytes);
+}
+
+ComputeProgram::Resource ComputePrograms::readWords(Words& words) const {
+    Words::Copy& copy = words.copies.at(words.current);
+    copy.readIn = frame;
+    return {.buffer = copy.buffer};
+}
+
 void ComputePrograms::endFrame() noexcept {
     uniformOffset = 0;
     ++frame;

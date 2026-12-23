@@ -36,6 +36,20 @@ class ComputePrograms final {
         int invocations = 128;
     };
 
+    // Words that the CPU gives the dispatches of a simulation and changes at times, such as its settings. The writes of buffers reach the GPU before every dispatch of the frame, so words that change after a dispatch read them go into another buffer, and that dispatch still reads the words it was given.
+    class Words {
+        friend class ComputePrograms;
+
+        // A buffer of the words with the last frame whose dispatches read it.
+        struct Copy {
+            Buffer buffer;
+            std::optional<std::uint64_t> readIn;
+        };
+
+        std::vector<Copy> copies;
+        std::size_t current = 0;
+    };
+
     // Reads the shader package the first time that a program runs.
     using Loader = std::function<Shader()>;
 
@@ -69,6 +83,12 @@ class ComputePrograms final {
 
     // Writes the uniform block of one dispatch of the frame and returns where it lies, in a buffer that grows as the frame needs.
     [[nodiscard]] ComputeProgram::Resource writeUniforms(std::span<const std::byte> block);
+
+    // Gives the words to the dispatches that read them from now on, in a storage buffer with the label.
+    void writeWords(Words& words, std::span<const std::uint32_t> values, std::string_view label);
+
+    // The words that `writeWords` wrote last, for a dispatch of this frame.
+    [[nodiscard]] ComputeProgram::Resource readWords(Words& words) const;
 
     // Starts the uniform blocks of the next frame once the composer submitted a frame, which the owner does in the stage `haylen.stage.endFrame`, so every dispatch until a frame renders reads a block of its own.
     void endFrame() noexcept;

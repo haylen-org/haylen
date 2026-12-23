@@ -384,7 +384,6 @@ Since the particles never come back to the CPU, an emitter on the GPU differs in
 - The methods `particle`, `positions` and `readPositions` raise an error, and `count` reads the number back from the GPU, so it shows the particles of a few frames ago.
 - The curves of size, speed and spin are sampled at 64 points along the life of a particle.
 - The box that the renderer culls the emitter by holds every place that a particle can reach by its options, so it is larger than the box of the same emitter on the CPU, and a `bounce` above 1 and the modules of plugins have no such limit, so there the `bounds` of the emitter alone make the box, and an emitter without them draws in every view.
-- Every write that an update makes, such as an attractor or the pose of a shape, reaches the GPU before every dispatch of the frame, so several updates in one frame all see the last values.
 - The prewarm runs all its steps in the first frame, at most 120 of them.
 - A change of the room of the emitter, such as `maxParticles`, the length of the trails or the sub-emitters, and a change of the simulation between `cpu` and `gpu` drop the live particles.
 
