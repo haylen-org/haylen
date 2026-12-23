@@ -30,8 +30,15 @@ class InputEvents final {
     // The key of the app that a key code of Android names, or `Unknown` for a key that the app does not know.
     [[nodiscard]] static input::Key toKey(std::int32_t code) noexcept;
 
+    // The time of a motion event in nanoseconds of the uptime of Android in the clock of the engine. GameActivity hands the time of a motion event in whole milliseconds.
+    static constexpr std::int64_t kNanosecondsPerMillisecond = 1'000'000;
+    [[nodiscard]] static std::uint64_t toEngineTime(std::int64_t nanoseconds) noexcept;
+
   private:
+    static constexpr std::int64_t kNanosecondsPerSecond = 1'000'000'000;
+
     static void dispatchTouches(const GameActivityMotionEvent& event);
+    static void dispatchHistory(const GameActivityMotionEvent& event, const Event& current, float scale);
     [[nodiscard]] static bool dispatchHover(const GameActivityMotionEvent& event);
     [[nodiscard]] static bool isPen(const GameActivityPointerAxes& pointer) noexcept;
     [[nodiscard]] static Pen readPen(const GameActivityPointerAxes& pointer) noexcept;

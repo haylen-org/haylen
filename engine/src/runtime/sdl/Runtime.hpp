@@ -172,8 +172,8 @@ class Runtime final {
     // Queues an event that the platform read on its own, in the order of the events of SDL, such as the scrolls of macOS trackpads with their phases.
     void post(const platform::Event& event);
 
-    // Queues a scroll of the wheels and trackpads that the web page read over the canvas, in steps of a wheel or in points of the page for a precise device, with the modifiers held.
-    static void scroll(math::Vec2 value, bool precise, input::KeyModifiers modifiers);
+    // Queues a scroll of the wheels and trackpads that the web page read over the canvas, in steps of a wheel or in points of the page for a precise device, with the modifiers held, at its time in the clock of the engine.
+    static void scroll(math::Vec2 value, bool precise, input::KeyModifiers modifiers, std::uint64_t time);
 
     // Paces the frames of the window with the pacer of the window system, instead of the rate of the main callbacks of SDL.
     void setPacer(std::unique_ptr<FramePacer> value);

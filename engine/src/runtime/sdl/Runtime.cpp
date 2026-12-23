@@ -108,13 +108,13 @@ void Runtime::post(const platform::Event& event) {
     posted.post(event);
 }
 
-void Runtime::scroll(math::Vec2 value, bool precise, input::KeyModifiers modifiers) {
+void Runtime::scroll(math::Vec2 value, bool precise, input::KeyModifiers modifiers, std::uint64_t time) {
     Runtime* running = find();
     if (running == nullptr || !running->started) {
         return;
     }
 
-    running->post({.type = platform::Event::Type::MouseScroll, .modifiers = modifiers, .scroll = value, .preciseScroll = precise});
+    running->post({.type = platform::Event::Type::MouseScroll, .time = time, .modifiers = modifiers, .scroll = value, .preciseScroll = precise});
 }
 
 // The pacer wakes the main callbacks for its frames, which wait for events between them, as the main thread of every native app does.

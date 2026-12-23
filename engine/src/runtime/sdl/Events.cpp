@@ -1,18 +1,32 @@
 #include "runtime/sdl/Events.hpp"
 
 #include <algorithm>
+#include <cstdint>
 #include <cstring>
 #include <utility>
 
 #include <SDL3/SDL_stdinc.h>
+#include <SDL3/SDL_timer.h>
 #include <SDL3/SDL_video.h>
 
 #include "haylen/math/Math.hpp"
+#include "haylen/platform/InputClock.hpp"
 #include "runtime/sdl/Keys.hpp"
 
 namespace haylen::platform::sdl {
 
+// Every event takes the time that SDL gave its source, in the clock of the engine by its age in the clock of SDL. SDL stamps the input with the times of the system where the system gives them, such as the time of a touch of UIKit and of an event of AppKit, which it counts from the first of them, the time of a message of Windows and that of an event of Wayland, and with the time it reads the input otherwise.
 void Events::translate(const SDL_Event& source, const Context& context, std::vector<platform::Event>& events) {
+    const std::size_t first = events.size();
+    append(source, context, events);
+    const auto age = static_cast<std::int64_t>(SDL_GetTicksNS() - source.common.timestamp);
+    const std::uint64_t time = InputClock::ago(age);
+    for (std::size_t index = first; index < events.size(); ++index) {
+        events[index].time = time;
+    }
+}
+
+void Events::append(const SDL_Event& source, const Context& context, std::vector<platform::Event>& events) {
     switch (source.type) {
     case SDL_EVENT_KEY_DOWN:
     case SDL_EVENT_KEY_UP:

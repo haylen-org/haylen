@@ -3115,7 +3115,7 @@ class HaylenPageInput {
         new ResizeObserver(announceResize).observe(Module.canvas);
         HaylenPageInput.watchDensity(announceResize);
         Module.canvas.addEventListener("wheel", (event) => {
-            this.page.callEngine("haylen_web_scroll", ["number", "number", "number", "number"], HaylenPageInput.readScroll(event));
+            this.page.callEngine("haylen_web_scroll", ["number", "number", "number", "number", "number"], [...HaylenPageInput.readScroll(event), event.timeStamp]);
             event.preventDefault();
         }, { passive: false });
     }
@@ -6234,9 +6234,11 @@ class HaylenWorkerBridge {
         }
 
         if (finger) {
-            const types = ["number", "number", "number", "number", "number", "number", "number", "number", "number", "number"];
-            const values = [event.pointerId, HaylenWorkerBridge.kPhases[event.type], event.offsetX, event.offsetY, HaylenPageInput.readModifiers(event), pen ? 1 : 0, event.pressure, event.tiltX, event.tiltY, event.twist];
-            this.call("haylen_worker_touch", null, types, values);
+            const samples = event.type === "pointermove" && event.getCoalescedEvents ? event.getCoalescedEvents() : [];
+            for (const sample of samples.length > 0 ? samples : [event]) {
+                this.touch(event, sample, pen);
+            }
+
             return;
         }
 
@@ -6248,13 +6250,25 @@ class HaylenWorkerBridge {
             canvas.setPointerCapture(event.pointerId);
         }
 
-        const values = [HaylenWorkerBridge.kMouseChanges[event.type], event.button, event.offsetX, event.offsetY, event.movementX || 0, event.movementY || 0, HaylenPageInput.readModifiers(event)];
-        this.call("haylen_worker_mouse", null, ["number", "number", "number", "number", "number", "number", "number"], values);
+        const values = [HaylenWorkerBridge.kMouseChanges[event.type], event.button, event.offsetX, event.offsetY, event.movementX || 0, event.movementY || 0, HaylenPageInput.readModifiers(event), HaylenWorkerBridge.momentOf(event)];
+        this.call("haylen_worker_mouse", null, ["number", "number", "number", "number", "number", "number", "number", "number"], values);
+    }
+
+    // The page and the worker each count the time stamps of events from an origin of their own, so the input reaches the worker in the clock that both share, the time origin of the page plus the time stamp of the event.
+    static momentOf(event) {
+        return performance.timeOrigin + event.timeStamp;
+    }
+
+    // A move of a finger reaches the engine as every sample that the browser coalesced into it, each with its own time stamp, so the speed of the finger reads every sample of the screen.
+    touch(event, sample, pen) {
+        const types = ["number", "number", "number", "number", "number", "number", "number", "number", "number", "number", "number"];
+        const values = [event.pointerId, HaylenWorkerBridge.kPhases[event.type], sample.offsetX, sample.offsetY, HaylenPageInput.readModifiers(event), pen ? 1 : 0, sample.pressure, sample.tiltX, sample.tiltY, sample.twist, HaylenWorkerBridge.momentOf(sample)];
+        this.call("haylen_worker_touch", null, types, values);
     }
 
     hover(event) {
-        const values = [HaylenWorkerBridge.kHovers[event.type], event.offsetX, event.offsetY, HaylenPageInput.readModifiers(event), event.pressure, event.tiltX, event.tiltY, event.twist];
-        this.call("haylen_worker_hover", null, ["number", "number", "number", "number", "number", "number", "number", "number"], values);
+        const values = [HaylenWorkerBridge.kHovers[event.type], event.offsetX, event.offsetY, HaylenPageInput.readModifiers(event), event.pressure, event.tiltX, event.tiltY, event.twist, HaylenWorkerBridge.momentOf(event)];
+        this.call("haylen_worker_hover", null, ["number", "number", "number", "number", "number", "number", "number", "number", "number"], values);
     }
 
     // The mouse enters and leaves the canvas as the window, and a pen as the pointer it hovers with.
@@ -6284,7 +6298,7 @@ class HaylenWorkerBridge {
         canvas.addEventListener("pointerenter", (event) => this.entered(event, changes.mouseEnter));
         canvas.addEventListener("pointerleave", (event) => this.entered(event, changes.mouseLeave));
         canvas.addEventListener("wheel", (event) => {
-            this.call("haylen_worker_scroll", null, ["number", "number", "number", "number"], HaylenPageInput.readScroll(event));
+            this.call("haylen_worker_scroll", null, ["number", "number", "number", "number", "number"], [...HaylenPageInput.readScroll(event), HaylenWorkerBridge.momentOf(event)]);
             event.preventDefault();
         }, { passive: false });
         window.addEventListener("focus", () => this.changed(changes.focusGained));

@@ -74,6 +74,41 @@ scene.push({
 })
 ```
 
+### The time of an input
+
+Every input carries the moment when the system took it, not the moment when the engine read it. In C++ this is `platform::Event::time`, in nanoseconds of `platform::InputClock`, the steady clock that times the input of every platform. The UI measures the speed of a finger from these times, so a fling never depends on the frame rate or on a late frame.
+
+| Platform | Source of the time |
+| --- | --- |
+| macOS, Windows, Linux, iOS, iPadOS, Mac Catalyst, tvOS and visionOS | The timestamp of the event of SDL. |
+| Android | The time of the motion event, with each sample that the system batched since the last frame as an input of its own. |
+| Web | The `timeStamp` of the event of the browser, with each sample that the browser joined into one event as an input of its own where it reports them. |
+
+An input without a time, such as one that a plugin or an app sends, counts as taken when the UI receives it. C++ code that hands the engine an input stamps it with the clock:
+
+```cpp
+#include "haylen/core/Engine.hpp"
+#include "haylen/platform/Event.hpp"
+#include "haylen/platform/InputClock.hpp"
+
+namespace app {
+
+class Knock final {
+  public:
+    // Presses the screen at a place in pixels, as a device that the system read `age` nanoseconds ago.
+    static void press(haylen::core::Engine& engine, haylen::math::Vec2 place, std::int64_t age) {
+        haylen::platform::Event event;
+        event.type = haylen::platform::Event::Type::TouchBegan;
+        event.time = haylen::platform::InputClock::ago(age);
+        event.touchCount = 1;
+        event.touches[0] = {.id = 1, .position = place, .changed = true};
+        engine.handleEvent(event);
+    }
+};
+
+} // namespace app
+```
+
 ## The action map
 
 The action map names the gameplay actions and binds each one to any number of inputs. The engine updates the actions once at the start of every frame, in the order they were defined, so every scene of that frame sees the same state.

@@ -1,0 +1,182 @@
+Stamps every pointer event of the canvas with the time stamp that the page gave it, by its age in the clock of the page, instead of the moment SDL reads it, and hands SDL every sample that the browser coalesced into a move, so the speed of a finger reads every sample of the screen at its own time.
+
+--- a/src/video/emscripten/SDL_emscriptenevents.c
++++ b/src/video/emscripten/SDL_emscriptenevents.c
+@@ -674,10 +674,20 @@
+     float tiltx;
+     float tilty;
+     float rotation;
++    float age;
+ } Emscripten_PointerEvent;
+ 
++// The time that the page gave a pointer event, from its age in milliseconds of the clock of the page as its handler ran.
++static Uint64 Emscripten_GetEventTimestamp(double age)
++{
++    const Uint64 now = SDL_GetTicksNS();
++    const Uint64 nanoseconds = (Uint64)(age * SDL_NS_PER_MS);
++    return nanoseconds < now ? now - nanoseconds : now;
++}
++
+ static void Emscripten_HandleMouseButton(SDL_WindowData *window_data, const Emscripten_PointerEvent *event)
+ {
++    const Uint64 timestamp = Emscripten_GetEventTimestamp(event->age);
+     Uint8 sdl_button;
+     bool down = false;
+     switch (event->button) {
+@@ -701,7 +711,7 @@
+             }
+         }
+ 
+-        SDL_SendMouseButton(0, window_data->window, SDL_DEFAULT_MOUSE_ID, sdl_button, down);
++        SDL_SendMouseButton(timestamp, window_data->window, SDL_DEFAULT_MOUSE_ID, sdl_button, down);
+ 
+         // We have an imaginary mouse capture, because we need SDL to not drop our imaginary mouse focus when we leave the canvas.
+         if (mouse->auto_capture) {
+@@ -741,7 +751,7 @@
+         my = (float)(event->targetY * yscale);
+     }
+ 
+-    SDL_SendMouseMotion(0, window_data->window, SDL_DEFAULT_MOUSE_ID, isPointerLocked, mx, my);
++    SDL_SendMouseMotion(Emscripten_GetEventTimestamp(event->age), window_data->window, SDL_DEFAULT_MOUSE_ID, isPointerLocked, mx, my);
+ 
+     Emscripten_HandleMouseButton(window_data, event);
+ }
+@@ -771,18 +781,19 @@
+         y = event->targetY / (client_h - 1);
+     }
+ 
++    const Uint64 timestamp = Emscripten_GetEventTimestamp(event->age);
+     const bool down = (event->buttons & 1) != 0;
+     if (event->button == 0) {  // touch is starting or ending if this is zero (-1 means "no change").
+         if (down) {
+-            SDL_SendTouch(0, deviceId, id, window_data->window, SDL_EVENT_FINGER_DOWN, x, y, 1.0f);
++            SDL_SendTouch(timestamp, deviceId, id, window_data->window, SDL_EVENT_FINGER_DOWN, x, y, 1.0f);
+         }
+     }
+ 
+-    SDL_SendTouchMotion(0, deviceId, id, window_data->window, x, y, 1.0f);
++    SDL_SendTouchMotion(timestamp, deviceId, id, window_data->window, x, y, 1.0f);
+ 
+     if (event->button == 0) {  // touch is starting or ending if this is zero (-1 means "no change").
+         if (!down) {
+-            SDL_SendTouch(0, deviceId, id, window_data->window, SDL_EVENT_FINGER_UP, x, y, 1.0f);
++            SDL_SendTouch(timestamp, deviceId, id, window_data->window, SDL_EVENT_FINGER_UP, x, y, 1.0f);
+         }
+     }
+ }
+@@ -808,27 +819,28 @@
+             my = (float)(event->targetY * yscale);
+         }
+ 
+-        SDL_SendPenMotion(0, pen, window_data->window, mx, my);
++        const Uint64 timestamp = Emscripten_GetEventTimestamp(event->age);
++        SDL_SendPenMotion(timestamp, pen, window_data->window, mx, my);
+ 
+         if (event->button == 0) {  // pen touch
+             bool down = ((event->buttons & 1) != 0);
+-            SDL_SendPenTouch(0, pen, window_data->window, false, down);
++            SDL_SendPenTouch(timestamp, pen, window_data->window, false, down);
+         } else if (event->button == 5) {  // eraser touch...? Not sure if this is right...
+             bool down = ((event->buttons & 32) != 0);
+-            SDL_SendPenTouch(0, pen, window_data->window, true, down);
++            SDL_SendPenTouch(timestamp, pen, window_data->window, true, down);
+         } else if (event->button == 1) {
+             bool down = ((event->buttons & 4) != 0);
+-            SDL_SendPenButton(0, pen, window_data->window, 2, down);
++            SDL_SendPenButton(timestamp, pen, window_data->window, 2, down);
+         } else if (event->button == 2) {
+             bool down = ((event->buttons & 2) != 0);
+-            SDL_SendPenButton(0, pen, window_data->window, 1, down);
++            SDL_SendPenButton(timestamp, pen, window_data->window, 1, down);
+         }
+ 
+-        SDL_SendPenAxis(0, pen, window_data->window, SDL_PEN_AXIS_PRESSURE, event->pressure);
+-        SDL_SendPenAxis(0, pen, window_data->window, SDL_PEN_AXIS_TANGENTIAL_PRESSURE, event->tangential_pressure);
+-        SDL_SendPenAxis(0, pen, window_data->window, SDL_PEN_AXIS_XTILT, event->tiltx);
+-        SDL_SendPenAxis(0, pen, window_data->window, SDL_PEN_AXIS_YTILT, event->tilty);
+-        SDL_SendPenAxis(0, pen, window_data->window, SDL_PEN_AXIS_ROTATION, event->rotation);
++        SDL_SendPenAxis(timestamp, pen, window_data->window, SDL_PEN_AXIS_PRESSURE, event->pressure);
++        SDL_SendPenAxis(timestamp, pen, window_data->window, SDL_PEN_AXIS_TANGENTIAL_PRESSURE, event->tangential_pressure);
++        SDL_SendPenAxis(timestamp, pen, window_data->window, SDL_PEN_AXIS_XTILT, event->tiltx);
++        SDL_SendPenAxis(timestamp, pen, window_data->window, SDL_PEN_AXIS_YTILT, event->tilty);
++        SDL_SendPenAxis(timestamp, pen, window_data->window, SDL_PEN_AXIS_ROTATION, event->rotation);
+     }
+ }
+ 
+@@ -860,7 +872,7 @@
+ 
+         mx = (float)(event->targetX * (window_data->window->w / client_w));
+         my = (float)(event->targetY * (window_data->window->h / client_h));
+-        SDL_SendMouseMotion(0, window_data->window, SDL_GLOBAL_MOUSE_ID, isPointerLocked, mx, my);
++        SDL_SendMouseMotion(Emscripten_GetEventTimestamp(event->age), window_data->window, SDL_GLOBAL_MOUSE_ID, isPointerLocked, mx, my);
+     }
+ 
+     if (isenter && window_data->mouse_focus_loss_pending) {
+@@ -881,7 +893,7 @@
+ 
+     SDL_PenID pen = SDL_FindPenByHandle((void *) (size_t) 1);  // something > 0 for the single pen handle.
+     if (pen) {
+-        SDL_SendPenProximity(0, pen, window_data->window, true, true);
++        SDL_SendPenProximity(Emscripten_GetEventTimestamp(event->age), pen, window_data->window, true, true);
+     } else {
+         // Web browsers offer almost none of this information as specifics, but can without warning offer any of these specific things.
+         SDL_PenInfo peninfo;
+@@ -890,7 +902,7 @@
+         peninfo.max_tilt = 90.0f;
+         peninfo.num_buttons = 2;
+         peninfo.subtype = SDL_PEN_TYPE_PEN;
+-        SDL_AddPenDevice(0, NULL, window_data->window, &peninfo, (void *) (size_t) 1, true);
++        SDL_AddPenDevice(Emscripten_GetEventTimestamp(event->age), NULL, window_data->window, &peninfo, (void *) (size_t) 1, true);
+     }
+ 
+     Emscripten_UpdatePenFromEvent(window_data, event);
+@@ -915,7 +927,7 @@
+     const SDL_PenID pen = SDL_FindPenByHandle((void *) (size_t) 1);   // something > 0 for the single pen handle.
+     if (pen) {
+         Emscripten_UpdatePointerFromEvent(window_data, event);  // last data updates?
+-        SDL_SendPenProximity(0, pen, window_data->window, false, false);
++        SDL_SendPenProximity(Emscripten_GetEventTimestamp(event->age), pen, window_data->window, false, false);
+     }
+ }
+ 
+@@ -944,7 +956,7 @@
+         y = event->targetY / (client_h - 1);
+     }
+ 
+-    SDL_SendTouch(0, deviceId, id, window_data->window, SDL_EVENT_FINGER_CANCELED, x, y, 1.0f);
++    SDL_SendTouch(Emscripten_GetEventTimestamp(event->age), deviceId, id, window_data->window, SDL_EVENT_FINGER_CANCELED, x, y, 1.0f);
+ }
+ 
+ EMSCRIPTEN_KEEPALIVE void Emscripten_HandlePointerLeave(SDL_WindowData *window_data, const Emscripten_PointerEvent *event)
+@@ -1004,6 +1016,7 @@
+                         HEAPF32[idx++] = event.tiltY;
+                         HEAPF32[idx++] = event.twist;
+                     }
++                    HEAPF32[SDL3.CPtrToHeap32Index(ptr) + 14] = performance.now() - event.timeStamp;
+                 }
+                 return ptr;
+             };
+@@ -1040,12 +1053,18 @@
+             };
+             target.sdlEventHandlerPointerGeneric = function(event) {
+                 var rect = target.getBoundingClientRect();
+-                var d = SDL3.makePointerEventCStruct(rect.left, rect.top, event);
+-                if (d != 0)
+-                {
+-                    _Emscripten_HandlePointerGeneric(SDL3.JSVarToCPtr(data), d);
+-                    _SDL_free(d);
++                var samples = (event.type == "pointermove" && event.getCoalescedEvents) ? event.getCoalescedEvents() : [];
++                if (samples.length == 0) {
++                    samples = [event];
+                 }
++                for (var i = 0; i < samples.length; i++) {
++                    var d = SDL3.makePointerEventCStruct(rect.left, rect.top, samples[i]);
++                    if (d != 0)
++                    {
++                        _Emscripten_HandlePointerGeneric(SDL3.JSVarToCPtr(data), d);
++                        _SDL_free(d);
++                    }
++                }
+             };
+ 
+             target.style.touchAction = "none";  // or mobile devices will scroll as your touch moves across the element.

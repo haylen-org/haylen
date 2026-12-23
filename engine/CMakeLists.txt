@@ -836,6 +836,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/platform/EnginePlatform.cpp
   src/platform/DebugChannelService.cpp
   src/platform/HotReloadPlugin.cpp
+  src/platform/InputClock.cpp
   src/platform/ReloadHandlersService.cpp
   src/platform/Outputs.cpp
   src/platform/Window.cpp

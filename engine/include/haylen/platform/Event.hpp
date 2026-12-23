@@ -79,6 +79,9 @@ struct Event {
     static constexpr std::size_t kMaxTouchPoints = 10;
 
     Type type = Type::KeyDown;
+
+    // The moment the system took the input, in nanoseconds of `InputClock`, such as the moment a finger touched the screen at its position, which the speed of a finger reads. An input without one, such as one that an app posts, reads as taken when the UI receives it.
+    std::uint64_t time = 0;
     input::Key key = input::Key::Unknown;
     bool repeat = false;
     // Whether the plain on-screen keyboard typed the key, which the player works with the device in hand, so the key never makes the keyboard the last device used.

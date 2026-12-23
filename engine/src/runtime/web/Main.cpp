@@ -1,5 +1,6 @@
 #include "runtime/web/Main.hpp"
 
+#include <cstdint>
 #include <cstdlib>
 #include <functional>
 #include <memory>
@@ -9,6 +10,7 @@
 #include <emscripten/emscripten.h>
 
 #include "haylen/core/Log.hpp"
+#include "haylen/platform/InputClock.hpp"
 #include "platform/BoundaryGuard.hpp"
 #include "runtime/Player.hpp"
 #include "runtime/Process.hpp"
@@ -63,8 +65,10 @@ sdl::Runtime::Parts Main::getPageParts() {
     return {.player = {.keepsWindowAfterFailure = true, .overlaysEveryPackage = true, .reportReloaded = &Editor::hearReload}, .playsOnAfterReturn = true, .hearPlayer = &Editor::hearPlayer, .readsWheel = false, .followsAnimationFrames = true, .labelsGamepadsByVendor = true, .canvasSelector = Page::getCanvasSelector(), .followDrawableWidth = &Page::setDrawableWidth};
 }
 
-void Main::scroll(math::Vec2 value, bool precise, int modifiers) {
-    sdl::Runtime::scroll(value, precise, PageModifiers::read(modifiers));
+// The time stamp of the event counts in the clock of the page, which `emscripten_get_now` reads, so its age there turns it into the clock of the engine.
+void Main::scroll(math::Vec2 value, bool precise, int modifiers, double milliseconds) {
+    const double age = emscripten_get_now() - milliseconds;
+    sdl::Runtime::scroll(value, precise, PageModifiers::read(modifiers), InputClock::ago(static_cast<std::int64_t>(age * 1.0e6)));
 }
 
 } // namespace haylen::platform::web

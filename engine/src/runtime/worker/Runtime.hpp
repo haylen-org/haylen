@@ -57,12 +57,12 @@ class Runtime final {
         rawMotion = value;
     }
 
-    // What the page posts of the canvas and of itself, which reaches the runtime while its window lives and goes nowhere before or after.
+    // What the page posts of the canvas and of itself, which reaches the runtime while its window lives and goes nowhere before or after. The pointers and the scroll come with their moment in milliseconds of the clock that the page and the worker share.
     static void receiveKey(std::string_view code, bool down, bool repeat, int modifiers);
-    static void receiveMouse(Events::Mouse change, int button, math::Vec2 position, math::Vec2 movement, int modifiers);
-    static void receiveTouch(std::uint64_t id, Touches::Phase phase, math::Vec2 position, int modifiers, const std::optional<Pen>& pen);
-    static void receiveHover(Events::Hover change, math::Vec2 position, int modifiers, const Pen& pen);
-    static void receiveScroll(math::Vec2 value, bool precise, int modifiers);
+    static void receiveMouse(Events::Mouse change, int button, math::Vec2 position, math::Vec2 movement, int modifiers, double moment);
+    static void receiveTouch(std::uint64_t id, Touches::Phase phase, math::Vec2 position, int modifiers, const std::optional<Pen>& pen, double moment);
+    static void receiveHover(Events::Hover change, math::Vec2 position, int modifiers, const Pen& pen, double moment);
+    static void receiveScroll(math::Vec2 value, bool precise, int modifiers, double moment);
     static void receiveChange(Change change);
 
     // A hidden page stops the animation frames of its workers, so the frames run from timers while the page hides, at most at `kHiddenRate`, which keeps timers and network callbacks of the app going.
@@ -78,6 +78,7 @@ class Runtime final {
     static void onFrame(void* state);
     [[nodiscard]] static bool hasAnimationFrames() noexcept;
     [[nodiscard]] static Player::Options getPlayerOptions();
+    [[nodiscard]] static std::uint64_t toEngineTime(double moment) noexcept;
 
     [[nodiscard]] int initialize(int argc, char* argv[]);
     void frame();

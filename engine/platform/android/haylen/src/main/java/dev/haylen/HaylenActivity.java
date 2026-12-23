@@ -347,7 +347,7 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
 
         HaylenTouchpadSwipe.Scroll scroll = touchpadSwipe.next(event.getActionMasked(), event.getX(), event.getY(), getResources().getDisplayMetrics().density);
         if (scroll != null) {
-            nativeTouchpadScroll(scroll.phase(), scroll.x(), scroll.y(), scroll.deltaX(), scroll.deltaY());
+            nativeTouchpadScroll(scroll.phase(), scroll.x(), scroll.y(), scroll.deltaX(), scroll.deltaY(), event.getEventTimeNanos());
         }
 
         return true;
@@ -720,7 +720,7 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
     private static native void nativeLink(byte[] url);
 
     // Takes a phase of `HaylenTouchpadSwipe`, the place of the fingers in pixels of the window and the distance in points.
-    private static native void nativeTouchpadScroll(int phase, float x, float y, float deltaX, float deltaY);
+    private static native void nativeTouchpadScroll(int phase, float x, float y, float deltaX, float deltaY, long nanoseconds);
 
     private static native void nativeKeyboard(int x, int y, int width, int height);
 

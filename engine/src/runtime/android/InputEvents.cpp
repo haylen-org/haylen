@@ -6,7 +6,10 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
+#include <ctime>
 
+#include "haylen/platform/InputClock.hpp"
 #include "runtime/NativeWindow.hpp"
 #include "runtime/Player.hpp"
 #include "runtime/android/Gamepads.hpp"
@@ -74,7 +77,7 @@ bool InputEvents::dispatchHover(const GameActivityMotionEvent& event) {
     return true;
 }
 
-// Fingers, pens and the buttons of mice all reach the app as touches, at positions that the scale of the window turns into framebuffer pixels, and a pen with what it reports. A finger that goes down or up while others stay is the only one that changed.
+// Fingers, pens and the buttons of mice all reach the app as touches, at positions that the scale of the window turns into framebuffer pixels, and a pen with what it reports. A finger that goes down or up while others stay is the only one that changed. The samples that Android batched into a move since the last one reach the app first, each with its own time, so the speed of a finger reads every sample of the screen.
 void InputEvents::dispatchTouches(const GameActivityMotionEvent& event) {
     const std::int32_t action = event.action & AMOTION_EVENT_ACTION_MASK;
     const std::optional<Event::Type> type = toTouchType(action);
@@ -85,8 +88,12 @@ void InputEvents::dispatchTouches(const GameActivityMotionEvent& event) {
     const bool single = action == AMOTION_EVENT_ACTION_POINTER_DOWN || action == AMOTION_EVENT_ACTION_POINTER_UP;
     const auto changedIndex = static_cast<std::size_t>((event.action & AMOTION_EVENT_ACTION_POINTER_INDEX_MASK) >> AMOTION_EVENT_ACTION_POINTER_INDEX_SHIFT);
     const float scale = NativeWindow::getScale();
-    Event touches{.type = *type, .modifiers = toModifiers(event.metaState)};
+    Event touches{.type = *type, .time = toEngineTime(event.eventTime * kNanosecondsPerMillisecond), .modifiers = toModifiers(event.metaState)};
     touches.touchCount = std::min<std::size_t>(event.pointerCount, Event::kMaxTouchPoints);
+    if (*type == Event::Type::TouchMoved) {
+        dispatchHistory(event, touches, scale);
+    }
+
     for (std::size_t index = 0; index < touches.touchCount; ++index) {
         const GameActivityPointerAxes& pointer = event.pointers[index];
         const math::Vec2 position{GameActivityPointerAxes_getX(&pointer) * scale, GameActivityPointerAxes_getY(&pointer) * scale};
@@ -95,6 +102,30 @@ void InputEvents::dispatchTouches(const GameActivityMotionEvent& event) {
     }
 
     Player::handleEvent(touches);
+}
+
+void InputEvents::dispatchHistory(const GameActivityMotionEvent& event, const Event& current, float scale) {
+    for (int sample = 0; sample < GameActivityMotionEvent_getHistorySize(&event); ++sample) {
+        Event moved = current;
+        moved.time = toEngineTime(event.historicalEventTimesNanos[sample]);
+        for (std::size_t index = 0; index < moved.touchCount; ++index) {
+            const GameActivityPointerAxes& pointer = event.pointers[index];
+            const auto pointerIndex = static_cast<int>(index);
+            const math::Vec2 position{GameActivityMotionEvent_getHistoricalX(&event, pointerIndex, sample) * scale, GameActivityMotionEvent_getHistoricalY(&event, pointerIndex, sample) * scale};
+            const bool pen = isPen(pointer);
+            moved.touches[index] = {.id = static_cast<std::uint64_t>(pointer.id), .position = position, .changed = true, .fromPen = pen, .pen = pen ? readPen(pointer) : Pen{}};
+        }
+
+        Player::handleEvent(moved);
+    }
+}
+
+// GameActivity hands the time of a motion event in the whole milliseconds of the uptime of Android, and its history in those milliseconds as nanoseconds, a clock that counts as `CLOCK_MONOTONIC` does, so each time reaches the clock of the engine by its age there.
+std::uint64_t InputEvents::toEngineTime(std::int64_t nanoseconds) noexcept {
+    timespec now{};
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    const std::int64_t monotonic = static_cast<std::int64_t>(now.tv_sec) * kNanosecondsPerSecond + static_cast<std::int64_t>(now.tv_nsec);
+    return InputClock::ago(monotonic - nanoseconds);
 }
 
 bool InputEvents::isPen(const GameActivityPointerAxes& pointer) noexcept {

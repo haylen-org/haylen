@@ -10,8 +10,8 @@ class Main final {
   public:
     [[nodiscard]] static int run(int argc, char* argv[]);
 
-    // Queues a scroll that the page read over the canvas for the runtime of SDL, with the modifiers as the bits of shift, control, alt and the super key.
-    static void scroll(math::Vec2 value, bool precise, int modifiers);
+    // Queues a scroll that the page read over the canvas for the runtime of SDL, with the modifiers as the bits of shift, control, alt and the super key, at the time stamp of its event in milliseconds of the page.
+    static void scroll(math::Vec2 value, bool precise, int modifiers, double milliseconds);
 
   private:
     [[nodiscard]] static sdl::Runtime::Parts getPageParts();

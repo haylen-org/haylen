@@ -75,6 +75,7 @@ class Events final {
     [[nodiscard]] std::optional<platform::Event> translatePen(const SDL_Event& source, const Context& context);
     [[nodiscard]] Pen& findPen(SDL_PenID id);
     void readPenAxis(const SDL_PenAxisEvent& source);
+    void append(const SDL_Event& source, const Context& context, std::vector<platform::Event>& events);
     static void appendText(const char* text, const Context& context, std::vector<platform::Event>& events);
     void appendTouch(const SDL_TouchFingerEvent& source, const Context& context, std::vector<platform::Event>& events);
 
