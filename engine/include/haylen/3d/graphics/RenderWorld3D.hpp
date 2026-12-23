@@ -105,6 +105,9 @@ class RenderWorld3D final {
 
         // Up to `Copies3D::kMaxAttributes` more vectors that a surface shader reads with `haylen_instance_attribute` of `haylen/3d/attributes3d.glsl`, for the instance or for every copy of a batch whose copies hold none.
         std::vector<math::Vec4> attributes{};
+
+        // The place of the instance in the light map of its materials, as `Copies3D::kWholeLightMap` describes, for the instance or for every copy of a batch whose copies hold none, so many instances share one light map and each keeps the light of its own place.
+        math::Vec4 lightMapPlace = Copies3D::kWholeLightMap;
         std::uint32_t layers = 0xFFFFFFFFU;
 
         // The value from 0 to 255 that the masks of the post chain of a camera compare, such as 1 for the parts of a level that an effect of the lens leaves out.
@@ -317,6 +320,7 @@ class RenderWorld3D final {
         std::span<const math::Color> tints;
         std::span<const math::Vec4> customData;
         std::span<const std::vector<math::Vec4>> attributes;
+        std::span<const math::Vec4> lightMapPlaces;
         std::span<const std::uint32_t> layers;
         std::span<const std::uint8_t> stencils;
         std::span<const std::uint8_t> castsShadows;
@@ -523,6 +527,9 @@ class RenderWorld3D final {
 
     // Throws also for more than `Copies3D::kMaxAttributes` attributes and for numbers that are not finite.
     void setAttributes(MeshInstance3D instance, std::span<const math::Vec4> values);
+
+    // Throws also for numbers that are not finite and for a negative size.
+    void setLightMapPlace(MeshInstance3D instance, math::Vec4 value);
     void setLayers(MeshInstance3D instance, std::uint32_t value);
     void setStencil(MeshInstance3D instance, std::uint8_t value);
     void setCastsShadows(MeshInstance3D instance, bool value);
@@ -569,6 +576,7 @@ class RenderWorld3D final {
     [[nodiscard]] math::Color getTint(MeshInstance3D instance) const;
     [[nodiscard]] math::Vec4 getCustomData(MeshInstance3D instance) const;
     [[nodiscard]] std::span<const math::Vec4> getAttributes(MeshInstance3D instance) const;
+    [[nodiscard]] math::Vec4 getLightMapPlace(MeshInstance3D instance) const;
     [[nodiscard]] std::uint32_t getLayers(MeshInstance3D instance) const;
     [[nodiscard]] std::uint8_t getStencil(MeshInstance3D instance) const;
     [[nodiscard]] bool isCastingShadows(MeshInstance3D instance) const;
@@ -968,7 +976,7 @@ class RenderWorld3D final {
         return deformed.list;
     }
 
-    // The places of the instances that hold attributes or whose batch does, each once, and the version of those attributes, which grows with every change of one and with every place that moves.
+    // The places of the instances that hold attributes or a place in a light map besides the whole map, or whose batch does, each once, and the version of those attributes, which grows with every change of one and with every place that moves.
     [[nodiscard]] std::span<const std::uint32_t> getAttributed() const noexcept {
         return attributed.list;
     }
@@ -1082,6 +1090,7 @@ class RenderWorld3D final {
     // Gives the instances of a part the clip group of the part.
     void spreadClipGroup(Part& part);
     void noteBounds(std::uint32_t place);
+    [[nodiscard]] bool holdsAttributes(std::uint32_t place) const noexcept;
     void placeAttributes(std::uint32_t place);
     [[nodiscard]] static math::Sphere3D carrySphere(std::span<const float> rows, const Mesh3D::JointBounds& joint, float reach) noexcept;
     [[nodiscard]] static bool isDeformed(const Mesh3D& mesh) noexcept;
@@ -1122,6 +1131,7 @@ class RenderWorld3D final {
     std::vector<math::Color> tints;
     std::vector<math::Vec4> customData;
     std::vector<std::vector<math::Vec4>> attributes;
+    std::vector<math::Vec4> lightMapPlaces;
     Places attributed;
     Places blocked;
     std::uint64_t attributesVersion = 0;

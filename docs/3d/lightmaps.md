@@ -1,0 +1,103 @@
+# 💡 3D lightmaps
+
+This guide explains lightmaps, the images that hold the light of a place that stands still: what a bake computes, how to bake the scene of a glTF file from the command line, which things take a lightmap, what stays real time, how one material lights many copies and what lightmaps cost. The [materials guide](materials.md#relief-details-and-baked-light) lists the options of a material that read them, and the [light probes](light-probes.md) light what moves.
+
+## Why a lightmap
+
+A lamp lights a red wall, the wall throws a part of the light onto the floor, and the floor throws some of it on. To follow that light in every frame costs much, and in a room whose lamps and walls never move the answer is the same in every frame. A lightmap holds that answer. A tool follows the light once, on the machine of the developer, and writes how much light reaches each spot of each surface into an image. The app then reads one image, whatever the count of the lamps and of the bounces.
+
+Light in an app comes in two kinds:
+
+| Kind | Who computes it | What it lights | What may change while the app runs |
+| --- | --- | --- | --- |
+| Baked | The command `haylen app bake lightmaps`, before the build | The surfaces that stand still, with soft shadows, the sky and every bounce | Nothing. The lamp, the surfaces and their colors stay as they were in the bake. |
+| Real time | The renderer, in every frame | Every surface, with the shadows of its lights but without bounces | Everything. |
+
+A scene mixes both. Bake the lamps of a hall and the sun of a level whose hour never changes, and keep the torch that a player carries in real time.
+
+## Baking a scene
+
+The command `haylen app bake lightmaps` bakes the scene that a glTF file of the content of the app shows:
+
+```sh
+haylen app bake lightmaps samples/my-game --model models/house.glb --sky skies/noon.hdr
+```
+
+It writes `models/house-lit.glb` beside the model, which the app loads like any other model. The source stays as it is, so change the model and bake again whenever the scene changes. The [command reference](../reference/commands.md#app-bake-lightmaps) lists every option.
+
+```lua
+local assets = require('haylen.assets')
+local graphics3d = require('haylen.graphics3d')
+local nodes3d = require('haylen.nodes3d')
+local scene = require('haylen.scene')
+
+local tree = nodes3d.tree(scene.world(self))
+local house = graphics3d.instantiate(assets.load('model3d', 'models/house-lit.glb'), tree)
+```
+
+The bake takes this light:
+
+- The directional, point, spot and profile lights of the file that stand still, in the units of light of the file.
+- The surfaces that glow, by their `emissiveFactor`, their texture and their strength.
+- The sky: the panorama of `--sky`, the plain color of `--sky-color`, or without both the image-based light of the file, if it has one.
+- What bounces between the surfaces, up to the surfaces of `--bounces`, in the colors of their textures.
+
+The lights that the lightmaps hold leave their nodes in the written file, so nothing lights twice. The extension `HAYLEN_lightmap` of the file names them under `lights`, for tools that want to know what was baked.
+
+Follow these rules for a good bake:
+
+- Give the walls a thickness, or close the rooms from outside. Light of the sky comes in through every gap, as it does in a real house.
+- Start with `--density 8 --samples 64` while you place the lamps, and bake the final file with the default options.
+- Raise `--samples` where the light looks spotted, such as in a room that light enters through a small window. The bake smooths the rest of the noise and never smooths across the edge of a surface or a crease.
+- Raise `--density` for shadows with a sharper edge, and raise `--light-radius` for softer ones.
+
+The same file bakes into the same bytes on every machine and with any count of `--threads`, so a baked file in the repository changes only when the scene does.
+
+## What takes a lightmap
+
+A mesh takes a lightmap when it stands still, a material of it is lit and it has normals. The command names each node whose mesh takes none, with the reason. These stay out:
+
+- What moves in the file: the nodes that an animation moves, bends or hides, the bones and the bodies that physics simulates, each with everything under it.
+- What the app moves. The bake cannot see the code of the app or the [behavior graphs](behaviors.md) of a file, so name those nodes with `--moving`, such as `--moving "Front door"`. The option repeats.
+- Meshes whose material has a surface shader of its own or is an [impostor](surfaces.md#impostors), which read no lightmap.
+
+What stays out throws no baked shadow and no baked light either, since it will stand elsewhere later. It takes the light of the world while the app runs: the lights that stayed, the ambient light and the [light probes](light-probes.md) around it.
+
+A light whose intensity, color or place an animation changes stays in real time by itself. Name a light that the app switches with `--real-time`, such as `--real-time Lamp`.
+
+A mesh needs a second set of texture coordinates in which no two triangles share a place. The bake keeps the set of the file when it is good, with every triangle inside the image and none over another, and makes one for every other mesh. A surface that shows both sides takes the light of its front on both.
+
+## One material for many copies
+
+A hundred columns share one mesh and one material, but each stands in light of its own. So the lightmap gives each copy a part of the image, and each copy knows its place there: the corner of its part and the size of the part, in shares of the image. The renderer reads the light at `uv1 * size + corner`, so all the columns still draw together.
+
+The bake writes the places, and a model gives them to its nodes. An app that makes lightmaps of its own sets them itself, as the property `lightMapPlace` of a [mesh instance](../lua-api/graphics3d.md#meshinstance3d) or of the `mesh3d` component of a node, or as the list `lightMapPlaces` of a [batch](surfaces.md#batches):
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local m = require('haylen.math')
+local scene = require('haylen.scene')
+
+local world = graphics3d.renderWorld(scene.world(self))
+local left = world:add({mesh = column, materials = {stone}, transform = leftPlace, lightMapPlace = m.vec4(0, 0, 0.5, 1)})
+local right = world:add({mesh = column, materials = {stone}, transform = rightPlace, lightMapPlace = m.vec4(0.5, 0, 0.5, 1)})
+print(left.lightMapPlace, right.lightMapPlace)
+```
+
+The default place is `Vec4(0, 0, 1, 1)`, the whole image. A size of 0 says that the image holds no light of the copy, which then takes the ambient light as a surface without a light map does. The shaders of an app do not see the place, and it takes none of the [attributes of instances](surfaces.md#attributes-of-instances).
+
+The parts of an image lie side by side with a border of two texels. An image that shrinks far away would blend the parts into each other, so the materials of a baked file read no level smaller than half of the image, through the option `lightMapMaxLod = 1` of the material. Set the same option for an image of parts that you pack yourself.
+
+A model that loads with [`mergeStatic`](models.md#loading-a-model) joins its baked meshes too, each with its own part of the image.
+
+## Baking from Lua
+
+An app that builds its rooms while it runs bakes them itself with the [tools of meshes](meshes.md#baking-a-lightmap): `unwrap` makes the texture coordinates, and `encodeLightmap` packs the light into the image of the material.
+
+## What lightmaps cost
+
+- A lit surface reads one layer of the map texture of its material, whose slot the [layers and details](materials.md#relief-details-and-baked-light) of the material share. A lightmap takes no texture slot of its own, also on WebGL2, whose surfaces read at most 16 textures.
+- The layers of a map texture share one size. A material with a lightmap and other maps, such as a clear coat, therefore keeps all of them at the size of the largest one.
+- A page of 2048 by 2048 texels takes 16 MiB in memory, or 21 MiB with its smaller levels. A wall of 3 by 4 meters takes about 48 by 64 texels at the default density.
+- The vertex stage reads one texel for each vertex of a copy that has a place of its own.
+- The lightmaps of the file are PNG images, which a profile of [`models`](models.md#images) leaves as they are, since the engine reads their pixels.

@@ -1,5 +1,6 @@
 #include "3d/graphics/MaterialBlocks3D.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -98,7 +99,7 @@ MaterialBlocks3D::Extensions MaterialBlocks3D::makeExtensions(const Material3D::
         .subsurface = {subsurface.r, subsurface.g, subsurface.b, options.subsurface},
         .subsurfaceRadius = {radius * radiusScale.r, radius * radiusScale.g, radius * radiusScale.b, options.subsurfaceAnisotropy},
         .relief = {options.heightScale, options.detailNormalScale, options.lightMapRange, options.bumpScale},
-        .displacement = {options.displacementScale, options.displacementBias, options.normalSpace == Material3D::NormalSpace::Object && options.normalTexture.isValid() ? 1.0F : 0.0F, 0.0F},
+        .displacement = {options.displacementScale, options.displacementBias, options.normalSpace == Material3D::NormalSpace::Object && options.normalTexture.isValid() ? 1.0F : 0.0F, std::exp2(std::min(options.lightMapMaxLod, kMostLevels))},
         .shading = {options.toonBands, options.toonSoftness, options.hairShift, options.transmissionScatterAnisotropy},
         .transmissionScatter = {scatter.r, scatter.g, scatter.b, options.transmissionScatter},
     };

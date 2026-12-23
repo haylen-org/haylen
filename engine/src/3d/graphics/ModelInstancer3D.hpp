@@ -12,6 +12,7 @@
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/3d/nodes/NodeProperties3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
+#include "haylen/math/Vec4.hpp"
 #include "haylen/nodes/ComponentType.hpp"
 
 namespace haylen::graphics3d {
@@ -49,6 +50,9 @@ class ModelInstancer3D final {
 
     // The copies of `EXT_mesh_gpu_instancing` that draw the mesh of a node of a file, or none.
     [[nodiscard]] static std::optional<Copies3D> getCopies(const ModelData3D::Node& node);
+
+    // The place of the mesh of a node in the light map of its materials, which its copies share unless each has its own, or the whole map.
+    [[nodiscard]] static math::Vec4 getLightMapPlace(const ModelData3D::Node& node) noexcept;
     static void addCamera(const Model3D& model, std::size_t node, const nodes3d::Node3D& holder, const Types& types);
     static void addLight(const Model3D& model, std::size_t node, const nodes3d::Node3D& holder, const Types& types);
 

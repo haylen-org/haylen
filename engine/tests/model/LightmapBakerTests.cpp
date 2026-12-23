@@ -130,8 +130,7 @@ class LightmapBakerTest : public ::testing::Test {
 // The walls of a closed room take all the light of its lamp, `4 * pi` lumens, and what each bounce scatters, so walls of 24 square meters that scatter half of it hold twice the light that reaches them first.
 TEST_F(LightmapBakerTest, KeepsTheLightOfAClosedRoom) {
     const std::vector<Square> walls{
-        {.corner = {-1.0F, -1.0F, -1.0F}, .across = {0.0F, 0.0F, 2.0F}, .down = {2.0F, 0.0F, 0.0F}}, {.corner = {-1.0F, 1.0F, -1.0F}, .across = {2.0F, 0.0F, 0.0F}, .down = {0.0F, 0.0F, 2.0F}}, {.corner = {-1.0F, -1.0F, -1.0F}, .across = {2.0F, 0.0F, 0.0F}, .down = {0.0F, 2.0F, 0.0F}},
-        {.corner = {-1.0F, -1.0F, 1.0F}, .across = {0.0F, 2.0F, 0.0F}, .down = {2.0F, 0.0F, 0.0F}},  {.corner = {-1.0F, -1.0F, -1.0F}, .across = {0.0F, 2.0F, 0.0F}, .down = {0.0F, 0.0F, 2.0F}}, {.corner = {1.0F, -1.0F, -1.0F}, .across = {0.0F, 0.0F, 2.0F}, .down = {0.0F, 2.0F, 0.0F}},
+        {.corner = {-1.0F, -1.0F, -1.0F}, .across = {0.0F, 0.0F, 2.0F}, .down = {2.0F, 0.0F, 0.0F}}, {.corner = {-1.0F, 1.0F, -1.0F}, .across = {2.0F, 0.0F, 0.0F}, .down = {0.0F, 0.0F, 2.0F}}, {.corner = {-1.0F, -1.0F, -1.0F}, .across = {2.0F, 0.0F, 0.0F}, .down = {0.0F, 2.0F, 0.0F}}, {.corner = {-1.0F, -1.0F, 1.0F}, .across = {0.0F, 2.0F, 0.0F}, .down = {2.0F, 0.0F, 0.0F}}, {.corner = {-1.0F, -1.0F, -1.0F}, .across = {0.0F, 2.0F, 0.0F}, .down = {0.0F, 0.0F, 2.0F}}, {.corner = {1.0F, -1.0F, -1.0F}, .across = {0.0F, 0.0F, 2.0F}, .down = {0.0F, 2.0F, 0.0F}},
     };
     write(walls, {0.2F, 0.1F, -0.1F});
     const std::string source = readFile("models/room.glb");

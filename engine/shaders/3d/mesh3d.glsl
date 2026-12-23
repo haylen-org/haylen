@@ -5,6 +5,7 @@
 @feature simple HAYLEN_SIMPLE
 @feature display HAYLEN_DISPLAY
 @include haylen/3d/surface3d.glsl
+@include haylen/3d/attributes3d.glsl
 
 @block mesh3d_turn
 // Coordinates through the two rows of a transform.
@@ -19,7 +20,7 @@ vec2 scale_coordinates(vec4 first, vec4 second, vec2 way) {
 @end
 
 @block mesh3d_maps
-// The layers of the material: the clear coat with its roughness and the scale of its normal map, with the retroreflection of the base in its fourth number, the sheen color in linear light with its roughness, the specular color in linear light with the strength of the specular layer, the thin film with its index of refraction and the thinnest and thickest film in nanometers, the stretch of the highlight with the cosine and the sine of the turn of its direction, the color of the diffuse light that passes from behind in linear light with its share, the flakes with their share of the base, the cells of the flakes for each unit of the texture coordinates, the tilt of their normals and their roughness, the color of the flakes in linear light, the color of the subsurface in linear light with its share, the radius of the subsurface in meters for each color with the anisotropy of its scattering, and the relief: the height scale in units of the texture coordinates, the scale of the detail normal map, the range of the light map and the height in meters of the bump map from black to white, and the displacement: the height in meters of the displacement map from black to white, the height of its black, and 1 when the normal texture holds normals in the space of the mesh, and the shading: the number of bands of a toon surface, the share of a band that its edges soften over, how far the highlights of hair shift along the normal and the anisotropy of the scatter of the transmission, and the color of that scatter in linear light with its share. Then two rows for each map of the material, in the order of `Material3D::getMaps` of the engine: the rows of the turn of the texture coordinates of the map, with the layer of the map texture in the fourth number of the first row, or -1 for no map, and in the fourth number of the second row the set of texture coordinates plus 2 times the wrap across plus 8 times the wrap down, 0 to clamp, 1 to repeat and 2 to mirror.
+// The layers of the material: the clear coat with its roughness and the scale of its normal map, with the retroreflection of the base in its fourth number, the sheen color in linear light with its roughness, the specular color in linear light with the strength of the specular layer, the thin film with its index of refraction and the thinnest and thickest film in nanometers, the stretch of the highlight with the cosine and the sine of the turn of its direction, the color of the diffuse light that passes from behind in linear light with its share, the flakes with their share of the base, the cells of the flakes for each unit of the texture coordinates, the tilt of their normals and their roughness, the color of the flakes in linear light, the color of the subsurface in linear light with its share, the radius of the subsurface in meters for each color with the anisotropy of its scattering, and the relief: the height scale in units of the texture coordinates, the scale of the detail normal map, the range of the light map and the height in meters of the bump map from black to white, and the displacement: the height in meters of the displacement map from black to white, the height of its black, 1 when the normal texture holds normals in the space of the mesh and the most texels that a pixel of the light map spans, and the shading: the number of bands of a toon surface, the share of a band that its edges soften over, how far the highlights of hair shift along the normal and the anisotropy of the scatter of the transmission, and the color of that scatter in linear light with its share. Then two rows for each map of the material, in the order of `Material3D::getMaps` of the engine: the rows of the turn of the texture coordinates of the map, with the layer of the map texture in the fourth number of the first row, or -1 for no map, and in the fourth number of the second row the set of texture coordinates plus 2 times the wrap across plus 8 times the wrap down, 0 to clamp, 1 to repeat and 2 to mirror.
 layout(binding=7) uniform mesh3d_extensions {
     vec4 layer_clearcoat;
     vec4 layer_sheen;
@@ -88,25 +89,25 @@ vec3 wrap_place(vec4 first, vec4 second, vec2 coordinates, vec2 texels) {
 @include_block mesh3d_turn
 @include_block mesh3d_maps
 #endif
-#ifdef HAYLEN_DISPLACED
-// The map texture of the material again, as the vertex stage reads its displacement map, since each stage binds its textures at slots of its own, through the sampler of single texels of the deformations, which a mesh without them declares here.
-layout(binding=10) uniform texture2DArray displacement_texture;
-#if !defined(HAYLEN_SKIN) && !defined(HAYLEN_MORPH)
-layout(binding=10) uniform sampler haylen_deform_sampler;
+#if defined(HAYLEN_DISPLACED) || (defined(HAYLEN_EXTENSIONS) && defined(HAYLEN_LIT) && defined(HAYLEN_UV))
+@include_block haylen_attributes3d
 #endif
+#ifdef HAYLEN_DISPLACED
+// The map texture of the material again, as the vertex stage reads its displacement map, since each stage binds its textures at slots of its own, through the sampler of single texels of the attributes.
+layout(binding=10) uniform texture2DArray displacement_texture;
 
 float displacement_texel(vec4 first, vec4 second, vec2 texel, vec2 texels) {
     vec2 wraps = vec2(mod(floor(second.w * 0.5), 4.0), floor(second.w / 8.0));
     float across = wraps.x > 0.5 && wraps.x < 1.5 ? mod(texel.x, texels.x) : clamp(texel.x, 0.0, texels.x - 1.0);
     float down = wraps.y > 0.5 && wraps.y < 1.5 ? mod(texel.y, texels.y) : clamp(texel.y, 0.0, texels.y - 1.0);
-    return texelFetch(sampler2DArray(displacement_texture, haylen_deform_sampler), ivec3(int(across), int(down), int(first.w + 0.5)), 0).r;
+    return texelFetch(sampler2DArray(displacement_texture, haylen_attributes_sampler), ivec3(int(across), int(down), int(first.w + 0.5)), 0).r;
 }
 
 // The red of the displacement map at the vertex, blended from its four nearest texels, which every graphics API reads alike in a vertex stage.
 float displacement_height(HaylenVertex v) {
     vec4 first = map_rows[kLayerDisplacement * 2];
     vec4 second = map_rows[kLayerDisplacement * 2 + 1];
-    vec2 texels = vec2(textureSize(sampler2DArray(displacement_texture, haylen_deform_sampler), 0).xy);
+    vec2 texels = vec2(textureSize(sampler2DArray(displacement_texture, haylen_attributes_sampler), 0).xy);
     vec2 coordinates = turn_coordinates(first, second, mod(second.w, 2.0) > 0.5 ? v.uv1 : v.uv);
     vec2 place = wrap_place(first, second, coordinates, texels).xy * texels - 0.5;
     vec2 corner = floor(place);
@@ -126,6 +127,9 @@ void haylen_vertex(inout HaylenVertex v) {
     if (layer_displacement.z > 0.5) {
         v.normal_matrix = v.normal_matrix * haylen_deform_turn(v.previous);
     }
+#endif
+#if defined(HAYLEN_EXTENSIONS) && defined(HAYLEN_LIT) && defined(HAYLEN_UV)
+    v.custom0 = haylen_light_map_place();
 #endif
 }
 @end
@@ -427,6 +431,24 @@ vec4 read_map(int map, HaylenFragment f, vec4 missing) {
     return sample_map(first, second, coordinates, dFdx(coordinates), dFdy(coordinates));
 }
 
+// The light of the light map at the part of it that belongs to the instance, whose RGBM is the color times the alpha times the range of the light map, with 1 in the fourth number, or zeros for an instance that the map holds no light of. The slopes stop at the smallest level that the map reads.
+vec4 read_light_map(HaylenFragment f) {
+    vec4 first = map_rows[kLayerLightMap * 2];
+    vec4 second = map_rows[kLayerLightMap * 2 + 1];
+    vec4 place = vec4(0.0, 0.0, 1.0, 1.0);
+#if defined(HAYLEN_LIT) && defined(HAYLEN_UV)
+    place = f.custom0;
+#endif
+    vec2 coordinates = transform_coordinates(first, second, f) * place.zw + place.xy;
+    vec2 texels = vec2(textureSize(sampler2DArray(map_texture, map_sampler), 0).xy);
+    vec2 across = dFdx(coordinates);
+    vec2 down = dFdy(coordinates);
+    float footprint = max(length(across * texels), length(down * texels));
+    float share = min(1.0, layer_displacement.w / max(footprint, 1e-6));
+    vec4 baked = sample_map(first, second, coordinates, across * share, down * share);
+    return min(place.z, place.w) > 0.0 ? vec4(baked.rgb * baked.a * layer_relief.z, 1.0) : vec4(0.0);
+}
+
 // The relief of the height map: the point moves along the texture coordinates that the height map reads, by parallax occlusion, which steps along the view under the surface, down to the height scale where the map is black, until the steps pass below the height of the map, and meets the height between the last two steps. Grazing views take more steps. Every texture and map of the set of coordinates that the height map reads shows the moved point, while the position, the depth and the shadows stay those of the mesh.
 HaylenFragment apply_relief(HaylenFragment f) {
     vec4 first = map_rows[kLayerHeight * 2];
@@ -674,8 +696,7 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
 
     // The light map holds light as RGBM, the color times the alpha times the range of the light map, and takes the place of the light of the sky.
     if (has_map(kLayerLightMap)) {
-        vec4 baked = read_map(kLayerLightMap, f, vec4(0.0));
-        s.baked_light = vec4(baked.rgb * baked.a * layer_relief.z, 1.0);
+        s.baked_light = read_light_map(f);
     }
 #if !defined(HAYLEN_SIMPLE) && !defined(HAYLEN_DISPLAY)
     s.shading = int(model_numbers.x + 0.5);

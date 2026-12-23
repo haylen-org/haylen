@@ -15,7 +15,7 @@
 
 namespace haylen::graphics3d {
 
-// Joins the meshes of the nodes of a model that never move into few meshes, one draw each, as `ModelData3D::mergeStaticMeshes` describes.
+// Joins the meshes of the nodes of a model that never move into few meshes, one draw each, as `ModelData3D::mergeStaticMeshes` describes. The second texture coordinates of a joined mesh hold the places of its parts in their light map.
 class ModelMerger3D final {
   public:
     // The most vertices of a joined mesh, so its indices fit 16 bits and it covers a part of a large scene that the culling skips alone.
@@ -54,6 +54,7 @@ class ModelMerger3D final {
     void findCandidates();
     void visit(std::size_t node, std::size_t scene, const math::Mat4& parent);
     [[nodiscard]] bool isMergeable(const ModelData3D::Node& node) const;
+    [[nodiscard]] bool joinsLightMap(const ModelData3D::Node& node, const ModelData3D::Mesh& mesh) const;
     [[nodiscard]] Key makeKey(const Candidate& candidate, std::size_t submesh) const;
     void dropLoners();
     void takeParts();

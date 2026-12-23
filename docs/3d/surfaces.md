@@ -699,6 +699,8 @@ end
 world:setBatch(grass, copies, {tints = tints, customData = customData, visible = visible})
 ```
 
+The list `lightMapPlaces` gives each copy its part of a lightmap, as the [lightmaps guide](lightmaps.md#one-material-for-many-copies) explains, and takes none of the attributes of the copy.
+
 In C++ the same lists come in a `Copies3D`, which holds the matrices with them:
 
 ```cpp

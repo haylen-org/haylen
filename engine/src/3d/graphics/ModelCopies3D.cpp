@@ -19,6 +19,7 @@
 #include "3d/graphics/ModelMedia3D.hpp"
 #include "3d/graphics/PointComponent3D.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/core/Variant.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/ComponentStore.hpp"
 #include "haylen/nodes/Node.hpp"
@@ -490,7 +491,7 @@ void ModelCopies3D::Change::refreshNode(std::size_t from, std::size_t to, const 
     }
 }
 
-// The weights of the morph targets and the copies of the mesh start again from those of the new file, unless the app changed them, and the weights only while the count of the targets stays.
+// The weights of the morph targets, the copies of the mesh and its place in the light map start again from those of the new file, unless the app changed them, and the weights only while the count of the targets stays.
 void ModelCopies3D::Change::refreshMesh(std::size_t from, std::size_t to, const nodes3d::Node3D& node) const {
     const ModelData3D::Node& was = before.getNodes()[from];
     const ModelData3D::Node& is = after.getNodes()[to];
@@ -525,6 +526,7 @@ void ModelCopies3D::Change::refreshMesh(std::size_t from, std::size_t to, const 
     const std::vector<float> starts = getStartWeights(after, to);
     const bool weightsKept = was.mesh && held != getStartWeights(before, from) && held.size() == starts.size();
     const bool copiesKept = was.mesh && entry.copies != ModelInstancer3D::getCopies(was);
+    const bool bakedKept = was.mesh && entry.settings.lightMapPlace != ModelInstancer3D::getLightMapPlace(was);
     const std::shared_ptr<const animation3d::Skin3D> skin = is.skin ? after.getSkins()[*is.skin] : nullptr;
     const bool skinChanged = skin != entry.skin;
     MeshComponent3D::setMesh(component, after.getMeshes()[*is.mesh], getMaterials(*is.mesh, entry.materials));
@@ -535,6 +537,10 @@ void ModelCopies3D::Change::refreshMesh(std::size_t from, std::size_t to, const 
     MeshComponent3D::setMorphWeights(component, weightsKept ? held : starts);
     if (!copiesKept) {
         MeshComponent3D::setCopies(component, ModelInstancer3D::getCopies(is));
+    }
+
+    if (!bakedKept) {
+        component.set("lightMapPlace", core::Variant::fromVec4(ModelInstancer3D::getLightMapPlace(is)));
     }
 }
 

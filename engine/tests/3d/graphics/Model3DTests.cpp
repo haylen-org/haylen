@@ -50,6 +50,7 @@
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Quat.hpp"
+#include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/math/Vec4.hpp"
 #include "haylen/nodes/Component.hpp"
@@ -331,6 +332,47 @@ TEST_F(Model3DTest, JoinsTheMeshesThatNeverMove) {
         const math::Vec3 first = joined.data.positions[joined.data.indices[corner]];
         const math::Vec3 face = math::Vec3::cross(joined.data.positions[joined.data.indices[corner + 1]] - first, joined.data.positions[joined.data.indices[corner + 2]] - first);
         EXPECT_GT(face.z, 0.0F) << "A mirrored mesh still faces the front.";
+    }
+}
+
+// Two nodes that share a baked mesh light it from their own parts of the lightmap, which the second texture coordinates of one joined mesh hold once the nodes merge, and a node that the bake left out stays apart.
+TEST_F(Model3DTest, GivesEachNodeItsPartOfTheLightMap) {
+    test::GltfFiles::File file = test::GltfFiles::triangle();
+    const std::array<float, 6> corners{0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 1.0F};
+    core::Json& document = file.document;
+    const std::size_t coordinates = test::GltfFiles::addAccessor(file, corners, "VEC2", 3);
+    for (const char* name : {"TEXCOORD_0", "TEXCOORD_1"}) {
+        document["meshes"][0]["primitives"][0]["attributes"][name] = coordinates;
+    }
+
+    const core::Json mesh = document["meshes"][0];
+    document["meshes"] = {mesh, mesh, mesh};
+    document["extensionsUsed"] = {"HAYLEN_lightmap"};
+    // clang-format off
+    document["nodes"] = core::Json::parse(R"([
+        {"name": "Left", "mesh": 0, "extensions": {"HAYLEN_lightmap": {"place": [0, 0, 0.25, 0.5]}}},
+        {"name": "Right", "mesh": 1, "translation": [2, 0, 0], "extensions": {"HAYLEN_lightmap": {"place": [0.5, 0.25, 0.5, 0.75]}}},
+        {"name": "Dark", "mesh": 2, "extensions": {"HAYLEN_lightmap": {"place": [0, 0, 0, 0]}}}
+    ])");
+    // clang-format on
+    document["scenes"][0]["nodes"] = {0, 1, 2};
+    app.package().setFile("content/lit.glb", test::GltfFiles::glb(file));
+    static_cast<void>(graphics().instantiate(load("lit.glb"), *tree, {}, {}));
+    app.frames(1);
+    const std::span<const math::Vec4> places = renderWorld->getInstances().lightMapPlaces;
+    for (const math::Vec4& place : {math::Vec4{0.0F, 0.0F, 0.25F, 0.5F}, math::Vec4{0.5F, 0.25F, 0.5F, 0.75F}, math::Vec4{}}) {
+        EXPECT_EQ(std::ranges::count(places, place), 1) << place.x;
+    }
+
+    const ModelData3D data = make(file, {.mergeStatic = true});
+    ASSERT_EQ(data.meshes.size(), 2U);
+    EXPECT_TRUE(data.nodes[findNode(data, "Dark").value()].mesh.has_value());
+    const ModelData3D::Node& merged = data.nodes[findNode(data, "merged 0").value()];
+    EXPECT_TRUE(merged.lightMapPlaces.empty());
+    const std::vector<math::Vec2>& baked = data.meshes[merged.mesh.value()].data.uv1;
+    ASSERT_EQ(baked.size(), 6U);
+    for (const math::Vec2& corner : {math::Vec2{0.25F, 0.0F}, math::Vec2{0.0F, 0.5F}, math::Vec2{1.0F, 0.25F}, math::Vec2{0.5F, 1.0F}}) {
+        EXPECT_EQ(std::ranges::count(baked, corner), 1) << corner.x;
     }
 }
 

@@ -239,6 +239,7 @@ void GltfMaterial3D::readLayers(const gltf::Material& source, ModelData3D::Mater
 
     if (source.lightMap) {
         options.lightMapRange = source.lightMap->range;
+        options.lightMapMaxLod = kLightMapMaxLod;
         options.lightMap = readMap(source.lightMap->texture, kValues, layers, owner);
     }
 

@@ -18,6 +18,7 @@
 #include "gpu/support/GpuFixture.hpp"
 #include "gpu/support/Renderer3DFixture.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
+#include "haylen/3d/graphics/Copies3D.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
@@ -36,6 +37,7 @@
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/TextureImage.hpp"
 #include "haylen/math/Color.hpp"
+#include "haylen/math/Mat4.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -912,6 +914,40 @@ TEST_P(GpuMaterial3DTest, LightsASurfaceByItsLightMapInPlaceOfTheSky) {
         const math::Vec3 expected = math::Vec3{static_cast<float>(texel[0]), static_cast<float>(texel[1]), static_cast<float>(texel[2])} * scale;
         expectLight(getLight(light, pixel[0], pixel[1]), expected, 0.005F, pixel[0], pixel[1], "The light map");
     }
+}
+
+// The copies of a batch share one material and light themselves from their own parts of its light map, which follow the attributes that they share, while a copy without a part takes the light of the sky.
+TEST_P(GpuMaterial3DTest, LightsEachCopyByItsPartOfTheLightMap) {
+    constexpr float kRange = 2.0F * math::Math::kPi;
+    constexpr std::array<std::array<std::uint8_t, 4>, 2> kTexels{{{255, 102, 0, 204}, {0, 51, 255, 102}}};
+    const graphics3d::Material3D material = graphics3d::Material3D::create({.roughness = 1.0F, .specular = 0.0F, .lightMapRange = kRange, .mapTexture = makeMap(kTexels), .lightMap = {.layer = 0}});
+    const graphics3d::MeshInstance3D walls = world->add({.mesh = makeQuad(1.0F), .materials = {material}, .attributes = {{1.0F, 2.0F, 3.0F, 4.0F}}});
+    const math::Mat4 left = placedAt({-1.0F, 0.0F, 0.0F}, math::Quat::identity());
+    const math::Mat4 right = placedAt({1.0F, 0.0F, 0.0F}, math::Quat::identity());
+    world->setBatch(walls, graphics3d::Copies3D{.transforms = {left, math::Mat4::identity(), right}, .lightMapPlaces = {{0.2F, 0.0F, 0.1F, 1.0F}, {}, {0.7F, 0.0F, 0.1F, 1.0F}}});
+    addSky();
+
+    const graphics::Device::TargetLight light = readLight(3);
+    std::array<int, 3> compared{};
+    for (int y = 0; y < kSize; ++y) {
+        for (int x = 0; x < kSize; ++x) {
+            const math::Vec3 point = findPoint(x, y, 0.0F);
+            const float column = std::round(point.x);
+            if (std::abs(column) > 1.0F || std::abs(point.x - column) > 0.4F || std::abs(point.y) > 0.4F) {
+                continue;
+            }
+
+            math::Vec3 expected = makeGray(1.0F);
+            if (column != 0.0F) {
+                const std::array<std::uint8_t, 4>& texel = kTexels.at(column < 0.0F ? 0 : 1);
+                expected = math::Vec3{static_cast<float>(texel[0]), static_cast<float>(texel[1]), static_cast<float>(texel[2])} * (static_cast<float>(texel[3]) / 255.0F * kRange / math::Math::kPi / 255.0F);
+            }
+
+            expectLight(getLight(light, x, y), expected, 0.005F, x, y, "The part of the light map");
+            ++compared.at(static_cast<std::size_t>(column + 1.0F));
+        }
+    }
+    EXPECT_GT(std::ranges::min(compared), 4);
 }
 
 // A surface fades between two distances from the eye, away as it recedes when the start is the nearer one and away as it comes near when the start is the farther one.

@@ -99,7 +99,7 @@ int MeshComponent3DBinding::getOutline(lua_State* L) {
     return 1;
 }
 
-// Draws the mesh of a mesh component once for each copy with `setBatch(component, copies[, {tints, customData, attributes, visible}])`, as `world:setBatch` draws an instance.
+// Draws the mesh of a mesh component once for each copy with `setBatch(component, copies[, {tints, customData, attributes, lightMapPlaces, visible}])`, as `world:setBatch` draws an instance.
 int MeshComponent3DBinding::setBatch(lua_State* L) {
     const haylen::nodes::Component& component = lua::Userdata::check<haylen::nodes::Component>(L, 1);
     const std::span<const float> copies = lua::Userdata::check<haylen::core::FloatBuffer>(L, 2).getValues();

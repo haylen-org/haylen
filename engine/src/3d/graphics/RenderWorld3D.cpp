@@ -467,6 +467,7 @@ MeshInstance3D RenderWorld3D::add(const InstanceOptions& options) {
     checkTransform(options.transform);
     checkCustomData(options.customData);
     Copies3D::checkAttributes(options.attributes);
+    Copies3D::checkLightMapPlace(options.lightMapPlace);
     checkDrawDistance(options.minDistance, options.maxDistance);
     checkLodBias(options.lodBias);
     checkSortPoint(options.sortPoint);
@@ -486,6 +487,7 @@ MeshInstance3D RenderWorld3D::add(const InstanceOptions& options) {
     tints.push_back(options.tint);
     customData.push_back(options.customData);
     attributes.push_back(options.attributes);
+    lightMapPlaces.push_back(options.lightMapPlace);
     layers.push_back(options.layers);
     stencils.push_back(options.stencil);
     castsShadows.push_back(options.castsShadows ? 1 : 0);
@@ -518,7 +520,7 @@ MeshInstance3D RenderWorld3D::add(const InstanceOptions& options) {
     options.mesh.notePlaced();
     noteBounds(place);
     bounds[place] = placeBounds(getLocalBounds(place), options.transform);
-    if (!options.attributes.empty()) {
+    if (holdsAttributes(place)) {
         placeAttributes(place);
     }
 
@@ -549,7 +551,7 @@ void RenderWorld3D::remove(MeshInstance3D instance) {
     attributed.remove(place);
     blocked.remove(place);
     if (place != last) {
-        const bool holdsAttributes = attributed.contains(last);
+        const bool lastAttributed = attributed.contains(last);
         const bool holdsBlocks = blocked.contains(last);
         changed.remove(last);
         deformed.remove(last);
@@ -567,7 +569,7 @@ void RenderWorld3D::remove(MeshInstance3D instance) {
         }
 
         noteBounds(place);
-        if (holdsAttributes) {
+        if (lastAttributed) {
             attributed.add(place);
         }
     }
@@ -583,6 +585,7 @@ void RenderWorld3D::remove(MeshInstance3D instance) {
     tints.pop_back();
     customData.pop_back();
     attributes.pop_back();
+    lightMapPlaces.pop_back();
     layers.pop_back();
     stencils.pop_back();
     castsShadows.pop_back();
@@ -781,12 +784,30 @@ void RenderWorld3D::setAttributes(MeshInstance3D instance, std::span<const math:
     changed.add(place);
 }
 
-// The list of the places with attributes holds a place while its instance or its batch holds some, and the renderer takes the attributes of the world again once their version grew.
+void RenderWorld3D::setLightMapPlace(MeshInstance3D instance, math::Vec4 value) {
+    checkThread();
+    const std::uint32_t place = placeOf(instance);
+    Copies3D::checkLightMapPlace(value);
+    if (lightMapPlaces[place] == value) {
+        return;
+    }
+
+    lightMapPlaces[place] = value;
+    placeAttributes(place);
+    changed.add(place);
+}
+
+bool RenderWorld3D::holdsAttributes(std::uint32_t place) const noexcept {
+    const Copies3D& copies = batches[place].copies;
+    return !attributes[place].empty() || !copies.attributes.empty() || lightMapPlaces[place] != Copies3D::kWholeLightMap || !copies.lightMapPlaces.empty();
+}
+
+// The list of the places with attributes holds a place while its instance or its batch holds some or a place in a light map, and the renderer takes the attributes of the world again once their version grew.
 void RenderWorld3D::placeAttributes(std::uint32_t place) {
-    if (attributes[place].empty() && batches[place].copies.attributes.empty()) {
-        attributed.remove(place);
-    } else {
+    if (holdsAttributes(place)) {
         attributed.add(place);
+    } else {
+        attributed.remove(place);
     }
 
     ++attributesVersion;
@@ -1331,6 +1352,10 @@ std::span<const math::Vec4> RenderWorld3D::getAttributes(MeshInstance3D instance
     return attributes[placeOf(instance)];
 }
 
+math::Vec4 RenderWorld3D::getLightMapPlace(MeshInstance3D instance) const {
+    return lightMapPlaces[placeOf(instance)];
+}
+
 std::uint32_t RenderWorld3D::getLayers(MeshInstance3D instance) const {
     return layers[placeOf(instance)];
 }
@@ -1429,7 +1454,7 @@ const math::Sphere3D& RenderWorld3D::getBounds(MeshInstance3D instance) const {
 }
 
 RenderWorld3D::Instances RenderWorld3D::getInstances() const noexcept {
-    return {.meshes = meshes, .materials = materials, .transforms = transforms, .scales = scales, .bounds = bounds, .contours = contours, .tints = tints, .customData = customData, .attributes = attributes, .layers = layers, .stencils = stencils, .castsShadows = castsShadows, .receivesShadows = receivesShadows, .shadowOnly = shadowOnly, .visible = visible, .slots = instanceSlots.slotOfPlace, .generations = instanceSlots.generationOfSlot, .teleported = teleported, .drawDistances = drawDistances, .arrivals = arrivals, .lodBiases = lodBiases, .sortPoints = sortPoints, .culled = culled, .batches = batches, .palettes = palettes, .morphWeights = morphWeights, .deformVersions = deformVersions, .dualQuaternions = dualQuaternions, .outlines = outlines, .splats = splats, .placesOfSlots = instanceSlots.placeOfSlot, .members = lodGroups.getMembers(), .clipGroups = clipGroups, .clips = &clips};
+    return {.meshes = meshes, .materials = materials, .transforms = transforms, .scales = scales, .bounds = bounds, .contours = contours, .tints = tints, .customData = customData, .attributes = attributes, .lightMapPlaces = lightMapPlaces, .layers = layers, .stencils = stencils, .castsShadows = castsShadows, .receivesShadows = receivesShadows, .shadowOnly = shadowOnly, .visible = visible, .slots = instanceSlots.slotOfPlace, .generations = instanceSlots.generationOfSlot, .teleported = teleported, .drawDistances = drawDistances, .arrivals = arrivals, .lodBiases = lodBiases, .sortPoints = sortPoints, .culled = culled, .batches = batches, .palettes = palettes, .morphWeights = morphWeights, .deformVersions = deformVersions, .dualQuaternions = dualQuaternions, .outlines = outlines, .splats = splats, .placesOfSlots = instanceSlots.placeOfSlot, .members = lodGroups.getMembers(), .clipGroups = clipGroups, .clips = &clips};
 }
 
 LightInstance3D RenderWorld3D::addLight(const lighting3d::Light3D& options) {
@@ -2112,6 +2137,7 @@ void RenderWorld3D::moveInstance(std::uint32_t from, std::uint32_t to) noexcept 
     tints[to] = tints[from];
     customData[to] = customData[from];
     attributes[to] = std::move(attributes[from]);
+    lightMapPlaces[to] = lightMapPlaces[from];
     layers[to] = layers[from];
     stencils[to] = stencils[from];
     castsShadows[to] = castsShadows[from];
@@ -2286,7 +2312,7 @@ void RenderWorld3D::placeBatch(std::uint32_t place) {
         batch.bounds = {.center = batch.written->bounds.getCenter(), .radius = batch.written->bounds.getHalfExtents().getLength()};
     }
 
-    if (!batch.copies.attributes.empty() || attributed.entryOfPlace[place] != Places::kAbsent) {
+    if (holdsAttributes(place) || attributed.entryOfPlace[place] != Places::kAbsent) {
         placeAttributes(place);
     }
 

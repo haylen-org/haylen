@@ -54,6 +54,9 @@ class MaterialBlocks3D final {
     [[nodiscard]] static Extensions makeExtensions(const Material3D::Options& options) noexcept;
 
   private:
+    // More levels than an image has, so the bound of a light map that reads all of them stays a number that every shader holds.
+    static constexpr float kMostLevels = 24.0F;
+
     [[nodiscard]] static Rows makeRows(const Material3D::TextureTransform& transform) noexcept;
     [[nodiscard]] static int getModelNumber(Material3D::Model model) noexcept;
 };

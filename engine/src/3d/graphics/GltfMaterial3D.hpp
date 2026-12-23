@@ -50,6 +50,9 @@ class GltfMaterial3D final {
     // The color of a normal map whose normals stand straight on the surface.
     static constexpr math::Color kFlatNormal{0.5F, 0.5F, 1.0F, 1.0F};
 
+    // The parts of the lightmaps of a file keep a border of two texels, of which the first smaller level still holds one.
+    static constexpr float kLightMapMaxLod = 1.0F;
+
     using TextureKey = std::tuple<std::size_t, std::optional<std::size_t>, graphics::Texture::ColorSpace>;
 
     // What decodes the images of the document and paints its procedural graphs.

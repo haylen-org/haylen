@@ -1264,6 +1264,13 @@ TEST_F(RenderWorld3DTest, ListsTheInstancesThatHoldAttributes) {
     world.setAttributes(painted, {});
     EXPECT_TRUE(world.getAttributed().empty());
     EXPECT_THROW(world.setAttributes(painted, std::vector<math::Vec4>(Copies3D::kMaxAttributes + 1)), std::invalid_argument);
+
+    // A place in the light map joins the attributes, while the whole map needs none.
+    world.setLightMapPlace(painted, {0.5F, 0.0F, 0.5F, 1.0F});
+    EXPECT_EQ(world.getAttributed().size(), 1U);
+    world.setLightMapPlace(painted, Copies3D::kWholeLightMap);
+    EXPECT_TRUE(world.getAttributed().empty());
+    EXPECT_THROW(world.setLightMapPlace(painted, {0.0F, 0.0F, -1.0F, 1.0F}), std::invalid_argument);
 }
 
 TEST_F(RenderWorld3DTest, RefusesABatchWhoseTintsOrNumbersDoNotFit) {

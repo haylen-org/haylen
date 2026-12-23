@@ -20,18 +20,14 @@ std::size_t InstanceAttributes3D::update(graphics::Device& device, graphics::Fra
     laid.clear();
     laidRanges.assign(world.size(), {});
     for (const std::uint32_t place : world.getAttributed()) {
-        const std::span<const math::Vec4> values = getValues(instances, place);
-        const Copies3D& copies = instances.batches[place].copies;
-        const std::size_t count = copies.attributes.empty() ? values.size() : copies.getAttributeCount();
-        laidRanges[place] = {.first = static_cast<int>(laid.size()), .count = static_cast<int>(count)};
-        laid.insert(laid.end(), values.begin(), values.end());
+        lay(instances, place);
     }
 
     const auto width = static_cast<std::size_t>(Mesh3D::kDeformationWidth);
     const std::size_t rows = (laid.size() + width - 1) / width;
     const int maxRows = device.getGpu().getCapabilities().maxImageSize;
     if (rows > static_cast<std::size_t>(maxRows)) {
-        throw std::runtime_error(std::format("The mesh instances and the copies of a 3D world hold {} attributes, past the {} that the images of this device hold. Draw fewer of them in one world, or give each of them fewer attributes.", laid.size(), width * static_cast<std::size_t>(maxRows)));
+        throw std::runtime_error(std::format("The mesh instances and the copies of a 3D world hold {} attributes and places in light maps, past the {} that the images of this device hold. Draw fewer of them in one world, or give each of them fewer attributes.", laid.size(), width * static_cast<std::size_t>(maxRows)));
     }
 
     version = world.getAttributesVersion();
@@ -67,10 +63,25 @@ std::size_t InstanceAttributes3D::update(graphics::Device& device, graphics::Fra
     return written.size_bytes();
 }
 
-// The attributes of the copies of a batch take the place of those of its instance.
-std::span<const math::Vec4> InstanceAttributes3D::getValues(const RenderWorld3D::Instances& instances, std::uint32_t place) noexcept {
-    const std::vector<math::Vec4>& copies = instances.batches[place].copies.attributes;
-    return copies.empty() ? instances.attributes[place] : copies;
+// The attributes and the places of the copies of a batch take the place of those of its instance, which every copy shares while the copies hold neither.
+void InstanceAttributes3D::lay(const RenderWorld3D::Instances& instances, std::uint32_t place) {
+    const Copies3D& copies = instances.batches[place].copies;
+    const std::span<const math::Vec4> shared = instances.attributes[place];
+    const math::Vec4 whole = instances.lightMapPlaces[place];
+    const bool own = !copies.attributes.empty() || !copies.lightMapPlaces.empty();
+    const std::size_t count = copies.attributes.empty() ? shared.size() : copies.getAttributeCount();
+    const bool placed = whole != Copies3D::kWholeLightMap || !copies.lightMapPlaces.empty();
+    const std::size_t step = count + (placed ? 1 : 0);
+    laidRanges[place] = {.first = static_cast<int>(laid.size()), .count = static_cast<int>(count), .step = own ? static_cast<int>(step) : 0, .placed = placed};
+
+    const std::size_t records = own ? copies.transforms.size() : 1;
+    for (std::size_t copy = 0; copy < records; ++copy) {
+        const std::span<const math::Vec4> values = copies.attributes.empty() ? shared : std::span<const math::Vec4>(copies.attributes).subspan(copy * count, count);
+        laid.insert(laid.end(), values.begin(), values.end());
+        if (placed) {
+            laid.push_back(copies.lightMapPlaces.empty() ? whole : copies.lightMapPlaces[copy]);
+        }
+    }
 }
 
 // The image grows to twice its rows while the attributes outgrow it, up to the rows of the images of the device.

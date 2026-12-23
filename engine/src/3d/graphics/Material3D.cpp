@@ -185,6 +185,7 @@ void Material3D::describe(core::TypeBuilder<Material3D>& type) {
     describeOption<&Options::displacementScale>(type, "displacementScale", {.unit = "meters", .group = "Relief", .hint = "How far the white of the displacement map moves the vertices past its black."});
     describeOption<&Options::displacementBias>(type, "displacementBias", {.unit = "meters", .group = "Relief", .hint = "How far the black of the displacement map moves the vertices."});
     describeOption<&Options::lightMapRange>(type, "lightMapRange", {.group = "Light map", .hint = "The scale of the light that the light map holds."});
+    describeOption<&Options::lightMapMaxLod>(type, "lightMapMaxLod", {.group = "Light map", .hint = "The smallest level of its image that the light map reads, from 0 for the full image."});
 
     describeOption<&Options::toonBands>(type, "toonBands", {.group = "Shading", .hint = "The number of flat bands of light of a toon surface, from 1 upward."});
     describeOption<&Options::toonSoftness>(type, "toonSoftness", {.range = share, .group = "Shading", .hint = "The share of a band that the edges between the bands soften over."});
@@ -928,6 +929,10 @@ void Material3D::checkExtensions(const Options& options) {
 
     if (!(std::isfinite(options.lightMapRange) && options.lightMapRange > 0.0F)) {
         throw std::invalid_argument("The light map range of a material must be a finite number above 0.");
+    }
+
+    if (!(std::isfinite(options.lightMapMaxLod) && options.lightMapMaxLod >= 0.0F)) {
+        throw std::invalid_argument("The highest level of detail of the light map of a material must be a finite number of 0 or more.");
     }
 
     const bool reads = options.projection != Projection::Uv || options.stochasticTiling;

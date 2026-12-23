@@ -12,10 +12,13 @@
 
 #include "haylen/3d/animation/Clip3D.hpp"
 #include "haylen/3d/animation/Track3D.hpp"
+#include "haylen/3d/graphics/Copies3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/MeshTools3D.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Box3D.hpp"
+#include "haylen/math/Vec2.hpp"
+#include "haylen/math/Vec4.hpp"
 
 namespace haylen::graphics3d {
 
@@ -120,7 +123,32 @@ bool ModelMerger3D::isMergeable(const ModelData3D::Node& node) const {
         return held.impostor || options.alphaMode == Material3D::AlphaMode::Blend || options.transmission > 0.0F;
     });
     // clang-format on
-    return opaque && std::ranges::all_of(mesh.variantMaterials, [&mesh](const std::vector<std::optional<std::size_t>>& variant) { return variant == mesh.materials; });
+    return opaque && joinsLightMap(node, mesh) && std::ranges::all_of(mesh.variantMaterials, [&mesh](const std::vector<std::optional<std::size_t>>& variant) { return variant == mesh.materials; });
+}
+
+// The place of a node in its light map joins the second texture coordinates of its mesh, which nothing else may read then. A node that the bake left out has no place that coordinates could give.
+bool ModelMerger3D::joinsLightMap(const ModelData3D::Node& node, const ModelData3D::Mesh& mesh) const {
+    if (node.lightMapPlaces.empty() || node.lightMapPlaces.front() == Copies3D::kWholeLightMap) {
+        return true;
+    }
+
+    const math::Vec4& place = node.lightMapPlaces.front();
+    if (mesh.data.uv1.empty() || place.z <= 0.0F || place.w <= 0.0F) {
+        return false;
+    }
+
+    // clang-format off
+    return std::ranges::all_of(mesh.materials, [this](const std::optional<std::size_t>& material) {
+        if (!material) {
+            return true;
+        }
+
+        const Material3D::Options& options = model.materials[*material].options;
+        const auto readsFirst = [](const Material3D::TextureTransform* transform) { return transform->texCoord == 0; };
+        const auto readsApart = [&options](const Material3D::Map* map) { return map == &options.lightMap ? map->transform == Material3D::TextureTransform{.texCoord = 1} : map->transform.texCoord == 0; };
+        return std::ranges::all_of(Material3D::getTransforms(options), readsFirst) && std::ranges::all_of(Material3D::getMaps(options), readsApart);
+    });
+    // clang-format on
 }
 
 ModelMerger3D::Key ModelMerger3D::makeKey(const Candidate& candidate, std::size_t submesh) const {
@@ -163,7 +191,15 @@ void ModelMerger3D::takeParts() {
     taken.assign(model.meshes.size(), false);
     for (const Candidate& candidate : candidates) {
         std::optional<std::size_t>& place = model.nodes[candidate.node].mesh;
-        std::vector<MeshData3D> submeshes = MeshTools3D::splitSubmeshes(model.meshes[*place].data);
+        MeshData3D& mesh = model.meshes[*place].data;
+        std::vector<math::Vec4>& baked = model.nodes[candidate.node].lightMapPlaces;
+        if (!baked.empty()) {
+            const math::Vec4 part = baked.front();
+            std::ranges::for_each(mesh.uv1, [part](math::Vec2& coordinates) { coordinates = {coordinates.x * part.z + part.x, coordinates.y * part.w + part.y}; });
+            baked.clear();
+        }
+
+        std::vector<MeshData3D> submeshes = MeshTools3D::splitSubmeshes(mesh);
         for (std::size_t submesh = 0; submesh < submeshes.size(); ++submesh) {
             if (submeshes[submesh].getIndexCount() == 0) {
                 continue;

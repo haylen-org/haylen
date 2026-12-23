@@ -18,6 +18,7 @@
 #include "haylen/3d/animation/Animator3D.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/Variant.hpp"
 #include "haylen/nodes/Component.hpp"
 
 namespace haylen::graphics3d {
@@ -184,7 +185,7 @@ void ModelInstancer3D::addMesh(const Model3D& model, std::size_t node, const nod
     }
 
     const std::span<const Material3D> slots = model.getMeshMaterials(mesh);
-    const nodes::Component component = holder.addComponent(types.mesh);
+    nodes::Component component = holder.addComponent(types.mesh);
     MeshComponent3D::setMesh(component, model.getMeshes()[mesh], std::vector<Material3D>(slots.begin(), slots.end()));
     if (source.skin) {
         MeshComponent3D::setSkin(component, model.getSkins()[*source.skin]);
@@ -198,6 +199,10 @@ void ModelInstancer3D::addMesh(const Model3D& model, std::size_t node, const nod
 
     if (!weights.empty()) {
         MeshComponent3D::setMorphWeights(component, std::move(weights));
+    }
+
+    if (const math::Vec4 baked = getLightMapPlace(source); baked != Copies3D::kWholeLightMap) {
+        component.set("lightMapPlace", core::Variant::fromVec4(baked));
     }
 
     if (std::optional<Copies3D> copies = getCopies(source)) {
@@ -234,7 +239,18 @@ std::optional<Copies3D> ModelInstancer3D::getCopies(const ModelData3D::Node& nod
         return std::nullopt;
     }
 
-    return Copies3D{.transforms = node.copies};
+    Copies3D copies{.transforms = node.copies};
+    if (node.lightMapPlaces.size() == node.copies.size()) {
+        copies.lightMapPlaces = node.lightMapPlaces;
+    }
+
+    return copies;
+}
+
+// A node that places copies gives each of them its own place, or all of them the one of the node.
+math::Vec4 ModelInstancer3D::getLightMapPlace(const ModelData3D::Node& node) noexcept {
+    const bool shared = !node.lightMapPlaces.empty() && node.lightMapPlaces.size() != node.copies.size();
+    return shared ? node.lightMapPlaces.front() : Copies3D::kWholeLightMap;
 }
 
 // A camera of the file takes over the projection of the camera that the app starts its cameras from, and keeps how that camera draws.

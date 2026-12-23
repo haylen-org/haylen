@@ -13,6 +13,7 @@ void Copies3D::check() const {
     checkList(tints.size(), count, "tint");
     checkList(customData.size(), count, "custom data");
     checkList(visible.size(), count, "visibility");
+    checkList(lightMapPlaces.size(), count, "light map place");
     checkAttributeCount(attributes.size(), count);
 
     const bool finiteMatrices = std::ranges::all_of(transforms, [](const math::Mat4& matrix) { return isFinite(std::span<const float>(matrix.values)); });
@@ -21,6 +22,8 @@ void Copies3D::check() const {
     if (!finiteMatrices || !finiteTints || !finiteVectors) {
         throw std::invalid_argument("The copies of a batch must hold finite numbers.");
     }
+
+    std::ranges::for_each(lightMapPlaces, &Copies3D::checkLightMapPlace);
 }
 
 void Copies3D::read(std::span<const float> matrices, const Floats& floats) {
@@ -32,6 +35,7 @@ void Copies3D::read(std::span<const float> matrices, const Floats& floats) {
     checkCount(count);
     checkFloats(floats.tints.size(), count, 4, "tint");
     checkFloats(floats.customData.size(), count, 4, "custom data");
+    checkFloats(floats.lightMapPlaces.size(), count, 4, "light map place");
     checkList(floats.visible.size(), count, "visibility");
     if (floats.attributes.size() % 4 != 0) {
         throw std::invalid_argument(std::format("An attribute of a copy takes 4 floats, and {} floats are no whole number of attributes.", floats.attributes.size()));
@@ -40,6 +44,11 @@ void Copies3D::read(std::span<const float> matrices, const Floats& floats) {
     checkAttributeCount(floats.attributes.size() / 4, count);
     if (!isFinite(matrices) || !isFinite(floats.tints) || !isFinite(floats.customData) || !isFinite(floats.attributes)) {
         throw std::invalid_argument("The copies of a batch must hold finite numbers.");
+    }
+
+    for (std::size_t copy = 0; copy < floats.lightMapPlaces.size() / 4; ++copy) {
+        const std::span<const float> place = floats.lightMapPlaces.subspan(copy * 4, 4);
+        checkLightMapPlace({place[0], place[1], place[2], place[3]});
     }
 
     transforms.resize(count);
@@ -55,6 +64,7 @@ void Copies3D::read(std::span<const float> matrices, const Floats& floats) {
 
     readVectors(floats.customData, customData);
     readVectors(floats.attributes, attributes);
+    readVectors(floats.lightMapPlaces, lightMapPlaces);
     visible.resize(floats.visible.size());
     std::ranges::transform(floats.visible, visible.begin(), [](float value) { return static_cast<std::uint8_t>(value != 0.0F ? 1 : 0); });
 }
@@ -64,6 +74,7 @@ void Copies3D::clear() noexcept {
     tints.clear();
     customData.clear();
     attributes.clear();
+    lightMapPlaces.clear();
     visible.clear();
 }
 
@@ -74,6 +85,12 @@ void Copies3D::checkAttributes(std::span<const math::Vec4> values) {
 
     if (!std::ranges::all_of(values, [](math::Vec4 value) { return isFinite(value); })) {
         throw std::invalid_argument("The attributes of a mesh instance must hold finite numbers.");
+    }
+}
+
+void Copies3D::checkLightMapPlace(math::Vec4 value) {
+    if (!isFinite(value) || value.z < 0.0F || value.w < 0.0F) {
+        throw std::invalid_argument("The place of a mesh instance in its light map takes finite numbers and a size of 0 or more.");
     }
 }
 

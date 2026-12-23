@@ -10,13 +10,22 @@ layout(binding=22) uniform texture2D haylen_instance_attributes;
 layout(binding=10) uniform sampler haylen_attributes_sampler;
 #endif
 
+vec4 haylen_attribute_texel(int place) {
+    int texel = int(haylen_instance_links.y) + place;
+    return texelFetch(sampler2D(haylen_instance_attributes, haylen_attributes_sampler), ivec2(texel & 1023, texel >> 10), 0);
+}
+
 // The attribute of the instance or the copy at a place from 0 on, or zeros past the last one it holds.
 vec4 haylen_instance_attribute(int place) {
     if (place < 0 || place >= int(haylen_instance_links.z)) {
         return vec4(0.0);
     }
 
-    int texel = int(haylen_instance_links.y) + place;
-    return texelFetch(sampler2D(haylen_instance_attributes, haylen_attributes_sampler), ivec2(texel & 1023, texel >> 10), 0);
+    return haylen_attribute_texel(place);
+}
+
+// The place of the instance or the copy in the light map of its material, the corner of its part and then the size of that part, or the whole map. The place follows the attributes, and the fraction of their count says that it is there.
+vec4 haylen_light_map_place() {
+    return fract(haylen_instance_links.z) > 0.25 ? haylen_attribute_texel(int(haylen_instance_links.z)) : vec4(0.0, 0.0, 1.0, 1.0);
 }
 @end

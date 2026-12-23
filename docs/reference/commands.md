@@ -11,7 +11,7 @@ haylen plugin add|update|remove|list|new|package|run|test
 haylen project inspect
 haylen sdk build|join|list
 haylen app new|prepare|build|verify|run|test|check|package|sign|zip|serve|capture
-haylen app bake boolean|collision|fracture|impostors|vertex-animation
+haylen app bake boolean|collision|fracture|impostors|lightmaps|vertex-animation
 haylen app import|export
 haylen serve [folder]
 haylen content build|verify|inspect|diff|publish|compact|keys
@@ -249,6 +249,32 @@ haylen app bake impostors [app] --model <file> [--output <file>] [--node <name>]
 Bakes a glTF file of the content of the app, such as `models/tree.glb`, into its impostor, a GLB file that shows the model from every side on two triangles, for the copies that stand far from the camera, as the [guide of surfaces](../3d/surfaces.md#impostors) describes. It writes the file beside the model, `models/tree-impostor.glb`, unless `--output` names another `.glb` file of the content, and the model stays as it is. The option `--node` bakes the node of that name with everything under it instead of the whole model. The option `--views`, from 2 to 64 and 12 by default, gives the views along each side of their square grid, and `--view-size`, from 16 to 1024 and 128 by default, the pixels along each side of a view, whose images together span at most 16384 pixels. The option `--hemisphere` bakes the views from above the horizon alone, for a model that no camera sees from below. A model outside the content, one that shows no triangle, a name that no node or several nodes of the file have, an output that is the model itself or an option out of its range fails with a sentence that says what to change.
 
 Result: `model`, `output`, the file it wrote, and `report`, the lines of the model tool.
+
+### app bake lightmaps
+
+```sh
+haylen app bake lightmaps [app] --model <file> [--output <file>] [--sky <file>] [--sky-color <color>] [--moving <node>] [--real-time <node>] [--density <texels>] [--size <texels>] [--samples <count>] [--bounces <count>] [--light-radius <meters>] [--sky-intensity <factor>] [--threads <count>]
+```
+
+Bakes the light of the scene that a glTF file of the content of the app shows, such as `models/house.glb`, into lightmaps for the meshes that stand still, as the [lightmaps guide](../3d/lightmaps.md) describes. It writes the file beside the model, `models/house-lit.glb`, unless `--output` names another one in the same folder, and the model stays as it is. The model tool `haylen-model` of the SDK of this machine bakes them on the processor. Its options are:
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `--sky` | The image-based light of the model | The panorama of the content that lights the scene, an image twice as wide as it is high, such as `skies/noon.hdr`. |
+| `--sky-color` | None | The color of a plain sky, such as `"#87B5E0"`, in place of a panorama. |
+| `--moving` | None | The name of a node that the app moves, which takes no lightmap and throws no baked shadow. The option repeats. |
+| `--real-time` | None | The name of the node of a light that stays out of the lightmaps. The option repeats. |
+| `--density` | `16` | The texels for each meter of a surface. |
+| `--size` | `2048` | The longest side of a lightmap in texels, from 64 to 8192. |
+| `--samples` | `256` | The paths of light of each texel, from 64 to 65536. More take longer and leave less noise. |
+| `--bounces` | `8` | The most surfaces that light bounces off, from 0 to 64. |
+| `--light-radius` | `0.05` | The radius of the point and spot lights in meters, which softens their shadows. |
+| `--sky-intensity` | `1` | The factor of the light of the sky. |
+| `--threads` | Every processor | The threads that the bake runs on. The lightmaps are the same for any count. |
+
+A file that holds lightmaps already, one where nothing takes a lightmap, a mesh that does not fit a page, a panorama of another shape or a name without a node fails with a sentence that says what to change.
+
+Result: `model`, `output`, the file it wrote, and `report`, the lines of the model tool, one for each node that takes no lightmap with its reason and one for each image.
 
 ### app bake vertex-animation
 

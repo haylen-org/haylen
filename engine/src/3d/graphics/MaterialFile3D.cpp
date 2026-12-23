@@ -129,6 +129,7 @@ void MaterialFile3D::readOptions(const core::JsonReader& file) {
     file.readInto("displacementScale", options.displacementScale);
     file.readInto("displacementBias", options.displacementBias);
     file.readInto("lightMapRange", options.lightMapRange);
+    file.readInto("lightMapMaxLod", options.lightMapMaxLod);
     file.readInto("doubleSided", options.doubleSided);
     file.readInto("singlePass", options.singlePass);
     file.readInto("shadowFaces", options.shadowFaces);

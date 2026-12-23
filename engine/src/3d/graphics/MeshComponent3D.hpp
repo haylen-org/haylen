@@ -44,6 +44,7 @@ class MeshComponent3D final : public nodes::ComponentType, public Renderer3D::Pi
     struct Settings {
         math::Color tint = math::Color::white();
         math::Vec4 customData{};
+        math::Vec4 lightMapPlace = Copies3D::kWholeLightMap;
         std::uint32_t layers = 0xFFFFFFFFU;
         bool castsShadows = true;
         bool receivesShadows = true;

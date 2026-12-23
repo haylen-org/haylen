@@ -8768,7 +8768,7 @@ void Renderer3D::State::assembleRecords(WorldBuffer& buffer, const RenderWorld3D
         InstanceRecord3D& record = buffer.records[place];
         record.deform = static_cast<float>(buffer.deformations.getDirectory(place));
         record.firstAttribute = static_cast<float>(attributes.first);
-        record.attributeCount = static_cast<float>(attributes.count);
+        record.attributeCount = attributes.getRecordCount();
         record.identity = getRecordIdentity(instances.slots[place], 0);
         buffer.tints.set(place, instances.tints[place]);
     }
@@ -9078,7 +9078,6 @@ bool Renderer3D::State::writeBatch(WorldBuffer& buffer, const RenderWorld3D::Ins
     kept.tints.assign(copies.tints);
     const auto directory = static_cast<float>(buffer.deformations.getDirectory(place));
     const InstanceAttributes3D::Range attributes = buffer.attributes.getRange(place);
-    const int step = copies.attributes.empty() ? 0 : attributes.count;
     kept.firstAttribute = static_cast<float>(attributes.first);
     kept.blocks = getBlocksGeneration(instances, place);
     assignRecords(instances, place);
@@ -9089,8 +9088,8 @@ bool Renderer3D::State::writeBatch(WorldBuffer& buffer, const RenderWorld3D::Ins
 
         InstanceRecord3D& record = kept.records[copyRecords[copy]];
         record.deform = directory;
-        record.firstAttribute = static_cast<float>(attributes.first + static_cast<int>(copy) * step);
-        record.attributeCount = static_cast<float>(attributes.count);
+        record.firstAttribute = static_cast<float>(attributes.first + static_cast<int>(copy) * attributes.step);
+        record.attributeCount = attributes.getRecordCount();
         record.identity = getRecordIdentity(instances.slots[place], copy);
     }
 
@@ -15425,6 +15424,9 @@ bool Renderer3D::State::foldInstance(std::uint64_t& digest, const RenderWorld3D:
     for (const math::Vec4& attribute : instances.attributes[place]) {
         foldFloats(std::array{attribute.x, attribute.y, attribute.z, attribute.w});
     }
+
+    const math::Vec4& baked = instances.lightMapPlaces[place];
+    foldFloats(std::array{baked.x, baked.y, baked.z, baked.w});
 
     const std::uint64_t flags = (std::uint64_t{instances.stencils[place]} << 8U) | (instances.shadowOnly[place] != 0 ? 1U : 0U) | (instances.castsShadows[place] != 0 ? 2U : 0U) | (instances.receivesShadows[place] != 0 ? 4U : 0U);
     digest = fold(fold(fold(digest, flags), instances.layers[place]), instances.deformVersions[place]);
