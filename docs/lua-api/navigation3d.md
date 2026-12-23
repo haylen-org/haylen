@@ -36,7 +36,7 @@ The table of [`navigation3d.buildNavMesh`](#navigation3dbuildnavmeshgeometry-set
 | `cellHeight` | `0.2` | The height of a voxel, from 0.01 to 100. |
 | `agentHeight` | `2` | The height the agent needs above the ground, at least three voxels. |
 | `agentRadius` | `0.6` | The radius of the agent. The mesh keeps that far from walls and ledges. |
-| `agentMaxClimb` | `0.9` | The highest step the agent climbs. |
+| `agentMaxClimb` | `0.9` | The highest step the agent climbs. It also bounds the slopes, since ground that rises more than this over two cells of `cellSize` counts as a ledge: with cells of 0.4 meters, 0.9 lets slopes of about 40 degrees through, and 0.5 only those of about 25 degrees. |
 | `agentMaxSlope` | `0.785398` | The steepest slope the agent walks, in radians from 0 up to half of pi. |
 | `regionMinArea` | `6` | Islands of walkable ground smaller than this many square meters are removed. |
 | `regionMergeArea` | `36` | Regions smaller than this many square meters merge into larger neighbors. |
