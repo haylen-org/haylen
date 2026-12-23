@@ -4591,13 +4591,13 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 7
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** Em 2026-12-23 estão na `main`: a luz e o seu perfil IES em `haylen::lighting3d`, a luz de disco, os lúmens, a temperatura, a luz negativa, as camadas, o brilho especular, o tamanho da fonte no brilho e o desvanecer por distância. Em andamento: os cookies e as texturas projetadas, e as luzes de arquivos glTF como fontes sem tamanho. A luz na neblina vai para o [KB-140](#kb-140).
+- **Progress:** Em 2026-12-23 todo o código está na `main` e foi lido: a luz e o seu perfil IES em `haylen::lighting3d`, a luz de disco, os lúmens, a temperatura, a luz negativa, as camadas, o brilho especular, o tamanho da fonte no brilho, o desvanecer por distância e os cookies. As luzes pontuais e spot de um arquivo glTF brilham de um ponto. Faltam duas páginas do projeto de testes, `G3D-059` com os cookies e `G3D-060` com os valores das luzes. A luz na neblina fica com o KB-140.
 
 #### Description
 
 Etapa: Luz, sombras e ambiente.
 
-Luzes em `haylen::lighting3d` (`engine/src/3d/lighting/`, Lua `haylen.lighting3d`, componente de nó): direcional, pontual (alcance em metros, com a queda pelo inverso do quadrado até ele, e raio da fonte para a sombra suave e o brilho especular), spot (cones interno e externo), de área retangular e de disco (LTC), hemisférica e ambiente, em unidades físicas (lux, lúmen e candela, cor por temperatura em Kelvin) independentes da exposição, com cookies e texturas projetadas (spot, cubo na pontual e ladrilhada na direcional), perfis IES (asset `.ies` lido como entrada hostil), luzes negativas que tiram luz, camadas de luz, sombra por luz, contribuição na neblina volumétrica, multiplicador especular e desvanecer por distância, mais as luzes pontuais do glTF. Cada luz escreve a sua entrada na `graphics3d::Scene`, como as luzes 2D usam o renderizador 2D, então o `lighting3d` depende do `graphics3d` e nunca o contrário. Testes: GPU de atenuação e direção de sombra em pontual e spot, de luz de área com orientação certa, CPU das unidades, Lua, projeto de testes.
+Luzes em `haylen::lighting3d` (`engine/src/3d/lighting/`, Lua `haylen.lighting3d`, componente de nó): direcional, pontual (alcance em metros, com a queda pelo inverso do quadrado até ele, e raio da fonte para a sombra suave e o brilho especular), spot (cones interno e externo), de área retangular e de disco (LTC), hemisférica e ambiente, em unidades físicas (lux, lúmen e candela, cor por temperatura em Kelvin) independentes da exposição, com cookies (no cone da spot, em panorama em volta da pontual e em ladrilhos na direcional), perfis IES (asset `.ies` lido como entrada hostil), luzes negativas que tiram luz, camadas de luz, sombra por luz, multiplicador especular e desvanecer por distância, mais as luzes pontuais do glTF. O `graphics3d` lê as luzes do `lighting3d`, que fica abaixo dele na ordem das camadas e nunca depende dele. Testes: GPU de atenuação e direção de sombra em pontual e spot, de luz de área com orientação certa, CPU das unidades, Lua, projeto de testes.
 
 A complexidade é uma estimativa provisória pelo tamanho do item.
 
@@ -4780,7 +4780,7 @@ Neblina: por distância em metros (linear, exponencial e exponencial ao quadrado
 
 A complexidade é uma estimativa provisória pelo tamanho do item.
 
-Cada material diz se a névoa o alcança, com `Material3D::Options::fog` e o seu par em Lua, ligado por padrão.
+Cada material diz se a névoa o alcança, com `Material3D::Options::fog` e o seu par em Lua, ligado por padrão. Cada luz diz quanto a neblina volumétrica espalha dela, com um multiplicador que é 1 por padrão e 0 para uma luz que a neblina não mostra.
 
 #### Acceptance criteria
 
