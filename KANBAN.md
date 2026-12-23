@@ -23003,7 +23003,7 @@ O módulo de Wear OS do `watch-companion` compila, com o seu `verification-metad
 - **Priority:** critical
 - **Complexity:** 8
 - **Parent:** [KB-021](#kb-021)
-- **Progress:** Medido no `mesh3d.glsl` do `main`: 63.096 estágios por nível de compilação, dos quais cerca de 8.000 são distintos. A análise dos uniforms lidos por um passe do otimizador leva 54% do tempo, e o DXC 25%. A ordem do trabalho é a análise direta do SPIR-V, uma compilação só por estágio distinto, o cache em disco por conteúdo e as constantes de especialização onde o alvo as tem.
+- **Progress:** Os doze pacotes de shaders do 3D do build Debug compilam no Mac de testes em 13 minutos e 40 segundos, e o maior, o mesh3d, em 10 minutos. Faltam os nove alvos completos, o limite do cache de estágios como configuração e a checagem na GPU.
 
 #### Description
 
