@@ -3,13 +3,14 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <utility>
 
 #include "haylen/debug/ObjectAccount.hpp"
 #include "haylen/debug/ObjectCounter.hpp"
 
 namespace haylen::debug {
 
-// Counts one object in a counter for as long as it lives, together with the memory it reports. A class counts its objects by holding one as a member. The object also counts in the `ObjectAccount` of the thread that made it, where there is one. A copy counts as a new object that holds no memory yet, and assignment changes nothing, since the object stays the same.
+// Counts one object in a counter for as long as it lives, together with the memory it reports. A class counts its objects by holding one as a member. The object also counts in the `ObjectAccount` of the thread that made it, where there is one. A copy counts as a new object that holds no memory yet, a move counts where the object that it moves counts and takes its memory along, such as in a list that grows, and assignment changes nothing, since the object stays the same.
 class TrackedObject final {
   public:
     explicit TrackedObject(ObjectCounter& kind) noexcept : counter(&kind), account(ObjectAccount::getCurrent()) {
@@ -19,6 +20,12 @@ class TrackedObject final {
         }
     }
     TrackedObject(const TrackedObject& other) noexcept : TrackedObject(*other.counter) {}
+    TrackedObject(TrackedObject&& other) noexcept : counter(other.counter), account(other.account), bytes(std::exchange(other.bytes, 0)) {
+        counter->add();
+        if (account) {
+            account->add(*counter, 1, 0);
+        }
+    }
     TrackedObject& operator=(const TrackedObject&) noexcept {
         return *this;
     }
