@@ -40,9 +40,9 @@ class ReleasePackage:
         return dataclasses.replace(self, package=self.package.variant(self.app, kept), variant=variant)
 
     @staticmethod
-    def resolve(app_folder: Path, target: AppTarget, context: ToolingContext, registry: BackendRegistry) -> ReleasePackage:
-        """Resolves the plugins of an app for the platform of a target in the Release configuration, which needs a pinned commit of every plugin of a repository."""
-        app = AppManifest.load(app_folder)
+    def resolve(app_folder: Path, target: AppTarget, context: ToolingContext, registry: BackendRegistry, profile: str | None = None) -> ReleasePackage:
+        """Resolves the plugins of an app and of the build profile that `profile` names for the platform of a target in the Release configuration, which needs a pinned commit of every plugin of a repository."""
+        app = AppManifest.load(app_folder, profile)
         source = PluginSource(app.folder, PluginLock.load(app.folder), context.process, context.terminal)
         plugins = PluginResolver(app, source)
         platform = target.platform

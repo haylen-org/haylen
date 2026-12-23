@@ -595,10 +595,10 @@ The commands of protected releases are explained in the [content guide](../conte
 ### content build
 
 ```sh
-haylen content build [app] --target <name> [--previous-release <folder>]
+haylen content build [app] --target <name> [--profile <name>] [--previous-release <folder>]
 ```
 
-Builds the protected release of the app with the content tool of the desktop SDK of this machine. The release carries the shader packages of 3D that the [features of 3D](../3d/rendering.md#features-of-3d) of the app keep, which the tool writes from the SDK of the target as a Release build does, so the command stops with the `haylen sdk build` command to run when no installed SDK holds the target. It follows the last release of the build folder, or the release that `--previous-release` names, so unchanged content keeps its shards.
+Builds the protected release of the app with the content tool of the desktop SDK of this machine. The release carries the shader packages of 3D that the [features of 3D](../3d/rendering.md#features-of-3d) of the app keep, which the tool writes from the SDK of the target as a Release build does, so the command stops with the `haylen sdk build` command to run when no installed SDK holds the target. It follows the last release of the build folder, or the release that `--previous-release` names, so unchanged content keeps its shards. The option `--profile` names the [build profile](../tools/distribution.md#build-profiles) whose plugins the release carries, as for `app build`.
 
 Result: `profile`, `folder`, `shipped` (the part that ships inside the app) and `packs` (each named pack with its folder).
 
@@ -635,10 +635,10 @@ Result: `earlier`, `later` and `report`.
 ### content publish
 
 ```sh
-haylen content publish [app] --target <name> [--channel <channel>] --output <folder>
+haylen content publish [app] --target <name> [--profile <name>] [--channel <channel>] --output <folder>
 ```
 
-Publishes the content of the app as the next generation of a channel of a publication tree, which a content server serves as it is. The content publishers of the tool extensions of the plugins of the app then receive the tree. The channel is the one that `content.updates.channel` of `haylen.json` names, `stable` by default, as the engine follows it when the app names none.
+Publishes the content of the app as the next generation of a channel of a publication tree, which a content server serves as it is. The content publishers of the tool extensions of the plugins of the app then receive the tree. The option `--profile` names the [build profile](../tools/distribution.md#build-profiles) of the builds that the update is for, so the update carries the content of the plugins of that profile. The channel is the one that `content.updates.channel` of `haylen.json` names, `stable` by default, as the engine follows it when the app names none.
 
 Result: `tree`, `channel`, `profile` and `report`.
 

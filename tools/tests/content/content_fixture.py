@@ -29,10 +29,10 @@ class ContentFixture:
     def output(self) -> str:
         return self.tooling.output.getvalue()
 
-    def source(self, document: dict | None = None) -> ReleasePackage:
+    def source(self, document: dict | None = None, profile: str | None = None) -> ReleasePackage:
         app = self.tooling.app(document or {})
         target = self.tooling.registry().target("fake")
-        return ReleasePackage.resolve(app, target, self.context, self.tooling.registry())
+        return ReleasePackage.resolve(app, target, self.context, self.tooling.registry(), profile)
 
     def commands(self, name: str) -> list[list[str]]:
         return [command for command in self.tool.commands if command[0] == name]

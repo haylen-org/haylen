@@ -153,9 +153,9 @@ class AppPipeline:
         """The model tool of an installed SDK of this machine, or fails with the command that builds that SDK."""
         return ModelTool.locate(self.context, self.registry)
 
-    def release_package(self, app_folder: Path, target_name: str) -> ReleasePackage:
-        """The package that `content build` makes the protected release of for a target: the product of the app for the target in Release, with the shader packages of 3D that the content tool writes from the SDK of the target first, as a Release build does. It never builds an SDK and stops with the command that builds a missing one."""
-        product = self.resolve(ProductRequest(app_folder, target_name, Configuration.RELEASE, Configuration.RELEASE, None), build_sdk=False)
+    def release_package(self, app_folder: Path, target_name: str, profile: str | None) -> ReleasePackage:
+        """The package that `content build` makes the protected release of for a target: the product of the app for the target and the build profile in Release, with the shader packages of 3D that the content tool writes from the SDK of the target first, as a Release build does. It never builds an SDK and stops with the command that builds a missing one."""
+        product = self.resolve(ProductRequest(app_folder, target_name, Configuration.RELEASE, Configuration.RELEASE, None, None, profile), build_sdk=False)
         self.shader_packages().write(product)
         return ReleasePackage.of(product)
 

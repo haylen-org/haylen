@@ -535,7 +535,7 @@ class CommandsTest:
         session = CommandSession(fixture.context, False)
         session.registry = fixture.registry()
 
-        source = session.pipeline.release_package(fixture.app({"graphics3d": {"features": ["shadows"]}}), "fake")
+        source = session.pipeline.release_package(fixture.app({"graphics3d": {"features": ["shadows"]}}), "fake", None)
 
         assert "haylen-shaders/mesh3d.shader" in source.package.files()
         assert [command[:1] + command[-3:] for command in tool.commands] == [["shaders", "--output", str(source.package.shaders), "--json"]]

@@ -16,6 +16,7 @@ class ContentBuildCommand(Command):
     def configure(self, parser: argparse.ArgumentParser) -> None:
         Arguments.add_app(parser)
         ContentArguments.add_target(parser)
+        Arguments.add_profile(parser)
         parser.add_argument(
             "--previous-release",
             help="The release folder that shipped last, which the new release follows instead of the last release of the build folder, such as the one that continuous integration keeps.",
@@ -23,7 +24,7 @@ class ContentBuildCommand(Command):
 
     def run(self, arguments: argparse.Namespace, session: CommandSession) -> Mapping[str, object]:
         target, profile = ContentArguments.profile(arguments, session)
-        source = session.pipeline.release_package(Arguments.app_folder(arguments), target.name)
+        source = session.pipeline.release_package(Arguments.app_folder(arguments), target.name, arguments.profile)
         previous = Path(arguments.previous_release).expanduser() if arguments.previous_release else None
         release = ContentArguments.releases(session).build(source, profile, previous)
 

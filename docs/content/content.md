@@ -476,11 +476,11 @@ The desktop SDK of each machine carries the tool as a host tool, next to the des
 
 | Command of `haylen` | What it does |
 | --- | --- |
-| `content build <app> --target <target> [--previous-release <folder>]` | Builds the release of the app for the content profile of the target into `build/apps/<app>-<hash>/release/<profile>/`, with the shader packages of 3D that the SDK of the target holds for the features of 3D of the app. It reuses the release before it and the build cache of the app. The release before it is the last one of the build folder that the same identifier and keys signed, or the one under the folder of `--previous-release`. |
+| `content build <app> --target <target> [--profile <name>] [--previous-release <folder>]` | Builds the release of the app for the content profile of the target into `build/apps/<app>-<hash>/release/<profile>/`, with the plugins of the build profile that `--profile` names, and with the shader packages of 3D that the SDK of the target holds for the features of 3D of the app. It reuses the release before it and the build cache of the app. The release before it is the last one of the build folder that the same identifier and keys signed, or the one under the folder of `--previous-release`. |
 | `content verify <app> --target <target> [--release <folder>]` | Checks that the release folder holds the two manifests, the shards they name and nothing else. It checks every shard against the size and digest that its manifest signs, and reads every file whole, which authenticates every chunk. |
 | `content inspect <app> --target <target> [--release <folder>] [--chunks]` | Lists each manifest with its generation, profile, range of app builds and shards, and each file with its delivery, size, chunks, stored bytes and shards, with the savings of deduplication. With `--chunks` it also lists every chunk with its offset and IDs. It needs the keys of the app, since the paths are encrypted. |
 | `content diff <app> <earlier> <later>` | Compares two releases domain by domain: the chunks they share, add and drop, the new shards, the files added, changed and removed, the files whose delivery changed, and the bytes that an app holding the earlier release downloads to reach the later one. |
-| `content publish <app> --target <target> --channel <channel> --output <tree>` | Publishes the content domain as the next generation of the update channel that `content.updates.channel` of `haylen.json` names in a tree of static files. |
+| `content publish <app> --target <target> [--profile <name>] --channel <channel> --output <tree>` | Publishes the content domain as the next generation of the update channel that `content.updates.channel` of `haylen.json` names in a tree of static files. |
 | `content compact <app> <tree> [--keep 2] [--oldest-build <build>]` | Deletes the manifests and packs of a publication tree that no channel reaches within its last generations and that no release of the app names. |
 | `content keys <app> [--rotate]` | Shows the key folder of the app with the IDs of its keys and its public key, and with `--rotate` adds a content key. |
 
@@ -535,6 +535,14 @@ packs/<ab>/<id>.hpak           Every published shard, named by its ID under the 
 ```
 
 The command `content publish` builds the content domain of the app as the next generation of the channel. It reuses the packs of the current generation, or for the first generation the shards of the release that ships with the app. Every publish also puts the shards of the last release on the server where the tree lacks them, so the assets that this release left behind download from its first start, and records the content manifest of the release in `releases/`, so a compaction keeps those packs. So an installed app downloads only what changed: the publish adds only the packs of new chunks and a new manifest, which names the previous one and serves the build of the app and every later build. Only the content domain is published, since the code of an app belongs to the build that ships it.
+
+An update must name the [build profile](../tools/distribution.md#build-profiles) of the build that it is for. A build of `--profile steam` holds the content of the plugins of that profile, and an update published without `--profile steam` lacks it, so the installed app no longer finds those files:
+
+```sh
+haylen content publish ~/apps/my-game --target windows --profile steam --output ~/cdn/my-game
+```
+
+A build profile changes the plugins of the app and not its `content.updates`, so the builds of every profile follow the same server and channel. When the plugins of two profiles hold different content, give `content.updates` of `haylen.json` another `channel` or `baseUrl` for the builds of one of them, and publish the update of each with its own `--profile`.
 
 Manifests, releases and packs are immutable. A publish that would write other bytes under a name that exists stops there. The packs it moved into place before then stay, named by no channel, until a later publish uses them or `content compact` deletes them. A channel name has at most 64 lowercase letters, digits, dashes and dots, and any other name stops the publish before it reads or writes a file.
 

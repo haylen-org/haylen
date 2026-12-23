@@ -23,6 +23,7 @@ class ContentPublishCommand(Command):
     def configure(self, parser: argparse.ArgumentParser) -> None:
         Arguments.add_app(parser)
         ContentArguments.add_target(parser)
+        Arguments.add_profile(parser)
         parser.add_argument(
             "--channel",
             default=ContentPublishCommand.CHANNEL,
@@ -32,7 +33,7 @@ class ContentPublishCommand(Command):
 
     def run(self, arguments: argparse.Namespace, session: CommandSession) -> Mapping[str, object]:
         target, profile = ContentArguments.profile(arguments, session)
-        source = ReleasePackage.resolve(Arguments.app_folder(arguments), target, session.context, session.registry)
+        source = ReleasePackage.resolve(Arguments.app_folder(arguments), target, session.context, session.registry, arguments.profile)
         ContentPublishCommand.warn_formats(session, source, profile)
         tree = Path(arguments.output).expanduser()
         report = ContentArguments.releases(session).publish(source, profile, arguments.channel, tree)
