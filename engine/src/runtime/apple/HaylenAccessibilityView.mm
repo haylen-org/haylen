@@ -36,9 +36,9 @@ using haylen::platform::AccessibilityElements;
 }
 
 #if TARGET_OS_OSX
-- (void)attachToView:(NSView*)host nativeViews:(nullable HaylenNativeViewsLayer*)views {
+- (void)attachToView:(NSView*)host nativeViews:(HaylenNativeViewsLayer*)views {
 #else
-- (void)attachToView:(UIView*)host nativeViews:(nullable HaylenNativeViewsLayer*)views {
+- (void)attachToView:(UIView*)host nativeViews:(HaylenNativeViewsLayer*)views {
 #endif
     nativeViews = views;
     [host addSubview:self];
@@ -232,7 +232,7 @@ using haylen::platform::AccessibilityElements;
 }
 
 // The focus of UIKit moves to the element that holds the focus of the GUI, and leaves the elements once the focus of the GUI is on none of them, unless it already moved on, such as into the host of a native view. A focus system that defers the focus until the person uses a keyboard shows it once the person does.
-- (void)pin:(nullable HaylenAccessibilityElement*)element {
+- (void)pin:(HaylenAccessibilityElement*)element {
     if (element == pinned) {
         return;
     }
@@ -281,7 +281,7 @@ using haylen::platform::AccessibilityElements;
     return [super shouldUpdateFocusInContext:context];
 }
 
-- (BOOL)holds:(nullable id<UIFocusItem>)item {
+- (BOOL)holds:(id<UIFocusItem>)item {
     if (![item isKindOfClass:HaylenAccessibilityElement.class]) {
         return NO;
     }
@@ -300,7 +300,7 @@ using haylen::platform::AccessibilityElements;
     return static_cast<NSInteger>(shown.count);
 }
 
-- (nullable id)accessibilityElementAtIndex:(NSInteger)index {
+- (id)accessibilityElementAtIndex:(NSInteger)index {
     if (index < 0 || static_cast<NSUInteger>(index) >= shown.count) {
         return nil;
     }

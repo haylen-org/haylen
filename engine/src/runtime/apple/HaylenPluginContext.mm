@@ -50,6 +50,12 @@ using haylen::platform::VideoStream;
     std::shared_ptr<haylen::platform::apple::Bridge> bridge;
 }
 
+@synthesize identifier;
+@synthesize parameters;
+@synthesize overlay;
+@synthesize requirements;
+@synthesize views;
+
 - (instancetype)initWithIdentifier:(NSString*)plugin parameters:(NSDictionary<NSString*, id>*)values overlayLayer:(HaylenOverlayLayer*)layer bridge:(std::shared_ptr<haylen::platform::apple::Bridge>)handlers {
     self = [super init];
     bridge = std::move(handlers);
@@ -138,8 +144,8 @@ using haylen::platform::VideoStream;
             throw std::invalid_argument("A display of the plugin \"" + std::string(self.identifier.UTF8String) + "\" needs a name.");
         }
 
-        NSString* identifier = [NSString stringWithFormat:@"%@.%@", self.identifier, name];
-        return [[HaylenDisplay alloc] initWithIdentifier:identifier plugin:self.identifier title:title view:view];
+        NSString* full = [NSString stringWithFormat:@"%@.%@", self.identifier, name];
+        return [[HaylenDisplay alloc] initWithIdentifier:full plugin:self.identifier title:title view:view];
     });
     // clang-format on
 }

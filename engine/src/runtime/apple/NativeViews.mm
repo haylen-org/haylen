@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <memory>
 
 #import <QuartzCore/CATransaction.h>
 
@@ -21,7 +22,7 @@ NativeViewsClient::Stacking NativeViews::getStacking() noexcept {
 NativeOverlayClient NativeViews::openOverlay(std::uint32_t output) {
     HaylenNativeViewsLayer* holder = getLayer(output);
     HaylenNativeOverlayView* view = [[HaylenNativeOverlayView alloc] initWithFrame:CGRectZero];
-    auto* overlay = new HostOverlay(*this, holder, view);
+    auto* const overlay = std::make_unique<HostOverlay>(*this, holder, view).release();
     return overlay->getClient();
 }
 
@@ -43,7 +44,7 @@ NativeViewClient NativeViews::create(HaylenCallback events, const NativeViewsCli
     HaylenNativeViewHost* host = [[HaylenNativeViewHost alloc] initWithOptions:options events:events layer:holder];
     [holder addHost:host];
     [host startWithFactory:factories[@[ plugin, name ]] plugin:plugin name:name];
-    auto* view = new HostView(*this, host);
+    auto* const view = std::make_unique<HostView>(*this, host).release();
     return view->getClient();
 }
 

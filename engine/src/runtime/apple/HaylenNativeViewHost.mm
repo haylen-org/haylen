@@ -366,7 +366,7 @@ using haylen::platform::apple::Strings;
     [self watchWindow:self.window];
 }
 
-- (void)watchWindow:(nullable NSWindow*)window {
+- (void)watchWindow:(NSWindow*)window {
     if (watched == window) {
         return;
     }

@@ -473,11 +473,11 @@ using haylen::platform::BoundaryGuard;
     return BoundaryGuard::run(__func__, CGRectZero, [&] { return [container frameOfElement:_identifier]; });
 }
 
-- (nullable id<UIFocusEnvironment>)parentFocusEnvironment {
+- (id<UIFocusEnvironment>)parentFocusEnvironment {
     return view;
 }
 
-- (nullable id<UIFocusItemContainer>)focusItemContainer {
+- (id<UIFocusItemContainer>)focusItemContainer {
     return nil;
 }
 
@@ -502,7 +502,7 @@ using haylen::platform::BoundaryGuard;
 
 #if !TARGET_OS_TV
 // The GUI draws the focus of its controls itself, so the system draws no halo around the element.
-- (nullable UIFocusEffect*)focusEffect {
+- (UIFocusEffect*)focusEffect {
     return nil;
 }
 #endif
