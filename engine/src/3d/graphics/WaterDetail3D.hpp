@@ -14,7 +14,7 @@
 
 namespace haylen::graphics3d {
 
-// The short waves of the sea of a wind on the GPU, which `Water3D` keeps: three squares of water of different lengths that repeat, each with the waves of its own band of the spectrum, so no band shows its square. The compute programs of `WaterKit3D` sum the waves of every square by the fast Fourier transform into images with all their mip levels, how far the water moves with the sharpness of its crests, and its slopes with their mean square, by which far water that shows no wave still spreads its highlights.
+// The short waves of the sea of a wind on the GPU, which `Water3D` keeps: three squares of water of different lengths that repeat, each with the waves of its own band of the spectrum, so no band shows its square. The compute programs of `WaterKit3D` sum the waves of every square by the fast Fourier transform into images with all their mip levels, how far the water moves, now and in the step before, and its slopes with the sharpness of its crests and their mean square, by which far water that shows no wave still spreads its highlights.
 class WaterDetail3D final {
   public:
     static constexpr std::size_t kCascades = 3;
@@ -42,12 +42,15 @@ class WaterDetail3D final {
         return lengths;
     }
 
-    // How far the water moves now and in the frame before, and its slopes.
+    // How far the water moves in a layer for each square, from the layer of the first square of the waves now and of those in the frame before, and its slopes.
     [[nodiscard]] const graphics::Texture& getDisplacement() const noexcept {
-        return displacements[current];
+        return displacement;
     }
-    [[nodiscard]] const graphics::Texture& getDisplacementBefore() const noexcept {
-        return displacements[before];
+    [[nodiscard]] int getLayer() const noexcept {
+        return current * static_cast<int>(kCascades);
+    }
+    [[nodiscard]] int getLayerBefore() const noexcept {
+        return before * static_cast<int>(kCascades);
     }
     [[nodiscard]] const graphics::Texture& getSlopes() const noexcept {
         return slopes;
@@ -73,7 +76,7 @@ class WaterDetail3D final {
     static constexpr float kShortestShare = 0.85F;
     static constexpr float kShortestSquare = 10.0F;
 
-    [[nodiscard]] graphics::Texture makeImage() const;
+    [[nodiscard]] graphics::Texture makeImage(std::size_t layers) const;
     [[nodiscard]] Block makeBlock() const;
     [[nodiscard]] graphics::ComputeProgram::Resource writeBlock(const Block& block) const;
     [[nodiscard]] int getGroups(int texels) const noexcept;
@@ -87,10 +90,11 @@ class WaterDetail3D final {
     std::array<float, kCascades> lengths{};
     graphics::Buffer seeds;
     graphics::Buffer values;
-    std::array<graphics::Texture, 2> displacements;
+    graphics::Buffer foam;
+    graphics::Texture displacement;
     graphics::Texture slopes;
-    std::size_t current = 0;
-    std::size_t before = 0;
+    int current = 0;
+    int before = 0;
     double shown = 0.0;
     bool seeded = false;
     bool started = false;

@@ -1,16 +1,19 @@
 #pragma once
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "haylen/3d/graphics/Water3D.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/ComputeProgram.hpp"
 #include "haylen/graphics/ComputePrograms.hpp"
+#include "haylen/graphics/TextureSimulation.hpp"
 
 namespace haylen::graphics {
 class Device;
@@ -21,7 +24,7 @@ namespace haylen::graphics3d {
 
 class Shaders3D;
 
-// What the waters of the render worlds of an engine share: the compute programs of the shader package `waterwaves3d`, which make the short waves of a sea, and the count of the frames, by which a water moves once in each. A device without what the programs need draws the long waves alone, which the first water that asks for more logs once.
+// What the waters of the render worlds of an engine share: the compute programs of the shader package `waterwaves3d`, which make the short waves of a sea, the shader `waterwake3d`, which runs the wakes, and the count of the frames, by which a water moves once in each. A device without what a part needs draws the water without it, which the first water that asks for the part logs once.
 class WaterKit3D final {
   public:
     // The compute programs of the short waves, in the order that they run.
@@ -44,16 +47,22 @@ class WaterKit3D final {
         return programs.has_value();
     }
 
-    // Why the device makes no short waves, in words that end a sentence after "since", or nothing when it makes them.
-    [[nodiscard]] const std::optional<std::string>& getRefusal() const noexcept {
-        return refusal;
+    // The sentence that says why the device draws the water without the part, or nothing when it draws it.
+    [[nodiscard]] const std::optional<std::string>& getRefusal(Water3D::Feature feature) const noexcept {
+        return refusals[static_cast<std::size_t>(feature)];
     }
 
-    // Logs once that a sea of a wind draws its long waves alone, with the reason.
-    void noteLongWaves();
+    // Logs the refusal of the part once.
+    void noteRefusal(Water3D::Feature feature);
 
     // Whether the programs compiled. The first call starts the compiles in the background, once the shaders of 3D were read, and a frame whose water waits for them is incomplete. Throws `std::runtime_error` with the sentence of a program that does not compile.
     [[nodiscard]] bool isReady();
+
+    // Whether the shader of the wakes was read, which `makeWake` needs. A frame whose water waits for it is incomplete.
+    [[nodiscard]] bool isWakeReady();
+
+    // Makes the simulation of a wake of so many texels along a side, whose water stands still.
+    [[nodiscard]] graphics::TextureSimulation makeWake(int side) const;
 
     // Ends the frame of the programs, and tells whether a water of the last frame waited for them.
     void endFrame() noexcept;
@@ -69,15 +78,18 @@ class WaterKit3D final {
     }
 
   private:
-    [[nodiscard]] static std::optional<std::string> findRefusal(const gpu::Device::Capabilities& capabilities);
+    static constexpr std::size_t kFeatures = core::EnumNames<Water3D::Feature>::kNames.size();
+
+    [[nodiscard]] static std::optional<std::string> findDetailRefusal(const gpu::Device::Capabilities& capabilities);
+    [[nodiscard]] static std::optional<std::string> findWakeRefusal(const gpu::Device::Capabilities& capabilities);
     [[nodiscard]] static std::vector<std::string_view> getNames();
 
-    std::optional<std::string> refusal;
+    std::array<std::optional<std::string>, kFeatures> refusals;
+    std::array<bool, kFeatures> noted{};
     const Shaders3D* shaders = nullptr;
     std::optional<graphics::ComputePrograms> programs;
     bool waiting = false;
     bool waited = false;
-    bool noted = false;
 };
 
 } // namespace haylen::graphics3d

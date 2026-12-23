@@ -826,7 +826,7 @@ local field = physics:addForceField({kind = 'buoyancy', position = {0, -10, 0}, 
 
 The water draws the 16 longest waves of the wind and adds the shorter ones on the GPU, with three squares of waves of different lengths that repeat without a pattern that shows. Their crests foam where they break, and the foam fades over the `foamLife` of the water. The floating bodies of the physics follow the 16 long waves alone, since the short ones live only on the GPU. The property `detailHeight` of the water tells how high those short waves are, about 6 centimeters in a light breeze of 4 meters per second, 25 at 8 and 57 in a gale of 20.
 
-The short waves need a device with compute programs that write images of half floats. Elsewhere, such as in WebGL2, the water draws the long waves with the ripples of its material, `water:support()` answers `fallback` for `detail` with the reason, and the log says it once. The option `detailSize` gives the texels along each square, 256 by default, 128 for a phone, 64 for a distant lake and 0 for the long waves alone. The squares take about 18 MB of the memory of the GPU at 256 texels, 4.5 MB at 128 and 1.1 MB at 64. A sea whose time stands still computes nothing.
+The short waves need a device with compute programs that write images of half floats. Elsewhere, such as in WebGL2, the water draws the long waves with the ripples of its material, `water:support()` answers `fallback` for `detail` with the reason, and the log says it once. The option `detailSize` gives the texels along each square, 256 by default, 128 for a phone, 64 for a distant lake and 0 for the long waves alone. The squares take about 19 MB of the memory of the GPU at 256 texels, 4.7 MB at 128 and 1.2 MB at 64. A sea whose time stands still computes nothing.
 
 #### Foam and far water
 
@@ -850,6 +850,41 @@ local surface = graphics3d.newMaterial({shader = graphics3d.surfaceShader('water
 The water never shows inside the boxes that keep it out, such as the dry hold of a boat whose floor lies under the water line. The property `exclusions` of the water takes up to 8 `Obb3D` boxes, and the shader cuts away every point of the water inside one of them in every pass, so the floor of the hold shows through the waves around it at any angle of the boat. The exclusions of the water of [3D physics](physics.md#gravity-water-and-wind) give these boxes where they lie now with `field:exclusionBoxes()`, so what the eye sees dry is what the physics keeps dry.
 
 A boat, a duck or a person who wades pushes the water. The property `pushers` takes up to 8 pushers, each with its center in the world, its radius and how deep the water sinks under it. The water sinks under a pusher and rises in a ring around it, where it foams. The pushers move only what shows, so what floats on the water of the physics keeps to the waves, and a grid needs cells smaller than the radius to show them.
+
+#### Wakes and splashes
+
+A pusher that comes, moves or leaves sends waves out, so a boat pulls a wake behind it and a stone that falls into a pond leaves a ring that grows. The water runs these waves on the GPU, in a square of `wakeArea` meters with `wakeSize` texels along its side. The square follows the camera of the first view of the world in each frame, or the `wakeCenter` that the app gives, such as the boat of the player. It moves by whole texels, so a wake stays in its place while the camera travels. Waves die away at the edges of the square, over the `wakeLife` of the water and with the distance they run. A pusher that dips the water by more than about 15 centimeters in a second also leaves foam behind, which the `wakeLife` fades.
+
+The first pusher of the water starts the wake, and one that is there from the first frame lies in the water without a splash. The property `depth` makes a splash too: a pusher whose depth grows over a few frames, such as a foot that steps in, sinks the water faster than it can flow away. Six lives after the last push, the water stops running the wake until something pushes it again.
+
+| Water | `wakeArea` | `wakeSize` | Memory of the GPU |
+| --- | --- | --- | --- |
+| A sea with a boat | 40, the default | 512, the default | 4 MB |
+| A lake on a phone | 30 | 256 | 1 MB |
+| A bowl or a fountain | 1.6 | 128 | 256 KB |
+
+The pixels show wakes as small as a few texels, and the vertices of the grid follow them where its cells span less than about an eightieth of the `wakeArea`, which `water_grid` tells. A `wakeSize` of 0 leaves the wakes out. Wakes run on every device that draws into textures of half floats and filters them, and elsewhere `water:support()` answers `fallback` for `wake` with the reason, and the water only sinks under its pushers.
+
+```lua
+local pond = world:addWater({material = surface, waves = waves, wakeArea = 12, wakeSize = 256, wakeCenter = {4, 0, -3}})
+
+function scene:update(dt)
+    pond.pushers = {{center = duck.position, radius = 0.25, depth = 0.06}}
+end
+```
+
+#### Rivers and currents
+
+The property `flow` gives the water a current, whose `velocity` along `x` and `z` is in meters per second. The current carries the ripples, the foam and the wakes, so a leaf that floats on it moves with the pattern under it. A river runs faster in its middle than along its banks, so a flow also takes a `map`: rows of `columns` velocities, two numbers for each place, over an area of the `size` around a `center`. The map adds to the `velocity`, a point between places blends the four nearest, and a point outside the area takes the nearest edge.
+
+The map holds the same numbers as the `flowMap` of the water of [3D physics](physics.md#gravity-water-and-wind), so one list moves what shows and what floats. The waves travel by themselves, and a current does not carry them: neither the long waves, since the physics floats bodies on them where they are, nor the short waves of a wind.
+
+```lua
+-- A river along `x` that runs at 2 meters per second in its middle and stands still at its banks.
+local banks = {0, 0, 0, 0, 2, 0, 2, 0, 0, 0, 0, 0}
+local river = world:addWater({material = surface, flow = {map = banks, columns = 2, center = {0, 0, 0}, size = {40, 8}}})
+physics:addForceField({kind = 'buoyancy', position = {0, -2, 0}, size = {40, 4, 8}, flowMap = banks, flowMapColumns = 2})
+```
 
 ```lua
 function scene:update(dt)

@@ -15,6 +15,8 @@
 
 namespace haylen::graphics3d {
 
+class WaterFlow3D;
+
 // Writes what `Water3D` holds into the uniforms of a material of the water surface shader, without allocating, and checks it against what the shader takes.
 class WaterUniforms3D final {
   public:
@@ -31,6 +33,9 @@ class WaterUniforms3D final {
 
     // Writes where the squares of the short waves lie, of the lengths in meters and the texels along a side, or that the water has none with no texels.
     static void writeDetail(Material3D& material, std::span<const float, 3> lengths, int texels, const math::DVec3& origin);
+
+    // Writes the current that carries the ripples and the foam.
+    static void writeFlow(Material3D& material, const WaterFlow3D& flow);
 
   private:
     static constexpr std::size_t kRowsPerWave = 2;

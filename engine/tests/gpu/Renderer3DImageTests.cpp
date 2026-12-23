@@ -6892,10 +6892,11 @@ TEST_P(GpuRenderer3DTest, RaisesTheShortWavesOfAWindAsHighAsItsSpectrumSays) {
     // clang-format off
     const auto readHeights = [&] {
         std::vector<float> heights;
+        const int first = static_cast<int>(sea.get("water_layers").front());
         for (int square = 0; square < 3; ++square) {
             bool done = false;
             const core::LifetimeSource reading;
-            fixture->engine().getGraphics().readTextureLight(sea.getTexture("water_displacement"), {.layer = square}, [&](std::optional<graphics::Device::TargetLight> read, const std::string& error) {
+            fixture->engine().getGraphics().readTextureLight(sea.getTexture("water_displacement"), {.layer = first + square}, [&](std::optional<graphics::Device::TargetLight> read, const std::string& error) {
                 EXPECT_TRUE(read.has_value()) << error;
                 for (std::size_t texel = 1; read && texel < read->values.size(); texel += 4) {
                     heights.push_back(read->values[texel]);
@@ -6930,6 +6931,107 @@ TEST_P(GpuRenderer3DTest, RaisesTheShortWavesOfAWindAsHighAsItsSpectrumSays) {
     water->setTime(3.0);
     fixture->frames(1);
     EXPECT_EQ(readHeights(), heights);
+}
+
+// A splash runs away as a ring that stays in its place while the square of the wake follows the camera, and a current carries its foam along, so a wake never slides with the camera or runs against the water.
+TEST_P(GpuRenderer3DTest, LeavesWakesInTheirPlaceAndCarriesThemWithTheCurrent) {
+    constexpr int kSide = 128;
+    constexpr int kSteps = 30;
+    constexpr float kTexel = 0.1F;
+    struct Wake {
+        std::vector<float> values;
+        int column = 0;
+        int row = 0;
+
+        // The height, the speed and the foam at a place counted in texels from the zero of the world.
+        [[nodiscard]] const float* at(int across, int along) const {
+            return values.data() + static_cast<std::ptrdiff_t>(((along - row) * kSide + across - column) * 4);
+        }
+    };
+
+    static_cast<void>(drawScene({}, std::nullopt));
+
+    // Something falls into calm water in the second frame, and the square moves a texel in both directions in every second step when it follows.
+    // clang-format off
+    const auto run = [&](bool follows, math::Vec2 velocity, bool waits) {
+        const graphics3d::Material3D sea = addSea(8, 40.0F);
+        const std::shared_ptr<graphics3d::Water3D> water = fixture->engine().getService<haylen::graphics3d::Graphics3DPlugin>().createWater({.material = sea, .time = 0.0, .flow = {.velocity = velocity}, .wakeSize = kSide, .wakeArea = kTexel * static_cast<float>(kSide), .wakeCenter = math::Vec3{}});
+        world->addPart(water);
+        fixture->frames(1);
+        water->setPushers({{.center = {}, .radius = 0.5F, .depth = 0.2F}});
+
+        double time = 0.0;
+        const auto advance = [&] {
+            time += 0.01667;
+            water->setTime(time);
+            fixture->frames(1);
+        };
+        if (waits) {
+            EXPECT_TRUE(fixture->frameUntil([&] {
+                advance();
+                return sea.getTexture("water_wake_map").isValid();
+            })) << "The wake never ran.";
+        }
+
+        for (int step = 0; step < kSteps; ++step) {
+            const float moved = follows ? (static_cast<float>(step / 2) + 0.5F) * kTexel : 0.5F * kTexel;
+            water->setWakeCenter(math::Vec3{moved, 0.0F, moved});
+            advance();
+        }
+
+        const std::vector<float> place = sea.get("water_wake");
+        Wake wake{.column = static_cast<int>(std::lround(-place[1] * static_cast<float>(kSide))), .row = static_cast<int>(std::lround(-place[2] * static_cast<float>(kSide)))};
+        bool done = false;
+        const core::LifetimeSource reading;
+        fixture->engine().getGraphics().readTextureLight(sea.getTexture("water_wake_map"), {}, [&](std::optional<graphics::Device::TargetLight> read, const std::string& error) {
+            EXPECT_TRUE(read.has_value()) << error;
+            wake.values = read ? std::move(read->values) : std::vector<float>{};
+            done = true;
+        }, reading.getLifetime());
+        EXPECT_TRUE(fixture->frameUntil([&done] { return done; }));
+        world->removePart(*water);
+        return wake;
+    };
+    // clang-format on
+
+    const std::shared_ptr<graphics3d::Water3D> asked = fixture->engine().getService<haylen::graphics3d::Graphics3DPlugin>().createWater({.material = addSea(1, 1.0F)});
+    if (const graphics3d::ViewEffect3D::Support support = asked->getSupport(graphics3d::Water3D::Feature::Wake); support.state != graphics3d::ViewEffect3D::Support::State::Supported) {
+        EXPECT_FALSE(support.reason.empty());
+        GTEST_SKIP() << support.reason;
+    }
+
+    // The programs of the wake compile in the background, so a first wake waits for them and those that follow run every step.
+    static_cast<void>(run(false, {}, true));
+    const Wake still = run(false, {}, false);
+    const Wake moving = run(true, {}, false);
+    const Wake carried = run(false, {1.2F, 0.0F}, false);
+    ASSERT_EQ(still.values.size(), static_cast<std::size_t>(kSide * kSide * 4));
+    ASSERT_EQ(moving.values.size(), still.values.size());
+    ASSERT_EQ(carried.values.size(), still.values.size());
+    ASSERT_EQ(moving.column - still.column, kSteps / 2 - 1);
+    ASSERT_EQ(moving.row - still.row, kSteps / 2 - 1);
+
+    float highest = 0.0F;
+    float apart = 0.0F;
+    float foam = 0.0F;
+    float across = 0.0F;
+    for (int row = -30; row < 30; ++row) {
+        for (int column = -30; column < 30; ++column) {
+            if (row * row + column * column > 14 * 14) {
+                highest = std::max(highest, std::abs(still.at(column, row)[0]));
+            }
+
+            apart = std::max(apart, std::abs(still.at(column, row)[0] - moving.at(column, row)[0]));
+            foam += carried.at(column, row)[2];
+            across += carried.at(column, row)[2] * (static_cast<float>(column) + 0.5F);
+        }
+    }
+
+    // The ring is centimeters high past what fell, and the foam travelled for 29 steps of 2 centimeters.
+    EXPECT_GT(highest, 0.02F);
+    EXPECT_LT(apart, 1e-3F);
+    ASSERT_GT(foam, 0.0F);
+    EXPECT_NEAR(across / foam * kTexel, 0.58F, 0.05F);
 }
 
 // The water foams only on the crests whose lift passes where its foam starts, which its noise breaks into patches, so a swell whose crests stay under it draws the same whatever the color of its foam.

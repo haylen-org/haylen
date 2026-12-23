@@ -14,6 +14,7 @@
 #include "haylen/math/DVec3.hpp"
 #include "haylen/math/GerstnerWaves3D.hpp"
 #include "haylen/math/Obb3D.hpp"
+#include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/math/WaveSpectrum3D.hpp"
 
@@ -21,7 +22,7 @@ namespace haylen::graphics3d {
 
 class WaterKit3D;
 
-// The water of a render world, which moves the surfaces that draw with its material, a material of the water surface shader of the engine, such as the grid of a sea or the mesh of a pool that the app adds itself. Its long waves are the same sums that `math::GerstnerWaves3D` gives the physics, so what floats rides the waves that show, and the water of a wind adds the short waves of its spectrum on the GPU, which only the eye sees. It sinks under what pushes it and shows nothing inside the boxes that keep it out, such as the dry hold of a boat. `Graphics3DPlugin::createWater` makes it, and it moves once `RenderWorld3D::addPart` adds it to a world. A material belongs to one water, and it keeps what the water wrote last once the water leaves its world.
+// The water of a render world, which moves the surfaces that draw with its material, a material of the water surface shader of the engine, such as the grid of a sea or the mesh of a pool that the app adds itself. Its long waves are the same sums that `math::GerstnerWaves3D` gives the physics, so what floats rides the waves that show, and the water of a wind adds the short waves of its spectrum on the GPU, which only the eye sees. It sinks under what pushes it, whose wake runs away as waves and leaves foam behind, flows with a current like a river and shows nothing inside the boxes that keep it out, such as the dry hold of a boat. `Graphics3DPlugin::createWater` makes it, and it moves once `RenderWorld3D::addPart` adds it to a world. A material belongs to one water, and it keeps what the water wrote last once the water leaves its world.
 class Water3D final : public RenderWorld3D::Part {
   public:
     // The most waves that the water surface shader sums, the most pushers and the most boxes that keep the water out.
@@ -32,16 +33,29 @@ class Water3D final : public RenderWorld3D::Part {
     // The most texels along a side of each square of the short waves.
     static constexpr int kMaxDetailSize = 256;
 
-    // The parts of the water that depend on the device: the short waves of a wind.
+    // The most texels along a side of the square that holds the wakes.
+    static constexpr int kMaxWakeSize = 512;
+
+    // The parts of the water that depend on the device: the short waves of a wind and the wakes of what pushes the water.
     enum class Feature : std::uint8_t {
         Detail,
+        Wake,
     };
 
-    // What pushes the water in the world, such as a boat, a duck or a person who wades through it: where it stands, its radius in meters and how deep the water sinks under it in meters. The water rises in a ring around it with foam. What floats on the water of 3D physics keeps to the waves alone.
+    // What pushes the water in the world, such as a boat, a duck or a person who wades through it: where it stands, its radius in meters and how deep the water sinks under it in meters. The water rises in a ring around it with foam, and one that comes, moves or leaves sends waves out. What floats on the water of 3D physics keeps to the waves alone.
     struct Pusher {
         math::Vec3 center{};
         float radius = 0.5F;
         float depth = 0.1F;
+    };
+
+    // The current of the water in meters per second, which carries its ripples, its foam and its wakes, as the water of 3D physics carries what floats: a velocity along `x` and `z` of the world, to which a map adds the velocity of each place, such as a river that runs faster in its middle. The map holds rows of `columns` velocities, row by row from its corner at the lowest `x` and `z`, over an area of the size in meters along `x` and `z` around a center.
+    struct Flow {
+        math::Vec2 velocity{};
+        std::vector<math::Vec2> map{};
+        int columns = 0;
+        math::Vec3 center{};
+        math::Vec2 size{};
     };
 
     struct Options {
@@ -58,15 +72,24 @@ class Water3D final : public RenderWorld3D::Part {
         math::DVec3 origin{};
         std::vector<Pusher> pushers{};
         std::vector<math::Obb3D> exclusions{};
+        Flow flow{};
 
         // The texels along a side of each of the three squares that hold the short waves, 64, 128 or 256, or 0 for a sea of its long waves alone.
         int detailSize = kMaxDetailSize;
 
         // The seconds after which the foam of a short wave that broke keeps about a third of itself.
         float foamLife = 2.0F;
+
+        // The texels along a side of the square that holds the wakes, 128, 256 or 512, or 0 for water that only sinks under what pushes it, with the side of the square in meters and the seconds after which a wave of a wake keeps about a third of itself.
+        int wakeSize = kMaxWakeSize;
+        float wakeArea = 40.0F;
+        float wakeLife = 6.0F;
+
+        // The middle of the square of the wakes in the world, such as the boat of the player, or nothing for the camera of the first view of the world in each frame.
+        std::optional<math::Vec3> wakeCenter{};
     };
 
-    // Throws `std::invalid_argument` for options without a material of the water surface shader, with both waves and a spectrum, with a detail size other than 0, 64, 128 or 256 and a foam life that is not finite and above 0, and for what the setters refuse.
+    // Throws `std::invalid_argument` for options without a material of the water surface shader, with both waves and a spectrum, with a detail size other than 0, 64, 128 or 256, a wake size other than 0, 128, 256 or 512 and a foam life, a wake area or a wake life that is not finite and above 0, and for what the setters refuse.
     Water3D(std::shared_ptr<WaterKit3D> sharedKit, Options value);
     ~Water3D() override;
 
@@ -91,12 +114,19 @@ class Water3D final : public RenderWorld3D::Part {
     // Throws `std::invalid_argument` for more than `kMaxExclusions` boxes or a box whose numbers are not finite or whose half extents are not above zero.
     void setExclusions(std::vector<math::Obb3D> value);
 
+    // Throws `std::invalid_argument` for velocities that are not finite and for a map whose velocities fill no rows of its columns or that has no center and no size above zero.
+    void setFlow(Flow value);
+
+    // Throws `std::invalid_argument` for a center that is not finite.
+    void setWakeCenter(std::optional<math::Vec3> value);
+
     // The height in meters from trough to crest, the mean of the highest third, of the short waves that the water draws and that the physics does not see, 0 for water without them.
     [[nodiscard]] float getDetailHeight() const noexcept;
 
     // How a part of the water runs on this device, with the sentence that says why where it does not run as itself.
     [[nodiscard]] ViewEffect3D::Support getSupport(Feature feature) const;
 
+    void see(const RenderWorld3D::View& view) override;
     void prepare(RenderWorld3D& world) override;
     void shiftOrigin(const math::DVec3& offset) override;
     void leave(RenderWorld3D& world) noexcept override;
@@ -112,7 +142,7 @@ class Water3D final : public RenderWorld3D::Part {
 namespace haylen::core {
 
 template <> struct EnumNames<haylen::graphics3d::Water3D::Feature> : EnumTable<haylen::graphics3d::Water3D::Feature> {
-    static constexpr std::array<Entry, 1> kNames{{{"detail", Value::Detail}}};
+    static constexpr std::array<Entry, 2> kNames{{{"detail", Value::Detail}, {"wake", Value::Wake}}};
 };
 
 } // namespace haylen::core

@@ -4964,6 +4964,11 @@ The water of a render world, which [`world:addWater`](#worldaddwateroptions) add
 | `exclusions` | list of [`Obb3D`](math.md#obb3d) | `{}` | Up to 8 boxes where the water never shows, such as those of `field:exclusionBoxes()`. |
 | `detailSize` | integer | `256` | The texels along each of the three squares that hold the short waves of a wind, 64, 128 or 256, or 0 for the long waves alone. It only reads. |
 | `foamLife` | number | `2` | The seconds after which the foam of a short wave that broke keeps about a third of itself. It only reads. |
+| `flow` | table | `{}` | The current that carries the ripples, the foam and the wakes, a table `{velocity, map, columns, center, size}` as listed below. |
+| `wakeSize` | integer | `512` | The texels along the square that holds the wakes, 128, 256 or 512, or 0 for water without wakes. It only reads. |
+| `wakeArea` | number | `40` | The side of that square in meters. It only reads. |
+| `wakeLife` | number | `6` | The seconds after which a wave and the foam of a wake keep about a third of themselves. It only reads. |
+| `wakeCenter` | `Vec3` or `nil` | `nil` | The middle of the square of the wakes in the world, or `nil` for the camera of the first view of the world in each frame. |
 | `detailHeight` | number | | The height in meters from trough to crest of the short waves that the water draws and that floating bodies do not follow, 0 for water without them. It only reads. |
 | `valid` | boolean | | Whether the water is still in its world. |
 
@@ -4975,7 +4980,17 @@ A pusher takes these keys, and an unknown one raises `Unknown option "<key>".`:
 | `radius` | number | `0.5` | Its radius in meters, above 0. |
 | `depth` | number | `0.1` | How deep the water sinks under it in meters, 0 or more. |
 
-A list that a property returns is a copy, so a change of it reaches the water once the app writes the list back. A value that a property or an option refuses leaves the water as it was and raises one of these sentences:
+A flow takes these keys, and an unknown one raises `Unknown option "<key>".`:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `velocity` | `Vec2` | `{0, 0}` | The current of all the water in meters per second along `x` and `z` of the world. |
+| `map` | list of numbers or `FloatBuffer` | none | The velocity of each place, which adds to `velocity`, two numbers for each place, row by row from the corner at the lowest `x` and `z`. |
+| `columns` | integer | `0` | The places in each row of the map, along `x`. |
+| `center` | `Vec3` | `{0, 0, 0}` | The middle of the area of the map in the world, whose height the water ignores. |
+| `size` | `Vec2` | `{0, 0}` | The size of that area in meters along `x` and `z`, above zero with a map. |
+
+A list or a table that a property returns is a copy, so a change of it reaches the water once the app writes the list back. A value that a property or an option refuses leaves the water as it was and raises one of these sentences:
 
 - `The water of a world needs its "material", whose surfaces it moves.`
 - `The water of a world needs a material with the water surface shader of "graphics3d.surfaceShader", such as the one that "graphics3d.newMaterial" makes with the preset "water".`
@@ -4989,6 +5004,11 @@ A list that a property returns is a copy, so a change of it reaches the water on
 - `A box that keeps the water out needs a finite center and rotation and half extents above zero.`
 - `The "detailSize" of the water is 64, 128 or 256 texels, or 0 for water without short waves, not <size>.`
 - `The "foamLife" of the water must be a finite number of seconds above 0.`
+- `The "wakeSize" of the water is 128, 256 or 512 texels, or 0 for water without wakes, not <size>.`
+- `The "wakeArea" of the water must be a finite number of meters above 0, and the "wakeLife" of seconds above 0.`
+- `The "wakeCenter" of the water must be a finite place.`
+- `The flow of the water needs a finite velocity, and a map holds finite velocities that fill rows of "columns" each over a finite "center" and a "size" above zero.`
+- `The map of the flow of the water takes two numbers for each place, the velocity along "x" and "z".`
 
 ```lua
 local sea = world:addWater({material = surface, waves = field.waves})
@@ -5002,7 +5022,7 @@ end
 
 ### water:support()
 
-Returns how the parts of the water that depend on the device run, a table with `detail`, the short waves of a wind. It holds the `state`, `'supported'` or `'fallback'`, and the `reason`, a sentence that says why the water draws the long waves alone, or `''`.
+Returns how the parts of the water that depend on the device run, a table with `detail`, the short waves of a wind, and `wake`, the wakes of what pushes the water. Each one holds the `state`, `'supported'` or `'fallback'`, and the `reason`, a sentence that says why the water draws without that part, or `''`.
 
 ```lua
 local detail = sea:support().detail
@@ -7267,6 +7287,11 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `The water of a world takes "waves" or a "spectrum", which brings waves of its own, not both.` | Raised by `world:addWater`, as its section explains. |
 | `The "detailSize" of the water is 64, 128 or 256 texels, or 0 for water without short waves, not <size>.` | Raised by `world:addWater`, as its section explains. |
 | `The "foamLife" of the water must be a finite number of seconds above 0.` | Raised by `world:addWater`, as its section explains. |
+| `The "wakeSize" of the water is 128, 256 or 512 texels, or 0 for water without wakes, not <size>.` | Raised by `world:addWater`, as its section explains. |
+| `The "wakeArea" of the water must be a finite number of meters above 0, and the "wakeLife" of seconds above 0.` | Raised by `world:addWater`, as its section explains. |
+| `The "wakeCenter" of the water must be a finite place.` | Raised by `world:addWater` and the properties of `Water3D`, as [its section](#water3d) explains. |
+| `The flow of the water needs a finite velocity, and a map holds finite velocities that fill rows of "columns" each over a finite "center" and a "size" above zero.` | Raised by `world:addWater` and the properties of `Water3D`, as [its section](#water3d) explains. |
+| `The map of the flow of the water takes two numbers for each place, the velocity along "x" and "z".` | Raised by `world:addWater` and the properties of `Water3D`, as [its section](#water3d) explains. |
 | `The water surface cuts away at most 8 boxes, while the list holds <count>.` | Raised by `world:addWater` and the properties of `Water3D`, as [its section](#water3d) explains. |
 | `A box that keeps the water out needs a finite center and rotation and half extents above zero.` | Raised by `world:addWater` and the properties of `Water3D`, as [its section](#water3d) explains. |
 | `The water surface takes at most 8 pushers, while the list holds <count>.` | Raised by `world:addWater` and the properties of `Water3D`, as [its section](#water3d) explains. |

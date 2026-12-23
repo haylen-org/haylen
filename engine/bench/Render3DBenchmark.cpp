@@ -554,8 +554,24 @@ class Render3DBenchmark final {
         water->setExclusions(boxes);
         frames.measure("3D water over a bank, soft edge, 8 dry boxes", draw);
 
-        // The short waves of a wind run their programs in every frame that moves their time.
+        // A boat that sails in a circle keeps its wake running in every frame.
         water->setExclusions({});
+        // clang-format off
+        const auto sail = [draw, water, time = 1.0](core::Engine& current) mutable {
+            time += 1.0 / 60.0;
+            const float turn = static_cast<float>(time);
+            water->setTime(time);
+            water->setPushers({{.center = {math::Math::cos(turn) * 6.0F, 0.0F, math::Math::sin(turn) * 6.0F - 6.0F}, .radius = 1.0F, .depth = 0.2F}});
+            draw(current);
+        };
+        // clang-format on
+        frames.measure("3D water over a bank, the wake of a boat", sail);
+        water->setFlow({.velocity = {1.0F, 0.5F}});
+        frames.measure("3D water over a bank, the wake of a boat in a current", sail);
+        water->setFlow({});
+        water->setPushers({});
+
+        // The short waves of a wind run their programs in every frame that moves their time.
         water->setSpectrum(math::WaveSpectrum3D(math::WaveSpectrum3D::Options{}));
         // clang-format off
         const auto blow = [draw, water, time = 1.0](core::Engine& current) mutable {

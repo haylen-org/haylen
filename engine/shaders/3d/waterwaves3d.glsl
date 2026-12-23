@@ -1,6 +1,6 @@
 // The short waves of a sea of 3D, which `WaterDetail3D` runs in the dispatches of the frame. The waves of each cascade, a square of water that repeats, come from the spectrum of a wind with random phases, which `waterwaves3d_seed` writes once. Each step then turns every wave to the time of the water in `waterwaves3d_advance`, sums the waves of each row and of each column in `waterwaves3d_transform` by the fast Fourier transform, writes how far the water moves, its slope and the sharpness of its crests into the images that the water surface reads in `waterwaves3d_maps`, and halves them level by level in `waterwaves3d_reduce`.
 @block waterwaves3d_params
-// The texels along a side of a cascade with their power of two, the seed of the phases, and the texels between the neighbors of a line and between the lines that a transform sums. The time in seconds within the period after which every wave repeats, with the turn of the slowest wave in radians per second, the share of its sharpness that a crest of the step before keeps, and the choppiness. The scale and the peak frequency of the spectrum with the share of the waves that runs in every direction, the direction of the wind, and the length in meters of each cascade with its lowest and its highest wave number. The first texels of the level that a reduction reads and of the one that it writes, with the texels along a side of the smaller one.
+// The texels along a side of a cascade with their power of two, the seed of the phases and the first layer of the displacement that a step writes, and the texels between the neighbors of a line and between the lines that a transform sums. The time in seconds within the period after which every wave repeats, with the turn of the slowest wave in radians per second, the share of its sharpness that a crest of the step before keeps, and the choppiness. The scale and the peak frequency of the spectrum with the share of the waves that runs in every direction, the direction of the wind, and the length in meters of each cascade with its lowest and its highest wave number. The first texels of the level that a reduction reads and of the one that it writes, with the texels along a side of the smaller one.
 layout(binding=0) uniform waterwaves3d_step {
     ivec4 wave_counts;
     ivec4 wave_strides;
@@ -200,10 +200,9 @@ layout(binding=0) buffer waterwaves3d_waves {
     vec4 wave_values[];
 };
 
-@sampler_type wave_before_sampler nonfiltering
-@sample_type wave_before unfilterable_float
-layout(binding=0) uniform texture2DArray wave_before;
-layout(binding=0) uniform sampler wave_before_sampler;
+layout(binding=1) buffer waterwaves3d_foam {
+    float wave_foam[];
+};
 
 layout(binding=0, rgba16f) uniform writeonly image2DArray wave_displacement;
 layout(binding=1, rgba16f) uniform writeonly image2DArray wave_slope;
@@ -222,15 +221,16 @@ void main() {
     vec2 stretch = 1.0 + second.zw;
     float sharpness = texel.z < 2 ? clamp(1.0 - (stretch.x * stretch.y - first.w * first.w), 0.0, 2.0) : 0.0;
     if (wave_time.z > 0.0) {
-        sharpness = max(sharpness, texelFetch(sampler2DArray(wave_before, wave_before_sampler), texel, 0).w * wave_time.z);
+        sharpness = max(sharpness, wave_foam[index] * wave_time.z);
     }
+    wave_foam[index] = sharpness;
 
     vec4 displacement = vec4(first.x, first.z, first.y, sharpness);
     vec4 slope = vec4(second.xy / max(stretch, vec2(0.25)), sharpness, 0.0);
     slope.w = dot(slope.xy, slope.xy);
     wave_values[index * 2] = displacement;
     wave_values[index * 2 + 1] = slope;
-    imageStore(wave_displacement, texel, displacement);
+    imageStore(wave_displacement, texel + ivec3(0, 0, wave_counts.w), displacement);
     imageStore(wave_slope, texel, slope);
 }
 @end
@@ -268,7 +268,7 @@ void main() {
     int target = wave_levels.y + index;
     wave_values[target * 2] = displacement;
     wave_values[target * 2 + 1] = slope;
-    imageStore(wave_displacement, texel, displacement);
+    imageStore(wave_displacement, texel + ivec3(0, 0, wave_counts.w), displacement);
     imageStore(wave_slope, texel, slope);
 }
 @end

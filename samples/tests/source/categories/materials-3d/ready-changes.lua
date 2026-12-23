@@ -114,7 +114,7 @@ function ReadyChanges:addBasin()
         self:show(ReadyStage.block(m.vec3(place[3], height, place[4]), 0.015), self:material('stone'), at + m.vec3(place[1], height / 2, place[2]))
     end
     self.water = graphics3d.newMaterial({preset = 'water', values = {water_color = {0.02, 0.2, 0.28, 0.8}, water_surface = {0.05, 0.08, 0.25, 0.08}}})
-    self.basin = self:renderWorld():addWater({material = self.water})
+    self.basin = self:renderWorld():addWater({material = self.water, wakeSize = 128, wakeArea = 1.6, wakeCenter = at})
     local room = size - thickness
     self:show(graphics3d.primitives.plane({size = m.vec2(room, room), widthSegments = 72, depthSegments = 72}), self.water, at + m.vec3(0, ReadyChanges.waterLevel, 0), {castsShadows = false})
     self.float = self:show(ReadyStage.ball(0.08), self:material('accent'), at)

@@ -19,8 +19,9 @@ WaterDetail3D::WaterDetail3D(WaterKit3D& sharedKit, int side) : kit(sharedKit), 
     const graphics::Buffer::Options options{.usage = {.storage = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-waterwaves3d", .announcesLoss = false};
     seeds = device.createBuffer(texels * sizeof(math::Vec4), options);
     values = device.createBuffer(texels * 4 / 3 * 2 * sizeof(math::Vec4), options);
-    displacements = {makeImage(), makeImage()};
-    slopes = makeImage();
+    foam = device.createBuffer(texels * sizeof(float), options);
+    displacement = makeImage(kCascades * 2);
+    slopes = makeImage(kCascades);
 
     // A new device holds none of the waves, so the next advance makes them again.
     // clang-format off
@@ -33,14 +34,14 @@ WaterDetail3D::WaterDetail3D(WaterKit3D& sharedKit, int side) : kit(sharedKit), 
 
 WaterDetail3D::~WaterDetail3D() = default;
 
-graphics::Texture WaterDetail3D::makeImage() const {
+graphics::Texture WaterDetail3D::makeImage(std::size_t layers) const {
     graphics::Texture::Options options;
     options.filter = graphics::Texture::Filter::Linear;
     options.setWrap(graphics::Texture::Wrap::Repeat);
     options.mipmaps = true;
     options.colorSpace = graphics::Texture::ColorSpace::Linear;
     options.announcesLoss = false;
-    return kit.getPrograms().getDevice().createStorageTexture({.type = gpu::Device::TextureType::Array, .width = size, .height = size, .layers = static_cast<int>(kCascades), .format = gpu::Device::PixelFormat::Rgba16Float}, options);
+    return kit.getPrograms().getDevice().createStorageTexture({.type = gpu::Device::TextureType::Array, .width = size, .height = size, .layers = static_cast<int>(layers), .format = gpu::Device::PixelFormat::Rgba16Float}, options);
 }
 
 // Each square starts where the one before it runs out of texels for its waves.
@@ -105,12 +106,13 @@ void WaterDetail3D::advance(double time, float foamLife) {
     const double inside = std::fmod(time, kPeriod);
     block.time[0] = static_cast<float>(inside < 0.0 ? inside + kPeriod : inside);
     block.time[2] = follows ? std::exp(static_cast<float>(shown - time) / foamLife) : 0.0F;
-    const std::size_t next = 1 - current;
+    const int next = 1 - current;
+    block.counts[3] = next * static_cast<int>(kCascades);
 
     const graphics::ComputeProgram::Resource uniforms = writeBlock(block);
     programs.dispatch(kit.getProgram(Program::Advance), {{"waterwaves3d_step", uniforms}, {"waterwaves3d_seeds", drawn}, {"waterwaves3d_waves", waves}}, getGroups(size));
     transform(block);
-    programs.dispatch(kit.getProgram(Program::Maps), {{"waterwaves3d_step", uniforms}, {"waterwaves3d_waves", waves}, {"wave_before", {.texture = displacements[current]}}, {"wave_displacement", {.texture = displacements[next]}}, {"wave_slope", {.texture = slopes}}}, getGroups(size));
+    programs.dispatch(kit.getProgram(Program::Maps), {{"waterwaves3d_step", uniforms}, {"waterwaves3d_waves", waves}, {"waterwaves3d_foam", {.buffer = foam}}, {"wave_displacement", {.texture = displacement}}, {"wave_slope", {.texture = slopes}}}, getGroups(size));
 
     before = started ? current : next;
     current = next;
@@ -135,7 +137,7 @@ void WaterDetail3D::reduce(Block& block, const graphics::ComputeProgram::Resourc
     for (int side = size / 2; side > 0; side /= 2) {
         const int to = from + side * side * 4 * static_cast<int>(kCascades);
         block.levels = {from, to, side, 0};
-        kit.getPrograms().dispatch(program, {{"waterwaves3d_step", writeBlock(block)}, {"waterwaves3d_waves", waves}, {"wave_displacement", {.texture = displacements[current], .mipLevel = level}}, {"wave_slope", {.texture = slopes, .mipLevel = level}}}, getGroups(side));
+        kit.getPrograms().dispatch(program, {{"waterwaves3d_step", writeBlock(block)}, {"waterwaves3d_waves", waves}, {"wave_displacement", {.texture = displacement, .mipLevel = level}}, {"wave_slope", {.texture = slopes, .mipLevel = level}}}, getGroups(side));
         from = to;
         ++level;
     }

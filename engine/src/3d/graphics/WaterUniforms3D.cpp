@@ -8,6 +8,7 @@
 #include <string_view>
 #include <vector>
 
+#include "3d/graphics/WaterFlow3D.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
 
@@ -15,7 +16,7 @@ namespace haylen::graphics3d {
 
 void WaterUniforms3D::checkShader(const Material3D& material) {
     const graphics::Shader& shader = material.getOptions().shader;
-    const std::array<std::string_view, 9> names{"water_waves", "water_count", "water_pushers", "water_surface", "water_ripples", "water_cells", "water_exclusions", "water_detail", "water_cascades"};
+    const std::array<std::string_view, 13> names{"water_waves", "water_count", "water_pushers", "water_surface", "water_ripples", "water_cells", "water_exclusions", "water_detail", "water_cascades", "water_layers", "water_wake", "water_flow", "water_flow_place"};
     if (!shader.isValid() || std::ranges::any_of(names, [&shader](std::string_view name) { return shader.findUniform(name) == nullptr; })) {
         throw std::invalid_argument("The water of a world needs a material with the water surface shader of \"graphics3d.surfaceShader\", such as the one that \"graphics3d.newMaterial\" makes with the preset \"water\".");
     }
@@ -170,6 +171,16 @@ void WaterUniforms3D::writeDetail(Material3D& material, std::span<const float, 3
 
     material.set("water_detail", std::array{texels > 0 ? 1.0F : 0.0F, 0.0F, 0.0F, 0.0F});
     material.set("water_cascades", cascades);
+}
+
+void WaterUniforms3D::writeFlow(Material3D& material, const WaterFlow3D& flow) {
+    const math::Vec2 velocity = flow.getVelocity();
+    if (flow.getMap()) {
+        material.setTexture("water_flow_map", *flow.getMap());
+    }
+
+    material.set("water_flow", std::array{velocity.x, velocity.y, flow.isFlowing() ? 1.0F : 0.0F, flow.getMap() ? 1.0F : 0.0F});
+    material.set("water_flow_place", flow.getPlace());
 }
 
 } // namespace haylen::graphics3d
