@@ -3,6 +3,7 @@ import subprocess
 import time
 from abc import ABC, abstractmethod
 from collections.abc import Callable
+from pathlib import Path
 
 
 class DesktopUiTestCase(ABC):
@@ -15,10 +16,8 @@ class DesktopUiTestCase(ABC):
 
     def setup_method(self) -> None:
         self.connect()
-        executable = os.environ.get("HAYLEN_UI_APP")
-        assert executable, 'Run the UI tests with "haylen app test <app>", which names the app they drive.'
         arguments = ["--", *self.launch_arguments] if self.launch_arguments else []
-        self.process = subprocess.Popen([executable, *arguments], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.process = subprocess.Popen([self.executable(), *arguments], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         try:
             self.window = self.wait_for_window()
         except BaseException:
@@ -30,6 +29,12 @@ class DesktopUiTestCase(ABC):
         if self.process.poll() is None:
             self.process.terminate()
             self.process.wait(DesktopUiTestCase.TIMEOUT)
+
+    def executable(self) -> Path:
+        """The executable that each test starts, the one of the app that the command built. A test class that needs the app with another "haylen.json" returns the one of a copy of the folder of the app."""
+        built = os.environ.get("HAYLEN_UI_APP")
+        assert built, 'Run the UI tests with "haylen app test <app>", which names the app they drive.'
+        return Path(built)
 
     @abstractmethod
     def connect(self) -> None:

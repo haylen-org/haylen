@@ -949,6 +949,8 @@ The class `HaylenUiTestCase` of Windows gives the tests these helpers:
 | `hold_until(key, name)` | Holds a virtual key down until the app shows an element with the name, sending the key down again for each repeat at the rate of the keyboard settings, as a keyboard does, which Windows marks as a repeat, and lets it go. |
 | `set_clipboard(text)` | Puts text on the clipboard of Windows. |
 | `use_keyboard_layout(layout)`, `restore_keyboard_layout(previous)` | Switches the input of the window of the app to a keyboard layout or input method, such as `00000411` for the Microsoft Japanese IME, which the language of the machine must hold, and back. Windows hands a new app the input method that the person used last, so a test that types starts from the layout it needs. |
+| `color(name, x, y)` | The red, green and blue that the screen shows at a place of the element with the name, a share of its width and of its height, such as a pixel of a native view. |
+| `executable()` | The executable that each test starts, the one that the command built. A class that needs the app with another `haylen.json` returns the one of a copy of the folder of the app, as `TransparentWindowTests` of the test project does to open the native views of `PLG-033` in a transparent window. |
 | `save_screenshot(name)` | Saves a picture of the window of the app, never the whole screen, in `ui-tests/windows` of the build folder of the app. |
 
 ### Linux

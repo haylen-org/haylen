@@ -119,6 +119,8 @@ class HaylenUiTestCase(DesktopUiTestCase):
         gdi32.SelectObject.restype = wintypes.HGDIOBJ
         gdi32.BitBlt.argtypes = (wintypes.HDC, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, wintypes.HDC, ctypes.c_int, ctypes.c_int, wintypes.DWORD)
         gdi32.GetDIBits.argtypes = (wintypes.HDC, wintypes.HBITMAP, wintypes.UINT, wintypes.UINT, ctypes.c_void_p, ctypes.c_void_p, wintypes.UINT)
+        gdi32.GetPixel.argtypes = (wintypes.HDC, ctypes.c_int, ctypes.c_int)
+        gdi32.GetPixel.restype = wintypes.COLORREF
         gdi32.DeleteObject.argtypes = (wintypes.HGDIOBJ,)
         gdi32.DeleteDC.argtypes = (wintypes.HDC,)
 
@@ -252,6 +254,18 @@ class HaylenUiTestCase(DesktopUiTestCase):
         thread = self.user32.GetWindowThreadProcessId(handle, None)
         self.user32.PostMessageW(handle, HaylenUiTestCase.WM_INPUTLANGCHANGEREQUEST, 0, layout)
         self.wait_until("The window of the app does not take its keyboard layout back.", lambda: self.user32.GetKeyboardLayout(thread) == layout, 10)
+
+    def color(self, name: str, x: float, y: float) -> tuple[int, int, int]:
+        """The red, green and blue that the screen shows at a place of the element with the name, a share of its width and of its height."""
+        bounds = self.wait_for(name).CurrentBoundingRectangle
+        left = bounds.left + round((bounds.right - bounds.left) * x)
+        top = bounds.top + round((bounds.bottom - bounds.top) * y)
+        screen = self.user32.GetDC(None)
+        try:
+            pixel = self.gdi32.GetPixel(screen, left, top)
+        finally:
+            self.user32.ReleaseDC(None, screen)
+        return pixel & 0xFF, pixel >> 8 & 0xFF, pixel >> 16 & 0xFF
 
     def save_screenshot(self, name: str) -> None:
         """Saves a picture of the window of the app, never the whole screen, as a PNG named after the text in the folder of the screenshots of the run."""
