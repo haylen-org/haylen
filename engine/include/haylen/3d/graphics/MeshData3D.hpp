@@ -157,7 +157,7 @@ class MeshData3D final {
     // Throws `std::invalid_argument` as `validate` does for the attributes of the vertices alone: no positions, an attribute of another count than the positions, joints without weights or a value that is not finite. The triangles, the submeshes and the levels of detail stay unchecked, as an update of a range of vertices needs.
     void validateVertices() const;
 
-    // Takes out the triangles that repeat a vertex or whose corners lie on one line, keeping the order of the others, and moves the ranges of the submeshes and the levels with them. Returns how many it took out.
+    // Takes out the triangles that repeat a vertex or whose corners lie on one line, keeping the order of the others, and moves the ranges of the submeshes and the levels with them. A mesh that loses its last triangle becomes an empty one, without vertices. Returns how many it took out.
     std::size_t removeDegenerateTriangles();
 
     // Gives each corner of the triangles the normal of the faces around its position whose normals lie within the smoothing angle of its own face, each weighted by the angle of its corner there, so edges sharper than the angle stay sharp. A vertex whose corners take different normals splits into a vertex for each normal. The tangents go, since they follow the normals. Throws `std::invalid_argument` as `validate` does, and for an angle outside 0 to pi.

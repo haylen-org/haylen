@@ -311,8 +311,12 @@ MeshData3D MeshTools3D::weld(const MeshData3D& mesh, const WeldOptions& options)
         throw std::invalid_argument("The attribute tolerance of a weld must be a finite number of 0 or more.");
     }
 
-    // Each vertex looks for an earlier vertex to join in the cells of a grid around it, whose cells are as wide as the tolerance.
-    const float cell = std::max(options.tolerance, std::numeric_limits<float>::min());
+    // Each vertex looks for an earlier vertex to join in the cells of a grid around it. The cells are as wide as the tolerance, or a millionth of the farthest coordinate for a smaller one, so the place of every cell is a number that an integer holds.
+    float farthest = 0.0F;
+    for (const math::Vec3 position : mesh.positions) {
+        farthest = std::max({farthest, std::abs(position.x), std::abs(position.y), std::abs(position.z)});
+    }
+    const float cell = std::max({options.tolerance, farthest * 1e-6F, std::numeric_limits<float>::min()});
     // clang-format off
     const auto cellOf = [cell](math::Vec3 position) {
         return std::array<std::int64_t, 3>{static_cast<std::int64_t>(std::floor(position.x / cell)), static_cast<std::int64_t>(std::floor(position.y / cell)), static_cast<std::int64_t>(std::floor(position.z / cell))};
@@ -365,7 +369,9 @@ MeshData3D MeshTools3D::weld(const MeshData3D& mesh, const WeldOptions& options)
     result.submeshes = mesh.submeshes;
     result.lods = mesh.lods;
     result.removeDegenerateTriangles();
-    result.recomputeBounds();
+    if (!result.positions.empty()) {
+        result.recomputeBounds();
+    }
     return result;
 }
 

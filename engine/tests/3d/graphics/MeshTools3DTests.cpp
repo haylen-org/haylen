@@ -98,6 +98,14 @@ TEST_F(MeshTools3DTest, WeldJoinsTheCornersOfABoxOnlyWhenTheirAttributesMayDiffe
     EXPECT_EQ(MeshTools3D::weld(box, {.attributeTolerance = 10.0F}).positions.size(), 8U);
 }
 
+// A mesh without indices draws its vertices in order, so vertices that stay behind would draw triangles that the mesh never had.
+TEST_F(MeshTools3DTest, AWeldWiderThanTheMeshLeavesAnEmptyMesh) {
+    const MeshData3D welded = MeshTools3D::weld(cube(), {.tolerance = 10.0F, .attributeTolerance = 10.0F});
+
+    EXPECT_TRUE(welded.positions.empty());
+    EXPECT_EQ(welded.getIndexCount(), 0U);
+}
+
 // A weld wider than the small triangles at the poles of a sphere pulls their corners together, and the triangles that lost their area go.
 TEST_F(MeshTools3DTest, WeldLeavesNoTriangleWithoutArea) {
     const MeshData3D sphere = Primitives3D::sphere({.radius = 1.0F, .widthSegments = 48, .heightSegments = 24, .tangents = false});

@@ -198,7 +198,7 @@ class MeshTools3D final {
     // Joins placed meshes like the other `merge`, without a copy of each mesh. Throws `std::invalid_argument` also for a place without a mesh.
     [[nodiscard]] static MeshData3D merge(std::span<const PlacedMesh> meshes);
 
-    // Throws `std::invalid_argument` also for a tolerance that is not a finite number of 0 or more.
+    // Returns an empty mesh when no triangle keeps an area. Throws `std::invalid_argument` also for a tolerance that is not a finite number of 0 or more.
     [[nodiscard]] static MeshData3D weld(const MeshData3D& mesh, const WeldOptions& options);
 
     // Gives every corner of the triangles a vertex of its own.

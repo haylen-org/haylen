@@ -402,7 +402,7 @@ The table `graphics3d.meshTools` holds the tools that work on meshes of the CPU,
 | Function | Returns | Meaning |
 | --- | --- | --- |
 | `meshTools.merge(meshes, transforms)` | `MeshData3D` | Joins the list `meshes`, each placed by the `Mat4` at its place in the optional list `transforms`, or as it is past the list. The joined mesh has every attribute that one of them has, with a normal along `+y`, a tangent along `+x`, texture coordinates of 0 and white for the vertices of the meshes that lack one, and keeps the submeshes of each mesh, whose material slots follow the slots of the meshes before it. The levels of detail and the morph targets stay behind. |
-| `meshTools.weld(data, options)` | `MeshData3D` | Joins the vertices whose positions lie within `tolerance` meters, `0.0001`, and whose other attributes differ by at most `attributeTolerance`, `0.0001`, so a seam of texture coordinates stays apart. The joined vertex keeps the attributes of the first. |
+| `meshTools.weld(data, options)` | `MeshData3D` | Joins the vertices whose positions lie within `tolerance` meters, `0.0001`, and whose other attributes differ by at most `attributeTolerance`, `0.0001`, so a seam of texture coordinates stays apart. The joined vertex keeps the attributes of the first. The triangles that lose their area go, and the data is empty when none is left. |
 | `meshTools.deindex(data)` | `MeshData3D` | Gives every corner of the triangles a vertex of its own. |
 | `meshTools.reindex(data)` | `MeshData3D` | Shares one vertex among the corners whose attributes are the same, in the order the corners first name them. |
 | `meshTools.splitSubmeshes(data)` | list of `MeshData3D` | A mesh of each submesh, with the vertices it names and its material slot. |
@@ -3299,7 +3299,7 @@ plane:generateTangents()
 
 ### data:removeDegenerateTriangles()
 
-Takes out the triangles that repeat a vertex or whose corners lie on one line, keeps the order of the others, and returns how many it took out.
+Takes out the triangles that repeat a vertex or whose corners lie on one line, keeps the order of the others, and returns how many it took out. Data that loses its last triangle becomes empty, with a `vertexCount` of 0.
 
 ```lua
 local graphics3d = require('haylen.graphics3d')

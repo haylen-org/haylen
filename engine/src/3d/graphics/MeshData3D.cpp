@@ -206,6 +206,12 @@ std::size_t MeshData3D::removeDegenerateTriangles() {
         return 0;
     }
 
+    // A mesh without indices draws its vertices in order, so the vertices of a mesh without triangles go with them.
+    if (kept.empty()) {
+        *this = {};
+        return removed;
+    }
+
     // clang-format off
     const auto move = [&keptBefore](std::vector<Submesh>& ranges) {
         for (Submesh& range : ranges) {
