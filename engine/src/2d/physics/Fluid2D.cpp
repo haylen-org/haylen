@@ -43,18 +43,19 @@ class Fluid2D::Collider final {
         contacts.assign(points.size(), {});
     }
 
-    // Pushes one particle out of the shapes around it and turns its velocity along them, moving its last position so the velocity the step reads from the positions is the one after the collision. A particle in a corner between two shapes can be pushed by one into the other, so the shapes push it again until none touches it, a few times at most.
+    // Pushes one particle out of the shapes around it and turns its velocity along them, moving its last position so the velocity the step reads from the positions is the one after the collision. A particle in a corner between two shapes can be pushed by one into the other, so the shapes push it again until none touches it, a few times at most. The shapes that stand still come last and look along the way from where the particle stood before the step, so a heavy body that rests on the floor never presses the particles under it through the floor.
     void collide(std::size_t index, math::Vec2& position, math::Vec2& last, float deltaSeconds) {
         const int column = std::clamp(static_cast<int>((position.x - origin.x) / cellSize), 0, columns - 1);
         const int row = std::clamp(static_cast<int>((position.y - origin.y) / cellSize), 0, rows - 1);
         const auto cell = static_cast<std::size_t>(row * columns + column);
+        const math::Vec2 start = last;
         for (int pass = 0; pass < kPasses; ++pass) {
             bool touched = false;
             for (std::uint32_t entry = cellStarts[cell]; entry < cellStarts[cell + 1]; ++entry) {
                 const Solid& solid = solids[cellEntries[entry]];
                 math::Vec2 normal{};
                 math::Vec2 surface{};
-                if (solid.bounds.contains(position) && touch(solid, position, last, normal, surface)) {
+                if (solid.bounds.contains(position) && touch(solid, position, solid.still ? start : last, normal, surface)) {
                     const float depth = math::Vec2::dot(surface - position, normal) + fluid.options.radius;
                     resolve(index, solid, normal, surface, position, last, deltaSeconds);
                     touched = touched || depth > kSettled;
@@ -130,12 +131,14 @@ class Fluid2D::Collider final {
         float radius = 0.0F;
         math::Rect2D bounds{};
         std::uint32_t body = 0;
+        bool still = false;
     };
 
     // A body in world units, with the impulses its particles gave it and the share of them it takes.
     struct Body2D {
         std::uint64_t id = 0;
         bool dynamic = false;
+        bool still = false;
         float mass = 0.0F;
         float inverseInertia = 0.0F;
         math::Vec2 fall{};
@@ -445,6 +448,7 @@ class Fluid2D::Collider final {
         bodies.push_back({
             .id = id,
             .dynamic = body.getType() == physics2d::Body2D::Type::Dynamic,
+            .still = body.getType() == physics2d::Body2D::Type::Static,
             .mass = std::max(body.getMass(), kLeastMass),
             .inverseInertia = inertia > 0.0F ? 1.0F / inertia : 0.0F,
             .fall = fluid.world.getGravity() * (body.getGravityScale() * stepSeconds),
@@ -488,10 +492,11 @@ class Fluid2D::Collider final {
 
         solid.bounds = math::Rect2D::fromMinMax(part.bounds.getMin() - math::Vec2{travel, travel}, part.bounds.getMax() + math::Vec2{travel, travel});
         solid.body = addBody(part.body);
+        solid.still = bodies[solid.body].still;
         solids.push_back(solid);
     }
 
-    // Keeps the parts whose bounds overlap the area and that the filter of the fluid collides with.
+    // Keeps the parts whose bounds overlap the area and that the filter of the fluid collides with, those that stand still behind the others.
     void gather(math::Vec2 extent) {
         std::vector<Simulation2D::Part> parts;
         simulation.overlapParts(math::Rect2D::fromMinMax(origin, origin + extent), Simulation2D::Space::World, parts);
@@ -500,6 +505,8 @@ class Fluid2D::Collider final {
                 add(part);
             }
         }
+
+        std::ranges::stable_partition(solids, [](const Solid& solid) { return !solid.still; });
     }
 
     // Lists every solid in each cell its bounds reach, cell by cell.
