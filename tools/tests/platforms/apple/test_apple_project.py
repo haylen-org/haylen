@@ -273,6 +273,14 @@ class AppleProjectTest:
         assert {"target": "Shelf", "embed": True} in spec["targets"]["App"]["dependencies"]
         assert AppleFixture.plist(prepared, "extensions/Shelf/Info.plist")["NSExtension"] == {"NSExtensionPointIdentifier": "com.apple.tv-top-shelf"}
 
+    def test_devices_sign_the_extensions_with_the_team_of_the_app(self, apple):
+        app = apple.app({"plugins": {"shelf": {}}, "platforms": {"apple": {"team": "ABCDE12345"}}})
+        extension = {"type": "apple.appExtension", "platforms": ["tvos"], "name": "Shelf", "kind": "appExtension", "point": "com.apple.tv-top-shelf", "sources": "shelf"}
+        folder = apple.plugin(app, "shelf", {"platforms": ["tvos"], "contributions": [extension]})
+        (folder / "shelf").mkdir()
+        settings = AppleFixture.spec(apple.prepare(app, "tvos"))["targets"]["Shelf"]["settings"]["base"]
+        assert (settings["CODE_SIGN_STYLE"], settings["DEVELOPMENT_TEAM"]) == ("Automatic", "ABCDE12345")
+
     def watch(self, apple: AppleFixture, app, fields: dict | None = None) -> None:
         companion = {"type": "companionApp", "platforms": ["ios"], "name": "Watch", "sources": "watch", "minimumSystemVersion": "10.0", "widgets": "widgets", **(fields or {})}
         folder = apple.plugin(app, "watch", {"platforms": ["ios"], "contributions": [companion]})

@@ -1,3 +1,4 @@
+from collections.abc import Mapping
 from typing import ClassVar
 
 from haylen.core.frozen import Frozen
@@ -17,8 +18,8 @@ class AppExtension:
     }
 
     @staticmethod
-    def target(tree: GeneratedTree, extension: MergedContribution, target: XcodeTarget) -> tuple[str, dict]:
-        """Writes the Info.plist and the entitlements of an extension into `extensions/<name>/` of a generated project and returns its name with its XcodeGen target."""
+    def target(tree: GeneratedTree, extension: MergedContribution, target: XcodeTarget, signing: Mapping[str, str]) -> tuple[str, dict]:
+        """Writes the Info.plist and the entitlements of an extension into `extensions/<name>/` of a generated project and returns its name with its XcodeGen target, which the settings of `signing` sign as the app."""
         fields = Frozen.thaw(extension.fields)
         name = str(fields["name"])
         kind, attributes, point = AppExtension.KINDS[str(fields["kind"])]
@@ -46,6 +47,7 @@ class AppExtension:
             "GENERATE_INFOPLIST_FILE": "NO",
             "SWIFT_OBJC_BRIDGING_HEADER": "",
             "SKIP_INSTALL": "YES",
+            **signing,
         }
         if fields.get("entitlements"):
             tree.write_bytes(f"{folder}/{name}.entitlements", PropertyLists.dumps(fields["entitlements"]))

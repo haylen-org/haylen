@@ -117,7 +117,7 @@ class AppleProject:
         statics = {library.name: library.symbols for library in native.statics}
         self.tree.write_bytes(LinkedLibraryList.FILE, LinkedLibraryList.source(statics).encode("utf-8"))
         self.tree.write_bytes(EnginePartList.FILE, EnginePartList.source(self.project.engine_parts, self.project.built_in_plugins, self.project.app).encode("utf-8"))
-        extensions = dict(AppExtension.target(self.tree, extension, self.target) for extension in self.project.of_type(AppleContributions.APP_EXTENSION))
+        extensions = dict(AppExtension.target(self.tree, extension, self.target, self.signing()) for extension in self.project.of_type(AppleContributions.APP_EXTENSION))
         companions = self.project.of_type(CoreContributions.COMPANION_APP)
         if companions:
             icon = WatchApp.phone_icon(files, self.product.app)
@@ -369,7 +369,7 @@ class AppleProject:
         return AppleBuildSettings.join(settings, self.owned_settings(settings, entitlements), self.given_settings(), self.product.app.origin)
 
     def signing(self) -> dict[str, str]:
-        """The settings that sign the app, its App Clip and its watch app: automatically with the team of the app on devices, and ad hoc on simulators and this Mac."""
+        """The settings that sign the app, its App Clip, its watch app and its app extensions: automatically with the team of the app on devices, and ad hoc on simulators and this Mac."""
         if self.target.device:
             return {"CODE_SIGN_STYLE": "Automatic", "DEVELOPMENT_TEAM": self.team()}
         return {"CODE_SIGN_IDENTITY": "-"}
