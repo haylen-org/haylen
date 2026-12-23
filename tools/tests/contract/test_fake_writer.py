@@ -1,5 +1,5 @@
 from haylen.contract.fake_writer import FakeWriter
-from tests.contract.test_contract_generator import ContractGeneratorTest
+from tests.support.contract_fixture import ContractFixture
 
 
 class FakeWriterTest:
@@ -7,10 +7,10 @@ class FakeWriterTest:
 
     @staticmethod
     def files(tmp_path) -> dict[str, str]:
-        document = ContractGeneratorTest.document()
+        document = ContractFixture.document()
         watch = {"name": "watch", "documentation": "Watches.", "thread": "frame", "errors": [], "parameters": [{"name": "moved", "type": "callback<Point>", "documentation": "The callback."}]}
         document["services"][0]["functions"].append(watch)
-        description = ContractGeneratorTest.description(tmp_path, [document])
+        description = ContractFixture.description(tmp_path, [document])
         return FakeWriter(description).files(description.contexts[0][1])
 
     def test_each_service_and_interface_has_a_fake_that_derives_its_provider(self, tmp_path):

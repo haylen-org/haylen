@@ -54,6 +54,41 @@ On Windows the target also compiles parts of the runtime that need no window: th
 
 Every test file lives in the namespace of the context it tests, such as `haylen::input`, `haylen::storage` or `haylen::ui`. The shared helpers live in `haylen::test`, one class per file. A test file has no anonymous namespace, no free functions and no namespace-scope variables, which the rule tests `SourceScopeTest` of `tools/tests/repository/test_source_scope.py` check in every source of the repository. It holds one fixture class, with the types that only it uses nested in it. Its helpers and constants are members of that fixture, and suites that share one fixture name it through an alias, such as `using AnimatorTest = AnimationTest;`. Every wait of a test has a bound and fails the test when it runs out, a wait that gives up leaves nothing that calls back into what the test held, since the asynchronous calls of a test take the owner of a `core::LifetimeSource` of their scope or write into what outlives the engine, such as the results of scene changes declared before the engine fixture, a test asserts every optional or pointer that may be empty before it reads through it, and setup that fails fails the test, so a helper that returns a value throws when it cannot. A suite takes the name of its subject with a `Test` suffix, such as `SceneManagerTest` or `Spatial2DTest`, and a suite of a folder of 2D or 3D takes the dimension of its type, while the readers of `2d/tiled` and `3d/gltf` keep their names. The suites of `haylen-lua-tests` never repeat `Lua`, since the whole program runs Lua. A test takes the name of the behavior it checks, such as `RequiresModulesFromThePackageOnly`. A test file sits in the folder of the code it tests and is named `<Subject>Tests.cpp`, a suite that runs for several types names each of them through the class of names of its macro, no test is disabled, a test skips with `GTEST_SKIP()` only where the platform or the hardware lacks what it checks, with the sentence that says what, and every loop that waits by time ends by a deadline or a count, which the rule tests `EngineTestsTest` of `tools/tests/repository/test_engine_tests.py` check. The threads that stand for a device or a server, such as the audio thread of an output, play their periods until the test stops them, and the list of that test names each one with its reason.
 
+## What a test proves
+
+A test costs time in every run and work in every change, so each one has to earn its place. Before you write a test, answer three questions:
+
+1. **What breaks for a person when it fails?** The answer is a behavior of the engine or of the tooling: a value, an event, an error with its sentence, a bound of memory or of time. A test that only repeats what the code says, such as the default of a member read back, answers nothing.
+2. **Does another test already fail for the same defect?** Then the new test proves nothing more. Add the missing check to the test that exists.
+3. **Is it the same behavior with other values?** Then it is one more row of a table, not one more test.
+
+A table keeps every input and every expected value in sight, and its message names the row that failed:
+
+```cpp
+// clang-format off
+const std::vector<Case> cases{
+    {.name = "A release inside the slop taps.", .lifted = {3.0F, 4.0F}, .reason = Reason::Released},
+    {.name = "A flick that lifts past the slop scrolls.", .lifted = {0.0F, -40.0F}, .reason = Reason::Slop},
+};
+// clang-format on
+
+for (const Case& each : cases) {
+    SCOPED_TRACE(each.name);
+    EXPECT_EQ(decide(each), each.reason);
+}
+```
+
+In Python, `pytest.mark.parametrize` makes a test of each row. Two different behaviors stay two tests, even when they share their setup, so a failure names what broke.
+
+Some tests look alike and still prove different things, so they stay apart:
+
+- A test in C++ and the test of its Lua binding. The first one proves the behavior, and the second one proves that a script reaches it with the right names, values and errors.
+- The tests of a 2D type and of its 3D sibling, because their code is not the same code.
+- The tests of one gesture on two systems, because each system sends its own events.
+- A rule of the repository and the test that its scan finds a file that breaks it. A scan that finds nothing passes like a clean repository, so only the second test shows that the rule still works.
+
+A test that joins others keeps every input, every expected value and every sentence of theirs. A test leaves only when another one proves the same behavior, and [the coverage](#coverage) shows that no line lost its only test.
+
 ## The headless platform
 
 The headless platform runs apps without a screen, a GPU or an audio device, through the same player, service window, services and text input that every platform runs. So the real engine loop runs in tests, in `haylen-headless` and in the benchmarks, and nothing of the way an app starts, restarts, launches another app or returns from it differs from an app on a device.
@@ -1262,12 +1297,12 @@ The tooling has its own tests, written for pytest, which uv runs with the locked
 | `tools/tests/cli/` | The commands through the parser of the command line, and the capture of a frame of a running app. |
 | `tools/tests/data/` | The app and the backend of the test port that the proof of an external port installs. |
 | `tools/tests/repository/` | The rules of the repository, which the next list describes. |
-| `tools/tests/support/` | The shared doubles: `FakeBackend` and `FakePort`, a backend and an engine port of the platform `fake`, `ToolingFixture`, which makes apps, plugins, SDK manifests and a registry in a temporary folder, `RecordedCommands`, a context whose native tools never run, `ManualClock`, a clock that only the test moves, which the checks that bound their waits take instead of the real time, and the readers of tracked files and Markdown pages. |
+| `tools/tests/support/` | The shared doubles: `FakeBackend` and `FakePort`, a backend and an engine port of the platform `fake`, `ToolingFixture`, which makes apps, plugins, SDK manifests and a registry in a temporary folder, `ContractFixture`, a description of a contract with every kind of value and entry, `HostToolsFixture`, an installed SDK that holds the content tool and the model tool, `RecordedCommands`, a context whose native tools never run, `ManualClock`, a clock that only the test moves, which the checks that bound their waits take instead of the real time, and the readers of tracked files and Markdown pages. |
 
 The tests `ToolingLayersTest` of `test_tooling_layers.py` check that every package of the tooling has its layer, that a module imports only its own package and the layers below it, as the [build guide](build.md#the-package-of-the-tooling) lists them, that no backend imports another, and that only the command line discovers the installed extensions. The tests `BackendShapeTest` of `test_backend_shape.py` check that every backend has [its shape](build.md#the-shape-of-a-backend), with its entry points, the methods of the contract alone in the class of the backend and no import between a backend and its port. The test `test_architecture.py` checks the other rules that the design of the tooling depends on:
 
 - The imports of the package form no cycle.
-- Every Python file of the repository, the scripts of the samples and the actions of CI included, holds its docstring, its imports, one top-level class and, for a script that runs, the `__main__` guard that calls the static `main` of that class, with no free functions, no module-level variables and no function inside a function. Every `__init__.py` is empty, and no file uses `TYPE_CHECKING` or `from __future__`.
+- Every Python file of the repository, the scripts of the samples and the actions of CI included, holds its docstring, its imports, one top-level class and, for a script that runs, the `__main__` guard that calls the static `main` of that class, with no free functions, no module-level variables and no function inside a function. Every `__init__.py` is empty, and no file uses `TYPE_CHECKING` or `from __future__`. A file of tests never imports the class of another one, which pytest would run a second time.
 - No Python file outside the tests raises a built-in exception, since expected failures are the typed errors of `haylen.core.errors`, apart from the `SystemExit` with which the command line ends. The doubles of the tests raise the failures of the system and the defects of the parts that they stand in for.
 - No module of the tooling or of the backend of the test port starts a process or waits but `Process`, `Child` and `Clock` of `core/`, so every tool and child runs with its bounds and every wait takes its time from the clock of the context, which `ManualClock` replaces in the tests.
 

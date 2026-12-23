@@ -52,9 +52,9 @@ from haylen.model.verification_report import VerificationReport
 from haylen.pipeline.app_pipeline import AppPipeline
 from haylen.resolution.plugin_lock import PluginLock
 from haylen.toolchains.blender import Blender
-from tests.sdk.test_host_tools import HostToolsTest
 from tests.support.fake_backend import FakeBackend
 from tests.support.fake_port import FakePort
+from tests.support.host_tools_fixture import HostToolsFixture
 from tests.support.tooling_fixture import ToolingFixture
 
 
@@ -154,7 +154,7 @@ class CommandsTest:
 
         def build_sdk(self, request: SdkRequest) -> SdkManifest:
             self.requests.append(request)
-            return HostToolsTest.sdk(self.folder / "sdk" / "host")
+            return HostToolsFixture.sdk(self.folder / "sdk" / "host")
 
     class ShaderTool(ContentTool):
         """A content tool that records its commands and answers the command of the shader packages of 3D with the report of two packages, one of which the app leaves out, writing the kept one into the folder of `--output`."""
@@ -564,7 +564,7 @@ class CommandsTest:
     def test_an_app_build_builds_the_sdk_that_no_installed_sdk_of_the_sources_holds_while_an_inspection_never_builds(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         fixture = ToolingFixture(tmp_path)
         # Every build writes its shader packages of 3D with the content tool of an installed SDK of this machine.
-        HostToolsTest.sdk(tmp_path / "sdk" / "host", revision=ToolingFixture.REVISION)
+        HostToolsFixture.sdk(tmp_path / "sdk" / "host", revision=ToolingFixture.REVISION)
         monkeypatch.setattr(Repository, "engine_revision", staticmethod(lambda: ToolingFixture.REVISION))
         fixture.sdk(revision="b" * 64)
         requests: list[SdkRequest] = []
@@ -597,7 +597,7 @@ class CommandsTest:
     def test_a_build_never_stops_on_or_names_an_sdk_of_other_targets_that_this_tooling_cannot_use(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         fixture = ToolingFixture(tmp_path)
         # Every build writes its shader packages of 3D with the content tool of an installed SDK of this machine.
-        HostToolsTest.sdk(tmp_path / "sdk" / "host", revision=ToolingFixture.REVISION)
+        HostToolsFixture.sdk(tmp_path / "sdk" / "host", revision=ToolingFixture.REVISION)
         monkeypatch.setattr(Repository, "engine_revision", staticmethod(lambda: ToolingFixture.REVISION))
         fixture.unusable_sdk("other-older", system="otheros")
         fixture.unusable_sdk("other-damaged", system="otheros", damaged=True)
@@ -614,7 +614,7 @@ class CommandsTest:
     def test_an_sdk_of_the_target_that_an_older_haylen_built_is_built_again_and_an_inspection_says_how(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         fixture = ToolingFixture(tmp_path)
         # Every build writes its shader packages of 3D with the content tool of an installed SDK of this machine.
-        HostToolsTest.sdk(tmp_path / "sdk" / "host", revision=ToolingFixture.REVISION)
+        HostToolsFixture.sdk(tmp_path / "sdk" / "host", revision=ToolingFixture.REVISION)
         monkeypatch.setattr(Repository, "engine_revision", staticmethod(lambda: ToolingFixture.REVISION))
         fixture.unusable_sdk("fake-release")
         requests: list[SdkRequest] = []
@@ -675,7 +675,7 @@ class CommandsTest:
         fixture = ToolingFixture(tmp_path)
         monkeypatch.setattr(Repository, "engine_revision", staticmethod(lambda: ToolingFixture.REVISION))
         fixture.sdk()
-        HostToolsTest.sdk(tmp_path / "sdk" / "stale", revision="b" * 64)
+        HostToolsFixture.sdk(tmp_path / "sdk" / "stale", revision="b" * 64)
         requests: list[SdkRequest] = []
         port = functools.partial(CommandsTest.HostPort, folder=tmp_path, requests=requests)
         session = CommandSession(fixture.context, False)

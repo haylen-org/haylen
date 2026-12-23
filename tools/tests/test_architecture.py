@@ -113,7 +113,7 @@ class ArchitectureTest:
 
     @staticmethod
     def rule_problems(name: str, text: str) -> list[str]:
-        """Returns how a Python file breaks the code rules: an `__init__.py` holds nothing, and any other file holds its docstring, its imports, one class and the `__main__` guard that calls the static `main` of that class, with no `from __future__`, no `TYPE_CHECKING` and no function inside a function."""
+        """Returns how a Python file breaks the code rules: an `__init__.py` holds nothing, and any other file holds its docstring, its imports, one class and the `__main__` guard that calls the static `main` of that class, with no `from __future__`, no `TYPE_CHECKING`, no import of a file of tests and no function inside a function."""
         if name.endswith("__init__.py"):
             return [f"{name} is not empty"] if text else []
         tree = ast.parse(text)
@@ -122,6 +122,8 @@ class ArchitectureTest:
             problems.append(f"{name} uses TYPE_CHECKING")
         if any(isinstance(node, ast.ImportFrom) and node.module == "__future__" for node in tree.body):
             problems.append(f"{name} imports from __future__")
+        modules = [node.module or "" for node in tree.body if isinstance(node, ast.ImportFrom)]
+        problems += [f"{name} imports the tests of {module}, which pytest would run again" for module in modules if module.rpartition(".")[2].startswith("test_")]
         problems += [f"{name} nests the function {function}" for function in ArchitectureTest.nested_functions(tree)]
         problems += ArchitectureTest.import_time_folders(name, tree)
         classes = [node.name for node in tree.body if isinstance(node, ast.ClassDef)]
