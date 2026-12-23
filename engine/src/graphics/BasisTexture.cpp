@@ -135,7 +135,8 @@ KtxTexture BasisTexture::transcode(std::span<const std::uint8_t> encoded, const 
         }
     }
 
-    if (!target.compressed) {
+    // Whoever reads the pixels on the processor names no format that a device samples, so its pixels are uncompressed by choice.
+    if (!target.compressed && device.getFormat(target.format).sample) {
         core::Log::info("{} takes {:.1f} MiB uncompressed, since the device samples none of the compressed formats that Basis Universal transcodes it to.", name, static_cast<double>(total) / (1024.0 * 1024.0));
     }
 
