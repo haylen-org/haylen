@@ -54,12 +54,13 @@ class X11Desktop final {
     [[nodiscard]] static _XDisplay* getDisplay();
     [[nodiscard]] static unsigned long getWindow();
     [[nodiscard]] static float getDesktopScale(_XDisplay* display);
-    [[nodiscard]] static std::vector<long> readCardinals(_XDisplay* display, unsigned long window, const char* name);
+    [[nodiscard]] static std::vector<long> readValues(_XDisplay* display, unsigned long window, const char* name);
     [[nodiscard]] static math::Rect2D readWorkArea(_XDisplay* display, float scale);
     [[nodiscard]] static std::vector<Display> readDisplays(_XDisplay* display);
     [[nodiscard]] static float getRefreshRate(const _XRRModeInfo& mode);
     static void describeOutput(_XDisplay* display, _XRRScreenResources* resources, unsigned long output, Display& described);
     static void changeState(_XDisplay* display, unsigned long window, const char* state, bool enabled);
+    static void writeState(_XDisplay* display, unsigned long window, const char* state, bool enabled);
     void applySizeHints(_XDisplay* display, unsigned long window, int width, int height) const;
     void followDrag(_XDisplay* display);
     void readEvents() const;

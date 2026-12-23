@@ -53,17 +53,17 @@ float X11Desktop::getDesktopScale(::Display* display) {
     return dpi > 0.0F ? dpi / kStandardDpi : 1.0F;
 }
 
-std::vector<long> X11Desktop::readCardinals(::Display* display, ::Window window, const char* name) {
+std::vector<long> X11Desktop::readValues(::Display* display, ::Window window, const char* name) {
     Atom type = None;
     int format = 0;
     unsigned long count = 0;
     unsigned long remaining = 0;
     unsigned char* data = nullptr;
-    const int status = XGetWindowProperty(display, window, XInternAtom(display, name, False), 0, 1024, False, XA_CARDINAL, &type, &format, &count, &remaining, &data);
+    const int status = XGetWindowProperty(display, window, XInternAtom(display, name, False), 0, 1024, False, AnyPropertyType, &type, &format, &count, &remaining, &data);
     std::vector<long> values;
     if (status == Success && data != nullptr && format == 32) {
-        const auto* cardinals = reinterpret_cast<const long*>(data);
-        values.assign(cardinals, cardinals + count);
+        const auto* items = reinterpret_cast<const long*>(data);
+        values.assign(items, items + count);
     }
 
     if (data != nullptr) {
@@ -76,8 +76,8 @@ std::vector<long> X11Desktop::readCardinals(::Display* display, ::Window window,
 // The window manager publishes one work area for the whole screen on every virtual desktop, and the current desktop picks its own.
 math::Rect2D X11Desktop::readWorkArea(::Display* display, float scale) {
     const ::Window root = DefaultRootWindow(display);
-    const std::vector<long> current = readCardinals(display, root, "_NET_CURRENT_DESKTOP");
-    const std::vector<long> areas = readCardinals(display, root, "_NET_WORKAREA");
+    const std::vector<long> current = readValues(display, root, "_NET_CURRENT_DESKTOP");
+    const std::vector<long> areas = readValues(display, root, "_NET_WORKAREA");
     const std::size_t desktop = current.empty() ? 0 : static_cast<std::size_t>(current.front());
     if (areas.size() < (desktop + 1) * 4) {
         return {};
@@ -202,8 +202,14 @@ std::string X11Desktop::getWindowDisplayId() {
     return platform::Display::findHolding(displays, getFrame()).id;
 }
 
-// Window managers change the state of a mapped window when it asks the root window.
+// A window manager changes the state of a window it manages, minimized ones included, when the window asks the root window, and reads the state of any other window from its property as the window shows.
 void X11Desktop::changeState(::Display* display, ::Window window, const char* state, bool enabled) {
+    const std::vector<long> managed = readValues(display, window, "WM_STATE");
+    if (managed.empty() || managed.front() == WithdrawnState) {
+        writeState(display, window, state, enabled);
+        return;
+    }
+
     XEvent event{};
     event.xclient.type = ClientMessage;
     event.xclient.window = window;
@@ -213,6 +219,17 @@ void X11Desktop::changeState(::Display* display, ::Window window, const char* st
     event.xclient.data.l[1] = static_cast<long>(XInternAtom(display, state, False));
     event.xclient.data.l[3] = kFromApplication;
     XSendEvent(display, DefaultRootWindow(display), False, SubstructureRedirectMask | SubstructureNotifyMask, &event);
+}
+
+void X11Desktop::writeState(::Display* display, ::Window window, const char* state, bool enabled) {
+    const auto atom = static_cast<long>(XInternAtom(display, state, False));
+    std::vector<long> states = readValues(display, window, "_NET_WM_STATE");
+    std::erase(states, atom);
+    if (enabled) {
+        states.push_back(atom);
+    }
+
+    XChangeProperty(display, window, XInternAtom(display, "_NET_WM_STATE", False), XA_ATOM, 32, PropModeReplace, reinterpret_cast<const unsigned char*>(states.data()), static_cast<int>(states.size()));
 }
 
 // Static gravity places frames by their content area, and a window whose smallest and largest sizes match keeps that size.
