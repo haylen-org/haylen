@@ -7,6 +7,7 @@
 
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Texture.hpp"
+#include "haylen/platform/InputClock.hpp"
 #include "haylen/platform/Output.hpp"
 
 namespace haylen::ui {
@@ -108,6 +109,9 @@ void Surface::pointer(const PointerEvent& event) {
     }
 
     pointers.push_back(event);
+    if (event.inputTime == 0.0) {
+        pointers.back().inputTime = platform::InputClock::toSeconds(platform::InputClock::now());
+    }
 }
 
 bool Surface::isClosed() const noexcept {

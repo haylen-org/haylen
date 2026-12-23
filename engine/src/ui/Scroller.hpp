@@ -63,17 +63,17 @@ class Scroller final {
     // Moves the offset and the target of an animation together without changing the motion, as anchoring does when the content before the view changes.
     void shift(double delta) noexcept;
 
-    // Moves the content with a finger by a distance over a time, by less and less of it past an end.
-    void drag(double delta, float seconds) noexcept;
+    // Moves the content with a finger by a distance, by less and less of it past an end, as the finger moves at `speed` in units of the offset per second, which the content follows more slowly past an end.
+    void drag(double delta, double speed) noexcept;
 
-    // Starts a drag of a finger that already travelled `distance` since the content stopped under it, of which `recent` in this frame, so the content catches up with the finger at once and only the travel of the frame counts for its speed.
-    void grab(double distance, double recent, float seconds) noexcept;
+    // Starts a drag of a finger that already travelled `distance` since the content stopped under it, so the content catches up with the finger at once.
+    void grab(double distance, double speed) noexcept;
 
-    // Follows the wheel of a frame, whose distance `toward` turns into a change of the offset, `-1` for an offset that grows toward the bottom or the right end. Fingers that touch the trackpad stop a fling, and fingers that leave it release the content as a finger that leaves the screen does.
-    void follow(const Context::WheelScroll& wheel, double toward, float seconds) noexcept;
+    // Follows the wheel of a frame, whose distance and speed `toward` turns into a change of the offset, `-1` for an offset that grows toward the bottom or the right end. Fingers that touch the trackpad stop a fling, and fingers that leave it release the content with their speed as a finger that leaves the screen does.
+    void follow(const Context::WheelScroll& wheel, double toward) noexcept;
 
-    // Lets the finger go: the content flings with the speed it had, or springs back when it lies past an end.
-    void release() noexcept;
+    // Lets the finger go at `speed` in units of the offset per second: the content flings with it, or springs back when it lies past an end.
+    void release(double speed) noexcept;
 
     // Starts or retargets a smooth scroll to an offset within the range.
     void animateTo(double value) noexcept;
@@ -113,6 +113,9 @@ class Scroller final {
     // Content pulled past an end by a distance moves by the share of the view this constant gives, which nears the whole view only for a pull far longer than it, and stretched content gives way less.
     static constexpr double kElasticity = 0.55;
     static constexpr double kStretchElasticity = 0.3;
+
+    // How much the content moves for each unit of a pull, which is less past an end.
+    [[nodiscard]] double getFollowRate() const noexcept;
 
     // Returns the share of its distance that a fling of `Stretch` covered and the share of its distance per share of its time, at a share of its time from 0 to 1.
     struct SplinePoint {

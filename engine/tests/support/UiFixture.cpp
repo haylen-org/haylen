@@ -86,7 +86,7 @@ void UiFixture::pointer(platform::Event::Type type, math::Vec2 point, input::Mou
     event.type = type;
     event.mouseButton = pressed;
     event.position = getEngine().getService<graphics::Viewport>().toFramebuffer(point + getEngine().getService<graphics::Viewport>().getVisibleRect().getMin());
-    getEngine().handleEvent(event);
+    fixture->handleEvent(event);
 }
 
 void UiFixture::touch(platform::Event::Type type, std::uint64_t id, math::Vec2 point, bool fromPen) {
@@ -94,7 +94,7 @@ void UiFixture::touch(platform::Event::Type type, std::uint64_t id, math::Vec2 p
     event.type = type;
     event.touchCount = 1;
     event.touches[0] = {.id = id, .position = getEngine().getService<graphics::Viewport>().toFramebuffer(point + getEngine().getService<graphics::Viewport>().getVisibleRect().getMin()), .changed = true, .fromPen = fromPen};
-    getEngine().handleEvent(event);
+    fixture->handleEvent(event);
 }
 
 void UiFixture::click(math::Vec2 point) {
@@ -145,7 +145,7 @@ void UiFixture::wheel(math::Vec2 point, float delta, float horizontal, bool prec
     event.type = platform::Event::Type::MouseScroll;
     event.scroll = {horizontal, delta};
     event.preciseScroll = precise;
-    getEngine().handleEvent(event);
+    fixture->handleEvent(event);
     frames();
 }
 
@@ -154,7 +154,7 @@ void UiFixture::key(input::Key code) {
         platform::Event event;
         event.type = type;
         event.key = code;
-        getEngine().handleEvent(event);
+        fixture->handleEvent(event);
         frames();
     }
 }
@@ -181,7 +181,7 @@ void UiFixture::type(std::u32string_view text) {
         platform::Event event;
         event.type = platform::Event::Type::Character;
         event.character = character;
-        getEngine().handleEvent(event);
+        fixture->handleEvent(event);
         frames();
     }
 }

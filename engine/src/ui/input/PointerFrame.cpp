@@ -26,16 +26,38 @@ bool PointerFrame::isDragging(input::MouseButton button, float distance) const n
     return state.down && state.travelSquared >= distance * distance;
 }
 
+math::Vec2 PointerFrame::getVelocity() const noexcept {
+    return tracker.getVelocity(inputTime);
+}
+
+// The places of a press of the left button that the system timed are the samples of its speed, from the place where it went down on.
 void PointerFrame::apply(const Input& input) noexcept {
     device = input.device;
     pen = input.pen;
     hovering = input.hovering;
     precise = input.precise;
+    const bool timed = input.time > 0.0;
+    if (timed) {
+        inputTime = input.time;
+    }
+
+    const bool left = input.button == input::MouseButton::Left;
     switch (input.kind) {
     case Input::Kind::Position:
         position = input.position;
+        if (timed && position && buttons[0].down) {
+            tracker.add(input.time, *position);
+        }
+
         break;
     case Input::Kind::Button:
+        if (left && input.down && !buttons[0].down) {
+            tracker.clear();
+            if (timed && position) {
+                tracker.add(input.time, *position);
+            }
+        }
+
         buttons[static_cast<std::size_t>(input.button)].down = input.down;
         break;
     }

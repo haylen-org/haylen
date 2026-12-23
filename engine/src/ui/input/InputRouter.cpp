@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "haylen/graphics/Viewport.hpp"
+#include "haylen/platform/InputClock.hpp"
 
 namespace haylen::ui {
 
@@ -17,9 +18,15 @@ void InputRouter::setMapping(const graphics::Viewport* value, math::Vec2 designO
     scale = designScale;
 }
 
+// An input without the time of its system, such as one that an app posts, reads as taken now.
 void InputRouter::queue(const platform::Event& event) {
-    if (event.isInput()) {
-        queued.push_back(event);
+    if (!event.isInput()) {
+        return;
+    }
+
+    queued.push_back(event);
+    if (queued.back().time == 0) {
+        queued.back().time = platform::InputClock::now();
     }
 }
 
@@ -59,6 +66,7 @@ PointerEvent InputRouter::makePointer(const platform::Event& event, PointerEvent
         .button = event.mouseButton,
         .modifiers = event.modifiers,
         .time = time,
+        .inputTime = platform::InputClock::toSeconds(event.time != 0 ? event.time : platform::InputClock::now()),
         .scroll = event.scroll,
         .preciseScroll = event.preciseScroll,
         .scrollPhase = event.scrollPhase,

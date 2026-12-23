@@ -109,7 +109,7 @@ class Context final {
         }
     };
 
-    // How the wheel or the trackpad moves an area along its axis in a frame: the distance in UI units toward its top or left end, and how the area follows it. The steps of a wheel glide there, fingers on a trackpad that reports the phases of its gestures drag the content, stretching it past an end, and a precise device without phases moves the content within its range. Fingers that touch the trackpad over the area stop its motion, and fingers that leave it let the content go on by its own motion. The momentum that the system adds once they left arrives apart, for areas that have no motion of their own.
+    // How the wheel or the trackpad moves an area along its axis in a frame: the distance in UI units toward its top or left end, how fast the fingers of a trackpad move it there in UI units per second, from the times that the system gave their samples, and how the area follows it. The steps of a wheel glide there, fingers on a trackpad that reports the phases of its gestures drag the content, stretching it past an end, and a precise device without phases moves the content within its range. Fingers that touch the trackpad over the area stop its motion, and fingers that leave it let the content go on by its own motion. The momentum that the system adds once they left arrives apart, for areas that have no motion of their own.
     struct WheelScroll {
         enum class Motion : std::uint8_t {
             None,
@@ -120,6 +120,7 @@ class Context final {
 
         float distance = 0.0F;
         float momentum = 0.0F;
+        float velocity = 0.0F;
         Motion motion = Motion::None;
         bool touched = false;
         bool lifted = false;

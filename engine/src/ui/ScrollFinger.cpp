@@ -27,7 +27,7 @@ bool ScrollFinger::follow(Context& context, Scroller& scroller, ItemStack::Id id
     }
 
     if (dragging && press.down) {
-        scroller.drag(toOffset(horizontal ? press.motion.x : press.motion.y), context.getDeltaSeconds());
+        scroller.drag(toOffset(horizontal ? press.motion.x : press.motion.y), toOffset(horizontal ? press.velocity.x : press.velocity.y));
         return held;
     }
 
@@ -38,7 +38,7 @@ bool ScrollFinger::follow(Context& context, Scroller& scroller, ItemStack::Id id
 
     if (!press.down) {
         if (dragging) {
-            scroller.release();
+            scroller.release(toOffset(horizontal ? press.velocity.x : press.velocity.y));
         }
 
         pressed = false;
@@ -61,8 +61,8 @@ bool ScrollFinger::take(Context& context, Scroller& scroller, ItemStack::Id id, 
 
     const ScrollArbiter& arbiter = context.getBackend().getScrollArbiter();
     const double travelled = toOffset(arbiter.getDragTravel(horizontal));
-    const double moved = toOffset(horizontal ? arbiter.getPress().motion.x : arbiter.getPress().motion.y);
-    scroller.grab(travelled, moved, context.getDeltaSeconds());
+    const math::Vec2 velocity = arbiter.getPress().velocity;
+    scroller.grab(travelled, toOffset(horizontal ? velocity.x : velocity.y));
     return true;
 }
 

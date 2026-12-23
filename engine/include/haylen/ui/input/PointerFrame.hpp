@@ -10,6 +10,7 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Pen.hpp"
 #include "haylen/ui/input/PointerEvent.hpp"
+#include "haylen/ui/input/VelocityTracker.hpp"
 
 namespace haylen::ui {
 
@@ -35,6 +36,9 @@ class PointerFrame final {
         platform::Pen pen{};
         bool hovering = false;
         bool precise = false;
+
+        // The moment the system took the input, in seconds of `platform::InputClock`, or 0 for an input that no system took, such as the place that the pointer keeps on the screen when the UI moves under it.
+        double time = 0.0;
     };
 
     // A button in the frame: whether it is down, went down or let go in this frame, where the pointer stood last when it went down, how long it has been down, which is 0 in the frame it went down and negative while it is up, the farthest the pointer travelled from where it went down, squared, in the frame it went down how many quick presses in one place that press ends, which is 0 in the other frames, and how many quick presses the last press ended, which stays while it is down and after it lets go.
@@ -107,6 +111,9 @@ class PointerFrame final {
     // Whether the button is down and the pointer travelled at least a distance from where it went down since then.
     [[nodiscard]] bool isDragging(input::MouseButton button, float distance) const noexcept;
 
+    // How fast the pointer moved while the left button was down, in UI units per second at the moment of its latest input, from the times that the system gave its samples, so the frame rate never changes it. It is zero once the pointer rested for a pause before that moment, as a finger that stops before it lifts does, and it stays after the button lets go until the next press.
+    [[nodiscard]] math::Vec2 getVelocity() const noexcept;
+
     // The backend applies the inputs of the frame in their order, clears the pointer when the window lost the focus in the frame, which ends a press without letting it go, and then advances the frame by its time.
     void apply(const Input& input) noexcept;
     void clear() noexcept;
@@ -125,6 +132,8 @@ class PointerFrame final {
     std::array<double, kButtonCount> pressTimes{};
     std::array<int, kButtonCount> seriesCounts{};
     double time = 0.0;
+    VelocityTracker tracker;
+    double inputTime = 0.0;
 };
 
 } // namespace haylen::ui

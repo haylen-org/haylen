@@ -19,7 +19,7 @@ class UiGestureTest : public ::testing::Test {
         event.type = type;
         event.touchCount = 1;
         event.touches[0] = {.id = id, .position = fixture.engine().getService<haylen::graphics::Viewport>().toFramebuffer(point), .changed = true};
-        fixture.engine().handleEvent(event);
+        fixture.handleEvent(event);
     }
 
     // The center of the bounds that Lua reports for a node of the GUI `gui`, in design coordinates.

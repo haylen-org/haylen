@@ -176,7 +176,7 @@ void Scroll::render(Context& context, const math::Rect2D& bounds) {
     const bool underPointer = getPointerState().isOver();
     const Context::WheelScroll wheel = context.takeWheel(area, bounds, isHorizontal(), scroller.getOffset(), scroller.getMaximum(), underPointer);
     const bool wheeled = wheel.motion != Context::WheelScroll::Motion::None;
-    scroller.follow(wheel, -1.0, context.getDeltaSeconds());
+    scroller.follow(wheel, -1.0);
 
     if (wheeled) {
         request.reset();

@@ -66,7 +66,7 @@ class ComponentFixture {
         platform::Event event;
         event.type = type;
         event.position = getEngine().getService<graphics::Viewport>().toFramebuffer(point + getEngine().getService<graphics::Viewport>().getVisibleRect().getMin());
-        getEngine().handleEvent(event);
+        fixture->handleEvent(event);
     }
 
     void key(input::Key code) {
@@ -94,7 +94,7 @@ class ComponentFixture {
         event.type = type;
         event.touchCount = 1;
         event.touches[0] = {.id = id, .position = getEngine().getService<graphics::Viewport>().toFramebuffer(point + getEngine().getService<graphics::Viewport>().getVisibleRect().getMin()), .changed = true};
-        getEngine().handleEvent(event);
+        fixture->handleEvent(event);
     }
 
     // Presses and releases at a point, then runs the frame that delivers the resulting events.

@@ -8,8 +8,8 @@
 
 namespace haylen::ui {
 
-// The momentum of a trackpad counts apart, the fingers that touch it and leave it count once per frame, and the scroll they make while they move counts with the points of the frame.
-void ScrollArbiter::addWheel(math::Vec2 scroll, bool precise, platform::Event::ScrollPhase phase) noexcept {
+// The momentum of a trackpad counts apart, the fingers that touch it and leave it count once per frame, and the scroll they make while they move counts with the points of the frame. The points that the fingers of a trackpad with phases move from where they touched it are the samples of their speed.
+void ScrollArbiter::addWheel(math::Vec2 scroll, bool precise, platform::Event::ScrollPhase phase, double seconds) noexcept {
     using Phase = platform::Event::ScrollPhase;
     if (phase == Phase::Momentum) {
         pending.momentum += scroll;
@@ -20,6 +20,17 @@ void ScrollArbiter::addWheel(math::Vec2 scroll, bool precise, platform::Event::S
     pendingLifted = pendingLifted || phase == Phase::Ended;
     pendingPhased = pendingPhased || phase != Phase::None;
     (precise ? pending.points : pending.lines) += scroll;
+
+    if (phase == Phase::Began) {
+        trackpad.clear();
+        trackpadTravel = {};
+    }
+
+    if (precise && phase != Phase::None) {
+        trackpadTravel += scroll;
+        trackpad.add(seconds, trackpadTravel);
+        trackpadTime = seconds;
+    }
 }
 
 void ScrollArbiter::addRotary(float steps) noexcept {
@@ -102,8 +113,10 @@ void ScrollArbiter::chooseEdge(math::Vec2 place) {
     }
 }
 
-void ScrollArbiter::holdFinger(math::Vec2 point) noexcept {
+void ScrollArbiter::holdFinger(math::Vec2 point, double seconds) noexcept {
     held = HeldFinger{.start = point, .position = point, .previous = point};
+    heldTracker.clear();
+    heldTracker.add(seconds, point);
 }
 
 void ScrollArbiter::setPointsPerUnit(float value) noexcept {
@@ -112,17 +125,22 @@ void ScrollArbiter::setPointsPerUnit(float value) noexcept {
     }
 }
 
-void ScrollArbiter::moveFinger(math::Vec2 point) noexcept {
+void ScrollArbiter::moveFinger(math::Vec2 point, double seconds) noexcept {
     if (!held) {
         return;
     }
 
     held->position = point;
     held->travelled = held->travelled || (point - held->start).getLengthSquared() >= dragSlopUnits * dragSlopUnits;
+    heldTracker.add(seconds, point);
 }
 
-bool ScrollArbiter::releaseFinger() noexcept {
+bool ScrollArbiter::releaseFinger(double seconds) noexcept {
     const std::optional<HeldFinger> finger = std::exchange(held, std::nullopt);
+    if (finger) {
+        liftVelocity = heldTracker.getVelocity(seconds);
+    }
+
     return finger && !finger->travelled;
 }
 
@@ -204,7 +222,8 @@ void ScrollArbiter::beginFrame(float seconds, const PointerFrame& frame) {
 void ScrollArbiter::readPress(const PointerFrame& frame) {
     const Press previous = press;
     if (held) {
-        press = {.start = held->start, .travel = held->position - held->start, .motion = held->position - held->previous, .began = std::exchange(held->began, false), .down = true, .touch = true};
+        const math::Vec2 velocity = heldTracker.getVelocity();
+        press = {.start = held->start, .travel = held->position - held->start, .motion = held->position - held->previous, .velocity = velocity, .began = std::exchange(held->began, false), .down = true, .touch = true};
         held->previous = held->position;
         return;
     }
@@ -212,14 +231,17 @@ void ScrollArbiter::readPress(const PointerFrame& frame) {
     const bool down = frame.isDown();
     if (!down && previous.down) {
         press = previous;
+        press.velocity = liftVelocity.value_or(frame.getVelocity());
         press.began = false;
         press.down = false;
         press.lifted = true;
+        liftVelocity.reset();
         return;
     }
 
     const math::Vec2 motion = down ? frame.getMotion() : math::Vec2{};
-    press = {.start = frame.getButton().start, .travel = frame.getTravel(), .motion = motion, .began = frame.hasBegun(), .down = down, .touch = frame.isFingerLike()};
+    const math::Vec2 velocity = down ? frame.getVelocity() : math::Vec2{};
+    press = {.start = frame.getButton().start, .travel = frame.getTravel(), .motion = motion, .velocity = velocity, .began = frame.hasBegun(), .down = down, .touch = frame.isFingerLike()};
 }
 
 ScrollArbiter::AxisWheel ScrollArbiter::takeWheel(ItemStack::Id area, const math::Rect2D& bounds, bool horizontal, double position, double maximum, bool hovered, bool centered) {
@@ -233,6 +255,7 @@ ScrollArbiter::AxisWheel ScrollArbiter::takeWheel(ItemStack::Id area, const math
     result.lines = horizontal ? delivered.lines.x : delivered.lines.y;
     result.points = horizontal ? delivered.points.x : delivered.points.y;
     result.momentum = horizontal ? delivered.momentum.x : delivered.momentum.y;
+    result.velocity = static_cast<float>(horizontal ? trackpad.getVelocity(trackpadTime).x : trackpad.getVelocity(trackpadTime).y);
     result.held = phased && (fingers || lifted);
     result.lifted = phased && lifted;
     return result;

@@ -1347,7 +1347,7 @@ void Collection::followWheel(Context& context, bool underPointer) {
     const bool mirrored = rightToLeft && !isVertical();
     const double position = mirrored ? scroller->getMaximum() - scroller->getOffset() : scroller->getOffset();
     const Context::WheelScroll wheel = context.takeWheel(context.getId(this), viewport, !isVertical(), position, scroller->getMaximum(), underPointer);
-    scroller->follow(wheel, mirrored ? 1.0 : -1.0, delta);
+    scroller->follow(wheel, mirrored ? 1.0 : -1.0);
 
     if (wheel.motion != Context::WheelScroll::Motion::None) {
         pendingScroll.reset();
@@ -1418,7 +1418,7 @@ void Collection::followPress(Context& context, bool underPointer) {
         return;
     }
 
-    scroller->drag(toOffset(isVertical() ? press.motion.y : press.motion.x), delta);
+    scroller->drag(toOffset(isVertical() ? press.motion.y : press.motion.x), toOffset(isVertical() ? press.velocity.y : press.velocity.x));
     idle = 0.0F;
 }
 
@@ -1436,9 +1436,9 @@ void Collection::takeFinger(Context& context) {
     pendingScroll.reset();
 
     const ScrollArbiter& arbiter = context.getBackend().getScrollArbiter();
-    const math::Vec2 motion = arbiter.getPress().motion;
+    const math::Vec2 velocity = arbiter.getPress().velocity;
     const double travelled = toOffset(arbiter.getDragTravel(!isVertical()));
-    scroller->grab(travelled, toOffset(isVertical() ? motion.y : motion.x), delta);
+    scroller->grab(travelled, toOffset(isVertical() ? velocity.y : velocity.x));
     idle = 0.0F;
 }
 
@@ -1586,7 +1586,8 @@ void Collection::paintCarryMarks(Painter& painter, Context& context, const Colle
 // A pull past the refresh distance at the start of a refreshable list asks the app to refresh it.
 void Collection::finishDrag(Context& context) {
     const double pull = -scroller->getOverscroll();
-    scroller->release();
+    const math::Vec2 velocity = context.getBackend().getScrollArbiter().getPress().velocity;
+    scroller->release(toOffset(isVertical() ? velocity.y : velocity.x));
     dragging = false;
 
     if (refreshable && isVertical() && !refreshing && pull >= context.getMetric(Theme::Metric::RefreshDistance)) {

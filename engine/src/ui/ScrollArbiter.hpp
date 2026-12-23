@@ -10,6 +10,7 @@
 #include "haylen/ui/ItemStack.hpp"
 #include "haylen/ui/input/GestureArena.hpp"
 #include "haylen/ui/input/PointerFrame.hpp"
+#include "haylen/ui/input/VelocityTracker.hpp"
 
 namespace haylen::ui {
 
@@ -23,21 +24,23 @@ class ScrollArbiter final {
         math::Vec2 momentum{};
     };
 
-    // The part of a wheel that moves one area along its axis, with positive values toward its top or left end, and the fingers of a trackpad with phases: whether they hold the gesture of the area, whether they touched the trackpad over the area and whether they left it.
+    // The part of a wheel that moves one area along its axis, with positive values toward its top or left end, how fast the fingers of a trackpad with phases move it in points per second from the times of their samples, and those fingers: whether they hold the gesture of the area, whether they touched the trackpad over the area and whether they left it.
     struct AxisWheel {
         float lines = 0.0F;
         float points = 0.0F;
         float momentum = 0.0F;
+        float velocity = 0.0F;
         bool held = false;
         bool touched = false;
         bool lifted = false;
     };
 
-    // The press that the areas follow, in UI units: where it started, how far it travelled since then and in this frame, whether it started in this frame, whether it is down, whether it lifted in this frame, when it keeps the travel and the motion of its last frame, and whether a finger makes it.
+    // The press that the areas follow, in UI units: where it started, how far it travelled since then and in this frame, how fast it moves in UI units per second from the times of its samples, whether it started in this frame, whether it is down, whether it lifted in this frame, when it keeps the travel and the motion of its last frame and its speed as it lifted, and whether a finger makes it.
     struct Press {
         math::Vec2 start;
         math::Vec2 travel;
         math::Vec2 motion;
+        math::Vec2 velocity;
         bool began = false;
         bool down = false;
         bool lifted = false;
@@ -47,7 +50,8 @@ class ScrollArbiter final {
     // How fast an area scrolls, in UI units per second, while the player drags an item at its very edge.
     static constexpr float kEdgeSpeed = 1600.0F;
 
-    void addWheel(math::Vec2 scroll, bool precise, platform::Event::ScrollPhase phase) noexcept;
+    // Adds a scroll of a wheel or a trackpad that the system took at `seconds` of `platform::InputClock`.
+    void addWheel(math::Vec2 scroll, bool precise, platform::Event::ScrollPhase phase, double seconds) noexcept;
 
     // Adds the steps that the crown or the bezel of a watch turned, positive clockwise, which scroll as steps of a wheel that move the content forward while they turn clockwise. Its gesture goes to the innermost vertical area at the center of the window that can move that way, since a watch has no pointer.
     void addRotary(float steps) noexcept;
@@ -87,13 +91,13 @@ class ScrollArbiter final {
         return press;
     }
 
-    // Holds a finger from the pointer of the UI until it shows a tap or a drag, at a point in UI units. The areas follow it as they follow the pointer.
-    void holdFinger(math::Vec2 point) noexcept;
+    // Holds a finger from the pointer of the UI until it shows a tap or a drag, at a point in UI units that the system took at `seconds` of `platform::InputClock`. The areas follow it as they follow the pointer.
+    void holdFinger(math::Vec2 point, double seconds) noexcept;
 
-    void moveFinger(math::Vec2 point) noexcept;
+    void moveFinger(math::Vec2 point, double seconds) noexcept;
 
-    // Lets the held finger go and returns whether it never travelled the slop, which makes it a tap.
-    [[nodiscard]] bool releaseFinger() noexcept;
+    // Lets the held finger go as the system took its lift at `seconds`, and returns whether it never travelled the slop, which makes it a tap.
+    [[nodiscard]] bool releaseFinger(double seconds) noexcept;
 
     [[nodiscard]] bool isHoldingFinger() const noexcept {
         return held.has_value();
@@ -199,6 +203,11 @@ class ScrollArbiter final {
     std::vector<Offer> wheelOffers;
     Press press;
     std::optional<HeldFinger> held;
+    VelocityTracker heldTracker;
+    std::optional<math::Vec2> liftVelocity;
+    VelocityTracker trackpad;
+    math::Vec2 trackpadTravel;
+    double trackpadTime = 0.0;
     ItemStack::Id dragArea = 0;
     math::Vec2 dragOrigin;
     float dragSlop = 0.0F;

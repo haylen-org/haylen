@@ -1072,6 +1072,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/input/PointerFrame.cpp
   src/ui/input/PointerQueue.cpp
   src/ui/input/PointerState.cpp
+  src/ui/input/VelocityTracker.cpp
   src/ui/ItemStack.cpp
   src/ui/KindDescriptor.cpp
   src/ui/LanguageProvider.cpp

@@ -43,7 +43,7 @@ class ScrollArbiterTest : public ::testing::Test, public test::UiFixture {
         event.scroll = scroll;
         event.preciseScroll = true;
         event.scrollPhase = value;
-        getEngine().handleEvent(event);
+        getFixture().handleEvent(event);
         frames();
     }
 
@@ -221,7 +221,7 @@ TEST_F(ScrollArbiterTest, ShiftTurnsAWheelSideways) {
     event.type = platform::Event::Type::MouseScroll;
     event.scroll = {0.0F, -1.0F};
     event.modifiers.shift = true;
-    getEngine().handleEvent(event);
+    getFixture().handleEvent(event);
     frames(kRest);
     EXPECT_NEAR(getBounds(*gui, "covers").x, left - 64.0F, 0.5F);
     EXPECT_EQ(getBounds(*gui, "strip").y, top);
@@ -501,7 +501,7 @@ TEST_F(ScrollArbiterTest, ASidewaysGestureOverAHorizontalCollectionScrollsTheCol
     momentum.scroll = {0.0F, -20.0F};
     momentum.preciseScroll = true;
     momentum.scrollPhase = Phase::Momentum;
-    getEngine().handleEvent(momentum);
+    getFixture().handleEvent(momentum);
     sideways(getBounds(*gui, "shelf").getCenter(), 0.0F, Phase::Began);
 
     for (int step = 0; step < 5; ++step) {

@@ -7,13 +7,11 @@ namespace haylen::ui {
 
 class ScrollStretchTest : public ::testing::Test {
   protected:
-    static constexpr float kStep = 1.0F / 60.0F;
-
     // Pulls the content of a scroller of the physics before its start.
     void pull(ScrollPhysics physics) {
         scroller.setPhysics(physics, physics, false, true);
         scroller.setRange(1000.0, 600.0);
-        scroller.grab(-80.0, -80.0, kStep);
+        scroller.grab(-80.0, -4800.0);
     }
 
     Scroller scroller;

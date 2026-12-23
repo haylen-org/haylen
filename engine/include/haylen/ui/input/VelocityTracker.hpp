@@ -1,0 +1,43 @@
+#pragma once
+
+#include <array>
+#include <cstddef>
+
+#include "haylen/math/Vec2.hpp"
+
+namespace haylen::ui {
+
+// Estimates how fast a finger moves from its recent samples, each with the time that the platform gave it, so a fling takes the speed of the finger as it lifts whatever the frame rate and however the samples fell between frames. It fits a curve of the second degree by least squares to the samples of the last tenth of a second, as the native touch toolkits do, and gives its slope at the newest sample. A finger that rested longer than a pause before its newest sample moves at no speed.
+class VelocityTracker final {
+  public:
+    static constexpr std::size_t kMaxSamples = 20;
+
+    // The samples older than this before the newest one take no part, and a gap this long between two samples starts the motion again.
+    static constexpr double kHorizon = 0.1;
+    static constexpr double kPause = 0.04;
+
+    void add(double seconds, math::Vec2 position) noexcept;
+    void clear() noexcept;
+
+    // The speed in the units of the positions per second, or zero without two samples of one motion.
+    [[nodiscard]] math::Vec2 getVelocity() const noexcept;
+
+    // The speed at a moment after the newest sample, which is zero once the finger rested there for a pause, as a finger that stops before it lifts does.
+    [[nodiscard]] math::Vec2 getVelocity(double seconds) const noexcept;
+
+  private:
+    struct Sample {
+        double seconds = 0.0;
+        math::Vec2 position;
+    };
+
+    // The slope at the newest sample of one coordinate of the samples, which a line fits when the samples cannot hold a curve.
+    [[nodiscard]] double fit(std::size_t count, bool horizontal) const noexcept;
+    [[nodiscard]] const Sample& getRecent(std::size_t age) const noexcept;
+
+    std::array<Sample, kMaxSamples> samples{};
+    std::size_t next = 0;
+    std::size_t stored = 0;
+};
+
+} // namespace haylen::ui

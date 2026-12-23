@@ -1,0 +1,89 @@
+#include "haylen/ui/input/VelocityTracker.hpp"
+
+#include <cmath>
+
+namespace haylen::ui {
+
+void VelocityTracker::add(double seconds, math::Vec2 position) noexcept {
+    samples[next] = {.seconds = seconds, .position = position};
+    next = (next + 1) % kMaxSamples;
+    stored = stored < kMaxSamples ? stored + 1 : kMaxSamples;
+}
+
+void VelocityTracker::clear() noexcept {
+    next = 0;
+    stored = 0;
+}
+
+// The motion runs back from the newest sample until a sample leaves the horizon or a pause lies between two samples.
+math::Vec2 VelocityTracker::getVelocity() const noexcept {
+    if (stored < 2) {
+        return {};
+    }
+
+    const double newest = getRecent(0).seconds;
+    std::size_t count = 1;
+    while (count < stored) {
+        const Sample& older = getRecent(count);
+        const bool paused = getRecent(count - 1).seconds - older.seconds > kPause;
+        if (paused || newest - older.seconds > kHorizon) {
+            break;
+        }
+
+        ++count;
+    }
+
+    if (count < 2) {
+        return {};
+    }
+
+    return {static_cast<float>(fit(count, true)), static_cast<float>(fit(count, false))};
+}
+
+math::Vec2 VelocityTracker::getVelocity(double seconds) const noexcept {
+    if (stored == 0 || seconds - getRecent(0).seconds > kPause) {
+        return {};
+    }
+
+    return getVelocity();
+}
+
+// The sums of the normal equations take the times from the newest sample, so the slope at the newest sample is the coefficient of the first degree.
+double VelocityTracker::fit(std::size_t count, bool horizontal) const noexcept {
+    const double newest = getRecent(0).seconds;
+    double t1 = 0.0;
+    double t2 = 0.0;
+    double t3 = 0.0;
+    double t4 = 0.0;
+    double y0 = 0.0;
+    double y1 = 0.0;
+    double y2 = 0.0;
+    for (std::size_t age = 0; age < count; ++age) {
+        const Sample& sample = getRecent(age);
+        const double t = sample.seconds - newest;
+        const auto y = static_cast<double>(horizontal ? sample.position.x : sample.position.y);
+        t1 += t;
+        t2 += t * t;
+        t3 += t * t * t;
+        t4 += t * t * t * t;
+        y0 += y;
+        y1 += t * y;
+        y2 += t * t * y;
+    }
+
+    const auto n = static_cast<double>(count);
+    const double determinant = n * (t2 * t4 - t3 * t3) - t1 * (t1 * t4 - t3 * t2) + t2 * (t1 * t3 - t2 * t2);
+    const double scale = n * t4;
+    if (count >= 3 && std::fabs(determinant) > scale * t2 * 1.0e-9) {
+        return (n * (y1 * t4 - t3 * y2) - y0 * (t1 * t4 - t3 * t2) + t2 * (t1 * y2 - y1 * t2)) / determinant;
+    }
+
+    const double line = n * t2 - t1 * t1;
+    return line > 0.0 ? (n * y1 - t1 * y0) / line : 0.0;
+}
+
+const VelocityTracker::Sample& VelocityTracker::getRecent(std::size_t age) const noexcept {
+    return samples[(next + kMaxSamples - 1 - age) % kMaxSamples];
+}
+
+} // namespace haylen::ui

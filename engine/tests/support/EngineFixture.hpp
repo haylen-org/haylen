@@ -3,6 +3,7 @@
 #include <gtest/gtest.h>
 
 #include <chrono>
+#include <cstdint>
 #include <filesystem>
 #include <functional>
 #include <map>
@@ -19,6 +20,8 @@
 #include "haylen/io/MemoryPackage.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/platform/AudioRouteClient.hpp"
+#include "haylen/platform/Event.hpp"
+#include "haylen/platform/InputClock.hpp"
 #include "haylen/platform/NativeHandlesProvider.hpp"
 #include "haylen/platform/NativeViewsProvider.hpp"
 #include "haylen/platform/native/NativeLibraries.hpp"
@@ -113,6 +116,9 @@ class EngineFixture {
     // Plays frames on the engine itself until the condition holds or the timeout passes, so a restart or a launch that a frame asks for stays for the test to read instead of the player acting on it.
     bool frameEngineUntil(const std::function<bool()>& condition, std::chrono::milliseconds timeout = std::chrono::seconds(10));
 
+    // Sends the engine an event of the platform at the moment of the fixture unless it carries one, so the speeds that the UI measures between inputs follow the time that the frames of the fixture play instead of the time that the machine takes.
+    void handleEvent(platform::Event event);
+
     // Starts reading the shader packages of 3D, as the first view of an app does, and plays frames until they are read, so the views of the next frame draw. Returns false when they did not read within the bound of `frameUntil`.
     [[nodiscard]] bool readShaders3D();
 
@@ -138,6 +144,7 @@ class EngineFixture {
     std::unique_ptr<core::Application> firstApplication;
     ApplicationMaker makeApplication;
     int launches = 0;
+    std::uint64_t inputTime = platform::InputClock::now();
     std::unique_ptr<platform::Process> process;
 };
 

@@ -181,7 +181,7 @@ Context::WheelScroll Context::takeWheel(ItemStack::Id area, const math::Rect2D& 
 
     const float pointsPerUnit = getBackend().getPointsPerUnit();
     const float distance = wheel.lines * getMetric(Theme::Metric::ScrollLine) + wheel.points / pointsPerUnit;
-    return {.distance = distance, .momentum = wheel.momentum / pointsPerUnit, .motion = motion, .touched = wheel.touched, .lifted = wheel.lifted};
+    return {.distance = distance, .momentum = wheel.momentum / pointsPerUnit, .velocity = wheel.velocity / pointsPerUnit, .motion = motion, .touched = wheel.touched, .lifted = wheel.lifted};
 }
 
 bool Context::takeDrag(ItemStack::Id area, const math::Rect2D& bounds, bool horizontal) {

@@ -195,7 +195,16 @@ bool EngineFixture::frameEngineUntil(const std::function<bool()>& condition, std
 }
 
 void EngineFixture::play(double seconds) {
+    inputTime += static_cast<std::uint64_t>(seconds * 1e9);
     process->getEmbedding().frame(seconds);
+}
+
+void EngineFixture::handleEvent(platform::Event event) {
+    if (event.time == 0) {
+        event.time = inputTime;
+    }
+
+    engine().handleEvent(event);
 }
 
 bool EngineFixture::readShaders3D() {

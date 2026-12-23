@@ -35,11 +35,12 @@ class ScrollerTest : public ::testing::Test {
 
     // Drags the content at a steady speed until its speed is the speed of the drag, and lets it go.
     void flick(double speed) {
+        scroller.grab(0.0, 0.0);
         for (int step = 0; step < 60; ++step) {
-            scroller.drag(speed * static_cast<double>(kStep), kStep);
+            scroller.drag(speed * static_cast<double>(kStep), speed);
         }
 
-        scroller.release();
+        scroller.release(speed);
     }
 
     Scroller scroller;
@@ -47,12 +48,13 @@ class ScrollerTest : public ::testing::Test {
 
 TEST_F(ScrollerTest, FlingsAndComesToRest) {
     scroller.setRange(100000.0, 600.0);
+    scroller.grab(0.0, 0.0);
     for (int step = 0; step < 10; ++step) {
-        scroller.drag(50.0, kStep);
+        scroller.drag(50.0, 3000.0);
     }
 
     EXPECT_NEAR(scroller.getVelocity(), 3000.0, 1.0);
-    scroller.release();
+    scroller.release(3000.0);
 
     double offset = scroller.getOffset();
     double speed = scroller.getVelocity();
@@ -72,20 +74,21 @@ TEST_F(ScrollerTest, FlingsAndComesToRest) {
 
 TEST_F(ScrollerTest, SpringsBackFromBeyondTheEnds) {
     scroller.setRange(1000.0, 600.0);
+    scroller.grab(0.0, 0.0);
     for (int step = 0; step < 4; ++step) {
-        scroller.drag(-50.0, kStep);
+        scroller.drag(-50.0, -3000.0);
     }
 
     EXPECT_LT(scroller.getOverscroll(), 0.0);
     EXPECT_GT(scroller.getOverscroll(), -200.0);
 
-    scroller.release();
+    scroller.release(-3000.0);
     EXPECT_GT(settle(), 0);
     EXPECT_DOUBLE_EQ(scroller.getOffset(), 0.0);
 
     scroller.jumpTo(1000.0);
-    scroller.drag(120.0, kStep);
-    scroller.release();
+    scroller.grab(120.0, 7200.0);
+    scroller.release(7200.0);
     settle();
     EXPECT_DOUBLE_EQ(scroller.getOffset(), 1000.0);
 }
@@ -93,32 +96,32 @@ TEST_F(ScrollerTest, SpringsBackFromBeyondTheEnds) {
 TEST_F(ScrollerTest, StretchesLessTheFartherItIsPulledAndReturnsAlongTheSameCurve) {
     // A short pull stretches by about half its length, a long one by less for each unit, and the stretch never reaches the length of the view.
     scroller.setRange(1000.0, 600.0);
-    scroller.drag(-20.0, kStep);
+    scroller.grab(-20.0, -1200.0);
     const double first = -scroller.getOverscroll();
     EXPECT_GT(first, 10.0);
     EXPECT_LT(first, 11.0);
 
     for (int step = 0; step < 100; ++step) {
-        scroller.drag(-20.0, kStep);
+        scroller.drag(-20.0, -1200.0);
     }
 
     const double far = -scroller.getOverscroll();
-    scroller.drag(-20.0, kStep);
+    scroller.drag(-20.0, -1200.0);
     EXPECT_LT(-scroller.getOverscroll() - far, first / 4.0);
     EXPECT_LT(-scroller.getOverscroll(), 600.0);
 
     // Pulling back by the same distance brings the content back to its end.
-    scroller.drag(20.0 * 102.0, kStep);
+    scroller.drag(20.0 * 102.0, 0.0);
     EXPECT_NEAR(scroller.getOffset(), 0.0, 1e-6);
 }
 
 TEST_F(ScrollerTest, GlidesThroughTheStepsOfAWheel) {
     // Each step of a wheel moves the target, so steps that follow one another add up while the content glides there without passing it.
     scroller.setRange(5000.0, 600.0);
-    scroller.follow({.distance = 64.0F, .motion = Motion::Glide}, 1.0, kStep);
+    scroller.follow({.distance = 64.0F, .motion = Motion::Glide}, 1.0);
     EXPECT_DOUBLE_EQ(scroller.getOffset(), 0.0);
     scroller.update(kStep);
-    scroller.follow({.distance = 64.0F, .motion = Motion::Glide}, 1.0, kStep);
+    scroller.follow({.distance = 64.0F, .motion = Motion::Glide}, 1.0);
     EXPECT_DOUBLE_EQ(scroller.getTarget(), 128.0);
     double offset = scroller.getOffset();
     for (int step = 0; !scroller.isResting(); ++step) {
@@ -136,19 +139,19 @@ TEST_F(ScrollerTest, GlidesThroughTheStepsOfAWheel) {
 // Fingers on a trackpad drag the content and stretch it past an end, and once they leave the content flings or springs back at once, as it does after a finger leaves the screen.
 TEST_F(ScrollerTest, FollowsFingersOnATrackpadAndSpringsBackTheMomentTheyLeave) {
     scroller.setRange(1000.0, 600.0);
-    scroller.follow({.distance = 30.0F, .motion = Motion::Drag}, 1.0, kStep);
+    scroller.follow({.distance = 30.0F, .motion = Motion::Drag}, 1.0);
     EXPECT_DOUBLE_EQ(scroller.getOffset(), 30.0);
-    scroller.follow({.distance = 1100.0F, .motion = Motion::Drag}, 1.0, kStep);
+    scroller.follow({.distance = 1100.0F, .motion = Motion::Drag}, 1.0);
     EXPECT_GT(scroller.getOverscroll(), 0.0);
 
     // Fingers that rest keep the content stretched, and no motion runs until they leave.
     for (int step = 0; step < 30; ++step) {
-        scroller.follow({.motion = Motion::Drag}, 1.0, kStep);
+        scroller.follow({.motion = Motion::Drag}, 1.0);
         scroller.update(kStep);
     }
 
     EXPECT_GT(scroller.getOverscroll(), 0.0);
-    scroller.follow({.motion = Motion::Drag, .lifted = true}, 1.0, kStep);
+    scroller.follow({.motion = Motion::Drag, .lifted = true}, 1.0);
     scroller.update(kStep);
     EXPECT_LT(scroller.getOverscroll(), 130.0);
     EXPECT_LT(settle(), 40);
@@ -158,10 +161,10 @@ TEST_F(ScrollerTest, FollowsFingersOnATrackpadAndSpringsBackTheMomentTheyLeave) 
 TEST_F(ScrollerTest, FlingsWhenFingersLeaveATrackpadAndStopsWhenTheyTouchItAgain) {
     scroller.setRange(100000.0, 600.0);
     for (int step = 0; step < 6; ++step) {
-        scroller.follow({.distance = 40.0F, .motion = Motion::Drag}, 1.0, kStep);
+        scroller.follow({.distance = 40.0F, .velocity = 2400.0F, .motion = Motion::Drag}, 1.0);
     }
 
-    scroller.follow({.motion = Motion::Drag, .lifted = true}, 1.0, kStep);
+    scroller.follow({.velocity = 2400.0F, .motion = Motion::Drag, .lifted = true}, 1.0);
 
     for (int step = 0; step < 10; ++step) {
         scroller.update(kStep);
@@ -170,7 +173,7 @@ TEST_F(ScrollerTest, FlingsWhenFingersLeaveATrackpadAndStopsWhenTheyTouchItAgain
     const double flung = scroller.getOffset();
     EXPECT_GT(flung, 400.0);
     EXPECT_FALSE(scroller.isResting());
-    scroller.follow({.touched = true}, 1.0, kStep);
+    scroller.follow({.touched = true}, 1.0);
     EXPECT_TRUE(scroller.isResting());
     scroller.update(kStep);
     EXPECT_DOUBLE_EQ(scroller.getOffset(), flung);
@@ -179,9 +182,9 @@ TEST_F(ScrollerTest, FlingsWhenFingersLeaveATrackpadAndStopsWhenTheyTouchItAgain
 // A precise device that reports no phases moves the content within its range and never stretches it, since nothing tells when its fingers leave.
 TEST_F(ScrollerTest, MovesThePointsOfADeviceWithoutPhasesWithinTheRange) {
     scroller.setRange(1000.0, 600.0);
-    scroller.follow({.distance = 30.0F, .motion = Motion::Free}, 1.0, kStep);
+    scroller.follow({.distance = 30.0F, .motion = Motion::Free}, 1.0);
     EXPECT_DOUBLE_EQ(scroller.getOffset(), 30.0);
-    scroller.follow({.distance = 2000.0F, .motion = Motion::Free}, 1.0, kStep);
+    scroller.follow({.distance = 2000.0F, .motion = Motion::Free}, 1.0);
     EXPECT_DOUBLE_EQ(scroller.getOffset(), 1000.0);
     EXPECT_TRUE(scroller.isResting());
 }
@@ -270,7 +273,7 @@ TEST_F(ScrollerTest, StretchFlingsAsFarAndAsLongAsTheSplineOfItsSpeedGives) {
 TEST_F(ScrollerTest, StopsAtItsEndsWhenItClamps) {
     scroller.setPhysics(ScrollPhysics::Clamp, ScrollPhysics::Clamp, false, true);
     scroller.setRange(1000.0, 600.0);
-    scroller.drag(-50.0, kStep);
+    scroller.grab(-50.0, -3000.0);
     EXPECT_DOUBLE_EQ(scroller.getOverscroll(), 0.0);
 
     scroller.jumpTo(900.0);
@@ -282,7 +285,7 @@ TEST_F(ScrollerTest, StopsAtItsEndsWhenItClamps) {
 TEST_F(ScrollerTest, StaysWithinItsEndsWhenItsAreaShowsNothingPastThem) {
     scroller.setPhysics(ScrollPhysics::Bounce, ScrollPhysics::Bounce, false, false);
     scroller.setRange(1000.0, 600.0);
-    scroller.drag(-50.0, kStep);
+    scroller.grab(-50.0, -3000.0);
     EXPECT_DOUBLE_EQ(scroller.getOverscroll(), 0.0);
 
     scroller.jumpTo(900.0);
@@ -294,12 +297,12 @@ TEST_F(ScrollerTest, StaysWithinItsEndsWhenItsAreaShowsNothingPastThem) {
 TEST_F(ScrollerTest, KeepsThePhysicsOfTheGestureThatMovesIt) {
     scroller.setPhysics(ScrollPhysics::Stretch, ScrollPhysics::Clamp, false, true);
     scroller.setRange(1000.0, 600.0);
-    scroller.grab(10.0, 10.0, kStep);
+    scroller.grab(10.0, 600.0);
     EXPECT_EQ(scroller.getPhysics(), ScrollPhysics::Stretch);
 
-    scroller.release();
+    scroller.release(600.0);
     settle();
-    scroller.follow({.distance = -40.0F, .motion = Motion::Glide}, -1.0, kStep);
+    scroller.follow({.distance = -40.0F, .motion = Motion::Glide}, -1.0);
     EXPECT_EQ(scroller.getPhysics(), ScrollPhysics::Clamp);
 }
 

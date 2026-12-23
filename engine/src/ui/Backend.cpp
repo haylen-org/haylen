@@ -13,6 +13,7 @@
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/input/Input.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/platform/InputClock.hpp"
 #include "haylen/platform/System.hpp"
 #include "haylen/ui/NavigationInput.hpp"
 #include "ui/ScrollArbiter.hpp"
@@ -157,7 +158,7 @@ void Backend::setFocused(bool value) {
 
     focusLost = true;
     keys.clear();
-    scrollArbiter->addWheel({}, true, platform::Event::ScrollPhase::Ended);
+    scrollArbiter->addWheel({}, true, platform::Event::ScrollPhase::Ended, platform::InputClock::toSeconds(platform::InputClock::now()));
 }
 
 void Backend::setKeyboardArea(const math::Rect2D& designArea) {
@@ -175,7 +176,7 @@ void Backend::handlePointer(const PointerEvent& event) {
 // A pen that hovers, or that touches the screen as a precise pointer, moves the pointer of the UI as the mouse does, with what it reports, and a pen that lifts off the screen leaves it until it hovers again. A left press with the Control key held on a Mac reads as a right press, as every app of the Mac reads it, and its release lets go of the right button.
 void Backend::handleMouse(const PointerEvent& event) {
     using Kind = PointerEvent::Kind;
-    const PointerFrame::Input place{.kind = PointerFrame::Input::Kind::Position, .device = event.device, .position = event.position, .pen = event.pen, .hovering = event.hovering, .precise = event.precise};
+    const PointerFrame::Input place{.kind = PointerFrame::Input::Kind::Position, .device = event.device, .position = event.position, .pen = event.pen, .hovering = event.hovering, .precise = event.precise, .time = event.inputTime};
     switch (event.kind) {
     case Kind::Move:
         pointerPosition = event.framebufferPosition;
@@ -201,7 +202,7 @@ void Backend::handleMouse(const PointerEvent& event) {
 
         pointerPosition = event.framebufferPosition;
         pushPointer(place);
-        pushPointer({.kind = PointerFrame::Input::Kind::Button, .device = event.device, .button = button, .down = down, .pen = event.pen, .precise = event.precise});
+        pushPointer({.kind = PointerFrame::Input::Kind::Button, .device = event.device, .button = button, .down = down, .pen = event.pen, .precise = event.precise, .time = event.inputTime});
         if (!down && event.device == PointerEvent::Device::Pen) {
             pushPointer({.kind = PointerFrame::Input::Kind::Position, .device = event.device});
             pointerPosition.reset();
@@ -217,7 +218,7 @@ void Backend::handleMouse(const PointerEvent& event) {
 
         // Shift turns a wheel that only scrolls up and down sideways, as macOS does for every app.
         const bool sideways = !event.preciseScroll && event.modifiers.shift && event.scroll.x == 0.0F;
-        scrollArbiter->addWheel(sideways ? math::Vec2{event.scroll.y, 0.0F} : event.scroll, event.preciseScroll, event.scrollPhase);
+        scrollArbiter->addWheel(sideways ? math::Vec2{event.scroll.y, 0.0F} : event.scroll, event.preciseScroll, event.scrollPhase, event.inputTime);
         break;
     }
     case Kind::Leave:
@@ -231,8 +232,8 @@ void Backend::handleMouse(const PointerEvent& event) {
 
 // The UI follows one pointer, so the first finger down drives it until it lifts and other fingers stay with the app, and a pen that touches the screen and scrolls the areas drives it as a finger with what it reports. While a field edits, a finger that presses outside it is held from the pointer of the UI, so the editing never ends at the press: the areas scroll under it and the field keeps editing, and only a finger that lifts within the slop presses, as a tap that ends the editing and presses what it tapped. A finger on a handle of the field or on the edit menu of the UI belongs to that control alone and never presses.
 void Backend::handleTouch(const PointerEvent& event) {
-    const PointerFrame::Input place{.kind = PointerFrame::Input::Kind::Position, .device = event.device, .position = event.position, .pen = event.pen};
-    const PointerFrame::Input press{.kind = PointerFrame::Input::Kind::Button, .device = event.device, .down = true, .pen = event.pen};
+    const PointerFrame::Input place{.kind = PointerFrame::Input::Kind::Position, .device = event.device, .position = event.position, .pen = event.pen, .time = event.inputTime};
+    const PointerFrame::Input press{.kind = PointerFrame::Input::Kind::Button, .device = event.device, .down = true, .pen = event.pen, .time = event.inputTime};
     switch (event.kind) {
     case PointerEvent::Kind::Down:
         ++pressCount;
@@ -252,7 +253,7 @@ void Backend::handleTouch(const PointerEvent& event) {
             }
 
             if (textSession->getActiveField() != 0 && !textSession->getFieldBounds().contains(event.position)) {
-                scrollArbiter->holdFinger(event.position);
+                scrollArbiter->holdFinger(event.position, event.inputTime);
             } else {
                 pushPointer(press);
             }
@@ -263,7 +264,7 @@ void Backend::handleTouch(const PointerEvent& event) {
         if (primaryTouch == event.id) {
             pointerPosition = event.framebufferPosition;
             pushPointer(place);
-            scrollArbiter->moveFinger(event.position);
+            scrollArbiter->moveFinger(event.position, event.inputTime);
         }
 
         break;
@@ -285,8 +286,12 @@ void Backend::handleTouch(const PointerEvent& event) {
 
         const bool lifted = event.kind == PointerEvent::Kind::Up;
         const bool held = scrollArbiter->isHoldingFinger();
-        const bool tapped = scrollArbiter->releaseFinger() && !touchShared && lifted;
-        pushPointer(place);
+        const bool tapped = scrollArbiter->releaseFinger(event.inputTime) && !touchShared && lifted;
+
+        // A lift repeats the last place of the finger, which would read as a finger that slowed down, so its place is no sample of the speed.
+        PointerFrame::Input lift = place;
+        lift.time = 0.0;
+        pushPointer(lift);
 
         if (tapped) {
             pushPointer(press);

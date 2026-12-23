@@ -118,32 +118,31 @@ void Scroller::shift(double delta) noexcept {
     }
 }
 
-void Scroller::drag(double delta, float seconds) noexcept {
-    if (motion != Motion::Dragging) {
-        motion = Motion::Dragging;
-        velocity = 0.0;
+// Past an end the content moves by the slope of its stretch, which falls as the pull grows.
+double Scroller::getFollowRate() const noexcept {
+    const double overscroll = getOverscroll();
+    if (overscroll == 0.0 || view <= 0.0) {
+        return 1.0;
     }
 
-    // The speed follows the content, which moves less than the finger past an end, so a release there springs back without flinging further out.
-    const double before = offset;
-    pull(delta);
-
-    if (seconds > 0.0F) {
-        velocity = velocity * 0.4 + (offset - before) / static_cast<double>(seconds) * 0.6;
-    }
+    const double elasticity = physics == ScrollPhysics::Stretch ? kStretchElasticity : kElasticity;
+    const double reach = std::fabs(unstretch(overscroll)) * elasticity / view + 1.0;
+    return elasticity / (reach * reach);
 }
 
-void Scroller::grab(double distance, double recent, float seconds) noexcept {
-    physics = fingerPhysics;
+// The speed follows the content, which moves less than the finger past an end, so a release there springs back without flinging further out.
+void Scroller::drag(double delta, double speed) noexcept {
     motion = Motion::Dragging;
-    velocity = 0.0;
-
-    const double moved = std::fabs(recent) < std::fabs(distance) ? recent : distance;
-    pull(distance - moved);
-    drag(moved, seconds);
+    pull(delta);
+    velocity = speed * getFollowRate();
 }
 
-void Scroller::follow(const Context::WheelScroll& wheel, double toward, float seconds) noexcept {
+void Scroller::grab(double distance, double speed) noexcept {
+    physics = fingerPhysics;
+    drag(distance, speed);
+}
+
+void Scroller::follow(const Context::WheelScroll& wheel, double toward) noexcept {
     if (wheel.touched && motion == Motion::Flinging) {
         stop();
     }
@@ -158,11 +157,7 @@ void Scroller::follow(const Context::WheelScroll& wheel, double toward, float se
         animateTo((motion == Motion::Animating ? target : clamp(offset)) + delta);
         break;
     case Context::WheelScroll::Motion::Drag:
-        // Fingers that leave without moving keep the speed they had, which the release flings with.
-        if (delta != 0.0 || !wheel.lifted) {
-            drag(delta, seconds);
-        }
-
+        drag(delta, toward * static_cast<double>(wheel.velocity));
         break;
     case Context::WheelScroll::Motion::Free:
         jumpTo(offset + delta);
@@ -172,11 +167,12 @@ void Scroller::follow(const Context::WheelScroll& wheel, double toward, float se
     }
 
     if (wheel.lifted && motion == Motion::Dragging) {
-        release();
+        release(toward * static_cast<double>(wheel.velocity));
     }
 }
 
-void Scroller::release() noexcept {
+void Scroller::release(double speed) noexcept {
+    velocity = speed * getFollowRate();
     if (getOverscroll() != 0.0) {
         motion = Motion::Returning;
     } else if (std::fabs(velocity) > kStopSpeed) {

@@ -626,6 +626,7 @@ set(HAYLEN_TEST_SOURCES
   ui/tools/UndoStackTests.cpp
   ui/UiRedrawTests.cpp
   ui/UiServicesTests.cpp
+  ui/VelocityTrackerTests.cpp
   ui/WheelTests.cpp
   viewport/ViewportTests.cpp
   xr/RigTests.cpp

@@ -1254,6 +1254,8 @@ An item that the player drags scrolls the area around it. That covers a node of 
 
 The `scroll` event of a node reports the same distances in UI units.
 
+The speed of a fling comes from the last tenth of a second of the finger. The UI fits a curve through the places where the finger was and the times when the system took them, so the fling is the same at every frame rate. A finger that rests before it lifts flings nothing. The [input guide](../input/input.md#the-time-of-an-input) tells where those times come from.
+
 ### Scroll physics
 
 Each platform has its own feel of scrolling, and people notice when an app scrolls the wrong way. So every area that scrolls takes the feel of the system by default. On an iPhone or a Mac, a list slows down gently after a flick and bounces like a rubber band at its ends. On Android, a list stops after a flick in a fixed time and stretches at its ends. On Windows, Linux and the web, a wheel stops the content at its ends, and a finger on a touch screen bounces it.
