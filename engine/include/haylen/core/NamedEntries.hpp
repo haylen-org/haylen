@@ -12,7 +12,7 @@
 namespace haylen::core {
 
 // The entries that apps and plugins add by name to a registry while the app runs, such as the component types of nodes and the component kinds of the UI, each until its connection disconnects or its owner ends. A hot reload runs the new code of a module before what the old code added ends, so an entry that a reload adds under the name of one that lives waits for it to leave and takes its place, and a reload that fails changes nothing. The type `Entry` has a `getName`.
-template <typename Entry> class OwnedEntries final {
+template <typename Entry> class NamedEntries final {
   public:
     // The registry that holds the entries, which outlives them.
     class Holder {
@@ -30,14 +30,14 @@ template <typename Entry> class OwnedEntries final {
         ~Holder() = default;
     };
 
-    explicit OwnedEntries(Holder& registry) noexcept : holder(registry) {}
-    ~OwnedEntries() {
+    explicit NamedEntries(Holder& registry) noexcept : holder(registry) {}
+    ~NamedEntries() {
         release(waiting);
         release(owned);
     }
 
-    OwnedEntries(const OwnedEntries&) = delete;
-    OwnedEntries& operator=(const OwnedEntries&) = delete;
+    NamedEntries(const NamedEntries&) = delete;
+    NamedEntries& operator=(const NamedEntries&) = delete;
 
     Connection add(std::shared_ptr<Entry> entry, const Lifetime& owner) {
         const bool waits = entry != nullptr && canWait(entry->getName());
@@ -103,10 +103,10 @@ template <typename Entry> class OwnedEntries final {
     // An entry until it leaves. Blocking it changes nothing, since its registry decides when it works.
     class Link final : public Connection::Link {
       public:
-        Link(OwnedEntries& registry, std::shared_ptr<Entry> added) noexcept : entries(&registry), entry(std::move(added)) {}
+        Link(NamedEntries& registry, std::shared_ptr<Entry> added) noexcept : entries(&registry), entry(std::move(added)) {}
 
         void disconnect() override {
-            OwnedEntries* const registry = std::exchange(entries, nullptr);
+            NamedEntries* const registry = std::exchange(entries, nullptr);
             if (registry != nullptr) {
                 ownerEnd.disconnect();
                 registry->remove(*this);
@@ -123,9 +123,9 @@ template <typename Entry> class OwnedEntries final {
         }
 
       private:
-        friend class OwnedEntries;
+        friend class NamedEntries;
 
-        OwnedEntries* entries;
+        NamedEntries* entries;
         std::shared_ptr<Entry> entry;
         Connection ownerEnd;
         bool blocked = false;

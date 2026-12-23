@@ -10,7 +10,7 @@
 
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Lifetime.hpp"
-#include "haylen/core/OwnedEntries.hpp"
+#include "haylen/core/NamedEntries.hpp"
 #include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/ui/Component.hpp"
@@ -29,7 +29,7 @@ class Manager;
 namespace haylen::ui {
 
 // Holds the kinds of nodes that trees name, each with the description of its properties, parts, states and events, and creates their nodes, so a kind nobody registered is refused by name rather than drawn as nothing. Registering a kind of C++ registers its C++ type and its events in the type registry of the engine, where the inspector and tweens find its properties, and a kind that a plugin or a script adds while the app runs takes its properties from a type that the type registry already holds.
-class ComponentRegistry final : private core::OwnedEntries<RegisteredKind>::Holder {
+class ComponentRegistry final : private core::NamedEntries<RegisteredKind>::Holder {
   public:
     // A kind that a plugin or a script adds while the app runs: the registered type whose properties its nodes take, read and written through its accessors on the object that `Component::getTarget` of each node returns, the function that makes a node, the parts and states that its styles name, the values of the style that it declares for itself, the style of the kind with the styles of its variants, which the component styles of the theme apply over, whether it replaces the built-in kind of its name while it lives, and what its nodes share, without which they keep the kind they were made with once a hot reload adds the kind again.
     struct Kind {
@@ -159,7 +159,7 @@ class ComponentRegistry final : private core::OwnedEntries<RegisteredKind>::Hold
     std::map<std::string, std::shared_ptr<RegisteredKind>, std::less<>> replacements;
 
     // The kinds that plugins and scripts added.
-    core::OwnedEntries<RegisteredKind> added{*this};
+    core::NamedEntries<RegisteredKind> added{*this};
     std::uint64_t reload = 0;
     PropertyEditors propertyEditors;
     FilePreviews filePreviews;

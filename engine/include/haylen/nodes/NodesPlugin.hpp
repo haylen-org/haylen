@@ -13,7 +13,7 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/LiveObjects.hpp"
-#include "haylen/core/OwnedEntries.hpp"
+#include "haylen/core/NamedEntries.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/nodes/ComponentTypes.hpp"
@@ -36,7 +36,7 @@ class Prefab;
 class PrefabBuild;
 
 // Holds the registry of the component types of the nodes of both dimensions, where built-in types and the types of plugins register, registers the `prefab` asset type for `.prefab` files, which are checked on a worker thread and load the prefabs that they name first, the `listener2d` and `listener3d` component types, which place the listener of the mixer while one runs, and the `sound3d` component type, which plays a sound at a 3D node, and runs the trees of the worlds that it makes: their components in the fixed steps, before the scenes update and after them, by the process mode of each tree while their world is not paused, and then the update of each tree on the job system, so the world state of every node is current before anything draws. Plugins of every language add component types through `haylen.nodes.ComponentTypes`, whose components receive their nodes as objects of the registered types `Node2D` and `Node3D`. The origins of the 3D trees that follow a node move at the start of every fixed step, and `haylen.nodes.Origins3D` publishes every move.
-class NodesPlugin final : public core::Plugin, private core::OwnedEntries<ComponentType>::Holder {
+class NodesPlugin final : public core::Plugin, private core::NamedEntries<ComponentType>::Holder {
   public:
     static constexpr std::string_view kService = "haylen.nodes.Nodes";
 
@@ -170,7 +170,7 @@ class NodesPlugin final : public core::Plugin, private core::OwnedEntries<Compon
     assets::Manager* assets = nullptr;
 
     // The types that `addComponentType` registered, which hot reload hands over.
-    core::OwnedEntries<ComponentType> addedTypes{*this};
+    core::NamedEntries<ComponentType> addedTypes{*this};
 
     // The types that run a phase, taken before any of them finishes it, so a type that a script adds or removes then changes nothing of the phase.
     std::vector<std::shared_ptr<const ComponentType>> phaseTypes;
