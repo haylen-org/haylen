@@ -3083,7 +3083,6 @@ math::Rect2D Renderer3D::State::placePart(const math::Rect2D& part, const math::
     return {destination.x + part.x * destination.width, destination.y + part.y * destination.height, part.width * destination.width, part.height * destination.height};
 }
 
-// The record holds the rows of the matrices, whose last rows are those of affine transforms.
 // The identity of an instance or of a copy of its batch stays the same while it lives and takes one of the bytes from 1 to 254 of the G-buffer, far from those of the instances and copies next to it, while the shaders that write no identity leave 255.
 float Renderer3D::State::getRecordIdentity(std::uint32_t slot, std::size_t copy) noexcept {
     constexpr std::uint64_t kIdentities = 254;
@@ -3091,6 +3090,7 @@ float Renderer3D::State::getRecordIdentity(std::uint32_t slot, std::size_t copy)
     return static_cast<float>(turned % kIdentities + 1U) / 255.0F;
 }
 
+// The record holds the rows of the matrices, whose last rows are those of affine transforms.
 Renderer3D::State::InstanceRecord Renderer3D::State::makeInstanceRecord(const math::Mat4& model, math::Color tint, math::Vec4 customData, const math::Mat4& previous, int directory, InstanceAttributes3D::Range attributes, float identity) noexcept {
     const std::array<float, 16>& now = model.values;
     const std::array<float, 16>& before = previous.values;
