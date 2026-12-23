@@ -177,7 +177,7 @@ end
 
 ## Points with an octree
 
-A scan of a street holds tens of millions of points, far more than a view can draw or a phone can hold. An octree splits such a cloud into nodes. The root holds a few points spread over the whole cloud, and each of the up to eight children of a node holds more of them in one octant of the cube of its parent. A view draws the root and only the nodes near its camera, so the cloud looks as dense as its distance asks for.
+A scan of a street holds tens of millions of points, far more than a view can draw or a phone can hold. An octree splits such a cloud into nodes. The root holds a few points spread over the whole cloud, and each of the up to eight children of a node holds more of them in one octant of the cube of its parent. A program that draws the root and only the nodes near its camera shows the cloud as dense as its distance asks for. The models of Haylen load every point of such a cloud, also with the option `stream`, and draw it as [`Points3D`](lines-and-points.md).
 
 The extension `HAYLEN_point_octree` stores that octree on a primitive of points. The build writes it for a large cloud, as [preparing a model](models.md#clouds-of-points) explains:
 
@@ -203,7 +203,7 @@ The nodes stand level by level from the root, and the points of the attributes s
 | 1 | The level of the grid of the points, from 0 to 21. The cube of the root splits into `2^level` cells along each axis, and the node holds at most one point in each cell. |
 | 2 and 3 | The count of the points, from 1 to 4096, the lower byte first. |
 
-The primitive draws points without indices and morph targets. A program that does not know the extension draws every point, since the attributes stay plain glTF. In C++, `gltf::Reader::InPlace::points` leaves the points in their file, and the `source` of the octree then reads the points of a node when a view needs them.
+The primitive draws points without indices and morph targets. A program that does not know the extension draws every point, since the attributes stay plain glTF. In C++, `gltf::Reader::InPlace::points` leaves the points in their file, and the `source` of the octree then reads the points of one node at a time.
 
 ## From C++
 
