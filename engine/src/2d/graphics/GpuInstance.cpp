@@ -46,7 +46,8 @@ GpuInstance GpuInstance::make(const graphics::TextureResource& texture, const Sp
     const float top = source.getTop() / height;
     const float bottom = source.getBottom() / height;
 
-    const std::uint8_t shortening = unsignedByte(1.0F - std::fabs(std::cos(sprite.tilt)), 1.0F);
+    // Most sprites and every glyph stand upright, so they skip the cosine.
+    const std::uint8_t shortening = sprite.tilt == 0.0F ? std::uint8_t{0} : unsignedByte(1.0F - std::fabs(std::cos(sprite.tilt)), 1.0F);
     GpuInstance packed{
         .position = {sprite.position.x, sprite.position.y},
         .size = {sprite.size.x, sprite.size.y},
