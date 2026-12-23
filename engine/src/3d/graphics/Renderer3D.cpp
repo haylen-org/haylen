@@ -4015,17 +4015,13 @@ graphics::GpuObject<gpu::Device::Image> Renderer3D::State::makeStepImage(const V
     return device.makeImage({.type = type, .width = width, .height = height, .layers = layers, .format = format, .kind = gpu::Device::ImageKind::RenderTarget, .label = label});
 }
 
-// Every effect that the camera names must be connected, and the effects read the depth image of the G-buffer, which the device must sample.
+// Every effect that the camera names must be connected.
 void Renderer3D::State::checkEffects(const Camera3D& camera) const {
     for (const std::string& name : camera.effects) {
         const auto found = effects.find(name);
         if (found == effects.end() || !found->second->isConnected()) {
             throw std::invalid_argument(std::format("No effect of 3D views has the name \"{}\". Add the effect with \"addEffect\" before a camera names it.", name));
         }
-    }
-
-    if (!camera.effects.empty() && !device.getGpu().getCapabilities().getFormat(depthFormat).sample) {
-        throw std::invalid_argument("This device samples no depth image of the format of 3D views, so a camera on it cannot take effects, which read the depth of its surfaces.");
     }
 }
 
@@ -4061,7 +4057,7 @@ template <typename Value> core::Connection Renderer3D::State::connect(typename R
     return core::Connection(std::weak_ptr<core::Connection::Link>(entry));
 }
 
-// The view takes the effects that its camera names in their order, past those whose connection is blocked and those that the device cannot run, and gathers what they read and write. The log says once for each effect when it runs another way or not at all on the device.
+// The view takes the effects that its camera names in their order, past those whose connection is blocked and those that the device cannot run, as it runs none where it samples no depth image of the views, and gathers what they read and write. The log says once for each effect when it runs another way or not at all on the device.
 // The names of the effects come from the camera that the view keeps for the frame, which the debug groups of the effects name.
 void Renderer3D::State::findEffects(View& view) {
     view.effects.clear();
@@ -4076,7 +4072,11 @@ void Renderer3D::State::findEffects(View& view) {
         }
 
         const ViewEffect3D& effect = *entry.value;
-        const ViewEffect3D::Support support = effect.getSupport(tier, capabilities);
+        ViewEffect3D::Support support = effect.getSupport(tier, capabilities);
+        if (support.state != ViewEffect3D::Support::State::Unsupported && !capabilities.getFormat(depthFormat).sample) {
+            support = {.state = ViewEffect3D::Support::State::Unsupported, .reason = "It reads the G-buffer of the view, whose surfaces need their depth, and this device samples no depth image of the format of 3D views."};
+        }
+
         if (support.state != ViewEffect3D::Support::State::Supported) {
             noteSupport(Degradation3D::Kind::Effect, "effect", name, support.state == ViewEffect3D::Support::State::Fallback, support.reason);
         }

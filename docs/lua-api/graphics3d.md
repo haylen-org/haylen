@@ -1279,7 +1279,7 @@ Draws the `RenderWorld3D` through the `Camera3D` into a view of the screen, or o
 | --- | --- | --- | --- |
 | `order` | integer | `0` | Views and 2D canvases reach the screen by order, lowest first, and those with the same order in the order they began. |
 
-A call outside the drawing of a frame raises `A 3D view draws only while the frame draws, such as in the render hook of a scene.`, an unknown option raises `Unknown option "<key>".`, and a camera whose fields cannot draw raises the sentence of the field, such as `The field of view of a camera must be an angle above 0 and below pi radians.` A camera with effects on a device that samples no depth image of the format of the views raises `This device samples no depth image of the format of 3D views, so a camera on it cannot take effects, which read the depth of its surfaces.` A camera that names a tone mapping that nobody added raises `No tone mapping of 3D views has the name "<name>". Add the tone mapping with "addToneMapping" before a camera names it.`, and one whose connection is blocked raises `The tone mapping of 3D views "<name>" is blocked. Unblock its connection before a camera names it.`
+A call outside the drawing of a frame raises `A 3D view draws only while the frame draws, such as in the render hook of a scene.`, an unknown option raises `Unknown option "<key>".`, and a camera whose fields cannot draw raises the sentence of the field, such as `The field of view of a camera must be an angle above 0 and below pi radians.` A camera that names a tone mapping that nobody added raises `No tone mapping of 3D views has the name "<name>". Add the tone mapping with "addToneMapping" before a camera names it.`, and one whose connection is blocked raises `The tone mapping of 3D views "<name>" is blocked. Unblock its connection before a camera names it.`
 
 ```lua
 local m = require('haylen.math')
@@ -6887,7 +6887,6 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `A bender of a wind needs a finite center and a radius of 0 or more.` | Raised by `graphics3d.setWind` and `graphics3d.setSceneWind`, as their sections explain. |
 | `A wind takes at most 4 benders, not <count>.` | Raised by `graphics3d.setWind` and `graphics3d.setSceneWind`, as their sections explain. |
 | `A 3D view draws only while the frame draws, such as in the render hook of a scene.` | Raised by `graphics3d.render`, as its section explains. |
-| `This device samples no depth image of the format of 3D views, so a camera on it cannot take effects, which read the depth of its surfaces.` | Raised by `graphics3d.render`, as its section explains. |
 | `No tone mapping of 3D views has the name "<name>". Add the tone mapping with "addToneMapping" before a camera names it.` | Raised by `graphics3d.render`, as its section explains. |
 | `The tone mapping of 3D views "<name>" is blocked. Unblock its connection before a camera names it.` | Raised by `graphics3d.render`, as its section explains. |
 | `A group camera draws from 1 to 16 subcameras.` | Raised by `graphics3d.renderGroup`, as its section explains. |
