@@ -440,6 +440,7 @@ MeshInstance3D RenderWorld3D::add(const InstanceOptions& options) {
     deformed.entryOfPlace.push_back(Places::kAbsent);
     rebounded.entryOfPlace.push_back(Places::kAbsent);
     attributed.entryOfPlace.push_back(Places::kAbsent);
+    blocked.entryOfPlace.push_back(Places::kAbsent);
     holdScale(place, options.transform);
     resetDeformation(place);
     options.mesh.notePlaced();
@@ -472,14 +473,21 @@ void RenderWorld3D::remove(MeshInstance3D instance) {
     deformed.remove(place);
     rebounded.remove(place);
     attributed.remove(place);
+    blocked.remove(place);
     if (place != last) {
-        const bool holdsAttributes = attributed.entryOfPlace[last] != Places::kAbsent;
+        const bool holdsAttributes = attributed.contains(last);
+        const bool holdsBlocks = blocked.contains(last);
         changed.remove(last);
         deformed.remove(last);
         rebounded.remove(last);
         attributed.remove(last);
+        blocked.remove(last);
         moveInstance(last, place);
         changed.add(place);
+        if (holdsBlocks) {
+            blocked.add(place);
+        }
+
         if (meshes[place].isSkinned() || meshes[place].hasMorphTargets()) {
             deformed.add(place);
         }
@@ -524,6 +532,7 @@ void RenderWorld3D::remove(MeshInstance3D instance) {
     deformed.entryOfPlace.pop_back();
     rebounded.entryOfPlace.pop_back();
     attributed.entryOfPlace.pop_back();
+    blocked.entryOfPlace.pop_back();
     instanceSlots.release(instance.slot);
 }
 
@@ -631,6 +640,8 @@ void RenderWorld3D::setMesh(MeshInstance3D instance, const Mesh3D& value) {
         throw std::invalid_argument("A mesh instance needs a mesh.");
     }
 
+    // The levels of the blocks are those of the mesh before.
+    batches[place].blocks.clear();
     meshes[place] = value;
     splatsCount -= splats[place] ? 1U : 0U;
     splats[place].reset();
@@ -1168,6 +1179,7 @@ void RenderWorld3D::clearBatch(MeshInstance3D instance) {
     batch.copies.clear();
     batch.written.reset();
     batch.batched = false;
+    batch.blocksBehind = true;
     ++batch.revision;
     if (attributed.entryOfPlace[place] != Places::kAbsent) {
         placeAttributes(place);
@@ -1473,6 +1485,50 @@ LodGroups3D::Membership RenderWorld3D::getMembership(MeshInstance3D instance) co
 
 void RenderWorld3D::updateLodGroups() {
     lodGroups.update([this](std::uint32_t slot) -> const math::Sphere3D& { return bounds[instanceSlots.getPlace(slot)]; });
+}
+
+// The blocks that wait for a new order take another placement in each frame, so copies that stopped moving end up in blocks of neighbors.
+void RenderWorld3D::prepareCopyBlocks(std::size_t minCopies) {
+    for (const std::uint32_t place : blocked.list) {
+        Batch& batch = batches[place];
+        if (batch.blocks.isWaiting() && !batch.blocksBehind) {
+            batch.blocks.place(batch.copies, meshes[place].getSphere());
+        }
+    }
+
+    for (const std::uint32_t place : changed.list) {
+        Batch& batch = batches[place];
+        if (!batch.blocksBehind) {
+            continue;
+        }
+
+        batch.blocksBehind = false;
+        const Mesh3D& mesh = meshes[place];
+        const bool holds = batch.batched && !batch.written && batch.shown > 0 && !mesh.isSkinned() && !mesh.hasMorphTargets();
+        if (holds && (!mesh.getLods().empty() || batch.shown >= minCopies)) {
+            batch.blocks.place(batch.copies, mesh.getSphere());
+            blocked.add(place);
+        } else {
+            batch.blocks.clear();
+            blocked.remove(place);
+        }
+    }
+}
+
+bool RenderWorld3D::Instances::drawsBlocks(std::size_t place) const noexcept {
+    // clang-format off
+    return !batches[place].blocks.isEmpty() && std::ranges::none_of(materials[place], [](const Material3D& material) {
+        const Material3D::Options& options = material.getOptions();
+        return options.overlay || options.alphaMode == Material3D::AlphaMode::Blend || Material3D::isTransmissive(options);
+    });
+    // clang-format on
+}
+
+std::uint32_t RenderWorld3D::Instances::getFirstRecord(std::size_t place, const CopyBlocks3D::Block& block) const noexcept {
+    const std::uint32_t straight = batches[place].blocks.getStraightCount();
+    const bool flips = block.first >= straight;
+    const std::uint32_t before = flips != isMirrored(place) ? getCopyCount(place, false) : 0U;
+    return before + block.first - (flips ? straight : 0U);
 }
 
 void RenderWorld3D::clearChanged() noexcept {
@@ -1793,6 +1849,7 @@ void RenderWorld3D::placeBatch(std::uint32_t place) {
     Batch& batch = batches[place];
     const std::vector<math::Mat4>& matrices = batch.copies.transforms;
     batch.batched = true;
+    batch.blocksBehind = true;
     ++batch.revision;
 
     const math::Sphere3D& mesh = meshes[place].getSphere();

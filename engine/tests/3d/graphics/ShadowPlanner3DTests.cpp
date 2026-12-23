@@ -8,10 +8,12 @@
 #include <memory>
 #include <span>
 #include <string>
+#include <vector>
 
 #include "3d/graphics/ShadowPlanner3D.hpp"
 #include "gpu/NullDevice.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
+#include "haylen/3d/graphics/CopyBlocks3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
@@ -169,6 +171,36 @@ TEST_F(ShadowPlanner3DTest, DrawsATileAgainWhenTheCopiesOfABatchChange) {
     world.setBatch(crowd, copies);
     static_cast<void>(prepare(planner, tile, slot));
     EXPECT_TRUE(tile.casters.empty());
+}
+
+// The blocks of a batch cast at the levels that the views drew them at, so no copy shades itself with another shape, and a block that changes its level draws its tile again.
+TEST_F(ShadowPlanner3DTest, CastsTheBlocksOfABatchAtTheLevelsOfTheirSurfaces) {
+    MeshData3D data;
+    data.positions = {{-1.0F, 0.0F, -1.0F}, {1.0F, 0.0F, -1.0F}, {0.0F, 0.0F, 1.0F}};
+    data.indices = {0, 1, 2};
+    data.lods = {{.screenSize = 0.5F, .submeshes = {{.firstIndex = 0, .indexCount = 3}}}};
+    const MeshInstance3D crowd = world.add({.mesh = Mesh3D::create(device, data), .materials = {opaque}});
+    std::vector<math::Mat4> copies;
+    for (std::size_t copy = 0; copy < CopyBlocks3D::kMinCopies * 2; ++copy) {
+        copies.push_back(math::Mat4::compose({copy % 2 == 0 ? -1.0F : 1.0F, 0.0F, static_cast<float>(copy) * 0.01F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F}));
+    }
+
+    world.setBatch(crowd, copies);
+    world.prepareCopyBlocks(copies.size());
+    ASSERT_EQ(world.getBlocked().size(), 1U);
+    ShadowPlanner3D::Tile tile;
+    ShadowPlanner3D::Slot slot;
+    const std::uint64_t first = prepare(planner, tile, slot);
+    EXPECT_EQ(tile.casters.size(), 1U);
+
+    world.keepBlockLevels(world.getBlocked().front(), std::array<std::uint8_t, 2>{0, 1});
+    const std::uint64_t second = prepare(planner, tile, slot);
+    EXPECT_NE(second, first);
+    ASSERT_EQ(tile.casters.size(), 2U);
+    EXPECT_NE(tile.casters[0].level, tile.casters[1].level);
+
+    world.keepBlockLevels(world.getBlocked().front(), std::array<std::uint8_t, 2>{1, 0});
+    EXPECT_NE(prepare(planner, tile, slot), second);
 }
 
 // The texels of the cascades of the sun stand in the world, so a move of the origin by any distance leaves every point on the same part of its texel and no edge of a shadow crawls.

@@ -33,11 +33,12 @@ class InstanceCulling3D final {
         Occluders,
     };
 
-    // The draw of a task: the place of its instance in its world with whether its copies are those of the batch of the instance, the first of its places with their count, the sphere of its mesh, the planes that face what shows, and its range of the indices. The renderer names the storage buffers of its records and its places once the frame wrote them.
+    // The draw of a task: the place of its instance in its world with whether its copies are those of the batch of the instance and whether the stream of the draws lists their places, the first of its places with their count, the sphere of its mesh, the planes that face what shows, and its range of the indices. The renderer names the storage buffers of its records and its places once the frame wrote them.
     struct Task {
         Test test = Test::Planes;
         bool casts = false;
         bool batched = false;
+        bool listed = false;
         std::uint32_t place = 0;
         std::uint32_t first = 0;
         std::uint32_t count = 0;

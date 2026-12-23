@@ -219,6 +219,9 @@ class ShadowPlanner3D final {
     // Whether the instance at the place casts a shadow: a visible instance that casts shadows, and for a batched instance one with copies.
     [[nodiscard]] static bool isCasting(const RenderWorld3D::Instances& instances, std::size_t place) noexcept;
 
+    // Whether a block of the batch at the place may cast into the frustum.
+    [[nodiscard]] static bool reachesBlock(const RenderWorld3D::Instances& instances, std::size_t place, const CopyBlocks3D::Block& block, const math::Frustum3D& frustum) noexcept;
+
   private:
     // The least share of a cascade that blends into the next one, and of the shadow distance that fades to full light, which stand for a share of 0 in the scales of the block.
     static constexpr float kLeastShare = 1e-4F;
@@ -265,6 +268,7 @@ class ShadowPlanner3D final {
     void fillTile(Tile& tile, Slot& slot, const lighting3d::Light3D& light, const math::Mat4& projection, const math::Mat4& lightView, const math::Rect2D& pixels, const std::array<float, 4>& info, bool perspective) const;
     void addRequest(Plan& plan, std::uint32_t place, std::size_t index, const lighting3d::Light3D& light, std::uint32_t face, float texels) const;
     [[nodiscard]] std::uint64_t collectCasters(Tile& tile, const RenderWorld3D& world, const math::Frustum3D& frustum) const;
+    [[nodiscard]] std::uint64_t addCasters(Tile& tile, const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t level, std::uint64_t shapes) const;
 
     DepthConvention3D depth;
     bool momentsDrawn = false;

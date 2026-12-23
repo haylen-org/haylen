@@ -2,7 +2,9 @@
 
 #include <algorithm>
 #include <bit>
+#include <bitset>
 #include <cmath>
+#include <limits>
 #include <span>
 
 #include "haylen/graphics/Shader.hpp"
@@ -478,7 +480,6 @@ std::array<float, 4> ShadowPlanner3D::makeRect(const math::Rect2D& pixels) const
 // The digest of the casters adds the digest of each one, so it holds the same for the same casters in any order, and their count.
 std::uint64_t ShadowPlanner3D::collectCasters(Tile& tile, const RenderWorld3D& world, const math::Frustum3D& frustum) const {
     const RenderWorld3D::Instances instances = world.getInstances();
-    const std::uint32_t moments = tile.filter == lighting3d::Light3D::ShadowFilter::Vsm || tile.filter == lighting3d::Light3D::ShadowFilter::Evsm ? kMomentsBit : 0U;
     std::uint64_t digest = 0;
     tile.casters.clear();
     tile.transparent.clear();
@@ -488,35 +489,69 @@ std::uint64_t ShadowPlanner3D::collectCasters(Tile& tile, const RenderWorld3D& w
             continue;
         }
 
-        const Mesh3D& mesh = instances.meshes[place];
-        const std::vector<Material3D>& materials = instances.materials[place];
         // A caster casts with the level of detail that the views drew it with last, so its shadow matches its surface.
-        const std::uint32_t level = world.getLodLevels()[place];
-        const std::span<const MeshData3D::Submesh> submeshes = mesh.getSubmeshes(level);
-        for (std::uint32_t submesh = 0; submesh < submeshes.size(); ++submesh) {
-            const Material3D& material = materials[std::min<std::size_t>(submeshes[submesh].material, materials.size() - 1)];
-            const Cast cast = getCast(material);
-            if (cast == Cast::None) {
-                continue;
-            }
+        if (!instances.drawsBlocks(place)) {
+            digest += addCasters(tile, instances, place, world.getLodLevels()[place], 0);
+            continue;
+        }
 
-            const bool transparent = cast == Cast::Transmittance;
-            const std::uint64_t key = makeKey(getCasterBits(mesh, material, true, transparent) | (transparent ? 0U : moments), mesh, material);
-            std::vector<Caster>& list = transparent ? tile.transparent : tile.casters;
-            for (const bool mirrored : {false, true}) {
-                if (instances.getCopyCount(place, mirrored) != 0) {
-                    list.push_back({.key = key | (mirrored ? kMirroredKey : 0U), .place = place, .submesh = submesh, .level = level});
-                }
+        // The blocks of a batch cast each at its own level, and the tile draws again only once a block that it reaches changes its level.
+        std::bitset<std::numeric_limits<std::uint8_t>::max() + 1> levels;
+        std::uint64_t shapes = 0;
+        const std::span<const CopyBlocks3D::Block> blocks = instances.batches[place].blocks.getBlocks();
+        for (std::size_t index = 0; index < blocks.size(); ++index) {
+            if (reachesBlock(instances, place, blocks[index], frustum)) {
+                levels.set(blocks[index].level);
+                shapes = mix(shapes ^ (static_cast<std::uint64_t>(index) << 32U | blocks[index].level));
             }
+        }
 
-            tile.hooked = tile.hooked || material.hasShader();
-            digest += digestCaster(instances, place, submesh, level, key, transparent);
+        for (std::uint32_t level = 0; level <= instances.meshes[place].getLods().size(); ++level) {
+            if (levels.test(level)) {
+                digest += addCasters(tile, instances, place, level, shapes);
+            }
         }
     }
 
     sortCasters(tile.casters);
     sortCasters(tile.transparent);
     return mix(digest + tile.casters.size() + (static_cast<std::uint64_t>(tile.transparent.size()) << 32U));
+}
+
+// Lists the submeshes of a caster at a level and returns the sum of their digests, each of which holds the digest of the levels of the blocks around it.
+std::uint64_t ShadowPlanner3D::addCasters(Tile& tile, const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t level, std::uint64_t shapes) const {
+    const std::uint32_t moments = tile.filter == lighting3d::Light3D::ShadowFilter::Vsm || tile.filter == lighting3d::Light3D::ShadowFilter::Evsm ? kMomentsBit : 0U;
+    const Mesh3D& mesh = instances.meshes[place];
+    const std::vector<Material3D>& materials = instances.materials[place];
+    const std::span<const MeshData3D::Submesh> submeshes = mesh.getSubmeshes(level);
+    std::uint64_t digest = 0;
+    for (std::uint32_t submesh = 0; submesh < submeshes.size(); ++submesh) {
+        const Material3D& material = materials[std::min<std::size_t>(submeshes[submesh].material, materials.size() - 1)];
+        const Cast cast = getCast(material);
+        if (cast == Cast::None) {
+            continue;
+        }
+
+        const bool transparent = cast == Cast::Transmittance;
+        const std::uint64_t key = makeKey(getCasterBits(mesh, material, true, transparent) | (transparent ? 0U : moments), mesh, material);
+        std::vector<Caster>& list = transparent ? tile.transparent : tile.casters;
+        for (const bool mirrored : {false, true}) {
+            if (instances.getCopyCount(place, mirrored) != 0) {
+                list.push_back({.key = key | (mirrored ? kMirroredKey : 0U), .place = place, .submesh = submesh, .level = level});
+            }
+        }
+
+        tile.hooked = tile.hooked || material.hasShader();
+        const std::uint64_t caster = digestCaster(instances, place, submesh, level, key, transparent);
+        digest += shapes != 0 ? mix(caster ^ shapes) : caster;
+    }
+
+    return digest;
+}
+
+// An instance that takes no culling casts every block, since its surface shader may move the copies out of their spheres.
+bool ShadowPlanner3D::reachesBlock(const RenderWorld3D::Instances& instances, std::size_t place, const CopyBlocks3D::Block& block, const math::Frustum3D& frustum) noexcept {
+    return instances.culled[place] == 0 || frustum.classify(RenderWorld3D::placeBounds(block.bounds, instances.transforms[place])) != math::Frustum3D::Containment::Outside;
 }
 
 // A batched instance draws only its copies, so one without copies casts nothing, and a member of a group of levels of detail casts at the level that the views drew the group at last.

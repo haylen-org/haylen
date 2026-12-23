@@ -4409,6 +4409,59 @@ TEST_F(Renderer3DTest, DrawsEveryCopyOfABatchInOneDraw) {
     EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 0);
 }
 
+// Each part of a large batch draws at the level of its own distance. While the camera flies over it, many parts change their level at moments of their own, and the batch still takes a bounded count of draws, one for each level once the camera rests, and allocates nothing then.
+TEST_F(Renderer3DTest, DrawsEachPartOfABatchAtItsOwnLevelInABoundedCountOfDraws) {
+    // The draws of a level: the parts that stay, and three steps of the parts that come and of those that leave.
+    constexpr int kLevelDraws = 7;
+    MeshData3D data;
+    data.positions = {{-0.5F, -0.5F, 0.0F}, {0.5F, -0.5F, 0.0F}, {0.0F, 0.5F, 0.0F}, {0.5F, 0.5F, 0.0F}};
+    data.indices = {0, 1, 2, 2, 1, 3};
+    data.submeshes = {{.firstIndex = 0, .indexCount = 6}};
+    data.lods = {{.screenSize = 0.02F, .submeshes = {{.firstIndex = 0, .indexCount = 3}}}};
+    const MeshInstance3D field = world->add({.mesh = Mesh3D::create(fixture.engine().getGraphics(), data), .materials = {Material3D::create()}});
+    std::vector<math::Mat4> copies;
+    for (int copy = 0; copy < 4096; ++copy) {
+        copies.push_back(placedAt({static_cast<float>(copy % 64) - 32.0F, -4.0F, static_cast<float>(copy / 64) * -3.0F}));
+    }
+
+    world->setBatch(field, copies);
+    world->setCulled(field, false);
+    camera.farPlane = 1000.0F;
+    renderWorldEachFrame();
+    fixture.frames(2);
+    EXPECT_EQ(world->getLodLevel(field), 0U);
+    EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 2);
+    EXPECT_GT(getRenderer().getStats().triangles, copies.size());
+    EXPECT_LT(getRenderer().getStats().triangles, copies.size() * 2);
+
+    int most = 0;
+    for (int frame = 0; frame < 60; ++frame) {
+        camera.position.z -= 1.5F;
+        fixture.frames(1);
+        most = std::max(most, getGpu().getLastFrame().passes[0].draws);
+    }
+
+    EXPECT_GT(most, 2) << "The parts that change their level fade.";
+    EXPECT_LE(most, kLevelDraws * 2);
+
+    fixture.frames(60);
+    EXPECT_FALSE(getRenderer().isSettling());
+    EXPECT_LE(getGpu().getLastFrame().passes[0].draws, 2);
+
+    // clang-format off
+    const auto measure = [&](std::function<void(core::Engine&)> draw) {
+        drawEachFrame(std::move(draw));
+        fixture.frames(5);
+        const test::AllocationTracker tracker;
+        fixture.frames(10);
+        return tracker.getTotal();
+    };
+    const std::size_t empty = measure([](core::Engine&) {});
+    const std::size_t drawn = measure([&](core::Engine&) { getRenderer().render(world, camera); });
+    // clang-format on
+    EXPECT_EQ(drawn, empty);
+}
+
 // The GPU tests the copies of a large batch by the frustum, and by the depth of the large opaque surfaces of the view once one of them may hide copies, and the batch draws the copies that it kept in one indirect draw. A camera without the culling of occluders and an instance without any culling leave the tests out.
 TEST_F(Renderer3DTest, CullsTheCopiesOfALargeBatchOnTheGpu) {
     const Material3D material = Material3D::create();

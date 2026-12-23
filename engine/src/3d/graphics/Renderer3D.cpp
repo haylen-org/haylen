@@ -19,6 +19,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
@@ -191,6 +192,44 @@ struct Renderer3D::State {
         Wireframe,
     };
 
+    // Some of the copies of a batch that a draw covers: the first of them among the records of the batch, or among the places of the stream for copies that lie apart in the records, with their count, 0 for every copy that draws mirrored or not as the draw does.
+    struct CopyRange {
+        std::uint32_t first = 0;
+        std::uint32_t count = 0;
+        bool listed = false;
+        bool mirrored = false;
+    };
+
+    // The records of a batch among the places of a stream: the place of the batch in its world with the first of its entries and their count.
+    struct BatchRun {
+        std::uint32_t place = 0;
+        std::uint32_t first = 0;
+        std::uint32_t count = 0;
+
+        [[nodiscard]] bool operator==(const BatchRun&) const noexcept = default;
+    };
+
+    // The copies of a batch that cast into one tile of the shadow atlas at one level of detail, as a span of the ranges that their stream keeps.
+    struct CastBlocks {
+        std::uint32_t place = 0;
+        std::uint32_t level = 0;
+        std::uint32_t first = 0;
+        std::uint32_t count = 0;
+    };
+
+    // A block of copies that a view shows at a level of detail, with the step of its change of level, as `Draw::fade` counts it.
+    struct SeenBlock {
+        std::uint32_t block = 0;
+        std::uint32_t level = 0;
+        int fade = 0;
+    };
+
+    // The levels of the blocks of one batch in a view, with the last frame that showed the batch.
+    struct BlockLevels {
+        LodLevels3D levels;
+        std::uint64_t frame = 0;
+    };
+
     // A submesh of an instance that a view draws, with the key it sorts by, whose highest bits hold its queue, and the slot of the handle of its instance, which keeps its place in the order of draws of equal keys for as long as the instance lives. A draw of a run of instances that share the submesh, its level of detail, the mesh and the material draws every one of them, whose records lie one after another in the stream of instances of the view from the first. A draw of a pass of the views names the pass among those of its view counted from 1, and draws with the material of the pass.
     struct Draw {
         std::uint64_t key = 0;
@@ -221,8 +260,8 @@ struct Renderer3D::State {
         // The number of the task of its stream that culls the copies of the draw on the GPU, plus 1, and 0 for a draw that draws every copy.
         std::uint32_t culling = 0;
 
-        // The place of the one copy of its batch that a pick draws among the records that the draw covers, plus 1, and 0 for a draw of every copy.
-        std::uint32_t member = 0;
+        // The copies of its batch that the draw covers.
+        CopyRange range{};
 
         // Whether clip planes cross the instance, so the draw takes a program that cuts, with the planes of its camera and its material.
         bool clips = false;
@@ -396,7 +435,7 @@ struct Renderer3D::State {
         std::optional<std::uint8_t> stencilReference{};
     };
 
-    // The vertex buffer of the copies of a batched instance, one record for each copy, with the identity of the instance it holds, the revision of its batch, the room it has for copies, the world matrix that each record holds, which becomes the matrix of the frame before when the copy moves, a copy of the records it holds, which leave out the hidden copies, the tints of the copies, the first texel of the attributes that those records count from, and whether a compute program writes the buffer, which the app then keeps.
+    // The vertex buffer of the copies of a batched instance, one record for each copy, with the identity of the instance it holds, the revision of its batch, the room it has for copies, the world matrix that each record holds, which becomes the matrix of the frame before when the copy moves, a copy of the records it holds, which leave out the hidden copies, the tints of the copies, the first texel of the attributes that those records count from, whether a compute program writes the buffer, which the app then keeps, and the generation of the blocks that the records follow, 0 for the order of the app.
     struct BatchBuffer {
         graphics::Buffer buffer;
         std::uint64_t identity = 0;
@@ -406,6 +445,7 @@ struct Renderer3D::State {
         LinearTints3D tints{};
         float firstAttribute = 0.0F;
         bool written = false;
+        std::uint32_t blocks = 0;
     };
 
     // The record of an instance with the shell that it draws, from 0 for the skin to 1 for the outermost, as the portable tier reads the shells of a draw.
@@ -437,14 +477,21 @@ struct Renderer3D::State {
         std::size_t capacity = 0;
     };
 
-    // A stream of the records of the runs of a list of draws, one after another, gathered from the copy of the records of a world: the places whose records the runs draw, in the order of the runs, the places and the records that the stream holds, and the revision of the records of its world that it holds. The arguments of the joined draws of the meshes of pools read the places of the runs of the stream from their first instance on.
+    // A stream of the records of the runs of a list of draws, one after another, gathered from the copy of the records of a world: the places whose records the runs draw, in the order of the runs, the places and the records that the stream holds, and the revision of the records of its world that it holds. A run of copies of a batch names the records of the batch instead of places of the world. The arguments of the joined draws of the meshes of pools read the places of the runs of the stream from their first instance on.
     struct Stream {
         std::vector<std::uint32_t> runPlaces{};
         std::vector<std::uint32_t> places{};
+        std::vector<BatchRun> batchRuns{};
+        std::vector<BatchRun> writtenBatchRuns{};
         std::vector<InstanceRecord3D> records{};
         graphics::Buffer buffer;
         std::size_t capacity = 0;
         std::uint64_t revision = 0;
+
+        // The blocks that cast into the tile whose casters the stream gathers, with the ranges of their copies.
+        std::vector<CastBlocks> casts{};
+        std::vector<CopyRange> castRanges{};
+        std::vector<std::uint32_t> chosenBlocks{};
         ShellStream shells{};
         std::vector<DrawArguments> arguments{};
         std::vector<DrawArguments> writtenArguments{};
@@ -454,6 +501,7 @@ struct Renderer3D::State {
 
         void clear() noexcept {
             runPlaces.clear();
+            batchRuns.clear();
             arguments.clear();
             culling.clear();
             shells.places.clear();
@@ -661,12 +709,13 @@ struct Renderer3D::State {
         bool hidden = false;
     };
 
-    // How a submesh of an instance joins the draws of a view: its queue, its distance along the camera, whether the lights of the view cast shadows, and what it is listed for.
+    // How a submesh of an instance joins the draws of a view: its queue, its distance along the camera, whether the lights of the view cast shadows, what it is listed for, and the ranges of its copies that draw.
     struct Listed {
         Queue queue = Queue::Opaque;
         float distance = 0.0F;
         bool shadowed = false;
         Listing listing = Listing::Shown;
+        std::span<const CopyRange> ranges;
     };
 
     // The slots of the uniform blocks that a program declares, one bit for each, and the bytes of its block of the draw.
@@ -971,6 +1020,15 @@ struct Renderer3D::State {
         LodLevels3D levels;
         LodLevels3D groupLevels;
         std::vector<SeenGroup> groups;
+
+        // The levels of the blocks of each batch by the slot of its instance, the blocks that show of the batch that the view lists, the levels that it shows the blocks of every batch at one after another, with the batches they belong to, and the ranges of copies that its draws cover.
+        LodLevels3D::Frame levelsFrame{};
+        std::unordered_map<std::uint32_t, BlockLevels> blockLevels;
+        std::vector<SeenBlock> seenBlocks;
+        std::vector<std::uint8_t> shownLevels;
+        std::vector<BatchRun> shownBatches;
+        std::vector<CopyRange> wholeRanges;
+        std::vector<CopyRange> blockRanges;
         LodPrograms3D lodPrograms;
         std::weak_ptr<RenderWorld3D> levelsWorld;
         std::uint64_t programsDigest = 0;
@@ -2071,6 +2129,9 @@ struct Renderer3D::State {
 
     [[nodiscard]] static OutputSpace getOutputSpace(graphics::Texture::ColorSpace space) noexcept;
     void cull(View& view) const;
+    void showBlocks(View& view, const RenderWorld3D::Instances& instances, std::uint32_t place, bool shadowed, int groupStep) const;
+    [[nodiscard]] LodLevels3D::Shown showBlockLevel(View& view, const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t block, bool shadowed, bool holds) const;
+    void listBlocks(View& view, const RenderWorld3D::Instances& instances, std::uint32_t place, bool shadowed) const;
     [[nodiscard]] LodLevels3D::Shown showLevel(View& view, const RenderWorld3D::Instances& instances, std::uint32_t place, bool shadowed, bool holds) const;
     [[nodiscard]] static std::uint32_t pickLevel(const View& view, const RenderWorld3D::Instances& instances, std::uint32_t place) noexcept;
     [[nodiscard]] static LodLevels3D::Instance getLevelsInstance(const RenderWorld3D::Instances& instances, std::uint32_t place) noexcept;
@@ -2083,15 +2144,18 @@ struct Renderer3D::State {
     LodPrograms3D::Readiness askLevel(View& view, const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t level, bool shadowed) const;
     void answerLevels(View& view);
     [[nodiscard]] std::uint64_t foldPrograms(const View& view) const;
-    void listInstance(View& view, const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t level, bool shadowed, Listing listing = Listing::Shown, int step = 0) const;
+    void listInstance(View& view, const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t level, bool shadowed, Listing listing = Listing::Shown, int step = 0, std::span<const CopyRange> ranges = {}) const;
     void listSubmesh(View& view, const Draw& draw, const RenderWorld3D::Instances& instances, const Material3D& material, const Listed& listed) const;
     void listParts(View& view, Draw draw, const RenderWorld3D::Instances& instances, const Material3D& material, const Listed& listed) const;
-    void listSurface(View& view, Draw draw, const RenderWorld3D::Instances& instances, const Material3D& material, Listing listing) const;
+    void listSurface(View& view, Draw draw, const RenderWorld3D::Instances& instances, const Material3D& material, Listing listing, std::span<const CopyRange> ranges) const;
     void listPrepared(View& view, const RenderWorld3D::Instances& instances, bool shadowed) const;
     void takePasses(View& view) const;
-    void listDraw(View& view, const Draw& draw, const RenderWorld3D::Instances& instances, const Material3D& material) const;
-    static void listContour(View& view, const Draw& draw, const RenderWorld3D::Instances& instances);
-    void listWireframe(View& view, const Draw& draw, const RenderWorld3D::Instances& instances, const Material3D& material, Queue queue, float distance) const;
+    void listDraw(View& view, const Draw& draw, const RenderWorld3D::Instances& instances, const Material3D& material, std::span<const CopyRange> ranges) const;
+    static void listContour(View& view, const Draw& draw, std::span<const CopyRange> ranges);
+    void listWireframe(View& view, const Draw& draw, const RenderWorld3D::Instances& instances, const Material3D& material, Queue queue, float distance, std::span<const CopyRange> ranges) const;
+    static void takeWhole(std::vector<CopyRange>& ranges, const RenderWorld3D::Instances& instances, std::uint32_t place);
+    void takeBlocks(Stream& stream, const RenderWorld3D::Instances& instances, std::uint32_t place, std::vector<CopyRange>& ranges) const;
+    static void listShortRanges(Stream& stream, std::uint32_t place, std::vector<CopyRange>& ranges, std::size_t first, std::size_t most);
     void prepareLines(const View& view) const;
     static void takeReflectionEnvironment(View& view, const lighting3d::Environment3D& environment);
     void prepareReflectionEnvironments(View& view);
@@ -2135,7 +2199,7 @@ struct Renderer3D::State {
     void laySplats(const View& view, SplatData3D::ColorSpace colorSpace, bool adds);
     [[nodiscard]] SplatDrawer3D::Look getSplatLook(const View& view) const;
     static void sortDraws(std::vector<Draw>& draws);
-    static void addCaster(const ShadowPlanner3D::Caster& caster, const RenderWorld3D::Instances& instances, std::vector<Draw>& casters);
+    void addCaster(std::vector<Draw>& casters, Stream& stream, const ShadowPlanner3D::Caster& caster, const math::Frustum3D& frustum, const RenderWorld3D::Instances& instances) const;
     void joinRuns(std::vector<Draw>& draws, Stream& stream, const RenderWorld3D::Instances& instances, bool casters, std::uint32_t receiverLayers = 0, bool apart = false) const;
     static void joinPools(std::vector<Draw>& draws, Stream& stream, const RenderWorld3D::Instances& instances, bool casters, std::uint32_t receiverLayers);
     [[nodiscard]] static bool isPooled(const Draw& draw, const RenderWorld3D::Instances& instances, bool casters);
@@ -2184,6 +2248,9 @@ struct Renderer3D::State {
     template <typename Record> void writeRecords(const graphics::Buffer& buffer, std::span<const Record> records);
     void collectChangedRecords(WorldBuffer& buffer, const RenderWorld3D& world);
     void assembleRecords(WorldBuffer& buffer, const RenderWorld3D::Instances& instances);
+    [[nodiscard]] static std::uint32_t getBlocksGeneration(const RenderWorld3D::Instances& instances, std::uint32_t place) noexcept;
+    [[nodiscard]] static std::vector<std::uint32_t> findReordered(const WorldBuffer& buffer, const RenderWorld3D& world);
+    void assignRecords(const RenderWorld3D::Instances& instances, std::uint32_t place);
     [[nodiscard]] bool writeBatch(WorldBuffer& buffer, const RenderWorld3D::Instances& instances, std::uint32_t place);
     [[nodiscard]] graphics::Buffer::Options getRecordOptions(std::string_view label) const noexcept;
     void reserveIndices(std::size_t count);
@@ -2518,6 +2585,7 @@ struct Renderer3D::State {
     // The images of cells that asked for a drawing while the shader packages of 3D still read.
     std::vector<std::shared_ptr<ViewCells3D>> waitingCells;
     std::vector<std::uint32_t> copyRecords;
+    std::vector<std::uint32_t> copiesOfRecords;
     std::uint64_t recordRevision = 0;
 
     // The uniform blocks that the program of each pipeline of a surface shader declares, by the pipeline, since a compiler leaves out a block that a variant never reads.
@@ -2941,19 +3009,22 @@ gpu::Device::FrontFace Renderer3D::State::getFrontFace(std::uint64_t bits) noexc
     return (bits & kMirroredBit) != 0 ? gpu::Device::FrontFace::Clockwise : gpu::Device::FrontFace::CounterClockwise;
 }
 
-// The records of a batch hold its mirrored copies after the others.
+// The records of a batch hold its mirrored copies after the others, and a range that the stream lists starts among its places.
 std::uint32_t Renderer3D::State::getFirstCopy(const Draw& draw, const RenderWorld3D::Instances& instances) noexcept {
-    const std::uint32_t first = isMirrored(draw) ? instances.getCopyCount(draw.place, false) : 0U;
-    return draw.member > 0 ? first + draw.member - 1 : first;
+    if (draw.range.count > 0) {
+        return draw.range.first;
+    }
+
+    return isMirrored(draw) ? instances.getCopyCount(draw.place, false) : 0U;
 }
 
-// How many records a draw covers: those of its run, the copies of its batch or one copy that a pick draws.
+// How many records a draw covers: those of its run, or the copies of its batch that it takes.
 std::uint32_t Renderer3D::State::getDrawnCopies(const Draw& draw, const RenderWorld3D::Instances& instances) noexcept {
     if (!instances.batches[draw.place].batched) {
         return draw.copies;
     }
 
-    return draw.member > 0 ? 1U : instances.getCopyCount(draw.place, isMirrored(draw));
+    return draw.range.count > 0 ? draw.range.count : instances.getCopyCount(draw.place, isMirrored(draw));
 }
 
 int Renderer3D::State::bindMesh(gpu::Device::Bindings& bindings, const Mesh3D& mesh, const Material3D& material, const WorldBuffer& buffer, const Stream& stream, const Draw& draw, const RenderWorld3D::Instances& instances, bool joins) const {
@@ -3024,8 +3095,7 @@ int Renderer3D::State::bindMesh(gpu::Device::Bindings& bindings, const Mesh3D& m
         return 1;
     }
 
-    const BatchBuffer& batch = buffer.batches[draw.place];
-    bindings.vertexBuffers[records] = batch.buffer.getGpuBuffer();
+    bindings.vertexBuffers[records] = (draw.range.listed ? stream.buffer : buffer.batches[draw.place].buffer).getGpuBuffer();
     bindings.vertexOffsets[records] = static_cast<int>(getFirstCopy(draw, instances) * kInstanceRecordSize);
     return static_cast<int>(getDrawnCopies(draw, instances));
 }
@@ -3099,8 +3169,11 @@ int Renderer3D::State::bindInstanceIndices(gpu::Device::Bindings& bindings, std:
         return 1;
     }
 
-    const BatchBuffer& batch = buffer.batches[draw.place];
-    bindings.storageBuffers[kInstanceRecordsStorage] = batch.buffer.getGpuBuffer();
+    bindings.storageBuffers[kInstanceRecordsStorage] = buffer.batches[draw.place].buffer.getGpuBuffer();
+    if (draw.range.listed) {
+        bindings.vertexBuffers[slot] = stream.buffer.getGpuBuffer();
+    }
+
     bindings.vertexOffsets[slot] = static_cast<int>(getFirstCopy(draw, instances) * kInstanceIndexSize);
     return static_cast<int>(getDrawnCopies(draw, instances));
 }
@@ -4866,16 +4939,73 @@ void Renderer3D::State::takePasses(View& view) const {
     }
 }
 
-// Lists a draw of a view and gathers what its material asks of the view. A batch that holds mirrored copies and others takes a draw for each of them.
-void Renderer3D::State::listDraw(View& view, const Draw& draw, const RenderWorld3D::Instances& instances, const Material3D& material) const {
-    std::uint32_t listed = 0;
+// The ranges of the draws of a whole instance: one for its copies that draw mirrored and one for the others, each where it has some.
+void Renderer3D::State::takeWhole(std::vector<CopyRange>& ranges, const RenderWorld3D::Instances& instances, std::uint32_t place) {
+    ranges.clear();
     for (const bool mirrored : {false, true}) {
-        if (instances.getCopyCount(draw.place, mirrored) != 0) {
-            view.draws.push_back(draw);
-            view.draws.back().shells = static_cast<std::uint32_t>(material.getShells());
-            view.draws.back().key |= mirrored ? ShadowPlanner3D::kMirroredKey : 0U;
-            ++listed;
+        if (instances.getCopyCount(place, mirrored) != 0) {
+            ranges.push_back({.mirrored = mirrored});
         }
+    }
+}
+
+// Adds the ranges of the blocks of a batch that the stream names in their order, one for each stretch of records that follow one another. The modern tier lists the places of records that lie apart in the stream, 4 bytes for each copy, and draws them all at once. The portable tier reads whole records from its stream, so it draws the longest stretches from the buffer of the batch and lists only the copies of the short ones.
+void Renderer3D::State::takeBlocks(Stream& stream, const RenderWorld3D::Instances& instances, std::uint32_t place, std::vector<CopyRange>& ranges) const {
+    constexpr std::size_t kPortableRanges = 16;
+    const CopyBlocks3D& copies = instances.batches[place].blocks;
+    const std::size_t most = deviceSupport.getTier() == Tier3D::Modern ? 1 : kPortableRanges;
+    for (const bool flips : {false, true}) {
+        const std::size_t first = ranges.size();
+        for (const std::uint32_t index : stream.chosenBlocks) {
+            const CopyBlocks3D::Block& block = copies.getBlocks()[index];
+            if ((block.first >= copies.getStraightCount()) != flips) {
+                continue;
+            }
+
+            const std::uint32_t record = instances.getFirstRecord(place, block);
+            if (ranges.size() > first && ranges.back().first + ranges.back().count == record) {
+                ranges.back().count += block.count;
+            } else {
+                ranges.push_back({.first = record, .count = block.count, .mirrored = flips != instances.isMirrored(place)});
+            }
+        }
+
+        listShortRanges(stream, place, ranges, first, most);
+    }
+}
+
+// Joins the shortest of the ranges from the first on into one that the stream lists, so at most the given count stays.
+void Renderer3D::State::listShortRanges(Stream& stream, std::uint32_t place, std::vector<CopyRange>& ranges, std::size_t first, std::size_t most) {
+    const std::span<CopyRange> taken = std::span(ranges).subspan(first);
+    if (taken.size() <= most) {
+        return;
+    }
+
+    std::ranges::sort(taken, [](const CopyRange& lhs, const CopyRange& rhs) { return lhs.count != rhs.count ? lhs.count > rhs.count : lhs.first < rhs.first; });
+    const std::span<CopyRange> apart = taken.subspan(most - 1);
+    std::ranges::sort(apart, {}, &CopyRange::first);
+    CopyRange list{.first = static_cast<std::uint32_t>(stream.runPlaces.size()), .listed = true, .mirrored = apart.front().mirrored};
+    for (const CopyRange& range : apart) {
+        for (std::uint32_t record = range.first; record < range.first + range.count; ++record) {
+            stream.runPlaces.push_back(record);
+        }
+
+        list.count += range.count;
+    }
+
+    stream.batchRuns.push_back({.place = place, .first = list.first, .count = list.count});
+    ranges.resize(first + most - 1);
+    ranges.push_back(list);
+}
+
+// Lists a draw of a view for each range of copies and gathers what its material asks of the view.
+void Renderer3D::State::listDraw(View& view, const Draw& draw, const RenderWorld3D::Instances& instances, const Material3D& material, std::span<const CopyRange> ranges) const {
+    const auto listed = static_cast<std::uint32_t>(ranges.size());
+    for (const CopyRange& range : ranges) {
+        view.draws.push_back(draw);
+        view.draws.back().shells = static_cast<std::uint32_t>(material.getShells());
+        view.draws.back().key |= range.mirrored ? ShadowPlanner3D::kMirroredKey : 0U;
+        view.draws.back().range = range;
     }
 
     view.digest = fold(fold(fold(fold(fold(view.digest, draw.place), draw.submesh), draw.level), draw.pass), static_cast<std::uint8_t>(draw.fade) | (draw.clips ? 256U : 0U));
@@ -4897,24 +5027,23 @@ void Renderer3D::State::listDraw(View& view, const Draw& draw, const RenderWorld
 }
 
 // The contour of a surface draws in the queue of the surface, after or before the surfaces of its material, since its key takes the tangents without lights that no standard surface has, so the contours of a material and a mesh join their runs as the surfaces do. The digest of the view follows the surface, whose material holds the contour.
-void Renderer3D::State::listContour(View& view, const Draw& draw, const RenderWorld3D::Instances& instances) {
-    for (const bool mirrored : {false, true}) {
-        if (instances.getCopyCount(draw.place, mirrored) != 0) {
-            view.draws.push_back(draw);
-            view.draws.back().key = (draw.key & ~(std::uint64_t{kLitBit} << kPipelineShift)) | (std::uint64_t{kTangentBit} << kPipelineShift) | (mirrored ? ShadowPlanner3D::kMirroredKey : 0U);
-            view.draws.back().part = Part::Contour;
-        }
+void Renderer3D::State::listContour(View& view, const Draw& draw, std::span<const CopyRange> ranges) {
+    for (const CopyRange& range : ranges) {
+        view.draws.push_back(draw);
+        view.draws.back().key = (draw.key & ~(std::uint64_t{kLitBit} << kPipelineShift)) | (std::uint64_t{kTangentBit} << kPipelineShift) | (range.mirrored ? ShadowPlanner3D::kMirroredKey : 0U);
+        view.draws.back().part = Part::Contour;
+        view.draws.back().range = range;
     }
 }
 
 // The lines of a surface blend in its place of the order of the view, after it.
-void Renderer3D::State::listWireframe(View& view, const Draw& draw, const RenderWorld3D::Instances& instances, const Material3D& material, Queue queue, float distance) const {
+void Renderer3D::State::listWireframe(View& view, const Draw& draw, const RenderWorld3D::Instances& instances, const Material3D& material, Queue queue, float distance, std::span<const CopyRange> ranges) const {
     const Material3D& lines = material.getWireframe();
     const Mesh3D& mesh = instances.meshes[draw.place];
     Draw drawn = draw;
     drawn.key = makeKey(queue == Queue::Overlay ? queue : Queue::Blend, getPipelineBits(mesh, lines, false, false), mesh, lines, distance);
     drawn.part = Part::Wireframe;
-    listDraw(view, drawn, instances, lines);
+    listDraw(view, drawn, instances, lines, ranges);
 }
 
 // The views cull in parallel, so the materials of the contours and the wireframes that they list take their changes after it, on the frame thread.
@@ -5066,7 +5195,10 @@ void Renderer3D::State::cull(View& view) const {
     const bool shadowed = view.shadows.hasTiles();
     const RenderWorld3D::Instances instances = view.world->getInstances();
     view.draws.clear();
+    view.stream.clear();
     view.hiddenLevels.clear();
+    view.shownLevels.clear();
+    view.shownBatches.clear();
     view.instances = 0;
     for (ReflectionEnvironment& reflection : view.reflectionEnvironments) {
         reflection.listed = false;
@@ -5117,6 +5249,11 @@ void Renderer3D::State::cull(View& view) const {
         const Mesh3D& mesh = instances.meshes[place];
         const LodGroups3D::Member* member = instances.getMember(place);
         const int groupStep = member != nullptr ? getMemberStep(view, member->group, member->level).value_or(0) : 0;
+        if (instances.drawsBlocks(place)) {
+            showBlocks(view, instances, place, shadowed, groupStep);
+            continue;
+        }
+
         LodLevels3D::Shown shown;
         if (!mesh.getLods().empty()) {
             shown = showLevel(view, instances, place, shadowed, groupStep != 0);
@@ -5145,11 +5282,14 @@ void Renderer3D::State::cull(View& view) const {
             continue;
         }
 
+        ++view.instances;
+        view.lodDraws += shown.level > 0 ? 1U : 0U;
         listInstance(view, instances, place, shown.level, shadowed, Listing::Shown, shown.step);
     }
 
+    // A batch that left the view shows its blocks at their levels at once when it comes back.
+    std::erase_if(view.blockLevels, [this](const auto& entry) { return entry.second.frame != frame; });
     sortDraws(view.draws);
-    view.stream.clear();
     joinRuns(view.draws, view.stream, instances, false, view.receiverLayers, view.cells != nullptr);
     for (std::size_t tile = 0; tile < view.casters.size(); ++tile) {
         std::vector<Draw>& casters = view.casters[tile];
@@ -5174,6 +5314,7 @@ void Renderer3D::State::beginLevels(View& view) const {
     if (view.levelsWorld.lock() != view.world) {
         view.levels.reset();
         view.groupLevels.reset();
+        view.blockLevels.clear();
         view.levelsWorld = view.world;
     }
 
@@ -5184,11 +5325,12 @@ void Renderer3D::State::beginLevels(View& view) const {
     const LodLevels3D::Frame next{.number = frame, .continues = view.continues && view.capture == 0 && fades, .seconds = frameSeconds, .duration = duration};
     view.levels.begin(next);
     view.groupLevels.begin(next);
+    view.levelsFrame = next;
 }
 
 // Whether the view needs its next frame for a level of detail that changes or waits for its programs.
 bool Renderer3D::State::changesLevels(const View& view) noexcept {
-    return view.levels.isChanging() || view.groupLevels.isChanging();
+    return view.levels.isChanging() || view.groupLevels.isChanging() || std::ranges::any_of(view.blockLevels, [](const auto& entry) { return entry.second.levels.isChanging(); });
 }
 
 // The level that a view shows an instance at. An instance whose group fades keeps its level, since its surfaces fade with the group, and any other keeps its level until the programs of the change are ready, since a view that waits for a program shows nothing. A mesh that streams its levels hears which one it needs and shows the finest that it holds until then.
@@ -5205,6 +5347,123 @@ LodLevels3D::Shown Renderer3D::State::showLevel(View& view, const RenderWorld3D:
     const LodPrograms3D::Readiness leaving = askLevel(view, instances, place, shown.level, shadowed);
     const LodPrograms3D::Readiness readiness = LodPrograms3D::join(leaving, askLevel(view, instances, place, shown.wanted, shadowed));
     return readiness == LodPrograms3D::Readiness::Unknown ? shown : view.levels.change(instance, shown.wanted, readiness == LodPrograms3D::Readiness::Ready);
+}
+
+// A view shows a batch by its blocks: it leaves out the blocks outside its frustum and picks a level for every other one, or keeps the level of each while the group of the instance fades. The change of a block takes `kBlockSteps` steps, so the blocks that change together share their draws and a batch takes a bounded count of them, whatever its count of blocks. The mesh hears the finest level that a block in sight needs.
+void Renderer3D::State::showBlocks(View& view, const RenderWorld3D::Instances& instances, std::uint32_t place, bool shadowed, int groupStep) const {
+    constexpr int kBlockSteps = 4;
+    constexpr int kStep = LodLevels3D::kSteps / kBlockSteps;
+    const Mesh3D& mesh = instances.meshes[place];
+    const bool leveled = !mesh.getLods().empty();
+    const std::span<const CopyBlocks3D::Block> blocks = instances.batches[place].blocks.getBlocks();
+    const math::Mat4& viewProjection = view.grouped ? view.planningViewProjection : view.viewProjection;
+    const math::Frustum3D frustum = math::Frustum3D::fromMatrix(viewProjection, depth.depthRange);
+    const float margin = getDrawnBounds(view, instances, place, viewProjection).radius - instances.bounds[place].radius;
+    if (leveled) {
+        BlockLevels& kept = view.blockLevels[instances.slots[place]];
+        kept.frame = frame;
+        kept.levels.begin(view.levelsFrame);
+        view.shownBatches.push_back({.place = place, .first = static_cast<std::uint32_t>(view.shownLevels.size()), .count = static_cast<std::uint32_t>(blocks.size())});
+    }
+
+    view.seenBlocks.clear();
+    std::uint32_t finest = std::numeric_limits<std::uint32_t>::max();
+    for (std::uint32_t index = 0; index < blocks.size(); ++index) {
+        math::Sphere3D bounds = RenderWorld3D::placeBounds(blocks[index].bounds, instances.transforms[place]);
+        bounds.radius += margin;
+        const bool seen = instances.culled[place] == 0 || frustum.classify(bounds) != math::Frustum3D::Containment::Outside;
+        LodLevels3D::Shown shown;
+        if (leveled) {
+            shown = showBlockLevel(view, instances, place, index, shadowed, groupStep != 0 || !seen);
+            view.shownLevels.push_back(static_cast<std::uint8_t>(shown.level));
+        }
+
+        if (!seen) {
+            continue;
+        }
+
+        finest = std::min(finest, shown.wanted);
+        if (groupStep != 0) {
+            view.seenBlocks.push_back({.block = index, .level = shown.level, .fade = groupStep});
+            continue;
+        }
+
+        const bool changes = shown.step > 0 && shown.leaving != shown.level;
+        const int step = changes ? std::clamp((shown.step + kStep / 2) / kStep, 1, kBlockSteps - 1) * kStep : 0;
+        view.seenBlocks.push_back({.block = index, .level = shown.level, .fade = step});
+        if (changes) {
+            view.seenBlocks.push_back({.block = index, .level = shown.leaving, .fade = -step});
+        }
+    }
+
+    if (view.seenBlocks.empty()) {
+        return;
+    }
+
+    if (leveled) {
+        mesh.requestLevel(finest);
+    }
+
+    listBlocks(view, instances, place, shadowed);
+}
+
+// The level of a block of copies, which follows the rules of an instance: it is measured by the largest copy of the block where the block comes closest to the eye, so no copy shows coarser than it would alone, and a change waits for its programs. A block that holds still for its group keeps its level, and one out of sight takes its level at once.
+LodLevels3D::Shown Renderer3D::State::showBlockLevel(View& view, const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t block, bool shadowed, bool holds) const {
+    const Mesh3D& mesh = instances.meshes[place];
+    const CopyBlocks3D& copies = instances.batches[place].blocks;
+    const CopyBlocks3D::Block& entry = copies.getBlocks()[block];
+    const math::Sphere3D whole = RenderWorld3D::placeBounds(entry.bounds, instances.transforms[place]);
+    math::Sphere3D largest = RenderWorld3D::placeBounds({.center = entry.bounds.center, .radius = entry.radius}, instances.transforms[place]);
+    const math::Vec3 toEye = getSightCamera(view).position - whole.center;
+    const float distance = toEye.getLength();
+    if (distance > 0.0F) {
+        largest.center = largest.center + toEye * (std::clamp(whole.radius - largest.radius, 0.0F, distance) / distance);
+    }
+
+    LodLevels3D& levels = view.blockLevels.at(instances.slots[place]).levels;
+    const LodLevels3D::Instance instance{.slot = block, .generation = copies.getGeneration(), .mesh = mesh.getId()};
+    const float share = getShare(view, largest, getProjectionScale(view)) * instances.lodBiases[place];
+    const std::uint32_t picked = LodLevels3D::pick(mesh.getLods(), share, levels.getLevel(instance, entry.level));
+    const LodLevels3D::Shown shown = levels.choose(instance, std::max(picked, mesh.getLoadedLevel()), instances.teleported[place] != 0);
+    if (shown.wanted == shown.level || holds) {
+        return shown;
+    }
+
+    const LodPrograms3D::Readiness leaving = askLevel(view, instances, place, shown.level, shadowed);
+    const LodPrograms3D::Readiness readiness = LodPrograms3D::join(leaving, askLevel(view, instances, place, shown.wanted, shadowed));
+    return readiness == LodPrograms3D::Readiness::Unknown ? shown : levels.change(instance, shown.wanted, readiness == LodPrograms3D::Readiness::Ready);
+}
+
+// The blocks that a view shows at one level and one step of a change draw together, the levels that come before those that leave.
+void Renderer3D::State::listBlocks(View& view, const RenderWorld3D::Instances& instances, std::uint32_t place, bool shadowed) const {
+    const Mesh3D& mesh = instances.meshes[place];
+    std::ranges::sort(view.seenBlocks, [](const SeenBlock& lhs, const SeenBlock& rhs) { return std::tuple(lhs.level, -lhs.fade, lhs.block) < std::tuple(rhs.level, -rhs.fade, rhs.block); });
+    ++view.instances;
+    view.lodDraws += view.seenBlocks.front().level > 0 ? 1U : 0U;
+    std::size_t index = 0;
+    while (index < view.seenBlocks.size()) {
+        const SeenBlock first = view.seenBlocks[index];
+        view.stream.chosenBlocks.clear();
+        while (index < view.seenBlocks.size() && view.seenBlocks[index].level == first.level && view.seenBlocks[index].fade == first.fade) {
+            view.stream.chosenBlocks.push_back(view.seenBlocks[index].block);
+            view.digest = fold(view.digest, view.seenBlocks[index].block);
+            ++index;
+        }
+
+        if (mesh.getSubmeshes(first.level).empty()) {
+            continue;
+        }
+
+        // A level whose programs leave no points out comes and leaves at once.
+        const bool fades = first.fade != 0 && askLevel(view, instances, place, first.level, shadowed) == LodPrograms3D::Readiness::Ready;
+        if (first.fade < 0 && !fades) {
+            continue;
+        }
+
+        view.blockRanges.clear();
+        takeBlocks(view.stream, instances, place, view.blockRanges);
+        listInstance(view, instances, place, first.level, shadowed, first.fade < 0 ? Listing::Leaving : Listing::Shown, fades ? std::abs(first.fade) : 0, view.blockRanges);
+    }
 }
 
 LodLevels3D::Instance Renderer3D::State::getLevelsInstance(const RenderWorld3D::Instances& instances, std::uint32_t place) noexcept {
@@ -5377,8 +5636,13 @@ std::uint64_t Renderer3D::State::foldPrograms(const View& view) const {
     return digest;
 }
 
-// Lists the draws of an instance at a level of detail that draws something, at a step of a change of level, where every surface that fades leaves out the points that the other level draws.
-void Renderer3D::State::listInstance(View& view, const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t level, bool shadowed, Listing listing, int step) const {
+// Lists the draws of an instance, or of some ranges of its copies, at a level of detail that draws something, at a step of a change of level, where every surface that fades leaves out the points that the other level draws.
+void Renderer3D::State::listInstance(View& view, const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t level, bool shadowed, Listing listing, int step, std::span<const CopyRange> ranges) const {
+    if (ranges.empty()) {
+        takeWhole(view.wholeRanges, instances, place);
+        ranges = view.wholeRanges;
+    }
+
     const Mesh3D& mesh = instances.meshes[place];
     const std::vector<Material3D>& materials = instances.materials[place];
     const std::span<const MeshData3D::Submesh> submeshes = mesh.getSubmeshes(level);
@@ -5386,12 +5650,10 @@ void Renderer3D::State::listInstance(View& view, const RenderWorld3D::Instances&
     const float distance = math::Vec3::dot(instances.bounds[place].center - sight.position, sight.getForward());
     const bool shows = listing == Listing::Shown;
     const auto fade = static_cast<std::int8_t>(shows ? step : -step);
-    view.instances += shows ? 1U : 0U;
-    view.lodDraws += shows && level > 0 ? 1U : 0U;
     for (std::uint32_t submesh = 0; submesh < submeshes.size(); ++submesh) {
         const Material3D& material = getMaterial(materials, submeshes[submesh].material);
         const Draw draw{.place = place, .submesh = submesh, .level = level, .order = instances.arrivals[place], .fade = fade};
-        listSubmesh(view, draw, instances, material, {.queue = getDrawQueue(material), .distance = distance, .shadowed = shadowed, .listing = listing});
+        listSubmesh(view, draw, instances, material, {.queue = getDrawQueue(material), .distance = distance, .shadowed = shadowed, .listing = listing, .ranges = ranges});
     }
 
     // A cloud of splats draws no submesh that a pass could draw again with its material.
@@ -5413,7 +5675,7 @@ void Renderer3D::State::listInstance(View& view, const RenderWorld3D::Instances&
             }
 
             const Draw draw{.place = place, .submesh = submesh, .level = level, .order = instances.arrivals[place], .pass = pass + 1, .fade = fade};
-            listSubmesh(view, draw, instances, taken.material, {.queue = queue, .distance = distance, .shadowed = shadowed, .listing = listing});
+            listSubmesh(view, draw, instances, taken.material, {.queue = queue, .distance = distance, .shadowed = shadowed, .listing = listing, .ranges = ranges});
         }
     }
 }
@@ -5445,7 +5707,7 @@ void Renderer3D::State::listParts(View& view, Draw draw, const RenderWorld3D::In
     const Queue queue = draw.clips && listed.queue == Queue::Opaque ? Queue::Mask : listed.queue;
     draw.key = makeKey(queue, getPipelineBits(mesh, material, listed.shadowed, false) | (draw.clips ? kMaskBit : 0U), mesh, material, listed.distance);
     if (material.drawsSurface() || cloud) {
-        listSurface(view, draw, instances, material, listed.listing);
+        listSurface(view, draw, instances, material, listed.listing, listed.ranges);
     }
 
     if (listed.listing != Listing::Shown || cloud) {
@@ -5453,20 +5715,20 @@ void Renderer3D::State::listParts(View& view, Draw draw, const RenderWorld3D::In
     }
 
     if (material.hasContour() && queue != Queue::Overlay) {
-        listContour(view, draw, instances);
+        listContour(view, draw, listed.ranges);
     }
 
     if (material.hasWireframe()) {
-        listWireframe(view, draw, instances, material, queue, listed.distance);
+        listWireframe(view, draw, instances, material, queue, listed.distance, listed.ranges);
     }
 }
 
 // Opaque and masked surfaces fade between two levels, while the blended ones, those without tone mapping and those over every surface show the level that comes from its first step, as the contours and the wireframes do.
-void Renderer3D::State::listSurface(View& view, Draw draw, const RenderWorld3D::Instances& instances, const Material3D& material, Listing listing) const {
+void Renderer3D::State::listSurface(View& view, Draw draw, const RenderWorld3D::Instances& instances, const Material3D& material, Listing listing, std::span<const CopyRange> ranges) const {
     const bool fades = getDrawQueue(draw) <= Queue::Mask && !isUntoned(material) && !isCloud(instances, draw);
     if (listing == Listing::Shown) {
         draw.fade = fades ? draw.fade : std::int8_t{0};
-        listDraw(view, draw, instances, material);
+        listDraw(view, draw, instances, material, ranges);
         return;
     }
 
@@ -5475,15 +5737,13 @@ void Renderer3D::State::listSurface(View& view, Draw draw, const RenderWorld3D::
     }
 
     if (listing == Listing::Leaving) {
-        listDraw(view, draw, instances, material);
+        listDraw(view, draw, instances, material, ranges);
         return;
     }
 
-    for (const bool mirrored : {false, true}) {
-        if (instances.getCopyCount(draw.place, mirrored) != 0) {
-            view.askedDraws.push_back({.draw = draw, .level = view.lodPrograms.getAsked().size() - 1});
-            view.askedDraws.back().draw.key |= mirrored ? ShadowPlanner3D::kMirroredKey : 0U;
-        }
+    for (const CopyRange& range : ranges) {
+        view.askedDraws.push_back({.draw = draw, .level = view.lodPrograms.getAsked().size() - 1});
+        view.askedDraws.back().draw.key |= range.mirrored ? ShadowPlanner3D::kMirroredKey : 0U;
     }
 }
 
@@ -5522,6 +5782,8 @@ void Renderer3D::State::listPrepared(View& view, const RenderWorld3D::Instances&
 
             view.prepared.push_back({.place = place, .level = level});
             if (drawn) {
+                ++view.instances;
+                view.lodDraws += level > 0 ? 1U : 0U;
                 listInstance(view, instances, place, level, shadowed);
             }
         }
@@ -5706,7 +5968,7 @@ std::uint32_t Renderer3D::State::getCullingCopies(const Draw& draw, const Render
         return 0;
     }
 
-    return instances.batches[draw.place].batched ? instances.getCopyCount(draw.place, isMirrored(draw)) : draw.copies;
+    return getDrawnCopies(draw, instances);
 }
 
 void Renderer3D::State::cullDraw(Draw& draw, Stream& stream, const RenderWorld3D::Instances& instances, std::span<const math::Plane3D> planes, InstanceCulling3D::Test test, bool casts) {
@@ -5723,30 +5985,67 @@ void Renderer3D::State::cullDraw(Draw& draw, Stream& stream, const RenderWorld3D
         return;
     }
 
-    InstanceCulling3D::Task task{.test = test, .casts = casts, .batched = batched, .place = draw.place, .first = batched ? getFirstCopy(draw, instances) : draw.first, .count = copies, .sphere = mesh.getSphere(), .planeCount = std::min(planes.size(), InstanceCulling3D::kMaxPlanes), .firstIndex = range->first, .indexCount = range->count};
+    InstanceCulling3D::Task task{.test = test, .casts = casts, .batched = batched, .listed = draw.range.listed, .place = draw.place, .first = batched ? getFirstCopy(draw, instances) : draw.first, .count = copies, .sphere = mesh.getSphere(), .planeCount = std::min(planes.size(), InstanceCulling3D::kMaxPlanes), .firstIndex = range->first, .indexCount = range->count};
     std::ranges::copy(planes.first(task.planeCount), task.planes.begin());
     draw.culling = stream.culling.add(task) + 1;
 }
 
-// Adds the draw of a caster of a shadow map, with the shells of its material, unless clip planes cut the caster away.
-void Renderer3D::State::addCaster(const ShadowPlanner3D::Caster& caster, const RenderWorld3D::Instances& instances, std::vector<Draw>& casters) {
+// Adds the draws of a caster of a tile whose frustum it has, with the shells of its material, unless clip planes cut the caster away. The blocks of a batch cast by the ranges of those that the tile reaches at the level of the caster, which the submeshes of the level share.
+void Renderer3D::State::addCaster(std::vector<Draw>& casters, Stream& stream, const ShadowPlanner3D::Caster& caster, const math::Frustum3D& frustum, const RenderWorld3D::Instances& instances) const {
     const MeshData3D::Submesh& submesh = instances.meshes[caster.place].getSubmeshes(caster.level)[caster.submesh];
     const Material3D& material = getMaterial(instances.materials[caster.place], submesh.material);
     const ClipPlanes3D::Side side = getCasterSide(instances, caster.place, material);
-    if (side != ClipPlanes3D::Side::Cut) {
-        casters.push_back({.key = caster.key, .place = caster.place, .submesh = caster.submesh, .level = caster.level, .shells = static_cast<std::uint32_t>(material.getShells()), .clips = side == ClipPlanes3D::Side::Crossed});
+    if (side == ClipPlanes3D::Side::Cut) {
+        return;
+    }
+
+    const Draw draw{.key = caster.key, .place = caster.place, .submesh = caster.submesh, .level = caster.level, .shells = static_cast<std::uint32_t>(material.getShells()), .clips = side == ClipPlanes3D::Side::Crossed};
+    if (!instances.drawsBlocks(caster.place)) {
+        casters.push_back(draw);
+        return;
+    }
+
+    auto found = std::ranges::find_if(stream.casts, [&caster](const CastBlocks& cast) { return cast.place == caster.place && cast.level == caster.level; });
+    if (found == stream.casts.end()) {
+        const std::span<const CopyBlocks3D::Block> blocks = instances.batches[caster.place].blocks.getBlocks();
+        stream.chosenBlocks.clear();
+        for (std::uint32_t index = 0; index < blocks.size(); ++index) {
+            if (blocks[index].level == caster.level && ShadowPlanner3D::reachesBlock(instances, caster.place, blocks[index], frustum)) {
+                stream.chosenBlocks.push_back(index);
+            }
+        }
+
+        const auto first = static_cast<std::uint32_t>(stream.castRanges.size());
+        takeBlocks(stream, instances, caster.place, stream.castRanges);
+        stream.casts.push_back({.place = caster.place, .level = caster.level, .first = first, .count = static_cast<std::uint32_t>(stream.castRanges.size()) - first});
+        found = std::prev(stream.casts.end());
+    }
+
+    for (const CopyRange& range : std::span<const CopyRange>(stream.castRanges).subspan(found->first, found->count)) {
+        if (range.mirrored == isMirrored(draw)) {
+            casters.push_back(draw);
+            casters.back().range = range;
+        }
     }
 }
 
 // The casters of a cascade become draws, and the digest of the view folds in each one and its surface.
 void Renderer3D::State::gatherCasters(View& view, std::size_t tile, std::span<const ShadowPlanner3D::Caster> planned, std::vector<Draw>& casters) const {
     const RenderWorld3D::Instances instances = view.world->getInstances();
+    const math::Frustum3D frustum = math::Frustum3D::fromMatrix(view.shadows.cascades[tile].viewProjection, depth.depthRange);
+    view.stream.casts.clear();
+    view.stream.castRanges.clear();
     for (const ShadowPlanner3D::Caster& caster : planned) {
         if (view.cells && !drawsInCell(view, instances, caster.place)) {
             continue;
         }
 
-        addCaster(caster, instances, casters);
+        const std::size_t listed = casters.size();
+        addCaster(casters, view.stream, caster, frustum, instances);
+        for (const Draw& draw : std::span<const Draw>(casters).subspan(listed)) {
+            view.digest = fold(fold(view.digest, draw.range.first), draw.range.count);
+        }
+
         const Mesh3D& mesh = instances.meshes[caster.place];
         const Material3D& material = getMaterial(instances.materials[caster.place], mesh.getSubmeshes(caster.level)[caster.submesh].material);
         view.digest = fold(fold(fold(fold(view.digest, tile), caster.place), caster.submesh), caster.level);
@@ -6021,7 +6320,7 @@ void Renderer3D::State::laySplats(const View& view, SplatData3D::ColorSpace colo
     ++stats.pipelineChanges;
 }
 
-// A group keeps the level that the view shows it at. A draw of a run keeps the level of every instance of the run, an instance whose level changes keeps the one that comes, and an instance at a level that draws nothing keeps that level.
+// A group keeps the level that the view shows it at. A draw of a run keeps the level of every instance of the run, an instance whose level changes keeps the one that comes, an instance at a level that draws nothing keeps that level, and a batch that draws by its blocks keeps the level of each and the finest of them.
 void Renderer3D::State::keepLevels(View& view) {
     for (const std::uint32_t slot : view.world->getLodGroups().getOrder()) {
         if (!view.groups[slot].hidden) {
@@ -6031,7 +6330,7 @@ void Renderer3D::State::keepLevels(View& view) {
 
     const std::span<std::uint8_t> lodLevels = view.world->getLodLevels();
     for (const Draw& draw : view.draws) {
-        if (draw.fade < 0) {
+        if (draw.fade < 0 || draw.range.count > 0) {
             continue;
         }
 
@@ -6048,6 +6347,12 @@ void Renderer3D::State::keepLevels(View& view) {
 
     for (const Draw& hidden : view.hiddenLevels) {
         lodLevels[hidden.place] = static_cast<std::uint8_t>(hidden.level);
+    }
+
+    for (const BatchRun& batch : view.shownBatches) {
+        const std::span<const std::uint8_t> levels = std::span<const std::uint8_t>(view.shownLevels).subspan(batch.first, batch.count);
+        view.world->keepBlockLevels(batch.place, levels);
+        lodLevels[batch.place] = std::ranges::min(levels);
     }
 }
 
@@ -6159,8 +6464,9 @@ void Renderer3D::State::addShells(Draw& draw, std::span<const Draw> members, Str
     for (const Draw& member : members) {
         const RenderWorld3D::Batch& batch = instances.batches[member.place];
         const std::uint32_t first = batch.batched ? getFirstCopy(member, instances) : member.place;
-        const std::uint32_t copies = batch.batched ? instances.getCopyCount(member.place, isMirrored(member)) : 1U;
-        for (std::uint32_t record = first; record < first + copies; ++record) {
+        const std::uint32_t copies = batch.batched ? getDrawnCopies(member, instances) : 1U;
+        for (std::uint32_t copy = first; copy < first + copies; ++copy) {
+            const std::uint32_t record = member.range.listed ? stream.runPlaces[copy] : copy;
             for (std::uint32_t shell = 0; shell < draw.shells; ++shell) {
                 stream.shells.places.push_back(member.place);
                 stream.shells.entries.push_back((shell * kLastShell / last) << kShellPlaceBits | record);
@@ -6951,12 +7257,16 @@ void Renderer3D::State::cacheShadows() {
         }
 
         const RenderWorld3D::Instances instances = entry.key.world->getInstances();
+        const math::Frustum3D frustum = math::Frustum3D::fromMatrix(entry.tile.viewProjection, depth.depthRange);
+        Stream& stream = buffers[entry.buffer].shadowStream;
+        stream.casts.clear();
+        stream.castRanges.clear();
         for (const ShadowPlanner3D::Caster& caster : entry.tile.casters) {
-            addCaster(caster, instances, casters);
+            addCaster(casters, stream, caster, frustum, instances);
         }
 
         for (const ShadowPlanner3D::Caster& caster : entry.tile.transparent) {
-            addCaster(caster, instances, transparent);
+            addCaster(transparent, stream, caster, frustum, instances);
         }
 
         joinRuns(casters, buffers[entry.buffer].shadowStream, instances, true);
@@ -7122,7 +7432,8 @@ void Renderer3D::State::writeInstances(WorldBuffer& buffer, RenderWorld3D& world
     buffer.tints.resize(world.size());
     buffer.moving.clear();
     const bool linksMoved = buffer.deformations.hasMoved() || buffer.attributes.hasMoved();
-    if (!buffer.moved.empty() || buffer.changed || linksMoved) {
+    const std::vector<std::uint32_t> reordered = findReordered(buffer, world);
+    if (!buffer.moved.empty() || buffer.changed || linksMoved || !reordered.empty()) {
         ++recordRevision;
         buffer.revision = recordRevision;
     }
@@ -7142,6 +7453,12 @@ void Renderer3D::State::writeInstances(WorldBuffer& buffer, RenderWorld3D& world
     }
 
     collectChangedRecords(buffer, world);
+    for (const std::uint32_t place : reordered) {
+        if (std::ranges::find(changedRecords, place) == changedRecords.end()) {
+            changedRecords.push_back(place);
+        }
+    }
+
     assembleRecords(buffer, instances);
     for (const std::uint32_t place : changedRecords) {
         const bool batchMoves = writeBatch(buffer, instances, place);
@@ -7158,6 +7475,24 @@ void Renderer3D::State::writeInstances(WorldBuffer& buffer, RenderWorld3D& world
     writeRecords<InstanceRecord3D>(buffer.buffer, buffer.records);
     std::swap(buffer.moved, buffer.moving);
     world.clearChanged();
+}
+
+// The generation of the blocks that order the records of a batch, and 0 for one whose records follow the app.
+std::uint32_t Renderer3D::State::getBlocksGeneration(const RenderWorld3D::Instances& instances, std::uint32_t place) noexcept {
+    return instances.drawsBlocks(place) ? instances.batches[place].blocks.getGeneration() : 0U;
+}
+
+// The blocks of a batch may take a new order while its copies stand still, and a material changes without its world, so the batches whose blocks changed and those whose surfaces started or stopped to blend take their records again.
+std::vector<std::uint32_t> Renderer3D::State::findReordered(const WorldBuffer& buffer, const RenderWorld3D& world) {
+    const RenderWorld3D::Instances instances = world.getInstances();
+    std::vector<std::uint32_t> places;
+    for (const std::uint32_t place : world.getBlocked()) {
+        if (buffer.batches[place].blocks != getBlocksGeneration(instances, place)) {
+            places.push_back(place);
+        }
+    }
+
+    return places;
 }
 
 // The world matrices of the frame before move with the origin of the world, so an instance that stands still in the world shows no motion.
@@ -7304,7 +7639,7 @@ void Renderer3D::State::writeStream(Stream& stream, const WorldBuffer& buffer) {
         return;
     }
 
-    const bool samePlaces = stream.buffer.isValid() && stream.places == stream.runPlaces;
+    const bool samePlaces = stream.buffer.isValid() && stream.places == stream.runPlaces && stream.writtenBatchRuns == stream.batchRuns;
     if (samePlaces && stream.revision == buffer.revision) {
         return;
     }
@@ -7318,8 +7653,14 @@ void Renderer3D::State::writeStream(Stream& stream, const WorldBuffer& buffer) {
     stream.records.resize(count);
     stream.revision = buffer.revision;
     changedRecords.clear();
+    auto run = stream.batchRuns.begin();
     for (std::size_t index = 0; index < count; ++index) {
-        const InstanceRecord3D& record = buffer.records[stream.runPlaces[index]];
+        while (run != stream.batchRuns.end() && index >= std::size_t{run->first} + run->count) {
+            ++run;
+        }
+
+        const bool batched = run != stream.batchRuns.end() && index >= run->first;
+        const InstanceRecord3D& record = (batched ? buffer.batches[run->place].records : buffer.records)[stream.runPlaces[index]];
         if (samePlaces && stream.records[index] == record) {
             continue;
         }
@@ -7330,6 +7671,7 @@ void Renderer3D::State::writeStream(Stream& stream, const WorldBuffer& buffer) {
 
     writeRecords<InstanceRecord3D>(stream.buffer, stream.records);
     stream.places.assign(stream.runPlaces.begin(), stream.runPlaces.end());
+    stream.writtenBatchRuns.assign(stream.batchRuns.begin(), stream.batchRuns.end());
 }
 
 void Renderer3D::State::writeStreamIndices(Stream& stream) {
@@ -7434,6 +7776,32 @@ template <typename Record> void Renderer3D::State::writeRecords(const graphics::
     }
 }
 
+// Gives each copy that shows its record, the mirrored ones after the others, in the order of the blocks or in that of the app.
+void Renderer3D::State::assignRecords(const RenderWorld3D::Instances& instances, std::uint32_t place) {
+    const RenderWorld3D::Batch& batch = instances.batches[place];
+    copyRecords.assign(batch.copies.transforms.size(), InstanceAssembly3D::Copies::kHidden);
+    if (instances.drawsBlocks(place)) {
+        for (const CopyBlocks3D::Block& block : batch.blocks.getBlocks()) {
+            std::uint32_t record = instances.getFirstRecord(place, block);
+            for (const std::uint32_t copy : batch.blocks.getOrder().subspan(block.first, block.count)) {
+                copyRecords[copy] = record++;
+            }
+        }
+
+        return;
+    }
+
+    const bool turned = instances.isMirrored(place);
+    std::uint32_t straight = 0;
+    std::uint32_t mirrored = instances.getCopyCount(place, false);
+    for (std::size_t copy = 0; copy < copyRecords.size(); ++copy) {
+        if (batch.copies.isVisible(copy)) {
+            const bool flips = batch.mirrored != 0 && batch.copies.transforms[copy].getLinear().getDeterminant() < 0.0F;
+            copyRecords[copy] = flips != turned ? mirrored++ : straight++;
+        }
+    }
+}
+
 // Writes the records of the copies of the batch at the place, the mirrored ones after the others, each placed by the matrix of its instance and tinted by both tints, with the matrix that the record of the copy held as that of the frame before, or its own for a copy new to the buffer, and returns whether a copy moved. A place without a batch keeps no buffer.
 bool Renderer3D::State::writeBatch(WorldBuffer& buffer, const RenderWorld3D::Instances& instances, std::uint32_t place) {
     BatchBuffer& kept = buffer.batches[place];
@@ -7482,19 +7850,14 @@ bool Renderer3D::State::writeBatch(WorldBuffer& buffer, const RenderWorld3D::Ins
     const auto directory = static_cast<float>(buffer.deformations.getDirectory(place));
     const InstanceAttributes3D::Range attributes = buffer.attributes.getRange(place);
     const int step = copies.attributes.empty() ? 0 : attributes.count;
-    const bool turned = instances.isMirrored(place);
-    std::uint32_t straight = 0;
-    auto mirrored = static_cast<std::uint32_t>(instances.getCopyCount(place, false));
     kept.firstAttribute = static_cast<float>(attributes.first);
-    copyRecords.resize(count);
+    kept.blocks = getBlocksGeneration(instances, place);
+    assignRecords(instances, place);
     for (std::size_t copy = 0; copy < count; ++copy) {
         if (!copies.isVisible(copy)) {
-            copyRecords[copy] = InstanceAssembly3D::Copies::kHidden;
             continue;
         }
 
-        const bool flips = batch.mirrored != 0 && copies.transforms[copy].getLinear().getDeterminant() < 0.0F;
-        copyRecords[copy] = flips != turned ? mirrored++ : straight++;
         InstanceRecord3D& record = kept.records[copyRecords[copy]];
         record.deform = directory;
         record.firstAttribute = static_cast<float>(attributes.first + static_cast<int>(copy) * step);
@@ -7515,7 +7878,7 @@ void Renderer3D::State::writeCulling(View& view) {
     const WorldBuffer& buffer = buffers[view.buffer];
     for (InstanceCulling3D::Task& task : stream.culling.getTasks()) {
         task.records = task.batched ? buffer.batches[task.place].buffer.getGpuBuffer() : buffer.buffer.getGpuBuffer();
-        task.places = task.batched ? instanceIndices.getGpuBuffer() : stream.buffer.getGpuBuffer();
+        task.places = task.batched && !task.listed ? instanceIndices.getGpuBuffer() : stream.buffer.getGpuBuffer();
     }
 
     const bool halves = depth.depthRange == math::Mat4::DepthRange::NegativeOneToOne;
@@ -8445,7 +8808,7 @@ Renderer3D::State::MaskView Renderer3D::State::makeMaskView(const View& view, bo
 // The draw of one instance of a run, with the shells of its material, which follow one another for each record that the draw covers.
 Renderer3D::State::Draw Renderer3D::State::takeCopy(const Draw& draw, const RenderWorld3D::Instances& instances, std::uint32_t member, std::uint32_t place) {
     const std::uint32_t before = instances.batches[place].batched ? 0U : member;
-    return {.key = draw.key, .place = place, .submesh = draw.submesh, .level = draw.level, .order = draw.order, .shells = draw.shells, .firstShell = draw.firstShell + before * draw.shells, .clips = draw.clips};
+    return {.key = draw.key, .place = place, .submesh = draw.submesh, .level = draw.level, .order = draw.order, .shells = draw.shells, .firstShell = draw.firstShell + before * draw.shells, .range = draw.range, .clips = draw.clips};
 }
 
 // A pick cuts a blended surface of the standard material by its alpha, which only the variants that cut a masked surface read from its textures and the colors of its mesh.
@@ -12523,7 +12886,7 @@ void Renderer3D::State::collectPicked(View& view) {
     }
 }
 
-// Each copy of a batch whose sphere in the pose of its instance reaches the pixel draws alone, from its own record. The records leave out the hidden copies and hold the mirrored ones after the others, as `writeBatch` orders them. A blended surface whose color is fainter than the least alpha draws nothing.
+// Each copy of a batch whose sphere in the pose of its instance reaches the pixel draws alone, from its own record. The records leave out the hidden copies and follow the order that `assignRecords` gives them, while the pick answers with the number that the app gave the copy. A blended surface whose color is fainter than the least alpha draws nothing.
 void Renderer3D::State::addPicked(View& view, PickJob& job, const Draw& draw, const RenderWorld3D::Instances& instances, const math::Frustum3D& frustum) {
     const std::uint32_t place = draw.place;
     const RenderWorld3D::Batch& batch = instances.batches[place];
@@ -12540,18 +12903,21 @@ void Renderer3D::State::addPicked(View& view, PickJob& job, const Draw& draw, co
         return;
     }
 
-    const bool mirrored = isMirrored(draw);
     const bool culled = instances.culled[place] != 0;
     const math::Sphere3D sphere = view.world->getMeshSphere(place);
-    std::uint32_t record = 0;
-    for (std::uint32_t copy = 0; copy < batch.copies.transforms.size(); ++copy) {
-        const math::Mat4& transform = batch.copies.transforms[copy];
-        const bool flips = batch.mirrored != 0 && transform.getLinear().getDeterminant() < 0.0F;
-        if (!batch.copies.isVisible(copy) || (flips != instances.isMirrored(place)) != mirrored) {
-            continue;
+    const std::uint32_t first = getFirstCopy(draw, instances);
+    assignRecords(instances, place);
+    copiesOfRecords.resize(batch.shown);
+    for (std::uint32_t copy = 0; copy < copyRecords.size(); ++copy) {
+        if (batch.copies.isVisible(copy)) {
+            copiesOfRecords[copyRecords[copy]] = copy;
         }
+    }
 
-        const std::uint32_t taken = record++;
+    for (std::uint32_t taken = 0; taken < getDrawnCopies(draw, instances); ++taken) {
+        const std::uint32_t record = draw.range.listed ? view.stream.runPlaces[first + taken] : first + taken;
+        const std::uint32_t copy = copiesOfRecords[record];
+        const math::Mat4& transform = batch.copies.transforms[copy];
         const float shown = batch.copies.tints.empty() || !fades ? alpha : alpha * batch.copies.tints[copy].a;
         const math::Sphere3D bounds = RenderWorld3D::placeBounds(sphere, instances.transforms[place] * transform);
         if (shown < job.minAlpha || (culled && frustum.classify(bounds) == math::Frustum3D::Containment::Outside)) {
@@ -12559,7 +12925,7 @@ void Renderer3D::State::addPicked(View& view, PickJob& job, const Draw& draw, co
         }
 
         Draw single = draw;
-        single.member = taken + 1;
+        single.range = {.first = record, .count = 1};
         single.firstShell = draw.firstShell + taken * draw.shells;
         view.pickDraws.push_back(single);
         job.surfaces.push_back({.instance = surface.instance, .copy = copy, .submesh = surface.submesh});
@@ -13388,6 +13754,12 @@ void Renderer3D::prepare(graphics::FrameComposer&) {
     // The parts of the worlds place their instances first, which may make meshes and write textures that the frame uploads next.
     for (std::size_t index = 0; index < current.viewCount; ++index) {
         current.views[index].world->prepareParts();
+    }
+
+    // The portable tier culls the copies of every large batch by their blocks, as the compute programs of the modern one cull them one by one.
+    const std::size_t fewest = current.deviceSupport.getTier() == Tier3D::Modern ? std::numeric_limits<std::size_t>::max() : InstanceCulling3D::kMinCopies;
+    for (std::size_t index = 0; index < current.viewCount; ++index) {
+        current.views[index].world->prepareCopyBlocks(fewest);
     }
 
     for (std::size_t index = 0; index < current.viewCount; ++index) {

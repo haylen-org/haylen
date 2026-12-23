@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "haylen/3d/graphics/Copies3D.hpp"
+#include "haylen/3d/graphics/CopyBlocks3D.hpp"
 #include "haylen/3d/graphics/DecalInstance3D.hpp"
 #include "haylen/3d/graphics/LightInstance3D.hpp"
 #include "haylen/3d/graphics/LodGroups3D.hpp"
@@ -238,7 +239,7 @@ class RenderWorld3D final {
         float distance = 0.0F;
     };
 
-    // The batch of an instance: its copies, the sphere around the copies that draw in the space of the instance, the longest axis that a matrix of one of them scales, by which the sphere grows as the palette and the morph weights of the instance move its mesh, how many copies draw and how many of those a matrix mirrors, the revision of the copies, which grows with every change, whether the instance is batched, which draws nothing while no copy draws, and the copies that a compute program writes, whose box in the world the sphere then holds.
+    // The batch of an instance: its copies, the sphere around the copies that draw in the space of the instance, the longest axis that a matrix of one of them scales, by which the sphere grows as the palette and the morph weights of the instance move its mesh, how many copies draw and how many of those a matrix mirrors, the revision of the copies, which grows with every change, whether the instance is batched, which draws nothing while no copy draws, the copies that a compute program writes, whose box in the world the sphere then holds, and the blocks of the copies, which `prepareCopyBlocks` brings up to date once a change left them behind.
     struct Batch {
         Copies3D copies{};
         std::optional<WrittenCopies3D> written{};
@@ -248,6 +249,8 @@ class RenderWorld3D final {
         std::uint32_t mirrored = 0;
         std::uint32_t revision = 0;
         bool batched = false;
+        CopyBlocks3D blocks{};
+        bool blocksBehind = false;
     };
 
     // How `writeTransforms` reads the transforms it takes: a uniform scale for transforms of a world built at another scale than meters, which multiplies their positions and the scale that each instance keeps.
@@ -323,6 +326,12 @@ class RenderWorld3D final {
             const std::uint32_t turned = isMirrored(place) && !batch.written ? count - batch.mirrored : batch.mirrored;
             return mirrored ? turned : count - turned;
         }
+
+        // Whether the renderer draws the copies of the instance by their blocks. The copies of a blended surface draw in the order of the app instead, all at one level of detail.
+        [[nodiscard]] bool drawsBlocks(std::size_t place) const noexcept;
+
+        // The place of the first record of a block, whose copies lie one after another among those of the batch that draw mirrored or not.
+        [[nodiscard]] std::uint32_t getFirstRecord(std::size_t place, const CopyBlocks3D::Block& block) const noexcept;
     };
 
     // How a view that draws the world in the frame sees it: the world, its camera, the whole area of its destination, in whose units the camera places points and casts rays, such as the design units of the screen, the pixels of the view and the point that the viewer sees from, the middle of the eyes for a view of a headset. A view that shows one picture of the world on the screen has its order among the views and canvases there, and the view of an eye, of a capture or of a render target has none. Nobody sees a hidden view, which only draws an image that the world reads, such as a face of a sky or of a reflection probe, or compiles what the world needs.
@@ -575,6 +584,17 @@ class RenderWorld3D final {
 
     // Brings the instances of every part up to date, which the renderer does before it draws the world.
     void prepareParts();
+
+    // Brings the blocks of the batches that changed up to date, which the renderer does before it draws the world: those of the meshes with levels of detail, and of every other batch from a count of copies on. The meshes that a skin or morph targets bend and the copies that a compute program writes take none.
+    void prepareCopyBlocks(std::size_t minCopies);
+
+    // The places of the batches with blocks, and the level that a view shows each block of one at, which starts the choice of the next frame and gives the shadows the shape of the surface.
+    [[nodiscard]] std::span<const std::uint32_t> getBlocked() const noexcept {
+        return blocked.list;
+    }
+    void keepBlockLevels(std::uint32_t place, std::span<const std::uint8_t> levels) noexcept {
+        batches[place].blocks.keepLevels(levels);
+    }
 
     // Asks the renderer for the depth of what the next views of the world show and returns the one that the last views drew, which a compute program reads until a view draws another. A call asks for one frame, so what reads the depth in every frame calls it in every frame, and the image leaves once a frame draws the world and nothing asked. It holds nothing before the first view that draws it and on a device that samples no depth of the views.
     [[nodiscard]] std::shared_ptr<const SceneDepth3D> requestSceneDepth();
@@ -901,6 +921,7 @@ class RenderWorld3D final {
     std::vector<math::Vec4> customData;
     std::vector<std::vector<math::Vec4>> attributes;
     Places attributed;
+    Places blocked;
     std::uint64_t attributesVersion = 0;
     std::vector<std::uint32_t> layers;
     std::vector<std::uint8_t> stencils;

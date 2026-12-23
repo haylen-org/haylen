@@ -315,6 +315,25 @@ These rules give the most out of occluders:
 
 A camera whose `occlusionCulling` is `false` asks no occluder, which saves the test in a view where little hides, such as a map seen from above.
 
+### Levels of a batch
+
+The copies of a [batch](surfaces.md#batches) each stand at a distance of their own, so a forest in one batch shows its near trees in full and its far trees in their simplest level. A mesh with `lods` is all it takes, with no work for each tree in Lua.
+
+```lua
+local forest = world:add({mesh = treeMesh, materials = {bark, leaves}})
+world:setBatch(forest, trees)
+camera.lodFadeDuration = 0.4
+```
+
+The renderer cuts the copies into blocks of 16 neighbors and picks a level for each block, so a batch of 16384 trees takes 1024 choices and not 16384. A larger batch takes larger blocks, of 32 copies up to 32768 and of 64 up to 65536, the most that a batch holds, so a batch never holds more than about 1024 blocks. A block takes its level from its largest copy and from the point where it comes closest to the camera, so no copy looks simpler than it would alone. Its level fades like that of an instance, and the blocks that fade share a few steps of the fade, so a camera that flies over the forest costs a few draws for each level and never one for each block. The shadows cast every block at the level that the views drew it at last, and both eyes of a headset show the same levels.
+
+Some details follow from the blocks:
+
+- The numbers of the copies stay those of the app. The tints, the custom data, the attributes, the answers of picks and rays and the motion of the last frame all follow the number that the app gave a copy.
+- The property `lodLevel` of the instance reads the finest level among its blocks.
+- Copies that move keep their blocks while those stay compact. Copies that scatter in every frame soon take new blocks only once in 64 frames, and until then their wider blocks show more detail than they need. A crowd that crosses the whole map suits instances or smaller batches.
+- The copies of a blended surface, of a skinned or morphed mesh and of a batch that a compute program writes all draw at one level, since they have no blocks.
+
 ## Culling on the GPU
 
 The CPU tests a batch as one sphere, since going through a hundred thousand copies in every frame costs more than it saves. A device with compute programs and indirect draws tests the copies themselves: a draw of 512 copies or more hands its copies to a compute program, which keeps those that show and writes their count into an indirect draw. So the vertices of a meadow run only for the grass in front of the camera, with one draw call for the whole batch and no work of the CPU for a copy.
@@ -339,7 +358,7 @@ camera.occlusionCulling = false -- Keeps the tests of the frustum and leaves out
 
 The sphere of a copy comes from the bounds of the mesh. A surface shader that moves the vertices out of them, such as grass that leans in a strong wind, takes a mesh whose [bounds](../lua-api/graphics3d.md#meshsetboundsbox) hold the whole motion, or a copy may leave at the edge of the view while a part of it still shows.
 
-These draws keep every copy: skinned and morphed meshes, [shells](surfaces.md#shells), [contours](materials.md#contours), blended surfaces, whose copies draw in their order, the shadows of spot and point lights, and the two eyes that draw in one pass. A device without compute programs or indirect draws draws every copy of a batch that the view reaches, with the same image, as the [table of indirect draws](../graphics/rhi.md#indirect-draws) lists for each graphics API.
+These draws keep every copy: skinned and morphed meshes, [shells](surfaces.md#shells), [contours](materials.md#contours), blended surfaces, whose copies draw in their order, the shadows of spot and point lights, and the two eyes that draw in one pass. A batch whose copies draw by their [blocks](#levels-of-a-batch) still leaves out the blocks that a view, a pair of eyes or a light does not reach. On the [portable tier](post-processing.md#tiers), such as WebGL2, a batch of 512 copies or more draws by its blocks too, also without levels of detail, with at most 16 draws for each level. Every other batch draws all its copies there, with the same image, as the [table of indirect draws](../graphics/rhi.md#indirect-draws) lists for each graphics API.
 
 ## Moving many instances
 

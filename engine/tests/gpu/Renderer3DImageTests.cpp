@@ -1031,7 +1031,9 @@ TEST_P(GpuRenderer3DTest, ShowsTheSameImageWithTheCopiesCulledOnTheGpu) {
 
         const graphics::Image culled = readScene();
         EXPECT_EQ(readStats().testedCopies, culls ? static_cast<std::size_t>(kBatches * kCopies) : 0U);
-        EXPECT_LE(readStats().drawCalls, 16U);
+
+        // A device that culls the copies on the CPU draws the blocks of neighbors in sight of a batch by up to 16 ranges.
+        EXPECT_LE(readStats().drawCalls, culls ? 16U : 16U * (kBatches + 1));
         for (const graphics3d::MeshInstance3D batch : batches) {
             world->setCulled(batch, false);
         }
@@ -4148,6 +4150,77 @@ TEST_P(GpuRenderer3DTest, PicksTheSurfaceThatAPointShows) {
     }
 
     EXPECT_TRUE(missed);
+}
+
+// The near copies of a batch draw at their own level of detail and the far ones at theirs, as the same copies do as instances, and a pick answers with the number that the app gave the copy, whatever the order that the renderer keeps them in.
+TEST_P(GpuRenderer3DTest, DrawsEachCopyOfABatchAtItsLevelAndPicksItByItsNumber) {
+    using Material3D = graphics3d::Material3D;
+    static constexpr std::uint32_t kCopies = 128;
+    graphics3d::MeshData3D data;
+    data.positions = {{-0.5F, -0.5F, 0.0F}, {0.5F, -0.5F, 0.0F}, {0.5F, 0.5F, 0.0F}, {-0.5F, 0.5F, 0.0F}};
+    data.indices = {0, 1, 2, 0, 2, 3};
+    data.submeshes = {{.firstIndex = 0, .indexCount = 6, .material = 0}};
+    data.lods = {{.screenSize = 0.05F, .submeshes = {{.firstIndex = 0, .indexCount = 6, .material = 1}}}};
+    const Material3D fine = Material3D::create({.model = Material3D::Model::Unlit, .baseColor = {0.0F, 1.0F, 0.0F, 1.0F}, .doubleSided = true});
+    const Material3D coarse = Material3D::create({.model = Material3D::Model::Unlit, .baseColor = {0.0F, 0.0F, 1.0F, 1.0F}, .doubleSided = true});
+    const graphics3d::Mesh3D square = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), data);
+
+    // Every other copy stands near at the left and the ones between them far at the right, and half of each are mirrored, so every block holds copies of one distance.
+    std::vector<math::Mat4> copies;
+    for (std::uint32_t copy = 0; copy < kCopies; ++copy) {
+        const auto column = static_cast<float>(copy / 2 % 8);
+        const auto row = static_cast<float>(copy / 16);
+        const float width = copy / 2 % 2 == 0 ? -1.0F : 1.0F;
+        if (copy % 2 == 0) {
+            copies.push_back(math::Mat4::compose({column * 0.25F - 2.0F, row * 0.4F - 1.4F, 0.0F}, math::Quat::identity(), {width * 0.2F, 0.3F, 1.0F}));
+        } else {
+            copies.push_back(math::Mat4::compose({column * 1.9F + 2.0F, row * 2.2F - 14.0F, -36.0F}, math::Quat::identity(), {width, 1.0F, 1.0F}));
+        }
+    }
+
+    const graphics3d::MeshInstance3D field = world->add({.mesh = square, .materials = {fine, coarse}});
+    world->setBatch(field, copies);
+    const graphics::Image batched = readScene();
+    world->setVisible(field, false);
+    std::vector<graphics3d::MeshInstance3D> instances;
+    for (const math::Mat4& copy : copies) {
+        instances.push_back(world->add({.mesh = square, .materials = {fine, coarse}, .transform = copy}));
+    }
+
+    camera.cut();
+    expectSameImage(batched, readScene());
+    EXPECT_EQ(world->getLodLevel(instances[0]), 0U);
+    EXPECT_EQ(world->getLodLevel(instances[1]), 1U);
+    if (!samplesViewDepth()) {
+        return;
+    }
+
+    for (const graphics3d::MeshInstance3D instance : instances) {
+        world->remove(instance);
+    }
+
+    world->setVisible(field, true);
+    const math::Rect2D destination{0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)};
+    graphics3d::Renderer3D& renderer = fixture->engine().getService<haylen::graphics3d::Renderer3D>();
+    const std::array<std::uint32_t, 4> chosen{0, 6, 90, 126};
+    std::array<std::optional<graphics3d::Renderer3D::Pick>, chosen.size()> found{};
+    const core::LifetimeSource owner;
+    // clang-format off
+    for (std::size_t index = 0; index < chosen.size(); ++index) {
+        const math::Vec3 seen = camera.project(copies[chosen[index]].getTranslation(), destination);
+        renderer.pick(world, camera, {.point = {seen.x, seen.y}, .destination = destination, .pixels = destination.getSize()}, [&found, index](const std::optional<graphics3d::Renderer3D::Pick>& picked, const std::string& error) {
+            EXPECT_EQ(error, "");
+            found[index] = picked;
+        }, owner.getLifetime());
+    }
+    // clang-format on
+
+    ASSERT_TRUE(fixture->frameUntil([&renderer] { return !renderer.isCapturing(); })) << "The picks never answered.";
+    for (std::size_t index = 0; index < chosen.size(); ++index) {
+        ASSERT_TRUE(found[index].has_value());
+        EXPECT_EQ(found[index]->instance, field);
+        EXPECT_EQ(found[index]->copy, chosen[index]);
+    }
 }
 
 // A view that draws the depth of its opaque surfaces before it lights them shows the same image as one that does not, with every surface lit once and no surface hidden by its own depth, also with logarithmic depth, whose depth every program takes from the position of the fragment, and through an orthographic projection, which keeps the depth of clip space with logarithmic depth.
