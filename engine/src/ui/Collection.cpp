@@ -1670,8 +1670,9 @@ double Collection::findScrollTarget(const PendingScroll& pending) const {
         break;
     }
 
+    // An item longer than the view shows its start, since no place shows it whole.
     const double offset = scroller->getOffset();
-    if (offset > toStart) {
+    if (offset > toStart || toEnd > toStart) {
         return toStart;
     }
 
