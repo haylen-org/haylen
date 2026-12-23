@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -53,10 +54,11 @@ class PointPlanner3D final {
   private:
     static constexpr float kShadowShare = 0.125F;
 
-    // What a view of a cloud tells about a cube: whether it sees the cube, and how much of the space of the cloud a pixel covers at a depth of 1.
+    // What a view of a cloud tells about a cube: whether it sees the cube, how much of the space of the cloud a pixel covers at the depth of a place, and the place of its eye, which a view without perspective lacks.
     struct Lens {
         math::Frustum3D frustum{};
         math::Vec4 depth{};
+        std::optional<math::Vec3> eye{};
     };
 
     struct Candidate {
@@ -64,10 +66,13 @@ class PointPlanner3D final {
         float gap = 0.0F;
     };
 
-    // The order of the heap, whose first candidate leaves the widest gap, where the order of the clouds and of their nodes settles equal ones.
+    // The order of the heap, whose first candidate is the root that covers the most of a view, and once every root left it the node whose parent leaves the widest gap, where the order of the clouds and of their nodes settles equal ones.
     [[nodiscard]] static bool comesLater(const Candidate& left, const Candidate& right) noexcept;
 
     [[nodiscard]] static Lens makeLens(const Sight& sight);
+
+    // How much of the space of the cloud a pixel covers in the part of a cube nearest to the view, or 0 and less where the cube reaches the eye. A cube that the view leaves out counts by its distance to the eye, since beside and behind the view its depth says nothing about how near its shadows fall, and one around the eye as if it stood half its size away.
+    [[nodiscard]] static float measurePixel(const Lens& lens, math::Vec3 center, float half, bool seen) noexcept;
 
     // The pixels between points that lie `spacing` apart in the part of the cube nearest to a view, or 0 where no view needs the cube.
     [[nodiscard]] float measureGap(const Cloud& cloud, std::span<const Lens> views, const PointOctree3D::Node& node, float spacing) const noexcept;

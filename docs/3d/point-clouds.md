@@ -77,7 +77,7 @@ Two numbers decide it:
 }
 ```
 
-Every cloud and every view shares `maxPoints`, and the points go to where the gaps on the screen are the widest. An app that lets the person pick the quality changes the count while it runs:
+Every cloud and every view shares `maxPoints`, and the points go to where the gaps on the screen are the widest. Every cloud first draws the few thousand points of its coarsest level, the clouds that look the largest before the others, so an app whose clouds are too many for `maxPoints` shows the largest ones and leaves the others out. A cloud that casts shadows also keeps some of the points beside and behind the view, fewer the farther they lie from the camera. An app that lets the person pick the quality changes the count while it runs:
 
 ```lua
 graphics3d.setMaxPoints(quality == 'high' and 4000000 or 750000)
