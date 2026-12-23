@@ -196,7 +196,7 @@ TEST_P(GpuTextureCompressionTest, KeepsTheCurveOfSrgbAndStraightColors) {
         GTEST_SKIP() << "This device compresses no texture on its GPU.";
     }
 
-    const Image image = readPixels(compress(clearTarget(4, 4, Format::Rgba8, {0.8F, 0.4F, 0.0F, 0.5F}), {}));
+    const Image image = readPixels(compress(clearTarget(4, 4, Format::Rgba8, {0.4F, 0.2F, 0.0F, 0.5F}), {}));
     EXPECT_TRUE(isNear(image.getPixel(3, 0), {0.8F, 0.4F, 0.0F, 0.5F}, 3));
 }
 

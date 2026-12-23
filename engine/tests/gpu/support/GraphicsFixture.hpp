@@ -32,7 +32,7 @@ class GraphicsFixture : public GpuFixture {
     [[nodiscard]] graphics::Image readPixels(const graphics::Texture& texture, graphics::Device::TextureLayer place = {});
     [[nodiscard]] std::vector<float> readLight(const graphics::Texture& texture, graphics::Device::TextureLayer place = {});
 
-    // The texture of a render target that a pass cleared to the color, which it holds multiplied by its alpha.
+    // The texture of a render target that a pass cleared to the color as the target holds it, already multiplied by its alpha.
     [[nodiscard]] graphics::Texture clearTarget(int width, int height, gpu::Device::PixelFormat format, math::Color color);
 
     // Plays frames that draw the compressions and the reads that wait until the result arrived.
