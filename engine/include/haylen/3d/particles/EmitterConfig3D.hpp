@@ -232,7 +232,7 @@ struct EmitterConfig3D {
         };
 
         // The name that the events of the observer carry.
-        std::string name;
+        std::string name{};
         Condition condition = Condition::Collision;
         std::optional<float> above{};
         std::optional<float> below{};
