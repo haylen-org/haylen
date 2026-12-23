@@ -231,6 +231,7 @@ set(HAYLEN_TEST_SOURCES
   3d/physics/CollisionShape3DTests.cpp
   3d/physics/ContactTests.cpp
   3d/physics/DeterminismTests.cpp
+  3d/physics/ForceFieldTests.cpp
   3d/physics/FractureTests.cpp
   3d/physics/GltfPhysicsTests.cpp
   3d/physics/HelperTests.cpp
@@ -247,7 +248,6 @@ set(HAYLEN_TEST_SOURCES
   3d/physics/SoundOcclusionTests.cpp
   3d/physics/VehicleComponent3DTests.cpp
   3d/physics/VehicleTests.cpp
-  3d/physics/WaterTests.cpp
   3d/physics/WorldStateTests.cpp
   3d/physics/WorldTests.cpp
   3d/physics/jolt/LibraryTests.cpp

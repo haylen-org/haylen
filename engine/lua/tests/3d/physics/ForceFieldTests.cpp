@@ -6,7 +6,7 @@
 
 namespace haylen::lua::physics3d {
 
-TEST(Water3DTest, FloatsBodiesOnWavesCurrentsAndExclusions) {
+TEST(ForceField3DTest, FloatsBodiesOnWavesCurrentsAndExclusions) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -41,7 +41,7 @@ TEST(Water3DTest, FloatsBodiesOnWavesCurrentsAndExclusions) {
 }
 
 // The boxes of the exclusions follow their bodies, so the water surface of a render world keeps a dry hold where the physics keeps it.
-TEST(Water3DTest, ReadsTheBoxesOfItsExclusionsWhereTheyLieNow) {
+TEST(ForceField3DTest, ReadsTheBoxesOfItsExclusionsWhereTheyLieNow) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(

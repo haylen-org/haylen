@@ -21,7 +21,7 @@
 
 namespace haylen::physics3d {
 
-class Water3DTest : public ::testing::Test {
+class ForceField3DTest : public ::testing::Test {
   protected:
     static constexpr float kStep = 1.0F / 60.0F;
 
@@ -66,7 +66,7 @@ class Water3DTest : public ::testing::Test {
     jolt::Backend backend;
 };
 
-TEST_F(Water3DTest, BobsAFloatingCrateOnTheWaves) {
+TEST_F(ForceField3DTest, BobsAFloatingCrateOnTheWaves) {
     World world({}, backend);
     const Body crate = addCrate(world, {0.0F, 0.0F, 0.0F});
     ForceField3D::Options options = sea();
@@ -93,7 +93,7 @@ TEST_F(Water3DTest, BobsAFloatingCrateOnTheWaves) {
 }
 
 // A plank of four meters spans two waves of two meters, so it rides their average and stays level, where the slope of the water under its center alone would tip it by up to 17 degrees.
-TEST_F(Water3DTest, LevelsAPlankOverWavesShorterThanItself) {
+TEST_F(ForceField3DTest, LevelsAPlankOverWavesShorterThanItself) {
     World world({}, backend);
     const Body plank = world.addBody({.shape = backend.createShape({.geometry = CollisionShape3D::Box{.size = {4.0F, 0.2F, 1.0F}}, .density = 500.0F}), .position = {0.0F, 0.0F, 0.0F}, .sleepEnabled = false});
     ForceField3D::Options options = sea();
@@ -113,7 +113,7 @@ TEST_F(Water3DTest, LevelsAPlankOverWavesShorterThanItself) {
 }
 
 // A river runs faster in its middle than along its banks, which a flow map of three rows gives it.
-TEST_F(Water3DTest, CarriesBodiesAlongTheCurrentOfItsFlowMap) {
+TEST_F(ForceField3DTest, CarriesBodiesAlongTheCurrentOfItsFlowMap) {
     World world({}, backend);
     const Body bank = addCrate(world, {-2.0F, 0.0F, -28.0F});
     const Body middle = addCrate(world, {-2.0F, 0.0F, 0.0F});
@@ -134,7 +134,7 @@ TEST_F(Water3DTest, CarriesBodiesAlongTheCurrentOfItsFlowMap) {
 }
 
 // The hold of a boat keeps the water out, so a crate in it rides the hull instead of floating out of it, while the hull itself floats.
-TEST_F(Water3DTest, KeepsTheWaterOutOfItsExclusions) {
+TEST_F(ForceField3DTest, KeepsTheWaterOutOfItsExclusions) {
     World world({}, backend);
     const Body hull = addCrate(world, {10.0F, 0.0F, 0.0F});
     const Body dry = addCrate(world, {0.0F, -1.0F, 0.0F});
@@ -156,7 +156,7 @@ TEST_F(Water3DTest, KeepsTheWaterOutOfItsExclusions) {
 }
 
 // The boxes of the exclusions, which the water surface of the renderer cuts away, lie where the field keeps the water out: a fixed one where it was placed and one of a body moved and turned with that body, while the exclusion of a destroyed body leaves the list.
-TEST_F(Water3DTest, ReadsTheBoxesOfItsExclusionsWhereTheyLieNow) {
+TEST_F(ForceField3DTest, ReadsTheBoxesOfItsExclusionsWhereTheyLieNow) {
     World world({}, backend);
     const math::Quat turn = math::Quat::fromAxisAngle(math::Vec3::up(), math::Math::kPi * 0.5F);
     Body hull = world.addBody({.shape = backend.createShape({.geometry = CollisionShape3D::Box{.size = {2.0F, 1.0F, 1.0F}}, .density = 500.0F}), .position = {4.0F, 3.0F, 0.0F}, .rotation = turn, .gravityScale = 0.0F});
@@ -191,7 +191,7 @@ TEST_F(Water3DTest, ReadsTheBoxesOfItsExclusionsWhereTheyLieNow) {
 }
 
 // A hand that grabs a boat by the top of a tank and drags it two meters across the sea pulls it as calmly as on land: the boat follows the hand, stays upright with its dry hold over the waves and stops without a tremble once the hand holds still, so buoyancy and the spring of the hand never feed each other.
-TEST_F(Water3DTest, FollowsAHandThatDragsABoatAcrossTheWavesWithoutTrembling) {
+TEST_F(ForceField3DTest, FollowsAHandThatDragsABoatAcrossTheWavesWithoutTrembling) {
     for (const float amplitude : {0.0F, 0.15F}) {
         World world({}, backend);
         const Body boat = addBoat(world, {0.0F, 0.0F, 0.0F});
@@ -232,7 +232,7 @@ TEST_F(Water3DTest, FollowsAHandThatDragsABoatAcrossTheWavesWithoutTrembling) {
     }
 }
 
-TEST_F(Water3DTest, FloatsBodiesOnWavesCurrentsAndExclusionsWithoutAllocating) {
+TEST_F(ForceField3DTest, FloatsBodiesOnWavesCurrentsAndExclusionsWithoutAllocating) {
     World world({}, backend);
     const Body hull = addCrate(world, {0.0F, 0.0F, 0.0F});
     const Body other = addCrate(world, {3.0F, 0.0F, 0.0F});

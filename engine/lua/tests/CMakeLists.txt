@@ -94,6 +94,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   3d/physics/ChainTests.cpp
   3d/physics/CharacterTests.cpp
   3d/physics/ContactTests.cpp
+  3d/physics/ForceFieldTests.cpp
   3d/physics/FractureTests.cpp
   3d/physics/GltfPhysicsTests.cpp
   3d/physics/HelperLifetimeTests.cpp
@@ -106,7 +107,6 @@ set(HAYLEN_LUA_TEST_SOURCES
   3d/physics/SoftBodyTests.cpp
   3d/physics/VehicleComponentTests.cpp
   3d/physics/VehicleTests.cpp
-  3d/physics/WaterTests.cpp
   3d/procedural/Procedural3DTests.cpp
   3d/spatial/Spatial3DTests.cpp
   3d/terrain/Terrain3DTests.cpp
