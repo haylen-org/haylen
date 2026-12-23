@@ -2785,6 +2785,12 @@ if(haylen_benchmarks)
   target_link_libraries(haylen-benchmark-frames PUBLIC haylen-benchmark-app haylen-benchmark-gpu)
   haylen_enable_warnings(haylen-benchmark-frames)
 
+  # The render benchmark of 3D counts on the CPU what a culling of the meshlets of large meshes would spare the GPU.
+  add_library(haylen-benchmark-meshlets STATIC bench/support/BenchmarkMeshlets.cpp)
+  target_include_directories(haylen-benchmark-meshlets PUBLIC "${CMAKE_CURRENT_LIST_DIR}/bench" PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src")
+  target_link_libraries(haylen-benchmark-meshlets PUBLIC haylen::engine)
+  haylen_enable_warnings(haylen-benchmark-meshlets)
+
   # Adds a benchmark from its source in `bench`, which defines `bench::BenchmarkProgram::run`, with the libraries it links and every optional plugin of the build, with their Lua modules for a benchmark that runs Lua. It is a program on a machine, on a simulator and for `adb shell`, the library of the test app of Android for a benchmark that DRAWS, since a program that adb starts reaches the Vulkan driver of some devices only from an app, and the test app of an iOS device for every benchmark, since a device starts no plain executable. The app of an iOS device carries the folder that PACKAGE names in its resources, as the package of the Lua benchmark, which a program reads from the folder of this machine. Its program, library or app sits in the folder `bin` of the tree.
   function(haylen_add_benchmark target source)
     cmake_parse_arguments(PARSE_ARGV 2 benchmark "DRAWS" "PACKAGE" "LIBRARIES")
@@ -2894,7 +2900,7 @@ if(haylen_benchmarks)
   haylen_add_benchmark(haylen-render-benchmark RenderBenchmark.cpp DRAWS LIBRARIES haylen-benchmark-table haylen::lua haylen::headless haylen-benchmark-app haylen-benchmark-frames)
 
   # The render benchmark of 3D times whole frames of views of 3D the same way, with their lights, shadows, instances, materials, water, crowds and skinned characters.
-  haylen_add_benchmark(haylen-render3d-benchmark Render3DBenchmark.cpp DRAWS LIBRARIES haylen-benchmark-table haylen::lua haylen::headless haylen-benchmark-app haylen-benchmark-frames)
+  haylen_add_benchmark(haylen-render3d-benchmark Render3DBenchmark.cpp DRAWS LIBRARIES haylen-benchmark-table haylen::lua haylen::headless haylen-benchmark-app haylen-benchmark-frames haylen-benchmark-meshlets)
 
   # The particle benchmark times the simulation and the drawing of emitters on the CPU, inside an engine on the headless platform.
   haylen_add_benchmark(haylen-particle-benchmark ParticleBenchmark.cpp DRAWS LIBRARIES haylen-benchmark-table haylen-benchmark-lua haylen::lua haylen::headless haylen-benchmark-app haylen-benchmark-gpu)

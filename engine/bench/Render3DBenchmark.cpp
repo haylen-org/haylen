@@ -57,13 +57,14 @@
 #include "support/BenchmarkApp.hpp"
 #include "support/BenchmarkFrames.hpp"
 #include "support/BenchmarkGpu.hpp"
+#include "support/BenchmarkMeshlets.hpp"
 #include "support/BenchmarkProgram.hpp"
 #include "support/BenchmarkShaders.hpp"
 #include "support/BenchmarkTable.hpp"
 
 namespace haylen::bench {
 
-// Times whole engine frames that draw views of 3D on the headless platform, through its null device or offscreen through the device that `--graphics-api` names, with the columns of `BenchmarkFrames`: lit boxes with shadows, effects and up to a thousand lamps, a million triangles, a hundred thousand instances, hundreds of materials, spots with shadows, water, crowds, clips in the vertex stage, batches, skinned characters, the bodies of a physics world and gaussian splats.
+// Times whole engine frames that draw views of 3D on the headless platform, through its null device or offscreen through the device that `--graphics-api` names, with the columns of `BenchmarkFrames`: lit boxes with shadows, effects and up to a thousand lamps, a million triangles, small triangles under a thousand lamps, meshes of a million triangles, a hundred thousand instances, hundreds of materials, spots with shadows, water, crowds, clips in the vertex stage, batches, skinned characters, the bodies of a physics world and gaussian splats.
 class Render3DBenchmark final {
   public:
     static int run(BenchmarkGpu& gpu) {
@@ -95,6 +96,8 @@ class Render3DBenchmark final {
         readShaders3D(engine);
         measureViews3D(engine, frames);
         measureTriangles3D(engine, frames);
+        measureSmallTriangles3D(engine, frames);
+        measureDenseMeshes3D(engine, frames);
         measureInstances3D(engine, frames);
         measureMeshes3D(engine, frames);
         measureMaterials3D(engine, frames);
@@ -912,6 +915,134 @@ class Render3DBenchmark final {
             current.getService<haylen::graphics3d::Renderer3D>().render(world, camera);
         });
         // clang-format on
+    }
+
+    // The times that the GPU took for a wall of triangles of one size: the depth prepass, the color pass after it and the whole frame, in milliseconds.
+    struct WallTimes {
+        double prepass = 0.0;
+        double color = 0.0;
+        double frame = 0.0;
+    };
+
+    // A flat ground seen from straight above that fills the screen once, under a sun, a hemisphere light and a thousand lamps, with the depth prepass and ambient occlusion, split into squares of about 64, 8, 4 and 2 pixels. Every row shades the same pixels, so what the color pass takes more with small triangles, past the vertices and the edges that the prepass pays too, is the light that the GPU shades for pixels of the squares of two by two pixels that a triangle only touches, which a renderer that lights each pixel once after its surfaces drew does not pay.
+    static void measureSmallTriangles3D(core::Engine& engine, BenchmarkFrames& frames) {
+        constexpr float kHeight = 18.0F;
+        const math::Vec2 screen{1920.0F, 1080.0F};
+        const math::Vec2 size{kHeight * screen.x / screen.y, kHeight};
+        graphics3d::Camera3D camera;
+        camera.position = {0.0F, kHeight * 0.5F / std::tan(camera.fieldOfView * 0.5F), 0.0F};
+        camera.lookAt({0.0F, 0.0F, 0.0F}, {0.0F, 0.0F, -1.0F});
+        camera.samples = 1;
+        camera.effects = {"ambientOcclusion"};
+        const graphics3d::Material3D lit = graphics3d::Material3D::create({.roughness = 0.6F});
+        const graphics3d::Material3D unlit = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit});
+
+        std::optional<WallTimes> large;
+        for (const int pixels : {64, 8, 4, 2}) {
+            const graphics3d::Mesh3D wall = graphics3d::Mesh3D::create(engine.getGraphics(), graphics3d::Primitives3D::plane({.size = size, .widthSegments = 1920 / pixels, .depthSegments = std::max(1080 / pixels, 1), .tangents = false}));
+            const std::shared_ptr<graphics3d::RenderWorld3D> world = makeWall(wall, lit);
+            const std::shared_ptr<graphics3d::RenderWorld3D> plain = makeWall(wall, unlit);
+            const std::string name = std::format("3D view, lit ground in squares of {} pixels", pixels);
+            camera.depthPrepass = true;
+            frames.measure(name, drawWorld(world, camera));
+
+            // The prepass draws in the pass of the view, so its time is what it adds to a view of the same triangles without light.
+            const std::optional<BenchmarkFrames::PassTimes> whole = frames.measurePass("haylen-view3d-pass", drawWorld(world, camera));
+            const std::optional<BenchmarkFrames::PassTimes> prepassed = frames.measurePass("haylen-view3d-pass", drawWorld(plain, camera));
+            camera.depthPrepass = false;
+            const std::optional<BenchmarkFrames::PassTimes> bare = frames.measurePass("haylen-view3d-pass", drawWorld(plain, camera));
+            if (!whole || !prepassed || !bare) {
+                continue;
+            }
+
+            const double prepass = prepassed->pass - bare->pass;
+            const WallTimes times{.prepass = prepass, .color = whole->pass - prepass, .frame = whole->frame};
+            if (!large) {
+                large = times;
+            }
+
+            const double wasted = times.color - large->color - (times.prepass - large->prepass);
+            BenchmarkTable::printValue("  Prepass, color pass and frame, GPU ms", std::format("{:.3f}, {:.3f}, {:.3f}", times.prepass, times.color, times.frame));
+            BenchmarkTable::printValue("  Light shaded past the pixels", std::format("{:.1f} % of the color pass of 64 pixels, {:.1f} % of the frame", wasted / large->color * 100.0, wasted / times.frame * 100.0));
+        }
+    }
+
+    // A ground with a thousand lamps a meter over it, each of which lights a circle of it.
+    static std::shared_ptr<graphics3d::RenderWorld3D> makeWall(const graphics3d::Mesh3D& mesh, const graphics3d::Material3D& material) {
+        const auto world = std::make_shared<graphics3d::RenderWorld3D>();
+        static_cast<void>(world->add({.mesh = mesh, .materials = {material}}));
+        addDaylight(*world);
+        for (int lamp = 0; lamp < 1000; ++lamp) {
+            const math::Vec3 place{(static_cast<float>(lamp % 40) - 19.5F) * 0.8F, 1.0F, (static_cast<float>(lamp / 40) - 12.0F) * 0.72F};
+            static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Point, .color = {1.0F, 0.85F, 0.6F, 1.0F}, .intensity = 1.0F, .position = place, .range = 2.0F}));
+        }
+
+        return world;
+    }
+
+    static BenchmarkFrames::Draw drawWorld(const std::shared_ptr<graphics3d::RenderWorld3D>& world, const graphics3d::Camera3D& camera) {
+        // clang-format off
+        return [world, camera](core::Engine& current) {
+            current.getService<haylen::graphics3d::Renderer3D>().render(world, camera);
+        };
+        // clang-format on
+    }
+
+    // Twenty statues of a million triangles each, knots and rocks with the levels of detail that an app gives them, which a camera walks between, so it sees some whole and others cut by its edges or behind their neighbors. The row draws them, and the lines under it tell how many triangles a culling of meshlets would leave out past the culling of whole statues, over sixteen places of the walk.
+    static void measureDenseMeshes3D(core::Engine& engine, BenchmarkFrames& frames) {
+        constexpr int kStations = 16;
+        graphics3d::MeshData3D rock = graphics3d::Primitives3D::sphere({.radius = 1.0F, .widthSegments = 1000, .heightSegments = 500, .tangents = false});
+        for (math::Vec3& position : rock.positions) {
+            position = position * (1.0F + 0.12F * std::sin(position.x * 5.0F) * std::sin(position.y * 7.0F + 1.0F) * std::sin(position.z * 6.0F) + 0.01F * std::sin(position.x * 60.0F) * std::sin(position.y * 50.0F) * std::sin(position.z * 55.0F));
+        }
+
+        rock.generateNormals(math::Math::kPi);
+        rock.recomputeBounds();
+        const std::array<graphics3d::MeshData3D, 2> statues{
+            graphics3d::MeshTools3D::generateLods(graphics3d::Primitives3D::torusKnot({.radius = 0.7F, .tube = 0.25F, .tubularSegments = 4000, .radialSegments = 125, .tangents = false}), {}),
+            graphics3d::MeshTools3D::generateLods(rock, {}),
+        };
+        const BenchmarkMeshlets meshlets(statues);
+
+        const auto world = std::make_shared<graphics3d::RenderWorld3D>();
+        const std::array<graphics3d::Mesh3D, 2> meshes{graphics3d::Mesh3D::create(engine.getGraphics(), statues[0]), graphics3d::Mesh3D::create(engine.getGraphics(), statues[1])};
+        const graphics3d::Material3D stone = graphics3d::Material3D::create({.roughness = 0.7F});
+        std::vector<BenchmarkMeshlets::Copy> copies;
+        for (int index = 0; index < 20; ++index) {
+            const math::Vec3 place{static_cast<float>(index % 5) * 3.0F - 6.0F, 1.1F, static_cast<float>(index / 5) * 3.0F - 4.5F};
+            const math::Mat4 transform = math::Mat4::compose(place, math::Quat::fromAxisAngle(math::Vec3::up(), static_cast<float>(index) * 0.7F), {1.0F, 1.0F, 1.0F});
+            const auto mesh = static_cast<std::size_t>(index % 2);
+            copies.push_back({.mesh = mesh, .transform = transform});
+            static_cast<void>(world->add({.mesh = meshes[mesh], .materials = {stone}, .transform = transform}));
+        }
+
+        // The camera walks the lanes between the rows of statues, around the middle ones, and looks along its way.
+        addDaylight(*world);
+        constexpr std::array<math::Vec3, 5> kTurns{{{4.5F, 1.7F, 3.0F}, {-4.5F, 1.7F, 3.0F}, {-4.5F, 1.7F, -3.0F}, {4.5F, 1.7F, -3.0F}, {4.5F, 1.7F, 3.0F}}};
+        BenchmarkMeshlets::Count count{};
+        std::vector<graphics3d::Camera3D> stations;
+        for (int station = 0; station < kStations; ++station) {
+            const auto side = static_cast<std::size_t>(station / 4);
+            const math::Vec3 way = kTurns[side + 1] - kTurns[side];
+            graphics3d::Camera3D camera;
+            camera.position = kTurns[side] + way * (static_cast<float>(station % 4) / 4.0F);
+            camera.lookAt(camera.position + way - math::Vec3{0.0F, 0.5F, 0.0F});
+            camera.samples = 1;
+            count += meshlets.count(copies, camera, {1920.0F, 1080.0F});
+            stations.push_back(camera);
+        }
+
+        // clang-format off
+        frames.measure("3D view, 20 meshes of a million triangles, walking", [world, stations, frame = std::size_t{0}](core::Engine& current) mutable {
+            current.getService<haylen::graphics3d::Renderer3D>().render(world, stations[frame++ / 20 % stations.size()]);
+        });
+        // clang-format on
+
+        const auto drawn = static_cast<double>(std::max<std::uint64_t>(count.drawn, 1));
+        const auto toShare = [drawn](std::uint64_t triangles) { return static_cast<double>(triangles) / drawn * 100.0; };
+        BenchmarkTable::printValue("  Triangles of the statues, left by the culling of copies", std::format("{}, {}", count.whole / kStations, count.drawn / kStations));
+        BenchmarkTable::printValue("  Of those, skipped by meshlets", std::format("{:.1f} %", toShare(count.outside + count.facingAway + count.hidden)));
+        BenchmarkTable::printValue("  Out of the view, facing away, hidden", std::format("{:.1f} %, {:.1f} %, {:.1f} %", toShare(count.outside), toShare(count.facingAway), toShare(count.hidden)));
     }
 
     // A hundred thousand boxes, each an instance of its own, on a field around the camera, which sees a part of them and culls the rest, still and while it turns.

@@ -1,16 +1,21 @@
 #include "support/BenchmarkFrames.hpp"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdint>
 #include <format>
 #include <memory>
+#include <span>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Scene.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/debug/Counters.hpp"
+#include "haylen/gpu/Device.hpp"
+#include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "runtime/Player.hpp"
 #include "support/BenchmarkAllocations.hpp"
@@ -78,6 +83,52 @@ void BenchmarkFrames::measure(std::string_view name, Draw draw) {
         {kColumns[8], std::format("{:.2f}", static_cast<double>(BenchmarkAllocations::getBytes()) / kFrames / 1024.0)},
     }};
     BenchmarkTable::addRow(name, gpu.getFrameTimes(), columns);
+}
+
+std::optional<BenchmarkFrames::PassTimes> BenchmarkFrames::measurePass(std::string_view label, Draw draw) {
+    graphics::Device& graphics = engine.getGraphics();
+    if (!graphics.getGpu().getCapabilities().passTiming) {
+        return std::nullopt;
+    }
+
+    engine.getService<core::SceneManager>().replace(std::make_shared<DrawingScene>(std::move(draw)));
+    graphics.setPassTiming(true);
+    for (int frame = 0; frame < kWarmupFrames; ++frame) {
+        engine.frame(kFrameSeconds);
+    }
+
+    // The device hands the times of a frame over a few frames later, so a frame counts once, by its number.
+    std::vector<double> passes;
+    std::vector<double> totals;
+    std::uint64_t last = 0;
+    gpu.resetFrames();
+    for (int frame = 0; frame < kFrames; ++frame) {
+        engine.frame(kFrameSeconds);
+        gpu.addFrame(engine, 0.0);
+        const std::span<const gpu::Device::PassTime> times = graphics.getGpu().getPassTimes();
+        if (times.empty() || times.front().frame == last) {
+            continue;
+        }
+
+        last = times.front().frame;
+        PassTimes measured{};
+        for (const gpu::Device::PassTime& time : times) {
+            measured.frame += time.seconds * 1000.0;
+            measured.pass += time.label == label ? time.seconds * 1000.0 : 0.0;
+        }
+
+        passes.push_back(measured.pass);
+        totals.push_back(measured.frame);
+    }
+
+    graphics.setPassTiming(false);
+    if (engine.getError() != nullptr || passes.empty()) {
+        return std::nullopt;
+    }
+
+    std::ranges::sort(passes);
+    std::ranges::sort(totals);
+    return PassTimes{.pass = BenchmarkTable::getPercentile(passes, 0.5), .frame = BenchmarkTable::getPercentile(totals, 0.5)};
 }
 
 std::optional<double> BenchmarkFrames::measureStart(const std::function<Draw(core::Engine&)>& make) {

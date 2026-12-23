@@ -29,6 +29,15 @@ class BenchmarkFrames final {
     // Draws the frames that warm the subject up and then those that the row times, or says in place of the row that the app stopped with an error.
     void measure(std::string_view name, Draw draw);
 
+    // The milliseconds that the GPU took for the passes of one label in a frame and for every pass of that frame, each the median of the frames.
+    struct PassTimes {
+        double pass = 0.0;
+        double frame = 0.0;
+    };
+
+    // Draws the frames of a subject and returns the times that the GPU took for its passes of the label, or nothing on a device that does not measure passes.
+    [[nodiscard]] std::optional<PassTimes> measurePass(std::string_view label, Draw draw);
+
     // Starts the app of the benchmark again and returns the milliseconds until its first whole frame, whose scene draws what the function makes for the new engine, or nothing when the app stopped with an error or drew no whole frame in time. The engine of before the call is gone.
     [[nodiscard]] static std::optional<double> measureStart(const std::function<Draw(core::Engine&)>& make);
 
