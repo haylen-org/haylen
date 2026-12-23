@@ -136,11 +136,7 @@ function StreamedWorld.skyTexture()
         sweep:fillGradient({angle = math.pi / 2, stops = StreamedWorld.skyLight})
         StreamedWorld.skyImage = graphics.newTexture(sweep, {filter = 'linear'})
     end
-    function StreamedWorld:render()
-    self.orbit:render(self.stage)
-end
-
-return StreamedWorld.skyImage
+    return StreamedWorld.skyImage
 end
 
 -- The balloon: a striped envelope, its neck and a basket under it, with its lowest point at its origin.
