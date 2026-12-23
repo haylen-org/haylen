@@ -7,7 +7,8 @@
     "platforms": ["ios", "catalyst", "tvos", "visionos", "macos", "android", "web", "windows", "linux"],
     "parts": {
         "lua": {},
-        "apple": {"platforms": ["ios"], "class": "HomeWatchPlugin", "sources": "apple"}
+        "apple": {"platforms": ["ios"], "class": "HomeWatchPlugin", "sources": "apple"},
+        "android": {"module": "android", "class": "com.haylen.plugins.homewatch.HomeWatchPlugin"}
     },
     "contributions": [
         {"type": "apple.framework", "platforms": ["ios"], "name": "WatchConnectivity.framework"},
@@ -20,6 +21,7 @@
             "widgets": "watch/widgets",
             "frameworks": ["WatchConnectivity.framework", "WidgetKit.framework"],
             "entitlements": {"com.apple.security.application-groups": ["group.com.haylen.app.home"]}
-        }
+        },
+        {"type": "companionApp", "platforms": ["android"], "name": "HomeWatch", "module": "wear"}
     ]
 }

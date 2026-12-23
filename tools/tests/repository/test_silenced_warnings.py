@@ -24,7 +24,7 @@ class SilencedWarningsTest:
     SOURCES = ("*.c", "*.h", "*.cpp", "*.hpp", "*.m", "*.mm", "*.java", "*.kt", "*.kts", "*.swift", "*.js", "*.mjs", "*.ts", "*.sh", "*.xml", "*.in")
     # C11 names every parameter of a function definition, so the C plugins of the tests discard a parameter without use with a cast.
     C_SOURCES = (".c",)
-    # The marks that the tables of `docs/tools/build.md` list, with their count in each file: the warning C4702 of MSVC around the headers of Clipper2, the deprecated calls of the Android SDK that the SDK offers no replacement for, and the exported services of the car plugins of the samples, which the car host of Android binds to.
+    # The marks that the tables of `docs/tools/build.md` list, with their count in each file: the warning C4702 of MSVC around the headers of Clipper2, the deprecated calls of the Android SDK that the SDK offers no replacement for, and the exported services of the plugins of the samples that the car host of Android or Google Play services bind to.
     LISTED: ClassVar[dict[tuple[str, str], int]] = {
         ("engine/src/math/Clipper2.hpp", "pragma"): 3,
         ("engine/platform/android/haylen/src/main/java/dev/haylen/HaylenActivity.java", "suppress"): 1,
@@ -33,6 +33,7 @@ class SilencedWarningsTest:
         ("samples/tests/plugins/native-demo/android/src/main/kotlin/com/haylen/plugins/nativedemo/NativeDemoDevice.kt", "suppress"): 1,
         ("samples/apps/music-streaming/plugins/music-car/android/src/main/AndroidManifest.xml", "lintIgnore"): 1,
         ("samples/apps/ride-hailing/plugins/rides-car/android/src/main/AndroidManifest.xml", "lintIgnore"): 1,
+        ("samples/apps/smart-home/plugins/home-watch/android/src/main/AndroidManifest.xml", "lintIgnore"): 1,
     }
 
     @staticmethod

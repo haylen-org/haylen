@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <application>
+        <!-- The service that Google Play services bind to when the watch sends a request, which starts the process of the app when none runs. -->
+        <!-- Google Play services bind to this service, which must be exported without a permission, as the page https://developer.android.com/training/wearables/data/events#filters sets, and its base class refuses every other caller, so the lint finding "ExportedService" is ignored on this element alone. -->
+        <service
+            android:name="com.haylen.plugins.homewatch.HomeWatchService"
+            android:exported="true"
+            tools:ignore="ExportedService">
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.REQUEST_RECEIVED" />
+                <data
+                    android:host="*"
+                    android:path="/home/request"
+                    android:scheme="wear" />
+            </intent-filter>
+        </service>
+    </application>
+</manifest>

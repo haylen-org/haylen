@@ -26,25 +26,28 @@ The home stays as you left it. The autoload `source/house.lua` holds the home fr
 
 ## On the watch
 
-The local plugin of `plugins/home-watch/` brings a watch app to the iPhone app. It lists the rooms with their lights, blinds and washer, and a switch turns each one on or off. A tap wakes the app of the phone in the background when it is closed. Its Lua changes the home and answers with the new state, so the switch moves only once the home did. An open panel shows the change in the same moment, and the panel shares its own changes with the watch.
+The local plugin of `plugins/home-watch/` brings a watch app to the iPhone app, for the Apple Watch, and to the Android app, for the watches of Wear OS. Both do the same. The watch app lists the rooms with their lights, blinds and washer, and a switch turns each one on or off. A tap wakes the app of the phone in the background when it is closed. Its Lua changes the home and answers with the new state, so the switch moves only once the home did. An open panel shows the change in the same moment, and the panel shares its own changes with the watch.
 
-The complication shows how many lights are on. The large one also shows the scene and the locked doors. It fits the circular, corner, inline and rectangular places of a watch face and the Smart Stack.
+The complication shows how many lights are on. The large one also shows the scene and the locked doors. On the Apple Watch it fits the circular, corner, inline and rectangular places of a watch face and the Smart Stack. On Wear OS it comes as a short text, a ranged value and a long text, and a tile shows the scene, the lights and the doors next to the face.
 
 | What | Command |
 | --- | --- |
 | Run on the iPhone simulator and its paired watch | `haylen app run samples/apps/smart-home --target ios-simulator` |
-| Test the watch app | `haylen app test samples/apps/smart-home --target ios-simulator --ui-test HomeWatchTests` |
+| Test the app of the Apple Watch | `haylen app test samples/apps/smart-home --target ios-simulator --ui-test HomeWatchTests` |
+| Run on an Android phone or emulator and its paired watch | `haylen app run samples/apps/smart-home --target android` |
+| Test the app of Wear OS | `haylen app test samples/apps/smart-home --target android --ui-test HomeWatchTests` |
 
-A build for iPhones compiles the watch app too, so Xcode needs its watchOS platform. The [README of the plugin](plugins/home-watch/README.md) describes the Lua API and the way of a request.
+A build for iPhones compiles the watch app too, so Xcode needs its watchOS platform. An Android emulator reaches a Wear OS emulator once the Device Manager of Android Studio paired the two, and the phone needs a system image with Google Play. The [README of the plugin](plugins/home-watch/README.md) describes the Lua API and the way of a request.
 
 ## Art
 
-The original room photograph is 1440 × 1120 pixels. It shows a pearl gray sofa and a city view at dusk, with green, cyan, violet and cobalt cove lighting. Charcoal surfaces and pastel readings keep the controls legible. The energy bars, daylight arc and two-tone dial are drawn into linearly filtered textures. The interface uses the Haylen symbol and rounded outline icons. The watch app takes the same colors on black, orange for the lights, teal for the blinds and coral for the washer, with outline symbols of the system.
+The original room photograph is 1440 × 1120 pixels. It shows a pearl gray sofa and a city view at dusk, with green, cyan, violet and cobalt cove lighting. Charcoal surfaces and pastel readings keep the controls legible. The energy bars, daylight arc and two-tone dial are drawn into linearly filtered textures. The interface uses the Haylen symbol and rounded outline icons. The watch app takes the same colors on black, orange for the lights, teal for the blinds and coral for the washer, with outline symbols, those of the system on the Apple Watch and drawn ones on Wear OS.
 
 ## Verify
 
-The headless tour acts through the accessibility tree to check scene selection, lighting, energy day selection, temperature, security, playback, seeking, device controls and the requests of a watch. The iOS tests exercise touch, capture both orientations and check that the home stays as the person left it. The watchOS test turns lights on and off from the watch while the app of the phone is closed. It runs on the watch simulator paired with the iPhone simulator, as [the UI tests of watches](../../../docs/tools/testing.md#watches) describe.
+The headless tour acts through the accessibility tree to check scene selection, lighting, energy day selection, temperature, security, playback, seeking, device controls and the requests of a watch. The iOS tests exercise touch, capture both orientations and check that the home stays as the person left it, which the Android test checks too. The tests of watchOS and Wear OS turn lights on and off from the watch while the app of the phone is closed. They run on the watch paired with the phone, as [the UI tests of watches](../../../docs/tools/testing.md#watches) describe.
 
 ```sh
 haylen app test samples/apps/smart-home --target ios-simulator
+haylen app test samples/apps/smart-home --target android
 ```

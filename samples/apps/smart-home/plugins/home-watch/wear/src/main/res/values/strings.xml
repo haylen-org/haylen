@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="glance_label">Haylen Home</string>
+    <string name="glance_description">Shows the scene, the lights that are on and the doors that are locked.</string>
+</resources>

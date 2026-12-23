@@ -819,6 +819,7 @@ A finding of Android lint stays only where it contradicts a configuration that t
 | Finding | Where | Why it stays |
 | --- | --- | --- |
 | `ExportedService` | The media browser service of the plugin `music-car` of the sample `music-streaming` and the car app service of the plugin `rides-car` of the sample `ride-hailing` | The hosts of Android Auto and Android Automotive OS bind to these services, which the pages of the platform require to be exported without a permission. |
+| `ExportedService` | The service of the plugin `home-watch` of the sample `smart-home` that takes the requests of the watch | Google Play services bind to this service, which [the page of the data layer](https://developer.android.com/training/wearables/data/events#filters) requires to be exported without a permission. |
 
 ### Unused names and values
 
