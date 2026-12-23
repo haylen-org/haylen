@@ -327,7 +327,7 @@ The method [`runtime:on`](#runtimeonevent-fn-options) listens to these events, w
 
 | Event | When | Data |
 | --- | --- | --- |
-| `log` | The app wrote a line to the log on its frame thread. | A table `{level, text}`, with a level of [`haylen.log`](log.md). |
+| `log` | The app wrote a line to the log on its frame thread. | A table `{level, text}`, with a level of [`haylen.log`](log.md) and the line as it was printed, with its time and its level. |
 | `error` | An error stopped the app, whose error screen shows in its texture. | The report `{code, phase, message, file, line, traceback, frames}` of the error, with the fields of the event `appErrorRaised` of [`haylen.events`](events.md), where `code` is `'executionBudget'` for code that ran longer than the option `executionBudget` and `'memory'` for a Lua state that passed the option `memoryBudget`, and `phase` is `'startup'` for an app whose engine did not start. |
 | `status` | The status of the app changed. | The new status. |
 | `message` | The app sent a message with [`embedded.send`](#embeddedsendname-data). | The name and the data. |
@@ -339,7 +339,7 @@ local embedded = require('haylen.embedded')
 
 local runtime = embedded.newRuntime('/projects/racer', {owner = self})
 local lines = {}
-runtime:on('log', function(line) lines[#lines + 1] = line.level .. ' ' .. line.text end, {owner = self})
+runtime:on('log', function(line) lines[#lines + 1] = line.text end, {owner = self})
 runtime:on('quit', function(status) print('The app quit with ' .. status .. '.') end, {owner = self})
 runtime:on('message', function(name, data) print(name, data.points) end, {owner = self})
 runtime:on('window', function(requests) print('The app asks for fullscreen: ' .. tostring(requests.fullscreen) .. '.') end, {owner = self})

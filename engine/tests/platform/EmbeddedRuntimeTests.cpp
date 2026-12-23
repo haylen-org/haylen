@@ -316,6 +316,7 @@ TEST_F(EmbeddedRuntimeTest, ReleasesTheInputOfTheAppWhenItLosesTheFocus) {
 
 // Every gamepad of the app around it is a gamepad of the app with its name, at rest until the app has the input of the player, and it leaves the app when it leaves the app around it.
 TEST_F(EmbeddedRuntimeTest, HandsTheGamepadsToTheAppWhileItHasTheFocus) {
+    app.frames(1);
     input::GamepadState pad{.connected = true, .name = "Pad"};
     pad.buttons[static_cast<std::size_t>(input::GamepadButton::South)] = true;
     app.device().setGamepad(0, pad);
@@ -483,13 +484,14 @@ TEST_F(EmbeddedRuntimeTest, RefusesARecordingThatChangedItsSize) {
     EXPECT_FALSE(runtime->isRecording());
 }
 
-// The gamepads play from the recording too, whatever gamepads the app around it has by then.
+// The gamepads play from the recording too, whatever gamepads the app around it has by then. The button goes down in the second frame, since an app hides the buttons that are down as it first reads the gamepads.
 TEST_F(EmbeddedRuntimeTest, PlaysTheGamepadsOfARecording) {
     EmbeddedRecording::Gamepad pad{.slot = 0, .connected = true, .name = "Recorded pad"};
-    pad.buttons[static_cast<std::size_t>(input::GamepadButton::South)] = true;
     const auto recording = std::make_shared<EmbeddedRecording>(640, 360);
     recording->add({.seconds = 0.01, .events = {{.type = Event::Type::FocusGained}}, .gamepads = {pad}});
-    for (int frame = 0; frame < 9; ++frame) {
+    pad.buttons[static_cast<std::size_t>(input::GamepadButton::South)] = true;
+    recording->add({.seconds = 0.01, .gamepads = {pad}});
+    for (int frame = 0; frame < 8; ++frame) {
         recording->add({.seconds = 0.01});
     }
 

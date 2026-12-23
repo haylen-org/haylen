@@ -20,7 +20,7 @@ class EmbeddedTest : public ::testing::Test {
                        "runtime:on('message', function(name, data) heard[#heard + 1] = 'message ' .. name .. ' ' .. data.count .. ' ' .. tostring(data.hosted) end) "
                        "runtime:on('error', function(report) heard[#heard + 1] = 'error ' .. report.code .. ' ' .. report.phase end) "
                        "runtime:on('quit', function(status) heard[#heard + 1] = 'quit ' .. status end) "
-                       "runtime:on('log', function(line) if line.text:find('Child is here') then heard[#heard + 1] = 'log ' .. line.level .. ' ' .. line.text end end) "
+                       "runtime:on('log', function(line) if line.text:find('Child is here') then heard[#heard + 1] = 'log ' .. line.level end end) "
                        "runtime:start()");
     }
 
@@ -53,13 +53,13 @@ TEST_F(EmbeddedTest, ExchangesMessagesWithTheApp) {
 TEST_F(EmbeddedTest, HearsTheLogOfTheApp) {
     runApp("require('haylen.log').warning('Child is here.')");
     ASSERT_TRUE(heardSomething());
-    EXPECT_EQ(fixture.lua("return heard[1]"), "log warning Child is here.");
+    EXPECT_EQ(fixture.lua("return heard[1]"), "log warning");
 }
 
 TEST_F(EmbeddedTest, StopsAnAppThatFailsAlone) {
     runApp("error('Child failed.')");
     ASSERT_TRUE(heardSomething());
-    EXPECT_EQ(fixture.lua("return heard[1]"), "error runtime lifecycle");
+    EXPECT_EQ(fixture.lua("return heard[1]"), "error runtime startup");
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
@@ -73,7 +73,7 @@ TEST_F(EmbeddedTest, StopsAnAppThatNeverReturnsAlone) {
 }
 
 TEST_F(EmbeddedTest, HearsTheAppQuit) {
-    runApp("require('haylen').quit(4)");
+    runApp("require('haylen').quit({status = 4})");
     ASSERT_TRUE(heardSomething());
     EXPECT_EQ(fixture.lua("return heard[1] .. ' ' .. runtime.status .. ' ' .. runtime.exitStatus"), "quit 4 stopped 4");
 }
@@ -90,9 +90,10 @@ TEST_F(EmbeddedTest, EndsTheAppWithItsOwner) {
 }
 
 TEST_F(EmbeddedTest, ShowsTheAppInAView) {
-    runApp("require('haylen.window').setTitle('Racer')");
+    runApp("require('haylen.embedded').on('message', function() require('haylen.window').setTitle('Racer') end)");
     fixture.runLua("runtime:on('window', function(requests) heard[#heard + 1] = 'window ' .. requests.title .. ' ' .. requests.cursor .. ' ' .. tostring(requests.fullscreen) end) "
-                   "ui = require('haylen.ui') gui = ui.mount(ui.runtimeView{id = 'app', runtime = runtime.id, width = 200, height = 100})");
+                   "ui = require('haylen.ui') gui = ui.mount(ui.runtimeView{id = 'app', runtime = runtime.id, width = 200, height = 100}) "
+                   "runtime:send('rename', {})");
     ASSERT_TRUE(heardSomething());
     EXPECT_EQ(fixture.lua("return heard[1]"), "window Racer default false");
     EXPECT_EQ(fixture.lua("return math.type(runtime.id) .. ' ' .. tostring(runtime.id > 0) .. ' ' .. tostring(runtime.focused)"), "integer true false");
@@ -101,9 +102,9 @@ TEST_F(EmbeddedTest, ShowsTheAppInAView) {
 
 // The app moves by the seconds of its frames and by its input, so a recording that plays on the app that started again takes it to the same place.
 TEST_F(EmbeddedTest, PlaysARecordingOfTheAppBack) {
-    runApp("local embedded = require('haylen.embedded') local events = require('haylen.events') "
+    runApp("local embedded = require('haylen.embedded') "
            "local input = require('haylen.input') local place, frames = 0, 0 "
-           "function update(dt) frames = frames + 1 place = place + dt * (input.keyDown('a') and 100 or 1) embedded.send('place', {count = string.format('%d %.6f', frames, place)}) end",
+           "require('haylen.stages').add('haylen.stage.update', function(dt) frames = frames + 1 place = place + dt * (input.keyDown('a') and 100 or 1) embedded.send('place', {count = string.format('%d %.6f', frames, place)}) end)",
            "{width = 64, height = 32}");
     fixture.runLua("runtime:startRecording()");
     fixture.frames(4);
