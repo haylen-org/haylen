@@ -99,11 +99,9 @@ int EffectBinding::newEffects(lua_State* L) {
 
             push(L, chain[place]);
             lua_rawset(L, result);
-            lua_pop(L, 1);
-            continue;
         }
 
-        lua_pop(L, lua_istable(L, -1) ? 2 : 1);
+        lua_settop(L, result);
     }
 
     return 1;
