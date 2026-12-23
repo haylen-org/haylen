@@ -341,6 +341,7 @@ void Device::shutdown() noexcept {
     programs.forEach([&](const ProgramRecord& record) {
         vk.vkDestroyShaderModule(device, record.vertex, nullptr);
         vk.vkDestroyShaderModule(device, record.fragment, nullptr);
+        vk.vkDestroyShaderModule(device, record.compute, nullptr);
     });
     // clang-format on
     buffers.clear();

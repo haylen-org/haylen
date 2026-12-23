@@ -962,7 +962,13 @@ void Device::destroy(Buffer buffer) noexcept {
 
     gl.deleteBuffers(1, &record->name);
     state.forgetBuffer(record->name);
-    pipelines.forEach([&](PipelineRecord& pipeline) { pipeline.vertexArray->forgetBuffer(record->name); });
+    // clang-format off
+    pipelines.forEach([&](PipelineRecord& pipeline) {
+        if (pipeline.vertexArray) {
+            pipeline.vertexArray->forgetBuffer(record->name);
+        }
+    });
+    // clang-format on
 }
 
 // An image deletes its views with it, and a view leaves the views of its image, whose storage stays. A video frame lets go of its image of EGL at once, which the driver keeps while the GPU reads it, and of its buffer once the GPU finished the frame that is open.
