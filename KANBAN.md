@@ -2819,8 +2819,8 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 7
-- **Progress:** Auditoria do código em 2026-12-22: falta `graphics3d.newBatch` com multi-draw indireto, atributos de instância do material, junção de malhas estáticas e culling na GPU com draws indiretos.
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
+- **Progress:** No `main`: o conjunto de malhas `graphics3d.newMeshPool`, que desenha muitas malhas num draw indireto, e o culling das cópias na GPU, revisado. Em curso: cor, dados, visibilidade e atributos por cópia. Falta juntar as malhas estáticas de um modelo e as linhas do benchmark.
 
 #### Description
 
@@ -2898,7 +2898,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 5
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** No `main`: cada vista desenha as malhas oclusoras num buffer de profundidade na CPU, em jobs, com `graphics3d.newOccluderMesh` e a opção `mesh` do `world:addOccluder`. Falta o culling pela pirâmide de profundidade na GPU, que vem junto dos draws indiretos do [KB-084](#kb-084).
+- **Progress:** No `main` e revisado: os oclusores da CPU e, na GPU, a pirâmide de profundidade do próprio quadro, que esconde as cópias de lotes e de séries grandes. Nenhum teste rodou ainda. Falta a lista de testes pendentes.
 
 #### Description
 
