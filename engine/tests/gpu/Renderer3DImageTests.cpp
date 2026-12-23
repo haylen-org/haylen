@@ -204,12 +204,12 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Api> {
         }
     }
 
-    // A triangle that covers the middle of the view from the camera at 4 meters, with indices of the size the options name.
-    [[nodiscard]] graphics3d::Mesh3D makeTriangle(std::optional<Device::IndexType> indexType = std::nullopt) {
+    // A triangle that covers the middle of the view from the camera at 4 meters.
+    [[nodiscard]] graphics3d::Mesh3D makeTriangle() {
         graphics3d::MeshData3D data;
         data.positions = {{-2.0F, -2.0F, 0.0F}, {2.0F, -2.0F, 0.0F}, {0.0F, 2.0F, 0.0F}};
         data.indices = {0, 1, 2};
-        return graphics3d::Mesh3D::create(fixture->engine().getGraphics(), data, {.indexType = indexType});
+        return graphics3d::Mesh3D::create(fixture->engine().getGraphics(), data);
     }
 
     // A square of 20 meters that faces the camera at the origin, so it covers the whole view, with the normals the options ask for, and texture coordinates that grow to the right and up, with their tangents when the options ask for them.
@@ -688,19 +688,31 @@ TEST_P(GpuRenderer3DTest, HidesFarSurfacesBehindNearOnes) {
     expectColor(image, 1, 1, math::Color::black());
 }
 
-TEST_P(GpuRenderer3DTest, DrawsIndicesOf16And32BitsAlike) {
-    const graphics3d::Mesh3D narrow = makeTriangle(Device::IndexType::Uint16);
-    const graphics3d::Mesh3D wide = makeTriangle(Device::IndexType::Uint32);
-    addAt(narrow, 0.0F, math::Color::fromHex(0xE8A33DFFU));
-    const graphics::Image first = readScene();
-    world = std::make_shared<graphics3d::RenderWorld3D>();
-    addAt(wide, 0.0F, math::Color::fromHex(0xE8A33DFFU));
-    const graphics::Image second = readScene();
+// The bytes of a vertex buffer that holds the attributes of each vertex side by side draw as the mesh of the same attributes apart, with indices of either size, with the vertices of the GPU interleaved and with the positions in a buffer of their own.
+TEST_P(GpuRenderer3DTest, DrawsInterleavedVerticesWithIndicesOf16And32BitsAlike) {
+    static constexpr std::array<float, 24> kVertices{-2.0F, -2.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 1.0F, 2.0F, -2.0F, 0.0F, 0.0F, 0.0F, 1.0F, 1.0F, 1.0F, 0.0F, 2.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.5F, 0.0F};
+    static constexpr std::array<graphics3d::MeshData3D::VertexStream, 3> kStreams{{{.semantic = graphics3d::MeshData3D::Semantic::Position, .offset = 0}, {.semantic = graphics3d::MeshData3D::Semantic::Normal, .offset = 12}, {.semantic = graphics3d::MeshData3D::Semantic::Uv0, .offset = 24}}};
+    static constexpr std::array<std::uint16_t, 3> kNarrow{0, 1, 2};
+    static constexpr std::array<std::uint32_t, 3> kWide{0, 1, 2};
+    const math::Color color = math::Color::fromHex(0xE8A33DFFU);
+    addAt(makeTriangle(), 0.0F, color);
+    const graphics::Image apart = readScene();
+    expectColor(apart, kSize / 2, kSize / 2, color);
 
-    expectColor(first, kSize / 2, kSize / 2, math::Color::fromHex(0xE8A33DFFU));
-    for (int y = 0; y < kSize; y += 3) {
-        for (int x = 0; x < kSize; x += 3) {
-            expectColor(second, x, y, first.getPixel(x, y));
+    for (const Device::IndexType type : {Device::IndexType::Uint16, Device::IndexType::Uint32}) {
+        graphics3d::MeshData3D data;
+        data.readVertices(std::as_bytes(std::span(kVertices)), 32, kStreams);
+        const std::span<const std::byte> indices = type == Device::IndexType::Uint16 ? std::span<const std::byte>(std::as_bytes(std::span(kNarrow))) : std::span<const std::byte>(std::as_bytes(std::span(kWide)));
+        data.readIndices(indices, type);
+        for (const graphics3d::Mesh3D::Layout layout : {graphics3d::Mesh3D::Layout::Interleaved, graphics3d::Mesh3D::Layout::SeparatePositions}) {
+            world = std::make_shared<graphics3d::RenderWorld3D>();
+            addAt(graphics3d::Mesh3D::create(fixture->engine().getGraphics(), data, {.layout = layout, .indexType = type}), 0.0F, color);
+            const graphics::Image image = readScene();
+            for (int y = 0; y < kSize; y += 3) {
+                for (int x = 0; x < kSize; x += 3) {
+                    expectColor(image, x, y, apart.getPixel(x, y));
+                }
+            }
         }
     }
 }
