@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `51a02712894d35895cc256c64aff7512dac1521b4b38b2c81b1ea9bae88861eb`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `470ef934956773821862fb581c1f935a0e503cd20ec906809db6d90f835a17ce`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -62,6 +62,46 @@ typedef struct HaylenGraphics3DAntialiasing3DResult {
 
 // The id of the type of `HaylenGraphics3DAntialiasing3DResult`, the hash of `haylen.graphics3d.Antialiasing3D.Result`.
 static const uint64_t HAYLEN_GRAPHICS3D_ANTIALIASING3D_RESULT_TYPE = 0xC3654C0643351A8CULL;
+
+// What an app asks of a new control.
+typedef struct HaylenGraphics3DCameraControl3DOptions {
+    HaylenStruct header;
+    HaylenString settings;
+} HaylenGraphics3DCameraControl3DOptions;
+
+// The id of the type of `HaylenGraphics3DCameraControl3DOptions`, the hash of `haylen.graphics3d.CameraControl3D.Options`.
+static const uint64_t HAYLEN_GRAPHICS3D_CAMERA_CONTROL3D_OPTIONS_TYPE = 0x1E3356F4FE60D1B1ULL;
+
+// What a control moves of a camera.
+typedef struct HaylenGraphics3DCameraControl3DPose {
+    HaylenStruct header;
+    HaylenVec3 position;
+    HaylenQuat rotation;
+    float fieldOfView;
+} HaylenGraphics3DCameraControl3DPose;
+
+// The id of the type of `HaylenGraphics3DCameraControl3DPose`, the hash of `haylen.graphics3d.CameraControl3D.Pose`.
+static const uint64_t HAYLEN_GRAPHICS3D_CAMERA_CONTROL3D_POSE_TYPE = 0x8F9CB26BAB1A2E88ULL;
+
+// The input of a frame, gathered from the mouse, the touch, the keyboard and the gamepad as the controls of the engine take it.
+typedef struct HaylenGraphics3DCameraControl3DInput {
+    HaylenStruct header;
+    HaylenVec2 rotate;
+    HaylenVec2 pan;
+    float zoom;
+    HaylenVec3 move;
+    float roll;
+    bool focused;
+    HaylenVec2 focus;
+    float aspect;
+    bool fast;
+    bool reducedMotion;
+    bool targeted;
+    HaylenVec3 target;
+} HaylenGraphics3DCameraControl3DInput;
+
+// The id of the type of `HaylenGraphics3DCameraControl3DInput`, the hash of `haylen.graphics3d.CameraControl3D.Input`.
+static const uint64_t HAYLEN_GRAPHICS3D_CAMERA_CONTROL3D_INPUT_TYPE = 0xFEFF6F6792BEBDAFULL;
 
 // How light reaches a surface.
 enum HaylenGraphics3DMaterials3DModel { HAYLEN_GRAPHICS3D_MATERIALS3D_MODEL_LIT = 0, HAYLEN_GRAPHICS3D_MATERIALS3D_MODEL_UNLIT = 1, HAYLEN_GRAPHICS3D_MATERIALS3D_MODEL_LAMBERT = 2, HAYLEN_GRAPHICS3D_MATERIALS3D_MODEL_BLINN_PHONG = 3, HAYLEN_GRAPHICS3D_MATERIALS3D_MODEL_TOON = 4, HAYLEN_GRAPHICS3D_MATERIALS3D_MODEL_HAIR = 5, HAYLEN_GRAPHICS3D_MATERIALS3D_MODEL_SHADOW_ONLY = 6, HAYLEN_GRAPHICS3D_MATERIALS3D_MODEL_NORMAL = 7, HAYLEN_GRAPHICS3D_MATERIALS3D_MODEL_DEPTH = 8, HAYLEN_GRAPHICS3D_MATERIALS3D_MODEL_DISTANCE = 9 };
@@ -189,6 +229,18 @@ typedef struct HaylenGraphics3DAntialiasing3DTable {
     HaylenResult (*render)(void* self, const HaylenGraphics3DAntialiasing3DFrame* frame, HaylenGraphics3DAntialiasing3DResult* result, HaylenError* error);
 } HaylenGraphics3DAntialiasing3DTable;
 
+// A kind of camera control of a plugin, which makes one control for each camera that an app moves with it. Every function runs on the frame thread, and a function that fails reaches the caller of the control as an error.
+typedef struct HaylenGraphics3DCameraControl3DTable {
+    // Makes a control for a camera. Fails with `invalid` for settings that the kind does not take.
+    HaylenResult (*create)(void* self, const HaylenGraphics3DCameraControl3DPose* pose, const HaylenGraphics3DCameraControl3DOptions* options, uint64_t* result, HaylenError* error);
+    // Takes a new place and turn of the camera of a control as its own, such as after the app placed the camera.
+    HaylenResult (*attach)(void* self, uint64_t control, const HaylenGraphics3DCameraControl3DPose* pose, HaylenError* error);
+    // Moves the camera of a control by the input of the frame.
+    HaylenResult (*update)(void* self, uint64_t control, const HaylenGraphics3DCameraControl3DPose* pose, const HaylenGraphics3DCameraControl3DInput* input, float deltaTime, HaylenGraphics3DCameraControl3DPose* result, HaylenError* error);
+    // Lets go of a control that its app no longer holds.
+    void (*destroy)(void* self, uint64_t control);
+} HaylenGraphics3DCameraControl3DTable;
+
 // The qualified name by which plugins provide and require the service whose table is `HaylenGraphics3DAntialiasings3DTable`.
 static const char HAYLEN_GRAPHICS3D_ANTIALIASINGS3D_SERVICE[] = "haylen.graphics3d.Antialiasings3D";
 
@@ -199,6 +251,19 @@ typedef struct HaylenGraphics3DAntialiasings3DTable {
     // Removes a method.
     HaylenResult (*remove)(void* self, HaylenHandle method, HaylenError* error);
 } HaylenGraphics3DAntialiasings3DTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenGraphics3DCameraControls3DTable`.
+static const char HAYLEN_GRAPHICS3D_CAMERA_CONTROLS3D_SERVICE[] = "haylen.graphics3d.CameraControls3D";
+
+// The kinds of camera control that plugins add by name, such as the dolly of a film set or the camera of a kind of vehicle, which an app makes beside the orbit, the fly, the follow and the rail of the engine.
+typedef struct HaylenGraphics3DCameraControls3DTable {
+    // Adds a kind of control under a name and an owner, whose end removes it.
+    HaylenResult (*add)(void* self, HaylenString name, HaylenObject control, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes a kind, whose controls then move their cameras no more.
+    HaylenResult (*remove)(void* self, HaylenHandle control, HaylenError* error);
+    // Finds the kind of a name.
+    HaylenResult (*find)(void* self, HaylenString name, HaylenObject* result, HaylenError* error);
+} HaylenGraphics3DCameraControls3DTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenGraphics3DMaterials3DTable`.
 static const char HAYLEN_GRAPHICS3D_MATERIALS3D_SERVICE[] = "haylen.graphics3d.Materials3D";

@@ -58,6 +58,80 @@
       ]
     },
     {
+      "name": "CameraControls3D",
+      "kind": "registry",
+      "documentation": "The kinds of camera control that plugins add by name, such as the dolly of a film set or the camera of a kind of vehicle, which an app makes beside the orbit, the fly, the follow and the rail of the engine.",
+      "lua": {
+        "module": "haylen.graphics3d"
+      },
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds a kind of control under a name and an owner, whose end removes it.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the kind, which starts with the id of its plugin and a dot, such as `film-set.Dolly`, and which no other kind holds."
+            },
+            {
+              "name": "control",
+              "type": "object<CameraControl3D>",
+              "documentation": "The kind, which stays valid while it is added."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner of the kind, or 0 for a kind that stays until it is removed."
+            }
+          ],
+          "returns": {
+            "type": "handle<CameraControl3D>",
+            "documentation": "The handle of the kind, which `remove` takes."
+          }
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a kind, whose controls then move their cameras no more.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "control",
+              "type": "handle<CameraControl3D>",
+              "documentation": "The handle of the kind."
+            }
+          ]
+        },
+        {
+          "name": "find",
+          "documentation": "Finds the kind of a name.",
+          "thread": "frame",
+          "errors": [
+            "notFound"
+          ],
+          "parameters": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the kind."
+            }
+          ],
+          "returns": {
+            "type": "object<CameraControl3D>",
+            "documentation": "The kind, which stays valid while it is added."
+          }
+        }
+      ]
+    },
+    {
       "name": "Materials3D",
       "kind": "singleton",
       "documentation": "The materials of plugins, each one how a surface of a mesh draws, kept until it is released or its owner ends, which the passes of `Passes3D` draw with. A material with a surface shader of its own draws through it in place of the standard surface, with the values that `set` gives its uniforms.",
@@ -1105,6 +1179,210 @@
             "type": "struct<Result>",
             "documentation": "The images of the result."
           }
+        }
+      ]
+    },
+    {
+      "name": "CameraControl3D",
+      "documentation": "A kind of camera control of a plugin, which makes one control for each camera that an app moves with it. Every function runs on the frame thread, and a function that fails reaches the caller of the control as an error.",
+      "lua": {
+        "reason": "A script that moves a camera by rules of its own sets the camera in its `update`, so no script implements a kind of control, and `graphics3d.newCameraControl` makes the ones of plugins by their names."
+      },
+      "structs": [
+        {
+          "name": "Options",
+          "documentation": "What an app asks of a new control.",
+          "fields": [
+            {
+              "name": "settings",
+              "type": "string",
+              "documentation": "The settings that the app gives the control, a JSON object whose keys belong to the kind."
+            }
+          ]
+        },
+        {
+          "name": "Pose",
+          "documentation": "What a control moves of a camera.",
+          "fields": [
+            {
+              "name": "position",
+              "type": "vec3",
+              "documentation": "The position in meters."
+            },
+            {
+              "name": "rotation",
+              "type": "quat",
+              "documentation": "The turn, which looks along its negative z axis."
+            },
+            {
+              "name": "fieldOfView",
+              "type": "f32",
+              "documentation": "The field of view of a perspective camera in radians."
+            }
+          ]
+        },
+        {
+          "name": "Input",
+          "documentation": "The input of a frame, gathered from the mouse, the touch, the keyboard and the gamepad as the controls of the engine take it.",
+          "fields": [
+            {
+              "name": "rotate",
+              "type": "vec2",
+              "documentation": "The turn in points of the screen, as a pointer drags it."
+            },
+            {
+              "name": "pan",
+              "type": "vec2",
+              "documentation": "The pan in points of the screen."
+            },
+            {
+              "name": "zoom",
+              "type": "f32",
+              "documentation": "The steps of zoom, positive toward what the camera looks at."
+            },
+            {
+              "name": "move",
+              "type": "vec3",
+              "documentation": "The move along the right, up and back axes of the camera, from -1 to 1 each."
+            },
+            {
+              "name": "roll",
+              "type": "f32",
+              "documentation": "The roll to the right of the camera, from -1 to 1."
+            },
+            {
+              "name": "focused",
+              "type": "bool",
+              "documentation": "Whether the zoom goes toward a point of the view instead of the target."
+            },
+            {
+              "name": "focus",
+              "type": "vec2",
+              "documentation": "The point that the zoom goes toward, from (0, 0) at the top-left of the view to (1, 1) at its bottom-right, which counts only while `focused` is on."
+            },
+            {
+              "name": "aspect",
+              "type": "f32",
+              "documentation": "The width of the view divided by its height, which counts only while `focused` is on."
+            },
+            {
+              "name": "fast",
+              "type": "bool",
+              "documentation": "Whether the person asks to go faster."
+            },
+            {
+              "name": "reducedMotion",
+              "type": "bool",
+              "documentation": "Whether the system asks for less motion."
+            },
+            {
+              "name": "targeted",
+              "type": "bool",
+              "documentation": "Whether the app gives the control something to look at or follow."
+            },
+            {
+              "name": "target",
+              "type": "vec3",
+              "documentation": "The point to look at or follow in meters, which counts only while `targeted` is on."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "create",
+          "documentation": "Makes a control for a camera. Fails with `invalid` for settings that the kind does not take.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "failed",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "pose",
+              "type": "struct<Pose>",
+              "documentation": "The camera as it is."
+            },
+            {
+              "name": "options",
+              "type": "struct<Options>",
+              "documentation": "What the app asks of the control."
+            }
+          ],
+          "returns": {
+            "type": "u64",
+            "documentation": "A number that names the control in the other functions."
+          }
+        },
+        {
+          "name": "attach",
+          "documentation": "Takes a new place and turn of the camera of a control as its own, such as after the app placed the camera.",
+          "thread": "frame",
+          "errors": [
+            "failed",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "control",
+              "type": "u64",
+              "documentation": "The control."
+            },
+            {
+              "name": "pose",
+              "type": "struct<Pose>",
+              "documentation": "The camera as it is."
+            }
+          ]
+        },
+        {
+          "name": "update",
+          "documentation": "Moves the camera of a control by the input of the frame.",
+          "thread": "frame",
+          "errors": [
+            "failed",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "control",
+              "type": "u64",
+              "documentation": "The control."
+            },
+            {
+              "name": "pose",
+              "type": "struct<Pose>",
+              "documentation": "The camera as it is."
+            },
+            {
+              "name": "input",
+              "type": "struct<Input>",
+              "documentation": "The input of the frame."
+            },
+            {
+              "name": "deltaTime",
+              "type": "f32",
+              "documentation": "The time of the frame in seconds."
+            }
+          ],
+          "returns": {
+            "type": "struct<Pose>",
+            "documentation": "The camera as the control moves it."
+          }
+        },
+        {
+          "name": "destroy",
+          "documentation": "Lets go of a control that its app no longer holds.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {
+              "name": "control",
+              "type": "u64",
+              "documentation": "The control."
+            }
+          ]
         }
       ]
     }

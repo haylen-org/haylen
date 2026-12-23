@@ -22,6 +22,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.newFlyControl(camera, options)`](#graphics3dnewflycontrolcamera-options) | A new fly control | [CameraControl3D](#cameracontrol3d) |
 | [`graphics3d.newFollowControl(camera, options)`](#graphics3dnewfollowcontrolcamera-options) | A new follow control | [CameraControl3D](#cameracontrol3d) |
 | [`graphics3d.newRailControl(camera, rail, options)`](#graphics3dnewrailcontrolcamera-rail-options) | A new rail control | [CameraControl3D](#cameracontrol3d) |
+| [`graphics3d.newCameraControl(name, camera, options)`](#graphics3dnewcameracontrolname-camera-options) | A new control of a kind of a plugin | [CameraControl3D](#cameracontrol3d) |
 | [`graphics3d.newCameraShake(options)`](#graphics3dnewcamerashakeoptions) | A new camera shake | [CameraShake3D](#camerashake3d) |
 | [`graphics3d.newCameraTransition(camera, options)`](#graphics3dnewcameratransitioncamera-options) | A new camera transition | [CameraTransition3D](#cameratransition3d) |
 | [`graphics3d.newMesh(options)`](#graphics3dnewmeshoptions) | A new mesh on the GPU | [Mesh3D](#mesh3d) |
@@ -1468,21 +1469,22 @@ local projection = camera:eyeProjectionMatrix('left', 960, 1080)
 
 ## CameraControl3D
 
-A control that moves its camera at each [`control:update`](#controlupdatedt-input), made by [`graphics3d.newOrbitControl`](#graphics3dneworbitcontrolcamera-options), [`graphics3d.newFlyControl`](#graphics3dnewflycontrolcamera-options), [`graphics3d.newFollowControl`](#graphics3dnewfollowcontrolcamera-options) or [`graphics3d.newRailControl`](#graphics3dnewrailcontrolcamera-rail-options). A control starts where its camera is when it is made. Its properties read, and `target`, `follow` and `distance` also write:
+A control that moves its camera at each [`control:update`](#controlupdatedt-input), made by [`graphics3d.newOrbitControl`](#graphics3dneworbitcontrolcamera-options), [`graphics3d.newFlyControl`](#graphics3dnewflycontrolcamera-options), [`graphics3d.newFollowControl`](#graphics3dnewfollowcontrolcamera-options), [`graphics3d.newRailControl`](#graphics3dnewrailcontrolcamera-rail-options) or, for the kinds of plugins, [`graphics3d.newCameraControl`](#graphics3dnewcameracontrolname-camera-options). A control starts where its camera is when it is made. Its properties read, and `target`, `follow`, `targetBounds`, `distance` and `position` also write:
 
 | Property | Type | Meaning |
 | --- | --- | --- |
 | `camera` | `Camera3D` | The camera it moves, which it keeps alive. |
-| `target` | `Vec3` or `nil` | The point that an orbit control turns around, that a follow control follows and that a rail control follows and looks at, or `nil` for a rail control without one. An orbit control eases toward a new target. A fly control raises `A fly control has no "target". Use an orbit, follow or rail control to look at a point.` |
+| `target` | `Vec3` or `nil` | The point that an orbit control turns around, that a follow control follows and that a rail control follows and looks at, or that the kind of a plugin takes for its own use, or `nil` for a rail control or a control of a plugin without one. An orbit control eases toward a new target. A fly control raises `A fly control has no "target". Use an orbit, follow or rail control to look at a point.` |
 | `follow` | table, userdata or `nil` | An object with a `worldPosition`, such as a [node](nodes3d.md), whose position becomes the target at each update, or `nil` to follow nothing. Setting it on a fly control raises `A fly control follows nothing. Use an orbit, follow or rail control to follow an object.` |
 | `targetBounds` | `Box3D` or `nil` | The box that the target of an orbit control never leaves, or `nil` for a target that goes anywhere. New bounds take the target inside at once. Another control raises `Only orbit controls have "targetBounds".` |
 | `distance` | number | The meters from the target of an orbit control, which it eases toward within its limits, or the meters along the rail of a rail control, which a closed rail wraps and an open rail keeps within its ends. Another control raises `Only orbit and rail controls have a "distance". A follow control has "armLength".` |
 | `armLength` | number | The length that the arm of a follow control reached in the last update, shorter than its distance while its probe hits something. Another control raises `Only follow controls have an "armLength".` |
+| `position` | `Vec3` | The place that a fly control moves its camera from, without the bob of a walk, which the app sets to put the control on its character. A shake or a transition of the camera never changes it. A position that is not finite raises `The position of a fly control must be finite.`, and another control raises `Only fly controls have a "position".` |
 | `speed` | number | The meters per second of a fly control, which the zoom raises and lowers. Another control raises `Only fly controls have a "speed".` |
 
 A target that is not finite raises the sentence of its control, such as `The target of an orbit control must be finite.`, and a distance that is not finite raises `The distance of an orbit control must be finite.` or `The distance along the rail of a rail control must be finite.`
 
-Every constructor also takes the options that say how the control reads the devices:
+The property `view` holds the option `view` of the table below. Every constructor also takes the options that say how the control reads the devices:
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -1490,10 +1492,11 @@ Every constructor also takes the options that say how the control reads the devi
 | `rotateWithoutButton` | boolean | `false` | Whether the mouse rotates without a button, as while the app holds the pointer for a look in the first person. |
 | `stickSpeed` | number | `600` | The points of the screen each second that a stick held all the way rotates by. |
 | `triggerZoom` | number | `4` | The steps of zoom each second of a trigger held all the way. |
+| `view` | `Rect2D` or `nil` | `nil` | The rectangle of the view in points of the screen, which sends the zoom of the wheel and of a pinch toward the pointer or the middle of the fingers. Without it, the zoom goes toward the target. The property `view` reads and changes it, such as when the window resizes. |
 
 ### control:update(dt, input)
 
-Moves the camera over the `dt` seconds of the frame, after the control takes the `worldPosition` of the object it follows as its target. Without `input`, the control reads the devices of the engine: a left drag, one finger or, with `rotateWithoutButton`, the mouse alone rotates, a right or middle drag or two fingers pan, the wheel, a pinch and the triggers zoom, the keys W, A, S and D, the arrows, Q and E, the left stick, the pad of a gamepad and the arrows of a TV remote move, the right stick rotates, and Shift or the left stick pressed goes faster. A pointer that the UI holds moves no control. The table `input` replaces the devices with the input of the app, such as one that its action map gathers:
+Moves the camera over the `dt` seconds of the frame, after the control takes the `worldPosition` of the object it follows as its target. Without `input`, the control reads the devices of the engine: a left drag, one finger or, with `rotateWithoutButton`, the mouse alone rotates, a right or middle drag or two fingers pan, the wheel, a pinch and the triggers zoom, the keys W, A, S and D, the arrows, Q and E, the left stick, the pad of a gamepad and the arrows of a TV remote move, the right stick rotates, the keys Z and C and the shoulder buttons roll, and Shift or the left stick pressed goes faster. A pointer that the UI holds moves no control. The table `input` replaces the devices with the input of the app, such as one that its action map gathers:
 
 | Field | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -1501,7 +1504,11 @@ Moves the camera over the `dt` seconds of the frame, after the control takes the
 | `pan` | `Vec2` | `(0, 0)` | The pan in points of the screen. |
 | `zoom` | number | `0` | The steps of zoom, positive toward the target. |
 | `move` | `Vec3` | `(0, 0, 0)` | The move along the right, up and back axes of the camera, from -1 to 1 each. |
+| `roll` | number | `0` | The roll to the right of the camera, from -1 to 1, which only the mode `'free'` of a fly control and the kinds of plugins take. |
+| `focus` | `Vec2` or `nil` | `nil` | The point of the view that the zoom of an orbit control goes toward, from `(0, 0)` at its top-left to `(1, 1)` at its bottom-right, or `nil` for the target. |
+| `aspect` | number | `1` | The width of the view divided by its height, which the `focus` needs. |
 | `fast` | boolean | `false` | Whether the control goes faster. |
+| `reducedMotion` | boolean | the setting of the system | Whether the control leaves out the motion that the person did not ask for, such as the bob of a walk. |
 
 An unknown field raises `Unknown option "<key>".`
 
@@ -1529,6 +1536,15 @@ Eases an orbit control to the side of its target that the `Vec3` `direction` poi
 ```lua
 -- Looks at the target from the front, along positive z.
 orbit:lookFrom(m.vec3(0, 0, 1))
+```
+
+### control:frame(box, aspect, options)
+
+Eases an orbit control to frame the `Box3D` `box` in a view of the `aspect`, its width divided by its height, with the turn that the control eases to. The `options` are the `area` and the `padding` of [`graphics3d.framing`](#graphics3dframingcamera-box-aspect-options), which raises the same sentences, and an unknown option raises `Unknown option "<key>".` An orthographic camera spans what the box needs and moves its target off the box, so the box lies in the area until the person turns. For the other projections, while the area is a part of the view, the camera looks through the edges of a frustum projection, and framing the whole view gives it its perspective again once it arrives. The distance and the target stay within the limits of the control. Another control raises `Only an orbit control slides to frame a box. Use "graphics3d.framing" to place the camera of another control.`
+
+```lua
+-- Slides the product into the right two thirds of a view, beside a panel.
+orbit:frame(m.box3d({-1, 0, -1}, {1, 1.2, 1}), 16 / 9, {area = {x = 1 / 3, y = 0, width = 2 / 3, height = 1}})
 ```
 
 ### graphics3d.newOrbitControl(camera, options)
@@ -1576,16 +1592,20 @@ Returns a [`CameraControl3D`](#cameracontrol3d) that flies the `Camera3D` where 
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `mode` | string | `'fly'` | `'fly'` moves where the camera looks and climbs with the up keys, and `'firstPerson'` walks over the ground at the height of the camera, where only the look turns up and down. |
+| `mode` | string | `'fly'` | `'fly'` moves where the camera looks and climbs with the up keys, and `'firstPerson'` walks over the ground at the height of the camera, where only the look turns up and down. `'free'` turns and climbs along the axes of the camera itself, past straight up, and rolls. |
 | `speed` | number | `5` | The meters per second of a move. |
 | `fastFactor` | number | `3` | How many times faster the fast input moves. |
 | `rotateSpeed` | number | `0.004` | The radians that a point of rotation turns. |
-| `minPitch` | number | `-1.5` | The lowest pitch in radians, at least `-math.pi / 2`. |
+| `rollSpeed` | number | `1.5` | The radians each second that `'free'` rolls by. |
+| `minPitch` | number | `-1.5` | The lowest pitch in radians, at least `-math.pi / 2`, which `'free'` leaves out as it does the highest. |
 | `maxPitch` | number | `1.5` | The highest pitch in radians, at most `math.pi / 2`. |
 | `zoomSpeed` | number | `0.1` | The share of the speed that a step of zoom adds or takes away. |
 | `smoothing` | number | `0.05` | The seconds over which the speed and the look ease toward their goals. |
+| `bobHeight` | number | `0` | The meters that the head of `'firstPerson'` rises and falls by in each step, in full from a pace of one step a second. |
+| `bobSway` | number | `0` | The meters that the head of `'firstPerson'` sways to each side over two steps. |
+| `stepLength` | number | `0.75` | The meters of ground that a step covers. |
 
-Pitch limits out of range or out of order raise `The pitch limits of a fly control must lie within a right angle up and down, with the least at most the most.`, and a speed, factor or smoothing below 0 raises `The <name> of a camera control must be a finite number of 0 or more.`
+Pitch limits out of range or out of order raise `The pitch limits of a fly control must lie within a right angle up and down, with the least at most the most.`, a speed, factor, smoothing or bob below 0 raises `The <name> of a camera control must be a finite number of 0 or more.`, and a step without a length raises `The step length of a fly control must be a finite number of meters above 0.`
 
 ```lua
 local m = require('haylen.math')
@@ -1654,6 +1674,16 @@ local graphics3d = require('haylen.graphics3d')
 local track = m.spline3d({{-10, 2, 5}, {0, 3, 8}, {10, 2, 5}})
 local dolly = graphics3d.newRailControl(camera, track)
 dolly.follow = runner
+```
+
+### graphics3d.newCameraControl(name, camera, options)
+
+Returns a [`CameraControl3D`](#cameracontrol3d) of the kind that a plugin added under the `name`, as [controls of plugins](../3d/cameras.md#controls-of-plugins) explains, for the `Camera3D`. The options `target` and `follow`, those that read the devices and the settings of the kind share the table `options`, and the documentation of the plugin lists its settings. Settings that the kind refuses raise its own sentence, and a name that no plugin added raises `No camera control is named "<name>". Add the plugin that provides it to the app.`
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local dolly = graphics3d.newCameraControl('film-set.Dolly', camera, {follow = actor, height = 1.2})
 ```
 
 ## CameraShake3D
@@ -3769,6 +3799,11 @@ camera.effects = {'ambientOcclusion', 'wideBounce'}
 | `Only orbit controls have "targetBounds".` | Raised by [CameraControl3D](#cameracontrol3d), as its section explains. |
 | `Only orbit and rail controls have a "distance". A follow control has "armLength".` | Raised by [CameraControl3D](#cameracontrol3d), as its section explains. |
 | `Only follow controls have an "armLength".` | Raised by [CameraControl3D](#cameracontrol3d), as its section explains. |
+| `Only fly controls have a "position".` | Raised by [CameraControl3D](#cameracontrol3d), as its section explains. |
+| `The position of a fly control must be finite.` | Raised by [CameraControl3D](#cameracontrol3d), as its section explains. |
+| `Only an orbit control slides to frame a box. Use "graphics3d.framing" to place the camera of another control.` | Raised by `control:frame`, as its section explains. |
+| `The step length of a fly control must be a finite number of meters above 0.` | Raised by `graphics3d.newFlyControl`, as its section explains. |
+| `No camera control is named "<name>". Add the plugin that provides it to the app.` | Raised by `graphics3d.newCameraControl`, as its section explains. |
 | `Only fly controls have a "speed".` | Raised by [CameraControl3D](#cameracontrol3d), as its section explains. |
 | `The distance of an orbit control must be finite.` | Raised by [CameraControl3D](#cameracontrol3d), as its section explains. |
 | `The distance along the rail of a rail control must be finite.` | Raised by [CameraControl3D](#cameracontrol3d), as its section explains. |

@@ -1565,6 +1565,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/MotionBlur3D.cpp
     src/3d/graphics/OcclusionVolume3D.cpp
     src/3d/graphics/OrbitControl3D.cpp
+    src/3d/graphics/PluginCameraControl3D.cpp
     src/3d/graphics/Outline3D.cpp
     src/3d/graphics/PanoramaCapture3D.cpp
     src/3d/graphics/Parameters3D.cpp

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <optional>
 
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/math/Box3D.hpp"
@@ -19,21 +20,26 @@ namespace haylen::graphics3d {
 // Moves a camera from the input of each frame, which `readInput` gathers from the mouse, touch, the keyboard, gamepads and TV remotes alike, so a control never asks which device moved it. The engine offers `OrbitControl3D`, `FlyControl3D`, `FollowControl3D` and `RailControl3D`, and a plugin adds a control of its own by deriving from this class, which every part of the engine moves cameras through.
 class CameraControl3D {
   public:
-    // The input of one frame: the rotation and the pan in points of the screen, as a pointer drags them, the steps of zoom, positive toward the target, the move along the right, up and back axes of the camera from -1 to 1 each, and whether the person asks to go faster.
+    // The input of one frame: the rotation and the pan in points of the screen, as a pointer drags them, the steps of zoom, positive toward the target, the move along the right, up and back axes of the camera and the roll to its right from -1 to 1 each, the point of the view that the zoom goes toward, from (0, 0) at its top-left to (1, 1) at its bottom-right, or none for a zoom toward the target, with the aspect of the view, whether the person asks to go faster, and whether the system asks for less motion, which stills the motion that a control adds by itself, such as the bob of a walk.
     struct Input {
         math::Vec2 rotate{};
         math::Vec2 pan{};
         float zoom = 0.0F;
         math::Vec3 move{};
+        float roll = 0.0F;
+        std::optional<math::Vec2> focus{};
+        float aspect = 1.0F;
         bool fast = false;
+        bool reducedMotion = false;
     };
 
-    // The gamepad that steers, whether the mouse rotates without a button, as it does while the app holds the pointer for a look in the first person, the points per second that a stick held all the way turns into, and the steps of zoom per second of a trigger held all the way. A pointer that the UI holds moves no control.
+    // The gamepad that steers, whether the mouse rotates without a button, as it does while the app holds the pointer for a look in the first person, the points per second that a stick held all the way turns into, the steps of zoom per second of a trigger held all the way, and the rectangle of the view in points of the screen, which sends the zoom of the wheel and of a pinch toward the pointer or the middle of the fingers. A pointer that the UI holds moves no control.
     struct ReadOptions {
         std::size_t gamepad = 0;
         bool rotateWithoutButton = false;
         float stickSpeed = 600.0F;
         float triggerZoom = 4.0F;
+        std::optional<math::Rect2D> view{};
     };
 
     CameraControl3D() = default;
@@ -47,7 +53,7 @@ class CameraControl3D {
     // Moves the camera by the input of the frame over its time in seconds.
     virtual void update(Camera3D& camera, const Input& input, float deltaTime) = 0;
 
-    // Gathers the input of the frame: a left drag, or the mouse alone with `rotateWithoutButton`, or one finger rotates, a right or middle drag or two fingers pan, the wheel and a pinch zoom, the keys W, A, S and D or the arrows with Q and E move, either Shift goes faster, the left stick of the gamepad and its pad move, the right stick rotates, the triggers zoom and the left stick pressed goes faster.
+    // Gathers the input of the frame: a left drag, or the mouse alone with `rotateWithoutButton`, or one finger rotates, a right or middle drag or two fingers pan, the wheel and a pinch zoom, the keys W, A, S and D or the arrows with Q and E move, Z and C or the shoulder buttons roll, either Shift goes faster, the left stick of the gamepad and its pad move, the right stick rotates, the triggers zoom and the left stick pressed goes faster.
     [[nodiscard]] static Input readInput(const input::Input& devices, const ReadOptions& options, float deltaTime);
 
     // The distance from the center of the sphere at which a perspective camera in a view of the aspect sees the whole sphere with the padding around it, a share of its radius, such as to frame what a person selected. Throws `std::invalid_argument` for an aspect or a radius that is not a finite number above 0, or padding that is not a finite number of 0 or more.
@@ -91,6 +97,9 @@ class CameraControl3D {
     static void checkAmount(float value, const char* what);
 
   private:
+    // Sends the zoom of the input toward the point of the screen when it lies in the view.
+    static void focus(Input& input, const std::optional<math::Rect2D>& view, math::Vec2 point) noexcept;
+
     // The squared distance of a turn from its goal on the side of the goal that the turn lies on.
     [[nodiscard]] static float getGap(const math::Quat& turn, const math::Quat& goal) noexcept;
 };

@@ -473,7 +473,7 @@ The function `graphics3d.newOrbitControl` turns the camera around a target at a 
 - `'arcball'` turns the camera freely around the target, upside down too, as a tool that inspects a part from every side does.
 - `'trackball'` turns freely as well and keeps spinning after a flick until its `inertia` runs out.
 
-The camera eases toward where the input sends it over `smoothing` seconds, so a jump of the target glides instead of cutting. A zoom never takes the distance past `minDistance` and `maxDistance`, and `targetBounds` keeps the target inside a box, so a pan never loses the scene. Setting `target` and `distance` moves the goal, and `graphics3d.framingDistance` gives the distance at which a camera sees all of a sphere, so a tap on an object frames it.
+The camera eases toward where the input sends it over `smoothing` seconds, so a jump of the target glides instead of cutting. A zoom never takes the distance past `minDistance` and `maxDistance`, and `targetBounds` keeps the target inside a box, so a pan never loses the scene. The wheel and a pinch zoom toward the target, or toward the pointer or the middle of the fingers with `view`, the rectangle of the screen that the view fills, as a map and an editor do, so what lies under the pointer stays there. An orthographic camera spans less as the control comes closer, so the zoom works in both projections. Setting `target` and `distance` moves the goal, and `graphics3d.framingDistance` gives the distance at which a camera sees all of a sphere, so a tap on an object frames it.
 
 ```lua
 local m = require('haylen.math')
@@ -490,7 +490,9 @@ end
 
 ### Framing a box beside a panel
 
-A view often has a panel, a caption or a toolbar over part of it, and what the person looks at belongs in the part that stays free. The function `graphics3d.framing(camera, box, aspect, options)` places the camera so every corner of a box lies inside an `area` of the view, from `(0, 0)` at the top-left to `(1, 1)` at the bottom-right, with `padding` kept clear on each side as a share of the area. It keeps the turn and the field of view of the camera, and it answers the `position` of the camera, the `target` in the middle of the box on the direction the camera looks along, the `distance` between them and the `edges` of a frustum projection whose middle is the middle of the area. A camera with those edges looks straight at the box although the box sits off the middle of the view, so an orbit control that turns around the target keeps the box in the free part from every side. The [reference](../lua-api/graphics3d.md#graphics3dframingcamera-box-aspect-options) lists the fields.
+A view often has a panel, a caption or a toolbar over part of it, and what the person looks at belongs in the part that stays free. The function `graphics3d.framing(camera, box, aspect, options)` places the camera so every corner of a box lies inside an `area` of the view, from `(0, 0)` at the top-left to `(1, 1)` at the bottom-right, with `padding` kept clear on each side as a share of the area. It keeps the turn and the field of view of the camera, and it answers the `position` of the camera, the `target` in the middle of the box on the direction the camera looks along, the `distance` between them and the `edges` of a frustum projection whose middle is the middle of the area. A camera with those edges looks straight at the box although the box sits off the middle of the view, so an orbit control that turns around the target keeps the box in the free part from every side. The [reference](../lua-api/graphics3d.md#graphics3dframingcamera-box-aspect-options) lists the fields. The function answers the place alone, so a control or a cut of the app takes the camera there.
+
+An orbit control slides there by itself: `control:frame(box, aspect, options)` takes the same box, aspect and options and eases the target, the distance and the edges over the `smoothing` of the control, while the person still turns and zooms. Framing without an area shows the box in the whole view, and the camera takes its perspective again once it arrives, such as after the panel closed.
 
 ```lua
 local m = require('haylen.math')
@@ -498,19 +500,20 @@ local graphics3d = require('haylen.graphics3d')
 
 local camera = graphics3d.newCamera({position = m.vec3(4, 3, 6), target = m.vec3(0, 0.5, 0)})
 local viewer = graphics3d.newOrbitControl(camera, {smoothing = 0.2})
+local box = m.box3d({-1, 0, -1}, {1, 1.2, 1})
 
-local function frame(box, width, height, panelWidth)
-    local framed = graphics3d.framing(camera, box, width / height, {area = {x = panelWidth / width, y = 0, width = 1 - panelWidth / width, height = 1}})
-    camera.projection = 'frustum'
-    camera.edges = framed.edges
-    viewer.target = framed.target
-    viewer.distance = framed.distance
+local function openPanel(width, height, panelWidth)
+    viewer:frame(box, width / height, {area = {x = panelWidth / width, y = 0, width = 1 - panelWidth / width, height = 1}})
+end
+
+local function closePanel(width, height)
+    viewer:frame(box, width / height)
 end
 ```
 
 ### Fly and first person
 
-The function `graphics3d.newFlyControl` moves the camera where it looks. The mode `'fly'` is the free camera of an editor, which climbs with Q and E, and `'firstPerson'` walks over the ground at the height of the camera, where only the look turns up and down. With `rotateWithoutButton`, the mouse turns the look without a button, as an app that holds the pointer needs. The zoom changes the `speed`, so the wheel tunes how fast the camera flies. The control moves the camera alone and knows nothing of walls or the ground, so a game moves its character with its physics and places the camera on the head of the character or follows it with a follow control.
+The function `graphics3d.newFlyControl` moves the camera where it looks. The mode `'fly'` is the free camera of an editor, which climbs with Q and E, and `'firstPerson'` walks over the ground at the height of the camera, where only the look turns up and down. With `rotateWithoutButton`, the mouse turns the look without a button, as an app that holds the pointer needs. The mode `'free'` has six degrees of freedom, as a spacecraft or a drone does: the camera turns and climbs along its own axes, rolls with Z and C or the shoulder buttons at `rollSpeed`, and never stops at straight up. The zoom changes the `speed`, so the wheel tunes how fast the camera flies. The control moves the camera alone and knows nothing of walls or the ground, so a game moves its character with its physics and sets the `position` of the control to the head of the character, with a `speed` of `0` so the control itself walks nowhere, or follows the character with a follow control. The `position` belongs to the control, so a shake or a transition that moves the camera after it never moves the control.
 
 ```lua
 local m = require('haylen.math')
@@ -518,6 +521,20 @@ local graphics3d = require('haylen.graphics3d')
 
 local camera = graphics3d.newCamera({position = m.vec3(0, 5, 10)})
 local editor = graphics3d.newFlyControl(camera, {speed = 8, fastFactor = 4})
+```
+
+The head of a person who walks rises and falls with each step. The options `bobHeight` and `bobSway` give the first person that motion, in meters up and down and to each side, and `stepLength` is the ground that one step covers. The bob follows the distance that the control moved, so it keeps the pace of the character, stops where the walk stops and is off by default. Some people feel sick from it, so it stays still while the system asks for reduced motion, which an app also asks for with `reducedMotion` in the input of the frame.
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+
+local eyes = graphics3d.newFlyControl(camera, {mode = 'firstPerson', speed = 0, rotateWithoutButton = true, bobHeight = 0.03, bobSway = 0.015})
+
+local function followHero(dt)
+    eyes.position = hero.position + m.vec3(0, 1.65, 0)
+    eyes:update(dt)
+end
 ```
 
 ### Follow
@@ -543,6 +560,62 @@ local graphics3d = require('haylen.graphics3d')
 
 local ride = graphics3d.newRailControl(camera, m.spline3d({{0, 2, 0}, {10, 4, -10}, {20, 2, 0}, {10, 1, 10}}, {closed = true}), {speed = 6})
 ```
+
+### Controls of plugins
+
+A plugin adds a kind of control under a name that starts with its id, such as the dolly of a film set, through the registry `haylen.graphics3d.CameraControls3D` of the [plugin contract](../core/plugins.md). The function `graphics3d.newCameraControl(name, camera, options)` makes one, and it then moves its camera at each `control:update(dt)` as the controls of the engine do, with the same input. The options that say how to read the devices, `target` and `follow` belong to every kind, and the kind reads the others as its own settings. A control leaves its camera where it is once its plugin removes the kind.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local dolly = graphics3d.newCameraControl('film-set.Dolly', camera, {follow = actor, height = 1.2})
+
+local function update(dt)
+    dolly:update(dt)
+end
+```
+
+In C++, the plugin derives `graphics3d::CameraControl3DProvider`, makes a control for each camera in `create` and answers where the camera goes in `update`:
+
+```cpp
+#include <cstdint>
+#include <map>
+#include <string_view>
+
+#include "haylen/3d/graphics/CameraControl3DProvider.hpp"
+#include "haylen/3d/graphics/CameraControls3DClient.hpp"
+
+class Dolly final : public haylen::graphics3d::CameraControl3DProvider {
+  public:
+    using Client = haylen::graphics3d::CameraControl3DClient;
+
+    std::uint64_t create(const Client::Pose& pose, const Client::Options&) override {
+        heights[++last] = pose.position.y;
+        return last;
+    }
+
+    void attach(std::uint64_t control, const Client::Pose& pose) override {
+        heights[control] = pose.position.y;
+    }
+
+    Client::Pose update(std::uint64_t control, const Client::Pose& pose, const Client::Input& input, float deltaTime) override {
+        Client::Pose moved = pose;
+        moved.position = pose.position + pose.rotation.rotate({input.move.x * 2.0F * deltaTime, 0.0F, input.move.z * 2.0F * deltaTime});
+        moved.position.y = heights[control];
+        return moved;
+    }
+
+    void destroy(std::uint64_t control) noexcept override {
+        heights.erase(control);
+    }
+
+  private:
+    std::map<std::uint64_t, float> heights;
+    std::uint64_t last = 0;
+};
+```
+
+The plugin adds it in its `start` with `engine.getClient<haylen::graphics3d::CameraControls3DClient>().add("film-set.Dolly", dolly.getClient(), owner)`.
 
 ### Shake
 
@@ -603,7 +676,7 @@ In C++, `Graphics3DPlugin::getCameraType` names the component type, `Graphics3DP
 
 ## From C++
 
-The same camera is `haylen::graphics3d::Camera3D` in `haylen/3d/graphics/Camera3D.hpp`. Its settings are public fields, and the methods that use them throw `std::invalid_argument` with a sentence for a value they cannot use. The struct `DepthConvention3D` of `haylen/3d/graphics/DepthConvention3D.hpp` gives the range and direction of depth of a GPU device from its capabilities. The controls derive from `haylen::graphics3d::CameraControl3D`, whose `readInput` gathers the input of a frame from the devices and whose `update` moves a camera, so a plugin adds a control of its own the same way: `OrbitControl3D`, `FlyControl3D`, `FollowControl3D` and `RailControl3D` take a struct of options, and `CameraShake3D` and `CameraTransition3D` apply to a camera after its control.
+The same camera is `haylen::graphics3d::Camera3D` in `haylen/3d/graphics/Camera3D.hpp`. Its settings are public fields, and the methods that use them throw `std::invalid_argument` with a sentence for a value they cannot use. The struct `DepthConvention3D` of `haylen/3d/graphics/DepthConvention3D.hpp` gives the range and direction of depth of a GPU device from its capabilities. The controls derive from `haylen::graphics3d::CameraControl3D`, whose `readInput` gathers the input of a frame from the devices and whose `update` moves a camera, so an app writes a control of its own the same way, while the ones of plugins come from `Graphics3DPlugin::createCameraControl` as a `PluginCameraControl3D`: `OrbitControl3D`, `FlyControl3D`, `FollowControl3D` and `RailControl3D` take a struct of options, and `CameraShake3D` and `CameraTransition3D` apply to a camera after its control.
 
 ```cpp
 #include "haylen/3d/graphics/Camera3D.hpp"

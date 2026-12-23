@@ -9,10 +9,13 @@
 #include <vector>
 
 #include "haylen/3d/graphics/Camera3D.hpp"
+#include "haylen/3d/graphics/CameraControl3DClient.hpp"
+#include "haylen/3d/graphics/CameraControls3DProvider.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshInstance3D.hpp"
 #include "haylen/3d/graphics/Model3D.hpp"
+#include "haylen/3d/graphics/PluginCameraControl3D.hpp"
 #include "haylen/3d/graphics/RenderSettings3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
@@ -32,6 +35,10 @@ class EnvironmentComponent3D;
 class LightComponent3D;
 class MeshComponent3D;
 } // namespace haylen::graphics3d
+
+namespace haylen::core {
+template <typename Provider, typename Client> class NamedRegistry;
+}
 
 namespace haylen::nodes {
 class Component;
@@ -140,6 +147,9 @@ class Graphics3DPlugin final : public core::Plugin {
     void setCamera(const nodes::Component& component, Camera3D camera) const;
     [[nodiscard]] Camera3D getCamera(const nodes::Component& component) const;
 
+    // Makes a camera control of a kind that a plugin adds to `haylen.graphics3d.CameraControls3D`, by the name of the kind, with the settings of the app, a JSON object. Throws `core::ContractError` for a name that no kind holds and for settings that the kind refuses.
+    [[nodiscard]] std::unique_ptr<PluginCameraControl3D> createCameraControl(std::string_view name, const Camera3D& from, const std::string& controlSettings = "{}") const;
+
     // Places a model in a tree under a root node of the properties, a child of the parent or a root of the tree for an invalid parent, named after the file of the model when the properties name nothing, as `ModelInstancer3D` describes, and returns the root. Every instance shares the meshes, materials and clips of the model, and follows its file when hot reload reads it again, as `ModelCopies3D` describes. Throws `std::logic_error` for a model with a skeleton or animations when the app leaves out the plugin `haylen.animation3d`, and as `nodes3d::NodeTree3D::add` does, leaving the tree as it was.
     nodes3d::Node3D instantiate(const Model3D& model, nodes3d::NodeTree3D& tree, const nodes3d::Node3D& parent, nodes3d::NodeProperties3D properties);
 
@@ -187,6 +197,7 @@ class Graphics3DPlugin final : public core::Plugin {
     std::unique_ptr<PostEffects3DService> postEffectsService;
     std::unique_ptr<ToneMappings3DService> toneMappingsService;
     std::unique_ptr<Antialiasings3DService> antialiasingsService;
+    std::unique_ptr<core::NamedRegistry<CameraControls3DProvider, CameraControl3DClient>> cameraControls;
     std::vector<core::Connection> transitions;
     std::shared_ptr<MeshComponent3D> mesh;
     std::shared_ptr<EnvironmentComponent3D> environment;
@@ -197,6 +208,7 @@ class Graphics3DPlugin final : public core::Plugin {
     core::Connection meshPicks;
     core::Connection modelViews;
     core::Connection modelPreviews;
+    HaylenObject lifetimesObject{};
     HaylenObject nodesObject{};
     HaylenObject drawingsObject{};
     HaylenObject animationObject{};

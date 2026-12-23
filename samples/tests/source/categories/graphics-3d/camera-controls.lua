@@ -1,4 +1,4 @@
--- Camera controls: a plaza of pillars on the plinth of the stage around a rolling ball, seen through an orbit control that drags around the plaza, a fly control that moves with the move keys and the sticks, a follow control whose arm shortens before a pillar comes between it and the ball, or a rail that circles the plaza, with a shake on demand and a smooth transition at each change. The controls of the test move a camera of the conventions of the stage in place of the orbit of the stage, since the controls are what the test shows.
+-- Camera controls: a plaza of pillars on the plinth of the stage around a rolling ball, seen through an orbit control that drags around the plaza, a fly control that moves with the move keys and the sticks, a first person who walks among the pillars and whose head bobs with each step, a follow control whose arm shortens before a pillar comes between it and the ball, or a rail that circles the plaza, with a shake on demand and a smooth transition at each change. The controls of the test move a camera of the conventions of the stage in place of the orbit of the stage, since the controls are what the test shows.
 local graphics3d = require('haylen.graphics3d')
 local haylen = require('haylen')
 local m = require('haylen.math')
@@ -9,7 +9,7 @@ local Stage3D = require('harness.stage3d')
 
 local CameraControls = haylen.class('CameraControls', Stage3D)
 
-CameraControls.kinds = {{id = 'orbit', text = 'Orbit'}, {id = 'fly', text = 'Fly'}, {id = 'follow', text = 'Follow the ball'}, {id = 'rail', text = 'Rail around the plaza'}}
+CameraControls.kinds = {{id = 'orbit', text = 'Orbit'}, {id = 'fly', text = 'Fly'}, {id = 'walk', text = 'First person'}, {id = 'follow', text = 'Follow the ball'}, {id = 'rail', text = 'Rail around the plaza'}}
 
 -- The pillars around the plaza and the radius of their ring, the radius of the ball, and the layer of the ball, which the probe of the follow control leaves out.
 CameraControls.pillars = 8
@@ -53,7 +53,7 @@ function CameraControls:enter()
     self.controlled:lookAt(m.vec3(0, 0.6, 0))
     self.shake = graphics3d.newCameraShake()
     self:frame({
-        hint = 'Drag or use a stick to turn the orbit and the follow cameras, and the wheel, a pinch or the triggers to zoom. The fly camera moves with the move keys or the left stick. The follow camera pulls in before a pillar comes between it and the ball, and the rail circles the plaza and looks at the ball. Each change eases from the camera before.',
+        hint = 'Drag or use a stick to turn the orbit and the follow cameras, and the wheel, a pinch or the triggers to zoom. The fly camera and the first person move with the move keys or the left stick, and the head of the first person bobs with each step. The follow camera pulls in before a pillar comes between it and the ball, and the rail circles the plaza and looks at the ball. Each change eases from the camera before.',
         move = false,
         orbit = {stick = false, triggers = false},
         controls = {
@@ -81,6 +81,10 @@ function CameraControls:choose(kind)
         self.control = graphics3d.newOrbitControl(self.controlled, {target = m.vec3(0, 0.5, 0), minDistance = 2, maxDistance = 15})
     elseif kind == 'fly' then
         self.control = graphics3d.newFlyControl(self.controlled, {speed = 3})
+    elseif kind == 'walk' then
+        self.controlled.position = m.vec3(0, 1.65, 4.6)
+        self.controlled:lookAt(m.vec3(0, 0.9, 0))
+        self.control = graphics3d.newFlyControl(self.controlled, {mode = 'firstPerson', speed = 1.5, bobHeight = 0.04, bobSway = 0.02})
     elseif kind == 'follow' then
         local world = self:renderWorld()
         self.control = graphics3d.newFollowControl(self.controlled, {pivot = m.vec3(0, 0.6, 0), distance = 4.5, probe = function(ray) return CameraControls.probe(world, ray) end})

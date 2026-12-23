@@ -25,6 +25,9 @@ CameraControl3D::Input CameraControl3D::readInput(const input::Input& devices, c
             result.pan = result.pan + drag;
         }
         result.zoom += devices.getMouseScroll().y;
+        if (result.zoom != 0.0F) {
+            focus(result, options.view, devices.getMousePosition());
+        }
 
         // One finger rotates, and two fingers pan by the move of their middle and zoom by the change of their spread.
         std::array<const input::Touch*, 2> fingers{};
@@ -46,6 +49,7 @@ CameraControl3D::Input CameraControl3D::readInput(const input::Input& devices, c
             result.pan = result.pan + (middle - previousMiddle);
             if (previousSpread > 0.0F && spread > 0.0F) {
                 result.zoom += std::log2(spread / previousSpread) * 4.0F;
+                focus(result, options.view, middle);
             }
         }
     }
@@ -59,6 +63,7 @@ CameraControl3D::Input CameraControl3D::readInput(const input::Input& devices, c
     // clang-format on
 
     result.move = {axis(input::Key::D, input::Key::Right, input::Key::A, input::Key::Left), axis(input::Key::E, input::Key::E, input::Key::Q, input::Key::Q), axis(input::Key::S, input::Key::Down, input::Key::W, input::Key::Up)};
+    result.roll = axis(input::Key::C, input::Key::C, input::Key::Z, input::Key::Z);
     result.fast = devices.isKeyDown(input::Key::LeftShift) || devices.isKeyDown(input::Key::RightShift);
 
     // The pad of a gamepad and the arrows of a TV remote move, the left stick moves, the right stick rotates and the triggers zoom.
@@ -69,11 +74,26 @@ CameraControl3D::Input CameraControl3D::readInput(const input::Input& devices, c
     const float padY = (devices.isGamepadDown(pad, input::GamepadButton::DpadDown) ? 1.0F : 0.0F) - (devices.isGamepadDown(pad, input::GamepadButton::DpadUp) ? 1.0F : 0.0F);
     result.move.x = std::clamp(result.move.x + leftStick.x + padX, -1.0F, 1.0F);
     result.move.z = std::clamp(result.move.z + leftStick.y + padY, -1.0F, 1.0F);
+    const float shoulders = (devices.isGamepadDown(pad, input::GamepadButton::RightShoulder) ? 1.0F : 0.0F) - (devices.isGamepadDown(pad, input::GamepadButton::LeftShoulder) ? 1.0F : 0.0F);
+    result.roll = std::clamp(result.roll + shoulders, -1.0F, 1.0F);
     result.rotate = result.rotate + rightStick * (options.stickSpeed * deltaTime);
     const float triggers = devices.getGamepadAxis(pad, input::GamepadAxis::RightTrigger) - devices.getGamepadAxis(pad, input::GamepadAxis::LeftTrigger);
     result.zoom += triggers * options.triggerZoom * deltaTime;
     result.fast = result.fast || devices.isGamepadDown(pad, input::GamepadButton::LeftStick);
     return result;
+}
+
+// A point outside the view, such as the pointer over a view beside it, sends the zoom nowhere but toward the target.
+void CameraControl3D::focus(Input& input, const std::optional<math::Rect2D>& view, math::Vec2 point) noexcept {
+    if (!view || view->width <= 0.0F || view->height <= 0.0F) {
+        return;
+    }
+
+    const math::Vec2 share{(point.x - view->x) / view->width, (point.y - view->y) / view->height};
+    if (share.x >= 0.0F && share.x <= 1.0F && share.y >= 0.0F && share.y <= 1.0F) {
+        input.focus = share;
+        input.aspect = view->width / view->height;
+    }
 }
 
 float CameraControl3D::getFramingDistance(const Camera3D& camera, const math::Sphere3D& sphere, float aspect, float padding) {

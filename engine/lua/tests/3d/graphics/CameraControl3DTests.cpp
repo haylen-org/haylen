@@ -1,7 +1,13 @@
 #include <gtest/gtest.h>
 
+#include <cstdint>
 #include <string>
 
+#include "haylen/3d/graphics/CameraControl3DClient.hpp"
+#include "haylen/3d/graphics/CameraControls3DClient.hpp"
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/Engine.hpp"
+#include "haylen/test/FakeGraphics3DCameraControl3D.hpp"
 #include "support/LuaFixture.hpp"
 
 namespace haylen::lua::graphics3d {
@@ -73,6 +79,54 @@ TEST_F(CameraControl3DTest, OrbitKeepsItsTargetInsideTheBoxOfItsTargetBounds) {
     EXPECT_EQ(lua("return string.format('%.1f %.1f %.1f %.1f', orbit.target.x, orbit.target.y, orbit.targetBounds.max.x, orbit.targetBounds.min.y)"), "1.0 2.0 1.0 0.0");
     EXPECT_EQ(lua("orbit.targetBounds = nil orbit.target = m.vec3(4, 5, 0) return string.format('%.1f %s', orbit.target.x, tostring(orbit.targetBounds))"), "4.0 nil");
     EXPECT_EQ(lua("local ok, message = pcall(function() graphics3d.newFlyControl(camera).targetBounds = m.box3d({0, 0, 0}, {1, 1, 1}) end) return message:match('Only.*')"), "Only orbit controls have \"targetBounds\".");
+}
+
+TEST_F(CameraControl3DTest, FirstPersonBobsUnlessTheInputAsksForLessMotion) {
+    fixture.runLua("function walk(reduced) local walker = graphics3d.newCamera({position = m.vec3(0, 1.7, 0)}) local fly = graphics3d.newFlyControl(walker, {mode = 'firstPerson', speed = 1.5, smoothing = 0, bobHeight = 0.05, stepLength = 0.75}) local top, bottom = 1.7, 1.7 for _ = 1, 120 do fly:update(1 / 60, {move = m.vec3(0, 0, -1), reducedMotion = reduced}) top, bottom = math.max(top, walker.position.y), math.min(bottom, walker.position.y) end return top - bottom end");
+    EXPECT_EQ(lua("return tostring(walk(false) > 0.03) .. ' ' .. string.format('%.4f', walk(true))"), "true 0.0000");
+}
+
+TEST_F(CameraControl3DTest, ZoomGoesTowardAPointOfTheViewAndTheFreeFlightRolls) {
+    fixture.runLua("orbit = graphics3d.newOrbitControl(camera, {smoothing = 0, view = m.rect2d(0, 0, 200, 100)}) orbit:update(1 / 60, {zoom = 2, focus = m.vec2(1, 0.5), aspect = 2})");
+    EXPECT_EQ(lua("return string.format('%s %.0f %s', tostring(orbit.target.x > 0.1), orbit.view.width, tostring(math.abs(orbit.target.y) < 1e-4))"), "true 200 true");
+    EXPECT_EQ(lua("orbit.view = nil return tostring(orbit.view)"), "nil");
+    EXPECT_EQ(lua("local craft = graphics3d.newCamera() local fly = graphics3d.newFlyControl(craft, {mode = 'free', rollSpeed = 1, smoothing = 0}) fly:update(math.pi / 2, {roll = 1}) return string.format('%.2f', craft.up.x)"), "1.00");
+}
+
+TEST_F(CameraControl3DTest, OrbitSlidesToTheFramingOfABox) {
+    fixture.runLua("box = m.box3d(m.vec3(-1, -1, -1), m.vec3(1, 1, 1)) orbit = graphics3d.newOrbitControl(camera, {smoothing = 0.1}) framed = graphics3d.framing(camera, box, 2, {area = {x = 0.5, y = 0, width = 0.5, height = 1}, padding = 0})");
+    fixture.runLua("orbit:frame(box, 2, {area = {x = 0.5, y = 0, width = 0.5, height = 1}, padding = 0}) for _ = 1, 240 do orbit:update(1 / 60, {}) end");
+    EXPECT_EQ(lua("return string.format('%s %s', camera.projection, tostring((camera.position - framed.position):length() < 1e-2))"), "frustum true");
+    EXPECT_EQ(lua("local ok, message = pcall(function() graphics3d.newFlyControl(camera):frame(box, 2) end) return message:match('Only.*')"), "Only an orbit control slides to frame a box. Use \"graphics3d.framing\" to place the camera of another control.");
+}
+
+// A kind of a plugin takes its settings, the target and the input of the frame, moves the camera, and leaves it alone once the plugin removed the kind.
+TEST_F(CameraControl3DTest, AControlOfAPluginMovesTheCameraByItsName) {
+    using Client = haylen::graphics3d::CameraControl3DClient;
+    std::string settings;
+    test::FakeGraphics3DCameraControl3D dolly;
+    // clang-format off
+    dolly.answers.create = [&settings](const Client::Pose&, const Client::Options& options) {
+        settings = options.settings;
+        return std::uint64_t{7};
+    };
+    dolly.answers.update = [](std::uint64_t, const Client::Pose& pose, const Client::Input& input, float) {
+        Client::Pose moved = pose;
+        moved.position = input.targeted ? input.target + input.move : input.move;
+        return moved;
+    };
+    // clang-format on
+    const auto controls = fixture.engine().getClient<haylen::graphics3d::CameraControls3DClient>();
+    const HaylenHandle added = controls.add("film-set.Dolly", dolly.getClient(), 0);
+
+    fixture.runLua("dolly = graphics3d.newCameraControl('film-set.Dolly', camera, {height = 2, target = m.vec3(1, 2, 3)}) dolly:update(1 / 60, {move = m.vec3(0, 0, 1)})");
+    EXPECT_EQ(settings, "{\"height\":2}");
+    EXPECT_EQ(lua("return string.format('%.0f %.0f %.0f %.0f', camera.position.x, camera.position.y, camera.position.z, dolly.target.x)"), "1 2 4 1");
+
+    controls.remove(added);
+    fixture.runLua("dolly.target = nil dolly:update(1 / 60, {move = m.vec3(5, 5, 5)})");
+    EXPECT_EQ(lua("return string.format('%.0f %.0f %.0f', camera.position.x, camera.position.y, camera.position.z)"), "1 2 4");
+    EXPECT_EQ(lua("local ok, message = pcall(graphics3d.newCameraControl, 'film-set.Dolly', camera) return tostring(ok)"), "false");
 }
 
 } // namespace haylen::lua::graphics3d

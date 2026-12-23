@@ -70,7 +70,22 @@ class OrbitControl3D final : public CameraControl3D {
     // Eases the camera to the side of the target that a direction points to, looking back at the target, such as along an axis that the view gizmo shows, within the pitch limits of the orbit and the map. A direction straight up or down keeps the turn around the vertical. Throws `std::invalid_argument` for a direction that is not finite or has a length of 0.
     void lookFrom(math::Vec3 side);
 
+    // Eases the camera to frame a box in an area of a view of the aspect, as `CameraControl3D::getFraming` places it, with the turn that the control eases to and within its bounds and distances. The camera looks through the edges of a frustum projection while the area is a part of the view, and takes its perspective again once it eased back to the whole view. Throws as `getFraming` does.
+    void frame(const Camera3D& camera, const math::Box3D& box, float aspect, const FramingOptions& framing);
+
   private:
+    // How many times farther than the target the ground under the focus of a map may lie, past which the zoom goes toward the target, as it does for a point of the sky.
+    static constexpr float kFarthestFocus = 8.0F;
+
+    // Moves the target of a zoom from the distance to the goal distance, so the point under the focus of the input stays where the view shows it: a point of the ground at the height of the target for the map, and of the plane of the target that faces the camera otherwise.
+    void zoomToward(const Camera3D& camera, const Input& input, float from);
+
+    // Eases an orthographic camera to frame the box, whose target the area moves off the middle of the view.
+    void frameFlat(const Camera3D& camera, const math::Box3D& box, float aspect, const FramingOptions& framing);
+
+    // The edges that the camera looks through in a view of the aspect, whatever its projection.
+    [[nodiscard]] static Camera3D::Edges getEdges(const Camera3D& camera, float aspect);
+
     [[nodiscard]] bool isFree() const noexcept {
         return options.mode == Mode::Arcball || options.mode == Mode::Trackball;
     }
@@ -93,6 +108,14 @@ class OrbitControl3D final : public CameraControl3D {
     math::Quat goalTurn = math::Quat::identity();
     math::Quat turn = math::Quat::identity();
     math::Vec2 spin{};
+
+    // The meters that an orthographic camera spans for each meter of the distance, so a zoom changes what it shows as it does for a perspective.
+    float spread = 1.0F;
+
+    // The edges that the camera eases to and the ones it looks through, none for a camera that keeps its own projection, and whether the goal is the whole view.
+    std::optional<Camera3D::Edges> goalEdges{};
+    Camera3D::Edges edges{};
+    bool framesWhole = false;
 };
 
 } // namespace haylen::graphics3d

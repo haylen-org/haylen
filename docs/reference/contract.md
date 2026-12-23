@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 243 of the contract.
+The engine follows version 244 of the contract.
 
 ## The context ai
 
@@ -3554,6 +3554,56 @@ What the method made of the frame.
 | `additive` | `u64` | The image that holds the smooth added light in a view that has it, and 0 in every other view. |
 | `settling` | `bool` | Whether the light still changes in a view that holds still, such as while samples gather over frames, so an app that redraws on change keeps drawing. |
 
+### `haylen.graphics3d.CameraControl3D`
+
+An interface. A kind of camera control of a plugin, which makes one control for each camera that an app moves with it. Every function runs on the frame thread, and a function that fails reaches the caller of the control as an error. The C++ layer calls it through `graphics3d::CameraControl3DClient` and implements it through `graphics3d::CameraControl3DProvider`.
+
+In Lua: A script that moves a camera by rules of its own sets the camera in its `update`, so no script implements a kind of control, and `graphics3d.newCameraControl` makes the ones of plugins by their names.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `create(pose: struct<Pose>, options: struct<Options>)` | `u64` | `frame` | `invalid`, `failed`, `unsupported` | Makes a control for a camera. Fails with `invalid` for settings that the kind does not take. |
+| `attach(control: u64, pose: struct<Pose>)` | Nothing | `frame` | `failed`, `unsupported` | Takes a new place and turn of the camera of a control as its own, such as after the app placed the camera. |
+| `update(control: u64, pose: struct<Pose>, input: struct<Input>, deltaTime: f32)` | `struct<Pose>` | `frame` | `failed`, `unsupported` | Moves the camera of a control by the input of the frame. |
+| `destroy(control: u64)` | Nothing | `frame` | None | Lets go of a control that its app no longer holds. |
+
+#### The struct `CameraControl3D.Options` of graphics3d
+
+What an app asks of a new control.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `settings` | `string` | The settings that the app gives the control, a JSON object whose keys belong to the kind. |
+
+#### The struct `CameraControl3D.Pose` of graphics3d
+
+What a control moves of a camera.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `position` | `vec3` | The position in meters. |
+| `rotation` | `quat` | The turn, which looks along its negative z axis. |
+| `fieldOfView` | `f32` | The field of view of a perspective camera in radians. |
+
+#### The struct `CameraControl3D.Input` of graphics3d
+
+The input of a frame, gathered from the mouse, the touch, the keyboard and the gamepad as the controls of the engine take it.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `rotate` | `vec2` | The turn in points of the screen, as a pointer drags it. |
+| `pan` | `vec2` | The pan in points of the screen. |
+| `zoom` | `f32` | The steps of zoom, positive toward what the camera looks at. |
+| `move` | `vec3` | The move along the right, up and back axes of the camera, from -1 to 1 each. |
+| `roll` | `f32` | The roll to the right of the camera, from -1 to 1. |
+| `focused` | `bool` | Whether the zoom goes toward a point of the view instead of the target. |
+| `focus` | `vec2` | The point that the zoom goes toward, from (0, 0) at the top-left of the view to (1, 1) at its bottom-right, which counts only while `focused` is on. |
+| `aspect` | `f32` | The width of the view divided by its height, which counts only while `focused` is on. |
+| `fast` | `bool` | Whether the person asks to go faster. |
+| `reducedMotion` | `bool` | Whether the system asks for less motion. |
+| `targeted` | `bool` | Whether the app gives the control something to look at or follow. |
+| `target` | `vec3` | The point to look at or follow in meters, which counts only while `targeted` is on. |
+
 ### `haylen.graphics3d.Antialiasings3D`
 
 A registry service. The antialiasing methods of plugins, which the 3D views whose cameras name them run in place of the built-in ones, until they are removed or their owners end. The C++ layer calls it through `graphics3d::Antialiasings3DClient` and implements it through `graphics3d::Antialiasings3DProvider`.
@@ -3564,6 +3614,18 @@ In Lua: An antialiasing of a plugin records the commands of the graphics API thr
 | --- | --- | --- | --- | --- |
 | `add(name: string, method: object<Antialiasing3D>, owner: owner)` | `handle<Antialiasing3D>` | `frame` | `invalid`, `stale` | Adds a method under a name that the `antialiasing` of a camera names, until its owner ends or it is removed. Fails with `invalid` for an empty name or a name that another method has. |
 | `remove(method: handle<Antialiasing3D>)` | Nothing | `frame` | `stale` | Removes a method. |
+
+### `haylen.graphics3d.CameraControls3D`
+
+A registry service. The kinds of camera control that plugins add by name, such as the dolly of a film set or the camera of a kind of vehicle, which an app makes beside the orbit, the fly, the follow and the rail of the engine. The C++ layer calls it through `graphics3d::CameraControls3DClient` and implements it through `graphics3d::CameraControls3DProvider`.
+
+In Lua: the module `haylen.graphics3d` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(name: string, control: object<CameraControl3D>, owner: owner)` | `handle<CameraControl3D>` | `frame` | `invalid`, `stale` | Adds a kind of control under a name and an owner, whose end removes it. |
+| `remove(control: handle<CameraControl3D>)` | Nothing | `frame` | `stale` | Removes a kind, whose controls then move their cameras no more. |
+| `find(name: string)` | `object<CameraControl3D>` | `frame` | `notFound` | Finds the kind of a name. |
 
 ### `haylen.graphics3d.Materials3D`
 

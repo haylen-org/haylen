@@ -1,25 +1,32 @@
 #include "3d/graphics/CameraControl3DBinding.hpp"
 
+#include <algorithm>
 #include <lua.hpp>
 #include <optional>
-
 #include <stdexcept>
+#include <string>
+#include <string_view>
 #include <utility>
 
 #include "3d/graphics/Camera3DBinding.hpp"
 #include "haylen/3d/graphics/FlyControl3D.hpp"
 #include "haylen/3d/graphics/FollowControl3D.hpp"
+#include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/OrbitControl3D.hpp"
+#include "haylen/3d/graphics/PluginCameraControl3D.hpp"
 #include "haylen/3d/graphics/RailControl3D.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Json.hpp"
 #include "haylen/input/Input.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/JsonConverter.hpp"
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "haylen/platform/Accessibility.hpp"
 #include "math/Curve3DBinding.hpp"
 
 namespace haylen::lua::graphics3d {
@@ -30,7 +37,9 @@ using haylen::graphics3d::CameraShake3D;
 using haylen::graphics3d::CameraTransition3D;
 using haylen::graphics3d::FlyControl3D;
 using haylen::graphics3d::FollowControl3D;
+using haylen::graphics3d::Graphics3DPlugin;
 using haylen::graphics3d::OrbitControl3D;
+using haylen::graphics3d::PluginCameraControl3D;
 using haylen::graphics3d::RailControl3D;
 
 // Lua counts gamepads from 1, like every other sequence in the language.
@@ -50,6 +59,7 @@ CameraControl3D::ReadOptions CameraControl3DBinding::readRead(const std::optiona
     fields->read("rotateWithoutButton", options.rotateWithoutButton);
     fields->read("stickSpeed", options.stickSpeed);
     fields->read("triggerZoom", options.triggerZoom);
+    fields->read("view", options.view);
     return options;
 }
 
@@ -112,6 +122,10 @@ int CameraControl3DBinding::createFly(lua_State* L) {
         fields->read("maxPitch", options.maxPitch);
         fields->read("zoomSpeed", options.zoomSpeed);
         fields->read("smoothing", options.smoothing);
+        fields->read("bobHeight", options.bobHeight);
+        fields->read("bobSway", options.bobSway);
+        fields->read("stepLength", options.stepLength);
+        fields->read("rollSpeed", options.rollSpeed);
     }
 
     auto control = std::make_unique<FlyControl3D>(options);
@@ -177,6 +191,38 @@ int CameraControl3DBinding::createRail(lua_State* L) {
     return 1;
 }
 
+// The options that every control takes stay in the engine, and the others are the settings of the kind.
+int CameraControl3DBinding::createNamed(lua_State* L) {
+    const std::string name = lua::Stack::read<std::string>(L, 1);
+    const Camera3D& camera = lua::Userdata::check<Camera3D>(L, 2);
+    haylen::core::Json settings = haylen::core::Json::object();
+    std::optional<haylen::math::Vec3> target;
+    std::optional<lua::Options> fields;
+    if (!lua_isnoneornil(L, 3)) {
+        luaL_checktype(L, 3, LUA_TTABLE);
+        lua_newtable(L);
+        const int common = lua_gettop(L);
+        lua_newtable(L);
+        const int own = lua_gettop(L);
+        for (lua_pushnil(L); lua_next(L, 3) != 0;) {
+            luaL_argexpected(L, lua_type(L, -2) == LUA_TSTRING, 3, "a table of named options");
+            const bool shared = std::ranges::find(kNamedFields, std::string_view(lua_tostring(L, -2))) != kNamedFields.end();
+            lua_pushvalue(L, -2);
+            lua_insert(L, -2);
+            lua_rawset(L, shared ? common : own);
+        }
+
+        fields = lua::Options(L, common, {kNamedFields});
+        fields->read("target", target);
+        settings.update(lua::JsonConverter::read(L, own));
+    }
+
+    auto control = lua::Runtime::getEngine(L).getService<Graphics3DPlugin>().createCameraControl(name, camera, settings.dump());
+    control->setTarget(target);
+    push(L, Kind::Plugin, 2, 3, fields).control = std::move(control);
+    return 1;
+}
+
 // The probe runs only inside the `update` of its control, whose Lua state and stack index it calls the function of the user value with.
 std::optional<float> CameraControl3DBinding::probe(const Control3D& control, const haylen::math::Ray3D& ray) {
     lua_State* L = control.updating;
@@ -203,11 +249,23 @@ CameraControl3D::Input CameraControl3DBinding::readInput(lua_State* L, int index
     luaL_checktype(L, index, LUA_TTABLE);
     const lua::Options fields(L, index, {kInputFields});
     CameraControl3D::Input input;
+    input.reducedMotion = lua::Runtime::getEngine(L).getAccessibility().getSettings().reducedMotion;
     fields.read("rotate", input.rotate);
     fields.read("pan", input.pan);
     fields.read("zoom", input.zoom);
     fields.read("move", input.move);
+    fields.read("roll", input.roll);
+    fields.read("focus", input.focus);
+    fields.read("aspect", input.aspect);
     fields.read("fast", input.fast);
+    fields.read("reducedMotion", input.reducedMotion);
+    return input;
+}
+
+CameraControl3D::Input CameraControl3DBinding::readDevices(lua_State* L, const CameraControl3D::ReadOptions& options, float deltaTime) {
+    haylen::core::Engine& engine = lua::Runtime::getEngine(L);
+    CameraControl3D::Input input = CameraControl3D::readInput(engine.getService<haylen::input::Input>(), options, deltaTime);
+    input.reducedMotion = engine.getAccessibility().getSettings().reducedMotion;
     return input;
 }
 
@@ -215,7 +273,7 @@ CameraControl3D::Input CameraControl3DBinding::readInput(lua_State* L, int index
 int CameraControl3DBinding::update(lua_State* L) {
     Control3D& control = check(L);
     const auto deltaTime = static_cast<float>(luaL_checknumber(L, 2));
-    const CameraControl3D::Input input = lua_isnoneornil(L, 3) ? CameraControl3D::readInput(lua::Runtime::getEngine(L).getService<haylen::input::Input>(), control.read, deltaTime) : readInput(L, 3);
+    const CameraControl3D::Input input = lua_isnoneornil(L, 3) ? readDevices(L, control.read, deltaTime) : readInput(L, 3);
 
     lua::Userdata::pushField(L, 1, "follow");
     if (!lua_isnil(L, -1)) {
@@ -254,6 +312,9 @@ int CameraControl3DBinding::getTarget(lua_State* L) {
     case Kind::Rail:
         lua::Stack::push(L, static_cast<const RailControl3D&>(*control.control).getTarget());
         return 1;
+    case Kind::Plugin:
+        lua::Stack::push(L, static_cast<const PluginCameraControl3D&>(*control.control).getTarget());
+        return 1;
     case Kind::Fly:
         break;
     }
@@ -275,6 +336,32 @@ int CameraControl3DBinding::lookFrom(lua_State* L) {
     return 0;
 }
 
+int CameraControl3DBinding::frame(lua_State* L) {
+    Control3D& control = check(L);
+    if (control.kind != Kind::Orbit) {
+        return luaL_error(L, "Only an orbit control slides to frame a box. Use \"graphics3d.framing\" to place the camera of another control.");
+    }
+
+    const auto box = lua::Stack::read<haylen::math::Box3D>(L, 2);
+    const auto aspect = static_cast<float>(luaL_checknumber(L, 3));
+    const CameraControl3D::FramingOptions options = readFraming(L, 4);
+    lua::Userdata::pushField(L, 1, "camera");
+    static_cast<OrbitControl3D&>(*control.control).frame(lua::Userdata::check<Camera3D>(L, -1), box, aspect, options);
+    return 0;
+}
+
+CameraControl3D::FramingOptions CameraControl3DBinding::readFraming(lua_State* L, int index) {
+    CameraControl3D::FramingOptions options;
+    if (!lua_isnoneornil(L, index)) {
+        luaL_checktype(L, index, LUA_TTABLE);
+        const lua::Options fields(L, index, {kFramingFields});
+        fields.read("area", options.area);
+        fields.read("padding", options.padding);
+    }
+
+    return options;
+}
+
 void CameraControl3DBinding::assignTarget(lua_State* L, Control3D& control, int value) {
     switch (control.kind) {
     case Kind::Orbit:
@@ -285,6 +372,9 @@ void CameraControl3DBinding::assignTarget(lua_State* L, Control3D& control, int 
         return;
     case Kind::Rail:
         static_cast<RailControl3D&>(*control.control).setTarget(lua::Stack::read<std::optional<haylen::math::Vec3>>(L, value));
+        return;
+    case Kind::Plugin:
+        static_cast<PluginCameraControl3D&>(*control.control).setTarget(lua::Stack::read<std::optional<haylen::math::Vec3>>(L, value));
         return;
     case Kind::Fly:
         break;
@@ -377,6 +467,36 @@ int CameraControl3DBinding::getSpeed(lua_State* L) {
     return 1;
 }
 
+int CameraControl3DBinding::getPosition(lua_State* L) {
+    const Control3D& control = check(L);
+    if (control.kind != Kind::Fly) {
+        return luaL_error(L, "Only fly controls have a \"position\".");
+    }
+
+    lua::Stack::push(L, static_cast<const FlyControl3D&>(*control.control).getPosition());
+    return 1;
+}
+
+int CameraControl3DBinding::setPosition(lua_State* L) {
+    Control3D& control = check(L);
+    if (control.kind != Kind::Fly) {
+        return luaL_error(L, "Only fly controls have a \"position\".");
+    }
+
+    static_cast<FlyControl3D&>(*control.control).setPosition(lua::Stack::read<haylen::math::Vec3>(L, 3));
+    return 0;
+}
+
+int CameraControl3DBinding::getView(lua_State* L) {
+    lua::Stack::push(L, check(L).read.view);
+    return 1;
+}
+
+int CameraControl3DBinding::setView(lua_State* L) {
+    check(L).read.view = lua::Stack::read<std::optional<haylen::math::Rect2D>>(L, 3);
+    return 0;
+}
+
 int CameraControl3DBinding::getCamera(lua_State* L) {
     luaL_checkudata(L, 1, lua::Type<Control3D>::kName);
     lua::Userdata::pushField(L, 1, "camera");
@@ -463,15 +583,7 @@ int CameraControl3DBinding::framing(lua_State* L) {
     const Camera3D& camera = lua::Userdata::check<Camera3D>(L, 1);
     const auto box = lua::Stack::read<haylen::math::Box3D>(L, 2);
     const auto aspect = static_cast<float>(luaL_checknumber(L, 3));
-    CameraControl3D::FramingOptions options;
-    if (!lua_isnoneornil(L, 4)) {
-        luaL_checktype(L, 4, LUA_TTABLE);
-        const lua::Options fields(L, 4, {kFramingFields});
-        fields.read("area", options.area);
-        fields.read("padding", options.padding);
-    }
-
-    const CameraControl3D::Framing framed = CameraControl3D::getFraming(camera, box, aspect, options);
+    const CameraControl3D::Framing framed = CameraControl3D::getFraming(camera, box, aspect, readFraming(L, 4));
     lua_createtable(L, 0, 4);
     lua::Stack::push(L, framed.target);
     lua_setfield(L, -2, "target");
@@ -493,7 +605,7 @@ int CameraControl3DBinding::framing(lua_State* L) {
 }
 
 void CameraControl3DBinding::install(lua_State* L) {
-    lua::ClassBuilder<Control3D>(L).property("target", &lua::Binding::native<&getTarget>, &lua::Binding::native<&setTarget>).property("follow", &lua::Binding::native<&getFollow>, &lua::Binding::native<&setFollow>).property("targetBounds", &lua::Binding::native<&getTargetBounds>, &lua::Binding::native<&setTargetBounds>).property("distance", &lua::Binding::native<&getDistance>, &lua::Binding::native<&setDistance>).property("armLength", &lua::Binding::native<&getArmLength>).property("speed", &lua::Binding::native<&getSpeed>).property("camera", &lua::Binding::native<&getCamera>).function("update", &lua::Binding::native<&update>).function("attach", &lua::Binding::native<&attach>).function("lookFrom", &lua::Binding::native<&lookFrom>).install();
+    lua::ClassBuilder<Control3D>(L).property("target", &lua::Binding::native<&getTarget>, &lua::Binding::native<&setTarget>).property("follow", &lua::Binding::native<&getFollow>, &lua::Binding::native<&setFollow>).property("targetBounds", &lua::Binding::native<&getTargetBounds>, &lua::Binding::native<&setTargetBounds>).property("distance", &lua::Binding::native<&getDistance>, &lua::Binding::native<&setDistance>).property("armLength", &lua::Binding::native<&getArmLength>).property("speed", &lua::Binding::native<&getSpeed>).property("position", &lua::Binding::native<&getPosition>, &lua::Binding::native<&setPosition>).property("view", &lua::Binding::native<&getView>, &lua::Binding::native<&setView>).property("camera", &lua::Binding::native<&getCamera>).function("update", &lua::Binding::native<&update>).function("attach", &lua::Binding::native<&attach>).function("lookFrom", &lua::Binding::native<&lookFrom>).function("frame", &lua::Binding::native<&frame>).install();
     lua::ClassBuilder<CameraShake3D>(L).property("trauma", &lua::Binding::native<&getTrauma>, &lua::Binding::native<&setTrauma>).function("addTrauma", &lua::Binding::native<&addTrauma>).function("apply", &lua::Binding::native<&applyShake>).install();
     lua::ClassBuilder<CameraTransition3D>(L).property("finished", &lua::Binding::native<&getFinished>).property("progress", &lua::Binding::native<&getProgress>).function("apply", &lua::Binding::native<&applyTransition>).install();
 }

@@ -39,7 +39,9 @@
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/core/Frames.hpp"
 #include "haylen/core/JsonReader.hpp"
+#include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/core/NamedRegistry.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/core/TypeRegistry.hpp"
@@ -62,7 +64,7 @@
 
 namespace haylen::graphics3d {
 
-Graphics3DPlugin::Graphics3DPlugin() : materialsService(std::make_unique<Materials3DService>()), parametersService(std::make_unique<Parameters3DService>(renderer)), passesService(std::make_unique<Passes3DService>(renderer, *materialsService)), postEffectsService(std::make_unique<PostEffects3DService>(renderer)), toneMappingsService(std::make_unique<ToneMappings3DService>(renderer)), antialiasingsService(std::make_unique<Antialiasings3DService>(renderer)) {}
+Graphics3DPlugin::Graphics3DPlugin() : materialsService(std::make_unique<Materials3DService>()), parametersService(std::make_unique<Parameters3DService>(renderer)), passesService(std::make_unique<Passes3DService>(renderer, *materialsService)), postEffectsService(std::make_unique<PostEffects3DService>(renderer)), toneMappingsService(std::make_unique<ToneMappings3DService>(renderer)), antialiasingsService(std::make_unique<Antialiasings3DService>(renderer)), cameraControls(std::make_unique<core::NamedRegistry<CameraControls3DProvider, CameraControl3DClient>>("camera control", "film-set.Dolly", CameraControls3DClient::kName)) {}
 
 Graphics3DPlugin::~Graphics3DPlugin() = default;
 
@@ -77,6 +79,8 @@ void Graphics3DPlugin::define(core::PluginDefinition& definition) {
     definition.provide(PostEffects3DClient::kName, postEffectsService->getObject());
     definition.provide(ToneMappings3DClient::kName, toneMappingsService->getObject());
     definition.provide(Antialiasings3DClient::kName, antialiasingsService->getObject());
+    definition.provide(CameraControls3DClient::kName, cameraControls->getObject());
+    definition.require(core::LifetimesClient::kName, lifetimesObject);
     definition.readSection(kSection);
     definition.require(nodes::NodesPlugin::kService, nodesObject, core::PluginDefinition::Need::Optional);
     definition.require(debug::DrawingsClient::kName, drawingsObject, core::PluginDefinition::Need::Optional);
@@ -107,6 +111,7 @@ void Graphics3DPlugin::start(core::Engine& engine) {
     postEffectsService->start(engine);
     toneMappingsService->start(engine);
     antialiasingsService->start(engine);
+    cameraControls->start(core::LifetimesClient(lifetimesObject));
     renderer.setDrawings(debug::DrawingsClient(drawingsObject));
     // The views of 3D offer their draws to the picking of the debug plugin only in development, as the 2D renderer does, and the debug plugin starts first, since it provides the drawings.
     if (engine.getDevelopmentSession() != nullptr) {
@@ -278,6 +283,11 @@ const std::string& Graphics3DPlugin::getMaterialVariant(const nodes3d::Node3D& r
     return copies->getVariant(root);
 }
 
+std::unique_ptr<PluginCameraControl3D> Graphics3DPlugin::createCameraControl(std::string_view name, const Camera3D& from, const std::string& controlSettings) const {
+    const auto entry = cameraControls->resolve(name);
+    return std::make_unique<PluginCameraControl3D>(entry.client, entry.lifetime, from, controlSettings);
+}
+
 void Graphics3DPlugin::stop(core::Engine& engine) {
     for (core::Connection& transition : transitions) {
         transition.disconnect();
@@ -295,6 +305,7 @@ void Graphics3DPlugin::stop(core::Engine& engine) {
     postEffectsService->stop();
     toneMappingsService->stop();
     antialiasingsService->stop();
+    cameraControls->stop();
     materialsService->stop();
     if (renderer.isRunning()) {
         engine.getFrameComposer().removeSource(renderer);

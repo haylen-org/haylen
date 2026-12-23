@@ -105,6 +105,141 @@ TEST_F(CameraControl3DTest, FlyMovesWhereTheCameraLooks) {
     EXPECT_NEAR(camera.position.z, 3.0F, 1e-3F);
 }
 
+// The head of a walk rises and sways with its steps and comes to rest where the walk took it, a control that the app moves onto its character bobs from there, and reduced motion keeps it still.
+TEST_F(CameraControl3DTest, FirstPersonBobsWithItsSteps) {
+    Camera3D camera = facingOrigin();
+    FlyControl3D walk{FlyControl3D::Options{.mode = FlyControl3D::Mode::FirstPerson, .speed = 2.0F, .smoothing = 0.0F, .bobHeight = 0.05F, .bobSway = 0.03F}};
+    walk.attach(camera);
+    float highest = 0.0F;
+    float widest = 0.0F;
+    for (int frame = 0; frame < 120; ++frame) {
+        walk.update(camera, {.move = {0.0F, 0.0F, -1.0F}}, kFrame);
+        highest = std::max(highest, std::abs(camera.position.y));
+        widest = std::max(widest, std::abs(camera.position.x));
+    }
+
+    EXPECT_NEAR(highest, 0.05F, 5e-3F);
+    EXPECT_NEAR(widest, 0.03F, 5e-3F);
+    expectHoldsStill(walk, camera, {}, "walk");
+    EXPECT_NEAR(camera.position.z, 1.0F, 1e-3F);
+    EXPECT_FLOAT_EQ(camera.position.y, 0.0F);
+
+    for (int frame = 0; frame < 60; ++frame) {
+        walk.setPosition({static_cast<float>(frame) * 2.0F * kFrame, 1.6F, 0.0F});
+        walk.update(camera, {.reducedMotion = true}, kFrame);
+        EXPECT_FLOAT_EQ(camera.position.y, 1.6F);
+    }
+}
+
+// A shake moves the camera after its control placed it and never the control, so a camera that flies nowhere comes back to its place once the shake fades.
+TEST_F(CameraControl3DTest, FlyKeepsItsPlaceUnderAShake) {
+    Camera3D camera = facingOrigin();
+    FlyControl3D fly{FlyControl3D::Options{}};
+    fly.attach(camera);
+    CameraShake3D shake{CameraShake3D::Options{.maxOffset = {0.5F, 0.5F, 0.5F}}};
+    shake.addTrauma(1.0F);
+    float farthest = 0.0F;
+    for (int frame = 0; frame < 240; ++frame) {
+        fly.update(camera, {}, kFrame);
+        shake.apply(camera, kFrame);
+        farthest = std::max(farthest, (camera.position - fly.getPosition()).getLength());
+    }
+
+    EXPECT_GT(farthest, 0.05F);
+    EXPECT_EQ(camera.position, (math::Vec3{0.0F, 0.0F, 5.0F}));
+}
+
+// The free flight turns around the axes of the camera itself, past straight up without a stop, and rolls to its right.
+TEST_F(CameraControl3DTest, FreeFlightTurnsPastTheVerticalAndRolls) {
+    Camera3D camera;
+    FlyControl3D fly{FlyControl3D::Options{.mode = FlyControl3D::Mode::Free, .speed = 1.0F, .rotateSpeed = 0.01F, .rollSpeed = 1.0F, .smoothing = 0.0F}};
+    fly.attach(camera);
+    fly.update(camera, {.rotate = {0.0F, -100.0F * math::Math::kPi}}, kFrame);
+    EXPECT_NEAR(camera.getForward().z, 1.0F, 1e-4F);
+    EXPECT_NEAR(camera.getUp().y, -1.0F, 1e-4F);
+
+    fly.attach(Camera3D{});
+    fly.update(camera, {.roll = 1.0F}, math::Math::kPi * 0.5F);
+    EXPECT_NEAR(camera.getUp().x, 1.0F, 1e-4F);
+    fly.setPosition({});
+    fly.update(camera, {.move = {0.0F, 1.0F, 0.0F}}, 1.0F);
+    EXPECT_NEAR(camera.position.x, 1.0F, 1e-4F);
+}
+
+// A zoom toward a point of the view keeps what lies under it at its place, in a perspective, in an orthographic view and over the ground of a map.
+TEST_F(CameraControl3DTest, OrbitZoomsTowardThePointUnderThePointer) {
+    const math::Rect2D view{0.0F, 0.0F, 200.0F, 100.0F};
+    const math::Vec2 focus{0.75F, 0.6F};
+    for (const Camera3D::Projection projection : {Camera3D::Projection::Perspective, Camera3D::Projection::Orthographic}) {
+        for (const OrbitControl3D::Mode mode : {OrbitControl3D::Mode::Orbit, OrbitControl3D::Mode::Map}) {
+            Camera3D camera;
+            camera.position = {0.0F, 6.0F, 6.0F};
+            camera.lookAt({});
+            camera.projection = projection;
+            OrbitControl3D orbit{OrbitControl3D::Options{.mode = mode, .smoothing = 0.0F}};
+            orbit.attach(camera);
+            orbit.update(camera, {}, kFrame);
+
+            const math::Ray3D ray = camera.getRay({focus.x * view.width, focus.y * view.height}, view);
+            const math::Vec3 facing = mode == OrbitControl3D::Mode::Map ? math::Vec3::up() : camera.getForward();
+            const math::Vec3 under = ray.origin + ray.direction * (-math::Vec3::dot(ray.origin, facing) / math::Vec3::dot(ray.direction, facing));
+            orbit.update(camera, {.zoom = 4.0F, .focus = focus, .aspect = 2.0F}, kFrame);
+
+            const math::Vec3 seen = camera.project(under, view);
+            EXPECT_NEAR(seen.x, focus.x * view.width, 0.05F);
+            EXPECT_NEAR(seen.y, focus.y * view.height, 0.05F);
+        }
+    }
+}
+
+// An orthographic camera spans less as its orbit comes closer, and framing a box fits it in the area of the view.
+TEST_F(CameraControl3DTest, OrbitZoomsAndFramesAnOrthographicView) {
+    Camera3D camera = facingOrigin();
+    camera.projection = Camera3D::Projection::Orthographic;
+    camera.orthographicSize = 10.0F;
+    OrbitControl3D orbit{OrbitControl3D::Options{.smoothing = 0.0F}};
+    orbit.attach(camera);
+    orbit.setDistance(2.5F);
+    orbit.update(camera, {}, kFrame);
+    EXPECT_NEAR(camera.orthographicSize, 5.0F, 1e-4F);
+
+    orbit.frame(camera, {{-1.0F, -1.0F, -1.0F}, {1.0F, 1.0F, 1.0F}}, 2.0F, {.area = {0.5F, 0.0F, 0.5F, 1.0F}, .padding = 0.0F});
+    orbit.update(camera, {}, kFrame);
+    EXPECT_NEAR(camera.orthographicSize, 2.0F, 1e-4F);
+    EXPECT_NEAR(camera.position.x, -1.0F, 1e-4F);
+}
+
+// Framing a part of the view eases the target, the distance and the edges of the camera to those of `getFraming`, and framing the whole view eases back to the perspective of the camera.
+TEST_F(CameraControl3DTest, OrbitSlidesToTheFramingOfABox) {
+    Camera3D camera = facingOrigin();
+    OrbitControl3D orbit{OrbitControl3D::Options{.smoothing = 0.1F}};
+    orbit.attach(camera);
+    const math::Box3D box{{-1.0F, -1.0F, -1.0F}, {1.0F, 1.0F, 1.0F}};
+    const CameraControl3D::FramingOptions beside{.area = {0.5F, 0.0F, 0.5F, 1.0F}};
+    const CameraControl3D::Framing framed = CameraControl3D::getFraming(camera, box, 1.5F, beside);
+    orbit.frame(camera, box, 1.5F, beside);
+    orbit.update(camera, {}, kFrame);
+    EXPECT_EQ(camera.projection, Camera3D::Projection::Frustum);
+    EXPECT_GT(camera.edges.left, framed.edges.left);
+
+    for (int frame = 0; frame < 600; ++frame) {
+        orbit.update(camera, {}, kFrame);
+    }
+
+    EXPECT_EQ(camera.edges, framed.edges);
+    EXPECT_NEAR(camera.position.x, framed.position.x, 1e-4F);
+    EXPECT_NEAR(camera.position.z, framed.position.z, 1e-4F);
+
+    orbit.frame(camera, box, 1.5F, {});
+    orbit.update(camera, {}, kFrame);
+    EXPECT_EQ(camera.projection, Camera3D::Projection::Frustum);
+    for (int frame = 0; frame < 600; ++frame) {
+        orbit.update(camera, {}, kFrame);
+    }
+
+    EXPECT_EQ(camera.projection, Camera3D::Projection::Perspective);
+}
+
 TEST_F(CameraControl3DTest, FollowProbeShortensTheArmAtOnce) {
     Camera3D camera = facingOrigin();
     // clang-format off
