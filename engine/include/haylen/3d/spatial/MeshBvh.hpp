@@ -24,7 +24,7 @@ class MeshBvh final {
         std::uint32_t triangle = 0;
         math::Vec3 point;
         math::Vec3 normal;
-        math::Vec3 barycentric;
+        math::Vec3 barycentric{};
         float distance = 0.0F;
         bool front = true;
     };

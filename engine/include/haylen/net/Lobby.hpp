@@ -32,7 +32,7 @@ class Lobby final {
     struct Options {
         std::uint32_t maxMembers = 4;
         Visibility visibility = Visibility::Public;
-        core::Variant data;
+        core::Variant data{};
     };
 
     struct Member {

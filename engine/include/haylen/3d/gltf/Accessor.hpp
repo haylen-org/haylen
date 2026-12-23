@@ -42,22 +42,22 @@ struct Accessor {
         ComponentType indicesComponentType = ComponentType::UnsignedInt;
         std::size_t valuesBufferView = 0;
         std::uint64_t valuesByteOffset = 0;
-        core::Json extras;
-        core::Json extensions;
+        core::Json extras{};
+        core::Json extensions{};
     };
 
-    std::string name;
-    std::optional<std::size_t> bufferView;
+    std::string name{};
+    std::optional<std::size_t> bufferView{};
     std::uint64_t byteOffset = 0;
     ComponentType componentType = ComponentType::Float;
     bool normalized = false;
     std::uint64_t count = 0;
     Type type = Type::Scalar;
-    std::vector<double> min;
-    std::vector<double> max;
-    std::optional<Sparse> sparse;
-    core::Json extras;
-    core::Json extensions;
+    std::vector<double> min{};
+    std::vector<double> max{};
+    std::optional<Sparse> sparse{};
+    core::Json extras{};
+    core::Json extensions{};
 
     [[nodiscard]] static constexpr std::size_t getComponentSize(ComponentType value) noexcept {
         switch (value) {

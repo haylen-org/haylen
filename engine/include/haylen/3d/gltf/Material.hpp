@@ -37,9 +37,9 @@ struct Material {
     struct TextureInfo {
         std::size_t index = 0;
         std::uint32_t texCoord = 0;
-        std::optional<TextureTransform> transform;
-        core::Json extras;
-        core::Json extensions;
+        std::optional<TextureTransform> transform{};
+        core::Json extras{};
+        core::Json extensions{};
     };
 
     // The clear coat of `KHR_materials_clearcoat`: its share in the red channel of its texture, its roughness in the green channel of its roughness texture, and its normal texture with its scale.

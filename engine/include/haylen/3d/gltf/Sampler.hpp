@@ -27,15 +27,15 @@ struct Sampler {
         Repeat,
     };
 
-    std::string name;
+    std::string name{};
 
     // The filter of a texture that grows, which is only `Nearest` or `Linear`, and of a texture that shrinks.
-    std::optional<Filter> magFilter;
-    std::optional<Filter> minFilter;
+    std::optional<Filter> magFilter{};
+    std::optional<Filter> minFilter{};
     Wrap wrapS = Wrap::Repeat;
     Wrap wrapT = Wrap::Repeat;
-    core::Json extras;
-    core::Json extensions;
+    core::Json extras{};
+    core::Json extensions{};
 };
 
 } // namespace haylen::gltf

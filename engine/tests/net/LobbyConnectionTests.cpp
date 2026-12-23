@@ -87,7 +87,7 @@ class LobbyConnectionTest : public ::testing::Test {
         // The seconds that a message takes from a player of the second network to the server, and the address that the server sees the players of the first one at, which is empty for a transport that knows none.
         struct Setting {
             double secondLatency = 0.03;
-            std::string address;
+            std::string address{};
         };
 
         explicit Venue(const LobbyServer::Options& options) : Venue(options, Setting{}) {}

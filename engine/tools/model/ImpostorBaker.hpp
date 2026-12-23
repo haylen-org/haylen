@@ -51,8 +51,8 @@ class ImpostorBaker final {
     struct Canvas {
         std::span<std::uint8_t> colors;
         std::span<std::uint8_t> normals;
-        std::span<std::uint8_t> surfaces;
-        std::span<std::uint8_t> emissions;
+        std::span<std::uint8_t> surfaces{};
+        std::span<std::uint8_t> emissions{};
     };
 
     [[nodiscard]] static ImpostorFile::Content drawViews(const ImpostorModel& model, const Options& options);
