@@ -3,6 +3,7 @@
 #include <lua.hpp>
 
 #include <array>
+#include <cstddef>
 #include <memory>
 #include <optional>
 #include <string_view>
@@ -151,9 +152,12 @@ class Owners final {
     static constexpr const char* kHeld = "haylen.heldObjects";
 
     struct Scope {
+        static constexpr std::size_t kTaskSweep = 64;
+
         haylen::core::ConnectionScope connections{};
         std::vector<std::shared_ptr<haylen::core::Connection::Link>> links{};
         std::vector<std::weak_ptr<Task>> tasks{};
+        std::size_t sweepTasksAt = kTaskSweep;
         haylen::core::FrameQueue* queue = nullptr;
         haylen::core::LifetimeSource lifetime{};
         lua_Integer order = 0;

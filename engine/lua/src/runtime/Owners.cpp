@@ -289,7 +289,7 @@ void Owners::add(lua_State* L, int owner, haylen::core::Connection connection) {
     pushScope(L, -1).connections.add(std::move(connection));
 }
 
-// Links and tasks that ended on their own leave the lists whenever something new joins them, so an owner that lives for the whole app stays small.
+// Links that ended on their own leave the list whenever another joins it, since each one keeps what its call made, so an owner that lives for the whole app stays small.
 void Owners::add(lua_State* L, int owner, std::shared_ptr<haylen::core::Connection::Link> link) {
     checkOwner(L, owner);
     Scope& scope = pushScope(L, owner);
@@ -298,11 +298,16 @@ void Owners::add(lua_State* L, int owner, std::shared_ptr<haylen::core::Connecti
     scope.links.push_back(std::move(link));
 }
 
+// Tasks that ended leave the list once it doubled, since an owner may run thousands at once and an ended one keeps nothing of the app.
 void Owners::addTask(lua_State* L, int owner, const std::shared_ptr<Task>& task) {
     checkOwner(L, owner);
     Scope& scope = pushScope(L, owner);
     lua_pop(L, 1);
-    std::erase_if(scope.tasks, [](const std::weak_ptr<Task>& held) { return held.expired() || !held.lock()->isActive(); });
+    if (scope.tasks.size() >= scope.sweepTasksAt) {
+        std::erase_if(scope.tasks, [](const std::weak_ptr<Task>& held) { return held.expired() || !held.lock()->isActive(); });
+        scope.sweepTasksAt = std::max(Scope::kTaskSweep, scope.tasks.size() * 2);
+    }
+
     scope.tasks.push_back(task);
 }
 
