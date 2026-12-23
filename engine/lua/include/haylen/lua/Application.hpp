@@ -10,6 +10,7 @@ class Application final : public haylen::core::Application {
     // Validates the `lua` section, so a wrong value fails the app with its reason before the engine starts.
     void configure(haylen::core::AppConfig& config) override;
     void configurePlugins(haylen::core::PluginSet& set) override;
+    void prepareDevelopment(haylen::platform::DevelopmentSession& session) override;
     void start(haylen::core::Engine& engine) override;
 
     // Stops the autoloads, the last one first, while every other system still runs.

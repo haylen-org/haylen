@@ -317,6 +317,19 @@ end})
     EXPECT_EQ(response->at("body").at("result"), std::to_string(resumes));
 }
 
+// The hook that counts raises the error of the budget, where no other hook sees it, so the budget hands the stack to the debugger of a page.
+TEST_F(ExecutionBudgetTest, LeavesTheStackOfTheLoopToTheDebuggerOfAPage) {
+    start("require('haylen.scene').push({update = function() local turns = 7 while os.clock() < budgetDeadline do end end})", {}, false);
+    test::DebugClient client;
+    client.connect(fixture->engine().getService<lua::ScriptPlugin>().getState());
+    client.request("setExceptionBreakpoints", {{"filters", {"uncaught"}}});
+    ASSERT_NO_FATAL_FAILURE(runUntilCancelled());
+
+    const haylen::core::Json response = client.getResponse(client.request("evaluate", {{"expression", "turns"}, {"frameId", 1}}));
+    ASSERT_TRUE(response.at("success").get<bool>()) << response.dump();
+    EXPECT_EQ(response.at("body").at("result"), "7");
+}
+
 TEST_F(ExecutionBudgetTest, KeepsTheHandlersAndYieldsOfXpcall) {
     start("");
     EXPECT_EQ(fixture->lua("local run = coroutine.wrap(function() return xpcall(function() return coroutine.yield('paused') .. '!' end, debug.traceback) end) local first = run() local ok, value = run('resumed') return first .. ' ' .. tostring(ok) .. ' ' .. value"), "paused true resumed!");

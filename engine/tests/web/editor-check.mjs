@@ -1,4 +1,4 @@
-// Opens the page of the editor check in a headless browser over its debugging protocol and drives the editor contract of the generic web player: it loads the web module of a plugin by its bytes before two runs, starts the editor module of a plugin, whose inspector, property editor, gizmo, panel and command the editor lists until the module stops, builds a project file by file, runs it, reloads a module, rejects a syntax error, restores the code that runs, applies a failing batch atomically, stops code and a finalizer that never end through the execution budget while the page answers, pauses and resumes the app, inspects the app, runs it again in place while its audio output opens, stops it early and disposes of the runtime, hands the mirror of screen readers a reorder around the element with the focus of the page, which keeps the focus without a focus event, and a menu, whose items stay its items, and then loads a page that names a development server without asking for development, whose app runs outside development. It prints what happened as JSON, with every error that the page logged, since the audio output must open and close again without one.
+// Opens the page of the editor check in a headless browser over its debugging protocol and drives the editor contract of the generic web player: it sets a log point and looks at the stack that an error left, reads the error of a failed start once, loads the web module of a plugin by its bytes before two runs, starts the editor module of a plugin, whose inspector, property editor, gizmo, panel and command the editor lists until the module stops, builds a project file by file, runs it, reloads a module, rejects a syntax error, restores the code that runs, applies a failing batch atomically, stops code and a finalizer that never end through the execution budget while the page answers, pauses and resumes the app, inspects the app, runs it again in place while its audio output opens, stops it early and disposes of the runtime, hands the mirror of screen readers a reorder around the element with the focus of the page, which keeps the focus without a focus event, and a menu, whose items stay its items, and then loads a page that names a development server without asking for development, whose app runs outside development. It prints what happened as JSON, with every error that the page logged, since the audio output must open and close again without one.
 // In the Worker mode, with the mode "worker" and a page address that asks for it, the runtime runs in a dedicated worker: `hello` reports it, an audio context that the browser refuses leaves the app without an output, a key and a click of the browser reach the app through the page, a controller that the page reports once the app runs reaches the app, an app that starts while the controller holds a button sees that button up, the mirror of screen readers shows a button of the app and activates it, the web module of a plugin answers a call, opens a screen and pushes a video and an audio stream, a video of the package plays, on a second load of the page the editor terminates a worker that code of the app holds while the page and its heartbeat tell it stopped answering, and on a third load it terminates the runtime before its worker started, which then never starts.
 // Run it with Node: `node editor-check.mjs <debugging port> <page address> [worker]`.
 import { readFileSync } from "node:fs";
@@ -49,7 +49,43 @@ class EditorCheck {
         const left = kinds.reduce((count, kind) => count + editor.extensions.list(kind).length, 0);
         const owned = listed.every((entries) => entries.length === 1 && entries[0].plugin === 'inspector-kit');
         const described = listed[0][0].type === 'Camera2D' && listed[1][0].property === 'zoom' && listed[3][0].name === 'inspector-kit.palette' && listed[4][0].title === 'Bake the lights';
-        return owned && described && answer === 5 && refused === 'invalidRequest' && globalThis.inspectorKitRefusal === 'invalidRequest' && changes === 10 && left === 0 && globalThis.inspectorKitStops === 1 && !Module.haylen.nativePlugins().includes('inspector-kit');
+        return owned && described && answer === 6 && refused === 'invalidRequest' && globalThis.inspectorKitRefusal === 'invalidRequest' && changes === 10 && left === 0 && globalThis.inspectorKitStops === 1 && !Module.haylen.nativePlugins().includes('inspector-kit');
+    `;
+    // The editor sets a log point before the first run of the page, whose condition and count hold at the line that fails, and then, while the app is paused, reads the stack that the error left, its locals and an evaluation in its frame, opens a table of the globals and stops an evaluation that never ends.
+    static kDebugger = `
+        const hits = [];
+        Module.haylen.onLogPoint = (hit) => hits.push(hit);
+        const { logPoints } = await editor.request('setLogPoints', { path: 'source/main.lua', logPoints: [{ line: 4, message: 'Doubled {doubled}', condition: 'turn > 1', hitCount: 1 }] });
+        await editor.request('watchErrors', { watch: true });
+        check.errors = [];
+        await editor.request('edit', { operations: [{ op: 'write', path: 'haylen.json', content: check.app }, { op: 'write', path: 'source/main.lua', content: check.failing }] });
+        await editor.request('run');
+        for (let tries = 0; tries < 50 && check.errors.length === 0; ++tries) { await new Promise((resolve) => setTimeout(resolve, 100)); }
+        await editor.request('pause');
+        const stack = await editor.request('errorStack');
+        const failed = stack.frames.find((entry) => entry.function === 'fail');
+        const { scopes } = await editor.request('scopes', { frame: failed.frame });
+        const { variables } = await editor.request('variables', { reference: scopes.find((scope) => scope.name === 'locals').reference });
+        const sum = await editor.request('evaluate', { expression: 'doubled + turn', frame: failed.frame });
+        const turns = await editor.request('evaluate', { expression: 'turns' });
+        const opened = await editor.request('variables', { reference: turns.reference });
+        const endless = await editor.request('evaluate', { expression: '(function() while true do end end)()' }).then(() => 'ended', (error) => error.code);
+        await editor.request('resume');
+        await editor.request('setLogPoints', { path: 'source/main.lua', logPoints: [] });
+        Module.haylen.onLogPoint = undefined;
+        const logged = logPoints[0].set && hits.length === 1 && hits[0].path === 'source/main.lua' && hits[0].line === 4 && hits[0].message === 'Doubled 42';
+        const shown = stack.message.includes('broken 42') && failed.path === 'source/main.lua' && failed.line === 4 && variables.some((entry) => entry.name === 'doubled' && entry.value === '42');
+        return logged && shown && sum.value === '63' && opened.variables[0].name === 'count' && opened.variables[0].value === '3' && endless === 'failed';
+    `;
+    // A start that fails answers the run with its error, which the page does not hear a second time, and leaves its stack to the debugger.
+    static kFailedStart = `
+        check.errors = [];
+        await editor.request('edit', { operations: [{ op: 'write', path: 'source/main.lua', content: "error('never starts')" }] });
+        const ran = await editor.request('run');
+        const stack = await editor.request('errorStack');
+        await editor.request('watchErrors', { watch: false });
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        return ran.error.phase === 'startup' && ran.error.message.includes('never starts') && stack.message.includes('never starts') && check.errors.length === 0;
     `;
     // The steps of the mirror of screen readers hand the mirror of the page updates of their own once the runtime is disposed of, so no update of the engine comes between, and every element they give takes the focus and activates, which no step asks the engine for. Each update is the records that the engine writes, in little-endian order: whether it replaces the tree, the focus, the removed ids and each element with its id, parent, order, bounds, offset, role, states, actions, live setting, whether it clips its children, the native view that it shows, its texts, its places in its text and its selection.
     static kMirror = [
@@ -86,7 +122,7 @@ class EditorCheck {
     }
 
     static readyScript(worker) {
-        return `for (let tries = 0; tries < 300 && !(window.Module && Module.haylen && Module.haylen.editor); ++tries) { await new Promise((resolve) => setTimeout(resolve, 100)); } const hello = await Module.haylen.editor.request('hello'); return hello.protocol === 5 && hello.capabilities.packageEditing && hello.capabilities.editorModules && !hello.capabilities.engineModules && hello.capabilities.developmentReload && hello.capabilities.workerHosting === ${worker} && hello.storage.available && hello.storage.namespace === 'editor-check';`;
+        return `for (let tries = 0; tries < 300 && !(window.Module && Module.haylen && Module.haylen.editor); ++tries) { await new Promise((resolve) => setTimeout(resolve, 100)); } const hello = await Module.haylen.editor.request('hello'); return hello.protocol === 6 && hello.capabilities.packageEditing && hello.capabilities.editorModules && !hello.capabilities.engineModules && hello.capabilities.debugging && hello.capabilities.developmentReload && hello.capabilities.workerHosting === ${worker} && hello.storage.available && hello.storage.namespace === 'editor-check';`;
     }
 
     static font(name) {
@@ -213,6 +249,11 @@ class EditorCheck {
         const check = new EditorCheck(session, url, mode === "worker");
         await check.navigate();
         const ready = await check.step("ready", EditorCheck.readyScript(check.worker), 40);
+        if (ready) {
+            await check.step("debugged an error", EditorCheck.kDebugger, 30);
+            await check.step("answered a failed start once", EditorCheck.kFailedStart, 30);
+        }
+
         if (ready && check.worker) {
             await check.followWorker();
         }

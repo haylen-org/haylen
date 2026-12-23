@@ -23,6 +23,7 @@ _haylen_web_apply_changes
 _haylen_web_editor_error
 _haylen_web_loads_plugins
 _haylen_web_use_plugins
+_haylen_web_debug
 _haylen_web_visibility
 _haylen_web_page_hidden
 _haylen_web_network

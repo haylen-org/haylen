@@ -67,6 +67,9 @@ class Tracer final {
 
     // Halts where an error rises that no protected call of the app catches, before its stack unwinds.
     void setErrorsWatched(bool value);
+    [[nodiscard]] bool areErrorsWatched() const noexcept {
+        return errorsWatched;
+    }
 
     // Sets what the app does after a halt in the coroutine, whose stack the code of the app starts at the level, or from the next frame on with no coroutine.
     void setStep(Step value, lua_State* thread = nullptr, int level = 0);
@@ -131,8 +134,8 @@ class Tracer final {
     [[nodiscard]] static int getDepth(lua_State* L);
 
     // Whether a breakpoint whose line runs halts, after its condition and its count of hits, which writes the message of a log point instead.
-    [[nodiscard]] bool takeBreakpoint(lua_State* L, Breakpoints::Breakpoint& breakpoint);
-    [[nodiscard]] bool conditionHolds(lua_State* L, const Breakpoints::Breakpoint& breakpoint);
+    [[nodiscard]] bool takeBreakpoint(lua_State* L, Breakpoints::Breakpoint& breakpoint, const std::string& path);
+    [[nodiscard]] bool conditionHolds(lua_State* L, const Breakpoints::Breakpoint& breakpoint, const std::string& path);
     [[nodiscard]] std::string interpolate(lua_State* L, const std::string& message);
 
     void halt(Halt value);

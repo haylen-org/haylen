@@ -3,13 +3,14 @@
 #include <algorithm>
 #include <format>
 #include <string_view>
+#include <utility>
 
 #include "development/Evaluation.hpp"
 #include "haylen/lua/Binding.hpp"
 
 namespace haylen::lua::development {
 
-HaltedStack::HaltedStack(lua_State* thread, int firstLevel) : state(thread), first(firstLevel) {
+HaltedStack::HaltedStack(lua_State* thread, int firstLevel, int& lastReference) : state(thread), first(firstLevel), references(lastReference) {
     lua_newtable(state);
     values = luaL_ref(state, LUA_REGISTRYINDEX);
 }
@@ -23,8 +24,89 @@ bool HaltedStack::findLevel(int frameId, lua_Debug& level) const {
 }
 
 int HaltedStack::addHandle(Handle handle) {
-    handles.push_back(handle);
-    return static_cast<int>(handles.size());
+    handles.emplace(++references, handle);
+    return references;
+}
+
+int HaltedStack::storeValue(int index) {
+    const int value = lua_absindex(state, index);
+    lua_rawgeti(state, LUA_REGISTRYINDEX, values);
+    lua_pushvalue(state, value);
+    lua_rawseti(state, -2, ++valueCount);
+    lua_pop(state, 1);
+    return valueCount;
+}
+
+void HaltedStack::pushValue(int slot) {
+    lua_rawgeti(state, LUA_REGISTRYINDEX, values);
+    lua_rawgeti(state, -1, slot);
+    lua_remove(state, -2);
+}
+
+bool HaltedStack::pushFunction(int frameId) {
+    if (isKept()) {
+        if (frameId < 1 || static_cast<std::size_t>(frameId) > kept.size()) {
+            return false;
+        }
+
+        pushValue(kept[static_cast<std::size_t>(frameId) - 1].function);
+        return true;
+    }
+
+    lua_Debug level{};
+    return findLevel(frameId, level) && lua_getinfo(state, "f", &level) != 0;
+}
+
+// Names in parentheses are the temporaries of Lua.
+void HaltedStack::visitLocals(int frameId, const LocalVisitor& visit) {
+    if (isKept()) {
+        for (const KeptLocal& local : kept[static_cast<std::size_t>(frameId) - 1].locals) {
+            pushValue(local.slot);
+            visit(local.name);
+            lua_pop(state, 1);
+        }
+
+        return;
+    }
+
+    lua_Debug level{};
+    if (!findLevel(frameId, level)) {
+        return;
+    }
+
+    for (int slot = 1; const char* name = lua_getlocal(state, &level, slot); ++slot) {
+        if (name[0] != '(') {
+            visit(name);
+        }
+
+        lua_pop(state, 1);
+    }
+
+    for (int slot = -1; lua_getlocal(state, &level, slot) != nullptr; --slot) {
+        visit("(vararg " + std::to_string(-slot) + ")");
+        lua_pop(state, 1);
+    }
+}
+
+// A stack that ran out of room is the error itself, such as a recursion that never ends, whose handler still has the room that Lua leaves for it.
+bool HaltedStack::keep(lua_State* mainThread) {
+    if (lua_checkstack(state, 8) == 0) {
+        return false;
+    }
+
+    haylen::core::Json frames = getFrames(0, kMaxKeptFrames);
+    std::vector<KeptFrame> taken;
+    for (int frameId = 1; frameId <= static_cast<int>(frames.at("stackFrames").size()) && pushFunction(frameId); ++frameId) {
+        KeptFrame frame{.function = storeValue(-1)};
+        lua_pop(state, 1);
+        visitLocals(frameId, [this, &frame](const std::string& name) { frame.locals.push_back({.name = name, .slot = storeValue(-1)}); });
+        taken.push_back(std::move(frame));
+    }
+
+    keptFrames = std::move(frames);
+    kept = std::move(taken);
+    state = mainThread;
+    return true;
 }
 
 std::string HaltedStack::describeFunction(const lua_Debug& level) {
@@ -46,6 +128,15 @@ std::string HaltedStack::describeFunction(const lua_Debug& level) {
 // A frame of a file of the package names its package path, which the development server turns into the path on the machine of the developer, while code from a text, such as an evaluation, has a name alone.
 haylen::core::Json HaltedStack::getFrames(int start, int levels) const {
     haylen::core::Json frames = haylen::core::Json::array();
+    if (isKept()) {
+        const haylen::core::Json& every = keptFrames.at("stackFrames");
+        for (std::size_t index = static_cast<std::size_t>(std::max(start, 0)); index < every.size() && (levels <= 0 || static_cast<int>(frames.size()) < levels); ++index) {
+            frames.push_back(every.at(index));
+        }
+
+        return {{"stackFrames", std::move(frames)}, {"totalFrames", every.size()}};
+    }
+
     lua_Debug level{};
     int total = 0;
     for (int frameId = 1; findLevel(frameId, level); ++frameId) {
@@ -73,26 +164,26 @@ haylen::core::Json HaltedStack::getFrames(int start, int levels) const {
 }
 
 haylen::core::Json HaltedStack::getScopes(int frameId) {
-    lua_Debug level{};
-    if (!findLevel(frameId, level)) {
+    if (!pushFunction(frameId)) {
         return nullptr;
     }
 
-    const int depth = first + frameId - 1;
+    lua_pop(state, 1);
     return {{"scopes",
              {
-                 {{"name", "Locals"}, {"presentationHint", "locals"}, {"variablesReference", addHandle({.kind = Kind::Locals, .level = depth})}, {"expensive", false}},
-                 {{"name", "Upvalues"}, {"variablesReference", addHandle({.kind = Kind::Upvalues, .level = depth})}, {"expensive", false}},
-                 {{"name", "Globals"}, {"variablesReference", addHandle({.kind = Kind::Globals, .level = depth})}, {"expensive", true}},
+                 {{"name", "Locals"}, {"presentationHint", "locals"}, {"variablesReference", addHandle({.kind = Kind::Locals, .frameId = frameId})}, {"expensive", false}},
+                 {{"name", "Upvalues"}, {"variablesReference", addHandle({.kind = Kind::Upvalues, .frameId = frameId})}, {"expensive", false}},
+                 {{"name", "Globals"}, {"variablesReference", addHandle({.kind = Kind::Globals, .frameId = frameId})}, {"expensive", true}},
              }}};
 }
 
 haylen::core::Json HaltedStack::getVariables(int reference, int start, int count) {
-    if (reference < 1 || static_cast<std::size_t>(reference) > handles.size()) {
+    const auto found = handles.find(reference);
+    if (found == handles.end()) {
         return nullptr;
     }
 
-    const Handle handle = handles[static_cast<std::size_t>(reference) - 1];
+    const Handle handle = found->second;
     std::vector<Child> children;
     listChildren(handle, children);
 
@@ -123,10 +214,9 @@ void HaltedStack::listChildren(const Handle& handle, std::vector<Child>& childre
     luaL_checkstack(state, 8, "The stack is too deep to inspect.");
     const int top = lua_gettop(state);
     if (handle.kind == Kind::Locals) {
-        listLocals(handle, children);
+        visitLocals(handle.frameId, [this, &children](const std::string& name) { children.push_back({.name = name, .variable = describe(name, -1)}); });
     } else if (handle.kind == Kind::Value) {
-        lua_rawgeti(state, LUA_REGISTRYINDEX, values);
-        lua_rawgeti(state, -1, handle.slot);
+        pushValue(handle.slot);
         const int value = lua_gettop(state);
         if (lua_type(state, value) == LUA_TTABLE) {
             listTable(value, children);
@@ -135,42 +225,17 @@ void HaltedStack::listChildren(const Handle& handle, std::vector<Child>& childre
         } else if (lua_type(state, value) == LUA_TFUNCTION) {
             listUpvalues(value, children);
         }
-    } else {
-        lua_Debug level{};
-        if (lua_getstack(state, handle.level, &level) != 0 && lua_getinfo(state, "f", &level) != 0) {
-            const int function = lua_gettop(state);
-            if (handle.kind == Kind::Upvalues) {
-                listUpvalues(function, children);
-            } else {
-                pushGlobals(state, function);
-                listTable(lua_gettop(state), children);
-            }
+    } else if (pushFunction(handle.frameId)) {
+        const int function = lua_gettop(state);
+        if (handle.kind == Kind::Upvalues) {
+            listUpvalues(function, children);
+        } else {
+            pushGlobals(state, function);
+            listTable(lua_gettop(state), children);
         }
     }
 
     lua_settop(state, top);
-}
-
-// Names in parentheses are the temporaries of Lua, while the extra arguments of a function with `...` count from 1.
-void HaltedStack::listLocals(const Handle& handle, std::vector<Child>& children) {
-    lua_Debug level{};
-    if (lua_getstack(state, handle.level, &level) == 0) {
-        return;
-    }
-
-    for (int slot = 1; const char* name = lua_getlocal(state, &level, slot); ++slot) {
-        if (name[0] != '(') {
-            children.push_back({.name = name, .variable = describe(name, -1)});
-        }
-
-        lua_pop(state, 1);
-    }
-
-    for (int slot = -1; lua_getlocal(state, &level, slot) != nullptr; --slot) {
-        const std::string name = "(vararg " + std::to_string(-slot) + ")";
-        children.push_back({.name = name, .variable = describe(name, -1)});
-        lua_pop(state, 1);
-    }
 }
 
 // The upvalue `_ENV` holds the globals of the function, which the scope of the globals shows.
@@ -269,11 +334,8 @@ haylen::core::Json HaltedStack::describe(const std::string& name, int index) {
             lua_pop(state, 1);
         }
 
-        lua_rawgeti(state, LUA_REGISTRYINDEX, values);
-        lua_pushvalue(state, value);
-        lua_rawseti(state, -2, ++valueCount);
-        lua_pop(state, 1);
-        variable["variablesReference"] = addHandle({.kind = Kind::Value, .slot = valueCount});
+        const int slot = storeValue(value);
+        variable["variablesReference"] = addHandle({.kind = Kind::Value, .slot = slot});
     }
 
     return variable;
@@ -359,25 +421,27 @@ std::string HaltedStack::quote(std::string_view text) {
 
 // The names of the frame go into the environment from the outside in, so a local shadows an upvalue of the same name and a later local an earlier one. A name whose value is nil still belongs to the frame, so it never reads the global of the same name.
 bool HaltedStack::pushEnvironment(int frameId) {
-    lua_Debug level{};
-    if (!findLevel(frameId, level)) {
+    luaL_checkstack(state, 10, "The stack is too deep to evaluate in.");
+    if (!pushFunction(frameId)) {
         return false;
     }
 
-    luaL_checkstack(state, 8, "The stack is too deep to evaluate in.");
-    lua_getinfo(state, "f", &level);
     const int function = lua_gettop(state);
     lua_newtable(state);
     const int environment = lua_gettop(state);
     lua_newtable(state);
     const int names = lua_gettop(state);
     // clang-format off
-    const auto add = [this, environment, names](const char* name) {
-        lua_pushstring(state, name);
+    const auto add = [this, environment, names](const std::string& name) {
+        if (name.front() == '(') {
+            return;
+        }
+
+        lua_pushstring(state, name.c_str());
         lua_pushboolean(state, 1);
         lua_rawset(state, names);
-        lua_pushstring(state, name);
-        lua_insert(state, -2);
+        lua_pushstring(state, name.c_str());
+        lua_pushvalue(state, -2);
         lua_rawset(state, environment);
     };
     // clang-format on
@@ -385,18 +449,12 @@ bool HaltedStack::pushEnvironment(int frameId) {
     for (int slot = 1; const char* name = lua_getupvalue(state, function, slot); ++slot) {
         if (name[0] != '\0' && std::string_view(name) != "_ENV") {
             add(name);
-        } else {
-            lua_pop(state, 1);
         }
+
+        lua_pop(state, 1);
     }
 
-    for (int slot = 1; const char* name = lua_getlocal(state, &level, slot); ++slot) {
-        if (name[0] != '(') {
-            add(name);
-        } else {
-            lua_pop(state, 1);
-        }
-    }
+    visitLocals(frameId, add);
 
     lua_createtable(state, 0, 2);
     lua_pushvalue(state, names);

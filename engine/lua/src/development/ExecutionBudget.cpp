@@ -5,6 +5,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "development/Debugger.hpp"
 #include "development/ThreadWalk.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -384,6 +385,16 @@ void ExecutionBudget::cancelForMemory() noexcept {
     watchEveryInstruction(state);
 }
 
+// The hooks of Lua stand still while the hook that counts runs, so the tracer never sees this error, and the budget hands it to the debugger itself. What the debugger keeps belongs to the engine, so it takes its memory outside the budget.
+void ExecutionBudget::keepError(lua_State* L) {
+    walking = true;
+    if (Debugger* debugger = Debugger::find(L)) {
+        debugger->keepError(L, 0, message);
+    }
+
+    walking = false;
+}
+
 void ExecutionBudget::exhaust(lua_State* L, const std::string& reason, haylen::core::AppError::Code code) {
     exhausted = true;
     const std::string stage = code == haylen::core::AppError::Code::Memory ? memoryStage : readCurrentStage();
@@ -392,6 +403,8 @@ void ExecutionBudget::exhaust(lua_State* L, const std::string& reason, haylen::c
     if (!cancelApp) {
         return;
     }
+
+    keepError(L);
 
     haylen::core::AppError error = lua::Runtime::captureError(L, message, 0);
     error.setCode(code);

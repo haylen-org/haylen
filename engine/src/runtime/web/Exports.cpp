@@ -224,6 +224,10 @@ EMSCRIPTEN_KEEPALIVE int haylen_web_use_plugins(const char* list) {
     return haylen::platform::BoundaryGuard::run(__func__, -1, [&] { return haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::web::Editor>().usePlugins(list); });
 }
 
+EMSCRIPTEN_KEEPALIVE int haylen_web_debug(const char* message) {
+    return haylen::platform::BoundaryGuard::run(__func__, -1, [&] { return haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::web::Editor>().debug(message); });
+}
+
 EMSCRIPTEN_KEEPALIVE const char* haylen_web_editor_error() {
     return haylen::platform::BoundaryGuard::run(__func__, "", [] { return haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::web::Editor>().getLastError(); });
 }

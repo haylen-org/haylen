@@ -1,5 +1,5 @@
 // Page side of the Haylen web runtime: what needs the document of the page, which are the input and the size of the canvas, the hidden text fields, the overlay of plugins, the mirror of the UI for screen readers, the clipboard, fullscreen, the pointer lock, the wake lock, the elements of videos, the windows of outputs, the audio contexts and the web modules of plugins. When the module runs on the page, the build includes this script after the engine side of `haylen-runtime.js`. In the Worker mode the page loads this script alone, and it starts the module in a dedicated worker, which it hands the canvas as an `OffscreenCanvas` and reaches through messages.
-// Pages talk to the running app through `Module.haylen`, where the page side alone writes the API of the runtime: native bridge handlers, the contexts of plugin modules with their overlay over the canvas, the versioned editor contract of `Module.haylen.editor`, which edits the package of the app and runs it again without reloading the page, and development with hot reload. The page writes its options and the `onLog`, `onError`, `onLoadProgress`, `onStarted`, `onSplashEnded`, `onStopped`, `onStats`, `onReloaded` and `onTurnDevice` callbacks there. The page side itself lives in `Module.haylenPage`.
+// Pages talk to the running app through `Module.haylen`, where the page side alone writes the API of the runtime: native bridge handlers, the contexts of plugin modules with their overlay over the canvas, the versioned editor contract of `Module.haylen.editor`, which edits the package of the app and runs it again without reloading the page, and development with hot reload. The page writes its options and the `onLog`, `onError`, `onLoadProgress`, `onStarted`, `onSplashEnded`, `onStopped`, `onStats`, `onReloaded`, `onLogPoint` and `onTurnDevice` callbacks there. The page side itself lives in `Module.haylenPage`.
 
 // The system services of the engine: what the browser tells about the device, its network, its color scheme, its accessibility preferences, its languages, its battery and its time zone. The engine reads the device once, and each other report reaches it while its observer in the engine follows it through `Module.haylenRuntime.page.device`. The details of `navigator.userAgentData` and the battery arrive asynchronously, so the page reads them before the runtime starts.
 class HaylenDevice {
@@ -4145,10 +4145,10 @@ class HaylenOrientation {
     }
 }
 
-// The editor contract of `Module.haylen.editor`, version 5 of `protocol`, whose requests the engine side answers: the `HaylenEditorHost` of `haylen-runtime.js` on the page, or the worker in the Worker mode, whose bridge answers the request `plugins` on the page, where the web parts of plugins run.
+// The editor contract of `Module.haylen.editor`, version 6 of `protocol`, whose requests the engine side answers: the `HaylenEditorHost` of `haylen-runtime.js` on the page, or the worker in the Worker mode, whose bridge answers the request `plugins` on the page, where the web parts of plugins run.
 class HaylenEditor {
     constructor(engine, extensions) {
-        this.protocol = 5;
+        this.protocol = 6;
         this.engine = engine;
         this.extensions = extensions;
     }
@@ -6734,6 +6734,11 @@ class HaylenPage {
     // Reports of hot reload arrive after every batch of changes that applied, as `{revision, outcome, restarted: false, files, modules, restored, assets, rejected, resumed, milliseconds}`, or as `{revision, outcome, restarted: true, reason, files}` before a restart.
     reportReloaded(report) {
         this.notify("onReloaded", report);
+    }
+
+    // The message of a log point of the editor, as `{path, line, message}`.
+    reportLogPoint(hit) {
+        this.notify("onLogPoint", hit);
     }
 
     // Statistics arrive about once per second while the app runs: fps, frame times, renderer counters, cached assets, audio voices, profiler scopes and the audio output.

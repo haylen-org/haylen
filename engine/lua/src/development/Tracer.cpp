@@ -227,7 +227,7 @@ void Tracer::line(lua_State* L, lua_Debug* ar) {
 
         if (Breakpoints::File* file = breakpoints.find(ar->source)) {
             Breakpoints::Breakpoint* breakpoint = file->find(ar->currentline);
-            if (breakpoint != nullptr && takeBreakpoint(L, *breakpoint)) {
+            if (breakpoint != nullptr && takeBreakpoint(L, *breakpoint, ar->source + 1)) {
                 halt({.thread = L, .reason = Reason::Breakpoint, .breakpoints = {breakpoint->id}});
                 return;
             }
@@ -270,8 +270,8 @@ int Tracer::getDepth(lua_State* L) {
 }
 
 // The condition and the message of a log point run in the frame of the line.
-bool Tracer::takeBreakpoint(lua_State* L, Breakpoints::Breakpoint& breakpoint) {
-    if (!breakpoint.condition.empty() && !conditionHolds(L, breakpoint)) {
+bool Tracer::takeBreakpoint(lua_State* L, Breakpoints::Breakpoint& breakpoint, const std::string& path) {
+    if (!breakpoint.condition.empty() && !conditionHolds(L, breakpoint, path)) {
         return false;
     }
 
@@ -286,21 +286,22 @@ bool Tracer::takeBreakpoint(lua_State* L, Breakpoints::Breakpoint& breakpoint) {
     }
 
     const Busy guard(*this);
-    debugger.output(interpolate(L, breakpoint.logMessage) + "\n");
+    debugger.output(interpolate(L, breakpoint.logMessage) + "\n", path, breakpoint.line);
     return false;
 }
 
 // A condition whose evaluation fails holds, so the app halts with its error and the person sees why.
-bool Tracer::conditionHolds(lua_State* L, const Breakpoints::Breakpoint& breakpoint) {
+bool Tracer::conditionHolds(lua_State* L, const Breakpoints::Breakpoint& breakpoint, const std::string& path) {
     const Busy guard(*this);
-    HaltedStack stack(L, 0);
+    int references = 0;
+    HaltedStack stack(L, 0, references);
     if (!stack.pushEnvironment(1)) {
         return false;
     }
 
     const Evaluation::Result result = Evaluation::run(L, -1, breakpoint.condition);
     if (!result.ok) {
-        debugger.output("The condition \"" + breakpoint.condition + "\" of the breakpoint at line " + std::to_string(breakpoint.line) + " failed: " + result.error + "\n");
+        debugger.output("The condition \"" + breakpoint.condition + "\" of the breakpoint at line " + std::to_string(breakpoint.line) + " failed: " + result.error + "\n", path, breakpoint.line);
         lua_pop(L, 1);
         return true;
     }
@@ -312,7 +313,8 @@ bool Tracer::conditionHolds(lua_State* L, const Breakpoints::Breakpoint& breakpo
 
 // Every expression between braces turns into the text of its first value, or of its error.
 std::string Tracer::interpolate(lua_State* L, const std::string& message) {
-    HaltedStack stack(L, 0);
+    int references = 0;
+    HaltedStack stack(L, 0, references);
     if (!stack.pushEnvironment(1)) {
         return message;
     }

@@ -64,6 +64,10 @@ EM_JS(void, haylen_js_reloaded, (const char* json), {
     Module.haylenRuntime.page.reportReloaded(JSON.parse(UTF8ToString(json)));
 });
 
+EM_JS(void, haylen_js_answer_debug, (const char* json), {
+    Module.haylenRuntime.editor.debugger.receive(JSON.parse(UTF8ToString(json)));
+});
+
 EM_JS(char*, haylen_js_editor_location, (), {
     const storageNamespace = Module.haylenRuntime.userData.storageNamespace;
     return stringToNewUTF8(self.location.origin + (storageNamespace === undefined ? "" : "/" + storageNamespace));
@@ -78,6 +82,10 @@ void Editor::hearPlayer(const core::EmbeddingClient::Report& report) {
 
 void Editor::hearReload(const core::Json& report) {
     Process::getCurrent().getCapabilities().get<Editor>().reportReloaded(report);
+}
+
+void Editor::hearError(std::string_view report) {
+    Process::getCurrent().getCapabilities().get<Editor>().reportError(report);
 }
 
 // The page learns the orientation of `haylen.json` with the start of the app, so a handheld page held the other way asks the person to turn the device.
@@ -119,6 +127,13 @@ void Editor::reportStarted(core::Engine& engine) {
 void Editor::reportStartFailed(const core::Json& error) {
     for (const PendingRequest& pending : std::exchange(pendingRuns, {})) {
         completeRequest(pending.request, true, {{"revision", pending.revision}, {"app", core::Json()}, {"error", error}});
+    }
+}
+
+void Editor::reportError(std::string_view report) const {
+    const bool answered = !pendingRuns.empty() && core::Json::parse(report).value("phase", "") == "startup";
+    if (!answered) {
+        Bridge::reportError(report);
     }
 }
 
@@ -416,6 +431,36 @@ void Editor::inspect(double request, const char* path) {
         completeRequest(request, ok, result);
     });
     // clang-format on
+}
+
+// The editor of a development server is the one client of its debugger, so a page that such a server feeds sends no requests of its own.
+int Editor::debug(const char* message) {
+    // clang-format off
+    return Call::answer(lastError, [message] {
+        DevelopmentSession* session = Player::getDevelopmentSession();
+        if (session == nullptr) {
+            throw Call::Error("unsupported", "The page runs outside development, so its app has no debugger. Set \"Module.haylen.development\" to \"true\" before the runtime starts.");
+        }
+
+        if (session->isConnected()) {
+            throw Call::Error("unsupported", "The debugger of this app takes its requests from the editor that attaches to \"haylen app run\", so the page cannot send any.");
+        }
+
+        DevelopmentSession::Extension* debugger = session->getDebugger();
+        if (debugger == nullptr) {
+            throw Call::Error("unsupported", "The app runs no scripts, so it has no debugger.");
+        }
+
+        session->setDebugClient(&Editor::answerDebug);
+        debugger->receive(core::Json::parse(message));
+        return 1;
+    });
+    // clang-format on
+}
+
+// Lua strings may hold any bytes, which the page receives replaced where they are no UTF-8.
+void Editor::answerDebug(const core::Json& message) {
+    haylen_js_answer_debug(message.dump(-1, ' ', false, core::Json::error_handler_t::replace).c_str());
 }
 
 void Editor::reportReloaded(const core::Json& report) {

@@ -1118,13 +1118,14 @@ The runtime reports back through callbacks that the page assigns to `Module.hayl
 | Callback | Arguments |
 | --- | --- |
 | `onLog(level, message)` | The `level` is `'debug'`, `'info'`, `'warning'` or `'error'`. |
-| `onError(error)` | The [error record](#error-records) of the error that stopped the app. |
+| `onError(error)` | The [error record](#error-records) of the error that stopped the app. An error that stops a start which a request `run` or `loadZip` waits for reaches only the answer of that request, so an editor hears it once. |
 | `onStarted(app)` | `{name, identifier, version, build}` from `haylen.json`. |
 | `onStopped(stopped)` | `{status}`. The app ended, with the status of [`haylen.quit`](../lua-api/haylen.md#haylenquitoptions), 0 unless the quit named another. |
 | `onLoadProgress(progress)` | `{loaded, total}` in bytes while the runtime downloads what the app needs before it starts: the WebAssembly module, unless the page instantiates it with `Module.instantiateWasm`, the files that the build preloads and the package of `packageUrl`. The `total` is 0 while the size of a download is unknown, as for a compressed response, which tells only its compressed length. |
 | `onSplashEnded(splash)` | `{fadeOut}`, the seconds of the fade out of `haylen.json`. The runtime ended the splash screen, which the page then fades out over those seconds. |
 | `onTurnDevice(screen)` | `{turn, orientation}`. A phone or a tablet holds the page in an orientation that the app does not take, the one of `window.lockOrientationAsync` or else of `haylen.json`, while the browser keeps the screen from turning, so `turn` is `true` and the page shows its turn screen over the canvas with the `orientation` the app wants, `'landscape'` or `'portrait'`. It is called again with `turn` set to `false` as soon as the device turns. The app runs on under the screen. Desktop browsers never call it, since their windows do not turn. |
 | `onReloaded(report)` | In development, after every batch of changes that hot reload applied, the [reload report](#reload-reports). |
+| `onLogPoint(hit)` | `{path, line, message}`. A line with a [log point](#debugging-the-app) of the editor contract ran, with the text of its message. |
 | `onStats(stats)` | About once per second: `fps`, `frameMilliseconds`, `averageMilliseconds`, `rendering`, `assets`, `voices`, `scopes` and `audio`. The `rendering` holds the counters of the frame composer and of every renderer by name, the same as `rendering` of [`debug.stats`](../lua-api/debug.md#debugstats), such as `drawCalls`, `passes`, `sprites`, `vertices`, `textureSwitches` and `uploadedBytes`. The `scopes` are a list of `{name, milliseconds, calls, depth}` profiler scopes. The `audio` is the output of the app as `{available, state, sampleRate, bufferedMilliseconds, blocks, underruns}`, or only `{available}` while the app runs without an audio output. |
 
 In `onStats`, `available` tells whether the app plays sound, `state` is the state of its `AudioContext` and `bufferedMilliseconds` is the mixed audio that waits ahead of the output. The `blocks` count the blocks mixed so far, and `underruns` the render quanta that the processor played without samples.
@@ -1135,7 +1136,7 @@ Callbacks run in a microtask right after the frame that raised them. So they may
 
 An editor, such as a playground of a website, edits a project and runs it with `Module.haylen.editor`. The playground runs Lua, JSON and assets against the precompiled engine of the page, so it never compiles C++. The engine parts of plugins reach it as prebuilt side modules, which the [dynamic runtime](#loading-the-engine-parts-of-plugins) loads.
 
-The contract has a version, `Module.haylen.editor.protocol`, which is `5`. A later version that changes a request or a record raises it. Every request goes through one function:
+The contract has a version, `Module.haylen.editor.protocol`, which is `6`. A later version that changes a request or a record raises it. Every request goes through one function:
 
 ```js
 const answer = await Module.haylen.editor.request(method, params);
@@ -1155,10 +1156,16 @@ Each request gets an id, which its answer carries as `request`, and a promise. T
 | `pause`, `resume` | | `{paused}` |
 | `console` | `{line}` | `{ok, output}` once the next frame ran the line |
 | `inspect` | `{path}` | `{path, entries}` |
+| `setLogPoints` | `{path, logPoints}` | `{logPoints}` with `{line, set, reason}` for each one |
+| `watchErrors` | `{watch}` | `{watch}` |
+| `errorStack` | | `{message, frames}` of the last watched error |
+| `scopes` | `{frame}` | `{scopes}` with `{name, reference}` for each one |
+| `variables` | `{reference, start, count}` | `{variables}` with `{name, value, type, reference}` for each one |
+| `evaluate` | `{expression, frame}` | `{value, type, reference}` |
 | `plugins` | `{plugins}` | `{plugins}` once every module of the list started and every engine part loaded |
 | `dispose` | | `{disposed}` once the runtime ended |
 
-The `capabilities` say what this runtime offers, each as a boolean: `packageEditing`, which the runtime of a release lacks, `developmentReload` for a page in development, `pause`, `console`, `inspection`, `cancellation` for the [execution budget](../core/lua.md#the-execution-budget) of a page in development, `storageNamespaces`, `workerHosting`, which is `true` when the runtime runs in a dedicated worker, as [hosting the runtime](#hosting-the-runtime) explains, `pluginModules`, which tells that the request `plugins` runs the web modules of plugins, `editorModules`, which tells that it runs their [editor modules](#extending-the-editor) too, and `engineModules`, which is `true` on the dynamic runtime alone and tells that the request [loads their engine parts](#loading-the-engine-parts-of-plugins). The `storage` is `{namespace, available, reason}`: the storage namespace of the page, or `null` for the default database, whether this tab holds its user data, and the sentence that tells why not, or `null`, as [the user data of a tab](#the-user-data-of-a-tab) describes.
+The `capabilities` say what this runtime offers, each as a boolean: `packageEditing`, which the runtime of a release lacks, `developmentReload` for a page in development, `pause`, `console`, `inspection`, `cancellation` for the [execution budget](../core/lua.md#the-execution-budget) of a page in development, `storageNamespaces`, `debugging`, which is `true` for a page in development without a development server and tells that the requests of [the debugger](#debugging-the-app) work, `workerHosting`, which is `true` when the runtime runs in a dedicated worker, as [hosting the runtime](#hosting-the-runtime) explains, `pluginModules`, which tells that the request `plugins` runs the web modules of plugins, `editorModules`, which tells that it runs their [editor modules](#extending-the-editor) too, and `engineModules`, which is `true` on the dynamic runtime alone and tells that the request [loads their engine parts](#loading-the-engine-parts-of-plugins). The `storage` is `{namespace, available, reason}`: the storage namespace of the page, or `null` for the default database, whether this tab holds its user data, and the sentence that tells why not, or `null`, as [the user data of a tab](#the-user-data-of-a-tab) describes.
 
 #### Editing the package
 
@@ -1180,7 +1187,7 @@ A module that fails to reload keeps running the code it had, while the package k
 
 #### Running, pausing and stopping
 
-The request `run` starts the package from `source/main.lua`, in place of the running app, with a fresh Lua state, and its answer comes once the app started. The `app` of the answer is `{name, identifier, version, build}` from `haylen.json`, and its `error` is the [error record](#error-records) of an error that stopped the start, or `null`. A package whose `haylen.json` is invalid answers with the error and no app. Running again needs no reload of the page, and the audio contexts and the graphics device of the page stay for the next app. A run leaves nothing of the app before it: its voices and their processors end, its timers, tasks and pending work end with its Lua state, and the page keeps one audio context for each sample rate, which the person already unlocked, so the next app plays at once, in WebKit too.
+The request `run` starts the package from `source/main.lua`, in place of the running app, with a fresh Lua state, and its answer comes once the app started. The `app` of the answer is `{name, identifier, version, build}` from `haylen.json`, and its `error` is the [error record](#error-records) of an error that stopped the start, or `null`. That error reaches the editor only there and never through `onError` too. A package whose `haylen.json` is invalid answers with the error and no app. Running again needs no reload of the page, and the audio contexts and the graphics device of the page stay for the next app. A run leaves nothing of the app before it: its voices and their processors end, its timers, tasks and pending work end with its Lua state, and the page keeps one audio context for each sample rate, which the person already unlocked, so the next app plays at once, in WebKit too.
 
 The request `pause` keeps the last frame on screen and the app sees the pause as a suspend, as a hidden page does. A paused app runs no frame and applies no changes until `resume`. A `run` always leaves the app running. The request `stop` ends the app and leaves an empty canvas until the next `run`.
 
@@ -1240,6 +1247,44 @@ for (const command of editor.extensions.list("command")) {
 
 The request `inspect` lists the values of the running app at a path of the [inspector](../lua-api/debug.md#inspector), without changing anything: an empty path lists the roots, such as `watched`, `scenes`, `globals` and `worlds3d`, and a path such as `scenes.1` lists the keys of that value. The root [`worlds3d`](../lua-api/debug.md#worlds-of-3d-in-the-inspector) gives an editor the scene of 3D: the tree of the nodes of each world with their components, meshes, materials and lights. Each entry is `{key, type, value, editable, expandable}`, where `value` is the value as short text, `editable` tells whether the inspector edits it and `expandable` tells whether the path of the entry lists more, and a property of a native object adds the `group`, `hint`, `unit` and `options` that its [type](../core/types.md) gives it. The inspector reads tables raw, so it never runs code of the app. A request outside development fails with `unsupported` unless `debug.console` of `haylen.json` turns the console on, and a path that leads nowhere fails with `invalidPath`.
 
+#### Debugging the app
+
+The editor debugs the Lua of the app with the [debugger](debugger.md) of the engine, by the same rules as an editor that attaches to `haylen app run`. A page cannot halt, as [the debugger guide](debugger.md#the-web) explains, so these requests never stop the app. They work while the app runs and while it is paused, and each one is handled between two frames.
+
+The request `setLogPoints` replaces the log points of one file. Each log point is `{line, message, condition, hitCount}`. The `message` is the text that the page hears through `onLogPoint` when the line runs, where each Lua expression between braces turns into its value. The optional `condition` is a Lua expression that must be true, and the optional `hitCount` counts the hits, such as `5` or `">= 5"`, as [a breakpoint](debugger.md#breakpoints) does. The answer says for each log point whether it is `set`, or the `reason` why not, and an empty list removes them all. The log points stay for every app that runs after them, so an editor sets them before the first `run` too, and sends them again when lines move in the file.
+
+The request `watchErrors` turns on or off that the debugger keeps the stack of an error that no `pcall` or `xpcall` of the app catches. It is off until the editor asks for it, since a watched app reports every call of a function to the debugger and runs slower. The debugger keeps the last error alone, with its 100 innermost frames, its locals and its upvalues, and the values of that error stay in memory until the next one, the next app or the end of the watch. Then these requests look at it:
+
+- The request `errorStack` answers the `message` of the error and its `frames`, the innermost first, each `{frame, function, path, line}`. A native frame has an empty `path`. The request fails with `failed` while no watched error left a stack.
+- The request `scopes` answers the scopes of a `frame`: `locals`, `upvalues` and `globals`, each with a `reference`.
+- The request `variables` lists the values of a `reference`, from the place `start` and at most `count` of them, or all of them without the two. Each value is short text with its `type` and a `reference` of its own, which is 0 for a value that holds nothing more. The debugger reads every value raw, so looking never runs code of the app.
+
+The request `evaluate` runs a Lua expression or statement. With a `frame` of `errorStack` it sees the locals of that frame, and without one it sees the globals of the app. An evaluation runs under the [limit of the debugger](debugger.md#values-and-evaluations), so one that lasts longer than a second fails and the page goes on. The `reference` of its value opens with `variables` until the next evaluation. An evaluation is code of the person, so it can change the app.
+
+A request with a wrong param fails with `invalidRequest`, and one that the debugger turns down, such as an evaluation that raises an error or a `reference` that is gone, fails with `failed` and the reason. Outside development, for a C++ app without Lua and on a page that `haylen app run` serves, whose debugger belongs to the editor that attaches to its port, every one of them fails with `unsupported`.
+
+```js
+Module.haylen.onLogPoint = (hit) => console.log(hit.path + ":" + hit.line + " " + hit.message);
+
+async function watch() {
+    const logPoints = [{ line: 12, message: "Hit {target.name} for {damage}", condition: "damage > 10" }];
+    await editor.request("setLogPoints", { path: "source/combat.lua", logPoints });
+    await editor.request("watchErrors", { watch: true });
+}
+
+async function showLastError() {
+    const { message, frames } = await editor.request("errorStack");
+    console.log(message);
+
+    const { scopes } = await editor.request("scopes", { frame: frames[0].frame });
+    const locals = scopes.find((scope) => scope.name === "locals");
+    const { variables } = await editor.request("variables", { reference: locals.reference });
+    for (const variable of variables) {
+        console.log(variable.name + " = " + variable.value);
+    }
+}
+```
+
 #### Ending the runtime
 
 The request `dispose` ends the runtime for good: the app stops, the player ends with its window and its graphics device, the web parts of the plugins stop with their `stop(context)`, the last plugin first, every audio context and its processors close, and the user data reaches its database. Its answer comes once all of that ended, so the page can then remove the frame that hosts the runtime. Every later request fails with `disposed`.
@@ -1281,7 +1326,7 @@ The engine port compiles the dynamic runtime in a tree of its own, `web-dynamic-
 
 ### Error records
 
-Every error that stops an app reaches `onError` as one record, and the answers of `run` and the reload reports carry the same records:
+Every error that stops an app reaches the page as one record, through `onError` or, for a start that a request `run` or `loadZip` waits for, through the answer of the request. The reload reports carry the same records:
 
 | Field | Meaning |
 | --- | --- |
@@ -1328,6 +1373,10 @@ async function play(files) {
     const operations = Object.entries(files).map(([path, content]) => ({ op: "write", path, content }));
     const { revision } = await editor.request("edit", { operations });
     const started = await editor.request("run");
+    if (started.error) {
+        console.error(started.error.file + ":" + started.error.line + " " + started.error.message);
+        return;
+    }
     console.log("Revision " + revision + " runs " + started.app.name);
 }
 

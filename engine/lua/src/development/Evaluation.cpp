@@ -47,7 +47,7 @@ Evaluation::Result Evaluation::run(lua_State* L, int environment, std::string_vi
     if (status == LUA_YIELD) {
         static_cast<void>(lua_closethread(thread, L));
         lua_settop(L, threadIndex - 1);
-        return {.error = "The evaluation tried to wait, which it cannot do while the app halts."};
+        return {.error = "The evaluation tried to wait, which an evaluation cannot do."};
     }
 
     if (status != LUA_OK) {

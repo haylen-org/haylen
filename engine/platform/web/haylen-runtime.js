@@ -104,12 +104,13 @@ class HaylenEngineCalls {
     }
 }
 
-// The editor contract, version 5 of `Module.haylen.editor.protocol`: the requests that the editor of the page side sends to the runtime. Every request gets an id and a promise, which resolves with the result and the id as `request` once the request completed, and rejects with an `Error` whose `code` is a stable code of the contract and whose message is a sentence for the person. The callbacks `onLog`, `onError`, `onStarted`, `onStopped`, `onReloaded` and `onStats` carry what the app does by itself.
+// The editor contract, version 6 of `Module.haylen.editor.protocol`: the requests that the editor of the page side sends to the runtime. Every request gets an id and a promise, which resolves with the result and the id as `request` once the request completed, and rejects with an `Error` whose `code` is a stable code of the contract and whose message is a sentence for the person. The callbacks `onLog`, `onError`, `onStarted`, `onStopped`, `onReloaded`, `onLogPoint` and `onStats` carry what the app does by itself.
 class HaylenEditorHost {
-    static kProtocol = 5;
+    static kProtocol = 6;
 
     constructor(runtime) {
         this.runtime = runtime;
+        this.debugger = new HaylenDebugger(runtime);
         this.pending = new Map();
         this.nextRequest = 1;
         this.disposed = false;
@@ -190,6 +191,7 @@ class HaylenEditorHost {
             pluginModules: true,
             editorModules: true,
             engineModules: HaylenPluginLibraries.areLoadable(),
+            debugging: development && !this.runtime.options.developmentServer,
         };
     }
 
@@ -227,7 +229,7 @@ class HaylenEditorHost {
     }
 
     // The requests of the contract, each a method of this class by its name.
-    static kMethods = ["hello", "edit", "clearFiles", "applyChanges", "run", "loadZip", "stop", "pause", "resume", "console", "dispose", "inspect", "plugins"];
+    static kMethods = ["hello", "edit", "clearFiles", "applyChanges", "run", "loadZip", "stop", "pause", "resume", "console", "dispose", "inspect", "plugins", "setLogPoints", "watchErrors", "errorStack", "scopes", "variables", "evaluate"];
 
     hello() {
         return { protocol: HaylenEditorHost.kProtocol, capabilities: this.capabilities(), storage: this.storage() };
@@ -305,6 +307,142 @@ class HaylenEditorHost {
     // Lists the values of the running app at a path of the inspector, such as `scenes.1`, without changing them.
     inspect(request, params) {
         return this.completeLater(request, () => HaylenEngineCalls.callWithStrings("haylen_web_inspect", null, ["number", "string"], [request, String(params.path || "")]));
+    }
+
+    // The requests of the debugger, which `HaylenDebugger` describes.
+    setLogPoints(request, params) {
+        return this.debugger.setLogPoints(params);
+    }
+
+    watchErrors(request, params) {
+        return this.debugger.watchErrors(params);
+    }
+
+    errorStack() {
+        return this.debugger.errorStack();
+    }
+
+    scopes(request, params) {
+        return this.debugger.scopes(params);
+    }
+
+    variables(request, params) {
+        return this.debugger.variables(params);
+    }
+
+    evaluate(request, params) {
+        return this.debugger.evaluate(params);
+    }
+}
+
+// The debugger of the editor contract, which speaks the Debug Adapter Protocol with the Lua debugger of the development session, by the same rules as an editor that attaches to `haylen app run`. A page cannot halt, so the editor sets log points, and looks at the stack that the last error left, at its values and at the globals while the app runs on or is paused. The debugger answers before the call into the engine returns.
+class HaylenDebugger {
+    constructor(runtime) {
+        this.runtime = runtime;
+        this.pending = new Map();
+        this.nextMessage = 1;
+    }
+
+    // Code of the app may be running when the page asks, such as the call of a plugin that its web module answers, so the request reaches the debugger in a microtask, which runs between two frames.
+    async ask(command, values) {
+        await undefined;
+        if (this.runtime.editor.disposed || this.runtime.editor.ending) {
+            throw HaylenEngineCalls.failure("disposed", "The runtime was disposed of, so it takes no more requests.");
+        }
+
+        const seq = this.nextMessage++;
+        const answer = new Promise((resolve, reject) => this.pending.set(seq, { resolve, reject }));
+        try {
+            const message = JSON.stringify({ seq, type: "request", command, arguments: values });
+            HaylenEngineCalls.checked(HaylenEngineCalls.callWithStrings("haylen_web_debug", "number", ["string"], [message]), Module._haylen_web_editor_error);
+        } catch (error) {
+            this.pending.delete(seq);
+            throw error;
+        }
+
+        return answer;
+    }
+
+    // Takes a message of the debugger: the answer of a request, or the message of a log point.
+    receive(message) {
+        if (message.type === "event") {
+            if (message.event === "output" && message.body.source !== undefined) {
+                const { source, line, output } = message.body;
+                this.runtime.page.reportLogPoint({ path: source.path, line, message: output.replace(/\n$/, "") });
+            }
+            return;
+        }
+
+        const pending = this.pending.get(message.request_seq);
+        this.pending.delete(message.request_seq);
+        if (message.success) {
+            pending.resolve(message.body);
+        } else {
+            pending.reject(HaylenEngineCalls.failure("failed", message.message));
+        }
+    }
+
+    static require(holds, message) {
+        if (!holds) {
+            throw HaylenEngineCalls.failure("invalidRequest", message);
+        }
+    }
+
+    static isWhole(value, least) {
+        return Number.isInteger(value) && value >= least;
+    }
+
+    // Replaces the log points of the file at a package path, each `{line, message, condition, hitCount}`, and answers for each one whether it is set, or the reason why not. They stay for every app that runs after it, until another request for the file replaces them.
+    async setLogPoints({ path, logPoints }) {
+        HaylenDebugger.require(typeof path === "string" && path !== "", "The log points need the \"path\" of their file as a string, such as \"source/main.lua\".");
+        HaylenDebugger.require(Array.isArray(logPoints), "The \"logPoints\" of a file are a list.");
+        const breakpoints = logPoints.map((point) => {
+            const { line, message, condition = "", hitCount = "" } = point ?? {};
+            HaylenDebugger.require(HaylenDebugger.isWhole(line, 1), "A log point needs its \"line\" as a whole number from 1 on.");
+            HaylenDebugger.require(typeof message === "string" && message !== "", "The log point of line " + line + " needs its \"message\" as a string that is not empty.");
+            HaylenDebugger.require(typeof condition === "string", "The \"condition\" of the log point of line " + line + " is a Lua expression in a string.");
+            HaylenDebugger.require(typeof hitCount === "string" || HaylenDebugger.isWhole(hitCount, 0), "The \"hitCount\" of the log point of line " + line + " is a whole number or a string such as \">= 5\".");
+            return { line, logMessage: message, condition, hitCondition: String(hitCount) };
+        });
+        const answer = await this.ask("setBreakpoints", { source: { path }, breakpoints });
+        return { logPoints: answer.breakpoints.map(({ line, verified, message }) => ({ line, set: verified, reason: message ?? null })) };
+    }
+
+    // Turns on or off that the debugger keeps the stack of every error that no protected call of the app catches, until the next one.
+    async watchErrors({ watch }) {
+        HaylenDebugger.require(typeof watch === "boolean", "The request \"watchErrors\" needs \"watch\" as a boolean.");
+        await this.ask("setExceptionBreakpoints", { filters: watch ? ["uncaught"] : [] });
+        return { watch };
+    }
+
+    // The message of the last error that left its stack, and its frames, the innermost first.
+    async errorStack() {
+        const { description } = await this.ask("exceptionInfo", { threadId: 1 });
+        const { stackFrames } = await this.ask("stackTrace", { threadId: 1 });
+        return { message: description, frames: stackFrames.map(({ id, name, source, line }) => ({ frame: id, function: name, path: source?.path ?? "", line })) };
+    }
+
+    // The locals, the upvalues and the globals of a frame of the last error, each with the reference that lists its values.
+    async scopes({ frame }) {
+        HaylenDebugger.require(HaylenDebugger.isWhole(frame, 1), "The request \"scopes\" needs the \"frame\" of a frame of \"errorStack\".");
+        const { scopes } = await this.ask("scopes", { frameId: frame });
+        return { scopes: scopes.map(({ name, variablesReference }) => ({ name: name.toLowerCase(), reference: variablesReference })) };
+    }
+
+    // The values inside a scope or a value, which the debugger reads without running code of the app.
+    async variables({ reference, start = 0, count = 0 }) {
+        HaylenDebugger.require(HaylenDebugger.isWhole(reference, 1), "The request \"variables\" needs the \"reference\" of a scope or of a value that holds more values.");
+        HaylenDebugger.require(HaylenDebugger.isWhole(start, 0) && HaylenDebugger.isWhole(count, 0), "The \"start\" and the \"count\" of the request \"variables\" are whole numbers from 0 on.");
+        const { variables } = await this.ask("variables", { variablesReference: reference, start, count });
+        return { variables: variables.map(({ name, value, type, variablesReference }) => ({ name, value, type: type ?? null, reference: variablesReference })) };
+    }
+
+    // Runs an expression or a statement of the person in the app that plays, within the time limit of the debugger, in a frame of the last error or over the globals without a frame.
+    async evaluate({ expression, frame }) {
+        HaylenDebugger.require(typeof expression === "string" && expression.trim() !== "", "The request \"evaluate\" needs its \"expression\" as a string that is not empty.");
+        HaylenDebugger.require(frame === undefined || HaylenDebugger.isWhole(frame, 1), "The \"frame\" of the request \"evaluate\" is a frame of \"errorStack\".");
+        const { result, type, variablesReference } = await this.ask("evaluate", { expression, frameId: frame ?? 0 });
+        return { value: result, type: type ?? null, reference: variablesReference };
     }
 }
 
@@ -1674,6 +1812,10 @@ class HaylenPageLink {
 
     reportLoadProgress(progress) {
         this.callPage("reportLoadProgress", [progress]);
+    }
+
+    reportLogPoint(hit) {
+        this.callPage("reportLogPoint", [hit]);
     }
 
     // The statistics carry the numbers of the mixer, which the page merges with what its audio context tells.

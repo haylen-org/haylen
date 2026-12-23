@@ -8,6 +8,7 @@
 #include <memory>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "haylen/core/EmbeddingClient.hpp"
@@ -30,12 +31,16 @@ class Editor final {
     // The player reports without a data pointer, so these reach the editor of the process through the process.
     static void hearPlayer(const core::EmbeddingClient::Report& report);
     static void hearReload(const core::Json& report);
+    static void hearError(std::string_view report);
 
     // Hears the reports of the player, which tell the page when an app starts, with the error that stopped its start, or failed to start, and when it stops, pass it frame statistics about once per second and answer the requests of the editor to apply changes once a frame applied them. A start answers the request of the editor that ran the app.
     void hear(const core::EmbeddingClient::Report& report);
 
     // Passes the report of every batch of changes that hot reload applied to the page.
     void reportReloaded(const core::Json& report);
+
+    // Passes the record of an error that stopped the app to the page. The error of a start that a request of the editor waits for reaches the page in the answer of that request alone.
+    void reportError(std::string_view report) const;
 
     // The last error of a request, as the JSON `{code, message}`, which the page rejects the request with.
     [[nodiscard]] const char* getLastError() const noexcept;
@@ -54,6 +59,9 @@ class Editor final {
     // Loads the side modules of the engine parts that the list names, a file in the form of the file of `--plugins`, for the next app that runs, in place of those of the list before it.
     int usePlugins(const char* list);
     void inspect(double request, const char* path);
+
+    // Hands a request of the Debug Adapter Protocol to the debugger of the development session, whose answers and log points reach the page before the call returns. The page calls it between two frames, while no code of the app runs.
+    int debug(const char* message);
 
     // Queues a line of the developer console from the page, whose result reaches the page in the next frame.
     void runConsoleLine(double id, const char* line);
@@ -107,6 +115,7 @@ class Editor final {
 
     // Refuses a package that would hold more files or bytes than the project budget of the page, `Module.haylen.projectBudget`.
     static void checkBudget(const FileSizes& files);
+    static void answerDebug(const core::Json& message);
     static void completeRequest(double request, bool ok, const core::Json& result);
     static void requireEditable();
     static void requirePlaying();

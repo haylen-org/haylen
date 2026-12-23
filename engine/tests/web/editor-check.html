@@ -11,7 +11,7 @@
 <body>
 <canvas id="canvas"></canvas>
 <script>
-    // The page of the editor check, whose project the editor builds file by file: a scene whose speed comes from a module, which plays a looping tone, and code that never ends. The Worker mode also runs a scene that counts the presses of the space key and of the left mouse button and keeps where the mouse pressed, a scene that reads the first controller, a button that the mirror of screen readers activates, a plugin whose web module answers on the page, a video, and code that holds the worker longer than the check waits for its execution budget. Both modes run a finalizer that never ends, which the execution budget stops.
+    // The page of the editor check, whose project the editor builds file by file: a scene whose speed comes from a module, which plays a looping tone, a scene whose update fails, and code that never ends. The Worker mode also runs a scene that counts the presses of the space key and of the left mouse button and keeps where the mouse pressed, a scene that reads the first controller, a button that the mirror of screen readers activates, a plugin whose web module answers on the page, a video, and code that holds the worker longer than the check waits for its execution budget. Both modes run a finalizer that never ends, which the execution budget stops.
     class EditorCheckPage {
         static kTone = [
             "local audio = require('haylen.audio')",
@@ -84,6 +84,8 @@
             greeterModule: "export default class Greeter { start(context) { context.addHandler('greet', (params) => ({ text: context.parameters.greeting + ', ' + params.name })); } stop() { globalThis.greeterStops = (globalThis.greeterStops ?? 0) + 1; } }",
             // An editor module that the request "plugins" starts by its bytes, which adds one extension of every kind, the command answering the protocol of the editor, tries a request that only the editor sends and counts its stops.
             inspectorModule: "export default class InspectorKit { start(context) { context.addInspector('Camera2D', (element) => { element.textContent = 'Camera'; }); context.addPropertyEditor('Camera2D', 'zoom', () => {}); context.addGizmo('Camera2D', () => {}); context.addPanel('palette', () => {}); context.addCommand('bake', async () => (await context.request('hello')).protocol, { title: context.parameters.title }); context.request('dispose').catch((error) => { globalThis.inspectorKitRefusal = error.code; }); } stop() { globalThis.inspectorKitStops = (globalThis.inspectorKitStops ?? 0) + 1; } }",
+            // A scene whose update fails under a local function, which the debugger of the editor looks at.
+            failing: "turns = {count = 3}\nlocal function fail(turn)\n  local doubled = turn * 2\n  error('broken ' .. doubled)\nend\nrequire('haylen.scene').push({update = function() fail(21) end})",
             errors: [],
             stats: null,
         };

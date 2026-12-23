@@ -2,6 +2,10 @@
 
 #include <memory>
 
+namespace haylen::platform {
+class DevelopmentSession;
+}
+
 namespace haylen::core {
 
 class Engine;
@@ -24,6 +28,9 @@ class Application {
 
     // Adjusts the configuration read from `haylen.json` and validates the sections that the plugins of the app read, whose errors fail the app with their reason before the engine starts.
     virtual void configure(AppConfig& config);
+
+    // Gives a development session what the runtime of the scripts of the app brings to it, such as its debugger, before any app of the session plays. The player asks an application that it never starts while the page of an editor holds no project yet, so the editor sets its log points before the first run.
+    virtual void prepareDevelopment(platform::DevelopmentSession& session);
     virtual void start(Engine& engine) = 0;
     virtual void stop(Engine& engine);
 };

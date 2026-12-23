@@ -216,7 +216,7 @@ void Services::provide(RuntimePlugin& runtime, const std::shared_ptr<Page>& page
     const auto system = std::make_shared<SystemService>("web", &Services::getSystemInfo, [] { return true; }, [] { return true; });
     // clang-format on
     const auto userData = std::make_shared<UserDataService>(UserDataService::Functions{.directory = &Services::getUserDataDirectory, .persist = &Services::persistUserData, .refusal = &Services::getUserDataRefusal});
-    const auto nativeCalls = std::make_shared<NativeCallsService>(&Bridge::getNativeParts, &Bridge::dispatch, &Bridge::cancel, &Bridge::deliver, &Bridge::reportError);
+    const auto nativeCalls = std::make_shared<NativeCallsService>(&Bridge::getNativeParts, &Bridge::dispatch, &Bridge::cancel, &Bridge::deliver, &Editor::hearError);
     const auto screens = std::make_shared<ScreensService>(&Bridge::openScreen, &Bridge::cancelScreen);
     // clang-format off
     const auto displays = std::make_shared<SystemDisplaysService>(&Displays::getDisplays, &Displays::getWindowDisplayId, &Displays::hasUnlistedDisplays, [page](std::function<void(SystemAnswer answer)> callback) { page->requestEveryScreen(std::move(callback)); }, &Services::getWindowFrame);

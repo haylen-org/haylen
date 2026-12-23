@@ -32,16 +32,19 @@ namespace haylen::platform {
 class ConsoleRelay;
 class DevelopmentConnection;
 
-// The development state of a process that plays apps while they are being made: the queue of changed package paths, the scanner of the package folder, the connection to the development server with the overlay of the package it writes into, the listeners of what each batch of changes did, and the extension that the runtime of the scripts of the app brings, such as the debugger and the execution budget of Lua, whose client reaches it through the development server. The runtime owns it, so the changes, the snapshot of the folder, the connection and the breakpoints outlive every app that restarts under it, and only a process in development has one.
+// The development state of a process that plays apps while they are being made: the queue of changed package paths, the scanner of the package folder, the connection to the development server with the overlay of the package it writes into, the listeners of what each batch of changes did, and the extension that the runtime of the scripts of the app brings, such as the debugger and the execution budget of Lua, whose client reaches it through the development server or through the page of an editor. The runtime owns it, so the changes, the snapshot of the folder, the connection and the breakpoints outlive every app that restarts under it, and only a process in development has one.
 class DevelopmentSession final {
   public:
     // Hears the report of every batch of changes, such as the page or the development server.
     using Reporter = std::function<void(const core::Json& report)>;
 
+    // Takes a message of the debugger to its client in the process, such as the editor of a page.
+    using DebugClient = std::function<void(const core::Json& message)>;
+
     // Hears on the frame thread how the save of a source ended: without a failure once the app holds what the development server built from it, with a syntax error of the source or of another one for a source that was written and does not compile, and with a runtime error for one that was not written.
     using SaveHandler = std::function<void(const std::optional<core::AppError>& failure)>;
 
-    // The part of development that the runtime of the scripts of the app brings, such as the debugger of Lua with the execution budget of its code, which the session keeps for every app that restarts under it. The first app that runs scripts in the session gives it the extension.
+    // The part of development that the runtime of the scripts of the app brings, such as the debugger of Lua with the execution budget of its code, which the session keeps for every app that restarts under it. The application of the scripts gives it the extension in `core::Application::prepareDevelopment`, and otherwise the first app that runs scripts in the session does.
     class Extension {
       public:
         virtual ~Extension() = default;
@@ -49,7 +52,7 @@ class DevelopmentSession final {
         // Whether the code of the app is held halted, such as at a breakpoint, while the window of the platform keeps the platform responsive.
         [[nodiscard]] virtual bool isHalted() const noexcept = 0;
 
-        // Takes a message of the debugger client that the development server carried, on the frame thread.
+        // Takes a message of the debugger client, on the frame thread.
         virtual void receive(core::Json message) = 0;
 
         // The connection to the development server ended, so the client of the debugger is gone.
@@ -138,7 +141,12 @@ class DevelopmentSession final {
         return debugger != nullptr && debugger->isHalted();
     }
 
-    // Hands a message of the debugger to its client through the development server, while one is connected.
+    // Names the client of the debugger in the process, which a session that talks to a development server never asks, since the editor of that server is its client.
+    void setDebugClient(DebugClient value) {
+        debugClient = std::move(value);
+    }
+
+    // Hands a message of the debugger to its client, through the development server where the session talks to one.
     void sendDebug(const core::Json& message) const;
 
     // Saves the text of a source of the app, such as a material graph that an editor inside the app made, into the folder of the app on the machine of the developer through the development server, which builds it like a source that the developer saves. The path is a package path, and the server writes only the kinds of sources that it knows. The handler hears nothing once its owner ended, and a session without a connection throws `std::logic_error`.
@@ -184,6 +192,7 @@ class DevelopmentSession final {
     std::int64_t revision = 0;
     std::int64_t scans = 0;
     std::vector<Reporter> reporters;
+    DebugClient debugClient;
     bool restartRequested = false;
     std::vector<std::optional<core::AppError>> buildResults;
 

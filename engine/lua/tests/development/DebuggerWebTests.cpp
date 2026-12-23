@@ -29,6 +29,38 @@ TEST_F(DebuggerWebTest, KeepsOnlyTheLogPointsOnAPageThatCannotHalt) {
     EXPECT_TRUE(client.getEvents("stopped").empty());
     ASSERT_FALSE(client.getEvents("output").empty());
     EXPECT_EQ(client.getEvents("output").back().at("output"), "sum 21\n");
+    EXPECT_EQ(client.getEvents("output").back().at("source").at("path"), "source/mod.lua");
+    EXPECT_EQ(client.getEvents("output").back().at("line"), 16);
+}
+
+// The app runs on after an error, so its stack is gone when the editor asks, and the debugger answers from what it kept.
+TEST_F(DebuggerWebTest, ShowsTheStackAndTheValuesOfAnErrorAfterItUnwound) {
+    client.connect(fixture.lua());
+    client.request("setExceptionBreakpoints", {{"filters", {"uncaught"}}});
+    EXPECT_EQ(run(fixture.lua(), "caught = pcall(require('mod').fail, 1)"), "");
+    EXPECT_FALSE(client.getResponse(client.request("stackTrace")).at("success").get<bool>());
+
+    EXPECT_NE(run(fixture.lua(), "require('mod').fail(21)").find("broken 42"), std::string::npos);
+    EXPECT_EQ(run(fixture.lua(), "collectgarbage()"), "");
+
+    EXPECT_NE(client.getResponse(client.request("exceptionInfo")).at("body").at("description").get<std::string>().find("broken 42"), std::string::npos);
+    const haylen::core::Json frames = client.getResponse(client.request("stackTrace")).at("body").at("stackFrames");
+    ASSERT_GE(frames.size(), 2U);
+    EXPECT_EQ(frames.at(1).at("name"), "fail");
+    EXPECT_EQ(frames.at(1).at("line"), 20);
+
+    const haylen::core::Json scopes = client.getResponse(client.request("scopes", {{"frameId", 2}})).at("body").at("scopes");
+    const haylen::core::Json locals = client.getResponse(client.request("variables", {{"variablesReference", scopes.at(0).at("variablesReference")}})).at("body").at("variables");
+    ASSERT_EQ(locals.size(), 2U);
+    EXPECT_EQ(locals.at(0).at("value"), "21");
+    EXPECT_EQ(locals.at(1).at("name"), "doubled");
+    EXPECT_EQ(locals.at(1).at("value"), "42");
+
+    const haylen::core::Json value = client.getResponse(client.request("evaluate", {{"expression", "{sum = doubled + value}"}, {"frameId", 2}})).at("body");
+    const haylen::core::Json fields = client.getResponse(client.request("variables", {{"variablesReference", value.at("variablesReference")}})).at("body").at("variables");
+    ASSERT_EQ(fields.size(), 1U);
+    EXPECT_EQ(fields.at(0).at("name"), "sum");
+    EXPECT_EQ(fields.at(0).at("value"), "63");
 }
 
 } // namespace haylen::lua::development

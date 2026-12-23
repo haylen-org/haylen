@@ -5,6 +5,7 @@
 
 #include "development/DebuggerPlugin.hpp"
 #include "development/DeterminismCheckPlugin.hpp"
+#include "development/Development.hpp"
 #include "development/ExecutionBudgetPlugin.hpp"
 #include "haylen/core/BackgroundTasks.hpp"
 #include "haylen/core/Engine.hpp"
@@ -34,6 +35,10 @@ void Application::configurePlugins(haylen::core::PluginSet& set) {
     if (const haylen::io::Package* package = set.findPackage()) {
         ScriptedPlugin::addAll(set, *package);
     }
+}
+
+void Application::prepareDevelopment(haylen::platform::DevelopmentSession& session) {
+    static_cast<void>(lua::development::Development::of(session));
 }
 
 // An engine that a background task started runs `source/background.lua` where the app has it, without the autoloads, which belong to the app that people see, and starts again as that app once the app comes to the foreground, such as when its window opens.

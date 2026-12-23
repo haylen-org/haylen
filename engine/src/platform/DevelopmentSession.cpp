@@ -45,6 +45,8 @@ void DevelopmentSession::setExtension(std::unique_ptr<Extension> value) {
 void DevelopmentSession::sendDebug(const core::Json& message) const {
     if (connection) {
         connection->sendDebug(message);
+    } else if (debugClient) {
+        debugClient(message);
     }
 }
 

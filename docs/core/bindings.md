@@ -85,7 +85,7 @@ The development tools of the engine reach the code of the app through hooks that
 | Hook | What it does |
 | --- | --- |
 | `Engine::setEntryObserver` | Hears every call of the host into the engine, which the execution budget times. |
-| `DevelopmentSession::setExtension` | Keeps the debugger of the language for every app that restarts in the session. |
+| `Application::prepareDevelopment` | Gives the session the development tools of the language before an app starts, through `DevelopmentSession::setExtension`, which keeps its debugger for every app that restarts in the session. |
 | `HotReloadPlugin::setScripts` | Reloads the code of the files that changed in place, or names why the app restarts. |
 | `DebugPlugin::setScriptMemory`, `setScriptSignals` and `setScriptValues` | Give the statistics the memory and the signals of the scripts and the inspector their values. |
 

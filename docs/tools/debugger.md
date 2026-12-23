@@ -98,7 +98,7 @@ Every frame of the stack has three scopes: `Locals`, with the arguments and loca
 
 Looking never runs code of the app. The debugger reads every value raw, so no `__index`, `__pairs`, `__len` or `__tostring` metamethod runs, the properties of bound objects come from the native getters of the engine, and the garbage collector holds while the app halts, so no finalizer runs either.
 
-The console, the watches and the hovers of the editor evaluate Lua. An evaluation in a frame sees its locals first, then its upvalues, then its globals, and an assignment to a local of the frame stays in the evaluation, while an assignment to any other name sets a global. An evaluation while the app runs sees the globals. Every evaluation runs on a coroutine of its own and stops with an error after one second, so a loop that never ends never holds the debugger, and an evaluation that awaits fails, since nothing resumes it while the app halts. A task that an evaluation starts, such as with `async.spawn`, goes on after the evaluation as code of the app, without that bound. Evaluations, conditions and log messages are the only code that the debugger runs, and only because you wrote them.
+The console, the watches and the hovers of the editor evaluate Lua. An evaluation in a frame sees its locals first, then its upvalues, then its globals, and an assignment to a local of the frame stays in the evaluation, while an assignment to any other name sets a global. An evaluation while the app runs sees the globals, and its value opens until the next evaluation. Every evaluation runs on a coroutine of its own and stops with an error after one second, so a loop that never ends never holds the debugger, and an evaluation that awaits fails, since nothing resumes it while the app halts. A task that an evaluation starts, such as with `async.spawn`, goes on after the evaluation as code of the app, without that bound. Evaluations, conditions and log messages are the only code that the debugger runs, and only because you wrote them.
 
 ## From the code of the app
 
@@ -125,6 +125,8 @@ The editor shows the console line `The app goes on to the end of its frame witho
 ## The web
 
 A web page cannot halt, because the browser runs the app on the one thread that also delivers every message, including the ones of the editor, and that thread delivers nothing until the frame returns. So on the web the debugger keeps the log points, which never halt, turns down every other breakpoint and a pause with that reason, lets `debug.breakpoint()` do nothing, and offers no filter of uncaught errors. Errors still reach the error screen and the page.
+
+An editor that hosts the page itself, such as a playground of a website, reaches the same debugger through the requests of `Module.haylen.editor`, without `haylen app run` and without a port, as [debugging the app](build.md#debugging-the-app) describes. Such an editor can also watch the uncaught errors of the page. The debugger then keeps the frames, the locals and the upvalues of the last error before its stack unwinds, so the editor looks at them and evaluates code in them after the frame ended.
 
 ## Cost
 

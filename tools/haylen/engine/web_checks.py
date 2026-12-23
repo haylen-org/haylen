@@ -212,6 +212,8 @@ class WebChecks:
     EDITOR_PAGE = "editor-check.html"
     EDITOR_STEPS: ClassVar[list[str]] = [
         "ready",
+        "debugged an error",
+        "answered a failed start once",
         "kept the storage namespace to one tab",
         "hid and showed the canvas",
         "sent and read binary messages",
@@ -244,6 +246,8 @@ class WebChecks:
     WORKER_HOSTING = "hosting=worker"
     WORKER_STEPS: ClassVar[list[str]] = [
         "ready",
+        "debugged an error",
+        "answered a failed start once",
         "refused an audio output",
         "prepared input",
         "took input",
