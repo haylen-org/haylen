@@ -6,6 +6,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <format>
 #include <functional>
 #include <memory>
 #include <span>
@@ -137,7 +138,7 @@ Sound Sound::makeStreamed(std::unique_ptr<Decoder::Stream> header, std::function
     const auto maxSampleRate = static_cast<std::uint32_t>(ma_standard_sample_rate_max);
     const auto maxChannels = static_cast<std::uint32_t>(MA_MAX_CHANNELS);
     if (streamed.channels == 0 || streamed.sampleRate == 0 || streamed.sampleRate > maxSampleRate || streamed.channels > maxChannels) {
-        throw std::runtime_error("The sound declares no channels or no sample rate, a sample rate above " + std::to_string(maxSampleRate) + " or more than " + std::to_string(maxChannels) + " channels, which a streamed sound cannot play.");
+        throw std::runtime_error(std::format("The sound declares a sample rate of {} with {} channels, while a streamed sound takes a sample rate from 1 to {} and from 1 to {} channels. Convert the sound to a format in that range, such as 48000 with 2 channels.", streamed.sampleRate, streamed.channels, maxSampleRate, maxChannels));
     }
 
     // A live source tells no length, and finding one would read it to its end.

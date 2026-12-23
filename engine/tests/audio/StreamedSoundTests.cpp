@@ -476,7 +476,7 @@ TEST_F(StreamedSoundTest, RefusesAFileWhoseHeaderDeclaresMoreFramesASecondThanIt
         static_cast<void>(stream(makeReader(withSampleRate(file, 2000000000U))));
         FAIL() << "A file of two billion frames a second streams.";
     } catch (const std::runtime_error& error) {
-        EXPECT_STREQ(error.what(), "The audio file declares a sample rate above 384000 or more than 254 channels, which a streamed sound cannot play.");
+        EXPECT_STREQ(error.what(), "The sound declares a sample rate of 2000000000 with 2 channels, while a streamed sound takes a sample rate from 1 to 384000 and from 1 to 254 channels. Convert the sound to a format in that range, such as 48000 with 2 channels.");
     }
 }
 

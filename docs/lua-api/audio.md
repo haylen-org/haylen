@@ -48,7 +48,7 @@ These errors can happen:
 - Bytes that are not a sound file raise `Audio data is not a file of a sound format that the engine or a plugin decodes, which are <extensions>.`, with the extensions of the formats that the [decoders](../audio/audio.md#sound-formats-of-plugins) read.
 - A file or raw samples without a single sample raise `Audio data contains no samples.`.
 - A file that decodes to more than 134217728 samples raises `The audio decodes to more than 134217728 samples, so it plays only as a stream.`, and plays with `stream = true`.
-- A file with `stream = true` whose header declares a sample rate above 384000 or more than 254 channels raises `The audio file declares a sample rate above 384000 or more than 254 channels, which a streamed sound cannot play.`, since each voice keeps a second of its frames ahead.
+- A file with `stream = true` whose header declares a sample rate above 384000 or more than 254 channels raises `The sound declares a sample rate of <rate> with <count> channels, while a streamed sound takes a sample rate from 1 to 384000 and from 1 to 254 channels. Convert the sound to a format in that range, such as 48000 with 2 channels.`, since each voice keeps a second of its frames ahead.
 - A `format` other than the two names raises `The option "format" of "newSound" is invalid: unknown value '<format>'.`.
 - Raw samples without `sampleRate` or `channels` raise `Raw audio needs a sample rate and channels.`.
 - Bytes that do not fill whole samples raise `Samples of this format take <n> bytes each, which <m> bytes do not fill.`.
@@ -2022,7 +2022,7 @@ end)
 | `Audio data is not a file of a sound format that the engine or a plugin decodes, which are <extensions>.` | The function `audio.newSound` or a `sound` asset got bytes that are not a sound file. |
 | `Audio data contains no samples.` | The function `audio.newSound` got a file or raw samples without a sample. |
 | `A waveform takes from 1 to 65536 columns.` | The method `sound:waveformAsync` got a count of columns outside that range. |
-| `The audio file declares a sample rate above 384000 or more than 254 channels, which a streamed sound cannot play.` | The function `audio.newSound` or an asset with `stream = true` got a file whose header declares such a format. |
+| `The sound declares a sample rate of <rate> with <count> channels, while a streamed sound takes a sample rate from 1 to 384000 and from 1 to 254 channels. Convert the sound to a format in that range, such as 48000 with 2 channels.` | The function `audio.newSound` or an asset with `stream = true` got a file whose header declares such a format. |
 | `The option "format" of "newSound" is invalid: unknown value '<format>'.` | The option `format` of `audio.newSound` names another format. |
 | `Raw audio needs a sample rate and channels.` | The function `audio.newSound` got raw samples without `sampleRate` or `channels`. |
 | `Samples of this format take <n> bytes each, which <m> bytes do not fill.` | The bytes of raw samples do not fill whole samples. |
