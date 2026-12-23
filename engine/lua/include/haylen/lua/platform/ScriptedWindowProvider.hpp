@@ -1,6 +1,7 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d793b9efafb38c16a728ad04afafcc2f61e8caab088d44c98843266e98a140dc`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f7ba77e9a5be9cdff19c2051a4e394470654af1acf52880ddf90272edba20ca4`.
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <exception>
 #include <lua.hpp>
@@ -169,7 +170,7 @@ class ScriptedWindowProvider final : public haylen::platform::WindowProvider, pu
         runMethod("enterFullscreen", [&](lua_State* L) {
             pushPlatformWindowFullscreenTarget(L, target);
             haylen::lua::ContractValues::pushCallback(L, answer, &callPlatformAnswer);
-            callCompleting(L, 2);
+            callCompleting(L, "enterFullscreen", 2, kPlatformAnswerFailure);
         });
         // clang-format on
     }
@@ -179,7 +180,7 @@ class ScriptedWindowProvider final : public haylen::platform::WindowProvider, pu
             // clang-format off
             runMethod("leaveFullscreen", [&](lua_State* L) {
                 haylen::lua::ContractValues::pushCallback(L, answer, &callPlatformAnswer);
-                callCompleting(L, 1);
+                callCompleting(L, "leaveFullscreen", 1, kPlatformAnswerFailure);
             });
             // clang-format on
         } catch (const std::exception& failure) {
@@ -219,7 +220,7 @@ class ScriptedWindowProvider final : public haylen::platform::WindowProvider, pu
             haylen::lua::Stack::push(L, mode);
             pushPlatformWindowMouseModeOptions(L, options);
             haylen::lua::ContractValues::pushCallback(L, answer, &callPlatformAnswer);
-            callCompleting(L, 3);
+            callCompleting(L, "setMouseMode", 3, kPlatformAnswerFailure);
         });
         // clang-format on
     }
@@ -339,7 +340,7 @@ class ScriptedWindowProvider final : public haylen::platform::WindowProvider, pu
             // clang-format off
             runMethod("suspendScreenSaver", [&](lua_State* L) {
                 haylen::lua::ContractValues::pushCallback(L, answer, &callPlatformAnswer);
-                callCompleting(L, 1);
+                callCompleting(L, "suspendScreenSaver", 1, kPlatformAnswerFailure);
             });
             // clang-format on
         } catch (const std::exception& failure) {
@@ -352,7 +353,7 @@ class ScriptedWindowProvider final : public haylen::platform::WindowProvider, pu
             // clang-format off
             runMethod("resumeScreenSaver", [&](lua_State* L) {
                 haylen::lua::ContractValues::pushCallback(L, answer, &callPlatformAnswer);
-                callCompleting(L, 1);
+                callCompleting(L, "resumeScreenSaver", 1, kPlatformAnswerFailure);
             });
             // clang-format on
         } catch (const std::exception& failure) {
@@ -387,6 +388,9 @@ class ScriptedWindowProvider final : public haylen::platform::WindowProvider, pu
     }
 
   private:
+    static constexpr std::array<std::string_view, 2> kPlatformAnswerFailureStates{"denied", "unsupported"};
+    static constexpr FailedAnswer kPlatformAnswerFailure{.holder = nullptr, .state = "state", .states = kPlatformAnswerFailureStates, .message = "message", .data = "missing"};
+
     static void callPlatformAnswer(lua_State* L, int index, const haylen::core::ContractCallback& callback) {
         haylen::lua::ContractValues::Storage storage;
         const haylen::platform::Answer value = readPlatformAnswer(L, index, storage);

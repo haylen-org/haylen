@@ -41,6 +41,7 @@
         {
           "name": "Support",
           "documentation": "Whether the runtime runs a mode, which stays valid while the callback runs.",
+          "failure": {"state": "state", "states": ["denied", "unsupported"], "message": "reason"},
           "fields": [
             {"name": "state", "type": "enum<SupportState>", "documentation": "Whether the runtime runs the mode."},
             {"name": "reason", "type": "string", "documentation": "The sentence that says why the runtime does not grant the mode and what the person or the developer can do, or an empty text for `granted`."}

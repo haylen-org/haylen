@@ -27,6 +27,7 @@
     {
       "name": "Answer",
       "documentation": "The answer of a call that the system may refuse, which the engine hands the app as a state of one vocabulary on every platform.",
+      "failure": {"state": "state", "states": ["denied", "unsupported"], "message": "message", "data": "missing"},
       "fields": [
         {"name": "state", "type": "enum<AnswerState>", "documentation": "How the system answered."},
         {"name": "missing", "type": "list<struct<AnswerRequirement>>", "documentation": "What the app lacks, for an answer of `unsupported`."},
@@ -3641,6 +3642,7 @@
         {
           "name": "Contents",
           "documentation": "What a read of the clipboard found.",
+          "failure": {"answer": "answer"},
           "fields": [
             {"name": "answer", "type": "struct<Answer>", "documentation": "Whether the system let the app read the clipboard."},
             {"name": "text", "type": "string", "documentation": "The text of the clipboard, empty unless the answer is `granted`."}

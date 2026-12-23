@@ -57,7 +57,19 @@
       "properties": {
         "name": {"$ref": "#/$defs/typeName"},
         "documentation": {"$ref": "#/$defs/documentation"},
-        "fields": {"type": "array", "items": {"$ref": "#/$defs/field"}}
+        "fields": {"type": "array", "items": {"$ref": "#/$defs/field"}},
+        "failure": {"$ref": "#/$defs/failure"}
+      }
+    },
+    "failure": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "answer": {"$ref": "#/$defs/memberName"},
+        "state": {"$ref": "#/$defs/memberName"},
+        "states": {"type": "array", "items": {"$ref": "#/$defs/memberName"}},
+        "message": {"$ref": "#/$defs/memberName"},
+        "data": {"$ref": "#/$defs/memberName"}
       }
     },
     "function": {

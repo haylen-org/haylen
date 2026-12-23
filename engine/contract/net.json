@@ -462,6 +462,7 @@
         {
           "name": "Found",
           "documentation": "The answer of a search for lobbies, which stays valid while the callback runs.",
+          "failure": {"message": "message"},
           "fields": [
             {
               "name": "lobbies",
@@ -579,6 +580,7 @@
         {
           "name": "SignIn",
           "documentation": "How a sign-in ended, with the account, which stays valid while the callback runs.",
+          "failure": {"state": "outcome", "states": ["failed", "cancelled"], "message": "message"},
           "fields": [
             {
               "name": "outcome",

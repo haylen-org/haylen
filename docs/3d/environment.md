@@ -145,14 +145,15 @@ The render world keeps that rotation in its `environmentRotation`, a quaternion,
 A sky can come from the scene itself, so a shiny car in a garage reflects the walls, the lamps and the open door around it instead of a sky far away. The function [`graphics3d.captureSkyAsync`](../lua-api/graphics3d.md#graphics3dcaptureskyasyncworld-camera-environment-options) draws the world six times in the next frame from the position of a camera, once along each axis of the world with a field of view of 90 degrees, into images of half floats, and the environment becomes a `faces` sky of those images with its other options as they were. The views of the capture keep the settings of the camera, such as its layers, its clear and its near and far planes, and leave out its turn, its exposure, its post chain with the tone mapping, its effects of the screen and its antialiasing, so the faces hold the light of the world as the views that read the environment take it. The promise answers with the environment once it holds the faces, and the next frame bakes them as it bakes every sky.
 
 ```lua
+local async = require('async')
 local graphics3d = require('haylen.graphics3d')
 local lighting3d = require('haylen.lighting3d')
 local m = require('haylen.math')
 
 local probe = graphics3d.newCamera({position = m.vec3(0, 1.2, 0)})
 local garage = lighting3d.newEnvironment()
-graphics3d.captureSkyAsync(world, probe, garage, {resolution = 128}):next(function(environment)
-    car.camera.environment = environment
+async.spawn(function()
+    car.camera.environment = graphics3d.captureSkyAsync(world, probe, garage, {resolution = 128}):await()
 end)
 ```
 

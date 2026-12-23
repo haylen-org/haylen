@@ -300,6 +300,49 @@ TEST_F(ScriptedPluginTest, ContributesToARegistryOfTheContractUntilItStops) {
     EXPECT_EQ(seen, "absent");
 }
 
+// The authenticator of the plugin `accounts` answers with a promise, so a sign-in waits for it: its value is the account, and its failure is the failure of the sign-in, with the state that its code names or as a plain failure with its sentence.
+TEST_F(ScriptedPluginTest, AnswersACallOfTheContractWithAPromise) {
+    // clang-format off
+    test::LuaFixture fixture({
+        {"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "plugins": {"accounts": {}}})"},
+        {"plugins/accounts/plugin.json", R"({"contract": 1, "id": "accounts", "version": "1.0.0", "platforms": ["ios"], "parts": {"lua": {"contributes": ["haylen.net.Authenticators"]}}})"},
+        {"plugins/accounts/source/plugin.lua", R"(
+            local async = require('async')
+            local Accounts = {}
+
+            function Accounts:signIn(options)
+                return async.promise(function()
+                    async.sleep(1):await()
+                    if options.failure then
+                        error(options.failure)
+                    end
+                    return {outcome = 'signedIn', account = 'account-7', name = 'Ana'}
+                end)
+            end
+
+            function Accounts:signOut()
+            end
+
+            return {contributes = {['haylen.net.Authenticators'] = {{name = 'accounts.Local', authenticator = Accounts}}}}
+        )"},
+        {"source/main.lua", R"(
+            local net = require('haylen.net')
+            local failures = {{}, {failure = {code = 'cancelled', message = 'Closed.'}}, {failure = {code = 'offline', message = 'The account server is down.'}}}
+            answers = {}
+            require('async').spawn(function()
+                for index, parameters in ipairs(failures) do
+                    local account, message, failure = net.signInAsync('accounts.Local', {parameters = parameters}):await()
+                    answers[index] = account and account.account or failure.code .. ': ' .. message
+                end
+            end)
+        )"},
+    });
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return #answers") == "3"; }));
+    EXPECT_EQ(fixture.lua("return table.concat(answers, ' | ')"), "account-7 | cancelled: The player turned the sign-in down. | failed: The account server is down.");
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
 TEST_F(ScriptedPluginTest, RefusesAFileWithoutATableAServiceNamedAfterAnotherPluginAndAMissingDependency) {
     std::map<std::string, std::string> withoutMaps = package("return {}");
     withoutMaps["haylen.json"] = R"({"name": "Test App", "identifier": "com.haylen.app.tests", "plugins": {"atlas": {}}})";

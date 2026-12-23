@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `03601697c808fcb855c9f0c1feacd5c4bd33c3751e27ca147cd06a9d24aaf031`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `622c6e2b60211b5142561ac3015b6e871a03180480ae5f70695ef356ab38c405`.
 #pragma once
 
 #include <cstddef>
@@ -31,7 +31,7 @@ class ScriptedLanguageProviderProvider final : public haylen::ui::LanguageProvid
         runMethod("suggest", [&](lua_State* L) {
             pushUiLanguageProviderRequest(L, request);
             haylen::lua::ContractValues::pushCallback(L, done, &callUiLanguageProviderSuggestionsAnswer);
-            callCompleting(L, 2);
+            callCompleting(L, "suggest", 2);
         });
         // clang-format on
     }
@@ -41,7 +41,7 @@ class ScriptedLanguageProviderProvider final : public haylen::ui::LanguageProvid
         runMethod("hover", [&](lua_State* L) {
             pushUiLanguageProviderRequest(L, request);
             haylen::lua::ContractValues::pushCallback(L, done, &callUiLanguageProviderHoverAnswer);
-            callCompleting(L, 2);
+            callCompleting(L, "hover", 2);
         });
         // clang-format on
     }
@@ -51,7 +51,7 @@ class ScriptedLanguageProviderProvider final : public haylen::ui::LanguageProvid
         runMethod("signature", [&](lua_State* L) {
             pushUiLanguageProviderRequest(L, request);
             haylen::lua::ContractValues::pushCallback(L, done, &callUiLanguageProviderSignatureAnswer);
-            callCompleting(L, 2);
+            callCompleting(L, "signature", 2);
         });
         // clang-format on
     }
@@ -61,7 +61,7 @@ class ScriptedLanguageProviderProvider final : public haylen::ui::LanguageProvid
         runMethod("findActions", [&](lua_State* L) {
             pushUiLanguageProviderRequest(L, request);
             haylen::lua::ContractValues::pushCallback(L, done, &callUiLanguageProviderActionsAnswer);
-            callCompleting(L, 2);
+            callCompleting(L, "findActions", 2);
         });
         // clang-format on
     }
@@ -71,7 +71,7 @@ class ScriptedLanguageProviderProvider final : public haylen::ui::LanguageProvid
         runMethod("format", [&](lua_State* L) {
             pushUiLanguageProviderRequest(L, request);
             haylen::lua::ContractValues::pushCallback(L, done, &callUiLanguageProviderEditsAnswer);
-            callCompleting(L, 2);
+            callCompleting(L, "format", 2);
         });
         // clang-format on
     }
@@ -81,7 +81,7 @@ class ScriptedLanguageProviderProvider final : public haylen::ui::LanguageProvid
         runMethod("diagnose", [&](lua_State* L) {
             pushUiLanguageProviderRequest(L, request);
             haylen::lua::ContractValues::pushCallback(L, done, &callUiLanguageProviderDiagnosticsAnswer);
-            callCompleting(L, 2);
+            callCompleting(L, "diagnose", 2);
         });
         // clang-format on
     }

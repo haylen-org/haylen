@@ -1,20 +1,37 @@
 #pragma once
 
+#include <lua.hpp>
+
 #include <exception>
+#include <memory>
+#include <span>
 #include <string_view>
+#include <vector>
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/lua/Reference.hpp"
 #include "haylen/lua/Runtime.hpp"
 
-struct lua_State;
-
 namespace haylen::lua {
+
+class Task;
 
 // The base of the providers of the services and interfaces of the plugin contract that a Lua table gives, which `haylen engine contract` generates for every service and interface whose functions all run on the frame thread: the services that the plugin file of a plugin provides or wraps, and the objects that scripts hand to the C++ layer as tables. Each function calls the method of the same name of the table, with the arguments of the call as Lua values and its result read back from the value that the method returns.
 class ScriptedProvider {
   public:
-    virtual ~ScriptedProvider() = default;
+    // How the table of an answer says that its call failed, by the names of its fields, as the key `failure` of its struct in the description of the contract tells, where a name is null for what the answer does not hold.
+    struct FailedAnswer {
+        // The field with the answer that holds the other fields, for an answer that wraps another one.
+        const char* holder;
+        // The field with the state of the call and the states of a failure, the first one for every code that names none of them.
+        const char* state;
+        std::span<const std::string_view> states;
+        const char* message;
+        // The field that takes the value of the same name from the data of the failure.
+        const char* data;
+    };
+
+    virtual ~ScriptedProvider();
 
     ScriptedProvider(const ScriptedProvider&) = delete;
     ScriptedProvider& operator=(const ScriptedProvider&) = delete;
@@ -50,15 +67,27 @@ class ScriptedProvider {
     // Calls the method that `runMethod` pushed, with the table as its first argument before the arguments that the body pushed.
     static void callMethod(lua_State* L, int arguments, int results);
 
-    // Calls the method like `callMethod` when its last argument is the completion of the call, which what the method returns completes: a table at once, a promise once it resolves, while `nil` leaves the completion to the method.
-    static void callCompleting(lua_State* L, int arguments);
+    // Calls the method `function` like `callMethod` when its last argument is the completion of the call, which what the method returns completes: a table at once, a promise once it settles, while `nil` leaves the completion to the method. A promise that rejects completes the call with the failed answer that `failure` describes. An answer that cannot say that it failed completes empty, and the rejection becomes an error of the app like an error that the method raises, unless it is a cancellation. The wait ends when the provider lets its table go.
+    void callCompleting(lua_State* L, const char* function, int arguments, const FailedAnswer& failure = {});
 
     // Reports the failure of a function that answers its caller no error, which the error screen shows as a failure of the plugin, while the function answers the empty value of its result.
     void reportFailure(const std::exception& failure) const noexcept;
 
   private:
-    // Completes the completion of its upvalue with the value that a promise resolved with.
-    static int complete(lua_State* L);
+    // What a call that waits for a promise knows of its answer.
+    struct PendingAnswer {
+        FailedAnswer failure;
+        const char* function = nullptr;
+        std::string_view service;
+    };
+
+    // The body of the task that waits for the promise at index 1 and hands its answer to the completion at index 2, with the `PendingAnswer` at index 3.
+    static int awaitAnswer(lua_State* L);
+    static int finishAnswer(lua_State* L, int status, lua_KContext context);
+
+    // Pushes the answer of a promise that rejected with the sentence and the failure at index `reason`.
+    static void pushFailedAnswer(lua_State* L, const FailedAnswer& failure, std::string_view sentence, int reason);
+    [[noreturn]] static void failAnswer(lua_State* L, int index);
 
     [[nodiscard]] lua_State* requireState(const char* function) const;
 
@@ -69,6 +98,8 @@ class ScriptedProvider {
     std::string_view serviceName;
     Reference table;
     lua_State* mainState = nullptr;
+    // The tasks that wait for the promises of the calls, which end with the table.
+    std::vector<std::weak_ptr<Task>> answers;
 };
 
 } // namespace haylen::lua

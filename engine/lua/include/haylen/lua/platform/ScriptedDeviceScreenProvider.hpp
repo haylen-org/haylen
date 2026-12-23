@@ -1,6 +1,7 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `bca3a8c5e293afdd5f8783c3dd2e1019defe0afa16a22c0677b3610916706337`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ceac89a1914bf931cbdc602175848b564a5f4976799658999fa3396a5064848f`.
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <exception>
 #include <lua.hpp>
@@ -67,7 +68,7 @@ class ScriptedDeviceScreenProvider final : public haylen::platform::DeviceScreen
         runMethod("lockOrientation", [&](lua_State* L) {
             haylen::lua::Stack::push(L, orientation);
             haylen::lua::ContractValues::pushCallback(L, answer, &callPlatformAnswer);
-            callCompleting(L, 2);
+            callCompleting(L, "lockOrientation", 2, kPlatformAnswerFailure);
         });
         // clang-format on
     }
@@ -175,6 +176,9 @@ class ScriptedDeviceScreenProvider final : public haylen::platform::DeviceScreen
     }
 
   private:
+    static constexpr std::array<std::string_view, 2> kPlatformAnswerFailureStates{"denied", "unsupported"};
+    static constexpr FailedAnswer kPlatformAnswerFailure{.holder = nullptr, .state = "state", .states = kPlatformAnswerFailureStates, .message = "message", .data = "missing"};
+
     static void callPlatformAnswer(lua_State* L, int index, const haylen::core::ContractCallback& callback) {
         haylen::lua::ContractValues::Storage storage;
         const haylen::platform::Answer value = readPlatformAnswer(L, index, storage);

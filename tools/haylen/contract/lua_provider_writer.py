@@ -75,11 +75,14 @@ class LuaProviderWriter:
         returns_objects = any(self.keeps_objects(context, name, function, values) for function in functions)
         body = []
         members = []
+        failures: dict[str, list[str]] = {}
         for function in functions:
-            lines, member = self.function(context, name, function, values)
+            lines, member = self.function(context, name, function, values, failures)
             body += ["", *lines]
             if member is not None:
                 members.append(member)
+        if any(len(constant) > 1 for constant in failures.values()):
+            values.uses.add("<array>")
         if any(not function.get("errors") for function in functions):
             values.uses.add("<exception>")
         lines = [
@@ -101,7 +104,7 @@ class LuaProviderWriter:
             "    }",
             *body,
         ]
-        private = values.helper_lines("    ")
+        private = [*[line for name in sorted(failures) for line in ("", *failures[name])], *values.helper_lines("    ")]
         if kept_results:
             members.append("haylen::lua::ContractValues::Storage results;")
         if returns_objects:
@@ -130,8 +133,30 @@ class LuaProviderWriter:
         returned = self.returned(function)
         return returned is not None and returned.kind == "object" and values.kept(context, owner, returned)
 
-    def function(self, context: str, owner: str, function: dict[str, Any], values: LuaValues) -> tuple[list[str], str | None]:
-        """The override of a function, and the member that keeps a variant result until the next call."""
+    def failure(self, context: str, owner: str, parsed: ContractType, values: LuaValues) -> tuple[str, list[str]] | None:
+        """The name and the lines of the constant that tells how the answer of a callback says that its call failed, by the key `failure` of its struct or of the struct that its field `answer` holds, or nothing for an answer that cannot say it."""
+        entry = values.entry(context, owner, parsed)
+        failure = entry.data.get("failure")
+        if failure is None:
+            return None
+        name = f"k{values.helper(context, owner, parsed)}Failure"
+        holder = failure.get("answer")
+        if holder is not None:
+            field = next(field for field in entry.data["fields"] if field["name"] == holder)
+            failure = values.entry(entry.context, entry.owner, LuaValues.parse(field["type"])).data["failure"]
+        states = failure.get("states", [])
+        lines = []
+        if states:
+            lines.append(f"    static constexpr std::array<std::string_view, {len(states)}> {name}States{{{', '.join(LuaProviderWriter.literal(state) for state in states)}}};")
+        texts = {"holder": holder, "state": failure.get("state"), "message": failure["message"], "data": failure.get("data")}
+        shown = {key: "nullptr" if text is None else LuaProviderWriter.literal(text) for key, text in texts.items()}
+        lines.append(
+            f"    static constexpr FailedAnswer {name}{{.holder = {shown['holder']}, .state = {shown['state']}, .states = {name + 'States' if states else '{}'}, .message = {shown['message']}, .data = {shown['data']}}};"
+        )
+        return name, lines
+
+    def function(self, context: str, owner: str, function: dict[str, Any], values: LuaValues, failures: dict[str, list[str]]) -> tuple[list[str], str | None]:
+        """The override of a function, and the member that keeps a variant result until the next call, where `failures` gathers the constants of the answers that say how their call failed."""
         fails = bool(function.get("errors"))
         returned = self.returned(function)
         name = function["name"]
@@ -157,7 +182,10 @@ class LuaProviderWriter:
         statements = [values.push(context, owner, LuaValues.parse(parameter["type"]), parameter["name"], "lent" if lends else None) for parameter in function["parameters"]]
         completes = returned is None and bool(function["parameters"]) and LuaValues.parse(function["parameters"][-1]["type"]).kind == "callback"
         if completes:
-            statements.append(f"callCompleting(L, {len(function['parameters'])});")
+            failure = self.failure(context, owner, LuaValues.parse(function["parameters"][-1]["type"]), values)
+            if failure is not None:
+                failures[failure[0]] = failure[1]
+            statements.append(f'callCompleting(L, "{name}", {len(function["parameters"])}{", " + failure[0] if failure is not None else ""});')
         else:
             statements.append(f"callMethod(L, {len(function['parameters'])}, {0 if returned is None else 1});")
         local = None

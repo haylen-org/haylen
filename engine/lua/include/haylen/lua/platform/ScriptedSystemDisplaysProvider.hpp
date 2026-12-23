@@ -1,6 +1,7 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ff40f59e8efb63d2c8e6251514d0162e3b56f29c7513c8cab2f2f73fe42389b2`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e23a39555422862c18698d3433a940f9bfbf6d71336a1f0d0c88b93d4088672c`.
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <exception>
 #include <lua.hpp>
@@ -73,7 +74,7 @@ class ScriptedSystemDisplaysProvider final : public haylen::platform::SystemDisp
         // clang-format off
         runMethod("requestEveryScreen", [&](lua_State* L) {
             haylen::lua::ContractValues::pushCallback(L, answer, &callPlatformAnswer);
-            callCompleting(L, 1);
+            callCompleting(L, "requestEveryScreen", 1, kPlatformAnswerFailure);
         });
         // clang-format on
     }
@@ -90,6 +91,9 @@ class ScriptedSystemDisplaysProvider final : public haylen::platform::SystemDisp
     }
 
   private:
+    static constexpr std::array<std::string_view, 2> kPlatformAnswerFailureStates{"denied", "unsupported"};
+    static constexpr FailedAnswer kPlatformAnswerFailure{.holder = nullptr, .state = "state", .states = kPlatformAnswerFailureStates, .message = "message", .data = "missing"};
+
     static void callPlatformAnswer(lua_State* L, int index, const haylen::core::ContractCallback& callback) {
         haylen::lua::ContractValues::Storage storage;
         const haylen::platform::Answer value = readPlatformAnswer(L, index, storage);

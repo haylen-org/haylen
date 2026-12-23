@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d572b5c5b8252f1a7d51c12a3f052abeee3e3c5bd436875e830b6059c601a4b1`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `516ddcebf0c1384ca934ea997da35e2bf6b3210e17011d4b9959e3fbe2663902`.
 #pragma once
 
 #include <cstddef>
@@ -127,7 +127,7 @@ class ScriptedTrackingProvider final : public haylen::xr::TrackingProvider, publ
             pushGpuPlatformFrame(L, frame);
             haylen::lua::Stack::push(L, timestamp);
             haylen::lua::ContractValues::pushCallback(L, released, &callXrTrackingCameraReleased);
-            callCompleting(L, 4);
+            callCompleting(L, "setCamera", 4);
         });
         // clang-format on
     }

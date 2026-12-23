@@ -37,6 +37,7 @@ class ContractRules:
             found += self.kernel_problems(file, document)
             found += self.enum_problems(file, document)
             found += self.member_problems(file, document)
+            found += self.failure_problems(file, document)
             found += ContractRules.event_problems(file, document)
             found += ContractRules.stage_problems(file, document)
             found += ContractRules.documentation_problems(file, document, document["context"])
@@ -104,6 +105,46 @@ class ContractRules:
             for field in struct["fields"]:
                 if field["name"] in ContractRules.RESERVED:
                     found.append(f'The file `{file}` names a field of the struct "{local}" "{field["name"]}", which the C form of every struct keeps for itself. Give the field another name.')
+        return found
+
+    def failure_problems(self, file: str, document: dict[str, Any]) -> list[str]:
+        """A struct says in the key `failure` how it answers a call that failed, by the names of its fields, so the generated providers of Lua turn a promise that rejects into that answer: a message that is a text, the state with the states of a failure, which are values of its enum, and the field that takes the data of the failure, or the field of the answer that it wraps."""
+        found = []
+        context = document["context"]
+        structs = [(None, item) for item in document.get("structs", [])]
+        for _, holder in self.description.holders(document):
+            structs += [(holder["name"], item) for item in holder.get("structs", [])]
+        for owner, struct in structs:
+            failure = struct.get("failure")
+            if failure is None:
+                continue
+            place = f'the key "failure" of the struct "{owner + "." if owner else ""}{struct["name"]}"'
+            kinds = {field["name"]: ContractType.parse(field["type"]) for field in struct["fields"]}
+            for key in ("answer", "state", "message", "data"):
+                if key in failure and failure[key] not in kinds:
+                    found.append(f'The file `{file}` names the field "{failure[key]}" in {place}, which the struct does not have. Name one of its fields.')
+            if ("answer" in failure) == ("message" in failure):
+                found.append(f'The file `{file}` gives {place} no field for the sentence of the failure, or two. Name the text in "message", or in "answer" the field of the answer that holds it.')
+            message = kinds.get(failure.get("message", ""))
+            if message is not None and message.kind != "string":
+                found.append(f'The file `{file}` gives {place} the message "{failure["message"]}", which is no text. Name a field of the type "string".')
+            state = kinds.get(failure.get("state", ""))
+            if state is not None:
+                entry = self.description.resolve(context, owner, state.argument or "") if state.kind == "enum" else None
+                names = [value["name"] for value in entry.data["values"]] if entry is not None else []
+                states = failure.get("states", [])
+                if not states:
+                    found.append(
+                        f'The file `{file}` gives {place} the state "{failure["state"]}" without the states of a failure. List them in "states", first the one of a failure without a code of its own.'
+                    )
+                for name in states:
+                    if name not in names:
+                        found.append(f'The file `{file}` gives {place} the state "{name}", which is no value of the field "{failure["state"]}". Name values of its enum.')
+            answer = kinds.get(failure.get("answer", ""))
+            if answer is not None:
+                entry = self.description.resolve(context, owner, answer.argument or "") if answer.kind == "struct" else None
+                if entry is None or "message" not in entry.data.get("failure", {}):
+                    found.append(f'The file `{file}` gives {place} the answer "{failure["answer"]}", whose type does not say how it fails. Name a field of a struct with a key "failure" of its own.')
         return found
 
     @staticmethod

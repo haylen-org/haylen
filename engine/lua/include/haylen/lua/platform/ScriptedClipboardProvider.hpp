@@ -1,6 +1,7 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `4caec0b1e90784ef39b0ce865a2580a18788d247c7a01c80da20078e06839260`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `dfb463789f1830b18e32c0b20bfcb8020f3e1b8a6179b3574d84f4bb8747af00`.
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <exception>
 #include <lua.hpp>
@@ -34,7 +35,7 @@ class ScriptedClipboardProvider final : public haylen::platform::ClipboardProvid
         runMethod("setText", [&](lua_State* L) {
             haylen::lua::Stack::push(L, text);
             haylen::lua::ContractValues::pushCallback(L, answer, &callPlatformAnswer);
-            callCompleting(L, 2);
+            callCompleting(L, "setText", 2, kPlatformAnswerFailure);
         });
         // clang-format on
     }
@@ -59,12 +60,18 @@ class ScriptedClipboardProvider final : public haylen::platform::ClipboardProvid
         // clang-format off
         runMethod("readText", [&](lua_State* L) {
             haylen::lua::ContractValues::pushCallback(L, contents, &callPlatformClipboardContents);
-            callCompleting(L, 1);
+            callCompleting(L, "readText", 1, kPlatformClipboardContentsFailure);
         });
         // clang-format on
     }
 
   private:
+    static constexpr std::array<std::string_view, 2> kPlatformAnswerFailureStates{"denied", "unsupported"};
+    static constexpr FailedAnswer kPlatformAnswerFailure{.holder = nullptr, .state = "state", .states = kPlatformAnswerFailureStates, .message = "message", .data = "missing"};
+
+    static constexpr std::array<std::string_view, 2> kPlatformClipboardContentsFailureStates{"denied", "unsupported"};
+    static constexpr FailedAnswer kPlatformClipboardContentsFailure{.holder = "answer", .state = "state", .states = kPlatformClipboardContentsFailureStates, .message = "message", .data = "missing"};
+
     static void callPlatformAnswer(lua_State* L, int index, const haylen::core::ContractCallback& callback) {
         haylen::lua::ContractValues::Storage storage;
         const haylen::platform::Answer value = readPlatformAnswer(L, index, storage);

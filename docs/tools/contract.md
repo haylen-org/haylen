@@ -70,6 +70,20 @@ A service whose provider a platform may lack, such as the fonts of the system, s
 }
 ```
 
+A struct that answers a call says in the key `failure` how it answers one that failed, by the names of its fields, so the Lua layer turns a promise that rejects into that answer. The key `message` names the text that takes the sentence of the failure, `state` the enum with the state of the call and `states` its values that mean a failure, where the code of the failure picks the state of the same name and the first one stands for every other code. The key `data` names the field that takes the value of the same name from the data of the failure. A struct that holds such an answer in one of its fields names that field in `answer` alone.
+
+```json
+{
+  "name": "SignIn",
+  "documentation": "How a sign-in ended.",
+  "failure": {"state": "outcome", "states": ["failed", "cancelled"], "message": "message"},
+  "fields": [
+    {"name": "outcome", "type": "enum<Outcome>", "documentation": "How the sign-in ended."},
+    {"name": "message", "type": "string", "documentation": "The sentence of a sign-in that failed."}
+  ]
+}
+```
+
 The threads are `frame`, the thread of the frames, `any`, `worker`, a thread of the task pool, and `realtime`, a thread that neither allocates nor locks, such as the one of the audio device. The errors are the results of `HaylenContract.h` by their names: `invalid`, `notFound`, `unsupported`, `denied`, `cancelled`, `timeout`, `stale`, `wrongThread`, `outOfMemory`, `failed` and `waiting`, which a call answers where the platform cannot wait for what it needs, such as the bytes of a file of the network on a page, so the caller tries again once they arrived.
 
 ## Value kinds
@@ -170,7 +184,7 @@ class Memory final : public haylen::core::MemoryProvider {
 };
 ```
 
-The Lua layer gets a provider of each service and interface whose functions all run on the frame thread and whose key `lua` gives no reason, so nothing that the key keeps out of Lua, such as the content keys, reaches the Lua layer, `lua::<context>::Scripted<Name>Provider` in `engine/lua/include/haylen/lua/<context>/`, such as `lua::storage::ScriptedPreferencesProvider`, named after the provider of the C++ layer that it derives from, so no hand-written class of the Lua layer takes its name. It derives from that provider and from `lua::ScriptedProvider` and calls the method of the same name of a Lua table, which the [plugin file](../platform/plugins.md#services-of-the-contract-in-lua) of a plugin gives. A function that returns nothing and whose last parameter is a callback completes the callback with what the method returns, a table or a promise of one, unless the method returns nothing and calls the callback itself. The class `lua::ScriptedProviders` makes the provider of a service by its name, and tells for every other service the function and the thread that keep Lua from providing it, or the reason of its key `lua`.
+The Lua layer gets a provider of each service and interface whose functions all run on the frame thread and whose key `lua` gives no reason, so nothing that the key keeps out of Lua, such as the content keys, reaches the Lua layer, `lua::<context>::Scripted<Name>Provider` in `engine/lua/include/haylen/lua/<context>/`, such as `lua::storage::ScriptedPreferencesProvider`, named after the provider of the C++ layer that it derives from, so no hand-written class of the Lua layer takes its name. It derives from that provider and from `lua::ScriptedProvider` and calls the method of the same name of a Lua table, which the [plugin file](../platform/plugins.md#services-of-the-contract-in-lua) of a plugin gives. A function that returns nothing and whose last parameter is a callback completes the callback with what the method returns, a table or a promise of one, unless the method returns nothing and calls the callback itself. A promise that rejects completes the callback with the failed answer that the key `failure` of the struct describes. A struct without the key cannot say that its call failed, so the callback takes an empty answer and the failure reaches the error screen, as an error that the method raises does, while a failure with the code `cancelled` only ends the call. The wait for a promise ends with the provider. The class `lua::ScriptedProviders` makes the provider of a service by its name, and tells for every other service the function and the thread that keep Lua from providing it, or the reason of its key `lua`.
 
 ```cpp
 std::unique_ptr<haylen::lua::ScriptedProvider> provider = haylen::lua::ScriptedProviders::create("haylen.storage.Preferences");

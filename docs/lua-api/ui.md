@@ -1138,7 +1138,7 @@ These errors can happen:
 - A definition without a method of a service raises `A language provider needs at least one of the methods "suggest", "hover", "signature", "findActions", "format" and "diagnose".`.
 - A method that is not a function raises `The method "<name>" of a language provider is a <type>. Give a function or leave it out.`.
 - A method that returns anything but a table, a promise or nothing raises `A function that answers through its last argument returned a <type>. Return the table of the answer, a promise of it, or nothing once it calls the last argument itself.`.
-- An answer that the editor cannot read, such as a suggestion of a kind that it does not know, reaches the error screen, and so does a method that fails.
+- An answer that the editor cannot read, such as a suggestion of a kind that it does not know, reaches the error screen, and so does a method that fails or a promise that rejects, which the editor takes as an empty answer. A provider whose server may be away catches that failure and answers with an empty table. A promise that rejects with the code `cancelled` only ends the request.
 
 ```lua
 local ui = require('haylen.ui')
