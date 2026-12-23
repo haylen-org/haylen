@@ -35,6 +35,14 @@ class ArcLength final {
         return (static_cast<float>(index - 1) + fraction) / static_cast<float>(lengths.size() - 1);
     }
 
+    // Returns the distance along the curve at a parameter, the inverse of `getParameter`, wrapping the parameter around a closed curve and clamping it to an open one.
+    [[nodiscard]] static float getDistance(std::span<const float> lengths, float t, bool closed) noexcept {
+        const std::size_t steps = lengths.size() - 1;
+        const float scaled = (closed ? t - std::floor(t) : std::clamp(t, 0.0F, 1.0F)) * static_cast<float>(steps);
+        const std::size_t index = scaled > 0.0F ? std::min(static_cast<std::size_t>(scaled), steps - 1) : 0;
+        return std::lerp(lengths[index], lengths[index + 1], scaled - static_cast<float>(index));
+    }
+
     // Returns how many points `spacing` apart fit along a curve of `length` from its start. Throws `std::invalid_argument` for a spacing that is not finite and above 0 or that takes more than `kMaxSteps` steps.
     [[nodiscard]] static std::size_t countSteps(float length, float spacing) {
         const double steps = std::ceil(static_cast<double>(length) / static_cast<double>(spacing));

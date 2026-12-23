@@ -156,6 +156,10 @@ float ParametricCurve3D::getParameterAtDistance(float distance) const noexcept {
     return ArcLength::getParameter(lengths, distance, closed);
 }
 
+float ParametricCurve3D::getDistanceAtParameter(float t) const noexcept {
+    return ArcLength::getDistance(lengths, t, closed);
+}
+
 Vec3 ParametricCurve3D::getPointAtDistance(float distance) const {
     return getPoint(getParameterAtDistance(distance));
 }

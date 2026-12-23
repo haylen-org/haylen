@@ -46,7 +46,6 @@ class PathCurve3D final {
     static constexpr float kFlatLength = 1e-3F;
 
     // The halvings that find the distance of a parameter within the precision of a float.
-    static constexpr int kSearchSteps = 32;
 
     [[nodiscard]] float getTilt(float distance) const noexcept;
 

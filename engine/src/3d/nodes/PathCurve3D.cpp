@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <cmath>
 #include <format>
-#include <numeric>
 #include <stdexcept>
 #include <utility>
 
@@ -97,21 +96,8 @@ PathCurve3D::Place PathCurve3D::getPlace(float distance) const {
     return {.position = spline.getPointAtDistance(at), .forward = forward, .up = up};
 }
 
-// The parameter grows with the distance, so halving the length finds the distance of the parameter.
 float PathCurve3D::getClosestDistance(math::Vec3 point) const noexcept {
-    const float wanted = spline.getClosestPoint(point).t;
-    float low = 0.0F;
-    float high = getLength();
-    for (int step = 0; step < kSearchSteps; ++step) {
-        const float middle = std::midpoint(low, high);
-        if (spline.getParameterAtDistance(middle) < wanted) {
-            low = middle;
-        } else {
-            high = middle;
-        }
-    }
-
-    return high;
+    return spline.getDistanceAtParameter(spline.getClosestPoint(point).t);
 }
 
 } // namespace haylen::nodes3d

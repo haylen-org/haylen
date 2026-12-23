@@ -5377,6 +5377,17 @@ local rail = m.spline2d({{0, 0}, {300, 0}, {300, 300}})
 print(rail:parameterAtDistance(rail.length / 2))
 ```
 
+### spline:distanceAtParameter(t)
+
+Returns the distance in world units from the start to the point at the parameter `t`, which undoes `spline:parameterAtDistance`. A `t` past an end of an open curve gives the distance of that end, and a closed curve wraps it around. Every `t` of a stretch without length, such as points that repeat, gives the distance of that place.
+
+```lua
+local m = require('haylen.math')
+
+local rail = m.spline2d({{0, 0}, {300, 0}, {300, 300}})
+print(rail:distanceAtParameter(1) == rail.length) -- true
+```
+
 ### spline:sample(count)
 
 Returns `count` points spread evenly over the parameter. A `count` above 16777216 raises `Sampling a spline takes at most 16777216 points.`
@@ -5577,6 +5588,19 @@ local rail = m.spline3d({{0, 0, 0}, {10, 0, 0}, {10, 0, -10}}, {kind = 'linear'}
 print(rail:parameterAtDistance(10)) -- 0.5
 ```
 
+### spline:distanceAtParameter(t)
+
+Returns the distance in world units from the start to the point at the parameter `t`, which undoes `spline:parameterAtDistance`. A `t` past an end of an open curve gives the distance of that end, and a closed curve wraps it around. Every `t` of a stretch without length, such as points that repeat, gives the distance of that place. With `spline:closestPoint` it puts something on a rail and moves it on from there at an even speed.
+
+```lua
+local m = require('haylen.math')
+
+local rail = m.spline3d({{0, 0, 0}, {10, 0, 0}, {10, 0, -10}}, {kind = 'linear'})
+local distance = rail:distanceAtParameter(rail:closestPoint({5, 2, 0}).t)
+print(rail:pointAtDistance(distance)) -- Vec3(5.0, 0.0, 0.0)
+print(rail:pointAtDistance(distance + 7.5)) -- Vec3(10.0, 0.0, -2.5)
+```
+
 ### spline:closestPoint(point)
 
 Returns a table with the parameter `t`, the `point` of the curve closest to `point` and the `distance` between them, such as to snap a vehicle to its track.
@@ -5726,7 +5750,7 @@ print(m.curvePath3d({first, second}):tangentAtDistance(12)) -- Vec3(0.0, 0.0, -1
 
 ### path:closestPoint(point)
 
-Returns a table with the share `t` of the length at the closest point, the `point` and the `distance` to it, over every curve of the path.
+Returns a table with the share `t` of the length at the closest point, the `point` and the `distance` to it, over every curve of the path. The distance along the path at that point is `t * path.length`.
 
 ```lua
 local m = require('haylen.math')
@@ -5901,6 +5925,17 @@ local m = require('haylen.math')
 
 local spring = m.helix({radius = 1, pitch = 0, turns = 1})
 print(string.format('%.2f', spring:parameterAtDistance(math.pi))) -- 0.50
+```
+
+### curve:distanceAtParameter(t)
+
+Returns the distance in world units from the start to the point at the parameter `t`, which undoes `curve:parameterAtDistance`. A `t` past an end of an open curve gives the distance of that end, and a closed curve wraps it around. Every `t` of a stretch without length, such as points that repeat, gives the distance of that place.
+
+```lua
+local m = require('haylen.math')
+
+local spring = m.helix({radius = 1, pitch = 0, turns = 1})
+print(string.format('%.2f', spring:distanceAtParameter(0.5))) -- 3.14
 ```
 
 ### curve:closestPoint(point)

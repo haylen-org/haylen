@@ -287,7 +287,7 @@ A curve in 3D gives a smooth way through space from a few points, such as the ra
 - A B-spline stays inside its points without passing through them and is the smoothest of all.
 - A NURBS curve gives each point a weight and takes knots of its own, which draws circles and other conics exactly, the form that design tools exchange.
 
-Every kind becomes a NURBS curve inside, so one exact evaluation gives the points, the velocity and the acceleration of all of them. A curve also measures its own length, so `pointAtDistance` walks it at an even speed whatever its parameter does, and `closestPoint` snaps something to it.
+Every kind becomes a NURBS curve inside, so one exact evaluation gives the points, the velocity and the acceleration of all of them. A curve also measures its own length, so `pointAtDistance` walks it at an even speed whatever its parameter does, `closestPoint` snaps something to it, and `distanceAtParameter` tells the distance of the snapped point, from which it goes on.
 
 ```lua
 local m = require('haylen.math')
@@ -295,7 +295,8 @@ local m = require('haylen.math')
 local track = m.spline3d({{0, 0, 0}, {20, 4, -10}, {40, 0, -10}, {60, 2, 0}})
 local cart = track:pointAtDistance(25)
 local snapped = track:closestPoint({18, 6, -9})
-print(cart, snapped.distance)
+local further = track:pointAtDistance(track:distanceAtParameter(snapped.t) + 2)
+print(cart, snapped.distance, further)
 ```
 
 A tube, a ribbon or a camera on a rail needs more than the direction of travel: it needs a frame, which also says where up is along the way. The frames of `spline:frames` carry their normal along the curve by parallel transport, which turns it only as much as the curve turns, so a tube never twists on its own. A path of several curves, `CurvePath3D`, walks them one after another as one length and tells how smoothly each pair joins, so a road made of straight pieces and bends keeps one distance from start to end.

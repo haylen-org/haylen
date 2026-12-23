@@ -84,6 +84,7 @@ class Curve3DBinding final {
     static int splinePointAtDistance(lua_State* L);
     static int splineTangentAtDistance(lua_State* L);
     static int splineParameterAtDistance(lua_State* L);
+    static int splineDistanceAtParameter(lua_State* L);
     static int splineClosestPoint(lua_State* L);
     static int splineSample(lua_State* L);
     static int splineSampleEvenly(lua_State* L);
@@ -119,6 +120,7 @@ class Curve3DBinding final {
     static int curvePointAtDistance(lua_State* L);
     static int curveTangentAtDistance(lua_State* L);
     static int curveParameterAtDistance(lua_State* L);
+    static int curveDistanceAtParameter(lua_State* L);
     static int curveClosestPoint(lua_State* L);
     static int curveSample(lua_State* L);
     static int curveSampleEvenly(lua_State* L);

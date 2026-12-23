@@ -261,12 +261,14 @@ TEST(SplineTest, SamplesEvenlyByDistance) {
     EXPECT_EQ(middle, curve.getPoint(curve.getParameterAtDistance(curve.getLength() * 0.5F)));
     EXPECT_NEAR(curve.getTangentAtDistance(0.0F).getLength(), 1.0F, 1e-4F);
     EXPECT_EQ(curve.getParameterAtDistance(curve.getLength() + 50.0F), 1.0F);
+    EXPECT_EQ(curve.getDistanceAtParameter(1.5F), curve.getLength());
 }
 
 TEST(SplineTest, CurvesWithoutLengthStayAtTheirStart) {
     const Spline2D dot({{0.0F, 0.0F}, {0.0F, 0.0F}});
     EXPECT_EQ(dot.getLength(), 0.0F);
     EXPECT_EQ(dot.getParameterAtDistance(10.0F), 0.0F);
+    EXPECT_EQ(dot.getDistanceAtParameter(0.7F), 0.0F);
     EXPECT_EQ(dot.sampleByDistance(1.0F), std::vector<Vec2>{Vec2{}});
 }
 

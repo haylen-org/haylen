@@ -331,6 +331,15 @@ TEST_F(Spline3DTest, WalksPathsOfCurvesAndChecksTheirJoins) {
     EXPECT_EQ(loop.getJoins()[0], CurvePath3D::Continuity::Velocity);
     expectNear(loop.getPointAtDistance(loop.getLength() + 0.5F), loop.getPointAtDistance(0.5F), 1e-4F);
 
+    // The parameter of the closest point leads back to it on a path whose curves run at an uneven speed.
+    const Spline3D uneven({{0.0F, 0.0F, 0.0F}, {0.5F, 0.0F, 0.0F}, {1.0F, 0.0F, 0.0F}, {10.0F, 0.0F, -6.0F}}, {.kind = Spline3D::Kind::Bezier});
+    const CurvePath3D bend({uneven, Spline3D({{10.0F, 0.0F, -6.0F}, {20.0F, 0.0F, -6.0F}}, {.kind = Spline3D::Kind::Linear})});
+    const CurvePath3D::ClosestPoint near = bend.getClosestPoint({3.0F, 1.0F, 0.0F});
+    expectNear(bend.getPoint(near.t), near.point, 1e-2F);
+    for (const float t : {0.0F, 0.2F, 0.7F, 1.0F}) {
+        EXPECT_NEAR(uneven.getParameterAtDistance(uneven.getDistanceAtParameter(t)), t, 1e-4F);
+    }
+
     EXPECT_THROW(CurvePath3D({}), std::invalid_argument);
     EXPECT_THROW(CurvePath3D({first, corner}), std::invalid_argument);
     EXPECT_THROW(CurvePath3D({first, second}, true), std::invalid_argument);

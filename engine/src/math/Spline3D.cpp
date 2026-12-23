@@ -321,6 +321,10 @@ float Spline3D::getParameterAtDistance(float distance) const noexcept {
     return ArcLength::getParameter(lengths, distance, closed);
 }
 
+float Spline3D::getDistanceAtParameter(float t) const noexcept {
+    return ArcLength::getDistance(lengths, t, closed);
+}
+
 Vec3 Spline3D::getPointAtDistance(float distance) const noexcept {
     return getPoint(getParameterAtDistance(distance));
 }

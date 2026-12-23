@@ -146,6 +146,10 @@ float Spline2D::getParameterAtDistance(float distance) const noexcept {
     return ArcLength::getParameter(lengths, distance, closed);
 }
 
+float Spline2D::getDistanceAtParameter(float t) const noexcept {
+    return ArcLength::getDistance(lengths, t, closed);
+}
+
 Vec2 Spline2D::getPointAtDistance(float distance) const noexcept {
     return getPoint(getParameterAtDistance(distance));
 }

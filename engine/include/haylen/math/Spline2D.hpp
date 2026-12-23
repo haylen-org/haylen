@@ -48,6 +48,8 @@ class Spline2D final {
     [[nodiscard]] Vec2 getPointAtDistance(float distance) const noexcept;
     [[nodiscard]] Vec2 getTangentAtDistance(float distance) const;
     [[nodiscard]] float getParameterAtDistance(float distance) const noexcept;
+    // Returns the distance from the start to the point at a parameter, which undoes `getParameterAtDistance`. A parameter past an end of an open curve gives the distance of that end, and a closed curve wraps it around. Every parameter of a stretch without length, such as points that repeat, gives the distance of that place.
+    [[nodiscard]] float getDistanceAtParameter(float t) const noexcept;
 
     // Returns `count` points spread evenly over the parameter, both ends included. Throws `std::invalid_argument` for more than 16777216 points.
     [[nodiscard]] std::vector<Vec2> sample(std::size_t count) const;

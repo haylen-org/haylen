@@ -36,6 +36,7 @@ class Spline2DBinding final {
     static int pointAtDistance(lua_State* L);
     static int tangentAtDistance(lua_State* L);
     static int parameterAtDistance(lua_State* L);
+    static int distanceAtParameter(lua_State* L);
     static int sample(lua_State* L);
     static int sampleByDistance(lua_State* L);
     static int flatten(lua_State* L);

@@ -34,6 +34,7 @@ TEST_F(Curve3DTest, MakesSplinesOfEveryKind) {
 
 TEST_F(Curve3DTest, MeasuresSamplesAndFramesSplines) {
     fixture.runLua("rail = m.spline3d({{0, 0, 0}, {10, 0, 0}, {10, 0, -10}}, {kind = 'linear'})");
+    EXPECT_EQ(lua("return tostring(rail:pointAtDistance(rail:distanceAtParameter(rail:closestPoint({5, 2, 0}).t) + 7.5))"), "Vec3(10.0, 0.0, -2.5)");
     EXPECT_EQ(lua("return tostring(rail:pointAtDistance(15)) .. ' ' .. tostring(rail:tangentAtDistance(15)) .. ' ' .. rail:parameterAtDistance(10)"), "Vec3(10.0, 0.0, -5.0) Vec3(0.0, 0.0, -1.0) 0.5");
     EXPECT_EQ(lua("local c = rail:closestPoint({4, 2, 0}) return string.format('%.3f %.1f %.1f', c.t, c.distance, c.point.x)"), "0.200 2.0 4.0");
     EXPECT_EQ(lua("return #rail:sample(3) .. ' ' .. #rail:sampleEvenly(5) .. ' ' .. #rail:sampleByDistance(4)"), "3 5 6");

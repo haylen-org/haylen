@@ -88,7 +88,7 @@ CurvePath3D::ClosestPoint CurvePath3D::getClosestPoint(Vec3 point) const noexcep
     for (std::size_t index = 0; index < curves.size(); ++index) {
         const Spline3D::ClosestPoint found = curves[index].getClosestPoint(point);
         if (found.distance < best.distance) {
-            const float along = starts[index] + curves[index].getLength() * found.t;
+            const float along = starts[index] + curves[index].getDistanceAtParameter(found.t);
             const float length = getLength();
             best = {.t = length > 0.0F ? along / length : 0.0F, .point = found.point, .distance = found.distance};
         }
