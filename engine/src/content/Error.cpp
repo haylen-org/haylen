@@ -4,9 +4,6 @@
 
 namespace haylen::content {
 
-// clang-format off
-// clang-format on
-
 Error::Error(Code errorCode, const std::string& message) : std::runtime_error(message), code(errorCode) {}
 
 Error::Error(Code errorCode, const std::string& message, Details errorDetails) : std::runtime_error(message), code(errorCode), details(std::move(errorDetails)) {}

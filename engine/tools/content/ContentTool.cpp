@@ -307,9 +307,6 @@ void ContentTool::runCompact(common::CommandLine& arguments) {
     output << std::format("Removed {} manifests that no channel reaches within its last {} generations, {} releases and {} packs that nothing else names, {} bytes in all. {} releases stay with every pack that they name.\n", compaction.manifests, keep, compaction.releases, compaction.packs, compaction.bytes, compaction.keptReleases);
 }
 
-// Bakes the convex hulls of the colliders of a glTF file of the app, in place or into another file of its content.
-// Bakes the pieces of a node of a glTF file of the app, in place or into another file of its content.
-// Each capital letter of the name of a property starts a word of the option, such as `minPieceMillimeters`, which is `min-piece-millimeters`.
 // The folder is the source of the app, which holds no plugin that comes from a path or a repository, so only its `haylen.json` is read.
 graphics3d::Features3D ContentTool::readFeatures(const std::filesystem::path& app) {
     const std::unique_ptr<io::Package> source = io::Package::openDirectory(app);
@@ -376,7 +373,6 @@ void ContentTool::runFeatures(common::CommandLine& arguments) {
     output << std::format("The app leaves out {} of the {} features of the shaders of 3D.\n", leftOut.size(), graphics3d::Features3D::kShaderFeatures.size());
 }
 
-// Converts an OpenEXR image into the KTX2 texture of its light, which the devices of the app read.
 void ContentTool::runBootstrap(common::CommandLine& arguments) {
     const KeyStore store = KeyStore::open(arguments.takeOption("keys"));
     const std::string profile = arguments.takeOption("profile");
