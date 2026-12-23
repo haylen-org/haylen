@@ -236,10 +236,14 @@ const std::vector<Crowd3D::LinkEntry>& CrowdBackend3D::getLinkEntries() const no
     return state->linkEntries;
 }
 
+// The agents draw from the moment they join the crowd until they leave it, whether the crowd steps or not.
 void CrowdBackend3D::debugDraw(const debug::DebugDrawClient& target) const {
     const math::Vec3 lift{0.0F, NavigationDrawing3D::kLift, 0.0F};
-    for (const std::size_t slot : state->active) {
-        const CrowdState::Agent& agent = state->agents[slot];
+    for (const CrowdState::Agent& agent : state->agents) {
+        if (!agent.active) {
+            continue;
+        }
+
         const math::Vec3 position = DetourVector::toVec3(agent.position.data());
         math::Color color = NavigationDrawing3D::kWalking;
         if (agent.state == Crowd3D::AgentState::OnLink) {
