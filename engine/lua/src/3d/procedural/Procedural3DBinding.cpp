@@ -12,6 +12,7 @@
 #include "3d/procedural/Metaballs3DBinding.hpp"
 #include "3d/procedural/SurfaceScatter3DBinding.hpp"
 #include "3d/procedural/TileGrid3DBinding.hpp"
+#include "3d/procedural/TreeSkeleton3DBinding.hpp"
 #include "3d/procedural/VoxelVolume3DBinding.hpp"
 #include "3d/procedural/WaveFunctionCollapse3DBinding.hpp"
 #include "haylen/3d/procedural/VoxelVolume3D.hpp"
@@ -95,6 +96,7 @@ int Procedural3DBinding::open(lua_State* L) {
     WaveFunctionCollapse3DBinding::addFunctions(L);
     MeshBooleans3DBinding::addFunctions(L);
     Metaballs3DBinding::addFunctions(L);
+    TreeSkeleton3DBinding::addFunctions(L);
     return 1;
 }
 
@@ -104,6 +106,7 @@ void Procedural3DBinding::install(lua_State* L) {
     TileGrid3DBinding::install(L);
     WaveFunctionCollapse3DBinding::install(L);
     Metaballs3DBinding::install(L);
+    TreeSkeleton3DBinding::install(L);
     lua::Binding::preload(L, "haylen.procedural3d", &lua::Binding::native<&open>);
 }
 

@@ -1,6 +1,6 @@
 # 📖 `haylen.procedural3d`
 
-The module `haylen.procedural3d` makes 3D content from a few options and a seed: solids of any form that players dig and paint, worlds of blocks, ground that rain and slides wear, things spread over a surface, buildings of tiles that fit together, balls that melt into each other, meshes that cut and join each other, and the meshes that draw them. The same options give the same content to the bit on every platform. Every distance and size is in meters. The [procedural guide](../3d/procedural.md) explains which generator suits which content and how the results reach the renderer, the physics and the navigation.
+The module `haylen.procedural3d` makes 3D content from a few options and a seed: solids of any form that players dig and paint, worlds of blocks, ground that rain and slides wear, things spread over a surface, trees that grow, buildings of tiles that fit together, balls that melt into each other, meshes that cut and join each other, and the meshes that draw them. The same options give the same content to the bit on every platform. Every distance and size is in meters. The [procedural guide](../3d/procedural.md) explains which generator suits which content and how the results reach the renderer, the physics and the navigation.
 
 ```lua
 local procedural3d = require('haylen.procedural3d')
@@ -16,15 +16,20 @@ The module has these functions. Each one is described in the section of what it 
 | [`procedural3d.combineAsync(first, second, options)`](#procedural3dcombineasyncfirst-second-options) | A promise of the same mesh, or of `nil` | [Combining meshes](#combining-meshes) |
 | [`procedural3d.erode(ground)`](#procedural3derodeground) | Worn heights with their marks | [Erosion](#erosion) |
 | [`procedural3d.erodeAsync(ground)`](#procedural3derodeasyncground) | A promise of the same heights | [Erosion](#erosion) |
+| [`procedural3d.lSystem(options)`](#procedural3dlsystemoptions) | A plant that rules grow | [TreeSkeleton3D](#treeskeleton3d) |
+| [`procedural3d.lSystemAsync(options)`](#procedural3dlsystemasyncoptions) | A promise of the same plant | [TreeSkeleton3D](#treeskeleton3d) |
 | [`procedural3d.metaballs(balls, options)`](#procedural3dmetaballsballs-options) | The mesh of balls that melt into each other, or `nil` | [Metaballs](#metaballs) |
 | [`procedural3d.metaballsAsync(balls, options)`](#procedural3dmetaballsasyncballs-options) | A promise of the same mesh, or of `nil` | [Metaballs](#metaballs) |
 | [`procedural3d.newDistanceField(options)`](#procedural3dnewdistancefieldoptions) | A solid on a grid of samples | [DistanceField3D](#distancefield3d) |
 | [`procedural3d.newDistanceFieldAsync(options)`](#procedural3dnewdistancefieldasyncoptions) | A promise of the same solid | [DistanceField3D](#distancefield3d) |
 | [`procedural3d.newMetaballMesh(options)`](#procedural3dnewmetaballmeshoptions) | A mesh of balls that move in every frame | [MetaballMesh3D](#metaballmesh3d) |
 | [`procedural3d.newTileGrid(options)`](#procedural3dnewtilegridoptions) | A box of cells with tiles | [TileGrid3D](#tilegrid3d) |
+| [`procedural3d.newTreeSkeleton(options)`](#procedural3dnewtreeskeletonoptions) | The wood of a tree from its points | [TreeSkeleton3D](#treeskeleton3d) |
 | [`procedural3d.newVoxelVolume(options)`](#procedural3dnewvoxelvolumeoptions) | A world of blocks | [VoxelVolume3D](#voxelvolume3d) |
 | [`procedural3d.scatter(options)`](#procedural3dscatteroptions) | The places of things on a surface, in batches | [Scattering](#scattering) |
 | [`procedural3d.scatterAsync(options)`](#procedural3dscatterasyncoptions) | A promise of the same batches | [Scattering](#scattering) |
+| [`procedural3d.spaceColonization(options)`](#procedural3dspacecolonizationoptions) | A tree that grows into the room of its crown | [TreeSkeleton3D](#treeskeleton3d) |
+| [`procedural3d.spaceColonizationAsync(options)`](#procedural3dspacecolonizationasyncoptions) | A promise of the same tree | [TreeSkeleton3D](#treeskeleton3d) |
 | [`procedural3d.surface(field, options)`](#procedural3dsurfacefield-options) | The mesh of the surface of a solid | [Surfaces](#surfaces) |
 | [`procedural3d.surfaceAsync(field, options)`](#procedural3dsurfaceasyncfield-options) | A promise of the same mesh | [Surfaces](#surfaces) |
 | [`procedural3d.voxelMesh(volume, chunk, options)`](#procedural3dvoxelmeshvolume-chunk-options) | The mesh of a chunk of blocks | [Meshes of blocks](#meshes-of-blocks) |
@@ -572,6 +577,177 @@ async.spawn(function()
 end)
 ```
 
+## TreeSkeleton3D
+
+A `TreeSkeleton3D` is the wood of a plant: nodes joined to the node they grew from, each with the radius of the wood there, and the leaves that rules placed. It never changes, so jobs and scripts share it. The [guide](../3d/procedural.md#trees-that-grow) shows how to grow, draw and climb a tree.
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `nodeCount` | integer | read | The nodes of the wood. |
+| `leafCount` | integer | read | The leaves that rules or the app placed, without those that `skeleton:mesh` spreads along thin wood. |
+| `box` | Box3D | read | The box around the nodes. The thickness of the wood and the leaves reach past it. |
+
+Every function that makes one takes a table `thickness`, which gives each node its radius from the tips down:
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `tipRadius` | number | `0.01` | The radius at every tip, in meters. |
+| `exponent` | number | `2.3` | Where branches meet, the radius below them to the power of this number is the sum of theirs, from 1 to 8. The value 2 keeps the area of the wood, and a higher one gives a slimmer trunk. |
+| `taper` | number | `0.005` | How many meters thicker the wood gets for each meter toward the ground. |
+
+### procedural3d.spaceColonization(options)
+
+Grows a tree into the room of its crown and returns its `TreeSkeleton3D`. Points fill the crown, every tip grows toward the points that are closest to it, and a point goes out once wood came near. A root that is far from the crown first grows a trunk toward it. The table `options` takes these keys:
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `crown` | Box3D | from `{-1.5, 1.5, -1.5}` to `{1.5, 4.5, 1.5}` | The box of the crown, in meters. |
+| `shape` | string | `'ellipsoid'` | The shape that fills the box: `'ellipsoid'`, `'cone'` with its tip at the top, or `'box'`. |
+| `pointCount` | integer | `600` | The points that fill the crown, from 1 to 1048576. |
+| `points` | list of Vec3 | none | Points of the app, such as along a wall for ivy, in place of the crown, its shape and its count. |
+| `root` | Vec3 | `{0, 0, 0}` | Where the wood starts. |
+| `segmentLength` | number | `0.12` | The length of each piece of wood, in meters. |
+| `influenceDistance` | number | `1` | How far a point draws wood toward it. |
+| `killDistance` | number | `0.3` | How near wood comes before a point goes out, at least one segment. A shorter one gives denser twigs. |
+| `lift` | number | `0` | Draws every piece toward the sky, or toward the ground below 0, where the points near it pull with a strength of 1. |
+| `thickness` | table | the defaults above | The thickness of the wood. |
+| `seed`, `random` | integer, `Random` | `0`, none | The seed of the points, or the generator to draw from. |
+
+```lua
+local m = require('haylen.math')
+local procedural3d = require('haylen.procedural3d')
+
+local fir = procedural3d.spaceColonization({crown = m.box3d({-1.2, 0.8, -1.2}, {1.2, 6, 1.2}), shape = 'cone', pointCount = 1200, seed = 4})
+print(fir.nodeCount > 100, fir.leafCount) -- true 0
+```
+
+### procedural3d.spaceColonizationAsync(options)
+
+Grows the tree on a worker thread, as [`procedural3d.spaceColonization`](#procedural3dspacecolonizationoptions) does, and resolves with it.
+
+```lua
+local async = require('async')
+local procedural3d = require('haylen.procedural3d')
+
+async.spawn(function()
+    local oak = procedural3d.spaceColonizationAsync({pointCount = 3000, seed = 7}):await()
+    local data = oak:meshAsync({leaves = {}}):await()
+end)
+```
+
+### procedural3d.lSystem(options)
+
+Grows a plant from rules that rewrite a text and returns its `TreeSkeleton3D`. Each round replaces every symbol that has a rule, all at once, and a pen that starts at the origin and points up draws the last text. The table `options` takes these keys:
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `axiom` | string | `F` | The text before the first round. |
+| `rules` | table | `{}` | The text that each symbol turns into, by the symbol. A list of `{text, weight}` tables picks one of its texts each time, by weights of `1` by default. |
+| `rounds` | integer | `4` | How many times the rules run, from 0 to 32. |
+| `angle` | number | `math.rad(25)` | The angle of each turn, in radians. |
+| `step` | number | `0.25` | The length of a step, in meters. |
+| `lengthScale` | number | `1` | The steps of a branch in brackets take this share of the length of the ones around it, above 0 and up to 1. |
+| `angleVariation` | number | `0` | Changes each turn by up to this many radians at random. |
+| `stepVariation` | number | `0` | Changes each step by up to this share at random, from 0 to below 1. |
+| `bend` | number | `0` | Turns the pen toward the ground, or toward the sky below 0, by up to this many radians for each meter of wood. |
+| `thickness` | table | the defaults above | The thickness of the wood. |
+| `seed`, `random` | integer, `Random` | `0`, none | The seed of the rules and the variations, or the generator to draw from. |
+
+These symbols move the pen, and every other one only takes part in the rules:
+
+| Symbol | What it does |
+| --- | --- |
+| `F` | Grows wood one step forward. |
+| `f` | Moves one step forward without wood. |
+| `+`, `-` | Turn left and right. |
+| `&`, `^` | Pitch down and up. |
+| `\`, `/` | Roll left and right. A Lua string writes a backslash as two of them. |
+| `\|` | Turns around. |
+| `[`, `]` | Start a branch and go back to where it started. |
+| `L` | Places a leaf. |
+
+```lua
+local procedural3d = require('haylen.procedural3d')
+
+local twig = procedural3d.lSystem({axiom = 'F[+FL][-FL]FL', rounds = 0, step = 0.1})
+print(twig.nodeCount, twig.leafCount) -- 5 3
+```
+
+### procedural3d.lSystemAsync(options)
+
+Grows the plant on a worker thread, as [`procedural3d.lSystem`](#procedural3dlsystemoptions) does, and resolves with it.
+
+```lua
+local async = require('async')
+local procedural3d = require('haylen.procedural3d')
+
+async.spawn(function()
+    local fern = procedural3d.lSystemAsync({axiom = 'X', rounds = 6, step = 0.02, rules = {X = 'F[+X][-X]FX', F = 'FF'}}):await()
+end)
+```
+
+### procedural3d.newTreeSkeleton(options)
+
+Returns the `TreeSkeleton3D` of wood that the app describes, such as roots, corals, cables or a tree drawn by hand. The table `options` takes these keys:
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `nodes` | list | `{}` | A list of `{position, parent, radius}` tables. The `position` is `{0, 0, 0}` and the `radius` 0 by default. The `parent` is the number of an earlier node, counted from 1, and a node without one stands on the ground. |
+| `leaves` | list | `{}` | A list of `{node, direction}` tables, each with the number of its node and the way it grows, up by default. |
+| `thickness` | table | none | Gives every node its radius, in place of the `radius` of each one. |
+
+```lua
+local procedural3d = require('haylen.procedural3d')
+
+local fork = procedural3d.newTreeSkeleton({
+    nodes = {{}, {position = {0, 1, 0}, parent = 1}, {position = {0.5, 1.6, 0}, parent = 2}, {position = {-0.5, 1.6, 0}, parent = 2}},
+    thickness = {tipRadius = 0.05},
+})
+print(#fork:segments()) -- 3
+```
+
+### skeleton:mesh(options)
+
+Returns the [`MeshData3D`](graphics3d.md#meshdata3d) of the bark, with material slot 1, and of the leaves, with material slot 2. The table `options` is optional and takes these keys:
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `sides` | integer | `8` | The sides of the thickest wood, from 3 to 64. Thinner wood takes fewer, down to 3. |
+| `minRadius` | number | `0` | Leaves out wood thinner than this, in meters, such as for a mesh that shows from far away. |
+| `barkLength` | number | `1` | The picture of the bark repeats every so many meters along the wood, and as often around it as its girth needs. |
+| `leaves` | table | none | Gives the tree leaves. An empty table takes every default. |
+| `seed`, `random` | integer, `Random` | `0`, none | The seed of the leaves, or the generator to draw from. |
+
+The table `leaves` takes these keys:
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `size` | Vec2 | `{0.1, 0.14}` | The width and the length of a leaf, in meters. Its stem is at the bottom of its picture. |
+| `spacing` | number | `0.06` | The meters between two leaves along the wood. |
+| `maxRadius` | number | `0.02` | Leaves stand on wood up to this radius, in meters, and wherever a rule placed one. |
+| `tilt` | number | `0.9` | How far a leaf leans away from its twig, in radians. |
+| `variation` | number | `0.25` | Changes the size of each leaf by up to this share, from 0 to below 1. |
+| `cards` | integer | `1` | The flat cards of each leaf, from 1 to 8, which cross at its stem. |
+| `roundness` | number | `0.7` | Bends the normals from those of the cards at 0 to straight out of the middle of the crown at 1. |
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local procedural3d = require('haylen.procedural3d')
+
+local tree = procedural3d.spaceColonization({seed = 2})
+local data = tree:mesh({leaves = {size = {0.12, 0.16}, cards = 2}})
+print(#data.submeshes) -- 2
+local mesh = graphics3d.newMesh(data)
+```
+
+### skeleton:meshAsync(options)
+
+Builds the mesh on a worker thread, as [`skeleton:mesh`](#skeletonmeshoptions) does, and resolves with it.
+
+### skeleton:segments(options)
+
+Returns the pieces of wood between two nodes as a list of `{from, to, fromRadius, toRadius}` tables, from the ground up, such as for the capsules of a body or a path to climb. The optional table `options` takes `minRadius`, the smallest radius at the end of a piece that stays in the list, 0 by default.
+
 ## TileGrid3D
 
 A `TileGrid3D` is a box of cells that each hold a tile and its quarter turns around `y`, counterclockwise seen from above. Tiles are numbers from 0, and `-1` is an empty cell. Cells are vectors of whole numbers that count from `{0, 0, 0}`. The function [`procedural3d.waveFunctionCollapse`](#procedural3dwavefunctioncollapseoptions) returns one, and an app paints one as its sample or as the cells that must stay.
@@ -873,6 +1049,40 @@ A `MeshData3D` whose attributes, indices or submeshes do not fit together raises
 | `The triangles of the <first or second> mesh of a boolean must face out of a space that they close, but they face into it. Turn them around.` | A mesh that is inside out. |
 | `The triangles of the <first or second> mesh of a boolean must face out of a space that they close, but they close none. Give the mesh a thickness.` | A flat mesh with two sides. |
 | `These two meshes make more triangles together than a mesh holds. Simplify them before you combine them.` | A result that is too large. |
+| `The radius of the tips of a tree must be above 0 and finite.` | A `tipRadius` that is not above 0. |
+| `The exponent of the thickness of a tree must be from 1 to 8.` | An `exponent` out of its range. |
+| `The taper of a tree must be 0 or above and finite.` | A `taper` below 0. |
+| `A tree holds at most 1048576 nodes, not <count>.` | Too many `nodes`. |
+| `Node <place> of the tree needs a finite place and a radius of 0 or above.` | A node with a `position` or a `radius` out of its range. |
+| `Node <place> of the tree must stand after the node it grows from.` | A `parent` that names the node itself or a later one. |
+| `The option "<parent or node>" is the number of a node, from 1 for the first one, not <number>.` | A number that names no node. |
+| `Every leaf of the tree needs a node of the tree and a direction.` | A leaf past the last node, or with a `direction` of length 0. |
+| `The keys of "rules" are symbols of one character, such as "F".` | A longer key, or a list in place of the table of `rules`. |
+| `The rounds of an L-system must be from 0 to 32, not <number>.` | A number of `rounds` out of its range. |
+| `The weight of a rule of "<symbol>" must be above 0 and finite.` | A `weight` that is not above 0. |
+| `The rules of an L-system make a text of more than 16777216 symbols. Take fewer rounds.` | Rules that grow too fast for their `rounds`. |
+| `The rules grow more than the 1048576 nodes that a tree holds. Take fewer rounds.` | Too much wood. |
+| `The rules open a bracket "[" that no "]" closes.` | A branch without its end. |
+| `The rules close a bracket "]" that no "[" opened.` | An end without its branch. |
+| `The step of an L-system must be above 0 and finite.` | A `step` that is not above 0. |
+| `The length scale of an L-system must be above 0 and at most 1.` | A `lengthScale` out of its range. |
+| `The step variation of an L-system must be from 0 to below 1.` | A `stepVariation` out of its range. |
+| `The angle and the bend of an L-system must be finite, and its angle variation 0 or above.` | An `angle`, a `bend` or an `angleVariation` out of its range. |
+| `The crown of a tree must be a finite box with room on every axis.` | A `crown` that is flat or empty. |
+| `The crown of a tree takes from 1 to 1048576 points, not <count>.` | A `pointCount` out of its range. |
+| `The points of a crown must be finite and at most 1048576.` | Too many `points`, or one that is not finite. |
+| `The root and the lift of a tree must be finite.` | A `root` or a `lift` that is not finite. |
+| `A tree needs a segment length above 0, a kill distance of at least that length and an influence distance of at least the kill distance, all finite.` | Distances that do not grow in this order. |
+| `The tree takes too much work. Give the crown fewer points, a shorter influence distance or longer segments.` | More than 4294967296 pairs of a point and a node. |
+| `The tree grows more than the 1048576 nodes that a tree holds. Give it longer segments or a smaller crown.` | Too much wood. |
+| `The bark of a tree takes from 3 to 64 sides, not <count>.` | A number of `sides` out of its range. |
+| `The smallest radius of the wood must be 0 or above and finite.` | A `minRadius` below 0. |
+| `The length of the bark picture must be above 0 and finite.` | A `barkLength` that is not above 0. |
+| `The size and the spacing of leaves must be above 0 and finite.` | A `size` or a `spacing` that is not above 0. |
+| `The largest radius of wood with leaves must be 0 or above and finite, and the tilt of the leaves finite.` | A `maxRadius` or a `tilt` out of its range. |
+| `The variation of leaves must be from 0 to below 1, and their roundness from 0 to 1.` | A `variation` or a `roundness` out of its range. |
+| `A leaf takes from 1 to 8 cards, not <count>.` | A number of `cards` out of its range. |
+| `The mesh of the tree needs more than 16777216 vertices. Give it fewer sides, a larger smallest radius or fewer leaves.` | A mesh that is too large. |
 | `The box of metaballs needs finite corners and a size above 0 along every axis.` | A `box` without room. |
 | `The spacing of metaballs must be a number of meters above 0.` | A `spacing` that is not above 0. |
 | `The reach of metaballs must be a number of radii above 1 and up to 8.` | A `reach` out of its range. |

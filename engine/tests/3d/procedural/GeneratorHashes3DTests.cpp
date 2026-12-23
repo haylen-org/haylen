@@ -12,10 +12,13 @@
 #include "haylen/3d/procedural/DistanceField3D.hpp"
 #include "haylen/3d/procedural/Erosion3D.hpp"
 #include "haylen/3d/procedural/Geometry3D.hpp"
+#include "haylen/3d/procedural/LSystem3D.hpp"
 #include "haylen/3d/procedural/Metaballs3D.hpp"
+#include "haylen/3d/procedural/SpaceColonization3D.hpp"
 #include "haylen/3d/procedural/SurfaceExtraction3D.hpp"
 #include "haylen/3d/procedural/SurfaceScatter3D.hpp"
 #include "haylen/3d/procedural/TileGrid3D.hpp"
+#include "haylen/3d/procedural/TreeMesher3D.hpp"
 #include "haylen/3d/procedural/VoxelMesher3D.hpp"
 #include "haylen/3d/procedural/VoxelVolume3D.hpp"
 #include "haylen/3d/procedural/WaveFunctionCollapse3D.hpp"
@@ -132,6 +135,18 @@ class GeneratorHashes3DTest : public ::testing::Test {
         return hashGeometry(geometry);
     }
 
+    static std::uint64_t hashLSystem() {
+        math::Random random(23);
+        const TreeSkeleton3D bush = LSystem3D::grow({.axiom = "X", .rules = {{'X', "F[+XL]/[&XL]/FX", 2.0F}, {'X', "F[-XL]^FX", 1.0F}, {'F', "FF"}}, .rounds = 5, .step = 0.05F, .lengthScale = 0.9F, .angleVariation = 0.1F, .stepVariation = 0.2F, .bend = 0.3F}, random);
+        return hashGeometry(TreeMesher3D::build(bush, {.sides = 7, .leaves = TreeMesher3D::Leaves{.cards = 2}}, random));
+    }
+
+    static std::uint64_t hashSpaceColonization() {
+        math::Random random(24);
+        const TreeSkeleton3D tree = SpaceColonization3D::grow({.shape = SpaceColonization3D::CrownShape::Cone, .lift = 0.2F}, random);
+        return hashGeometry(TreeMesher3D::build(tree, {.minRadius = 0.012F, .leaves = TreeMesher3D::Leaves{}}, random));
+    }
+
     static std::uint64_t hashPoissonPoints() {
         math::Random random(18);
         core::Fnv1a<std::uint64_t> hash;
@@ -215,6 +230,8 @@ TEST_F(GeneratorHashes3DTest, EveryGeneratorMakesTheSameContentOnEveryPlatform) 
         {"waveFunctionCollapse", 10648397272044988424U, [] { return hashTiles(); }},
         {"booleans", 8652213577118404526U, [] { return hashBooleans(); }},
         {"metaballs", 10856973190681683852U, [] { return hashMetaballs(); }},
+        {"lSystem", 3189829021664779630U, [] { return hashLSystem(); }},
+        {"spaceColonization", 12470117294879936619U, [] { return hashSpaceColonization(); }},
         {"poissonPoints", 14449569768481244521U, [] { return hashPoissonPoints(); }},
         {"scatter", 17758116603083315317U, [] { return hashScatter(); }},
         {"randomPlaces", 10640086064328489547U, [] { return hashRandomPlaces(); }},

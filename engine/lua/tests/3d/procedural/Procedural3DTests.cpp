@@ -219,6 +219,36 @@ TEST_F(Procedural3DTest, MeltsBallsThatMove) {
     EXPECT_NE(lua("procedural3d.newMetaballMesh({maxTriangles = 0})").find("The mesh of metaballs holds from 1 to 1048576 triangles."), std::string::npos);
 }
 
+// A program grows an oak in a job and a bush from rules, gives them bark and leaves, and takes the thick wood for a body.
+TEST_F(Procedural3DTest, GrowsTrees) {
+    // clang-format off
+    fixture.runLua(R"(
+        crown = {crown = m.box3d({-1, 1, -1}, {1, 3, 1}), shape = 'cone', pointCount = 200, thickness = {tipRadius = 0.02}, seed = 5}
+        oak = procedural3d.spaceColonization(crown)
+        bush = procedural3d.lSystem({axiom = 'X', rounds = 2, rules = {X = {{text = 'F[+X]F[-XL]', weight = 2}, {text = 'F[&XL]'}}, F = 'FF'}, seed = 5})
+        fork = procedural3d.newTreeSkeleton({
+            nodes = {{}, {position = {0, 1, 0}, parent = 1}, {position = {1, 2, 0}, parent = 2}, {position = {-1, 2, 0}, parent = 2}},
+            leaves = {{node = 3, direction = {1, 0, 0}}},
+            thickness = {tipRadius = 0.1, exponent = 2, taper = 0},
+        })
+        leafy = oak:mesh({leaves = {size = {0.2, 0.2}, cards = 2}, seed = 1})
+        bare = oak:mesh({minRadius = 0.03, sides = 4})
+        bush_mesh = bush:mesh()
+        later = procedural3d.spaceColonizationAsync(crown)
+    )");
+    // clang-format on
+    await("later");
+    EXPECT_EQ(lua("return tostring(done[1].nodeCount == oak.nodeCount and oak.nodeCount > 50) .. ' ' .. tostring(oak.box.max.y > 2.5) .. ' ' .. tostring(bush.leafCount > 0)"), "true true true");
+    EXPECT_EQ(lua("return #leafy.submeshes .. ' ' .. leafy.submeshes[2].material .. ' ' .. tostring(bare.vertexCount < leafy.vertexCount) .. ' ' .. tostring(bush_mesh.vertexCount > 0)"), "2 2 true true");
+    await("oak:meshAsync({leaves = {size = {0.2, 0.2}, cards = 2}, seed = 1})");
+    EXPECT_EQ(lua("return tostring(done[1].vertexCount == leafy.vertexCount)"), "true");
+
+    EXPECT_EQ(lua("local wood = fork:segments({minRadius = 0.12}) return #fork:segments() .. ' ' .. #wood .. ' ' .. wood[1].to.y .. ' ' .. string.format('%.3f', wood[1].toRadius)"), "3 1 1.0 0.141");
+    EXPECT_NE(lua("procedural3d.newTreeSkeleton({nodes = {{parent = 2}, {}}})").find("Node 1 of the tree must stand after the node it grows from."), std::string::npos);
+    EXPECT_NE(lua("procedural3d.newTreeSkeleton({nodes = {{}}, leaves = {{}}})").find("The option \"node\" is the number of a node, from 1 for the first one, not 0."), std::string::npos);
+    EXPECT_NE(lua("procedural3d.lSystem({rules = {FF = 'F'}})").find("The keys of \"rules\" are symbols of one character, such as \"F\"."), std::string::npos);
+}
+
 // An app without the plugin reads which key of its `haylen.json` brings it.
 TEST_F(Procedural3DTest, NamesThePluginThatCombinesMeshes) {
     fixture.runLua("box = require('haylen.graphics3d').primitives.box()");

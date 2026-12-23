@@ -1947,11 +1947,15 @@ haylen_add_plugin(haylen.procedural3d CLASS haylen::procedural3d::Procedural3DPl
     src/3d/procedural/DistanceField3D.cpp
     src/3d/procedural/Erosion3D.cpp
     src/3d/procedural/Geometry3D.cpp
+    src/3d/procedural/LSystem3D.cpp
     src/3d/procedural/Metaballs3D.cpp
     src/3d/procedural/Procedural3DPlugin.cpp
+    src/3d/procedural/SpaceColonization3D.cpp
     src/3d/procedural/SurfaceExtraction3D.cpp
     src/3d/procedural/SurfaceScatter3D.cpp
     src/3d/procedural/TileGrid3D.cpp
+    src/3d/procedural/TreeMesher3D.cpp
+    src/3d/procedural/TreeSkeleton3D.cpp
     src/3d/procedural/VoxelMesher3D.cpp
     src/3d/procedural/VoxelVolume3D.cpp
     src/3d/procedural/WaveFunctionCollapse3D.cpp)

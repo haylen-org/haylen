@@ -1,6 +1,6 @@
 # 🎲 Procedural generation 3D
 
-This guide shows how to build 3D content from rules instead of by hand with the module `haylen.procedural3d`: solids of any form that players dig, worlds of blocks, ground that rain wears, forests and meadows over any surface, buildings of tiles that fit together, balls that melt into each other, meshes that cut and join each other, and the meshes that draw them. It explains how a seed makes every result repeat, how a world in regions changes while the app runs, how the results reach the renderer, the physics and the navigation, and what each generator costs. The [`haylen.procedural3d` reference](../lua-api/procedural3d.md) lists every function and option.
+This guide shows how to build 3D content from rules instead of by hand with the module `haylen.procedural3d`: solids of any form that players dig, worlds of blocks, ground that rain wears, forests and meadows over any surface, trees that grow, buildings of tiles that fit together, balls that melt into each other, meshes that cut and join each other, and the meshes that draw them. It explains how a seed makes every result repeat, how a world in regions changes while the app runs, how the results reach the renderer, the physics and the navigation, and what each generator costs. The [`haylen.procedural3d` reference](../lua-api/procedural3d.md) lists every function and option.
 
 ## What the generators give
 
@@ -278,6 +278,71 @@ end
 
 Grass that grows around the camera and never reaches the memory of the app as a list is the work of the [terrain](terrain.md), which scatters its own instances while the camera moves.
 
+## Trees that grow
+
+A scatter places trees, and these generators grow them. A tree is first its wood: a `TreeSkeleton3D` of points joined to the point they grew from, each with the radius of the wood there. The method `mesh` then wraps the wood in bark and gives it leaves. The two steps stay apart, so one skeleton gives the tree up close, the same tree with fewer triangles from far away and the shapes of its body.
+
+The function `procedural3d.spaceColonization` grows a tree into the room of its crown. Points of light fill the crown, and every tip grows toward the points near it. A point goes out once wood came near, so the branches spread evenly and never bunch up. The box and the shape of the crown decide what stands there: a wide ellipsoid gives a broad tree, and a tall cone gives a fir.
+
+```lua
+local async = require('async')
+local graphics3d = require('haylen.graphics3d')
+local m = require('haylen.math')
+local procedural3d = require('haylen.procedural3d')
+
+local Tree = {}
+
+-- Grows a tree on the worker threads, with a lighter mesh of the same wood for the distance.
+function Tree.grow(world, bark, leaf, place, seed)
+    async.spawn(function()
+        local skeleton = procedural3d.spaceColonizationAsync({
+            crown = m.box3d({-2, 1.5, -2}, {2, 6, 2}), pointCount = 1500, segmentLength = 0.15, seed = seed,
+        }):await()
+        local near = skeleton:meshAsync({sides = 10, leaves = {size = {0.12, 0.18}, cards = 2}, seed = seed}):await()
+        local far = skeleton:meshAsync({sides = 4, minRadius = 0.02, leaves = {size = {0.4, 0.5}, spacing = 0.4, maxRadius = 0.05}, seed = seed}):await()
+
+        local group = world:addLodGroup({screenSizes = {0.3}})
+        for level, data in ipairs({near, far}) do
+            world:add({mesh = graphics3d.newMesh(data), materials = {bark, leaf}, transform = m.compose(place), lodGroup = group, lodGroupLevel = level - 1})
+        end
+    end)
+end
+```
+
+The first material takes the bark and the second one the leaves. The coordinates of the bark run along the wood and around it in meters, so a picture that repeats keeps its size on the trunk and on the twigs. A leaf is a flat card with its stem at the bottom of its picture, and its normals lean out of the crown, so thousands of cards take the light as one soft volume.
+
+Plants that repeat themselves, such as ferns, bushes and young trees, come from rules. An L-system rewrites a text a few times, and a pen draws the last one: `F` grows wood, the signs turn the pen, the brackets hold a branch and `L` places a leaf. Rules with a `weight` take turns at random, so every seed gives another plant of one kind:
+
+```lua
+local procedural3d = require('haylen.procedural3d')
+
+local bush = procedural3d.lSystem({
+    axiom = 'X', rounds = 5, angle = math.rad(25), step = 0.025, lengthScale = 0.95, angleVariation = 0.15,
+    rules = {X = {{text = 'F[+XL]F[-XL]/X', weight = 2}, {text = 'F[&XL]/[^XL]X'}}, F = 'FF'},
+    seed = 12,
+})
+local data = bush:mesh({leaves = {size = {0.05, 0.08}, maxRadius = 0}})
+```
+
+Leaves stand on all wood that is thinner than their `maxRadius` and wherever a rule placed one, so a `maxRadius` of 0 leaves only those of the rules.
+
+- **Wind.** Draw the bark and the leaves with the [foliage surface](surfaces.md#foliage-and-wind) and give both materials one wind whose `bendHeight` is about the height of the tree. The bend depends on the height alone, so the leaves stay on their twigs, and the trunk stands almost still at the ground.
+- **Forests.** Grow a few trees from a few seeds and draw each one in a [batch](surfaces.md#batches) at the places of a [scatter](#forests-stones-and-grass), which turns and scales every copy.
+- **Bodies.** The method `skeleton:segments({minRadius = 0.05})` lists the thick pieces of the wood. Each one becomes a capsule of a [compound shape](../lua-api/physics3d.md#physics3dnewcompoundchildren-options), while twigs and leaves let a player through:
+
+```lua
+local m = require('haylen.math')
+local physics3d = require('haylen.physics3d')
+
+local capsules = {}
+for _, piece in ipairs(skeleton:segments({minRadius = 0.05})) do
+    local along = piece.to - piece.from
+    local shape = physics3d.newCapsule(along:length() + 2 * piece.toRadius, piece.toRadius)
+    capsules[#capsules + 1] = {shape = shape, position = (piece.from + piece.to) * 0.5, rotation = m.rotationBetween(m.up(), along)}
+end
+world:addBody({type = 'static', shape = physics3d.newCompound(capsules)})
+```
+
 ## Buildings of tiles that fit together
 
 An artist models a few pieces: a room, a stair, a straight road and a corner. Wave Function Collapse puts them together so that every piece fits its neighbors, and each seed gives another building or another town. The rules are names on the six sides of a piece. Two sides fit when they carry the same name, or when `connections` pairs their names. A name in `oneSided` fits only through such a pair, so the upper end of a stair meets a wall and never another stair.
@@ -441,13 +506,16 @@ The generators have their own costs:
 | Rain | The drops times their steps, whatever the size of the grid, in one job. |
 | Slides | The heights of the grid times the passes. |
 | A scatter | The draws, which are the things for `'random'` and the area over the square of the `spacing` times the `attempts` for `'poisson'`. Each thing takes 64 bytes. |
+| A tree in its crown | The points of the crown times the wood near each one. A crown of 600 points took 1.5 milliseconds on an Apple silicon Mac, and one of 3000 points took 21. |
+| An L-system | The length of its last text, which grows with every round as a power. |
+| The mesh of a tree | The nodes of the wood times the sides, and 4 vertices for each card of a leaf. |
 | Metaballs | The cells that the balls reach times the balls near each one, on the GPU and on the worker threads alike, so many balls that each fill the whole box cost the most. Without compute programs, on the 16 threads of an Apple silicon Mac that ran other work too, 16 balls in 64000 cells took 2 milliseconds, and 64 balls in 512000 cells took 16. |
 | A boolean | The triangles of both meshes. Two meshes of 1000 triangles took 5 milliseconds on an Apple silicon Mac, and two of 16000 took 49. |
 | Wave Function Collapse | The cells times the tiles with their turns, and again for each start over. It also needs 25 bytes for each cell and tile. |
 
 ## From C++
 
-The classes live in `haylen/3d/procedural/`: `DistanceField3D` with its edits, `SurfaceExtraction3D`, `VoxelVolume3D`, `VoxelMesher3D`, `Erosion3D`, `SurfaceScatter3D`, `TileGrid3D`, `WaveFunctionCollapse3D`, `Metaballs3D` and `Geometry3D`, the plain triangles that every generator returns, which know nothing of the renderer. The function `graphics3d::MeshData3D::fromGeometry` turns them into the data of a mesh.
+The classes live in `haylen/3d/procedural/`: `DistanceField3D` with its edits, `SurfaceExtraction3D`, `VoxelVolume3D`, `VoxelMesher3D`, `Erosion3D`, `SurfaceScatter3D`, `TreeSkeleton3D` with the `LSystem3D` and the `SpaceColonization3D` that grow it and the `TreeMesher3D` that wraps it, `TileGrid3D`, `WaveFunctionCollapse3D`, `Metaballs3D` and `Geometry3D`, the plain triangles that every generator returns, which know nothing of the renderer. The function `graphics3d::MeshData3D::fromGeometry` turns them into the data of a mesh.
 
 ```cpp
 #include "haylen/3d/graphics/MeshData3D.hpp"

@@ -122,7 +122,7 @@ A pool holds the position, normal, tangent and uv0 of its meshes, which every pr
 
 ## Dynamic meshes
 
-A mesh made with `dynamic = true` changes after it is made. `mesh:updateVertices` writes the attributes of a range of vertices, and `mesh:updateIndices` writes a range of indices, and only those bytes travel to the GPU. Vertices that move out of the bounds of the mesh need new bounds through `mesh:setBounds`, so culling keeps seeing them.
+A mesh made with `dynamic = true` changes after it is made. `mesh:updateVertices` writes the attributes of a range of vertices, and `mesh:updateIndices` writes a range of indices, and only those bytes travel to the GPU. Vertices that move out of the bounds of the mesh need new bounds through `mesh:setBounds`, so culling keeps seeing them. An instance with a [batch](surfaces.md#batches) measures all of its copies again each time the bounds of its mesh change. For such a mesh, one roomy box that holds the whole motion, set once, is cheaper than a tight box in every frame.
 
 ```lua
 local m = require('haylen.math')
