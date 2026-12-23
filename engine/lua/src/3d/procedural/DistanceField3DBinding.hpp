@@ -1,12 +1,12 @@
 #pragma once
 
 #include <array>
+#include <memory>
 #include <span>
 #include <string_view>
 #include <vector>
 
 #include "haylen/3d/procedural/DistanceField3D.hpp"
-#include "haylen/3d/procedural/Geometry3D.hpp"
 #include "haylen/3d/procedural/SurfaceExtraction3D.hpp"
 #include "haylen/lua/Type.hpp"
 
@@ -16,7 +16,7 @@ namespace haylen::lua {
 
 template <> struct Type<haylen::procedural3d::DistanceField3D> {
     static constexpr const char* kName = "haylen.DistanceField3D";
-    using Storage = haylen::procedural3d::DistanceField3D;
+    using Storage = std::shared_ptr<haylen::procedural3d::DistanceField3D>;
 };
 
 } // namespace haylen::lua
@@ -51,9 +51,7 @@ class DistanceField3DBinding final {
     [[nodiscard]] static haylen::procedural3d::DistanceField3D::Relief readRelief(lua_State* L, int index);
     [[nodiscard]] static haylen::procedural3d::SurfaceExtraction3D::Options readSurface(lua_State* L, int index, std::span<const std::string_view> extra);
 
-    // Pushes the geometry as a `MeshData3D`, or `nil` without triangles.
-    static void pushGeometry(lua_State* L, const haylen::procedural3d::Geometry3D& geometry);
-    static void pushField(lua_State* L, const haylen::procedural3d::DistanceField3D& field);
+    static int pushField(lua_State* L, haylen::procedural3d::DistanceField3D field);
 
     static int newDistanceField(lua_State* L);
     static int newDistanceFieldAsync(lua_State* L);

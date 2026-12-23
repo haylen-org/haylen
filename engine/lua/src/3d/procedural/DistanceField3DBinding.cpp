@@ -8,7 +8,7 @@
 #include <stdexcept>
 #include <utility>
 
-#include "3d/graphics/MeshData3DBinding.hpp"
+#include "3d/procedural/Procedural3DBinding.hpp"
 #include "core/FloatBufferBinding.hpp"
 #include "haylen/core/FloatBuffer.hpp"
 #include "haylen/lua/AsyncJob.hpp"
@@ -18,7 +18,6 @@
 #include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/lua/ValueCheck.hpp"
@@ -27,7 +26,6 @@
 
 namespace haylen::lua::procedural3d {
 
-using haylen::graphics3d::MeshData3D;
 using haylen::procedural3d::DistanceField3D;
 using haylen::procedural3d::Geometry3D;
 using haylen::procedural3d::SurfaceExtraction3D;
@@ -91,18 +89,7 @@ DistanceField3DBinding::Recipe DistanceField3DBinding::readRecipe(lua_State* L, 
     fields->read("spacing", recipe.options.spacing);
     fields->read("origin", recipe.options.origin);
     fields->read("band", recipe.options.band);
-    if (fields->push("edits")) {
-        lua::Table::requireType(L, "edits", LUA_TTABLE);
-        const auto count = static_cast<lua_Integer>(lua_rawlen(L, -1));
-        for (lua_Integer edit = 1; edit <= count; ++edit) {
-            lua_rawgeti(L, -1, edit);
-            lua::Table::requireItemType(L, "edits", edit, LUA_TTABLE);
-            recipe.edits.push_back(readEdit(L, lua_gettop(L)));
-            lua_pop(L, 1);
-        }
-        lua_pop(L, 1);
-    }
-
+    Procedural3DBinding::readTables(L, *fields, "edits", [L, &recipe](int edit) { recipe.edits.push_back(readEdit(L, edit)); });
     return recipe;
 }
 
@@ -117,31 +104,22 @@ SurfaceExtraction3D::Options DistanceField3DBinding::readSurface(lua_State* L, i
     return options;
 }
 
-void DistanceField3DBinding::pushGeometry(lua_State* L, const Geometry3D& geometry) {
-    if (geometry.isEmpty()) {
-        lua_pushnil(L);
-        return;
-    }
-
-    lua::Userdata::emplace<MeshData3D>(L, MeshData3D::fromGeometry(geometry));
-}
-
-void DistanceField3DBinding::pushField(lua_State* L, const DistanceField3D& field) {
-    lua::Userdata::emplace<DistanceField3D>(L, field);
-}
-
-int DistanceField3DBinding::newDistanceField(lua_State* L) {
-    lua::Userdata::emplace<DistanceField3D>(L, readRecipe(L, 1, {}).make());
+int DistanceField3DBinding::pushField(lua_State* L, DistanceField3D field) {
+    lua::Userdata::emplace<DistanceField3D>(L, std::make_shared<DistanceField3D>(std::move(field)));
     return 1;
 }
 
+int DistanceField3DBinding::newDistanceField(lua_State* L) {
+    return pushField(L, readRecipe(L, 1, {}).make());
+}
+
 int DistanceField3DBinding::newDistanceFieldAsync(lua_State* L) {
-    return lua::AsyncJob::run(L, 1, "procedural3d.newDistanceFieldAsync", [recipe = readRecipe(L, 1, lua::Promise::kTieOptions)] { return recipe.make(); }, &pushField);
+    return lua::AsyncJob::share<DistanceField3D>(L, 1, "procedural3d.newDistanceFieldAsync", [recipe = readRecipe(L, 1, lua::Promise::kTieOptions)] { return recipe.make(); });
 }
 
 // Builds the mesh of the surface with `surface(field[, {method, region, level}])`.
 int DistanceField3DBinding::surface(lua_State* L) {
-    pushGeometry(L, SurfaceExtraction3D::extract(lua::Userdata::check<DistanceField3D>(L, 1), readSurface(L, 2, {})));
+    Procedural3DBinding::pushMesh(L, Procedural3DBinding::makeMesh(SurfaceExtraction3D::extract(lua::Userdata::check<DistanceField3D>(L, 1), readSurface(L, 2, {}))));
     return 1;
 }
 
@@ -153,8 +131,8 @@ int DistanceField3DBinding::surfaceAsync(lua_State* L) {
 
     // clang-format off
     return lua::AsyncJob::run(L, 2, "procedural3d.surfaceAsync", [part = std::move(part), options] {
-        return part ? SurfaceExtraction3D::extract(*part, options) : Geometry3D{};
-    }, &pushGeometry);
+        return Procedural3DBinding::makeMesh(part ? SurfaceExtraction3D::extract(*part, options) : Geometry3D{});
+    }, &Procedural3DBinding::pushMesh);
     // clang-format on
 }
 
@@ -227,8 +205,7 @@ int DistanceField3DBinding::raycast(lua_State* L) {
 }
 
 int DistanceField3DBinding::copy(lua_State* L) {
-    pushField(L, lua::Userdata::check<DistanceField3D>(L, 1));
-    return 1;
+    return pushField(L, lua::Userdata::check<DistanceField3D>(L, 1));
 }
 
 int DistanceField3DBinding::width(lua_State* L) {

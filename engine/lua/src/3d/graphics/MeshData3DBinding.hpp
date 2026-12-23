@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <memory>
 #include <string_view>
 
 #include "haylen/3d/graphics/MeshData3D.hpp"
@@ -12,7 +13,7 @@ namespace haylen::lua {
 
 template <> struct Type<haylen::graphics3d::MeshData3D> {
     static constexpr const char* kName = "haylen.MeshData3D";
-    using Storage = haylen::graphics3d::MeshData3D;
+    using Storage = std::shared_ptr<haylen::graphics3d::MeshData3D>;
 };
 
 } // namespace haylen::lua

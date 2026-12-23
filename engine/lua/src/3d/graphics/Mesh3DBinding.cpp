@@ -587,7 +587,7 @@ int Mesh3DBinding::readKeptData(lua_State* L) {
         throw std::logic_error("The mesh keeps no data on the CPU. Make it, or load its model, with the option \"keepData\" to read its data.");
     }
 
-    lua::Userdata::emplace<MeshData3D>(L, kept->data);
+    lua::Userdata::emplace<MeshData3D>(L, std::make_shared<MeshData3D>(kept->data));
     if (kept->skinWeights) {
         lua::Userdata::emplace<haylen::animation3d::SkinWeights3D>(L, std::make_shared<haylen::animation3d::SkinWeights3D>(*kept->skinWeights));
         return 2;

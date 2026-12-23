@@ -30,14 +30,12 @@ using haylen::graphics3d::MeshData3D;
 int MeshData3DBinding::create(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
     const lua::Options fields(L, 1, {Mesh3DBinding::kAttributeFields, Mesh3DBinding::kSkinFields, Mesh3DBinding::kDataFields});
-    MeshData3D data = Mesh3DBinding::readData(L, 1, fields);
-    lua::Userdata::emplace<MeshData3D>(L, std::move(data));
+    lua::Userdata::emplace<MeshData3D>(L, std::make_shared<MeshData3D>(Mesh3DBinding::readData(L, 1, fields)));
     return 1;
 }
 
 int MeshData3DBinding::copy(lua_State* L) {
-    MeshData3D data = lua::Userdata::check<MeshData3D>(L, 1);
-    lua::Userdata::emplace<MeshData3D>(L, std::move(data));
+    lua::Userdata::emplace<MeshData3D>(L, std::make_shared<MeshData3D>(lua::Userdata::check<MeshData3D>(L, 1)));
     return 1;
 }
 

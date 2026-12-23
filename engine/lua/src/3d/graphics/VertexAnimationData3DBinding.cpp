@@ -31,18 +31,18 @@ void VertexAnimationData3DBinding::install(lua_State* L) {
     lua::ClassBuilder<VertexAnimationData3D>(L).property("mesh", &lua::Binding::native<&getMesh>).property("clips", &lua::Binding::native<&getClips>).property("materials", &lua::Binding::native<&getMaterials>).property("box", &lua::Binding::native<&getBox>).property("byteSize", &lua::Binding::native<&getByteSize>).function("encode", &lua::Binding::native<&encode>).function("sample", &lua::Binding::native<&sample>).install();
 }
 
-void VertexAnimationData3DBinding::pushData(lua_State* L, const VertexAnimationData3D& data) {
-    lua::Userdata::emplace<VertexAnimationData3D>(L, data);
+int VertexAnimationData3DBinding::pushData(lua_State* L, VertexAnimationData3D data) {
+    lua::Userdata::emplace<VertexAnimationData3D>(L, std::make_shared<VertexAnimationData3D>(std::move(data)));
+    return 1;
 }
 
 int VertexAnimationData3DBinding::create(lua_State* L) {
     Source source = readSource(L, 1, {});
-    pushData(L, VertexAnimationData3D::fromFrames(source.mesh, source.sequences, std::move(source.materials)));
-    return 1;
+    return pushData(L, VertexAnimationData3D::fromFrames(source.mesh, source.sequences, std::move(source.materials)));
 }
 
 int VertexAnimationData3DBinding::createAsync(lua_State* L) {
-    return lua::AsyncJob::run(L, 1, "graphics3d.newVertexAnimationDataAsync", [source = readSource(L, 1, lua::Promise::kTieOptions)] { return VertexAnimationData3D::fromFrames(source.mesh, source.sequences, source.materials); }, &pushData);
+    return lua::AsyncJob::share<VertexAnimationData3D>(L, 1, "graphics3d.newVertexAnimationDataAsync", [source = readSource(L, 1, lua::Promise::kTieOptions)] { return VertexAnimationData3D::fromFrames(source.mesh, source.sequences, source.materials); });
 }
 
 // The bytes are copied before the call returns, so the string or the view may change once it does.
@@ -53,9 +53,9 @@ int VertexAnimationData3DBinding::bakeAsync(lua_State* L) {
     VertexAnimationBaker3D::Options options = readBake(L, 2, name);
 
     // clang-format off
-    return lua::AsyncJob::run(L, 2, "graphics3d.bakeVertexAnimationAsync", [bytes = std::move(bytes), name = std::move(name), options = std::move(options)] {
+    return lua::AsyncJob::share<VertexAnimationData3D>(L, 2, "graphics3d.bakeVertexAnimationAsync", [bytes = std::move(bytes), name = std::move(name), options = std::move(options)] {
         return VertexAnimationBaker3D::bake(haylen::graphics3d::ModelData3D::fromGltfWithoutImages(haylen::gltf::Reader::read(bytes, name)), options);
-    }, &pushData);
+    });
     // clang-format on
 }
 
@@ -83,8 +83,7 @@ VertexAnimationBaker3D::Options VertexAnimationData3DBinding::readBake(lua_State
 int VertexAnimationData3DBinding::decode(lua_State* L) {
     const std::string_view bytes = lua::TypeConverter::readBytes(L, 1);
     const std::string_view name = lua_isnoneornil(L, 2) ? std::string_view("animation.vertexanimation") : lua::Stack::read<std::string_view>(L, 2);
-    pushData(L, VertexAnimationData3D::decode(std::span(reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()), name));
-    return 1;
+    return pushData(L, VertexAnimationData3D::decode(std::span(reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()), name));
 }
 
 VertexAnimationData3DBinding::Source VertexAnimationData3DBinding::readSource(lua_State* L, int index, std::span<const std::string_view> extra) {
@@ -212,7 +211,7 @@ std::size_t VertexAnimationData3DBinding::findClip(std::span<const VertexAnimati
 }
 
 int VertexAnimationData3DBinding::getMesh(lua_State* L) {
-    lua::Userdata::emplace<MeshData3D>(L, lua::Userdata::check<VertexAnimationData3D>(L, 1).getMesh());
+    lua::Userdata::emplace<MeshData3D>(L, std::make_shared<MeshData3D>(lua::Userdata::check<VertexAnimationData3D>(L, 1).getMesh()));
     return 1;
 }
 

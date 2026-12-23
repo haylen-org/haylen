@@ -53,6 +53,7 @@ TEST_F(Procedural3DTest, TakesTheDistancesOfTheApp) {
     EXPECT_EQ(lua("return field:distanceAt({4, 6, 4}) .. ' ' .. other:distanceAt({4, 4, 4}) .. ' ' .. procedural3d.surface(other).box.max.y"), "1.5 -0.5 4.5");
     EXPECT_NE(lua("field:setValues({1, 2})").find("The distance field has 729 samples, but the list holds 2 distances."), std::string::npos);
     EXPECT_NE(lua("field:apply({shape = 'noise'})").find("needs a relief"), std::string::npos);
+    EXPECT_NE(lua("field:apply({operation = 'paint'})").find("needs a color"), std::string::npos);
     EXPECT_NE(lua("field:apply({shape = 'sphere', relief = {speed = 1}})").find("Unknown option \"speed\"."), std::string::npos);
 }
 

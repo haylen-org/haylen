@@ -86,7 +86,7 @@ Applies one edit. Returns the `Box3D` around the cells whose surface may have ch
 | `operation` | string | `'add'` | What the shape does: `'add'` joins it to the solid, `'subtract'` cuts it out, `'intersect'` keeps only what both share and `'paint'` changes only the colors. |
 | `shape` | string | `'sphere'` | The form: `'sphere'`, `'box'`, `'capsule'`, `'cylinder'`, `'torus'`, `'plane'` or `'noise'`. |
 | `center` | `Vec3` | `{0, 0, 0}` | The place of the center of the shape. |
-| `rotation` | `Quat` | none | The turn of the shape around its center. |
+| `rotation` | `Quat` | none | The turn of the shape around its center, of any length above 0. |
 | `size` | `Vec3` | `{1, 1, 1}` | The size of a box. |
 | `rounding` | number | `0` | Meters that the edges of a box round inside it, up to half of its smallest size. |
 | `radius` | number | `0.5` | The radius of a sphere, a capsule or a cylinder, or of the ring of a torus. |
@@ -95,7 +95,7 @@ Applies one edit. Returns the `Box3D` around the cells whose surface may have ch
 | `level` | number | `0` | How high the noise of the shape `'noise'` must rise to be solid, from `-1` to `1`. |
 | `relief` | table | none | Noise that moves the surface of the shape, which the shape `'noise'` needs. |
 | `blend` | number | `0` | Meters over which the seam between the solid and the shape rounds, up to the band. |
-| `color` | `Color` | none | The linear color that paints the solid where the shape forms its surface. A solid that no edit painted has no colors, and white where no edit painted it. |
+| `color` | `Color` | none | The linear color that paints the solid where the shape forms its surface, which the operation `'paint'` needs. A solid that no edit painted has no colors, and white where no edit painted it. |
 
 The shape `'plane'` is the half space under a plane through the center whose normal is `y`, turned by the rotation. The table `relief` takes these keys:
 
@@ -104,7 +104,7 @@ The shape `'plane'` is the half space under a plane through the center whose nor
 | `seed` | integer | `0` | The seed of the noise. |
 | `frequency` | number | `0.1` | Waves in each meter. |
 | `amplitude` | number | `1` | The most meters that the surface moves out or in. |
-| `basis`, `fractal`, `octaves`, `lacunarity`, `gain`, `pingPongStrength` | | | The options of [`noise:fractal`](math.md#noisefractalx-y-z-w-options), with their defaults. |
+| `basis`, `fractal`, `octaves`, `lacunarity`, `gain`, `pingPongStrength` | | | The options of [`noise:fractal`](math.md#noisefractalx-y-z-w-options), with their defaults. The `gain` is at least 0. |
 
 ```lua
 local m = require('haylen.math')
@@ -183,7 +183,7 @@ print(before:distanceAt({4, 4, 4}) < 0, after:distanceAt({4, 4, 4}) > 0) -- true
 
 ### procedural3d.surface(field, options)
 
-Returns the surface of the solid of a [`DistanceField3D`](#distancefield3d) as a [`MeshData3D`](graphics3d.md#meshdata3d) with smooth normals, and with vertex colors once an edit painted the solid, or `nil` where no surface crosses the region. The meshes of regions side by side meet without a crack. The table `options` takes these keys:
+Returns the surface of the solid of a [`DistanceField3D`](#distancefield3d) as a [`MeshData3D`](graphics3d.md#meshdata3d) with smooth normals, and with vertex colors once an edit painted the solid, or `nil` where no surface crosses the region. The meshes of regions side by side meet without a crack, and so do those of two fields that [overlap by two cells](../3d/procedural.md#worlds-larger-than-one-field). The table `options` takes these keys:
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
@@ -226,10 +226,14 @@ end)
 | `The band of a distance field must be at least two spacings, or 0 for four of them.` | A `band` that is too narrow. |
 | `The <name> of a shape of a distance field must be above 0 and finite.` | A `radius`, `size`, `height`, `tube`, relief `frequency` or relief `amplitude` that is not above 0. |
 | `The center and the level of a shape of a distance field must be finite.` | A `center` or a `level` that is not a finite number. |
+| `The rotation of a shape of a distance field must be a quaternion with a finite length above 0.` | A `rotation` such as `{0, 0, 0, 0}`. |
+| `An edit that paints a distance field needs a color.` | The operation `'paint'` without a `color`. |
+| `The color of an edit of a distance field must be finite.` | A part of the `color` that is not a finite number. |
 | `The rounding of a box of a distance field runs from 0 to half of its smallest size.` | A `rounding` that does not fit in the box. |
 | `The height of a capsule of a distance field holds both of its caps, so it is at least two radii.` | A capsule shorter than its caps. |
 | `A shape of noise of a distance field needs a relief, which gives its noise.` | The shape `'noise'` without a `relief`. |
 | `The relief of a shape of a distance field sums from 1 to 16 octaves.` | An `octaves` out of its range. |
+| `The lacunarity, the gain and the ping-pong strength of the relief of a distance field must be finite, the gain at least 0, and so small that every octave of the noise stays finite.` | A `lacunarity`, `gain` or `pingPongStrength` that is not finite or that makes a later octave endless, or a `gain` below 0. |
 | `The blend of an edit of a distance field runs from 0 to the band of the field, <band> meters here. Make the field with a larger band.` | A `blend` past the band. |
 | `The distance field has <count> samples, but the list holds <count> distances.` | A list of `field:setValues` of another length. |
 | `The distances of a distance field must be finite.` | A distance of `field:fill` or `field:setValues` that is not finite. |

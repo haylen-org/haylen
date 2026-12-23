@@ -139,6 +139,19 @@ void DistanceField3D::check(const Edit& edit) const {
         throw std::invalid_argument("The center and the level of a shape of a distance field must be finite.");
     }
 
+    const float length = shape.rotation.getLength();
+    if (!(length > 0.0F) || !std::isfinite(length)) {
+        throw std::invalid_argument("The rotation of a shape of a distance field must be a quaternion with a finite length above 0.");
+    }
+
+    if (edit.operation == Operation::Paint && !edit.color) {
+        throw std::invalid_argument("An edit that paints a distance field needs a color.");
+    }
+
+    if (edit.color && !(std::isfinite(edit.color->r) && std::isfinite(edit.color->g) && std::isfinite(edit.color->b) && std::isfinite(edit.color->a))) {
+        throw std::invalid_argument("The color of an edit of a distance field must be finite.");
+    }
+
     switch (shape.kind) {
     case ShapeKind::Sphere:
         checkPositive(shape.radius, "radius");
@@ -180,6 +193,12 @@ void DistanceField3D::check(const Edit& edit) const {
         checkPositive(shape.relief->amplitude, "relief amplitude");
         if (shape.relief->fractal.octaves < 1 || shape.relief->fractal.octaves > math::Noise3D::kMaxOctaves) {
             throw std::invalid_argument(std::format("The relief of a shape of a distance field sums from 1 to {} octaves.", math::Noise3D::kMaxOctaves));
+        }
+
+        const math::Box3D bounds = getBounds();
+        const float reach = (bounds.getCenter().getLength() + bounds.getHalfExtents().getLength()) * shape.relief->frequency;
+        if (!shape.relief->fractal.isBoundedWithin(reach)) {
+            throw std::invalid_argument("The lacunarity, the gain and the ping-pong strength of the relief of a distance field must be finite, the gain at least 0, and so small that every octave of the noise stays finite.");
         }
     }
 

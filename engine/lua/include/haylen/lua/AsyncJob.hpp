@@ -2,6 +2,7 @@
 
 #include <lua.hpp>
 
+#include <memory>
 #include <string_view>
 #include <type_traits>
 #include <utility>
@@ -10,6 +11,8 @@
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Runtime.hpp"
+#include "haylen/lua/Type.hpp"
+#include "haylen/lua/Userdata.hpp"
 
 namespace haylen::lua {
 
@@ -32,6 +35,20 @@ class AsyncJob final {
         promise.tie(L, options, function);
         promise.push(L);
         return 1;
+    }
+
+    // Runs work that makes one value of a type whose userdata share it, and resolves with that value, so nothing that the job made is copied on the frame thread and every coroutine that awaits the promise gets the same object.
+    template <SharedBound T, typename Work> static int share(lua_State* L, int options, std::string_view function, Work&& work) {
+        // clang-format off
+        return run(L, options, function, [work = std::forward<Work>(work)]() mutable {
+            return std::make_shared<T>(work());
+        }, &pushShared<T>);
+        // clang-format on
+    }
+
+  private:
+    template <SharedBound T> static void pushShared(lua_State* L, const std::shared_ptr<T>& value) {
+        Userdata::emplace<T>(L, value);
     }
 };
 

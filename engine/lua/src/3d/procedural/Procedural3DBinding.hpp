@@ -1,13 +1,43 @@
 #pragma once
 
-struct lua_State;
+#include <lua.hpp>
+
+#include <memory>
+
+#include "haylen/3d/graphics/MeshData3D.hpp"
+#include "haylen/3d/procedural/Geometry3D.hpp"
+#include "haylen/lua/Options.hpp"
+#include "haylen/lua/Table.hpp"
 
 namespace haylen::lua::procedural3d {
 
-// Installs `haylen.procedural3d` with the functions and classes of the binding of each generator.
+// Installs `haylen.procedural3d` with the functions and classes of the binding of each generator, which share what this class reads and pushes.
 class Procedural3DBinding final {
   public:
     static void install(lua_State* L);
+
+    // Turns the geometry of a generator into the data of a mesh without a copy, or into nothing without triangles, on any thread.
+    [[nodiscard]] static std::shared_ptr<haylen::graphics3d::MeshData3D> makeMesh(haylen::procedural3d::Geometry3D geometry);
+
+    // Pushes the data as a `MeshData3D`, or `nil` for nothing.
+    static void pushMesh(lua_State* L, const std::shared_ptr<haylen::graphics3d::MeshData3D>& mesh);
+
+    // Calls `read(index)` with the stack index of each table of the list that the option named `field` holds, and does nothing without the option.
+    template <typename Read> static void readTables(lua_State* L, const lua::Options& options, const char* field, const Read& read) {
+        if (!options.push(field)) {
+            return;
+        }
+
+        lua::Table::requireType(L, field, LUA_TTABLE);
+        const auto count = static_cast<lua_Integer>(lua_rawlen(L, -1));
+        for (lua_Integer item = 1; item <= count; ++item) {
+            lua_rawgeti(L, -1, item);
+            lua::Table::requireItemType(L, field, item, LUA_TTABLE);
+            read(lua_gettop(L));
+            lua_pop(L, 1);
+        }
+        lua_pop(L, 1);
+    }
 
   private:
     static int open(lua_State* L);

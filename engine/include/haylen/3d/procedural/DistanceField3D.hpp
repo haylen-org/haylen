@@ -95,7 +95,7 @@ class DistanceField3D final {
     // The box from the first sample to the last.
     [[nodiscard]] math::Box3D getBounds() const noexcept;
 
-    // Applies the edit and returns the box around the cells whose surface it may have changed, or nothing when it changed none, so a game builds again only the regions that the box touches. Throws `std::invalid_argument` for a shape whose sizes are not above zero, a rounding below zero or past half of the smallest size of its box, a capsule shorter than its two caps, a noise without a relief, a blend outside 0 to the band or a number that is not finite.
+    // Applies the edit and returns the box around the cells whose surface it may have changed, or nothing when it changed none, so a game builds again only the regions that the box touches. Throws `std::invalid_argument` for a shape whose sizes are not above zero, a rounding below zero or past half of the smallest size of its box, a capsule shorter than its two caps, a noise without a relief, a paint without a color, a rotation of length zero, a blend outside 0 to the band or a number that is not finite.
     std::optional<math::Box3D> apply(const Edit& edit);
 
     // Replaces every sample with the distance that the function returns for its place, below zero inside the solid. Throws `std::invalid_argument` for a distance that is not finite and leaves the field as it was then.

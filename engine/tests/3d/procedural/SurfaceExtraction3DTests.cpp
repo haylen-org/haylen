@@ -1,9 +1,11 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <map>
 #include <optional>
+#include <set>
 #include <utility>
 
 #include "haylen/3d/procedural/DistanceField3D.hpp"
@@ -21,8 +23,8 @@ class SurfaceExtraction3DTest : public ::testing::TestWithParam<SurfaceExtractio
     static constexpr int kRegions = 8;
 
     // A ball with a rough relief, a hole and a smooth arm, which leaves cells whose surface splits their faces in every way.
-    [[nodiscard]] static DistanceField3D makeRock() {
-        DistanceField3D field({.width = 41, .height = 41, .depth = 41, .spacing = 0.25F, .origin = {-5.0F, -5.0F, -5.0F}});
+    [[nodiscard]] static DistanceField3D makeRock(int width = 41, float start = -5.0F) {
+        DistanceField3D field({.width = width, .height = 41, .depth = 41, .spacing = 0.25F, .origin = {start, -5.0F, -5.0F}});
         field.apply({.shape = {.radius = 3.0F, .relief = DistanceField3D::Relief{.seed = 7, .frequency = 0.3F, .amplitude = 0.8F, .fractal = {.octaves = 1}}}});
         field.apply({.shape = {.kind = DistanceField3D::ShapeKind::Capsule, .center = {1.0F, 2.0F, 0.0F}, .radius = 0.7F, .height = 4.0F}, .blend = 0.8F});
         field.apply({.operation = DistanceField3D::Operation::Subtract, .shape = {.center = {0.0F, 0.3F, 2.5F}, .radius = 1.2F}});
@@ -50,6 +52,15 @@ class SurfaceExtraction3DTest : public ::testing::TestWithParam<SurfaceExtractio
         }
     }
 
+    // The places of the vertices, each with its normal.
+    [[nodiscard]] static std::set<std::pair<Place, Place>> getVertices(const Geometry3D& geometry) {
+        std::set<std::pair<Place, Place>> vertices;
+        for (std::size_t vertex = 0; vertex < geometry.positions.size(); ++vertex) {
+            vertices.emplace(toPlace(geometry.positions[vertex]), toPlace(geometry.normals[vertex]));
+        }
+        return vertices;
+    }
+
     [[nodiscard]] static float measureVolume(const Geometry3D& geometry) {
         float volume = 0.0F;
         for (std::size_t corner = 0; corner < geometry.indices.size(); corner += 3) {
@@ -74,28 +85,39 @@ class SurfaceExtraction3DTest : public ::testing::TestWithParam<SurfaceExtractio
     }
 };
 
+// The regions come from one field, and then from two fields that meet in the middle, each of which goes on for one cell past the plane where they meet.
 TEST_P(SurfaceExtraction3DTest, RegionsMeetInOneClosedSurfaceThatFacesOut) {
-    const DistanceField3D field = makeRock();
-    std::map<std::pair<Place, Place>, int> edges;
-    float volume = 0.0F;
-    for (int region = 0; region < kRegions; ++region) {
-        const Geometry3D geometry = SurfaceExtraction3D::extract(field, {.method = GetParam(), .region = getRegion(field, region)});
-        countEdges(geometry, edges);
-        volume += measureVolume(geometry);
-        EXPECT_GT(measureAgreement(geometry), 0.95F);
-    }
+    const DistanceField3D whole = makeRock();
+    const DistanceField3D left = makeRock(22);
+    const DistanceField3D right = makeRock(22, -0.25F);
 
-    ASSERT_FALSE(edges.empty());
-    for (const auto& [edge, count] : edges) {
-        EXPECT_EQ(count, 0);
-    }
+    // Every vertex of a region is one of the whole surface with its normal, so no line shows in the light where two meshes meet.
+    const std::set<std::pair<Place, Place>> vertices = getVertices(SurfaceExtraction3D::extract(whole, {.method = GetParam()}));
 
-    // The samples inside the solid measure the same volume.
+    // The samples inside the solid measure its volume.
     float inside = 0.0F;
-    for (const float distance : field.getValues()) {
+    for (const float distance : whole.getValues()) {
         inside += distance < 0.0F ? 0.25F * 0.25F * 0.25F : 0.0F;
     }
-    EXPECT_NEAR(volume, inside, inside * 0.05F);
+
+    for (const std::array<const DistanceField3D*, 2>& fields : {std::array{&whole, &whole}, std::array{&left, &right}}) {
+        std::map<std::pair<Place, Place>, int> edges;
+        float volume = 0.0F;
+        for (int region = 0; region < kRegions; ++region) {
+            const DistanceField3D& field = *fields[static_cast<std::size_t>(region & 1)];
+            const Geometry3D geometry = SurfaceExtraction3D::extract(field, {.method = GetParam(), .region = getRegion(whole, region)});
+            countEdges(geometry, edges);
+            EXPECT_TRUE(std::ranges::includes(vertices, getVertices(geometry)));
+            volume += measureVolume(geometry);
+            EXPECT_GT(measureAgreement(geometry), 0.95F);
+        }
+
+        ASSERT_FALSE(edges.empty());
+        for (const auto& [edge, count] : edges) {
+            EXPECT_EQ(count, 0);
+        }
+        EXPECT_NEAR(volume, inside, inside * 0.05F);
+    }
 }
 
 TEST_P(SurfaceExtraction3DTest, DiggingChangesOnlyTheRegionsThatItsBoxTouches) {

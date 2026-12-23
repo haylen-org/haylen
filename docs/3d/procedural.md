@@ -92,7 +92,41 @@ end
 
 The method `field:apply` returns the box around the cells whose surface may have changed, or `nil` when the edit changed nothing. A region without a surface, such as one in the air or deep in the ground, gives `nil` instead of a mesh.
 
-The function `procedural3d.surfaceAsync` builds the triangles on the worker threads. It copies the samples of its region first, so the game goes on digging while the mesh builds, and the new mesh takes the place of the old one when it arrives. A world larger than one field holds takes several fields side by side whose first and last samples share their places.
+The function `procedural3d.surfaceAsync` builds the triangles on the worker threads. It copies the samples of its region first, so the game goes on digging while the mesh builds, and the new mesh takes the place of the old one when it arrives.
+
+### Worlds larger than one field
+
+A world larger than one field holds takes several fields side by side. The surface at the plane where two of them meet reads the samples on both sides of it, for its triangles and for its normals. So each field goes on for one cell past every plane where it meets another one, which makes the two overlap by two cells, and builds only its own side of the plane with the option `region`. This holds for both methods. Without the overlap, `surfaceNets` leaves a gap along the plane, and `marchingCubes` shows a line in the light.
+
+```lua
+local m = require('haylen.math')
+local procedural3d = require('haylen.procedural3d')
+
+local Fields = {side = 8, spacing = 0.25}
+
+-- Makes the field of a square of the world with one more cell on each side, and the region that it builds.
+function Fields.new(column, row)
+    local samples = Fields.side // Fields.spacing + 3
+    local low = m.vec3(column * Fields.side, -4, row * Fields.side)
+    local origin = low - m.vec3(Fields.spacing, 0, Fields.spacing)
+    local field = procedural3d.newDistanceField({width = samples, height = 33, depth = samples, spacing = Fields.spacing, origin = origin})
+    return {field = field, region = m.box3d(low, low + m.vec3(Fields.side, 8, Fields.side))}
+end
+
+-- Applies the edit to every field, and builds again the ones that it changed.
+function Fields.apply(fields, edit)
+    for _, part in ipairs(fields) do
+        if part.field:apply(edit) then
+            part.mesh = procedural3d.surface(part.field, {region = part.region})
+        end
+    end
+end
+```
+
+Two rules keep the seam closed:
+
+- An edit near a plane goes to both fields, so the samples that they share stay equal. A field that the edit does not reach returns `nil` at once, so a game gives every edit to all the fields around it.
+- The shared samples lie at the same places to the bit. That holds when a float holds the spacing and the origins exactly, such as a spacing of `0.25` with origins that are multiples of it. A spacing of `0.1` rounds the places of each field in its own way, which can part two vertices of the seam by a hair.
 
 ## Costs
 

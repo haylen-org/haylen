@@ -32,17 +32,13 @@ using haylen::graphics3d::MeshData3D;
 using haylen::graphics3d::MeshTools3D;
 
 int MeshTools3DBinding::pushData(lua_State* L, MeshData3D data) {
-    lua::Userdata::emplace<MeshData3D>(L, std::move(data));
+    lua::Userdata::emplace<MeshData3D>(L, std::make_shared<MeshData3D>(std::move(data)));
     return 1;
 }
 
 template <typename T> void MeshTools3DBinding::setField(lua_State* L, const char* name, const T& value) {
     lua::Stack::push(L, value);
     lua_setfield(L, -2, name);
-}
-
-void MeshTools3DBinding::pushResult(lua_State* L, const MeshData3D& data) {
-    lua::Userdata::emplace<MeshData3D>(L, data);
 }
 
 std::vector<MeshData3D> MeshTools3DBinding::readMeshes(lua_State* L, int index) {
@@ -137,10 +133,10 @@ int MeshTools3DBinding::reindex(lua_State* L) {
 }
 
 int MeshTools3DBinding::splitSubmeshes(lua_State* L) {
-    const std::vector<MeshData3D> parts = MeshTools3D::splitSubmeshes(lua::Userdata::check<MeshData3D>(L, 1));
+    std::vector<MeshData3D> parts = MeshTools3D::splitSubmeshes(lua::Userdata::check<MeshData3D>(L, 1));
     lua_createtable(L, static_cast<int>(parts.size()), 0);
     for (std::size_t part = 0; part < parts.size(); ++part) {
-        lua::Userdata::emplace<MeshData3D>(L, parts[part]);
+        pushData(L, std::move(parts[part]));
         lua_rawseti(L, -2, static_cast<lua_Integer>(part + 1));
     }
     return 1;
@@ -410,60 +406,60 @@ int MeshTools3DBinding::mergeAsync(lua_State* L) {
     std::vector<MeshData3D> meshes = readMeshes(L, 1);
     auto transforms = lua_isnoneornil(L, 2) ? std::vector<haylen::math::Mat4>{} : lua::Stack::read<std::vector<haylen::math::Mat4>>(L, 2);
     lua::Promise::checkOptions(L, 3);
-    return lua::AsyncJob::run(L, 3, "meshTools.mergeAsync", [meshes = std::move(meshes), transforms = std::move(transforms)] { return MeshTools3D::merge(meshes, transforms); }, &pushResult);
+    return lua::AsyncJob::share<MeshData3D>(L, 3, "meshTools.mergeAsync", [meshes = std::move(meshes), transforms = std::move(transforms)] { return MeshTools3D::merge(meshes, transforms); });
 }
 
 int MeshTools3DBinding::weldAsync(lua_State* L) {
     const MeshTools3D::WeldOptions options = readWeld(L, 2, lua::Promise::kTieOptions);
-    return lua::AsyncJob::run(L, 2, "meshTools.weldAsync", [data = lua::Userdata::check<MeshData3D>(L, 1), options] { return MeshTools3D::weld(data, options); }, &pushResult);
+    return lua::AsyncJob::share<MeshData3D>(L, 2, "meshTools.weldAsync", [data = lua::Userdata::check<MeshData3D>(L, 1), options] { return MeshTools3D::weld(data, options); });
 }
 
 // Resolves with the simplified data alone, while `simplify` also returns the error it reached.
 int MeshTools3DBinding::simplifyAsync(lua_State* L) {
     const MeshTools3D::SimplifyOptions options = readSimplify(L, 2, lua::Promise::kTieOptions);
-    return lua::AsyncJob::run(L, 2, "meshTools.simplifyAsync", [data = lua::Userdata::check<MeshData3D>(L, 1), options] { return MeshTools3D::simplify(data, options).mesh; }, &pushResult);
+    return lua::AsyncJob::share<MeshData3D>(L, 2, "meshTools.simplifyAsync", [data = lua::Userdata::check<MeshData3D>(L, 1), options] { return MeshTools3D::simplify(data, options).mesh; });
 }
 
 int MeshTools3DBinding::generateLodsAsync(lua_State* L) {
     const MeshTools3D::LodOptions options = readLods(L, 2, lua::Promise::kTieOptions);
-    return lua::AsyncJob::run(L, 2, "meshTools.generateLodsAsync", [data = lua::Userdata::check<MeshData3D>(L, 1), options] { return MeshTools3D::generateLods(data, options); }, &pushResult);
+    return lua::AsyncJob::share<MeshData3D>(L, 2, "meshTools.generateLodsAsync", [data = lua::Userdata::check<MeshData3D>(L, 1), options] { return MeshTools3D::generateLods(data, options); });
 }
 
 int MeshTools3DBinding::optimizeAsync(lua_State* L) {
     lua::Promise::checkOptions(L, 2);
-    return lua::AsyncJob::run(L, 2, "meshTools.optimizeAsync", [data = lua::Userdata::check<MeshData3D>(L, 1)] { return MeshTools3D::optimize(data); }, &pushResult);
+    return lua::AsyncJob::share<MeshData3D>(L, 2, "meshTools.optimizeAsync", [data = lua::Userdata::check<MeshData3D>(L, 1)] { return MeshTools3D::optimize(data); });
 }
 
 int MeshTools3DBinding::subdivideAsync(lua_State* L) {
     const Subdivide options = readSubdivide(L, 2, lua::Promise::kTieOptions);
-    return lua::AsyncJob::run(L, 2, "meshTools.subdivideAsync", [data = lua::Userdata::check<MeshData3D>(L, 1), options] { return MeshTools3D::subdivide(data, options.scheme, options.iterations); }, &pushResult);
+    return lua::AsyncJob::share<MeshData3D>(L, 2, "meshTools.subdivideAsync", [data = lua::Userdata::check<MeshData3D>(L, 1), options] { return MeshTools3D::subdivide(data, options.scheme, options.iterations); });
 }
 
 int MeshTools3DBinding::tessellateAsync(lua_State* L) {
     const auto maxEdgeLength = static_cast<float>(luaL_checknumber(L, 2));
     lua::Promise::checkOptions(L, 3);
-    return lua::AsyncJob::run(L, 3, "meshTools.tessellateAsync", [data = lua::Userdata::check<MeshData3D>(L, 1), maxEdgeLength] { return MeshTools3D::tessellate(data, maxEdgeLength); }, &pushResult);
+    return lua::AsyncJob::share<MeshData3D>(L, 3, "meshTools.tessellateAsync", [data = lua::Userdata::check<MeshData3D>(L, 1), maxEdgeLength] { return MeshTools3D::tessellate(data, maxEdgeLength); });
 }
 
 // Resolves with the data alone, while `addBarycentrics` also returns the vertices that it copied.
 int MeshTools3DBinding::addBarycentricsAsync(lua_State* L) {
     const MeshTools3D::BarycentricOptions options = readBarycentric(L, 2, lua::Promise::kTieOptions);
-    return lua::AsyncJob::run(L, 2, "meshTools.addBarycentricsAsync", [data = lua::Userdata::check<MeshData3D>(L, 1), options] { return MeshTools3D::addBarycentrics(data, options).mesh; }, &pushResult);
+    return lua::AsyncJob::share<MeshData3D>(L, 2, "meshTools.addBarycentricsAsync", [data = lua::Userdata::check<MeshData3D>(L, 1), options] { return MeshTools3D::addBarycentrics(data, options).mesh; });
 }
 
 int MeshTools3DBinding::convexHullAsync(lua_State* L) {
     lua::Promise::checkOptions(L, 2);
-    return lua::AsyncJob::run(L, 2, "meshTools.convexHullAsync", [points = lua::Stack::read<std::vector<haylen::math::Vec3>>(L, 1)] { return MeshTools3D::convexHull(points); }, &pushResult);
+    return lua::AsyncJob::share<MeshData3D>(L, 2, "meshTools.convexHullAsync", [points = lua::Stack::read<std::vector<haylen::math::Vec3>>(L, 1)] { return MeshTools3D::convexHull(points); });
 }
 
 int MeshTools3DBinding::bendAsync(lua_State* L) {
     const MeshTools3D::BendOptions options = readBend(L, 3, lua::Promise::kTieOptions);
-    return lua::AsyncJob::run(L, 3, "meshTools.bendAsync", [data = lua::Userdata::check<MeshData3D>(L, 1), curve = lua::Userdata::check<haylen::math::Spline3D>(L, 2), options] { return MeshTools3D::bend(data, curve, options); }, &pushResult);
+    return lua::AsyncJob::share<MeshData3D>(L, 3, "meshTools.bendAsync", [data = lua::Userdata::check<MeshData3D>(L, 1), curve = lua::Userdata::check<haylen::math::Spline3D>(L, 2), options] { return MeshTools3D::bend(data, curve, options); });
 }
 
 int MeshTools3DBinding::unwrapAsync(lua_State* L) {
     const MeshTools3D::UnwrapOptions options = readUnwrap(L, 2, lua::Promise::kTieOptions);
-    return lua::AsyncJob::run(L, 2, "meshTools.unwrapAsync", [data = lua::Userdata::check<MeshData3D>(L, 1), options] { return MeshTools3D::unwrap(data, options); }, &pushResult);
+    return lua::AsyncJob::share<MeshData3D>(L, 2, "meshTools.unwrapAsync", [data = lua::Userdata::check<MeshData3D>(L, 1), options] { return MeshTools3D::unwrap(data, options); });
 }
 
 int MeshTools3DBinding::undoVertexCount(lua_State* L) {

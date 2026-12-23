@@ -298,6 +298,21 @@ float Noise3D::sampleBasis(Basis basis, Vec4 point) const noexcept {
     return simplex(point);
 }
 
+bool Noise3D::FractalOptions::isBoundedWithin(float reach) const noexcept {
+    // The noise adds up to four coordinates of a place, so the farthest place leaves room for their sum.
+    constexpr float kRoom = 4.0F;
+    float farthest = std::fabs(reach) * kRoom;
+    float amplitude = 1.0F;
+    float sum = 1.0F;
+    for (int octave = 1; octave < std::min(octaves, kMaxOctaves); ++octave) {
+        farthest *= std::fabs(lacunarity);
+        amplitude *= gain;
+        sum += amplitude;
+    }
+
+    return std::isfinite(lacunarity) && gain >= 0.0F && std::isfinite(gain) && std::isfinite(farthest) && std::isfinite(sum) && std::isfinite(pingPongStrength * kRoom);
+}
+
 // Billows and ridges fold the noise at its zero crossings, round side up for billows and sharp side up for ridges, and ping-pong bounces the stretched noise between the ends of the range.
 float Noise3D::shape(Fractal fractal, float noise, float pingPongStrength) noexcept {
     switch (fractal) {

@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstddef>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -19,7 +20,7 @@ namespace haylen::lua {
 
 template <> struct Type<haylen::graphics3d::VertexAnimationData3D> {
     static constexpr const char* kName = "haylen.VertexAnimationData3D";
-    using Storage = haylen::graphics3d::VertexAnimationData3D;
+    using Storage = std::shared_ptr<haylen::graphics3d::VertexAnimationData3D>;
 };
 
 } // namespace haylen::lua
@@ -66,7 +67,7 @@ class VertexAnimationData3DBinding final {
     [[nodiscard]] static std::vector<std::optional<std::size_t>> readPlaces(lua_State* L, int index);
     [[nodiscard]] static haylen::graphics3d::VertexAnimationBaker3D::Options readBake(lua_State* L, int index, std::string& name);
 
-    static void pushData(lua_State* L, const haylen::graphics3d::VertexAnimationData3D& data);
+    static int pushData(lua_State* L, haylen::graphics3d::VertexAnimationData3D data);
 
     static int getMesh(lua_State* L);
     static int getClips(lua_State* L);

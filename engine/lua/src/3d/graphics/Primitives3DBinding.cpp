@@ -30,7 +30,7 @@ using haylen::graphics3d::MeshData3D;
 using haylen::graphics3d::Primitives3D;
 
 int Primitives3DBinding::pushData(lua_State* L, MeshData3D data) {
-    lua::Userdata::emplace<MeshData3D>(L, std::move(data));
+    lua::Userdata::emplace<MeshData3D>(L, std::make_shared<MeshData3D>(std::move(data)));
     return 1;
 }
 

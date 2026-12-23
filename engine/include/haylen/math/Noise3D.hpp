@@ -37,6 +37,9 @@ class Noise3D final {
         float lacunarity = 2.0F;
         float gain = 0.5F;
         float pingPongStrength = 2.0F;
+
+        // Whether the sum stays a number in [-1, 1] at every place up to `reach` from the origin: the options are finite, the gain is at least zero and no octave leaves the range of a float.
+        [[nodiscard]] bool isBoundedWithin(float reach) const noexcept;
     };
 
     // Distances run in cell units from the nearest and second nearest feature points, and `cell` tells the region of the nearest point apart with a value in [0, 1).
