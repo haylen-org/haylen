@@ -136,8 +136,8 @@ TEST_F(Material3DTest, RefusesSurfaceShadersThatReadStorageBuffersOfTheirOwn) {
     }
 }
 
-// The transmission of a material is a share, its index of refraction 1 or more, its thickness 0 or more and its attenuation distance above 0, and only a lit surface whose alpha mode lets light through all of it transmits.
-TEST_F(Material3DTest, TakesTransmissionOnlyForALitSurfaceThatItPassesThroughWhole) {
+// The transmission of a material is a share, its index of refraction 1 or more, its thickness 0 or more and its attenuation distance above 0, and only a lit surface transmits, whatever its alpha mode.
+TEST_F(Material3DTest, TakesTransmissionForALitSurfaceOfAnyAlphaMode) {
     EXPECT_NO_THROW(static_cast<void>(Material3D::create({.alphaMode = Material3D::AlphaMode::Blend, .transmission = 1.0F, .ior = 1.33F, .thickness = 0.2F, .attenuationDistance = 0.5F})));
     EXPECT_THROW(static_cast<void>(Material3D::create({.transmission = 1.5F})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(Material3D::create({.ior = 0.9F})), std::invalid_argument);
@@ -145,7 +145,10 @@ TEST_F(Material3DTest, TakesTransmissionOnlyForALitSurfaceThatItPassesThroughWho
     EXPECT_THROW(static_cast<void>(Material3D::create({.attenuationDistance = 0.0F})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(Material3D::create({.attenuationColor = {.g = std::numeric_limits<float>::infinity()}})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(Material3D::create({.model = Material3D::Model::Unlit, .transmission = 0.5F})), std::invalid_argument);
-    EXPECT_THROW(static_cast<void>(Material3D::create({.alphaMode = Material3D::AlphaMode::Hashed, .transmission = 0.5F})), std::invalid_argument);
+    for (const Material3D::AlphaMode mode : {Material3D::AlphaMode::Opaque, Material3D::AlphaMode::Mask, Material3D::AlphaMode::Hashed, Material3D::AlphaMode::Blend}) {
+        const Material3D glass = Material3D::create({.alphaMode = mode, .transmission = 0.5F});
+        EXPECT_TRUE(Material3D::isTransmissive(glass.getOptions()));
+    }
 }
 
 // A lit material reflects an environment of its own, which every handle of the environment shares, and an unlit one without an environment mapping reflects none.

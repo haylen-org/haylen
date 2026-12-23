@@ -1581,6 +1581,64 @@ TEST_P(GpuRenderer3DTest, TintsTheShadowOfColoredGlassAndKeepsItLighterThanAnOpa
     }
 }
 
+// A pane of stained glass that lies over a floor, red on its left half and blue on its right one, colors the light of each half of its shadow, and once its texture cuts the right half away, the floor under that half takes the whole light, with the programs of the standard surface and with those of a material that holds a map texture.
+TEST_P(GpuRenderer3DTest, ColorsAndCutsTheShadowOfGlassByItsTexture) {
+    if (!castsShadows()) {
+        GTEST_SKIP() << kNoShadows;
+    }
+
+    graphics3d::MeshData3D data;
+    data.positions = {{-1.0F, 0.0F, 1.0F}, {1.0F, 0.0F, 1.0F}, {1.0F, 0.0F, -1.0F}, {-1.0F, 0.0F, -1.0F}};
+    data.uv0 = {{0.0F, 1.0F}, {1.0F, 1.0F}, {1.0F, 0.0F}, {0.0F, 0.0F}};
+    data.normals.assign(4, {0.0F, 1.0F, 0.0F});
+    data.indices = {0, 1, 2, 0, 2, 3};
+    const graphics3d::Mesh3D quad = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), data);
+    addLit(quad, math::Mat4::compose({}, math::Quat::identity(), {20.0F, 1.0F, 20.0F}));
+    static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = {0.0F, -1.0F, 0.0F}, .castsShadows = true, .shadowCascades = 1}));
+    camera.position = {0.0F, 6.0F, 6.0F};
+    camera.lookAt({0.0F, 0.0F, 0.0F});
+    const math::Rect2D destination{0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)};
+    // clang-format off
+    const auto readAt = [this, destination](const graphics::Image& image, math::Vec3 point) {
+        const math::Vec3 place = camera.project(point, destination);
+        return image.getPixel(static_cast<int>(place.x), static_cast<int>(place.y)).getLinear();
+    };
+    // clang-format on
+
+    const graphics::Image white(1, 1, math::Color::white());
+    const std::array<const graphics::Image*, 1> images{&white};
+    const graphics::Texture layers = graphics3d::MapTexture3D::create(fixture->engine().getGraphics(), images);
+    graphics::Image halves(2, 1, math::Color{1.0F, 0.0F, 0.0F, 1.0F});
+    std::optional<graphics3d::MeshInstance3D> pane;
+    for (const bool cuts : {false, true}) {
+        halves.setPixel(1, 0, {0.0F, 0.0F, 1.0F, cuts ? 0.0F : 1.0F});
+        const graphics::Texture texture = fixture->engine().getGraphics().createTexture(halves, {.filter = graphics::Texture::Filter::Nearest, .mipmaps = false});
+        for (const bool layered : {false, true}) {
+            const auto mode = cuts ? graphics3d::Material3D::AlphaMode::Mask : graphics3d::Material3D::AlphaMode::Opaque;
+            const graphics3d::Material3D glass = graphics3d::Material3D::create({.baseColorTexture = texture, .roughness = 0.0F, .alphaMode = mode, .transmission = 1.0F, .mapTexture = layered ? layers : graphics::Texture{}, .doubleSided = true});
+            if (pane) {
+                world->setMaterials(*pane, {glass});
+            } else {
+                pane = world->add({.mesh = quad, .materials = {glass}, .transform = math::Mat4::compose({0.0F, 1.5F, 0.0F}, math::Quat::identity(), {2.0F, 1.0F, 0.5F})});
+            }
+
+            const graphics::Image image = readScene();
+            const math::Color lit = readAt(image, {0.0F, 0.0F, 1.5F});
+            const math::Color left = readAt(image, {-1.0F, 0.0F, 0.0F});
+            const math::Color right = readAt(image, {1.0F, 0.0F, 0.0F});
+            const std::string where = std::string(cuts ? "cut" : "whole") + (layered ? " with a map texture" : "");
+            EXPECT_GT(left.r, 0.5F * lit.r) << where;
+            EXPECT_LT(left.b, 0.1F * lit.b) << where;
+            EXPECT_GT(right.b, 0.5F * lit.b) << where;
+            if (cuts) {
+                EXPECT_NEAR(right.r, lit.r, 0.03F) << where;
+            } else {
+                EXPECT_LT(right.r, 0.1F * lit.r) << where;
+            }
+        }
+    }
+}
+
 // A white triangle on black with a sloped edge: one sample leaves every pixel white or black, and the samples of the view cover the pixels along the edge in steps of linear light, each a whole count of samples, so the edge resolves in linear light before the output turns it into sRGB. Where the device reads the samples one by one, each white sample weighs 1 / (1 + 1) against 1 for black, so k white samples of n give k / (2n - k), and elsewhere the plain average gives k / n.
 TEST_P(GpuRenderer3DTest, SmoothsTheEdgesOfSurfacesWithTheSamplesOfTheView) {
     const graphics3d::Renderer3D& renderer = fixture->engine().getService<haylen::graphics3d::Renderer3D>();
@@ -3455,6 +3513,60 @@ TEST_P(GpuRenderer3DTest, ShowsTheLightBehindTransmissiveSurfacesTintedByTheirCo
     const math::Color blurredLeft = blurred.getPixel(kSize / 2 - 6, kSize / 2).getLinear();
     EXPECT_LT(sharpLeft.b, 0.02F);
     EXPECT_GT(blurredLeft.b, 0.05F);
+}
+
+// A pane of green glass whose texture cuts its right half away stands before a red wall on the left and a blue one on the right: the glass that stays shows the red wall through its color, the cut half shows the blue wall as it is, and a blended green sheet behind the pane, which draws after it, shows only through the cut half, since the glass that stays writes its depth. A pane of hashed alpha tints the share of the pixels that its alpha gives and leaves the others whole.
+TEST_P(GpuRenderer3DTest, CutsATransmissiveSurfaceByItsAlphaAndLetsLightThroughWhatStays) {
+    if (!castsShadows()) {
+        GTEST_SKIP() << kNoShadows;
+    }
+
+    if (!samplesViewDepth()) {
+        GTEST_SKIP() << "This device samples no depth image of 3D views, which transmissive surfaces read.";
+    }
+
+    graphics::Image halves(2, 1, math::Color::white());
+    halves.setPixel(1, 0, {1.0F, 1.0F, 1.0F, 0.2F});
+    const graphics::Texture texture = fixture->engine().getGraphics().createTexture(halves, {.filter = graphics::Texture::Filter::Nearest, .mipmaps = false});
+    const math::Color green{0.5F, 1.0F, 0.5F, 1.0F};
+    const float tint = green.getLinear().r * 0.96F;
+    graphics3d::Material3D::Options options{.baseColor = green, .baseColorTexture = texture, .roughness = 0.0F, .alphaMode = graphics3d::Material3D::AlphaMode::Mask, .alphaCutoff = 0.5F, .transmission = 1.0F};
+    addSplitWall(0.0F);
+    const math::Mat4 place = math::Mat4::compose({0.0F, 0.0F, 1.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F});
+    const graphics3d::MeshInstance3D pane = world->add({.mesh = makeWall(true), .materials = {graphics3d::Material3D::create(options)}, .transform = place});
+    for (const int samples : {1, 4}) {
+        camera.samples = samples;
+        const graphics::Image cut = readScene();
+        EXPECT_NEAR(cut.getPixel(kSize / 4, kSize / 2).getLinear().r, tint, 0.02F) << samples << " samples";
+        EXPECT_NEAR(cut.getPixel(kSize * 3 / 4, kSize / 2).getLinear().b, 1.0F, 0.01F) << samples << " samples";
+    }
+
+    camera.samples = 1;
+    addAt(makeWall(false), 0.0F, {0.0F, 1.0F, 0.0F, 0.5F}, graphics3d::Material3D::AlphaMode::Blend);
+    const graphics::Image covered = readScene();
+    EXPECT_NEAR(covered.getPixel(kSize / 4, kSize / 2).getLinear().g, 0.0F, 0.02F);
+    EXPECT_NEAR(covered.getPixel(kSize * 3 / 4, kSize / 2).getLinear().g, 0.5F, 0.02F);
+
+    // Half of the light of the blue wall passes the sheet, and the points of the hashed pane that stay hide the sheet and show the wall through their color.
+    options.baseColorTexture = {};
+    options.baseColor.a = 1.0F / 3.0F;
+    options.alphaMode = graphics3d::Material3D::AlphaMode::Hashed;
+    world->setMaterials(pane, {graphics3d::Material3D::create(options)});
+    const graphics::Image hashed = readScene();
+    int stayed = 0;
+    int mixed = 0;
+    for (int y = 0; y < kSize; ++y) {
+        for (int x = kSize / 2 + 2; x < kSize; ++x) {
+            const math::Color light = hashed.getPixel(x, y).getLinear();
+            const bool glass = light.g < 0.02F && std::abs(light.b - tint) < 0.03F;
+            const bool open = std::abs(light.g - 0.5F) < 0.03F && std::abs(light.b - 0.5F) < 0.03F;
+            stayed += glass ? 1 : 0;
+            mixed += glass || open ? 0 : 1;
+        }
+    }
+
+    EXPECT_EQ(mixed, 0);
+    EXPECT_NEAR(static_cast<float>(stayed) / static_cast<float>(kSize * (kSize / 2 - 2)), options.baseColor.a, 0.08F);
 }
 
 // A red wall left of x = 0.3 and a blue one right of it, 2 meters behind the origin, seen through a smooth glass ball of radius 0.8 at z = 1 whose refraction is a sphere, which turns what lies behind it over as a lens does. The rays of the view through the middle row bend into the ball and out again: traced through the sphere, the rays of columns 20 and 22 reach the walls at x = 0.82 and 0.49, those of columns 28, 36 and 42 at 0.10, -0.14 and -0.63, so the columns left of the middle show the blue wall and the edge lands between columns 22 and 26. The same ball as a thin wall shows the walls as they are, red on the left of the edge.

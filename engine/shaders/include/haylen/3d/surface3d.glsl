@@ -40,6 +40,10 @@
 #ifdef HAYLEN_UV
 #define HAYLEN_UV1
 #endif
+// The alpha of a masked or hashed material cuts its surface in the variants of `mask`, and in every variant of the passes that few surfaces draw in, the transmissive pass, the transmittance of the shadows and the revealage, whose sources so declare no mask.
+#if defined(HAYLEN_MASK) || defined(HAYLEN_TRANSMISSION) || defined(HAYLEN_TRANSMITTANCE) || defined(HAYLEN_REVEAL)
+#define HAYLEN_CUT
+#endif
 @include_block haylen_view_block3d
 
 in vec3 position;
@@ -87,7 +91,7 @@ out vec4 haylen_current_clip;
 out vec4 haylen_previous_clip;
 flat out vec4 haylen_motion_pixels;
 #endif
-#if defined(HAYLEN_MASK) || defined(HAYLEN_EXTENSIONS)
+#if defined(HAYLEN_CUT) || defined(HAYLEN_EXTENSIONS)
 out vec3 haylen_object_position;
 #endif
 #if defined(HAYLEN_EXTENSIONS) && !defined(HAYLEN_LIT) && !defined(HAYLEN_DISPLAY)
@@ -250,7 +254,7 @@ void main() {
     haylen_previous_camera_depth = dot(haylen_previous_depth_row, previous_world);
     haylen_motion_pixels = haylen_view_pixels;
 #endif
-#if defined(HAYLEN_MASK) || defined(HAYLEN_EXTENSIONS)
+#if defined(HAYLEN_CUT) || defined(HAYLEN_EXTENSIONS)
     haylen_object_position = position;
 #endif
 #if defined(HAYLEN_EXTENSIONS) && !defined(HAYLEN_LIT) && !defined(HAYLEN_DISPLAY)
@@ -272,6 +276,9 @@ void main() {
 @fs haylen_surface3d_fs
 #ifdef HAYLEN_UV
 #define HAYLEN_UV1
+#endif
+#if defined(HAYLEN_MASK) || defined(HAYLEN_TRANSMISSION) || defined(HAYLEN_TRANSMITTANCE) || defined(HAYLEN_REVEAL)
+#define HAYLEN_CUT
 #endif
 @include_block haylen_draw_block3d
 
@@ -300,7 +307,7 @@ in vec4 haylen_current_clip;
 in vec4 haylen_previous_clip;
 flat in vec4 haylen_motion_pixels;
 #endif
-#if defined(HAYLEN_MASK) || defined(HAYLEN_EXTENSIONS)
+#if defined(HAYLEN_CUT) || defined(HAYLEN_EXTENSIONS)
 in vec3 haylen_object_position;
 #endif
 #if defined(HAYLEN_EXTENSIONS) && !defined(HAYLEN_LIT) && !defined(HAYLEN_DISPLAY)
@@ -476,7 +483,7 @@ HaylenFragment haylen_fragment() {
     f.view_depth = haylen_world_place.w;
     f.object_position = vec3(0.0);
     f.object_normal = vec3(0.0);
-#if defined(HAYLEN_MASK) || defined(HAYLEN_EXTENSIONS)
+#if defined(HAYLEN_CUT) || defined(HAYLEN_EXTENSIONS)
     f.object_position = haylen_object_position;
 #endif
     f.normal_matrix = mat3(1.0);
@@ -693,8 +700,12 @@ void main() {
     float gap = scene > 0.0 ? scene - f.view_depth : haylen_draw_settings.y;
     s.alpha *= clamp(gap / max(haylen_draw_settings.y, 1e-4), 0.0, 1.0);
 #endif
-#ifdef HAYLEN_MASK
-    // A hashed surface draws where its alpha reaches the noise of the point, and a masked one with several samples in each pixel turns its alpha into the share of the samples it covers, sharpened to a step one pixel wide at the cutoff, so the cut edge smooths without blurring the inside. With one sample, a masked surface draws only where its alpha reaches the cutoff.
+#ifdef HAYLEN_CAUSTICS
+    // The focus of the caustics reads the slopes of the surface across the pixels, so every pixel measures it before the cut of its alpha.
+    float focus = haylen_caustics_focus(f.world_position, s.normal, s.ior);
+#endif
+#ifdef HAYLEN_CUT
+    // A hashed surface draws where its alpha reaches the noise of the point, and a masked one with several samples in each pixel turns its alpha into the share of the samples it covers, sharpened to a step one pixel wide at the cutoff, so the cut edge smooths without blurring the inside. With one sample, a masked surface draws only where its alpha reaches the cutoff, which is 0 for the materials that their alpha cuts nowhere.
     if (haylen_draw_settings.z > 2.5) {
         if (s.alpha < haylen_hashed_alpha_threshold(f.object_position, gl_FragCoord.xy, haylen_draw_settings.w)) {
             discard;
@@ -719,8 +730,8 @@ void main() {
     haylen_frag_motion = vec4(moved * haylen_motion_pixels.xy, haylen_previous_camera_depth, 1.0);
 #endif
 #elif defined(HAYLEN_REVEAL)
-    // The revealage multiplies what it holds by 1 minus the alpha of the surface.
-    haylen_frag_color = vec4(s.alpha);
+    // The revealage multiplies what it holds by 1 minus the alpha of the surface, which is 1 at every point that the alpha of an opaque, a masked or a hashed surface leaves.
+    haylen_frag_color = vec4(haylen_draw_settings.z > 0.5 && haylen_draw_settings.z < 1.5 ? s.alpha : 1.0);
 #elif !defined(HAYLEN_CASTER)
     vec4 result = vec4(s.base_color, s.alpha);
 #ifdef HAYLEN_LIT
@@ -785,7 +796,7 @@ void main() {
     haylen_frag_moments = haylen_caster_moments(f.world_position, depth_written);
 #elif defined(HAYLEN_TRANSMITTANCE)
     // A transparent caster lets through the share of the light that its alpha leaves uncovered, with the additive share of its light, which covers nothing, and of the share it covers, which scatters the light as an opaque surface does, its transmission through the faces that its volume reflects a share of, tinted by its base color and absorbed along its thickness, with the share of the scatter of its transmission that goes through tinted by its color. The map multiplies the light of every caster that a texel sees and keeps the depth of the nearest one in its alpha.
-    float coverage = haylen_draw_settings.z > 0.5 ? clamp(s.alpha * (1.0 - clamp(s.additive, 0.0, 1.0)), 0.0, 1.0) : 1.0;
+    float coverage = haylen_draw_settings.z > 0.5 && haylen_draw_settings.z < 1.5 ? clamp(s.alpha * (1.0 - clamp(s.additive, 0.0, 1.0)), 0.0, 1.0) : 1.0;
     vec3 passed = vec3(0.0);
     if (s.transmission > 0.0) {
         float reflectance = (s.ior - 1.0) / (s.ior + 1.0);
@@ -798,8 +809,7 @@ void main() {
         }
     }
 #ifdef HAYLEN_CAUSTICS
-    // A volume that bends the light focuses it into caustics on what lies behind it, which brighten its tinted shadow where its bent rays meet. The focus reads the slopes of the surface across the pixels, so every pixel measures it before the volume decides.
-    float focus = haylen_caustics_focus(f.world_position, s.normal, s.ior);
+    // A volume that bends the light focuses it into caustics on what lies behind it, which brighten its tinted shadow where its bent rays meet.
     if (s.refraction != kHaylenRefractionThin && s.thickness > 0.0) {
         passed *= focus;
     }

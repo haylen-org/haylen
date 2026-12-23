@@ -515,10 +515,6 @@ void Material3D::check(const Options& options) {
         throw std::invalid_argument("A material without tone mapping draws after the light of its view, so no light passes through it. Turn on its tone mapping, or set its transmission to 0.");
     }
 
-    if (options.transmission > 0.0F && (options.alphaMode == AlphaMode::Mask || options.alphaMode == AlphaMode::Hashed)) {
-        throw std::invalid_argument("A material with transmission takes the alpha mode \"opaque\" or \"blend\", since light passes through all of it.");
-    }
-
     if (!(std::isfinite(options.fadeStart) && options.fadeStart >= 0.0F && std::isfinite(options.fadeEnd) && options.fadeEnd >= 0.0F)) {
         throw std::invalid_argument("The fade distances of a material must be finite numbers of meters of 0 or more.");
     }

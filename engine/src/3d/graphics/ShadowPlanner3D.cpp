@@ -28,7 +28,7 @@ math::Rect2D ShadowPlanner3D::getLocalRegion() const noexcept {
     return {half, 0.0F, half, static_cast<float>(atlasHeight)};
 }
 
-std::uint32_t ShadowPlanner3D::getCasterBits(const Mesh3D& mesh, const Material3D& material, bool shadows) noexcept {
+std::uint32_t ShadowPlanner3D::getCasterBits(const Mesh3D& mesh, const Material3D& material, bool shadows, bool transmittance) noexcept {
     const Material3D::Options& options = material.getOptions();
     const Material3D::ShadowFaces faces = shadows ? options.shadowFaces : Material3D::ShadowFaces::Auto;
     std::uint32_t bits = 0;
@@ -38,15 +38,19 @@ std::uint32_t ShadowPlanner3D::getCasterBits(const Mesh3D& mesh, const Material3
         bits |= kBackFacesBit;
     }
 
+    // The programs of the transmittance cut the alpha of every material, so only the casters of depth take a mask.
     const bool masked = options.alphaMode == Material3D::AlphaMode::Mask || options.alphaMode == Material3D::AlphaMode::Hashed;
-    if (masked) {
+    if (transmittance) {
+        bits |= kTransmittanceBit;
+    } else if (masked) {
         bits |= kMaskBit;
     }
 
-    // The hooks of a surface shader read the texture coordinates, the colors, the normals and the tangents of the vertices whatever the material, while the standard surface reads only the texture coordinates and the colors, for the alpha of a mask, or its projection on a mesh without texture coordinates.
+    // The hooks of a surface shader read the texture coordinates, the colors, the normals and the tangents of the vertices whatever the material, while the standard surface reads only the texture coordinates and the colors, for the alpha of a mask and for the light that a transparent surface lets through, or its projection on a mesh without texture coordinates.
     const bool custom = material.hasShader();
-    const bool extended = masked && !custom && material.hasExtendedAlpha();
-    if ((custom || masked) && mesh.has(MeshData3D::Semantic::Uv0) && (custom || options.baseColorTexture.isValid() || extended)) {
+    const bool reads = masked || transmittance;
+    const bool extended = reads && !custom && material.hasExtendedAlpha();
+    if ((custom || reads) && mesh.has(MeshData3D::Semantic::Uv0) && (custom || options.baseColorTexture.isValid() || extended)) {
         bits |= kTextureBit;
     }
 
@@ -58,7 +62,7 @@ std::uint32_t ShadowPlanner3D::getCasterBits(const Mesh3D& mesh, const Material3
         bits |= kProjectedBit;
     }
 
-    if ((custom || masked) && mesh.has(MeshData3D::Semantic::Color)) {
+    if ((custom || reads) && mesh.has(MeshData3D::Semantic::Color)) {
         bits |= kColorBit;
     }
 
@@ -479,7 +483,7 @@ std::uint64_t ShadowPlanner3D::collectCasters(Tile& tile, const RenderWorld3D& w
             }
 
             const bool transparent = cast == Cast::Transmittance;
-            const std::uint64_t key = makeKey(getCasterBits(mesh, material, true) | (transparent ? kTransmittanceBit : moments), mesh, material);
+            const std::uint64_t key = makeKey(getCasterBits(mesh, material, true, transparent) | (transparent ? 0U : moments), mesh, material);
             std::vector<Caster>& list = transparent ? tile.transparent : tile.casters;
             for (const bool mirrored : {false, true}) {
                 if (instances.getCopyCount(place, mirrored) != 0) {

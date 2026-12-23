@@ -190,6 +190,21 @@ TEST_F(Model3DTest, ReadsTheTransmissionAndThicknessTexturesAsMaps) {
     EXPECT_EQ(glass.maps->count, 2);
 }
 
+// A glTF material may cut its surface by its alpha and let light through what stays, so it keeps its mask with its cutoff next to its transmission, and an instance of its model draws.
+TEST_F(Model3DTest, KeepsTheMaskOfATransmissiveMaterial) {
+    const ModelData3D data = read("transmission-mask.glb");
+    ASSERT_EQ(data.materials.size(), 1U);
+    const Material3D::Options& glass = data.materials[0].options;
+    EXPECT_EQ(glass.alphaMode, Material3D::AlphaMode::Mask);
+    EXPECT_FLOAT_EQ(glass.alphaCutoff, 0.4F);
+    EXPECT_FLOAT_EQ(glass.transmission, 1.0F);
+    EXPECT_TRUE(data.materials[0].baseColorTexture.has_value());
+
+    const Model3D model = load("transmission-mask.glb");
+    ASSERT_TRUE(model.isValid());
+    EXPECT_TRUE(Material3D::isTransmissive(model.getMaterials()[0].getOptions()));
+}
+
 // The retroreflection of glTF becomes the retroreflection of the material, whose texture is a map of a layer of its map texture.
 TEST_F(Model3DTest, ReadsTheRetroreflectionOfMaterials) {
     const ModelData3D data = read("retroreflection.glb");
@@ -326,21 +341,6 @@ TEST_F(Model3DTest, KeepsEightInfluencesOfASkin) {
         const std::string name = flat ? "flat-fan.glb" : "fan.glb";
         app.package().setFile("content/" + name, test::GltfFiles::glb(file));
         EXPECT_TRUE(load(name).getMeshes()[0].isSkinned());
-    }
-}
-
-// A material that masks its alpha and lets light through is refused with the problem of the conflict.
-TEST_F(Model3DTest, RefusesAMaterialThatMasksAndTransmits) {
-    test::GltfFiles::File file = test::GltfFiles::triangle();
-    file.document["extensionsUsed"] = core::Json::array({"KHR_materials_transmission"});
-    file.document["materials"] = core::Json::parse(R"([{"alphaMode": "MASK", "extensions": {"KHR_materials_transmission": {"transmissionFactor": 0.5}}}])");
-    file.document["meshes"][0]["primitives"][0]["material"] = 0;
-    const gltf::Document document = gltf::Reader::read(test::GltfFiles::glb(file), "models/glass.glb");
-    try {
-        static_cast<void>(ModelData3D::fromGltf(document, gpu::Device::Capabilities{}, kDecoders));
-        FAIL() << "A material that masks and transmits must be refused.";
-    } catch (const gltf::ReadError& error) {
-        EXPECT_EQ(error.getProblem(), gltf::ReadError::Problem::MaterialConflict);
     }
 }
 

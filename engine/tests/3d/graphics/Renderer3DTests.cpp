@@ -1278,6 +1278,27 @@ TEST_F(Renderer3DTest, FocusesTheCausticsOfAVolumeAfterTheDepthsOfTheCascadesOfI
     EXPECT_GE(frame.passes[1].draws, 3);
 }
 
+// A transmissive surface that its alpha cuts draws in the transmissive pass, casts into the transmittance map, with its caustics too, and draws under the outline of its instance, plain or with the projection of a layered material, on a mesh without texture coordinates and with skin and morph targets.
+TEST_F(Renderer3DTest, DrawsTransmissiveSurfacesThatTheirAlphaCuts) {
+    static_cast<void>(addAt({0.0F, -1.0F, 0.0F}, Material3D::create()));
+    const Mesh3D deformed = makeDeformed();
+    for (const Material3D::AlphaMode mode : {Material3D::AlphaMode::Mask, Material3D::AlphaMode::Hashed}) {
+        for (const Material3D::Projection projection : {Material3D::Projection::Uv, Material3D::Projection::World}) {
+            for (const bool caustics : {false, true}) {
+                const Material3D glass = Material3D::create({.projection = projection, .alphaMode = mode, .transmission = 1.0F, .refraction = Material3D::Refraction::Sphere, .thickness = 0.5F, .caustics = caustics});
+                world->setOutline(addAt({-1.0F, 0.0F, 0.0F}, glass), RenderWorld3D::Outline{});
+                static_cast<void>(world->add({.mesh = deformed, .materials = {glass}, .transform = placedAt({1.0F, 0.0F, 0.0F})}));
+            }
+        }
+    }
+
+    static_cast<void>(world->addLight({.direction = {0.0F, -1.0F, -1.0F}, .castsShadows = true}));
+    renderWorldEachFrame();
+    fixture.frames(1);
+    ASSERT_EQ(fixture.engine().getError(), nullptr);
+    EXPECT_EQ(getGpu().getLastFrame().mipmapGenerations, 1);
+}
+
 // A transmissive volume whose material asks for caustics under a sun of the variance filter draws its part of the transmittance map of each cascade in a pass of its own right after the moments of that cascade, which its caster reads through the bindings of its caustics variant, and the cascades draw no such pass once the volume casts no shadow.
 TEST_F(Renderer3DTest, FocusesTheCausticsOfAVolumeAfterTheMomentsOfEachCascadeOfItsLight) {
     static_cast<void>(addAt({0.0F, -1.0F, 0.0F}, Material3D::create()));

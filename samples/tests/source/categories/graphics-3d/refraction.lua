@@ -1,5 +1,6 @@
--- Glass and refraction: a ball of glass that lets the light behind it through, over a floor of tiles in front of a row of colored bars, which it bends, blurs and tints. The person drags the ball across the floor, picks glass, water, diamond, thin glass or frosted ice, and sets the index of refraction, the thickness, the roughness and the tint of the glass. The code card shows the calls with the values on screen.
+-- Glass and refraction: a ball of glass that lets the light behind it through, over a floor of tiles in front of a row of colored bars, which it bends, blurs and tints. The person drags the ball across the floor, picks glass, water, diamond, thin glass or frosted ice, sets the index of refraction, the thickness, the roughness and the tint of the glass, and cuts round holes through it. The code card shows the calls with the values on screen.
 local debugging = require('haylen.debug')
+local graphics = require('haylen.graphics')
 local graphics3d = require('haylen.graphics3d')
 local haylen = require('haylen')
 local m = require('haylen.math')
@@ -24,6 +25,11 @@ Refraction.kinds = {
 Refraction.tintColor = {r = 0.55, g = 0.8, b = 1, a = 1}
 Refraction.tintDistance = 0.6
 
+-- The pixels along one tile of the holes, the share of the tile that a hole takes and how often the tile repeats around and down the ball.
+Refraction.tileSize = 128
+Refraction.holeRadius = 0.3
+Refraction.holeTiles = m.vec2(12, 6)
+
 -- The radius of the ball and the part of the floor it rolls over.
 Refraction.radius = 0.55
 Refraction.room = m.box3d({-2, Refraction.radius, -0.9}, {2, Refraction.radius, 2})
@@ -41,10 +47,23 @@ Refraction.bars = {
 
 Refraction.code = [[
 local glass = graphics3d.newMaterial({transmission = 1, ior = 1.50, refraction = 'sphere'})
-glass.thickness = 1.10
-glass.roughness = 0.02
+glass.thickness, glass.roughness = 1.10, 0.02
 glass.attenuationDistance = math.huge
 ball.transform = m.compose({0.00, 0.55, 0.60})]]
+
+-- Paints one tile of white with a round hole in its alpha, whose soft edge lets the cut run smoothly between pixels.
+function Refraction.paintHoles()
+    local size = Refraction.tileSize
+    local image = graphics.newImage(size, size, {r = 1, g = 1, b = 1, a = 1})
+    for y = 0, size - 1 do
+        for x = 0, size - 1 do
+            local distance = m.vec2((x + 0.5) / size - 0.5, (y + 0.5) / size - 0.5):length()
+            local alpha = m.clamp(0.5 + (distance - Refraction.holeRadius) * 8, 0, 1)
+            image:setPixel(x, y, {r = 1, g = 1, b = 1, a = alpha})
+        end
+    end
+    return graphics.newTexture(image, {filter = 'linear', wrap = 'repeat', mipmaps = true})
+end
 
 function Refraction:enter()
     self:look({bounds = m.box3d({-2.3, 0, -2}, {2.3, 1.8, 1.3})})
@@ -64,9 +83,13 @@ function Refraction:enter()
         world:add({mesh = bar, materials = {paint}, transform = m.compose({-1.8 + (index - 1) * 0.6, 0.9, -1.8}, nil, {0.3, 1.8, 0.3})})
     end
     self.glass = graphics3d.newMaterial({transmission = 1, ior = 1.5, refraction = 'sphere', thickness = 1.1, roughness = 0.02})
+    self.glass.baseColorTransform = {scale = Refraction.holeTiles}
+    self.holes = Refraction.paintHoles()
+    self.pierced = false
     self.tinted = false
     self.ballPoint = m.vec3(0, Refraction.radius, 0.6)
-    self.ball = world:add({mesh = shapes.sphere(Refraction.radius), materials = {self.glass}})
+    local sphere = graphics3d.newMesh(graphics3d.primitives.sphere({radius = Refraction.radius, widthSegments = 64, heightSegments = 32}))
+    self.ball = world:add({mesh = sphere, materials = {self.glass}})
     self:eye().clear = 'color'
     self:eye().clearColor = {r = 0.2, g = 0.24, b = 0.3, a = 1}
     local items = {}
@@ -76,7 +99,7 @@ function Refraction:enter()
 
     self:addHandle({id = 'ball', text = 'Glass', box = Refraction.room, color = Test.accent, get = function() return self.ballPoint end, set = function(point) self.ballPoint = point end})
     self:frame({
-        hint = 'Solid glass turns the bars and the tiles behind it upside down like a lens, and a higher index of refraction bends them more. Thin glass, with a thickness of 0, shows them as they are, a rough glass blurs them as frosted ice does, and a tint darkens the light where it crosses more of the ball. Its shadow lets the light through as the glass does, pale under clear glass and blue under the tint.',
+        hint = 'Solid glass turns the bars and the tiles behind it upside down like a lens, and a higher index of refraction bends them more. Thin glass, with a thickness of 0, shows them as they are, a rough glass blurs them as frosted ice does, and a tint darkens the light where it crosses more of the ball. Its shadow lets the light through as the glass does, pale under clear glass and blue under the tint. Round holes cut the glass by the alpha of its texture, so the bars show straight through them and bent beside them, and the light falls whole through each hole in the shadow.',
         act = 'Roll the glass where you point',
         controls = {
             ui.formField{label = 'Kind', ui.stepper{id = 'kind', items = items, selected = 'glass', wrap = true, onChange = function(event) self:pick(event.value) end}},
@@ -84,6 +107,7 @@ function Refraction:enter()
             ui.formField{label = 'Thickness', ui.slider{id = 'thickness', min = 0, max = 1.5, value = self.glass.thickness, showValue = true, onChange = function(event) self.glass.thickness = event.value end}},
             ui.formField{label = 'Roughness', ui.slider{id = 'roughness', min = 0, max = 0.6, value = self.glass.roughness, showValue = true, onChange = function(event) self.glass.roughness = event.value end}},
             ui.toggle{id = 'tint', text = 'Blue tint inside', checked = false, onChange = function(event) self:tint(event.checked) end},
+            ui.toggle{id = 'holes', text = 'Round holes', checked = false, onChange = function(event) self:pierce(event.checked) end},
         },
     })
 end
@@ -110,6 +134,13 @@ function Refraction:tint(on)
     self.glass.attenuationDistance = on and Refraction.tintDistance or math.huge
 end
 
+-- Cuts the holes through the glass by the alpha of its texture or closes them.
+function Refraction:pierce(on)
+    self.pierced = on
+    self.glass.baseColorTexture = on and self.holes or nil
+    self.glass.alphaMode = on and 'mask' or 'opaque'
+end
+
 -- A tap or the action button rolls the glass to the point of the floor that the ray meets.
 function Refraction:act(ray)
     local hit = ray:cast(m.plane3dFromPoint(m.vec3(0, 1, 0), self.ballPoint))
@@ -125,8 +156,7 @@ function Refraction:showCode()
     local point = self.ballPoint
     local lines = {
         string.format("local glass = graphics3d.newMaterial({transmission = 1, ior = %.2f, refraction = 'sphere'})", glass.ior),
-        string.format('glass.thickness = %.2f', glass.thickness),
-        string.format('glass.roughness = %.2f', glass.roughness),
+        string.format('glass.thickness, glass.roughness = %.2f, %.2f', glass.thickness, glass.roughness),
     }
     if self.tinted then
         local color = Refraction.tintColor
@@ -134,6 +164,9 @@ function Refraction:showCode()
         lines[#lines + 1] = string.format('glass.attenuationDistance = %.2f', Refraction.tintDistance)
     else
         lines[#lines + 1] = 'glass.attenuationDistance = math.huge'
+    end
+    if self.pierced then
+        lines[#lines + 1] = "glass.baseColorTexture, glass.alphaMode = holes, 'mask'"
     end
     lines[#lines + 1] = string.format('ball.transform = m.compose({%.2f, %.2f, %.2f})', point.x, point.y, point.z)
     local source = table.concat(lines, '\n')

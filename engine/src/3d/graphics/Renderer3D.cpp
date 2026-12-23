@@ -1531,6 +1531,7 @@ struct Renderer3D::State {
     void bindMaterialTextures(gpu::Device::Bindings& bindings, const Material3D& material) const;
     gpu::Device::Pipeline keepPipeline(const graphics::Shader& shader, std::uint64_t key, const graphics::Shader::Program& program, graphics::GpuObject<gpu::Device::Pipeline> made);
     [[nodiscard]] static std::uint64_t makeKey(Queue queue, std::uint64_t pipeline, const Mesh3D& mesh, const Material3D& material, float distance) noexcept;
+    [[nodiscard]] static bool isMasked(const Material3D::Options& options) noexcept;
     [[nodiscard]] static bool writesDepth(const Material3D::Options& options) noexcept;
     [[nodiscard]] static AlphaDraw getAlphaDraw(const Material3D::Options& options, int samples) noexcept;
     [[nodiscard]] static std::uint32_t getOrderedBits(float distance) noexcept;
@@ -2074,7 +2075,7 @@ const Material3D& Renderer3D::State::getDrawMaterial(const View& view, const Ren
     return draw.contour ? material.getContour() : material;
 }
 
-// Textures reach the standard surface only from a mesh with texture coordinates, or along the projection of a material that projects them, normals and the textures past the base color only a lit surface, and tangents only those textures and the layers that read texture coordinates. The textures past the base color read the base color texture too, a white one for a material without it. The maps and the flakes of the layers read the texture coordinates too. A lit surface that projects its textures on a mesh without texture coordinates reads every texture of its material, so its programs stay few. A surface that transmits in its view reads the shadows and the light of the screen of its view whatever they hold, and all its textures once it has one, so the programs of transmission stay few. A surface shader of its own takes every attribute that its mesh has, lit or unlit, since its hooks may read any of them, and tangents with normals.
+// Textures reach the standard surface only from a mesh with texture coordinates, or along the projection of a material that projects them, normals and the textures past the base color only a lit surface, and tangents only those textures and the layers that read texture coordinates. The textures past the base color read the base color texture too, a white one for a material without it. The maps and the flakes of the layers read the texture coordinates too. A lit surface that projects its textures on a mesh without texture coordinates reads every texture of its material, so its programs stay few. A surface that transmits in its view reads the shadows and the light of the screen of its view whatever they hold, and all its textures once it has one, so the programs of transmission stay few, and they cut its alpha without a mask. A surface shader of its own takes every attribute that its mesh has, lit or unlit, since its hooks may read any of them, and tangents with normals.
 std::uint64_t Renderer3D::State::getPipelineBits(const Mesh3D& mesh, const Material3D& material, bool shadowed, bool transmits) noexcept {
     const Material3D::Options& options = material.getOptions();
     const bool coordinates = mesh.has(MeshData3D::Semantic::Uv0);
@@ -2127,7 +2128,7 @@ std::uint64_t Renderer3D::State::getPipelineBits(const Mesh3D& mesh, const Mater
         variant |= kColorBit;
     }
 
-    if (options.alphaMode == Material3D::AlphaMode::Mask || options.alphaMode == Material3D::AlphaMode::Hashed) {
+    if (!transmits && isMasked(options)) {
         variant |= kMaskBit;
     }
 
@@ -2140,7 +2141,7 @@ std::uint64_t Renderer3D::State::getPlainBits(const Mesh3D& mesh, const Material
     const bool lit = Material3D::isLit(options.model);
     const bool normals = mesh.has(MeshData3D::Semantic::Normal);
     std::uint64_t variant = (normals ? kNormalBit : 0U) | (lit && shadowed ? kShadowBit : 0U) | (mesh.has(MeshData3D::Semantic::Color) ? kColorBit : 0U);
-    if (options.alphaMode == Material3D::AlphaMode::Mask || options.alphaMode == Material3D::AlphaMode::Hashed) {
+    if (isMasked(options)) {
         variant |= kMaskBit;
     }
 
@@ -2554,7 +2555,7 @@ std::string Renderer3D::State::getProgram(const graphics::Shader& shader) {
     return std::move(programs.front());
 }
 
-// The draw block and the blocks of the material go to the slots that the program of the pipeline declares, the blocks of a surface shader of its own in the order of the blocks of the shader, which the bytes of the material follow. The draw block takes the rows of the matrix of the pass that give the w of a point and its depth in the framebuffer, which a device whose clip space runs from -1 to 1 takes to the range from 0 to 1 of the framebuffer, and the eye of the pass, the point that the matrix takes to a w of 0 in the middle of the clip space, which for a pass of parallel rays lies at infinity along the direction in which its depth grows away from it, with the position of each eye of a pass of two views, and the eyes that the cameras of the views of the pass see for.
+// The draw block and the blocks of the material go to the slots that the program of the pipeline declares, the blocks of a surface shader of its own in the order of the blocks of the shader, which the bytes of the material follow. The draw block takes the rows of the matrix of the pass that give the w of a point and its depth in the framebuffer, which a device whose clip space runs from -1 to 1 takes to the range from 0 to 1 of the framebuffer, and the eye of the pass, the point that the matrix takes to a w of 0 in the middle of the clip space, which for a pass of parallel rays lies at infinity along the direction in which its depth grows away from it, with the position of each eye of a pass of two views, and the eyes that the cameras of the views of the pass see for. The cutoff of a material that is not masked is 0, so the programs that cut every material by its alpha cut it nowhere.
 void Renderer3D::State::applyMaterial(gpu::Device::Pipeline pipeline, const Material3D& material, AlphaDraw alpha, float noise, const View& view, const std::array<float, 16>& viewProjection, const std::array<float, 4>& outline) {
     gpu::Device& gpu = device.getGpu();
     const Material3D::Options& options = material.getOptions();
@@ -2581,7 +2582,8 @@ void Renderer3D::State::applyMaterial(gpu::Device::Pipeline pipeline, const Mate
         }
 
         const Camera3D::Eye secondEye = view.eyeLayer == 0 ? views[*view.partner].camera.stereoEye : view.camera.stereoEye;
-        DrawBlock block{.settings = {options.alphaCutoff, options.softDistance, static_cast<float>(alpha), noise}, .eye = view.block.eye, .time = view.block.time, .depth = view.depthNumbers, .outline = outline, .clipDepth = clipDepth, .clipW = clipW, .ray = ray};
+        const float cutoff = options.alphaMode == Material3D::AlphaMode::Mask ? options.alphaCutoff : 0.0F;
+        DrawBlock block{.settings = {cutoff, options.softDistance, static_cast<float>(alpha), noise}, .eye = view.block.eye, .time = view.block.time, .depth = view.depthNumbers, .outline = outline, .clipDepth = clipDepth, .clipW = clipW, .ray = ray};
         block.eyeSides = {static_cast<float>(view.camera.stereoEye), static_cast<float>(secondEye), 0.0F, 0.0F};
         const bool premultiplied = options.alphaMode == Material3D::AlphaMode::Blend && options.blend == Material3D::Blend::Premultiplied;
         block.material = {premultiplied ? 1.0F : 0.0F, options.flatShading ? 1.0F : 0.0F, options.dither ? 1.0F : 0.0F, 0.0F};
@@ -2709,6 +2711,11 @@ bool Renderer3D::State::isSoft(const Material3D& material) noexcept {
 bool Renderer3D::State::readsTime(const Material3D& material) {
     const graphics::Shader& shader = material.getOptions().shader;
     return shader.isValid() && std::ranges::any_of(kTimeUniforms, [&shader](std::string_view uniform) { return shader.readsUniform(uniform); });
+}
+
+// The alpha of a masked or a hashed material decides which points of its surface exist.
+bool Renderer3D::State::isMasked(const Material3D::Options& options) noexcept {
+    return options.alphaMode == Material3D::AlphaMode::Mask || options.alphaMode == Material3D::AlphaMode::Hashed;
 }
 
 // A surface writes its depth by its policy, where `Auto` writes the depth of every surface but a blended one.
@@ -6208,7 +6215,7 @@ void Renderer3D::State::drawCaster(CasterPass& pass, const Draw& caster) {
     const Material3D& material = getMaterial(pass.instances.materials[caster.place], submesh.material);
     const bool focuses = pass.caustics && focusesCaustics(material);
     const std::uint32_t caustics = focuses ? ShadowPlanner3D::kCausticsBit | (mesh.has(MeshData3D::Semantic::Normal) ? ShadowPlanner3D::kNormalBit : 0U) : 0U;
-    const std::uint32_t passBits = ShadowPlanner3D::getCasterBits(mesh, material, pass.shadows) | (pass.moments ? ShadowPlanner3D::kMomentsBit : 0U) | (pass.transmittance ? ShadowPlanner3D::kTransmittanceBit : 0U) | (pass.planar ? ShadowPlanner3D::kPlanarBit : 0U) | (pass.stereoBlock ? ShadowPlanner3D::kStereoBit : 0U) | caustics;
+    const std::uint32_t passBits = ShadowPlanner3D::getCasterBits(mesh, material, pass.shadows, pass.transmittance) | (pass.moments ? ShadowPlanner3D::kMomentsBit : 0U) | (pass.planar ? ShadowPlanner3D::kPlanarBit : 0U) | (pass.stereoBlock ? ShadowPlanner3D::kStereoBit : 0U) | caustics;
     const bool preskinned = pass.shadows && preskinShader && takesPreskinned(passBits);
     const std::uint32_t bits = passBits | (preskinned ? ShadowPlanner3D::kPreskinnedBit : 0U);
     if (pass.transmittance && tier != Tier3D::Modern && material.getOptions().caustics && !causticsWarned) {
@@ -6375,10 +6382,10 @@ gpu::Device::Pipeline Renderer3D::State::getWhitePipeline() {
     return tilesShader->keepPipeline(kKey, device.own(device.getGpu().makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .label = "haylen-transmittance3d-clear"})));
 }
 
-// A caster of depth draws a hashed surface against its noise and every other one whole, and a transparent caster lets through the share of the light that the alpha of a blended surface leaves uncovered.
+// A caster draws a hashed surface against its noise and a masked one against its cutoff, and a transparent caster lets through the share of the light that the alpha of a blended surface leaves uncovered.
 Renderer3D::State::AlphaDraw Renderer3D::State::getCasterAlphaDraw(const Material3D::Options& options, bool transmittance) noexcept {
-    if (transmittance) {
-        return options.alphaMode == Material3D::AlphaMode::Blend ? AlphaDraw::Blend : AlphaDraw::Solid;
+    if (transmittance && options.alphaMode == Material3D::AlphaMode::Blend) {
+        return AlphaDraw::Blend;
     }
 
     return options.alphaMode == Material3D::AlphaMode::Hashed ? AlphaDraw::Hashed : AlphaDraw::Solid;
@@ -7653,13 +7660,15 @@ std::size_t Renderer3D::State::findOverlays(const View& view) {
     return static_cast<std::size_t>(found - view.draws.begin());
 }
 
-// A draw of the blended queues draws in a pass of the blended surfaces in a view whose transmissive surfaces read the light behind them or that keeps the light that its blended surfaces add, into that light too unless an alpha mask cuts it.
+// A draw of the blended queues draws in a pass of the blended surfaces in a view whose transmissive surfaces read the light behind them or that keeps the light that its blended surfaces add, into that light too unless an alpha mask cuts it, which only the programs of the surfaces that transmit in the view do there.
 Renderer3D::State::DrawPass Renderer3D::State::getDrawPass(const View& view, const Material3D& material, Queue queue) noexcept {
     if (!(view.transmits || view.blendsAdded || view.splatDraws > 0) || queue < Queue::Blend) {
         return DrawPass::View;
     }
 
-    return view.blendsAdded && getQueue(material) != Queue::Mask ? DrawPass::Added : DrawPass::Light;
+    const Material3D::Options& options = material.getOptions();
+    const bool cut = isMasked(options) && !(view.transmits && Material3D::isTransmissive(options));
+    return view.blendsAdded && !cut ? DrawPass::Added : DrawPass::Light;
 }
 
 // The place of the draw from which the draws of a range draw in their last pass, past the weighted surfaces that a view draws apart, or the end of the range when they never leave the pass they start in, so that pass resolves the samples of the view as it ends.
@@ -7973,7 +7982,7 @@ void Renderer3D::State::drawRevealage(const View& view, const Draw& draw, Applie
     }
 
     if (applied.material != &material || applied.version != material.getVersion()) {
-        applyMaterial(pipeline, material, AlphaDraw::Blend, view.alphaNoise, view, view.block.viewProjection);
+        applyMaterial(pipeline, material, getAlphaDraw(material.getOptions(), 1), view.alphaNoise, view, view.block.viewProjection);
         applied.material = &material;
         applied.version = material.getVersion();
     }

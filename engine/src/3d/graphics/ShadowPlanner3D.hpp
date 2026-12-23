@@ -172,7 +172,7 @@ class ShadowPlanner3D final {
     }
 
     // The bits of the pipeline that a submesh casts its shadow with, or draws the depth of a target with, which takes the faces that its material draws in place of those that cast shadows, and where it casts it: a surface of the overlay queue nowhere, a transmissive or blended one into the transmittance map, or on a device without the map into the atlas when it transmits and nowhere when it blends, and every other one into the atlas.
-    [[nodiscard]] static std::uint32_t getCasterBits(const Mesh3D& mesh, const Material3D& material, bool shadows) noexcept;
+    [[nodiscard]] static std::uint32_t getCasterBits(const Mesh3D& mesh, const Material3D& material, bool shadows, bool transmittance) noexcept;
     [[nodiscard]] Cast getCast(const Material3D& material) const noexcept;
 
     // Whether the device draws the transmittance map.

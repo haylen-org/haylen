@@ -46,7 +46,7 @@ end
 return Showroom
 ```
 
-A file that a model cannot draw fails its load with a sentence that names the file and what to change in the tool that made it, such as a texture without an image that Haylen reads, a material whose textures read three sets of texture coordinates, or a material that both masks its alpha and lets light through.
+A file that a model cannot draw fails its load with a sentence that names the file and what to change in the tool that made it, such as a texture without an image that Haylen reads or a material whose textures read three sets of texture coordinates.
 
 ## Models of other formats
 

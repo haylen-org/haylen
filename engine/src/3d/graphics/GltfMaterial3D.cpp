@@ -106,10 +106,6 @@ void GltfMaterial3D::readSurface(const gltf::Material& source, ModelData3D::Mate
     }
 
     if (source.transmission && source.transmission->factor > 0.0F) {
-        if (source.alphaMode == gltf::Material::AlphaMode::Mask) {
-            throw gltf::ReadError(gltf::ReadError::Problem::MaterialConflict, std::format("The {} both masks its alpha and lets light through, which Haylen does not draw together. Give the material the alpha mode \"OPAQUE\" or \"BLEND\" in the tool that made it.", owner));
-        }
-
         options.transmission = source.transmission->factor;
     }
 

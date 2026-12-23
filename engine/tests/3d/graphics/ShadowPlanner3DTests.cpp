@@ -14,6 +14,8 @@
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/Texture.hpp"
+#include "haylen/math/Color.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Quat.hpp"
 
@@ -67,6 +69,26 @@ TEST_F(ShadowPlanner3DTest, CastsTransparentSurfacesIntoTheTransmittanceMap) {
     EXPECT_EQ(tile.casters[0].place, 0U);
     ASSERT_EQ(tile.transparent.size(), 2U);
     EXPECT_EQ(slot.filter[0], ShadowPlanner3D::kPcfMode + ShadowPlanner3D::kTransmittanceMode);
+}
+
+// The programs of the transmittance map cut every material by its alpha, so a masked transmissive caster takes no mask there, and the standard surface reads there the texture that colors the light it lets through, with a mask or without one. In the atlas a masked caster takes its mask, and an opaque one reads no texture.
+TEST_F(ShadowPlanner3DTest, ReadsTheTextureOfATransparentCaster) {
+    MeshData3D data;
+    data.positions = {{-1.0F, 0.0F, -1.0F}, {1.0F, 0.0F, -1.0F}, {0.0F, 0.0F, 1.0F}};
+    data.uv0 = {{0.0F, 0.0F}, {1.0F, 0.0F}, {0.5F, 1.0F}};
+    data.indices = {0, 1, 2};
+    const Mesh3D textured = Mesh3D::create(device, data);
+    const graphics::Texture texture = device.createTexture(2, 2, math::Color::white());
+    constexpr std::uint32_t kRead = ShadowPlanner3D::kMaskBit | ShadowPlanner3D::kTextureBit | ShadowPlanner3D::kTransmittanceBit;
+    for (const Material3D::AlphaMode mode : {Material3D::AlphaMode::Opaque, Material3D::AlphaMode::Mask, Material3D::AlphaMode::Hashed, Material3D::AlphaMode::Blend}) {
+        const Material3D stained = Material3D::create({.baseColorTexture = texture, .alphaMode = mode, .transmission = 1.0F});
+        EXPECT_EQ(ShadowPlanner3D::getCasterBits(textured, stained, true, true) & kRead, ShadowPlanner3D::kTextureBit | ShadowPlanner3D::kTransmittanceBit);
+    }
+
+    const Material3D leaf = Material3D::create({.baseColorTexture = texture, .alphaMode = Material3D::AlphaMode::Mask});
+    EXPECT_EQ(ShadowPlanner3D::getCasterBits(textured, leaf, true, false) & kRead, ShadowPlanner3D::kMaskBit | ShadowPlanner3D::kTextureBit);
+    const Material3D wall = Material3D::create({.baseColorTexture = texture});
+    EXPECT_EQ(ShadowPlanner3D::getCasterBits(textured, wall, true, false) & kRead, 0U);
 }
 
 // A device without the map casts the shadows of transmissive surfaces into the atlas and none of blended ones, and its tiles never read the map.
