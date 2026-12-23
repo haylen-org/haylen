@@ -6585,7 +6585,7 @@ Os módulos de partículas 3D formam um registro do contrato de plugins, como os
 - **Priority:** medium
 - **Complexity:** 5
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** Estão na `main`, revisadas por leitura, a primeira parte, um lote de cópias 3D que um programa de compute escreve, e a segunda, o emissor 3D que simula na GPU com `simulation = 'gpu'`, até 4194304 partículas ou o limite do aparelho, que `particles3d.support()` diz, com a CPU no lugar onde o aparelho não tem compute. Falta no emissor só a espera enquanto os programas compilam (KB-781). Depois vêm os campos de distância, em escrita agora, os campos vetoriais, a profundidade da cena, os módulos de plugins, os rastros, os fluidos, o tecido visual e o teste de carga `STR-013`. Nenhum programa das partículas 3D rodou em uma GPU ainda.
+- **Progress:** Estão na `main`, revisados por leitura, um lote de cópias 3D que um programa de compute escreve, o emissor 3D que simula na GPU com `simulation = 'gpu'`, até 4194304 partículas ou o limite do aparelho, a colisão com campos de distância, que também nascem de uma malha fechada com `field:addMesh`, e os campos vetoriais, que empurram as partículas ou as levam como um vento. A leitura achou dois defeitos, em correção: partes fechadas de um modelo que se atravessam abrem um buraco no campo de distância, e o vento do mundo muda com a escala do emissor. A colisão com a profundidade da cena está em escrita. Depois vêm os módulos de plugins, os rastros, o teste de carga `STR-013`, os fluidos, o tecido visual e a espera enquanto os programas compilam (KB-781). Nenhum programa das partículas 3D rodou em uma GPU ainda.
 
 #### Description
 
@@ -6727,7 +6727,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 7
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** Os campos de distância com marching cubes e surface nets, os voxels com o preenchimento em segundo plano, a erosão, as peças em 3D, o espalhamento de objetos por malhas e terrenos e as booleanas estão na `main` e foram lidos. As booleanas unem, cortam e intersectam malhas fechadas com `procedural3d.combine` e `combineAsync`, pela Manifold 4.0.0 no plugin opcional `haylen.procedural3d.manifold`, que só pesa no app que o usa, e um plugin pode trazer a sua. Os geradores foram testados fora da engine em arm64 e x86-64, e os testes dentro da engine e em Lua ainda não rodaram. Faltam a booleana assada pelo comando `haylen app bake boolean`, as metaballs, as árvores, as texturas procedurais, os quarteirões de cidade e três páginas do projeto de testes.
+- **Progress:** Os campos de distância com marching cubes e surface nets, os voxels com o preenchimento em segundo plano, a erosão, as peças em 3D, o espalhamento de objetos por malhas e terrenos e as booleanas estão na `main` e foram lidos. As booleanas unem, cortam e intersectam malhas fechadas com `procedural3d.combine` e `combineAsync`, pela Manifold 4.0.0 no plugin opcional `haylen.procedural3d.manifold`, que só pesa no app que o usa, e o comando `haylen app bake boolean` faz o mesmo em um arquivo glTF antes do app rodar. Os geradores foram testados fora da engine em arm64 e x86-64, e os testes dentro da engine e em Lua ainda não rodaram. As metaballs estão em escrita. Faltam depois as árvores, as texturas procedurais, os quarteirões de cidade e três páginas do projeto de testes.
 
 #### Description
 
@@ -6740,6 +6740,15 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 #### Acceptance criteria
 
 - [ ] O que a descrição pede está implementado, exportado para Lua quando é API, testado e documentado, sem nada silenciado nem mascarado.
+
+#### Testes pendentes
+
+- [ ] **Windows, Linux e web:** `haylen engine test`, programa `haylen-tests`: `GeneratorHashes3DTest.EveryGeneratorMakesTheSameContentOnEveryPlatform`, com atenção às linhas `booleans`, `poissonPoints` e `metaballs`, e `GeneratorHashes2DTest`. Esperado: Cada gerador dá o número escrito no teste. Até aqui os números só foram conferidos no Mac com Apple silicon e, em x86-64, pelo Rosetta com Clang. Nunca rodaram com MSVC, GCC ou na web, e nenhum foi calculado por outro caminho. Um número diferente em uma plataforma é defeito do motor.
+- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `MeshBooleans3DTest`, `Booleans3DServiceTest`, `Metaballs3DTest`, `SurfaceExtraction3DTest`, `DistanceField3DTest`, `VoxelMesher3DTest`, `Erosion3DTest`, `SurfaceScatter3DTest` e `WaveFunctionCollapse3DTest`. Esperado: Tudo passa. `Booleans3DServiceTest` nunca rodou, e os outros só rodaram em um programa avulso, fora do motor.
+- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `BooleanBakerTest.CutsADoorIntoTheWallThatTakesTheResult`, `BooleanBakerTest.NamesTheNodesThatDoNotCombine`, `FractureBakerTest.RefusesNodesItCannotSplitAndFilesThatHoldTheirPieces` e `VertexAnimation3DTest.NamesWhatAModelLacksToBake`. Esperado: A porta abre a parede certa e só ela, e um nome que falta ou que vários nós têm é recusado com uma frase que diz o que mudar.
+- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-lua-tests`: `Procedural3DTest`, `Procedural3DBooleansTest` e `ReferenceTest`. Esperado: Os geradores funcionam a partir de Lua, e a página de referência lista tudo o que o módulo tem. Nenhum destes testes rodou ainda.
+- [ ] **Metal, Vulkan, Direct3D 11 e 12, OpenGL e WebGPU:** `haylen engine test --gpu`: `GpuMetaballMesh3DTest.EnclosesTheSpaceOfTheTaskPool`. Esperado: A superfície feita na GPU guarda o mesmo volume e quase os mesmos triângulos que a feita no processador. Os três programas de computação do pacote `metaballs3d` só foram compilados, nunca rodaram.
+- [ ] **WebGPU e WebGL2, sem janela:** Projeto de testes com `--test PRC-001`: cavar, empilhar e pintar a pedra e trocar o método. Esperado: A pedra fica fechada, sem fresta entre as regiões, e só as regiões tocadas são refeitas.
 
 #### Attachments
 
