@@ -20,9 +20,6 @@ class SurfaceRules final {
         return *surface;
     }
 
-    // Throws `ContractError` of the rule `Surface` for a surface that a frame drew into and has not presented yet, which the platform never takes away before the frame ends.
-    static void requireNotDrawn(bool drawn);
-
     // Throws `ContractError` of the rule `Context` for a surface of OpenGL that comes with another context than the one the device made its objects in.
     static void requireContext(bool sameContext);
 

@@ -3072,7 +3072,7 @@ void Device::resizeSurface(const Surface::Size& size) {
 }
 
 void Device::detachSurface() {
-    rules.requireNoPass();
+    rules.releaseSurface(0);
     SurfaceChain& window = *chains.front();
     waitIdle();
     releaseSwapchainTargets(window);
@@ -3186,9 +3186,8 @@ void Device::resizeSurface(int number, const Surface::Size& size) {
 
 // The frames in flight may still draw into the buffers of the swapchain, so the device waits for them before it lets go of the swapchain and its views.
 void Device::removeSurface(int number) {
-    rules.requireNoPass();
+    rules.releaseSurface(number);
     SurfaceChain& chain = requireAddedChain(number);
-    SurfaceRules::requireNotDrawn(chain.presentPending);
 
     waitIdle();
     releaseSwapchainTargets(chain);

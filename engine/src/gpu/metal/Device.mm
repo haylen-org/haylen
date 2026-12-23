@@ -2854,7 +2854,7 @@ void Device::resizeSurface(const Surface::Size& size) {
 }
 
 void Device::detachSurface() {
-    native->rules.requireNoPass();
+    native->rules.releaseSurface(0);
     native->swapchain.detach();
 }
 
@@ -2883,7 +2883,7 @@ void Device::resizeSurface(int surface, const Surface::Size& size) {
 }
 
 void Device::removeSurface(int surface) {
-    native->rules.requireNoPass();
+    native->rules.releaseSurface(surface);
     native->requireAddedSurface(surface).reset();
 }
 

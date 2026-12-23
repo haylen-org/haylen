@@ -1347,7 +1347,7 @@ class Device {
     // Makes the swapchain follow a new size of the drawable and of its window in pixels, from the next frame.
     virtual void resizeSurface(const Surface::Size& size) = 0;
 
-    // Lets go of the surface while the platform has none, such as an Android app in the background, and takes the new one when it comes back, keeping every object the device made. A frame without a surface records nothing into the swapchain.
+    // Lets go of the surface while the platform has none, such as an Android app in the background, and takes the new one when it comes back, keeping every object the device made. It lets go between a commit and the first swapchain pass of the next frame, since a frame that drew into the surface presents it. A frame without a surface records nothing into the swapchain.
     virtual void detachSurface() = 0;
     virtual void attachSurface(const Surface& surface) = 0;
 
@@ -1357,7 +1357,7 @@ class Device {
     // Makes the swapchain of a surface that `addSurface` made follow a new size of its drawable and of its window in pixels, from the next frame.
     virtual void resizeSurface(int surface, const Surface::Size& size) = 0;
 
-    // Lets go of a surface that `addSurface` made, whose objects the frames in flight still draw into wait for them.
+    // Lets go of a surface that `addSurface` made, whose objects the frames in flight still draw into wait for them, between a commit and the first pass of the next frame into it.
     virtual void removeSurface(int surface) = 0;
 
     // Starts copying a region of the pixels of the first mip level and layer of a render target, the first slice of a volume, of the width and the height from its top row and its first column, in the layout that names how the copy hands them over, which must come after the frame that renders it was committed.

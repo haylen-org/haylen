@@ -1050,7 +1050,7 @@ void NullDevice::resizeSurface(const Surface::Size& size) {
 }
 
 void NullDevice::detachSurface() {
-    rules.requireNoPass();
+    rules.releaseSurface(0);
 
     SurfaceRules::requireAttached(surfaceAttached, true);
     surfaceAttached = false;
@@ -1083,7 +1083,7 @@ void NullDevice::resizeSurface(int surface, const Surface::Size& size) {
 }
 
 void NullDevice::removeSurface(int surface) {
-    rules.requireNoPass();
+    rules.releaseSurface(surface);
 
     const auto found = addedSurfaces.find(surface);
     static_cast<void>(SurfaceRules::require(found == addedSurfaces.end() ? nullptr : &found->second));

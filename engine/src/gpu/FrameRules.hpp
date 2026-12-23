@@ -245,6 +245,9 @@ class FrameRules final {
     void requirePass() const;
     void requireNoPass(ContractError::Rule broken = ContractError::Rule::PassOrder) const;
 
+    // Throws `ContractError` of the rule `PassOrder` for a pass or a compute pass that is open, and of the rule `Surface` for a surface that the frame drew into and has not committed yet, for the calls that take a surface away from the device.
+    void releaseSurface(int surface) const;
+
     [[nodiscard]] bool isPassOpen() const noexcept {
         return pass.has_value();
     }

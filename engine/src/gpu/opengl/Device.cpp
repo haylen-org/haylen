@@ -2433,7 +2433,7 @@ void Device::resizeSurface(const Surface::Size& size) {
 
 // The platform may make another drawable current or none while the window is away, so the next pass makes its drawable current again.
 void Device::detachSurface() {
-    rules.requireNoPass();
+    rules.releaseSurface(0);
     surfaceAttached = false;
     currentSurface = -1;
 
@@ -2559,9 +2559,8 @@ void Device::applySizes() {
 
 // The window becomes current again before the drawable goes, since the platform destroys the drawable once the surface is removed.
 void Device::removeSurface(int number) {
-    rules.requireNoPass();
+    rules.releaseSurface(number);
     Drawable& drawable = requireDrawable(number);
-    SurfaceRules::requireNotDrawn(drawable.drawn);
 
     if (currentSurface == number) {
         currentSurface = -1;

@@ -2,12 +2,6 @@
 
 namespace haylen::gpu {
 
-void SurfaceRules::requireNotDrawn(bool drawn) {
-    if (drawn) {
-        throw ContractError(ContractError::Rule::Surface);
-    }
-}
-
 void SurfaceRules::requireContext(bool sameContext) {
     if (!sameContext) {
         throw ContractError(ContractError::Rule::Context);

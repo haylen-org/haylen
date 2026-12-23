@@ -1381,7 +1381,9 @@ TEST_F(NullDeviceTest, TakesTheSurfaceInTurnBetweenFrames) {
     EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.resizeSurface(eight)); }), gpu::ContractError::Rule::PassOrder);
     EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.detachSurface()); }), gpu::ContractError::Rule::PassOrder);
     device.endPass();
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.detachSurface()); }), gpu::ContractError::Rule::Surface);
     device.commit();
+    EXPECT_NO_THROW(device.detachSurface());
 }
 
 // The platform waits for the display outside a pass, and only a frame that presented leaves a surface to wait for.

@@ -2330,7 +2330,7 @@ void Device::resizeSurface(const Surface::Size& size) {
 }
 
 void Device::detachSurface() {
-    rules.requireNoPass();
+    rules.releaseSurface(0);
     SurfaceChain& window = *chains.front();
     releaseChain(window);
     window.surface.reset();
@@ -2457,9 +2457,8 @@ void Device::resizeSurface(int number, const Surface::Size& size) {
 }
 
 void Device::removeSurface(int number) {
-    rules.requireNoPass();
+    rules.releaseSurface(number);
     SurfaceChain& chain = requireAddedChain(number);
-    SurfaceRules::requireNotDrawn(chain.presentPending);
 
     releaseChain(chain);
     chains[static_cast<std::size_t>(number)].reset();

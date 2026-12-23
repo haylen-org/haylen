@@ -2423,7 +2423,7 @@ void Device::resizeSurface(const Surface::Size& size) {
 }
 
 void Device::detachSurface() {
-    rules.requireNoPass();
+    rules.releaseSurface(0);
     swapchain.reset();
 }
 
@@ -2475,7 +2475,7 @@ void Device::resizeSurface(int surface, const Surface::Size& size) {
 }
 
 void Device::removeSurface(int surface) {
-    rules.requireNoPass();
+    rules.releaseSurface(surface);
     requireAddedSurface(surface).reset();
 }
 

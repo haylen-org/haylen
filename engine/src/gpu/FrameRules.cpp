@@ -128,6 +128,14 @@ void FrameRules::requireNoPass(ContractError::Rule broken) const {
     }
 }
 
+void FrameRules::releaseSurface(int surface) const {
+    requireNoPass();
+
+    if (drewSurface(surface)) {
+        throw ContractError(ContractError::Rule::Surface);
+    }
+}
+
 void FrameRules::endNativeScope(std::span<const Device::NativeUse> left) {
     if (!nativeScope || left.size() != nativeUses.size()) {
         throw ContractError(ContractError::Rule::NativeScope);
