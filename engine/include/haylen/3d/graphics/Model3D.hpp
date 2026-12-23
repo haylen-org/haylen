@@ -24,7 +24,7 @@ class Device;
 
 namespace haylen::graphics3d {
 
-// Shared handle to a model, the asset `model3d` of a glTF file: its meshes, materials and textures on the GPU, which every instance of the model shares, the nodes of the scene of the file, and the skeleton, skins and clips that move them. A model changes only when hot reload reads its file again, which every handle of it then shows, and `Graphics3DPlugin::instantiate` places it in a tree of 3D nodes as often as the app asks.
+// Shared handle to a model, the asset `model3d` of a glTF file: its meshes, materials and textures on the GPU, which every instance of the model shares, the nodes and scenes of the file, and the skeleton, skins and clips that move them. A model changes only when hot reload reads its file again, which every handle of it then shows, and `Graphics3DPlugin::instantiate` places it in a tree of 3D nodes as often as the app asks.
 class Model3D final {
     struct State;
 
@@ -87,9 +87,14 @@ class Model3D final {
     // The weights of the morph targets of a mesh that its nodes start from, unless a node gives its own.
     [[nodiscard]] std::span<const float> getMeshWeights(std::size_t mesh) const;
 
-    // The nodes of the file, each with its name, its place in the hierarchy, its transform and its mesh, and the nodes that the scene of the file shows at its root.
+    // The nodes of the file, each with its name, its place in the hierarchy, its transform and its mesh, and the nodes at the root of the scene that the file shows.
     [[nodiscard]] std::span<const ModelData3D::Node> getNodes() const;
     [[nodiscard]] std::span<const std::size_t> getRoots() const;
+
+    // The scenes of the file with the names that `ModelData3D::scenes` describes, the place among them of the one that the file shows, and the place of the scene of a name, or nothing when the file lacks it.
+    [[nodiscard]] std::span<const ModelData3D::Scene> getScenes() const;
+    [[nodiscard]] std::size_t getScene() const;
+    [[nodiscard]] std::optional<std::size_t> findScene(std::string_view name) const;
 
     // The skeleton of every skin of the file, null for a file without skins, the skins over it, and the clips of the animations of the file.
     [[nodiscard]] const std::shared_ptr<const animation3d::Skeleton3D>& getSkeleton() const;

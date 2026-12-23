@@ -143,6 +143,9 @@ class Graphics3DPlugin final : public core::Plugin {
     // Places a model in a tree under a root node of the properties, a child of the parent or a root of the tree for an invalid parent, named after the file of the model when the properties name nothing, as `ModelInstancer3D` describes, and returns the root. Every instance shares the meshes, materials and clips of the model, and follows its file when hot reload reads it again, as `ModelCopies3D` describes. Throws `std::logic_error` for a model with a skeleton or animations when the app leaves out the plugin `haylen.animation3d`, and as `nodes3d::NodeTree3D::add` does, leaving the tree as it was.
     nodes3d::Node3D instantiate(const Model3D& model, nodes3d::NodeTree3D& tree, const nodes3d::Node3D& parent, nodes3d::NodeProperties3D properties);
 
+    // Places one of the `Model3D::getScenes` of a model by its name in place of the scene that its file shows. Throws `std::invalid_argument` also for a scene that the file lacks.
+    nodes3d::Node3D instantiate(const Model3D& model, nodes3d::NodeTree3D& tree, const nodes3d::Node3D& parent, nodes3d::NodeProperties3D properties, std::string_view scene);
+
     // Shows a copy of a model that `instantiate` placed with the materials of one of its `Model3D::getMaterialVariants`, such as a color that a product comes in, or with the materials of the file for an empty name, while a material that the app gave a mesh of the copy stays, and the variant that the copy shows, empty for the materials of the file. The copy keeps its variant when hot reload reads the file again and the file still has it. Throws `std::invalid_argument` for a node that is no root of a copy of a model that lives and for a variant that the file lacks.
     void setMaterialVariant(const nodes3d::Node3D& root, std::string_view variant);
     [[nodiscard]] const std::string& getMaterialVariant(const nodes3d::Node3D& root) const;

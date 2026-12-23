@@ -27,7 +27,8 @@ struct Model3D::State {
     std::vector<std::string> variants;
     std::vector<std::vector<float>> meshWeights;
     std::vector<ModelData3D::Node> nodes;
-    std::vector<std::size_t> roots;
+    std::vector<ModelData3D::Scene> scenes;
+    std::size_t scene = 0;
     std::shared_ptr<const animation3d::Skeleton3D> skeleton;
     std::vector<std::shared_ptr<const animation3d::Skin3D>> skins;
     std::vector<std::shared_ptr<const animation3d::Clip3D>> clips;
@@ -87,7 +88,7 @@ Material3D Model3D::Upload::makeMaterial(graphics::Device& device, const ModelDa
 }
 
 void Model3D::Upload::addMesh(graphics::Device& device, const ModelData3D::Mesh& mesh) {
-    made->meshes.push_back(Mesh3D::create(device, mesh.data));
+    made->meshes.push_back(Mesh3D::create(device, mesh.data, {.skinWeights = mesh.skinWeights ? &*mesh.skinWeights : nullptr}));
     made->meshWeights.push_back(mesh.weights);
     made->meshMaterials.push_back(getSlots(mesh.materials));
     std::vector<std::vector<Material3D>>& variants = made->variantMaterials.emplace_back();
@@ -123,7 +124,8 @@ Model3D Model3D::Upload::finish() {
 
     made->variants = data->variants;
     made->nodes = data->nodes;
-    made->roots = data->roots;
+    made->scenes = data->scenes;
+    made->scene = data->scene;
     made->skeleton = data->skeleton;
     made->skins = data->skins;
     made->clips = data->clips;
@@ -208,7 +210,26 @@ std::span<const ModelData3D::Node> Model3D::getNodes() const {
 }
 
 std::span<const std::size_t> Model3D::getRoots() const {
-    return getState().roots;
+    const State& held = getState();
+    return held.scenes.at(held.scene).roots;
+}
+
+std::span<const ModelData3D::Scene> Model3D::getScenes() const {
+    return getState().scenes;
+}
+
+std::size_t Model3D::getScene() const {
+    return getState().scene;
+}
+
+std::optional<std::size_t> Model3D::findScene(std::string_view name) const {
+    const std::vector<ModelData3D::Scene>& scenes = getState().scenes;
+    const auto found = std::ranges::find(scenes, name, &ModelData3D::Scene::name);
+    if (found == scenes.end()) {
+        return std::nullopt;
+    }
+
+    return static_cast<std::size_t>(found - scenes.begin());
 }
 
 const std::shared_ptr<const animation3d::Skeleton3D>& Model3D::getSkeleton() const {

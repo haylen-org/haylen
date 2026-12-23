@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
@@ -10,6 +11,7 @@
 #include "haylen/3d/animation/Clip3D.hpp"
 #include "haylen/3d/animation/Skeleton3D.hpp"
 #include "haylen/3d/animation/Skin3D.hpp"
+#include "haylen/3d/animation/SkinWeights3D.hpp"
 #include "haylen/3d/gltf/Node.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/LightProfile3D.hpp"
@@ -45,7 +47,7 @@ class ModelData3D final {
         std::string label{};
     };
 
-    // A material of the file: its options without their textures, the texture of each slot by its place among the textures, and the layers of its map texture, one for each image that its maps read.
+    // A material of the file: its options without their textures, the texture of each slot by its place among the textures, the layers of its map texture, one for each image that its maps read, and the sets of texture coordinates of the file that the first and the second set of the meshes that draw with it hold, which are the sets 0 and 1 unless a texture reads a set past them.
     struct Material {
         Material3D::Options options{};
         std::optional<std::size_t> baseColorTexture{};
@@ -54,13 +56,15 @@ class ModelData3D final {
         std::optional<std::size_t> occlusionTexture{};
         std::optional<std::size_t> emissiveTexture{};
         std::optional<MapTexture3D::Layers> maps{};
+        std::array<std::uint32_t, 2> coordinateSets{0, 1};
     };
 
-    // A mesh of the file, every primitive of triangles a submesh of it with the material of its slot by its place among the materials, or none for the default material of glTF, and the material of each slot in each variant of the materials of the file, the joints and weights of its skin in its vertices, the morph weights that its nodes start from and its name.
+    // A mesh of the file, every primitive of triangles a submesh of it with the material of its slot by its place among the materials, or none for the default material of glTF, and the material of each slot in each variant of the materials of the file, the joints and weights of its skin in its vertices, or in `skinWeights` with 8 influences for a mesh whose file gives its vertices more than one set of joints, the morph weights that its nodes start from and its name.
     struct Mesh {
         MeshData3D data{};
         std::vector<std::optional<std::size_t>> materials{};
         std::vector<std::vector<std::optional<std::size_t>>> variantMaterials{};
+        std::optional<animation3d::SkinWeights3D> skinWeights{};
         std::vector<float> weights{};
         std::string name{};
     };
@@ -72,6 +76,12 @@ class ModelData3D final {
         float orthographicSize = 0.0F;
         float nearPlane = 0.0F;
         float farPlane = 0.0F;
+    };
+
+    // A scene of the file: its name and the nodes at its root.
+    struct Scene {
+        std::string name{};
+        std::vector<std::size_t> roots{};
     };
 
     // A node of the file: its name by the rule of `animation3d::GltfNodeNames3D`, which the clips of the file name it by, its parent and children, its transform relative to its parent, its mesh with the skin that bends it, which for a node with the levels of detail of `MSFT_lod` and the shares of the screen of `MSFT_screencoverage` is a mesh of its own whose levels are the meshes of those levels, the morph weights it starts from and the matrices of the copies of `EXT_mesh_gpu_instancing` in its space, which draw the mesh in place of the node itself, its camera, its light of `KHR_lights_punctual` or of `EXT_lights_ies` in the units of the render world, whether it is a bone of the skeleton of the model, whether it shows and whether a person may select it and hover over it, as the extensions of visibility, selectability and hoverability give them, and the `extras` of the file.
@@ -113,8 +123,9 @@ class ModelData3D final {
     std::vector<std::string> variants{};
     std::vector<Node> nodes{};
 
-    // The nodes that the scene of the file shows at its root: the scene the file names, or its first scene, or every node without a parent for a file without scenes.
-    std::vector<std::size_t> roots{};
+    // The scenes of the file, and the place among them of the one it shows: the scene the file names, or its first one. A scene without a name, or with the name of one before it, takes the name `scene` with its place in the file, such as `scene 2`, and a file without scenes gives the one scene `scene 0` of every node without a parent.
+    std::vector<Scene> scenes{};
+    std::size_t scene = 0;
 
     // The one skeleton of every skin of the file, which is null for a file without skins, the skins over it and the clips of the animations of the file, each named after its animation, or `animation` with its place in the file, such as `animation 2`, for an animation without a name or with the name of one before it.
     std::shared_ptr<const animation3d::Skeleton3D> skeleton{};
@@ -149,7 +160,7 @@ class ModelData3D final {
     void readLevels(const gltf::Document& document);
     [[nodiscard]] static std::size_t findLevelMesh(const gltf::Document& document, std::size_t node, std::size_t level);
     void readClips(const gltf::Document& document);
-    [[nodiscard]] static std::vector<std::size_t> findRoots(const gltf::Document& document);
+    void readScenes(const gltf::Document& document);
 };
 
 } // namespace haylen::graphics3d

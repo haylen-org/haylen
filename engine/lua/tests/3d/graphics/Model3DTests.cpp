@@ -47,6 +47,14 @@ TEST_F(Model3DTest, PlacesAModelInATree) {
     EXPECT_NE(lua("family:instantiate('tree')").find("haylen.Node3D"), std::string::npos);
 }
 
+// A model names the scenes of its file and the one it shows, and a copy places the scene that it asks for.
+TEST_F(Model3DTest, PlacesASceneOfItsFileByItsName) {
+    fixture.runLua("family = assets.load('hierarchy.glb')");
+    EXPECT_EQ(lua("return table.concat(family.scenes, ' ') .. ' ' .. family.scene"), "Solo Family Family");
+    EXPECT_EQ(lua("local solo = family:instantiate(tree, {scene = 'Solo'}) return #solo:children() .. ' ' .. solo:children()[1].name"), "1 Alone");
+    EXPECT_NE(lua("family:instantiate(tree, {scene = 'Crowd'})").find("The model \"hierarchy.glb\" has no scene \"Crowd\". Pick one of the names of its \"scenes\"."), std::string::npos);
+}
+
 // A model keeps the packet of metadata of its file, such as its license, and nil for a file without one.
 TEST_F(Model3DTest, KeepsTheMetadataOfItsFile) {
     EXPECT_EQ(lua("local boxes = assets.load('node-metadata.glb') return boxes.metadata['xmpRights:UsageTerms'] .. ' ' .. tostring(assets.load('cube.glb').metadata)"), "MIT License nil");

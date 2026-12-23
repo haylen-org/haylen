@@ -1,10 +1,13 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <numbers>
+#include <numeric>
 #include <optional>
 #include <span>
 #include <stdexcept>
@@ -15,6 +18,7 @@
 #include "haylen/3d/animation/Animation3DPlugin.hpp"
 #include "haylen/3d/animation/Animator3D.hpp"
 #include "haylen/3d/animation/Clip3D.hpp"
+#include "haylen/3d/animation/SkinWeights3D.hpp"
 #include "haylen/3d/animation/Track3D.hpp"
 #include "haylen/3d/gltf/ReadError.hpp"
 #include "haylen/3d/gltf/Reader.hpp"
@@ -32,6 +36,7 @@
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/graphics/ImageDecoders.hpp"
+#include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/TextureImage.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/math/Color.hpp"
@@ -55,6 +60,36 @@ class Model3DTest : public ::testing::Test {
     [[nodiscard]] static ModelData3D read(const std::string& path, const gpu::Device::Capabilities& device = {}) {
         const std::unique_ptr<io::Package> files = io::Package::openDirectory(test::GltfFiles::getFolder());
         return ModelData3D::fromGltf(gltf::Reader::read(*files, path), device, kDecoders);
+    }
+
+    [[nodiscard]] static test::GltfFiles::File unpack(const std::string& path) {
+        return test::GltfFiles::unpack(io::Package::openDirectory(test::GltfFiles::getFolder())->read("content/" + path));
+    }
+
+    [[nodiscard]] static ModelData3D make(const test::GltfFiles::File& file) {
+        return ModelData3D::fromGltf(gltf::Reader::read(test::GltfFiles::glb(file), "models/changed.glb"), {}, kDecoders);
+    }
+
+    // The problem of the read error of a file, or nothing for a file that reads.
+    [[nodiscard]] static std::optional<gltf::ReadError::Problem> problemOf(const test::GltfFiles::File& file) {
+        try {
+            static_cast<void>(make(file));
+        } catch (const gltf::ReadError& error) {
+            return error.getProblem();
+        }
+
+        return std::nullopt;
+    }
+
+    // Gives the three vertices of a triangle an attribute of four numbers each.
+    template <typename Values> static void addAttribute(test::GltfFiles::File& file, const char* name, const Values& values) {
+        const std::uint32_t offset = test::GltfFiles::append(file.binary, values);
+        const bool words = sizeof(values[0]) == sizeof(std::uint16_t);
+        core::Json& document = file.document;
+        document["bufferViews"].push_back({{"buffer", 0}, {"byteOffset", offset}, {"byteLength", sizeof(values)}, {"target", 34962}});
+        document["accessors"].push_back({{"bufferView", document["bufferViews"].size() - 1}, {"componentType", words ? 5123 : 5126}, {"count", 3}, {"type", "VEC4"}});
+        document["meshes"][0]["primitives"][0]["attributes"][name] = document["accessors"].size() - 1;
+        document["buffers"][0]["byteLength"] = file.binary.size();
     }
 
     [[nodiscard]] static std::optional<std::size_t> findNode(const ModelData3D& data, const std::string& name) {
@@ -97,7 +132,7 @@ TEST_F(Model3DTest, ReadsTheSkeletonSkinsAndClipsOfACharacter) {
     const std::optional<std::size_t> body = findNode(data, "Body");
     ASSERT_TRUE(character.has_value());
     ASSERT_TRUE(body.has_value());
-    EXPECT_EQ(data.roots, std::vector<std::size_t>{*character});
+    EXPECT_EQ(data.scenes[data.scene].roots, std::vector<std::size_t>{*character});
     EXPECT_TRUE(data.nodes[*character].bone);
     EXPECT_FALSE(data.nodes[*body].bone);
     EXPECT_EQ(data.nodes[*body].mesh, std::optional<std::size_t>{0});
@@ -193,16 +228,105 @@ TEST_F(Model3DTest, LeavesOutPrimitivesOfPointsAndLines) {
     EXPECT_EQ(data.meshes[0].materials.size(), 3U);
 }
 
-// The roots are the nodes of the scene that the file names, and an animation without a name takes its place in the file.
-TEST_F(Model3DTest, FindsTheRootsOfTheSceneAndNamesClips) {
+// A model keeps every scene of its file and shows the one that the file names, a scene without a name of its own takes its place in the file, a file without scenes gives one scene of its nodes, and an animation without a name takes its place too.
+TEST_F(Model3DTest, FindsTheRootsOfTheScenesAndNamesClips) {
     const ModelData3D family = read("hierarchy.glb");
-    EXPECT_EQ(family.roots, (std::vector<std::size_t>{0, 5}));
+    ASSERT_EQ(family.scenes.size(), 2U);
+    EXPECT_EQ(family.scene, 1U);
+    EXPECT_EQ(family.scenes[0].name, "Solo");
+    EXPECT_EQ(family.scenes[0].roots, std::vector<std::size_t>{5});
+    EXPECT_EQ(family.scenes[1].roots, (std::vector<std::size_t>{0, 5}));
     EXPECT_EQ(family.nodes[3].children, std::vector<std::size_t>{4});
     EXPECT_EQ(family.nodes[4].parent, std::optional<std::size_t>{3});
 
     const ModelData3D morph = read("morph.glb");
     ASSERT_EQ(morph.clips.size(), 1U);
     EXPECT_EQ(morph.clips[0]->getName(), "animation 0");
+}
+
+// Every filter of a sampler of glTF keeps the filter of a texture drawn larger, the one of a texture drawn smaller, the blend between its mipmaps and whether it has any.
+TEST_F(Model3DTest, ReadsEveryFilterOfASampler) {
+    using Filter = graphics::Texture::Filter;
+    struct Case {
+        int minFilter;
+        Filter expectedMin;
+        Filter expectedMip;
+        bool mipmaps;
+    };
+    constexpr std::array<Case, 6> kCases{{
+        {9728, Filter::Nearest, Filter::Nearest, false},
+        {9729, Filter::Linear, Filter::Nearest, false},
+        {9984, Filter::Nearest, Filter::Nearest, true},
+        {9985, Filter::Linear, Filter::Nearest, true},
+        {9986, Filter::Nearest, Filter::Linear, true},
+        {9987, Filter::Linear, Filter::Linear, true},
+    }};
+    test::GltfFiles::File file = unpack("textured-materials.glb");
+    for (const Case& sampled : kCases) {
+        SCOPED_TRACE(sampled.minFilter);
+        file.document["samplers"][0]["magFilter"] = 9728;
+        file.document["samplers"][0]["minFilter"] = sampled.minFilter;
+        const ModelData3D data = make(file);
+        const graphics::Texture::Options& options = data.textures[*data.materials[0].baseColorTexture].options;
+        EXPECT_EQ(options.filter, Filter::Nearest);
+        EXPECT_EQ(options.getMinFilter(), sampled.expectedMin);
+        EXPECT_EQ(options.getMipFilter(), sampled.expectedMip);
+        EXPECT_EQ(options.hasMipmaps(), sampled.mipmaps);
+    }
+}
+
+// A material may read any two of the sets of texture coordinates of its meshes, which the two sets of a mesh hold for it, while a material that reads three has no place for the third.
+TEST_F(Model3DTest, ReadsAnyTwoSetsOfTextureCoordinates) {
+    const ModelData3D plain = read("textured-materials.glb");
+    test::GltfFiles::File file = unpack("textured-materials.glb");
+    core::Json& attributes = file.document["meshes"][0]["primitives"][0]["attributes"];
+    attributes = core::Json{{"POSITION", 0}, {"NORMAL", 1}, {"TEXCOORD_0", 3}, {"TEXCOORD_1", 3}, {"TEXCOORD_2", 3}, {"TEXCOORD_3", 3}};
+    core::Json& material = file.document["materials"][0];
+    material["pbrMetallicRoughness"]["baseColorTexture"]["texCoord"] = 3;
+    material["pbrMetallicRoughness"]["metallicRoughnessTexture"]["texCoord"] = 3;
+    material["normalTexture"]["texCoord"] = 0;
+
+    const ModelData3D data = make(file);
+    EXPECT_EQ(data.materials[0].coordinateSets, (std::array<std::uint32_t, 2>{0, 3}));
+    EXPECT_EQ(data.materials[0].options.baseColorTransform.texCoord, 1);
+    EXPECT_EQ(data.materials[0].options.normalTransform.texCoord, 0);
+    EXPECT_EQ(data.meshes[0].data.uv1.size(), plain.meshes[0].data.uv0.size());
+
+    material["pbrMetallicRoughness"]["metallicRoughnessTexture"]["texCoord"] = 2;
+    EXPECT_EQ(problemOf(file), gltf::ReadError::Problem::TextureCoordinates);
+}
+
+// A mesh whose vertices name eight joints keeps eight influences for each one, also where its faces are flat and every corner takes a vertex of its own.
+TEST_F(Model3DTest, KeepsEightInfluencesOfASkin) {
+    test::GltfFiles::File file = test::GltfFiles::triangle();
+    constexpr std::array<std::uint16_t, 12> kFirstJoints{0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3};
+    constexpr std::array<std::uint16_t, 12> kSecondJoints{4, 5, 0, 0, 4, 5, 0, 0, 4, 5, 0, 0};
+    constexpr std::array<float, 12> kFirstWeights{0.375F, 0.25F, 0.125F, 0.0625F, 0.375F, 0.25F, 0.125F, 0.0625F, 0.375F, 0.25F, 0.125F, 0.0625F};
+    constexpr std::array<float, 12> kSecondWeights{0.125F, 0.0625F, 0.0F, 0.0F, 0.125F, 0.0625F, 0.0F, 0.0F, 0.125F, 0.0625F, 0.0F, 0.0F};
+    core::Json& document = file.document;
+    addAttribute(file, "JOINTS_0", kFirstJoints);
+    addAttribute(file, "WEIGHTS_0", kFirstWeights);
+    addAttribute(file, "JOINTS_1", kSecondJoints);
+    addAttribute(file, "WEIGHTS_1", kSecondWeights);
+    document["nodes"] = core::Json::parse(R"([{"mesh": 0, "skin": 0, "children": [1, 2, 3, 4, 5, 6]}, {"name": "J0"}, {"name": "J1"}, {"name": "J2"}, {"name": "J3"}, {"name": "J4"}, {"name": "J5"}])");
+    document["skins"] = core::Json::parse(R"([{"joints": [1, 2, 3, 4, 5, 6]}])");
+    for (const bool flat : {false, true}) {
+        SCOPED_TRACE(flat);
+        if (flat) {
+            document["meshes"][0]["primitives"][0]["attributes"].erase("NORMAL");
+        }
+
+        const ModelData3D data = make(file);
+        const ModelData3D::Mesh& mesh = data.meshes[0];
+        ASSERT_TRUE(mesh.skinWeights.has_value());
+        EXPECT_EQ(mesh.skinWeights->getInfluenceCount(), 8U);
+        EXPECT_EQ(mesh.skinWeights->getVertexCount(), mesh.data.positions.size());
+        EXPECT_TRUE(mesh.data.joints.empty());
+        EXPECT_NEAR(std::accumulate(mesh.skinWeights->getWeights().begin(), mesh.skinWeights->getWeights().begin() + 8, 0.0F), 1.0F, 1.0e-5F);
+        const std::string name = flat ? "flat-fan.glb" : "fan.glb";
+        app.package().setFile("content/" + name, test::GltfFiles::glb(file));
+        EXPECT_TRUE(load(name).getMeshes()[0].isSkinned());
+    }
 }
 
 // A material that masks its alpha and lets light through is refused with the problem of the conflict.
@@ -278,6 +402,31 @@ TEST_F(Model3DTest, ChangesInPlaceWhenItsFileReloads) {
     EXPECT_EQ(std::ranges::count(instances.meshes, model.getMeshes()[0]), 2);
     EXPECT_EQ(std::ranges::count(instances.materials, std::vector<Material3D>{model.getMaterials()[0]}), 1);
     EXPECT_EQ(std::ranges::count(instances.materials, std::vector<Material3D>{own}), 1);
+}
+
+// A copy shows the scene of the file that it asks for, keeps it when the file reloads, and a name that the file lacks is an error.
+TEST_F(Model3DTest, PlacesAnyOfItsScenes) {
+    test::GltfFiles::File file = test::GltfFiles::triangle();
+    file.document["nodes"] = core::Json::array({core::Json{{"name", "Sun"}, {"mesh", 0}}, core::Json{{"name", "Moon"}, {"mesh", 0}}});
+    file.document["scenes"] = core::Json::parse(R"([{"name": "Day", "nodes": [0]}, {"name": "Night", "nodes": [1]}, {"nodes": [0, 1]}])");
+    app.package().setFile("content/sky.glb", test::GltfFiles::glb(file));
+    const Model3D model = load("sky.glb");
+    ASSERT_EQ(model.getScenes().size(), 3U);
+    EXPECT_EQ(model.getScene(), 0U);
+    EXPECT_EQ(model.getScenes()[2].name, "scene 2");
+    EXPECT_TRUE(graphics().instantiate(model, *tree, {}, {}).find("Sun").isValid());
+    const nodes3d::Node3D night = graphics().instantiate(model, *tree, {}, {}, "Night");
+    EXPECT_TRUE(night.find("Moon").isValid());
+    EXPECT_FALSE(night.find("Sun").isValid());
+    EXPECT_THROW(graphics().instantiate(model, *tree, {}, {}, "Dawn"), std::invalid_argument);
+
+    file.document["nodes"].push_back(core::Json{{"name", "Star"}, {"mesh", 0}});
+    file.document["scenes"][1]["nodes"] = core::Json::array({1, 2});
+    app.package().setFile("content/sky.glb", test::GltfFiles::glb(file));
+    EXPECT_EQ(app.engine().getAssets().reload("sky.glb"), (assets::Manager::Reload{.inPlace = 1}));
+    EXPECT_TRUE(night.find("Moon").isValid());
+    EXPECT_TRUE(night.find("Star").isValid());
+    EXPECT_FALSE(night.find("Sun").isValid());
 }
 
 // The nodes of each copy match the nodes of the reloaded file by their paths of names, so a node that stays keeps the transform and the children that the app gave it, a node that the file lost goes and a node that the file gained joins the copy.

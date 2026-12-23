@@ -42,7 +42,7 @@ ModelData3D ModelData3D::fromGltf(const gltf::Document& document, const gpu::Dev
     data.readMeshes(document);
     data.readLevels(document);
     data.variants = document.variants;
-    data.roots = findRoots(document);
+    data.readScenes(document);
     data.readClips(document);
     return data;
 }
@@ -238,7 +238,7 @@ void ModelData3D::readMeshes(const gltf::Document& document) {
             }
         }
 
-        GltfMesh3D::Result read = GltfMesh3D::read(document, mesh, jointCount);
+        GltfMesh3D::Result read = GltfMesh3D::read(document, mesh, jointCount, materials);
         skippedPrimitives += read.skippedPrimitives;
         meshes.push_back(std::move(read.mesh));
     }
@@ -263,7 +263,7 @@ void ModelData3D::readLevels(const gltf::Document& document) {
         }
 
         const std::size_t jointCount = source.skin ? document.skins[*source.skin].joints.size() : 0;
-        GltfMesh3D::Result read = GltfMesh3D::readLevels(document, index, levelMeshes, screenSizes, jointCount);
+        GltfMesh3D::Result read = GltfMesh3D::readLevels(document, index, levelMeshes, screenSizes, jointCount, materials);
         nodes[index].mesh = meshes.size();
         meshes.push_back(std::move(read.mesh));
     }
@@ -284,23 +284,24 @@ std::size_t ModelData3D::findLevelMesh(const gltf::Document& document, std::size
     return *entry.mesh;
 }
 
-std::vector<std::size_t> ModelData3D::findRoots(const gltf::Document& document) {
-    if (document.scene) {
-        return document.scenes[*document.scene].nodes;
+void ModelData3D::readScenes(const gltf::Document& document) {
+    scene = document.scene.value_or(0);
+    for (std::size_t index = 0; index < document.scenes.size(); ++index) {
+        const gltf::Scene& source = document.scenes[index];
+        const bool taken = std::ranges::any_of(scenes, [&source](const Scene& other) { return other.name == source.name; });
+        scenes.push_back({.name = source.name.empty() || taken ? std::format("scene {}", index) : source.name, .roots = source.nodes});
     }
 
-    if (!document.scenes.empty()) {
-        return document.scenes.front().nodes;
+    if (!scenes.empty()) {
+        return;
     }
 
-    std::vector<std::size_t> roots;
+    Scene& whole = scenes.emplace_back(Scene{.name = "scene 0"});
     for (std::size_t node = 0; node < document.nodes.size(); ++node) {
         if (!document.nodes[node].parent) {
-            roots.push_back(node);
+            whole.roots.push_back(node);
         }
     }
-
-    return roots;
 }
 
 } // namespace haylen::graphics3d

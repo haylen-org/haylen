@@ -20,7 +20,7 @@
 
 namespace haylen::graphics3d {
 
-nodes3d::Node3D ModelInstancer3D::instantiate(const Model3D& model, nodes3d::NodeTree3D& tree, const nodes3d::Node3D& parent, nodes3d::NodeProperties3D properties, const Types& types, std::vector<nodes3d::Node3D>& placed) {
+nodes3d::Node3D ModelInstancer3D::instantiate(const Model3D& model, nodes3d::NodeTree3D& tree, const nodes3d::Node3D& parent, nodes3d::NodeProperties3D properties, std::size_t scene, const Types& types, std::vector<nodes3d::Node3D>& placed) {
     const bool animated = model.getSkeleton() != nullptr || !model.getClips().empty();
     if (animated && (!types.animator || !types.boneAttachment)) {
         throw std::logic_error(std::format("The model \"{}\" has a skeleton or animations, which play through an animator of the plugin \"haylen.animation3d\". Keep that plugin in the \"engine\" section of \"haylen.json\".", model.getFile()));
@@ -30,7 +30,7 @@ nodes3d::Node3D ModelInstancer3D::instantiate(const Model3D& model, nodes3d::Nod
     placed.assign(model.getNodes().size(), {});
     ModelInstancer3D instancer(model, tree, types, placed);
     try {
-        instancer.build(parent, std::move(properties));
+        instancer.build(parent, std::move(properties), scene);
     } catch (...) {
         if (instancer.root.isValid()) {
             instancer.root.destroy();
@@ -70,7 +70,7 @@ void ModelInstancer3D::placeNode(const Model3D& model, std::size_t node, const n
     }
 }
 
-void ModelInstancer3D::build(const nodes3d::Node3D& parent, nodes3d::NodeProperties3D properties) {
+void ModelInstancer3D::build(const nodes3d::Node3D& parent, nodes3d::NodeProperties3D properties, std::size_t scene) {
     if (properties.name.empty()) {
         properties.name = std::filesystem::path(model.getFile()).filename().string();
     }
@@ -87,7 +87,7 @@ void ModelInstancer3D::build(const nodes3d::Node3D& parent, nodes3d::NodePropert
         }
     }
 
-    for (const std::size_t node : model.getRoots()) {
+    for (const std::size_t node : model.getScenes()[scene].roots) {
         place(node, root, {});
     }
 }

@@ -61,7 +61,7 @@ ModelPreparer::Result ModelPreparer::prepare(const std::filesystem::path& app, s
             continue;
         }
 
-        const graphics3d::MeshData3D before = graphics3d::GltfMesh3D::read(document, mesh, findJointCount(document, mesh)).mesh.data;
+        const graphics3d::MeshData3D before = graphics3d::GltfMesh3D::read(document, mesh, findJointCount(document, mesh), {}).mesh.data;
         const Prepared prepared{.mesh = mesh, .data = transform(before, options, levels, !hasLevels(document, mesh), document.meshes[mesh].manifold.has_value())};
         const std::vector<std::size_t> meshes = writeMesh(repacker, document, prepared, options);
         written.insert(meshes.begin(), meshes.end());

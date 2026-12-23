@@ -30,6 +30,7 @@ GltfMaterial3D::Result GltfMaterial3D::read(const gltf::Document& document, cons
 ModelData3D::Material GltfMaterial3D::readMaterial(std::size_t material) {
     const gltf::Material& source = document.materials[material];
     const std::string owner = std::format("material {} of the glTF file \"{}\"", material, document.file);
+    coordinates = {};
     ModelData3D::Material made;
     Material3D::Options& options = made.options;
     options.model = source.unlit ? Material3D::Model::Unlit : Material3D::Model::Lit;
@@ -57,6 +58,10 @@ ModelData3D::Material GltfMaterial3D::readMaterial(std::size_t material) {
     if (!source.unlit) {
         readSurface(source, made, owner);
         readLayers(source, made, owner);
+    }
+
+    for (std::uint32_t place = 0; place < coordinates.size(); ++place) {
+        made.coordinateSets[place] = coordinates[place].value_or(place);
     }
 
     return made;
@@ -207,7 +212,7 @@ graphics::Image GltfMaterial3D::decodePixels(std::size_t image) const {
     return {texture.getWidth(), texture.getHeight(), std::vector<std::uint8_t>(first, first + level.size())};
 }
 
-Material3D::Map GltfMaterial3D::readMap(const std::optional<gltf::Material::TextureInfo>& info, std::vector<std::size_t>& images, const std::string& owner) const {
+Material3D::Map GltfMaterial3D::readMap(const std::optional<gltf::Material::TextureInfo>& info, std::vector<std::size_t>& images, const std::string& owner) {
     if (!info) {
         return {};
     }
@@ -261,7 +266,7 @@ std::size_t GltfMaterial3D::findImage(std::size_t texture, const std::string& ow
     return *source.source;
 }
 
-Material3D::TextureTransform GltfMaterial3D::readTransform(const gltf::Material::TextureInfo& info, const std::string& owner) const {
+Material3D::TextureTransform GltfMaterial3D::readTransform(const gltf::Material::TextureInfo& info, const std::string& owner) {
     Material3D::TextureTransform transform;
     std::uint32_t texCoord = info.texCoord;
     if (info.transform) {
@@ -271,15 +276,26 @@ Material3D::TextureTransform GltfMaterial3D::readTransform(const gltf::Material:
         texCoord = info.transform->texCoord.value_or(texCoord);
     }
 
-    if (texCoord > 1) {
-        throw gltf::ReadError(gltf::ReadError::Problem::TextureCoordinates, std::format("A texture of the {} reads the texture coordinates {}, while Haylen reads the first two sets of a mesh. Move the texture to the coordinates 0 or 1 in the tool that made the file.", owner, texCoord));
-    }
-
-    transform.texCoord = static_cast<int>(texCoord);
+    transform.texCoord = placeCoordinates(texCoord, owner);
     return transform;
 }
 
-// The sampler of glTF filters by its magnification filter and keeps mipmaps unless its minification filter reads none, and a texture without a sampler filters linearly with mipmaps and repeats, as glTF says.
+int GltfMaterial3D::placeCoordinates(std::uint32_t set, const std::string& owner) {
+    if (const auto found = std::ranges::find(coordinates, set); found != coordinates.end()) {
+        return static_cast<int>(found - coordinates.begin());
+    }
+
+    const std::size_t wanted = std::min<std::size_t>(set, 1);
+    const std::size_t place = coordinates[wanted] ? 1 - wanted : wanted;
+    if (coordinates[place]) {
+        throw gltf::ReadError(gltf::ReadError::Problem::TextureCoordinates, std::format("The textures of the {} read the sets {}, {} and {} of texture coordinates, while a mesh of Haylen holds two sets for each material. Bring the textures of the material to two sets in the tool that made the file.", owner, *coordinates[0], *coordinates[1], set));
+    }
+
+    coordinates[place] = set;
+    return static_cast<int>(place);
+}
+
+// The sampler of glTF names the filter of a texture drawn larger, the one of a texture drawn smaller and the blend between its mipmaps, and a sampler without a filter, like a texture without a sampler, filters linearly with mipmaps and repeats, as glTF says.
 graphics::Texture::Options GltfMaterial3D::readSampling(std::optional<std::size_t> sampler) const {
     graphics::Texture::Options options{.filter = graphics::Texture::Filter::Linear, .mipmaps = true};
     options.setWrap(graphics::Texture::Wrap::Repeat);
@@ -292,7 +308,12 @@ graphics::Texture::Options GltfMaterial3D::readSampling(std::optional<std::size_
         options.filter = graphics::Texture::Filter::Nearest;
     }
 
-    options.mipmaps = source.minFilter != gltf::Sampler::Filter::Nearest && source.minFilter != gltf::Sampler::Filter::Linear;
+    const gltf::Sampler::Filter shrink = source.minFilter.value_or(gltf::Sampler::Filter::LinearMipmapLinear);
+    const bool nearest = shrink == gltf::Sampler::Filter::Nearest || shrink == gltf::Sampler::Filter::NearestMipmapNearest || shrink == gltf::Sampler::Filter::NearestMipmapLinear;
+    const bool blended = shrink == gltf::Sampler::Filter::NearestMipmapLinear || shrink == gltf::Sampler::Filter::LinearMipmapLinear;
+    options.minFilter = nearest ? graphics::Texture::Filter::Nearest : graphics::Texture::Filter::Linear;
+    options.mipFilter = blended ? graphics::Texture::Filter::Linear : graphics::Texture::Filter::Nearest;
+    options.mipmaps = shrink != gltf::Sampler::Filter::Nearest && shrink != gltf::Sampler::Filter::Linear;
     options.wrapU = readWrap(source.wrapS);
     options.wrapV = readWrap(source.wrapT);
     return options;

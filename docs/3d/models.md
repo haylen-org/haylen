@@ -46,7 +46,7 @@ end
 return Showroom
 ```
 
-A file that a model cannot draw fails its load with a sentence that names the file and what to change in the tool that made it, such as a texture without an image that Haylen reads, a texture that reads texture coordinates past the second set, or a material that both masks its alpha and lets light through.
+A file that a model cannot draw fails its load with a sentence that names the file and what to change in the tool that made it, such as a texture without an image that Haylen reads, a material whose textures read three sets of texture coordinates, or a material that both masks its alpha and lets light through.
 
 ## Models of other formats
 
@@ -84,6 +84,16 @@ animator.clip = 'Walk'
 local sword = hero:find('Sword')
 ```
 
+A skinned vertex follows up to four joints of the set `JOINTS_0` of the file. A mesh with a second set of joints, such as a face or a hand with many bones, keeps the eight largest influences of each vertex, whose weights add up to one again.
+
+A file may hold several scenes of the same nodes, such as a room by day and by night or the parts of a kit. The property `scenes` of a model lists their names and `scene` names the one that the file shows, which `model:instantiate` places by default. The key `scene` of the properties places another one, and each copy keeps its scene when hot reload reads the file again.
+
+```lua
+local room = assets.load('models/room.glb')
+print(table.concat(room.scenes, ', '), room.scene)
+local night = room:instantiate(tree, {name = 'Room at night', scene = 'Night'})
+```
+
 The morph weights of a mesh start from the weights of its node, or of its mesh where the node gives none. The weights of a node then change through [`graphics3d.setMorphWeights`](../lua-api/graphics3d.md#graphics3dsetmorphweightscomponent-weights) of its `mesh3d` component, and the tracks of weights of the animations of the file replace them while they play.
 
 ## Changing a model while the app runs
@@ -119,9 +129,9 @@ ui.mount(ui.column{gap = 8,
 
 ## Materials of glTF
 
-Each material of the file becomes a [`Material3D`](render-worlds.md#materials) with the metallic and roughness model of glTF. The colors of glTF are linear and become the sRGB colors of a material, the base color and emissive textures read as sRGB and the others as linear data, and a texture of a sampler of the file takes its filter, its mipmaps and its wrap on each axis, while a texture without a sampler filters linearly with mipmaps and repeats. Textures with one image, one sampler and one color space are made once for the whole model.
+Each material of the file becomes a [`Material3D`](render-worlds.md#materials) with the metallic and roughness model of glTF. The colors of glTF are linear and become the sRGB colors of a material, the base color and emissive textures read as sRGB and the others as linear data, and a texture of a sampler of the file takes its filters near, far and between its mipmaps, and its wrap on each axis, while a texture without a sampler filters linearly with mipmaps and repeats. Textures with one image, one sampler and one color space are made once for the whole model.
 
-The extensions of materials become the options of the same names: the layers of clearcoat, specular, sheen, iridescence, anisotropy, diffuse transmission and retroreflection with their maps, which share one map texture for each material, `KHR_materials_dispersion`, `KHR_materials_emissive_strength`, `KHR_materials_ior`, `KHR_materials_transmission`, and `KHR_materials_volume`, whose thickness bends the light through a round body and whose zero thickness makes a thin surface. A material of `KHR_materials_unlit` shows its base color without light. `KHR_texture_transform` moves the coordinates of each texture, and a texture reads the first or the second texture coordinates of its mesh, as the [rendering guide](rendering.md#layers-of-materials) explains. A texture of `EXT_texture_webp` reads its WebP image in place of its fallback.
+The extensions of materials become the options of the same names: the layers of clearcoat, specular, sheen, iridescence, anisotropy, diffuse transmission and retroreflection with their maps, which share one map texture for each material, `KHR_materials_dispersion`, `KHR_materials_emissive_strength`, `KHR_materials_ior`, `KHR_materials_transmission`, and `KHR_materials_volume`, whose thickness bends the light through a round body and whose zero thickness makes a thin surface. A material of `KHR_materials_unlit` shows its base color without light. `KHR_texture_transform` moves the coordinates of each texture, and the textures of one material read any two of the sets of texture coordinates of its meshes, `TEXCOORD_0` and `TEXCOORD_3` for example, which become the first and the second texture coordinates of the mesh, as the [rendering guide](rendering.md#layers-of-materials) explains. A texture of `EXT_texture_webp` reads its WebP image in place of its fallback.
 
 A file of `KHR_materials_variants` names variants of its materials, such as the colors and fabrics that a sofa comes in, and lists them in the `materialVariants` of the model. Each copy shows the materials of the file until [`graphics3d.setMaterialVariant`](../lua-api/graphics3d.md#graphics3dsetmaterialvariantroot-name) picks a variant for it, so two copies of one sofa show two fabrics while they share every mesh and material, and a copy keeps its variant when hot reload reads the file again.
 

@@ -23,14 +23,14 @@
 namespace haylen::graphics3d {
 
 // The copies that went leave the list as copies join it, so it never holds more than twice the copies that live.
-nodes3d::Node3D ModelCopies3D::instantiate(const Model3D& model, nodes3d::NodeTree3D& tree, const nodes3d::Node3D& parent, nodes3d::NodeProperties3D properties) {
+nodes3d::Node3D ModelCopies3D::instantiate(const Model3D& model, nodes3d::NodeTree3D& tree, const nodes3d::Node3D& parent, nodes3d::NodeProperties3D properties, std::optional<std::size_t> scene) {
     std::vector<nodes3d::Node3D> placed;
-    const nodes3d::Node3D root = ModelInstancer3D::instantiate(model, tree, parent, std::move(properties), types, placed);
+    const nodes3d::Node3D root = ModelInstancer3D::instantiate(model, tree, parent, std::move(properties), scene.value_or(model.getScene()), types, placed);
     if (copies.size() == copies.capacity()) {
         std::erase_if(copies, [](const Copy& copy) { return copy.alive.expired() || !copy.root.isValid(); });
     }
 
-    copies.push_back({.state = model.state.get(), .alive = model.state, .root = root, .nodes = std::move(placed)});
+    copies.push_back({.state = model.state.get(), .alive = model.state, .root = root, .nodes = std::move(placed), .scene = scene ? std::optional(model.getScenes()[*scene].name) : std::nullopt});
     rootsCurrent = false;
     return root;
 }
@@ -277,10 +277,17 @@ void ModelCopies3D::Change::removeNodes(Copy& copy, std::vector<nodes3d::Node3D>
     }
 }
 
-// The nodes join in the order of a walk from the roots of the file, so a node that the file gained joins under the node of its parent, and its new descendants join with it. A bone that gained a mesh, a camera or a light gains the node that follows it.
+// The nodes join in the order of a walk from the roots of the scene of the copy, so a node that the file gained joins under the node of its parent, and its new descendants join with it. A bone that gained a mesh, a camera or a light gains the node that follows it.
 void ModelCopies3D::Change::placeNodes(const Copy& copy, std::vector<nodes3d::Node3D>& placed) const {
+    const std::optional<std::size_t> scene = copy.scene ? after.findScene(*copy.scene) : after.getScene();
+    if (!scene) {
+        core::Log::warning("The model \"{}\" lost the scene \"{}\", so its copies that show it gain no nodes of the new file.", after.getFile(), *copy.scene);
+        return;
+    }
+
     const std::span<const ModelData3D::Node> nodes = after.getNodes();
-    std::vector<std::size_t> walk(after.getRoots().rbegin(), after.getRoots().rend());
+    const std::vector<std::size_t>& starts = after.getScenes()[*scene].roots;
+    std::vector<std::size_t> walk(starts.rbegin(), starts.rend());
     while (!walk.empty()) {
         const std::size_t node = walk.back();
         walk.pop_back();

@@ -44,7 +44,7 @@ using haylen::graphics3d::Model3D;
 using haylen::graphics3d::ModelData3D;
 
 void Model3DBinding::install(lua_State* L) {
-    lua::ClassBuilder<Model3D>(L).property("file", &lua::Binding::native<&getFile>).property("meshes", &lua::Binding::native<&getMeshes>).property("materials", &lua::Binding::native<&getMaterials>).property("clips", &lua::Binding::native<&getClips>).property("skeleton", &lua::Binding::native<&getSkeleton>).property("skippedPrimitives", &lua::Binding::native<&getSkippedPrimitives>).property("skippedChannels", &lua::Binding::native<&getSkippedChannels>).property("materialVariants", &lua::Binding::native<&getMaterialVariants>).property("metadata", &lua::Binding::native<&getMetadata>).property("environment", &lua::Binding::native<&getEnvironment>).function("instantiate", &lua::Binding::native<&instantiate>).meta("__eq", &lua::Userdata::equal<Model3D>).install();
+    lua::ClassBuilder<Model3D>(L).property("file", &lua::Binding::native<&getFile>).property("meshes", &lua::Binding::native<&getMeshes>).property("materials", &lua::Binding::native<&getMaterials>).property("clips", &lua::Binding::native<&getClips>).property("skeleton", &lua::Binding::native<&getSkeleton>).property("skippedPrimitives", &lua::Binding::native<&getSkippedPrimitives>).property("skippedChannels", &lua::Binding::native<&getSkippedChannels>).property("materialVariants", &lua::Binding::native<&getMaterialVariants>).property("scenes", &lua::Binding::native<&getScenes>).property("scene", &lua::Binding::native<&getScene>).property("metadata", &lua::Binding::native<&getMetadata>).property("environment", &lua::Binding::native<&getEnvironment>).function("instantiate", &lua::Binding::native<&instantiate>).meta("__eq", &lua::Userdata::equal<Model3D>).install();
 }
 
 void Model3DBinding::push(lua_State* L, const Model3D& model) {
@@ -91,7 +91,7 @@ int Model3DBinding::createAsync(lua_State* L) {
     return 1;
 }
 
-// Places the model with `model:instantiate(parent[, properties])` under a node, or at the root of a tree, and returns the root node of the model.
+// Places the model with `model:instantiate(parent[, properties])` under a node, or at the root of a tree, and returns the root node of the model, where the property `scene` names the scene of the file to place.
 int Model3DBinding::instantiate(lua_State* L) {
     const Model3D& model = lua::Userdata::check<Model3D>(L, 1);
     haylen::nodes3d::Node3D parent;
@@ -102,13 +102,16 @@ int Model3DBinding::instantiate(lua_State* L) {
     }
 
     haylen::nodes3d::NodeProperties3D properties;
+    std::optional<std::string> scene;
     if (!lua_isnoneornil(L, 3)) {
         luaL_checktype(L, 3, LUA_TTABLE);
-        properties = lua::nodes3d::Nodes3DBinding::readProperties(L, 3, {});
+        properties = lua::nodes3d::Nodes3DBinding::readProperties(L, 3, {kInstanceFields});
+        lua::Options::unchecked(L, 3).read("scene", scene);
     }
 
     requireAnimation(L, model);
-    const haylen::nodes3d::Node3D root = lua::Runtime::getEngine(L).getService<haylen::graphics3d::Graphics3DPlugin>().instantiate(model, *tree, parent, std::move(properties));
+    auto& graphics = lua::Runtime::getEngine(L).getService<haylen::graphics3d::Graphics3DPlugin>();
+    const haylen::nodes3d::Node3D root = scene ? graphics.instantiate(model, *tree, parent, std::move(properties), *scene) : graphics.instantiate(model, *tree, parent, std::move(properties));
     lua::nodes::NodeBinding::pushNode(L, root);
     return 1;
 }
@@ -182,6 +185,23 @@ int Model3DBinding::getMaterialVariants(lua_State* L) {
         lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
     }
 
+    return 1;
+}
+
+int Model3DBinding::getScenes(lua_State* L) {
+    const std::span<const ModelData3D::Scene> scenes = lua::Userdata::check<Model3D>(L, 1).getScenes();
+    lua_createtable(L, static_cast<int>(scenes.size()), 0);
+    for (std::size_t index = 0; index < scenes.size(); ++index) {
+        lua::Stack::push(L, scenes[index].name);
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
+
+    return 1;
+}
+
+int Model3DBinding::getScene(lua_State* L) {
+    const Model3D& model = lua::Userdata::check<Model3D>(L, 1);
+    lua::Stack::push(L, model.getScenes()[model.getScene()].name);
     return 1;
 }
 

@@ -34,6 +34,7 @@ class Model3DBinding final {
 
   private:
     static constexpr std::array<std::string_view, 1> kAsyncFields{"name"};
+    static constexpr std::array<std::string_view, 1> kInstanceFields{"scene"};
 
     static int instantiate(lua_State* L);
     static int getFile(lua_State* L);
@@ -44,6 +45,10 @@ class Model3DBinding final {
     static int getSkippedPrimitives(lua_State* L);
     static int getSkippedChannels(lua_State* L);
     static int getMaterialVariants(lua_State* L);
+
+    // The names of the scenes of the file, and the name of the one that it shows.
+    static int getScenes(lua_State* L);
+    static int getScene(lua_State* L);
     static int getMetadata(lua_State* L);
 
     // The environment of the image-based light of the file, an `Environment3D` that a world or a camera takes, or nil.

@@ -258,7 +258,16 @@ void Graphics3DPlugin::warnOfSkippedParts(const ModelData3D& data) {
 }
 
 nodes3d::Node3D Graphics3DPlugin::instantiate(const Model3D& model, nodes3d::NodeTree3D& tree, const nodes3d::Node3D& parent, nodes3d::NodeProperties3D properties) {
-    return copies->instantiate(model, tree, parent, std::move(properties));
+    return copies->instantiate(model, tree, parent, std::move(properties), std::nullopt);
+}
+
+nodes3d::Node3D Graphics3DPlugin::instantiate(const Model3D& model, nodes3d::NodeTree3D& tree, const nodes3d::Node3D& parent, nodes3d::NodeProperties3D properties, std::string_view scene) {
+    const std::optional<std::size_t> found = model.findScene(scene);
+    if (!found) {
+        throw std::invalid_argument(std::format("The model \"{}\" has no scene \"{}\". Pick one of the names of its \"scenes\".", model.getFile(), scene));
+    }
+
+    return copies->instantiate(model, tree, parent, std::move(properties), found);
 }
 
 void Graphics3DPlugin::setMaterialVariant(const nodes3d::Node3D& root, std::string_view variant) {

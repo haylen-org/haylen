@@ -1,10 +1,12 @@
 #include "3d/graphics/GltfMesh3D.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <format>
 #include <optional>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -12,10 +14,11 @@
 #include "haylen/3d/animation/SkinWeights3D.hpp"
 #include "haylen/3d/gltf/AccessorReader.hpp"
 #include "haylen/3d/gltf/ReadError.hpp"
+#include "haylen/3d/graphics/MeshTools3D.hpp"
 
 namespace haylen::graphics3d {
 
-GltfMesh3D::Result GltfMesh3D::read(const gltf::Document& document, std::size_t mesh, std::size_t jointCount) {
+GltfMesh3D::Result GltfMesh3D::read(const gltf::Document& document, std::size_t mesh, std::size_t jointCount, std::span<const ModelData3D::Material> materials) {
     const gltf::Mesh& source = document.meshes.at(mesh);
     const std::string owner = std::format("mesh {} of the glTF file \"{}\"", mesh, document.file);
     Result result;
@@ -23,12 +26,15 @@ GltfMesh3D::Result GltfMesh3D::read(const gltf::Document& document, std::size_t 
     result.mesh.variantMaterials.resize(document.variants.size());
 
     std::vector<MeshData3D> parts;
-    result.skippedPrimitives = readParts(document, mesh, jointCount, result.mesh, parts);
+    Influences influences;
+    const bool wide = hasWideSkin(document, std::span(&mesh, 1), jointCount);
+    result.skippedPrimitives = readParts(document, mesh, {.jointCount = jointCount, .materials = materials, .influences = wide ? &influences : nullptr}, result.mesh, parts);
     if (parts.empty()) {
         return result;
     }
 
     result.mesh.data = join(parts, owner);
+    placeInfluences(result.mesh, std::move(influences), jointCount);
 
     // The weights of the nodes start from those of the mesh, which are zero where the file names none.
     const std::size_t targets = result.mesh.data.morphTargets.size();
@@ -37,7 +43,7 @@ GltfMesh3D::Result GltfMesh3D::read(const gltf::Document& document, std::size_t 
     return result;
 }
 
-GltfMesh3D::Result GltfMesh3D::readLevels(const gltf::Document& document, std::size_t node, std::span<const std::size_t> meshes, std::span<const float> screenSizes, std::size_t jointCount) {
+GltfMesh3D::Result GltfMesh3D::readLevels(const gltf::Document& document, std::size_t node, std::span<const std::size_t> meshes, std::span<const float> screenSizes, std::size_t jointCount, std::span<const ModelData3D::Material> materials) {
     const std::string owner = std::format("levels of detail of node {} of the glTF file \"{}\"", node, document.file);
     Result result;
     result.mesh.name = document.meshes.at(meshes.front()).name;
@@ -45,9 +51,11 @@ GltfMesh3D::Result GltfMesh3D::readLevels(const gltf::Document& document, std::s
 
     std::vector<MeshData3D> parts;
     std::vector<std::size_t> firstParts;
+    Influences influences;
+    const Source source{.jointCount = jointCount, .materials = materials, .influences = hasWideSkin(document, meshes, jointCount) ? &influences : nullptr};
     for (const std::size_t mesh : meshes) {
         firstParts.push_back(parts.size());
-        result.skippedPrimitives += readParts(document, mesh, jointCount, result.mesh, parts);
+        result.skippedPrimitives += readParts(document, mesh, source, result.mesh, parts);
         if (parts.size() == firstParts.back()) {
             throw gltf::ReadError(gltf::ReadError::Problem::InvalidValue, std::format("The mesh {} of the {} draws no triangles, so its level draws nothing. Give every level a mesh of triangles.", mesh, owner));
         }
@@ -55,6 +63,7 @@ GltfMesh3D::Result GltfMesh3D::readLevels(const gltf::Document& document, std::s
 
     firstParts.push_back(parts.size());
     result.mesh.data = join(parts, owner);
+    placeInfluences(result.mesh, std::move(influences), jointCount);
 
     // The submeshes of the joined parts split into the mesh and its levels, and the screen sizes past the meshes leave the lowest level for nothing.
     const std::vector<MeshData3D::Submesh> submeshes = std::move(result.mesh.data.submeshes);
@@ -105,17 +114,17 @@ void GltfMesh3D::lowerMaterials(const gltf::Document& document, std::size_t leve
 }
 
 // Every primitive of triangles of a mesh becomes a part with the material of its slot, and the primitives of points and lines stay out, which the count returns.
-std::size_t GltfMesh3D::readParts(const gltf::Document& document, std::size_t mesh, std::size_t jointCount, ModelData3D::Mesh& into, std::vector<MeshData3D>& parts) {
+std::size_t GltfMesh3D::readParts(const gltf::Document& document, std::size_t mesh, const Source& source, ModelData3D::Mesh& into, std::vector<MeshData3D>& parts) {
     std::size_t skipped = 0;
-    const gltf::Mesh& source = document.meshes.at(mesh);
-    for (std::size_t primitive = 0; primitive < source.primitives.size(); ++primitive) {
-        const gltf::Mesh::Primitive& entry = source.primitives[primitive];
+    const std::vector<gltf::Mesh::Primitive>& primitives = document.meshes.at(mesh).primitives;
+    for (std::size_t primitive = 0; primitive < primitives.size(); ++primitive) {
+        const gltf::Mesh::Primitive& entry = primitives[primitive];
         if (!drawsTriangles(entry.mode)) {
             ++skipped;
             continue;
         }
 
-        parts.push_back(readPrimitive(document, mesh, primitive, jointCount));
+        parts.push_back(readPrimitive(document, mesh, primitive, source));
         into.materials.push_back(entry.material);
         for (std::size_t variant = 0; variant < document.variants.size(); ++variant) {
             into.variantMaterials[variant].push_back(entry.findMaterial(variant));
@@ -125,9 +134,82 @@ std::size_t GltfMesh3D::readParts(const gltf::Document& document, std::size_t me
     return skipped;
 }
 
-// A primitive without normals is flat shaded, as glTF asks of a reader, so its triangles take the normals of their faces.
-MeshData3D GltfMesh3D::readPrimitive(const gltf::Document& document, std::size_t mesh, std::size_t primitive, std::size_t jointCount) {
+bool GltfMesh3D::hasWideSkin(const gltf::Document& document, std::span<const std::size_t> meshes, std::size_t jointCount) {
+    // clang-format off
+    return jointCount > 0 && std::ranges::any_of(meshes, [&document](std::size_t mesh) {
+        return std::ranges::any_of(document.meshes.at(mesh).primitives, [](const gltf::Mesh::Primitive& primitive) { return drawsTriangles(primitive.mode) && primitive.findAttribute("JOINTS_1"); });
+    });
+    // clang-format on
+}
+
+// The influences of every vertex take the place of the four that the vertices of the mesh hold.
+void GltfMesh3D::placeInfluences(ModelData3D::Mesh& mesh, Influences influences, std::size_t jointCount) {
+    if (influences.joints.empty()) {
+        return;
+    }
+
+    mesh.skinWeights.emplace(kWideInfluences, std::move(influences.joints), std::move(influences.weights), jointCount);
+    mesh.data.joints.clear();
+    mesh.data.weights.clear();
+}
+
+void GltfMesh3D::addInfluences(const gltf::Document& document, std::size_t mesh, std::size_t primitive, const Source& source, std::span<const std::uint32_t> corners) {
+    const animation3d::SkinWeights3D skin = animation3d::SkinWeights3D::fromGltf(document, mesh, primitive, source.jointCount, kWideInfluences);
+    const std::span<const std::uint16_t> joints = skin.getJoints();
+    const std::span<const float> weights = skin.getWeights();
+    if (corners.empty()) {
+        source.influences->joints.insert(source.influences->joints.end(), joints.begin(), joints.end());
+        source.influences->weights.insert(source.influences->weights.end(), weights.begin(), weights.end());
+        return;
+    }
+
+    for (const std::uint32_t vertex : corners) {
+        const auto first = static_cast<std::ptrdiff_t>(vertex * kWideInfluences);
+        const auto last = first + static_cast<std::ptrdiff_t>(kWideInfluences);
+        source.influences->joints.insert(source.influences->joints.end(), joints.begin() + first, joints.begin() + last);
+        source.influences->weights.insert(source.influences->weights.end(), weights.begin() + first, weights.begin() + last);
+    }
+}
+
+std::array<std::uint32_t, 2> GltfMesh3D::findCoordinateSets(const gltf::Document& document, std::size_t mesh, std::size_t primitive, std::span<const ModelData3D::Material> materials) {
     const gltf::Mesh::Primitive& source = document.meshes[mesh].primitives[primitive];
+    std::vector<std::size_t> drawn;
+    if (source.material) {
+        drawn.push_back(*source.material);
+    }
+
+    for (std::size_t variant = 0; variant < document.variants.size(); ++variant) {
+        if (const std::optional<std::size_t> material = source.findMaterial(variant)) {
+            drawn.push_back(*material);
+        }
+    }
+
+    for (std::size_t index = 0, count = drawn.size(); index < count; ++index) {
+        const std::vector<std::size_t>& levels = document.materials[drawn[index]].lods;
+        drawn.insert(drawn.end(), levels.begin(), levels.end());
+    }
+
+    std::optional<std::array<std::uint32_t, 2>> sets;
+    for (const std::size_t material : drawn) {
+        if (materials.empty()) {
+            break;
+        }
+
+        const std::array<std::uint32_t, 2>& taken = materials[material].coordinateSets;
+        if (sets && *sets != taken) {
+            throw gltf::ReadError(gltf::ReadError::Problem::TextureCoordinates, std::format("The materials that draw the primitive {} of mesh {} of the glTF file \"{}\" in its variants and levels of detail read different sets of texture coordinates, while a mesh of Haylen holds two sets for all of them. Bring those materials to the same two sets in the tool that made the file.", primitive, mesh, document.file));
+        }
+
+        sets = taken;
+    }
+
+    return sets.value_or(std::array<std::uint32_t, 2>{0, 1});
+}
+
+// A primitive without normals is flat shaded, as glTF asks of a reader, so its triangles take the normals of their faces, and one whose vertices hold more than four influences gives each corner a vertex of its own first, so its influences follow its corners.
+MeshData3D GltfMesh3D::readPrimitive(const gltf::Document& document, std::size_t mesh, std::size_t primitive, const Source& against) {
+    const gltf::Mesh::Primitive& source = document.meshes[mesh].primitives[primitive];
+    const std::array<std::uint32_t, 2> sets = findCoordinateSets(document, mesh, primitive, against.materials);
     MeshData3D part;
     const std::optional<std::size_t> positions = source.findAttribute("POSITION");
     if (!positions) {
@@ -143,11 +225,11 @@ MeshData3D GltfMesh3D::readPrimitive(const gltf::Document& document, std::size_t
         part.tangents = readVec4(document, *tangents);
     }
 
-    if (const std::optional<std::size_t> uv0 = source.findAttribute("TEXCOORD_0")) {
+    if (const std::optional<std::size_t> uv0 = source.findAttribute(std::format("TEXCOORD_{}", sets[0]))) {
         part.uv0 = readVec2(document, *uv0);
     }
 
-    if (const std::optional<std::size_t> uv1 = source.findAttribute("TEXCOORD_1")) {
+    if (const std::optional<std::size_t> uv1 = source.findAttribute(std::format("TEXCOORD_{}", sets[1]))) {
         part.uv1 = readVec2(document, *uv1);
     }
 
@@ -155,10 +237,18 @@ MeshData3D GltfMesh3D::readPrimitive(const gltf::Document& document, std::size_t
         part.colors = readColors(document, *colors);
     }
 
-    readSkin(document, mesh, primitive, jointCount, part);
+    readSkin(document, mesh, primitive, against.jointCount, part);
     part.indices = readTriangles(document, source, part.positions.size());
     readTargets(document, source, readTargetNames(document.meshes[mesh]), part);
-    if (part.normals.empty()) {
+    const bool flat = part.normals.empty();
+    if (against.influences != nullptr) {
+        addInfluences(document, mesh, primitive, against, flat ? std::span<const std::uint32_t>(part.indices) : std::span<const std::uint32_t>());
+        if (flat) {
+            part = MeshTools3D::deindex(part);
+        }
+    }
+
+    if (flat) {
         part.generateNormals(0.0F);
     }
 

@@ -26,8 +26,8 @@ class ModelCopies3D final {
   public:
     explicit ModelCopies3D(ModelInstancer3D::Types kinds) noexcept : types(std::move(kinds)) {}
 
-    // Places a copy of a model as `ModelInstancer3D::instantiate` does, and keeps it with the node of the tree of each node of the file while its root and its model live.
-    [[nodiscard]] nodes3d::Node3D instantiate(const Model3D& model, nodes3d::NodeTree3D& tree, const nodes3d::Node3D& parent, nodes3d::NodeProperties3D properties);
+    // Places a copy of the scene at a place among those of the model, or of the scene that its file shows, as `ModelInstancer3D::instantiate` does, and keeps it with the node of the tree of each node of the file while its root and its model live.
+    [[nodiscard]] nodes3d::Node3D instantiate(const Model3D& model, nodes3d::NodeTree3D& tree, const nodes3d::Node3D& parent, nodes3d::NodeProperties3D properties, std::optional<std::size_t> scene);
 
     // Puts the content of `fresh` into `model`, into its copies and into the components of every tree of `nodes`, or of no tree when the app leaves out the nodes. A copy keeps the variant of the materials that it shows while the new file has it.
     void reload(Model3D& model, Model3D fresh, nodes::NodesPlugin* nodes);
@@ -51,6 +51,9 @@ class ModelCopies3D final {
         nodes3d::Node3D root;
         std::vector<nodes3d::Node3D> nodes;
         std::string variant{};
+
+        // The name of the scene that the copy shows, or none for the scene that the file shows.
+        std::optional<std::string> scene;
 
         // The materials of the file that clips animate in this copy, by their place in the file, with the material of the copy that takes the place of each.
         std::vector<std::pair<std::size_t, Material3D>> animated{};

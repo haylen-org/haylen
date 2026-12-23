@@ -28,8 +28,8 @@ class ModelInstancer3D final {
         std::shared_ptr<const nodes::ComponentType> light;
     };
 
-    // Throws `std::logic_error` for a model with a skeleton or clips when the types lack the animators, and leaves the tree as it was when anything fails. The node of the tree that each node of the file became goes into `placed` by the index of the node of the file, and stays invalid for a bone without a mesh, a camera or a light, which lives in the animator.
-    [[nodiscard]] static nodes3d::Node3D instantiate(const Model3D& model, nodes3d::NodeTree3D& tree, const nodes3d::Node3D& parent, nodes3d::NodeProperties3D properties, const Types& types, std::vector<nodes3d::Node3D>& placed);
+    // Places the scene at a place among those of the model. Throws `std::logic_error` for a model with a skeleton or clips when the types lack the animators, and leaves the tree as it was when anything fails. The node of the tree that each node of the file became goes into `placed` by the index of the node of the file, and stays invalid for a bone without a mesh, a camera or a light, which lives in the animator.
+    [[nodiscard]] static nodes3d::Node3D instantiate(const Model3D& model, nodes3d::NodeTree3D& tree, const nodes3d::Node3D& parent, nodes3d::NodeProperties3D properties, std::size_t scene, const Types& types, std::vector<nodes3d::Node3D>& placed);
 
     // Places a node of the file with its descendants in a copy of the model whose root is `root`, under the node of the tree of its parent, as `instantiate` places it, such as a node that a file which hot reload read again gained. Throws as `instantiate` does, and leaves the tree as it was when anything fails.
     static void placeNode(const Model3D& model, std::size_t node, const nodes3d::Node3D& root, const Types& types, std::vector<nodes3d::Node3D>& placed);
@@ -45,7 +45,7 @@ class ModelInstancer3D final {
   private:
     ModelInstancer3D(const Model3D& source, nodes3d::NodeTree3D& owner, const Types& kinds, std::vector<nodes3d::Node3D>& made) noexcept : model(source), tree(owner), types(kinds), placed(made) {}
 
-    void build(const nodes3d::Node3D& parent, nodes3d::NodeProperties3D properties);
+    void build(const nodes3d::Node3D& parent, nodes3d::NodeProperties3D properties, std::size_t scene);
     void place(std::size_t node, const nodes3d::Node3D& parent, const std::string& bone);
     [[nodiscard]] nodes3d::Node3D addBoneFollower(std::size_t node, const std::string& bone);
     void addParts(std::size_t node, const nodes3d::Node3D& holder);
