@@ -111,6 +111,7 @@ void SessionButton::render(ui::Context& context, const math::Rect2D&) {
     const Stage found = findStage(session.get());
     const Stage before = std::exchange(stage, found);
     if (before != found) {
+        invalidatePaint();
         invalidateLayout();
     }
 
