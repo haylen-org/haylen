@@ -10,7 +10,7 @@ from tests.support.tracked_files import TrackedFiles
 
 
 class DependenciesTest:
-    """The dependencies of the engine are pinned and kept in one place: every package that CPM downloads carries the SHA-256 hash of its archive, nlohmann/json resolves before Varn so the build holds one copy of it, every patch of a dependency is documented and keys the source cache of its package, the convex decomposition stays in the content tool, the user interface of the engine depends on no library of immediate GUIs, the public headers include no header of a third party beyond the ones that the API of the engine is made of, the Android projects take the versions of the Android Gradle plugin and of Kotlin from one catalog, and no sample, template or plugin of the repository brings a library, SDK or script of a third party besides the AndroidX libraries of Google, which are APIs of Android at an exact version."""
+    """The dependencies of the engine are pinned and kept in one place: every package that CPM downloads carries the SHA-256 hash of its archive, nlohmann/json resolves before Varn so the build holds one copy of it, every patch of a dependency is documented and keys the source cache of its package, the convex decomposition stays in the content tool, the user interface of the engine depends on no library of immediate GUIs, the public headers include no header of a third party beyond the ones that the API of the engine is made of, the Android projects take the versions of the Android Gradle plugin and of Kotlin from one catalog, and no sample, template or plugin of the repository brings a library, SDK or script of a third party besides APIs of Android at an exact version: the AndroidX libraries of Google and, in the plugin of the watch of the smart home sample alone, the Data Layer of Wear OS."""
 
     DEPENDENCIES = Repository.ENGINE / "cmake" / "haylen-dependencies.cmake"
     PATCHES = Repository.ENGINE / "cmake" / "patches"
@@ -23,6 +23,9 @@ class DependenciesTest:
     THIRD_PARTY_CONTRIBUTIONS = frozenset({"android.gradlePlugin", "android.mavenRepository", "apple.swiftPackage", "helperExecutable", "productLibrary"})
     # An AndroidX library of Google, which the Android module of a local plugin of a sample takes at an exact version, as every dependency is pinned.
     ANDROIDX = re.compile(r"androidx\.[a-z0-9.]+:[a-z0-9-]+:[0-9]+(?:\.[0-9]+)*(?:-[a-z]+[0-9]+)?")
+    # The Data Layer of Wear OS, the API of Android between a watch and its phone, which Google ships only in this library, and the one plugin that takes it.
+    WEAR_DATA_LAYER = re.compile(r"com\.google\.android\.gms:play-services-wearable:[0-9]+(?:\.[0-9]+)*")
+    WEAR_PLUGIN = "samples/apps/smart-home/plugins/home-watch/"
     GRADLE_DEPENDENCY = re.compile(r"""\b(?:implementation|api|compileOnly|runtimeOnly|testImplementation|androidTestImplementation|ksp|kapt|classpath)\s*\(\s*["']([^"']+)["']""")
     # The user interface of the engine draws through a backend of its own, and an immediate GUI reaches an app only through a plugin.
     IMMEDIATE_GUI = re.compile(rb"imgui", re.IGNORECASE)
@@ -144,9 +147,11 @@ class DependenciesTest:
         assert DependenciesTest.foreign_includes("engine/include/haylen/platform/apple/HaylenPlugin.h", "#import <UIKit/UIKit.h>\n") == []
 
     @staticmethod
-    def is_platform(coordinates: str) -> bool:
-        """Whether a Gradle dependency of a plugin of the repository is a library of the engine or an AndroidX library of Google at an exact version."""
-        return coordinates.startswith("dev.haylen:") or DependenciesTest.ANDROIDX.fullmatch(coordinates) is not None
+    def is_platform(name: str, coordinates: str) -> bool:
+        """Whether a Gradle dependency of the file is a library of the engine, or an API of Android at an exact version that the file may take."""
+        if coordinates.startswith("dev.haylen:") or DependenciesTest.ANDROIDX.fullmatch(coordinates):
+            return True
+        return name.startswith(DependenciesTest.WEAR_PLUGIN) and DependenciesTest.WEAR_DATA_LAYER.fullmatch(coordinates) is not None
 
     def test_the_android_gradle_plugin_and_kotlin_have_their_versions_in_one_catalog(self):
         versions = tomllib.loads((Repository.ROOT / DependenciesTest.ANDROID_CATALOG).read_text(encoding="utf-8"))["versions"]
@@ -160,11 +165,21 @@ class DependenciesTest:
             copies += [name for pattern in pinned if pattern.search(text)]
         assert copies == []
 
-    def test_androidx_libraries_count_as_android_only_at_an_exact_version(self):
-        assert DependenciesTest.is_platform("androidx.car.app:app:1.7.0")
-        assert not DependenciesTest.is_platform("androidx.car.app:app:1.+")
-        assert not DependenciesTest.is_platform("androidx.car.app:app")
-        assert not DependenciesTest.is_platform("com.example:sdk:1.0.0")
+    @pytest.mark.parametrize(
+        ("folder", "coordinates", "allowed"),
+        [
+            ("samples/apps/car-dashboard/plugins/car/", "androidx.car.app:app:1.7.0", True),
+            ("samples/apps/car-dashboard/plugins/car/", "androidx.car.app:app:1.+", False),
+            ("samples/apps/car-dashboard/plugins/car/", "androidx.car.app:app", False),
+            ("samples/apps/car-dashboard/plugins/car/", "com.example:sdk:1.0.0", False),
+            (WEAR_PLUGIN, "com.google.android.gms:play-services-wearable:19.0.0", True),
+            (WEAR_PLUGIN, "com.google.android.gms:play-services-wearable:19.+", False),
+            (WEAR_PLUGIN, "com.google.android.gms:play-services-maps:19.0.0", False),
+            ("samples/apps/car-dashboard/plugins/car/", "com.google.android.gms:play-services-wearable:19.0.0", False),
+        ],
+    )
+    def test_only_apis_of_android_at_an_exact_version_count_as_the_platform(self, folder, coordinates, allowed):
+        assert DependenciesTest.is_platform(f"{folder}android/build.gradle.kts", coordinates) is allowed
 
     def test_no_sample_template_or_plugin_brings_code_of_a_third_party(self):
         bringing = []
@@ -175,7 +190,7 @@ class DependenciesTest:
                 types = {contribution.get("type") for contribution in json.loads(text).get("contributions", [])}
                 bringing += [f"{name}: {kind}" for kind in sorted(types & DependenciesTest.THIRD_PARTY_CONTRIBUTIONS)]
             elif path.name.endswith((".gradle.kts", ".gradle")):
-                bringing += [f"{name}: {coordinates}" for coordinates in DependenciesTest.GRADLE_DEPENDENCY.findall(text) if not DependenciesTest.is_platform(coordinates)]
+                bringing += [f"{name}: {coordinates}" for coordinates in DependenciesTest.GRADLE_DEPENDENCY.findall(text) if not DependenciesTest.is_platform(name, coordinates)]
             elif "plugins" in path.parts and (path.suffix in DependenciesTest.PLUGIN_SUFFIXES or path.name == "CMakeLists.txt"):
                 found = DependenciesTest.DOWNLOADS.search(text)
                 if found:
