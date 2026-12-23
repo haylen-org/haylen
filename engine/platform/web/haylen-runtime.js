@@ -380,7 +380,7 @@ class HaylenSockets {
     }
 }
 
-// The side modules of the engine parts of plugins that a page hands the dynamic runtime of the web SDK as `Module.haylen.pluginLibraries`, each `{id, url, entry, processEntry, chooses}`, which `haylen plugin package` writes for the web. The runtime preloads each one into the folder of the plugins, where the preload plugin of Emscripten compiles it while it downloads, and writes the list that `--plugins` names with an item for each entry of a module, the plugin of the engine scope and the plugin of the process scope with the services that `chooses` names for it, so the player loads them as the desktop player loads the libraries of plugins. A runtime that links its plugins in loads no side module, and its player stops the start with a sentence that says so.
+// The side modules of the engine parts of plugins that a page hands the dynamic runtime of the web SDK as `Module.haylen.pluginLibraries`, each `{id, url, entry, processEntry, chooses, parameters}`, which `haylen plugin package` writes for the web. The runtime preloads each one into the folder of the plugins, where the preload plugin of Emscripten compiles it while it downloads, and writes the list that `--plugins` names with an item for each entry of a module, the plugin of the engine scope and the plugin of the process scope with the services that `chooses` names for it, each with the values of the `parameters` of the plugin, so the player loads them as the desktop player loads the libraries of plugins. A runtime that links its plugins in loads no side module, and its player stops the start with a sentence that says so.
 class HaylenPluginLibraries {
     static kFolder = "/haylen-plugins";
     static kList = "/haylen-plugins/plugins.json";
@@ -398,12 +398,13 @@ class HaylenPluginLibraries {
         const name = "libhaylen-plugin-" + library.id + ".so";
         const path = HaylenPluginLibraries.kFolder + "/" + name;
         FS.createPreloadedFile(HaylenPluginLibraries.kFolder, name, library.url, true, false);
+        const parameters = library.parameters ?? {};
         const plugins = [];
         if (library.entry !== undefined) {
-            plugins.push({ id: library.id, library: path, entry: library.entry, scope: "engine", chooses: [] });
+            plugins.push({ id: library.id, library: path, entry: library.entry, scope: "engine", chooses: [], parameters });
         }
         if (library.processEntry !== undefined) {
-            plugins.push({ id: library.id, library: path, entry: library.processEntry, scope: "process", chooses: library.chooses ?? [] });
+            plugins.push({ id: library.id, library: path, entry: library.processEntry, scope: "process", chooses: library.chooses ?? [], parameters });
         }
         return plugins;
     }
