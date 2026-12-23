@@ -732,6 +732,8 @@ The file `haylen/3d/stereo3d.glsl` holds what the passes of the effects of a 3D 
 
 The file `haylen/particles2d.glsl` holds the particles of 2D that an emitter on the GPU keeps, for the compute programs of the modules of plugins, as the [particles guide](../2d/particles.md#modules-on-the-gpu) explains. The block `particles2d_record` declares the struct `Particle2D` of a particle, and the block `particles2d_module`, which a compute stage of 128 invocations pastes in, declares the particles of the emitter with `particles2d_load(uint index)` and `particles2d_store(uint index, Particle2D particle)`, their count with `particles2d_count()`, the seconds of the update with `particles2d_delta_seconds()` and the center of the forces of the emitter with `particles2d_center()`.
 
+The file `haylen/3d/particlekernel3d.glsl` holds the same for the particles of 3D, as the [particles guide of 3D](../3d/particles.md#modules-on-the-gpu) explains, with the blocks `particles3d_record` and `particles3d_module`, the struct `Particle3D` and the functions `particles3d_load`, `particles3d_store`, `particles3d_count`, `particles3d_delta_seconds` and `particles3d_center`.
+
 ## Sprite data
 
 Each sprite of a [sprite batch](../lua-api/graphics2d.md#batches-of-several-textures) carries four numbers of its own, its `data`. A material reads them as `haylen_data` in the `batch` programs. So sprites that share one material and one draw call still sway, glow or tint on their own, instead of each one taking a draw call with its own uniform values. The other programs read zeros, so the same source shades every kind of draw. A batch draws with the `batch` programs when it has several textures, or data and a material.

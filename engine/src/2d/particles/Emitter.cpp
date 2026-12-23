@@ -384,6 +384,12 @@ void Emitter::prepareModuleViews() {
     moduleViews[3] = varn::dataview::DataView::wrap(particles.lifetimes.data(), capacity * sizeof(float), {});
 }
 
+void Emitter::requireModule(const EmitterConfig::Module& module) {
+    if (module.lifetime.isEnded()) {
+        throw std::logic_error(std::format("The particle module \"{}\" left its registry while an emitter still named it. Remove a module once the emitters that name it ended.", module.name));
+    }
+}
+
 void Emitter::runModules(float deltaSeconds) {
     if (config.modules.empty()) {
         return;
@@ -399,10 +405,7 @@ void Emitter::runModules(float deltaSeconds) {
         .lifetimes = moduleViews[3].handle(),
     };
     for (const EmitterConfig::Module& module : config.modules) {
-        if (module.lifetime.isEnded()) {
-            throw std::logic_error(std::format("The particle module \"{}\" left its registry while an emitter still named it. Remove a module once the emitters that name it ended.", module.name));
-        }
-
+        requireModule(module);
         module.client.update(moduleStep);
     }
 }
@@ -918,6 +921,7 @@ void Emitter::stepGpu(float deltaSeconds) {
         child->stepGpu(deltaSeconds);
     }
 
+    std::ranges::for_each(config.modules, requireModule);
     velocity = deltaSeconds > 0.0F ? (position - previousPosition) / deltaSeconds : math::Vec2{};
     clock += deltaSeconds;
     const Emission emission = planEmission(deltaSeconds);

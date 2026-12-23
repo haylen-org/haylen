@@ -184,7 +184,7 @@ TEST_F(GpuSimulation2DTest, RunsTheComputeProgramsOfTheModulesOfPlugins) {
 
     wind.kernel = test::MaterialShaders::read("particles-wind");
     Emitter emitter = makeEmitter({.texture = texture(), .rate = 100.0F, .lifetime = {1.0F, 1.0F}, .modules = {plugin().findModule("test.wind")}});
-    const graphics::ComputeProgram& program = plugin().getGpuSimulation()->getModuleProgram("test.wind", wind.getKernel(), wind.getKernelProgram());
+    const graphics::ComputeProgram& program = plugin().getGpuSimulation()->getModuleKernels().get({.module = "test.wind", .package = wind.getKernel(), .program = wind.getKernelProgram()});
     ASSERT_TRUE(fixture->frameUntil([&] { return program.isReady(fixture->engine().getGraphics()); }));
     emitter.update(0.1F);
     EXPECT_EQ(drawFrame({&emitter}), std::make_pair(9, 1));

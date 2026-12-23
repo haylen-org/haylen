@@ -478,6 +478,7 @@ GpuEmitter3D::Moment EmitterSimulation3D::getMoment() {
 }
 
 void EmitterSimulation3D::stepOnGpu(float deltaSeconds) {
+    std::ranges::for_each(config.modules, EmitterCheck3D::requireModule);
     const float distance = math::Vec3::distance(previousPosition, place.position);
     const EmissionClock3D::Emission emission = clock.plan(config, deltaSeconds, distance, rate, emitting, random);
     const math::Vec3 inherited = velocity * config.inheritVelocity;
@@ -517,10 +518,7 @@ void EmitterSimulation3D::runModules(float deltaSeconds) {
         .lifetimes = moduleViews[3].handle(),
     };
     for (const EmitterConfig3D::Module& module : config.modules) {
-        if (module.lifetime.isEnded()) {
-            throw std::logic_error(std::format("The particle module \"{}\" left its registry while an emitter still named it. Remove a module once the emitters that name it ended.", module.name));
-        }
-
+        EmitterCheck3D::requireModule(module);
         module.client.update(moduleStep);
     }
 }

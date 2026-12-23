@@ -1,4 +1,4 @@
-// The particles of 3D that an emitter simulates on the GPU, which the kernels of the engine include. The block `particles3d_record` declares the record of a particle with the words that a buffer of particles keeps it in.
+// The particles of 3D that an emitter simulates on the GPU, which the kernels of the engine and the kernels of the modules of plugins include. The block `particles3d_record` declares the record of a particle with the words that a buffer of particles keeps it in, and the block `particles3d_module` declares what the kernel of a module reads and writes: the particles of its emitter, which hold the live particles from the first record on in the order they were born, the count of the live particles in the first word of the state, and the step of the update. A module kernel runs in workgroups of 128 invocations, one invocation for each particle, and reads and writes the particles with `particles3d_load` and `particles3d_store`, as `docs/3d/particles.md` describes.
 @block particles3d_record
 // A particle: its position in meters, in the world or relative to the emitter for an emitter in local space, its age in seconds, its velocity in meters per second, its lifetime in seconds, its sizes at birth and at the end of its life, its rotation and its spin in radians, its radial and tangential accelerations, the aspect of its width, the axis of length 1 that its mesh turns around, its tint, which may be brighter than white, the frame it starts on, and its flags, where the first bit marks a particle that stuck and the second one a particle that hit something in this step.
 struct Particle3D {
@@ -73,5 +73,45 @@ uvec4 particles3d_part(Particle3D particle, int part) {
     }
 
     return uvec4(packHalf2x16(particle.tint.rg), packHalf2x16(particle.tint.ba), particle.frame, particle.flags);
+}
+@end
+
+@block particles3d_module
+@include_block particles3d_record
+
+// The seconds of the update and the position of the emitter in the space of its particles, which is the origin for an emitter in local space.
+layout(binding=0) uniform particles3d_step {
+    vec4 particles3d_update;
+};
+
+layout(binding=0) buffer particles3d_particles {
+    uvec4 particles3d_list[];
+};
+
+layout(binding=1) readonly buffer particles3d_state {
+    uint particles3d_words[];
+};
+
+float particles3d_delta_seconds() {
+    return particles3d_update.x;
+}
+
+vec3 particles3d_center() {
+    return particles3d_update.yzw;
+}
+
+uint particles3d_count() {
+    return particles3d_words[0];
+}
+
+Particle3D particles3d_load(uint index) {
+    uint first = index * 5u;
+    return particles3d_unpack(particles3d_list[first], particles3d_list[first + 1u], particles3d_list[first + 2u], particles3d_list[first + 3u], particles3d_list[first + 4u]);
+}
+
+void particles3d_store(uint index, Particle3D particle) {
+    for (int part = 0; part < 5; ++part) {
+        particles3d_list[index * 5u + uint(part)] = particles3d_part(particle, part);
+    }
 }
 @end

@@ -141,12 +141,7 @@ std::vector<std::uint32_t> GpuEmitter2D::makeTrailIndices(std::size_t capacity, 
 void GpuEmitter2D::prepareModules(const EmitterConfig& config) {
     std::vector<graphics::ComputeProgram> made;
     for (const EmitterConfig::Module& module : config.modules) {
-        const std::span<const std::byte> kernel = module.client.getKernel();
-        if (kernel.empty()) {
-            throw std::invalid_argument(std::format("The particle module \"{}\" of the plugin \"{}\" gives no compute program, so an emitter that simulates on the GPU cannot run it. Give the module a compute program, or simulate the emitter on the CPU.", module.name, pluginOf(module.name)));
-        }
-
-        made.push_back(gpu.getModuleProgram(module.name, kernel, module.client.getKernelProgram()));
+        made.push_back(gpu.getModuleKernels().get({.module = module.name, .package = module.client.getKernel(), .program = module.client.getKernelProgram()}));
     }
 
     modules = std::move(made);
@@ -163,11 +158,6 @@ bool GpuEmitter2D::isReady() {
     }
 
     return ready;
-}
-
-std::string_view GpuEmitter2D::pluginOf(std::string_view module) noexcept {
-    const std::size_t dot = module.rfind('.');
-    return dot == std::string_view::npos ? module : module.substr(0, dot);
 }
 
 void GpuEmitter2D::setFloat(std::vector<std::uint32_t>& words, std::size_t index, float value) noexcept {

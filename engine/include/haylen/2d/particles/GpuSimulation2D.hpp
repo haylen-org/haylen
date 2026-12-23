@@ -4,7 +4,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
-#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -13,6 +12,7 @@
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/graphics/ComputeProgram.hpp"
 #include "haylen/graphics/ComputePrograms.hpp"
+#include "haylen/graphics/ParticleKernels.hpp"
 
 namespace haylen::graphics {
 class Device;
@@ -45,7 +45,7 @@ class GpuSimulation2D final {
     };
 
     // The invocations of a workgroup of every program that runs one invocation for each particle, which the compute program of a module runs too.
-    static constexpr int kWorkgroupSize = 128;
+    static constexpr int kWorkgroupSize = graphics::ParticleKernels::kWorkgroupSize;
 
     // Whether the emitters that ask for the GPU run on it, or simulate on the CPU for the reason, and the most particles that such an emitter without a trail holds on this device, since one that asks for more holds that many.
     struct Support {
@@ -100,23 +100,17 @@ class GpuSimulation2D final {
     // The program, which the first emitter that simulates on the GPU makes with every other one and which only an available simulation has. Throws `std::logic_error` without one.
     [[nodiscard]] const graphics::ComputeProgram& getProgram(Program program);
 
-    // The compute program of the name in the shader package of a module of particles, which every emitter that names the module shares while the module gives the same package. Throws `std::invalid_argument` for a package that does not read, a program that is missing or a program whose workgroups are not of 128 invocations, with a sentence that names the module.
-    [[nodiscard]] const graphics::ComputeProgram& getModuleProgram(std::string_view module, std::span<const std::byte> kernel, std::string_view program);
+    // The compute programs of the modules of plugins, which every emitter that names a module shares.
+    [[nodiscard]] graphics::ParticleKernels& getModuleKernels() noexcept {
+        return moduleKernels;
+    }
 
   private:
-    // The compute program of a module with the package it came from.
-    struct ModuleProgram {
-        std::string module;
-        std::vector<std::byte> kernel;
-        std::string name;
-        graphics::ComputeProgram program;
-    };
-
     [[nodiscard]] static std::vector<std::string_view> getNames();
 
     std::optional<std::string> reason;
     graphics::ComputePrograms programs;
-    std::vector<ModuleProgram> modulePrograms;
+    graphics::ParticleKernels moduleKernels;
     bool noted = false;
     bool notedFewer = false;
     bool waiting = false;

@@ -9,7 +9,10 @@ void BirthLog3D::advance(float deltaSeconds, const Motion& motion) {
     const double before = now;
     now += deltaSeconds;
     longestStep = std::max(longestStep, deltaSeconds);
-    std::erase_if(groups, [before](const Group& group) { return before > group.last + group.birth.lifetime; });
+    if (!lasting) {
+        std::erase_if(groups, [before](const Group& group) { return before > group.last + group.birth.lifetime; });
+    }
+
     for (Group& group : groups) {
         take(group, motion);
     }
@@ -35,8 +38,9 @@ void BirthLog3D::add(const Birth& birth, std::size_t count, const Motion& motion
         return;
     }
 
+    total += count;
     if (groups.empty() || now - groups.back().first > static_cast<double>(birth.lifetime) * kShare) {
-        groups.push_back({.birth = birth, .first = now, .last = now, .count = count, .damping = motion.damping, .gain = motion.gain});
+        groups.push_back({.birth = birth, .first = now, .last = now, .count = count, .through = total, .loose = lasting, .damping = motion.damping, .gain = motion.gain});
         take(groups.back(), motion);
         return;
     }
@@ -44,6 +48,8 @@ void BirthLog3D::add(const Birth& birth, std::size_t count, const Motion& motion
     Group& group = groups.back();
     group.last = now;
     group.count += count;
+    group.through = total;
+    group.loose = group.loose || lasting;
     group.birth.box = group.birth.box.merged(birth.box);
     group.birth.speed = std::max(group.birth.speed, birth.speed);
     group.birth.lifetime = std::max(group.birth.lifetime, birth.lifetime);
@@ -54,6 +60,39 @@ void BirthLog3D::add(const Birth& birth, std::size_t count, const Motion& motion
 
 void BirthLog3D::clear() noexcept {
     groups.clear();
+}
+
+void BirthLog3D::setLasting(bool value) noexcept {
+    for (Group& group : groups) {
+        group.loose = group.loose || value;
+        group.last = lasting ? now : group.last;
+    }
+
+    lasting = value;
+}
+
+bool BirthLog3D::hasLoose() const noexcept {
+    return std::ranges::any_of(groups, &Group::loose);
+}
+
+void BirthLog3D::settle(std::uint64_t noted, std::size_t live) {
+    if (!lasting) {
+        return;
+    }
+
+    std::size_t counted = 0;
+    for (const Group& group : groups) {
+        counted += group.through <= noted ? group.count : 0;
+    }
+
+    std::size_t excess = counted - std::min(counted, live);
+    for (Group& group : groups) {
+        const std::size_t ended = std::min(excess, group.count);
+        group.count -= ended;
+        excess -= ended;
+    }
+
+    std::erase_if(groups, [](const Group& group) { return group.count == 0; });
 }
 
 void BirthLog3D::shiftOrigin(const math::DVec3& offset) noexcept {

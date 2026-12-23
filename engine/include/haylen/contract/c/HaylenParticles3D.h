@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/particles3d.json`, and the digest of the rest of the file is `a90db1a4270ef4811ef274bb50e825cd38f906b42a96c6e82476b9c35a3f3c1f`.
+// The command "haylen engine contract" generates this file from `engine/contract/particles3d.json`, and the digest of the rest of the file is `b78fc74900bf2562361c033a9e07d06103dc810b235b4ce7deecd412ecde772f`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -25,10 +25,14 @@ typedef struct HaylenParticles3DModuleStep {
 // The id of the type of `HaylenParticles3DModuleStep`, the hash of `haylen.particles3d.Module.Step`.
 static const uint64_t HAYLEN_PARTICLES3D_MODULE_STEP_TYPE = 0x600F8A38AAA0037CULL;
 
-// A module of particles that a plugin adds by name, which the emitters that name it in their `modules` run in every update, in the order they name them, after they moved their particles and before they remove the particles whose lives ended, so a module that moves the age of a particle to its lifetime ends it, and its sub-emitters of deaths fire.
+// A module of particles that a plugin adds by name, which the emitters that name it in their `modules` run in every update, in the order they name them, after they moved their particles and before they remove the particles whose lives ended, so a module that moves the age of a particle to its lifetime ends it, and its sub-emitters of deaths fire. An emitter that simulates on the CPU calls `update`, and one that simulates on the GPU runs the compute program of `getKernel`.
 typedef struct HaylenParticles3DModuleTable {
     // Changes the particles of an emitter for one update.
     HaylenResult (*update)(void* self, const HaylenParticles3DModuleStep* step, HaylenError* error);
+    // Returns the shader package that holds the compute program of the module, which an emitter that simulates on the GPU runs over its particles in each update in the place of `update`, as `docs/3d/particles.md` describes, and which includes `haylen/3d/particlekernel3d.glsl`. A module without one runs on the CPU alone, and an emitter that simulates on the GPU refuses it.
+    HaylenBytes (*getKernel)(void* self);
+    // Returns the name of the compute program of the module in the shader package that `getKernel` returns.
+    HaylenString (*getKernelProgram)(void* self);
 } HaylenParticles3DModuleTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenParticles3DModulesTable`.

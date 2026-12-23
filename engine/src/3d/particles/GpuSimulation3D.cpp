@@ -19,7 +19,7 @@
 
 namespace haylen::particles3d {
 
-GpuSimulation3D::GpuSimulation3D(graphics::Device& device, graphics::FrameComposer& composer, const graphics3d::Shaders3D& shaderPackages) : refusal(graphics::ComputePrograms::getRefusal(device.getGpu().getCapabilities(), kNeeds)), shaders(shaderPackages), programs(device, composer, "particles3d", getNames(), [this] { return shaders.get("particles3d"); }) {
+GpuSimulation3D::GpuSimulation3D(graphics::Device& device, graphics::FrameComposer& composer, const graphics3d::Shaders3D& shaderPackages) : refusal(graphics::ComputePrograms::getRefusal(device.getGpu().getCapabilities(), kNeeds)), shaders(shaderPackages), programs(device, composer, "particles3d", getNames(), [this] { return shaders.get("particles3d"); }), moduleKernels(device) {
     // What moves the particles went with a lost device, so the next emitter that asks for it makes it again.
     // clang-format off
     device.follow({.refill = [this] {
@@ -72,11 +72,15 @@ void GpuSimulation3D::noteFewerParticles(std::size_t asked) {
 }
 
 // Every program is asked, so all of them compile side by side, and no frame waits for the read of the shaders.
-bool GpuSimulation3D::isReady(bool sorts) {
+bool GpuSimulation3D::isReady(bool sorts, std::span<const graphics::ComputeProgram> modules) {
     shaders.preload();
     bool ready = shaders.isLoaded() && programs.isReady();
     if (sorts) {
         ready = programs.getComposer().getAlgorithms().isReady() && ready;
+    }
+
+    for (const graphics::ComputeProgram& module : modules) {
+        ready = module.isReady(programs.getDevice()) && ready;
     }
 
     waiting = waiting || !ready;

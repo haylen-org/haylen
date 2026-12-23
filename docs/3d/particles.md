@@ -166,7 +166,7 @@ The camera sees only the front of things, so this type trades exactness for ease
 
 - Particles hit what one view shows: the first view on the screen that draws the world, or its first view when none shows on the screen. Out of its sight, and behind what it shows, they fall freely.
 - The view does not know how thick a surface is. A particle up to `thickness` meters behind a surface, 0.5 by default, comes out of it, and one farther behind goes on. A larger value holds fast particles, and a smaller one lets particles fall behind thin things.
-- The particles read the depth of the frame before, so they follow a moving surface one frame late.
+- The particles read the depth of the frame before, so they follow a moving surface one frame late. The depth keeps the camera that drew it, so after the view changed its size or its camera, and while the app draws no view of the world, the particles hit the surfaces where the last view saw them.
 - Opaque and masked surfaces are in the depth, and blended ones are not. Particles that draw with an opaque or a masked material are in it too and hit each other, so give an emitter of this type a blended look.
 - The view draws the depth in one more pass, only while an emitter of the type lives. It needs the feature `screenEffects` of [`graphics3d.features`](rendering.md#features-of-3d).
 
@@ -293,8 +293,49 @@ class Wind final : public haylen::particles3d::ModuleProvider {
             velocity.x += 2.0F * step.deltaSeconds;
         }
     }
+
+    // A module without a compute program serves the emitters on the CPU alone.
+    [[nodiscard]] std::span<const std::byte> getKernel() noexcept override {
+        return {};
+    }
+
+    [[nodiscard]] std::string_view getKernelProgram() noexcept override {
+        return {};
+    }
 };
 ```
+
+### Modules on the GPU
+
+An emitter on the [GPU](#gpu-simulation) runs the compute program of each module instead of its `update`. A module gives the bytes of a shader package with `getKernel` and the name of its compute program with `getKernelProgram`, and an emitter that asks for the GPU refuses a module that gives none with a sentence that names the module and its plugin. The program includes the block `particles3d_module` of `haylen/3d/particlekernel3d.glsl` from the [shader library](../graphics/shaders.md#the-shader-library), runs workgroups of 128 invocations, one for each particle, and reads and writes the particles with `particles3d_load` and `particles3d_store`. The block `particles3d_record` declares the fields of a particle, its position, age, velocity, lifetime, sizes, rotation, spin, accelerations, aspect, axis, tint, frame and flags.
+
+```glsl
+// The updraft of the weather plugin, which lifts every particle of an emitter on the GPU the more, the closer it is to the axis of the emitter.
+@include haylen/3d/particlekernel3d.glsl
+
+@cs updraft_cs
+@include_block particles3d_module
+layout(local_size_x = 128) in;
+
+void main() {
+    uint index = gl_GlobalInvocationID.x;
+    if (index >= particles3d_count()) {
+        return;
+    }
+
+    Particle3D particle = particles3d_load(index);
+    float away = length(particle.position.xz - particles3d_center().xz);
+    particle.velocity.y += 6.0 / (1.0 + away * away) * particles3d_delta_seconds();
+    particles3d_store(index, particle);
+}
+@end
+
+@program updraft updraft_cs
+```
+
+The tooling compiles the source in `content/shaders/` of the plugin with the other shaders of the app, and the module reads the package from the package of the app, as the [module of 2D](../2d/particles.md#modules-on-the-gpu) does.
+
+The engine cannot know how far the program of a module carries a particle, so nothing but the `bounds` of the emitter limits the box that culls it. Give such an emitter `bounds` where you can: without them it draws in every view, and an emitter that casts shadows stretches the depth of the shadows of the sun over that box. A module may also keep its particles younger than their lifetime, and they then live on until it lets them age.
 
 ## GPU simulation
 
@@ -329,7 +370,7 @@ The compute programs of the simulation compile in the background when the first 
 These run on the GPU as they run on the CPU: the emission with its bursts and cycles, every shape, the shapes of meshes among them, every force, the curves, the collision with a floor, with bounds, with a ground of heights and with a distance field, which the GPU alone joins with the depth of the view, the push of a vector field, the sub-emitters of every trigger, the lights of particles, the frames, facings, meshes and materials of the look, and the order of the particles. An update runs these dispatches, in the order of the steps of the CPU:
 
 1. A plan writes the workgroups of the next dispatches into the arguments of the emitter.
-2. The particles move and collide.
+2. The particles move and collide, and the compute programs of the modules of plugins change them.
 3. The particles that live are marked with the records of the sub-emitters they fire, a scan sums the marks, and the live particles move into the other buffer of the emitter in the order they were born.
 4. New particles spawn, and the sub-emitters spawn from the records their parent fired.
 
@@ -337,10 +378,10 @@ The first view that draws an emitter in a frame writes the copies of its particl
 
 Since the particles never come back to the CPU, an emitter on the GPU differs in a few ways:
 
-- It takes no `trail`, no `modules`, no collision of the type `world` and only the observers of `count` and `time`, and each one raises an error that says so.
+- It takes no `trail`, no module without a compute program, no collision of the type `world` and only the observers of `count` and `time`, and each one raises an error that says so.
 - The methods `particle`, `positions` and `readPositions` raise an error, and `count` reads the number back from the GPU, so it shows the particles of a few frames ago.
 - The curves of size, speed and spin are sampled at 64 points along the life of a particle.
-- The box that the renderer culls the emitter by holds every place that a particle can reach by its options, so it is larger than the box of the same emitter on the CPU, and a `bounce` above 1 has no such limit, which keeps the emitter in every view.
+- The box that the renderer culls the emitter by holds every place that a particle can reach by its options, so it is larger than the box of the same emitter on the CPU, and a `bounce` above 1 and the modules of plugins have no such limit, so there the `bounds` of the emitter alone make the box, and an emitter without them draws in every view.
 - Every write that an update makes, such as an attractor or the pose of a shape, reaches the GPU before every dispatch of the frame, so several updates in one frame all see the last values.
 - The prewarm runs all its steps in the first frame, at most 120 of them.
 - A change of the room of the emitter, such as `maxParticles` or the sub-emitters, and a change of the simulation between `cpu` and `gpu` drop the live particles.

@@ -187,7 +187,6 @@ class GpuEmitter2D final {
     static void setFloat(std::vector<std::uint32_t>& words, std::size_t index, float value) noexcept;
     static void setRange(std::vector<std::uint32_t>& words, std::size_t index, math::FloatRange range) noexcept;
     static void setPair(std::vector<std::uint32_t>& words, std::size_t index, math::Vec2 value) noexcept;
-    [[nodiscard]] static std::string_view pluginOf(std::string_view module) noexcept;
     [[nodiscard]] static graphics::ComputeProgram::Resource bound(const graphics::Buffer& buffer) noexcept;
     [[nodiscard]] static std::size_t cellOf(float value, float start, float size, std::size_t cells) noexcept;
 

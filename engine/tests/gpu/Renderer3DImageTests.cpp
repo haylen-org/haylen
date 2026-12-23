@@ -107,6 +107,7 @@
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/3d/particles/Emitter3D.hpp"
 #include "haylen/3d/particles/EmitterConfig3D.hpp"
+#include "haylen/3d/particles/ModulesClient.hpp"
 #include "haylen/3d/particles/Particles3DPlugin.hpp"
 #include "haylen/3d/particles/PlacedDistanceField3D.hpp"
 #include "haylen/3d/particles/PlacedVectorField3D.hpp"
@@ -125,6 +126,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/debug/Counters.hpp"
 #include "haylen/gpu/Devices.hpp"
@@ -157,6 +159,8 @@
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/FeatureViews3D.hpp"
+#include "support/MaterialShaders.hpp"
+#include "support/ParticleDrift3D.hpp"
 
 namespace haylen::gpu {
 
@@ -5826,6 +5830,46 @@ TEST_P(GpuRenderer3DTest, StopsParticlesOnTheSurfacesThatTheViewShows) {
         expectColor(readScene(), 44, 22, type == Collision::Type::Depth ? red : blue);
         world->removePart(*emitter);
     }
+}
+
+// The compute program of a module carries a particle to the side and keeps it young, so the particle shows where the module took it long after its lifetime.
+TEST_P(GpuRenderer3DTest, MovesParticlesWithTheComputeProgramsOfModules) {
+    using Simulation = particles3d::EmitterConfig3D::Simulation;
+    core::Engine& engine = fixture->engine();
+    particles3d::Particles3DPlugin& plugin = engine.getService<particles3d::Particles3DPlugin>();
+    if (const particles3d::Particles3DPlugin::Support support = plugin.getSupport(); support.state != graphics3d::ViewEffect3D::Support::State::Supported) {
+        GTEST_SKIP() << support.reason;
+    }
+
+    test::ParticleDrift3D drift;
+    drift.package = test::MaterialShaders::read("particles-drift3d");
+    const core::LifetimesClient lifetimes = engine.getClient<core::LifetimesClient>();
+    const HaylenOwner owner = lifetimes.create({.parent = 0, .next = nullptr});
+    static_cast<void>(engine.getClient<particles3d::ModulesClient>().add("test.drift", drift.getClient(), owner));
+    const math::Color red{.r = 1.0F, .g = 0.0F, .b = 0.0F, .a = 1.0F};
+    const std::shared_ptr<particles3d::Emitter3D> emitter = plugin.makeEmitter({.rate = 0.0F, .maxParticles = 8, .simulation = Simulation::Gpu, .lifetime = {0.2F, 0.2F}, .speed = {0.0F, 0.0F}, .startSize = {0.5F, 0.5F}, .endSize = {0.5F, 0.5F}, .colors = {red}, .modules = {plugin.findModule("test.drift")}});
+    emitter->setPosition(getPlace({22.0F, 32.0F}));
+    world->addPart(emitter);
+    emitter->burst(1);
+
+    // Updates without time run the module as soon as every program compiled, and the particle then moves by a meter, which is 14 pixels.
+    // clang-format off
+    const bool born = fixture->frameUntil([&emitter] {
+        emitter->update(0.0F);
+        return emitter->getCount() == 1;
+    }, std::chrono::seconds(60));
+    // clang-format on
+    ASSERT_TRUE(born) << "The particle was never born.";
+    for (int step = 0; step < 40; ++step) {
+        emitter->update(1.0F / 60.0F);
+        static_cast<void>(readStats());
+    }
+
+    const graphics::Image image = readScene();
+    expectColor(image, 36, 32, red);
+    expectColor(image, 22, 32, math::Color::black());
+    world->removePart(*emitter);
+    lifetimes.end(owner);
 }
 
 // A view whose camera clears only its depth lays its surfaces over the 2D under it, which shows where they do not cover it, and adds to that 2D the light that an additive particle adds, while the same particle of the normal blend covers the 2D with its color.

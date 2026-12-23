@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <vector>
 
@@ -10,7 +11,7 @@
 
 namespace haylen::particles3d {
 
-// The births of an emitter on the GPU whose particles may still live, gathered in groups born within a share of the longest lifetime. The CPU never reads the particles, so the log tells how many of them may live at most and the box that every one of them stays in, by which views draw the emitter or leave it out.
+// The births of an emitter on the GPU whose particles may still live, gathered in groups born within a share of the longest lifetime. The CPU never reads the particles, so the log tells how many of them may live at most and the box that every one of them stays in, by which views draw the emitter or leave it out. The programs of modules move particles and lengthen their lives as they like, so the particles of an emitter with modules last until a read of the GPU counts them out.
 class BirthLog3D final {
   public:
     // How particles born together move at most: the box they are born in, their speed as they leave, their lifetime in seconds, the reach of their copy around their position in meters, and the seconds of motion that a quad stretches over.
@@ -36,6 +37,20 @@ class BirthLog3D final {
     void add(const Birth& birth, std::size_t count, const Motion& motion);
     void clear() noexcept;
 
+    // Lets the programs of modules change the particles, or ends that, where the ones that they changed live for their lifetime at most from then on.
+    void setLasting(bool value) noexcept;
+
+    // Whether a program of a module may have moved a particle that may still live, so the boxes and the speed of the log do not hold it.
+    [[nodiscard]] bool hasLoose() const noexcept;
+
+    // The births so far, which a read of the count of the live particles notes as it is asked for.
+    [[nodiscard]] std::uint64_t getBirths() const noexcept {
+        return total;
+    }
+
+    // Takes how many particles lived once the births were as many as the read noted, and leaves out the oldest ones beyond that count while they last, since the others leave with their lifetimes.
+    void settle(std::uint64_t noted, std::size_t live);
+
     // Moves the boxes to an origin of the world that moved by the offset.
     void shiftOrigin(const math::DVec3& offset) noexcept;
 
@@ -51,12 +66,14 @@ class BirthLog3D final {
     [[nodiscard]] float getSpeed() const noexcept;
 
   private:
-    // Particles born from the first to the last moment, with the highest motion that they took since.
+    // Particles born from the first to the last moment, with the births of the log once the last of them was born, whether a program of a module changed them and the highest motion that they took since.
     struct Group {
         Birth birth{};
         double first = 0.0;
         double last = 0.0;
         std::size_t count = 0;
+        std::uint64_t through = 0;
+        bool loose = false;
         math::Vec3 lowestGravity{};
         math::Vec3 highestGravity{};
         float acceleration = 0.0F;
@@ -76,6 +93,8 @@ class BirthLog3D final {
     [[nodiscard]] math::Box3D getPlaces(const Group& group) const noexcept;
 
     std::vector<Group> groups;
+    std::uint64_t total = 0;
+    bool lasting = false;
     double now = 0.0;
     float longestStep = 0.0F;
 };

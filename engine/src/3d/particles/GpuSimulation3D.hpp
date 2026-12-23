@@ -17,6 +17,7 @@
 #include "haylen/graphics/Buffer.hpp"
 #include "haylen/graphics/ComputeProgram.hpp"
 #include "haylen/graphics/ComputePrograms.hpp"
+#include "haylen/graphics/ParticleKernels.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Vec3.hpp"
 
@@ -61,7 +62,7 @@ class GpuSimulation3D final {
     };
 
     // The invocations of a workgroup of the programs that run one invocation for each particle, and of the program of the lights.
-    static constexpr int kWorkgroupSize = 128;
+    static constexpr int kWorkgroupSize = graphics::ParticleKernels::kWorkgroupSize;
     static constexpr int kLightWorkgroupSize = 64;
 
     // The sort of the particles for the viewer binds the most storage buffers of its programs.
@@ -87,8 +88,8 @@ class GpuSimulation3D final {
     // Logs once that an emitter holds fewer particles than it asks for.
     void noteFewerParticles(std::size_t asked);
 
-    // Whether the programs of the simulation compiled, with those of the sort for an emitter that sorts its particles. The first call starts the compiles in the background, once the shaders of 3D were read. Notes that an emitter waits while they compile. Throws `std::runtime_error` with the sentence of a program that does not compile.
-    [[nodiscard]] bool isReady(bool sorts);
+    // Whether the programs of the simulation compiled, with those of the sort for an emitter that sorts its particles and those of the modules that it names. The first call starts the compiles in the background, once the shaders of 3D were read. Notes that an emitter waits while they compile. Throws `std::runtime_error` with the sentence of a program that does not compile.
+    [[nodiscard]] bool isReady(bool sorts, std::span<const graphics::ComputeProgram> modules = {});
 
     // Tells once whether an emitter waited for a program in this frame, which the plugin asks to mark the frame as incomplete.
     [[nodiscard]] bool takeWaiting() noexcept {
@@ -103,6 +104,11 @@ class GpuSimulation3D final {
     }
     [[nodiscard]] const graphics::ComputeProgram& getProgram(Program program) {
         return programs.get(static_cast<std::size_t>(program));
+    }
+
+    // The compute programs of the modules of plugins, which every emitter that names a module shares.
+    [[nodiscard]] graphics::ParticleKernels& getModuleKernels() noexcept {
+        return moduleKernels;
     }
 
     // The buffer of the ground as `particles3d_ground` reads it, which follows the offset of the field, or the one of no ground at all.
@@ -149,6 +155,7 @@ class GpuSimulation3D final {
     std::optional<std::string> refusal;
     const graphics3d::Shaders3D& shaders;
     graphics::ComputePrograms programs;
+    graphics::ParticleKernels moduleKernels;
     std::vector<Ground> grounds;
     std::vector<Solid> solids;
     std::vector<Vectors> vectors;

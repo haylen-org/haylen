@@ -749,7 +749,7 @@ An unknown key raises `Unknown option "<key>".`, a name that is not in its list 
 | `A particle emitter of 3D holds from 1 to 65536 particles on the CPU and to 4194304 on the GPU.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
 | `The particles of an emitter that simulates on the GPU collide with the floor, with bounds, with heights, with a distance field or with the depth of the view, and not with the bodies of a physics world. Simulate the emitter on the CPU for them.` | Raised by the collision type `'world'` with the simulation `'gpu'`, on every device. |
 | `The particles of an emitter that simulates on the GPU leave no trails. Simulate the emitter on the CPU for them.` | Raised by a `trail` with the simulation `'gpu'`, on every device. |
-| `The modules of plugins move particles on the CPU, so an emitter that simulates on the GPU takes none.` | Raised by `modules` with the simulation `'gpu'`, on every device. |
+| `The particle module "<name>" of the plugin "<plugin>" gives no compute program, so an emitter that simulates on the GPU cannot run it. Give the module a compute program, or simulate the emitter on the CPU.` | Raised by `modules` with the simulation `'gpu'`, on every device. |
 | `The observers of an emitter that simulates on the GPU watch its "count" and its "time", since the CPU reads none of its particles. Simulate the emitter on the CPU for the other conditions.` | Raised by an observer of another condition with the simulation `'gpu'`, on every device. |
 | `Particles need a finite, non-negative rate and a positive lifetime range.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
 | `Particle durations must be finite and not negative, and prewarm times must be from 0 to 60 seconds.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
@@ -820,6 +820,7 @@ An unknown key raises `Unknown option "<key>".`, a name that is not in its list 
 | `The sides of a vector field hold from 2 to 256 samples.` | Raised by `particles3d.newVectorField`. |
 | `A vector field holds at most 4194304 samples.` | Raised by `particles3d.newVectorField`. |
 | `The area of a vector field must be a finite box with a width, a height and a depth above 0.` | Raised by `particles3d.newVectorField`. |
+| `The compute program "<program>" of the particle module "<name>" runs workgroups of <x> by <y> by <z> invocations, and the program of a module runs workgroups of 128 by 1 by 1, one invocation for each particle.` | Raised by `modules` with the simulation `'gpu'`, where the device runs it. |
 | `The particle module "<name>" left its registry while an emitter still named it. Remove a module once the emitters that name it ended.` | Raised by `emitter:update` after a plugin removed its module. |
 | `The particle effect holds several emitters, so create it with "particles3d.newSystem".` | Raised by `particles3d.newEmitter`. |
 | `A particle emitter that simulates on the GPU keeps its particles on the GPU, so the CPU reads none of them. Simulate the emitter on the CPU to read its particles.` | Raised by `emitter:particle`, `emitter:positions` and `emitter:readPositions`. |

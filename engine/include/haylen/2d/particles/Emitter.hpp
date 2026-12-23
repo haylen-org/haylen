@@ -225,7 +225,10 @@ class Emitter final {
     // Makes the views of the arrays that the modules change, over the memory that the arrays keep for `maxParticles`, so an update makes none.
     void prepareModuleViews();
 
-    // Runs the modules of the configuration in order over the live particles. Throws `std::logic_error` for a module that left its registry.
+    // Throws `std::logic_error` with a sentence that names the module for one that left its registry.
+    static void requireModule(const EmitterConfig::Module& module);
+
+    // Runs the modules of the configuration in order over the live particles on the CPU.
     void runModules(float deltaSeconds);
 
     void emit(float deltaSeconds);

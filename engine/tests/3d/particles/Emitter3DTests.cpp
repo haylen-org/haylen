@@ -64,6 +64,14 @@ class Emitter3DTest : public ::testing::Test {
                 velocity.x = 50.0F;
             }
         }
+
+        [[nodiscard]] std::span<const std::byte> getKernel() noexcept override {
+            return {};
+        }
+
+        [[nodiscard]] std::string_view getKernelProgram() noexcept override {
+            return {};
+        }
     };
 
     // The surface, the inside and the edges of a box of 2 meters.

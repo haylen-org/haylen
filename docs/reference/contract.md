@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 286 of the contract.
+The engine follows version 287 of the contract.
 
 ## The context ai
 
@@ -6447,13 +6447,15 @@ The Lua modules that bind the context through its clients, whose names follow th
 
 ### `haylen.particles3d.Module`
 
-An interface. A module of particles that a plugin adds by name, which the emitters that name it in their `modules` run in every update, in the order they name them, after they moved their particles and before they remove the particles whose lives ended, so a module that moves the age of a particle to its lifetime ends it, and its sub-emitters of deaths fire. The C++ layer calls it through `particles3d::ModuleClient` and implements it through `particles3d::ModuleProvider`.
+An interface. A module of particles that a plugin adds by name, which the emitters that name it in their `modules` run in every update, in the order they name them, after they moved their particles and before they remove the particles whose lives ended, so a module that moves the age of a particle to its lifetime ends it, and its sub-emitters of deaths fire. An emitter that simulates on the CPU calls `update`, and one that simulates on the GPU runs the compute program of `getKernel`. The C++ layer calls it through `particles3d::ModuleClient` and implements it through `particles3d::ModuleProvider`.
 
 In Lua: An emitter runs its modules in every update over the arrays of its particles, which a call across the Lua boundary would make the hottest path of the particles, so scripts name the modules of plugins in the `modules` of an emitter through `haylen.particles3d`.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `update(step: struct<Step>)` | Nothing | `frame` | `failed`, `unsupported` | Changes the particles of an emitter for one update. |
+| `getKernel()` | `bytes` | `frame` | None | Returns the shader package that holds the compute program of the module, which an emitter that simulates on the GPU runs over its particles in each update in the place of `update`, as `docs/3d/particles.md` describes, and which includes `haylen/3d/particlekernel3d.glsl`. A module without one runs on the CPU alone, and an emitter that simulates on the GPU refuses it. |
+| `getKernelProgram()` | `string` | `frame` | None | Returns the name of the compute program of the module in the shader package that `getKernel` returns. |
 
 #### The struct `Module.Step` of particles3d
 

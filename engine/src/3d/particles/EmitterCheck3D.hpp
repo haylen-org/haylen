@@ -27,6 +27,9 @@ class EmitterCheck3D final {
     // Throws `std::invalid_argument` with what the value needs.
     static void check(const EmitterConfig3D& config);
 
+    // Throws `std::logic_error` with a sentence that names the module for one that left its registry while an emitter runs it.
+    static void requireModule(const EmitterConfig3D::Module& module);
+
   private:
     static constexpr std::int64_t kMaxFirings = 65536;
     static constexpr std::int64_t kMaxFrames = 65536;

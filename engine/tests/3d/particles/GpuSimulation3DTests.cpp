@@ -22,12 +22,14 @@
 #include "haylen/3d/particles/Effect3D.hpp"
 #include "haylen/3d/particles/Emitter3D.hpp"
 #include "haylen/3d/particles/EmitterConfig3D.hpp"
+#include "haylen/3d/particles/ModulesClient.hpp"
 #include "haylen/3d/particles/Particles3DPlugin.hpp"
 #include "haylen/3d/particles/PlacedVectorField3D.hpp"
 #include "haylen/3d/particles/System3D.hpp"
 #include "haylen/3d/particles/VectorField3D.hpp"
 #include "haylen/3d/procedural/DistanceField3D.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/LifetimesClient.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/math/Box3D.hpp"
 #include "haylen/math/Easing.hpp"
@@ -35,6 +37,8 @@
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/MaterialShaders.hpp"
+#include "support/ParticleDrift3D.hpp"
 
 namespace haylen::particles3d {
 
@@ -76,6 +80,7 @@ class GpuSimulation3DTest : public ::testing::Test {
         return fixture->device().getGpu().getLastFrame().dispatches;
     }
 
+    test::ParticleDrift3D drift;
     std::optional<test::EngineFixture> fixture;
 };
 
@@ -175,6 +180,47 @@ TEST_F(GpuSimulation3DTest, RefusesWhatOnlyTheCpuSimulates) {
     }
 
     EXPECT_THROW(Emitter3D({.simulation = Simulation::Gpu}), std::invalid_argument);
+}
+
+// An emitter runs the compute program of each module between the motion of its particles and the marks of the ones that live, in place of the module of the CPU, and refuses a module without one and a module that left.
+TEST_F(GpuSimulation3DTest, RunsTheComputeProgramsOfTheModulesOfPlugins) {
+    start();
+    const HaylenOwner owner = fixture->engine().getClient<core::LifetimesClient>().create({.parent = 0, .next = nullptr});
+    static_cast<void>(fixture->engine().getClient<ModulesClient>().add("test.drift", drift.getClient(), owner));
+    const EmitterConfig3D config{.rate = 100.0F, .simulation = Simulation::Gpu, .particleOrder = EmitterConfig3D::ParticleOrder::OldestFirst, .modules = {plugin().findModule("test.drift")}};
+    try {
+        static_cast<void>(plugin().makeEmitter(config));
+        ADD_FAILURE() << "An emitter on the GPU took a module without a compute program.";
+    } catch (const std::invalid_argument& error) {
+        EXPECT_NE(std::string_view(error.what()).find("The particle module \"test.drift\" of the plugin \"test\" gives no compute program"), std::string_view::npos) << error.what();
+    }
+
+    drift.package = test::MaterialShaders::read("particles-drift3d");
+    const auto world = std::make_shared<graphics3d::RenderWorld3D>();
+    const std::shared_ptr<Emitter3D> emitter = plugin().makeEmitter(config);
+    world->addPart(emitter);
+
+    // The emitter holds its time until the program of the module compiled, and its first step then takes one dispatch more than a step without modules.
+    int dispatches = 0;
+    for (int frame = 0; frame < 100 && dispatches == 0; ++frame) {
+        emitter->update(kStep);
+        dispatches = show(*world);
+    }
+
+    EXPECT_EQ(dispatches, 8);
+    EXPECT_EQ(drift.updates, 0);
+
+    // A module may keep particles young, so only a read of the GPU, which counts none on the null device, tells that they ended.
+    emitter->setEmitting(false);
+    // clang-format off
+    EXPECT_TRUE(fixture->frameUntil([&emitter] {
+        emitter->update(0.0F);
+        return !emitter->isAlive();
+    }));
+    // clang-format on
+
+    fixture->engine().getClient<core::LifetimesClient>().end(owner);
+    EXPECT_THROW(emitter->update(kStep), std::logic_error);
 }
 
 // While its programs compile in the background, a system holds its time and its bursts and the frame is incomplete, and once they compiled it goes on as one that never waited: the burst that it held spawns with its first step.

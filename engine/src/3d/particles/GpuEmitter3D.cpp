@@ -48,12 +48,24 @@ GpuEmitter3D::Layout GpuEmitter3D::plan() const {
 
 void GpuEmitter3D::configure() {
     using Trigger = EmitterConfig3D::SubEmitter::Trigger;
+    prepareModules();
     if (const Layout planned = plan(); planned != layout) {
         build(planned);
     }
 
     hasBirthSubs = std::ranges::any_of(config.subEmitters, [](const EmitterConfig3D::SubEmitter& sub) { return sub.trigger == Trigger::Birth || sub.trigger == Trigger::Collision; });
     writeInputs();
+}
+
+// A module of a plugin moves the particles through the compute program that it gives, which the simulation keeps for every emitter that names the module.
+void GpuEmitter3D::prepareModules() {
+    std::vector<graphics::ComputeProgram> made;
+    for (const EmitterConfig3D::Module& module : config.modules) {
+        made.push_back(gpu.getModuleKernels().get({.module = module.name, .package = module.client.getKernel(), .program = module.client.getKernelProgram()}));
+    }
+
+    modules = std::move(made);
+    births.setLasting(!modules.empty());
 }
 
 void GpuEmitter3D::build(const Layout& planned) {
@@ -82,7 +94,7 @@ void GpuEmitter3D::build(const Layout& planned) {
 }
 
 bool GpuEmitter3D::isReady() {
-    return gpu.isReady(ParticleLook3D::sorts(config));
+    return gpu.isReady(ParticleLook3D::sorts(config), modules);
 }
 
 // The particles lived on the lost device alone, so the emitter goes on without any, as after a clear, with the settings it has.
@@ -595,14 +607,32 @@ math::Box3D GpuEmitter3D::addSurfaces(const math::Box3D& box, const EmitterPlace
     return placed == inside ? box : box.merged(place.local ? placed : placed.transformed(getToWorld(place)));
 }
 
-// Particles that gain speed with every hit go anywhere.
+// Particles that gain speed with every hit, or that the program of a module moves, go anywhere.
 bool GpuEmitter3D::isBoundless() const noexcept {
-    return config.collision.type != EmitterConfig3D::Collision::Type::None && config.collision.bounce > 1.0F;
+    return births.hasLoose() || (config.collision.type != EmitterConfig3D::Collision::Type::None && config.collision.bounce > 1.0F);
+}
+
+// The bounds hold the particles of an emitter that has them, besides the ones that a module moves out of them, which the next step ends or brings back.
+math::Box3D GpuEmitter3D::getLimits(const EmitterPlace3D& place, float extent) const {
+    if (!config.bounds) {
+        return math::Box3D{place.position, place.position}.expanded(kFar);
+    }
+
+    const math::Box3D held{config.bounds->min * place.scale, config.bounds->max * place.scale};
+    return held.expanded(extent).transformed(getToWorld(place));
+}
+
+float GpuEmitter3D::getFastest() const noexcept {
+    return isBoundless() ? kFar : births.getSpeed();
+}
+
+bool GpuEmitter3D::stretches() const noexcept {
+    return config.facing == EmitterConfig3D::Facing::Velocity && !config.mesh.isValid();
 }
 
 math::Box3D GpuEmitter3D::getPlaces(const EmitterPlace3D& place) const {
     if (isBoundless()) {
-        return math::Box3D{place.position, place.position}.expanded(kFar);
+        return getLimits(place, 0.0F);
     }
 
     const math::Box3D box = addSurfaces(births.getPlaces(), place);
@@ -611,7 +641,7 @@ math::Box3D GpuEmitter3D::getPlaces(const EmitterPlace3D& place) const {
 
 math::Box3D GpuEmitter3D::getBounds(const EmitterPlace3D& place) const {
     if (isBoundless()) {
-        return getPlaces(place);
+        return getLimits(place, stretches() ? kFar : reach.extent * place.scale);
     }
 
     const math::Box3D box = addSurfaces(births.getBounds(), place);
@@ -620,9 +650,8 @@ math::Box3D GpuEmitter3D::getBounds(const EmitterPlace3D& place) const {
 
 void GpuEmitter3D::noteBirths(std::size_t made, const math::Box3D& from, float inherited, const Moment& moment) {
     const float scale = moment.place.scale;
-    const bool stretches = config.facing == EmitterConfig3D::Facing::Velocity && !config.mesh.isValid();
     const math::Box3D spawned = (config.localSpace ? math::Box3D{} : from).expanded(reach.birth * scale);
-    births.add({.box = addSurfaces(spawned, moment.place), .speed = reach.speed * scale + inherited, .lifetime = config.lifetime.max, .extent = reach.extent * scale, .stretch = stretches ? config.stretch : 0.0F}, std::min(made, layout.capacity), getMotion(moment));
+    births.add({.box = addSurfaces(spawned, moment.place), .speed = reach.speed * scale + inherited, .lifetime = config.lifetime.max, .extent = reach.extent * scale, .stretch = stretches() ? config.stretch : 0.0F}, std::min(made, layout.capacity), getMotion(moment));
 }
 
 // The births that fire records count them first and write them in a second pass.
@@ -652,7 +681,7 @@ void GpuEmitter3D::spawnPlanned(Block block, const GpuEmitter3D* parent) {
     }
 }
 
-// A step runs as the step on the CPU does: the plan, the motion, the marks of the particles that live with the records they fire, the scan of the marks, the compaction into the other buffer of particles and the births of the requests.
+// A step runs as the step on the CPU does: the plan, the motion, the modules, the marks of the particles that live with the records they fire, the scan of the marks, the compaction into the other buffer of particles and the births of the requests.
 void GpuEmitter3D::step(float deltaSeconds, const std::array<Request, 2>& requests, const Moment& moment) {
     using Program = GpuSimulation3D::Program;
     if (births.isEmpty() && requests[0].count == 0 && requests[1].count == 0) {
@@ -674,6 +703,13 @@ void GpuEmitter3D::step(float deltaSeconds, const std::array<Request, 2>& reques
     const Resource argumentsBound = bound(arguments);
     dispatch(Program::Plan, {{"particles3d_state", stateBound}, {"particles3d_arguments", argumentsBound}}, 1);
     dispatch(Program::Simulate, {{"particles3d_params", uniforms}, {"particles3d_particles", live}, {"particles3d_state", stateBound}, {"particles3d_inputs", inputsBound}, {"particles3d_ground", getGround()}, {"particles3d_vectors", getVectors()}, {"particles3d_depth", getDepth()}}, kParticleGroups);
+
+    const math::Vec3 center = moment.place.getCenter();
+    const std::array<float, 4> moduleStep{deltaSeconds, center.x, center.y, center.z};
+    for (const graphics::ComputeProgram& module : modules) {
+        programs.dispatch(module, {{"particles3d_step", programs.writeUniforms(std::as_bytes(std::span(moduleStep)))}, {"particles3d_particles", live}, {"particles3d_state", stateBound}}, arguments, kParticleGroups * sizeof(std::uint32_t));
+    }
+
     dispatch(Program::Mark, {{"particles3d_params", uniforms}, {"particles3d_particles", live}, {"particles3d_state", stateBound}, {"particles3d_inputs", inputsBound}}, kParticleGroups);
     dispatch(Program::Scan, {{"particles3d_params", uniforms}, {"particles3d_state", stateBound}, {"particles3d_arguments", argumentsBound}, {"particles3d_inputs", inputsBound}}, 1);
     dispatch(Program::Compact, {{"particles3d_params", uniforms}, {"particles3d_from", live}, {"particles3d_to", bound(particles[1 - current])}, {"particles3d_state", stateBound}, {"particles3d_inputs", inputsBound}}, kParticleGroups);
@@ -716,7 +752,7 @@ void GpuEmitter3D::spawnFrom(const GpuEmitter3D& parent, std::size_t subEmitter,
 
     EmitterPlace3D parentPlace = moment.place;
     parentPlace.local = parent.config.localSpace;
-    noteBirths(layout.capacity, parent.getPlaces(parentPlace), parent.births.getSpeed() * std::fabs(parent.config.subEmitters[subEmitter].inheritVelocity), moment);
+    noteBirths(layout.capacity, parent.getPlaces(parentPlace), parent.getFastest() * std::fabs(parent.config.subEmitters[subEmitter].inheritVelocity), moment);
     readBack(block);
 }
 
@@ -734,10 +770,11 @@ void GpuEmitter3D::readBack(const Block& block) {
 
     reading = true;
     const std::uint64_t asked = generation;
+    const std::uint64_t born = births.getBirths();
     const math::DVec3 origin = shifted;
     const std::size_t size = words * sizeof(std::uint32_t);
     // clang-format off
-    programs.getDevice().readBuffer(state, 0, size, [this, asked, origin, size](std::optional<std::vector<std::uint8_t>> bytes, const std::string& error) {
+    programs.getDevice().readBuffer(state, 0, size, [this, asked, born, origin, size](std::optional<std::vector<std::uint8_t>> bytes, const std::string& error) {
         if (asked != generation) {
             return;
         }
@@ -751,15 +788,16 @@ void GpuEmitter3D::readBack(const Block& block) {
             throw std::runtime_error(std::format("The GPU could not count the particles of an emitter: {}", error));
         }
 
-        takeReport(*bytes, origin);
+        takeReport(*bytes, born, origin);
     }, reads.getLifetime());
     // clang-format on
 }
 
-void GpuEmitter3D::takeReport(std::span<const std::uint8_t> bytes, const math::DVec3& origin) {
+void GpuEmitter3D::takeReport(std::span<const std::uint8_t> bytes, std::uint64_t born, const math::DVec3& origin) {
     std::uint32_t live = 0;
     std::memcpy(&live, bytes.data(), sizeof(live));
     count = live;
+    births.settle(born, live);
     if (layout.lights == 0) {
         return;
     }

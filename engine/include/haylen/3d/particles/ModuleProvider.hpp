@@ -1,14 +1,17 @@
-// The command "haylen engine contract" generates this file from `engine/contract/particles3d.json`, and the digest of the rest of the file is `85521561d336dfec2eca6b80e89e3444a263cc70458c160e1247fa3104517db4`.
+// The command "haylen engine contract" generates this file from `engine/contract/particles3d.json`, and the digest of the rest of the file is `bc6fa4653f38025a7b243e4c490a845c95f94e3f2cf718f15951d244e2b504b6`.
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <span>
+#include <string_view>
 
 #include "haylen/3d/particles/ModuleClient.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
+#include "haylen/core/ContractValues.hpp"
 
 namespace haylen::particles3d {
 
@@ -40,6 +43,8 @@ class ModuleProvider {
     }
 
     virtual void update(const ModuleClient::Step& step) = 0;
+    [[nodiscard]] virtual std::span<const std::byte> getKernel() noexcept = 0;
+    [[nodiscard]] virtual std::string_view getKernelProgram() noexcept = 0;
 
   protected:
     ModuleProvider() = default;
@@ -54,8 +59,16 @@ class ModuleProvider {
         // clang-format on
     }
 
+    static HaylenBytes getKernelEntry(void* self) noexcept {
+        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, ModuleClient::kName, "getKernel", {}}, [&]() noexcept { return haylen::core::ContractValues::toC(static_cast<ModuleProvider*>(self)->getKernel()); });
+    }
+
+    static HaylenString getKernelProgramEntry(void* self) noexcept {
+        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, ModuleClient::kName, "getKernelProgram", {}}, [&]() noexcept { return haylen::core::ContractValues::toC(static_cast<ModuleProvider*>(self)->getKernelProgram()); });
+    }
+
     [[nodiscard]] static const HaylenParticles3DModuleTable& getTable() noexcept {
-        static constexpr HaylenParticles3DModuleTable table{.update = &ModuleProvider::updateEntry};
+        static constexpr HaylenParticles3DModuleTable table{.update = &ModuleProvider::updateEntry, .getKernel = &ModuleProvider::getKernelEntry, .getKernelProgram = &ModuleProvider::getKernelProgramEntry};
         return table;
     }
 };

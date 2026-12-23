@@ -8,6 +8,7 @@
 #include "3d/particles/ParticleLook3D.hpp"
 #include "haylen/3d/graphics/Copies3D.hpp"
 #include "haylen/3d/particles/MeshShape3D.hpp"
+#include "haylen/graphics/ParticleKernels.hpp"
 #include "haylen/math/Math.hpp"
 
 namespace haylen::particles3d {
@@ -87,8 +88,8 @@ void EmitterCheck3D::checkGpu(const EmitterConfig3D& config) {
         throw std::invalid_argument("The particles of an emitter that simulates on the GPU collide with the floor, with bounds, with heights, with a distance field or with the depth of the view, and not with the bodies of a physics world. Simulate the emitter on the CPU for them.");
     }
 
-    if (!config.modules.empty()) {
-        throw std::invalid_argument("The modules of plugins move particles on the CPU, so an emitter that simulates on the GPU takes none.");
+    for (const EmitterConfig3D::Module& module : config.modules) {
+        graphics::ParticleKernels::require({.module = module.name, .package = module.client.getKernel(), .program = module.client.getKernelProgram()});
     }
 
     if (config.trail.length > 0) {
@@ -335,6 +336,12 @@ void EmitterCheck3D::checkShape(const EmitterConfig3D& config) {
 
     if (config.shape == Shape::MeshEdge && !config.shapeMesh->hasEdges()) {
         throw std::invalid_argument("The shape \"meshEdge\" of a particle emitter needs a mesh with an edge as sharp as the edge angle of its shape mesh.");
+    }
+}
+
+void EmitterCheck3D::requireModule(const EmitterConfig3D::Module& module) {
+    if (module.lifetime.isEnded()) {
+        throw std::logic_error(std::format("The particle module \"{}\" left its registry while an emitter still named it. Remove a module once the emitters that name it ended.", module.name));
     }
 }
 

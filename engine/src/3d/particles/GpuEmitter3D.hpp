@@ -22,6 +22,7 @@
 #include "haylen/3d/particles/PlacedVectorField3D.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/graphics/Buffer.hpp"
+#include "haylen/graphics/ComputeProgram.hpp"
 #include "haylen/graphics/ComputePrograms.hpp"
 #include "haylen/math/Box3D.hpp"
 #include "haylen/math/Color.hpp"
@@ -73,10 +74,10 @@ class GpuEmitter3D final {
     GpuEmitter3D(const GpuEmitter3D&) = delete;
     GpuEmitter3D& operator=(const GpuEmitter3D&) = delete;
 
-    // Whether every program that the steps and the draws of the emitter run compiled, which the first call starts in the background.
+    // Whether every program that the steps and the draws of the emitter run compiled, the ones of the modules too, which the first call starts in the background.
     [[nodiscard]] bool isReady();
 
-    // Takes the configuration again after a change, which keeps the live particles while it keeps the room of the particles, of the lights and of the sub-emitters.
+    // Takes the configuration again after a change, which keeps the live particles while it keeps the room of the particles, of the lights and of the sub-emitters. Throws `std::invalid_argument` for a module whose compute program does not read or runs other workgroups.
     void configure();
 
     // Hands the attractors to the kernels again with the next particles that move or are born, since the dispatches that the frame already holds read the places from before.
@@ -95,7 +96,7 @@ class GpuEmitter3D final {
     // Moves the particles that live in the world to an origin that moved by the offset, in the next dispatches that the emitter makes, with the places that the frame before drew them from, the box that holds them and the lights.
     void shiftOrigin(const math::DVec3& offset) noexcept;
 
-    // Moves the particles for the seconds, removes the ones whose lives ended with the records they fire for the sub-emitters and spawns the particles of the requests. A step of an emitter without any runs nothing.
+    // Moves the particles for the seconds, runs the modules, removes the ones whose lives ended with the records they fire for the sub-emitters and spawns the particles of the requests. A step of an emitter without any runs nothing.
     void step(float deltaSeconds, const std::array<Request, 2>& requests, const Moment& moment);
 
     // Spawns the particles of a request between two steps, which fire the sub-emitters of births as the particles of a step do.
@@ -201,9 +202,10 @@ class GpuEmitter3D final {
     static constexpr std::size_t kReportWords = 7;
     static constexpr std::size_t kCurveSamples = 64;
 
-    // How far the box of an emitter reaches in meters whose particles gain speed with every hit, which nothing bounds.
+    // How far the box of an emitter reaches in meters, and how fast its particles are taken to be in meters per second, where nothing bounds them.
     static constexpr float kFar = 1.0e6F;
 
+    void prepareModules();
     [[nodiscard]] Layout plan() const;
     [[nodiscard]] static Resource bound(const graphics::Buffer& buffer) noexcept;
 
@@ -250,7 +252,7 @@ class GpuEmitter3D final {
     // Spawns what the plan before it counted, from the requests of the block or from the records of a parent, and once more for the records of the newborn where sub-emitters follow births.
     void spawnPlanned(Block block, const GpuEmitter3D* parent);
     void readBack(const Block& block);
-    void takeReport(std::span<const std::uint8_t> bytes, const math::DVec3& origin);
+    void takeReport(std::span<const std::uint8_t> bytes, std::uint64_t born, const math::DVec3& origin);
     [[nodiscard]] BirthLog3D::Motion getMotion(const Moment& moment) const noexcept;
 
     // Notes particles that are born in the box of the world with at most the inherited speed.
@@ -263,6 +265,13 @@ class GpuEmitter3D final {
     [[nodiscard]] math::Box3D getPlaces(const EmitterPlace3D& place) const;
     [[nodiscard]] math::Box3D getBounds(const EmitterPlace3D& place) const;
     [[nodiscard]] bool isBoundless() const noexcept;
+
+    // The box in the world of particles that nothing but the bounds of the emitter holds, with the reach around each one.
+    [[nodiscard]] math::Box3D getLimits(const EmitterPlace3D& place, float extent) const;
+
+    // The highest speed that the particles may have.
+    [[nodiscard]] float getFastest() const noexcept;
+    [[nodiscard]] bool stretches() const noexcept;
 
     // The ways from the space of an emitter without its scale to the world and back.
     [[nodiscard]] static math::Mat4 getToWorld(const EmitterPlace3D& place) noexcept;
@@ -289,6 +298,7 @@ class GpuEmitter3D final {
     graphics::Buffer copies;
     graphics::Buffer keys;
     graphics::Buffer order;
+    std::vector<graphics::ComputeProgram> modules;
     std::vector<std::uint32_t> inputWords;
     std::vector<float> shapeValues;
     std::uint64_t poseRevision = 0;
