@@ -107,7 +107,7 @@ jobs:
     if: github.event_name != 'workflow_dispatch' || inputs.platform == 'linux' || inputs.platform == 'all'
     name: Linux Tests
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 200
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -122,6 +122,7 @@ jobs:
       - name: Start a Wayland compositor
         uses: ./.github/actions/wayland-compositor
       - name: Shaders
+        id: shaders
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine build --keep-going --cmake-target haylen-shader-packages
       - name: Save the stages of the shaders
         uses: ./.github/actions/shader-stages
@@ -131,9 +132,15 @@ jobs:
       - name: Dependencies of cached objects
         if: env.SCCACHE_ENDPOINT != '' && runner.os != 'Windows'
         run: uv run --locked pytest -m compiler_cache tools/tests/repository/test_compiler_cache_trees.py tools/tests/repository/test_contract_header_dependencies.py --verbose
+      - name: Program of the GPU tests
+        id: gpu-program
+        if: ${{ !cancelled() && steps.shaders.outcome == 'success' }}
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine build --keep-going --cmake-target haylen-gpu-tests
       - name: GPU tests on Vulkan
+        if: ${{ !cancelled() && steps.gpu-program.outcome == 'success' }}
         run: xvfb-run --auto-servernum uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going --gpu --graphics-api vulkan
       - name: GPU tests on OpenGL
+        if: ${{ !cancelled() && steps.gpu-program.outcome == 'success' }}
         run: xvfb-run --auto-servernum uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going --gpu --graphics-api openGl
       - name: Report the compiler cache
         uses: ./.github/actions/compiler-cache
@@ -156,13 +163,19 @@ jobs:
           shaders: macos-debug
           save-tools: sccache shader-compiler
       - name: Shaders
+        id: shaders
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine build --keep-going --cmake-target haylen-shader-packages
       - name: Save the stages of the shaders
         uses: ./.github/actions/shader-stages
         if: always()
       - name: Engine tests
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going
+      - name: Program of the GPU tests
+        id: gpu-program
+        if: ${{ !cancelled() && steps.shaders.outcome == 'success' }}
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine build --keep-going --cmake-target haylen-gpu-tests
       - name: GPU tests on Metal
+        if: ${{ !cancelled() && steps.gpu-program.outcome == 'success' }}
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going --gpu --graphics-api metal
       - name: Print the crash reports
         uses: ./.github/actions/crash-reports
@@ -194,17 +207,24 @@ jobs:
           if (-not (Test-Path "$env:SystemRoot\System32\d3d12SDKLayers.dll")) { Add-WindowsCapability -Online -Name Tools.Graphics.DirectX~~~~0.0.1.0 }
           if (-not (Test-Path "$env:SystemRoot\System32\d3d12SDKLayers.dll")) { throw "The Graphics Tools of Windows did not install the debug layer of Direct3D." }
       - name: Shaders
+        id: shaders
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine build --keep-going --cmake-target haylen-shader-packages
       - name: Save the stages of the shaders
         uses: ./.github/actions/shader-stages
         if: always()
       - name: Engine tests
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going
+      - name: Program of the GPU tests
+        id: gpu-program
+        if: ${{ !cancelled() && steps.shaders.outcome == 'success' }}
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine build --keep-going --cmake-target haylen-gpu-tests
       - name: GPU tests on Direct3D 12
+        if: ${{ !cancelled() && steps.gpu-program.outcome == 'success' }}
         env:
           HAYLEN_TEST_GPU_SOFTWARE: "1"
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going --gpu --graphics-api direct3D12
       - name: GPU tests on Direct3D 11
+        if: ${{ !cancelled() && steps.gpu-program.outcome == 'success' }}
         env:
           HAYLEN_TEST_GPU_SOFTWARE: "1"
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going --gpu --graphics-api direct3D11
