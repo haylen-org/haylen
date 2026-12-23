@@ -57,6 +57,7 @@ void VideoDecoder::open() {
         throw std::runtime_error("The video \"" + path + "\" needs an image reader that this device could not make.");
     }
 
+    readColors(*pictureFormat);
     startCodec(picture, pictureFormat, true);
 
     AMediaFormat* soundFormat = openTrack(sound, "audio/");
@@ -173,6 +174,26 @@ void VideoDecoder::feed(Track& track) {
     }
 }
 
+void VideoDecoder::readColors(AMediaFormat& format) noexcept {
+    std::int32_t standard = 0;
+    AMediaFormat_getInt32(&format, kColorStandard, &standard);
+    if (standard == kStandardBt709) {
+        matrix = gpu::ColorMatrix::Bt709;
+    } else if (standard == kStandardBt601Pal || standard == kStandardBt601Ntsc) {
+        matrix = gpu::ColorMatrix::Bt601;
+    } else if (standard == kStandardBt2020) {
+        matrix = gpu::ColorMatrix::Bt2020;
+    }
+
+    std::int32_t encoded = 0;
+    AMediaFormat_getInt32(&format, kColorRange, &encoded);
+    if (encoded == kRangeFull) {
+        range = gpu::ColorRange::Full;
+    } else if (encoded == kRangeLimited) {
+        range = gpu::ColorRange::Video;
+    }
+}
+
 // The crop of an image ends before its right and bottom edges.
 void VideoDecoder::takeImage(Frame& frame) {
     AImage* image = nullptr;
@@ -186,7 +207,7 @@ void VideoDecoder::takeImage(Frame& frame) {
 
     AImageCropRect crop{};
     AImage_getCropRect(image, &crop);
-    YuvImage yuv{.left = crop.left, .top = crop.top, .width = crop.right - crop.left, .height = crop.bottom - crop.top};
+    YuvImage yuv{.left = crop.left, .top = crop.top, .width = crop.right - crop.left, .height = crop.bottom - crop.top, .matrix = matrix, .range = range};
     for (int index = 0; index < 3; ++index) {
         YuvImage::Plane& plane = yuv.planes[static_cast<std::size_t>(index)];
         std::uint8_t* data = nullptr;
@@ -220,6 +241,13 @@ NativeVideoDecoder::Read VideoDecoder::readFrame(Frame& frame) {
         feed(picture);
         AMediaCodecBufferInfo buffer{};
         const ssize_t index = AMediaCodec_dequeueOutputBuffer(picture.codec, &buffer, kWaitMicroseconds);
+        if (index == AMEDIACODEC_INFO_OUTPUT_FORMAT_CHANGED) {
+            AMediaFormat* format = AMediaCodec_getOutputFormat(picture.codec);
+            readColors(*format);
+            AMediaFormat_delete(format);
+            continue;
+        }
+
         if (index < 0) {
             waits += index == AMEDIACODEC_INFO_TRY_AGAIN_LATER ? 1 : 0;
             continue;

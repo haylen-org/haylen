@@ -53,6 +53,15 @@ class VideoDecoder final : public NativeVideoDecoder {
     static constexpr std::int64_t kWaitMicroseconds = 10000;
     static constexpr int kPatience = 300;
     static constexpr int kImagePatience = 100;
+    // The keys and the values of the colors of a video in `MediaFormat`, which the NDK names only from Android 9 on.
+    static constexpr const char* kColorStandard = "color-standard";
+    static constexpr const char* kColorRange = "color-range";
+    static constexpr std::int32_t kStandardBt709 = 1;
+    static constexpr std::int32_t kStandardBt601Pal = 2;
+    static constexpr std::int32_t kStandardBt601Ntsc = 4;
+    static constexpr std::int32_t kStandardBt2020 = 6;
+    static constexpr std::int32_t kRangeFull = 1;
+    static constexpr std::int32_t kRangeLimited = 2;
     // The `COLOR_FormatYUV420Flexible` of `MediaCodecInfo.CodecCapabilities`, which the NDK does not name.
     static constexpr std::int32_t kFlexibleYuv = 0x7F420888;
 
@@ -70,6 +79,8 @@ class VideoDecoder final : public NativeVideoDecoder {
     // Starts the codec of a track with its format, which it deletes.
     void startCodec(Track& track, AMediaFormat* format, bool picture);
     void feed(Track& track);
+    // Keeps the matrix and the range that the format of the picture names, first the file and then its decoder.
+    void readColors(AMediaFormat& format) noexcept;
     // Takes the image that the codec rendered into the image reader and turns it into RGBA.
     void takeImage(Frame& frame);
     void release(Track& track) noexcept;
@@ -84,6 +95,8 @@ class VideoDecoder final : public NativeVideoDecoder {
     Track picture;
     Track sound;
     AImageReader* images = nullptr;
+    gpu::ColorMatrix matrix = gpu::ColorMatrix::Unknown;
+    gpu::ColorRange range = gpu::ColorRange::Unknown;
     double skipUntil = 0.0;
     double soundTime = 0.0;
     std::uint32_t soundChannels = 0;

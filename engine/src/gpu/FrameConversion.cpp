@@ -46,18 +46,4 @@ FrameConversion::Block FrameConversion::make(const ImageRules::Description& imag
     return block;
 }
 
-FrameConversion::Weights FrameConversion::getWeights(ColorMatrix matrix) noexcept {
-    switch (matrix) {
-    case ColorMatrix::Bt601:
-        return {.red = 0.299, .blue = 0.114};
-    case ColorMatrix::Unknown:
-    case ColorMatrix::Bt709:
-        return {.red = 0.2126, .blue = 0.0722};
-    case ColorMatrix::Bt2020:
-        return {.red = 0.2627, .blue = 0.0593};
-    }
-
-    return {.red = 0.2126, .blue = 0.0722};
-}
-
 } // namespace haylen::gpu

@@ -13,18 +13,29 @@ class FrameConversion final {
   public:
     using Block = std::array<std::byte, ProgramSlots::kPaddedConversionSize>;
 
-    FrameConversion() = delete;
-
-    [[nodiscard]] static Block make(const ImageRules::Description& image);
-
-  private:
     // The weights of red and blue in the luma of each matrix, whose rest is the weight of green.
     struct Weights {
         double red = 0.0;
         double blue = 0.0;
     };
 
-    [[nodiscard]] static Weights getWeights(ColorMatrix matrix) noexcept;
+    FrameConversion() = delete;
+
+    [[nodiscard]] static Block make(const ImageRules::Description& image);
+
+    [[nodiscard]] static constexpr Weights getWeights(ColorMatrix matrix) noexcept {
+        switch (matrix) {
+        case ColorMatrix::Bt601:
+            return {.red = 0.299, .blue = 0.114};
+        case ColorMatrix::Unknown:
+        case ColorMatrix::Bt709:
+            return {.red = 0.2126, .blue = 0.0722};
+        case ColorMatrix::Bt2020:
+            return {.red = 0.2627, .blue = 0.0593};
+        }
+
+        return {.red = 0.2126, .blue = 0.0722};
+    }
 };
 
 } // namespace haylen::gpu

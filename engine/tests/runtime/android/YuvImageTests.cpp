@@ -29,6 +29,16 @@ TEST(AndroidYuvImageTest, ConvertsPlanarAndSemiPlanarPicturesInsideTheirCrop) {
     interleaved.toRgba(same);
     EXPECT_EQ(same, pixels);
 
+    // The blue of BT.709 in full range has other samples than the one of BT.601.
+    const std::vector<std::uint8_t> flat{18, 18, 18, 18};
+    const std::vector<std::uint8_t> most{255};
+    const std::vector<std::uint8_t> some{116};
+    const YuvImage high{.planes = {{{flat.data(), flat.size(), 2, 1}, {most.data(), most.size(), 1, 1}, {some.data(), some.size(), 1, 1}}}, .width = 2, .height = 2, .matrix = gpu::ColorMatrix::Bt709, .range = gpu::ColorRange::Full};
+    high.toRgba(same);
+    EXPECT_NEAR(same[0], 0, 3);
+    EXPECT_NEAR(same[1], 0, 3);
+    EXPECT_NEAR(same[2], 255, 3);
+
     // Planes shorter than the crop needs are refused.
     image.planes[1].size = 1;
     EXPECT_THROW(image.toRgba(pixels), std::invalid_argument);
