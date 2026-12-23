@@ -408,8 +408,8 @@ TEST(GraphicsTest, ReadsTargetsCapturesTheScreenAndEncodesPngFiles) {
             local screen = graphics.captureScreenAsync():await()
             local image = graphics.newImage(4, 2, '#FF336699')
             local png = image:encodePngAsync():await()
-            done = read.width .. 'x' .. read.height .. ' ' .. tostring(screen.width > 0) .. ' ' .. graphics.decodeImage(png):pixel(3, 1):toHex() .. ' ' .. tostring(png == image:encodePng())
             jpeg = image:encodeJpegAsync({quality = 100}):await()
+            done = read.width .. 'x' .. read.height .. ' ' .. tostring(screen.width > 0) .. ' ' .. graphics.decodeImage(png):pixel(3, 1):toHex() .. ' ' .. tostring(png == image:encodePng())
         end)
     )");
     // clang-format on

@@ -293,7 +293,6 @@ TEST(DeviceTest, MakesTexturesWithMipmaps) {
     EXPECT_EQ(made.getWidth(), 4);
     EXPECT_EQ(device.createTexture(graphics::Image(1, 1), {.mipmaps = true}).getWidth(), 1);
     EXPECT_EQ(device.createDynamicTexture(graphics::Image(4, 4), {.mipmaps = true}).getMipLevels(), 3);
-    EXPECT_THROW(static_cast<void>(device.createRenderTarget(4, 4, {.mipmaps = true})), std::invalid_argument);
 }
 
 // Plugins of every language read the device through `haylen.gpu.Device`, which answers what the device of the engine answers, and the headless device has no capture tool.

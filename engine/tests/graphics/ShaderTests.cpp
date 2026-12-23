@@ -393,7 +393,14 @@ TEST_F(ShaderTest, RejectsProgramsAndReflectionThatBreakTheGpuLimits) {
     EXPECT_EQ(changeError([](Contents& contents) { layout(contents).textures[0].sampleType = 5; }), Problem::SampleType);
     EXPECT_EQ(changeError([](Contents& contents) { layout(contents).samplers[0].type = 3; }), Problem::SamplerType);
     EXPECT_EQ(changeError([](Contents& contents) { layout(contents).blocks[0].members[0].type = "mat3"; }), Problem::UniformType);
-    EXPECT_EQ(changeError([](Contents& contents) { contents.targets[1] = 11; }), Problem::UnknownLanguage);
+    // clang-format off
+    const auto withUnknownLanguage = [](Contents& contents) {
+        contents.targets[1] = graphics::ShaderPackage::kTargetCount;
+        contents.sources[1].target = graphics::ShaderPackage::kTargetCount;
+        sprite(contents).codes[1].target = graphics::ShaderPackage::kTargetCount;
+    };
+    // clang-format on
+    EXPECT_EQ(changeError(withUnknownLanguage), Problem::UnknownLanguage);
     EXPECT_EQ(changeError([](Contents& contents) { sprite(contents).key = 1; }), Problem::Structure);
     EXPECT_EQ(changeError([](Contents& contents) { contents.programs.push_back(contents.programs.front()); }), Problem::Structure);
 
