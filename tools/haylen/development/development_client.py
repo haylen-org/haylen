@@ -1,6 +1,7 @@
+import contextlib
 import json
 import threading
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from typing import BinaryIO
 
 from haylen.development.websocket import WebSocket
@@ -11,7 +12,13 @@ class DevelopmentClient:
 
     def __init__(self, stream: BinaryIO) -> None:
         self.stream = stream
-        self.lock = threading.Lock()
+        self.lock = threading.RLock()
+
+    @contextlib.contextmanager
+    def turn(self) -> Iterator[None]:
+        """Holds the connection for several frames of one thread, such as the files that bring an app up to date, which come before every later batch."""
+        with self.lock:
+            yield
 
     def send(self, opcode: int, payload: bytes) -> bool:
         """Sends one frame and tells whether the connection took it."""

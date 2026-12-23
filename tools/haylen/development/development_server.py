@@ -692,12 +692,12 @@ class DevelopmentServer:
 
     def welcome(self, client: DevelopmentClient, hello: Mapping[str, object]) -> None:
         """Takes an app that said hello into the connected apps, brings it up to date and lets the editor debug it."""
-        with self.lock:
-            update = self.catch_up(hello)
-            self.clients.append(client)
+        with client.turn():
+            with self.lock:
+                update = self.catch_up(hello)
+                self.clients.append(client)
+            if update is not None and (update[0]["files"] or update[0]["removed"]):
+                client.send_batch(*update)
         self.terminal.info("An app connected to the development server.")
-
-        if update is not None and (update[0]["files"] or update[0]["removed"]):
-            client.send_batch(*update)
         if self.debugger is not None:
             self.debugger.app_connected(client)
