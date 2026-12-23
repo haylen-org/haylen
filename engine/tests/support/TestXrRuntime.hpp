@@ -27,7 +27,7 @@
 
 namespace haylen::test {
 
-// A runtime of XR named `test` that a test drives: it grants the modes the test names, opens one session at a time that reports only the states the test makes it report, and counts the frames that the engine begins and ends. Each frame shows 0.0125 seconds after the one before, or later by the periods that a test makes it miss. Its two views stand 0.064 meters apart, each moved along x by the count of frames that began, so a test tells which frame a view comes from, and draw side by side into one image of 2048 by 1024 pixels with its depth, or into its two layers of 1024 by 1024 pixels with `layered`, which a test of a real GPU device names in `image`. It composes layers only once a test lets it, each into one image of its own, or six faces of one cube image, whose handle is `kLayerColor` plus the number of the layer. Its sources of input are those that a test lists in `inputs`, and it records the pulses that their motors run. Its models of controllers are those that a test lists in `models`, which it reports once the engine asks for them, keeping the extensions of glTF of the request in `modelExtensions`. It reads the actions of the app that a test lists in `actions` itself, as a runtime that binds actions does, and keeps the bindings of the actions that the request named. Its bounds are those that a test lists in `bounds` and reports with `Session::reportBounds`. It enables every feature that the request names, offers the three blend modes, hands out `kNativeSession` as its handle `test.session`, follows the anchors of the app only once a test lets it, publishing each 0.01 meters above where the app put it, as a runtime that learned more of the world, casts the hit tests of the app only once a test lets it with `findsSurfaces`, and publishes in every frame what the function `track` of a test publishes.
+// A runtime of XR named `test` that a test drives: it grants the modes the test names, opens one session at a time that reports only the states the test makes it report, and counts the frames that the engine begins and ends. Each frame shows 0.0125 seconds after the one before, or later by the periods that a test makes it miss. Its two views stand 0.064 meters apart, each moved along x by the count of frames that began, so a test tells which frame a view comes from, unless `walks` is `false`, and draw side by side into one image of 2048 by 1024 pixels with its depth, or into its two layers of 1024 by 1024 pixels with `layered`, which a test of a real GPU device names in `image`. It composes layers only once a test lets it, each into one image of its own, or six faces of one cube image, whose handle is `kLayerColor` plus the number of the layer. Its sources of input are those that a test lists in `inputs`, and it records the pulses that their motors run. Its models of controllers are those that a test lists in `models`, which it reports once the engine asks for them, keeping the extensions of glTF of the request in `modelExtensions`. It reads the actions of the app that a test lists in `actions` itself, as a runtime that binds actions does, and keeps the bindings of the actions that the request named. Its bounds are those that a test lists in `bounds` and reports with `Session::reportBounds`. It enables every feature that the request names, offers the three blend modes, hands out `kNativeSession` as its handle `test.session`, follows the anchors of the app only once a test lets it, publishing each 0.01 meters above where the app put it, as a runtime that learned more of the world, casts the hit tests of the app only once a test lets it with `findsSurfaces`, and publishes in every frame what the function `track` of a test publishes.
 class TestXrRuntime final : public xr::RuntimeProvider {
   public:
     static constexpr std::uint64_t kLayerColor = 0x7E57'1000;
@@ -90,7 +90,7 @@ class TestXrRuntime final : public xr::RuntimeProvider {
             }
 
             const float eye = index == 0 ? -0.032F : 0.032F;
-            const xr::SessionClient::Pose pose{.position = math::Vec3{static_cast<float>(runtime.begins) + eye, 1.6F, 0.0F}, .orientation = math::Quat::identity()};
+            const xr::SessionClient::Pose pose{.position = math::Vec3{(runtime.walks ? static_cast<float>(runtime.begins) : 0.0F) + eye, 1.6F, 0.0F}, .orientation = math::Quat::identity()};
             return {.pose = pose, .fov = {-0.8F, 0.8F, 0.8F, -0.8F}, .width = 1024, .height = 1024, .scale = scale};
         }
 
@@ -547,6 +547,9 @@ class TestXrRuntime final : public xr::RuntimeProvider {
 
     // The bounds of the area that the person walks in, on the floor of the space `stage`, which a session reads once it reports them.
     std::vector<math::Vec2> bounds;
+
+    // Whether the views move with every frame, and otherwise they stay where they are.
+    bool walks = true;
 
     // Whether the views draw into the two layers of the image, as a runtime with an array swapchain hands them out.
     bool layered = false;

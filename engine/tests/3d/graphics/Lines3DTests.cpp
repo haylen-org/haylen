@@ -148,9 +148,10 @@ TEST_F(Lines3DTest, WritesMovingPointsIntoAMeshOfItsOwn) {
     static_cast<void>(add({.data = first->getOptions().data, .width = 0.5F, .draw = {.screenSize = false}}));
     EXPECT_GE(world.getInstances().meshes.back().getBox().max.y, 20.0F);
 
+    // Lines without points leave the world, which keeps the other two.
     first->setData({});
     world.prepareParts();
-    EXPECT_EQ(world.size(), 1U);
+    EXPECT_EQ(world.size(), 2U);
 }
 
 TEST_F(Lines3DTest, RefusesLinesThatNothingCanDraw) {

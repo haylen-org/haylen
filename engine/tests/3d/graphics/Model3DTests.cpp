@@ -27,6 +27,7 @@
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
+#include "haylen/3d/graphics/MeshTools3D.hpp"
 #include "haylen/3d/graphics/Model3D.hpp"
 #include "haylen/3d/graphics/ModelData3D.hpp"
 #include "haylen/3d/graphics/Primitives3D.hpp"
@@ -422,8 +423,10 @@ TEST_F(Model3DTest, KeepsEightInfluencesOfASkin) {
 TEST_F(Model3DTest, MovesTheWeightsAndTheContourNormalsWithTheVerticesThatTheCoordinatesSplit) {
     ModelData3D data;
     ModelData3D::Mesh& mesh = data.meshes.emplace_back();
-    mesh.data = Primitives3D::icosphere({.subdivisions = 0, .tangents = false});
-    mesh.data.normals.clear();
+    MeshData3D faces = Primitives3D::icosphere({.subdivisions = 0, .tangents = false});
+    faces.normals.clear();
+    faces.uv0.clear();
+    mesh.data = MeshTools3D::weld(faces, {});
     mesh.contourNormals = mesh.data.makeContourNormals();
     const std::size_t vertices = mesh.data.getVertexCount();
     std::vector<std::uint16_t> joints(vertices * 8, 0);

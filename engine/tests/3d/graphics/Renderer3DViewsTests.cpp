@@ -314,6 +314,7 @@ TEST_F(Renderer3DViewsTest, ShowsTheImageOfTheCameraOfAnArSessionBehindTheWorld)
 TEST_F(Renderer3DViewsTest, LightsTheViewsOfAnArSessionWithTheLightOfTheRoom) {
     static_cast<void>(addAt({0.0F, 1.6F, -2.0F}, Material3D::create()));
     core::Engine& engine = fixture.engine();
+    runtime.walks = false;
     runtime.grant(xr::Session::Mode::ImmersiveAr);
     float lux = 400.0F;
     // clang-format off
@@ -342,7 +343,7 @@ TEST_F(Renderer3DViewsTest, LightsTheViewsOfAnArSessionWithTheLightOfTheRoom) {
     lux = 800.0F;
     fixture.frames(1);
 
-    // Both eyes draw in one pass of two views, which reads one block of the lights.
+    // The views stay where they are, so only the light of the room changes what they read of the lights.
     EXPECT_GE(getRenderer().getStats().uploadedBytes, still + Renderer3D::kLightsBlockSize);
 
     options.lightEstimate = false;
