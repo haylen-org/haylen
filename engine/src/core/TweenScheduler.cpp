@@ -4,6 +4,7 @@
 #include <bit>
 #include <cmath>
 #include <iterator>
+#include <limits>
 #include <stdexcept>
 #include <utility>
 
@@ -93,8 +94,8 @@ void TweenScheduler::step(Tween& tween, float seconds) {
 
     const auto duration = static_cast<double>(tween.duration);
     const int repeats = tween.options.repeatCount;
-    const bool finished = repeats >= 0 && local >= duration * static_cast<double>(repeats + 1);
-    const int loop = finished ? repeats : static_cast<int>(std::floor(local / duration));
+    const bool finished = repeats >= 0 && local >= duration * (static_cast<double>(repeats) + 1.0);
+    const int loop = finished ? repeats : static_cast<int>(std::min(std::floor(local / duration), static_cast<double>(std::numeric_limits<int>::max())));
     const auto inside = static_cast<float>(std::min(local - static_cast<double>(loop) * duration, duration));
     const bool backward = tween.options.loopMode == tweens::LoopMode::Yoyo && loop % 2 == 1;
     const float time = backward ? tween.duration - inside : inside;
