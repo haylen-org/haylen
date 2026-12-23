@@ -1,5 +1,6 @@
 #include "net/WebTransportListener.hpp"
 
+#include <algorithm>
 #include <functional>
 #include <map>
 #include <optional>
@@ -18,18 +19,28 @@ namespace haylen::net {
 
 // The connections of the server by the IDs that route their datagrams, and their sessions by their players. A session ends inside a call of QUIC, so the pump removes its connection once the connection closed.
 struct WebTransportListener::Connections final : public QuicConnection::Routes {
-    // One connection of a client, which tells the server about its session once it opened.
+    // One connection of a client, which joins the server once the two bidirectional streams of its session arrived. The network may bring the second one first, so the one with the lower ID carries the ordered messages, and the bytes that arrive before both did wait for it.
     struct Session final : public Http3Connection::Listener {
         explicit Session(Connections& value) noexcept : owner(value) {}
 
         void sessionOpened() override;
-        void sessionData(Http3Connection::Stream stream, std::span<const std::byte> data) override;
+        void streamOpened(std::int64_t stream, bool bidirectional) override;
+        void streamData(std::int64_t stream, std::span<const std::byte> data) override;
+        void streamFinished(std::int64_t stream) override;
+        void streamReset(std::int64_t stream, std::uint32_t code) override;
+        void streamStopped(std::int64_t stream, std::uint32_t code) override;
         void sessionDatagram(std::span<const std::byte> data) override;
-        void sessionClosed(std::string_view reason) override;
+        void sessionClosed(std::uint32_t code, std::string_view reason) override;
+
+        void hear(std::int64_t stream, std::span<const std::byte> data);
+        void loseStream(std::int64_t stream);
 
         Connections& owner;
         std::unique_ptr<Http3Connection> http;
         std::uint32_t player = 0;
+        std::int64_t orderedStream = -1;
+        std::int64_t unorderedStream = -1;
+        std::vector<std::byte> early;
     };
 
     Connections(WebTransportServer& value, std::unique_ptr<QuicTls> serverTls, std::size_t limit) noexcept : server(value), tls(std::move(serverTls)), maxConnections(limit) {}
@@ -123,10 +134,10 @@ void WebTransportListener::write(std::uint32_t player, Peer::Channel channel, st
 
     switch (channel) {
     case Peer::Channel::ReliableOrdered:
-        session->http->write(Http3Connection::Stream::Ordered, data);
+        session->http->write(session->orderedStream, data);
         return;
     case Peer::Channel::ReliableUnordered:
-        session->http->write(Http3Connection::Stream::Unordered, data);
+        session->http->write(session->unorderedStream, data);
         return;
     case Peer::Channel::Unreliable:
         session->http->writeDatagram(data);
@@ -222,15 +233,67 @@ WebTransportListener::Connections::Session* WebTransportListener::Connections::f
     return found != players.end() ? found->second : nullptr;
 }
 
-void WebTransportListener::Connections::Session::sessionOpened() {
+// The player joins with its streams, which a client of the game opens right after its session.
+void WebTransportListener::Connections::Session::sessionOpened() {}
+
+// The clients of the game open two bidirectional streams and no other, so any other stream is given up.
+void WebTransportListener::Connections::Session::streamOpened(std::int64_t stream, bool bidirectional) {
+    if (!bidirectional || unorderedStream >= 0) {
+        http->reset(stream, 0);
+        return;
+    }
+
+    if (orderedStream < 0) {
+        orderedStream = stream;
+        return;
+    }
+
+    const std::int64_t first = orderedStream;
+    unorderedStream = std::max(first, stream);
+    orderedStream = std::min(first, stream);
     player = owner.server.admit();
     owner.players.emplace(player, this);
     owner.server.join(player, http->getMaxDatagramSize());
+    if (!early.empty()) {
+        hear(first, early);
+        early = {};
+    }
 }
 
-void WebTransportListener::Connections::Session::sessionData(Http3Connection::Stream stream, std::span<const std::byte> data) {
+void WebTransportListener::Connections::Session::streamData(std::int64_t stream, std::span<const std::byte> data) {
     if (player != 0) {
-        owner.server.hear(player, stream == Http3Connection::Stream::Ordered ? Peer::Channel::ReliableOrdered : Peer::Channel::ReliableUnordered, data);
+        hear(stream, data);
+        return;
+    }
+
+    if (early.size() + data.size() > Http3Connection::kMaxEarlyBytes) {
+        loseStream(stream);
+        return;
+    }
+
+    early.insert(early.end(), data.begin(), data.end());
+}
+
+void WebTransportListener::Connections::Session::hear(std::int64_t stream, std::span<const std::byte> data) {
+    owner.server.hear(player, stream == orderedStream ? Peer::Channel::ReliableOrdered : Peer::Channel::ReliableUnordered, data);
+}
+
+void WebTransportListener::Connections::Session::streamFinished(std::int64_t stream) {
+    loseStream(stream);
+}
+
+void WebTransportListener::Connections::Session::streamReset(std::int64_t stream, std::uint32_t) {
+    loseStream(stream);
+}
+
+void WebTransportListener::Connections::Session::streamStopped(std::int64_t stream, std::uint32_t) {
+    loseStream(stream);
+}
+
+// The messages after the end of a stream can no longer arrive, so the player leaves.
+void WebTransportListener::Connections::Session::loseStream(std::int64_t stream) {
+    if (stream == orderedStream || stream == unorderedStream) {
+        sessionClosed(0, "The client ended a stream of its session.");
     }
 }
 
@@ -241,7 +304,7 @@ void WebTransportListener::Connections::Session::sessionDatagram(std::span<const
 }
 
 // A session that ends takes its connection with it, which the pump removes once its close left.
-void WebTransportListener::Connections::Session::sessionClosed(std::string_view reason) {
+void WebTransportListener::Connections::Session::sessionClosed(std::uint32_t, std::string_view reason) {
     http->close(0, reason);
     if (player == 0) {
         return;

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `6cc53587de44cdb5388a982eac6f0f8778fb7302138fb76080ba496d3174c1ed`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `58d9fc36972c51918f8857330fb67bd39524abbb63919da6bd164853f24414a1`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -78,9 +78,6 @@ enum HaylenPlatformWebSocketConnectionMessageKind { HAYLEN_PLATFORM_WEB_SOCKET_C
 
 // How a channel delivers its messages.
 enum HaylenPlatformPeerConnectionChannel { HAYLEN_PLATFORM_PEER_CONNECTION_CHANNEL_RELIABLE_ORDERED = 0, HAYLEN_PLATFORM_PEER_CONNECTION_CHANNEL_RELIABLE_UNORDERED = 1, HAYLEN_PLATFORM_PEER_CONNECTION_CHANNEL_UNRELIABLE = 2 };
-
-// Where the bytes travel.
-enum HaylenPlatformWebTransportConnectionStream { HAYLEN_PLATFORM_WEB_TRANSPORT_CONNECTION_STREAM_ORDERED = 0, HAYLEN_PLATFORM_WEB_TRANSPORT_CONNECTION_STREAM_UNORDERED = 1, HAYLEN_PLATFORM_WEB_TRANSPORT_CONNECTION_STREAM_DATAGRAMS = 2 };
 
 // What a pointer did over the node of a view.
 enum HaylenPlatformNativeViewPointerKind { HAYLEN_PLATFORM_NATIVE_VIEW_POINTER_KIND_DOWN = 0, HAYLEN_PLATFORM_NATIVE_VIEW_POINTER_KIND_MOVE = 1, HAYLEN_PLATFORM_NATIVE_VIEW_POINTER_KIND_UP = 2, HAYLEN_PLATFORM_NATIVE_VIEW_POINTER_KIND_CANCEL = 3, HAYLEN_PLATFORM_NATIVE_VIEW_POINTER_KIND_WHEEL = 4, HAYLEN_PLATFORM_NATIVE_VIEW_POINTER_KIND_ENTER = 5, HAYLEN_PLATFORM_NATIVE_VIEW_POINTER_KIND_LEAVE = 6 };
@@ -386,13 +383,15 @@ typedef struct HaylenPlatformPeerConnectionsEvent {
 static const uint64_t HAYLEN_PLATFORM_PEER_CONNECTIONS_EVENT_TYPE = 0xFD5234671172867CULL;
 
 // What happened to a connection.
-enum HaylenPlatformWebTransportsEventKind { HAYLEN_PLATFORM_WEB_TRANSPORTS_EVENT_KIND_OPENED = 0, HAYLEN_PLATFORM_WEB_TRANSPORTS_EVENT_KIND_RECEIVED = 1, HAYLEN_PLATFORM_WEB_TRANSPORTS_EVENT_KIND_MEASURED = 2, HAYLEN_PLATFORM_WEB_TRANSPORTS_EVENT_KIND_FAILED = 3, HAYLEN_PLATFORM_WEB_TRANSPORTS_EVENT_KIND_CLOSED = 4 };
+enum HaylenPlatformWebTransportsEventKind { HAYLEN_PLATFORM_WEB_TRANSPORTS_EVENT_KIND_OPENED = 0, HAYLEN_PLATFORM_WEB_TRANSPORTS_EVENT_KIND_STREAM_OPENED = 1, HAYLEN_PLATFORM_WEB_TRANSPORTS_EVENT_KIND_RECEIVED = 2, HAYLEN_PLATFORM_WEB_TRANSPORTS_EVENT_KIND_FINISHED = 3, HAYLEN_PLATFORM_WEB_TRANSPORTS_EVENT_KIND_RESET = 4, HAYLEN_PLATFORM_WEB_TRANSPORTS_EVENT_KIND_STOPPED = 5, HAYLEN_PLATFORM_WEB_TRANSPORTS_EVENT_KIND_DATAGRAM = 6, HAYLEN_PLATFORM_WEB_TRANSPORTS_EVENT_KIND_MEASURED = 7, HAYLEN_PLATFORM_WEB_TRANSPORTS_EVENT_KIND_FAILED = 8, HAYLEN_PLATFORM_WEB_TRANSPORTS_EVENT_KIND_CLOSED = 9 };
 
 // What happened to a connection, with what it carries.
 typedef struct HaylenPlatformWebTransportsEvent {
     HaylenStruct header;
     uint32_t kind;
-    uint32_t stream;
+    int64_t stream;
+    bool bidirectional;
+    uint32_t code;
     HaylenBytes data;
     uint32_t maxDatagramSize;
     double roundTrip;
@@ -401,6 +400,29 @@ typedef struct HaylenPlatformWebTransportsEvent {
 
 // The id of the type of `HaylenPlatformWebTransportsEvent`, the hash of `haylen.platform.WebTransports.Event`.
 static const uint64_t HAYLEN_PLATFORM_WEB_TRANSPORTS_EVENT_TYPE = 0xB7508AD97F3EB191ULL;
+
+// A header that the request of a session carries, such as an authorization.
+typedef struct HaylenPlatformWebTransportsHeader {
+    HaylenStruct header;
+    HaylenString name;
+    HaylenString value;
+} HaylenPlatformWebTransportsHeader;
+
+// The id of the type of `HaylenPlatformWebTransportsHeader`, the hash of `haylen.platform.WebTransports.Header`.
+static const uint64_t HAYLEN_PLATFORM_WEB_TRANSPORTS_HEADER_TYPE = 0x47FBB3C5022F7672ULL;
+
+// The session to open.
+typedef struct HaylenPlatformWebTransportsRequest {
+    HaylenStruct header;
+    HaylenString url;
+    const HaylenPlatformWebTransportsHeader* headers;
+    size_t headersCount;
+    const HaylenString* serverCertificateHashes;
+    size_t serverCertificateHashesCount;
+} HaylenPlatformWebTransportsRequest;
+
+// The id of the type of `HaylenPlatformWebTransportsRequest`, the hash of `haylen.platform.WebTransports.Request`.
+static const uint64_t HAYLEN_PLATFORM_WEB_TRANSPORTS_REQUEST_TYPE = 0x07624EC08DCF379CULL;
 
 // How the platform shows a view among the content of the GUI.
 enum HaylenPlatformNativeViewsMode { HAYLEN_PLATFORM_NATIVE_VIEWS_MODE_LAYERED = 0, HAYLEN_PLATFORM_NATIVE_VIEWS_MODE_TEXTURE = 1, HAYLEN_PLATFORM_NATIVE_VIEWS_MODE_STREAM = 2 };
@@ -1302,11 +1324,23 @@ typedef struct HaylenPlatformPeerConnectionTable {
     void (*release)(void* self);
 } HaylenPlatformPeerConnectionTable;
 
-// One connection of `haylen.platform.WebTransports`, which writes on the frame thread. The one who opened it lets it go once with `release`, which closes the session without reporting anything more, so the server hears it close, and no call reaches it after that.
+// One connection of `haylen.platform.WebTransports`, one session with its streams and its datagrams, which writes on the frame thread. The one who opened it lets it go once with `release`, also from inside its events, which closes the session without reporting anything more, so the server hears it close, and no call reaches it after that.
 typedef struct HaylenPlatformWebTransportConnectionTable {
-    // Writes bytes on a stream of the open connection, or sends them as one datagram.
-    HaylenResult (*write)(void* self, uint32_t stream, HaylenBytes data, HaylenError* error);
-    // Closes the session without reporting anything more and lets the object go.
+    // Opens a stream of the open connection. The connection takes its bytes at once, whether or not the server knows it yet, and the server hears of it with its first bytes at the latest. It fails while the server allows no more streams, besides on the page of a browser, where the stream and its bytes wait until the server allows it.
+    HaylenResult (*openStream)(void* self, bool bidirectional, int64_t* result, HaylenError* error);
+    // Writes bytes on a stream. The bytes for a stream that the server stopped, or that ended with its connection, are dropped, since the events of the connection tell it.
+    HaylenResult (*write)(void* self, int64_t stream, HaylenBytes data, HaylenError* error);
+    // Ends the writing on a stream once the bytes before it left, so the server reads the end of the stream.
+    HaylenResult (*finishStream)(void* self, int64_t stream, HaylenError* error);
+    // Gives up both directions of a stream at once with an application error code: the bytes that wait are dropped, the server hears the code, and the stream reports nothing more.
+    HaylenResult (*resetStream)(void* self, int64_t stream, uint32_t errorCode, HaylenError* error);
+    // Sends bytes as one datagram of the session, which arrives whole at most once, in any order, or never.
+    HaylenResult (*sendDatagram)(void* self, HaylenBytes data, HaylenError* error);
+    // Returns the bytes written on the streams that still wait to be written to the network.
+    uint64_t (*getBufferedAmount)(void* self);
+    // Closes the session with an application error code and a reason, after which the connection reports nothing more.
+    void (*close)(void* self, uint32_t errorCode, HaylenString reason);
+    // Closes the session, when it still lasts, without reporting anything more and lets the object go.
     void (*release)(void* self);
 } HaylenPlatformWebTransportConnectionTable;
 
@@ -1517,10 +1551,10 @@ typedef struct HaylenPlatformPeerConnectionsTable {
 // The qualified name by which plugins provide and require the service whose table is `HaylenPlatformWebTransportsTable`.
 static const char HAYLEN_PLATFORM_WEB_TRANSPORTS_SERVICE[] = "haylen.platform.WebTransports";
 
-// The WebTransport client of a platform, whose connections reach a server over HTTP/3 with two bidirectional streams, which the connection opens once the session is ready, and the datagrams of the session. The WebTransport sessions of the engine connect through it. The runtime of the web provides it with the WebTransport of the browser, the plugin `haylen.net.quic` of the engine provides it over QUIC on the other platforms, and a port brings its own.
+// The WebTransport client of a platform, whose connections reach a server over HTTP/3, each one a session with any number of streams, which either side opens, and with datagrams. The WebTransport connections and sessions of the engine connect through it. The runtime of the web provides it with the WebTransport of the browser, the plugin `haylen.net.quic` of the engine provides it over QUIC on the other platforms, and a port brings its own.
 typedef struct HaylenPlatformWebTransportsTable {
-    // Opens a session with an `https://` address and reports what happens to it through the callback on the frame thread until it closes or the one who opened it releases it.
-    HaylenResult (*open)(void* self, HaylenString url, const HaylenString* serverCertificateHashes, size_t serverCertificateHashesCount, HaylenCallback events, HaylenObject* result, HaylenError* error);
+    // Opens a session and reports what happens to it through the callback on the frame thread until it closes or the one who opened it releases it.
+    HaylenResult (*open)(void* self, const HaylenPlatformWebTransportsRequest* request, HaylenCallback events, HaylenObject* result, HaylenError* error);
 } HaylenPlatformWebTransportsTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenPlatformNativeViewsTable`.

@@ -23,5 +23,8 @@ return {
             platforms = {'macos', 'windows', 'linux', 'ios', 'tvos', 'android', 'headless'},
             unsupported = {web = 'Browsers open no raw TCP or UDP sockets, so the browser build of Varn has no "socket" module.'}},
         {code = 'NET-011', dimension = '2d', title = 'MessagePack', description = 'A match state encoded and decoded on the frame thread, a large message decoded off the frame thread and broken messages that are refused.', module = 'message-pack'},
+        {code = 'NET-012', dimension = '2d', title = 'Raw WebTransport', description = 'Streams, a datagram, a stream that the server gives up and a close with a code, on a raw session with a WebTransport server inside the app.', module = 'web-transport',
+            platforms = {'macos', 'windows', 'linux', 'ios', 'tvos', 'android', 'headless'},
+            unsupported = {web = 'A browser page cannot accept connections, so the browser build has no WebTransport server, and this test never reaches the internet.'}},
     },
 }

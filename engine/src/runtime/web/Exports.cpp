@@ -298,9 +298,29 @@ EMSCRIPTEN_KEEPALIVE void haylen_web_transport_opened(int id, int maxDatagramSiz
     haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::web::WebTransports>().report(id, {.kind = haylen::platform::WebTransportsClient::EventKind::Opened, .maxDatagramSize = static_cast<std::uint32_t>(maxDatagramSize)}); });
 }
 
+EMSCRIPTEN_KEEPALIVE void haylen_web_transport_stream_opened(int id, int stream, int bidirectional) {
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::web::WebTransports>().report(id, {.kind = haylen::platform::WebTransportsClient::EventKind::StreamOpened, .stream = stream, .bidirectional = bidirectional != 0}); });
+}
+
 // The page hands the bytes that arrived as a table of one address and one size, which stay valid while the call runs.
 EMSCRIPTEN_KEEPALIVE void haylen_web_transport_received(int id, int stream, const std::uint32_t* buffers, int) {
-    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::web::WebTransports>().report(id, {.kind = haylen::platform::WebTransportsClient::EventKind::Received, .stream = static_cast<haylen::platform::WebTransportConnectionClient::Stream>(stream), .data = std::span(reinterpret_cast<const std::byte*>(static_cast<std::uintptr_t>(buffers[0])), buffers[1])}); });
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::web::WebTransports>().report(id, {.kind = haylen::platform::WebTransportsClient::EventKind::Received, .stream = stream, .data = std::span(reinterpret_cast<const std::byte*>(static_cast<std::uintptr_t>(buffers[0])), buffers[1])}); });
+}
+
+EMSCRIPTEN_KEEPALIVE void haylen_web_transport_finished(int id, int stream) {
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::web::WebTransports>().report(id, {.kind = haylen::platform::WebTransportsClient::EventKind::Finished, .stream = stream}); });
+}
+
+EMSCRIPTEN_KEEPALIVE void haylen_web_transport_reset(int id, int stream, std::uint32_t code) {
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::web::WebTransports>().report(id, {.kind = haylen::platform::WebTransportsClient::EventKind::Reset, .stream = stream, .code = code}); });
+}
+
+EMSCRIPTEN_KEEPALIVE void haylen_web_transport_stopped(int id, int stream, std::uint32_t code) {
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::web::WebTransports>().report(id, {.kind = haylen::platform::WebTransportsClient::EventKind::Stopped, .stream = stream, .code = code}); });
+}
+
+EMSCRIPTEN_KEEPALIVE void haylen_web_transport_datagram(int id, const std::uint32_t* buffers, int) {
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::web::WebTransports>().report(id, {.kind = haylen::platform::WebTransportsClient::EventKind::Datagram, .data = std::span(reinterpret_cast<const std::byte*>(static_cast<std::uintptr_t>(buffers[0])), buffers[1])}); });
 }
 
 EMSCRIPTEN_KEEPALIVE void haylen_web_transport_measured(int id, double roundTrip) {
@@ -311,8 +331,8 @@ EMSCRIPTEN_KEEPALIVE void haylen_web_transport_failed(int id, const char* messag
     haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::web::WebTransports>().report(id, {.kind = haylen::platform::WebTransportsClient::EventKind::Failed, .text = message}); });
 }
 
-EMSCRIPTEN_KEEPALIVE void haylen_web_transport_closed(int id, const char* reason) {
-    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::web::WebTransports>().report(id, {.kind = haylen::platform::WebTransportsClient::EventKind::Closed, .text = reason}); });
+EMSCRIPTEN_KEEPALIVE void haylen_web_transport_closed(int id, std::uint32_t code, const char* reason) {
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::web::WebTransports>().report(id, {.kind = haylen::platform::WebTransportsClient::EventKind::Closed, .code = code, .text = reason}); });
 }
 
 EMSCRIPTEN_KEEPALIVE void haylen_web_store_received(int request, const std::uint8_t* bytes, int size, int ok) {

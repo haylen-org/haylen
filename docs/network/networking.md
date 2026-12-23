@@ -1,6 +1,6 @@
 # 🌐 Networking
 
-This guide shows how an app talks to servers and to other devices. It covers HTTP requests, WebSockets, raw TCP and UDP sockets and servers that run inside the app, and it helps you pick the right one. It also explains what each platform allows, how timeouts and owners work, how to send large data and how errors reach your code. Read it before you add an online feature, such as a leaderboard, a chat or a multiplayer match.
+This guide shows how an app talks to servers and to other devices. It covers HTTP requests, WebSockets, WebTransport, raw TCP and UDP sockets and servers that run inside the app, and it helps you pick the right one. It also explains what each platform allows, how timeouts and owners work, how to send large data and how errors reach your code. Read it before you add an online feature, such as a leaderboard, a chat or a multiplayer match.
 
 ## Pick a tool
 
@@ -10,6 +10,7 @@ Haylen gives an app three modules for the network. The modules `http` and `socke
 | --- | --- | --- |
 | Call a web API, send a score, read a news feed or download a file | `http.client.get`, `http.client.post` and `http.client.stream` | `http` of Varn |
 | Keep a live connection where the server can send at any time, such as a chat or a match | `net.connectWebSocket` | [`haylen.net`](../lua-api/net.md) |
+| Speak a protocol of your own over many streams and datagrams with a server of HTTP/3, also from the browser | `net.connectWebTransport` | [`haylen.net`](../lua-api/net.md#netconnectwebtransporturl-options) |
 | Speak a protocol of your own over TCP or UDP, such as a game on the local network | `socket.tcp` and `socket.udp` | `socket` of Varn |
 | Serve HTTP or WebSockets from the app itself, such as a tool on the local network or a test server | `http.createServer` and `http.createApp` | `http` of Varn |
 | Play a session of players through one interface on any transport, or several players inside one app | `net.newLocalNetwork` and the methods of a peer | [`haylen.net`](../lua-api/net.md#netnewlocalnetworkoptions) |
@@ -17,7 +18,7 @@ Haylen gives an app three modules for the network. The modules `http` and `socke
 | Pack messages into small binary data | `net.encodeMessagePack` and `net.decodeMessagePack` | [`haylen.net`](../lua-api/net.md#netencodemessagepackvalue) |
 | Know whether the device is online | `haylen.networkState()` and the events `networkOnline` and `networkOffline` | [`haylen`](../lua-api/haylen.md#haylennetworkstate) |
 
-Use HTTP when the app asks and the server answers. It works on every platform, and every server, proxy and content delivery network speaks it. Use a WebSocket when the server must send to the app without being asked, such as the moves of other players. Use raw sockets only when you need a protocol of your own or UDP, because the browser has none.
+Use HTTP when the app asks and the server answers. It works on every platform, and every server, proxy and content delivery network speaks it. Use a WebSocket when the server must send to the app without being asked, such as the moves of other players. Use WebTransport when several flows of data share one connection and a lost packet of one may not hold back the others, or when the browser must send data that may get lost. Use raw sockets only when you need a protocol of your own or UDP on native builds, because the browser has none.
 
 The images, sounds and maps of the app itself never need these modules. The engine brings them to the device on its own, as the [loading guide](../content/loading.md#delivery) explains.
 
@@ -419,6 +420,62 @@ end)
 
 Every socket also publishes `webSocketConnected`, `webSocketDisconnected` and `webSocketReconnecting` on [`haylen.events`](../lua-api/events.md#engine-events), so one listener can follow every connection of the app, such as a status icon in the corner of the screen. Plugins of every language hear the same events through the service `haylen.net.Sockets` of the plugin contract, which the [contract reference](../reference/contract.md#haylennetsockets) lists with their fields and with `getOpenSocketCount`, the count of the sockets that have not closed yet. In C++ they are the types `SocketsClient::WebSocketConnected`, `WebSocketDisconnected` and `WebSocketReconnecting` of `haylen/net/SocketsClient.hpp`.
 
+## WebTransport
+
+A WebTransport session is one connection to a server of HTTP/3 that carries many streams and datagrams at once. A WebSocket delivers everything in one order, so a lost packet holds back every message after it. Each stream of WebTransport has an order of its own, so a packet that one stream lost holds back that stream alone, and a datagram arrives whole on its own or never. The function `net.connectWebTransport` opens a session of any protocol, such as the one of a server of your own.
+
+```lua
+local net = require('haylen.net')
+
+local transport = net.connectWebTransport('https://play.example.com/room')
+
+-- The stream of the commands keeps their order, with the length of each one in front of it.
+local commands
+transport:on('connected', function()
+    commands = transport:openStream()
+    commands:write(string.pack('>s4', 'join'))
+end)
+
+-- The server opens a stream for each asset that it sends, so a slow one never holds back the others.
+transport:on('stream', function(stream)
+    local pieces = {}
+    stream:on('data', function(bytes)
+        pieces[#pieces + 1] = bytes
+    end)
+    stream:on('finished', function()
+        print('Received ' .. #table.concat(pieces) .. ' bytes.')
+    end)
+end)
+
+-- The positions that arrive late are worth nothing, so they travel in datagrams.
+transport:on('datagram', function(bytes)
+    local x, y = string.unpack('<ff', bytes)
+end)
+
+transport:on('closed', function(code, reason)
+    print('The session ended with the code ' .. code .. '. ' .. reason)
+end)
+```
+
+A stream carries bytes and no messages, so a piece that arrives may hold half a message or two of them. Put the length of each message in front of it, or give each message its own stream and read it whole at the event `finished`. Either side ends its writing with `finish`, or gives a stream up with `reset` and an application error code, which the other side hears.
+
+C++ opens the same session through `NetPlugin::connectWebTransport`, whose signals fire at the start of each frame. The app that lets go of its last reference keeps its listeners, since the plugin holds the session until it closes.
+
+```cpp
+#include "haylen/net/NetPlugin.hpp"
+#include "haylen/net/WebTransport.hpp"
+#include "haylen/net/WebTransportStream.hpp"
+
+const std::shared_ptr<haylen::net::WebTransport> transport = engine.getService<haylen::net::NetPlugin>().connectWebTransport("https://play.example.com/room", {.headers = {{.name = "authorization", .value = "Bearer 7f3a"}}});
+transport->streamOpened.connect([](const std::shared_ptr<haylen::net::WebTransportStream>& stream) {
+    stream->received.connect([](std::span<const std::byte> bytes) {
+        haylen::core::Log::info("Received {} bytes.", bytes.size());
+    });
+});
+```
+
+The players of a match use [`net.newWebTransportSession`](architecture.md#webtransport) instead, which carries their messages over a session of the same kind.
+
 ## TCP and UDP sockets
 
 The `socket` module of Varn opens raw connections. TCP carries a stream of bytes in order, and UDP carries separate messages called datagrams, which may arrive late, twice or never. Every operation returns a promise. The browser has no raw sockets, so this module does not exist there.
@@ -595,6 +652,7 @@ A handler or a route runs as a task, so it may `:await()`. A handler that fails 
 | Capability | Desktops | iOS, iPadOS, tvOS and Mac Catalyst | Android | Web |
 | --- | --- | --- | --- | --- |
 | WebSocket client, `haylen.net` | Yes | Yes | Yes | Yes, as a WebSocket of the page |
+| WebTransport client, `haylen.net` | Yes, through the QUIC of the engine | Yes, through the QUIC of the engine | Yes, through the QUIC of the engine | Yes, through the `WebTransport` of the page, in a browser that has it |
 | HTTP client, `http.client` | Yes | Yes, through `NSURLSession` | Yes, through `HttpURLConnection` | Yes, through `fetch` of the page |
 | HTTP and WebSocket server, `http.createServer` and `http.createApp` | Yes | Yes | Yes | No |
 | TCP and UDP, `socket` | Yes | Yes | Yes | No |
@@ -610,6 +668,7 @@ A web page lives inside the rules of the browser. They keep a page from acting a
 - A socket of `haylen.net` is a WebSocket of the page, which the web platform provides to the engine as the service `haylen.platform.WebSockets` of the [plugin contract](../reference/contract.md). A page served over HTTPS reaches only `wss://` addresses. The browser limits the size of messages instead of `maxMessageSize`, and the close codes come from the browser.
 - A page cannot send pings and never sees pongs. So `socket:ping` raises `The WebSockets of this platform cannot send ping frames.`, and the event `pong` never comes. Every other event comes as on native builds, on the next frame of the app.
 - Browsers hide the cause of a failed connection from pages on purpose. A failed connection reports `The WebSocket connection to "<url>" failed.` without a cause. When the browser refuses to open the address at all, its own reason follows.
+- A session of `net.connectWebTransport` is a `WebTransport` of the page, which carries no headers of the app, so the option `headers` raises an error there. Carry an authorization in the address or in the first bytes of a stream, which works on every platform.
 - The option `connectTimeout`, the reconnection, the owners and `socket.bufferedAmount` work as on native builds.
 - Requests of `http.client` follow the rules of `fetch`, the request function of the browser. CORS is the set of rules by which a server lets pages of other sites read its answers. A server on another origin answers only when it allows the origin of the page through CORS. A page served over HTTPS requests only `https://` addresses.
 - The browser follows redirects itself, so `redirect` must be `'follow'`. A response shows only the headers that the CORS rules expose to the page.
@@ -700,6 +759,7 @@ end)
 Backpressure means that a sender slows down to the speed of the receiver, so data never piles up in memory. Each kind of connection gives the app a way to do it.
 
 - A socket of `haylen.net` queues what the app sends, and `socket.bufferedAmount` counts the bytes that still wait. An app that sends faster than the network takes waits until that number falls, as the [reference](../lua-api/net.md#socketbufferedamount) shows.
+- A WebTransport session queues what the app writes on its streams, and `transport.bufferedAmount` counts the bytes that still wait, while a datagram that finds no room is lost.
 - On native builds, the thread of a `haylen.net` socket keeps reading while it waits for room to write. So two sides that both send large messages never block each other, and messages up to `maxMessageSize`, 16 MiB by default, arrive whole.
 - An awaited `send` of the `socket` module waits until the data left for the peer. So a task that awaits its sends never queues more than the peer takes. Sends that nobody awaits queue up to `maxQueuedBytes`, 64 MiB by default, and a send past that rejects at once.
 - Requests of `http.client` hold their bodies in memory, up to `maxResponseBytes` for a response. The function `http.client.download` writes a response to a file as it arrives, `http.client.open` hands it to the app one piece per `response:read()` and holds the transfer back while the app does not read, and `http.client.stream` hands each piece to a callback, as [large downloads](#large-downloads) shows. The option `bodyFile` sends a file as the body of a request without reading it into memory.

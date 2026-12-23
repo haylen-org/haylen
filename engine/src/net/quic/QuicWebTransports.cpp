@@ -23,11 +23,11 @@ void QuicWebTransports::attach(core::JobSystem& jobSystem, std::string hint) {
     failureHint = std::move(hint);
 }
 
-platform::WebTransportConnectionClient QuicWebTransports::open(std::string_view url, std::span<const HaylenString> serverCertificateHashes, HaylenCallback events) {
+platform::WebTransportConnectionClient QuicWebTransports::open(const platform::WebTransportsClient::Request& request, HaylenCallback events) {
     auto connection = std::make_unique<Connection>(*this, events);
     Connection& opened = *connection;
     connections.push_back(std::move(connection));
-    opened.start(url, serverCertificateHashes);
+    opened.start(request);
     return opened.getClient();
 }
 
@@ -61,15 +61,20 @@ QuicWebTransports::Connection::Connection(QuicWebTransports& owner, HaylenCallba
 
 QuicWebTransports::Connection::~Connection() = default;
 
-void QuicWebTransports::Connection::start(std::string_view url, std::span<const HaylenString> serverCertificateHashes) {
+void QuicWebTransports::Connection::start(const platform::WebTransportsClient::Request& request) {
     std::vector<std::string> hashes;
-    hashes.reserve(serverCertificateHashes.size());
-    for (const HaylenString& hash : serverCertificateHashes) {
+    hashes.reserve(request.serverCertificateHashes.size());
+    for (const HaylenString& hash : request.serverCertificateHashes) {
         hashes.emplace_back(core::ContractValues::fromC(hash));
     }
 
     try {
-        target = readUrl(url);
+        target = readUrl(request.url);
+        for (const HaylenPlatformWebTransportsHeader& header : request.headers) {
+            const platform::WebTransportsClient::Header read = platform::WebTransportsClient::Header::fromC(header);
+            target.request.headers.push_back({.name = std::string(read.name), .value = std::string(read.value)});
+        }
+
         tls = QuicTls::makeClient(hashes);
     } catch (const std::exception& error) {
         fail(error.what());
@@ -279,38 +284,72 @@ void QuicWebTransports::Connection::detach() noexcept {
     }
 }
 
-// Bytes of a session that has not opened yet are refused, while the bytes of a session that ended are dropped, since its close already waits for its listener.
-void QuicWebTransports::Connection::write(platform::WebTransportConnectionClient::Stream stream, std::span<const std::byte> data) {
-    if (state == State::Ended) {
-        return;
-    }
-
-    if (state != State::Open) {
+bool QuicWebTransports::Connection::canWrite() const {
+    if (state != State::Open && state != State::Ended) {
         throw std::logic_error("The WebTransport session is not open yet.");
     }
 
-    switch (stream) {
-    case platform::WebTransportConnectionClient::Stream::Ordered:
-        http->write(Http3Connection::Stream::Ordered, data);
-        return;
-    case platform::WebTransportConnectionClient::Stream::Unordered:
-        http->write(Http3Connection::Stream::Unordered, data);
-        return;
-    case platform::WebTransportConnectionClient::Stream::Datagrams:
-        http->writeDatagram(data);
-        return;
+    return state == State::Open;
+}
+
+std::int64_t QuicWebTransports::Connection::openStream(bool bidirectional) {
+    const std::int64_t stream = canWrite() ? http->openStream(bidirectional) : -1;
+    if (stream < 0) {
+        throw std::runtime_error(state == State::Open ? "The WebTransport server allows no more streams at once." : "The WebTransport session ended.");
+    }
+
+    return stream;
+}
+
+void QuicWebTransports::Connection::write(std::int64_t stream, std::span<const std::byte> data) {
+    if (canWrite()) {
+        http->write(stream, data);
     }
 }
 
-// The server hears the session close, which the next pump sends before the connection ends.
-void QuicWebTransports::Connection::release() noexcept {
-    released = true;
+void QuicWebTransports::Connection::finishStream(std::int64_t stream) {
+    if (canWrite()) {
+        http->finish(stream);
+    }
+}
+
+// The events of the stream that wait for their listener go with it.
+void QuicWebTransports::Connection::resetStream(std::int64_t stream, std::uint32_t errorCode) {
+    if (!canWrite()) {
+        return;
+    }
+
+    http->reset(stream, errorCode);
+    for (Pending& event : pending) {
+        event.dropped = event.dropped || event.stream == stream;
+    }
+}
+
+void QuicWebTransports::Connection::sendDatagram(std::span<const std::byte> data) {
+    if (canWrite()) {
+        http->writeDatagram(data);
+    }
+}
+
+std::uint64_t QuicWebTransports::Connection::getBufferedAmount() noexcept {
+    return http && state == State::Open ? http->getQuic().getBufferedAmount() : 0;
+}
+
+// The server hears the session close, which the next flush sends.
+void QuicWebTransports::Connection::close(std::uint32_t errorCode, std::string_view reason) noexcept {
+    silenced = true;
     lifetime.end();
     if (http && state != State::Ended) {
-        http->close(0, "");
+        http->close(errorCode, reason);
     }
 
     state = State::Ended;
+}
+
+// The close leaves before the connection ends, which the next pump does.
+void QuicWebTransports::Connection::release() noexcept {
+    close(0, "");
+    released = true;
 }
 
 void QuicWebTransports::Connection::sessionOpened() {
@@ -319,18 +358,33 @@ void QuicWebTransports::Connection::sessionOpened() {
     add({.kind = platform::WebTransportsClient::EventKind::Opened, .maxDatagramSize = static_cast<std::uint32_t>(http->getMaxDatagramSize())}, {});
 }
 
-void QuicWebTransports::Connection::sessionData(Http3Connection::Stream stream, std::span<const std::byte> data) {
-    const auto kind = stream == Http3Connection::Stream::Ordered ? platform::WebTransportConnectionClient::Stream::Ordered : platform::WebTransportConnectionClient::Stream::Unordered;
-    add({.kind = platform::WebTransportsClient::EventKind::Received, .stream = kind}, data);
+void QuicWebTransports::Connection::streamOpened(std::int64_t stream, bool bidirectional) {
+    add({.kind = platform::WebTransportsClient::EventKind::StreamOpened, .stream = stream, .bidirectional = bidirectional}, {});
+}
+
+void QuicWebTransports::Connection::streamData(std::int64_t stream, std::span<const std::byte> data) {
+    add({.kind = platform::WebTransportsClient::EventKind::Received, .stream = stream}, data);
+}
+
+void QuicWebTransports::Connection::streamFinished(std::int64_t stream) {
+    add({.kind = platform::WebTransportsClient::EventKind::Finished, .stream = stream}, {});
+}
+
+void QuicWebTransports::Connection::streamReset(std::int64_t stream, std::uint32_t code) {
+    add({.kind = platform::WebTransportsClient::EventKind::Reset, .stream = stream, .code = code}, {});
+}
+
+void QuicWebTransports::Connection::streamStopped(std::int64_t stream, std::uint32_t code) {
+    add({.kind = platform::WebTransportsClient::EventKind::Stopped, .stream = stream, .code = code}, {});
 }
 
 void QuicWebTransports::Connection::sessionDatagram(std::span<const std::byte> data) {
-    add({.kind = platform::WebTransportsClient::EventKind::Received, .stream = platform::WebTransportConnectionClient::Stream::Datagrams}, data);
+    add({.kind = platform::WebTransportsClient::EventKind::Datagram}, data);
 }
 
-void QuicWebTransports::Connection::sessionClosed(std::string_view reason) {
+void QuicWebTransports::Connection::sessionClosed(std::uint32_t code, std::string_view reason) {
     if (std::exchange(state, State::Ended) != State::Ended) {
-        add({.kind = platform::WebTransportsClient::EventKind::Closed}, std::as_bytes(std::span(reason.data(), reason.size())));
+        add({.kind = platform::WebTransportsClient::EventKind::Closed, .code = code}, std::as_bytes(std::span(reason.data(), reason.size())));
     }
 }
 
@@ -356,18 +410,22 @@ void QuicWebTransports::Connection::fail(std::string_view reason) {
     }
 }
 
-// The listener may release the connection while it hears an event, and then hears nothing more.
+// The listener may close or release the connection while it hears an event, and then hears nothing more.
 bool QuicWebTransports::Connection::deliver() {
     if (pending.empty()) {
         return false;
     }
 
     const std::size_t count = pending.size();
-    for (std::size_t index = 0; index < count && !released; ++index) {
-        const Pending& event = pending[index];
+    for (std::size_t index = 0; index < count && !silenced; ++index) {
+        const Pending event = pending[index];
+        if (event.dropped) {
+            continue;
+        }
+
         const std::span<const std::byte> data = std::span(bytes).subspan(event.offset, event.size);
         const bool textual = event.kind == platform::WebTransportsClient::EventKind::Failed || event.kind == platform::WebTransportsClient::EventKind::Closed;
-        platform::WebTransportsClient::Event reported{.kind = event.kind, .stream = event.stream, .maxDatagramSize = event.maxDatagramSize, .roundTrip = event.roundTrip};
+        platform::WebTransportsClient::Event reported{.kind = event.kind, .stream = event.stream, .bidirectional = event.bidirectional, .code = event.code, .maxDatagramSize = event.maxDatagramSize, .roundTrip = event.roundTrip};
         if (textual) {
             reported.text = std::string_view(reinterpret_cast<const char*>(data.data()), data.size());
         } else {

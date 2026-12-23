@@ -143,6 +143,12 @@ std::shared_ptr<WebRtcSession> NetPlugin::createWebRtcSession(const WebRtcSessio
     return session;
 }
 
+std::shared_ptr<WebTransport> NetPlugin::connectWebTransport(std::string url, WebTransport::Options options) {
+    std::shared_ptr<WebTransport> transport = WebTransport::connect(webTransports, std::move(url), std::move(options));
+    webTransportConnections.push_back(transport);
+    return transport;
+}
+
 std::shared_ptr<WebTransportSession> NetPlugin::createWebTransportSession(WebTransportSession::Options options) {
     std::shared_ptr<WebTransportSession> session = WebTransportSession::create(webTransports, std::move(options), [this](const std::string& url) { return connectWebSocket(url); });
     webTransportSessions.push_back(session);
@@ -213,6 +219,10 @@ void NetPlugin::stop(core::Engine&) {
         socket->detach();
     }
 
+    for (const std::shared_ptr<WebTransport>& transport : webTransportConnections) {
+        transport->detach();
+    }
+
     for (const std::weak_ptr<WebSocketServer>& server : webSocketServers) {
         if (const std::shared_ptr<WebSocketServer> held = server.lock()) {
             held->detach();
@@ -239,6 +249,7 @@ void NetPlugin::stop(core::Engine&) {
     sockets.clear();
     tcpSockets.clear();
     udpSockets.clear();
+    webTransportConnections.clear();
     webRtcSessions.clear();
     webTransportSessions.clear();
     webSocketServers.clear();
@@ -266,6 +277,11 @@ void NetPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContex
         delivered = socket->pump() || delivered;
     }
 
+    pumpingWebTransports.assign(webTransportConnections.begin(), webTransportConnections.end());
+    for (const std::shared_ptr<WebTransport>& transport : pumpingWebTransports) {
+        delivered = transport->pump() || delivered;
+    }
+
     const double now = getTime();
     for (const std::weak_ptr<UdpSession>& session : udpSessions) {
         if (const std::shared_ptr<UdpSession> held = session.lock()) {
@@ -280,9 +296,11 @@ void NetPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContex
     pumping.clear();
     pumpingTcp.clear();
     pumpingUdp.clear();
+    pumpingWebTransports.clear();
     std::erase_if(sockets, [](const std::shared_ptr<WebSocket>& socket) { return socket->getState() == WebSocket::State::Closed; });
     std::erase_if(tcpSockets, [](const std::shared_ptr<Socket>& socket) { return socket->getState() == Socket::State::Closed; });
     std::erase_if(udpSockets, [](const std::shared_ptr<UdpSocket>& socket) { return socket->getState() == UdpSocket::State::Closed; });
+    std::erase_if(webTransportConnections, [](const std::shared_ptr<WebTransport>& transport) { return transport->getState() == WebTransport::State::Closed; });
 }
 
 void NetPlugin::endFrame(core::Engine&, const core::Plugin::StageContext&) {
@@ -358,7 +376,8 @@ bool NetPlugin::isMoving() const {
     const bool webSocketsMove = std::ranges::any_of(sockets, [](const std::shared_ptr<WebSocket>& socket) { return socket->getBufferedAmount() > 0; });
     const bool socketsMove = std::ranges::any_of(tcpSockets, [](const std::shared_ptr<Socket>& socket) { return socket->getBufferedAmount() > 0; });
     const bool udpSocketsMove = std::ranges::any_of(udpSockets, [](const std::shared_ptr<UdpSocket>& socket) { return socket->getBufferedAmount() > 0; });
-    return webSocketsMove || socketsMove || udpSocketsMove;
+    const bool webTransportsMove = std::ranges::any_of(webTransportConnections, [](const std::shared_ptr<WebTransport>& transport) { return transport->getBufferedAmount() > 0; });
+    return webSocketsMove || socketsMove || udpSocketsMove || webTransportsMove;
 }
 
 } // namespace haylen::net

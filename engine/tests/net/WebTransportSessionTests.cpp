@@ -40,16 +40,18 @@ class WebTransportSessionTest : public ::testing::Test {
     class Transports final : public platform::WebTransportsProvider {
       public:
         using EventKind = platform::WebTransportsClient::EventKind;
-        using Stream = platform::WebTransportConnectionClient::Stream;
 
+        // The streams that every connection of the double opens, by the order it opens them in.
+        static constexpr std::int64_t kOrderedStream = 1;
+        static constexpr std::int64_t kUnorderedStream = 2;
         static constexpr std::uint32_t kServerPlayer = 1;
 
         Transports() : server(std::make_unique<ServerPeer>(*this)) {}
 
-        [[nodiscard]] platform::WebTransportConnectionClient open(std::string_view value, std::span<const HaylenString> hashes, HaylenCallback events) override {
-            url = value;
+        [[nodiscard]] platform::WebTransportConnectionClient open(const platform::WebTransportsClient::Request& request, HaylenCallback events) override {
+            url = request.url;
             serverCertificateHashes.clear();
-            for (const HaylenString& hash : hashes) {
+            for (const HaylenString& hash : request.serverCertificateHashes) {
                 serverCertificateHashes.emplace_back(core::ContractValues::fromC(hash));
             }
 
@@ -73,7 +75,7 @@ class WebTransportSessionTest : public ::testing::Test {
             std::swap(delivering, pending);
             for (const Pending& event : delivering) {
                 if (const auto found = connections.find(event.to); found != connections.end()) {
-                    found->second->report({.kind = event.kind, .stream = event.stream, .data = event.data, .maxDatagramSize = event.maxDatagramSize, .text = event.text});
+                    found->second->report({.kind = event.kind, .stream = event.stream, .bidirectional = event.bidirectional, .data = event.data, .maxDatagramSize = event.maxDatagramSize, .text = event.text});
                 }
             }
         }
@@ -90,8 +92,13 @@ class WebTransportSessionTest : public ::testing::Test {
         }
 
         // Writes bytes from the server to the last connection as they are, such as bytes that the framing refuses.
-        void sendRaw(Stream stream, std::vector<std::byte> data) {
+        void sendRaw(std::int64_t stream, std::vector<std::byte> data) {
             post({.to = nextId - 1, .kind = EventKind::Received, .stream = stream, .data = std::move(data)});
+        }
+
+        // Tells the last connection of an event of a stream, such as the end of one or one that the server opened.
+        void sendStreamEvent(EventKind kind, std::int64_t stream) {
+            post({.to = nextId - 1, .kind = kind, .stream = stream, .bidirectional = true});
         }
 
         // The server closes the last connection with its reason.
@@ -119,11 +126,17 @@ class WebTransportSessionTest : public ::testing::Test {
             return !connections.empty();
         }
 
+        // The streams that the connections gave up.
+        [[nodiscard]] const std::vector<std::int64_t>& getResetStreams() const noexcept {
+            return resetStreams;
+        }
+
       private:
         struct Pending {
             int to = 0;
             EventKind kind = EventKind::Opened;
-            Stream stream = Stream::Ordered;
+            std::int64_t stream = 0;
+            bool bidirectional = false;
             std::vector<std::byte> data;
             std::uint32_t maxDatagramSize = 0;
             std::string text;
@@ -150,9 +163,29 @@ class WebTransportSessionTest : public ::testing::Test {
           public:
             Connection(Transports& owner, int value, HaylenCallback events) : transports(owner), id(value), listener(events) {}
 
-            void write(Stream stream, std::span<const std::byte> data) override {
+            [[nodiscard]] std::int64_t openStream(bool) override {
+                return nextStream++;
+            }
+
+            void write(std::int64_t stream, std::span<const std::byte> data) override {
                 transports.hear(id, stream, data);
             }
+
+            void finishStream(std::int64_t) override {}
+
+            void resetStream(std::int64_t stream, std::uint32_t) override {
+                transports.resetStreams.push_back(stream);
+            }
+
+            void sendDatagram(std::span<const std::byte> data) override {
+                transports.hearDatagram(id, data);
+            }
+
+            [[nodiscard]] std::uint64_t getBufferedAmount() noexcept override {
+                return 0;
+            }
+
+            void close(std::uint32_t, std::string_view) noexcept override {}
 
             // The server hears the session close, and the connection ends with this call.
             void release() noexcept override {
@@ -168,6 +201,7 @@ class WebTransportSessionTest : public ::testing::Test {
             Transports& transports;
             int id = 0;
             core::ContractCallback listener;
+            std::int64_t nextStream = kOrderedStream;
         };
 
         // The peer of the server, which reaches every client that joined.
@@ -200,7 +234,9 @@ class WebTransportSessionTest : public ::testing::Test {
                     MessageFraming::writeStream(framed, channel, data);
                 }
 
-                transports.post({.to = id, .kind = EventKind::Received, .stream = toStream(channel), .data = std::move(framed)});
+                const EventKind kind = channel == PeerClient::Channel::Unreliable ? EventKind::Datagram : EventKind::Received;
+                const std::int64_t stream = channel == PeerClient::Channel::ReliableOrdered ? kOrderedStream : kUnorderedStream;
+                transports.post({.to = id, .kind = kind, .stream = stream, .data = std::move(framed)});
                 link->sentBytes += data.size();
             }
 
@@ -235,19 +271,6 @@ class WebTransportSessionTest : public ::testing::Test {
             }
 
           private:
-            [[nodiscard]] static Stream toStream(PeerClient::Channel channel) noexcept {
-                switch (channel) {
-                case PeerClient::Channel::ReliableOrdered:
-                    return Stream::Ordered;
-                case PeerClient::Channel::ReliableUnordered:
-                    return Stream::Unordered;
-                case PeerClient::Channel::Unreliable:
-                    return Stream::Datagrams;
-                }
-
-                return Stream::Ordered;
-            }
-
             Transports& transports;
         };
 
@@ -266,24 +289,24 @@ class WebTransportSessionTest : public ::testing::Test {
         }
 
         // The server reads what a client wrote in the form of the framing.
-        void hear(int id, Stream stream, std::span<const std::byte> data) {
+        void hear(int id, std::int64_t stream, std::span<const std::byte> data) {
             const auto found = links.find(id);
             if (found == links.end()) {
                 return;
             }
 
             Link& link = found->second;
-            if (stream == Stream::Datagrams) {
-                const MessageFraming::Message message = MessageFraming::readPacket(data, datagramSize - MessageFraming::kPacketHeaderSize);
-                arrive(link, message);
-                return;
-            }
-
-            MessageFraming::StreamReader& reader = stream == Stream::Ordered ? link.ordered : link.unordered;
+            MessageFraming::StreamReader& reader = stream == kOrderedStream ? link.ordered : link.unordered;
             reader.append(data);
             MessageFraming::Message message;
             while (reader.next(message)) {
                 arrive(link, message);
+            }
+        }
+
+        void hearDatagram(int id, std::span<const std::byte> data) {
+            if (const auto found = links.find(id); found != links.end()) {
+                arrive(found->second, MessageFraming::readPacket(data, datagramSize - MessageFraming::kPacketHeaderSize));
             }
         }
 
@@ -308,6 +331,7 @@ class WebTransportSessionTest : public ::testing::Test {
         std::unique_ptr<ServerPeer> server;
         std::string url;
         std::vector<std::string> serverCertificateHashes;
+        std::vector<std::int64_t> resetStreams;
         std::uint32_t datagramSize = 1200;
         int nextId = 1;
         bool refusing = false;
@@ -529,13 +553,29 @@ TEST_F(WebTransportSessionTest, HandsTheAppTheReasonOfTheServerThatClosedTheSess
 
 TEST_F(WebTransportSessionTest, EndsTheSessionOnBytesThatTheFramingRefuses) {
     const auto [session, peer] = open();
-    transports.sendRaw(Transports::Stream::Ordered, {std::byte{0x01}, std::byte{0x09}, std::byte{0x41}});
+    transports.sendRaw(Transports::kOrderedStream, {std::byte{0x01}, std::byte{0x09}, std::byte{0x41}});
     transports.step();
 
     EXPECT_EQ(readPeer(peer), std::vector<Peer::EventKind>{Peer::EventKind::Left});
     const std::vector<std::pair<WebTransportSession::EventKind, std::string>> events = readEvents(*session);
     ASSERT_EQ(events.size(), 1U);
     EXPECT_EQ(events[0], std::make_pair(WebTransportSession::EventKind::Failed, std::string("The connection carried a message that is damaged or was not made by this version of Haylen.")));
+    EXPECT_FALSE(transports.isOpen());
+}
+
+TEST_F(WebTransportSessionTest, GivesUpTheStreamsThatTheServerOpensAndEndsWithItsOwn) {
+    const auto [session, peer] = open();
+    transports.sendStreamEvent(Transports::EventKind::StreamOpened, 7);
+    transports.step();
+    EXPECT_EQ(transports.getResetStreams(), std::vector<std::int64_t>{7});
+    EXPECT_TRUE(readPeer(peer).empty());
+
+    transports.sendStreamEvent(Transports::EventKind::Finished, Transports::kUnorderedStream);
+    transports.step();
+    EXPECT_EQ(readPeer(peer), std::vector<Peer::EventKind>{Peer::EventKind::Left});
+    const std::vector<std::pair<WebTransportSession::EventKind, std::string>> events = readEvents(*session);
+    ASSERT_EQ(events.size(), 1U);
+    EXPECT_EQ(events[0], std::make_pair(WebTransportSession::EventKind::Failed, std::string("The server ended a stream of the WebTransport session.")));
     EXPECT_FALSE(transports.isOpen());
 }
 

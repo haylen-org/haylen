@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `518d7921c30433b726d9020c3e0214f2b5eb36ef5bd4d918eb57a99d42989234`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `c554b11affc8bd9b7ab96c99b61da34f7dbf93227e608548baf9002531829e04`.
 #pragma once
 
 #include <functional>
@@ -13,17 +13,67 @@ namespace haylen::test {
 class FakePlatformWebTransportConnection final : public haylen::platform::WebTransportConnectionProvider {
   public:
     struct Answers {
-        std::function<void(haylen::platform::WebTransportConnectionClient::Stream stream, std::span<const std::byte> data)> write;
+        std::function<std::int64_t(bool bidirectional)> openStream;
+        std::function<void(std::int64_t stream, std::span<const std::byte> data)> write;
+        std::function<void(std::int64_t stream)> finishStream;
+        std::function<void(std::int64_t stream, std::uint32_t errorCode)> resetStream;
+        std::function<void(std::span<const std::byte> data)> sendDatagram;
+        std::function<std::uint64_t()> getBufferedAmount;
+        std::function<void(std::uint32_t errorCode, std::string_view reason)> close;
         std::function<void()> release;
     };
 
     Answers answers;
     std::vector<std::string_view> calls;
 
-    void write(haylen::platform::WebTransportConnectionClient::Stream stream, std::span<const std::byte> data) override {
+    [[nodiscard]] std::int64_t openStream(bool bidirectional) override {
+        calls.emplace_back("openStream");
+        if (answers.openStream) {
+            return answers.openStream(bidirectional);
+        }
+        return {};
+    }
+
+    void write(std::int64_t stream, std::span<const std::byte> data) override {
         calls.emplace_back("write");
         if (answers.write) {
             answers.write(stream, data);
+        }
+    }
+
+    void finishStream(std::int64_t stream) override {
+        calls.emplace_back("finishStream");
+        if (answers.finishStream) {
+            answers.finishStream(stream);
+        }
+    }
+
+    void resetStream(std::int64_t stream, std::uint32_t errorCode) override {
+        calls.emplace_back("resetStream");
+        if (answers.resetStream) {
+            answers.resetStream(stream, errorCode);
+        }
+    }
+
+    void sendDatagram(std::span<const std::byte> data) override {
+        calls.emplace_back("sendDatagram");
+        if (answers.sendDatagram) {
+            answers.sendDatagram(data);
+        }
+    }
+
+    [[nodiscard]] std::uint64_t getBufferedAmount() noexcept override {
+        calls.emplace_back("getBufferedAmount");
+        if (answers.getBufferedAmount) {
+            return answers.getBufferedAmount();
+        }
+        return {};
+    }
+
+    void close(std::uint32_t errorCode, std::string_view reason) noexcept override {
+        calls.emplace_back("close");
+        if (answers.close) {
+            answers.close(errorCode, reason);
         }
     }
 

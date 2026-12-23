@@ -404,6 +404,7 @@ set(HAYLEN_TEST_SOURCES
   net/UdpSocketTests.cpp
   net/WebRtcSessionTests.cpp
   net/WebTransportSessionTests.cpp
+  net/WebTransportTests.cpp
   net/WebSocketProtocolTests.cpp
   net/WebSocketServerTests.cpp
   net/WebSocketTests.cpp
@@ -704,7 +705,7 @@ endif()
 target_link_libraries(haylen-tests PRIVATE Jolt)
 # The tests of QUIC run where the engine builds it, and its private headers name the connections of ngtcp2 and the TLS of OpenSSL.
 if(HAYLEN_QUIC)
-  target_sources(haylen-tests PRIVATE net/quic/QuicAddressTests.cpp net/quic/WebTransportServerTests.cpp)
+  target_sources(haylen-tests PRIVATE net/quic/Http3ConnectionTests.cpp net/quic/QuicAddressTests.cpp net/quic/WebTransportServerTests.cpp)
   target_link_libraries(haylen-tests PRIVATE ngtcp2_crypto_ossl_static ngtcp2_static OpenSSL::SSL OpenSSL::Crypto)
 endif()
 # The tests of the OpenXR runtime run where the engine builds OpenXR, and check what needs no headset.

@@ -237,6 +237,7 @@ set(HAYLEN_LUA_SOURCES
   src/net/NetBinding.cpp
   src/net/PeerBinding.cpp
   src/net/SignInBinding.cpp
+  src/net/WebTransportBinding.cpp
   src/nodes/ComponentBinding.cpp
   src/nodes/ScriptedComponentType.cpp
   src/nodes/ScriptedTreePart.cpp

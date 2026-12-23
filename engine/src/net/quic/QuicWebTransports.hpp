@@ -44,7 +44,7 @@ class QuicWebTransports final : public platform::WebTransportsProvider {
     void attach(core::JobSystem& jobSystem, std::string hint);
 
     // The session connects after the call returns, so an address or a hash that it cannot use reports the failure and the end of the session through its events.
-    [[nodiscard]] platform::WebTransportConnectionClient open(std::string_view url, std::span<const HaylenString> serverCertificateHashes, HaylenCallback events) override;
+    [[nodiscard]] platform::WebTransportConnectionClient open(const platform::WebTransportsClient::Request& request, HaylenCallback events) override;
 
     // Reads, sends and reports what every connection has, ends the connections that were released once their close left, and returns whether a connection reported an event.
     bool pump();
@@ -65,7 +65,7 @@ class QuicWebTransports final : public platform::WebTransportsProvider {
         Connection(const Connection&) = delete;
         Connection& operator=(const Connection&) = delete;
 
-        void start(std::string_view url, std::span<const HaylenString> serverCertificateHashes);
+        void start(const platform::WebTransportsClient::Request& request);
         bool pump();
         void flush();
         void detach() noexcept;
@@ -74,13 +74,23 @@ class QuicWebTransports final : public platform::WebTransportsProvider {
             return finished;
         }
 
-        void write(platform::WebTransportConnectionClient::Stream stream, std::span<const std::byte> data) override;
+        [[nodiscard]] std::int64_t openStream(bool bidirectional) override;
+        void write(std::int64_t stream, std::span<const std::byte> data) override;
+        void finishStream(std::int64_t stream) override;
+        void resetStream(std::int64_t stream, std::uint32_t errorCode) override;
+        void sendDatagram(std::span<const std::byte> data) override;
+        [[nodiscard]] std::uint64_t getBufferedAmount() noexcept override;
+        void close(std::uint32_t errorCode, std::string_view reason) noexcept override;
         void release() noexcept override;
 
         void sessionOpened() override;
-        void sessionData(Http3Connection::Stream stream, std::span<const std::byte> data) override;
+        void streamOpened(std::int64_t stream, bool bidirectional) override;
+        void streamData(std::int64_t stream, std::span<const std::byte> data) override;
+        void streamFinished(std::int64_t stream) override;
+        void streamReset(std::int64_t stream, std::uint32_t code) override;
+        void streamStopped(std::int64_t stream, std::uint32_t code) override;
         void sessionDatagram(std::span<const std::byte> data) override;
-        void sessionClosed(std::string_view reason) override;
+        void sessionClosed(std::uint32_t code, std::string_view reason) override;
 
       private:
         enum class State : std::uint8_t {
@@ -101,11 +111,15 @@ class QuicWebTransports final : public platform::WebTransportsProvider {
         // An event that waits for the end of the calls of QUIC, whose bytes and text lie in the bytes of the connection.
         struct Pending {
             platform::WebTransportsClient::EventKind kind{};
-            platform::WebTransportConnectionClient::Stream stream{};
+            std::int64_t stream = -1;
+            bool bidirectional = false;
+            std::uint32_t code = 0;
             std::uint32_t maxDatagramSize = 0;
             double roundTrip = 0.0;
             std::size_t offset = 0;
             std::size_t size = 0;
+            // Whether the stream of the event was given up while the event waited.
+            bool dropped = false;
         };
 
         static constexpr int kDefaultPort = 443;
@@ -121,6 +135,9 @@ class QuicWebTransports final : public platform::WebTransportsProvider {
         void receive(std::span<const std::uint8_t> bytes, std::string_view host, int port);
         void send(std::string_view host, int port, std::span<const std::byte> packet);
         void measure();
+
+        // Whether the session is open. Throws `std::logic_error` for one that has not opened yet, while the calls of one that ended do nothing, since its close already waits for its listener.
+        [[nodiscard]] bool canWrite() const;
         void add(const Pending& event, std::span<const std::byte> data);
         void fail(std::string_view reason);
         bool deliver();
@@ -137,6 +154,7 @@ class QuicWebTransports final : public platform::WebTransportsProvider {
         std::chrono::steady_clock::time_point nextMeasure;
         std::vector<Pending> pending;
         std::vector<std::byte> bytes;
+        bool silenced = false;
         bool released = false;
         bool finished = false;
     };

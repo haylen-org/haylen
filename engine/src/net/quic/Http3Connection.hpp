@@ -17,40 +17,46 @@
 
 namespace haylen::net {
 
-// One WebTransport session over HTTP/3 on its own QUIC connection, of a client or of a server, in the draft that both sides speak. Each side first sends its settings on its control stream. The client waits for the settings of the server, opens the session with an extended CONNECT and, once the server answers 200, opens the two bidirectional streams of the session, the first for the ordered bytes and the second for the unordered ones. The server takes one session on the connection and opens it once both streams arrived. The datagrams of the session travel as HTTP/3 datagrams, and a session closes with its capsule. The fields of HTTP/3 travel in QPACK without a dynamic table, so the streams of QPACK carry nothing that the connection reads.
+// One WebTransport session over HTTP/3 on its own QUIC connection, of a client or of a server, in the draft that both sides speak. Each side first sends its settings on its control stream. The client waits for the settings of the server, opens the session with an extended CONNECT, and the session is open once the server answers 200. The server takes one session on the connection and opens it with its answer. Each side then opens any number of streams of the session, bidirectional or of its bytes alone, whose IDs are those of QUIC. The datagrams of the session travel as HTTP/3 datagrams, and a session closes with its capsule. The fields of HTTP/3 travel in QPACK without a dynamic table, so the streams of QPACK carry nothing that the connection reads.
 class Http3Connection final : public QuicConnection::Listener {
   public:
-    enum class Stream : std::uint8_t {
-        Ordered,
-        Unordered,
-    };
-
     // What the session tells its owner, on the thread that pumps the connection.
     class Listener {
       public:
         virtual ~Listener() = default;
 
-        // The session is ready and both of its streams opened.
+        // The session is ready, so both sides open streams.
         virtual void sessionOpened() = 0;
 
-        virtual void sessionData(Stream stream, std::span<const std::byte> data) = 0;
+        // The other side opened a stream, which this side writes on too when it is bidirectional.
+        virtual void streamOpened(std::int64_t stream, bool bidirectional) = 0;
+        virtual void streamData(std::int64_t stream, std::span<const std::byte> data) = 0;
+
+        // The other side ended its writing on a stream, whose bytes all arrived.
+        virtual void streamFinished(std::int64_t stream) = 0;
+
+        // The other side gave up its writing on a stream, or reads a stream no longer, with its application error code.
+        virtual void streamReset(std::int64_t stream, std::uint32_t code) = 0;
+        virtual void streamStopped(std::int64_t stream, std::uint32_t code) = 0;
+
         virtual void sessionDatagram(std::span<const std::byte> data) = 0;
 
-        // The session ended without its owner asking, with the reason of the other side or a sentence.
-        virtual void sessionClosed(std::string_view reason) = 0;
+        // The session ended without its owner asking, with the application error code of the other side, or 0, and its reason or a sentence.
+        virtual void sessionClosed(std::uint32_t code, std::string_view reason) = 0;
     };
 
-    // The authority and the path of the request that opens the session of a client, such as "play.example.com:4433" and "/match?room=7".
+    // The authority, the path and the headers of the request that opens the session of a client, such as "play.example.com:4433" and "/match?room=7".
     struct Request {
         std::string authority;
         std::string path;
+        std::vector<Qpack::Field> headers;
     };
 
     // The largest field section, frame of a control or request stream and capsule that the connection reads.
     static constexpr std::size_t kMaxFieldSectionSize = 16384;
     static constexpr std::uint64_t kMaxFrameSize = 65536;
     static constexpr std::uint64_t kMaxCapsuleSize = 65536;
-    // The bytes that a stream of a session holds while the other stream of the session has not arrived yet.
+    // The bytes that the streams of the session hold together while the session has not opened yet, since a stream of the other side may arrive before its answer or its request.
     static constexpr std::size_t kMaxEarlyBytes = QuicConnection::kStreamWindow;
 
     // Opens the session of a client. Throws `std::runtime_error` when the TLS or QUIC cannot start.
@@ -67,8 +73,13 @@ class Http3Connection final : public QuicConnection::Listener {
         return *quic;
     }
 
-    // Writes bytes on a stream of the open session.
-    void write(Stream stream, std::span<const std::byte> data);
+    // Opens a stream of the open session, and answers -1 while the other side allows no more.
+    [[nodiscard]] std::int64_t openStream(bool bidirectional);
+
+    // Writes bytes on a stream of the open session, ends the writing on one after its bytes, or gives up both of its directions. The bytes for a stream whose writing ended, such as one that the other side stopped, are dropped.
+    void write(std::int64_t stream, std::span<const std::byte> data);
+    void finish(std::int64_t stream);
+    void reset(std::int64_t stream, std::uint32_t code);
 
     // Sends one datagram of the open session, which the network may lose.
     void writeDatagram(std::span<const std::byte> data);
@@ -81,6 +92,8 @@ class Http3Connection final : public QuicConnection::Listener {
 
     void opened() override;
     void streamData(std::int64_t stream, std::span<const std::byte> data, bool finished) override;
+    void streamReset(std::int64_t stream, std::uint64_t code) override;
+    void streamStopped(std::int64_t stream, std::uint64_t code) override;
     void streamClosed(std::int64_t stream) override;
     void datagramReceived(std::span<const std::byte> data) override;
     void closed(std::string_view reason) override;
@@ -91,11 +104,10 @@ class Http3Connection final : public QuicConnection::Listener {
         Server,
     };
 
-    // Where the session stands: the client waits for the settings of the server and then for the answer to its request, the server waits for the request and then for the streams of the session.
+    // Where the session stands: the client waits for the settings of the server and then for the answer to its request, and the server waits for the request.
     enum class Phase : std::uint8_t {
         Settings,
         Requesting,
-        Streams,
         Open,
         Ended,
     };
@@ -114,6 +126,17 @@ class Http3Connection final : public QuicConnection::Listener {
         std::vector<std::byte> early;
         std::optional<Http3Wire::FrameReader> frames;
         bool sawSettings = false;
+        // What a stream of a session says before the session opens: its session, its end, the error code of its reset and whether it closed.
+        std::uint64_t target = 0;
+        bool finished = false;
+        bool closed = false;
+        std::optional<std::uint64_t> resetCode;
+    };
+
+    // The directions of a stream of the open session that still carry bytes.
+    struct SessionStream {
+        bool readable = false;
+        bool writable = false;
     };
 
     // The fields of a request that opens a session and of the answer of a server, which the connection checks by name.
@@ -141,11 +164,14 @@ class Http3Connection final : public QuicConnection::Listener {
     void readCapsules(std::span<const std::byte> data);
     void answerRequest(std::int64_t stream, std::span<const std::byte> section);
     void sendRequest();
-    void openSessionStreams();
-    void joinSessionStream(std::int64_t stream, Incoming& arrival, std::uint64_t target);
+    void openSession();
+    void holdSessionStream(std::int64_t stream, Incoming& arrival, std::uint64_t target);
+    void joinSessionStream(std::int64_t stream, Incoming& arrival);
+    void hearSessionStream(std::int64_t stream, SessionStream& directions, std::span<const std::byte> data, bool finished);
+    void checkOpen() const;
     void writeFrame(std::int64_t stream, std::uint64_t type, std::span<const std::byte> bytes, bool finish = false);
     void fail(std::uint64_t code, std::string_view reason);
-    void end(std::string_view reason);
+    void end(std::uint32_t code, std::string_view reason);
 
     Role role;
     Listener& listener;
@@ -154,10 +180,10 @@ class Http3Connection final : public QuicConnection::Listener {
     Phase phase = Phase::Settings;
     std::optional<Http3Wire::Draft> draft;
     std::int64_t session = -1;
-    std::int64_t orderedStream = -1;
-    std::int64_t unorderedStream = -1;
     bool peerControl = false;
     std::map<std::int64_t, Incoming> incoming;
+    std::map<std::int64_t, SessionStream> streams;
+    std::size_t earlyBytes = 0;
     std::optional<Http3Wire::FrameReader> sessionFrames;
     WebTransportWire::CapsuleReader capsules{kMaxCapsuleSize};
     std::vector<Qpack::Field> fields;

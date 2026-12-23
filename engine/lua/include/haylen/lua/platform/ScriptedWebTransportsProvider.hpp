@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `b76ad5a05a83b01f45bed61fa9205a8e6c106dbd7e38a4be5c79882419c48249`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `8c6a7d250bc9ec559bf58c8c93d5b49d22e785c2ed3bcc368ab3ae21dc243465`.
 #pragma once
 
 #include <cstddef>
@@ -19,7 +19,7 @@
 
 namespace haylen::lua::platform {
 
-// The provider of the service `haylen.platform.WebTransports` that a Lua table gives, calling the method of the table with the name of each function. The WebTransport client of a platform, whose connections reach a server over HTTP/3 with two bidirectional streams, which the connection opens once the session is ready, and the datagrams of the session. The WebTransport sessions of the engine connect through it. The runtime of the web provides it with the WebTransport of the browser, the plugin `haylen.net.quic` of the engine provides it over QUIC on the other platforms, and a port brings its own.
+// The provider of the service `haylen.platform.WebTransports` that a Lua table gives, calling the method of the table with the name of each function. The WebTransport client of a platform, whose connections reach a server over HTTP/3, each one a session with any number of streams, which either side opens, and with datagrams. The WebTransport connections and sessions of the engine connect through it. The runtime of the web provides it with the WebTransport of the browser, the plugin `haylen.net.quic` of the engine provides it over QUIC on the other platforms, and a port brings its own.
 class ScriptedWebTransportsProvider final : public haylen::platform::WebTransportsProvider, public haylen::lua::ScriptedProvider {
   public:
     ScriptedWebTransportsProvider() noexcept : ScriptedProvider(kName) {}
@@ -30,14 +30,13 @@ class ScriptedWebTransportsProvider final : public haylen::platform::WebTranspor
         return getObject();
     }
 
-    [[nodiscard]] haylen::platform::WebTransportConnectionClient open(std::string_view url, std::span<const HaylenString> serverCertificateHashes, HaylenCallback events) override {
+    [[nodiscard]] haylen::platform::WebTransportConnectionClient open(const haylen::platform::WebTransportsClient::Request& request, HaylenCallback events) override {
         haylen::platform::WebTransportConnectionClient result{};
         // clang-format off
         runMethod("open", [&](lua_State* L) {
-            haylen::lua::Stack::push(L, url);
-            pushStringList(L, serverCertificateHashes);
+            pushPlatformWebTransportsRequest(L, request);
             haylen::lua::ContractValues::pushCallback(L, events, &callPlatformWebTransportsEvent);
-            callMethod(L, 3, 1);
+            callMethod(L, 2, 1);
             result = readPlatformWebTransportConnectionObject(L, -1, objects);
         });
         // clang-format on
@@ -50,6 +49,32 @@ class ScriptedWebTransportsProvider final : public haylen::platform::WebTranspor
         const haylen::platform::WebTransportsClient::Event value = readPlatformWebTransportsEvent(L, index, storage);
         const HaylenPlatformWebTransportsEvent converted = haylen::platform::WebTransportsClient::Event::toC(value);
         callback.invoke(converted.header);
+    }
+
+    static void pushPlatformWebTransportsHeader(lua_State* L, const haylen::platform::WebTransportsClient::Header& value) {
+        lua_createtable(L, 0, 2);
+        haylen::lua::Stack::push(L, value.name);
+        lua_setfield(L, -2, "name");
+        haylen::lua::Stack::push(L, value.value);
+        lua_setfield(L, -2, "value");
+    }
+
+    static void pushPlatformWebTransportsHeaderList(lua_State* L, std::span<const HaylenPlatformWebTransportsHeader> items) {
+        lua_createtable(L, static_cast<int>(items.size()), 0);
+        for (std::size_t position = 0; position < items.size(); ++position) {
+            pushPlatformWebTransportsHeader(L, haylen::platform::WebTransportsClient::Header::fromC(items[position]));
+            lua_rawseti(L, -2, static_cast<lua_Integer>(position + 1));
+        }
+    }
+
+    static void pushPlatformWebTransportsRequest(lua_State* L, const haylen::platform::WebTransportsClient::Request& value) {
+        lua_createtable(L, 0, 3);
+        haylen::lua::Stack::push(L, value.url);
+        lua_setfield(L, -2, "url");
+        pushPlatformWebTransportsHeaderList(L, value.headers);
+        lua_setfield(L, -2, "headers");
+        pushStringList(L, value.serverCertificateHashes);
+        lua_setfield(L, -2, "serverCertificateHashes");
     }
 
     static void pushStringList(lua_State* L, std::span<const HaylenString> items) {
@@ -87,7 +112,17 @@ class ScriptedWebTransportsProvider final : public haylen::platform::WebTranspor
         lua_pop(L, 1);
         lua_getfield(L, table, "stream");
         if (!lua_isnil(L, -1)) {
-            result.stream = haylen::lua::Stack::read<haylen::platform::WebTransportConnectionClient::Stream>(L, -1);
+            result.stream = haylen::lua::Stack::read<std::int64_t>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "bidirectional");
+        if (!lua_isnil(L, -1)) {
+            result.bidirectional = haylen::lua::Stack::read<bool>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "code");
+        if (!lua_isnil(L, -1)) {
+            result.code = haylen::lua::Stack::read<std::uint32_t>(L, -1);
         }
         lua_pop(L, 1);
         lua_getfield(L, table, "data");

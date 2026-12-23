@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <chrono>
+#include <map>
 #include <string>
 #include <thread>
 
@@ -10,6 +11,11 @@ namespace haylen::lua::net {
 
 class PeerTest : public ::testing::Test {
   protected:
+    // An app that leaves out the QUIC of the engine, so its platform has no WebTransport client.
+    static std::map<std::string, std::string> withoutQuic() {
+        return {{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "engine": {"remove": ["haylen.net.quic"]}})"}};
+    }
+
     // Plays frames until the Lua condition answers true, as the frames of the engine carry the connections, and answers whether it did within the bound.
     static bool playUntil(test::LuaFixture& fixture, const std::string& condition) {
         const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
@@ -140,6 +146,57 @@ TEST_F(PeerTest, PlaysASessionOverWebTransportFromLua) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
+// The raw session reaches the server of a match, which hears its player and takes the first two streams that it opens, so the test finds the open session, its streams and its end.
+TEST_F(PeerTest, OpensTheStreamsOfARawWebTransportSessionFromLua) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        net = require('haylen.net')
+        server = net.newWebTransportServer({host = '127.0.0.1', certificate = 'development'})
+        heard = {}
+        function hear(name)
+            return function(first, second) heard[#heard + 1] = name .. (second and ' ' .. first .. ' ' .. second or '') end
+        end
+    )");
+    // clang-format on
+
+    const std::string started = fixture.lua("local ok, failure = pcall(function() host = server:addPeer() end) return ok and 'listening' or failure");
+    if (started.find("This platform has no QUIC") != std::string::npos) {
+        GTEST_SKIP() << "This build has no QUIC, as the page of a browser has not, so it opens no WebTransport server.";
+    }
+
+    ASSERT_EQ(started, "listening");
+    ASSERT_TRUE(playUntil(fixture, "server.port > 0"));
+    // clang-format off
+    fixture.runLua(R"(
+        transport = net.connectWebTransport('https://127.0.0.1:' .. server.port .. '/match', {serverCertificateHashes = {server.certificateHash}})
+        transport:on('connected', hear('connected'))
+        transport:on('closed', hear('closed'))
+    )");
+    // clang-format on
+    EXPECT_EQ(fixture.lua("return transport.state"), "connecting");
+    ASSERT_TRUE(playUntil(fixture, "transport.state == 'open'"));
+    EXPECT_EQ(fixture.lua("return heard[1] .. ' ' .. tostring(transport.maxDatagramSize > 0)"), "connected true");
+
+    fixture.runLua("answer = '' first = transport:openStream() second = transport:openStream() first:on('data', function(bytes) answer = answer .. bytes end) first:write('\\5\\0Hello') transport:on('datagram', function(bytes) datagram = bytes end) third = transport:openStream() third:on('reset', hear('reset')) third:write('Hello.')");
+    EXPECT_EQ(fixture.lua("return tostring(first.bidirectional) .. ' ' .. tostring(first.readable) .. ' ' .. tostring(first.writable) .. ' ' .. tostring(first.id < second.id)"), "true true true true");
+    ASSERT_TRUE(playUntil(fixture, "heard[2] == 'reset'"));
+
+    // The server reads one message on the stream, after its length and the byte of its channel, and answers it in the same form.
+    fixture.runLua("messages = {} function listen() for _, event in ipairs(host:receive()) do messages[#messages + 1] = event end end");
+    ASSERT_TRUE(playUntil(fixture, "listen() or #messages == 2"));
+    EXPECT_EQ(fixture.lua("return messages[1].kind .. ' ' .. messages[2].data .. ' ' .. messages[2].channel"), "joined Hello reliableOrdered");
+    fixture.runLua("host:send(messages[1].player, 'Welcome') host:send(messages[1].player, 'State', {channel = 'unreliable'})");
+    ASSERT_TRUE(playUntil(fixture, "answer == '\\7\\0Welcome' and datagram == '\\2State'"));
+    EXPECT_NE(fixture.lua("transport:openStream({bidirectional = false}):on('gone', print)").find("The WebTransport stream has no event \"gone\"."), std::string::npos);
+    EXPECT_NE(fixture.lua("transport:sendDatagram(('a'):rep(70000))").find("Send it on a stream."), std::string::npos);
+
+    fixture.runLua("transport:close(7, 'Left the match.')");
+    ASSERT_TRUE(playUntil(fixture, "transport.state == 'closed'"));
+    EXPECT_EQ(fixture.lua("return heard[3]"), "closed 7 Left the match.");
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
 TEST_F(PeerTest, PlaysASessionOverUdpFromLua) {
     test::LuaFixture fixture;
     // clang-format off
@@ -217,15 +274,26 @@ TEST_F(PeerTest, RefusesAWebRtcSessionWhereThePlatformHasNoConnections) {
 }
 
 TEST_F(PeerTest, RefusesAWebTransportSessionWhereThePlatformHasNoClient) {
-    test::LuaFixture fixture;
+    test::LuaFixture fixture(withoutQuic());
 
     EXPECT_NE(fixture.lua("require('haylen.net').newWebTransportSession({url = 'https://server.example.com', serverPlayer = 1})").find("This platform has no WebTransport client"), std::string::npos);
     EXPECT_NE(fixture.lua("require('haylen.net').newWebTransportSession({address = 'https://server.example.com'})").find("Unknown option \"address\""), std::string::npos);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
+TEST_F(PeerTest, RefusesARawWebTransportSessionFromLua) {
+    test::LuaFixture fixture(withoutQuic());
+    fixture.runLua("net = require('haylen.net')");
+
+    EXPECT_NE(fixture.lua("net.connectWebTransport('https://server.example.com', {headers = {authorization = 'Bearer token'}})").find("This platform has no WebTransport client"), std::string::npos);
+    EXPECT_NE(fixture.lua("net.connectWebTransport('wss://server.example.com')").find("must start with \"https://\""), std::string::npos);
+    EXPECT_NE(fixture.lua("net.connectWebTransport('https://server.example.com', {headers = {'authorization'}})").find("a string for the name and the value of each one"), std::string::npos);
+    EXPECT_NE(fixture.lua("net.connectWebTransport('https://server.example.com', {header = {}})").find("Unknown option \"header\""), std::string::npos);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
 TEST_F(PeerTest, FallsBackToAWebSocketWhereThePlatformHasNoWebTransport) {
-    test::LuaFixture fixture;
+    test::LuaFixture fixture(withoutQuic());
 
     // clang-format off
     EXPECT_EQ(fixture.lua(R"(

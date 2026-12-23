@@ -24,7 +24,7 @@ namespace haylen::net {
 class WebSocket;
 class WebTransportPeer;
 
-// The connection of one player to the server of a session over WebTransport, through the service `haylen.platform.WebTransports` of the platform, which brings messages that may be lost to a page of a browser. The session holds the client peer of its player, whose players are the IDs that the app gives them, such as the IDs of its lobby, and the server joins the peer once the connection opened. The messages of the reliable channels travel on two streams and those of the unreliable channel in datagrams, in the form of `MessageFraming`. The peer keeps the session alive. Where the platform has no WebTransport client, such as a browser without WebTransport, a session with a fallback address carries its peer over a WebSocket to a `WebSocketServer` in the same form instead, whose unreliable channel delivers every message once and in order, and tells the app so.
+// The connection of one player to the server of a session over WebTransport, through the service `haylen.platform.WebTransports` of the platform, which brings messages that may be lost to a page of a browser. The session holds the client peer of its player, whose players are the IDs that the app gives them, such as the IDs of its lobby, and the server joins the peer once the connection opened. The messages of the reliable channels travel on the two bidirectional streams that the session opens once it is ready, the ordered ones on the first and the unordered ones on the second, and those of the unreliable channel in datagrams, in the form of `MessageFraming`. The peer keeps the session alive. Where the platform has no WebTransport client, such as a browser without WebTransport, a session with a fallback address carries its peer over a WebSocket to a `WebSocketServer` in the same form instead, whose unreliable channel delivers every message once and in order, and tells the app so.
 class WebTransportSession final : public std::enable_shared_from_this<WebTransportSession> {
   public:
     struct Options {
@@ -102,13 +102,16 @@ class WebTransportSession final : public std::enable_shared_from_this<WebTranspo
 
     WebTransportSession(platform::WebTransportsClient value, Options settings);
 
-    [[nodiscard]] static platform::WebTransportConnectionClient::Stream toStream(Peer::Channel channel) noexcept;
     [[nodiscard]] std::uint64_t getMaxMessageSize(Peer::Channel channel) const noexcept;
 
     void open();
+    [[nodiscard]] bool openStreams();
+    void loseStream(std::int64_t stream);
+    void write(Peer::Channel channel, std::span<const std::byte> data) const;
     void fallBack(const ConnectFallback& connectFallback);
     void hear(const platform::WebTransportsClient::Event& event);
     void read(MessageFraming::StreamReader& reader, std::span<const std::byte> data);
+    void readDatagram(std::span<const std::byte> data);
     void end(EventKind notice, std::string_view text);
     void releaseClosed();
     void checkJoined(std::uint32_t player) const;
@@ -132,6 +135,8 @@ class WebTransportSession final : public std::enable_shared_from_this<WebTranspo
     double roundTrip = 0.0;
     std::uint64_t sentBytes = 0;
     std::uint64_t receivedBytes = 0;
+    std::int64_t orderedStream = -1;
+    std::int64_t unorderedStream = -1;
     MessageFraming::StreamReader orderedReader{kMaxReliableSize};
     MessageFraming::StreamReader unorderedReader{kMaxReliableSize};
     std::vector<std::byte> outgoing;

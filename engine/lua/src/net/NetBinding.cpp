@@ -25,6 +25,7 @@
 #include "net/MessagePackBinding.hpp"
 #include "net/PeerBinding.hpp"
 #include "net/SignInBinding.hpp"
+#include "net/WebTransportBinding.hpp"
 #include "runtime/Owners.hpp"
 
 namespace haylen::lua::net {
@@ -246,6 +247,7 @@ int NetBinding::open(lua_State* L) {
     CommandHistoryBinding::addFunctions(L);
     MatchClockBinding::addFunctions(L);
     SignInBinding::addFunctions(L);
+    WebTransportBinding::addFunctions(L);
     return 1;
 }
 
@@ -263,6 +265,7 @@ void NetBinding::install(lua_State* L) {
     LobbyBinding::install(L);
     CommandHistoryBinding::install(L);
     MatchClockBinding::install(L);
+    WebTransportBinding::install(L);
     lua::Binding::preload(L, "haylen.net", &open);
 }
 

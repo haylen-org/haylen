@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `d8a541483db3c9c3e1208dc4471e5d607d0495ca1d5cc53c5288a0f369f80b58`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `d337f92ff1606b0025e39a8b09d2feb6998ff1b4fc3339007ed14af281df78e2`.
 #pragma once
 
 #include <functional>
@@ -14,16 +14,16 @@ namespace haylen::test {
 class FakePlatformWebTransports final : public haylen::platform::WebTransportsProvider {
   public:
     struct Answers {
-        std::function<haylen::platform::WebTransportConnectionClient(std::string_view url, std::span<const HaylenString> serverCertificateHashes, HaylenCallback events)> open;
+        std::function<haylen::platform::WebTransportConnectionClient(const haylen::platform::WebTransportsClient::Request& request, HaylenCallback events)> open;
     };
 
     Answers answers;
     std::vector<std::string_view> calls;
 
-    [[nodiscard]] haylen::platform::WebTransportConnectionClient open(std::string_view url, std::span<const HaylenString> serverCertificateHashes, HaylenCallback events) override {
+    [[nodiscard]] haylen::platform::WebTransportConnectionClient open(const haylen::platform::WebTransportsClient::Request& request, HaylenCallback events) override {
         calls.emplace_back("open");
         if (answers.open) {
-            return answers.open(url, serverCertificateHashes, events);
+            return answers.open(request, events);
         }
         haylen::core::ContractCallback(events).release();
         return {};

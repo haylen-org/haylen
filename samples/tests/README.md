@@ -1122,6 +1122,7 @@ HTTP requests with Varn "http" and WebSockets with "haylen.net" against public e
 | `NET-009` | Local HTTP | A large upload, a response over its limit, many requests, a deadline and an owner, against an HTTP server inside the app. | web, android |
 | `NET-010` | Local sockets | A large TCP stream, a silent peer, a refused port and a burst of UDP datagrams on 127.0.0.1. | web |
 | `NET-011` | MessagePack | A match state encoded and decoded on the frame thread, a large message decoded off the frame thread and broken messages that are refused. |  |
+| `NET-012` | Raw WebTransport | Streams, a datagram, a stream that the server gives up and a close with a code, on a raw session with a WebTransport server inside the app. | web |
 
 #### Platform (PLT)
 

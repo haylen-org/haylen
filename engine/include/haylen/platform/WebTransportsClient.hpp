@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `4ab7e162b9498ec87037700582b0d9e6f30c504f69d485d062ee0bc300da4125`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `54883602155e5e4542b59f9a9f0bbe11d94814f3865c6e8b48aa530b3f8bb389`.
 #pragma once
 
 #include <array>
@@ -18,13 +18,18 @@
 
 namespace haylen::platform {
 
-// The client of the service `haylen.platform.WebTransports`, which calls the table of its provider. The WebTransport client of a platform, whose connections reach a server over HTTP/3 with two bidirectional streams, which the connection opens once the session is ready, and the datagrams of the session. The WebTransport sessions of the engine connect through it. The runtime of the web provides it with the WebTransport of the browser, the plugin `haylen.net.quic` of the engine provides it over QUIC on the other platforms, and a port brings its own.
+// The client of the service `haylen.platform.WebTransports`, which calls the table of its provider. The WebTransport client of a platform, whose connections reach a server over HTTP/3, each one a session with any number of streams, which either side opens, and with datagrams. The WebTransport connections and sessions of the engine connect through it. The runtime of the web provides it with the WebTransport of the browser, the plugin `haylen.net.quic` of the engine provides it over QUIC on the other platforms, and a port brings its own.
 class WebTransportsClient final {
   public:
     // What happened to a connection.
     enum class EventKind : std::uint32_t {
         Opened,
+        StreamOpened,
         Received,
+        Finished,
+        Reset,
+        Stopped,
+        Datagram,
         Measured,
         Failed,
         Closed,
@@ -33,7 +38,9 @@ class WebTransportsClient final {
     // What happened to a connection, with what it carries.
     struct Event {
         WebTransportsClient::EventKind kind{};
-        WebTransportConnectionClient::Stream stream{};
+        std::int64_t stream{};
+        bool bidirectional{};
+        std::uint32_t code{};
         std::span<const std::byte> data{};
         std::uint32_t maxDatagramSize{};
         double roundTrip{};
@@ -45,7 +52,9 @@ class WebTransportsClient final {
             result.header.type = HAYLEN_PLATFORM_WEB_TRANSPORTS_EVENT_TYPE;
             result.header.next = value.next;
             result.kind = static_cast<std::uint32_t>(value.kind);
-            result.stream = static_cast<std::uint32_t>(value.stream);
+            result.stream = value.stream;
+            result.bidirectional = value.bidirectional;
+            result.code = value.code;
             result.data = haylen::core::ContractValues::toC(value.data);
             result.maxDatagramSize = value.maxDatagramSize;
             result.roundTrip = value.roundTrip;
@@ -55,7 +64,9 @@ class WebTransportsClient final {
         [[nodiscard]] static Event fromC(const HaylenPlatformWebTransportsEvent& value) noexcept {
             Event result;
             result.kind = static_cast<WebTransportsClient::EventKind>(value.kind);
-            result.stream = static_cast<WebTransportConnectionClient::Stream>(value.stream);
+            result.stream = value.stream;
+            result.bidirectional = value.bidirectional;
+            result.code = value.code;
             result.data = haylen::core::ContractValues::fromC(value.data);
             result.maxDatagramSize = value.maxDatagramSize;
             result.roundTrip = value.roundTrip;
@@ -65,8 +76,59 @@ class WebTransportsClient final {
         }
     };
 
+    // A header that the request of a session carries, such as an authorization.
+    struct Header {
+        std::string_view name{};
+        std::string_view value{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenPlatformWebTransportsHeader toC(const Header& value) noexcept {
+            HaylenPlatformWebTransportsHeader result{};
+            result.header.type = HAYLEN_PLATFORM_WEB_TRANSPORTS_HEADER_TYPE;
+            result.header.next = value.next;
+            result.name = haylen::core::ContractValues::toC(value.name);
+            result.value = haylen::core::ContractValues::toC(value.value);
+            return result;
+        }
+        [[nodiscard]] static Header fromC(const HaylenPlatformWebTransportsHeader& value) noexcept {
+            Header result;
+            result.name = haylen::core::ContractValues::fromC(value.name);
+            result.value = haylen::core::ContractValues::fromC(value.value);
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // The session to open.
+    struct Request {
+        std::string_view url{};
+        std::span<const HaylenPlatformWebTransportsHeader> headers{};
+        std::span<const HaylenString> serverCertificateHashes{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenPlatformWebTransportsRequest toC(const Request& value) noexcept {
+            HaylenPlatformWebTransportsRequest result{};
+            result.header.type = HAYLEN_PLATFORM_WEB_TRANSPORTS_REQUEST_TYPE;
+            result.header.next = value.next;
+            result.url = haylen::core::ContractValues::toC(value.url);
+            result.headers = value.headers.data();
+            result.headersCount = value.headers.size();
+            result.serverCertificateHashes = value.serverCertificateHashes.data();
+            result.serverCertificateHashesCount = value.serverCertificateHashes.size();
+            return result;
+        }
+        [[nodiscard]] static Request fromC(const HaylenPlatformWebTransportsRequest& value) noexcept {
+            Request result;
+            result.url = haylen::core::ContractValues::fromC(value.url);
+            result.headers = value.headersCount == 0 ? std::span<const HaylenPlatformWebTransportsHeader>() : std::span<const HaylenPlatformWebTransportsHeader>(value.headers, value.headersCount);
+            result.serverCertificateHashes = value.serverCertificateHashesCount == 0 ? std::span<const HaylenString>() : std::span<const HaylenString>(value.serverCertificateHashes, value.serverCertificateHashesCount);
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
     static constexpr std::string_view kName = "haylen.platform.WebTransports";
-    static constexpr std::string_view kAbsent = "This platform has no WebTransport client, so the WebTransport sessions of the engine cannot connect.";
+    static constexpr std::string_view kAbsent = "This platform has no WebTransport client, so the WebTransport connections of the engine cannot connect.";
 
     WebTransportsClient() = default;
     explicit WebTransportsClient(HaylenObject object) noexcept : table(static_cast<const HaylenPlatformWebTransportsTable*>(object.table)), self(object.self) {}
@@ -78,13 +140,14 @@ class WebTransportsClient final {
         return {table, self};
     }
 
-    [[nodiscard]] WebTransportConnectionClient open(std::string_view url, std::span<const HaylenString> serverCertificateHashes, HaylenCallback events) const {
+    [[nodiscard]] WebTransportConnectionClient open(const WebTransportsClient::Request& request, HaylenCallback events) const {
         if (table == nullptr) {
             throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
         }
+        const HaylenPlatformWebTransportsRequest requestValue = WebTransportsClient::Request::toC(request);
         HaylenObject result{};
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->open(self, haylen::core::ContractValues::toC(url), serverCertificateHashes.data(), serverCertificateHashes.size(), events, &result, failure.getError());
+        const HaylenResult code = table->open(self, &requestValue, events, &result, failure.getError());
         failure.check(code, kName, "open");
         return WebTransportConnectionClient(result);
     }
@@ -99,7 +162,7 @@ class WebTransportsClient final {
 namespace haylen::core {
 
 template <> struct EnumNames<haylen::platform::WebTransportsClient::EventKind> : EnumTable<haylen::platform::WebTransportsClient::EventKind> {
-    static constexpr std::array<Entry, 5> kNames{{{"opened", Value::Opened}, {"received", Value::Received}, {"measured", Value::Measured}, {"failed", Value::Failed}, {"closed", Value::Closed}}};
+    static constexpr std::array<Entry, 10> kNames{{{"opened", Value::Opened}, {"streamOpened", Value::StreamOpened}, {"received", Value::Received}, {"finished", Value::Finished}, {"reset", Value::Reset}, {"stopped", Value::Stopped}, {"datagram", Value::Datagram}, {"measured", Value::Measured}, {"failed", Value::Failed}, {"closed", Value::Closed}}};
 };
 
 } // namespace haylen::core

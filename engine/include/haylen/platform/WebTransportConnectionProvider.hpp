@@ -1,9 +1,10 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `31938ffbaa11abe38a92557c1d8e408f1695d1f6f0f63c580c03ae48e22d3b1a`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `5514a44f25a1e79e729582d91123aafeb1894090156e647bc9a3b662ef02f0d1`.
 #pragma once
 
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractChecks.hpp"
@@ -40,15 +41,45 @@ class WebTransportConnectionProvider {
         return {};
     }
 
-    virtual void write(WebTransportConnectionClient::Stream stream, std::span<const std::byte> data) = 0;
+    [[nodiscard]] virtual std::int64_t openStream(bool bidirectional) = 0;
+    virtual void write(std::int64_t stream, std::span<const std::byte> data) = 0;
+    virtual void finishStream(std::int64_t stream) = 0;
+    virtual void resetStream(std::int64_t stream, std::uint32_t errorCode) = 0;
+    virtual void sendDatagram(std::span<const std::byte> data) = 0;
+    [[nodiscard]] virtual std::uint64_t getBufferedAmount() noexcept = 0;
+    virtual void close(std::uint32_t errorCode, std::string_view reason) noexcept = 0;
     virtual void release() noexcept = 0;
 
   protected:
     WebTransportConnectionProvider() = default;
 
   private:
-    static HaylenResult writeEntry(void* self, uint32_t stream, HaylenBytes data, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, WebTransportConnectionClient::kName, "write", {}}, [&] { static_cast<WebTransportConnectionProvider*>(self)->write(static_cast<WebTransportConnectionClient::Stream>(stream), haylen::core::ContractValues::fromC(data)); });
+    static HaylenResult openStreamEntry(void* self, bool bidirectional, int64_t* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, WebTransportConnectionClient::kName, "openStream", {}}, [&] { *result = static_cast<WebTransportConnectionProvider*>(self)->openStream(bidirectional); });
+    }
+
+    static HaylenResult writeEntry(void* self, int64_t stream, HaylenBytes data, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, WebTransportConnectionClient::kName, "write", {}}, [&] { static_cast<WebTransportConnectionProvider*>(self)->write(stream, haylen::core::ContractValues::fromC(data)); });
+    }
+
+    static HaylenResult finishStreamEntry(void* self, int64_t stream, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, WebTransportConnectionClient::kName, "finishStream", {}}, [&] { static_cast<WebTransportConnectionProvider*>(self)->finishStream(stream); });
+    }
+
+    static HaylenResult resetStreamEntry(void* self, int64_t stream, uint32_t errorCode, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, WebTransportConnectionClient::kName, "resetStream", {}}, [&] { static_cast<WebTransportConnectionProvider*>(self)->resetStream(stream, errorCode); });
+    }
+
+    static HaylenResult sendDatagramEntry(void* self, HaylenBytes data, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, WebTransportConnectionClient::kName, "sendDatagram", {}}, [&] { static_cast<WebTransportConnectionProvider*>(self)->sendDatagram(haylen::core::ContractValues::fromC(data)); });
+    }
+
+    static uint64_t getBufferedAmountEntry(void* self) noexcept {
+        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, WebTransportConnectionClient::kName, "getBufferedAmount", {}}, [&]() noexcept { return static_cast<WebTransportConnectionProvider*>(self)->getBufferedAmount(); });
+    }
+
+    static void closeEntry(void* self, uint32_t errorCode, HaylenString reason) noexcept {
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, WebTransportConnectionClient::kName, "close", {}}, [&]() noexcept { static_cast<WebTransportConnectionProvider*>(self)->close(errorCode, haylen::core::ContractValues::fromC(reason)); });
     }
 
     static void releaseEntry(void* self) noexcept {
@@ -56,7 +87,7 @@ class WebTransportConnectionProvider {
     }
 
     [[nodiscard]] static const HaylenPlatformWebTransportConnectionTable& getTable() noexcept {
-        static constexpr HaylenPlatformWebTransportConnectionTable table{.write = &WebTransportConnectionProvider::writeEntry, .release = &WebTransportConnectionProvider::releaseEntry};
+        static constexpr HaylenPlatformWebTransportConnectionTable table{.openStream = &WebTransportConnectionProvider::openStreamEntry, .write = &WebTransportConnectionProvider::writeEntry, .finishStream = &WebTransportConnectionProvider::finishStreamEntry, .resetStream = &WebTransportConnectionProvider::resetStreamEntry, .sendDatagram = &WebTransportConnectionProvider::sendDatagramEntry, .getBufferedAmount = &WebTransportConnectionProvider::getBufferedAmountEntry, .close = &WebTransportConnectionProvider::closeEntry, .release = &WebTransportConnectionProvider::releaseEntry};
         return table;
     }
 };

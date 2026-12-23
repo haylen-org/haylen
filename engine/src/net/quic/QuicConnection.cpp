@@ -63,6 +63,7 @@ ngtcp2_callbacks QuicConnection::makeCallbacks(bool client) {
     callbacks.acked_stream_data_offset = &QuicConnection::acknowledgeStreamData;
     callbacks.stream_close2 = &QuicConnection::closeStream;
     callbacks.stream_reset = &QuicConnection::resetStreamBy;
+    callbacks.recv_stop_sending = &QuicConnection::stopStreamBy;
     callbacks.recv_datagram = &QuicConnection::receiveDatagram;
     return callbacks;
 }
@@ -415,6 +416,15 @@ void QuicConnection::resetStream(std::int64_t stream, std::uint64_t code) {
     }
 }
 
+std::uint64_t QuicConnection::getBufferedAmount() const noexcept {
+    std::uint64_t waiting = 0;
+    for (const auto& [stream, pending] : outgoing) {
+        waiting += pending.bytes.size() - pending.sent;
+    }
+
+    return waiting;
+}
+
 // A full queue loses its oldest datagram, so what waits stays the newest that the app sent.
 void QuicConnection::writeDatagram(std::span<const std::byte> data) {
     if (datagrams.empty()) {
@@ -555,22 +565,42 @@ int QuicConnection::acknowledgeStreamData(ngtcp2_conn*, std::int64_t stream, std
     // clang-format on
 }
 
-int QuicConnection::closeStream(ngtcp2_conn*, std::uint32_t, std::int64_t stream, std::uint64_t, std::uint64_t, void* user, void*) {
+// A stream of the other side that closed gives it room for a new one, so it opens any number of them over the connection.
+int QuicConnection::closeStream(ngtcp2_conn* conn, std::uint32_t, std::int64_t stream, std::uint64_t, std::uint64_t, void* user, void*) {
     // clang-format off
     return platform::BoundaryGuard::run(__func__, NGTCP2_ERR_CALLBACK_FAILURE, [&] {
         auto* self = static_cast<QuicConnection*>(user);
         self->outgoing.erase(stream);
         self->listener.streamClosed(stream);
+        if (ngtcp2_conn_is_local_stream2(conn, stream) == 0) {
+            if (ngtcp2_is_bidi_stream(stream) != 0) {
+                ngtcp2_conn_extend_max_streams_bidi(conn, 1);
+            } else {
+                ngtcp2_conn_extend_max_streams_uni(conn, 1);
+            }
+        }
+
         return 0;
     });
     // clang-format on
 }
 
-// A stream that the other side ended before its end ends on this side too, so it closes and its listener hears it once.
-int QuicConnection::resetStreamBy(ngtcp2_conn* conn, std::int64_t stream, std::uint64_t, std::uint64_t code, void*, void*) {
+int QuicConnection::resetStreamBy(ngtcp2_conn*, std::int64_t stream, std::uint64_t, std::uint64_t code, void* user, void*) {
     // clang-format off
     return platform::BoundaryGuard::run(__func__, NGTCP2_ERR_CALLBACK_FAILURE, [&] {
-        (void)ngtcp2_conn_shutdown_stream(conn, 0, stream, code);
+        static_cast<QuicConnection*>(user)->listener.streamReset(stream, code);
+        return 0;
+    });
+    // clang-format on
+}
+
+// QUIC answers the other side with a reset of the stream by itself, so nothing more is written on it.
+int QuicConnection::stopStreamBy(ngtcp2_conn*, std::int64_t stream, std::uint64_t code, void* user, void*) {
+    // clang-format off
+    return platform::BoundaryGuard::run(__func__, NGTCP2_ERR_CALLBACK_FAILURE, [&] {
+        auto* self = static_cast<QuicConnection*>(user);
+        self->outgoing.erase(stream);
+        self->listener.streamStopped(stream, code);
         return 0;
     });
     // clang-format on

@@ -63,7 +63,7 @@ Http3Connection::Fields Http3Connection::readFields(const std::vector<Qpack::Fie
     return read;
 }
 
-// Each side sends its settings first, the client before the request that waits for the settings of the server.
+// Each side sends its settings first, the client before the request that waits for the settings of the server. The settings name no limits of WebTransport itself, so the windows of QUIC alone bound the one session of the connection.
 void Http3Connection::opened() {
     const std::int64_t control = quic->openStream(false);
     if (control < 0) {
@@ -78,9 +78,6 @@ void Http3Connection::opened() {
         .webTransportEnabled = true,
         .webTransportMaxSessions = 1,
         .enableWebTransport = true,
-        .webTransportMaxStreamsUnidirectional = QuicConnection::kMaxStreams,
-        .webTransportMaxStreamsBidirectional = QuicConnection::kMaxStreams,
-        .webTransportMaxData = QuicConnection::kConnectionWindow,
     };
     buffer.clear();
     Http3Wire::writeStreamType(buffer, Http3Wire::kControlStream);
@@ -95,13 +92,15 @@ void Http3Connection::streamData(std::int64_t stream, std::span<const std::byte>
     }
 
     try {
-        if (phase == Phase::Open && (stream == orderedStream || stream == unorderedStream)) {
-            listener.sessionData(stream == orderedStream ? Stream::Ordered : Stream::Unordered, data);
+        if (const auto found = streams.find(stream); found != streams.end()) {
+            hearSessionStream(stream, found->second, data, finished);
         } else if (role == Role::Client && stream == session) {
             sessionFrames->append(data);
             readResponse(*sessionFrames);
         } else if (!isLocal(stream, role)) {
-            readIncoming(stream, incoming[stream], data);
+            Incoming& arrival = incoming[stream];
+            arrival.finished = finished;
+            readIncoming(stream, arrival, data);
         }
     } catch (const Http3Wire::Error& error) {
         fail(error.getCode(), "The other side broke the form of HTTP/3.");
@@ -112,7 +111,7 @@ void Http3Connection::streamData(std::int64_t stream, std::span<const std::byte>
     }
 
     if (finished && stream == session) {
-        end("The other side ended the session.");
+        end(0, "The other side ended the session.");
     }
 }
 
@@ -131,8 +130,9 @@ void Http3Connection::readIncoming(std::int64_t stream, Incoming& arrival, std::
         readRequest(stream, *arrival.frames);
         return;
     case Incoming::Kind::Session:
-        if (arrival.early.size() + data.size() > kMaxEarlyBytes) {
-            fail(Http3Wire::kExcessiveLoad, "The other side sent more on a stream of the session than it takes before the session opens.");
+        earlyBytes += data.size();
+        if (earlyBytes > kMaxEarlyBytes) {
+            fail(Http3Wire::kExcessiveLoad, "The other side sent more on the streams of the session than it takes before the session opens.");
             return;
         }
 
@@ -151,7 +151,20 @@ void Http3Connection::identify(std::int64_t stream, Incoming& arrival) {
         return;
     }
 
-    if (isUnidirectional(stream)) {
+    const bool unidirectional = isUnidirectional(stream);
+    if (type == (unidirectional ? WebTransportWire::kUnidirectionalStreamType : WebTransportWire::kBidirectionalSignal)) {
+        WebTransportWire::StreamHeader header;
+        const WebTransportWire::StreamKind kind = unidirectional ? WebTransportWire::StreamKind::Unidirectional : WebTransportWire::StreamKind::Bidirectional;
+        if (!WebTransportWire::readStreamHeader(arrival.early, kind, header)) {
+            return;
+        }
+
+        arrival.early.erase(arrival.early.begin(), arrival.early.begin() + static_cast<std::ptrdiff_t>(header.size));
+        holdSessionStream(stream, arrival, header.session);
+        return;
+    }
+
+    if (unidirectional) {
         if (type != Http3Wire::kControlStream) {
             arrival.kind = Incoming::Kind::Skipped;
             arrival.early.clear();
@@ -168,17 +181,6 @@ void Http3Connection::identify(std::int64_t stream, Incoming& arrival) {
         arrival.frames->append(std::span(arrival.early).subspan(typeSize));
         arrival.early.clear();
         readControl(arrival);
-        return;
-    }
-
-    if (type == WebTransportWire::kBidirectionalSignal) {
-        WebTransportWire::StreamHeader header;
-        if (!WebTransportWire::readStreamHeader(arrival.early, WebTransportWire::StreamKind::Bidirectional, header)) {
-            return;
-        }
-
-        arrival.early.erase(arrival.early.begin(), arrival.early.begin() + static_cast<std::ptrdiff_t>(header.size));
-        joinSessionStream(stream, arrival, header.session);
         return;
     }
 
@@ -247,6 +249,8 @@ void Http3Connection::sendRequest() {
         fields.push_back({.name = "sec-webtransport-http3-draft02", .value = "1"});
     }
 
+    fields.insert(fields.end(), request.headers.begin(), request.headers.end());
+
     payload.clear();
     Qpack::encode(payload, fields);
     sessionFrames.emplace(kMaxFrameSize);
@@ -285,26 +289,25 @@ void Http3Connection::readResponse(Http3Wire::FrameReader& frames) {
             return;
         }
 
-        openSessionStreams();
+        openSession();
     }
 }
 
-void Http3Connection::openSessionStreams() {
-    orderedStream = quic->openStream(true);
-    unorderedStream = quic->openStream(true);
-    if (orderedStream < 0 || unorderedStream < 0) {
-        fail(Http3Wire::kStreamCreationError, "The server allows no streams for the session.");
-        return;
-    }
-
-    for (const std::int64_t stream : {orderedStream, unorderedStream}) {
-        buffer.clear();
-        WebTransportWire::writeStreamHeader(buffer, WebTransportWire::StreamKind::Bidirectional, static_cast<std::uint64_t>(session));
-        quic->writeStream(stream, buffer);
-    }
-
+// The streams of the other side that arrived before the session opened reach the listener right after it opened, in the order of their IDs.
+void Http3Connection::openSession() {
     phase = Phase::Open;
     listener.sessionOpened();
+    for (auto& [stream, arrival] : incoming) {
+        if (phase != Phase::Open) {
+            return;
+        }
+
+        if (arrival.kind == Incoming::Kind::Session) {
+            joinSessionStream(stream, arrival);
+        }
+    }
+
+    std::erase_if(incoming, [](const auto& entry) { return entry.second.closed; });
 }
 
 // The first request of the connection that asks for WebTransport opens its one session, and the server refuses any other request.
@@ -348,36 +351,54 @@ void Http3Connection::answerRequest(std::int64_t stream, std::span<const std::by
     writeFrame(stream, Http3Wire::kHeadersFrame, payload, !accepted);
     if (accepted) {
         session = stream;
-        phase = Phase::Streams;
+        openSession();
     }
 }
 
-// The two streams of the session of a server are ordered by their IDs, so the first one that the client opened carries the ordered bytes, and their bytes that arrived before both did reach the listener once the session opens.
-void Http3Connection::joinSessionStream(std::int64_t stream, Incoming& arrival, std::uint64_t target) {
+// A stream that arrives before the session opened waits for it, since the network may bring it before the answer or the request of the session.
+void Http3Connection::holdSessionStream(std::int64_t stream, Incoming& arrival, std::uint64_t target) {
     arrival.kind = Incoming::Kind::Session;
-    const bool known = role == Role::Server && phase == Phase::Streams && session >= 0 && target == static_cast<std::uint64_t>(session);
-    if (!known) {
-        arrival.kind = Incoming::Kind::Skipped;
-        arrival.early.clear();
+    arrival.target = target;
+    if (phase == Phase::Open) {
+        joinSessionStream(stream, arrival);
+        return;
+    }
+
+    earlyBytes += arrival.early.size();
+}
+
+// A stream of another session than the one of the connection is refused.
+void Http3Connection::joinSessionStream(std::int64_t stream, Incoming& arrival) {
+    arrival.kind = Incoming::Kind::Skipped;
+    const std::vector<std::byte> early = std::move(arrival.early);
+    arrival.early.clear();
+    if (arrival.target != static_cast<std::uint64_t>(session)) {
         quic->resetStream(stream, Http3Wire::kRequestRejected);
         return;
     }
 
-    if (orderedStream < 0) {
-        orderedStream = stream;
-        return;
+    const bool bidirectional = !isUnidirectional(stream);
+    SessionStream& directions = streams.emplace(stream, SessionStream{.readable = true, .writable = bidirectional}).first->second;
+    listener.streamOpened(stream, bidirectional);
+    hearSessionStream(stream, directions, early, arrival.finished);
+    if (arrival.resetCode) {
+        streamReset(stream, *arrival.resetCode);
     }
 
-    unorderedStream = std::max(orderedStream, stream);
-    orderedStream = std::min(orderedStream, stream);
-    phase = Phase::Open;
-    listener.sessionOpened();
-    for (const auto& [kind, id] : {std::pair{Stream::Ordered, orderedStream}, std::pair{Stream::Unordered, unorderedStream}}) {
-        Incoming& joined = incoming[id];
-        if (!joined.early.empty()) {
-            listener.sessionData(kind, joined.early);
-            joined.early.clear();
-        }
+    if (arrival.closed) {
+        streams.erase(stream);
+    }
+}
+
+// Nothing more of a stream reaches the listener once this side gave it up.
+void Http3Connection::hearSessionStream(std::int64_t stream, SessionStream& directions, std::span<const std::byte> data, bool finished) {
+    if (phase == Phase::Open && directions.readable && !data.empty()) {
+        listener.streamData(stream, data);
+    }
+
+    if (phase == Phase::Open && directions.readable && finished) {
+        directions.readable = false;
+        listener.streamFinished(stream);
     }
 }
 
@@ -388,7 +409,7 @@ void Http3Connection::readCapsules(std::span<const std::byte> data) {
     while (phase != Phase::Ended && capsules.next(capsule)) {
         if (capsule.type == WebTransportWire::kCloseSessionCapsule) {
             const WebTransportWire::Close close = WebTransportWire::readClose(capsule.payload);
-            end(close.reason.empty() ? "The other side closed the session." : close.reason);
+            end(close.code, close.reason.empty() ? "The other side closed the session." : close.reason);
         }
     }
 }
@@ -399,10 +420,52 @@ void Http3Connection::writeFrame(std::int64_t stream, std::uint64_t type, std::s
     quic->writeStream(stream, buffer, finish);
 }
 
+// The other side that gives up the stream of the request ends the session, and a stream of HTTP/3 or one that this side does not know ends in both directions. A stream of the session ends only the writing of the other side, and one that waits for the session keeps its code until the session opens.
+void Http3Connection::streamReset(std::int64_t stream, std::uint64_t code) {
+    if (const auto found = streams.find(stream); found != streams.end()) {
+        if (std::exchange(found->second.readable, false) && phase == Phase::Open) {
+            listener.streamReset(stream, WebTransportWire::fromHttp3Error(code).value_or(0));
+        }
+
+        return;
+    }
+
+    if (const auto found = incoming.find(stream); found != incoming.end() && found->second.kind == Incoming::Kind::Session) {
+        found->second.resetCode = code;
+        return;
+    }
+
+    quic->resetStream(stream, code);
+    if (stream == session) {
+        end(0, "The other side ended the session.");
+    }
+}
+
+void Http3Connection::streamStopped(std::int64_t stream, std::uint64_t code) {
+    if (const auto found = streams.find(stream); found != streams.end()) {
+        if (std::exchange(found->second.writable, false) && phase == Phase::Open) {
+            listener.streamStopped(stream, WebTransportWire::fromHttp3Error(code).value_or(0));
+        }
+
+        return;
+    }
+
+    if (stream == session) {
+        end(0, "The other side ended the session.");
+    }
+}
+
+// A stream that waits for the session keeps its bytes after it closed, such as a short one of the server alone.
 void Http3Connection::streamClosed(std::int64_t stream) {
-    incoming.erase(stream);
-    if (stream == session || stream == orderedStream || stream == unorderedStream) {
-        end("The other side ended the session.");
+    if (const auto found = incoming.find(stream); found != incoming.end() && found->second.kind == Incoming::Kind::Session) {
+        found->second.closed = true;
+    } else {
+        incoming.erase(stream);
+    }
+
+    streams.erase(stream);
+    if (stream == session) {
+        end(0, "The other side ended the session.");
     }
 }
 
@@ -423,22 +486,53 @@ void Http3Connection::datagramReceived(std::span<const std::byte> data) {
 }
 
 void Http3Connection::closed(std::string_view reason) {
-    end(reason);
+    end(0, reason);
 }
 
-void Http3Connection::write(Stream stream, std::span<const std::byte> data) {
+void Http3Connection::checkOpen() const {
     if (phase != Phase::Open) {
         throw std::logic_error("The WebTransport session is not open.");
     }
+}
 
-    quic->writeStream(stream == Stream::Ordered ? orderedStream : unorderedStream, data);
+std::int64_t Http3Connection::openStream(bool bidirectional) {
+    checkOpen();
+    const std::int64_t stream = quic->openStream(bidirectional);
+    if (stream < 0) {
+        return stream;
+    }
+
+    streams.emplace(stream, SessionStream{.readable = bidirectional, .writable = true});
+    buffer.clear();
+    WebTransportWire::writeStreamHeader(buffer, bidirectional ? WebTransportWire::StreamKind::Bidirectional : WebTransportWire::StreamKind::Unidirectional, static_cast<std::uint64_t>(session));
+    quic->writeStream(stream, buffer);
+    return stream;
+}
+
+void Http3Connection::write(std::int64_t stream, std::span<const std::byte> data) {
+    checkOpen();
+    if (const auto found = streams.find(stream); found != streams.end() && found->second.writable) {
+        quic->writeStream(stream, data);
+    }
+}
+
+void Http3Connection::finish(std::int64_t stream) {
+    checkOpen();
+    if (const auto found = streams.find(stream); found != streams.end() && std::exchange(found->second.writable, false)) {
+        quic->writeStream(stream, {}, true);
+    }
+}
+
+void Http3Connection::reset(std::int64_t stream, std::uint32_t code) {
+    checkOpen();
+    if (const auto found = streams.find(stream); found != streams.end()) {
+        found->second = {};
+        quic->resetStream(stream, WebTransportWire::toHttp3Error(code));
+    }
 }
 
 void Http3Connection::writeDatagram(std::span<const std::byte> data) {
-    if (phase != Phase::Open) {
-        throw std::logic_error("The WebTransport session is not open.");
-    }
-
+    checkOpen();
     payload.clear();
     WebTransportWire::writeDatagram(payload, static_cast<std::uint64_t>(session), data);
     quic->writeDatagram(payload);
@@ -472,12 +566,12 @@ void Http3Connection::fail(std::uint64_t code, std::string_view reason) {
         quic->close(code, reason);
     }
 
-    end(reason);
+    end(0, reason);
 }
 
-void Http3Connection::end(std::string_view reason) {
+void Http3Connection::end(std::uint32_t code, std::string_view reason) {
     if (std::exchange(phase, Phase::Ended) != Phase::Ended) {
-        listener.sessionClosed(reason);
+        listener.sessionClosed(code, reason);
     }
 }
 

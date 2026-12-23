@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f501142d448cb7f1d76f12a7b388e904396f0de7d43753d6d43855697198fe62`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `80fe8a8d3da41480a6a721558a53963b07c3195ce68d14f0d83874ef28782547`.
 #pragma once
 
 #include <array>
@@ -11,15 +11,21 @@
 
 namespace haylen::lua::platform {
 
-// The client of the interface `haylen.platform.WebTransportConnection` for scripts, a userdata whose methods call the functions of the object that the C++ layer handed over. One connection of `haylen.platform.WebTransports`, which writes on the frame thread. The one who opened it lets it go once with `release`, which closes the session without reporting anything more, so the server hears it close, and no call reaches it after that.
+// The client of the interface `haylen.platform.WebTransportConnection` for scripts, a userdata whose methods call the functions of the object that the C++ layer handed over. One connection of `haylen.platform.WebTransports`, one session with its streams and its datagrams, which writes on the frame thread. The one who opened it lets it go once with `release`, also from inside its events, which closes the session without reporting anything more, so the server hears it close, and no call reaches it after that.
 class WebTransportConnectionClientBinding final {
   public:
     static constexpr const char* kMetatable = "haylen.platform.WebTransportConnection";
 
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
-        static constexpr std::array<luaL_Reg, 3> methods{{
+        static constexpr std::array<luaL_Reg, 9> methods{{
+            {"openStream", &openStream},
             {"write", &write},
+            {"finishStream", &finishStream},
+            {"resetStream", &resetStream},
+            {"sendDatagram", &sendDatagram},
+            {"getBufferedAmount", &getBufferedAmount},
+            {"close", &close},
             {"release", &release},
             {nullptr, nullptr},
         }};
@@ -27,14 +33,85 @@ class WebTransportConnectionClientBinding final {
     }
 
   private:
+    static int openStream(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::platform::WebTransportConnectionClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto bidirectional = haylen::lua::Stack::read<bool>(L, 2);
+            const auto result = client.openStream(bidirectional);
+            haylen::lua::Stack::push(L, result);
+            return 1;
+        });
+        // clang-format on
+    }
+
     static int write(lua_State* L) {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::platform::WebTransportConnectionClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             haylen::lua::ContractValues::Storage storage;
-            const auto stream = haylen::lua::Stack::read<haylen::platform::WebTransportConnectionClient::Stream>(L, 2);
+            const auto stream = haylen::lua::Stack::read<std::int64_t>(L, 2);
             const auto data = haylen::lua::ContractValues::readBytes(L, 3, storage);
             client.write(stream, data);
+            return 0;
+        });
+        // clang-format on
+    }
+
+    static int finishStream(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::platform::WebTransportConnectionClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto stream = haylen::lua::Stack::read<std::int64_t>(L, 2);
+            client.finishStream(stream);
+            return 0;
+        });
+        // clang-format on
+    }
+
+    static int resetStream(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::platform::WebTransportConnectionClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto stream = haylen::lua::Stack::read<std::int64_t>(L, 2);
+            const auto errorCode = haylen::lua::Stack::read<std::uint32_t>(L, 3);
+            client.resetStream(stream, errorCode);
+            return 0;
+        });
+        // clang-format on
+    }
+
+    static int sendDatagram(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::platform::WebTransportConnectionClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            haylen::lua::ContractValues::Storage storage;
+            const auto data = haylen::lua::ContractValues::readBytes(L, 2, storage);
+            client.sendDatagram(data);
+            return 0;
+        });
+        // clang-format on
+    }
+
+    static int getBufferedAmount(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::platform::WebTransportConnectionClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto result = client.getBufferedAmount();
+            haylen::lua::Stack::push(L, result);
+            return 1;
+        });
+        // clang-format on
+    }
+
+    static int close(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::platform::WebTransportConnectionClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            haylen::lua::ContractValues::Storage storage;
+            const auto errorCode = haylen::lua::Stack::read<std::uint32_t>(L, 2);
+            const auto reason = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 3));
+            client.close(errorCode, reason);
             return 0;
         });
         // clang-format on

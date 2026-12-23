@@ -1,6 +1,6 @@
 # 📖 `haylen.net`
 
-The module `haylen.net` opens WebSocket connections to `ws://` and `wss://` servers, encodes and decodes MessagePack, and runs sessions of players on a local network inside the app, over a WebSocket server, over UDP between native apps and dedicated servers, over the WebRTC connections of a browser, over WebTransport or over the transports of plugins, and meets players in the lobbies of the matchmakers of plugins and signs them in with their authenticators. Use it for live connections where the server sends at any time, such as a chat, live events or a multiplayer match. For HTTP requests and raw TCP and UDP, use the `http` and `socket` modules of Varn. The [networking guide](../network/networking.md) explains when to use which, how a socket lives and what each platform allows, and the [network architecture guide](../network/architecture.md) explains the peers of a session.
+The module `haylen.net` opens WebSocket connections to `ws://` and `wss://` servers and WebTransport sessions of any protocol with `https://` servers, encodes and decodes MessagePack, and runs sessions of players on a local network inside the app, over a WebSocket server, over UDP between native apps and dedicated servers, over the WebRTC connections of a browser, over WebTransport or over the transports of plugins, and meets players in the lobbies of the matchmakers of plugins and signs them in with their authenticators. Use it for live connections where the server sends at any time, such as a chat, live events or a multiplayer match. For HTTP requests and raw TCP and UDP, use the `http` and `socket` modules of Varn. The [networking guide](../network/networking.md) explains when to use which, how a socket lives and what each platform allows, and the [network architecture guide](../network/architecture.md) explains the peers of a session.
 
 ```lua
 local net = require('haylen.net')
@@ -36,6 +36,32 @@ local match = {}
 function match:load()
     self.socket = net.connectWebSocket('wss://game.example.com/match', {owner = self})
 end
+```
+
+### net.connectWebTransport(url, options)
+
+Starts opening a WebTransport session with the server at `url` in the background and returns a [`WebTransport`](#webtransport) in the `'connecting'` state. WebTransport is a protocol of HTTP/3 whose session carries any number of streams, which deliver their bytes in order without waiting for each other, and datagrams, which may get lost. Use it to speak the protocol of a server of your own or of a service, with every stream and datagram in the hands of the app. For the players of a match, [`net.newWebTransportSession`](#netnewwebtransportsessionoptions) carries their messages over the same connections. The address must start with `https://`. The table `options` is optional.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `headers` | table | none | The headers that the request of the session carries, each value by its name, such as `{authorization = 'Bearer ' .. token}`. The page of a browser sends none, so there the function raises an error for a table with headers. |
+| `serverCertificateHashes` | list of strings | none | The SHA-256 hashes of certificates in hexadecimal that the session trusts without a certificate authority, such as the [`server.certificateHash`](#servercertificatehash) of a server for development. |
+| `owner` | table or userdata | none | An object, such as a scene, whose end closes the session with the code `0`, as [subscription scopes](../core/lifecycle.md#subscription-scopes) describe. |
+
+An unknown option raises `Unknown option "<key>".`. A wrong address, hash or header, or a platform without a WebTransport client, raises one of the messages that [errors](#errors) lists.
+
+```lua
+local net = require('haylen.net')
+
+local transport = net.connectWebTransport('https://play.example.com/room', {headers = {authorization = 'Bearer 7f3a'}})
+transport:on('connected', function()
+    local stream = transport:openStream()
+    stream:on('data', function(bytes)
+        print('The server answered ' .. #bytes .. ' bytes.')
+    end)
+    stream:write(net.encodeMessagePack({join = 'lobby'}))
+end)
+transport:on('error', print)
 ```
 
 ### net.openSocketCount()
@@ -225,7 +251,7 @@ print('Players connect to port ' .. server.port .. ' of this machine.')
 
 ### net.newWebTransportSession(options)
 
-Makes the session of a connection from the player of this app to the server of a session over WebTransport, and returns a [`WebTransportSession`](#webtransportsession). Its datagrams bring messages that may be lost to the browser. The browser build connects through the WebTransport of the browser, in a browser that has it, and the other builds through the QUIC of the engine. On a platform without a WebTransport client, such as a browser without WebTransport, a session with `fallbackUrl` reaches that WebSocket server instead, and a session without it raises `This platform has no WebTransport client, so the WebTransport sessions of the engine cannot connect.`. The [network architecture guide](../network/architecture.md#webtransport) explains it.
+Makes the session of a connection from the player of this app to the server of a session over WebTransport, and returns a [`WebTransportSession`](#webtransportsession). Its datagrams bring messages that may be lost to the browser. The browser build connects through the WebTransport of the browser, in a browser that has it, and the other builds through the QUIC of the engine. On a platform without a WebTransport client, such as a browser without WebTransport, a session with `fallbackUrl` reaches that WebSocket server instead, and a session without it raises `This platform has no WebTransport client, so the WebTransport connections of the engine cannot connect.`. The [network architecture guide](../network/architecture.md#webtransport) explains it.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -1051,6 +1077,137 @@ for _, item in ipairs(session:receive()) do
 end
 ```
 
+## WebTransport
+
+A `WebTransport`, named `haylen.WebTransport` in messages, is the session that [`net.connectWebTransport`](#netconnectwebtransporturl-options) returns. It reports what happens through the [events](#events) that `transport:on` listens to. The engine keeps it alive until it closes, so an app may keep only its listeners. After its `closed` event it drops its listeners and those of its streams and reports nothing more.
+
+### transport:on(event, listener, options)
+
+Calls `listener` every time the session reports `event`, and returns a [`Connection`](signal.md#connection) of `haylen.signal`. The [events](#events) section lists each event with the arguments of its listener. The table `options` may hold an `owner`, whose end ends the listener, as [`socket:on`](#socketonevent-listener-options) describes.
+
+```lua
+transport:on('stream', function(stream)
+    print('The server opened the stream ' .. stream.id .. '.')
+end)
+```
+
+### transport:openStream(options)
+
+Opens a stream and returns a [`WebTransportStream`](#webtransportstream), which takes bytes at once. The option `bidirectional`, `true` by default, says whether the server writes on the stream too, or only reads it. The streams of a session do not wait for each other, so give each message its own stream when a lost packet of one may not hold back the others, and keep one stream for messages that need their order. A server allows a number of streams at once, and past it the call raises an error on native builds, while in the browser the stream and its bytes wait for the server.
+
+```lua
+local upload = transport:openStream({bidirectional = false})
+upload:write(replay)
+upload:finish()
+```
+
+### transport:sendDatagram(bytes)
+
+Sends a string as one datagram, which arrives whole at most once, in any order, or never. It holds at most [`transport.maxDatagramSize`](#transportmaxdatagramsize) bytes, and a longer one raises an error.
+
+```lua
+transport:sendDatagram(string.pack('<ff', player.x, player.y))
+```
+
+### transport:close(code, reason)
+
+Closes the session with the application error code `code`, `0` by default, and `reason`, an empty string by default and at most 1024 bytes. The state becomes `'closing'` at once, and the `closed` event reports the end on the next frame. What still waits on the streams may not leave, so finish the streams and wait for the answer of the server before you close. Calling it on a session that is already closing or closed does nothing.
+
+```lua
+transport:close(0, 'Left the room.')
+```
+
+### Properties
+
+#### transport.state
+
+Read-only string with the state of the session: `'connecting'`, `'open'`, `'closing'` or `'closed'`.
+
+#### transport.url
+
+Read-only string with the address that the session was opened with.
+
+#### transport.maxDatagramSize
+
+Read-only integer with the most bytes of one datagram, or `0` before the session opened.
+
+#### transport.roundTrip
+
+Read-only number with the seconds of a round trip to the server, which the session measures once per second, or `0` before the first measure and in a browser that does not measure it.
+
+#### transport.bufferedAmount
+
+Read-only integer with the bytes written on the streams that still waited to go out to the network at the start of the frame. An app that sends a lot sends the next piece only while this stays low, so it never sends faster than the connection carries.
+
+```lua
+if transport.state == 'open' and transport.bufferedAmount < 1024 * 1024 then
+    upload:write(nextPiece())
+end
+```
+
+## WebTransportStream
+
+A `WebTransportStream`, named `haylen.WebTransportStream` in messages, is one stream of a [`WebTransport`](#webtransport), which [`transport:openStream`](#transportopenstreamoptions) or the server opens. Its bytes arrive once and in order, in pieces of any size, whatever the pieces that the other side wrote, so the app finds its messages in them, such as through a length in front of each one. The session keeps the stream alive until both of its directions end.
+
+### stream:on(event, listener, options)
+
+Calls `listener` every time the stream reports `event`, and returns a [`Connection`](signal.md#connection) of `haylen.signal`. The [events](#events) section lists each event with the arguments of its listener. The table `options` may hold an `owner`, whose end ends the listener, as [`socket:on`](#socketonevent-listener-options) describes. The first bytes of a stream that the server opened come after the event `stream`, so a listener added there misses none.
+
+```lua
+transport:on('stream', function(stream)
+    local received = {}
+    stream:on('data', function(bytes)
+        received[#received + 1] = bytes
+    end)
+    stream:on('finished', function()
+        print(table.concat(received))
+    end)
+end)
+```
+
+### stream:write(bytes)
+
+Writes a string of bytes after those before them. It raises an error on a stream that the server alone writes on, that the app finished or reset, or whose session is not open. The bytes for a stream that the server stopped are dropped.
+
+```lua
+stream:write(string.pack('>s4', net.encodeMessagePack({ready = true})))
+```
+
+### stream:finish()
+
+Ends the writing of this side once the bytes before it left, so the server reads the end of the stream. The server may go on writing on a bidirectional stream. A stream whose writing already ended, or whose session closed, stays as it is.
+
+```lua
+stream:write('GET lobby')
+stream:finish()
+```
+
+### stream:reset(code)
+
+Gives up both directions of the stream at once with the application error code `code`, `0` by default, which the server hears. The bytes that wait are dropped, and the stream reports nothing more.
+
+```lua
+download:reset(1)
+```
+
+### Properties
+
+#### stream.id
+
+Read-only integer with the ID of the stream, which no other stream of its session has.
+
+#### stream.bidirectional
+
+Read-only boolean that is `true` for a stream that both sides write on.
+
+#### stream.readable
+
+Read-only boolean that is `true` while the server may still write on the stream.
+
+#### stream.writable
+
+Read-only boolean that is `true` while the app may still write on the stream.
+
 ## WebTransportSession
 
 A `WebTransportSession`, named `haylen.WebTransportSession` in messages, is the session that [`net.newWebTransportSession`](#netnewwebtransportsessionoptions) makes. It holds the client [peer](#peer) of the player of this app, which the server joins once the session is ready. Its peer keeps it alive. Over the fallback of `fallbackUrl`, the peer is the client peer of a WebSocket, as [`socket:addPeer`](#socketaddpeer) describes.
@@ -1536,6 +1693,25 @@ The method [`socket:on`](#socketonevent-listener-options) listens to these event
 | `'reconnecting'` | `attempt` (integer), `delay` (number) | The socket planned its next attempt, counted from `1`, after a wait of `delay` seconds. |
 | `'closed'` | `code` (integer), `reason` (string) | The socket is done: the app closed it, reconnection is off or it gave up. It is the last event of the socket. |
 
+The method [`transport:on`](#transportonevent-listener-options) listens to the events of a session that [`net.connectWebTransport`](#netconnectwebtransporturl-options) opened, which come at the start of each frame in the order they arrived.
+
+| Event | Listener arguments | Meaning |
+| --- | --- | --- |
+| `'connected'` | none | The session is open, so it opens streams and sends datagrams. |
+| `'stream'` | `stream` ([`WebTransportStream`](#webtransportstream)) | The server opened a stream, whose bytes come after this event. |
+| `'datagram'` | `bytes` (string) | A datagram of the server arrived whole. |
+| `'error'` | `message` (string) | The session failed. The event `closed` follows. |
+| `'closed'` | `code` (integer), `reason` (string) | The session ended, with the application error code and the reason of the side that closed it. It is the last event of the session. |
+
+The method [`stream:on`](#streamonevent-listener-options) listens to the events of one stream.
+
+| Event | Listener arguments | Meaning |
+| --- | --- | --- |
+| `'data'` | `bytes` (string) | Bytes of the server arrived, in order. |
+| `'finished'` | none | The server ended its writing, and all of its bytes arrived. |
+| `'reset'` | `code` (integer) | The server gave up its writing with an application error code, so the bytes that did not arrive yet never do. |
+| `'stopped'` | `code` (integer) | The server reads the stream no longer, with an application error code, so what the app writes on it from then on is dropped. |
+
 The event bus of [`haylen.events`](events.md#engine-events) hears the same moments of every socket as `webSocketConnected`, `webSocketDisconnected` and `webSocketReconnecting`.
 
 ```lua
@@ -1585,11 +1761,26 @@ These messages are raised by the functions and methods.
 | `The "metatable" of the MessagePack extension of type <type> is no table.` | The key `metatable` of an extension holds another value. |
 | `A MessagePack timestamp holds from 0 to 999999999 nanoseconds, and <value> is outside that range.` | The nanoseconds of `net.messagePackTimestamp` are out of range. |
 | `The encoder of the MessagePack extension of type <type> returned no string of bytes.` | The `encode` function of an extension returned another value. |
-| `This platform has no WebTransport client, so the WebTransport sessions of the engine cannot connect.` | The function `net.newWebTransportSession` ran without `fallbackUrl` in a browser without WebTransport or on a platform without QUIC. |
-| `The WebTransport address "<url>" must start with "https://".` | The option `url` of `net.newWebTransportSession` has another scheme or is missing. |
+| `This platform has no WebTransport client, so the WebTransport connections of the engine cannot connect.` | The function `net.connectWebTransport`, or `net.newWebTransportSession` without `fallbackUrl`, ran in a browser without WebTransport or on a platform without QUIC. |
+| `The WebTransport address "<url>" must start with "https://".` | The address of `net.connectWebTransport` or the option `url` of `net.newWebTransportSession` has another scheme or is missing. |
+| `The page of a browser sends no headers with a WebTransport session. Carry their values in the address or in the first bytes of a stream.` | The option `headers` of `net.connectWebTransport` holds a header in the browser build. |
+| `The headers of a WebTransport session are a table with a string for the name and the value of each one.` | The option `headers` holds a list or a value that is no string. |
+| `The name "<name>" of a WebTransport header holds characters that no header takes. Use letters, digits and dashes.` | A name of `headers` is empty or holds a space or a separator. |
+| `HTTP/3 carries no header "<name>", which belongs to the connection. Remove it from the headers of the WebTransport session.` | A name of `headers` is one that manages a connection of HTTP/1, such as `connection` or `host`. |
+| `The value of the WebTransport header "<name>" holds a line break or a zero byte.` | A value of `headers` would end its header. |
+| `The WebTransport session with "<url>" is not open.` | The method `transport:openStream` or `transport:sendDatagram` ran before the event `connected` or after the session closed. |
+| `The WebTransport server allows no more streams at once.` | The method `transport:openStream` ran on a native build while the server allows no more streams. Finish streams first. |
+| `A datagram of <size> bytes is larger than the <largest> bytes that one datagram of this WebTransport session carries. Send it on a stream.` | The method `transport:sendDatagram` got more bytes than `transport.maxDatagramSize`. |
+| `The reason of a WebTransport session that closes holds at most 1024 bytes, and this one holds <size>.` | The reason of `transport:close` is too long. |
+| `The WebTransport session of the stream is not open.` | The method `stream:write` ran after the session closed. |
+| `The server alone writes on this WebTransport stream. Open a stream of this side to send bytes.` | The method `stream:write` ran on a stream of one direction that the server opened. |
+| `This WebTransport stream was finished, so nothing more is written on it.` | The method `stream:write` ran after `stream:finish`. |
+| `This WebTransport stream was reset, so nothing more is written on it.` | The method `stream:write` ran after `stream:reset`. |
+| `The WebTransport session has no event "<event>". Its events are "connected", "stream", "datagram", "error" and "closed".` | The method `transport:on` got another name. |
+| `The WebTransport stream has no event "<event>". Its events are "data", "finished", "reset" and "stopped".` | The method `stream:on` got another name. |
 | `The fallback address "<url>" of a WebTransport session must start with "ws://" or "wss://".` | The option `fallbackUrl` of `net.newWebTransportSession` has another scheme. |
 | `The server of a WebTransport session has an ID above 0.` | The option `serverPlayer` is `0`. |
-| `The certificate hash "<hash>" of a WebTransport session is not the 64 hexadecimal digits of a SHA-256 hash.` | An item of the option `serverCertificateHashes` is something else. |
+| `The certificate hash "<hash>" of a WebTransport session is not the 64 hexadecimal digits of a SHA-256 hash.` | An item of the option `serverCertificateHashes` of `net.connectWebTransport` or `net.newWebTransportSession` is something else. |
 | `The player of a WebTransport session has an ID above 0 other than the <id> of its server.` | The method `session:addPeer` got `0` or the ID of the server. |
 | `A WebTransport session holds the peer of one player, which it already has.` | The method `session:addPeer` ran a second time. |
 | `A message of <size> bytes is larger than the <largest> bytes that one datagram of this WebTransport session carries. Send it on a reliable channel.` | The method `peer:send` of a WebTransport peer got an unreliable message larger than a datagram. |

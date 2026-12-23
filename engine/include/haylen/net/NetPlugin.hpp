@@ -31,6 +31,7 @@
 #include "haylen/net/WebRtcSession.hpp"
 #include "haylen/net/WebSocket.hpp"
 #include "haylen/net/WebSocketServer.hpp"
+#include "haylen/net/WebTransport.hpp"
 #include "haylen/net/WebTransportServer.hpp"
 #include "haylen/net/WebTransportSession.hpp"
 #include "haylen/platform/NetworkClient.hpp"
@@ -77,6 +78,9 @@ class NetPlugin final : public core::Plugin, public SocketsProvider {
 
     // Throws `core::ContractError` with `unsupported` on a platform without WebRTC connections.
     [[nodiscard]] std::shared_ptr<WebRtcSession> createWebRtcSession(const WebRtcSession::Options& options);
+
+    // Opens a WebTransport session with a server of any protocol, which the plugin pumps until it closes. Throws `core::ContractError` with `unsupported` on a platform without a WebTransport client and for headers on one that sends none, and `std::invalid_argument` for an address, a hash or a header that it cannot use.
+    [[nodiscard]] std::shared_ptr<WebTransport> connectWebTransport(std::string url, WebTransport::Options options = {});
 
     // Reaches the fallback address of the options over a WebSocket of the plugin where the platform has no WebTransport client. Throws `core::ContractError` with `unsupported` on a platform without a WebTransport client where the options name no fallback address.
     [[nodiscard]] std::shared_ptr<WebTransportSession> createWebTransportSession(WebTransportSession::Options options);
@@ -152,6 +156,8 @@ class NetPlugin final : public core::Plugin, public SocketsProvider {
     std::vector<std::shared_ptr<Socket>> pumpingTcp;
     std::vector<std::shared_ptr<UdpSocket>> udpSockets;
     std::vector<std::shared_ptr<UdpSocket>> pumpingUdp;
+    std::vector<std::shared_ptr<WebTransport>> webTransportConnections;
+    std::vector<std::shared_ptr<WebTransport>> pumpingWebTransports;
     std::vector<std::weak_ptr<WebRtcSession>> webRtcSessions;
     std::vector<std::weak_ptr<WebTransportSession>> webTransportSessions;
     std::vector<std::weak_ptr<WebSocketServer>> webSocketServers;

@@ -1,0 +1,291 @@
+#include "net/WebTransportBinding.hpp"
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <string>
+#include <utility>
+
+#include "haylen/core/Engine.hpp"
+#include "haylen/lua/Binding.hpp"
+#include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
+#include "haylen/lua/Runtime.hpp"
+#include "haylen/lua/Stack.hpp"
+#include "haylen/lua/TypeConverter.hpp"
+#include "haylen/lua/Userdata.hpp"
+#include "haylen/net/NetPlugin.hpp"
+#include "haylen/net/WebTransportLink.hpp"
+
+namespace haylen::lua::net {
+
+// Runs the function while its owner lasts, with the arguments that the callback pushes and counts.
+template <typename Push> void WebTransportBinding::Listener::call(const Push& pushArguments) const {
+    // clang-format off
+    lua::Runtime::runReporting(main, [&] {
+        if (function->push(main)) {
+            lua::Runtime::protectedCall(main, pushArguments(main), 0);
+        }
+    });
+    // clang-format on
+}
+
+haylen::net::WebTransport& WebTransportBinding::checkTransport(lua_State* L) {
+    return lua::Userdata::check<haylen::net::WebTransport>(L, 1);
+}
+
+haylen::net::WebTransportStream& WebTransportBinding::checkStream(lua_State* L) {
+    return lua::Userdata::check<haylen::net::WebTransportStream>(L, 1);
+}
+
+// Reads a table of the values of the headers by their names. The names of a Lua table have no order, so the request carries them sorted.
+std::vector<haylen::net::WebTransport::Header> WebTransportBinding::readHeaders(lua_State* L, int index) {
+    const int table = lua_absindex(L, index);
+    luaL_checktype(L, table, LUA_TTABLE);
+    std::vector<haylen::net::WebTransport::Header> headers;
+    lua_pushnil(L);
+    while (lua_next(L, table) != 0) {
+        if (lua_type(L, -2) != LUA_TSTRING || lua_type(L, -1) != LUA_TSTRING) {
+            luaL_error(L, "The headers of a WebTransport session are a table with a string for the name and the value of each one.");
+        }
+
+        headers.push_back({.name = lua::Stack::read<std::string>(L, -2), .value = lua::Stack::read<std::string>(L, -1)});
+        lua_pop(L, 1);
+    }
+
+    std::ranges::sort(headers, {}, &haylen::net::WebTransport::Header::name);
+    return headers;
+}
+
+// Opens a session with `connectWebTransport(url, {headers = {...}, serverCertificateHashes = {...}, owner = value})`. The session keeps delivering events until it closes, even when the app no longer holds it, and a session with an owner closes when the owner ends.
+int WebTransportBinding::connectWebTransport(lua_State* L) {
+    std::string url = lua::Stack::read<std::string>(L, 1);
+    haylen::net::WebTransport::Options options;
+    const std::optional<lua::Options> fields = lua::Options::find(L, 2, {kConnectOptions});
+    if (fields) {
+        fields->read("serverCertificateHashes", options.serverCertificateHashes);
+        if (fields->push("headers")) {
+            options.headers = readHeaders(L, -1);
+            lua_pop(L, 1);
+        }
+    }
+
+    const int owner = lua::Owners::pushNamedOwner(L, fields);
+    const std::shared_ptr<haylen::net::WebTransport> transport = lua::Runtime::getEngine(L).getService<haylen::net::NetPlugin>().connectWebTransport(std::move(url), std::move(options));
+    if (owner != 0) {
+        lua::Owners::add(L, owner, std::make_shared<haylen::net::WebTransportLink>(transport));
+    }
+
+    lua::Userdata::emplace<haylen::net::WebTransport>(L, transport);
+    return 1;
+}
+
+// Opens a stream with `openStream({bidirectional = true or false})`, which both sides write on unless the option says otherwise.
+int WebTransportBinding::openStream(lua_State* L) {
+    haylen::net::WebTransport& transport = checkTransport(L);
+    bool bidirectional = true;
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, 2, {kStreamOptions})) {
+        fields->read("bidirectional", bidirectional);
+    }
+
+    lua::Userdata::emplace<haylen::net::WebTransportStream>(L, transport.openStream(bidirectional));
+    return 1;
+}
+
+int WebTransportBinding::sendDatagram(lua_State* L) {
+    checkTransport(L).sendDatagram(std::as_bytes(std::span(lua::Stack::read<std::string_view>(L, 2))));
+    return 0;
+}
+
+int WebTransportBinding::close(lua_State* L) {
+    const std::uint32_t code = lua::Stack::read<std::optional<std::uint32_t>>(L, 2).value_or(0);
+    checkTransport(L).close(code, lua_isnoneornil(L, 3) ? std::string_view{} : lua::Stack::read<std::string_view>(L, 3));
+    return 0;
+}
+
+// A listener ends with its owner, like the listeners of events and signals, and without one it takes the default owner, which in development is the module that registers it at its top level.
+WebTransportBinding::Listener WebTransportBinding::readListener(lua_State* L) {
+    luaL_checktype(L, 3, LUA_TFUNCTION);
+    Listener listener;
+    listener.owner = lua::Owners::pushOwner(L, lua::Options::find(L, 4, {kListenerOptions}));
+    listener.lifetime = listener.owner != 0 ? lua::Owners::getLifetime(L, listener.owner) : haylen::core::Lifetime();
+    listener.function = std::make_shared<lua::Owners::Function>(L, 3, listener.owner);
+    listener.main = lua::Runtime::getMainThread(L);
+    return listener;
+}
+
+int WebTransportBinding::pushConnection(lua_State* L, const Listener& listener, haylen::core::Connection connection) {
+    if (listener.owner != 0) {
+        lua::Owners::add(L, listener.owner, connection);
+    }
+
+    lua::Userdata::emplace<haylen::core::Connection>(L, std::move(connection));
+    return 1;
+}
+
+// Listens with `on(event, function)` to `connected`, `stream` (`stream`), `datagram` (`bytes`), `error` (`message`) or `closed` (`code`, `reason`), and returns a connection.
+int WebTransportBinding::onTransport(lua_State* L) {
+    haylen::net::WebTransport& transport = checkTransport(L);
+    const std::string_view event = lua::Stack::read<std::string_view>(L, 2);
+    const Listener listener = readListener(L);
+
+    // clang-format off
+    if (event == "connected") {
+        return pushConnection(L, listener, transport.opened.connect([listener] {
+            listener.call([](lua_State*) { return 0; });
+        }, {.owner = listener.lifetime}));
+    }
+
+    if (event == "stream") {
+        return pushConnection(L, listener, transport.streamOpened.connect([listener](const std::shared_ptr<haylen::net::WebTransportStream>& stream) {
+            listener.call([&](lua_State* state) {
+                lua::Userdata::emplace<haylen::net::WebTransportStream>(state, stream);
+                return 1;
+            });
+        }, {.owner = listener.lifetime}));
+    }
+
+    if (event == "datagram") {
+        return pushConnection(L, listener, transport.datagramReceived.connect([listener](std::span<const std::byte> data) {
+            listener.call([&](lua_State* state) {
+                lua_pushlstring(state, reinterpret_cast<const char*>(data.data()), data.size());
+                return 1;
+            });
+        }, {.owner = listener.lifetime}));
+    }
+
+    if (event == "error") {
+        return pushConnection(L, listener, transport.failed.connect([listener](std::string_view message) {
+            listener.call([&](lua_State* state) {
+                lua::Stack::push(state, message);
+                return 1;
+            });
+        }, {.owner = listener.lifetime}));
+    }
+
+    if (event == "closed") {
+        return pushConnection(L, listener, transport.closed.connect([listener](std::uint32_t code, std::string_view reason) {
+            listener.call([&](lua_State* state) {
+                lua::Stack::push(state, code);
+                lua::Stack::push(state, reason);
+                return 2;
+            });
+        }, {.owner = listener.lifetime}));
+    }
+    // clang-format on
+
+    return luaL_error(L, "The WebTransport session has no event \"%s\". Its events are \"connected\", \"stream\", \"datagram\", \"error\" and \"closed\".", std::string(event).c_str());
+}
+
+int WebTransportBinding::getState(lua_State* L) {
+    lua::Stack::push(L, checkTransport(L).getState());
+    return 1;
+}
+
+int WebTransportBinding::getUrl(lua_State* L) {
+    lua::Stack::push(L, checkTransport(L).getUrl());
+    return 1;
+}
+
+int WebTransportBinding::getMaxDatagramSize(lua_State* L) {
+    lua::Stack::push(L, checkTransport(L).getMaxDatagramSize());
+    return 1;
+}
+
+int WebTransportBinding::getRoundTrip(lua_State* L) {
+    lua::Stack::push(L, checkTransport(L).getRoundTrip());
+    return 1;
+}
+
+int WebTransportBinding::getBufferedAmount(lua_State* L) {
+    lua::Stack::push(L, checkTransport(L).getBufferedAmount());
+    return 1;
+}
+
+int WebTransportBinding::write(lua_State* L) {
+    checkStream(L).write(std::as_bytes(std::span(lua::Stack::read<std::string_view>(L, 2))));
+    return 0;
+}
+
+int WebTransportBinding::finish(lua_State* L) {
+    checkStream(L).finish();
+    return 0;
+}
+
+int WebTransportBinding::reset(lua_State* L) {
+    checkStream(L).reset(lua::Stack::read<std::optional<std::uint32_t>>(L, 2).value_or(0));
+    return 0;
+}
+
+// Listens with `on(event, function)` to `data` (`bytes`), `finished`, `reset` (`code`) or `stopped` (`code`), and returns a connection.
+int WebTransportBinding::onStream(lua_State* L) {
+    haylen::net::WebTransportStream& stream = checkStream(L);
+    const std::string_view event = lua::Stack::read<std::string_view>(L, 2);
+    const Listener listener = readListener(L);
+
+    // clang-format off
+    if (event == "data") {
+        return pushConnection(L, listener, stream.received.connect([listener](std::span<const std::byte> data) {
+            listener.call([&](lua_State* state) {
+                lua_pushlstring(state, reinterpret_cast<const char*>(data.data()), data.size());
+                return 1;
+            });
+        }, {.owner = listener.lifetime}));
+    }
+
+    if (event == "finished") {
+        return pushConnection(L, listener, stream.finished.connect([listener] {
+            listener.call([](lua_State*) { return 0; });
+        }, {.owner = listener.lifetime}));
+    }
+
+    if (event == "reset" || event == "stopped") {
+        haylen::core::Signal<std::uint32_t>& ended = event == "reset" ? stream.aborted : stream.stopped;
+        return pushConnection(L, listener, ended.connect([listener](std::uint32_t code) {
+            listener.call([&](lua_State* state) {
+                lua::Stack::push(state, code);
+                return 1;
+            });
+        }, {.owner = listener.lifetime}));
+    }
+    // clang-format on
+
+    return luaL_error(L, "The WebTransport stream has no event \"%s\". Its events are \"data\", \"finished\", \"reset\" and \"stopped\".", std::string(event).c_str());
+}
+
+int WebTransportBinding::getId(lua_State* L) {
+    lua::Stack::push(L, checkStream(L).getId());
+    return 1;
+}
+
+int WebTransportBinding::isBidirectional(lua_State* L) {
+    lua::Stack::push(L, checkStream(L).isBidirectional());
+    return 1;
+}
+
+int WebTransportBinding::isReadable(lua_State* L) {
+    lua::Stack::push(L, checkStream(L).isReadable());
+    return 1;
+}
+
+int WebTransportBinding::isWritable(lua_State* L) {
+    lua::Stack::push(L, checkStream(L).isWritable());
+    return 1;
+}
+
+void WebTransportBinding::addFunctions(lua_State* L) {
+    const luaL_Reg functions[] = {
+        {"connectWebTransport", &lua::Binding::native<&connectWebTransport>},
+        {nullptr, nullptr},
+    };
+    luaL_setfuncs(L, functions, 0);
+}
+
+void WebTransportBinding::install(lua_State* L) {
+    lua::ClassBuilder<haylen::net::WebTransport>(L).function("openStream", &lua::Binding::native<&openStream>).function("sendDatagram", &lua::Binding::native<&sendDatagram>).function("close", &lua::Binding::native<&close>).function("on", &lua::Binding::native<&onTransport>).property("state", &getState).property("url", &getUrl).property("maxDatagramSize", &getMaxDatagramSize).property("roundTrip", &getRoundTrip).property("bufferedAmount", &getBufferedAmount).install();
+    lua::ClassBuilder<haylen::net::WebTransportStream>(L).function("write", &lua::Binding::native<&write>).function("finish", &lua::Binding::native<&finish>).function("reset", &lua::Binding::native<&reset>).function("on", &lua::Binding::native<&onStream>).property("id", &getId).property("bidirectional", &isBidirectional).property("readable", &isReadable).property("writable", &isWritable).install();
+}
+
+} // namespace haylen::lua::net

@@ -708,10 +708,13 @@ set(HAYLEN_ENGINE_SOURCES
   src/net/UdpSocket.cpp
   src/net/WebRtcPeer.cpp
   src/net/WebRtcSession.cpp
+  src/net/WebTransport.cpp
+  src/net/WebTransportLink.cpp
   src/net/WebTransportPeer.cpp
   src/net/WebTransportServer.cpp
   src/net/WebTransportServerPeer.cpp
   src/net/WebTransportSession.cpp
+  src/net/WebTransportStream.cpp
   src/net/WebSocket.cpp
   src/net/WebSocketPeer.cpp
   src/net/WebSocketProtocol.cpp

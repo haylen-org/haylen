@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 240 of the contract.
+The engine follows version 241 of the contract.
 
 ## The context ai
 
@@ -8526,24 +8526,20 @@ How a channel delivers its messages.
 
 ### `haylen.platform.WebTransportConnection`
 
-An interface. One connection of `haylen.platform.WebTransports`, which writes on the frame thread. The one who opened it lets it go once with `release`, which closes the session without reporting anything more, so the server hears it close, and no call reaches it after that. The C++ layer calls it through `platform::WebTransportConnectionClient` and implements it through `platform::WebTransportConnectionProvider`.
+An interface. One connection of `haylen.platform.WebTransports`, one session with its streams and its datagrams, which writes on the frame thread. The one who opened it lets it go once with `release`, also from inside its events, which closes the session without reporting anything more, so the server hears it close, and no call reaches it after that. The C++ layer calls it through `platform::WebTransportConnectionClient` and implements it through `platform::WebTransportConnectionProvider`.
 
 In Lua: the module `haylen.net` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `write(stream: enum<Stream>, data: bytes)` | Nothing | `frame` | `failed` | Writes bytes on a stream of the open connection, or sends them as one datagram. |
-| `release()` | Nothing | `frame` | None | Closes the session without reporting anything more and lets the object go. |
-
-#### The enum `WebTransportConnection.Stream` of platform
-
-Where the bytes travel.
-
-| Value | Description |
-| --- | --- |
-| `ordered` | The first bidirectional stream that the connection opens, which delivers every byte once and in order. |
-| `unordered` | The second bidirectional stream that the connection opens, which delivers every byte once and in order without waiting for the first. |
-| `datagrams` | The datagrams of the session, each of which arrives whole at most once, in any order, or never. |
+| `openStream(bidirectional: bool)` | `i64` | `frame` | `failed` | Opens a stream of the open connection. The connection takes its bytes at once, whether or not the server knows it yet, and the server hears of it with its first bytes at the latest. It fails while the server allows no more streams, besides on the page of a browser, where the stream and its bytes wait until the server allows it. |
+| `write(stream: i64, data: bytes)` | Nothing | `frame` | `failed` | Writes bytes on a stream. The bytes for a stream that the server stopped, or that ended with its connection, are dropped, since the events of the connection tell it. |
+| `finishStream(stream: i64)` | Nothing | `frame` | `failed` | Ends the writing on a stream once the bytes before it left, so the server reads the end of the stream. |
+| `resetStream(stream: i64, errorCode: u32)` | Nothing | `frame` | `failed` | Gives up both directions of a stream at once with an application error code: the bytes that wait are dropped, the server hears the code, and the stream reports nothing more. |
+| `sendDatagram(data: bytes)` | Nothing | `frame` | `failed` | Sends bytes as one datagram of the session, which arrives whole at most once, in any order, or never. |
+| `getBufferedAmount()` | `u64` | `frame` | None | Returns the bytes written on the streams that still wait to be written to the network. |
+| `close(errorCode: u32, reason: string)` | Nothing | `frame` | None | Closes the session with an application error code and a reason, after which the connection reports nothing more. |
+| `release()` | Nothing | `frame` | None | Closes the session, when it still lasts, without reporting anything more and lets the object go. |
 
 ### `haylen.platform.NativeView`
 
@@ -9184,15 +9180,15 @@ What happened to a connection, with what it carries.
 
 ### `haylen.platform.WebTransports`
 
-A singleton service. The WebTransport client of a platform, whose connections reach a server over HTTP/3 with two bidirectional streams, which the connection opens once the session is ready, and the datagrams of the session. The WebTransport sessions of the engine connect through it. The runtime of the web provides it with the WebTransport of the browser, the plugin `haylen.net.quic` of the engine provides it over QUIC on the other platforms, and a port brings its own. The C++ layer calls it through `platform::WebTransportsClient` and implements it through `platform::WebTransportsProvider`.
+A singleton service. The WebTransport client of a platform, whose connections reach a server over HTTP/3, each one a session with any number of streams, which either side opens, and with datagrams. The WebTransport connections and sessions of the engine connect through it. The runtime of the web provides it with the WebTransport of the browser, the plugin `haylen.net.quic` of the engine provides it over QUIC on the other platforms, and a port brings its own. The C++ layer calls it through `platform::WebTransportsClient` and implements it through `platform::WebTransportsProvider`.
 
-Without a provider: This platform has no WebTransport client, so the WebTransport sessions of the engine cannot connect.
+Without a provider: This platform has no WebTransport client, so the WebTransport connections of the engine cannot connect.
 
 In Lua: the module `haylen.net` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `open(url: string, serverCertificateHashes: list<string>, events: callback<Event>)` | `object<WebTransportConnection>` | `frame` | `failed`, `unsupported` | Opens a session with an `https://` address and reports what happens to it through the callback on the frame thread until it closes or the one who opened it releases it. |
+| `open(request: struct<Request>, events: callback<Event>)` | `object<WebTransportConnection>` | `frame` | `failed`, `unsupported` | Opens a session and reports what happens to it through the callback on the frame thread until it closes or the one who opened it releases it. |
 
 #### The enum `WebTransports.EventKind` of platform
 
@@ -9200,8 +9196,13 @@ What happened to a connection.
 
 | Value | Description |
 | --- | --- |
-| `opened` | The session is ready and both streams opened. |
-| `received` | Bytes of the server arrived on a stream, in pieces of any size, or a datagram arrived whole. |
+| `opened` | The session is ready, so the connection opens streams and sends datagrams. |
+| `streamOpened` | The server opened a stream, which the events of its bytes follow. |
+| `received` | Bytes of the server arrived on a stream, in order and in pieces of any size. |
+| `finished` | The server ended its writing on a stream, whose bytes all arrived. |
+| `reset` | The server gave up its writing on a stream with an application error code, so the bytes that did not arrive yet never do. |
+| `stopped` | The server reads a stream no longer, with an application error code, so the bytes written on it from then on are dropped. |
+| `datagram` | A datagram of the server arrived whole. |
 | `measured` | The connection measured the time of a round trip to the server. |
 | `failed` | The connection failed, which a closed event follows. |
 | `closed` | The session ended, after which the connection reports nothing more. |
@@ -9213,11 +9214,32 @@ What happened to a connection, with what it carries.
 | Field | Type | Description |
 | --- | --- | --- |
 | `kind` | `enum<EventKind>` | What happened. |
-| `stream` | `enum<WebTransportConnection.Stream>` | Where bytes that arrived traveled. |
+| `stream` | `i64` | The ID of the stream of an event of a stream. |
+| `bidirectional` | `bool` | Whether this side writes on a stream that the server opened too, or only reads it. |
+| `code` | `u32` | The application error code of a stream that the server reset or stopped, or of a session that the server closed, or 0 for one that ended without a code. |
 | `data` | `bytes` | The bytes that arrived, which stay valid while the callback runs. |
 | `maxDatagramSize` | `u32` | The most bytes that one datagram of an opened connection holds. |
 | `roundTrip` | `f64` | The seconds of a round trip that the connection measured. |
 | `text` | `string` | The reason of the server for a closed session or the sentence of a failure, which stays valid while the callback runs. |
+
+#### The struct `WebTransports.Header` of platform
+
+A header that the request of a session carries, such as an authorization.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `name` | `string` | The name in lowercase. |
+| `value` | `string` | The value. |
+
+#### The struct `WebTransports.Request` of platform
+
+The session to open.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `url` | `string` | The `https://` address of the server. |
+| `headers` | `list<struct<Header>>` | The headers that the request carries besides its own, which a platform that cannot send any, such as the page of a browser, refuses with `unsupported`. |
+| `serverCertificateHashes` | `list<string>` | The SHA-256 hashes of the certificates in hexadecimal that the connection trusts without a certificate authority, such as the one of a server for development, or none. |
 
 ### `haylen.platform.NativeViews`
 

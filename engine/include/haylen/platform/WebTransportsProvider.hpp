@@ -1,14 +1,13 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `cb2c8b10933ffead16c230ae5f88d5ad1b3a2913e1e913671ea8041567480336`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `99fb32063b433cf5f61137d364c59ba17016c7cf8412bbd38c1e6b38b09b749b`.
 #pragma once
 
 #include <cstdint>
 #include <span>
-#include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
-#include "haylen/core/ContractValues.hpp"
 #include "haylen/platform/WebTransportConnectionClient.hpp"
 #include "haylen/platform/WebTransportsClient.hpp"
 
@@ -41,14 +40,19 @@ class WebTransportsProvider {
         return {};
     }
 
-    [[nodiscard]] virtual WebTransportConnectionClient open(std::string_view url, std::span<const HaylenString> serverCertificateHashes, HaylenCallback events) = 0;
+    [[nodiscard]] virtual WebTransportConnectionClient open(const WebTransportsClient::Request& request, HaylenCallback events) = 0;
 
   protected:
     WebTransportsProvider() = default;
 
   private:
-    static HaylenResult openEntry(void* self, HaylenString url, const HaylenString* serverCertificateHashes, size_t serverCertificateHashesCount, HaylenCallback events, HaylenObject* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, WebTransportsClient::kName, "open", {}}, [&] { *result = static_cast<WebTransportsProvider*>(self)->open(haylen::core::ContractValues::fromC(url), serverCertificateHashesCount == 0 ? std::span<const HaylenString>() : std::span<const HaylenString>(serverCertificateHashes, serverCertificateHashesCount), events).getObject(); });
+    static HaylenResult openEntry(void* self, const HaylenPlatformWebTransportsRequest* request, HaylenCallback events, HaylenObject* result, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, WebTransportsClient::kName, "open", {{request == nullptr ? nullptr : &request->header, HAYLEN_PLATFORM_WEB_TRANSPORTS_REQUEST_TYPE, "haylen.platform.WebTransports.Request"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(request->header.next, static_cast<WebTransportsProvider*>(self)->getKnownChains(), WebTransportsClient::kName, "open");
+            *result = static_cast<WebTransportsProvider*>(self)->open(WebTransportsClient::Request::fromC(*request), events).getObject();
+        });
+        // clang-format on
     }
 
     [[nodiscard]] static const HaylenPlatformWebTransportsTable& getTable() noexcept {

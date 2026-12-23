@@ -32,7 +32,13 @@ class QuicConnection final {
         // Bytes of a stream arrived in order, with the end of the stream once `finished`.
         virtual void streamData(std::int64_t stream, std::span<const std::byte> data, bool finished) = 0;
 
-        // The other side ended a stream before its end, or the stream closed in both directions.
+        // The other side gave up its writing on a stream with an error code, so the bytes that did not arrive yet never do.
+        virtual void streamReset(std::int64_t stream, std::uint64_t code) = 0;
+
+        // The other side reads a stream no longer, with an error code, so the bytes that wait for it are dropped.
+        virtual void streamStopped(std::int64_t stream, std::uint64_t code) = 0;
+
+        // The stream closed in both directions.
         virtual void streamClosed(std::int64_t stream) = 0;
 
         virtual void datagramReceived(std::span<const std::byte> data) = 0;
@@ -93,10 +99,13 @@ class QuicConnection final {
     // Queues the bytes of a stream, with its end once `finish`.
     void writeStream(std::int64_t stream, std::span<const std::byte> data, bool finish = false);
 
-    // Ends both directions of a stream with an application error code.
+    // Ends both directions of a stream with an application error code, which drops the bytes that wait for it.
     void resetStream(std::int64_t stream, std::uint64_t code);
 
     void writeDatagram(std::span<const std::byte> data);
+
+    // The bytes written on the streams that have not left once yet.
+    [[nodiscard]] std::uint64_t getBufferedAmount() const noexcept;
 
     // Ends the connection with an application error code and a reason, which the next flush sends, and tells the listener nothing more.
     void close(std::uint64_t code, std::string_view reason);
@@ -170,6 +179,7 @@ class QuicConnection final {
     static int receiveStreamData(ngtcp2_conn* conn, std::uint32_t flags, std::int64_t stream, std::uint64_t offset, const std::uint8_t* data, std::size_t size, void* user, void* streamUser);
     static int acknowledgeStreamData(ngtcp2_conn* conn, std::int64_t stream, std::uint64_t offset, std::uint64_t size, void* user, void* streamUser);
     static int closeStream(ngtcp2_conn* conn, std::uint32_t flags, std::int64_t stream, std::uint64_t received, std::uint64_t sent, void* user, void* streamUser);
+    static int stopStreamBy(ngtcp2_conn* conn, std::int64_t stream, std::uint64_t code, void* user, void* streamUser);
     static int resetStreamBy(ngtcp2_conn* conn, std::int64_t stream, std::uint64_t finalSize, std::uint64_t code, void* user, void* streamUser);
     static int receiveDatagram(ngtcp2_conn* conn, std::uint32_t flags, const std::uint8_t* data, std::size_t size, void* user);
 
