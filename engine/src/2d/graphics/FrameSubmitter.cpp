@@ -23,7 +23,7 @@ const PostProcess FrameSubmitter::kNoPostProcess{};
 
 template <typename Block> void FrameSubmitter::applyBlock(int slot, const Block& block) {
     static_assert(sizeof(VertexParams) == RendererState::kVertexBlockSize && sizeof(DrawParams) == RendererState::kDrawBlockSize && sizeof(LitParams) == RendererState::kLitBlockSize && sizeof(LightParams) == 64 && sizeof(CompositeParams) == 192 && sizeof(FilterParams) == 32 && sizeof(TurnParams) == 16);
-    static_assert(sizeof(BlendVertexParams) == 112 && sizeof(BlendFragmentParams) == 160 && sizeof(BackdropVertexParams) == 96 && sizeof(BackdropFragmentParams) == 96 && sizeof(MetaballVertexParams) == 96 && sizeof(MetaballFragmentParams) == 48 && sizeof(FieldFragmentParams) == 112 && sizeof(GlassParams) == 128);
+    static_assert(sizeof(BlendVertexParams) == 112 && sizeof(BlendFragmentParams) == 160 && sizeof(BackdropVertexParams) == 96 && sizeof(BackdropFragmentParams) == 96 && sizeof(MetaballVertexParams) == 96 && sizeof(MetaballFragmentParams) == 48 && sizeof(FieldFragmentParams) == 112 && sizeof(GlassParams) == 128 && sizeof(PolygonGlassParams) == 48);
     state.getGpu().applyUniforms(slot, std::as_bytes(std::span(&block, 1)));
 }
 
@@ -1720,16 +1720,14 @@ void FrameSubmitter::drawGlass(const Canvas& canvas, const Command& command, con
             .rim = {glass.rimWidth, 0.0F, 0.0F, 0.0F},
             .grade = getGradeParams(getGlassGrade(glass)),
         };
+        applyBlock(RendererState::kFragmentBlock, params);
         if (draw.polygon) {
             const GlassDraw::Polygon& polygon = *draw.polygon;
-            applyBlock(RendererState::kFragmentBlock, PolygonGlassParams{
-                                                          .glass = params,
-                                                          .form = {polygon.ramp, polygon.borderWidth, polygon.half, polygon.rotation},
-                                                          .fill = {polygon.fill.r, polygon.fill.g, polygon.fill.b, polygon.fill.a},
-                                                          .border = {polygon.border.r, polygon.border.g, polygon.border.b, polygon.border.a},
-                                                      });
-        } else {
-            applyBlock(RendererState::kFragmentBlock, params);
+            applyBlock(RendererState::kPolygonBlock, PolygonGlassParams{
+                                                         .form = {polygon.ramp, polygon.borderWidth, polygon.half, polygon.rotation},
+                                                         .fill = {polygon.fill.r, polygon.fill.g, polygon.fill.b, polygon.fill.a},
+                                                         .border = {polygon.border.r, polygon.border.g, polygon.border.b, polygon.border.a},
+                                                     });
         }
     }
 

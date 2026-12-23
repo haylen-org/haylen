@@ -16,15 +16,17 @@ layout(binding=1) uniform glass_fs_params {
     vec4 grade_blue;
     vec4 grade_alpha;
     vec4 grade_offset;
-#ifdef HAYLEN_MESH
-    // The length that the edge of a polygon fades over, the width of its border, half its shorter side and its turn, and the colors of its fill and its border.
-    vec4 polygon_form;
-    vec4 polygon_fill;
-    vec4 polygon_border;
-#endif
 };
 
 #ifdef HAYLEN_MESH
+layout(binding=2) uniform glass_polygon_params {
+    // Form: x is the length that the edge of a polygon fades over, y the width of its border, z half its shorter side and w its turn.
+    vec4 polygon_form;
+    // The colors of the fill and the border.
+    vec4 polygon_fill;
+    vec4 polygon_border;
+};
+
 // The direction away from the edge of a polygon in its own frame, which its vertices hold from 0 to 1.
 vec2 glass_normal() {
     vec2 direction = color.xy * 2.0 - 1.0;

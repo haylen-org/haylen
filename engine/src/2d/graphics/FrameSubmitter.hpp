@@ -207,9 +207,8 @@ class FrameSubmitter final {
         GradeParams grade{};
     };
 
-    // What the glass program reads for the triangles of a polygon after the parameters of every glass: the length its edge fades over, the width of its border, half its shorter side and its turn, and the colors of its fill and its border.
+    // What the glass program reads for the triangles of a polygon besides the parameters of every glass: the length its edge fades over, the width of its border, half its shorter side and its turn, and the colors of its fill and its border.
     struct PolygonGlassParams {
-        GlassParams glass{};
         Vector form{};
         Vector fill{};
         Vector border{};

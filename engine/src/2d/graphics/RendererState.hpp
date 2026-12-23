@@ -99,6 +99,7 @@ struct RendererState {
     static constexpr std::uint32_t kVertexBlockSize = 80;
     static constexpr std::uint32_t kLitBlockSize = 32;
     static constexpr int kFragmentBlock = 1;
+    static constexpr int kPolygonBlock = 2;
     static constexpr int kDrawBlock = 6;
     static constexpr std::uint32_t kDrawBlockSize = 128;
     static constexpr int kLitBlock = 7;
