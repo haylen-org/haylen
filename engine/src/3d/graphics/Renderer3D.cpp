@@ -633,7 +633,7 @@ struct Renderer3D::State {
         core::Lifetime owner{};
     };
 
-    // The view block of the surface program, laid out under the std140 rules: the matrix from the world to clip space, the row that gives the depth of a point along the camera, the two numbers that turn that depth into the depth of clip space for logarithmic depth, the matrix and the row of the frame before with the size of the view in pixels, which the motion of the G-buffer reads, and its pixels in a point of the screen, which contours and sprites read, the position of the camera, the time of the world, the right axis of the camera, the time of the world in the frame before and the up axis of the camera, each vector of three numbers sharing its 16 bytes with the time after it.
+    // The view block of the surface program, laid out under the std140 rules: the matrix from the world to clip space, the row that gives the depth of a point along the camera, the two numbers that turn that depth into the depth of clip space for logarithmic depth, the matrix and the row of the frame before with the size of the view in pixels, which the motion of the G-buffer reads, and its pixels in a point of the screen, which contours and sprites read, the position of the camera, the time of the world, the right axis of the camera, the time of the world in the frame before and the up axis of the camera, each vector of three numbers sharing its 16 bytes with the time after it and the up axis with the side of the plane of a planar shadow that the camera stands on, which `getPlaneSide` gives and the block of two eyes leaves at 0, since the shaders that read it draw one eye at a time.
     struct ViewBlock {
         std::array<float, 16> viewProjection{};
         std::array<float, 4> depthRow{};
@@ -1759,6 +1759,7 @@ struct Renderer3D::State {
     void foldCamera(View& view) const;
     [[nodiscard]] static std::uint64_t fold(std::uint64_t digest, std::uint64_t value) noexcept;
     [[nodiscard]] static math::Rect2D placePart(const math::Rect2D& part, const math::Rect2D& destination) noexcept;
+    [[nodiscard]] static float getPlaneSide(const math::Plane3D& plane, const ViewBlock& block) noexcept;
     [[nodiscard]] static float getRecordIdentity(std::uint32_t slot, std::size_t copy) noexcept;
     [[nodiscard]] static InstanceRecord makeInstanceRecord(const math::Mat4& model, math::Color tint, math::Vec4 customData, const math::Mat4& previous, int directory, InstanceAttributes3D::Range attributes, float identity) noexcept;
     [[nodiscard]] static std::uint64_t getIdentity(const RenderWorld3D::Instances& instances, std::size_t place) noexcept;
@@ -8297,6 +8298,16 @@ void Renderer3D::State::drawShadowVolumes(const View& view, const RenderWorld3D:
     }
 }
 
+// Whether the camera of the view stands in front of the plane, 1, or behind it, -1. The parallel rays of an orthographic camera come from the side that it looks away from.
+float Renderer3D::State::getPlaneSide(const math::Plane3D& plane, const ViewBlock& block) noexcept {
+    const std::array<float, 16>& matrix = block.viewProjection;
+    const bool parallel = matrix[3] == 0.0F && matrix[7] == 0.0F && matrix[11] == 0.0F;
+    const math::Vec3 along{block.depthRow[0], block.depthRow[1], block.depthRow[2]};
+    const math::Vec3 eye{block.eye[0], block.eye[1], block.eye[2]};
+    const float side = parallel ? -math::Vec3::dot(plane.normal, along) : plane.getSignedDistance(eye);
+    return side < 0.0F ? -1.0F : 1.0F;
+}
+
 // The casters of a planar shadow draw as they cast into the atlas, with every point flattened onto the shadow plane along the line from the light before the camera sees it, and mark the stencil wherever they land, for both eyes at once through the variants of `stereo` in the first eye of a pair that draws both eyes in one pass.
 void Renderer3D::State::drawPlanarCasters(View& view, const RenderWorld3D::LightOptions& light) {
     const bool positional = light.type != RenderWorld3D::LightType::Directional;
@@ -8305,6 +8316,7 @@ void Renderer3D::State::drawPlanarCasters(View& view, const RenderWorld3D::Light
     const math::Vec3 seen = positional ? light.position : light.direction.getNormalized();
     CasterPass pass{.format = *screenStencilFormat, .samples = 1, .label = "haylen-screenshadows3d-planar", .view = &view, .stream = &getStream(view), .viewBlock = view.block, .instances = view.world->getInstances(), .alphaNoise = std::max(view.alphaNoise, 0.0F), .shadows = true, .planar = true, .ray = std::array{seen.x, seen.y, seen.z, positional ? 1.0F : 0.0F}};
     pass.viewBlock.viewProjection = (math::Mat4{view.block.viewProjection} * flattening).values;
+    pass.viewBlock.up[3] = getPlaneSide(light.shadowPlane, view.block);
     if (view.eyeLayer == 0) {
         pass.stereoBlock = view.stereoBlock;
         for (std::array<float, 16>& eye : pass.stereoBlock->viewProjection) {

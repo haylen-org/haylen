@@ -51,7 +51,10 @@ vec4 octahedral_line(HaylenVertex v, vec3 point) {
     mat4 rows = transpose(haylen_view_projection);
     vec3 numbers = rows[0].w * cross(rows[1].xyz, rows[3].xyz) + rows[1].w * cross(rows[3].xyz, rows[0].xyz) + rows[3].w * cross(rows[0].xyz, rows[1].xyz);
     float volume = dot(rows[0].xyz, cross(rows[1].xyz, rows[3].xyz));
-    return vec4(numbers + volume * point, abs(volume));
+
+    // The matrix of a shadow flattened onto a plane gives the light turned over to a camera behind that plane, which the fourth number of the up axis of the view tells.
+    float side = haylen_view_up.w < 0.0 ? -1.0 : 1.0;
+    return vec4(side * (numbers + volume * point), abs(volume));
 #else
     vec3 along = transpose(haylen_view_projection)[3].xyz;
     return dot(along, along) > 0.0 ? vec4(v.eye - point, 1.0) : vec4(-haylen_view_depth_row.xyz, 0.0);
