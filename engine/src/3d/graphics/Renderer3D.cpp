@@ -47,6 +47,7 @@
 #include "3d/graphics/LightCulling3D.hpp"
 #include "3d/graphics/LightLayers3D.hpp"
 #include "3d/graphics/LightProbeGrids3D.hpp"
+#include "3d/graphics/LightmapBakes3D.hpp"
 #include "3d/graphics/LinearTints3D.hpp"
 #include "3d/graphics/LiveProbes3D.hpp"
 #include "3d/graphics/LodLevels3D.hpp"
@@ -2733,6 +2734,17 @@ struct Renderer3D::State {
 
     // Whether the background of a view shows clouds, which a blurred one takes from its bake instead.
     [[nodiscard]] static bool showsClouds(const View& view) noexcept;
+
+    // The shares of the light of the sun and of the moon that arrive through the air, and whether they leave the lights of a world as other ones than they are.
+    [[nodiscard]] static std::array<math::Vec3, 2> findArriving(const lighting3d::Environment3D::Options& options, const SkySight3D& sight);
+    [[nodiscard]] static bool isDimming(const lighting3d::Environment3D::Options& options, const SkySight3D& sight) noexcept;
+
+    // Gives the lights of the sun and the moon the light that arrives. Returns whether one of them shines.
+    static bool dimBodies(const SkySight3D& sight, const std::array<math::Vec3, 2>& arriving, std::span<lighting3d::Light3D> lights);
+
+    // Takes the sky and the lights of the world of the lightmap that bakes, as they reach the place of its mesh.
+    void takeBakeSky();
+    void updateLightmapBake();
     [[nodiscard]] static const std::optional<lighting3d::Environment3D>& getEnvironment(const View& view) noexcept;
 
     // The environment that the app gives a view, which another one may stand in for.
@@ -3087,9 +3099,15 @@ struct Renderer3D::State {
     LightProbeGrids3D lightProbeGrids;
     ImpostorBakes3D impostors;
     graphics::RenderTarget impostorTarget;
+
+    // The lightmaps that bake, with the lights and the sky that the paths of the frame meet, and whether that sky still draws.
+    LightmapBakes3D lightmapBakes;
+    std::vector<lighting3d::Light3D> bakeLights;
+    std::optional<LightmapBakes3D::Sky> bakeSky;
+    bool bakeSkyWaits = false;
 };
 
-Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, const RenderSettings3D& settings) : device(graphics), jobs(workers), composer(frames), shaders(packages), lightBudget(settings.lights), quality(settings.quality), deviceSupport(graphics.getGpu().getCapabilities()), planner(graphics, DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, deviceSupport.drawsMoments(), deviceSupport.drawsTransmittance()), shadowCache(planner), anchors(graphics, deviceSupport, degradations), sceneDepths(graphics), environments(graphics, frames, packages, deviceSupport.getTier(), std::min(settings.decalTextureSize, CloudLayers3D::kMaxShadowSide)), skyShaders(graphics), decalAtlas(graphics, frames, packages, settings.decalTextureSize), lightLayers(graphics, frames, packages, planner.getLayerWidth(), planner.getLayerHeight()), probeTiles(lightLayers.getWidth(), lightLayers.getHeight(), kMaxProbePages), reflectionProbes(graphics, frames, packages, environments, lightLayers, probeTiles), lightProbeGrids(graphics, frames, packages, lightLayers, probeTiles), impostors(graphics, frames, packages) {
+Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, const RenderSettings3D& settings) : device(graphics), jobs(workers), composer(frames), shaders(packages), lightBudget(settings.lights), quality(settings.quality), deviceSupport(graphics.getGpu().getCapabilities()), planner(graphics, DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, deviceSupport.drawsMoments(), deviceSupport.drawsTransmittance()), shadowCache(planner), anchors(graphics, deviceSupport, degradations), sceneDepths(graphics), environments(graphics, frames, packages, deviceSupport.getTier(), std::min(settings.decalTextureSize, CloudLayers3D::kMaxShadowSide)), skyShaders(graphics), decalAtlas(graphics, frames, packages, settings.decalTextureSize), lightLayers(graphics, frames, packages, planner.getLayerWidth(), planner.getLayerHeight()), probeTiles(lightLayers.getWidth(), lightLayers.getHeight(), kMaxProbePages), reflectionProbes(graphics, frames, packages, environments, lightLayers, probeTiles), lightProbeGrids(graphics, frames, packages, lightLayers, probeTiles), impostors(graphics, frames, packages), lightmapBakes(graphics, frames, workers, packages) {
     device.follow({.released = [this](gpu::Device&) { forgetImages(); }, .refill = [this] { environments.refill(); }}, reading.getLifetime());
     const gpu::Device::Capabilities& capabilities = device.getGpu().getCapabilities();
     depth = DepthConvention3D::of(capabilities);
@@ -3104,6 +3122,7 @@ void Renderer3D::State::forgetImages() {
     viewCount = 0;
     capMesh = {};
     buffers.clear();
+    lightmapBakes.forget();
     traceMeshes.reset();
     meshEdges.clear();
     shadowCache.forgetDrawn();
@@ -13302,18 +13321,12 @@ void Renderer3D::State::takeEnvironment(View& view) {
     }
 
     view.environmentRotation = math::Quat::identity();
-    view.arriving = {math::Vec3{1.0F, 1.0F, 1.0F}, math::Vec3{1.0F, 1.0F, 1.0F}};
-    if (options.atmosphere.dimsLights) {
-        const AirOptics3D optics(options.atmosphere);
-        view.arriving = {optics.getArriving(view.sight.height, view.sight.bodies.sun), optics.getArriving(view.sight.height, view.sight.bodies.moon) * optics.getMoonShare(view.sight)};
-    }
-
-    const bool cloudy = CloudLayers3D::isVisible(options);
-    if (cloudy) {
+    view.arriving = findArriving(options, view.sight);
+    if (CloudLayers3D::isVisible(options)) {
         shadeLights(view);
     }
 
-    if (options.atmosphere.dimsLights || cloudy || view.sight.bodies.moon.phase < 1.0F) {
+    if (isDimming(options, view.sight)) {
         dimLights(view);
     }
 
@@ -13341,26 +13354,45 @@ bool Renderer3D::State::showsClouds(const View& view) noexcept {
     return view.sky && CloudLayers3D::isVisible(getEnvironment(view)->getOptions());
 }
 
-// The copy of the lights keeps its memory, and takes the lights of the world again only when one of them changed. The light of a body turns into a color with its largest channel at 1 and the intensity that goes with it, and a body whose light does not arrive neither lights nor casts shadows.
+std::array<math::Vec3, 2> Renderer3D::State::findArriving(const lighting3d::Environment3D::Options& options, const SkySight3D& sight) {
+    if (!options.atmosphere.dimsLights) {
+        return {math::Vec3{1.0F, 1.0F, 1.0F}, math::Vec3{1.0F, 1.0F, 1.0F}};
+    }
+
+    const AirOptics3D optics(options.atmosphere);
+    return {optics.getArriving(sight.height, sight.bodies.sun), optics.getArriving(sight.height, sight.bodies.moon) * optics.getMoonShare(sight)};
+}
+
+bool Renderer3D::State::isDimming(const lighting3d::Environment3D::Options& options, const SkySight3D& sight) noexcept {
+    return options.sky == lighting3d::Environment3D::Sky::Atmosphere && (options.atmosphere.dimsLights || CloudLayers3D::isVisible(options) || sight.bodies.moon.phase < 1.0F);
+}
+
+// The copy of the lights keeps its memory, and takes the lights of the world again only when one of them changed.
 void Renderer3D::State::dimLights(View& view) {
     const RenderWorld3D& world = *view.world;
     const std::span<const lighting3d::Light3D> lights = world.getLights();
-    const std::array<const SkyBodies3D::Body*, 2> bodies{&view.sight.bodies.sun, &view.sight.bodies.moon};
     if (view.dimmedWorld.lock() != view.world || view.dimmedVersion != world.getLightsVersion() || view.dimmedLights.size() != lights.size()) {
         view.dimmedLights.assign(lights.begin(), lights.end());
         view.dimmedWorld = view.world;
         view.dimmedVersion = world.getLightsVersion();
     }
 
+    view.dimsLights = dimBodies(view.sight, view.arriving, view.dimmedLights);
+}
+
+// The light of a body turns into a color with its largest channel at 1 and the intensity that goes with it, and a body whose light does not arrive neither lights nor casts shadows.
+bool Renderer3D::State::dimBodies(const SkySight3D& sight, const std::array<math::Vec3, 2>& arriving, std::span<lighting3d::Light3D> lights) {
+    const std::array<const SkyBodies3D::Body*, 2> bodies{&sight.bodies.sun, &sight.bodies.moon};
+    bool dims = false;
     for (std::size_t index = 0; index < bodies.size(); ++index) {
         const SkyBodies3D::Body& body = *bodies[index];
         if (!body.shines()) {
             continue;
         }
 
-        const math::Vec3 light = body.getShine() * view.arriving[index];
+        const math::Vec3 light = body.getShine() * arriving[index];
         const float strongest = std::max({light.x, light.y, light.z});
-        lighting3d::Light3D& dimmed = view.dimmedLights[body.place];
+        lighting3d::Light3D& dimmed = lights[body.place];
         dimmed.visible = strongest > 0.0F;
         dimmed.intensity = strongest;
         dimmed.temperature = lighting3d::Light3D::kWhiteTemperature;
@@ -13369,8 +13401,74 @@ void Renderer3D::State::dimLights(View& view) {
             dimmed.color = math::Color::fromLinear({color.x, color.y, color.z, 1.0F});
         }
 
-        view.dimsLights = true;
+        dims = true;
     }
+
+    return dims;
+}
+
+// The paths meet the environment of the world alone, since a lightmap serves every camera, and its lights take the mean of the clouds, which move on after the bake.
+void Renderer3D::State::takeBakeSky() {
+    bakeSky.reset();
+    bakeSkyWaits = false;
+    const LightmapBakes3D::Subject subject = lightmapBakes.getSubject();
+    if (!subject.world || !shadersRead) {
+        return;
+    }
+
+    const RenderWorld3D& world = *subject.world;
+    bakeLights.assign(world.getLights().begin(), world.getLights().end());
+    const std::optional<lighting3d::Environment3D>& environment = world.getEnvironment();
+    if (!environment) {
+        return;
+    }
+
+    const lighting3d::Environment3D::Options& options = environment->getOptions();
+    SkySight3D sight = SkySight3D::find(world, options, subject.place);
+    if (isDimming(options, sight)) {
+        CloudLayers3D& clouds = environments.getClouds();
+        clouds.place(sight, *environment, frame);
+        std::array<math::Vec3, 2> arriving = findArriving(options, sight);
+        const std::array<const SkyBodies3D::Body*, 2> bodies{&sight.bodies.sun, &sight.bodies.moon};
+        for (std::size_t index = 0; index < bodies.size(); ++index) {
+            arriving[index] = arriving[index] * clouds.findShadow(*environment, sight, *bodies[index], true).light;
+        }
+
+        static_cast<void>(dimBodies(sight, arriving, bakeLights));
+    }
+
+    const std::optional<EnvironmentBaker3D::Bake> bake = environments.request(*environment, sight, frame);
+    if (!bake) {
+        lightmapBakes.fail(std::string(deviceSupport.getReason(Degradation3D::Kind::Environment)));
+        return;
+    }
+
+    const bool holdsAir = options.sky == lighting3d::Environment3D::Sky::Atmosphere;
+    const math::Quat turn = holdsAir ? math::Quat::identity() : (world.getEnvironmentRotation() * options.rotation).getNormalized();
+    bakeSky = LightmapBakes3D::Sky{.cube = bake->cube, .turn = getSkyTurn(turn), .light = options.ambientIntensity * bake->light, .revision = bake->revision};
+    bakeSkyWaits = !bake->complete && !bake->follows;
+}
+
+// The sky that the paths read draws first, whether a view of the frame asked for it or not.
+void Renderer3D::State::updateLightmapBake() {
+    if (!lightmapBakes.isBaking() || !shadersRead) {
+        return;
+    }
+
+    if (!traceMeshes) {
+        traceMeshes.emplace(device, jobs);
+    }
+
+    lightmapBakes.update({.number = frame, .lights = bakeLights, .sky = bakeSky, .skyWaits = bakeSkyWaits, .gpuTime = gpuTime, .interval = frameInterval}, *traceMeshes);
+    // clang-format off
+    composer.getRenderGraph().addStep("haylen-lightmap-bake3d", [this](const graphics::RenderGraph&) {
+        lightLayers.render();
+        environments.bake(frame);
+        if (lightmapBakes.isTracing()) {
+            lightmapBakes.trace();
+        }
+    });
+    // clang-format on
 }
 
 math::Vec3 Renderer3D::State::getSkyEye(const View& view) noexcept {
@@ -14902,6 +15000,29 @@ void Renderer3D::bakeImpostor(const Mesh3D& mesh, std::vector<Material3D> materi
     current.shaders.preload();
 }
 
+bool Renderer3D::canBakeLightmaps() const noexcept {
+    return TraceScene3D::canTrace(state->device.getGpu().getCapabilities());
+}
+
+void Renderer3D::bakeLightmap(std::shared_ptr<RenderWorld3D> world, MeshInstance3D instance, LightmapBake3D options, LightmapCallback done, LightmapProgress progress, core::Lifetime owner) {
+    requireRunning();
+    State& current = *state;
+    if (!world) {
+        throw std::invalid_argument("A lightmap bakes in the world that holds its mesh.");
+    }
+
+    if (!canBakeLightmaps()) {
+        throw std::invalid_argument(std::string(kUnbakedLightmaps));
+    }
+
+    if (const std::optional<std::string_view> missing = current.shaders.getFeatures().findMissingPackage("lightmapbake3d")) {
+        throw std::invalid_argument(Features3D::describeMissing(*missing));
+    }
+
+    current.lightmapBakes.add(std::move(world), instance, std::move(options), std::move(done), std::move(progress), std::move(owner));
+    current.shaders.preload();
+}
+
 void Renderer3D::prepareWorld(std::shared_ptr<RenderWorld3D> world, const Camera3D& camera, PrepareCallback done, core::Lifetime owner) {
     requireRunning();
     State& current = *state;
@@ -15305,7 +15426,9 @@ void Renderer3D::drawCaptures(bool appShown) {
     std::erase_if(current.preparations, [](const State::PreparationJob& job) { return job.owner.isEnded(); });
     std::erase_if(current.picks, [](const State::PickJob& job) { return job.owner.isEnded(); });
     current.finishQualityChange();
-    const bool captures = isCapturing() || isCapturingProbes() || isBakingImpostors();
+    current.lightmapBakes.collect();
+    current.lightmapBakes.deliver();
+    const bool captures = isCapturing() || isCapturingProbes() || isBakingImpostors() || isBakingLightmaps();
     if (!captures || current.waitsForShaders()) {
         return;
     }
@@ -15378,6 +15501,10 @@ bool Renderer3D::isCapturingProbes() const noexcept {
 
 bool Renderer3D::isBakingImpostors() const noexcept {
     return state->impostors.isBaking();
+}
+
+bool Renderer3D::isBakingLightmaps() const noexcept {
+    return state->lightmapBakes.isBaking();
 }
 
 bool Renderer3D::isAwaitingProbes() const noexcept {
@@ -16047,6 +16174,7 @@ void Renderer3D::beginFrame(graphics::FrameComposer&) {
     state->reflectionProbes.beginFrame(state->frame);
     state->lightProbeGrids.beginFrame(state->frame);
     state->impostors.collect();
+    state->lightmapBakes.collect();
     state->substitutes.collect(state->frame);
     state->meshEdges.collect(state->frame);
 }
@@ -16087,6 +16215,7 @@ void Renderer3D::prepare(graphics::FrameComposer&) {
         current.takeSky(current.views[index]);
     }
 
+    current.takeBakeSky();
     current.chooseSceneDepths();
 
     // Every view draws the occluders that its own eye sees before any view culls, since the view leading a group asks them all.
@@ -16255,6 +16384,7 @@ void Renderer3D::upload(graphics::FrameComposer& composer) {
     }
 
     current.updateScenes();
+    current.updateLightmapBake();
     for (std::size_t index = 0; index < current.viewCount; ++index) {
         State::View& view = current.views[index];
         const State::WorldBuffer& buffer = current.buffers[view.buffer];

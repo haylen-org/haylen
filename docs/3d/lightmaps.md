@@ -1,16 +1,16 @@
 # 💡 3D lightmaps
 
-This guide explains lightmaps, the images that hold the light of a place that stands still: what a bake computes, how to bake the scene of a glTF file from the command line, which things take a lightmap, how a tile map and the meshes of your code take one, what stays real time, how one material lights many copies, how the same bake lights what moves and what lightmaps cost. The [materials guide](materials.md#relief-details-and-baked-light) lists the options of a material that read them, and the [light probes](light-probes.md) light what moves.
+This guide explains lightmaps, the images that hold the light of a place that stands still: what a bake computes, how to bake the scene of a glTF file from the command line and a mesh while the app runs, which things take a lightmap, how a tile map and the meshes of your code take one, what stays real time, how one material lights many copies, how the same bake lights what moves and what lightmaps cost. The [materials guide](materials.md#relief-details-and-baked-light) lists the options of a material that read them, and the [light probes](light-probes.md) light what moves.
 
 ## Why a lightmap
 
-A lamp lights a red wall, the wall throws a part of the light onto the floor, and the floor throws some of it on. To follow that light in every frame costs much, and in a room whose lamps and walls never move the answer is the same in every frame. A lightmap holds that answer. A tool follows the light once, on the machine of the developer, and writes how much light reaches each spot of each surface into an image. The app then reads one image, whatever the count of the lamps and of the bounces.
+A lamp lights a red wall, the wall throws a part of the light onto the floor, and the floor throws some of it on. To follow that light in every frame costs much, and in a room whose lamps and walls never move the answer is the same in every frame. A lightmap holds that answer. A bake follows the light once, mostly on the machine of the developer, and writes how much light reaches each spot of each surface into an image. The app then reads one image, whatever the count of the lamps and of the bounces.
 
 Light in an app comes in three kinds:
 
 | Kind | Who computes it | What it lights | What may change while the app runs |
 | --- | --- | --- | --- |
-| Baked | The command `haylen app bake lightmaps`, before the build | The surfaces that stand still, with soft shadows, the sky and every bounce | Nothing. The lamp, the surfaces and their colors stay as they were in the bake. |
+| Baked | The command `haylen app bake lightmaps`, before the build, or `graphics3d.bakeLightmapAsync` on the device | The surfaces that stand still, with soft shadows, the sky and every bounce | Nothing. The lamp, the surfaces and their colors stay as they were in the bake. |
 | Mixed | Both: the renderer lights the surfaces, and the command bakes the bounces and the shadows of what stands still | Every surface, with highlights and with soft shadows at any distance | What moves, and the shadows that it throws. The lamp stays as it was in the bake. |
 | Real time | The renderer, in every frame | Every surface, with the shadows of its lights but without bounces | Everything. |
 
@@ -124,7 +124,7 @@ Four things to know:
 - Leave the option `lightmap` of `map:bake` out. The bake makes the coordinates itself, with the room between the parts that its own density needs.
 - Every piece takes one part of a page. When the command says that a mesh does not fit, make the pieces smaller with `pieceCells`, or raise `--size`.
 - The export writes no tile map by itself, only meshes, so the pieces are what it takes.
-- A level that changes while the app runs, or that the app makes anew for each player, has no file to bake. Light it with [light probes](light-probes.md), or [bake from Lua](#baking-from-lua).
+- A level that changes while the app runs, or that the app makes anew for each player, has no file to bake. Light it with [light probes](light-probes.md), or [bake it while the app runs](#baking-while-the-app-runs).
 
 ## Mixed lights
 
@@ -221,9 +221,80 @@ The parts of an image lie side by side with a border of two texels. An image tha
 
 A model that loads with [`mergeStatic`](models.md#loading-a-model) joins its baked meshes too, each with its own part of the image.
 
-## Baking from Lua
+## Baking while the app runs
 
-An app that builds its rooms while it runs bakes them itself with the [tools of meshes](meshes.md#baking-a-lightmap): `unwrap` makes the texture coordinates, and `encodeLightmap` packs the light into the image of the material.
+A level that the app builds itself, such as a dungeon of a new shape in every game or a house that the player furnished, has no file to bake ahead. Such an app bakes on the device of the player, behind a loading screen or while the game goes on. The function [`graphics3d.bakeLightmapAsync`](../lua-api/graphics3d.md#graphics3dbakelightmapasyncinstance-progress-options) takes a mesh that stands in a world and gathers its light on the GPU, a few paths of light in each frame:
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local m = require('haylen.math')
+local scene = require('haylen.scene')
+local tools = graphics3d.meshTools
+
+local Hall = {}
+
+-- Gives a mesh coordinates of its own in a lightmap, and tells the size of the image that fits it.
+function Hall.prepare(data)
+    local unwrapped = tools.unwrap(data, {resolution = 256, padding = 4})
+    return graphics3d.newMesh(unwrapped.mesh), unwrapped.width, unwrapped.height
+end
+
+function Hall:load()
+    local world = graphics3d.renderWorld(scene.world(self))
+    local mesh, width, height = Hall.prepare(graphics3d.primitives.box({size = m.vec3(6, 3, 6), inward = true}))
+    local plaster = graphics3d.newMaterial({roughness = 0.9})
+    local hall = world:add({mesh = mesh, materials = {plaster}})
+    local lamp = world:addLight({type = 'point', position = m.vec3(0, 2.5, 0), intensity = 20, castsShadows = true})
+
+    local light = graphics3d.bakeLightmapAsync(hall, function(share)
+        print(string.format('Baking the light, %d%%', math.floor(share * 100)))
+    end, {width = width, height = height, baked = {lamp}, owner = self}):await()
+
+    -- The lightmap holds the light of the lamp now, so the lamp leaves.
+    world:removeLight(lamp)
+    plaster.mapTexture = graphics3d.newMapTexture({tools.encodeLightmap(light, 8)})
+    plaster.lightMap = {layer = 1, texCoord = 1}
+end
+
+return Hall
+```
+
+The bake takes the world as it is:
+
+| Light | What the lightmap holds of it |
+| --- | --- |
+| A lamp, a sun or an area light of the list `baked` | All of its light, straight from the light and from every bounce. |
+| Such a light in no list | Only what bounces. The light goes on lighting the surface itself while the app runs, so it may move a little or flicker without a wrong shadow in the image. |
+| A light of the list `realTime` | Nothing, such as the torch that the player carries. |
+| An ambient or a hemisphere light of the world | All of its light, unless the list `realTime` names it. A name in `baked` changes nothing. |
+| The sky of the world and the surfaces that glow | All of their light. Drifting clouds leave their mean on the light of the sun and the moon, since they move on after the bake. |
+
+A light of the list `baked` must not light the mesh again afterwards. Remove it, or give it `layers` that only what moves shares, so a character still takes its light. The environment of a camera stays out, since a lightmap serves every camera.
+
+Follow these rules for a good bake:
+
+- Keep the world still until the promise resolves, or leave out what moves. Give what moves a layer of its own and name the others in `layers`, and it throws no shadow into the image that would stay behind.
+- Set `castsShadows` of the lights. A light without shadows shines through walls in the bake as it does on the screen.
+- Bake one image for each mesh. Several meshes bake one after another, so ask for all of them at once and wait for each promise. The copies of a [batch](surfaces.md#batches) take one bake each, which the option `copy` names.
+- Start with the 256 samples of the default. A small surface that glows in a large room and a room that light enters through a small window need more. The bake smooths the noise that is left, never across a crease or the edge of a surface.
+- Keep the image small on a phone and in a browser, from 512 to 1024 texels a side, and split a larger place into several meshes with an image each. A computer has the memory for 2048 a side.
+- Set `frameTime` to `0.1` or more behind a loading screen, where slow frames harm nobody, and the bake ends sooner. Keep the default while the player plays.
+
+The light comes back finished: the bake spreads it over the empty texels around each piece of the mesh and makes both sides of a seam alike, so the image goes straight into `meshTools.encodeLightmap`. An app that writes the image with `image:encodePng` into its [storage](../core/storage.md) bakes once and loads it at the next start.
+
+The bake needs what [path tracing](path-tracing.md#cameras-and-devices) needs, compute programs with 8 storage buffers, which WebGL2 and OpenGL ES lack. The promise then rejects with the code `unsupported`, and the app keeps its lights in real time or takes a [grid of light probes](light-probes.md). The function `graphics3d.capabilities().features.pathTracing` tells it ahead. An app that lists its [features of 3D](rendering.md#features-of-3d) names `pathTracing` for it.
+
+An app that computes the light in another way brings it to a material with the [tools of meshes](meshes.md#baking-a-lightmap).
+
+From C++, `Renderer3D::bakeLightmap` takes the world, the instance and a `haylen::graphics3d::LightmapBake3D` of `haylen/3d/graphics/LightmapBake3D.hpp`, and hands the callback the light as a `LightmapBake3D::Result`, whose texels `MeshTools3D::encodeLightmap` takes. `Graphics3DPlugin::getInstance` and `getLightInstance` give the instances of the components of nodes:
+
+```cpp
+renderer.bakeLightmap(world, hall, {.width = 256, .height = 256, .baked = {lamp}}, [this](std::optional<LightmapBake3D::Result> light, const std::string& error) {
+    if (light) {
+        show(MeshTools3D::encodeLightmap({.width = light->width, .height = light->height, .texels = light->texels}, 8.0F));
+    }
+}, {}, getLifetime());
+```
 
 The image holds light as RGBM: the light is the color times the fourth power of the alpha times the `lightMapRange` of the material. So one image of 8 bits holds a wall right beside a lamp and the dark corner of the same room, thousands of times darker, without bands. Pass the brightest light of the map as the `range`, since `encodeLightmap` cuts what is brighter.
 
@@ -231,6 +302,9 @@ The image holds light as RGBM: the light is the color times the fourth power of 
 
 - A lit surface reads one layer of the map texture of its material, whose slot the [layers and details](materials.md#relief-details-and-baked-light) of the material share. A lightmap takes no texture slot of its own, also on WebGL2, whose surfaces read at most 16 textures. The direction and the shadow mask are layers of the same map texture, so they work the same on every device.
 - The layers of a map texture share one size. A material with a lightmap and other maps, such as a clear coat, therefore keeps all of them at the size of the largest one.
+- A bake while the app runs keeps the tree of the triangles of the world on the GPU until it ends, as [path tracing](path-tracing.md#what-it-costs) does, and tells `progress` how far it is.
+- A bake while the app runs takes about 55 MB of memory of the processor for each million texels of its image, and about 90 MB while it takes out the noise at the end: 90 MB for an image of 1024 by 1024 texels and 1.5 GB for one of 4096 by 4096. Meshes that wait for their turn take none of it.
+- Workers place the texels on the mesh at the start of a bake and take out the noise at the end, so the frames go on. A web page has one thread, so there the start and the end each take one long frame, which grows with the texels. Bake behind a loading screen there, or keep the image at 512 texels a side.
 - A page of 2048 by 2048 texels takes 16 MiB in memory, or 21 MiB with its smaller levels. A wall of 3 by 4 meters takes about 48 by 64 texels at the default density. The option `--directional` adds a second image of that size, and mixed lights a third one.
 - Each of the three images takes one read for a pixel, or four with `--bicubic`, so a lit pixel reads from 1 to 12 texels of baked light.
 - A light probe takes 108 bytes in the file, and a reflection probe of 128 pixels the PNG images of its six faces. The probes cost a frame what [light probes](light-probes.md#what-a-grid-costs) and [reflection probes](reflection-probes.md#what-probes-cost) cost that the app adds itself, without their captures.

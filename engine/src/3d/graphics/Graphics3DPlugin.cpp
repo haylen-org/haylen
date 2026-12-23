@@ -812,7 +812,7 @@ bool Graphics3DPlugin::isMoving() const {
         return atlas && atlas->isDrawing();
     });
     // clang-format on
-    return draws || (renderer.isRunning() && (renderer.isSettling() || renderer.isCapturing() || renderer.isChangingQuality() || renderer.isReadingShaders() || renderer.isCompilingPipelines() || renderer.isBakingEnvironments() || renderer.isCapturingProbes() || renderer.isBakingImpostors() || waters->isWaiting()));
+    return draws || (renderer.isRunning() && (renderer.isSettling() || renderer.isCapturing() || renderer.isChangingQuality() || renderer.isReadingShaders() || renderer.isCompilingPipelines() || renderer.isBakingEnvironments() || renderer.isCapturingProbes() || renderer.isBakingImpostors() || renderer.isBakingLightmaps() || waters->isWaiting()));
 }
 
 Camera3D Graphics3DPlugin::makeCamera() const {
@@ -896,6 +896,11 @@ const std::optional<Splats3D>& Graphics3DPlugin::getSplats(const nodes::Componen
 void Graphics3DPlugin::setMorphWeights(const nodes::Component& component, std::span<const float> weights) const {
     checkMeshComponent(component);
     MeshComponent3D::setMorphWeights(component, weights);
+}
+
+std::optional<MeshInstance3D> Graphics3DPlugin::getInstance(const nodes::Component& component) const {
+    checkMeshComponent(component);
+    return MeshComponent3D::getEntry(component).instance;
 }
 
 std::span<const float> Graphics3DPlugin::getMorphWeights(const nodes::Component& component) const {
@@ -999,6 +1004,11 @@ void Graphics3DPlugin::setLight(const nodes::Component& component, const lightin
 lighting3d::Light3D Graphics3DPlugin::getLight(const nodes::Component& component) const {
     checkLightComponent(component);
     return LightComponent3D::getLight(component);
+}
+
+std::optional<LightInstance3D> Graphics3DPlugin::getLightInstance(const nodes::Component& component) const {
+    checkLightComponent(component);
+    return LightComponent3D::getInstance(component);
 }
 
 void Graphics3DPlugin::checkLightComponent(const nodes::Component& component) const {
