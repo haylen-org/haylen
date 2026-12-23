@@ -39,6 +39,8 @@ class TileMap3DBinding final {
     struct Piece {
         std::shared_ptr<haylen::graphics3d::MeshData3D> mesh{};
         std::vector<haylen::graphics3d::Material3D> materials{};
+        int lightmapWidth = 0;
+        int lightmapHeight = 0;
     };
 
     static int newTileMap(lua_State* L);

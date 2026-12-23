@@ -63,6 +63,15 @@ class MeshTools3DTest : public ::testing::Test {
         return mesh;
     }
 
+    [[nodiscard]] static float measureArea(std::span<const math::Vec3> points, std::span<const std::uint32_t> corners) {
+        float area = 0.0F;
+        for (std::size_t corner = 0; corner + 2 < corners.size(); corner += 3) {
+            const math::Vec3 first = points[corners[corner]];
+            area += math::Vec3::cross(points[corners[corner + 1]] - first, points[corners[corner + 2]] - first).getLength() * 0.5F;
+        }
+        return area;
+    }
+
     // The red light that a bilinear sampler reads from the lightmap at the texture coordinates.
     [[nodiscard]] static float sampleLight(const MeshTools3D::Lightmap& lightmap, math::Vec2 coordinates) {
         const float x = std::clamp(coordinates.x * static_cast<float>(lightmap.width) - 0.5F, 0.0F, static_cast<float>(lightmap.width - 1));
@@ -278,15 +287,30 @@ TEST_F(MeshTools3DTest, MeshletsHoldEveryTriangle) {
     EXPECT_EQ(triangles, test::MeshChecks3D::getTriangleCount(sphere));
 }
 
-TEST_F(MeshTools3DTest, UnwrapPlacesTheLightmapCoordinatesInsideTheImage) {
-    const MeshData3D unwrapped = MeshTools3D::unwrap(Primitives3D::torus({.tangents = false}), {.resolution = 256});
+// The app makes the image that the unwrap names, so its charts lie inside it with the texels that a meter was to take.
+TEST_F(MeshTools3DTest, UnwrapPlacesTheChartsInTheImageThatItNames) {
+    const MeshData3D torus = Primitives3D::torus({.tangents = false});
+    const MeshTools3D::Unwrapped square = MeshTools3D::unwrap(torus, {.resolution = 256});
+    EXPECT_EQ(square.width, 256);
+    EXPECT_EQ(square.height, 256);
 
-    ASSERT_FALSE(unwrapped.uv1.empty());
-    for (const math::Vec2 uv : unwrapped.uv1) {
-        EXPECT_GE(uv.x, 0.0F);
-        EXPECT_LE(uv.x, 1.0F);
-        EXPECT_GE(uv.y, 0.0F);
-        EXPECT_LE(uv.y, 1.0F);
+    const MeshTools3D::Unwrapped dense = MeshTools3D::unwrap(torus, {.resolution = 1024, .density = 32.0F});
+    EXPECT_LT(dense.width, 1024);
+    EXPECT_LT(dense.height, 1024);
+    std::vector<math::Vec3> texels;
+    for (const math::Vec2 uv : dense.mesh.uv1) {
+        texels.push_back({uv.x * static_cast<float>(dense.width), uv.y * static_cast<float>(dense.height), 0.0F});
+    }
+    EXPECT_NEAR(std::sqrt(measureArea(texels, dense.mesh.indices) / measureArea(dense.mesh.positions, dense.mesh.indices)), 32.0F, 2.0F);
+
+    for (const MeshTools3D::Unwrapped* unwrapped : {&square, &dense}) {
+        ASSERT_FALSE(unwrapped->mesh.uv1.empty());
+        for (const math::Vec2 uv : unwrapped->mesh.uv1) {
+            EXPECT_GE(uv.x, 0.0F);
+            EXPECT_LE(uv.x, 1.0F);
+            EXPECT_GE(uv.y, 0.0F);
+            EXPECT_LE(uv.y, 1.0F);
+        }
     }
 }
 
@@ -378,7 +402,7 @@ TEST_F(MeshTools3DTest, DilationFillsTheTexelsAroundAChart) {
 
 // The charts of a smooth sphere take light of their own, so its seams show until the stitch makes both sides of each seam sample the same light.
 TEST_F(MeshTools3DTest, StitchMakesBothSidesOfASeamSampleTheSameLight) {
-    const MeshData3D sphere = MeshTools3D::unwrap(Primitives3D::icosphere({.radius = 1.0F, .subdivisions = 2, .tangents = false}), {.resolution = 128});
+    const MeshData3D sphere = MeshTools3D::unwrap(Primitives3D::icosphere({.radius = 1.0F, .subdivisions = 2, .tangents = false}), {.resolution = 128}).mesh;
     std::vector<float> texels(128 * 128 * 4);
     math::Random random(5);
     std::ranges::generate(texels, [&random] { return random.nextFloat(); });

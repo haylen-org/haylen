@@ -1648,7 +1648,7 @@ MeshData3D MeshTools3D::poseVertices(const MeshData3D& mesh, std::span<const flo
     return result;
 }
 
-MeshData3D MeshTools3D::unwrap(const MeshData3D& mesh, const UnwrapOptions& options) {
+MeshTools3D::Unwrapped MeshTools3D::unwrap(const MeshData3D& mesh, const UnwrapOptions& options) {
     mesh.validate();
     if (options.resolution < 64 || options.resolution > 8192) {
         throw std::invalid_argument(std::format("The resolution of a lightmap must be from 64 to 8192, but it is {}.", options.resolution));
@@ -1656,8 +1656,24 @@ MeshData3D MeshTools3D::unwrap(const MeshData3D& mesh, const UnwrapOptions& opti
     if (options.padding < 0 || options.padding > 64) {
         throw std::invalid_argument(std::format("The padding of a lightmap must be from 0 to 64, but it is {}.", options.padding));
     }
+    if (!(options.density >= 0.0F && std::isfinite(options.density))) {
+        throw std::invalid_argument("The density of a lightmap must be a finite number of texels for each meter, or 0 to fill its resolution.");
+    }
 
+    // An image with a density grows with its charts, so charts whose area alone passes the resolution stop before they pack.
     const std::vector<std::uint32_t> corners = getIndices(mesh);
+    double area = 0.0;
+    for (std::size_t corner = 0; options.density > 0.0F && corner + 2 < corners.size(); corner += 3) {
+        const math::Vec3 first = mesh.positions[corners[corner]];
+        area += static_cast<double>(math::Vec3::cross(mesh.positions[corners[corner + 1]] - first, mesh.positions[corners[corner + 2]] - first).getLength()) * 0.5;
+    }
+
+    const std::string crowded = std::format("The charts of the mesh do not fit one lightmap of {} texels. Ask for a larger resolution, a lower density or less padding.", options.resolution);
+    const double texels = area * static_cast<double>(options.density) * static_cast<double>(options.density);
+    if (texels > static_cast<double>(options.resolution) * static_cast<double>(options.resolution)) {
+        throw std::invalid_argument(crowded);
+    }
+
     const std::unique_ptr<xatlas::Atlas, decltype(&xatlas::Destroy)> atlas(xatlas::Create(), &xatlas::Destroy);
     xatlas::MeshDecl declaration{};
     declaration.vertexPositionData = mesh.positions.data();
@@ -1681,12 +1697,26 @@ MeshData3D MeshTools3D::unwrap(const MeshData3D& mesh, const UnwrapOptions& opti
     }
 
     xatlas::PackOptions pack{};
-    pack.resolution = static_cast<std::uint32_t>(options.resolution);
+    const auto side = static_cast<std::uint32_t>(options.resolution);
+    pack.resolution = options.density > 0.0F ? 0 : side;
+    pack.texelsPerUnit = options.density;
     pack.padding = static_cast<std::uint32_t>(options.padding);
     pack.bilinear = true;
-    xatlas::Generate(atlas.get(), xatlas::ChartOptions{}, pack);
-    if (atlas->atlasCount > 1 || atlas->meshCount != 1 || atlas->width == 0 || atlas->height == 0) {
-        throw std::invalid_argument(std::format("The charts of the mesh do not fit one lightmap of {} texels. Ask for a larger resolution or less padding.", options.resolution));
+    xatlas::ComputeCharts(atlas.get());
+    xatlas::PackCharts(atlas.get(), pack);
+
+    // Charts packed freely tell how many texels a meter takes in the square of the resolution, and fewer do where they do not pack as tightly inside it.
+    if (options.density == 0.0F && atlas->width > 0 && atlas->height > 0) {
+        pack.texelsPerUnit = atlas->texelsPerUnit * static_cast<float>(side) / static_cast<float>(std::max(atlas->width, atlas->height));
+        xatlas::PackCharts(atlas.get(), pack);
+        for (int attempt = 0; atlas->atlasCount > 1 && attempt < kPackAttempts; ++attempt) {
+            pack.texelsPerUnit *= atlas->atlasCount > 2 ? 0.8F : 0.95F;
+            xatlas::PackCharts(atlas.get(), pack);
+        }
+    }
+
+    if (atlas->atlasCount > 1 || atlas->meshCount != 1 || atlas->width == 0 || atlas->height == 0 || std::max(atlas->width, atlas->height) > side) {
+        throw std::invalid_argument(crowded);
     }
 
     const xatlas::Mesh& output = atlas->meshes[0];
@@ -1706,7 +1736,7 @@ MeshData3D MeshTools3D::unwrap(const MeshData3D& mesh, const UnwrapOptions& opti
     result.submeshes = mesh.submeshes;
     result.lods = mesh.lods;
     result.recomputeBounds();
-    return result;
+    return {.mesh = std::move(result), .width = static_cast<int>(atlas->width), .height = static_cast<int>(atlas->height)};
 }
 
 void MeshTools3D::checkLightmap(const Lightmap& lightmap) {

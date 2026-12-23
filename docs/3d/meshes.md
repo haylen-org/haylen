@@ -354,7 +354,7 @@ local mesh = graphics3d.newMesh({vertices = vertices, indices = rock:indices()})
 
 ### Baking a lightmap
 
-A lightmap is an image of the light that reaches a mesh that never moves, which the app computes once, such as while it loads or in a tool of its own. The tool `unwrap` gives the mesh the texture coordinates `uv1`, where every triangle has a place of its own in the image. The app then computes the light of each texel that a triangle covers. Three tools finish that light:
+A lightmap is an image of the light that reaches a mesh that never moves, which the app computes once, such as while it loads or in a tool of its own. The tool `unwrap` gives the mesh the texture coordinates `uv1`, where every triangle has a place of its own in the image, and tells the `width` and `height` of that image. The app then computes the light of each texel that a triangle covers. Three tools finish that light:
 
 1. The tool `dilateLightmap` spreads the light of each chart, a piece of the mesh in the image, over the empty texels around it. A sampler blends neighbors, so without this step black lines show at the borders of the charts.
 2. The tool `stitchLightmap` makes both sides of a seam sample the same light. A seam is an edge of the mesh whose two sides lie in different charts, and their texels never match by themselves.
@@ -367,8 +367,9 @@ local graphics3d = require('haylen.graphics3d')
 local tools = graphics3d.meshTools
 
 local function finishRoom(room, bake)
-    local data = tools.unwrap(room, {resolution = 512, padding = 4})
-    local light = bake(data, 512, 512)
+    local unwrapped = tools.unwrap(room, {resolution = 512, padding = 4})
+    local data = unwrapped.mesh
+    local light = bake(data, unwrapped.width, unwrapped.height)
     tools.dilateLightmap(data, light, 4)
     tools.stitchLightmap(data, light)
 

@@ -133,7 +133,7 @@ graphics3d::MeshData3D ModelPreparer::transform(graphics3d::MeshData3D data, con
         data.generateTangents();
     }
     if (options.lightmapUvs && data.uv1.empty()) {
-        data = MeshTools3D::unwrap(data, {});
+        data = MeshTools3D::unwrap(data, {}).mesh;
     }
     if (options.optimize) {
         data = MeshTools3D::optimize(data);

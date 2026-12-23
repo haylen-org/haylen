@@ -62,8 +62,9 @@ TEST_F(MeshTools3DTest, FinishesALightmapForAMaterial) {
     // clang-format off
     fixture.runLua(R"(
         local collections = require('haylen.collections')
-        plane = tools.unwrap(graphics3d.primitives.plane({tangents = false}), {resolution = 64})
-        light = {width = 64, height = 64, light = collections.newFloatBuffer(64 * 64 * 4, 1)}
+        local unwrapped = tools.unwrap(graphics3d.primitives.plane({tangents = false}), {resolution = 64})
+        plane = unwrapped.mesh
+        light = {width = unwrapped.width, height = unwrapped.height, light = collections.newFloatBuffer(64 * 64 * 4, 1)}
         tools.dilateLightmap(plane, light, 2)
         tools.stitchLightmap(plane, light, {iterations = 4})
         material = graphics3d.newMaterial({mapTexture = graphics3d.newMapTexture({tools.encodeLightmap(light)}), lightMap = {layer = 1, texCoord = 1}, lightMapRange = 8})
@@ -84,14 +85,14 @@ TEST_F(MeshTools3DTest, RunsTheSlowToolsOnTheWorkers) {
             local unwrapped = tools.unwrapAsync(graphics3d.primitives.box({tangents = false}), {resolution = 128}):await()
             local pair = tools.merge({graphics3d.primitives.box(), graphics3d.primitives.sphere()}, {m.compose({-2, 0, 0}), m.compose({2, 0, 0})})
             local parts = tools.separateAsync(pair):await()
-            result = welded.vertexCount .. ' ' .. tostring(unwrapped:has('uv1')) .. ' ' .. #parts .. ' ' .. parts[1].vertexCount
+            result = welded.vertexCount .. ' ' .. tostring(unwrapped.mesh:has('uv1')) .. ' ' .. unwrapped.width .. ' ' .. #parts .. ' ' .. parts[1].vertexCount
             done = true
         end)
     )");
     // clang-format on
 
     ASSERT_TRUE(waitFor("done"));
-    EXPECT_EQ(lua("return result"), "8 true 2 24");
+    EXPECT_EQ(lua("return result"), "8 true 128 2 24");
 }
 
 // Every slow tool gives its call up when the owner ends or the cancellation is cancelled first, and the app goes on.

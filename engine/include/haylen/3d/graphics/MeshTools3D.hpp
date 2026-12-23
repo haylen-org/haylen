@@ -165,10 +165,18 @@ class MeshTools3D final {
         math::Mat4 transform = math::Mat4::identity();
     };
 
-    // The texture coordinates of a lightmap: the size of its square image in texels and the texels between the charts.
+    // The texture coordinates of a lightmap: the side of its image in texels, the texels between the charts and the texels that a meter of the surface takes, where 0 takes as many as fill a square image of that side, and a density above 0 packs the charts into an image as small as they need, whose sides reach up to it.
     struct UnwrapOptions {
         int resolution = 1024;
         int padding = 2;
+        float density = 0.0F;
+    };
+
+    // The mesh with the texture coordinates of a lightmap and the size of the image that they lie in, in texels.
+    struct Unwrapped {
+        MeshData3D mesh{};
+        int width = 0;
+        int height = 0;
     };
 
     // The light that a bake wrote for the texture coordinates of `uv1`: its size in texels and four floats for each texel, the top row first.
@@ -251,8 +259,8 @@ class MeshTools3D final {
     // Poses a mesh whose joints and weights live beside it, such as those of 8 influences for each vertex. Throws `std::invalid_argument` also for weights of another count of vertices than the mesh and a palette of another size than their joints.
     [[nodiscard]] static MeshData3D pose(const MeshData3D& mesh, std::span<const float> morphWeights, const animation3d::SkinWeights3D& skin, std::span<const math::Mat4> palette);
 
-    // Gives the mesh texture coordinates of a lightmap in `uv1`, charts of its triangles packed into one square without overlap with the padding around each, splitting the vertices on the edges of the charts, where the triangles of the levels of detail take charts of their own. Throws `std::invalid_argument` also for a resolution outside 64 to 8192, padding outside 0 to 64, or charts that do not fit one square of the resolution.
-    [[nodiscard]] static MeshData3D unwrap(const MeshData3D& mesh, const UnwrapOptions& options);
+    // Gives the mesh texture coordinates of a lightmap in `uv1`, charts of its triangles packed into one image without overlap with the padding between them, splitting the vertices on the edges of the charts, where the triangles of the levels of detail take charts of their own. Throws `std::invalid_argument` also for a resolution outside 64 to 8192, padding outside 0 to 64, a density that is negative or not finite, or charts that do not fit one square of the resolution.
+    [[nodiscard]] static Unwrapped unwrap(const MeshData3D& mesh, const UnwrapOptions& options);
 
     // Fills the texels of a lightmap around the charts of `uv1`, as many texels out as the distance, from the texels that the charts cover, so the samples at the edge of a chart and the mipmaps never mix in texels that no bake wrote. Throws `std::invalid_argument` also for a mesh without second texture coordinates, a size outside 1 to 8192, texels of another count or a distance outside 1 to 64.
     static void dilateLightmap(const MeshData3D& mesh, const Lightmap& lightmap, int distance = 4);
@@ -269,6 +277,9 @@ class MeshTools3D final {
     static void blendVertex(MeshData3D& mesh, std::span<const std::pair<std::uint32_t, float>> parts, math::Vec3 position);
 
   private:
+    // How often the charts of a lightmap pack again with fewer texels for each meter before a square image counts as too small for them.
+    static constexpr int kPackAttempts = 16;
+
     static void checkCount(std::size_t vertices, const char* what);
     [[nodiscard]] static bool anyHas(std::span<const PlacedMesh> meshes, MeshData3D::Semantic semantic) noexcept;
     [[nodiscard]] static std::vector<std::uint32_t> getIndices(const MeshData3D& mesh);

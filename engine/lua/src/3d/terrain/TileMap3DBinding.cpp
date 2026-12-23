@@ -188,7 +188,7 @@ TileMapBake3D TileMap3DBinding::makeBake(lua_State* L, std::span<const std::stri
 std::vector<TileMap3DBinding::Piece> TileMap3DBinding::run(const TileMapBake3D& bake) {
     std::vector<Piece> pieces;
     for (TileMapBake3D::Piece& piece : bake.run()) {
-        pieces.push_back({.mesh = std::make_shared<haylen::graphics3d::MeshData3D>(std::move(piece.mesh)), .materials = std::move(piece.materials)});
+        pieces.push_back({.mesh = std::make_shared<haylen::graphics3d::MeshData3D>(std::move(piece.mesh)), .materials = std::move(piece.materials), .lightmapWidth = piece.lightmapWidth, .lightmapHeight = piece.lightmapHeight});
     }
 
     return pieces;
@@ -198,7 +198,7 @@ void TileMap3DBinding::pushPieces(lua_State* L, const std::vector<Piece>& pieces
     lua_createtable(L, static_cast<int>(pieces.size()), 0);
     lua_Integer place = 0;
     for (const Piece& piece : pieces) {
-        lua_createtable(L, 0, 2);
+        lua_createtable(L, 0, 4);
         lua::Userdata::emplace<haylen::graphics3d::MeshData3D>(L, piece.mesh);
         lua_setfield(L, -2, "mesh");
         lua_createtable(L, static_cast<int>(piece.materials.size()), 0);
@@ -208,6 +208,10 @@ void TileMap3DBinding::pushPieces(lua_State* L, const std::vector<Piece>& pieces
             lua_rawseti(L, -2, ++slot);
         }
         lua_setfield(L, -2, "materials");
+        lua_pushinteger(L, piece.lightmapWidth);
+        lua_setfield(L, -2, "lightmapWidth");
+        lua_pushinteger(L, piece.lightmapHeight);
+        lua_setfield(L, -2, "lightmapHeight");
         lua_rawseti(L, -2, ++place);
     }
 }

@@ -24,10 +24,12 @@ class TileMapBake3D final {
         std::optional<graphics3d::MeshTools3D::UnwrapOptions> lightmap{};
     };
 
-    // A part of the map as one mesh in the space of the map, with one submesh for each of its materials.
+    // A part of the map as one mesh in the space of the map, with one submesh for each of its materials, and the size in texels of the image that its lightmap needs, 0 without one.
     struct Piece {
         graphics3d::MeshData3D mesh{};
         std::vector<graphics3d::Material3D> materials{};
+        int lightmapWidth = 0;
+        int lightmapHeight = 0;
     };
 
     // Throws `std::invalid_argument` for cells of a piece below 0 and for a tile of the map whose mesh keeps no triangles.

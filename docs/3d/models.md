@@ -235,7 +235,7 @@ Each step is off until the profile asks for it:
 | `quantize` | Keeps the normals, tangents, texture coordinates, colors and weights in fewer bits, through `KHR_mesh_quantization`. |
 | `compress` | With `"meshopt"`, compresses the buffers through `KHR_meshopt_compression`. |
 | `tangents` | Gives the meshes without tangents those of their normal maps. |
-| `lightmapUvs` | Gives the meshes without a second set of texture coordinates the coordinates of a lightmap. |
+| `lightmapUvs` | Gives the meshes without a second set of texture coordinates the coordinates of a lightmap for a square image of 1024 texels on a side. |
 | `levels` | Adds a coarser [level of detail](#levels-of-detail-of-gltf) for each share of the triangles, such as `[0.5, 0.25]`. |
 | `stream` | Gives each of those levels vertices of its own, so a [streamed model](#streaming-a-model) reads its coarse levels alone. The file grows by the vertices of those levels. |
 

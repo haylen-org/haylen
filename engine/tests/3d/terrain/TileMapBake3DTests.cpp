@@ -71,6 +71,8 @@ TEST_F(TileMapBake3DTest, CutsAMapIntoPiecesWithLightmaps) {
     EXPECT_EQ(math::Box3D::bounds(pieces[2].mesh.positions).max.x, 6.0F);
     for (const TileMapBake3D::Piece& piece : pieces) {
         EXPECT_EQ(piece.mesh.uv1.size(), piece.mesh.positions.size());
+        EXPECT_EQ(piece.lightmapWidth, 256);
+        EXPECT_EQ(piece.lightmapHeight, 256);
     }
 }
 

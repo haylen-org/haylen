@@ -54,9 +54,22 @@ void MeshTools3DBinding::pushList(lua_State* L, const std::vector<std::shared_pt
     }
 }
 
+MeshTools3DBinding::Unwrapped MeshTools3DBinding::shareUnwrapped(MeshTools3D::Unwrapped unwrapped) {
+    return {.mesh = std::make_shared<MeshData3D>(std::move(unwrapped.mesh)), .width = unwrapped.width, .height = unwrapped.height};
+}
+
 template <typename T> void MeshTools3DBinding::setField(lua_State* L, const char* name, const T& value) {
     lua::Stack::push(L, value);
     lua_setfield(L, -2, name);
+}
+
+// Pushes `{mesh, width, height}`.
+void MeshTools3DBinding::pushUnwrapped(lua_State* L, const Unwrapped& unwrapped) {
+    lua_createtable(L, 0, 3);
+    lua::Userdata::emplace<MeshData3D>(L, unwrapped.mesh);
+    lua_setfield(L, -2, "mesh");
+    setField(L, "width", unwrapped.width);
+    setField(L, "height", unwrapped.height);
 }
 
 std::vector<MeshData3D> MeshTools3DBinding::readMeshes(lua_State* L, int index) {
@@ -127,6 +140,7 @@ MeshTools3D::UnwrapOptions MeshTools3DBinding::readUnwrap(lua_State* L, int inde
     if (const std::optional<lua::Options> fields = lua::Options::find(L, index, {kUnwrapFields, extra})) {
         fields->read("resolution", options.resolution);
         fields->read("padding", options.padding);
+        fields->read("density", options.density);
     }
     return options;
 }
@@ -371,7 +385,8 @@ int MeshTools3DBinding::pose(lua_State* L) {
 }
 
 int MeshTools3DBinding::unwrap(lua_State* L) {
-    return pushData(L, MeshTools3D::unwrap(lua::Userdata::check<MeshData3D>(L, 1), readUnwrap(L, 2, {})));
+    pushUnwrapped(L, shareUnwrapped(MeshTools3D::unwrap(lua::Userdata::check<MeshData3D>(L, 1), readUnwrap(L, 2, {}))));
+    return 1;
 }
 
 // Returns `{cpu = bytes, gpu = bytes}`.
@@ -482,7 +497,7 @@ int MeshTools3DBinding::bendAsync(lua_State* L) {
 
 int MeshTools3DBinding::unwrapAsync(lua_State* L) {
     const MeshTools3D::UnwrapOptions options = readUnwrap(L, 2, lua::Promise::kTieOptions);
-    return lua::AsyncJob::share<MeshData3D>(L, 2, "meshTools.unwrapAsync", [data = lua::Userdata::check<MeshData3D>(L, 1), options] { return MeshTools3D::unwrap(data, options); });
+    return lua::AsyncJob::run(L, 2, "meshTools.unwrapAsync", [data = lua::Userdata::check<MeshData3D>(L, 1), options] { return shareUnwrapped(MeshTools3D::unwrap(data, options)); }, &pushUnwrapped);
 }
 
 int MeshTools3DBinding::undoVertexCount(lua_State* L) {

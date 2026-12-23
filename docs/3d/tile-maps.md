@@ -115,7 +115,7 @@ map:addTo(geometry)
 
 ## Joining a finished map
 
-A map that no longer changes joins into a few meshes with [`map:bake`](../lua-api/terrain3d.md#mapbakeoptions-and-mapbakeasyncoptions). The tiles that share a material become one part of a mesh, whichever tile they come from. The option `pieceCells` cuts a large map, so a view still skips what it does not see, and `lightmap` gives every piece the texture coordinates of a [lightmap](meshes.md#baking-a-lightmap) of its own.
+A map that no longer changes joins into a few meshes with [`map:bake`](../lua-api/terrain3d.md#mapbakeoptions-and-mapbakeasyncoptions). The tiles that share a material become one part of a mesh, whichever tile they come from. The option `pieceCells` cuts a large map, so a view still skips what it does not see, and `lightmap` gives every piece the texture coordinates of a [lightmap](meshes.md#baking-a-lightmap) of its own, whose image takes the `lightmapWidth` and `lightmapHeight` of the piece.
 
 ```lua
 local async = require('async')

@@ -99,7 +99,10 @@ TileMapBake3D::Piece TileMapBake3D::makePiece(std::span<const Placed> cells) con
     Piece piece{.mesh = graphics3d::MeshTools3D::merge(placed)};
     joinMaterials(piece, slots);
     if (options.lightmap) {
-        piece.mesh = graphics3d::MeshTools3D::unwrap(piece.mesh, *options.lightmap);
+        graphics3d::MeshTools3D::Unwrapped unwrapped = graphics3d::MeshTools3D::unwrap(piece.mesh, *options.lightmap);
+        piece.mesh = std::move(unwrapped.mesh);
+        piece.lightmapWidth = unwrapped.width;
+        piece.lightmapHeight = unwrapped.height;
     }
 
     return piece;

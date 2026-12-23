@@ -49,7 +49,7 @@ class MeshTools3DBinding final {
     static constexpr std::array<std::string_view, 3> kSampleFields{"count", "seed", "weights"};
     static constexpr std::array<std::string_view, 2> kBendFields{"offset", "stretch"};
     static constexpr std::array<std::string_view, 5> kStrokeFields{"brush", "center", "radius", "strength", "direction"};
-    static constexpr std::array<std::string_view, 2> kUnwrapFields{"resolution", "padding"};
+    static constexpr std::array<std::string_view, 3> kUnwrapFields{"resolution", "padding", "density"};
 
     static constexpr std::array<std::string_view, 2> kInterleaveFields{"attribute", "format"};
     static constexpr std::array<std::string_view, 3> kLightmapFields{"width", "height", "light"};
@@ -70,6 +70,16 @@ class MeshTools3DBinding final {
     // A job hands the meshes of a list as values that every awaiting coroutine shares, so nothing copies them on the frame thread.
     [[nodiscard]] static std::vector<std::shared_ptr<haylen::graphics3d::MeshData3D>> shareAll(std::vector<haylen::graphics3d::MeshData3D> meshes);
     static void pushList(lua_State* L, const std::vector<std::shared_ptr<haylen::graphics3d::MeshData3D>>& meshes);
+
+    // An unwrapped mesh as Lua gets it, whose mesh every coroutine that awaits the unwrap shares.
+    struct Unwrapped {
+        std::shared_ptr<haylen::graphics3d::MeshData3D> mesh{};
+        int width = 0;
+        int height = 0;
+    };
+
+    [[nodiscard]] static Unwrapped shareUnwrapped(haylen::graphics3d::MeshTools3D::Unwrapped unwrapped);
+    static void pushUnwrapped(lua_State* L, const Unwrapped& unwrapped);
 
     // Sets the field of the table at the top of the stack.
     template <typename T> static void setField(lua_State* L, const char* name, const T& value);

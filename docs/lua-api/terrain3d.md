@@ -746,12 +746,12 @@ The first returns the cells as a table of plain values, which the storage and th
 
 ### map:bake(options) and map:bakeAsync(options)
 
-The first joins the tiles that draw into meshes and returns a list of pieces, each a table with `mesh`, a `MeshData3D` in the space of the map, and `materials`, the materials of its submeshes. The second returns a promise of the same list and does the work off the frame thread. Its options also take `owner` and `cancel`.
+The first joins the tiles that draw into meshes and returns a list of pieces, each a table with `mesh`, a `MeshData3D` in the space of the map, `materials`, the materials of its submeshes, and `lightmapWidth` and `lightmapHeight`, the size in texels of the image that its lightmap needs, both `0` without one. The second returns a promise of the same list and does the work off the frame thread. Its options also take `owner` and `cancel`.
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
 | `pieceCells` | integer | `0` | How many cells each side of a piece spans, or `0` for one piece of the whole map. |
-| `lightmap` | table | none | Unwraps each piece for a lightmap of its own with the options `resolution` and `padding` of [`meshTools.unwrap`](graphics3d.md#mesh-tools). |
+| `lightmap` | table | none | Unwraps each piece for a lightmap of its own with the options `resolution`, `padding` and `density` of [`meshTools.unwrap`](graphics3d.md#mesh-tools). |
 
 A tile whose mesh keeps no triangles raises `The mesh of the tile "<name>" keeps no triangles in memory. Make the mesh, or load its model, with the option "keepData".`
 
