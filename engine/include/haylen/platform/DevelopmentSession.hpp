@@ -105,10 +105,13 @@ class DevelopmentSession final {
     void addReporter(Reporter reporter);
     void report(const core::Json& value) const;
 
-    // Whether the session talks to a development server, which needs the package to play under an overlay that takes the files the server sends.
-    [[nodiscard]] bool isConnected() const noexcept {
+    // Whether the session was given a development server, which needs the package to play under an overlay that takes the files the server sends, whether or not the server is in reach.
+    [[nodiscard]] bool hasServer() const noexcept {
         return connection != nullptr;
     }
+
+    // Whether the connection to the development server is open, so the server hears what the app sends.
+    [[nodiscard]] bool isConnected() const noexcept;
 
     // The overlay of the package that plays, which the runtime sets whenever it starts an app.
     void setOverlay(std::shared_ptr<io::OverlayPackage> value);
@@ -141,15 +144,15 @@ class DevelopmentSession final {
         return debugger != nullptr && debugger->isHalted();
     }
 
-    // Names the client of the debugger in the process, which a session that talks to a development server never asks, since the editor of that server is its client.
+    // Names the client of the debugger in the process, which a session with a development server never asks, since the editor of that server is its client.
     void setDebugClient(DebugClient value) {
         debugClient = std::move(value);
     }
 
-    // Hands a message of the debugger to its client, through the development server where the session talks to one.
+    // Hands a message of the debugger to its client, through the development server where the session has one.
     void sendDebug(const core::Json& message) const;
 
-    // Saves the text of a source of the app, such as a material graph that an editor inside the app made, into the folder of the app on the machine of the developer through the development server, which builds it like a source that the developer saves. The path is a package path, and the server writes only the kinds of sources that it knows. The handler hears nothing once its owner ended, and a session without a connection throws `std::logic_error`.
+    // Saves the text of a source of the app, such as a material graph that an editor inside the app made, into the folder of the app on the machine of the developer through the development server, which builds it like a source that the developer saves. The path is a package path, and the server writes only the kinds of sources that it knows. The handler hears a failure while the server is out of reach and nothing once its owner ended, and a session without a server throws `std::logic_error`.
     void saveSource(std::string path, std::string text, SaveHandler done, core::Lifetime owner = {});
 
     // Watches the files that the rules name besides those of the package, in the scans of the package folder and on the development server, such as the folders and extensions of the reload handlers of plugins.

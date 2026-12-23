@@ -1,6 +1,5 @@
 #include <gtest/gtest.h>
 
-#include <atomic>
 #include <mutex>
 #include <optional>
 #include <string>
@@ -9,6 +8,7 @@
 
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/platform/DevelopmentSession.hpp"
 #include "support/LoopbackServer.hpp"
 #include "support/LoopbackWebSocket.hpp"
 #include "support/LuaFixture.hpp"
@@ -34,7 +34,6 @@ class MaterialGraph3DTest : public ::testing::Test {
             }
 
             haylen::core::Json message = haylen::core::Json::parse(frame->payload);
-            greeted = greeted || message.at("type") == "hello";
             if (message.at("type") != "saveSource") {
                 continue;
             }
@@ -79,8 +78,6 @@ class MaterialGraph3DTest : public ::testing::Test {
         // clang-format on
     }
 
-    // Whether the app opened its connection, which starts with a greeting.
-    std::atomic<bool> greeted = false;
     std::mutex mutex;
     std::vector<haylen::core::Json> saved;
     test::LoopbackServer server{[this](test::LoopbackPeer& peer) { serve(peer); }};
@@ -91,7 +88,7 @@ TEST_F(MaterialGraph3DTest, SavesTheGraphOfAScriptThroughTheDevelopmentServer) {
     build(fixture);
     EXPECT_EQ(fixture.lua("return #graph:problems() .. ' ' .. graph:document().nodes[half].type"), "0 multiply");
     EXPECT_EQ(fixture.lua("return graphics3d.newMaterialGraph(graph.text).text == graph.text"), "true");
-    ASSERT_TRUE(fixture.frameUntil([&] { return greeted.load(); }));
+    ASSERT_TRUE(fixture.frameUntil([&] { return fixture.engine().getDevelopmentSession()->isConnected(); }));
 
     const std::vector<std::pair<std::string, std::string>> cases{
         {"shaders/lava.materialgraph", "saved"},

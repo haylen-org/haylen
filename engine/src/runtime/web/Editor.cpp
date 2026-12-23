@@ -444,7 +444,7 @@ int Editor::debug(const char* message) {
             throw Call::Error("unsupported", "The page runs outside development, so its app has no debugger. Set \"Module.haylen.development\" to \"true\" before the runtime starts.");
         }
 
-        if (session->isConnected()) {
+        if (session->hasServer()) {
             throw Call::Error("unsupported", "The debugger of this app takes its requests from the editor that attaches to \"haylen app run\", so the page cannot send any.");
         }
 

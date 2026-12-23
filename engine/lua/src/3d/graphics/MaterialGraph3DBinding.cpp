@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "haylen/core/AppError.hpp"
+#include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -20,6 +21,7 @@
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/ValueCheck.hpp"
+#include "haylen/platform/DevelopmentSession.hpp"
 
 namespace haylen::lua::graphics3d {
 
@@ -161,7 +163,8 @@ int MaterialGraph3DBinding::saveAsync(lua_State* L) {
     lua::Promise::checkOptions(L, 3);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const lua::Promise promise(engine);
-    if (!MaterialGraph3D::canSave(engine)) {
+    const haylen::platform::DevelopmentSession* session = engine.getDevelopmentSession();
+    if (session == nullptr || !session->hasServer()) {
         promise.reject(lua::Promise::Failure{.code = "unsupported", .message = R"(A material graph saves only while the app runs in development with its server. Run the app with "haylen app run".)"});
         promise.push(L);
         return 1;

@@ -34,6 +34,10 @@ void DevelopmentSession::checkServer(std::string_view server) {
 
 DevelopmentSession::~DevelopmentSession() = default;
 
+bool DevelopmentSession::isConnected() const noexcept {
+    return connection != nullptr && connection->isOpen();
+}
+
 void DevelopmentSession::setOverlay(std::shared_ptr<io::OverlayPackage> value) {
     overlay = std::move(value);
 }

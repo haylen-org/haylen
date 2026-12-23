@@ -133,10 +133,10 @@ class MaterialGraph3D final {
     // The mistakes that need no compiler: a link to what the graph lacks, a texture that no parameter gives, wrong channels, nodes that form a cycle and a graph without its one output.
     [[nodiscard]] std::vector<Problem> findProblems() const;
 
-    // Whether the app runs with the development server, the one place that a graph saves to.
+    // Whether the development server, the one place that a graph saves to, is in reach now.
     [[nodiscard]] static bool canSave(const core::Engine& engine);
 
-    // Saves the graph into the content of the app on the machine of the developer, under a path such as `shaders/lava.materialgraph`, through the development server, which compiles it into the package `shaders/lava.shader` and pushes both to the app before `done` hears how it ended, with the failure of a graph that does not compile or was not written. Throws `std::invalid_argument` for a graph with problems or another path, and `std::logic_error` where `canSave` is false.
+    // Saves the graph into the content of the app on the machine of the developer, under a path such as `shaders/lava.materialgraph`, through the development server, which compiles it into the package `shaders/lava.shader` and pushes both to the app before `done` hears how it ended, with the failure of a graph that does not compile or was not written, or of a server out of reach. Throws `std::invalid_argument` for a graph with problems or another path, and `std::logic_error` for an app that runs without a development server.
     void save(const core::Engine& engine, std::string_view path, platform::DevelopmentSession::SaveHandler done, core::Lifetime owner = {}) const;
 
   private:

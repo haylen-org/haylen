@@ -126,7 +126,7 @@ struct EmbeddedRuntime::State {
     // An app that a development server sends files to plays its package under an overlay that takes them, while a protected release plays as it ships, since no file of it is ever replaced.
     [[nodiscard]] std::shared_ptr<io::Package> withOverlay(std::shared_ptr<io::Package> source) const {
         const DevelopmentSession* session = launches.getDevelopmentSession();
-        if (session == nullptr || !session->isConnected() || std::dynamic_pointer_cast<io::OverlayPackage>(source) || std::dynamic_pointer_cast<content::ReleasePackage>(source)) {
+        if (session == nullptr || !session->hasServer() || std::dynamic_pointer_cast<io::OverlayPackage>(source) || std::dynamic_pointer_cast<content::ReleasePackage>(source)) {
             return source;
         }
 

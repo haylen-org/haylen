@@ -3867,7 +3867,7 @@ Saves the graph into the content of the app under the `path`, such as `'shaders/
 | --- | --- |
 | `unsupported` | The app runs without a development server, as every app that ships does. |
 | `shaderFailed` | The graph is saved and does not compile. The `data` holds the `path` and the `line` of the mistake. |
-| `failed` | The server did not write the file, or the connection to it ended. |
+| `failed` | The server did not write the file, or it is out of reach, such as after `haylen app run` ended. |
 
 A path outside `shaders/` or without the extension raises `A material graph saves under a path of the content such as "shaders/lava.materialgraph", not "<path>".`, and a graph with problems raises the first one.
 

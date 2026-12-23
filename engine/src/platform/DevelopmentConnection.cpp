@@ -53,6 +53,10 @@ void DevelopmentConnection::pump() {
     socket->pump();
 }
 
+bool DevelopmentConnection::isOpen() const noexcept {
+    return socket && socket->getState() == net::WebSocket::State::Open;
+}
+
 void DevelopmentConnection::open() {
     socket = std::make_unique<net::WebSocket>(*jobs, address, net::WebSocket::Options{.reconnect = {.enabled = true, .maxDelay = kMaxReconnectDelay}, .platformWebSockets = webSockets});
     socket->opened.connect([this] { sendHello(); });
@@ -80,7 +84,7 @@ void DevelopmentConnection::sendHello() {
 
 void DevelopmentConnection::setReloadRules(const std::vector<io::PackageWatcher::Rule>& rules) {
     reloadRules = rules;
-    if (socket && socket->getState() == net::WebSocket::State::Open) {
+    if (isOpen()) {
         sendReloadRules();
     }
 }
@@ -95,7 +99,7 @@ void DevelopmentConnection::sendReloadRules() {
 }
 
 void DevelopmentConnection::report(const core::Json& value) {
-    if (!socket || socket->getState() != net::WebSocket::State::Open) {
+    if (!isOpen()) {
         return;
     }
 
@@ -107,14 +111,14 @@ void DevelopmentConnection::report(const core::Json& value) {
 
 // Lua strings may hold any bytes, which the text of the message replaces where they are no UTF-8.
 void DevelopmentConnection::sendDebug(const core::Json& value) {
-    if (socket && socket->getState() == net::WebSocket::State::Open) {
+    if (isOpen()) {
         socket->send(core::Json{{"type", "debug"}, {"message", value}}.dump(-1, ' ', false, core::Json::error_handler_t::replace));
     }
 }
 
 void DevelopmentConnection::saveSource(std::string path, std::string text, DevelopmentSession::SaveHandler done) {
     saves.emplace(++lastSave, std::move(done));
-    if (!socket || socket->getState() != net::WebSocket::State::Open) {
+    if (!isOpen()) {
         failSaves();
         return;
     }
@@ -252,7 +256,7 @@ template <typename Read> std::optional<std::invoke_result_t<Read&>> DevelopmentC
 void DevelopmentConnection::submitLine(std::string line, core::Json id) {
     // clang-format off
     consoleRelay.submit(std::move(line), [this, id = std::move(id)](const debug::Console::Result& result) {
-        if (socket->getState() == net::WebSocket::State::Open) {
+        if (isOpen()) {
             socket->send(core::Json{{"type", "consoleResult"}, {"id", id}, {"ok", result.ok}, {"output", result.output}}.dump(-1, ' ', false, core::Json::error_handler_t::replace));
         }
     }, this);
@@ -263,7 +267,7 @@ void DevelopmentConnection::submitLine(std::string line, core::Json id) {
 void DevelopmentConnection::listCommands() {
     // clang-format off
     consoleRelay.requestCommands([this](const core::Json& commands) {
-        if (socket->getState() == net::WebSocket::State::Open) {
+        if (isOpen()) {
             socket->send(core::Json{{"type", "consoleCommands"}, {"commands", commands}}.dump(-1, ' ', false, core::Json::error_handler_t::replace));
         }
     }, this);

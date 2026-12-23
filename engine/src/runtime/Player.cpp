@@ -530,7 +530,7 @@ std::vector<gpu::Api> Player::resolveGraphicsApis(std::string_view requested, st
 // The web plays every package under an overlay, which the page edits file by file, and so does an app that a development server sends files to. A protected release plays as it ships, since no file of it is ever replaced.
 std::shared_ptr<io::Package> Player::withOverlay(std::shared_ptr<io::Package> source) const {
     const DevelopmentSession* session = launches.getDevelopmentSession();
-    const bool overlaid = allowed.overlaysEveryPackage || (session != nullptr && session->isConnected());
+    const bool overlaid = allowed.overlaysEveryPackage || (session != nullptr && session->hasServer());
     if (!overlaid || std::dynamic_pointer_cast<io::OverlayPackage>(source) || std::dynamic_pointer_cast<content::ReleasePackage>(source)) {
         return source;
     }

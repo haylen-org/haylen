@@ -416,7 +416,8 @@ bool MaterialGraph3D::canSave(const core::Engine& engine) {
 }
 
 void MaterialGraph3D::save(const core::Engine& engine, std::string_view path, platform::DevelopmentSession::SaveHandler done, core::Lifetime owner) const {
-    if (!canSave(engine)) {
+    platform::DevelopmentSession* session = engine.getDevelopmentSession();
+    if (session == nullptr || !session->hasServer()) {
         throw std::logic_error(R"(A material graph saves only through the development server, which compiles it. Run the app with "haylen app run" to save graphs.)");
     }
 
@@ -429,7 +430,7 @@ void MaterialGraph3D::save(const core::Engine& engine, std::string_view path, pl
         throw std::invalid_argument(problems.front().message);
     }
 
-    engine.getDevelopmentSession()->saveSource(std::format("{}/{}", io::Path::kContentDirectory, file), getText(), std::move(done), owner);
+    session->saveSource(std::format("{}/{}", io::Path::kContentDirectory, file), getText(), std::move(done), owner);
 }
 
 } // namespace haylen::graphics3d

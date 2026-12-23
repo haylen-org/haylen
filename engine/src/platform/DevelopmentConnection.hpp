@@ -34,6 +34,9 @@ class DevelopmentConnection final {
     // Polls the event loop of the connection and delivers what arrived since the last call. It runs on the frame thread.
     void pump();
 
+    // Whether the socket is open, which greets the server before anything else goes out.
+    [[nodiscard]] bool isOpen() const noexcept;
+
     // Sends the report of a batch to the server.
     void report(const core::Json& value);
 
