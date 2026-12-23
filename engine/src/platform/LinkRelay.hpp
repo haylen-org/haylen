@@ -13,12 +13,16 @@ class LinkRelay final {
 
     [[nodiscard]] bool hasLinks();
 
+    // Tells whether a link arrived since the last call, for the platform that brings its window forward for one, whether or not the app took the link yet.
+    [[nodiscard]] bool takeArrival();
+
     // Hands over the links that arrived since the last call, in order, which the engine does on the frame thread.
     [[nodiscard]] std::vector<std::string> take();
 
   private:
     std::mutex mutex;
     std::vector<std::string> links;
+    bool arrived = false;
 };
 
 } // namespace haylen::platform

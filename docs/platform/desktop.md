@@ -153,6 +153,20 @@ window.setFocusable(true)
 window.setShowInTaskbar(true)
 ```
 
+## Coming forward for a link
+
+A person who opens a link of the app in a browser expects to see the app. While the app runs, its window comes forward on Windows and Linux for every link: a minimized window is restored, and the window takes the keyboard. The app hears the link as [`linkOpened`](../lua-api/events.md#app-and-plugins) either way. Set `raiseOnLink` to `false` in `haylen.json` for an app that handles its links quietly, such as one that only adds a download to its list.
+
+```json
+{
+    "window": {
+        "raiseOnLink": false
+    }
+}
+```
+
+The system decides whether an app may come forward, and Haylen asks once. When Windows refuses, the button of the app blinks in the taskbar. On Linux the window manager or the compositor decides, and many show a notice that the app is ready instead. A window that is hidden stays hidden, and a window with `focusable = false` keeps its place, since coming forward takes the keyboard. The option has no effect on macOS, iOS, iPadOS and Android, which bring the app forward themselves.
+
 ## Menus and quitting
 
 On macOS the player and the apps of the target `macos`, Lua and C++ alike, are regular apps. They have a Dock icon and come to the front when they start. They have the standard main menu:

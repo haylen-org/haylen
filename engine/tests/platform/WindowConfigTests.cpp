@@ -12,7 +12,7 @@ namespace haylen::platform {
 TEST(WindowConfigTest, ReadsTheDesktopOptionsOfHaylenJson) {
     // clang-format off
     const core::AppConfig config = core::AppConfig::fromJson(core::Json::parse(R"({
-        "window": {"decorated": false, "transparent": true, "alwaysOnTop": true, "showInTaskbar": false, "focusable": false, "mousePassthrough": true, "keepScreenOn": true,
+        "window": {"decorated": false, "transparent": true, "alwaysOnTop": true, "showInTaskbar": false, "focusable": false, "mousePassthrough": true, "keepScreenOn": true, "raiseOnLink": false,
                    "position": {"anchor": "bottom", "area": "work", "display": "primary", "offset": [0, -8], "fill": "width"}}
     })"));
     // clang-format on
@@ -23,6 +23,7 @@ TEST(WindowConfigTest, ReadsTheDesktopOptionsOfHaylenJson) {
     EXPECT_FALSE(config.window.focusable);
     EXPECT_TRUE(config.window.mousePassthrough);
     EXPECT_TRUE(config.window.keepScreenOn);
+    EXPECT_FALSE(config.window.raiseOnLink);
     ASSERT_TRUE(config.window.position.has_value());
     EXPECT_EQ(config.window.position->resolve(test::DisplayLayout::twoDisplays(), {400.0F, 100.0F}), (math::Rect2D{0.0F, 932.0F, 1920.0F, 100.0F}));
     EXPECT_EQ(core::AppConfig::fromJson(config.toJson()).toJson(), config.toJson());
@@ -40,6 +41,7 @@ TEST(WindowConfigTest, ReadsTheDesktopOptionsOfHaylenJson) {
     EXPECT_TRUE(defaults.window.focusable);
     EXPECT_FALSE(defaults.window.mousePassthrough);
     EXPECT_FALSE(defaults.window.keepScreenOn);
+    EXPECT_TRUE(defaults.window.raiseOnLink);
     EXPECT_EQ(defaults.window.frameRate, 0);
     EXPECT_EQ(core::AppConfig::fromJson(core::Json::parse(R"({"window": {"frameRate": 120}})")).window.frameRate, 120);
     EXPECT_THROW(static_cast<void>(core::AppConfig::fromJson(core::Json::parse(R"({"window": {"frameRate": 1001}})"))), std::invalid_argument);

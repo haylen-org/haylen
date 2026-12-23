@@ -91,6 +91,8 @@ class Runtime final {
         std::function<void(std::uint32_t output)> releaseOutputWindow{};
         // Whether a desktop window shows at once instead of with the first complete frame of the app, such as the window of a Wayland session, which takes frames only once it shows.
         std::function<bool()> showsWindowAtOnce{};
+        // Whether the runtime brings the window forward for a link that opens the app, on a desktop whose system leaves that to the app.
+        bool raisesWindowForLinks = false;
     };
 
     // Plays the command line with the parts of the platform that the layer of the process holds until the window closes, once the entry of the platform started the process with the layer among the capabilities of its runtime, and returns the status the process exits with. UIKit and the browser keep running the frames once it returns.
@@ -269,6 +271,9 @@ class Runtime final {
     int frameRate = 0;
     std::vector<platform::Event> translated;
     bool transparent = false;
+
+    // Whether a link brings the window forward, as the platform and the app that the process installed say, since the links are those of that app.
+    bool raisesForLinks = false;
     bool started = false;
     bool closing = false;
     bool takingFrames = true;

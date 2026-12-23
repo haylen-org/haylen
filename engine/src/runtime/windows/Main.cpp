@@ -30,7 +30,7 @@ int Main::run(int argc, char** argv) {
         return EXIT_FAILURE;
     }
 
-    const auto layer = std::make_shared<sdl::Layer>(sdl::Layer{.parts = {.prepare = &Main::prepare, .followOutputWindow = &Main::followOutputWindow, .releaseOutputWindow = &Main::releaseOutputWindow}});
+    const auto layer = std::make_shared<sdl::Layer>(sdl::Layer{.parts = {.prepare = &Main::prepare, .followOutputWindow = &Main::followOutputWindow, .releaseOutputWindow = &Main::releaseOutputWindow, .raisesWindowForLinks = true}});
     // clang-format off
     const auto provide = [layer](RuntimePlugin& runtime) {
         runtime.addCapability(layer);

@@ -10,7 +10,7 @@
 
 namespace haylen::platform::windows {
 
-// A pipe that is busy with another link takes this one once it is free. The instance that runs may bring its window to the front for the link.
+// A pipe that is busy with another link takes this one once it is free. The process that a link started may come to the front, so it hands that right to the instance that runs, which brings its window forward.
 bool Links::forward(std::string_view identifier, std::string_view url) noexcept {
     const std::wstring name = getPipeName(identifier);
     HANDLE pipe = CreateFileW(name.c_str(), GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr);

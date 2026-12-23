@@ -29,6 +29,9 @@ class Window final : public platform::NativeWindow {
     void close() noexcept;
     void show();
 
+    // Restores a minimized window and asks the system to bring it above the others with the keyboard, which the system may refuse, such as Windows, whose taskbar then blinks. A hidden window stays hidden, and one that takes no focus keeps its place.
+    void bringForward();
+
     [[nodiscard]] SDL_Window* get() const noexcept {
         return window;
     }
