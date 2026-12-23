@@ -92,11 +92,12 @@ class ModelCopies3D final {
       public:
         Change(const Model3D& previous, const Model3D& current, const ModelInstancer3D::Types& kinds);
 
-        void refreshCopy(Copy& copy) const;
+        // Brings a copy to the new file and adds the nodes that the file lost to `lost`, which the caller destroys once every copy stands.
+        void refreshCopy(Copy& copy, std::vector<nodes3d::Node3D>& lost) const;
         void refreshTree(nodes::NodeTree& tree) const;
 
       private:
-        void removeNodes(Copy& copy, std::vector<nodes3d::Node3D>& placed) const;
+        void refreshNodes(const Copy& copy, std::vector<nodes3d::Node3D>& placed, std::vector<nodes3d::Node3D>& lost) const;
         void placeNodes(const Copy& copy, std::vector<nodes3d::Node3D>& placed) const;
         void refreshNode(std::size_t from, std::size_t to, const nodes3d::Node3D& node) const;
         void refreshMesh(std::size_t from, std::size_t to, const nodes3d::Node3D& node) const;

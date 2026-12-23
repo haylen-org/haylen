@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <format>
+#include <map>
 #include <memory>
 #include <optional>
 #include <span>
@@ -33,11 +34,14 @@ std::size_t ModelCopies3D::requireScene(const Model3D& model, std::string_view n
     return *found;
 }
 
+// The listeners hear of the root once the copy stands whole and is followed, so one that takes the root away or adds to it finds a finished copy.
 nodes3d::Node3D ModelCopies3D::instantiate(const Model3D& model, nodes3d::NodeTree3D& tree, const nodes3d::Node3D& parent, nodes3d::NodeProperties3D properties, std::optional<std::size_t> scene) {
+    nodes::NodeTree::HeldChildren held(tree);
     std::vector<nodes3d::Node3D> placed;
     const nodes3d::Node3D root = ModelInstancer3D::instantiate(model, tree, parent, std::move(properties), scene.value_or(model.getScene()), types, placed);
     add({.state = model.state.get(), .alive = model.state, .root = root, .nodes = std::move(placed), .scene = scene ? std::optional(model.getScenes()[*scene].name) : std::nullopt});
     follow(tree);
+    held.announce();
     return root;
 }
 
@@ -113,7 +117,7 @@ void ModelCopies3D::addClone(const nodes::Node& from, const nodes::Node& clone) 
     add(std::move(copy));
 }
 
-// The content that the model had stays only in `previous` while its copies and the trees move to the new one, and the copies show the materials of the file again before they do.
+// The content that the model had stays only in `previous` while its copies and the trees move to the new one, and the copies show the materials of the file again before they do. The nodes that the file lost go and the listeners hear of the ones it gained once every copy stands, so no code of the app runs among the copies.
 void ModelCopies3D::reload(Model3D& model, Model3D fresh, nodes::NodesPlugin* nodes) {
     for (Copy& copy : copies) {
         if (copy.state == model.state.get()) {
@@ -125,12 +129,16 @@ void ModelCopies3D::reload(Model3D& model, Model3D fresh, nodes::NodesPlugin* no
     const Change change(previous, model, types);
     std::erase_if(copies, [](const Copy& copy) { return copy.alive.expired() || !copy.root.isValid(); });
     rootsCurrent = false;
+    std::map<std::shared_ptr<nodes::NodeTree>, nodes::NodeTree::HeldChildren> held;
+    std::vector<nodes3d::Node3D> lost;
     for (Copy& copy : copies) {
         if (copy.state != model.state.get()) {
             continue;
         }
 
-        change.refreshCopy(copy);
+        nodes::NodeTree& tree = copy.root.getTree();
+        held.try_emplace(tree.shared_from_this(), tree);
+        change.refreshCopy(copy, lost);
         if (copy.variant.empty()) {
             continue;
         }
@@ -155,6 +163,16 @@ void ModelCopies3D::reload(Model3D& model, Model3D fresh, nodes::NodesPlugin* no
     media.videos.reload(previous, model, placed);
     if (nodes != nullptr) {
         nodes->forEachTree(false, [&change](nodes::NodeTree& tree) { change.refreshTree(tree); });
+    }
+
+    for (nodes3d::Node3D& node : lost) {
+        if (node.isValid()) {
+            node.destroy();
+        }
+    }
+
+    for (auto& [tree, children] : held) {
+        children.announce();
     }
 }
 
@@ -354,10 +372,10 @@ ModelCopies3D::Change::Change(const Model3D& previous, const Model3D& current, c
     }
 }
 
-// The nodes that the file lost go first, then the nodes that stay take their parts of the new file, and the nodes that the file gained join last, under the nodes of their parents.
-void ModelCopies3D::Change::refreshCopy(Copy& copy) const {
+// The nodes that stay take their parts of the new file first, and the nodes that the file gained join after them, under the nodes of their parents.
+void ModelCopies3D::Change::refreshCopy(Copy& copy, std::vector<nodes3d::Node3D>& lost) const {
     std::vector<nodes3d::Node3D> placed(after.getNodes().size());
-    removeNodes(copy, placed);
+    refreshNodes(copy, placed, lost);
     placeNodes(copy, placed);
     copy.nodes = std::move(placed);
     if (types.animator && (after.getSkeleton() || !after.getClips().empty()) && !copy.root.findComponent(types.animator).isValid()) {
@@ -368,15 +386,12 @@ void ModelCopies3D::Change::refreshCopy(Copy& copy) const {
 }
 
 // A node that turned into a bone or stopped being one keeps what it was, since its place in the copy changes with it.
-void ModelCopies3D::Change::removeNodes(Copy& copy, std::vector<nodes3d::Node3D>& placed) const {
+void ModelCopies3D::Change::refreshNodes(const Copy& copy, std::vector<nodes3d::Node3D>& placed, std::vector<nodes3d::Node3D>& lost) const {
     for (std::size_t from = 0; from < copy.nodes.size() && from < previousKeys.size(); ++from) {
-        nodes3d::Node3D& node = copy.nodes[from];
+        const nodes3d::Node3D& node = copy.nodes[from];
         const auto found = currentNodes.find(previousKeys[from]);
         if (found == currentNodes.end()) {
-            if (node.isValid()) {
-                node.destroy();
-            }
-
+            lost.push_back(node);
             continue;
         }
 
