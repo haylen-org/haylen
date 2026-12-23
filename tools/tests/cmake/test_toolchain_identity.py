@@ -83,6 +83,19 @@ class ToolchainIdentityTest:
         tree.clear_for(None)
         assert not tree.folder.exists()
 
+    def test_a_tree_of_another_ndk_that_is_still_installed_configures_again(self, tmp_path):
+        self.answers = {"cc --version": "clang version 21.1.8\n", "c++ --version": "clang version 21.1.8\n"}
+        tree, _ = self.configured_tree(tmp_path)
+        toolchain = tmp_path / "ndk" / "29" / "android.toolchain.cmake"
+        with (tree.folder / "CMakeCache.txt").open("a", encoding="utf-8") as cache:
+            cache.write(f"\nCMAKE_TOOLCHAIN_FILE:FILEPATH={toolchain.as_posix()}\n")
+
+        tree.clear_for(None, toolchain)
+        assert tree.folder.is_dir()
+
+        tree.clear_for(None, tmp_path / "ndk" / "30" / "android.toolchain.cmake")
+        assert not tree.folder.exists()
+
     def test_a_tree_without_a_record_of_its_toolchain_configures_again(self, tmp_path):
         self.answers = {"cc --version": "clang version 21.1.8\n", "c++ --version": "clang version 21.1.8\n"}
         tree, recorded = self.configured_tree(tmp_path)

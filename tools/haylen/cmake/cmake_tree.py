@@ -102,20 +102,22 @@ class CMakeTree:
         c, cxx = compilers
         return self.cache_value("CMAKE_C_COMPILER") == c.as_posix() and self.cache_value("CMAKE_CXX_COMPILER") == cxx.as_posix()
 
-    def clear_for(self, compilers: tuple[Path, Path] | None) -> None:
-        """Removes a tree that the next configure starts again from nothing, with the sentence that says why: a tree of other compilers than these, since CMake cannot switch the compilers of a tree, a tree whose toolchain changed since it was configured, such as another Xcode behind the same compilers, and a tree that keeps no record of its toolchain."""
-        reason = self.stale_reason(compilers)
+    def clear_for(self, compilers: tuple[Path, Path] | None, toolchain: Path | None = None) -> None:
+        """Removes a tree that the next configure starts again from nothing, with the sentence that says why: a tree of other compilers than these, since CMake cannot switch the compilers of a tree, a tree of another toolchain file than the one given, such as the one of another NDK, a tree whose toolchain changed since it was configured, such as another Xcode behind the same compilers, and a tree that keeps no record of its toolchain."""
+        reason = self.stale_reason(compilers, toolchain)
         if reason is None:
             return
         self.context.terminal.note(f"{reason}, so it configures again from nothing.")
         Folders.remove(self.folder)
 
-    def stale_reason(self, compilers: tuple[Path, Path] | None) -> str | None:
+    def stale_reason(self, compilers: tuple[Path, Path] | None, toolchain: Path | None) -> str | None:
         if not (self.folder / "CMakeCache.txt").is_file():
             return None
         shown = Repository.shown(self.folder)
         if not self.holds_compiler(compilers):
             return f"The build tree `{shown}` was configured with other compilers than `{compilers[1]}`"
+        if toolchain is not None and self.cache_value("CMAKE_TOOLCHAIN_FILE") != toolchain.as_posix():
+            return f"The build tree `{shown}` was configured with another toolchain than `{toolchain}`"
 
         recorded = ToolchainIdentity.load(self.folder / CMakeTree.TOOLCHAIN)
         if recorded is None:

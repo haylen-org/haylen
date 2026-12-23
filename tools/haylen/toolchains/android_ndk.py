@@ -26,11 +26,15 @@ class AndroidNdk:
             raise MissingToolchainError(f"The Android NDK {AndroidNdk.VERSION} was not found in `{self.sdk.folder / 'ndk'}`. Install it with \"sdkmanager 'ndk;{AndroidNdk.VERSION}'\".")
         return candidate
 
+    @property
+    def toolchain(self) -> Path:
+        """The toolchain file of CMake, whose path names the version of the NDK."""
+        return self.folder / "build" / "cmake" / "android.toolchain.cmake"
+
     def cmake_options(self, abi: str) -> list[str]:
         """The CMake options that build for one ABI with the NDK, which the engine and the native libraries of apps share."""
-        toolchain = self.folder / "build" / "cmake" / "android.toolchain.cmake"
         return [
-            f"-DCMAKE_TOOLCHAIN_FILE={toolchain}",
+            f"-DCMAKE_TOOLCHAIN_FILE={self.toolchain.as_posix()}",
             f"-DANDROID_ABI={abi}",
             f"-DANDROID_PLATFORM=android-{AndroidNdk.MINIMUM_API}",
             "-DANDROID_STL=c++_static",
