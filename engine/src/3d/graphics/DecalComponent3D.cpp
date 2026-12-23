@@ -5,6 +5,7 @@
 #include <utility>
 
 #include "haylen/graphics/ComponentTextures.hpp"
+#include "haylen/graphics/TextureAssetOptions.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/nodes/ComponentStore.hpp"
 #include "haylen/nodes/NodeTree.hpp"
@@ -83,6 +84,19 @@ void DecalComponent3D::setDecal(const nodes::Component& component, const RenderW
     pool.apply(index);
 }
 
+std::vector<nodes::ComponentType::Asset> DecalComponent3D::getAssets(const core::Json& options) const {
+    Settings settings;
+    readOptions(&settings, options);
+    const core::Json color = graphics::TextureAssetOptions::write(kColorOptions);
+    const core::Json value = graphics::TextureAssetOptions::write(kValueOptions);
+    return {
+        {.path = settings.baseColorTexture, .type = "texture", .options = color},
+        {.path = settings.normalTexture, .type = "texture", .options = value},
+        {.path = settings.ormTexture, .type = "texture", .options = value},
+        {.path = settings.emissiveTexture, .type = "texture", .options = color},
+    };
+}
+
 // The store makes pools only for the trees of the dimensions that the type supports, which is 3D alone.
 std::unique_ptr<nodes::ComponentPool> DecalComponent3D::createPool(nodes::NodeTree& tree) const {
     return std::make_unique<Pool>(*this, static_cast<nodes3d::NodeTree3D&>(tree), assets);
@@ -113,12 +127,10 @@ void DecalComponent3D::Pool::apply(std::size_t index) {
     Entry& entry = entries[index];
     Settings& settings = entry.settings;
     RenderWorld3D::DecalOptions& decal = settings.decal;
-    const graphics::Texture::Options colorOptions{.filter = graphics::Texture::Filter::Linear};
-    const graphics::Texture::Options valueOptions{.filter = graphics::Texture::Filter::Linear, .colorSpace = graphics::Texture::ColorSpace::Linear};
-    graphics::ComponentTextures::resolve(assets, decal.baseColorTexture, settings.baseColorTexture, colorOptions);
-    graphics::ComponentTextures::resolve(assets, decal.normalTexture, settings.normalTexture, valueOptions);
-    graphics::ComponentTextures::resolve(assets, decal.ormTexture, settings.ormTexture, valueOptions);
-    graphics::ComponentTextures::resolve(assets, decal.emissiveTexture, settings.emissiveTexture, colorOptions);
+    graphics::ComponentTextures::resolve(assets, decal.baseColorTexture, settings.baseColorTexture, kColorOptions);
+    graphics::ComponentTextures::resolve(assets, decal.normalTexture, settings.normalTexture, kValueOptions);
+    graphics::ComponentTextures::resolve(assets, decal.ormTexture, settings.ormTexture, kValueOptions);
+    graphics::ComponentTextures::resolve(assets, decal.emissiveTexture, settings.emissiveTexture, kColorOptions);
     decal.region = {settings.region.x, settings.region.y, settings.region.z, settings.region.w};
 
     static_cast<void>(RenderWorld3D::checkDecal(decal));

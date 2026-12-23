@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <exception>
+#include <iterator>
 #include <ranges>
 #include <span>
 #include <stdexcept>
@@ -16,27 +17,26 @@
 namespace haylen::nodes {
 
 Node PrefabLoader::load(NodeTree& tree, const Node& parent, std::shared_ptr<const PrefabNode> description, Dimension dimension, const ComponentTypes& types) {
-    requireDimension(tree, dimension);
+    requireTarget(tree, parent, dimension);
     PrefabLoader loader(tree.shared_from_this(), parent, std::move(description), types, Root::AsDescribed);
     while (!loader.advance()) {}
 
     return loader.getRoot();
 }
 
-void PrefabLoader::requireDimension(const NodeTree& tree, Dimension dimension) {
+void PrefabLoader::requireTarget(const NodeTree& tree, const Node& parent, Dimension dimension) {
     if (dimension != tree.getDimension()) {
         throw std::invalid_argument("The description holds " + std::to_string(static_cast<int>(dimension)) + "D nodes, and the tree holds " + std::to_string(static_cast<int>(tree.getDimension())) + "D nodes.");
+    }
+
+    if (parent.isValid()) {
+        static_cast<void>(tree.check(parent));
     }
 }
 
 PrefabLoader::PrefabLoader(std::shared_ptr<NodeTree> owner, const Node& under, std::shared_ptr<const PrefabNode> description, const ComponentTypes& registry, Root rootState) : tree(std::move(owner)), plan(std::move(description)), types(registry), state(rootState) {
-    const Node parent = under.isValid() ? under : Node{};
-    if (parent.isValid()) {
-        static_cast<void>(tree->check(parent));
-    }
-
     checks.push_back({.node = plan.get(), .path = DescriptionReader::pathOf(plan->keys, {})});
-    builds.push_back({.node = plan.get(), .parent = parent});
+    builds.push_back({.node = plan.get(), .parent = under.isValid() ? under : Node{}});
 }
 
 bool PrefabLoader::advance() {
@@ -105,7 +105,7 @@ void PrefabLoader::checkNext() {
 }
 
 // The options of a component are read as the store reads them, so a description that passes adds its components unless a component refuses the values themselves, such as the path of an asset that is missing.
-void PrefabLoader::checkComponents(const core::Json& components, const std::string& path) const {
+void PrefabLoader::checkComponents(const core::Json& components, const std::string& path) {
     for (const auto& [name, options] : components.items()) {
         const std::shared_ptr<const ComponentType> type = types.find(name);
         if (!type) {
@@ -128,6 +128,10 @@ void PrefabLoader::checkComponents(const core::Json& components, const std::stri
             }
 
             static_cast<void>(PropertyJson::read(name, *property, value));
+        }
+
+        if (state == Root::OffUntilComplete) {
+            std::ranges::copy_if(type->getAssets(options), std::back_inserter(assets), [](const ComponentType::Asset& asset) { return !asset.path.empty(); });
         }
     }
 }

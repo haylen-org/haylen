@@ -235,6 +235,7 @@ A description is a plain table that describes a node: its local state, its compo
 - The function `assets.load('prefabs/tank.prefab')` reads a `.prefab` file and checks it on a worker thread. The result is a `Prefab`, a description that is known to be valid.
 - The function `nodes.newPrefab(description)` of `haylen.nodes` makes a `Prefab` from a table.
 - The method `tree:instantiate(prefab, {parent = node, overrides = keys})` builds a new subtree from a prefab. The overrides change its root, such as its place and its name, and the nodes under it.
+- The method `tree:instantiateAsync(prefab, options)` builds the same subtree over many frames, for a prefab that is too large for one frame.
 - The method `tree:load(description, {parent = node})` builds a subtree straight from a table.
 - The method `node:save()` turns a node and its descendants back into a description.
 
@@ -291,11 +292,40 @@ A level is made of things that repeat. So a node of a description may name anoth
 
 A change of `prefabs/tank.prefab` reaches every tank of every level, besides what a level changed. An instance keeps this link while the app runs: the property `node.prefab` tells its file, and `node:save()` writes the instance back as its prefab with what changed since. So an editor, or a game that lets the player build, saves a level that still follows its prefabs.
 
-A player may load a save from before an update of your app, and the update may have renamed a node of a prefab or taken it away. The option `onMissing` of `tree:load` and `tree:instantiate` lets such a save load without those changes, and your function hears of each one, so you can move the change to another node or tell the player. Without the option the load fails with an error that names the node, which is what you want for the files of your app. The reference shows [an example](../lua-api/nodes.md#nodes-that-a-prefab-lost).
+A player may load a save from before an update of your app, and the update may have renamed a node of a prefab or taken it away. The option `onMissing` of `tree:load`, `tree:instantiate` and `tree:instantiateAsync` lets such a save load without those changes, and your function hears of each one, so you can move the change to another node or tell the player. Without the option the load fails with an error that names the node, which is what you want for the files of your app. The reference shows [an example](../lua-api/nodes.md#nodes-that-a-prefab-lost).
 
 In development, a `.prefab` file that you save reaches the next instances of it and of every prefab that names it. The instances that stand keep their nodes, so a level shows the change once it builds again.
 
 The reference lists [every key and rule](../lua-api/nodes.md#prefabs-inside-a-description).
+
+### Large prefabs over frames
+
+A whole level in one prefab may hold thousands of nodes, and one frame has little time for them. The method `tree:instantiateAsync` returns a promise of the root and does the work in this order:
+
+1. The prefabs, the models and the assets of the components load in the background.
+2. The nodes join the tree a few at a time, within a time budget for each frame that `nodes.setBuildBudget` sets.
+3. The root turns on once the last node stands, so no half of a level ever moves or draws.
+
+Give the call an `owner`, such as the scene. When the owner ends in the middle, the nodes that joined go away, and nothing of the build stays behind.
+
+```lua
+local assets = require('haylen.assets')
+local async = require('async')
+local nodes2d = require('haylen.nodes2d')
+local scene = require('haylen.scene')
+
+scene.push({
+    enter = function(self)
+        async.spawn(function()
+            local camp = assets.loadAsync('prefabs/camp.prefab', nil, {owner = self}):await()
+            local root = camp and nodes2d.tree(scene.world(self)):instantiateAsync(camp, {owner = self}):await()
+            if root then
+                root:find('boss').x = 500
+            end
+        end)
+    end,
+})
+```
 
 ## Nodes with tweens and animation
 
@@ -462,7 +492,7 @@ The same tree is `haylen::nodes2d::NodeTree2D` in `haylen/2d/nodes/NodeTree2D.hp
 - The struct `NodeProperties2D` describes a new node.
 - The method `graphics2d::Graphics2DPlugin::drawTree` draws a tree into the open canvas through `graphics2d::NodeDrawer2D`, and its methods `setTexture`, `setFont`, `getSprite` and `setSprite` hand a component what code made.
 - The class `animation2d::Animator2D` of `haylen/2d/animation/Animator2D.hpp` is the handle of an `animator2d` component, and its static `findPose` gives the pose that the animator of a node plays, which the `skeleton2d` component draws.
-- The classes `nodes::NodeSerializer` and `nodes::Prefab` of `haylen/nodes/` read and write descriptions of both dimensions.
+- The classes `nodes::NodeSerializer` and `nodes::Prefab` of `haylen/nodes/` read and write descriptions of both dimensions, and `nodes::NodesPlugin::instantiateAsync` builds a prefab over frames.
 - A component type that a 2D node draws names the group `graphics2d::DrawablePool2D::kGroup`, and its pool derives from `graphics2d::DrawablePool2D`, which gives the drawer the bounds of each component and draws it at its world state. The drawer calls `flush` when the next node draws through another pool, so a pool joins neighbouring components into one batch.
 
 ```cpp

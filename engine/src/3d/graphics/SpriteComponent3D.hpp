@@ -5,12 +5,14 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "3d/graphics/BillboardPool3D.hpp"
 #include "3d/graphics/MeshComponent3D.hpp"
 #include "haylen/3d/graphics/Billboard3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Sprite3D.hpp"
+#include "haylen/core/Json.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/graphics/Texture.hpp"
@@ -79,6 +81,7 @@ class SpriteComponent3D final : public nodes::ComponentType {
     [[nodiscard]] std::span<const nodes::Dimension> getDimensions() const noexcept override {
         return kDimensions;
     }
+    [[nodiscard]] std::vector<Asset> getAssets(const core::Json& options) const override;
     [[nodiscard]] std::unique_ptr<nodes::ComponentPool> createPool(nodes::NodeTree& tree) const override;
 
   private:

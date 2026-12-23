@@ -27,7 +27,7 @@ using haylen::nodes::World;
 void WorldBinding::install(lua_State* L) {
     lua_newtable(L);
     lua_setfield(L, LUA_REGISTRYINDEX, kParts);
-    lua::ClassBuilder<World>(L).property("destroyed", &lua::Binding::native<&destroyed>).property("paused", &lua::Binding::native<&paused>).function("destroy", &lua::Binding::native<&destroy>).function("instantiate", &lua::Binding::native<&NodeBinding::worldInstantiate>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<World>>).install();
+    lua::ClassBuilder<World>(L).property("destroyed", &lua::Binding::native<&destroyed>).property("paused", &lua::Binding::native<&paused>).function("destroy", &lua::Binding::native<&destroy>).function("instantiate", &lua::Binding::native<&NodeBinding::worldInstantiate>).function("instantiateAsync", &lua::Binding::native<&NodeBinding::worldInstantiateAsync>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<World>>).install();
 }
 
 void WorldBinding::push(lua_State* L, std::shared_ptr<World> world) {

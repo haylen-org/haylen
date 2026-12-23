@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "haylen/core/Json.hpp"
+#include "haylen/nodes/ComponentType.hpp"
 #include "haylen/nodes/ComponentTypes.hpp"
 #include "haylen/nodes/Dimension.hpp"
 #include "haylen/nodes/Node.hpp"
@@ -31,10 +32,10 @@ class PrefabLoader final {
     // Builds every node of a description of the dimension at once and returns the root. Throws `std::invalid_argument` for a tree of another dimension, and as `advance` does.
     static Node load(NodeTree& tree, const Node& parent, std::shared_ptr<const PrefabNode> description, Dimension dimension, const ComponentTypes& types);
 
-    // Throws `std::invalid_argument` for a description of another dimension than the tree.
-    static void requireDimension(const NodeTree& tree, Dimension dimension);
+    // Throws `std::invalid_argument` for a description of another dimension than the tree and for a live parent of another tree.
+    static void requireTarget(const NodeTree& tree, const Node& parent, Dimension dimension);
 
-    // Builds under the parent, or at the root of the tree for an invalid one. The types outlive the loader.
+    // Builds under the parent, or at the root of the tree for an invalid one, once `requireTarget` accepted both. The types outlive the loader.
     PrefabLoader(std::shared_ptr<NodeTree> owner, const Node& under, std::shared_ptr<const PrefabNode> description, const ComponentTypes& registry, Root rootState);
 
     // Checks or builds the next node and returns whether every node stands. Throws `std::invalid_argument` naming the node for a key, a value or a component that the tree does not take, and as the components do, and takes the nodes that it made away first.
@@ -42,6 +43,21 @@ class PrefabLoader final {
 
     // Takes away the nodes of a build that has not finished.
     void cancel();
+
+    // Whether the tree takes every node of the description, so what is left is to build them.
+    [[nodiscard]] bool isChecked() const noexcept {
+        return checks.empty();
+    }
+
+    // The assets that the components of the checked nodes load as they join the tree, which only a build over frames collects.
+    [[nodiscard]] const std::vector<ComponentType::Asset>& getAssets() const noexcept {
+        return assets;
+    }
+
+    // Whether something took the root away before every node stood.
+    [[nodiscard]] bool hasLostRoot() const noexcept {
+        return root.getKey() != 0 && !root.isValid();
+    }
 
     // Returns the root once every node stands.
     [[nodiscard]] const Node& getRoot() const noexcept {
@@ -66,7 +82,7 @@ class PrefabLoader final {
 
     [[nodiscard]] bool step();
     void checkNext();
-    void checkComponents(const core::Json& components, const std::string& path) const;
+    void checkComponents(const core::Json& components, const std::string& path);
     void buildNext();
     void buildNode(const PrefabNode& node, const Node& parent);
     void buildAsset(const PrefabNode& node, const Node& parent);
@@ -87,6 +103,7 @@ class PrefabLoader final {
     Root state;
     std::vector<Check> checks;
     std::vector<Build> builds;
+    std::vector<ComponentType::Asset> assets;
     Node root;
     bool complete = false;
 };

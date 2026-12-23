@@ -39,6 +39,12 @@ void FrameComponent2D::setTexture(const nodes::Component& component, const graph
     static_cast<Pool&>(place.pool).setTexture(place.index, value);
 }
 
+std::vector<nodes::ComponentType::Asset> FrameComponent2D::getAssets(const core::Json& options) const {
+    Settings settings;
+    readOptions(&settings, options);
+    return {{.path = settings.texture, .type = "texture", .options = graphics::ComponentTextures::writeOptions(settings.filter, settings.wrap)}};
+}
+
 std::unique_ptr<nodes::ComponentPool> FrameComponent2D::createPool(nodes::NodeTree&) const {
     return std::make_unique<Pool>(*this, assets);
 }

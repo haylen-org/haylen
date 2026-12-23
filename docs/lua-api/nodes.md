@@ -14,6 +14,8 @@ The module has these functions. Each one is described in the section of what it 
 | --- | --- | --- |
 | [`nodes.newWorld(options)`](#nodesnewworldoptions) | A new world | [World](#world) |
 | [`nodes.newPrefab(description)`](#nodesnewprefabdescription) | A prefab of a description | [Prefab](#prefab) |
+| [`nodes.setBuildBudget(seconds)`](#nodessetbuildbudgetseconds) | Nothing | [Prefab](#prefab) |
+| [`nodes.buildBudget()`](#nodesbuildbudget) | The time that builds over frames take from each frame | [Prefab](#prefab) |
 | [`nodes.addComponentType(type, options)`](#nodesaddcomponenttypetype-options) | A `Connection` that removes the type | [Component](#component) |
 | [`nodes.componentTypes()`](#nodescomponenttypes) | The registered component types | [Component](#component) |
 
@@ -122,6 +124,39 @@ local tank = assets.load('prefabs/tank.prefab')
 for index = 1, 5 do
     tree:instantiate(tank, {overrides = {name = 'tank' .. index, x = index * 160, y = 300, nodes = {turret = {rotation = index * 0.2}}}})
 end
+```
+
+#### tree:instantiateAsync(prefab, options)
+
+Builds the subtree of a [`Prefab`](#prefab) over frames and returns a promise of its root, so a large prefab never holds up a frame. The prefabs, the models and the assets of the components load in the background first. Then the nodes join the tree within the [budget](#nodessetbuildbudgetseconds) of each frame, and the root stays off until the last node stands, so nothing of the subtree runs or draws before. A model is one step of the build, with all of its nodes.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `parent` | node | The root of the tree | The node that the subtree goes under. |
+| `overrides` | table | None | The changes of the prefab, as `tree:instantiate` takes them. |
+| `onMissing` | function | None | Hears of the [nodes that a prefab lost](#nodes-that-a-prefab-lost), before the first node joins the tree. |
+| `owner` | table or userdata | The [default owner](events.md#owners) | Gives the build up when the owner ends first. |
+| `cancel` | `Cancellation` | None | Gives the build up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
+
+A build that ends early takes its nodes away, so no half of a subtree stays in the tree. The promise then rejects with the code `cancelled`: with the message `The call "tree:instantiateAsync" was cancelled.` for the owner and the cancellation, and with `The world, the parent or the root of the prefab went before all of its nodes stood.` when the app destroyed one of them. A build that fails, such as on an asset that does not load, rejects with its error. The world keeps building while it is paused.
+
+```lua
+local assets = require('haylen.assets')
+local async = require('async')
+local nodes2d = require('haylen.nodes2d')
+local scene = require('haylen.scene')
+
+scene.push({
+    enter = function(self)
+        async.spawn(function()
+            local town = assets.loadAsync('levels/town.prefab', nil, {owner = self}):await()
+            local root = town and nodes2d.tree(scene.world(self)):instantiateAsync(town, {owner = self}):await()
+            if root then
+                print(root.path .. ' stands')
+            end
+        end)
+    end,
+})
 ```
 
 #### Nodes that a prefab lost
@@ -250,6 +285,10 @@ scene.push({
 })
 ```
 
+### world:instantiateAsync(prefab, options)
+
+Builds the subtree of a [`Prefab`](#prefab) at the root of the tree of its dimension over frames and returns a promise of its root. The options are those of [`tree:instantiateAsync`](#treeinstantiateasyncprefab-options) without `parent`.
+
 ## Prefab
 
 A `Prefab` is a description whose shape is checked. It comes from a `.prefab` file, which `assets.load` loads as the asset type `prefab` and checks on a worker thread, or from `nodes.newPrefab`. A build checks the keys of the dimension of its tree. In development, a saved `.prefab` file changes the prefab in place, and so does a file that it names: the next instances take the change, and the instances that stand keep their nodes. Two prefab values compare equal with `==` when they are the same prefab.
@@ -267,6 +306,20 @@ local nodesWorld = nodes.newWorld()
 local tree = nodes2d.tree(nodesWorld)
 tree:instantiate(marker, {overrides = {x = 200, y = 100}})
 ```
+
+### nodes.setBuildBudget(seconds)
+
+Sets the time in seconds that the builds of [`tree:instantiateAsync`](#treeinstantiateasyncprefab-options) take from each frame together, `0.004` by default. At least one step runs in each frame, such as one node or a whole model, so a budget of `0` still builds. A screen that hides the game may take more time, such as `0.012` behind a loading view. A negative time raises `The build budget cannot be negative.`.
+
+```lua
+local nodes = require('haylen.nodes')
+
+nodes.setBuildBudget(0.012)
+```
+
+### nodes.buildBudget()
+
+Returns the time in seconds that `nodes.setBuildBudget` set.
 
 ### Properties
 
@@ -404,6 +457,8 @@ Takes the component off its node.
 | Message | Cause |
 | --- | --- |
 | `The overrides of a prefab must be an object of the keys of a description.` | Raised by `tree:instantiate` and `world:instantiate`, as their sections explain. |
+| `The world, the parent or the root of the prefab went before all of its nodes stood.` | The rejection of `tree:instantiateAsync` and `world:instantiateAsync` with the code `cancelled`, as their sections explain. |
+| `The build budget cannot be negative.` | Raised by `nodes.setBuildBudget`, as its section explains. |
 | `The world is destroyed, so it holds no trees or parts anymore. Use the world of the scene that runs, or make a new one with "nodes.newWorld".` | Raised by [World](#world), as its section explains. |
 | `Unknown option "<key>".` | Raised by `nodes.newWorld`, as its section explains. |
 | `The description of the node "<path>" nests deeper than 64 levels.` | Raised by `node:save`, as its section explains. |

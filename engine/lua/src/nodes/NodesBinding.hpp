@@ -31,6 +31,8 @@ class NodesBinding final {
     static int newPrefab(lua_State* L);
     static int prefabDescription(lua_State* L);
     static int prefabDimension(lua_State* L);
+    static int setBuildBudget(lua_State* L);
+    static int buildBudget(lua_State* L);
     static int open(lua_State* L);
 };
 

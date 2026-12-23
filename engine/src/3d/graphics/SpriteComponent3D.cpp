@@ -54,6 +54,12 @@ void SpriteComponent3D::setTexture(const nodes::Component& component, const grap
     pool.apply(place.index);
 }
 
+std::vector<nodes::ComponentType::Asset> SpriteComponent3D::getAssets(const core::Json& options) const {
+    Settings settings;
+    readOptions(&settings, options);
+    return {{.path = settings.texture, .type = "texture", .options = graphics::ComponentTextures::writeOptions(settings.filter, settings.wrap)}};
+}
+
 // The store makes pools only for the trees of the dimensions that the type supports, which is 3D alone.
 std::unique_ptr<nodes::ComponentPool> SpriteComponent3D::createPool(nodes::NodeTree& tree) const {
     return std::make_unique<Pool>(*this, static_cast<nodes3d::NodeTree3D&>(tree));

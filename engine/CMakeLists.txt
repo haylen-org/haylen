@@ -819,6 +819,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/nodes/NodeTree.cpp
   src/nodes/NodesPlugin.cpp
   src/nodes/Prefab.cpp
+  src/nodes/PrefabBuild.cpp
   src/nodes/PrefabContent.cpp
   src/nodes/PrefabKinds.cpp
   src/nodes/PrefabLoader.cpp

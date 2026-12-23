@@ -1,5 +1,7 @@
 #include <gtest/gtest.h>
 
+#include <string>
+
 #include "support/LuaFixture.hpp"
 
 namespace haylen::lua::nodes {
@@ -106,6 +108,39 @@ TEST_F(WorldTest, TakesEverythingOf3DAlongWithItsScene) {
     EXPECT_EQ(fixture.lua("return tostring(stage.world.destroyed) .. ' ' .. tostring(stage.physics.destroyed) .. ' ' .. stage.render.size"), "true true 0");
     EXPECT_EQ(fixture.lua("return tostring(stage.crate.valid) .. ' ' .. tostring(stage.body.valid) .. ' ' .. tostring(stage.mesh.valid) .. ' ' .. tostring(stage.animator.valid)"), "false false false false");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(graphics3d.renderWorld, stage.world) return message:match('The world is destroyed')"), "The world is destroyed");
+}
+
+// The save of a player loads over frames without the changes whose nodes an update of the app took away, which the script hears of, and a build that the script cancels leaves no node.
+TEST_F(WorldTest, BuildsPrefabsOverFramesAndTellsOfTheNodesTheyLost) {
+    const std::string tank = R"({"dimension": 2, "name": "tank", "children": [{"name": "hull"}, {"name": "turret"}]})";
+    fixture.package().setFile("content/tank.prefab", {tank.begin(), tank.end()});
+    // clang-format off
+    fixture.runLua(R"(
+        async = require('async')
+        nodes.setBuildBudget(0)
+        world = nodes.newWorld()
+        tree = nodes2d.tree(world)
+        lost = {}
+        save = {dimension = 2, prefab = 'tank.prefab', name = 'mine', nodes = {hull = {x = 4}, mast = {x = 1}, flag = false}}
+        function report(missing)
+            lost[#lost + 1] = missing.instance .. ' ' .. missing.path .. ' ' .. (missing.changes and missing.changes.x or 'gone')
+        end
+        async.spawn(function()
+            local tank = tree:instantiateAsync(nodes.newPrefab(save), {onMissing = report}):await()
+            built = tank.name .. ' ' .. tank:find('hull').x .. ' ' .. tostring(tank.enabled) .. ' ' .. table.concat(lost, ',')
+        end)
+        size = tree.size
+    )");
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([this] { return fixture.lua("return tostring(built)") != "nil"; }));
+    EXPECT_EQ(fixture.lua("return size .. ' ' .. built .. ' ' .. nodes.buildBudget()"), "0 mine 4.0 true mine flag gone,mine mast 1 0.0");
+
+    fixture.runLua("owner = {} async.spawn(function() local root, message, failure = world:instantiateAsync(nodes.newPrefab(save), {owner = owner, onMissing = report}):await() ended = tostring(root) .. ' ' .. failure.code end)");
+    ASSERT_TRUE(fixture.frameUntil([this] { return fixture.lua("return tostring(tree.size > 3)") == "true"; }));
+    fixture.runLua("owner = nil collectgarbage() collectgarbage()");
+    ASSERT_TRUE(fixture.frameUntil([this] { return fixture.lua("return tostring(ended)") != "nil"; }));
+    fixture.frames(1);
+    EXPECT_EQ(fixture.lua("return ended .. ' ' .. tree.size"), "nil cancelled 3");
 }
 
 // A world that a script makes builds prefabs in the tree of their dimension, holds a physics world of each dimension, and its owner destroys it as it ends, while a world without an owner lives as long as a script holds it.

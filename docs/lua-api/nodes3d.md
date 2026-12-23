@@ -137,6 +137,10 @@ Builds a node and its descendants from a [description](nodes.md#descriptions) wh
 
 Builds the subtree of a [`Prefab`](nodes.md#prefab) of 3D nodes, as [`tree:instantiate`](nodes.md#treeinstantiateprefab-options) of `haylen.nodes` describes.
 
+### tree:instantiateAsync(prefab, options)
+
+Builds the subtree of a [`Prefab`](nodes.md#prefab) of 3D nodes over frames and returns a promise of its root, as [`tree:instantiateAsync`](nodes.md#treeinstantiateasyncprefab-options) of `haylen.nodes` describes.
+
 ### tree:update()
 
 Computes the world state of every node whose local state changed, and of its descendants, on the worker threads of the job system when 4096 nodes or more changed. The engine runs it for every tree after the scenes update, and reads of world state are current without it, so a call suits a scene that moves many nodes and reads them in the same update.

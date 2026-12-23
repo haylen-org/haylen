@@ -10,9 +10,12 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/ProcessMode.hpp"
+#include "haylen/lua/Cancellation.hpp"
 #include "haylen/lua/JsonConverter.hpp"
 #include "haylen/lua/Options.hpp"
+#include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
@@ -403,6 +406,58 @@ int NodeBinding::worldInstantiate(lua_State* L) {
     lua_pop(L, 1);
     const CallScope scope(L);
     pushNode(L, world.instantiate(prefab, overrides, onMissing));
+    return 1;
+}
+
+// Builds a prefab over frames with `instantiateAsync(prefab, {parent = node, overrides = {x = 10}, owner = self, cancel = cancellation})`.
+int NodeBinding::treeInstantiateAsync(lua_State* L) {
+    const std::shared_ptr<NodeTree> tree = checkTree(L, 1).shared_from_this();
+    if (!lua_isnoneornil(L, 3)) {
+        luaL_checktype(L, 3, LUA_TTABLE);
+        lua::Table::checkFields(L, 3, {kInstanceFields, lua::Promise::kTieOptions});
+    }
+
+    return instantiateAsync(L, tree, readParent(L, 3), "tree:instantiateAsync");
+}
+
+int NodeBinding::worldInstantiateAsync(lua_State* L) {
+    haylen::nodes::World& world = WorldBinding::check(L, 1);
+    const haylen::nodes::Dimension dimension = NodesBinding::checkPrefab(L, 2).getDimension();
+    if (!lua_isnoneornil(L, 3)) {
+        luaL_checktype(L, 3, LUA_TTABLE);
+        lua::Table::checkFields(L, 3, {kWorldInstanceFields, lua::Promise::kTieOptions});
+    }
+
+    pushWorldTree(L, 1, dimension);
+    lua_pop(L, 1);
+    return instantiateAsync(L, world.getTree(dimension), {}, "world:instantiateAsync");
+}
+
+int NodeBinding::instantiateAsync(lua_State* L, const std::shared_ptr<NodeTree>& tree, const Node& parent, std::string_view function) {
+    lua_settop(L, 3);
+    std::shared_ptr<haylen::nodes::Prefab> prefab = lua::Userdata::checkShared<haylen::nodes::Prefab>(L, 2);
+    haylen::core::Json overrides = readOverrides(L, 3);
+    lua::Cancellation::check(L, 3);
+
+    // The owner of the call keeps the function, so a function that refers to its owner never keeps it alive.
+    const int owner = lua::Owners::pushOwner(L, lua::Options::find(L, 3, {kInstanceFields, lua::Promise::kTieOptions}));
+    haylen::nodes::MissingNode::Listener onMissing = readMissing(L, 3, owner);
+    haylen::core::Engine& engine = lua::Runtime::getEngine(L);
+    const lua::Promise promise(engine);
+    const auto cancellation = std::make_shared<haylen::core::LifetimeSource>();
+    // clang-format off
+    engine.getService<haylen::nodes::NodesPlugin>().instantiateAsync(std::move(prefab), tree, {.parent = parent, .overrides = std::move(overrides), .owner = cancellation->getLifetime(), .onMissing = std::move(onMissing)}, [promise](const Node& root, const std::string& error) {
+        if (!error.empty()) {
+            promise.reject(error);
+        } else if (!root.isValid()) {
+            promise.rejectHandled(lua::Promise::Failure{.code = "cancelled", .message = std::string(kEndedMessage)});
+        } else {
+            promise.resolveWith([root](lua_State* state) { pushNode(state, root); });
+        }
+    });
+    // clang-format on
+    promise.tie(L, 3, function, [cancellation] { cancellation->end(); });
+    promise.push(L);
     return 1;
 }
 

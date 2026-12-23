@@ -25,7 +25,7 @@ Prefab Prefab::parse(core::Json value, std::string path) {
     return prefab;
 }
 
-std::vector<std::string> Prefab::getPrefabs() const {
+std::vector<std::string> Prefab::findPrefabs(const core::Json& description) {
     std::vector<std::string> found;
     collectPrefabs(description, found);
     std::ranges::sort(found);

@@ -240,6 +240,10 @@ Builds a node and its descendants from a [description](nodes.md#descriptions) wh
 
 Builds the subtree of a [`Prefab`](nodes.md#prefab) of 2D nodes, as [`tree:instantiate`](nodes.md#treeinstantiateprefab-options) of `haylen.nodes` describes.
 
+### tree:instantiateAsync(prefab, options)
+
+Builds the subtree of a [`Prefab`](nodes.md#prefab) of 2D nodes over frames and returns a promise of its root, as [`tree:instantiateAsync`](nodes.md#treeinstantiateasyncprefab-options) of `haylen.nodes` describes.
+
 ### tree:find(path)
 
 Returns the node at a path of names from the roots, separated by slashes, such as `'tank/turret'`, or `nil` when no node has that path.

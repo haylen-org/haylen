@@ -30,7 +30,12 @@ class Prefab final {
     }
 
     // The assets that the description names in `prefab`, as it names them, each once.
-    [[nodiscard]] std::vector<std::string> getPrefabs() const;
+    [[nodiscard]] std::vector<std::string> getPrefabs() const {
+        return findPrefabs(description);
+    }
+
+    // Returns the assets that a checked description, or the overrides of an instance, names in `prefab`, each once.
+    [[nodiscard]] static std::vector<std::string> findPrefabs(const core::Json& description);
 
     // Returns the nodes of the description with those of its prefabs in their places. Throws as `NodeSerializer::load` does for a prefab that does not load or fit, and `std::invalid_argument` for a prefab that holds itself. With a list, a prefab made in code, such as a save, adds each change whose node a prefab lacks to it and goes on without the change, while a prefab of a file throws.
     [[nodiscard]] std::shared_ptr<const PrefabContent> getContent(const PrefabKinds& kinds, std::vector<MissingNode>* missing = nullptr) const;

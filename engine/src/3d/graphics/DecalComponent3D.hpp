@@ -16,6 +16,7 @@
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/assets/Manager.hpp"
+#include "haylen/core/Json.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/graphics/Texture.hpp"
@@ -109,9 +110,14 @@ class DecalComponent3D final : public nodes::ComponentType {
     [[nodiscard]] std::span<const nodes::Dimension> getDimensions() const noexcept override {
         return kDimensions;
     }
+    [[nodiscard]] std::vector<Asset> getAssets(const core::Json& options) const override;
     [[nodiscard]] std::unique_ptr<nodes::ComponentPool> createPool(nodes::NodeTree& tree) const override;
 
   private:
+    // The textures of colors and those of values, whose numbers no color space changes.
+    static constexpr graphics::Texture::Options kColorOptions{.filter = graphics::Texture::Filter::Linear};
+    static constexpr graphics::Texture::Options kValueOptions{.filter = graphics::Texture::Filter::Linear, .colorSpace = graphics::Texture::ColorSpace::Linear};
+
     static constexpr std::array<nodes::Dimension, 1> kDimensions{nodes::Dimension::ThreeD};
     static constexpr std::array<nodes::Phase, 1> kPhases{nodes::Phase::AfterTransforms};
 

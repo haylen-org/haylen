@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -16,6 +17,7 @@
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/nodes/ComponentTypes.hpp"
 #include "haylen/nodes/Dimension.hpp"
+#include "haylen/nodes/MissingNode.hpp"
 #include "haylen/nodes/NodeTree.hpp"
 #include "haylen/nodes/PrefabContent.hpp"
 #include "haylen/nodes/PrefabKinds.hpp"
@@ -25,6 +27,8 @@ namespace haylen::nodes {
 
 class ComponentTypesService;
 class NodeObjects;
+class Prefab;
+class PrefabBuild;
 
 // Holds the registry of the component types of the nodes of both dimensions, where built-in types and the types of plugins register, registers the `prefab` asset type for `.prefab` files, which are checked on a worker thread and load the prefabs that they name first, the `listener2d` and `listener3d` component types, which place the listener of the mixer while one runs, and the `sound3d` component type, which plays a sound at a 3D node, and runs the trees of the worlds that it makes: their components in the fixed steps, before the scenes update and after them, by the process mode of each tree while their world is not paused, and then the update of each tree on the job system, so the world state of every node is current before anything draws. Plugins of every language add component types through `haylen.nodes.ComponentTypes`, whose components receive their nodes as objects of the registered types `Node2D` and `Node3D`.
 class NodesPlugin final : public core::Plugin {
@@ -42,6 +46,7 @@ class NodesPlugin final : public core::Plugin {
     void define(core::PluginDefinition& definition) override;
     void start(core::Engine& engine) override;
     void stop(core::Engine& engine) override;
+    void buildPrefabs(core::Engine& engine, const core::Plugin::StageContext& context);
     void fixedUpdate(core::Engine& engine, const core::Plugin::StageContext& context);
     void update(core::Engine& engine, const core::Plugin::StageContext& context);
     void moveNodes(core::Engine& engine, const core::Plugin::StageContext& context);
@@ -61,6 +66,31 @@ class NodesPlugin final : public core::Plugin {
 
     // Makes the content of an asset that builds its own nodes, such as a model, for its kind of prefab: the build runs once in a world of its own, and what its nodes save is what the instances change and compare with. The build makes the same nodes in the same order every time. Throws as the build does, and `std::invalid_argument` for nodes that nest deeper than `NodeSerializer::kMaxDepth` levels.
     [[nodiscard]] std::shared_ptr<const PrefabContent> createContent(std::string path, core::Json options, Dimension dimension, PrefabContent::Build build);
+
+    // How a prefab builds over frames: under a parent, or at the root of the tree for an invalid one, with overrides and a listener as `Prefab::instantiate` takes them, for an owner whose end gives the build up.
+    struct InstanceOptions {
+        Node parent{};
+        core::Json overrides = core::Json::object();
+        core::Lifetime owner{};
+        MissingNode::Listener onMissing{};
+    };
+
+    // Receives the root of a prefab that stands whole, or an invalid node with the reason for a build that failed, or without one for a build whose world, parent or root went before it ended.
+    using InstanceCallback = std::function<void(const Node& root, const std::string& error)>;
+
+    // Builds a prefab in a tree of a world over frames, so a large one never holds up a frame: what it names and the assets of its components load in the background, and its nodes join the tree within the build budget of each frame, under a root that stays off until the last of them stands. The build calls back on the frame thread, never once the owner ended, and one that ends early takes its nodes away in the next frame. Throws `std::invalid_argument` for a prefab of another dimension than the tree, for a parent of another tree and for overrides of another shape.
+    void instantiateAsync(std::shared_ptr<const Prefab> prefab, const std::shared_ptr<NodeTree>& tree, InstanceOptions options, InstanceCallback done);
+
+    // The time in seconds that the builds of prefabs take from each frame, where at least one step runs, such as a node or a whole model. Throws `std::invalid_argument` for a negative time.
+    void setBuildBudget(double seconds);
+    [[nodiscard]] double getBuildBudget() const noexcept {
+        return buildBudget;
+    }
+
+    static constexpr double kDefaultBuildBudget = 0.004;
+
+    // Whether a world that lives holds the tree.
+    [[nodiscard]] bool holdsTree(const NodeTree& tree) const;
 
     // Registers a type that leaves when its connection disconnects or its owner ends, which takes its components out of every tree, such as a type of Lua whose module reloads. Throws as `ComponentTypes::add` does.
     core::Connection addComponentType(std::shared_ptr<const ComponentType> type, core::Lifetime owner = {});
@@ -144,6 +174,11 @@ class NodesPlugin final : public core::Plugin {
     const assets::AssetIds* assetIds = nullptr;
     ComponentTypes types;
     PrefabKinds prefabKinds;
+
+    // The prefabs that build over frames, in the order they were asked for.
+    std::vector<std::shared_ptr<PrefabBuild>> builds;
+    double buildBudget = kDefaultBuildBudget;
+    assets::Manager* assets = nullptr;
     std::vector<std::shared_ptr<OwnedType>> ownedTypes;
 
     // The types that run a phase, taken before any of them finishes it, so a type that a script adds or removes then changes nothing of the phase.

@@ -24,6 +24,10 @@ void ComponentTextures::resolve(assets::Manager& assets, Texture& texture, const
     texture = path.empty() ? Texture() : assets.load<Texture>("texture", path, TextureAssetOptions::write(options));
 }
 
+core::Json ComponentTextures::writeOptions(Texture::Filter filter, Texture::Wrap wrap) {
+    return TextureAssetOptions::write({.filter = filter, .wrapU = wrap, .wrapV = wrap});
+}
+
 void ComponentTextures::describe(const Texture& texture, std::string& path, Texture::Filter& filter, Texture::Wrap& wrap) {
     const Texture::Options options = texture.getOptions();
     path = std::string(texture.getLabel());

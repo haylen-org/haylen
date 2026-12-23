@@ -48,6 +48,12 @@ void SpriteComponent2D::setSprite(const nodes::Component& component, const Sprit
     static_cast<Pool&>(place.pool).setSprite(place.index, value);
 }
 
+std::vector<nodes::ComponentType::Asset> SpriteComponent2D::getAssets(const core::Json& options) const {
+    Settings settings;
+    readOptions(&settings, options);
+    return {{.path = settings.texture, .type = "texture", .options = graphics::ComponentTextures::writeOptions(settings.filter, settings.wrap)}};
+}
+
 // The store makes pools only for the trees of the dimensions that the type supports, which is 2D alone.
 std::unique_ptr<nodes::ComponentPool> SpriteComponent2D::createPool(nodes::NodeTree&) const {
     return std::make_unique<Pool>(*this, assets);

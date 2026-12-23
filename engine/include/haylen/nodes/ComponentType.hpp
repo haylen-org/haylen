@@ -6,9 +6,12 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
+#include "haylen/core/Json.hpp"
 #include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/nodes/Dimension.hpp"
 #include "haylen/nodes/Phase.hpp"
@@ -21,6 +24,13 @@ class NodeTree;
 // A kind of component that nodes hold, such as a sprite, a body or an agent. A type names the dimensions whose nodes take it and the phases of the frame it runs in, describes the values of one component through the type registry, and makes for every tree the pool that keeps the components of that tree in arrays, so one call runs every component of the type in a phase. Built-in types and the types of plugins register alike, in the `ComponentTypes` of the nodes plugin.
 class ComponentType {
   public:
+    // An asset that a component loads as it joins a node: its path or its reference, the type of asset, or an empty one for the type that loads its extension, and the options of the load.
+    struct Asset {
+        std::string path{};
+        std::string type{};
+        core::Json options = core::Json::object();
+    };
+
     // Takes the type of the values of one component in the type registry of the engine, which outlives the component type.
     explicit ComponentType(const core::TypeDescriptor& valueType) noexcept : values(valueType) {}
     virtual ~ComponentType() = default;
@@ -43,6 +53,9 @@ class ComponentType {
         return values;
     }
 
+    // Returns the assets that a component with the options loads as it joins a node, which a build over frames brings before the node, so the component finds them loaded. The options passed the checks of the type. The default returns the value of every property marked `asset`, with the type of its extension and no options, and a type that loads an asset another way overrides it. A path may be empty.
+    [[nodiscard]] virtual std::vector<Asset> getAssets(const core::Json& options) const;
+
     // Makes the pool that keeps the components of this type in the tree, which lives as long as the tree.
     [[nodiscard]] virtual std::unique_ptr<ComponentPool> createPool(NodeTree& tree) const = 0;
 
@@ -51,6 +64,10 @@ class ComponentType {
 
     [[nodiscard]] bool runsIn(Phase phase) const noexcept;
     [[nodiscard]] bool supports(Dimension dimension) const noexcept;
+
+  protected:
+    // Writes the options over the values of an object of the type of `getValues`, such as the settings of a component with their defaults.
+    void readOptions(void* object, const core::Json& options) const;
 
   private:
     const core::TypeDescriptor& values;

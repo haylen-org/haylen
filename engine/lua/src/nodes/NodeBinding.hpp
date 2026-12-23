@@ -52,6 +52,9 @@ class NodeBinding final {
     // Builds a prefab at the root of the tree of its dimension of the world with `world:instantiate(prefab, {overrides = {x = 10}})`, whose overrides change its nodes as the keys of a node that names it do.
     static int worldInstantiate(lua_State* L);
 
+    // Builds a prefab as `worldInstantiate` does, over frames, with `world:instantiateAsync(prefab, {overrides = {x = 10}, owner = self, cancel = cancellation})`, and returns the promise of its root.
+    static int worldInstantiateAsync(lua_State* L);
+
     // Return the tree or the node of either dimension at the index, and throw `std::invalid_argument` for another value.
     [[nodiscard]] static haylen::nodes::NodeTree& checkTree(lua_State* L, int index);
     [[nodiscard]] static haylen::nodes::Node& checkNode(lua_State* L, int index);
@@ -70,7 +73,7 @@ class NodeBinding final {
 
     // Add the members that every tree and every node has to the class of a dimension.
     template <typename TreeType> static void addTreeMembers(lua::ClassBuilder<TreeType>& builder) {
-        builder.function("find", &lua::Binding::native<&treeFind>).function("findByKey", &lua::Binding::native<&treeFindByKey>).function("roots", &lua::Binding::native<&treeRoots>).function("findTagged", &lua::Binding::native<&treeFindTagged>).function("load", &lua::Binding::native<&treeLoad>).function("instantiate", &lua::Binding::native<&treeInstantiate>).function("update", &lua::Binding::native<&treeUpdate>).function("clear", &lua::Binding::native<&treeClear>).property("size", &lua::Binding::native<&treeSize>).property("updatedCount", &lua::Binding::native<&treeUpdatedCount>).property("componentCount", &lua::Binding::native<&treeComponentCount>).property("processMode", &lua::Binding::native<&treeGetProcessMode>, &lua::Binding::native<&treeSetProcessMode>).function("on", &lua::Binding::native<&treeOn>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<TreeType>>);
+        builder.function("find", &lua::Binding::native<&treeFind>).function("findByKey", &lua::Binding::native<&treeFindByKey>).function("roots", &lua::Binding::native<&treeRoots>).function("findTagged", &lua::Binding::native<&treeFindTagged>).function("load", &lua::Binding::native<&treeLoad>).function("instantiate", &lua::Binding::native<&treeInstantiate>).function("instantiateAsync", &lua::Binding::native<&treeInstantiateAsync>).function("update", &lua::Binding::native<&treeUpdate>).function("clear", &lua::Binding::native<&treeClear>).property("size", &lua::Binding::native<&treeSize>).property("updatedCount", &lua::Binding::native<&treeUpdatedCount>).property("componentCount", &lua::Binding::native<&treeComponentCount>).property("processMode", &lua::Binding::native<&treeGetProcessMode>, &lua::Binding::native<&treeSetProcessMode>).function("on", &lua::Binding::native<&treeOn>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<TreeType>>);
     }
     template <typename NodeType> static void addNodeMembers(lua::ClassBuilder<NodeType>& builder) {
         builder.property("name", &lua::Binding::native<&nodeGetName>, &lua::Binding::native<&nodeSetName>).property("enabled", &lua::Binding::native<&nodeGetEnabled>, &lua::Binding::native<&nodeSetEnabled>).property("parent", &lua::Binding::native<&nodeGetParent>).property("tags", &lua::Binding::native<&nodeTags>).property("data", &lua::Binding::native<&nodeData>).property("valid", &lua::Binding::native<&nodeValid>).property("key", &lua::Binding::native<&nodeKey>).property("path", &lua::Binding::native<&nodePath>).property("prefab", &lua::Binding::native<&nodePrefab>).property("childCount", &lua::Binding::native<&nodeChildCount>).property("worldEnabled", &lua::Binding::native<&nodeWorldEnabled>).function("find", &lua::Binding::native<&nodeFind>).function("children", &lua::Binding::native<&nodeChildren>).function("clone", &lua::Binding::native<&nodeClone>).function("reparent", &lua::Binding::native<&nodeReparent>).function("addTag", &lua::Binding::native<&nodeAddTag>).function("removeTag", &lua::Binding::native<&nodeRemoveTag>).function("hasTag", &lua::Binding::native<&nodeHasTag>).function("save", &lua::Binding::native<&nodeSave>).function("destroy", &lua::Binding::native<&nodeDestroy>).function("on", &lua::Binding::native<&nodeOn>).function("addComponent", &lua::Binding::native<&ComponentBinding::addComponent>).function("component", &lua::Binding::native<&ComponentBinding::component>).function("components", &lua::Binding::native<&ComponentBinding::components>).function("removeComponent", &lua::Binding::native<&ComponentBinding::removeComponent>).function("saveComponents", &lua::Binding::native<&ComponentBinding::saveComponents>).function("loadComponents", &lua::Binding::native<&ComponentBinding::loadComponents>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<NodeType>>);
@@ -81,6 +84,7 @@ class NodeBinding final {
     static constexpr std::array<std::string_view, 2> kLoadFields{"parent", "onMissing"};
     static constexpr std::array<std::string_view, 3> kInstanceFields{"parent", "overrides", "onMissing"};
     static constexpr std::array<std::string_view, 2> kWorldInstanceFields{"overrides", "onMissing"};
+    static constexpr std::string_view kEndedMessage = "The world, the parent or the root of the prefab went before all of its nodes stood.";
 
     // The keys of the trees among the parts of a world, in the order of `nodes::World::kDimensions`.
     static constexpr std::array<std::string_view, 2> kTreeParts{"tree2d", "tree3d"};
@@ -146,6 +150,10 @@ class NodeBinding final {
     static int treeFindTagged(lua_State* L);
     static int treeLoad(lua_State* L);
     static int treeInstantiate(lua_State* L);
+    static int treeInstantiateAsync(lua_State* L);
+
+    // Builds the prefab at the index 2 in the tree over frames, with the options at the index 3, and returns the promise of its root.
+    static int instantiateAsync(lua_State* L, const std::shared_ptr<haylen::nodes::NodeTree>& tree, const haylen::nodes::Node& parent, std::string_view function);
     static int treeUpdate(lua_State* L);
     static int treeClear(lua_State* L);
     static int treeSize(lua_State* L);

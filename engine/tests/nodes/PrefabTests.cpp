@@ -2,6 +2,7 @@
 
 #include <map>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -13,6 +14,7 @@
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/nodes/MissingNode.hpp"
@@ -59,6 +61,20 @@ class PrefabTest : public ::testing::Test {
 
     nodes2d::Node2D load(const core::Json& description, const MissingNode::Listener& onMissing = {}) {
         return nodes2d::Node2D::from(NodeSerializer::load(*tree, {}, description, getNodes().getComponentTypes(), getNodes().getPrefabKinds(), onMissing));
+    }
+
+    // How a build over frames ended: its root, or the reason of its failure.
+    struct Outcome {
+        Node root{};
+        std::string error{};
+    };
+
+    // Starts a build of the squad over frames, whose outcome the test reads once it ended.
+    std::shared_ptr<const std::optional<Outcome>> startSquad(NodesPlugin::InstanceOptions options) {
+        const auto outcome = std::make_shared<std::optional<Outcome>>();
+        const auto squad = fixture.engine().getAssets().load<std::shared_ptr<Prefab>>("prefab", "squad.prefab");
+        getNodes().instantiateAsync(squad, tree, std::move(options), [outcome](const Node& root, const std::string& error) { *outcome = Outcome{.root = root, .error = error}; });
+        return outcome;
     }
 
     void setFile(std::string_view path, std::string_view text) {
@@ -191,6 +207,68 @@ TEST_F(PrefabTest, LoadsASaveWhosePrefabLostNodes) {
     setFile("camp.prefab", R"({"dimension": 2, "name": "camp", "children": [{"prefab": "tank.prefab", "nodes": {"mast": {"x": 1}}}]})");
     EXPECT_THROW(static_cast<void>(load(core::Json::parse(R"({"dimension": 2, "prefab": "camp.prefab"})"), hear)), std::invalid_argument);
     EXPECT_EQ(missing.size(), 6U);
+}
+
+TEST_F(PrefabTest, BuildsOverFramesUnderARootThatStaysOffUntilItStandsWhole) {
+    const core::Json expected = NodeSerializer::save(instantiate("squad.prefab", R"({"x": 100})"));
+    tree->clear();
+    getNodes().setBuildBudget(0.0);
+    const auto outcome = startSquad({.overrides = core::Json::parse(R"({"x": 100, "nodes": {"mast": false}})"), .onMissing = [](const MissingNode& missing) { EXPECT_EQ(missing.path, "mast"); }});
+
+    // Without a budget each frame takes one step, so the nodes join over many frames.
+    std::size_t partial = 0;
+    // clang-format off
+    ASSERT_TRUE(fixture.frameUntil([&] {
+        const std::vector<nodes2d::Node2D> roots = tree->getRoots();
+        if (!outcome->has_value() && !roots.empty()) {
+            ++partial;
+            EXPECT_FALSE(roots[0].isEnabled());
+        }
+
+        return outcome->has_value();
+    }));
+    // clang-format on
+    EXPECT_GE(partial, 5U);
+    EXPECT_EQ((*outcome)->error, "");
+    ASSERT_TRUE((*outcome)->root.isValid());
+    EXPECT_TRUE((*outcome)->root.isEnabled());
+    EXPECT_EQ(NodeSerializer::save((*outcome)->root), expected);
+}
+
+TEST_F(PrefabTest, LeavesNoNodeOfABuildThatEndsEarly) {
+    getNodes().setBuildBudget(0.0);
+    const auto hasNodes = [this] { return tree->size() > 1; };
+    {
+        // The owner of the call ends, so nobody hears of the build.
+        core::LifetimeSource owner;
+        const auto outcome = startSquad({.owner = owner.getLifetime()});
+        ASSERT_TRUE(fixture.frameUntil(hasNodes));
+        owner.end();
+        fixture.frames(2);
+        EXPECT_EQ(tree->size(), 0U);
+        EXPECT_FALSE(outcome->has_value());
+    }
+
+    // The app takes the parent away, so the build ends without a root and without an error.
+    Node parent = tree->add({.name = "level"});
+    const auto lost = startSquad({.parent = parent});
+    ASSERT_TRUE(fixture.frameUntil(hasNodes));
+    parent.destroy();
+    ASSERT_TRUE(fixture.frameUntil([&lost] { return lost->has_value(); }));
+    EXPECT_EQ(tree->size(), 0U);
+    EXPECT_FALSE((*lost)->root.isValid());
+    EXPECT_EQ((*lost)->error, "");
+
+    // An asset that a component needs is missing, which the build tells before any node joins the tree.
+    const auto failed = startSquad({.overrides = core::Json::parse(R"({"components": {"sprite2d": {"texture": "lost.png"}}})")});
+    // clang-format off
+    ASSERT_TRUE(fixture.frameUntil([this, &failed] {
+        EXPECT_EQ(tree->size(), 0U);
+        return failed->has_value();
+    }));
+    // clang-format on
+    EXPECT_FALSE((*failed)->root.isValid());
+    EXPECT_NE((*failed)->error.find("lost.png"), std::string::npos) << (*failed)->error;
 }
 
 TEST_F(PrefabTest, SaysWhatIsWrongWithTheUseOfAPrefab) {

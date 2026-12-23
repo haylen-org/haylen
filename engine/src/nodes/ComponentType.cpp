@@ -2,9 +2,32 @@
 
 #include <algorithm>
 
+#include "haylen/core/Variant.hpp"
+#include "haylen/nodes/PropertyJson.hpp"
+
 namespace haylen::nodes {
 
 void ComponentType::finishPhase(Phase, float) const {}
+
+std::vector<ComponentType::Asset> ComponentType::getAssets(const core::Json& options) const {
+    std::vector<Asset> assets;
+    for (const auto& [name, value] : options.items()) {
+        const core::TypeDescriptor::Property* property = values.findProperty(name);
+        if (property != nullptr && property->getFlags().asset && value.is_string()) {
+            assets.push_back({.path = value.get<std::string>()});
+        }
+    }
+
+    return assets;
+}
+
+void ComponentType::readOptions(void* object, const core::Json& options) const {
+    for (const auto& [name, value] : options.items()) {
+        if (const core::TypeDescriptor::Property* property = values.findProperty(name)) {
+            values.write(object, *property, PropertyJson::read(getName(), *property, value));
+        }
+    }
+}
 
 bool ComponentType::runsIn(Phase phase) const noexcept {
     const std::span<const Phase> phases = getPhases();

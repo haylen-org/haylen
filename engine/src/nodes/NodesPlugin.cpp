@@ -1,6 +1,9 @@
 #include "haylen/nodes/NodesPlugin.hpp"
 
+#include <chrono>
+#include <cstddef>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -25,6 +28,8 @@
 #include "haylen/nodes/Prefab.hpp"
 #include "nodes/ComponentTypesService.hpp"
 #include "nodes/NodeObjects.hpp"
+#include "nodes/PrefabBuild.hpp"
+#include "nodes/PrefabLoader.hpp"
 #include "nodes/PrefabResolver.hpp"
 
 namespace haylen::nodes {
@@ -40,6 +45,7 @@ void NodesPlugin::define(core::PluginDefinition& definition) {
     definition.provide(ComponentTypesClient::kName, componentTypesService->getObject());
     definition.require(audio::MixerClient::kName, mixerObject, core::PluginDefinition::Need::Optional);
     definition.hook<&NodesPlugin::requestFrames>(core::Stages::kPlatform);
+    definition.hook<&NodesPlugin::buildPrefabs>(core::Stages::kPreUpdate);
     definition.hook<&NodesPlugin::fixedUpdate>(core::Stages::kFixedUpdate);
     definition.hook<&NodesPlugin::update>(core::Stages::kUpdate);
     definition.hook<&NodesPlugin::moveNodes>(core::Stages::kLateUpdate);
@@ -48,7 +54,8 @@ void NodesPlugin::define(core::PluginDefinition& definition) {
 
 void NodesPlugin::start(core::Engine& engine) {
     clock = &engine.getClock();
-    assetIds = &engine.getAssets().getIds();
+    assets = &engine.getAssets();
+    assetIds = &assets->getIds();
     objects2D = std::make_unique<nodes2d::NodeObjects2D>(engine.getTypes());
     objects3D = std::make_unique<nodes3d::NodeObjects3D>(engine.getTypes());
     componentTypesService->start(engine, *objects2D, *objects3D);
@@ -101,6 +108,7 @@ void NodesPlugin::addPrefabs(assets::Manager& manager) {
 
 // The types that apps and plugins added leave with the stop, since a type that a script describes holds functions of the Lua state, which closes before the plugin goes away.
 void NodesPlugin::stop(core::Engine&) {
+    builds.clear();
     worlds.clear();
     for (const std::shared_ptr<OwnedType>& owned : ownedTypes) {
         owned->plugin = nullptr;
@@ -111,6 +119,7 @@ void NodesPlugin::stop(core::Engine&) {
     ownedTypes.clear();
     phaseTypes.clear();
     prefabKinds.setAssets(nullptr);
+    assets = nullptr;
     clock = nullptr;
 }
 
@@ -125,6 +134,50 @@ std::shared_ptr<const PrefabContent> NodesPlugin::createContent(std::string path
     PrefabNode root = PrefabResolver::read(NodeSerializer::save(build(*sample->getTree(dimension), {})));
     sample->destroy();
     return PrefabContent::create({.path = std::move(path), .options = std::move(options), .dimension = dimension, .root = std::move(root), .build = std::move(build)});
+}
+
+void NodesPlugin::instantiateAsync(std::shared_ptr<const Prefab> prefab, const std::shared_ptr<NodeTree>& tree, InstanceOptions options, InstanceCallback done) {
+    if (assets == nullptr) {
+        throw std::logic_error("The nodes plugin does not run, so no prefab can build over frames.");
+    }
+
+    NodeSerializer::validateOverrides(options.overrides);
+    PrefabLoader::requireTarget(*tree, options.parent, prefab->getDimension());
+    options.parent = options.parent.isValid() ? options.parent : Node{};
+    builds.push_back(std::make_shared<PrefabBuild>(*this, *assets, std::move(prefab), tree, std::move(options), std::move(done)));
+}
+
+void NodesPlugin::setBuildBudget(double seconds) {
+    if (!(seconds >= 0.0)) {
+        throw std::invalid_argument("The build budget cannot be negative.");
+    }
+
+    buildBudget = seconds;
+}
+
+bool NodesPlugin::holdsTree(const NodeTree& tree) const {
+    return worlds.any([&tree](const World& world) { return world.findTree(tree.getDimension()).get() == &tree; });
+}
+
+// A build that waits for its assets leaves the time to those after it. Code of the app that hears a build may start others, so the list is read by index and each build is held while it runs.
+void NodesPlugin::buildPrefabs(core::Engine&, const core::Plugin::StageContext&) {
+    if (builds.empty()) {
+        return;
+    }
+
+    const auto start = std::chrono::steady_clock::now();
+    const std::chrono::duration<double> budget(buildBudget);
+    bool spent = false;
+    for (std::size_t index = 0; index < builds.size() && !spent; ++index) {
+        const std::shared_ptr<PrefabBuild> build = builds[index];
+        PrefabBuild::Progress progress = PrefabBuild::Progress::Stepped;
+        while (progress == PrefabBuild::Progress::Stepped && !spent) {
+            progress = build->advance();
+            spent = progress != PrefabBuild::Progress::Waiting && std::chrono::steady_clock::now() - start >= budget;
+        }
+    }
+
+    std::erase_if(builds, [](const std::shared_ptr<PrefabBuild>& build) { return build->isEnded(); });
 }
 
 // The trees of an engine save the assets of their components by the ids of the package of the engine.
@@ -175,7 +228,7 @@ void NodesPlugin::removeComponentType(const ComponentType& type) {
 }
 
 void NodesPlugin::requestFrames(core::Engine& engine, const core::Plugin::StageContext&) {
-    if (isMoving()) {
+    if (!builds.empty() || isMoving()) {
         engine.getFrames().requestFrame(getLifetime());
     }
 }

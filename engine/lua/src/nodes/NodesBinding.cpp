@@ -3,10 +3,14 @@
 #include <array>
 #include <utility>
 
+#include "haylen/core/Engine.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/JsonConverter.hpp"
+#include "haylen/lua/Runtime.hpp"
+#include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "haylen/nodes/NodesPlugin.hpp"
 #include "nodes/ComponentBinding.hpp"
 #include "nodes/WorldBinding.hpp"
 
@@ -35,12 +39,24 @@ int NodesBinding::prefabDimension(lua_State* L) {
     return 1;
 }
 
+int NodesBinding::setBuildBudget(lua_State* L) {
+    lua::Runtime::getEngine(L).getService<haylen::nodes::NodesPlugin>().setBuildBudget(lua::Stack::read<double>(L, 1));
+    return 0;
+}
+
+int NodesBinding::buildBudget(lua_State* L) {
+    lua::Stack::push(L, lua::Runtime::getEngine(L).getService<haylen::nodes::NodesPlugin>().getBuildBudget());
+    return 1;
+}
+
 int NodesBinding::open(lua_State* L) {
     const auto functions = std::to_array<luaL_Reg>({
         {"newPrefab", &lua::Binding::native<&newPrefab>},
         {"newWorld", &lua::Binding::native<&WorldBinding::create>},
         {"addComponentType", &lua::Binding::native<&ComponentBinding::addType>},
         {"componentTypes", &lua::Binding::native<&ComponentBinding::types>},
+        {"setBuildBudget", &lua::Binding::native<&setBuildBudget>},
+        {"buildBudget", &lua::Binding::native<&buildBudget>},
         {nullptr, nullptr},
     });
     lua::Binding::newModule(L, functions.data());

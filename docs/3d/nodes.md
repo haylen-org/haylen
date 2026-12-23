@@ -304,7 +304,7 @@ A node saves to a description, a plain table of its local state, its components 
 - The method `node:save()` turns a node and its descendants into a description, with the saved properties of their components, whose assets keep the references of their [ids](../content/loading.md#asset-ids) where they have one.
 - The method `tree:load(description, {parent = node})` builds a subtree from a table, and `tree:instantiate(prefab, {parent = node, overrides = keys})` builds one from a `Prefab`, whose overrides change its root and the nodes under it.
 - A node of a description names a prefab or a model in its key `prefab` and changes what it needs, and an instance saves back as its prefab with what changed, as [prefabs inside prefabs](../2d/nodes.md#prefabs-inside-prefabs) and [models in prefabs](models.md#models-in-prefabs) explain.
-- The option `onMissing` of `tree:load` and `tree:instantiate` lets a save load whose prefab [lost nodes](../lua-api/nodes.md#nodes-that-a-prefab-lost) in an update.
+- The method `tree:instantiateAsync(prefab, options)` builds a large prefab [over frames](../2d/nodes.md#large-prefabs-over-frames), and the option `onMissing` of the three methods lets a save load whose prefab [lost nodes](../lua-api/nodes.md#nodes-that-a-prefab-lost) in an update.
 - A build that fails raises an error that names the node and leaves none of the subtree in the tree.
 
 ```lua
