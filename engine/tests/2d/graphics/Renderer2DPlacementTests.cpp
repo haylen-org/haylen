@@ -311,16 +311,16 @@ TEST_F(Renderer2DPlacementTest, DrawsSpritesThroughTheStripOfTheirOutline) {
     ASSERT_TRUE(traced.has_value());
     const auto outline = std::make_shared<const graphics::ImageOutline>(std::move(*traced));
     const std::span<const math::Vec2> corners = outline->getCorners();
-    const graphics::Texture texture = fixture.engine().getGraphics().createTexture(diamond);
+    const graphics::Texture cut = fixture.engine().getGraphics().createTexture(diamond);
     fixture.device().getGpu().setRecordingWrites(true);
 
     // clang-format off
     const std::vector<gpu::NullDevice::DrawRecord> drawn = drawFrame([&](Renderer2D& drawing) {
         drawing.beginScreen();
-        drawing.draw({.texture = texture, .position = {20.0F, 20.0F}, .outline = outline});
-        drawing.draw({.texture = texture, .position = {60.0F, 20.0F}, .outline = outline});
-        drawing.draw({.texture = texture, .position = {100.0F, 20.0F}, .flip = {.horizontal = true}, .outline = outline});
-        drawing.draw({.texture = texture, .position = {140.0F, 20.0F}});
+        drawing.draw({.texture = cut, .position = {20.0F, 20.0F}, .outline = outline});
+        drawing.draw({.texture = cut, .position = {60.0F, 20.0F}, .outline = outline});
+        drawing.draw({.texture = cut, .position = {100.0F, 20.0F}, .flip = {.horizontal = true}, .outline = outline});
+        drawing.draw({.texture = cut, .position = {140.0F, 20.0F}});
     });
     // clang-format on
     fixture.device().getGpu().setRecordingWrites(false);

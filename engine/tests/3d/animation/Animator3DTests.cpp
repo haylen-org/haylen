@@ -795,13 +795,13 @@ TEST_F(Animator3DTest, MovesACrowdOnTheJobSystemWithItsEventsInTheOrderOfItsAnim
     const std::shared_ptr<const Skeleton3D> skeleton = arm();
     std::vector<Track3D> tracks;
     tracks.push_back(Track3D({.target = "Hand", .property = "position", .type = Track3D::Type::Vec3, .times = {0.0F, 1.0F}, .values = {0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F}}));
-    const auto stride = std::make_shared<const Clip3D>(Clip3D({.name = "stride", .tracks = std::move(tracks), .events = {{.time = 0.25F, .name = "step"}}}));
+    const auto reach = std::make_shared<const Clip3D>(Clip3D({.name = "stride", .tracks = std::move(tracks), .events = {{.time = 0.25F, .name = "step"}}}));
     std::vector<Animator3D> crowd;
     std::vector<int> heard;
     for (int walker = 0; walker < 24; ++walker) {
         Animator3D& animator = crowd.emplace_back(addAnimator(tree->add({.name = "Walker" + std::to_string(walker)})));
         animator.setSkeleton(skeleton);
-        animator.addClip(stride);
+        animator.addClip(reach);
         animator.setClip("stride");
         if (walker % 2 == 1) {
             animator.setTime(0.5F);

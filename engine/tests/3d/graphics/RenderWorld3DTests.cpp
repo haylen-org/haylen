@@ -96,15 +96,15 @@ class RenderWorld3DTest : public ::testing::Test {
       public:
         Beacon(Mesh3D shownMesh, Material3D shownMaterial) : mesh(std::move(shownMesh)), material(std::move(shownMaterial)) {}
 
-        void prepare(RenderWorld3D& holder) override {
+        void prepare(RenderWorld3D& shownWorld) override {
             ++prepared;
             if (!instance) {
-                instance = holder.add({.mesh = mesh, .materials = {material}});
+                instance = shownWorld.add({.mesh = mesh, .materials = {material}});
             }
         }
 
-        void leave(RenderWorld3D& holder) noexcept override {
-            holder.remove(*std::exchange(instance, std::nullopt));
+        void leave(RenderWorld3D& shownWorld) noexcept override {
+            shownWorld.remove(*std::exchange(instance, std::nullopt));
         }
 
         Mesh3D mesh;
@@ -125,14 +125,14 @@ class RenderWorld3DTest : public ::testing::Test {
 
         Listener(Mesh3D shownMesh, Material3D shownMaterial) : mesh(std::move(shownMesh)), material(std::move(shownMaterial)) {}
 
-        void prepare(RenderWorld3D& holder) override {
+        void prepare(RenderWorld3D& shownWorld) override {
             if (!instance) {
-                instance = holder.add({.mesh = mesh, .materials = {material}});
+                instance = shownWorld.add({.mesh = mesh, .materials = {material}});
             }
         }
 
-        void leave(RenderWorld3D& holder) noexcept override {
-            holder.remove(*std::exchange(instance, std::nullopt));
+        void leave(RenderWorld3D& shownWorld) noexcept override {
+            shownWorld.remove(*std::exchange(instance, std::nullopt));
         }
 
         [[nodiscard]] bool takesPointers(MeshInstance3D value) const noexcept override {
