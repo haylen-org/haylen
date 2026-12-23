@@ -8229,6 +8229,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 8
 - **Parent:** [KB-275 · Desfoque progressivo, polígonos com morph, layouts e rolagem aninhada](#kb-275)
+- **Progress:** No `main`: polígonos, estrelas e o morph entre formas, no desenho, nas caixas, no vidro e nos nós da UI, em C++, em Lua e no contrato de plugins, com o teste GUI-058. Em correção: um morph interrompido entre dois polígonos com reentrância trava ao seguir para uma forma só com cantos para fora.
 
 #### Description
 
@@ -8239,6 +8240,13 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 #### Acceptance criteria
 
 - [ ] O que a descrição pede está implementado, exportado para Lua quando é API, testado e documentado, sem nada silenciado nem mascarado.
+
+#### Testes pendentes
+
+- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: suítes `RoundedPolygon2DTest`, `Morph2DTest`, `PolygonShape2DTest`, `PolygonPainter2DTest` e `PolygonNodeTest`, os testes de `DrawLists2DTest` com polígonos, `InterpolationTest.MorphsThePolygonsOfTwoLooks` e `StyleWriterTest`. Programa `haylen-lua-tests`: `PolygonShape2DTest` e `UiTransformTest.GivesANodeTheFormOfAPolygon`. Esperado: As formas arredondam, mudam uma na outra sem pontas cruzadas, recebem o ponteiro só dentro delas, e um quadro que repete ou anima a mesma forma não aloca memória.
+- [ ] **Metal, Vulkan, Direct3D 11, Direct3D 12, OpenGL e web:** `haylen engine test --gpu`, teste `GpuRenderer2DTest.DrawsPolygonsInTheirForm` e as cenas de referência que já existem, com atenção a `box-corners`, `box-shadows` e às cenas de vidro. Esperado: O preenchimento, a borda e o vidro cobrem os pontos de dentro da forma e nenhum de fora, e as cenas sem polígono ficam iguais.
+- [ ] **Mac e web, WebGPU e WebGL2:** `haylen app run samples/tests -- --test GUI-058`: passar o mouse, focar com o teclado e apertar cada botão, apertar entre as pontas da estrela e mexer em todos os controles. Repetir com `--target web`. Esperado: As bordas ficam lisas em toda a mudança, a mola não dá saltos, o anel de foco segue a forma, a foto fica cortada na flor e o clique entre as pontas não aciona o botão.
+- [ ] **Android com Adreno 610:** `haylen app run samples/tests --target android -- --test GUI-058`, com o tempo de quadro da janela de estatísticas. Esperado: A animação da marca e dos botões mantém a taxa da tela.
 
 #### Attachments
 
