@@ -5213,7 +5213,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 
 Etapa: Cena e nós 3D.
 
-Grade de ladrilhos 3D: uma biblioteca de malhas posta em células de uma grade 3D com as 24 orientações ortogonais, desenhada em lotes por instâncias, com colisão, material de física e malha de navegação por item, edição em tempo de execução e assado em malhas para lightmaps, em `nodes3d` e Lua. Testes: CPU, GPU, Lua, projeto de testes.
+Grade de ladrilhos 3D: uma biblioteca de malhas posta em células de uma grade 3D com as 24 orientações ortogonais, desenhada em lotes por instâncias, com colisão, material de física e malha de navegação por item, edição em tempo de execução e assado em malhas para lightmaps, em `terrain3d`, o contexto que pode juntar desenho, física e navegação, e em Lua. Recebe de uma vez a grade que o gerador de peças da KB-202 preenche. Testes: CPU, GPU, Lua, projeto de testes.
 
 A complexidade é uma estimativa provisória pelo tamanho do item.
 
