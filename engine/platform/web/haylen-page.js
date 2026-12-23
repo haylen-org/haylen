@@ -693,6 +693,8 @@ class HaylenPlugins {
         this.scripts = new Map();
         // The plugins that started, in the order they started, which `stop` ends in reverse.
         this.started = [];
+        // The last request `plugins` of the editor, which the next one waits for.
+        this.loading = Promise.resolve();
         // The listeners of the events of the engine by the name of each event, so the engine hands the page one event however many modules hear it.
         this.listeners = new Map();
         // A page that the browser unloads for good stops the plugins, while a page that it keeps in its cache keeps them.
@@ -781,9 +783,15 @@ class HaylenPlugins {
         }
     }
 
-    // The request `plugins` of the editor contract, which replaces the web parts, the editor modules and the engine parts of the plugins that run with those of the plugins that the editor names, before its next run and without a reload of the page. The modules that run stop first, the last that started first, and their contexts let go of what they still hold. Then every module imports, from its address or from its bytes, and the modules start in the order of the list, the web module of each plugin with the same context that the plugins of a built site get and then its editor module with a context of the editor. The engine parts load last and serve the next app that runs, while the app that plays keeps its own. A list that is not well formed fails with `invalidRequest`, an engine part that the runtime cannot load fails with `unsupported`, and a module that does not import, does not start or does not load fails with `failed`, after the modules of the list that started stopped again, so either every module of the list runs or none does.
+    // The request `plugins` of the editor contract, which replaces the web parts, the editor modules and the engine parts of the plugins that run with those of the plugins that the editor names, before its next run and without a reload of the page. The modules that run stop first, the last that started first, and their contexts let go of what they still hold. Then every module imports, from its address or from its bytes, and the modules start in the order of the list, the web module of each plugin with the same context that the plugins of a built site get and then its editor module with a context of the editor. The engine parts load last and serve the next app that runs, while the app that plays keeps its own. A list that is not well formed fails with `invalidRequest`, an engine part that the runtime cannot load fails with `unsupported`, and a module that does not import, does not start or does not load fails with `failed`, after the modules of the list that started stopped again, so either every module of the list runs or none does. A request that arrives while another one loads starts once that one ended, whatever its answer was, so the list of the newest request is the one that runs.
     async load(params) {
         const plugins = HaylenPlugins.readEditorList(params);
+        const loaded = this.loading.then(() => this.replace(plugins));
+        this.loading = loaded.catch(() => undefined);
+        return loaded;
+    }
+
+    async replace(plugins) {
         await this.unload();
         await this.page.engine.loadPluginLibraries([]);
 
