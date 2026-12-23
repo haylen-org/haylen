@@ -2796,6 +2796,32 @@ TEST_P(GpuRenderer3DTest, LeavesNoTrailBehindASurfaceThatMovesUnderTemporalAntia
     expectColor(*image, static_cast<int>(inside.x), kSize / 2, math::Color::white());
 }
 
+// A floor and a cube under a sun with shadows and temporal antialiasing look the same in the frame that follows a move of the origin of their world by a kilometer, once the camera moved with it: nothing jumps, the shadow stays and the smooth edges keep the frames they gathered, as they do when nothing happened.
+TEST_P(GpuRenderer3DTest, KeepsItsImageAsTheOriginOfTheWorldMoves) {
+    addFilterScene();
+    static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = math::Vec3{0.4F, -1.0F, -0.3F}.getNormalized(), .castsShadows = castsShadows()}));
+    camera.samples = 1;
+    camera.antialiasing = "temporal";
+    drawUntilKept();
+    const graphics::Image before = readTarget(target);
+
+    const math::DVec3 offset{1024.0, 0.0, -512.0};
+    world->setOrigin(offset);
+    camera.shiftOrigin(offset);
+    const graphics::Image after = readTarget(target);
+
+    // The positions round at other places around the new origin, which may turn one sample of the edge of the shadow, while an edge that lost its gathered frames differs by far more.
+    constexpr float kEdgeSample = 0.05F;
+    float farthest = 0.0F;
+    for (int y = 0; y < kSize; ++y) {
+        for (int x = 0; x < kSize; ++x) {
+            farthest = std::max(farthest, std::abs(after.getPixel(x, y).g - before.getPixel(x, y).g));
+        }
+    }
+
+    EXPECT_LT(farthest, kEdgeSample);
+}
+
 // A triangle that holds still under temporal antialiasing moves by no pixel in the motion image of the G-buffer, exactly, in every pixel it covers and in every frame of the jitter. Its corners lie off the grid of subpixels of every GPU, which snaps them to that grid as it rasterizes, so a motion measured from the pixel of each fragment would hold that snap, up to a thirty-second of a pixel on a GPU with the 4 bits of subpixels that Vulkan allows.
 TEST_P(GpuRenderer3DTest, KeepsTheMotionOfAStillSurfaceAtZeroWhereTheGpuSnapsItsCorners) {
     if (!fixture->engine().getGraphics().getGpu().getCapabilities().getFormat(graphics3d::ViewEffect3D::kMotionFormat).render) {
