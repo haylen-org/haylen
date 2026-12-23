@@ -54,7 +54,18 @@ std::unique_ptr<nodes::ComponentPool> ParticlesComponent3D::createPool(nodes::No
     return std::make_unique<Pool>(*this, static_cast<nodes3d::NodeTree3D&>(tree));
 }
 
-ParticlesComponent3D::Pool::Pool(const ParticlesComponent3D& particlesType, nodes3d::NodeTree3D& owner) : ComponentPool(particlesType), services(particlesType.services), tree(owner) {}
+ParticlesComponent3D::Pool::Pool(const ParticlesComponent3D& particlesType, nodes3d::NodeTree3D& owner) : ComponentPool(particlesType), services(particlesType.services), tree(owner) {
+    // clang-format off
+    shifted = tree.originShifted.connect([this](const nodes3d::OriginShift3D& shift) {
+        for (const Entry& entry : entries) {
+            const std::shared_ptr<graphics3d::RenderWorld3D::Part> part = getPart(entry);
+            if (part && !part->isInWorld()) {
+                part->shiftOrigin(shift.offset);
+            }
+        }
+    }, {.priority = nodes3d::NodeTree3D::kPartPriority});
+    // clang-format on
+}
 
 ParticlesComponent3D::Pool::~Pool() {
     releaseAll();

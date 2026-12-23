@@ -35,6 +35,8 @@ scene.push({
 
 The [reference](../lua-api/particles3d.md#emitter-options) lists every option. An emitter keeps its options, so `emitter:configure({rate = 200})` changes one and leaves the others.
 
+In a [large world](world-cells.md#what-the-app-moves-itself) whose origin moves, the render world takes its emitters, trails and systems along, with the particles that fly, their trails and the attractors of the space `'world'`, so an app moves none of them. An emitter that is in no render world keeps its place, and the app sets its position.
+
 ## Shapes
 
 The shape of an emitter decides where new particles start, around the `position` of the emitter and turned by its `rotation`.

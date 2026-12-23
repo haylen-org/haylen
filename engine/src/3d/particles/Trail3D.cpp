@@ -9,6 +9,7 @@
 #include "3d/particles/ParticleKit3D.hpp"
 #include "3d/particles/ParticleLook3D.hpp"
 #include "3d/particles/RibbonMesh3D.hpp"
+#include "haylen/math/Mat4.hpp"
 
 namespace haylen::particles3d {
 
@@ -189,6 +190,7 @@ void Trail3D::prepare(graphics3d::RenderWorld3D& world) {
 
     if (stale) {
         write();
+        world.teleport(instance, math::Mat4::identity());
         world.setVisible(instance, !ribbon->isEmpty());
         stale = false;
     }
@@ -196,6 +198,15 @@ void Trail3D::prepare(graphics3d::RenderWorld3D& world) {
 
 bool Trail3D::owns(graphics3d::MeshInstance3D shown) const noexcept {
     return instance.isValid() && shown == instance;
+}
+
+void Trail3D::shiftOrigin(const math::DVec3& offset) {
+    position = offset.rebase(position);
+    for (Point& point : points) {
+        point.position = offset.rebase(point.position);
+    }
+
+    stale = true;
 }
 
 void Trail3D::leave(graphics3d::RenderWorld3D& world) noexcept {

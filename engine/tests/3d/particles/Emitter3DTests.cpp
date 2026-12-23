@@ -19,8 +19,12 @@
 #include "haylen/3d/particles/ModuleProvider.hpp"
 #include "haylen/3d/particles/ModulesClient.hpp"
 #include "haylen/3d/particles/Particles3DPlugin.hpp"
+#include "haylen/3d/particles/Trail3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/LifetimesClient.hpp"
+#include "haylen/math/DVec3.hpp"
+#include "haylen/math/Sphere3D.hpp"
+#include "haylen/math/Vec3.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/EngineFixture.hpp"
 #include "varn/dataview/DataView.h"
@@ -236,6 +240,52 @@ TEST_F(Emitter3DTest, RunsTheModulesOfPluginsThatItNames) {
 
     lifetimes.end(owner);
     EXPECT_THROW(emitter.update(0.1F), std::logic_error);
+}
+
+// The particles, their trails, the attractors of the world and the ribbon of a trail keep their places in the world as its origin moves, and the origin that moves is no motion of the emitter.
+TEST_F(Emitter3DTest, KeepsItsParticlesInPlaceAsTheOriginMoves) {
+    Particles3DPlugin& plugin = fixture.engine().getService<Particles3DPlugin>();
+    const math::DVec3 offset{192.0, 0.0, -64.0};
+    const math::Vec3 place{200.0F, 0.0F, -60.0F};
+    const EmitterConfig3D config{.rate = 100.0F, .lifetime = {4.0F, 4.0F}, .attractors = {{.position = {202.0F, 3.0F, -60.0F}, .strength = 20.0F, .radius = 50.0F, .space = EmitterConfig3D::Attractor::Space::World}}, .trail = {.length = 4}};
+    const auto world = std::make_shared<graphics3d::RenderWorld3D>();
+    const std::shared_ptr<Emitter3D> moved = plugin.makeEmitter(config, 7);
+    const std::shared_ptr<Emitter3D> still = plugin.makeEmitter(config, 7);
+    const std::shared_ptr<Trail3D> trail = plugin.makeTrail({.lifetime = 60.0F});
+    moved->setPosition(place);
+    still->setPosition(place);
+    trail->setPosition(place);
+    world->addPart(moved);
+    world->addPart(trail);
+    // clang-format off
+    const auto play = [&](math::Vec3 end) {
+        for (int step = 0; step < 16; ++step) {
+            moved->update(kStep);
+            still->update(kStep);
+        }
+
+        trail->update(kStep);
+        trail->setPosition(end);
+        trail->update(kStep);
+        world->prepareParts();
+    };
+    // clang-format on
+    play(place + math::Vec3{1.0F, 0.0F, 0.0F});
+    world->setOrigin(offset);
+    EXPECT_NEAR(trail->getPoint(0).x, 9.0F, kNear);
+    play(offset.rebase(place + math::Vec3{2.0F, 0.0F, 0.0F}));
+
+    ASSERT_GT(moved->getCount(), 0U);
+    ASSERT_EQ(moved->getCount(), still->getCount());
+    for (std::size_t index = 0; index < moved->getCount(); ++index) {
+        ASSERT_LT(math::Vec3::distance(moved->getParticle(index).position, offset.rebase(still->getParticle(index).position)), 0.01F) << index;
+    }
+
+    const graphics3d::RenderWorld3D::Instances shown = world->getInstances();
+    ASSERT_EQ(shown.bounds.size(), 3U);
+    for (const math::Sphere3D& bounds : shown.bounds) {
+        EXPECT_LT(math::Vec3::distance(bounds.center, offset.rebase(place)), 30.0F);
+    }
 }
 
 // The arrays of an emitter hold room for its most particles, so its updates, the sort for the camera, its copies and its trails allocate nothing once the world drew it.

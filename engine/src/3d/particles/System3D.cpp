@@ -159,6 +159,13 @@ bool System3D::owns(graphics3d::MeshInstance3D instance) const noexcept {
     return std::ranges::any_of(emitters, [instance](const Placed& placed) { return placed.emitter->owns(instance); });
 }
 
+void System3D::shiftOrigin(const math::DVec3& offset) {
+    position = offset.rebase(position);
+    for (const Placed& placed : emitters) {
+        placed.emitter->shiftOrigin(offset);
+    }
+}
+
 void System3D::leave(graphics3d::RenderWorld3D& world) noexcept {
     for (const Placed& placed : emitters) {
         placed.emitter->leave(world);

@@ -25,6 +25,12 @@ class HeightField3D final {
     // The ground at the `x` and `z` of the point, or nothing past the edges of the field and in its holes.
     [[nodiscard]] std::optional<Ground> findGround(math::Vec3 point) const noexcept;
 
+    // Where the first sample at height 0 stands in the world, which moves the whole ground, such as with a terrain that the app moves. Throws `std::invalid_argument` for an offset that is not finite.
+    [[nodiscard]] math::Vec3 getOffset() const noexcept {
+        return field.offset;
+    }
+    void setOffset(math::Vec3 value);
+
   private:
     [[nodiscard]] math::Vec3 getSample(int column, int row) const noexcept;
     [[nodiscard]] bool isHole(int column, int row) const noexcept;

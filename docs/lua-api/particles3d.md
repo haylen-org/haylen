@@ -628,6 +628,12 @@ print(dunes:ground(0, 0)) -- 1.0 and the normal
 
 Returns the height of the ground at the place and its normal as a `Vec3`, or nothing over a hole and past the edge.
 
+### HeightField3D properties
+
+| Property | Type | Access | Description |
+| --- | --- | --- | --- |
+| `offset` | [Vec3](math.md) | read, write | Where the first sample at height 0 stands in the world. A new offset moves the whole ground under every emitter that falls on it, such as when the [origin of the world moves](../3d/world-cells.md#what-the-app-moves-itself). A value that is not finite raises `The offset of a height field must be a vector of three finite numbers.` |
+
 ## Events
 
 ### observed

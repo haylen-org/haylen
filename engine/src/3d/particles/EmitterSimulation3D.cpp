@@ -169,6 +169,26 @@ void EmitterSimulation3D::setCollisionHeights(const std::shared_ptr<const Height
     }
 }
 
+void EmitterSimulation3D::shiftOrigin(const math::DVec3& offset) {
+    place.position = offset.rebase(place.position);
+    previousPosition = offset.rebase(previousPosition);
+    for (EmitterConfig3D::Attractor& attractor : config.attractors) {
+        if (attractor.space == EmitterConfig3D::Attractor::Space::World) {
+            attractor.position = offset.rebase(attractor.position);
+        }
+    }
+
+    if (!place.local) {
+        store.shiftOrigin(offset);
+    }
+
+    for (const std::shared_ptr<EmitterSimulation3D>& child : children) {
+        child->shiftOrigin(offset);
+    }
+
+    ++revision;
+}
+
 void EmitterSimulation3D::clear() noexcept {
     store.clear();
     clock.clearDebts();

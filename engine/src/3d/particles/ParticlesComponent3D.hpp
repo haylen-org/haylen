@@ -16,6 +16,7 @@
 #include "haylen/3d/particles/Emitter3D.hpp"
 #include "haylen/3d/particles/EmitterConfig3D.hpp"
 #include "haylen/3d/particles/System3D.hpp"
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/nodes/Component.hpp"
@@ -144,6 +145,9 @@ class ParticlesComponent3D final : public nodes::ComponentType {
         std::uint64_t made = 0;
         std::shared_ptr<graphics3d::RenderWorld3D> attached;
         std::shared_ptr<physics3d::World> bodies;
+
+        // The render world moves the particles that it holds as the origin of the tree moves, and the pool moves those of the nodes that are off.
+        core::Connection shifted;
     };
 
     // Registers the values of particles in the types of the engine.

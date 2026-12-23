@@ -17,6 +17,7 @@
 #include "haylen/debug/TrackedCount.hpp"
 #include "haylen/debug/TrackedObject.hpp"
 #include "haylen/math/Color.hpp"
+#include "haylen/math/DVec3.hpp"
 #include "haylen/math/FloatRange.hpp"
 #include "haylen/math/Noise3D.hpp"
 #include "haylen/math/Random.hpp"
@@ -55,6 +56,9 @@ class EmitterSimulation3D final {
     void setAttractor(std::size_t index, math::Vec3 value);
     void setCollisionWorld(const std::shared_ptr<physics3d::World>& world, std::uint32_t mask);
     void setCollisionHeights(const std::shared_ptr<const HeightField3D>& heights);
+
+    // Moves the emitter with its children, its particles that live in the world and the attractors that stand there.
+    void shiftOrigin(const math::DVec3& offset);
 
     // Runs the prewarm time that is still due and then the step.
     void update(float deltaSeconds, core::JobSystem* jobs, Sink& sink);

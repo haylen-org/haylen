@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <stdexcept>
 #include <utility>
 
 namespace haylen::particles3d {
@@ -16,6 +17,14 @@ HeightField3D::HeightField3D(physics3d::CollisionShape3D::HeightField value) : f
     for (const std::uint32_t hole : field.holes) {
         open[hole] = 1;
     }
+}
+
+void HeightField3D::setOffset(math::Vec3 value) {
+    if (!value.isFinite()) {
+        throw std::invalid_argument("The offset of a height field must be a vector of three finite numbers.");
+    }
+
+    field.offset = value;
 }
 
 math::Vec3 HeightField3D::getSample(int column, int row) const noexcept {

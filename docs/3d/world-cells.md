@@ -174,12 +174,12 @@ self.cells:add({name = 'island', prefab = 'islands/north.prefab', position = m.d
 
 ### What the app moves itself
 
-What belongs to the world of nodes moves with the origin: the nodes, the cells, the physics world, the render world and the sound of the tree that holds the listener. What the app keeps itself does not, so the app moves it in a listener of `originShifted`. A camera, an emitter and other objects that remember places take the offset of the event, and a plain position goes through `offset:rebase`:
+What belongs to the world of nodes moves with the origin: the nodes, the cells, the physics world, the render world and the sound of the tree that holds the listener. What the app keeps itself does not, so the app moves it in a listener of `originShifted`. A camera and other objects that remember places take the offset of the event, and a plain position goes through `offset:rebase`:
 
 ```lua
 events.on('originShifted', function(event)
     self.camera:shiftOrigin(event.offset)
-    self.smoke:shiftOrigin(event.offset)
+    self.dunes.offset = event.offset:rebase(self.dunes.offset)
     self.target = event.offset:rebase(self.target)
 end, {owner = self})
 ```
@@ -192,7 +192,8 @@ end, {owner = self})
 | The listener, the voices and the zones of the space `'world'` | With the origin of the tree whose [`listener3d`](../lua-api/audio.md#the-listener3d-component) component places the listener. An app that calls `audio.setListener` calls [`audio.shiftOrigin`](../lua-api/audio.md#audioshiftoriginoffset). |
 | Prefabs that `tree:instantiateAsync` and the cells still build | With the origin. They stand at the place that the app asked for. |
 | A camera, a camera control and a transition of cameras | The app calls `camera:shiftOrigin`, `control:shiftOrigin`, which moves the camera of the control too, or `transition:shiftOrigin`. |
-| An emitter, a trail and the lines of `graphics3d.debugDraw` that stay for a while | The app calls their `shiftOrigin`. |
+| Emitters, trails and particle systems of a render world, and those of a [`particles3d`](../lua-api/particles3d.md) component | With the origin, with the particles that fly and the attractors of the space `'world'`. The ground of [`particles3d.newHeightField`](../lua-api/particles3d.md#heightfield3d) stays, so the app sets its `offset` to `event.offset:rebase(offset)`. |
+| The lines of `graphics3d.debugDraw` that stay for a while | The app calls [`draw:shiftOrigin`](../lua-api/graphics3d.md). |
 | The waves of water and the wind | The app gives [`graphics3d.setWaves`](../lua-api/graphics3d.md#graphics3dsetwavesmaterial-waves-time-options) the `origin` of the tree and calls [`graphics3d.shiftWind`](../lua-api/graphics3d.md#graphics3dshiftwindwind-offset), so the crests and the gusts stay where they are. |
 | The `position` of a terrain, of a grid of terrain tiles, of a rig of XR and of a gizmo, and a target or a waypoint that the app keeps | The app sets it to `event.offset:rebase(position)`. |
 | A tween, a timeline or a behavior that drives the position of a root node to a fixed goal | The app starts it again with the new goal, or moves a child of a node that stands still. |

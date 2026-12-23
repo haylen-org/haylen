@@ -98,6 +98,16 @@ TEST_F(Particles3DTest, PlaysTheEmittersOfAFileAndOfAComponent) {
     )");
     fixture.frames(3);
     EXPECT_EQ(lua("return particles3d.emitter(component).count"), "4");
+
+    // The particles of a component move with the origin of its tree, and a ground of heights with its offset.
+    EXPECT_EQ(lua(R"(
+        local emitter = particles3d.emitter(component)
+        local before = emitter:particle(1).position
+        require('haylen.nodes3d').tree(nodesWorld):shiftOrigin(m.dvec3(64, 0, 0))
+        local ground = particles3d.newHeightField({0, 0, 0, 0, 0, 0, 0, 0, 0}, 3)
+        ground.offset = m.vec3(0, 5, 0)
+        return string.format('%.2f %.1f', before.x - emitter:particle(1).position.x, (ground:ground(1, 1)))
+    )"), "64.00 5.0");
     // clang-format on
 }
 

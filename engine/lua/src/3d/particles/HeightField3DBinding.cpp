@@ -31,7 +31,7 @@ int HeightField3DBinding::ground(lua_State* L) {
 }
 
 void HeightField3DBinding::install(lua_State* L) {
-    lua::ClassBuilder<HeightField3D>(L).function("ground", &lua::Binding::native<&ground>).install();
+    lua::ClassBuilder<HeightField3D>(L).accessor<&HeightField3D::getOffset, &HeightField3D::setOffset>("offset").function("ground", &lua::Binding::native<&ground>).install();
 }
 
 } // namespace haylen::lua::particles3d

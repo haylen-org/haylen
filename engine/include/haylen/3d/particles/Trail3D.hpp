@@ -11,6 +11,7 @@
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
+#include "haylen/math/DVec3.hpp"
 #include "haylen/math/EasingCurve.hpp"
 #include "haylen/math/Vec3.hpp"
 
@@ -95,6 +96,9 @@ class Trail3D final : public graphics3d::RenderWorld3D::Part {
 
     void prepare(graphics3d::RenderWorld3D& world) override;
     [[nodiscard]] bool owns(graphics3d::MeshInstance3D shown) const noexcept override;
+
+    // Moves the points with the place they stand at, which the render world that holds them calls as its origin moves.
+    void shiftOrigin(const math::DVec3& offset) override;
     void leave(graphics3d::RenderWorld3D& world) noexcept override;
 
   private:

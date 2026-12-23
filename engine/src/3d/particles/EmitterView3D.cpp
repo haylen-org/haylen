@@ -243,6 +243,8 @@ void EmitterView3D::writeCopies(graphics3d::RenderWorld3D& world, const EmitterS
         copies.customData[slot] = frame;
     }
 
+    // The copies stand at their places in the world, while a new origin of the world moved the instance.
+    world.teleport(particles, math::Mat4::identity());
     world.setBatch(particles, copies);
 }
 
@@ -271,6 +273,7 @@ void EmitterView3D::writeTrails(graphics3d::RenderWorld3D& world, const EmitterS
     }
 
     ribbons.upload(kit.getDevice());
+    world.teleport(trails, math::Mat4::identity());
     world.setVisible(trails, !ribbons.isEmpty());
 }
 

@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "haylen/math/Color.hpp"
+#include "haylen/math/DVec3.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::particles3d {
@@ -28,6 +29,9 @@ struct ParticleStore3D {
     // Makes room for the particles and the features, where a feature that turns on gives the live particles its neutral value.
     void configure(const Features& used, std::size_t capacity);
     void clear() noexcept;
+
+    // Moves the particles and the points of their trails.
+    void shiftOrigin(const math::DVec3& offset) noexcept;
 
     // Removes the particles whose life ended, which keeps the order of the others.
     void removeExpired();

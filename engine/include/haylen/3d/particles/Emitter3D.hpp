@@ -12,6 +12,7 @@
 #include "haylen/3d/particles/EmitterConfig3D.hpp"
 #include "haylen/core/Signal.hpp"
 #include "haylen/math/Color.hpp"
+#include "haylen/math/DVec3.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Ray3D.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -110,6 +111,9 @@ class Emitter3D final : public graphics3d::RenderWorld3D::Part {
     void prepare(graphics3d::RenderWorld3D& world) override;
     void see(const graphics3d::RenderWorld3D::View& seen) override;
     [[nodiscard]] bool owns(graphics3d::MeshInstance3D instance) const noexcept override;
+
+    // Moves the particles with the place they stand at, which the render world that holds them calls as its origin moves.
+    void shiftOrigin(const math::DVec3& offset) override;
     void leave(graphics3d::RenderWorld3D& world) noexcept override;
 
   private:

@@ -104,6 +104,16 @@ void ParticleStore3D::removeExpired() {
     trails.resize(kept * trailLength);
 }
 
+void ParticleStore3D::shiftOrigin(const math::DVec3& offset) noexcept {
+    // clang-format off
+    const auto move = [&offset](math::Vec3 position) {
+        return offset.rebase(position);
+    };
+    // clang-format on
+    std::ranges::transform(positions, positions.begin(), move);
+    std::ranges::transform(trails, trails.begin(), move);
+}
+
 void ParticleStore3D::sampleTrails() {
     const std::size_t trailLength = features.trailLength;
     for (std::size_t index = 0; index < size(); ++index) {

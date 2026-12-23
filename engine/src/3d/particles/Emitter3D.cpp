@@ -174,6 +174,10 @@ bool Emitter3D::owns(graphics3d::MeshInstance3D instance) const noexcept {
     return view->owns(instance);
 }
 
+void Emitter3D::shiftOrigin(const math::DVec3& offset) {
+    simulation->shiftOrigin(offset);
+}
+
 void Emitter3D::leave(graphics3d::RenderWorld3D& world) noexcept {
     view->leave(world);
 }
