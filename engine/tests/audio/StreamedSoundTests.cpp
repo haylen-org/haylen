@@ -4,7 +4,6 @@
 #include <atomic>
 #include <chrono>
 #include <cstdint>
-#include <functional>
 #include <limits>
 #include <map>
 #include <memory>
@@ -269,7 +268,7 @@ TEST_F(StreamedSoundTest, StartsNoFillAfterAFillFailed) {
     // The frame thread keeps asking for fills while the fill fails on another thread, so the failure lands at every point of a request.
     for (int attempt = 0; attempt < 1000; ++attempt) {
         ReaderSource source(sound);
-        std::function<void()> fill = source.takeFill();
+        const ReaderSource::Fill fill = source.takeFill();
         ASSERT_TRUE(fill);
 
         std::atomic<bool> failed{false};

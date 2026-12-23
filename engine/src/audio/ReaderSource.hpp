@@ -5,8 +5,8 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
-#include <functional>
 #include <memory>
+#include <utility>
 
 #include "audio/SoundData.hpp"
 
@@ -14,7 +14,25 @@ namespace haylen::audio {
 
 // The miniaudio data source through which a voice plays a streamed sound, as floats in the rate and channels of the file, which the voice converts to the mixer. Fills on the I/O pool decode the file through its package reader into a ring of frames ahead of the voice, and the audio thread only takes frames from the ring, so it never reads the package or waits: it plays silence where the frames have not arrived, and a seek only tells the next fill where to decode from. A looping voice loops without a gap, because the fill decodes the start of its loop again right after the end of the loop.
 class ReaderSource final {
+    struct Feed;
+
   public:
+    // The job that tops the ring up, which is empty while nothing needs one. It holds only what the voice shares with its fills, so a frame that schedules one allocates nothing.
+    class Fill final {
+      public:
+        Fill() noexcept = default;
+        explicit Fill(std::shared_ptr<Feed> value) noexcept : feed(std::move(value)) {}
+
+        void operator()() const;
+
+        [[nodiscard]] explicit operator bool() const noexcept {
+            return feed != nullptr;
+        }
+
+      private:
+        std::shared_ptr<Feed> feed;
+    };
+
     // The share of the frames of the ring that must be free before the next fill starts. The ring holds the seconds of frames that the content of the sound reads ahead.
     static constexpr std::uint64_t kFillDivisor = 4;
 
@@ -34,12 +52,10 @@ class ReaderSource final {
     // Tells whether the voice plays silence because its ring ran dry while the bytes of its file have not arrived, such as those of a file of the network.
     [[nodiscard]] bool isBuffering() const noexcept;
 
-    // Returns the job that tops the ring up on the I/O pool, while the voice has room in its ring or moved its cursor, and an empty function while a fill runs or nothing needs one. A fill that fails ends the voice and throws its failure, and no fill starts after it. The frame thread calls it once per frame.
-    [[nodiscard]] std::function<void()> takeFill();
+    // Returns the job that tops the ring up on the I/O pool, while the voice has room in its ring or moved its cursor, and an empty one while a fill runs or nothing needs one. A fill that fails ends the voice and throws its failure, and no fill starts after it. The frame thread calls it once per frame.
+    [[nodiscard]] Fill takeFill();
 
   private:
-    struct Feed;
-
     static const ma_data_source_vtable kVtable;
 
     static ma_result read(ma_data_source* source, void* frames, ma_uint64 frameCount, ma_uint64* framesRead);

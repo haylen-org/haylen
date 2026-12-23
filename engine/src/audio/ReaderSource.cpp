@@ -216,7 +216,11 @@ bool ReaderSource::isBuffering() const noexcept {
     return state.waiting.load(std::memory_order_acquire) && drained && !state.finished.load(std::memory_order_acquire);
 }
 
-std::function<void()> ReaderSource::takeFill() {
+void ReaderSource::Fill::operator()() const {
+    feed->fill();
+}
+
+ReaderSource::Fill ReaderSource::takeFill() {
     Feed& state = *feed;
 
     // The counts move while they are read, so the free room is only an estimate, which the next frame corrects.
@@ -228,7 +232,7 @@ std::function<void()> ReaderSource::takeFill() {
         return {};
     }
 
-    return [shared = feed] { shared->fill(); };
+    return Fill(feed);
 }
 
 // A read takes the frames that arrived and plays silence for the rest, so the voice goes on while a fill runs late, and only a stream whose fill reached the end or failed ends the voice. The resampler of a voice holds its last frame until the next one arrives, so a stream that reached its end gives one frame of silence first, which brings the last frame of the sound out.
