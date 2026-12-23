@@ -8221,12 +8221,12 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 
 #### Testes pendentes
 
-- [ ] **Emulador Android:** No repositório de plugins, `haylen app test <plugin>/sample --target android` em `external-links`, `share-sheet` e `system-dialogs`. Esperado: Um link abre no navegador, o menu de compartilhar fecha e responde ao app, e um arquivo salvo abre de novo.
-- [ ] **iPhone (simulador):** `haylen app test external-links/sample --target ios-simulator`. Esperado: A página abre no Safari, e um endereço que nenhum app aceita falha com o motivo.
+- [ ] **Emulador Android e iPhone (simulador):** No repositório de plugins, `haylen app test <plugin>/sample` com `--target android` e `--target ios-simulator` em `external-links`, `share-sheet` e `system-dialogs`. Esperado: Um link abre no navegador, o menu de compartilhar fecha e responde ao app, e um arquivo salvo abre de novo.
 - [ ] **Web, navegador sem janela:** `haylen app test <plugin>/sample --target web` em `external-links`, `system-dialogs`, `device-location` e `system-permissions`. Esperado: A aba abre, o arquivo escolhido e o lugar simulado chegam ao app, e a permissão segue o que a pessoa muda nas configurações do site.
+- [ ] **Web, navegador sem janela:** `haylen app test <plugin>/sample --target web` em `device-camera` e `device-microphone`. Esperado: A câmera e o microfone simulados só começam depois que a permissão é dada, e a recusa mostra o motivo. A câmera de verdade do computador não acende.
+- [ ] **Windows:** `haylen app test system-dialogs/sample --target windows`, teste `test_a_message_answers_the_button_the_person_pressed`. Esperado: A mensagem do Windows aparece sobre o app, e o botão apertado chega ao app.
 - [ ] **Emulador Android e iPhone (simulador):** `haylen app test <plugin>/sample` com `--target android` e `--target ios-simulator` em `system-permissions`, `local-network`, `audio-player`, `local-notifications`, `device-location` e `haptic-feedback`. Esperado: Cada exemplo responde aos pedidos de permissão e passa sem ninguém tocar na tela.
-- [ ] **iPhone e celular Android de verdade:** `haylen app test <plugin>/sample` com `--target ios` ou `--target android` e `--device <nome ou identificador>` em `bluetooth`, `device-camera`, `device-microphone`, `motion-sensors` e `haptic-feedback`. Esperado: A busca de aparelhos termina, a câmera mostra a imagem, o microfone ouve o som em volta, os sensores leem a gravidade e o celular vibra.
-- [ ] **iPhone de verdade:** `haylen app test augmented-reality/sample --target ios --device <nome ou UDID>`. Esperado: A sala abre com a imagem da câmera, e o botão `Done` volta para a página do app.
+- [ ] **iPhone e celular Android de verdade:** `haylen app test <plugin>/sample` com `--target ios` ou `--target android` e `--device <nome ou identificador>` em `bluetooth`, `device-camera`, `device-microphone`, `motion-sensors`, `haptic-feedback` e `augmented-reality`. Esperado: A busca de aparelhos termina, a câmera mostra a imagem, o microfone ouve o som em volta, os sensores leem a gravidade, o celular vibra e a sala abre com a imagem da câmera.
 
 #### Attachments
 
