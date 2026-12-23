@@ -296,6 +296,16 @@ TEST_F(RemoteFileTest, ReadsTheRangesOfAServerWithWeakValidators) {
     EXPECT_EQ(readAt(remote, 700000, 5000), file.substr(700000, 5000));
 }
 
+// A range that names no weak validator comes with the tag of the bytes it holds, so two versions of one size never mix.
+TEST_F(RemoteFileTest, FailsAReadOfAFileThatChangedWithoutChangingItsSize) {
+    server.setWeakValidators(true);
+    const std::shared_ptr<RemoteFile> remote = open(kSmallCache);
+    const std::vector<std::uint8_t> bytes = test::TestFiles::randomBytes(kFileSize, 12);
+    served.write("files/song.bin", std::string(bytes.begin(), bytes.end()));
+    server.touch("files/song.bin");
+    EXPECT_THROW(static_cast<void>(readAt(remote, 700000, 5000)), std::runtime_error);
+}
+
 TEST_F(RemoteFileTest, AsksAgainForARangeThatEndedEarly) {
     const std::shared_ptr<RemoteFile> remote = open(kSmallCache);
     server.dropAfter(1000, 1);

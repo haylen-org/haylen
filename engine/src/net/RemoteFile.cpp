@@ -59,6 +59,8 @@ struct RemoteFile::State : std::enable_shared_from_this<State> {
         std::optional<std::string> failure;
     };
 
+    // What an entity tag starts with when its server vouches only for the same meaning, not for the same bytes.
+    static constexpr std::string_view kWeakMark = "W/";
     static constexpr std::uint64_t kFree = std::numeric_limits<std::uint64_t>::max();
     static constexpr std::uint64_t kUnknownSize = std::numeric_limits<std::uint64_t>::max();
     static constexpr std::chrono::milliseconds kFirstPause{250};
@@ -161,9 +163,11 @@ struct RemoteFile::State : std::enable_shared_from_this<State> {
             return;
         }
 
-        // A later range that comes whole or names another size belongs to another version of the file, while an error status and a range that nobody asked for are failures that the next read tries again.
+        // A later range that comes whole or names another size or another entity tag belongs to another version of the file, while an error status and a range that nobody asked for are failures that the next read tries again.
         const std::optional<Range> range = head.status == 206 ? readRange(head.findHeader("Content-Range").value_or("")) : std::nullopt;
-        if (range && range->size == size && range->first == fetch.nextBlock * kBlockBytes) {
+        const std::string_view answeredTag = readTag(head);
+        const bool sameVersion = range && range->size == size && (answeredTag.empty() || tag.empty() || answeredTag == tag);
+        if (sameVersion && range->first == fetch.nextBlock * kBlockBytes) {
             return;
         }
 
@@ -171,7 +175,7 @@ struct RemoteFile::State : std::enable_shared_from_this<State> {
         fetch.transfer.cancel();
         if (head.status >= 400) {
             lastFailure = std::format("The server answered a range of \"{}\" with the status {}.", address, head.status);
-        } else if (range && range->size == size) {
+        } else if (sameVersion) {
             lastFailure = std::format("The server of \"{}\" answered another range than the one it was asked for.", address);
         } else {
             fail(std::format("The file \"{}\" changed on its server while it was read.", address));
@@ -199,9 +203,10 @@ struct RemoteFile::State : std::enable_shared_from_this<State> {
             kind = Kind::Ranges;
             size = range->size;
 
-            // HTTP lets `If-Range` name only a strong validator, so a server that marks its own as weak tells a changed file by its size alone.
-            const std::string_view tag = head.findHeader("ETag").value_or("");
-            validator = tag.starts_with("W/") ? std::string() : std::string(tag);
+            // HTTP lets `If-Range` name only a strong validator, so the ranges of a server that marks its own as weak are told apart by the tag of each answer alone.
+            tag = readTag(head);
+            const std::string_view header = head.findHeader("ETag").value_or("");
+            validator = header.starts_with(kWeakMark) ? std::string() : std::string(header);
             for (std::uint64_t block = getBlockCount(); block < fetch.endBlock; ++block) {
                 requested.erase(block);
             }
@@ -219,6 +224,16 @@ struct RemoteFile::State : std::enable_shared_from_this<State> {
             fetch.transfer.cancel();
             fail(std::format("The server of \"{}\" sends the whole file of {} bytes, which does not fit the cache of {} bytes. Raise the size of the cache or serve the file in ranges.", address, size, slotCount * kBlockBytes));
         }
+    }
+
+    // The entity tag of an answer without its weak mark, which a server may add to the tag of the same bytes.
+    [[nodiscard]] static std::string_view readTag(const Http::Head& head) {
+        std::string_view header = head.findHeader("ETag").value_or("");
+        if (header.starts_with(kWeakMark)) {
+            header.remove_prefix(kWeakMark.size());
+        }
+
+        return header;
     }
 
     // Reads a `Content-Range` such as `bytes 0-1023/52000`, or nothing where a server that does not know the size of the file writes it as `*`.
@@ -686,6 +701,7 @@ struct RemoteFile::State : std::enable_shared_from_this<State> {
     Kind kind = Kind::Ranges;
     bool answered = false;
     std::uint64_t size = kUnknownSize;
+    std::string tag;
     std::string validator;
     std::optional<std::string> failure;
     std::string lastFailure;
