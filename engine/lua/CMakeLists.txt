@@ -551,6 +551,7 @@ haylen_add_plugin_module(haylen.particles3d PLUGIN haylen.particles3d CLASS hayl
   src/3d/particles/Particles3DBinding.cpp
   src/3d/particles/System3DBinding.cpp
   src/3d/particles/Trail3DBinding.cpp
+  src/3d/particles/VectorField3DBinding.cpp
   src/modules/Particles3DModule.cpp
 )
 haylen_add_plugin_module(haylen.navigation3d PLUGIN haylen.navigation3d CLASS haylen::lua::modules::Navigation3DModule HEADER haylen/lua/modules/Navigation3DModule.hpp SOURCES

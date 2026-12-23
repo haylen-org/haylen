@@ -52,6 +52,7 @@ A `DistanceField3D` is a solid on a grid of samples, each of which holds its dis
 | `origin` | `Vec3` | read | The place of the first sample. |
 | `band` | number | read | The farthest distance that a sample keeps. |
 | `bounds` | `Box3D` | read | The box from the first sample to the last. |
+| `revision` | integer | read | A number that grows with every change of the samples, so code that keeps something made of the field knows when to make it again. |
 
 ### procedural3d.newDistanceField(options)
 
@@ -63,6 +64,7 @@ Makes a field without a solid and applies the `edits` to it in order. The table 
 | `spacing` | number | `0.25` | Meters between two samples. |
 | `origin` | `Vec3` | `{0, 0, 0}` | The place of the first sample. |
 | `band` | number | four spacings | The farthest distance that a sample keeps, at least two spacings. An edit touches only the samples this near to its shape. |
+| `mesh` | [MeshBvh](spatial3d.md) | none | The closed mesh whose inside starts the solid, as [`field:addMesh`](#fieldaddmeshmesh) adds it, before the `edits`. |
 | `edits` | list of tables | `{}` | The [edits](#fieldapplyedit) that make the solid. |
 
 ```lua
@@ -129,6 +131,21 @@ local changed = ground:apply({operation = 'subtract', shape = 'sphere', radius =
 print(changed:contains({0, 0, 0})) -- true
 ```
 
+### field:addMesh(mesh)
+
+Joins the inside of a closed mesh, a [`MeshBvh`](spatial3d.md) in the space of the field, to the solid, and returns the box around the cells whose surface may have changed, or `nil` when it changed nothing. A mesh with holes has no inside, so its solid is wrong near them. A field with many samples takes its mesh in the options of [`procedural3d.newDistanceFieldAsync`](#procedural3dnewdistancefieldasyncoptions), which works on a worker thread.
+
+```lua
+local physics3d = require('haylen.physics3d')
+local procedural3d = require('haylen.procedural3d')
+local spatial3d = require('haylen.spatial3d')
+
+local crate = spatial3d.newMeshBvh(physics3d.newBox({1, 1, 1}):triangles())
+local solid = procedural3d.newDistanceField({origin = {-4, -4, -4}})
+solid:addMesh(crate)
+print(solid:distanceAt({0, 0, 0}) < 0) -- true
+```
+
 ### field:raycast(ray)
 
 Returns the first place where the `Ray3D` `ray` enters the solid as a table with the `point`, the `normal` of the surface, the `distance` from the origin of the ray and its `fraction` of the length of the ray, or `nil`. A ray that starts inside the solid leaves it first. The ray looks at two places in each spacing, so it may miss a part thinner than half a spacing.
@@ -152,6 +169,10 @@ local procedural3d = require('haylen.procedural3d')
 local ball = procedural3d.newDistanceField({origin = {-4, -4, -4}, edits = {{radius = 2}}})
 print(ball:distanceAt({2.5, 0, 0}), ball:distanceAt({9, 0, 0})) -- 0.5 nil
 ```
+
+### field:normalAt(point)
+
+Returns the direction out of the solid at a place as a `Vec3` of length 1, or a zero vector where the samples around the place all hold the band. A place outside the field takes the direction of the nearest place in it.
 
 ### field:fill(callback)
 

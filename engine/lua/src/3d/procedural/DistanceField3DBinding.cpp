@@ -9,6 +9,7 @@
 #include <utility>
 
 #include "3d/procedural/Procedural3DBinding.hpp"
+#include "3d/spatial/MeshBvhBinding.hpp"
 #include "core/FloatBufferBinding.hpp"
 #include "haylen/core/FloatBuffer.hpp"
 #include "haylen/lua/AsyncJob.hpp"
@@ -32,6 +33,10 @@ using haylen::procedural3d::SurfaceExtraction3D;
 
 DistanceField3D DistanceField3DBinding::Recipe::make() const {
     DistanceField3D field(options);
+    if (mesh) {
+        static_cast<void>(field.addMesh(mesh->mesh));
+    }
+
     for (const DistanceField3D::Edit& edit : edits) {
         field.apply(edit);
     }
@@ -89,6 +94,11 @@ DistanceField3DBinding::Recipe DistanceField3DBinding::readRecipe(lua_State* L, 
     fields->read("spacing", recipe.options.spacing);
     fields->read("origin", recipe.options.origin);
     fields->read("band", recipe.options.band);
+    if (fields->push("mesh")) {
+        recipe.mesh = lua::Userdata::checkShared<lua::spatial3d::ScriptedMesh3D>(L, lua_gettop(L));
+        lua_pop(L, 1);
+    }
+
     Procedural3DBinding::readTables(L, *fields, "edits", [L, &recipe](int edit) { recipe.edits.push_back(readEdit(L, edit)); });
     return recipe;
 }
@@ -136,8 +146,7 @@ int DistanceField3DBinding::surfaceAsync(lua_State* L) {
     // clang-format on
 }
 
-int DistanceField3DBinding::apply(lua_State* L) {
-    const std::optional<haylen::math::Box3D> changed = lua::Userdata::check<DistanceField3D>(L, 1).apply(readEdit(L, 2));
+int DistanceField3DBinding::pushChange(lua_State* L, const std::optional<haylen::math::Box3D>& changed) {
     if (!changed) {
         lua_pushnil(L);
         return 1;
@@ -145,6 +154,14 @@ int DistanceField3DBinding::apply(lua_State* L) {
 
     lua::Stack::push(L, *changed);
     return 1;
+}
+
+int DistanceField3DBinding::apply(lua_State* L) {
+    return pushChange(L, lua::Userdata::check<DistanceField3D>(L, 1).apply(readEdit(L, 2)));
+}
+
+int DistanceField3DBinding::addMesh(lua_State* L) {
+    return pushChange(L, lua::Userdata::check<DistanceField3D>(L, 1).addMesh(lua::Userdata::check<lua::spatial3d::ScriptedMesh3D>(L, 2).mesh));
 }
 
 int DistanceField3DBinding::fill(lua_State* L) {
@@ -198,6 +215,11 @@ int DistanceField3DBinding::distanceAt(lua_State* L) {
     return 1;
 }
 
+int DistanceField3DBinding::normalAt(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<DistanceField3D>(L, 1).getNormal(lua::Stack::read<haylen::math::Vec3>(L, 2)));
+    return 1;
+}
+
 int DistanceField3DBinding::raycast(lua_State* L) {
     const DistanceField3D& field = lua::Userdata::check<DistanceField3D>(L, 1);
     lua::math::Geometry3DBinding::pushHit(L, field.raycast(lua::Stack::read<haylen::math::Ray3D>(L, 2)));
@@ -243,6 +265,11 @@ int DistanceField3DBinding::bounds(lua_State* L) {
     return 1;
 }
 
+int DistanceField3DBinding::revision(lua_State* L) {
+    lua_pushinteger(L, static_cast<lua_Integer>(lua::Userdata::check<DistanceField3D>(L, 1).getRevision()));
+    return 1;
+}
+
 void DistanceField3DBinding::addFunctions(lua_State* L) {
     const auto functions = std::to_array<luaL_Reg>({
         {"newDistanceField", &lua::Binding::native<&newDistanceField>},
@@ -255,7 +282,7 @@ void DistanceField3DBinding::addFunctions(lua_State* L) {
 }
 
 void DistanceField3DBinding::install(lua_State* L) {
-    lua::ClassBuilder<DistanceField3D>(L).function("apply", &lua::Binding::native<&apply>).function("fill", &lua::Binding::native<&fill>).function("values", &lua::Binding::native<&values>).function("setValues", &lua::Binding::native<&setValues>).function("distanceAt", &lua::Binding::native<&distanceAt>).function("raycast", &lua::Binding::native<&raycast>).function("copy", &lua::Binding::native<&copy>).property("width", &lua::Binding::native<&width>).property("height", &lua::Binding::native<&height>).property("depth", &lua::Binding::native<&depth>).property("spacing", &lua::Binding::native<&spacing>).property("origin", &lua::Binding::native<&origin>).property("band", &lua::Binding::native<&band>).property("bounds", &lua::Binding::native<&bounds>).install();
+    lua::ClassBuilder<DistanceField3D>(L).function("apply", &lua::Binding::native<&apply>).function("addMesh", &lua::Binding::native<&addMesh>).function("fill", &lua::Binding::native<&fill>).function("values", &lua::Binding::native<&values>).function("setValues", &lua::Binding::native<&setValues>).function("distanceAt", &lua::Binding::native<&distanceAt>).function("normalAt", &lua::Binding::native<&normalAt>).function("raycast", &lua::Binding::native<&raycast>).function("copy", &lua::Binding::native<&copy>).property("width", &lua::Binding::native<&width>).property("height", &lua::Binding::native<&height>).property("depth", &lua::Binding::native<&depth>).property("spacing", &lua::Binding::native<&spacing>).property("origin", &lua::Binding::native<&origin>).property("band", &lua::Binding::native<&band>).property("bounds", &lua::Binding::native<&bounds>).property("revision", &lua::Binding::native<&revision>).install();
 }
 
 } // namespace haylen::lua::procedural3d

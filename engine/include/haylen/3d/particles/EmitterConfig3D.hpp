@@ -150,6 +150,7 @@ struct EmitterConfig3D {
             Bounds,
             World,
             Heights,
+            Field,
         };
 
         enum class Result : std::uint8_t {
@@ -434,7 +435,7 @@ template <> struct EnumNames<haylen::particles3d::EmitterConfig3D::Attractor::Sp
 };
 
 template <> struct EnumNames<haylen::particles3d::EmitterConfig3D::Collision::Type> : EnumTable<haylen::particles3d::EmitterConfig3D::Collision::Type> {
-    static constexpr std::array<Entry, 5> kNames{{{"none", Value::None}, {"floor", Value::Floor}, {"bounds", Value::Bounds}, {"world", Value::World}, {"heights", Value::Heights}}};
+    static constexpr std::array<Entry, 6> kNames{{{"none", Value::None}, {"floor", Value::Floor}, {"bounds", Value::Bounds}, {"world", Value::World}, {"heights", Value::Heights}, {"field", Value::Field}}};
 };
 
 template <> struct EnumNames<haylen::particles3d::EmitterConfig3D::Collision::Result> : EnumTable<haylen::particles3d::EmitterConfig3D::Collision::Result> {

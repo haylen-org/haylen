@@ -281,7 +281,7 @@ Some built-in plugins carry code and libraries that many apps never use, so each
 | `haylen.navigation3d.recast` | The backend `recast` of 3D navigation, with Recast and Detour. | `haylen.navigation3d` |
 | `haylen.net.webrtc` | The WebRTC connections of the [WebRTC sessions](../network/architecture.md#webrtc) of `haylen.net` on every platform but the web, whose browser brings its own, with the library of data channels. | Nothing |
 | `haylen.particles2d` | The particles of 2D. | `haylen.physics2d` |
-| `haylen.particles3d` | The particles and the trails of 3D. | `haylen.graphics3d` and `haylen.physics3d` |
+| `haylen.particles3d` | The particles and the trails of 3D. | `haylen.graphics3d`, `haylen.physics3d` and `haylen.procedural3d` |
 | `haylen.physics2d` | The 2D physics worlds and their registry of backends. | Nothing |
 | `haylen.physics2d.box2d` | The backend `box2d` of 2D physics, with Box2D. | `haylen.physics2d` |
 | `haylen.physics3d` | The 3D physics worlds and their registry of backends. | `haylen.gltf` and `haylen.animation3d` |
@@ -334,7 +334,7 @@ An app that replaces a backend removes the built-in plugin that brings it and li
 }
 ```
 
-The removal takes along every optional plugin that builds on the removed one, so removing `haylen.physics2d` removes `haylen.physics2d.box2d` and `haylen.particles2d` too, and removing `haylen.physics3d` removes `haylen.particles3d`, `haylen.navigation3d` and `haylen.terrain3d` with its other plugins. A plugin that the set keeps and that requires a service of a removed plugin stops the start of the app with a sentence that names both plugins and the service, such as `The plugin "acme-water" requires the service "haylen.physics2d.Physics2D", which the plugin "haylen.physics2d" provides, and the app removes "haylen.physics2d".`. A choice in `engine.choose` only picks which plugin provides a service, so the plugin that the app does not choose still links and keeps its other services, and only `engine.remove` takes the code of a plugin out of the app.
+The removal takes along every optional plugin that builds on the removed one, so removing `haylen.physics2d` removes `haylen.physics2d.box2d` and `haylen.particles2d` too, and removing `haylen.physics3d` removes `haylen.particles3d`, `haylen.navigation3d` and `haylen.terrain3d` with its other plugins. Removing `haylen.procedural3d` removes `haylen.particles3d` as well, since the particles collide with the distance fields of `haylen.procedural3d`. A plugin that the set keeps and that requires a service of a removed plugin stops the start of the app with a sentence that names both plugins and the service, such as `The plugin "acme-water" requires the service "haylen.physics2d.Physics2D", which the plugin "haylen.physics2d" provides, and the app removes "haylen.physics2d".`. A choice in `engine.choose` only picks which plugin provides a service, so the plugin that the app does not choose still links and keeps its other services, and only `engine.remove` takes the code of a plugin out of the app.
 
 Each optional plugin builds while its CMake option `HAYLEN_PLUGIN_<ID>` is on, which it is by default, such as `HAYLEN_PLUGIN_PHYSICS3D_JOLT` for `haylen.physics3d.jolt`, as the [build guide](../tools/build.md) lists, and every SDK that `haylen sdk build` makes holds them all.
 

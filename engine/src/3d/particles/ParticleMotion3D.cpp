@@ -21,6 +21,14 @@ void ParticleMotion3D::setCollisionHeights(std::shared_ptr<const HeightField3D> 
     collisionHeights = std::move(heights);
 }
 
+void ParticleMotion3D::setCollisionField(const PlacedDistanceField3D& value) noexcept {
+    collisionField = value;
+}
+
+void ParticleMotion3D::setVectorField(const PlacedVectorField3D& value) noexcept {
+    vectorField = value;
+}
+
 void ParticleMotion3D::requireSurfaces() const {
     using Type = EmitterConfig3D::Collision::Type;
     if (config.collision.type == Type::World && !collisionWorld) {
@@ -29,6 +37,10 @@ void ParticleMotion3D::requireSurfaces() const {
 
     if (config.collision.type == Type::Heights && !collisionHeights) {
         throw std::logic_error("The particles of an emitter whose collision has the type \"heights\" need a height field. Give the emitter one with \"setCollisionHeights\" before it updates.");
+    }
+
+    if (config.collision.type == Type::Field && !collisionField.field) {
+        throw std::logic_error("The particles of an emitter whose collision has the type \"field\" need a distance field. Give the emitter one with \"setCollisionField\" before it updates.");
     }
 }
 
@@ -83,6 +95,21 @@ math::Vec3 ParticleMotion3D::getAcceleration(std::size_t index) const noexcept {
     return acceleration;
 }
 
+std::optional<math::Vec3> ParticleMotion3D::getPush(math::Vec3 point) const noexcept {
+    if (!vectorField.field) {
+        return std::nullopt;
+    }
+
+    const bool inWorld = vectorField.space == PlacedVectorField3D::Space::World;
+    const math::Vec3 inside = (inWorld ? place.toWorld(point) : place.toEmitter(point) / place.scale) - vectorField.position;
+    const std::optional<math::Vec3> value = vectorField.field->getValue(inside);
+    if (!value) {
+        return std::nullopt;
+    }
+
+    return (inWorld ? place.fromWorldDirection(*value) : place.fromEmitterDirection(*value)) * (vectorField.strength * place.scale);
+}
+
 bool ParticleMotion3D::addPulls(math::Vec3 point, math::Vec3& acceleration) const noexcept {
     for (const Pull& pull : pulls) {
         const math::Vec3 toward = pull.position - point;
@@ -117,6 +144,7 @@ bool ParticleMotion3D::settle(std::size_t index, math::Vec3 position, math::Vec3
 void ParticleMotion3D::move(float deltaSeconds, std::size_t begin, std::size_t end) noexcept {
     using Type = EmitterConfig3D::Collision::Type;
     const float slowing = std::exp(-current.damping * deltaSeconds);
+    const float carrying = 1.0F - std::exp(-vectorField.grip * deltaSeconds);
     const Type type = config.collision.type;
     for (std::size_t index = begin; index < end; ++index) {
         store.ages[index] += deltaSeconds;
@@ -133,8 +161,17 @@ void ParticleMotion3D::move(float deltaSeconds, std::size_t begin, std::size_t e
             continue;
         }
 
+        const std::optional<math::Vec3> push = getPush(store.positions[index]);
+        if (push && vectorField.grip == 0.0F) {
+            acceleration += *push;
+        }
+
         const float life = store.getLife(index);
-        const math::Vec3 motion = (store.velocities[index] + acceleration * deltaSeconds) * slowing;
+        math::Vec3 motion = (store.velocities[index] + acceleration * deltaSeconds) * slowing;
+        if (push && vectorField.grip > 0.0F) {
+            motion += (*push - motion) * carrying;
+        }
+
         const math::Vec3 point = store.positions[index] + motion * (ParticleLook3D::easeDown(config.speedCurve, life) * deltaSeconds);
         if (!settle(index, point, motion)) {
             continue;
@@ -147,6 +184,8 @@ void ParticleMotion3D::move(float deltaSeconds, std::size_t begin, std::size_t e
             collideWithArea(index);
         } else if (type == Type::Heights) {
             collideWithHeights(index);
+        } else if (type == Type::Field) {
+            collideWithField(index);
         }
 
         if (config.bounds) {
@@ -206,6 +245,22 @@ void ParticleMotion3D::collideWithHeights(std::size_t index) noexcept {
     const float gap = (point.y - ground->height) * ground->normal.y - getReach(index);
     if (gap < 0.0F) {
         collide(index, place.fromWorld(point - ground->normal * gap), place.fromWorldDirection(ground->normal));
+    }
+}
+
+// A particle deeper in the solid than the band of the field has no way out that the samples know, so it stays as it is.
+void ParticleMotion3D::collideWithField(std::size_t index) noexcept {
+    const math::Vec3 point = place.toWorld(store.positions[index]);
+    const math::Vec3 inside = point - collisionField.position;
+    const std::optional<float> distance = collisionField.field->getDistance(inside);
+    const float reach = getReach(index);
+    if (!distance || *distance >= reach) {
+        return;
+    }
+
+    const math::Vec3 normal = collisionField.field->getNormal(inside);
+    if (!normal.isZero()) {
+        collide(index, place.fromWorld(point - normal * (*distance - reach)), place.fromWorldDirection(normal));
     }
 }
 

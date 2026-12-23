@@ -18,6 +18,10 @@
 #include "haylen/math/RayHit3D.hpp"
 #include "haylen/math/Vec3.hpp"
 
+namespace haylen::spatial3d {
+class MeshBvh;
+}
+
 namespace haylen::procedural3d {
 
 // A solid of any form on a grid of samples, such as a planet, a cave or ground that players dig: each sample holds its distance to the surface in meters, below zero inside the solid. Shapes join the solid, cut it or keep only what they share with it, with an optional smooth blend, and `SurfaceExtraction3D` turns the surface into triangles. The samples keep distances only up to the `band`, so an edit with a small shape touches the samples around the shape alone and a game digs in every frame. The same edits give the same samples to the bit on every platform.
@@ -98,6 +102,9 @@ class DistanceField3D final {
     // Applies the edit and returns the box around the cells whose surface it may have changed, or nothing when it changed none, so a game builds again only the regions that the box touches. Throws `std::invalid_argument` for a shape whose sizes are not above zero, a rounding below zero or past half of the smallest size of its box, a capsule shorter than its two caps, a noise without a relief, a paint without a color, a rotation of length zero, a blend outside 0 to the band or a number that is not finite.
     std::optional<math::Box3D> apply(const Edit& edit);
 
+    // Joins the space inside a closed mesh to the solid, such as a model of a scene that particles collide with, and returns the box around the cells whose surface it may have changed, or nothing when it changed none. A mesh with holes gives a wrong inside behind each of them.
+    std::optional<math::Box3D> addMesh(const spatial3d::MeshBvh& mesh);
+
     // Replaces every sample with the distance that the function returns for its place, below zero inside the solid. Throws `std::invalid_argument` for a distance that is not finite and leaves the field as it was then.
     void fill(const std::function<float(math::Vec3)>& distance);
 
@@ -111,6 +118,14 @@ class DistanceField3D final {
 
     // The distance at a place, blended between the samples around it, or nothing outside the field.
     [[nodiscard]] std::optional<float> getDistance(math::Vec3 point) const noexcept;
+
+    // The direction of length 1 in which the distance grows the fastest at a place, which points out of the solid, or zero where the samples around the place hold one distance, as those farther than the band do. A place outside the field takes the one of the nearest place in it.
+    [[nodiscard]] math::Vec3 getNormal(math::Vec3 point) const noexcept;
+
+    // Counts the changes of the samples, so whoever keeps a copy of them, such as the GPU, knows when to take them again.
+    [[nodiscard]] std::uint64_t getRevision() const noexcept {
+        return revision;
+    }
 
     // The first place where the ray enters the solid, such as where a player digs, or nothing. A ray that starts inside the solid leaves it first, and a solid that reaches the edge of the field also takes the ray on the box of the field. The ray looks at two places in each spacing, so it may miss a part thinner than half a spacing.
     [[nodiscard]] std::optional<math::RayHit3D> raycast(const math::Ray3D& ray) const noexcept;
@@ -156,6 +171,20 @@ class DistanceField3D final {
         float share = 0.0F;
     };
 
+    // The lowest and the highest of the samples that an edit changed.
+    struct Changes {
+        std::optional<spatial3d::Cell> lowest{};
+        spatial3d::Cell highest{};
+
+        void add(int x, int y, int z) noexcept;
+    };
+
+    // The cell around a place, or around the nearest place of the field for one outside it, and how far the place lies along each side of the cell, from 0 to 1.
+    struct Corner {
+        spatial3d::Cell cell{};
+        math::Vec3 share{};
+    };
+
     // The samples around the corners of a cell that the normals of its surface read.
     static constexpr int kMargin = 1;
 
@@ -179,6 +208,10 @@ class DistanceField3D final {
     bool combine(const Edit& edit, float distance, std::size_t sample) noexcept;
     [[nodiscard]] float clampToBand(float distance) const noexcept;
 
+    // Counts a change of the samples and returns the box around the cells whose surface it changed, or nothing without one.
+    [[nodiscard]] std::optional<math::Box3D> finish(const Changes& changes) noexcept;
+    [[nodiscard]] Corner findCorner(math::Vec3 point) const noexcept;
+
     // The distance blended between the samples around a place, or around the nearest place of the field for one outside it.
     [[nodiscard]] float measure(math::Vec3 point) const noexcept;
 
@@ -186,6 +219,7 @@ class DistanceField3D final {
     spatial3d::Cell first{};
     std::vector<float> values;
     std::vector<math::Color> colors;
+    std::uint64_t revision = 0;
 };
 
 } // namespace haylen::procedural3d

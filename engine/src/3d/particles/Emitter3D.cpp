@@ -127,6 +127,22 @@ const std::shared_ptr<const HeightField3D>& Emitter3D::getCollisionHeights() con
     return simulation->getCollisionHeights();
 }
 
+void Emitter3D::setCollisionField(const PlacedDistanceField3D& field) {
+    simulation->setCollisionField(field);
+}
+
+const PlacedDistanceField3D& Emitter3D::getCollisionField() const noexcept {
+    return simulation->getCollisionField();
+}
+
+void Emitter3D::setVectorField(const PlacedVectorField3D& field) {
+    simulation->setVectorField(field);
+}
+
+const PlacedVectorField3D& Emitter3D::getVectorField() const noexcept {
+    return simulation->getVectorField();
+}
+
 math::Vec3 Emitter3D::getPosition() const noexcept {
     return simulation->place.position;
 }

@@ -1,8 +1,12 @@
 #include <gtest/gtest.h>
 
+#include <cmath>
+#include <cstdint>
 #include <optional>
+#include <vector>
 
 #include "haylen/3d/procedural/DistanceField3D.hpp"
+#include "haylen/3d/spatial/MeshBvh.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Ray3D.hpp"
 #include "haylen/math/RayHit3D.hpp"
@@ -35,6 +39,26 @@ TEST_F(DistanceField3DTest, RaysMeetTheSolidWhereAPlayerDigs) {
     EXPECT_LT(wall->normal.y, -0.99F);
     EXPECT_FALSE(field.raycast({{-8.0F, 0.0F, 0.0F}, {1.0F, 0.0F, 0.0F}}).has_value());
     EXPECT_FALSE(field.raycast({{0.0F, 8.0F, 0.0F}, {0.0F, -1.0F, 0.0F}, 5.5F}).has_value());
+}
+
+// The corners of the mesh stand on rows of samples, where a ray along the row would graze them.
+TEST_F(DistanceField3DTest, TakesTheInsideOfAClosedMesh) {
+    const std::vector<float> corners{2.0F, 0.0F, 0.0F, -2.0F, 0.0F, 0.0F, 0.0F, 2.0F, 0.0F, 0.0F, -2.0F, 0.0F, 0.0F, 0.0F, 2.0F, 0.0F, 0.0F, -2.0F};
+    const std::vector<std::uint32_t> triangles{0, 2, 4, 2, 1, 4, 1, 3, 4, 3, 0, 4, 2, 0, 5, 1, 2, 5, 3, 1, 5, 0, 3, 5};
+    DistanceField3D field({.width = 25, .height = 25, .depth = 25, .origin = {-3.0F, -3.0F, -3.0F}});
+    const std::uint64_t before = field.getRevision();
+    ASSERT_TRUE(field.addMesh(spatial3d::MeshBvh(corners, triangles)).has_value());
+    EXPECT_GT(field.getRevision(), before);
+    for (int sample = 0; sample < 25 * 25 * 25; ++sample) {
+        const math::Vec3 place = math::Vec3{static_cast<float>(sample % 25), static_cast<float>(sample / 25 % 25), static_cast<float>(sample / 625)} * 0.25F - math::Vec3{3.0F, 3.0F, 3.0F};
+        const float past = std::fabs(place.x) + std::fabs(place.y) + std::fabs(place.z) - 2.0F;
+        const std::optional<float> distance = field.getDistance(place);
+        ASSERT_TRUE(distance.has_value());
+        ASSERT_TRUE(std::fabs(past) < 0.01F || (past > 0.0F) == (*distance > 0.0F)) << place.x << ", " << place.y << ", " << place.z;
+    }
+
+    const math::Vec3 normal = field.getNormal({0.8F, 0.8F, 0.8F});
+    EXPECT_NEAR(math::Vec3::dot(normal, math::Vec3{1.0F, 1.0F, 1.0F}.getNormalized()), 1.0F, 0.01F);
 }
 
 } // namespace haylen::procedural3d

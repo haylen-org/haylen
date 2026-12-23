@@ -55,10 +55,12 @@ class ParticlesComponent3D final : public nodes::ComponentType {
         static void describe(core::TypeBuilder<Settings>& type);
     };
 
-    // What a script made the particles of one emitter collide with besides the physics world of the tree, which they follow by themselves.
+    // What a script made the particles of one emitter collide with besides the physics world of the tree, which they follow by themselves, and what pushes them.
     struct Surfaces {
         std::uint32_t mask = ~std::uint32_t{0};
         std::shared_ptr<const HeightField3D> heights{};
+        PlacedDistanceField3D field{};
+        PlacedVectorField3D vectors{};
     };
 
     // One set of particles: its node, its settings, the path its effect loaded from, the effect that made them, so a clone makes its own, the system or the emitter that plays, and the surfaces of each emitter that played last, which the next ones take.

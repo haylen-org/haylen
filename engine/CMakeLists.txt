@@ -2049,7 +2049,7 @@ haylen_add_plugin(haylen.physics3d.jolt CLASS haylen::physics3d::jolt::Jolt3DPlu
     src/3d/physics/jolt/VirtualCharacter3D.cpp
     src/3d/physics/jolt/WheeledConstraint3D.cpp
 )
-haylen_add_plugin(haylen.particles3d CLASS haylen::particles3d::Particles3DPlugin HEADER haylen/3d/particles/Particles3DPlugin.hpp NEEDS haylen.graphics3d haylen.physics3d SOURCES
+haylen_add_plugin(haylen.particles3d CLASS haylen::particles3d::Particles3DPlugin HEADER haylen/3d/particles/Particles3DPlugin.hpp NEEDS haylen.graphics3d haylen.physics3d haylen.procedural3d SOURCES
     src/3d/particles/BirthLog3D.cpp
     src/3d/particles/Effect3D.cpp
     src/3d/particles/EmissionClock3D.cpp
@@ -2070,7 +2070,8 @@ haylen_add_plugin(haylen.particles3d CLASS haylen::particles3d::Particles3DPlugi
     src/3d/particles/RibbonMesh3D.cpp
     src/3d/particles/SpawnShape3D.cpp
     src/3d/particles/System3D.cpp
-    src/3d/particles/Trail3D.cpp)
+    src/3d/particles/Trail3D.cpp
+    src/3d/particles/VectorField3D.cpp)
 haylen_add_plugin(haylen.navigation3d CLASS haylen::navigation3d::Navigation3DPlugin HEADER haylen/3d/navigation/Navigation3DPlugin.hpp NEEDS haylen.graphics3d haylen.physics3d SOURCES
     src/3d/navigation/Agent3D.cpp
     src/3d/navigation/AgentComponent3D.cpp

@@ -17,6 +17,8 @@
 #include "3d/particles/ParticleMotion3D.hpp"
 #include "haylen/3d/graphics/WrittenCopies3D.hpp"
 #include "haylen/3d/particles/EmitterConfig3D.hpp"
+#include "haylen/3d/particles/PlacedDistanceField3D.hpp"
+#include "haylen/3d/particles/PlacedVectorField3D.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/graphics/Buffer.hpp"
 #include "haylen/graphics/ComputePrograms.hpp"
@@ -78,6 +80,8 @@ class GpuEmitter3D final {
         attractorsMoved = true;
     }
     void setCollisionHeights(const std::shared_ptr<const HeightField3D>& value);
+    void setCollisionField(const PlacedDistanceField3D& value);
+    void setVectorField(const PlacedVectorField3D& value);
 
     // Moves the particles that live in the world to an origin that moved by the offset, in the next dispatches that the emitter makes, with the places that the frame before drew them from, the box that holds them and the lights.
     void shiftOrigin(const math::DVec3& offset) noexcept;
@@ -136,6 +140,10 @@ class GpuEmitter3D final {
         std::array<std::array<float, 4>, 2> spawnMotion{};
         std::array<std::array<float, 4>, 2> spawnTint{};
         std::array<std::int32_t, 4> spawnWords{};
+        std::array<float, 4> fieldPlace{};
+        std::array<float, 4> vectorLow{};
+        std::array<float, 4> vectorSize{};
+        std::array<float, 4> vectorPlace{};
     };
 
     // The room that a configuration takes on the GPU and where the parts of the state lie, in words.
@@ -185,6 +193,10 @@ class GpuEmitter3D final {
 
     [[nodiscard]] Layout plan() const;
     [[nodiscard]] static Resource bound(const graphics::Buffer& buffer) noexcept;
+
+    // The ground or the solid that the particles collide with, and the vectors that push them.
+    [[nodiscard]] Resource getGround();
+    [[nodiscard]] Resource getVectors();
     [[nodiscard]] static std::array<float, 4> pack(math::Vec3 value, float last) noexcept;
     [[nodiscard]] static std::array<float, 4> pack(const math::Quat& value) noexcept;
     [[nodiscard]] static float getLargest(math::FloatRange range) noexcept;
@@ -265,6 +277,8 @@ class GpuEmitter3D final {
     std::uint64_t poseRevision = 0;
     bool attractorsMoved = false;
     std::shared_ptr<const HeightField3D> heights;
+    PlacedDistanceField3D collisionField;
+    PlacedVectorField3D vectorField;
     float highestSample = 0.0F;
 
     // What the next dispatches do first: a clear, which tells whether it restarts the numbers of the particles, or a move of the origin.

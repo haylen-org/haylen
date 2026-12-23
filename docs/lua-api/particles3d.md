@@ -19,6 +19,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`particles3d.newTrail(options)`](#particles3dnewtrailoptions) | A ribbon that follows a point | [Trail3D](#trail3d) |
 | [`particles3d.newMeshShape(data, options)`](#particles3dnewmeshshapedata-options) | A mesh to emit from | [MeshShape3D](#meshshape3d) |
 | [`particles3d.newHeightField(heights, sampleCount, options)`](#particles3dnewheightfieldheights-samplecount-options) | A ground to fall on | [HeightField3D](#heightfield3d) |
+| [`particles3d.newVectorField(options)`](#particles3dnewvectorfieldoptions) | Vectors on a grid that push or carry particles | [VectorField3D](#vectorfield3d) |
 | [`particles3d.setEffect(component, effect)`](#particles3dseteffectcomponent-effect) | Nothing | [Particles of nodes](#particles-of-nodes) |
 | [`particles3d.setEmitter(component, options)`](#particles3dsetemittercomponent-options) | Nothing | [Particles of nodes](#particles-of-nodes) |
 | [`particles3d.system(component)`](#particles3dsystemcomponent) | The system that a node plays, or `nil` | [Particles of nodes](#particles-of-nodes) |
@@ -124,7 +125,7 @@ The `collision` table takes these keys:
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `type` | string | `'none'` | The value `'floor'` stops particles at the height `y` over the emitter, `'bounds'` keeps them inside `area`, `'world'` casts their moves against the bodies of the physics world that `emitter:setCollisionWorld` gives the emitter, for emitters on the CPU, and `'heights'` keeps them over the ground that `emitter:setCollisionHeights` gives the emitter. |
+| `type` | string | `'none'` | The value `'floor'` stops particles at the height `y` over the emitter, `'bounds'` keeps them inside `area`, `'world'` casts their moves against the bodies of the physics world that `emitter:setCollisionWorld` gives the emitter, for emitters on the CPU, `'heights'` keeps them over the ground that `emitter:setCollisionHeights` gives the emitter, and `'field'` keeps them out of the solid of the distance field that `emitter:setCollisionField` gives the emitter. |
 | `y` | number | `0` | The height of the floor over the emitter. |
 | `area` | Box3D | empty | A box around the emitter whose walls the `'bounds'` type uses. |
 | `bounce` | number | `0.5` | The share of the speed into the surface that a bouncing particle keeps. |
@@ -421,6 +422,31 @@ scene.push({
 
 Gives the collision type `'heights'` a [`HeightField3D`](#heightfield3d), or takes it away with `nil`.
 
+### emitter:setCollisionField(field, options)
+
+Gives the collision type `'field'` a [`DistanceField3D`](procedural3d.md#distancefield3d), or takes it away with `nil`. The option `position`, `{0, 0, 0}` by default, is where the origin of the space of the field stands in the world. The particles follow the later edits of the field, and [distance fields](../3d/particles.md#distance-fields) explains what a field sees.
+
+```lua
+local particles3d = require('haylen.particles3d')
+local procedural3d = require('haylen.procedural3d')
+
+local ball = procedural3d.newDistanceField({origin = {-4, -4, -4}, edits = {{radius = 2}}})
+local sparks = particles3d.newEmitter({gravity = {0, -9.81, 0}, collision = {type = 'field', bounce = 0.4}})
+sparks:setPosition({0, 5, 0})
+sparks:setCollisionField(ball, {position = {0, 1, 0}})
+```
+
+### emitter:setVectorField(field, options)
+
+Pushes the particles inside the area of a [`VectorField3D`](#vectorfield3d), or takes the field away with `nil`. The field also moves the particles of the sub-emitters. The table `options` takes these keys:
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `position` | [Vec3](math.md) | `{0, 0, 0}` | Where the origin of the space of the field stands, in the world or in the space of the emitter. |
+| `strength` | number | `1` | Multiplies the vectors. |
+| `grip` | number | `0` | With `0`, the vectors are accelerations in meters per second squared. Above `0`, they are the speed of a wind in meters per second that carries the particles, whose difference to the wind shrinks to `exp(-grip)` of it in a second. |
+| `space` | string | `'world'` | With `'world'` the area of the field lies in the world, and with `'emitter'` it moves, turns and scales with the emitter. |
+
 ### emitter:particle(index)
 
 Returns the live particle at `index`, from 1 to `count` in the order the particles were born, as a table of its `position` and `velocity` in the world, its `age` and `lifetime` in seconds and its `width`, `height`, `rotation` and `color` as it draws now. An emitter whose `simulation` is `'gpu'` keeps its particles on the GPU, so this method, `positions` and `readPositions` raise `A particle emitter that simulates on the GPU keeps its particles on the GPU, so the CPU reads none of them. Simulate the emitter on the CPU to read its particles.`
@@ -518,7 +544,7 @@ Returns the list of every emitter, in the order of the effect.
 
 ### Methods of the emitters
 
-The methods `system:update(dt)`, `system:restart()`, `system:clear()`, `system:setCollisionWorld(world, filter)` and `system:setCollisionHeights(field)` do for every emitter what the methods of a [`ParticleEmitter3D`](#particleemitter3d) do.
+The methods `system:update(dt)`, `system:restart()`, `system:clear()`, `system:setCollisionWorld(world, filter)`, `system:setCollisionHeights(field)`, `system:setCollisionField(field, options)` and `system:setVectorField(field, options)` do for every emitter what the methods of a [`ParticleEmitter3D`](#particleemitter3d) do.
 
 ## Trail3D
 
@@ -652,6 +678,43 @@ Returns the height of the ground at the place and its normal as a `Vec3`, or not
 | --- | --- | --- | --- |
 | `offset` | [Vec3](math.md) | read, write | Where the first sample at height 0 stands in the world. A new offset moves the whole ground under every emitter that falls on it, such as when the [origin of the world moves](../3d/world-cells.md#what-the-app-moves-itself). A value that is not finite raises `The offset of a height field must be a vector of three finite numbers.` |
 
+## VectorField3D
+
+A `VectorField3D` holds vectors on a grid over a box, which push or carry the particles of the emitters that take it with [`emitter:setVectorField`](#emittersetvectorfieldfield-options). Several emitters share one field.
+
+### particles3d.newVectorField(options)
+
+Makes a field from the table `options`, which needs either `values` or `sample`:
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `width`, `height`, `depth` | integer | required | The samples along `x`, `y` and `z`, from 2 to 256 each and at most 4194304 together. |
+| `area` | [Box3D](math.md) | required | The box that the samples span, whose first and last ones stand on its sides. |
+| `values` | [float buffer](collections.md#float-buffers) or list of numbers | none | The `x`, `y` and `z` of the vector of each sample, the samples along `x` next to each other, then the rows along `y` and then the layers along `z`. |
+| `sample` | function | none | Returns the `x`, `y` and `z` of the vector at the place `(x, y, z)` that it takes. It runs once for each sample on the frame thread, so a large field takes `values`. |
+
+```lua
+local particles3d = require('haylen.particles3d')
+
+local gust = particles3d.newVectorField({width = 2, height = 2, depth = 2, area = {{-5, 0, -5}, {5, 4, 5}}, sample = function(x, y, z)
+    return y, 0, 0
+end})
+local snow = particles3d.newEmitter({rate = 200, gravity = {0, -1, 0}})
+snow:setVectorField(gust, {grip = 3})
+print(gust:valueAt({0, 2, 0}).x) -- 2.0
+```
+
+### field:valueAt(point)
+
+Returns the vector at a place in the space of the area as a `Vec3`, blended between the samples around it, or `nil` outside of the area.
+
+### VectorField3D properties
+
+| Property | Type | Access | Description |
+| --- | --- | --- | --- |
+| `area` | [Box3D](math.md) | read | The box that the samples span. |
+| `width`, `height`, `depth` | integer | read | The samples along `x`, `y` and `z`. |
+
 ## Events
 
 ### observed
@@ -682,7 +745,7 @@ An unknown key raises `Unknown option "<key>".`, a name that is not in its list 
 | `The <name> of a particle emitter needs finite numbers, with the minimum of a range at most its maximum.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
 | `The <name> of a particle emitter must be at least 0.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
 | `A particle emitter of 3D holds from 1 to 65536 particles on the CPU and to 4194304 on the GPU.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
-| `The particles of an emitter that simulates on the GPU collide with the floor, with bounds or with heights, and not with the bodies of a physics world. Simulate the emitter on the CPU for them.` | Raised by the collision type `'world'` with the simulation `'gpu'`, on every device. |
+| `The particles of an emitter that simulates on the GPU collide with the floor, with bounds, with heights or with a distance field, and not with the bodies of a physics world. Simulate the emitter on the CPU for them.` | Raised by the collision type `'world'` with the simulation `'gpu'`, on every device. |
 | `The particles of an emitter that simulates on the GPU leave no trails. Simulate the emitter on the CPU for them.` | Raised by a `trail` with the simulation `'gpu'`, on every device. |
 | `The modules of plugins move particles on the CPU, so an emitter that simulates on the GPU takes none.` | Raised by `modules` with the simulation `'gpu'`, on every device. |
 | `The observers of an emitter that simulates on the GPU watch its "count" and its "time", since the CPU reads none of its particles. Simulate the emitter on the CPU for the other conditions.` | Raised by an observer of another condition with the simulation `'gpu'`, on every device. |
@@ -743,6 +806,16 @@ An unknown key raises `Unknown option "<key>".`, a name that is not in its list 
 | `An observer that changes the emitter needs a table of its new values in "change".` | Raised by an observer of the action `'change'`. |
 | `The observer of a particle emitter plays on the audio bus "<name>", which does not exist. Add the bus before the emitter updates.` | Raised by `emitter:update`. |
 | `The particles of an emitter whose collision has the type "world" need a physics world. Give the emitter one with "setCollisionWorld" before it updates.` | Raised by `emitter:update`, and with `"heights"` for a missing height field. |
+| `The particles of an emitter whose collision has the type "field" need a distance field. Give the emitter one with "setCollisionField" before it updates.` | Raised by `emitter:update`. |
+| `The position of the distance field that particles collide with must be finite.` | Raised by `setCollisionField`. |
+| `The vector field of a particle emitter takes a finite position and strength, and a grip that is finite and not below 0.` | Raised by `setVectorField`. |
+| `A vector field takes its vectors from "values" or from the function "sample", one of the two.` | Raised by `particles3d.newVectorField` for both or none of them. |
+| `The values of a vector field hold three numbers for each sample.` | Raised by `particles3d.newVectorField` for a count of `values` that three does not divide. |
+| `A vector field of <width> by <height> by <depth> samples takes <count> vectors and got <count>.` | Raised by `particles3d.newVectorField`. |
+| `The vectors of a vector field must be finite.` | Raised by `particles3d.newVectorField`. |
+| `The sides of a vector field hold from 2 to 256 samples.` | Raised by `particles3d.newVectorField`. |
+| `A vector field holds at most 4194304 samples.` | Raised by `particles3d.newVectorField`. |
+| `The area of a vector field must be a finite box with a width, a height and a depth above 0.` | Raised by `particles3d.newVectorField`. |
 | `The particle module "<name>" left its registry while an emitter still named it. Remove a module once the emitters that name it ended.` | Raised by `emitter:update` after a plugin removed its module. |
 | `The particle effect holds several emitters, so create it with "particles3d.newSystem".` | Raised by `particles3d.newEmitter`. |
 | `A particle emitter that simulates on the GPU keeps its particles on the GPU, so the CPU reads none of them. Simulate the emitter on the CPU to read its particles.` | Raised by `emitter:particle`, `emitter:positions` and `emitter:readPositions`. |

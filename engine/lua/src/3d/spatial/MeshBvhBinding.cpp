@@ -73,7 +73,7 @@ int MeshBvhBinding::newMeshBvh(lua_State* L) {
     std::vector<float> positions = readPositions(L, 1);
     std::vector<std::uint32_t> indices = readIndices(L, 2, positions.size() / 3);
     haylen::spatial3d::MeshBvh mesh(std::move(positions), std::move(indices));
-    lua::Userdata::emplace<ScriptedMesh3D>(L, ScriptedMesh3D{.mesh = std::move(mesh)});
+    lua::Userdata::emplace<ScriptedMesh3D>(L, std::make_shared<ScriptedMesh3D>(ScriptedMesh3D{.mesh = std::move(mesh)}));
     return 1;
 }
 

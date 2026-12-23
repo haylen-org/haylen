@@ -4,7 +4,7 @@
 @include haylen/3d/copies3d.glsl
 
 @block particles3d_params
-// A step of an emitter: its clock in `step_update.y` after the seconds, where the emitter stands in the world with its scale and its turn, the same of the frame before, the gravity in the world with the damping, the turbulence, and the viewer that the copies sort for, in the space of the particles, with the seconds since the frame before. The words hold the seed of the step in their second place, then the words of its parent where the records of its births wait with their room and the pass of a dispatch that runs twice. Each request of the emission has the way it spawns along with the seconds of the step that its births spread over and the seconds after them, the velocity of the world it passes on with the share of the emission cycle, its tint and its count, and the third count is the copies that a view writes. A move of the origin takes its offset from the two places, the nearest floats of it and what they leave out.
+// A step of an emitter: its clock in `step_update.y` after the seconds, where the emitter stands in the world with its scale and its turn, the same of the frame before, the gravity in the world with the damping, the turbulence, and the viewer that the copies sort for, in the space of the particles, with the seconds since the frame before. The words hold the seed of the step in their second place, then the words of its parent where the records of its births wait with their room and the pass of a dispatch that runs twice. Each request of the emission has the way it spawns along with the seconds of the step that its births spread over and the seconds after them, the velocity of the world it passes on with the share of the emission cycle, its tint and its count, and the third count is the copies that a view writes. A move of the origin takes its offset from the two places, the nearest floats of it and what they leave out. The distance field that the particles hit stands at its place, and the vector field that pushes them starts at its lowest corner with its strength and spans its size with its grip, from a place in the world, with 1 after it, or in the space of the emitter, with 2, and with 0 when there is none.
 layout(binding=0) uniform particles3d_params {
     vec4 step_update;
     vec4 step_place;
@@ -21,6 +21,10 @@ layout(binding=0) uniform particles3d_params {
     vec4 spawn_motion[2];
     vec4 spawn_tint[2];
     ivec4 spawn_words;
+    vec4 field_place;
+    vec4 vector_low;
+    vec4 vector_size;
+    vec4 vector_place;
 };
 
 // The words of the step as unsigned words, since uniform blocks hold signed ones.
@@ -126,6 +130,7 @@ const uint kModeTangent = 3u;
 const uint kCollisionFloor = 1u;
 const uint kCollisionBounds = 2u;
 const uint kCollisionHeights = 4u;
+const uint kCollisionField = 5u;
 const uint kResultBounce = 0u;
 const uint kResultStick = 1u;
 const uint kFacingVelocity = 1u;
@@ -139,6 +144,7 @@ const int kReportWords = 7;
 
 // The words of the heights that the particles fall on: the samples along each side, the offset, the scale and whether samples are holes, then the heights and one bit for each sample.
 const int kHeightHeader = 8;
+const int kFieldHeader = 8;
 @end
 
 @block particles3d_reading
@@ -282,6 +288,30 @@ float simplex(vec3 point) {
 }
 @end
 
+@block particles3d_vectors
+layout(binding=0) uniform texture3D particles3d_vectors;
+layout(binding=0) uniform sampler particles3d_vectors_sampler;
+
+// The push of the vector field on a particle at the place, in the space of the particles, with 1 after it, or zeros outside of its area, as `ParticleMotion3D::getPush` finds it.
+vec4 push_at(vec3 point) {
+    if (vector_place.w == 0.0) {
+        return vec4(0.0);
+    }
+
+    bool in_world = vector_place.w == 1.0;
+    vec3 inside = (in_world ? to_world(point) : to_emitter(point) / max(step_place.w, 1e-20)) - vector_place.xyz - vector_low.xyz;
+    vec3 across = inside / vector_size.xyz;
+    if (!all(greaterThanEqual(across, vec3(0.0))) || !all(lessThanEqual(across, vec3(1.0)))) {
+        return vec4(0.0);
+    }
+
+    // The first and the last samples stand on the sides of the area, which are the middles of the texels at the edges.
+    vec3 samples = vec3(textureSize(sampler3D(particles3d_vectors, particles3d_vectors_sampler), 0));
+    vec3 value = textureLod(sampler3D(particles3d_vectors, particles3d_vectors_sampler), (across * (samples - 1.0) + 0.5) / samples, 0.0).xyz;
+    return vec4((in_world ? from_world_direction(value) : from_emitter_direction(value)) * (vector_low.w * step_place.w), 1.0);
+}
+@end
+
 @block particles3d_motion
 void expire(inout Particle3D particle) {
     particle.age = particle.lifetime;
@@ -395,7 +425,7 @@ void collide_with_area(inout Particle3D particle) {
     }
 }
 
-// Moves a particle for the seconds as `ParticleMotion3D::move` does, up to what it hits besides the ground of the heights, and returns whether it goes on to the ground and the bounds of the emitter.
+// Moves a particle for the seconds as `ParticleMotion3D::move` does, up to what it hits besides the ground, and returns whether it goes on to the ground and the bounds of the emitter.
 bool move(inout Particle3D particle, float seconds) {
     particle.age += seconds;
     particle.flags &= ~kHit;
@@ -409,8 +439,18 @@ bool move(inout Particle3D particle, float seconds) {
         return false;
     }
 
+    vec4 push = push_at(particle.position);
+    float grip = vector_size.w;
+    if (grip == 0.0) {
+        acceleration += push.xyz;
+    }
+
     float life = life_of(particle);
     vec3 motion = (particle.velocity + acceleration * seconds) * exp(-step_gravity.w * seconds);
+    if (grip > 0.0) {
+        motion += (push.xyz - motion) * (push.w * (1.0 - exp(-grip * seconds)));
+    }
+
     vec3 point = particle.position + motion * (ease_down(kSpeedCurve, kHasSpeedCurve, life) * seconds);
     settle(particle, point, motion);
     if (!is_in_range(point, motion)) {
@@ -457,11 +497,13 @@ void keep_in_bounds(inout Particle3D particle) {
 }
 @end
 
-@block particles3d_heights
+@block particles3d_ground_words
 layout(binding=3) readonly buffer particles3d_ground {
     uint ground_words[];
 };
+@end
 
+@block particles3d_ground
 vec3 ground_sample(int column, int row) {
     int side = int(ground_words[0]);
     vec3 offset = uintBitsToFloat(uvec3(ground_words[1], ground_words[2], ground_words[3]));
@@ -478,7 +520,7 @@ bool ground_hole(int column, int row) {
 // Stops a particle on the triangle of the heights under it, as `ParticleMotion3D::collideWithHeights` does, where two triangles share the diagonal of each cell from its first corner to the opposite one.
 void collide_with_heights(inout Particle3D particle) {
     int side = int(ground_words[0]);
-    if (setting_word(kCollisionType) != kCollisionHeights || side < 2) {
+    if (side < 2) {
         return;
     }
 
@@ -509,6 +551,54 @@ void collide_with_heights(inout Particle3D particle) {
     float gap = dot(point - corner, normal) - contact_radius(particle);
     if (gap < 0.0) {
         collide(particle, from_world(point - normal * gap), from_world_direction(normal));
+    }
+}
+
+// A distance of a field, which packs two samples in a word.
+float field_sample(ivec3 at) {
+    int place = (at.z * int(ground_words[1]) + at.y) * int(ground_words[0]) + at.x;
+    vec2 pair = unpackHalf2x16(ground_words[kFieldHeader + place / 2]);
+    return place % 2 == 0 ? pair.x : pair.y;
+}
+
+// Stops a particle on the surface of the distance field, as `ParticleMotion3D::collideWithField` does, toward where the blend of the samples around it grows. A particle deeper than the band of the field stays as it is.
+void collide_with_field(inout Particle3D particle) {
+    ivec3 samples = ivec3(int(ground_words[0]), int(ground_words[1]), int(ground_words[2]));
+    if (samples.x < 2) {
+        return;
+    }
+
+    vec3 point = to_world(particle.position);
+    vec3 lowest = field_place.xyz + uintBitsToFloat(uvec3(ground_words[4], ground_words[5], ground_words[6]));
+    vec3 inside = (point - lowest) / uintBitsToFloat(ground_words[3]);
+    if (!all(greaterThanEqual(inside, vec3(0.0))) || !all(lessThanEqual(inside, vec3(samples - 1)))) {
+        return;
+    }
+
+    ivec3 corner = min(ivec3(inside), samples - 2);
+    vec3 share = inside - vec3(corner);
+    vec4 near = vec4(field_sample(corner), field_sample(corner + ivec3(0, 1, 0)), field_sample(corner + ivec3(0, 0, 1)), field_sample(corner + ivec3(0, 1, 1)));
+    vec4 far = vec4(field_sample(corner + ivec3(1, 0, 0)), field_sample(corner + ivec3(1, 1, 0)), field_sample(corner + ivec3(1, 0, 1)), field_sample(corner + ivec3(1, 1, 1)));
+    vec4 rows = mix(near, far, share.x);
+    vec2 layers = mix(rows.xz, rows.yw, share.y);
+    float gap = mix(layers.x, layers.y, share.z) - contact_radius(particle);
+    vec4 across = far - near;
+    vec2 across_layers = mix(across.xz, across.yw, share.y);
+    vec2 up = rows.yw - rows.xz;
+    vec3 slope = vec3(mix(across_layers.x, across_layers.y, share.z), mix(up.x, up.y, share.z), layers.y - layers.x);
+    float steepness = length(slope);
+    if (gap < 0.0 && steepness > 0.0) {
+        vec3 normal = slope / steepness;
+        collide(particle, from_world(point - normal * gap), from_world_direction(normal));
+    }
+}
+
+void collide_with_ground(inout Particle3D particle) {
+    uint type = setting_word(kCollisionType);
+    if (type == kCollisionHeights) {
+        collide_with_heights(particle);
+    } else if (type == kCollisionField) {
+        collide_with_field(particle);
     }
 }
 @end
@@ -869,8 +959,10 @@ layout(binding=1) readonly buffer particles3d_state {
 @include_block particles3d_inputs_buffer
 @include_block particles3d_reading
 @include_block particles3d_noise
+@include_block particles3d_vectors
 @include_block particles3d_motion
-@include_block particles3d_heights
+@include_block particles3d_ground_words
+@include_block particles3d_ground
 @include_block particles3d_load
 @include_block particles3d_store
 
@@ -882,7 +974,7 @@ void main() {
 
     Particle3D particle = load_particle(index);
     if (move(particle, step_update.x)) {
-        collide_with_heights(particle);
+        collide_with_ground(particle);
         keep_in_bounds(particle);
     }
 
@@ -1009,8 +1101,10 @@ layout(binding=0) buffer particles3d_particles {
 @include_block particles3d_inputs_buffer
 @include_block particles3d_reading
 @include_block particles3d_noise
+@include_block particles3d_vectors
 @include_block particles3d_motion
-@include_block particles3d_heights
+@include_block particles3d_ground_words
+@include_block particles3d_ground
 @include_block particles3d_birth
 @include_block particles3d_triggers
 @include_block particles3d_store
@@ -1034,7 +1128,7 @@ void main() {
     uint seed = hash_word(step_counts().y ^ hash_word(index) ^ 0xB5297A4Du);
     Particle3D particle = spawn_particle(seed, mix(from.xyz, to.xyz, share), motion.xyz, spawn_tint[request], state_words[kSpawnedBefore] + index, motion.w);
     if (lived > 0.0 && move(particle, lived)) {
-        collide_with_heights(particle);
+        collide_with_ground(particle);
         keep_in_bounds(particle);
     }
 
@@ -1110,9 +1204,15 @@ layout(binding=3) readonly buffer particles3d_parent {
     uint parent_words[];
 };
 
+layout(binding=4) readonly buffer particles3d_ground {
+    uint ground_words[];
+};
+
 @include_block particles3d_reading
 @include_block particles3d_noise
+@include_block particles3d_vectors
 @include_block particles3d_motion
+@include_block particles3d_ground
 @include_block particles3d_birth
 @include_block particles3d_triggers
 @include_block particles3d_store
@@ -1131,6 +1231,7 @@ void main() {
     uint seed = hash_word(step_counts().y ^ hash_word(index) ^ 0x68E31DA4u);
     Particle3D particle = spawn_particle(seed, where, inherited, tint, state_words[kSpawnedBefore] + index, spawn_motion[0].w);
     if (lived > 0.0 && move(particle, lived)) {
+        collide_with_ground(particle);
         keep_in_bounds(particle);
     }
 

@@ -35,7 +35,7 @@ scene.push({
 
 The [reference](../lua-api/particles3d.md#emitter-options) lists every option. An emitter keeps its options, so `emitter:configure({rate = 200})` changes one and leaves the others.
 
-In a [large world](world-cells.md#what-the-app-moves-itself) whose origin moves, the render world takes its emitters, trails and systems along, with the particles that fly, their trails and the attractors of the space `'world'`, so an app moves none of them. An emitter that is in no render world keeps its place, and the app sets its position.
+In a [large world](world-cells.md#what-the-app-moves-itself) whose origin moves, the render world takes its emitters, trails and systems along, with the particles that fly, their trails and the attractors of the space `'world'` and the places of their distance fields and vector fields, so an app moves none of them. An emitter that is in no render world keeps its place, and the app sets its position.
 
 ## Shapes
 
@@ -84,6 +84,27 @@ With `localSpace`, particles move and turn with the emitter, as the flames of a 
 
 A particle whose place would leave the range of numbers dies where it was, so no option ever makes a particle that draws nowhere.
 
+### Vector fields
+
+An attractor pulls to one point. A vector field holds a direction for every place of a box, such as the wind between houses, the swirl over a drain or a flow that a tool for effects wrote. The function `particles3d.newVectorField` takes the vectors of a grid from a function or from a list, and between the samples the vectors blend:
+
+```lua
+local particles3d = require('haylen.particles3d')
+
+local swirl = particles3d.newVectorField({
+    width = 16, height = 2, depth = 16,
+    area = {{-4, 0, -4}, {4, 6, 4}},
+    sample = function(x, y, z)
+        return -z, 1.5, x
+    end,
+})
+
+local leaves = particles3d.newEmitter({shape = 'box', shapeSize = {6, 0.2, 6}, rate = 60, lifetime = {3, 5}, gravity = {0, -1, 0}})
+leaves:setVectorField(swirl, {position = {0, 0, -10}, grip = 2})
+```
+
+The `grip` decides what the vectors mean. Without one, they are accelerations that push the particles, as gravity does. With one, they are the speed of a wind that carries the particles along, and a higher `grip` makes them take up that speed faster, as light leaves do. The field stands in the world at its `position`, or moves with the emitter with `space = 'emitter'`. A particle outside the box feels nothing.
+
 ## Collision
 
 | `collision.type` | What particles hit | When to use it |
@@ -91,9 +112,40 @@ A particle whose place would leave the range of numbers dies where it was, so no
 | `'floor'` | A flat ground at the height `y` over the emitter. | Sparks over a flat floor. |
 | `'bounds'` | The walls of a box around the emitter, from inside. | A snow globe, a tank. |
 | `'heights'` | The ground of a height field. | Rain, sand or leaves over a landscape. |
+| `'field'` | The solid of a distance field. | Sparks in a cave, water over a statue, many particles against one still object. |
 | `'world'` | The bodies of a world of 3D physics, terrains among them. | Debris in a scene of physics. |
 
-Particles then bounce, stick or die. The types `'floor'`, `'bounds'` and `'heights'` cost a few numbers for each particle. The type `'world'` casts a ray for each particle that moves, all of them in one batch on the worker threads, so it suits hundreds or a few thousand particles. The particles never push the bodies.
+Particles then bounce, stick or die. The types `'floor'`, `'bounds'`, `'heights'` and `'field'` cost a few numbers for each particle. The type `'world'` casts a ray for each particle that moves, all of them in one batch on the worker threads, so it suits hundreds or a few thousand particles. The particles never push the bodies.
+
+### Distance fields
+
+A [distance field](procedural.md) is a grid that knows how far each place is from the surface of a solid, so a particle finds the surface of any form with one lookup, on the CPU and on the GPU alike. The field takes its solid from the edits that players dig with, or from the triangles of a closed mesh:
+
+```lua
+local gltf = require('haylen.gltf')
+local particles3d = require('haylen.particles3d')
+local physics3d = require('haylen.physics3d')
+local procedural3d = require('haylen.procedural3d')
+local spatial3d = require('haylen.spatial3d')
+
+local model = gltf.read('models/statue.glb')
+local statue = procedural3d.newDistanceField({
+    width = 48, height = 96, depth = 48, spacing = 0.05, origin = {-1.2, 0, -1.2},
+    mesh = spatial3d.newMeshBvh(physics3d.newMesh(model, model.nodes[1]):triangles()),
+})
+
+local rain = particles3d.newEmitter({
+    simulation = 'gpu', maxParticles = 200000, rate = 40000, lifetime = 4,
+    shape = 'box', shapeSize = {4, 0, 4}, gravity = {0, -9.81, 0},
+    collision = {type = 'field', bounce = 0.2, friction = 0.3},
+})
+rain:setPosition({0, 6, 0})
+rain:setCollisionField(statue, {position = {0, 0, 0}})
+```
+
+The option `position` is where the origin of the field stands in the world, so many copies of one statue share one field. The particles follow every edit of the field from the next update on, such as a wall that a player digs through, and an edit of a field that particles on the GPU hit sends its samples to the GPU again.
+
+A field sees only what lies within its `band` of the surface. A particle that moves farther than that into the solid in one update stays inside, so a fast particle needs a wider `band`, and nothing collides past the samples of the field. A part of a mesh thinner than one spacing falls between the samples.
 
 ## Look
 
@@ -235,7 +287,7 @@ The GPU simulation needs a device that runs compute programs with indirect argum
 
 Each particle of `maxParticles` takes 304 bytes on the GPU, two records of 80 bytes and the 144 bytes of its copy, so a million particles take 304 MB, before the buffers of a sort. A storage buffer holds all the copies, and some devices bind only 128 MiB in one, which is room for 932067 particles. There an emitter that asks for more holds what fits, its `config.maxParticles` shows the number, the log tells it once with both numbers, and `particles3d.support().maxParticles` answers it before you make the emitter. The births that the sub-emitters of one emitter take from one update share a buffer of the same size.
 
-These run on the GPU as they run on the CPU: the emission with its bursts and cycles, every shape, the shapes of meshes among them, every force, the curves, the collision with a floor, with bounds and with a ground of heights, the sub-emitters of every trigger, the lights of particles, the frames, facings, meshes and materials of the look, and the order of the particles. An update runs these dispatches, in the order of the steps of the CPU:
+These run on the GPU as they run on the CPU: the emission with its bursts and cycles, every shape, the shapes of meshes among them, every force, the curves, the collision with a floor, with bounds, with a ground of heights and with a distance field, the push of a vector field, the sub-emitters of every trigger, the lights of particles, the frames, facings, meshes and materials of the look, and the order of the particles. An update runs these dispatches, in the order of the steps of the CPU:
 
 1. A plan writes the workgroups of the next dispatches into the arguments of the emitter.
 2. The particles move and collide.
@@ -281,4 +333,4 @@ std::shared_ptr<haylen::particles3d::Emitter3D> addDust(haylen::core::Engine& en
 }
 ```
 
-The particles are an optional plugin of the engine, `haylen.particles3d`, on top of `haylen.graphics3d` and `haylen.physics3d`. It needs no backend of physics: an app without one uses every type of collision besides `'world'`.
+The particles are an optional plugin of the engine, `haylen.particles3d`, on top of `haylen.graphics3d`, `haylen.physics3d` and `haylen.procedural3d`. It needs no backend of physics: an app without one uses every type of collision besides `'world'`.

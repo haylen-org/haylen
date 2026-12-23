@@ -10,6 +10,8 @@
 
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/particles/EmitterConfig3D.hpp"
+#include "haylen/3d/particles/PlacedDistanceField3D.hpp"
+#include "haylen/3d/particles/PlacedVectorField3D.hpp"
 #include "haylen/core/Signal.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/DVec3.hpp"
@@ -91,11 +93,17 @@ class Emitter3D final : public graphics3d::RenderWorld3D::Part {
     // Moves an attractor of the configuration, in the space it was given in. Throws `std::out_of_range` for an index past the attractors.
     void setAttractor(std::size_t index, math::Vec3 value);
 
-    // Gives the emitter and its sub-emitters the bodies of a physics world whose categories the mask holds to collide with, or the ground of a height field, and keeps them alive while it uses them.
+    // Gives the emitter and its sub-emitters the bodies of a physics world whose categories the mask holds to collide with, the ground of a height field, or the solid of a distance field, and keeps them alive while it uses them. A place that is not finite throws `std::invalid_argument`.
     void setCollisionWorld(std::shared_ptr<physics3d::World> world, std::uint32_t mask = ~std::uint32_t{0});
     void setCollisionHeights(std::shared_ptr<const HeightField3D> heights);
     [[nodiscard]] std::uint32_t getCollisionMask() const noexcept;
     [[nodiscard]] const std::shared_ptr<const HeightField3D>& getCollisionHeights() const noexcept;
+    void setCollisionField(const PlacedDistanceField3D& field);
+    [[nodiscard]] const PlacedDistanceField3D& getCollisionField() const noexcept;
+
+    // Pushes the particles of the emitter and its sub-emitters with a vector field, or no longer with one that holds none. Throws `std::invalid_argument` for numbers that are not finite and a grip below 0.
+    void setVectorField(const PlacedVectorField3D& field);
+    [[nodiscard]] const PlacedVectorField3D& getVectorField() const noexcept;
 
     // The position, scale and rotation apply to particles as they are born: the scale multiplies the spawn area, speeds, sizes, gravity and accelerations, and the rotation turns the direction and the spawn area. Particles of `localSpace` follow the position and the rotation while they live. The setters throw `std::invalid_argument` for numbers that are not finite, a scale below 0 and a rotation of length 0.
     [[nodiscard]] math::Vec3 getPosition() const noexcept;

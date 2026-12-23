@@ -8,18 +8,24 @@
 #include "haylen/3d/graphics/Shaders3D.hpp"
 #include "haylen/3d/graphics/WrittenCopies3D.hpp"
 #include "haylen/3d/particles/HeightField3D.hpp"
+#include "haylen/3d/particles/VectorField3D.hpp"
+#include "haylen/3d/procedural/DistanceField3D.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Shader.hpp"
+#include "math/HalfFloat.hpp"
 
 namespace haylen::particles3d {
 
 GpuSimulation3D::GpuSimulation3D(graphics::Device& device, graphics::FrameComposer& composer, const graphics3d::Shaders3D& shaders) : refusal(graphics::ComputePrograms::getRefusal(device.getGpu().getCapabilities(), kNeeds)), programs(device, composer, "particles3d", getNames(), [&shaders] { return shaders.get("particles3d"); }) {
-    // The grounds went with a lost device, so the next emitter that asks for one makes it again.
+    // What moves the particles went with a lost device, so the next emitter that asks for it makes it again.
     // clang-format off
     device.follow({.refill = [this] {
         grounds.clear();
+        solids.clear();
+        vectors.clear();
         noGround = {};
+        noVectors = {};
     }}, following.getLifetime());
     // clang-format on
 }
@@ -78,14 +84,18 @@ std::array<std::uint32_t, GpuSimulation3D::kGroundHeader> GpuSimulation3D::makeG
     // clang-format on
 }
 
+const graphics::Buffer& GpuSimulation3D::getNoGround() {
+    if (!noGround.isValid()) {
+        noGround = makeGround(std::array<std::uint32_t, kGroundHeader>{});
+    }
+
+    return noGround;
+}
+
 // Only the offset of a field changes, which its header holds, so a field that moved writes the header alone.
 const graphics::Buffer& GpuSimulation3D::getGround(const std::shared_ptr<const HeightField3D>& heights) {
     if (!heights) {
-        if (!noGround.isValid()) {
-            noGround = makeGround(std::array<std::uint32_t, kGroundHeader>{});
-        }
-
-        return noGround;
+        return getNoGround();
     }
 
     const physics3d::CollisionShape3D::HeightField& field = heights->getField();
@@ -114,6 +124,77 @@ const graphics::Buffer& GpuSimulation3D::getGround(const std::shared_ptr<const H
     }
 
     return found->buffer;
+}
+
+// The header names the samples along each axis, their spacing and the place of the first one, and two distances share each word after it.
+std::vector<std::uint32_t> GpuSimulation3D::packSolid(const procedural3d::DistanceField3D& field) {
+    const procedural3d::DistanceField3D::Options& options = field.getOptions();
+    const math::Vec3 lowest = field.getBounds().min;
+    const std::span<const float> distances = field.getValues();
+    // clang-format off
+    std::vector<std::uint32_t> words{
+        static_cast<std::uint32_t>(options.width), static_cast<std::uint32_t>(options.height), static_cast<std::uint32_t>(options.depth), std::bit_cast<std::uint32_t>(options.spacing),
+        std::bit_cast<std::uint32_t>(lowest.x), std::bit_cast<std::uint32_t>(lowest.y), std::bit_cast<std::uint32_t>(lowest.z), 0U,
+    };
+    // clang-format on
+    words.resize(kGroundHeader + (distances.size() + 1) / 2, 0U);
+    for (std::size_t index = 0; index < distances.size(); ++index) {
+        words[kGroundHeader + index / 2] |= std::uint32_t{math::HalfFloat::fromFloat(distances[index])} << (index % 2 * 16);
+    }
+
+    return words;
+}
+
+const graphics::Buffer& GpuSimulation3D::getSolid(const std::shared_ptr<const procedural3d::DistanceField3D>& field) {
+    if (!field) {
+        return getNoGround();
+    }
+
+    std::erase_if(solids, [](const Solid& solid) { return solid.field.expired(); });
+    const auto found = std::ranges::find_if(solids, [&field](const Solid& solid) { return solid.field.lock() == field; });
+    if (found == solids.end()) {
+        solids.push_back({.field = field, .buffer = makeGround(packSolid(*field)), .revision = field->getRevision()});
+        return solids.back().buffer;
+    }
+
+    if (found->revision != field->getRevision()) {
+        const std::vector<std::uint32_t> words = packSolid(*field);
+        programs.getDevice().writeBuffer(found->buffer, 0, std::as_bytes(std::span(words)));
+        found->revision = field->getRevision();
+    }
+
+    return found->buffer;
+}
+
+graphics::Texture GpuSimulation3D::makeVectors(int width, int height, int depth, std::span<const math::Vec3> values) {
+    std::vector<std::array<std::uint16_t, 4>> texels;
+    texels.reserve(values.size());
+    for (const math::Vec3& value : values) {
+        texels.push_back({math::HalfFloat::fromFloat(value.x), math::HalfFloat::fromFloat(value.y), math::HalfFloat::fromFloat(value.z), std::uint16_t{0}});
+    }
+
+    const std::array<std::span<const std::byte>, 1> levels{std::as_bytes(std::span(texels))};
+    return programs.getDevice().createTexture(graphics::Device::TextureData{.type = gpu::Device::TextureType::Volume, .width = width, .height = height, .depth = depth, .format = gpu::Device::PixelFormat::Rgba16Float, .levels = levels}, {.filter = graphics::Texture::Filter::Linear, .mipmaps = false});
+}
+
+const graphics::Texture& GpuSimulation3D::getVectors(const std::shared_ptr<const VectorField3D>& field) {
+    if (!field) {
+        if (!noVectors.isValid()) {
+            noVectors = makeVectors(1, 1, 1, std::array<math::Vec3, 1>{});
+        }
+
+        return noVectors;
+    }
+
+    std::erase_if(vectors, [](const Vectors& made) { return made.field.expired(); });
+    const auto found = std::ranges::find_if(vectors, [&field](const Vectors& made) { return made.field.lock() == field; });
+    if (found != vectors.end()) {
+        return found->texture;
+    }
+
+    const VectorField3D::Options& options = field->getOptions();
+    vectors.push_back({.field = field, .texture = makeVectors(options.width, options.height, options.depth, field->getValues())});
+    return vectors.back().texture;
 }
 
 } // namespace haylen::particles3d

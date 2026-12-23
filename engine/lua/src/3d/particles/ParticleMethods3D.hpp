@@ -8,8 +8,12 @@
 #include <string_view>
 
 #include "3d/particles/HeightField3DBinding.hpp"
+#include "3d/particles/VectorField3DBinding.hpp"
 #include "3d/physics/BodyBinding.hpp"
 #include "3d/physics/Physics3DBinding.hpp"
+#include "3d/procedural/DistanceField3DBinding.hpp"
+#include "haylen/3d/particles/PlacedDistanceField3D.hpp"
+#include "haylen/3d/particles/PlacedVectorField3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
@@ -45,6 +49,8 @@ template <typename T> class ParticleMethods3D final {
             .template method<&T::restart>("restart")
             .function("setCollisionWorld", &lua::Binding::native<&setCollisionWorld>)
             .function("setCollisionHeights", &lua::Binding::native<&setCollisionHeights>)
+            .function("setCollisionField", &lua::Binding::native<&setCollisionField>)
+            .function("setVectorField", &lua::Binding::native<&setVectorField>)
             .template accessor<&T::getRotation, &T::setRotation>("rotation")
             .template accessor<&T::getScale, &T::setScale>("scale")
             .template accessor<&T::isEmitting, &T::setEmitting>("emitting");
@@ -53,6 +59,8 @@ template <typename T> class ParticleMethods3D final {
 
   private:
     static constexpr std::array<std::string_view, 1> kFilterFields{"mask"};
+    static constexpr std::array<std::string_view, 1> kPlaceFields{"position"};
+    static constexpr std::array<std::string_view, 4> kVectorFields{"position", "strength", "grip", "space"};
 
     template <auto Axis> static int getAxis(lua_State* L) {
         lua::Stack::push(L, lua::Userdata::check<T>(L, 1).getPosition().*Axis);
@@ -100,6 +108,39 @@ template <typename T> class ParticleMethods3D final {
         }
 
         particles.setCollisionHeights(lua::Userdata::checkShared<haylen::particles3d::HeightField3D>(L, 2));
+        return 0;
+    }
+
+    static int setCollisionField(lua_State* L) {
+        T& particles = lua::Userdata::check<T>(L, 1);
+        haylen::particles3d::PlacedDistanceField3D placed;
+        if (!lua_isnoneornil(L, 2)) {
+            placed.field = lua::Userdata::checkShared<haylen::procedural3d::DistanceField3D>(L, 2);
+        }
+
+        if (const std::optional<lua::Options> fields = lua::Options::find(L, 3, {kPlaceFields})) {
+            fields->read("position", placed.position);
+        }
+
+        particles.setCollisionField(placed);
+        return 0;
+    }
+
+    static int setVectorField(lua_State* L) {
+        T& particles = lua::Userdata::check<T>(L, 1);
+        haylen::particles3d::PlacedVectorField3D placed;
+        if (!lua_isnoneornil(L, 2)) {
+            placed.field = lua::Userdata::checkShared<haylen::particles3d::VectorField3D>(L, 2);
+        }
+
+        if (const std::optional<lua::Options> fields = lua::Options::find(L, 3, {kVectorFields})) {
+            fields->read("position", placed.position);
+            fields->read("strength", placed.strength);
+            fields->read("grip", placed.grip);
+            fields->read("space", placed.space);
+        }
+
+        particles.setVectorField(placed);
         return 0;
     }
 };

@@ -7,6 +7,8 @@
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <string_view>
+#include <tuple>
 #include <vector>
 
 #include "haylen/3d/graphics/Camera3D.hpp"
@@ -19,10 +21,16 @@
 #include "haylen/3d/particles/ModuleProvider.hpp"
 #include "haylen/3d/particles/ModulesClient.hpp"
 #include "haylen/3d/particles/Particles3DPlugin.hpp"
+#include "haylen/3d/particles/PlacedDistanceField3D.hpp"
+#include "haylen/3d/particles/PlacedVectorField3D.hpp"
 #include "haylen/3d/particles/Trail3D.hpp"
+#include "haylen/3d/particles/VectorField3D.hpp"
+#include "haylen/3d/procedural/DistanceField3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/LifetimesClient.hpp"
 #include "haylen/math/DVec3.hpp"
+#include "haylen/math/Math.hpp"
+#include "haylen/math/Quat.hpp"
 #include "haylen/math/Sphere3D.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "support/AllocationTracker.hpp"
@@ -123,6 +131,9 @@ class Emitter3DTest : public ::testing::Test {
             {"heights", {.speed = {2.0F, 4.0F}, .spread = 1.0F, .gravity = {0.0F, -9.81F, 0.0F}, .collision = {.type = EmitterConfig3D::Collision::Type::Heights}, .startSize = still, .endSize = still}, [](const Emitter3D::Particle& particle) {
                 return particle.position.y >= particle.position.x * 0.1F - 0.5F - kNear;
             }},
+            {"field", {.speed = {2.0F, 4.0F}, .spread = 1.0F, .gravity = {0.0F, -9.81F, 0.0F}, .collision = {.type = EmitterConfig3D::Collision::Type::Field}, .startSize = still, .endSize = still}, [](const Emitter3D::Particle& particle) {
+                return (particle.position - math::Vec3{0.0F, -1.5F, 0.0F}).getLength() >= 0.95F;
+            }},
             {"walls", {.speed = {4.0F, 8.0F}, .spread = 6.0F, .collision = {.type = EmitterConfig3D::Collision::Type::Bounds, .area = {{-1.0F, -1.0F, -1.0F}, {1.0F, 1.0F, 1.0F}}}, .startSize = still, .endSize = still}, [](const Emitter3D::Particle& particle) {
                 return countSides(particle.position) >= 0;
             }},
@@ -146,6 +157,8 @@ TEST_F(Emitter3DTest, PlaysTheSameParticlesForASeedAndKeepsThemWhereTheyBelong) 
     }
 
     const auto ground = std::make_shared<HeightField3D>(physics3d::CollisionShape3D::HeightField{.heights = slope, .sampleCount = 3, .scale = {10.0F, 1.0F, 10.0F}, .offset = {-10.0F, 0.0F, -10.0F}});
+    const auto ball = std::make_shared<procedural3d::DistanceField3D>(procedural3d::DistanceField3D::Options{.width = 25, .height = 25, .depth = 25, .spacing = 0.125F, .origin = {-1.5F, -1.5F, -1.5F}});
+    ball->apply({.shape = {.radius = 1.0F}});
     for (Case& played : makeCases()) {
         SCOPED_TRACE(played.name);
         played.config.maxParticles = 6000;
@@ -155,6 +168,8 @@ TEST_F(Emitter3DTest, PlaysTheSameParticlesForASeedAndKeepsThemWhereTheyBelong) 
         Emitter3D twin(played.config, 7);
         emitter.setCollisionHeights(ground);
         twin.setCollisionHeights(ground);
+        emitter.setCollisionField({.field = ball, .position = {0.0F, -1.5F, 0.0F}});
+        twin.setCollisionField({.field = ball, .position = {0.0F, -1.5F, 0.0F}});
         for (int step = 0; step < 24; ++step) {
             emitter.update(kStep);
             twin.update(kStep, fixture.engine().getJobs());
@@ -167,6 +182,31 @@ TEST_F(Emitter3DTest, PlaysTheSameParticlesForASeedAndKeepsThemWhereTheyBelong) 
         }
 
         EXPECT_TRUE(played.name == "overflow" || emitter.getCount() > 0);
+    }
+}
+
+// A vector field speeds the particles up, or carries them at the speed of its wind with a grip, in the world or along the axes of its emitter, and leaves the ones outside of its area alone.
+TEST_F(Emitter3DTest, FollowsTheVectorsOfAField) {
+    using Space = PlacedVectorField3D::Space;
+    const auto wind = std::make_shared<VectorField3D>(VectorField3D::Options{.width = 2, .height = 2, .depth = 2, .area = {{-8.0F, -8.0F, -8.0F}, {8.0F, 8.0F, 8.0F}}}, [](math::Vec3) { return math::Vec3{1.0F, 0.0F, 0.0F}; });
+    const std::vector<std::tuple<std::string_view, PlacedVectorField3D, math::Vec3>> cases{
+        {"push", {.field = wind, .strength = 3.0F}, {3.0F, 0.0F, 0.0F}},
+        {"wind", {.field = wind, .strength = 2.0F, .grip = 60.0F}, {2.0F, 0.0F, 0.0F}},
+        {"turned", {.field = wind, .strength = 2.0F, .grip = 60.0F, .space = Space::Emitter}, {0.0F, 2.0F, 0.0F}},
+        {"elsewhere", {.field = wind, .position = {0.0F, 20.0F, 0.0F}}, {}},
+    };
+    for (const auto& [name, placed, velocity] : cases) {
+        Emitter3D emitter({.rate = 0.0F, .lifetime = {9.0F, 9.0F}, .speed = {0.0F, 0.0F}});
+        emitter.setRotation(math::Quat::fromAxisAngle({0.0F, 0.0F, 1.0F}, math::Math::kHalfPi));
+        emitter.setVectorField(placed);
+        emitter.burst(1);
+        for (int step = 0; step < 32; ++step) {
+            emitter.update(1.0F / 32.0F);
+        }
+
+        ASSERT_EQ(emitter.getCount(), 1U) << name;
+        const math::Vec3 seen = emitter.getParticle(0).velocity;
+        EXPECT_LT((seen - velocity).getLength(), 0.01F) << name << " moves at " << seen.x << ", " << seen.y << ", " << seen.z;
     }
 }
 

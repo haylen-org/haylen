@@ -10,6 +10,8 @@
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/particles/Effect3D.hpp"
 #include "haylen/3d/particles/Emitter3D.hpp"
+#include "haylen/3d/particles/PlacedDistanceField3D.hpp"
+#include "haylen/3d/particles/PlacedVectorField3D.hpp"
 #include "haylen/math/DVec3.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -43,9 +45,11 @@ class System3D final : public graphics3d::RenderWorld3D::Part {
     [[nodiscard]] bool isEmitting() const noexcept;
     void setEmitting(bool value) noexcept;
 
-    // Gives every emitter what its particles collide with, as `Emitter3D` takes it.
+    // Gives every emitter what its particles collide with and what pushes them, as `Emitter3D` takes it.
     void setCollisionWorld(const std::shared_ptr<physics3d::World>& world, std::uint32_t mask = ~std::uint32_t{0});
     void setCollisionHeights(const std::shared_ptr<const HeightField3D>& heights);
+    void setCollisionField(const PlacedDistanceField3D& field);
+    void setVectorField(const PlacedVectorField3D& field);
 
     // The place of the system, whose setters throw as those of `Emitter3D` do.
     [[nodiscard]] math::Vec3 getPosition() const noexcept {

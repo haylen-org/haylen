@@ -22,6 +22,9 @@
 #include "haylen/3d/particles/Emitter3D.hpp"
 #include "haylen/3d/particles/EmitterConfig3D.hpp"
 #include "haylen/3d/particles/Particles3DPlugin.hpp"
+#include "haylen/3d/particles/PlacedVectorField3D.hpp"
+#include "haylen/3d/particles/VectorField3D.hpp"
+#include "haylen/3d/procedural/DistanceField3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/math/Box3D.hpp"
@@ -168,8 +171,11 @@ TEST_F(GpuSimulation3DTest, HoldsEveryPlaceThatAParticleMayReachInItsBox) {
     const graphics3d::Graphics3DPlugin& graphics = fixture->engine().getService<graphics3d::Graphics3DPlugin>();
     const auto shared = std::make_shared<GpuSimulation3D>(fixture->engine().getGraphics(), fixture->engine().getFrameComposer(), graphics.getShaders());
     const std::vector<std::pair<std::string_view, EmitterConfig3D>> cases{
-        {"a size that swings back", {.speed = {0.0F, 0.0F}, .startSize = {1.0F, 1.0F}, .endSize = {0.0F, 0.0F}, .sizeCurve = math::EasingCurve(math::Easing::Type::BackIn)}}, {"gravity", {.speed = {2.0F, 5.0F}, .spread = 6.0F, .gravity = {0.0F, -9.81F, 0.0F}}}, {"damping", {.speed = {8.0F, 8.0F}, .damping = 4.0F, .shape = Shape::Box, .shapeSize = {1.0F, 2.0F, 3.0F}}}, {"growth", {.speed = {1.0F, 1.0F}, .damping = -1.0F, .shape = Shape::Ring, .shapeSize = {2.0F, 0.0F, 0.0F}, .shapeThickness = 0.5F}}, {"forces", {.radialAcceleration = {4.0F, 4.0F}, .tangentialAcceleration = {-3.0F, 3.0F}, .turbulence = {.strength = 6.0F, .frequency = 0.5F}, .attractors = {{.position = {4.0F, 4.0F, 0.0F}, .strength = 12.0F, .radius = 20.0F}}, .shape = Shape::Cone, .shapeSize = {1.0F, 2.0F, 0.0F}}}, {"floor", {.gravity = {0.0F, -20.0F, 0.0F}, .collision = {.type = Collision::Type::Floor, .y = 1.0F, .bounce = 1.0F}}}, {"bounds", {.speed = {6.0F, 6.0F}, .spread = 6.0F, .collision = {.type = Collision::Type::Bounds, .area = {{-1.0F, 2.0F, -1.0F}, {1.0F, 3.0F, 1.0F}}, .bounce = 0.5F}}}, {"wrap", {.speed = {6.0F, 6.0F}, .bounds = math::Box3D{{-2.0F, -5.0F, -2.0F}, {2.0F, 1.0F, 2.0F}}, .boundsMode = EmitterConfig3D::BoundsMode::Wrap}}, {"local", {.gravity = {0.0F, -9.81F, 0.0F}, .localSpace = true}}, {"stretch", {.speed = {10.0F, 10.0F}, .speedCurve = math::EasingCurve{math::Easing::Type::BackIn}, .inheritVelocity = 1.0F, .stretch = 0.5F, .facing = EmitterConfig3D::Facing::Velocity}},
+        {"solid", {.speed = {0.0F, 2.0F}, .gravity = {0.0F, -9.81F, 0.0F}, .collision = {.type = Collision::Type::Field, .bounce = 0.5F}, .shape = Shape::Sphere, .shapeSize = {0.5F, 0.0F, 0.0F}}}, {"wind", {.speed = {1.0F, 1.0F}, .spread = 6.0F, .damping = 8.0F}}, {"push", {.speed = {1.0F, 1.0F}, .spread = 6.0F}}, {"a size that swings back", {.speed = {0.0F, 0.0F}, .startSize = {1.0F, 1.0F}, .endSize = {0.0F, 0.0F}, .sizeCurve = math::EasingCurve(math::Easing::Type::BackIn)}}, {"gravity", {.speed = {2.0F, 5.0F}, .spread = 6.0F, .gravity = {0.0F, -9.81F, 0.0F}}}, {"damping", {.speed = {8.0F, 8.0F}, .damping = 4.0F, .shape = Shape::Box, .shapeSize = {1.0F, 2.0F, 3.0F}}}, {"growth", {.speed = {1.0F, 1.0F}, .damping = -1.0F, .shape = Shape::Ring, .shapeSize = {2.0F, 0.0F, 0.0F}, .shapeThickness = 0.5F}}, {"forces", {.radialAcceleration = {4.0F, 4.0F}, .tangentialAcceleration = {-3.0F, 3.0F}, .turbulence = {.strength = 6.0F, .frequency = 0.5F}, .attractors = {{.position = {4.0F, 4.0F, 0.0F}, .strength = 12.0F, .radius = 20.0F}}, .shape = Shape::Cone, .shapeSize = {1.0F, 2.0F, 0.0F}}}, {"floor", {.gravity = {0.0F, -20.0F, 0.0F}, .collision = {.type = Collision::Type::Floor, .y = 1.0F, .bounce = 1.0F}}}, {"bounds", {.speed = {6.0F, 6.0F}, .spread = 6.0F, .collision = {.type = Collision::Type::Bounds, .area = {{-1.0F, 2.0F, -1.0F}, {1.0F, 3.0F, 1.0F}}, .bounce = 0.5F}}}, {"wrap", {.speed = {6.0F, 6.0F}, .bounds = math::Box3D{{-2.0F, -5.0F, -2.0F}, {2.0F, 1.0F, 2.0F}}, .boundsMode = EmitterConfig3D::BoundsMode::Wrap}}, {"local", {.gravity = {0.0F, -9.81F, 0.0F}, .localSpace = true}}, {"stretch", {.speed = {10.0F, 10.0F}, .speedCurve = math::EasingCurve{math::Easing::Type::BackIn}, .inheritVelocity = 1.0F, .stretch = 0.5F, .facing = EmitterConfig3D::Facing::Velocity}},
     };
+    const auto ball = std::make_shared<procedural3d::DistanceField3D>(procedural3d::DistanceField3D::Options{.width = 17, .height = 17, .depth = 17, .origin = {-2.0F, -2.0F, -2.0F}});
+    ball->apply({.shape = {.radius = 1.5F}});
+    const auto gale = std::make_shared<VectorField3D>(VectorField3D::Options{.width = 2, .height = 2, .depth = 2, .area = {{-90.0F, -90.0F, -90.0F}, {90.0F, 90.0F, 90.0F}}}, [](math::Vec3) { return math::Vec3{0.0F, 6.0F, 0.0F}; });
     for (auto [name, config] : cases) {
         config.rate = 60.0F;
         config.lifetime = {0.5F, 1.0F};
@@ -178,6 +184,14 @@ TEST_F(GpuSimulation3DTest, HoldsEveryPlaceThatAParticleMayReachInItsBox) {
         EmitterSimulation3D onGpu(config, 5, shared);
         onCpu->setScale(1.5F);
         onGpu.place.scale = 1.5F;
+        onCpu->setCollisionField({.field = ball});
+        onGpu.setCollisionField({.field = ball});
+        if (name == "wind" || name == "push") {
+            const PlacedVectorField3D placed{.field = gale, .grip = name == "wind" ? 4.0F : 0.0F};
+            onCpu->setVectorField(placed);
+            onGpu.setVectorField(placed);
+        }
+
         EmitterSimulation3D::Sink silent;
         for (int step = 0; step < 64; ++step) {
             const float along = static_cast<float>(step) * kStep;

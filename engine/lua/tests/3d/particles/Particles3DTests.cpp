@@ -64,6 +64,24 @@ TEST_F(Particles3DTest, PlaysAnEmitterFromItsOptionsToWhatItsObserversSee) {
     // clang-format on
 }
 
+TEST_F(Particles3DTest, MovesParticlesByTheFieldsOfTheApp) {
+    // clang-format off
+    EXPECT_EQ(lua(R"(
+        local solid = require('haylen.procedural3d').newDistanceField({width = 9, height = 9, depth = 9, spacing = 0.5, origin = {-2, -2, -2}, edits = {{shape = 'box', size = {9, 2, 9}}}})
+        local wind = particles3d.newVectorField({width = 2, height = 2, depth = 2, area = m.box3d({-4, -4, -4}, {4, 4, 4}), sample = function(x, y, z) return 0, y, 1 end})
+        local rain = particles3d.newEmitter({rate = 0, bursts = {{time = 0, count = 1}}, lifetime = 5, speed = 0, startSize = 0, endSize = 0, gravity = {0, -9, 0}, collision = {type = 'field', result = 'stick'}})
+        rain:setCollisionField(solid, {position = {0, -2, 0}})
+        rain:setVectorField(wind, {strength = 2, grip = 1, space = 'emitter'})
+        for step = 1, 40 do rain:update(0.025) end
+        local resting = rain:particle(1).position
+        rain:setCollisionField(nil)
+        local unknown = select(2, pcall(rain.update, rain, 0.1))
+        local empty = select(2, pcall(particles3d.newVectorField, {width = 2, height = 2, depth = 2, area = wind.area}))
+        return string.format('%.2f %s %s %s %s %s', resting.y, resting.z > 0, wind:valueAt({0, 1, 0}).y, wind:valueAt({0, 9, 0}), unknown:find('setCollisionField') ~= nil, empty:find('one of the two') ~= nil)
+    )"), "-1.00 true 1.0 nil true true");
+    // clang-format on
+}
+
 TEST_F(Particles3DTest, PlaysTheEmittersOfAFileAndOfAComponent) {
     // clang-format off
     EXPECT_EQ(lua(R"(

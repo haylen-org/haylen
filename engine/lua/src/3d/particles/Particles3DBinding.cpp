@@ -11,6 +11,7 @@
 #include "3d/particles/ParticleOptions3D.hpp"
 #include "3d/particles/System3DBinding.hpp"
 #include "3d/particles/Trail3DBinding.hpp"
+#include "3d/particles/VectorField3DBinding.hpp"
 #include "haylen/3d/particles/Particles3DPlugin.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -110,6 +111,7 @@ int Particles3DBinding::open(lua_State* L) {
         {"newTrail", &lua::Binding::native<&newTrail>},
         {"newMeshShape", &lua::Binding::native<&MeshShape3DBinding::newMeshShape>},
         {"newHeightField", &lua::Binding::native<&HeightField3DBinding::newHeightField>},
+        {"newVectorField", &lua::Binding::native<&VectorField3DBinding::newVectorField>},
         {"setEffect", &lua::Binding::native<&setEffect>},
         {"setEmitter", &lua::Binding::native<&setEmitter>},
         {"system", &lua::Binding::native<&getSystem>},
@@ -129,6 +131,7 @@ void Particles3DBinding::install(lua_State* L) {
     Effect3DBinding::install(L);
     MeshShape3DBinding::install(L);
     HeightField3DBinding::install(L);
+    VectorField3DBinding::install(L);
     Emitter3DBinding::install(L);
     System3DBinding::install(L);
     Trail3DBinding::install(L);

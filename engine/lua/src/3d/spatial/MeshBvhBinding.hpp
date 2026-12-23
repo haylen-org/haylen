@@ -4,6 +4,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <vector>
 
 #include "3d/spatial/ScriptedMesh3D.hpp"
@@ -14,7 +15,7 @@ namespace haylen::lua {
 
 template <> struct Type<lua::spatial3d::ScriptedMesh3D> {
     static constexpr const char* kName = "haylen.MeshBvh";
-    using Storage = lua::spatial3d::ScriptedMesh3D;
+    using Storage = std::shared_ptr<lua::spatial3d::ScriptedMesh3D>;
 };
 
 } // namespace haylen::lua

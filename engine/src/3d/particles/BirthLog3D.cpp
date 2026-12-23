@@ -25,6 +25,7 @@ void BirthLog3D::take(Group& group, const Motion& motion) noexcept {
     group.lowestGravity = math::Vec3::min(group.lowestGravity, motion.gravity);
     group.highestGravity = math::Vec3::max(group.highestGravity, motion.gravity);
     group.acceleration = std::max(group.acceleration, motion.acceleration);
+    group.carried = std::max(group.carried, motion.carried);
     group.damping = std::min(group.damping, motion.damping);
     group.gain = std::max(group.gain, motion.gain);
 }
@@ -75,15 +76,16 @@ float BirthLog3D::getAge(const Group& group) const noexcept {
     return std::min(static_cast<float>(now - group.first), group.birth.lifetime) + longestStep;
 }
 
+// A wind keeps giving the particles its speed, so the damping never bounds what it adds.
 float BirthLog3D::getSpeed(const Group& group) const noexcept {
     const float age = getAge(group);
     const float gravity = math::Vec3::max(group.highestGravity, group.lowestGravity * -1.0F).getLength();
     const float acceleration = group.acceleration + gravity;
     if (group.damping > 0.0F) {
-        return (group.birth.speed + acceleration * std::min(age, 1.0F / group.damping)) * group.gain;
+        return (group.birth.speed + acceleration * std::min(age, 1.0F / group.damping) + group.carried) * group.gain;
     }
 
-    return (group.birth.speed + acceleration * age) * std::exp(-group.damping * age) * group.gain;
+    return (group.birth.speed + group.carried + acceleration * age) * std::exp(-group.damping * age) * group.gain;
 }
 
 math::Box3D BirthLog3D::getPlaces(const Group& group) const noexcept {
@@ -94,7 +96,7 @@ math::Box3D BirthLog3D::getPlaces(const Group& group) const noexcept {
     // The meters for each meter per second at the birth and for each meter per second squared since, over steps that move by the speed at their end.
     const float coasting = (damped ? std::min(age, 1.0F / group.damping) : age) * growth;
     const float falling = (damped ? std::min(0.5F * age * (age + longestStep), age / group.damping) : 0.5F * age * (age + longestStep)) * growth;
-    const math::Box3D around = group.birth.box.expanded(group.birth.speed * coasting + group.acceleration * falling);
+    const math::Box3D around = group.birth.box.expanded(group.birth.speed * coasting + group.carried * age * growth + group.acceleration * falling);
     return {around.min + math::Vec3::min(group.lowestGravity, {}) * falling, around.max + math::Vec3::max(group.highestGravity, {}) * falling};
 }
 

@@ -41,6 +41,8 @@ The spacing decides the detail. A part thinner than about one spacing disappears
 
 A shape that a formula describes needs no edits. The method `field:fill` asks a function for the distance of every sample, and `field:setValues` takes them all from a float buffer, such as one that a file or a compute program filled.
 
+A model becomes a solid too. The option `mesh` takes the [`MeshBvh`](spatial.md) of a closed mesh, and the method `field:addMesh` joins one to a solid that exists, so a player digs into a statue that an artist made, and [particles](particles.md#distance-fields) bounce off it. The mesh must be closed, since a mesh with holes has no inside.
+
 ## From the solid to triangles
 
 The function `procedural3d.surface` builds the triangles of the surface with smooth normals. It has two methods:

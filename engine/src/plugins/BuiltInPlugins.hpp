@@ -31,7 +31,7 @@ class BuiltInPlugins final {
     // A built-in plugin that a program of an app may leave out, with the optional plugins whose code it builds on, and whether it stays off until the app adds it.
     struct Optional {
         std::string_view id;
-        std::array<std::string_view, 2> needs{};
+        std::array<std::string_view, 3> needs{};
         bool offByDefault = false;
     };
 

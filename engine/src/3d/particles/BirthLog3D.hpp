@@ -22,10 +22,11 @@ class BirthLog3D final {
         float stretch = 0.0F;
     };
 
-    // What moves the particles of a step at most: the gravity in the space of the particles, the length of every acceleration besides it, the damping, the share of the velocity that the curve of the speed passes on, and how far the push of surfaces lengthens a way. A gravity that turns, as in the space of an emitter that turns, or that a surface turns away joins the other accelerations.
+    // What moves the particles of a step at most: the gravity in the space of the particles, the length of every acceleration besides it, the speed of a wind that carries them, the damping, the share of the velocity that the curve of the speed passes on, and how far the push of surfaces lengthens a way. A gravity that turns, as in the space of an emitter that turns, or that a surface turns away joins the other accelerations.
     struct Motion {
         math::Vec3 gravity{};
         float acceleration = 0.0F;
+        float carried = 0.0F;
         float damping = 0.0F;
         float gain = 1.0F;
     };
@@ -59,6 +60,7 @@ class BirthLog3D final {
         math::Vec3 lowestGravity{};
         math::Vec3 highestGravity{};
         float acceleration = 0.0F;
+        float carried = 0.0F;
         float damping = 0.0F;
         float gain = 1.0F;
     };

@@ -66,7 +66,7 @@ const std::array<BuiltInPlugins::Optional, 20> BuiltInPlugins::kOptional{{
     {.id = "haylen.procedural3d.manifold", .needs = {"haylen.procedural3d"}, .offByDefault = true},
     {.id = "haylen.physics3d", .needs = {"haylen.gltf", "haylen.animation3d"}},
     {.id = "haylen.physics3d.jolt", .needs = {"haylen.physics3d"}},
-    {.id = "haylen.particles3d", .needs = {"haylen.graphics3d", "haylen.physics3d"}},
+    {.id = "haylen.particles3d", .needs = {"haylen.graphics3d", "haylen.physics3d", "haylen.procedural3d"}},
     {.id = "haylen.navigation3d", .needs = {"haylen.graphics3d", "haylen.physics3d"}},
     {.id = "haylen.navigation3d.recast", .needs = {"haylen.navigation3d"}},
     {.id = "haylen.terrain3d", .needs = {"haylen.navigation3d"}},
@@ -127,13 +127,13 @@ void BuiltInPlugins::addAll(core::PluginSet& set, const core::Engine::Setup& set
     addLinked(set, linked, "haylen.physics3d.jolt");
     set.addBuiltIn(std::make_unique<ui::UiPlugin>());
     addLinked(set, linked, "haylen.graphics3d");
-    addLinked(set, linked, "haylen.particles3d");
     addLinked(set, linked, "haylen.terrain3d");
     addLinked(set, linked, "haylen.procedural3d");
     if (std::ranges::find(added, "haylen.procedural3d.manifold") != added.end()) {
         addLinked(set, linked, "haylen.procedural3d.manifold");
     }
 
+    addLinked(set, linked, "haylen.particles3d");
     set.addBuiltIn(std::make_unique<xr::XrPlugin>());
     set.addBuiltIn(std::make_unique<platform::ReturnHoldPlugin>(setup.launches));
     net::Quic::addPlugin(set);

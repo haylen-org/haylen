@@ -83,7 +83,7 @@ void EmitterCheck3D::requireSizes(std::string_view what, math::FloatRange range)
 void EmitterCheck3D::checkGpu(const EmitterConfig3D& config) {
     using Condition = EmitterConfig3D::Observer::Condition;
     if (config.collision.type == EmitterConfig3D::Collision::Type::World) {
-        throw std::invalid_argument("The particles of an emitter that simulates on the GPU collide with the floor, with bounds or with heights, and not with the bodies of a physics world. Simulate the emitter on the CPU for them.");
+        throw std::invalid_argument("The particles of an emitter that simulates on the GPU collide with the floor, with bounds, with heights or with a distance field, and not with the bodies of a physics world. Simulate the emitter on the CPU for them.");
     }
 
     if (!config.modules.empty()) {

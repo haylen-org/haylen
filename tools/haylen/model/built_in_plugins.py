@@ -94,7 +94,7 @@ class BuiltInPlugins:
             "haylen.particles3d",
             "haylen::particles3d::Particles3DPlugin",
             "haylen/3d/particles/Particles3DPlugin.hpp",
-            ("haylen.graphics3d", "haylen.physics3d"),
+            ("haylen.graphics3d", "haylen.physics3d", "haylen.procedural3d"),
             (Module("haylen.particles3d", "haylen::lua::modules::Particles3DModule", "haylen/lua/modules/Particles3DModule.hpp"),),
         ),
         Plugin(

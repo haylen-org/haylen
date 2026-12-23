@@ -57,6 +57,20 @@ TEST_F(Procedural3DTest, TakesTheDistancesOfTheApp) {
     EXPECT_NE(lua("field:apply({shape = 'sphere', relief = {speed = 1}})").find("Unknown option \"speed\"."), std::string::npos);
 }
 
+TEST_F(Procedural3DTest, TakesTheSolidOfAMesh) {
+    // clang-format off
+    fixture.runLua(R"(
+        local pyramid = require('haylen.spatial3d').newMeshBvh({m.vec3(1, 1, 1), m.vec3(3, 1, 1), m.vec3(1, 3, 1), m.vec3(1, 1, 3)}, {1, 3, 2, 1, 2, 4, 1, 4, 3, 2, 3, 4})
+        field = procedural3d.newDistanceField({width = 9, height = 9, depth = 9, spacing = 0.5, mesh = pyramid})
+        later = procedural3d.newDistanceFieldAsync({width = 9, height = 9, depth = 9, spacing = 0.5, mesh = pyramid})
+        revision = field.revision
+        kept = tostring(field:addMesh(pyramid)) .. ' ' .. field.revision - revision
+    )");
+    // clang-format on
+    await("later");
+    EXPECT_EQ(lua("return kept .. ' ' .. field:distanceAt({1, 1.5, 0.5}) .. ' ' .. tostring(field:distanceAt({1.5, 1.5, 1.5}) < 0) .. ' ' .. tostring(field:normalAt({1.5, 1.5, 0.5}).z < -0.99) .. ' ' .. tostring(done[1]:distanceAt({1.5, 1.5, 1.5}) < 0)"), "nil 0 0.5 true true true");
+}
+
 // A game fills the ground, digs the block under the pointer, puts one in front of it and builds the chunks that changed.
 TEST_F(Procedural3DTest, DigsAWorldOfBlocks) {
     // clang-format off

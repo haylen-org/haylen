@@ -7,6 +7,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "haylen/3d/spatial/MeshBvh.hpp"
 #include "haylen/math/Geometry3D.hpp"
 #include "haylen/math/Math.hpp"
 
@@ -328,31 +329,68 @@ std::optional<math::Box3D> DistanceField3D::apply(const Edit& edit) {
         colors.assign(values.size(), math::Color::white());
     }
 
-    constexpr int kNone = std::numeric_limits<int>::max();
-    spatial3d::Cell lowest{kNone, kNone, kNone};
-    spatial3d::Cell highest{};
+    Changes changes;
     for (int z = samples->first.z; z < samples->end.z; ++z) {
         for (int y = samples->first.y; y < samples->end.y; ++y) {
             for (int x = samples->first.x; x < samples->end.x; ++x) {
-                if (!combine(edit, probe.measure(getPlace(x, y, z)), getIndex(x, y, z))) {
-                    continue;
+                if (combine(edit, probe.measure(getPlace(x, y, z)), getIndex(x, y, z))) {
+                    changes.add(x, y, z);
                 }
-
-                highest = lowest.x == kNone ? spatial3d::Cell{x, y, z} : spatial3d::Cell{std::max(highest.x, x), std::max(highest.y, y), std::max(highest.z, z)};
-                lowest = {std::min(lowest.x, x), std::min(lowest.y, y), std::min(lowest.z, z)};
             }
         }
     }
 
-    if (lowest.x == kNone) {
+    return finish(changes);
+}
+
+void DistanceField3D::Changes::add(int x, int y, int z) noexcept {
+    highest = lowest ? spatial3d::Cell{std::max(highest.x, x), std::max(highest.y, y), std::max(highest.z, z)} : spatial3d::Cell{x, y, z};
+    lowest = lowest ? spatial3d::Cell{std::min(lowest->x, x), std::min(lowest->y, y), std::min(lowest->z, z)} : spatial3d::Cell{x, y, z};
+}
+
+std::optional<math::Box3D> DistanceField3D::finish(const Changes& changes) noexcept {
+    if (!changes.lowest) {
         return std::nullopt;
     }
 
+    ++revision;
+
     // The normals of a surface read the samples next to the corners of its cell, so the surface of the cells around the changed samples changes too.
     constexpr int kAround = 1 + kMargin;
-    const math::Box3D changed{getPlace(lowest.x - kAround, lowest.y - kAround, lowest.z - kAround), getPlace(highest.x + kAround, highest.y + kAround, highest.z + kAround)};
+    const math::Box3D changed{getPlace(changes.lowest->x - kAround, changes.lowest->y - kAround, changes.lowest->z - kAround), getPlace(changes.highest.x + kAround, changes.highest.y + kAround, changes.highest.z + kAround)};
     const math::Box3D bounds = getBounds();
     return math::Box3D{math::Vec3::max(changed.min, bounds.min), math::Vec3::min(changed.max, bounds.max)};
+}
+
+// A sample lies inside a closed mesh when the next triangle along its row shows it the back, and every sample up to that triangle lies on the same side. The rays run beside the samples by a share of the spacing too small to see, since a ray through a corner or an edge of a mesh, such as the pole of a sphere, would touch a triangle that it never passes.
+std::optional<math::Box3D> DistanceField3D::addMesh(const spatial3d::MeshBvh& mesh) {
+    const math::Vec3 beside{0.0F, options.spacing * 0.00037F, options.spacing * 0.00061F};
+    const Cells samples = getSamples();
+    Changes changes;
+    for (int z = samples.first.z; z < samples.end.z; ++z) {
+        for (int y = samples.first.y; y < samples.end.y; ++y) {
+            float crossing = -std::numeric_limits<float>::infinity();
+            bool isInside = false;
+            for (int x = samples.first.x; x < samples.end.x; ++x) {
+                const math::Vec3 place = getPlace(x, y, z);
+                if (place.x > crossing) {
+                    const std::optional<spatial3d::MeshBvh::Hit> hit = mesh.raycast({.origin = place + beside, .direction = {1.0F, 0.0F, 0.0F}});
+                    isInside = hit && !hit->front;
+                    crossing = hit ? hit->point.x : std::numeric_limits<float>::infinity();
+                }
+
+                const std::optional<spatial3d::MeshBvh::ClosestPoint> closest = mesh.closestPoint(place, options.band);
+                const float distance = closest ? closest->distance : options.band;
+                float& value = values[getIndex(x, y, z)];
+                if (const float joined = std::min(value, clampToBand(isInside ? -distance : distance)); joined != value) {
+                    value = joined;
+                    changes.add(x, y, z);
+                }
+            }
+        }
+    }
+
+    return finish(changes);
 }
 
 void DistanceField3D::fill(const std::function<float(math::Vec3)>& distance) {
@@ -380,6 +418,7 @@ void DistanceField3D::setValues(std::span<const float> distances) {
     }
 
     std::ranges::transform(distances, values.begin(), [this](float distance) { return clampToBand(distance); });
+    ++revision;
 }
 
 std::optional<float> DistanceField3D::getDistance(math::Vec3 point) const noexcept {
@@ -390,14 +429,19 @@ std::optional<float> DistanceField3D::getDistance(math::Vec3 point) const noexce
     return measure(point);
 }
 
-float DistanceField3D::measure(math::Vec3 point) const noexcept {
+DistanceField3D::Corner DistanceField3D::findCorner(math::Vec3 point) const noexcept {
     const math::Box3D bounds = getBounds();
     const Cells cells = getCells();
     const math::Vec3 place = (math::Vec3::min(math::Vec3::max(point, bounds.min), bounds.max) - options.origin) / options.spacing;
     const int x = std::clamp(static_cast<int>(std::floor(place.x)), cells.first.x, cells.end.x - 1);
     const int y = std::clamp(static_cast<int>(std::floor(place.y)), cells.first.y, cells.end.y - 1);
     const int z = std::clamp(static_cast<int>(std::floor(place.z)), cells.first.z, cells.end.z - 1);
-    const math::Vec3 share = place - math::Vec3{static_cast<float>(x), static_cast<float>(y), static_cast<float>(z)};
+    return {{x, y, z}, place - math::Vec3{static_cast<float>(x), static_cast<float>(y), static_cast<float>(z)}};
+}
+
+float DistanceField3D::measure(math::Vec3 point) const noexcept {
+    const auto [cell, share] = findCorner(point);
+    const auto [x, y, z] = cell;
 
     // clang-format off
     const auto blendRow = [this, x, &share](int row, int layer) {
@@ -407,6 +451,28 @@ float DistanceField3D::measure(math::Vec3 point) const noexcept {
     const float back = math::Math::lerp(blendRow(y, z), blendRow(y + 1, z), share.y);
     const float front = math::Math::lerp(blendRow(y, z + 1), blendRow(y + 1, z + 1), share.y);
     return math::Math::lerp(back, front, share.z);
+}
+
+// The slope of the blend along each side of the cell, which the four edges of that side give.
+math::Vec3 DistanceField3D::getNormal(math::Vec3 point) const noexcept {
+    const Corner corner = findCorner(point);
+    const spatial3d::Cell& cell = corner.cell;
+    const math::Vec3& share = corner.share;
+
+    // clang-format off
+    const auto sample = [this, &cell](int x, int y, int z) {
+        return getSample(cell.x + x, cell.y + y, cell.z + z);
+    };
+    const auto blendEdges = [](float first, float second, float third, float fourth, float across, float along) {
+        return math::Math::lerp(math::Math::lerp(first, second, across), math::Math::lerp(third, fourth, across), along);
+    };
+    // clang-format on
+    const math::Vec3 slope{
+        blendEdges(sample(1, 0, 0) - sample(0, 0, 0), sample(1, 1, 0) - sample(0, 1, 0), sample(1, 0, 1) - sample(0, 0, 1), sample(1, 1, 1) - sample(0, 1, 1), share.y, share.z),
+        blendEdges(sample(0, 1, 0) - sample(0, 0, 0), sample(1, 1, 0) - sample(1, 0, 0), sample(0, 1, 1) - sample(0, 0, 1), sample(1, 1, 1) - sample(1, 0, 1), share.x, share.z),
+        blendEdges(sample(0, 0, 1) - sample(0, 0, 0), sample(1, 0, 1) - sample(1, 0, 0), sample(0, 1, 1) - sample(0, 1, 0), sample(1, 1, 1) - sample(1, 1, 0), share.x, share.y),
+    };
+    return slope.isZero() ? math::Vec3{} : slope.getNormalized();
 }
 
 std::optional<math::RayHit3D> DistanceField3D::raycast(const math::Ray3D& ray) const noexcept {

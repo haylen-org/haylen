@@ -15,6 +15,8 @@
 #include "3d/particles/ParticleStore3D.hpp"
 #include "haylen/3d/particles/Emitter3D.hpp"
 #include "haylen/3d/particles/EmitterConfig3D.hpp"
+#include "haylen/3d/particles/PlacedDistanceField3D.hpp"
+#include "haylen/3d/particles/PlacedVectorField3D.hpp"
 #include "haylen/debug/ObjectCounter.hpp"
 #include "haylen/debug/TrackedCount.hpp"
 #include "haylen/debug/TrackedObject.hpp"
@@ -59,6 +61,10 @@ class EmitterSimulation3D final {
     void setAttractor(std::size_t index, math::Vec3 value);
     void setCollisionWorld(const std::shared_ptr<physics3d::World>& world, std::uint32_t mask);
     void setCollisionHeights(const std::shared_ptr<const HeightField3D>& heights);
+
+    // Throw `std::invalid_argument` for a place or a push that is not finite and for a grip below 0.
+    void setCollisionField(const PlacedDistanceField3D& field);
+    void setVectorField(const PlacedVectorField3D& field);
 
     // Moves the emitter with its children, its particles that live in the world and the attractors that stand there.
     void shiftOrigin(const math::DVec3& offset);
@@ -106,6 +112,12 @@ class EmitterSimulation3D final {
     }
     [[nodiscard]] const std::shared_ptr<const HeightField3D>& getCollisionHeights() const noexcept {
         return collisionHeights;
+    }
+    [[nodiscard]] const PlacedDistanceField3D& getCollisionField() const noexcept {
+        return collisionField;
+    }
+    [[nodiscard]] const PlacedVectorField3D& getVectorField() const noexcept {
+        return vectorField;
     }
     [[nodiscard]] math::Vec3 getVelocity() const noexcept {
         return velocity;
@@ -171,6 +183,9 @@ class EmitterSimulation3D final {
     void prepareChildren();
     void prepareModuleViews();
     void resetForces() noexcept;
+
+    // Gives what moves the particles, on the CPU and on the GPU, the fields of the emitter where they stand now.
+    void placeFields();
 
     // Gives the children the place of this emitter, so their forces and their directions turn and scale with it.
     void placeChildren();
@@ -242,6 +257,8 @@ class EmitterSimulation3D final {
     std::shared_ptr<physics3d::World> collisionWorld;
     std::uint32_t collisionMask = ~std::uint32_t{0};
     std::shared_ptr<const HeightField3D> collisionHeights;
+    PlacedDistanceField3D collisionField;
+    PlacedVectorField3D vectorField;
 
     // The emitter of a sub-emitter that inherits the color of its parent tints every particle it spawns.
     bool inheritsColor = false;

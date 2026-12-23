@@ -96,6 +96,8 @@ void EmitterSimulation3D::prepareGpu() {
     moduleViews = {};
     gpu = std::make_unique<GpuEmitter3D>(*gpuSimulation, config, frames, seed);
     gpu->setCollisionHeights(collisionHeights);
+    gpu->setCollisionField(collisionField);
+    gpu->setVectorField(vectorField);
 }
 
 void EmitterSimulation3D::prepareStore() {
@@ -160,6 +162,8 @@ void EmitterSimulation3D::prepareChildren() {
         made->prepare();
         made->setCollisionWorld(collisionWorld, collisionMask);
         made->setCollisionHeights(collisionHeights);
+        made->setCollisionField(collisionField);
+        made->setVectorField(vectorField);
         kept[index] = std::move(made);
     }
 
@@ -225,6 +229,39 @@ void EmitterSimulation3D::setCollisionHeights(const std::shared_ptr<const Height
     }
 }
 
+void EmitterSimulation3D::setCollisionField(const PlacedDistanceField3D& field) {
+    if (!field.position.isFinite()) {
+        throw std::invalid_argument("The position of the distance field that particles collide with must be finite.");
+    }
+
+    collisionField = field;
+    placeFields();
+    for (const std::shared_ptr<EmitterSimulation3D>& child : children) {
+        child->setCollisionField(field);
+    }
+}
+
+void EmitterSimulation3D::setVectorField(const PlacedVectorField3D& field) {
+    if (!field.position.isFinite() || !std::isfinite(field.strength) || !std::isfinite(field.grip) || field.grip < 0.0F) {
+        throw std::invalid_argument("The vector field of a particle emitter takes a finite position and strength, and a grip that is finite and not below 0.");
+    }
+
+    vectorField = field;
+    placeFields();
+    for (const std::shared_ptr<EmitterSimulation3D>& child : children) {
+        child->setVectorField(field);
+    }
+}
+
+void EmitterSimulation3D::placeFields() {
+    motion.setCollisionField(collisionField);
+    motion.setVectorField(vectorField);
+    if (gpu) {
+        gpu->setCollisionField(collisionField);
+        gpu->setVectorField(vectorField);
+    }
+}
+
 void EmitterSimulation3D::shiftOrigin(const math::DVec3& offset) {
     place.position = offset.rebase(place.position);
     previousPosition = offset.rebase(previousPosition);
@@ -236,6 +273,12 @@ void EmitterSimulation3D::shiftOrigin(const math::DVec3& offset) {
         }
     }
 
+    collisionField.position = offset.rebase(collisionField.position);
+    if (vectorField.space == PlacedVectorField3D::Space::World) {
+        vectorField.position = offset.rebase(vectorField.position);
+    }
+
+    placeFields();
     if (gpu) {
         gpu->shiftOrigin(offset);
         if (attracts) {

@@ -122,6 +122,18 @@ void System3D::setCollisionHeights(const std::shared_ptr<const HeightField3D>& h
     }
 }
 
+void System3D::setCollisionField(const PlacedDistanceField3D& field) {
+    for (const Placed& placed : emitters) {
+        placed.emitter->setCollisionField(field);
+    }
+}
+
+void System3D::setVectorField(const PlacedVectorField3D& field) {
+    for (const Placed& placed : emitters) {
+        placed.emitter->setVectorField(field);
+    }
+}
+
 const System3D::Placed& System3D::at(std::size_t index) const {
     if (index >= emitters.size()) {
         throw std::out_of_range("The particle system has no emitter at that index.");

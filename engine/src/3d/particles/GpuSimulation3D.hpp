@@ -16,6 +16,7 @@
 #include "haylen/graphics/Buffer.hpp"
 #include "haylen/graphics/ComputeProgram.hpp"
 #include "haylen/graphics/ComputePrograms.hpp"
+#include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::graphics {
@@ -27,11 +28,16 @@ namespace haylen::graphics3d {
 class Shaders3D;
 }
 
+namespace haylen::procedural3d {
+class DistanceField3D;
+}
+
 namespace haylen::particles3d {
 
 class HeightField3D;
+class VectorField3D;
 
-// The simulation of the particles of 3D on the GPU, which the kit of the particles plugin keeps for every emitter whose `simulation` is `gpu`: the compute programs of the shader package `particles3d`, which move, spawn and draw the particles of an emitter in the dispatches of the frame, and the grounds that the particles fall on, which emitters share. A device without what the programs need has no simulation, and its emitters simulate on the CPU, which the first of them logs once.
+// The simulation of the particles of 3D on the GPU, which the kit of the particles plugin keeps for every emitter whose `simulation` is `gpu`: the compute programs of the shader package `particles3d`, which move, spawn and draw the particles of an emitter in the dispatches of the frame, and the grounds, the solids and the vectors that move the particles, which emitters share. A device without what the programs need has no simulation, and its emitters simulate on the CPU, which the first of them logs once.
 class GpuSimulation3D final {
   public:
     // The compute programs of the simulation, in the order that `docs/3d/particles.md` describes.
@@ -93,6 +99,12 @@ class GpuSimulation3D final {
     // The buffer of the ground as `particles3d_ground` reads it, which follows the offset of the field, or the one of no ground at all.
     [[nodiscard]] const graphics::Buffer& getGround(const std::shared_ptr<const HeightField3D>& heights);
 
+    // The buffer of the solid of a distance field in the place of the ground, which follows the edits of the field.
+    [[nodiscard]] const graphics::Buffer& getSolid(const std::shared_ptr<const procedural3d::DistanceField3D>& field);
+
+    // The volume texture of a vector field, or one of a single empty sample without a field.
+    [[nodiscard]] const graphics::Texture& getVectors(const std::shared_ptr<const VectorField3D>& field);
+
   private:
     static constexpr std::size_t kGroundHeader = 8;
 
@@ -103,14 +115,32 @@ class GpuSimulation3D final {
         math::Vec3 offset{};
     };
 
+    // The distances of a field on the GPU, with the revision of the samples that it holds.
+    struct Solid {
+        std::weak_ptr<const procedural3d::DistanceField3D> field;
+        graphics::Buffer buffer;
+        std::uint64_t revision = 0;
+    };
+
+    struct Vectors {
+        std::weak_ptr<const VectorField3D> field;
+        graphics::Texture texture;
+    };
+
     [[nodiscard]] static std::vector<std::string_view> getNames();
     [[nodiscard]] static std::array<std::uint32_t, kGroundHeader> makeGroundHeader(const physics3d::CollisionShape3D::HeightField& field) noexcept;
+    [[nodiscard]] static std::vector<std::uint32_t> packSolid(const procedural3d::DistanceField3D& field);
     [[nodiscard]] graphics::Buffer makeGround(std::span<const std::uint32_t> words);
+    [[nodiscard]] graphics::Texture makeVectors(int width, int height, int depth, std::span<const math::Vec3> values);
+    [[nodiscard]] const graphics::Buffer& getNoGround();
 
     std::optional<std::string> refusal;
     graphics::ComputePrograms programs;
     std::vector<Ground> grounds;
+    std::vector<Solid> solids;
+    std::vector<Vectors> vectors;
     graphics::Buffer noGround;
+    graphics::Texture noVectors;
     bool noted = false;
     bool notedFewer = false;
     core::LifetimeSource following;

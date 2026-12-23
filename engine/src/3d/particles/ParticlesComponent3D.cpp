@@ -124,7 +124,7 @@ void ParticlesComponent3D::Pool::keepSurfaces(Entry& entry) {
     }
 
     entry.surfaces.clear();
-    forEachEmitter(entry, [&entry](const Emitter3D& emitter) { entry.surfaces.push_back({.mask = emitter.getCollisionMask(), .heights = emitter.getCollisionHeights()}); });
+    forEachEmitter(entry, [&entry](const Emitter3D& emitter) { entry.surfaces.push_back({.mask = emitter.getCollisionMask(), .heights = emitter.getCollisionHeights(), .field = emitter.getCollisionField(), .vectors = emitter.getVectorField()}); });
 }
 
 // Each emitter takes the surfaces of the one that played in its place, and an emitter past them those of the last one.
@@ -140,6 +140,8 @@ void ParticlesComponent3D::Pool::play(Entry& entry, std::shared_ptr<System3D> sy
         const Surfaces surfaces = entry.surfaces.empty() ? Surfaces{} : entry.surfaces[std::min(place++, entry.surfaces.size() - 1)];
         next.setCollisionWorld(bodies, surfaces.mask);
         next.setCollisionHeights(surfaces.heights);
+        next.setCollisionField(surfaces.field);
+        next.setVectorField(surfaces.vectors);
     });
     // clang-format on
 }

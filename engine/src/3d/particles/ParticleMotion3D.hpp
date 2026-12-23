@@ -3,11 +3,14 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <vector>
 
 #include "3d/particles/EmitterPlace3D.hpp"
 #include "3d/particles/ParticleStore3D.hpp"
 #include "haylen/3d/particles/EmitterConfig3D.hpp"
+#include "haylen/3d/particles/PlacedDistanceField3D.hpp"
+#include "haylen/3d/particles/PlacedVectorField3D.hpp"
 #include "haylen/3d/physics/RayBatch3D.hpp"
 #include "haylen/math/Noise3D.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -37,8 +40,10 @@ class ParticleMotion3D final {
 
     void setCollisionWorld(std::shared_ptr<physics3d::World> world, std::uint32_t mask) noexcept;
     void setCollisionHeights(std::shared_ptr<const HeightField3D> heights) noexcept;
+    void setCollisionField(const PlacedDistanceField3D& value) noexcept;
+    void setVectorField(const PlacedVectorField3D& value) noexcept;
 
-    // Throws `std::logic_error` for a configuration that collides with a world or with heights that nobody gave.
+    // Throws `std::logic_error` for a configuration that collides with a world, with heights or with a field that nobody gave.
     void requireSurfaces() const;
 
     // Brings the forces to the place of the emitter at a moment of its clock, before the particles of a step move.
@@ -74,11 +79,15 @@ class ParticleMotion3D final {
 
     [[nodiscard]] math::Vec3 getAcceleration(std::size_t index) const noexcept;
 
+    // The vector of the vector field at the place of a particle, in the space of the particles, or nothing outside of its area.
+    [[nodiscard]] std::optional<math::Vec3> getPush(math::Vec3 point) const noexcept;
+
     // Adds the pull of every attractor, and returns whether one of them removes the particle.
     [[nodiscard]] bool addPulls(math::Vec3 point, math::Vec3& acceleration) const noexcept;
     void collideWithFloor(std::size_t index) noexcept;
     void collideWithArea(std::size_t index) noexcept;
     void collideWithHeights(std::size_t index) noexcept;
+    void collideWithField(std::size_t index) noexcept;
     void keepInBounds(std::size_t index) noexcept;
 
     // Places a particle against the surface it hit, with both in the space of the particles, and bounces, sticks or ends it.
@@ -104,6 +113,8 @@ class ParticleMotion3D final {
     std::shared_ptr<physics3d::World> collisionWorld;
     std::uint32_t collisionMask = ~std::uint32_t{0};
     std::shared_ptr<const HeightField3D> collisionHeights;
+    PlacedDistanceField3D collisionField;
+    PlacedVectorField3D vectorField;
 };
 
 } // namespace haylen::particles3d
