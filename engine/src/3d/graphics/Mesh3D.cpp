@@ -828,15 +828,23 @@ void Mesh3D::updateVertices(graphics::Device& device, const MeshData3D& data, st
     }
 
     if (state->kept) {
+        // The mesh keeps no values of an attribute that it lacks.
+        // clang-format off
+        const auto keep = [first = static_cast<std::ptrdiff_t>(firstVertex)](const auto& values, auto& target) {
+            if (!values.empty()) {
+                std::ranges::copy(values, target.begin() + first);
+            }
+        };
+        // clang-format on
+
         MeshData3D& kept = changeKeptData().data;
-        const auto first = static_cast<std::ptrdiff_t>(firstVertex);
-        std::ranges::copy(data.positions, kept.positions.begin() + first);
-        std::ranges::copy(data.normals, kept.normals.begin() + first);
-        std::ranges::copy(data.tangents, kept.tangents.begin() + first);
-        std::ranges::copy(data.uv0, kept.uv0.begin() + first);
-        std::ranges::copy(data.uv1, kept.uv1.begin() + first);
-        std::ranges::copy(data.colors, kept.colors.begin() + first);
-        std::ranges::copy(data.barycentrics, kept.barycentrics.begin() + first);
+        keep(data.positions, kept.positions);
+        keep(data.normals, kept.normals);
+        keep(data.tangents, kept.tangents);
+        keep(data.uv0, kept.uv0);
+        keep(data.uv1, kept.uv1);
+        keep(data.colors, kept.colors);
+        keep(data.barycentrics, kept.barycentrics);
     }
 
     packVertices(data, state->staged, firstVertex);
