@@ -58,6 +58,8 @@ class ModelTool:
         animation = profile.get("animation", {})
         textures = profile.get("textures")
         arguments = [*ModelTool.flags(ModelTool.MODEL_FLAGS, profile), "--compress", profile.get("compress", "none")]
+        if "octree" in profile:
+            arguments += ["--octree-above", str(profile["octree"])]
         if profile.get("levels"):
             arguments += ["--levels", ",".join(str(level) for level in profile["levels"])]
         if animation.get("clips"):

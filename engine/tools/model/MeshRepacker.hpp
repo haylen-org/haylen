@@ -44,19 +44,8 @@ class MeshRepacker final {
     [[nodiscard]] static bool joinsByPosition(const gltf::Document& document, const gltf::Mesh& mesh);
     [[nodiscard]] static core::Json writePrimitive(const core::Json& original, const core::Json& attributes, std::size_t indices, const core::Json& targets);
     [[nodiscard]] static GltfRepacker::Data writeIntegers(std::span<const std::uint32_t> values, std::uint32_t highest, GltfRepacker::Use use);
-    [[nodiscard]] static GltfRepacker::Data writeFloats(std::span<const float> values, gltf::Accessor::Type type, std::size_t count, bool bounds);
-    [[nodiscard]] static GltfRepacker::Data writeNormalized(std::span<const float> values, gltf::Accessor::Type type, std::size_t count, gltf::Accessor::ComponentType componentType);
     [[nodiscard]] static GltfRepacker::Data writeWeights(std::span<const math::Vec4> weights);
     [[nodiscard]] static GltfRepacker::Data writeJoints(std::span<const std::array<std::uint16_t, 4>> joints);
-    template <typename T> [[nodiscard]] static std::vector<std::uint8_t> asBytes(std::span<const T> values) {
-        const std::span<const std::byte> bytes = std::as_bytes(values);
-        const auto* first = reinterpret_cast<const std::uint8_t*>(bytes.data());
-        return {first, first + bytes.size()};
-    }
-    // The floats of a list of vectors or colors, which hold floats alone.
-    template <typename T> [[nodiscard]] static std::span<const float> asFloats(const std::vector<T>& values) noexcept {
-        return {reinterpret_cast<const float*>(values.data()), values.size() * sizeof(T) / sizeof(float)};
-    }
 };
 
 } // namespace haylen::tools::model

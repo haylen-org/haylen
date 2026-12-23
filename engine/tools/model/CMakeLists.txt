@@ -50,6 +50,7 @@ target_compile_definitions(haylen-astc-encoder PRIVATE ${haylen_astc_encoder_ins
 haylen_disable_warnings(haylen-astc-encoder)
 
 add_library(haylen-model-tool STATIC
+  AccessorWriter.cpp
   AstcEncoder.cpp
   BasisEncoder.cpp
   BcEncoder.cpp
@@ -73,6 +74,7 @@ add_library(haylen-model-tool STATIC
   ModelPreparer.cpp
   ModelTool.cpp
   OutputFile.cpp
+  PointPreparer.cpp
   ProceduralFunctions.cpp
   ProceduralGraphWriter.cpp
   ShaderGraphBuilder.cpp

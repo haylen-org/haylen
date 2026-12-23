@@ -207,7 +207,7 @@ A file exported from a modeling tool is rarely ready for a GPU. Its vertices rep
 }
 ```
 
-A rule gives the models whose asset paths match its pattern a profile, and the first rule that matches a model decides. A rule without a profile keeps its models as they are, and so does a model that no rule matches. A model of [another format](#models-in-the-content) converts first, and its profile then prepares the GLB file.
+A rule gives the models whose asset paths match its pattern a profile, and the first rule that matches a model decides. A rule without a profile keeps its models as they are. So does a model that no rule matches, unless it holds a [large cloud of points](#clouds-of-points). A model of [another format](#models-in-the-content) converts first, and its profile then prepares the GLB file.
 
 A prepared model keeps the path of its file, so no code changes when a profile does:
 
@@ -244,6 +244,27 @@ Each level becomes a mesh of its own on a node that `MSFT_lod` names, with the s
 A mesh of `EXT_mesh_manifold`, a closed solid that booleans and physics read, stays closed. Its vertices weld only where every value is the same. Its manifold follows the prepared vertices with the merges that join the vertices of each position, the indices of its primitives share one buffer view as the extension asks, and its levels of detail are plain meshes.
 
 A mesh that the tool cannot keep exactly as it was stays as it is. Such a mesh draws points or lines, holds an attribute that the meshes of Haylen do not keep or has a manifold that keeps apart vertices at one position.
+
+### Clouds of points
+
+A mesh of more than 100,000 points gains an [octree](gltf.md#points-with-an-octree), so a view reads and draws only the points that it can tell apart. The build does so for every glTF file of the content that no rule matches or whose rule names a profile. The key `octree` changes that:
+
+| Value | What it does |
+| --- | --- |
+| Absent | Splits the clouds of more than 100,000 points. |
+| `true` | Splits every cloud of the model. |
+| `false` | Leaves every cloud as it is, so the app draws all its points at once. |
+
+```json
+{
+  "models": {
+    "profiles": {"scans": {"octree": true}},
+    "rules": [{"match": "scans/**", "profile": "scans"}]
+  }
+}
+```
+
+The octree changes the order of the points, and points that lie closer together than two millionths of the size of the cloud become one. Normals keep one byte for each axis and colors at most 16 bits for each channel. The points stay plain in the file under every value of `compress`, since a view reads a part of them at a time. Points that a skin or morph targets move stay as they are. A mesh that holds triangles or lines beside its clouds keeps them as they are too, and the build says why.
 
 ### Images
 
@@ -342,7 +363,7 @@ haylen-model prepare --app . --model models/rock.glb --output build/rock.glb --w
 haylen-model prepare --app . --model models/people/guide.glb --output build/guide.glb --clips walk:0:1.2,wave:1.2:3 --in-place --max-error 0.001 --quantize-clips
 ```
 
-The option `--model` takes an asset path, and `--output` a path on the disk, or the model itself without it. The other options carry the keys of a profile: `--weld`, `--optimize`, `--quantize`, `--compress`, `--tangents`, `--lightmap-uvs`, `--levels` and `--stream` for the meshes, `--procedural-shaders` for the materials, `--texture-formats`, `--texture-quality` and `--texture-max-size` for the images, and `--clips`, `--tracks`, `--in-place`, `--sample-rate`, `--max-error` and `--quantize-clips` for the animations. The option `--source` names the origin of a model that a conversion made. The tool prints the vertices and triangles of each mesh before and after, and what became of each image and of each material with procedural graphs. With `--procedural-shaders` it writes the material graphs beside the model, such as `rock.glb.material-0.materialgraph`, and leaves their compilation to the build of the app.
+The option `--model` takes an asset path, and `--output` a path on the disk, or the model itself without it. The other options carry the keys of a profile: `--weld`, `--optimize`, `--quantize`, `--compress`, `--tangents`, `--lightmap-uvs`, `--levels` and `--stream` for the meshes, `--octree-above` with a count of points for the clouds of more points than it, `--procedural-shaders` for the materials, `--texture-formats`, `--texture-quality` and `--texture-max-size` for the images, and `--clips`, `--tracks`, `--in-place`, `--sample-rate`, `--max-error` and `--quantize-clips` for the animations. The option `--source` names the origin of a model that a conversion made. The tool prints the vertices and triangles of each mesh before and after, the nodes of each octree, and what became of each image and of each material with procedural graphs. With `--procedural-shaders` it writes the material graphs beside the model, such as `rock.glb.material-0.materialgraph`, and leaves their compilation to the build of the app.
 
 An extension that the reader of Haylen does not know stops the tool, since it could name data that the preparation moves.
 
