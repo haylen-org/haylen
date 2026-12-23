@@ -531,7 +531,8 @@ std::uint64_t ShadowPlanner3D::digestCaster(const RenderWorld3D::Instances& inst
     const Mesh3D& mesh = instances.meshes[place];
     const std::vector<Material3D>& materials = instances.materials[place];
     const Material3D& material = materials[std::min<std::size_t>(mesh.getSubmeshes(level)[submesh].material, materials.size() - 1)];
-    std::uint64_t digest = mix(key ^ (static_cast<std::uint64_t>(instances.slots[place]) << 32U | instances.generations[place]));
+    const std::uint32_t slot = instances.slots[place];
+    std::uint64_t digest = mix(key ^ (static_cast<std::uint64_t>(slot) << 32U | instances.generations[slot]));
     digest = mix(digest ^ (static_cast<std::uint64_t>(mesh.getVersion()) << 32U | material.getVersion()));
     digest = mix(digest ^ (static_cast<std::uint64_t>(submesh) << 32U | level));
     digest = mix(digest ^ (static_cast<std::uint64_t>(instances.batches[place].revision) << 32U | std::bit_cast<std::uint32_t>(instances.tints[place].a)));

@@ -127,12 +127,17 @@ TEST_F(WorldInspector3DTest, ShowsAndEditsANodeWithItsMeshAndMaterial) {
     EXPECT_THROW(set("nodes.{}.position", "1, 2"), std::invalid_argument);
 }
 
-// What the app adds to the render world itself takes edits of its own place, while an instance or a light of a node names the node that places it and refuses an edit that the node would undo.
+// What the app adds to the render world itself takes edits of its own place, also once another instance took the slot of one that is gone, while an instance or a light of a node names the node that places it and refuses an edit that the node would undo.
 TEST_F(WorldInspector3DTest, EditsTheInstancesAndLightsThatNoNodeHolds) {
+    const MeshInstance3D gone = world->add({.mesh = box, .materials = {material}});
     const MeshInstance3D loose = world->add({.mesh = box, .materials = {material}});
+    world->remove(gone);
+    ASSERT_EQ(world->add({.mesh = box, .materials = {material}}).slot, gone.slot);
     const LightInstance3D lamp = world->addLight({.type = RenderWorld3D::LightType::Point, .position = {0.0F, 3.0F, 0.0F}});
     const std::string instance = std::format("instances.{}", loose.slot);
     const std::string light = std::format("lights.{}", lamp.slot);
+    EXPECT_EQ(read(instance, "position"), "(0, 0, 0)");
+    EXPECT_EQ(countMarks(instance), 12);
 
     set(instance + ".position", "4, 5, 6");
     set(instance + ".visible", "false");

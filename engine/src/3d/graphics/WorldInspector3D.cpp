@@ -471,12 +471,11 @@ std::optional<nodes::Component> WorldInspector3D::findComponent(const nodes3d::N
 std::optional<MeshInstance3D> WorldInspector3D::findInstance(const RenderWorld3D& world, std::string_view slot) {
     const std::optional<std::uint32_t> wanted = debug::Inspector::readIndex(slot);
     const RenderWorld3D::Instances instances = world.getInstances();
-    const auto found = wanted ? std::ranges::find(instances.slots, *wanted) : instances.slots.end();
-    if (found == instances.slots.end()) {
+    if (!wanted || std::ranges::find(instances.slots, *wanted) == instances.slots.end()) {
         return std::nullopt;
     }
 
-    return MeshInstance3D{.slot = *wanted, .generation = instances.generations[static_cast<std::size_t>(found - instances.slots.begin())]};
+    return MeshInstance3D{.slot = *wanted, .generation = instances.generations[*wanted]};
 }
 
 std::optional<LightInstance3D> WorldInspector3D::findLight(const RenderWorld3D& world, std::string_view slot) {
