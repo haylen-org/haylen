@@ -65,7 +65,7 @@ class Device final {
     // Opens the context and the device again after an interruption, or while the output is unavailable, once the audio plugin activated the audio session of the system again, and restarts the output unless it is suspended.
     void endInterruption();
 
-    // Plays the output as the speech of a call or as the sound of the app, which opens the device again when it changes, since the system takes the usage of the output only when it opens.
+    // Plays the output as the speech of a call or as the sound of the app, which opens the device again when it changes, at once or after an opening that still waits for the system, since the system takes the usage of the output only when it opens.
     void setVoice(bool value);
     [[nodiscard]] bool isVoice() const noexcept {
         return setup.voice;
@@ -137,7 +137,7 @@ class Device final {
         std::vector<Mixer::DeviceEvent> events;
     };
 
-    // One opening of the context and the device, through the audio output of the host where it gives one, with the channels of the route when it opened, 0 where neither the route nor the output reports them. The thread that opens them shares it with the device until it finished, and an opening that the device gave up closes on that thread once the system answers.
+    // One opening of the context and the device, through the audio output of the host where it gives one, with the usage it asks for, the speech of a call or the sound of the app, and the channels of the route when it opened, 0 where neither the route nor the output reports them. The thread that opens them shares it with the device until it finished, and an opening that the device gave up closes on that thread once the system answers.
     struct Connection {
         std::shared_ptr<Shared> shared;
         ma_context context{};
@@ -146,6 +146,7 @@ class Device final {
         bool finished = false;
         bool abandoned = false;
         bool opened = false;
+        bool voice = false;
         std::uint32_t routeChannels = 0;
         std::optional<HostedOutput> hosted;
         std::optional<Refusal> refusal;

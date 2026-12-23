@@ -413,6 +413,7 @@ void Device::close(Connection& target) noexcept {
 void Device::connect(bool warn) {
     auto next = std::make_shared<Connection>();
     next->shared = shared;
+    next->voice = setup.voice;
     opening = next;
     waited = 0.0F;
     warnRefusal = warn;
@@ -443,6 +444,12 @@ void Device::take() {
     }
 
     connection = done;
+    if (connection->voice != setup.voice) {
+        disconnect();
+        connect(warnRefusal);
+        return;
+    }
+
     if (!setup.layout) {
         reported = ChannelMap::read(connection->device.playback.channelMap, connection->device.playback.channels);
     }
