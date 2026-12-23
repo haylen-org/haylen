@@ -435,13 +435,13 @@ haylen::audio::Sound AudioBinding::openRemote(const std::shared_ptr<haylen::net:
         return sound;
     }
 
-    const auto bytes = static_cast<std::uint64_t>(std::ceil(readAhead * static_cast<double>(size) / static_cast<double>(duration)));
+    const double bytes = std::ceil(readAhead * static_cast<double>(size) / static_cast<double>(duration));
     const std::uint64_t most = options.cacheBytes / 2 - haylen::net::RemoteFile::kBlockBytes;
-    if (bytes > most) {
-        throw std::invalid_argument(std::format("The read-ahead of {} seconds of \"{}\" takes {} bytes, more than half of its cache of {} bytes. Raise \"cacheSize\" or lower \"readAhead\".", readAhead, address, bytes, options.cacheBytes));
+    if (bytes > static_cast<double>(most)) {
+        throw std::invalid_argument(std::format("The read-ahead of {} seconds of \"{}\" takes {:.0f} bytes, more than half of its cache of {} bytes. Raise \"cacheSize\" or lower \"readAhead\".", readAhead, address, bytes, options.cacheBytes));
     }
 
-    file->setReadAhead(std::max(bytes, haylen::net::RemoteFile::kReadyBytes));
+    file->setReadAhead(std::max(static_cast<std::uint64_t>(bytes), haylen::net::RemoteFile::kReadyBytes));
     return sound;
 }
 
