@@ -1,2 +1,5 @@
 # The CMake modules, the pins and the patches of the dependencies check out with the line endings that the repository keeps on every system, so each patch applies byte for byte and every hash of these files, such as the key of a patched package and the keys of the caches of CI, is the same on every system.
 /engine/cmake/** text eol=lf
+
+# The data of the engine tests checks out byte for byte on every system, since the tests compare what the engine read with the bytes of these files.
+/engine/tests/data/** -text
