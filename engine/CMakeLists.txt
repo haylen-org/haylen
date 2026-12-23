@@ -2042,12 +2042,15 @@ haylen_add_plugin(haylen.physics3d.jolt CLASS haylen::physics3d::jolt::Jolt3DPlu
     src/3d/physics/jolt/WheeledConstraint3D.cpp
 )
 haylen_add_plugin(haylen.particles3d CLASS haylen::particles3d::Particles3DPlugin HEADER haylen/3d/particles/Particles3DPlugin.hpp NEEDS haylen.graphics3d haylen.physics3d SOURCES
+    src/3d/particles/BirthLog3D.cpp
     src/3d/particles/Effect3D.cpp
     src/3d/particles/EmissionClock3D.cpp
     src/3d/particles/Emitter3D.cpp
     src/3d/particles/EmitterCheck3D.cpp
     src/3d/particles/EmitterSimulation3D.cpp
     src/3d/particles/EmitterView3D.cpp
+    src/3d/particles/GpuEmitter3D.cpp
+    src/3d/particles/GpuSimulation3D.cpp
     src/3d/particles/HeightField3D.cpp
     src/3d/particles/MeshShape3D.cpp
     src/3d/particles/ParticleKit3D.cpp
@@ -2175,6 +2178,7 @@ if(HAYLEN_PLUGIN_GRAPHICS3D)
   foreach(material effects3d energy3d)
     haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/materials/${material}.glsl")
   endforeach()
+  haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/particles3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/splat3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/splatsort3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/shadowtiles3d.glsl")

@@ -15,6 +15,7 @@
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/3d/particles/EmitterConfig3D.hpp"
+#include "haylen/math/Color.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -23,6 +24,7 @@
 namespace haylen::particles3d {
 
 class EmitterSimulation3D;
+class GpuEmitter3D;
 class ParticleKit3D;
 
 // Shows the particles of a simulation and of its children in a render world: the quads or meshes as copies of one batch, sorted for the viewer where their blending depends on the order, the trails as one mesh and the lights as lights of the world.
@@ -59,6 +61,7 @@ class EmitterView3D final {
     void hideLights(graphics3d::RenderWorld3D& world) noexcept;
     void order(const EmitterSimulation3D& simulation);
     void writeCopies(graphics3d::RenderWorld3D& world, const EmitterSimulation3D& simulation);
+    void writeGpuCopies(graphics3d::RenderWorld3D& world, const EmitterSimulation3D& simulation, GpuEmitter3D& gpu);
     [[nodiscard]] static math::Mat4 placeQuad(const EmitterSimulation3D& simulation, std::size_t index);
     [[nodiscard]] static math::Mat4 placeMesh(const EmitterSimulation3D& simulation, std::size_t index);
 
@@ -68,6 +71,7 @@ class EmitterView3D final {
     void writeTrails(graphics3d::RenderWorld3D& world, const EmitterSimulation3D& simulation, ParticleKit3D& kit);
     void writeLights(graphics3d::RenderWorld3D& world, const EmitterSimulation3D& simulation);
     void addLight(const lighting3d::Light3D& light);
+    void addParticleLight(const EmitterConfig3D::ParticleLights& settings, math::Color color, math::Vec3 position, float scale);
     void prepareChildren(graphics3d::RenderWorld3D& world, const EmitterSimulation3D& simulation, ParticleKit3D& kit);
 
     Shown shown;

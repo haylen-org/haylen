@@ -6,6 +6,7 @@
 #include <utility>
 #include <vector>
 
+#include "3d/particles/GpuSimulation3D.hpp"
 #include "3d/particles/ParticleKit3D.hpp"
 #include "3d/particles/ParticlesComponent3D.hpp"
 #include "haylen/3d/gltf/Reader.hpp"
@@ -45,12 +46,13 @@ void Particles3DPlugin::define(core::PluginDefinition& definition) {
     definition.require(audio::Audio::kService, audioObject, core::PluginDefinition::Need::Optional);
     definition.require(nodes::NodesPlugin::kService, nodesObject, core::PluginDefinition::Need::Optional);
     definition.hook<&Particles3DPlugin::requestFrames>(core::Stages::kPlatform);
+    definition.hook<&Particles3DPlugin::endFrame>(core::Stages::kEndFrame);
 }
 
 void Particles3DPlugin::start(core::Engine& engine) {
     modules->start(core::LifetimesClient(lifetimesObject));
     const graphics3d::Graphics3DPlugin& graphics = engine.getService<graphics3d::Graphics3DPlugin>();
-    kit = std::make_shared<ParticleKit3D>(engine.getGraphics(), graphics.getShaders(), engine.findService<audio::Audio>());
+    kit = std::make_shared<ParticleKit3D>(engine.getGraphics(), graphics.getShaders(), std::make_shared<GpuSimulation3D>(engine.getGraphics(), engine.getFrameComposer(), graphics.getShaders()), engine.findService<audio::Audio>());
     addEffectType(engine);
 
     // An app that leaves out the nodes has no trees, so the type joins no registry of component types.
@@ -138,6 +140,20 @@ void Particles3DPlugin::requestFrames(core::Engine& engine, const core::Plugin::
     if (isMoving()) {
         engine.getFrames().requestFrame(getLifetime());
     }
+}
+
+void Particles3DPlugin::endFrame(core::Engine&, const core::Plugin::StageContext&) {
+    kit->getGpuSimulation()->getPrograms().endFrame();
+}
+
+graphics3d::ViewEffect3D::Support Particles3DPlugin::getSupport() const {
+    using State = graphics3d::ViewEffect3D::Support::State;
+    const std::optional<std::string>& refusal = requireKit()->getGpuSimulation()->getRefusal();
+    if (!refusal) {
+        return {};
+    }
+
+    return {.state = State::Fallback, .reason = std::format("The particles that ask for the GPU simulate on the CPU, since {}.", *refusal)};
 }
 
 bool Particles3DPlugin::isMoving() const {

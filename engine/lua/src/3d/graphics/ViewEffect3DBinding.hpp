@@ -37,6 +37,9 @@ class ViewEffect3DBinding final {
         return 1;
     }
 
+    // Pushes the table that `support()` answers.
+    static void pushSupport(lua_State* L, const haylen::graphics3d::ViewEffect3D::Support& support);
+
     // The effect of any of the Lua classes of the effects at the index, which raises an argument error for any other value.
     [[nodiscard]] static std::shared_ptr<haylen::graphics3d::ViewEffect3D> checkEffect(lua_State* L, int index);
 
@@ -46,7 +49,6 @@ class ViewEffect3DBinding final {
   private:
     [[nodiscard]] static haylen::graphics3d::Tier3D getTier(lua_State* L);
     [[nodiscard]] static const haylen::gpu::Device::Capabilities& getCapabilities(lua_State* L);
-    static void pushSupport(lua_State* L, const haylen::graphics3d::ViewEffect3D::Support& support);
 };
 
 } // namespace haylen::lua::graphics3d

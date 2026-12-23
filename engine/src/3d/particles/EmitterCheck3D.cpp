@@ -12,7 +12,11 @@
 namespace haylen::particles3d {
 
 void EmitterCheck3D::check(const EmitterConfig3D& config) {
-    checkEmission(config);
+    check(config, config.simulation);
+}
+
+void EmitterCheck3D::check(const EmitterConfig3D& config, EmitterConfig3D::Simulation simulation) {
+    checkEmission(config, simulation);
     checkBursts(config);
     checkMotion(config);
     checkForces(config);
@@ -25,13 +29,17 @@ void EmitterCheck3D::check(const EmitterConfig3D& config) {
     checkSurface(config);
     checkShape(config);
     checkModules(config);
-    checkSubEmitters(config);
+    checkSubEmitters(config, simulation);
+    if (simulation == EmitterConfig3D::Simulation::Gpu) {
+        checkGpu(config);
+    }
+
     if (config.observers.size() > kMaxObservers) {
         throw std::invalid_argument(std::format("A particle emitter takes at most {} observers.", kMaxObservers));
     }
 
     for (const EmitterConfig3D::Observer& observer : config.observers) {
-        checkObserver(observer);
+        checkObserver(observer, simulation);
     }
 }
 
@@ -72,9 +80,34 @@ void EmitterCheck3D::requireSizes(std::string_view what, math::FloatRange range)
     }
 }
 
-void EmitterCheck3D::checkEmission(const EmitterConfig3D& config) {
-    if (config.maxParticles == 0 || config.maxParticles > graphics3d::Copies3D::kMaxCount) {
-        throw std::invalid_argument(std::format("A particle emitter of 3D holds from 1 to {} particles.", graphics3d::Copies3D::kMaxCount));
+void EmitterCheck3D::checkGpu(const EmitterConfig3D& config) {
+    using Condition = EmitterConfig3D::Observer::Condition;
+    if (config.collision.type == EmitterConfig3D::Collision::Type::World) {
+        throw std::invalid_argument("The particles of an emitter that simulates on the GPU collide with the floor, with bounds or with heights, and not with the bodies of a physics world. Simulate the emitter on the CPU for them.");
+    }
+
+    if (!config.modules.empty()) {
+        throw std::invalid_argument("The modules of plugins move particles on the CPU, so an emitter that simulates on the GPU takes none.");
+    }
+
+    if (config.trail.length > 0) {
+        throw std::invalid_argument("The particles of an emitter that simulates on the GPU leave no trails. Simulate the emitter on the CPU for them.");
+    }
+
+    // clang-format off
+    const bool watches = std::ranges::any_of(config.observers, [](const EmitterConfig3D::Observer& observer) {
+        return observer.condition != Condition::Count && observer.condition != Condition::Time;
+    });
+    // clang-format on
+    if (watches) {
+        throw std::invalid_argument("The observers of an emitter that simulates on the GPU watch its \"count\" and its \"time\", since the CPU reads none of its particles. Simulate the emitter on the CPU for the other conditions.");
+    }
+}
+
+void EmitterCheck3D::checkEmission(const EmitterConfig3D& config, EmitterConfig3D::Simulation simulation) {
+    const std::size_t most = simulation == EmitterConfig3D::Simulation::Gpu ? kMaxGpuParticles : graphics3d::Copies3D::kMaxCount;
+    if (config.maxParticles == 0 || config.maxParticles > most) {
+        throw std::invalid_argument(std::format("A particle emitter of 3D holds from 1 to {} particles on the CPU and to {} on the GPU.", graphics3d::Copies3D::kMaxCount, kMaxGpuParticles));
     }
 
     if (!isAtLeastZero(config.rate) || !(config.lifetime.min > 0.0F && config.lifetime.max >= config.lifetime.min && std::isfinite(config.lifetime.max))) {
@@ -315,18 +348,18 @@ void EmitterCheck3D::checkModules(const EmitterConfig3D& config) {
     }
 }
 
-void EmitterCheck3D::checkSubEmitters(const EmitterConfig3D& config) {
+void EmitterCheck3D::checkSubEmitters(const EmitterConfig3D& config, EmitterConfig3D::Simulation simulation) {
     for (const EmitterConfig3D::SubEmitter& sub : config.subEmitters) {
         if (!sub.config || sub.count.min > sub.count.max || !isAtLeastZero(sub.rate) || !isShare(sub.probability) || !std::isfinite(sub.inheritVelocity)) {
             throw std::invalid_argument("A particle sub-emitter needs an effect, a count range whose minimum is at most its maximum, a finite rate of at least 0 and a probability from 0 to 1.");
         }
 
-        check(*sub.config);
+        check(*sub.config, simulation);
     }
 }
 
 // A collision happens or not, while every other condition compares its number with one bound.
-void EmitterCheck3D::checkObserver(const EmitterConfig3D::Observer& observer) {
+void EmitterCheck3D::checkObserver(const EmitterConfig3D::Observer& observer, EmitterConfig3D::Simulation simulation) {
     const std::string_view condition = core::EnumNames<EmitterConfig3D::Observer::Condition>::name(observer.condition);
     const bool compares = observer.above.has_value() || observer.below.has_value();
     if (observer.condition == EmitterConfig3D::Observer::Condition::Collision) {
@@ -341,10 +374,10 @@ void EmitterCheck3D::checkObserver(const EmitterConfig3D::Observer& observer) {
         throw std::invalid_argument(std::format("The bound of a particle observer of the condition \"{}\" must be a finite number.", condition));
     }
 
-    checkAction(observer);
+    checkAction(observer, simulation);
 }
 
-void EmitterCheck3D::checkAction(const EmitterConfig3D::Observer& observer) {
+void EmitterCheck3D::checkAction(const EmitterConfig3D::Observer& observer, EmitterConfig3D::Simulation simulation) {
     switch (observer.action) {
     case EmitterConfig3D::Observer::Action::Emit: {
         const EmitterConfig3D::Observer::Emission& emission = observer.emission;
@@ -352,7 +385,7 @@ void EmitterCheck3D::checkAction(const EmitterConfig3D::Observer& observer) {
             throw std::invalid_argument("A particle observer of the action \"emit\" needs an effect, a count range whose minimum is at most its maximum and a finite inherited velocity.");
         }
 
-        check(*emission.config);
+        check(*emission.config, simulation);
         return;
     }
     case EmitterConfig3D::Observer::Action::Change: {

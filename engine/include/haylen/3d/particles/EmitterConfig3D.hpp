@@ -287,6 +287,12 @@ struct EmitterConfig3D {
         core::Lifetime lifetime{};
     };
 
+    // The particles move on the CPU, or on the GPU through the compute programs of the particles plugin, where the CPU never reads them, as `Emitter3D` describes. The effects of the sub-emitters and of the observers simulate where their emitter does.
+    enum class Simulation : std::uint8_t {
+        Cpu,
+        Gpu,
+    };
+
     // The picture of the quads, white without a texture, and the frames of it that play.
     graphics::Texture texture{};
     std::vector<math::Rect2D> frames{};
@@ -302,6 +308,7 @@ struct EmitterConfig3D {
     float duration = 1.0F;
     float prewarm = 0.0F;
     std::size_t maxParticles = 256;
+    Simulation simulation = Simulation::Cpu;
 
     math::FloatRange lifetime{1.0F, 1.0F};
     math::FloatRange speed{1.0F, 1.0F};
@@ -412,6 +419,10 @@ template <> struct EnumNames<haylen::particles3d::EmitterConfig3D::ParticleOrder
 
 template <> struct EnumNames<haylen::particles3d::EmitterConfig3D::BoundsMode> : EnumTable<haylen::particles3d::EmitterConfig3D::BoundsMode> {
     static constexpr std::array<Entry, 2> kNames{{{"kill", Value::Kill}, {"wrap", Value::Wrap}}};
+};
+
+template <> struct EnumNames<haylen::particles3d::EmitterConfig3D::Simulation> : EnumTable<haylen::particles3d::EmitterConfig3D::Simulation> {
+    static constexpr std::array<Entry, 2> kNames{{{"cpu", Value::Cpu}, {"gpu", Value::Gpu}}};
 };
 
 template <> struct EnumNames<haylen::particles3d::EmitterConfig3D::Facing> : EnumTable<haylen::particles3d::EmitterConfig3D::Facing> {

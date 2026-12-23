@@ -35,6 +35,13 @@ class MeshShape3D final {
         math::Vec3 normal{0.0F, 1.0F, 0.0F};
     };
 
+    // What of the mesh particles spawn at.
+    enum class Part : std::uint8_t {
+        Surface,
+        Volume,
+        Edges,
+    };
+
     static constexpr std::size_t kMaxVolumeSegments = 65536;
 
     // Reads the triangles of the first level of the mesh, with the skin of its own joints and weights, or with the one that the caller gives for a mesh of more influences. Throws `std::invalid_argument` for a mesh without area, a skin of another count of vertices and options out of their ranges.
@@ -53,6 +60,15 @@ class MeshShape3D final {
     }
     [[nodiscard]] bool hasEdges() const noexcept {
         return !edges.empty();
+    }
+
+    // Appends the places of a part as the mesh stands now, for a simulation that picks them by itself, such as one on the GPU, and returns how many entries they have: the running sum of the weight of each entry, then for each triangle of the surface its three corners and their three normals, and for each way through the volume and each edge its two ends and their two normals.
+    std::size_t write(Part part, std::vector<float>& values) const;
+
+    // How far the mesh reaches from its origin as it stands now, and how many poses bent it so far.
+    [[nodiscard]] float getReach() const noexcept;
+    [[nodiscard]] std::uint64_t getPoseRevision() const noexcept {
+        return poseRevision;
     }
 
     [[nodiscard]] Place pickSurface(math::Random& random) const noexcept;
@@ -91,6 +107,8 @@ class MeshShape3D final {
     [[nodiscard]] std::vector<std::uint32_t> findSharedVertices() const;
     [[nodiscard]] math::Vec3 getFaceNormal(std::uint32_t triangle) const noexcept;
     [[nodiscard]] Place getPlace(const SurfacePoint& point) const noexcept;
+    [[nodiscard]] math::Vec3 getEdgeNormal(const Edge& edge) const noexcept;
+    static void append(std::vector<float>& values, math::Vec3 value);
     [[nodiscard]] SurfacePoint pickPoint(math::Random& random) const noexcept;
 
     // The entry whose share of the running sum holds a number drawn from it.
@@ -110,6 +128,7 @@ class MeshShape3D final {
     std::vector<float> lengths;
     std::optional<animation3d::SkinWeights3D> weights;
     std::vector<math::Mat4> palette;
+    std::uint64_t poseRevision = 0;
 };
 
 } // namespace haylen::particles3d

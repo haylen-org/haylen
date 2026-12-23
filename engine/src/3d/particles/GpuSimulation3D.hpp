@@ -1,0 +1,120 @@
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "haylen/3d/physics/CollisionShape3D.hpp"
+#include "haylen/core/EnumTable.hpp"
+#include "haylen/core/LifetimeSource.hpp"
+#include "haylen/graphics/Buffer.hpp"
+#include "haylen/graphics/ComputeProgram.hpp"
+#include "haylen/graphics/ComputePrograms.hpp"
+#include "haylen/math/Vec3.hpp"
+
+namespace haylen::graphics {
+class Device;
+class FrameComposer;
+} // namespace haylen::graphics
+
+namespace haylen::graphics3d {
+class Shaders3D;
+}
+
+namespace haylen::particles3d {
+
+class HeightField3D;
+
+// The simulation of the particles of 3D on the GPU, which the kit of the particles plugin keeps for every emitter whose `simulation` is `gpu`: the compute programs of the shader package `particles3d`, which move, spawn and draw the particles of an emitter in the dispatches of the frame, and the grounds that the particles fall on, which emitters share. A device without what the programs need has no simulation, and its emitters simulate on the CPU, which the first of them logs once.
+class GpuSimulation3D final {
+  public:
+    // The compute programs of the simulation, in the order that `docs/3d/particles.md` describes.
+    enum class Program : std::uint8_t {
+        Clear,
+        Shift,
+        Plan,
+        Simulate,
+        Mark,
+        Scan,
+        Compact,
+        Spawn,
+        BurstPlan,
+        BirthsPlan,
+        Births,
+        Keys,
+        Gather,
+        Copies,
+        Lights,
+    };
+
+    // The invocations of a workgroup of the programs that run one invocation for each particle, and of the program of the lights.
+    static constexpr int kWorkgroupSize = 128;
+    static constexpr int kLightWorkgroupSize = 64;
+
+    // The sort of the particles for the viewer binds the most storage buffers of its programs.
+    static constexpr graphics::ComputePrograms::Needs kNeeds{.storageBuffers = 5, .invocations = kWorkgroupSize};
+
+    GpuSimulation3D(graphics::Device& device, graphics::FrameComposer& composer, const graphics3d::Shaders3D& shaders);
+    ~GpuSimulation3D();
+
+    GpuSimulation3D(const GpuSimulation3D&) = delete;
+    GpuSimulation3D& operator=(const GpuSimulation3D&) = delete;
+
+    // Why the device does not run the simulation, in words that end a sentence after "since", or nothing when it runs it.
+    [[nodiscard]] const std::optional<std::string>& getRefusal() const noexcept {
+        return refusal;
+    }
+
+    // Logs once that the emitters that ask for the GPU simulate on the CPU, with the reason.
+    void noteCpuSimulation();
+
+    [[nodiscard]] graphics::ComputePrograms& getPrograms() noexcept {
+        return programs;
+    }
+    [[nodiscard]] const graphics::ComputePrograms& getPrograms() const noexcept {
+        return programs;
+    }
+    [[nodiscard]] const graphics::ComputeProgram& getProgram(Program program) {
+        return programs.get(static_cast<std::size_t>(program));
+    }
+
+    // The buffer of the ground as `particles3d_ground` reads it, which follows the offset of the field, or the one of no ground at all.
+    [[nodiscard]] const graphics::Buffer& getGround(const std::shared_ptr<const HeightField3D>& heights);
+
+  private:
+    static constexpr std::size_t kGroundHeader = 8;
+
+    // The ground of a field on the GPU, with the offset of the field that it holds.
+    struct Ground {
+        std::weak_ptr<const HeightField3D> heights;
+        graphics::Buffer buffer;
+        math::Vec3 offset{};
+    };
+
+    [[nodiscard]] static std::vector<std::string_view> getNames();
+    [[nodiscard]] static std::array<std::uint32_t, kGroundHeader> makeGroundHeader(const physics3d::CollisionShape3D::HeightField& field) noexcept;
+    [[nodiscard]] graphics::Buffer makeGround(std::span<const std::uint32_t> words);
+
+    std::optional<std::string> refusal;
+    graphics::ComputePrograms programs;
+    std::vector<Ground> grounds;
+    graphics::Buffer noGround;
+    bool noted = false;
+    core::LifetimeSource following;
+};
+
+} // namespace haylen::particles3d
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::particles3d::GpuSimulation3D::Program> : EnumTable<haylen::particles3d::GpuSimulation3D::Program> {
+    static constexpr std::array<Entry, 15> kNames{{{"clear", Value::Clear}, {"shift", Value::Shift}, {"plan", Value::Plan}, {"simulate", Value::Simulate}, {"mark", Value::Mark}, {"scan", Value::Scan}, {"compact", Value::Compact}, {"spawn", Value::Spawn}, {"burstPlan", Value::BurstPlan}, {"birthsPlan", Value::BirthsPlan}, {"births", Value::Births}, {"keys", Value::Keys}, {"gather", Value::Gather}, {"copies", Value::Copies}, {"lights", Value::Lights}}};
+};
+
+} // namespace haylen::core

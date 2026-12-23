@@ -41,6 +41,7 @@ void MeshShape3DBinding::install(lua_State* L) {
         .property("skinned", &lua::Binding::method<&MeshShape3D::isSkinned>)
         .property("hasVolume", &lua::Binding::method<&MeshShape3D::hasVolume>)
         .property("hasEdges", &lua::Binding::method<&MeshShape3D::hasEdges>)
+        .property("reach", &lua::Binding::method<&MeshShape3D::getReach>)
         .install();
     // clang-format on
 }

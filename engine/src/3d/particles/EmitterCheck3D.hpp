@@ -21,6 +21,9 @@ class EmitterCheck3D final {
     // The observers keep one bit for each particle.
     static constexpr std::size_t kMaxObservers = 32;
 
+    // The most particles of an emitter that simulates on the GPU, whose copies no memory of the CPU holds.
+    static constexpr std::size_t kMaxGpuParticles = std::size_t{1} << 22U;
+
     // Throws `std::invalid_argument` with what the value needs.
     static void check(const EmitterConfig3D& config);
 
@@ -30,7 +33,12 @@ class EmitterCheck3D final {
     static constexpr std::size_t kMaxTrailLength = 64;
     static constexpr std::size_t kMaxParticleLights = 256;
 
-    static void checkEmission(const EmitterConfig3D& config);
+    // The effects inside a configuration simulate where the emitter does, whatever they name themselves.
+    static void check(const EmitterConfig3D& config, EmitterConfig3D::Simulation simulation);
+
+    // What the compute programs do not run, so an emitter that asks for the GPU plays the same on every device.
+    static void checkGpu(const EmitterConfig3D& config);
+    static void checkEmission(const EmitterConfig3D& config, EmitterConfig3D::Simulation simulation);
     static void checkBursts(const EmitterConfig3D& config);
     static void checkMotion(const EmitterConfig3D& config);
     static void checkForces(const EmitterConfig3D& config);
@@ -43,9 +51,9 @@ class EmitterCheck3D final {
     static void checkSurface(const EmitterConfig3D& config);
     static void checkShape(const EmitterConfig3D& config);
     static void checkModules(const EmitterConfig3D& config);
-    static void checkSubEmitters(const EmitterConfig3D& config);
-    static void checkObserver(const EmitterConfig3D::Observer& observer);
-    static void checkAction(const EmitterConfig3D::Observer& observer);
+    static void checkSubEmitters(const EmitterConfig3D& config, EmitterConfig3D::Simulation simulation);
+    static void checkObserver(const EmitterConfig3D::Observer& observer, EmitterConfig3D::Simulation simulation);
+    static void checkAction(const EmitterConfig3D::Observer& observer, EmitterConfig3D::Simulation simulation);
 
     static void requireRange(std::string_view what, math::FloatRange range);
     static void requireSizes(std::string_view what, math::FloatRange range);

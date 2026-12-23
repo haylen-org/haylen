@@ -10,6 +10,7 @@
 #include "3d/particles/EmitterCheck3D.hpp"
 #include "3d/particles/ParticleLook3D.hpp"
 #include "3d/particles/SpawnShape3D.hpp"
+#include "haylen/3d/graphics/Copies3D.hpp"
 #include "haylen/audio/Emitter.hpp"
 #include "haylen/audio/Mixer.hpp"
 #include "haylen/core/JobSystem.hpp"
@@ -19,10 +20,34 @@ namespace haylen::particles3d {
 debug::ObjectCounter& EmitterSimulation3D::emitterCounter = *new debug::ObjectCounter("ParticleEmitter3D", debug::ObjectCounter::Kind::Native);
 debug::ObjectCounter& EmitterSimulation3D::particleCounter = *new debug::ObjectCounter("Particle3D", debug::ObjectCounter::Kind::Native);
 
-EmitterSimulation3D::EmitterSimulation3D(EmitterConfig3D settings, std::uint64_t seedValue) : config(std::move(settings)), seed(seedValue), random(seedValue), noise(seedValue) {
-    EmitterCheck3D::check(config);
+EmitterSimulation3D::EmitterSimulation3D(EmitterConfig3D settings, std::uint64_t seedValue, std::shared_ptr<GpuSimulation3D> sharedSimulation) : gpuSimulation(std::move(sharedSimulation)), seed(seedValue), random(seedValue), noise(seedValue) {
+    check(settings);
+    take(std::move(settings));
     prepare();
     restart();
+}
+
+void EmitterSimulation3D::check(const EmitterConfig3D& settings) const {
+    EmitterCheck3D::check(settings);
+    if (settings.simulation == EmitterConfig3D::Simulation::Cpu) {
+        return;
+    }
+
+    if (!gpuSimulation) {
+        throw std::invalid_argument("A particle emitter that asks for the simulation \"gpu\" needs the GPU simulation of the 3D particles plugin, which the emitters that the particles module makes take.");
+    }
+
+    if (!gpuSimulation->getRefusal()) {
+        GpuEmitter3D::check(*gpuSimulation, settings);
+    }
+}
+
+void EmitterSimulation3D::take(EmitterConfig3D settings) {
+    config = std::move(settings);
+    if (config.simulation == EmitterConfig3D::Simulation::Gpu && gpuSimulation->getRefusal()) {
+        gpuSimulation->noteCpuSimulation();
+        config.maxParticles = std::min(config.maxParticles, graphics3d::Copies3D::kMaxCount);
+    }
 }
 
 bool EmitterSimulation3D::playsSounds(const EmitterConfig3D& settings) {
@@ -36,19 +61,45 @@ bool EmitterSimulation3D::playsSounds(const EmitterConfig3D& settings) {
 }
 
 void EmitterSimulation3D::setConfig(EmitterConfig3D value) {
-    EmitterCheck3D::check(value);
-    config = std::move(value);
+    check(value);
+    take(std::move(value));
     prepare();
     resetForces();
 }
 
 void EmitterSimulation3D::prepare() {
-    using Mode = EmitterConfig3D::FrameMode;
-    using Condition = EmitterConfig3D::Observer::Condition;
     ParticleLook3D::cutFrames(config, frames);
     clock.configure(config);
     prepareChildren();
+    if (config.simulation == EmitterConfig3D::Simulation::Gpu && !gpuSimulation->getRefusal()) {
+        prepareGpu();
+    } else {
+        gpu.reset();
+        prepareStore();
+    }
 
+    soundsPlayed.assign(config.observers.size(), 0);
+    place.local = config.localSpace;
+    ++lookRevision;
+    ++revision;
+}
+
+// The particles of the GPU replace the arrays of the CPU, which hold nothing meanwhile.
+void EmitterSimulation3D::prepareGpu() {
+    if (gpu) {
+        gpu->configure();
+        return;
+    }
+
+    store = {};
+    moduleViews = {};
+    gpu = std::make_unique<GpuEmitter3D>(*gpuSimulation, config, frames, seed);
+    gpu->setCollisionHeights(collisionHeights);
+}
+
+void EmitterSimulation3D::prepareStore() {
+    using Mode = EmitterConfig3D::FrameMode;
+    using Condition = EmitterConfig3D::Observer::Condition;
     // clang-format off
     const bool holds = std::ranges::any_of(config.observers, [](const EmitterConfig3D::Observer& observer) {
         return observer.condition == Condition::Age || observer.condition == Condition::Speed || observer.condition == Condition::Distance;
@@ -64,11 +115,7 @@ void EmitterSimulation3D::prepare() {
         .trailLength = config.trail.length,
     };
     store.configure(features, config.maxParticles);
-    soundsPlayed.assign(config.observers.size(), 0);
-    place.local = config.localSpace;
     prepareModuleViews();
-    ++lookRevision;
-    ++revision;
 }
 
 void EmitterSimulation3D::resetForces() noexcept {
@@ -80,7 +127,7 @@ void EmitterSimulation3D::resetForces() noexcept {
 void EmitterSimulation3D::prepareChildren() {
     std::vector<ChildSource> sources;
     for (const EmitterConfig3D::SubEmitter& sub : config.subEmitters) {
-        sources.push_back({.config = sub.config, .inheritsColor = sub.inheritColor});
+        sources.push_back({.config = sub.config, .inheritsColor = sub.inheritColor, .simulation = config.simulation});
     }
 
     observerChildren.assign(config.observers.size(), 0);
@@ -88,7 +135,7 @@ void EmitterSimulation3D::prepareChildren() {
         const EmitterConfig3D::Observer& observer = config.observers[index];
         if (observer.action == EmitterConfig3D::Observer::Action::Emit) {
             observerChildren[index] = sources.size();
-            sources.push_back({.config = observer.emission.config, .inheritsColor = observer.emission.inheritColor});
+            sources.push_back({.config = observer.emission.config, .inheritsColor = observer.emission.inheritColor, .simulation = config.simulation});
         }
     }
 
@@ -101,11 +148,12 @@ void EmitterSimulation3D::prepareChildren() {
 
         // A child spawns only where its parent tells it to, in the world.
         EmitterConfig3D child = *sources[index].config;
+        child.simulation = sources[index].simulation;
         child.localSpace = false;
         child.prewarm = 0.0F;
         child.delay = 0.0F;
         child.light.reset();
-        auto made = std::make_shared<EmitterSimulation3D>(std::move(child), seed * 31U + index + 1U);
+        auto made = std::make_shared<EmitterSimulation3D>(std::move(child), seed * 31U + index + 1U, gpuSimulation);
         made->emitting = false;
         made->inheritsColor = sources[index].inheritsColor;
         made->prepare();
@@ -150,6 +198,9 @@ void EmitterSimulation3D::setAttractor(std::size_t index, math::Vec3 value) {
     }
 
     config.attractors[index].position = value;
+    if (gpu) {
+        gpu->writeInputs();
+    }
 }
 
 void EmitterSimulation3D::setCollisionWorld(const std::shared_ptr<physics3d::World>& world, std::uint32_t mask) {
@@ -164,6 +215,10 @@ void EmitterSimulation3D::setCollisionWorld(const std::shared_ptr<physics3d::Wor
 void EmitterSimulation3D::setCollisionHeights(const std::shared_ptr<const HeightField3D>& heights) {
     collisionHeights = heights;
     motion.setCollisionHeights(heights);
+    if (gpu) {
+        gpu->setCollisionHeights(heights);
+    }
+
     for (const std::shared_ptr<EmitterSimulation3D>& child : children) {
         child->setCollisionHeights(heights);
     }
@@ -172,13 +227,20 @@ void EmitterSimulation3D::setCollisionHeights(const std::shared_ptr<const Height
 void EmitterSimulation3D::shiftOrigin(const math::DVec3& offset) {
     place.position = offset.rebase(place.position);
     previousPosition = offset.rebase(previousPosition);
+    bool attracts = false;
     for (EmitterConfig3D::Attractor& attractor : config.attractors) {
         if (attractor.space == EmitterConfig3D::Attractor::Space::World) {
             attractor.position = offset.rebase(attractor.position);
+            attracts = true;
         }
     }
 
-    if (!place.local) {
+    if (gpu) {
+        gpu->shiftOrigin(offset);
+        if (attracts) {
+            gpu->writeInputs();
+        }
+    } else if (!place.local) {
         store.shiftOrigin(offset);
     }
 
@@ -191,6 +253,10 @@ void EmitterSimulation3D::shiftOrigin(const math::DVec3& offset) {
 
 void EmitterSimulation3D::clear() noexcept {
     store.clear();
+    if (gpu) {
+        gpu->clear(false);
+    }
+
     clock.clearDebts();
     for (const std::shared_ptr<EmitterSimulation3D>& child : children) {
         child->clear();
@@ -202,6 +268,10 @@ void EmitterSimulation3D::clear() noexcept {
 
 void EmitterSimulation3D::restart() {
     clear();
+    if (gpu) {
+        gpu->clear(true);
+    }
+
     clock.restart(config);
     resetForces();
     heldByEmitter = 0;
@@ -214,7 +284,7 @@ void EmitterSimulation3D::restart() {
 }
 
 bool EmitterSimulation3D::isAlive() const noexcept {
-    return emitting || store.size() > 0 || std::ranges::any_of(children, [](const std::shared_ptr<EmitterSimulation3D>& child) { return child->isAlive(); });
+    return emitting || hasParticles() || std::ranges::any_of(children, [](const std::shared_ptr<EmitterSimulation3D>& child) { return child->isAlive(); });
 }
 
 float EmitterSimulation3D::getLightStrength() const {
@@ -233,7 +303,7 @@ float EmitterSimulation3D::getLightStrength() const {
     }
 
     if (light.fade == Fade::Count) {
-        strength *= peakCount > 0 ? static_cast<float>(store.size()) / static_cast<float>(peakCount) : 0.0F;
+        strength *= peakCount > 0 ? static_cast<float>(getCount()) / static_cast<float>(peakCount) : 0.0F;
     }
 
     return strength;
@@ -257,8 +327,9 @@ void EmitterSimulation3D::prewarm() {
 
     prewarmed = true;
     previousPosition = place.position;
-    for (float elapsed = 0.0F; elapsed < config.prewarm; elapsed += kPrewarmStep) {
-        step(std::min(kPrewarmStep, config.prewarm - elapsed), nullptr, nullptr);
+    const float stride = gpu ? std::max(kPrewarmStep, config.prewarm / kMaxGpuPrewarmSteps) : kPrewarmStep;
+    for (float elapsed = 0.0F; elapsed < config.prewarm; elapsed += stride) {
+        step(std::min(stride, config.prewarm - elapsed), nullptr, nullptr);
     }
 }
 
@@ -272,6 +343,20 @@ void EmitterSimulation3D::step(float deltaSeconds, core::JobSystem* jobs, Sink* 
     seconds += deltaSeconds;
     std::ranges::fill(soundsPlayed, std::size_t{0});
     motion.requireSurfaces();
+    if (gpu) {
+        stepOnGpu(deltaSeconds);
+    } else {
+        stepOnCpu(deltaSeconds, jobs, sink);
+    }
+
+    previousPosition = place.position;
+    peakCount = std::max(peakCount, getCount());
+    observeEmitter(sink);
+    liveParticles.set(getCount());
+    ++revision;
+}
+
+void EmitterSimulation3D::stepOnCpu(float deltaSeconds, core::JobSystem* jobs, Sink* sink) {
     motion.prepare(forces, seconds);
     const bool casts = motion.castsRays();
     if (casts) {
@@ -303,11 +388,35 @@ void EmitterSimulation3D::step(float deltaSeconds, core::JobSystem* jobs, Sink* 
     emit(deltaSeconds);
     observeParticles(firstBorn, sink);
     sampleTrails(deltaSeconds);
-    previousPosition = place.position;
-    peakCount = std::max(peakCount, store.size());
-    observeEmitter(sink);
-    liveParticles.set(store.size());
-    ++revision;
+}
+
+GpuEmitter3D::Moment EmitterSimulation3D::getMoment() {
+    return {.place = place, .forces = forces, .clock = seconds, .cycle = clock.getProgress(config), .seed = static_cast<std::uint32_t>(random.nextU64())};
+}
+
+void EmitterSimulation3D::stepOnGpu(float deltaSeconds) {
+    const float distance = math::Vec3::distance(previousPosition, place.position);
+    const EmissionClock3D::Emission emission = clock.plan(config, deltaSeconds, distance, rate, emitting, random);
+    const math::Vec3 inherited = velocity * config.inheritVelocity;
+    const std::array<GpuEmitter3D::Request, 2> requests{{
+        {.count = emission.bursts, .from = place.position, .to = place.position, .inherited = inherited},
+        {.count = emission.spread, .from = previousPosition, .to = place.position, .inherited = inherited, .span = emission.span, .rest = emission.rest},
+    }};
+    gpu->step(deltaSeconds, requests, getMoment());
+    spawnChildrenOnGpu();
+}
+
+// An emitter without a particle dispatched nothing, so its records are those of an earlier step.
+void EmitterSimulation3D::spawnChildrenOnGpu() {
+    if (!gpu->mayHaveParticles()) {
+        return;
+    }
+
+    for (std::size_t sub = 0; sub < config.subEmitters.size(); ++sub) {
+        EmitterSimulation3D& child = *children[sub];
+        child.gpu->spawnFrom(*gpu, sub, child.getMoment());
+        child.spawnChildrenOnGpu();
+    }
 }
 
 void EmitterSimulation3D::runModules(float deltaSeconds) {
@@ -413,6 +522,15 @@ bool EmitterSimulation3D::spawnParticle(math::Vec3 origin, const Birth& birth) {
 
 // World collision casts each new particle from where it was born, over the seconds it lived since then. A particle that already hit a surface on that way fires the sub-emitters of its hit, since its next step forgets the hit.
 void EmitterSimulation3D::spawn(std::size_t count, const Birth& birth) {
+    if (gpu) {
+        if (count > 0) {
+            gpu->burst({.count = count, .from = birth.from, .to = birth.to, .inherited = birth.inherited, .tint = birth.tint, .span = birth.span, .rest = birth.rest}, getMoment());
+            spawnChildrenOnGpu();
+        }
+
+        return;
+    }
+
     const std::size_t room = config.maxParticles - std::min(store.size(), config.maxParticles);
     const std::size_t made = std::min(count, room);
     const std::size_t firstBorn = store.size();
@@ -454,7 +572,7 @@ void EmitterSimulation3D::spawn(std::size_t count, const Birth& birth) {
 void EmitterSimulation3D::burst(std::size_t count) {
     placeChildren();
     spawn(count, {.from = place.position, .to = place.position, .inherited = velocity * config.inheritVelocity});
-    liveParticles.set(store.size());
+    liveParticles.set(getCount());
     ++revision;
 }
 
@@ -614,7 +732,7 @@ void EmitterSimulation3D::observeEmitter(Sink* sink) {
 
         const std::uint32_t bit = 1U << watching;
         const bool held = (heldByEmitter & bit) != 0;
-        const bool holds = isPast(observer, observer.condition == Condition::Count ? static_cast<float>(store.size()) : clock.getTime());
+        const bool holds = isPast(observer, observer.condition == Condition::Count ? static_cast<float>(getCount()) : clock.getTime());
         heldByEmitter = holds ? heldByEmitter | bit : heldByEmitter & ~bit;
         if (holds && !held) {
             act(watching, {.position = place.position, .velocity = velocity, .age = clock.getTime(), .color = math::Color::white()}, sink);

@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "3d/particles/EmitterSimulation3D.hpp"
+#include "3d/particles/GpuEmitter3D.hpp"
 #include "3d/particles/ParticleKit3D.hpp"
 #include "3d/particles/ParticleLook3D.hpp"
 
@@ -30,7 +31,13 @@ void EmitterView3D::prepare(graphics3d::RenderWorld3D& world, const EmitterSimul
         sortedFor = viewer;
     }
 
-    if (changed || moved) {
+    GpuEmitter3D* gpu = simulation.getGpu();
+    if (gpu != nullptr) {
+        // The copies that moved write once more as the particles rest, so their motion ends with them.
+        if (changed || moved || gpu->hasMovingCopies()) {
+            writeGpuCopies(world, simulation, *gpu);
+        }
+    } else if (changed || moved) {
         writeCopies(world, simulation);
     }
 
@@ -249,6 +256,15 @@ void EmitterView3D::writeCopies(graphics3d::RenderWorld3D& world, const EmitterS
     world.setBatch(particles, copies);
 }
 
+void EmitterView3D::writeGpuCopies(graphics3d::RenderWorld3D& world, const EmitterSimulation3D& simulation, GpuEmitter3D& gpu) {
+    const std::optional<graphics3d::WrittenCopies3D> written = gpu.writeCopies(simulation.place, sorts ? sortedFor : std::nullopt);
+    world.setVisible(particles, written.has_value());
+    if (written) {
+        world.teleport(particles, math::Mat4::identity());
+        world.setBatch(particles, *written);
+    }
+}
+
 void EmitterView3D::writeTrails(graphics3d::RenderWorld3D& world, const EmitterSimulation3D& simulation, ParticleKit3D& kit) {
     const EmitterConfig3D::ParticleTrail& trail = simulation.getConfig().trail;
     if (trail.length == 0) {
@@ -284,25 +300,33 @@ void EmitterView3D::addLight(const lighting3d::Light3D& light) {
     }
 }
 
+void EmitterView3D::addParticleLight(const EmitterConfig3D::ParticleLights& settings, math::Color color, math::Vec3 position, float scale) {
+    addLight({.type = lighting3d::Light3D::Type::Point, .color = color.withAlpha(1.0F), .intensity = settings.intensity * std::max(color.a, 0.0F), .position = position, .range = settings.radius * scale});
+}
+
 // The lights of the particles spread over all of them, so an emitter with more particles than lights shines everywhere.
 void EmitterView3D::writeLights(graphics3d::RenderWorld3D& world, const EmitterSimulation3D& simulation) {
     const EmitterConfig3D& config = simulation.getConfig();
     const ParticleStore3D& store = simulation.getStore();
     const EmitterPlace3D& place = simulation.place;
-    const std::size_t count = store.size();
+    const GpuEmitter3D* gpu = simulation.getGpu();
     wantedLights.clear();
-    if (config.light && count > 0) {
+    if (config.light && simulation.hasParticles()) {
         const EmitterConfig3D::Light& light = *config.light;
         const math::Vec3 at = place.position + place.getRotation().rotate(light.offset) * place.scale;
         addLight({.type = lighting3d::Light3D::Type::Point, .color = light.color, .intensity = light.intensity * simulation.getLightStrength(), .position = at, .range = light.radius * place.scale});
     }
 
-    if (config.particleLights) {
+    if (config.particleLights && gpu != nullptr) {
+        for (const GpuEmitter3D::Shining& shining : gpu->getShining()) {
+            addParticleLight(*config.particleLights, shining.color, shining.position, place.scale);
+        }
+    } else if (config.particleLights) {
+        const std::size_t count = store.size();
         const std::size_t most = std::min(config.particleLights->max, count);
         for (std::size_t light = 0; light < most; ++light) {
             const std::size_t index = light * count / most;
-            const math::Color color = ParticleLook3D::getColor(config, store, index);
-            addLight({.type = lighting3d::Light3D::Type::Point, .color = color.withAlpha(1.0F), .intensity = config.particleLights->intensity * std::max(color.a, 0.0F), .position = place.toWorld(store.positions[index]), .range = config.particleLights->radius * place.scale});
+            addParticleLight(*config.particleLights, ParticleLook3D::getColor(config, store, index), place.toWorld(store.positions[index]), place.scale);
         }
     }
 

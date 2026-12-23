@@ -1,6 +1,6 @@
 # ✨ Particles
 
-This page explains the particles of 3D: emitters that simulate sparks, smoke, dust, rain and magic, the shapes they emit from, their cycles, how particles move, hit things and look over their lives, the observers that act on what happens to them, effect files, the particles of nodes, trails, the modules of plugins and what particles cost.
+This page explains the particles of 3D: emitters that simulate sparks, smoke, dust, rain and magic, the shapes they emit from, their cycles, how particles move, hit things and look over their lives, the observers that act on what happens to them, effect files, the particles of nodes, trails, the modules of plugins, the simulation on the GPU and what particles cost.
 
 ## What an emitter is
 
@@ -207,15 +207,60 @@ class Wind final : public haylen::particles3d::ModuleProvider {
 };
 ```
 
+## GPU simulation
+
+An emitter whose `simulation` is `gpu` keeps its particles on the GPU. Compute programs move, spawn, end and draw them, so the frame thread only records a few dispatches for every update and one draw for every pass, whatever the number of particles. It suits large effects, such as a snowfall over a valley or the dust of a collapse, and holds up to 4194304 particles, where the buffers of the device take them. The default `cpu` keeps the particles in the arrays of the CPU, where scripts read them.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local particles3d = require('haylen.particles3d')
+local scene = require('haylen.scene')
+
+scene.push({
+    enter = function(self)
+        self.snow = particles3d.newEmitter({
+            simulation = 'gpu', rate = 100000, maxParticles = 1000000, lifetime = {8, 10}, shape = 'box', shapeSize = {60, 0, 60},
+            direction = {0, -1, 0}, speed = {1, 2}, startSize = 0.03, turbulence = {strength = 0.6, frequency = 0.4}, collision = {type = 'floor', y = -12},
+        })
+        self.snow.position = {0, 12, 0}
+        graphics3d.renderWorld(scene.world(self)):add(self.snow)
+    end,
+    update = function(self, dt)
+        self.snow:update(dt)
+    end,
+})
+```
+
+The GPU simulation needs a device that runs compute programs with indirect arguments, at least five storage buffers in a compute program and workgroups of 128 invocations, which the devices of Metal, Direct3D, Vulkan and WebGPU give, as do those of OpenGL 4.3 and the drivers of OpenGL ES 3.1 that bind five such buffers. On another device, such as one of WebGL2 or OpenGL ES 3.0, an emitter that asks for `gpu` simulates on the CPU with at most 65536 particles, its property `simulation` says `cpu`, and `particles3d.support()` answers `fallback` with what the device lacks, which the log tells once. The options that the GPU refuses raise their error on every device, so an effect that plays on one plays on all.
+
+These run on the GPU as they run on the CPU: the emission with its bursts and cycles, every shape, the shapes of meshes among them, every force, the curves, the collision with a floor, with bounds and with a ground of heights, the sub-emitters of every trigger, the lights of particles, the frames, facings, meshes and materials of the look, and the order of the particles. An update runs these dispatches, in the order of the steps of the CPU:
+
+1. A plan writes the workgroups of the next dispatches into the arguments of the emitter.
+2. The particles move and collide.
+3. The particles that live are marked with the records of the sub-emitters they fire, a scan sums the marks, and the live particles move into the other buffer of the emitter in the order they were born.
+4. New particles spawn, and the sub-emitters spawn from the records their parent fired.
+
+The first view that draws an emitter in a frame writes the copies of its particles for the material, with the place each one had in the frame before for the motion vectors, sorted by the distance to the camera where the blend depends on the order. An emitter without particles dispatches nothing. When the [origin of the world moves](world-cells.md#what-the-app-moves-itself), the particles on the GPU move with it, their places in the frame before included, so a shift shows in no motion vector.
+
+Since the particles never come back to the CPU, an emitter on the GPU differs in a few ways:
+
+- It takes no `trail`, no `modules`, no collision of the type `world` and only the observers of `count` and `time`, and each one raises an error that says so.
+- The methods `particle`, `positions` and `readPositions` raise an error, and `count` reads the number back from the GPU, so it shows the particles of a few frames ago.
+- The curves of size, speed and spin are sampled at 64 points along the life of a particle.
+- The box that the renderer culls the emitter by holds every place that a particle can reach by its options, so it is larger than the box of the same emitter on the CPU, and a `bounce` above 1 has no such limit, which keeps the emitter in every view.
+- Every write that an update makes, such as an attractor or the pose of a shape, reaches the GPU before every dispatch of the frame, so several updates in one frame all see the last values.
+- The prewarm runs all its steps in the first frame, at most 120 of them.
+- A change of the room of the emitter, such as `maxParticles` or the sub-emitters, and a change of the simulation between `cpu` and `gpu` drop the live particles.
+
 ## Costs
 
-An emitter costs its particles on the CPU in each update, on every worker thread once it holds thousands, and one draw call for each pass it draws in, with one more for its trails. Its arrays never grow past `maxParticles`, at most 65536, so an update and a draw allocate nothing. The features that the options leave out cost nothing. The bursts of an emitter fire at most 65536 times together.
+An emitter on the CPU costs its particles in each update, on every worker thread once it holds thousands, and one draw call for each pass it draws in, with one more for its trails. An emitter on the GPU costs the frame thread the same few dispatches for ten particles as for a million, so a small effect belongs on the CPU. The arrays of an emitter never grow past `maxParticles`, at most 65536 on the CPU, so an update and a draw allocate nothing. The features that the options leave out cost nothing. The bursts of an emitter fire at most 65536 times together.
 
 A lit particle costs the lights of every pixel it covers, and large particles that overlap cost more than many small ones, so a few big puffs with a good picture beat hundreds of small ones.
 
 ## From C++
 
-The classes live in `engine/include/haylen/3d/particles/`. The plugin `Particles3DPlugin` makes what draws, and an `Emitter3D` made without it only simulates.
+The classes live in `engine/include/haylen/3d/particles/`. The plugin `Particles3DPlugin` makes what draws and what simulates on the GPU, whose support `getSupport` tells, and an `Emitter3D` made without it only simulates on the CPU.
 
 ```cpp
 #include "haylen/3d/particles/Emitter3D.hpp"

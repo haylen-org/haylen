@@ -148,6 +148,7 @@ void Emitter3DBinding::install(lua_State* L) {
         .function("positions", &lua::Binding::native<&positions>)
         .function("readPositions", &lua::Binding::native<&readPositions>)
         .function("on", &lua::Binding::native<&on>)
+        .property("simulation", &lua::Binding::method<&Emitter3D::getSimulation>)
         .property("cycleTime", &lua::Binding::method<&Emitter3D::getCycleTime>)
         .property("config", &lua::Binding::native<&getConfig>)
         .meta("__eq", &lua::Binding::native<&lua::Userdata::equal<Emitter3D>>)

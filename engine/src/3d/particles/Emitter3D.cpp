@@ -12,7 +12,7 @@ namespace haylen::particles3d {
 
 Emitter3D::Emitter3D(EmitterConfig3D config, std::uint64_t seed, std::shared_ptr<ParticleKit3D> sharedKit) : kit(std::move(sharedKit)), view(std::make_unique<EmitterView3D>()) {
     requireSounds(config);
-    simulation = std::make_unique<EmitterSimulation3D>(std::move(config), seed);
+    simulation = std::make_unique<EmitterSimulation3D>(std::move(config), seed, kit ? kit->getGpuSimulation() : nullptr);
 }
 
 Emitter3D::~Emitter3D() = default;
@@ -63,10 +63,21 @@ void Emitter3D::restart() {
 }
 
 std::size_t Emitter3D::getCount() const noexcept {
-    return simulation->getStore().size();
+    return simulation->getCount();
 }
 
-std::span<const math::Vec3> Emitter3D::getPositions() const noexcept {
+EmitterConfig3D::Simulation Emitter3D::getSimulation() const noexcept {
+    return simulation->getGpu() != nullptr ? EmitterConfig3D::Simulation::Gpu : EmitterConfig3D::Simulation::Cpu;
+}
+
+void Emitter3D::requireCpuParticles() const {
+    if (simulation->getGpu() != nullptr) {
+        throw std::logic_error("A particle emitter that simulates on the GPU keeps its particles on the GPU, so the CPU reads none of them. Simulate the emitter on the CPU to read its particles.");
+    }
+}
+
+std::span<const math::Vec3> Emitter3D::getPositions() const {
+    requireCpuParticles();
     return simulation->getStore().positions;
 }
 
@@ -75,6 +86,7 @@ Emitter3D::Particle Emitter3D::getParticle(std::size_t index) const {
         throw std::out_of_range("The particle emitter has no live particle at that index.");
     }
 
+    requireCpuParticles();
     return simulation->describe(index);
 }
 

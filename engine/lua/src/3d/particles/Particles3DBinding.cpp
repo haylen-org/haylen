@@ -3,6 +3,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "3d/graphics/ViewEffect3DBinding.hpp"
 #include "3d/particles/Effect3DBinding.hpp"
 #include "3d/particles/Emitter3DBinding.hpp"
 #include "3d/particles/HeightField3DBinding.hpp"
@@ -94,6 +95,11 @@ int Particles3DBinding::getEmitter(lua_State* L) {
     return 1;
 }
 
+int Particles3DBinding::support(lua_State* L) {
+    lua::graphics3d::ViewEffect3DBinding::pushSupport(L, getPlugin(L).getSupport());
+    return 1;
+}
+
 int Particles3DBinding::open(lua_State* L) {
     const auto functions = std::to_array<luaL_Reg>({
         {"newEmitter", &lua::Binding::native<&newEmitter>},
@@ -105,6 +111,7 @@ int Particles3DBinding::open(lua_State* L) {
         {"setEmitter", &lua::Binding::native<&setEmitter>},
         {"system", &lua::Binding::native<&getSystem>},
         {"emitter", &lua::Binding::native<&getEmitter>},
+        {"support", &lua::Binding::native<&support>},
         {nullptr, nullptr},
     });
     lua::Binding::newModule(L, functions.data());

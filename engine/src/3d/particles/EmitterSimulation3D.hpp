@@ -9,6 +9,8 @@
 
 #include "3d/particles/EmissionClock3D.hpp"
 #include "3d/particles/EmitterPlace3D.hpp"
+#include "3d/particles/GpuEmitter3D.hpp"
+#include "3d/particles/GpuSimulation3D.hpp"
 #include "3d/particles/ParticleMotion3D.hpp"
 #include "3d/particles/ParticleStore3D.hpp"
 #include "haylen/3d/particles/Emitter3D.hpp"
@@ -35,7 +37,7 @@ class JobSystem;
 
 namespace haylen::particles3d {
 
-// The particles of one emitter with the emitters of its sub-emitters and observers, which step with it. `Emitter3D` owns the one of the whole tree and `EmitterView3D` draws it.
+// The particles of one emitter with the emitters of its sub-emitters and observers, which step with it. `Emitter3D` owns the one of the whole tree and `EmitterView3D` draws it. An emitter that asks for the GPU keeps its particles in a `GpuEmitter3D` and none in its store, and simulates on the CPU on a device that does not run the compute programs.
 class EmitterSimulation3D final {
   public:
     // What the observers of a step play and tell. The prewarm steps have none, so an effect that starts in the middle of its life makes no noise.
@@ -45,7 +47,8 @@ class EmitterSimulation3D final {
         std::size_t used = 0;
     };
 
-    EmitterSimulation3D(EmitterConfig3D settings, std::uint64_t seedValue);
+    // Throws `std::invalid_argument` for a configuration that does not simulate, and for one that asks for the GPU without the simulation of the plugin.
+    EmitterSimulation3D(EmitterConfig3D settings, std::uint64_t seedValue, std::shared_ptr<GpuSimulation3D> sharedSimulation = {});
     EmitterSimulation3D(const EmitterSimulation3D&) = delete;
     EmitterSimulation3D& operator=(const EmitterSimulation3D&) = delete;
 
@@ -68,7 +71,22 @@ class EmitterSimulation3D final {
 
     [[nodiscard]] bool isAlive() const noexcept;
 
-    // A particle as it moves and draws now, in the world.
+    // The live particles, which an emitter on the GPU counts some frames later.
+    [[nodiscard]] std::size_t getCount() const noexcept {
+        return gpu ? gpu->getCount() : store.size();
+    }
+
+    // Whether a particle may live, which an emitter on the GPU knows without counting.
+    [[nodiscard]] bool hasParticles() const noexcept {
+        return gpu ? gpu->mayHaveParticles() : store.size() > 0;
+    }
+
+    // The particles of an emitter that simulates on the GPU, or null on the CPU.
+    [[nodiscard]] GpuEmitter3D* getGpu() const noexcept {
+        return gpu.get();
+    }
+
+    // A particle of an emitter on the CPU as it moves and draws now, in the world.
     [[nodiscard]] Emitter3D::Particle describe(std::size_t index) const noexcept;
 
     // The share of the full light of the emitter at this moment, from its flicker and its fade.
@@ -98,7 +116,7 @@ class EmitterSimulation3D final {
 
     // Counts the changes of the particles, and those of the configuration that a view builds its surfaces by.
     [[nodiscard]] std::uint64_t getRevision() const noexcept {
-        return revision;
+        return revision + (gpu ? gpu->getRevision() : 0);
     }
     [[nodiscard]] std::uint64_t getLookRevision() const noexcept {
         return lookRevision;
@@ -123,21 +141,33 @@ class EmitterSimulation3D final {
         float rest = 0.0F;
     };
 
-    // Which effect a child plays, so a configuration that keeps the effect keeps the live particles of the child.
+    // Which effect a child plays and where it simulates, so a configuration that keeps both keeps the live particles of the child.
     struct ChildSource {
         std::shared_ptr<EmitterConfig3D> config{};
         bool inheritsColor = false;
+        EmitterConfig3D::Simulation simulation = EmitterConfig3D::Simulation::Cpu;
 
         friend bool operator==(const ChildSource&, const ChildSource&) = default;
     };
 
     static constexpr float kPrewarmStep = 1.0F / 30.0F;
+
+    // The prewarm steps of an emitter on the GPU, whose dispatches all run in one frame.
+    static constexpr float kMaxGpuPrewarmSteps = 120.0F;
     static constexpr std::size_t kParallelGrain = 4096;
     static debug::ObjectCounter& emitterCounter;
     static debug::ObjectCounter& particleCounter;
 
-    // Derives what the configuration implies: the frames, the firings of the bursts, the arrays of optional features and the emitters of the sub-emitters.
+    // Throws `std::invalid_argument` for a configuration that the emitter cannot simulate.
+    void check(const EmitterConfig3D& settings) const;
+
+    // Takes a checked configuration, whose particles stay within what the CPU draws where the device does not run the compute programs.
+    void take(EmitterConfig3D settings);
+
+    // Derives what the configuration implies: the frames, the firings of the bursts, the arrays of optional features or the buffers of the GPU, and the emitters of the sub-emitters.
     void prepare();
+    void prepareStore();
+    void prepareGpu();
     void prepareChildren();
     void prepareModuleViews();
     void resetForces() noexcept;
@@ -146,8 +176,16 @@ class EmitterSimulation3D final {
     void placeChildren();
 
     void step(float deltaSeconds, core::JobSystem* jobs, Sink* sink);
+    void stepOnCpu(float deltaSeconds, core::JobSystem* jobs, Sink* sink);
+    void stepOnGpu(float deltaSeconds);
     void prewarm();
     void emit(float deltaSeconds);
+
+    // The emitter as the next dispatches of the GPU see it, with random numbers of their own.
+    [[nodiscard]] GpuEmitter3D::Moment getMoment();
+
+    // Gives the sub-emitters the births that the last dispatches of this emitter on the GPU recorded, and those that they record to theirs.
+    void spawnChildrenOnGpu();
 
     // Spawns up to `count` particles, as many as `maxParticles` leaves room for. Each one moves for the time it lived since its birth, so the particles of a long step leave as a stream instead of a clump, and fires the sub-emitters of births where it started.
     void spawn(std::size_t count, const Birth& birth);
@@ -174,6 +212,7 @@ class EmitterSimulation3D final {
     void playSound(std::size_t observer, const Emitter3D::Particle& seen, Sink& sink);
     static void tell(const std::string& name, const Emitter3D::Particle& seen, Sink& sink);
 
+    std::shared_ptr<GpuSimulation3D> gpuSimulation;
     EmitterConfig3D config;
     std::uint64_t seed = 0;
     math::Random random;
@@ -182,6 +221,7 @@ class EmitterSimulation3D final {
     ParticleMotion3D motion{config, place, store, noise};
     EmissionClock3D clock;
     std::vector<math::Vec4> frames;
+    std::unique_ptr<GpuEmitter3D> gpu;
     std::vector<std::shared_ptr<EmitterSimulation3D>> children;
     std::vector<ChildSource> childSources;
 

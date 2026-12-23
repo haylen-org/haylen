@@ -23,7 +23,9 @@ class Shaders3D;
 
 namespace haylen::particles3d {
 
-// What the emitters and the trails of an engine draw and play with, shared between those that look alike, so a crowd of the same sparks draws as few materials as it can. A material lives as long as an emitter or a trail holds it.
+class GpuSimulation3D;
+
+// What the emitters and the trails of an engine draw, simulate and play with, shared between those that look alike, so a crowd of the same sparks draws as few materials as it can. A material lives as long as an emitter or a trail holds it.
 class ParticleKit3D final {
   public:
     // The surface shaders of the engine that particles draw with.
@@ -44,7 +46,7 @@ class ParticleKit3D final {
     };
 
     // An app without the audio plugin has no sounds that an observer could play.
-    ParticleKit3D(graphics::Device& graphicsDevice, const graphics3d::Shaders3D& shaderPackages, audio::Audio* sounds) noexcept;
+    ParticleKit3D(graphics::Device& graphicsDevice, const graphics3d::Shaders3D& shaderPackages, std::shared_ptr<GpuSimulation3D> sharedSimulation, audio::Audio* sounds) noexcept;
 
     // Lets go of the device, the shaders and the mixer, before they end. An emitter that a script still holds draws and plays no more.
     void stop() noexcept;
@@ -55,6 +57,11 @@ class ParticleKit3D final {
     // The device of a kit that runs.
     [[nodiscard]] graphics::Device& getDevice() const noexcept {
         return *device;
+    }
+
+    // The compute programs that the emitters on the GPU share, or null once the kit stopped.
+    [[nodiscard]] const std::shared_ptr<GpuSimulation3D>& getGpuSimulation() const noexcept {
+        return gpuSimulation;
     }
 
     // The mixer that observers play through, or null without audio.
@@ -74,6 +81,7 @@ class ParticleKit3D final {
 
     graphics::Device* device = nullptr;
     const graphics3d::Shaders3D* shaders = nullptr;
+    std::shared_ptr<GpuSimulation3D> gpuSimulation;
     audio::Audio* audio = nullptr;
     graphics3d::Mesh3D quad;
     std::vector<Entry> entries;

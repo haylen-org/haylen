@@ -44,8 +44,8 @@ std::string Effect3D::joinPath(std::string_view path, const core::JsonReader& va
 }
 
 bool Effect3D::isEmitterKey(std::string_view key) noexcept {
-    static constexpr std::array<std::string_view, 70> kKeys{
-        "texture", "filter", "wrap", "frames", "frameGrid", "frameMode", "frameRate", "rate", "rateOverDistance", "bursts", "delay", "cycle", "duration", "prewarm", "maxParticles", "lifetime", "speed", "speedCurve", "direction", "directionMode", "spread", "inheritVelocity", "gravity", "radialAcceleration", "tangentialAcceleration", "damping", "turbulence", "attractors", "collision", "bounds", "boundsMode", "startSize", "endSize", "endSizeScale", "sizeCurve", "aspect", "stretch", "rotation", "rotationStep", "spin", "spinCurve", "rotationAxis", "colors", "colorTimes", "colorBlend", "tints", "tintMode", "shape", "shapeSize", "shapeRotation", "shapeThickness", "shapeSurface", "shapeMesh", "localSpace", "particleOrder", "subEmitters", "modules", "observers", "trail", "light", "particleLights", "facing", "mesh", "blend", "lit", "softDistance", "renderOrder", "layers", "castsShadows", "receivesShadows",
+    static constexpr std::array<std::string_view, 71> kKeys{
+        "texture", "filter", "wrap", "frames", "frameGrid", "frameMode", "frameRate", "rate", "rateOverDistance", "bursts", "delay", "cycle", "duration", "prewarm", "maxParticles", "simulation", "lifetime", "speed", "speedCurve", "direction", "directionMode", "spread", "inheritVelocity", "gravity", "radialAcceleration", "tangentialAcceleration", "damping", "turbulence", "attractors", "collision", "bounds", "boundsMode", "startSize", "endSize", "endSizeScale", "sizeCurve", "aspect", "stretch", "rotation", "rotationStep", "spin", "spinCurve", "rotationAxis", "colors", "colorTimes", "colorBlend", "tints", "tintMode", "shape", "shapeSize", "shapeRotation", "shapeThickness", "shapeSurface", "shapeMesh", "localSpace", "particleOrder", "subEmitters", "modules", "observers", "trail", "light", "particleLights", "facing", "mesh", "blend", "lit", "softDistance", "renderOrder", "layers", "castsShadows", "receivesShadows",
     };
     return std::ranges::find(kKeys, key) != kKeys.end();
 }
@@ -148,6 +148,7 @@ void Effect3D::readEmission(const core::JsonReader& options, EmitterConfig3D& co
     options.readInto("duration", config.duration);
     options.readInto("prewarm", config.prewarm);
     options.readInto("maxParticles", config.maxParticles);
+    options.readInto("simulation", config.simulation);
     options.readInto("lifetime", config.lifetime);
     options.readInto("localSpace", config.localSpace);
     options.readInto("particleOrder", config.particleOrder);

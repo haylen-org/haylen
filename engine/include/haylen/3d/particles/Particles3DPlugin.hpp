@@ -4,6 +4,7 @@
 #include <memory>
 #include <string_view>
 
+#include "haylen/3d/graphics/ViewEffect3D.hpp"
 #include "haylen/3d/particles/Effect3D.hpp"
 #include "haylen/3d/particles/Emitter3D.hpp"
 #include "haylen/3d/particles/EmitterConfig3D.hpp"
@@ -49,6 +50,12 @@ class Particles3DPlugin final : public core::Plugin {
 
     // Asks an app that redraws on change for the next frame in the stage `haylen.stage.platform` while what the plugin shows moves.
     void requestFrames(core::Engine& engine, const core::Plugin::StageContext& context);
+
+    // Lets go of the uniforms of the compute programs in the stage `haylen.stage.endFrame`, after the dispatches of the frame.
+    void endFrame(core::Engine& engine, const core::Plugin::StageContext& context);
+
+    // Whether the device runs the compute programs of the emitters that ask for the simulation on the GPU, or `Fallback` with the reason when these emitters simulate on the CPU. Throws `std::logic_error` while the plugin does not run.
+    [[nodiscard]] graphics3d::ViewEffect3D::Support getSupport() const;
 
     // Makes an emitter, a system or a trail that draws once `graphics3d::RenderWorld3D::addPart` takes it. The same seed repeats the same particles. They throw as the constructors of their classes do, and `std::logic_error` while the plugin does not run.
     [[nodiscard]] std::shared_ptr<Emitter3D> makeEmitter(EmitterConfig3D config, std::uint64_t seed = 0);

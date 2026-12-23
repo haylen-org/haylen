@@ -5224,6 +5224,60 @@ TEST_P(GpuRenderer3DTest, TurnsParticlesByTheirFacing) {
     }
 }
 
+// An emitter that simulates on the GPU draws the same particles as one on the CPU while nothing about them is random: they fall, bounce off the floor, follow an attractor of the world, leave others behind as they die and stay in place as the origin of the world moves.
+TEST_P(GpuRenderer3DTest, SimulatesParticlesOnTheGpuAsTheCpuDoes) {
+    using Config = particles3d::EmitterConfig3D;
+    particles3d::Particles3DPlugin& plugin = fixture->engine().getService<particles3d::Particles3DPlugin>();
+    if (const graphics3d::ViewEffect3D::Support support = plugin.getSupport(); support.state != graphics3d::ViewEffect3D::Support::State::Supported) {
+        GTEST_SKIP() << support.reason;
+    }
+
+    static constexpr float kStep = 1.0F / 60.0F;
+    const math::DVec3 far{100.0, 0.0, 0.0};
+    const auto ember = std::make_shared<Config>(Config{.rate = 0.0F, .maxParticles = 64, .lifetime = {1.0F, 1.0F}, .speed = {0.5F, 0.5F}, .spread = 0.0F, .startSize = {0.3F, 0.3F}, .endSize = {0.3F, 0.3F}, .colors = {math::Color{.r = 0.0F, .g = 0.0F, .b = 1.0F, .a = 1.0F}}});
+    Config config{.rate = 0.0F, .maxParticles = 64, .lifetime = {0.41F, 0.41F}, .speed = {4.0F, 4.0F}, .direction = {1.0F, 0.0F, 0.0F}, .spread = 0.0F, .gravity = {0.0F, -9.81F, 0.0F}, .attractors = {{.position = {100.0F, 1.0F, 0.0F}, .strength = 4.0F, .radius = 20.0F, .space = Config::Attractor::Space::World}}, .collision = {.type = Config::Collision::Type::Floor, .y = -0.5F, .bounce = 0.8F}, .startSize = {0.2F, 0.2F}, .endSize = {0.4F, 0.4F}, .colors = {math::Color::white(), math::Color{.r = 1.0F, .g = 0.0F, .b = 0.0F, .a = 1.0F}}, .subEmitters = {{.config = ember, .trigger = Config::SubEmitter::Trigger::Death, .count = {1, 1}}}};
+
+    std::array<graphics::Image, 2> images;
+    for (const Config::Simulation simulation : {Config::Simulation::Cpu, Config::Simulation::Gpu}) {
+        world->setOrigin({});
+        config.simulation = simulation;
+        const std::shared_ptr<particles3d::Emitter3D> emitter = plugin.makeEmitter(config, 7);
+        world->addPart(emitter);
+        for (int step = 0; step < 36; ++step) {
+            if (step == 20) {
+                world->setOrigin(far);
+            }
+
+            const math::Vec3 at{98.5F + static_cast<float>(step) * 0.02F, 0.5F, 0.0F};
+            emitter->setPosition(step < 20 ? at : far.rebase(at));
+            if (step % 4 == 0) {
+                emitter->burst(1);
+            }
+
+            emitter->update(kStep);
+        }
+
+        images[static_cast<std::size_t>(simulation)] = readScene();
+        EXPECT_EQ(emitter->getSimulation(), simulation);
+        EXPECT_TRUE(fixture->frameUntil([&emitter] { return emitter->getCount() == 6; })) << "The emitter counted " << emitter->getCount() << " particles.";
+        world->removePart(*emitter);
+    }
+
+    int different = 0;
+    int lit = 0;
+    for (int y = 0; y < kSize; ++y) {
+        for (int x = 0; x < kSize; ++x) {
+            const math::Color expected = images[0].getPixel(x, y);
+            const math::Color seen = images[1].getPixel(x, y);
+            different += std::max({std::fabs(expected.r - seen.r), std::fabs(expected.g - seen.g), std::fabs(expected.b - seen.b)}) > 0.05F ? 1 : 0;
+            lit += std::max({expected.r, expected.g, expected.b}) > 0.5F ? 1 : 0;
+        }
+    }
+
+    EXPECT_GT(lit, 0);
+    EXPECT_LE(different, lit / 20);
+}
+
 // A view whose camera clears only its depth lays its surfaces over the 2D under it, which shows where they do not cover it, and adds to that 2D the light that an additive particle adds, while the same particle of the normal blend covers the 2D with its color.
 TEST_P(GpuRenderer3DTest, AddsTheLightOfAnAdditiveParticleToThe2DUnderAViewThatClearsOnlyItsDepth) {
     camera.clear = graphics3d::Camera3D::Clear::Depth;

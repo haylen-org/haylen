@@ -212,6 +212,62 @@ void MeshShape3D::setPose(const animation3d::Skin3D& skin, const animation3d::Po
     skin.computePalette(pose, palette);
     const std::span<const math::Mat4> used = std::span<const math::Mat4>(palette).first(weights->getJointCount());
     animation3d::Skinning3D::applyLinear(*weights, used, {.positions = restPositions, .normals = restNormals, .skinnedPositions = positions, .skinnedNormals = normals});
+    ++poseRevision;
+}
+
+void MeshShape3D::append(std::vector<float>& values, math::Vec3 value) {
+    values.insert(values.end(), {value.x, value.y, value.z});
+}
+
+std::size_t MeshShape3D::write(Part part, std::vector<float>& values) const {
+    if (part == Part::Surface) {
+        values.insert(values.end(), areas.begin(), areas.end());
+        for (const Triangle& triangle : triangles) {
+            for (const std::uint32_t vertex : triangle) {
+                append(values, positions[vertex]);
+            }
+
+            for (const std::uint32_t vertex : triangle) {
+                append(values, normals[vertex]);
+            }
+        }
+
+        return triangles.size();
+    }
+
+    if (part == Part::Volume) {
+        values.insert(values.end(), depths.begin(), depths.end());
+        for (const Segment& segment : segments) {
+            const Place from = getPlace(segment.from);
+            const Place to = getPlace(segment.to);
+            append(values, from.position);
+            append(values, to.position);
+            append(values, from.normal);
+            append(values, to.normal);
+        }
+
+        return segments.size();
+    }
+
+    values.insert(values.end(), lengths.begin(), lengths.end());
+    for (const Edge& edge : edges) {
+        const math::Vec3 normal = getEdgeNormal(edge);
+        append(values, positions[edge.from]);
+        append(values, positions[edge.to]);
+        append(values, normal);
+        append(values, normal);
+    }
+
+    return edges.size();
+}
+
+float MeshShape3D::getReach() const noexcept {
+    float farthest = 0.0F;
+    for (const math::Vec3 position : positions) {
+        farthest = std::max(farthest, position.getLengthSquared());
+    }
+
+    return std::sqrt(farthest);
 }
 
 math::Vec3 MeshShape3D::getFaceNormal(std::uint32_t triangle) const noexcept {
@@ -263,11 +319,15 @@ MeshShape3D::Place MeshShape3D::pickVolume(math::Random& random) const noexcept 
     return {.position = math::Vec3::lerp(from.position, to.position, share), .normal = share < 0.5F ? from.normal : to.normal};
 }
 
-MeshShape3D::Place MeshShape3D::pickEdge(math::Random& random) const noexcept {
-    const Edge& edge = edges[pickWeighted(lengths, random)];
+math::Vec3 MeshShape3D::getEdgeNormal(const Edge& edge) const noexcept {
     const math::Vec3 normal = getFaceNormal(edge.first) + getFaceNormal(edge.second);
     const float length = normal.getLength();
-    return {.position = math::Vec3::lerp(positions[edge.from], positions[edge.to], random.nextFloat()), .normal = length > 1e-6F ? normal / length : getFaceNormal(edge.first)};
+    return length > 1e-6F ? normal / length : getFaceNormal(edge.first);
+}
+
+MeshShape3D::Place MeshShape3D::pickEdge(math::Random& random) const noexcept {
+    const Edge& edge = edges[pickWeighted(lengths, random)];
+    return {.position = math::Vec3::lerp(positions[edge.from], positions[edge.to], random.nextFloat()), .normal = getEdgeNormal(edge)};
 }
 
 } // namespace haylen::particles3d

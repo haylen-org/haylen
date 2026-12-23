@@ -111,6 +111,22 @@ TEST_F(Particles3DTest, PlaysTheEmittersOfAFileAndOfAComponent) {
     // clang-format on
 }
 
+// An emitter that asks for the GPU simulates there on a device with compute programs, keeps its particles away from scripts and tells where it simulates.
+TEST_F(Particles3DTest, SimulatesTheEmittersThatAskForTheGpuOnTheGpu) {
+    ASSERT_TRUE(fixture.readShaders3D());
+    // clang-format off
+    fixture.runLua(R"(
+        sparks = particles3d.newEmitter({simulation = 'gpu', maxParticles = 1000000, rate = 100})
+        dust = particles3d.newEmitter({})
+        sparks:update(0.1)
+    )");
+    // clang-format on
+
+    EXPECT_EQ(lua("return particles3d.support().state .. ' ' .. sparks.simulation .. ' ' .. dust.simulation .. ' ' .. sparks.config.simulation .. ' ' .. tostring(sparks.alive)"), "supported gpu cpu gpu true");
+    EXPECT_NE(lua("sparks:positions()").find("keeps its particles on the GPU"), std::string::npos);
+    EXPECT_NE(lua("sparks:configure({collision = {type = 'world'}})").find("not with the bodies of a physics world"), std::string::npos);
+}
+
 // The steps that the snapshots play again hold the bursts of emitters, which showed when the steps first ran.
 TEST_F(Particles3DTest, HoldsBurstsWhileTheSnapshotsPlayStepsAgain) {
     // clang-format off

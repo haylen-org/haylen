@@ -1,0 +1,180 @@
+#include <gtest/gtest.h>
+
+#include <algorithm>
+#include <map>
+#include <memory>
+#include <optional>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "3d/particles/EmitterSimulation3D.hpp"
+#include "3d/particles/GpuSimulation3D.hpp"
+#include "gpu/NullDevice.hpp"
+#include "haylen/3d/graphics/Copies3D.hpp"
+#include "haylen/3d/graphics/Graphics3DPlugin.hpp"
+#include "haylen/3d/graphics/RenderWorld3D.hpp"
+#include "haylen/3d/graphics/ViewEffect3D.hpp"
+#include "haylen/3d/graphics/WrittenCopies3D.hpp"
+#include "haylen/3d/particles/Emitter3D.hpp"
+#include "haylen/3d/particles/EmitterConfig3D.hpp"
+#include "haylen/3d/particles/Particles3DPlugin.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/graphics/Device.hpp"
+#include "haylen/math/Box3D.hpp"
+#include "haylen/math/Quat.hpp"
+#include "haylen/math/Vec3.hpp"
+#include "support/EngineFixture.hpp"
+
+namespace haylen::particles3d {
+
+// The emitters of 3D that simulate on the GPU, whose dispatches the null device counts without running them.
+class GpuSimulation3DTest : public ::testing::Test {
+  protected:
+    using Simulation = EmitterConfig3D::Simulation;
+    using Observer = EmitterConfig3D::Observer;
+
+    static constexpr float kStep = 1.0F / 32.0F;
+
+    // Plays the app of the test on a null device with the capabilities that the options give, or with every capability.
+    void start(test::EngineFixture::Options options = {}) {
+        fixture.emplace(std::map<std::string, std::string>{}, nullptr, std::move(options));
+        ASSERT_TRUE(fixture->readShaders3D());
+    }
+
+    [[nodiscard]] Particles3DPlugin& plugin() {
+        return fixture->engine().getService<Particles3DPlugin>();
+    }
+
+    // Shows the parts of the world and returns the dispatches of the frame that did.
+    [[nodiscard]] int show(graphics3d::RenderWorld3D& world) {
+        world.prepareParts();
+        fixture->frames(1);
+        EXPECT_EQ(fixture->engine().getError(), nullptr);
+        return fixture->device().getGpu().getLastFrame().dispatches;
+    }
+
+    std::optional<test::EngineFixture> fixture;
+};
+
+// A step plans, moves, marks, scans, compacts and spawns in six dispatches, and the copies of a frame take one. A frame without a step writes them once more, where their motion ends, and then nothing runs until something changes.
+TEST_F(GpuSimulation3DTest, DispatchesTheStepsOfAnEmitterAndNothingOnceItRests) {
+    start();
+    EXPECT_EQ(plugin().getSupport().state, graphics3d::ViewEffect3D::Support::State::Supported);
+    const auto world = std::make_shared<graphics3d::RenderWorld3D>();
+    const std::shared_ptr<Emitter3D> emitter = plugin().makeEmitter({.rate = 100.0F, .simulation = Simulation::Gpu, .lifetime = {0.2F, 0.2F}, .particleOrder = EmitterConfig3D::ParticleOrder::OldestFirst});
+    world->addPart(emitter);
+    EXPECT_EQ(emitter->getSimulation(), Simulation::Gpu);
+    EXPECT_EQ(show(*world), 0);
+
+    emitter->update(kStep);
+    EXPECT_EQ(show(*world), 7);
+    EXPECT_THROW(static_cast<void>(emitter->getPositions()), std::logic_error);
+
+    // The count that arrives from the GPU counts as a change of what the emitter shows only where its particles shine.
+    EXPECT_EQ(show(*world), 1);
+    EXPECT_EQ(show(*world), 0);
+
+    // The emitter dies with the last of its particles, without waiting for the GPU to count them.
+    emitter->setEmitting(false);
+    for (int step = 0; step < 8; ++step) {
+        EXPECT_TRUE(emitter->isAlive()) << step;
+        emitter->update(kStep);
+    }
+
+    EXPECT_FALSE(emitter->isAlive());
+    EXPECT_EQ(emitter->getCount(), 0U);
+    static_cast<void>(show(*world));
+    emitter->update(kStep);
+    EXPECT_EQ(show(*world), 0);
+}
+
+// A device without compute programs simulates the emitters that ask for the GPU on the CPU, with the particles that the CPU draws, which the emitter and the plugin tell.
+TEST_F(GpuSimulation3DTest, SimulatesOnTheCpuWhereTheDeviceRunsNoComputePrograms) {
+    // clang-format off
+    const auto makeDevice = [] {
+        gpu::Device::Capabilities capabilities = gpu::NullDevice::getDefaultCapabilities();
+        capabilities.compute = false;
+        return std::make_unique<gpu::NullDevice>(gpu::Language::None, capabilities);
+    };
+    // clang-format on
+    start({.gpuDevice = makeDevice});
+    const graphics3d::ViewEffect3D::Support support = plugin().getSupport();
+    EXPECT_EQ(support.state, graphics3d::ViewEffect3D::Support::State::Fallback);
+    EXPECT_NE(support.reason.find("simulate on the CPU, since"), std::string::npos) << support.reason;
+
+    const std::shared_ptr<Emitter3D> emitter = plugin().makeEmitter({.rate = 64.0F, .maxParticles = 1000000, .simulation = Simulation::Gpu});
+    emitter->update(0.25F);
+    EXPECT_EQ(emitter->getSimulation(), Simulation::Cpu);
+    EXPECT_EQ(emitter->getConfig().maxParticles, graphics3d::Copies3D::kMaxCount);
+    EXPECT_EQ(emitter->getPositions().size(), 16U);
+}
+
+// What the compute programs do not run is refused with what to do about it, in the effect of a sub-emitter as well, whatever the device runs.
+TEST_F(GpuSimulation3DTest, RefusesWhatOnlyTheCpuSimulates) {
+    start();
+    const auto world = std::make_shared<EmitterConfig3D>(EmitterConfig3D{.collision = {.type = EmitterConfig3D::Collision::Type::World}});
+    const std::vector<std::pair<std::string_view, EmitterConfig3D>> cases{
+        {"bodies of a physics world", *world}, {"bodies of a physics world", {.subEmitters = {{.config = world}}}}, {"leave no trails", {.trail = {.length = 4}}}, {"watch its \"count\"", {.observers = {{.name = "old", .condition = Observer::Condition::Age, .above = 1.0F, .action = Observer::Action::Event}}}}, {"from 1 to 65536 particles on the CPU and to 4194304 on the GPU", {.maxParticles = 5000000}},
+    };
+    for (auto [sentence, config] : cases) {
+        config.simulation = Simulation::Gpu;
+        try {
+            static_cast<void>(plugin().makeEmitter(config));
+            ADD_FAILURE() << "The emitter took what \"" << sentence << "\" refuses.";
+        } catch (const std::invalid_argument& error) {
+            EXPECT_NE(std::string_view(error.what()).find(sentence), std::string_view::npos) << error.what();
+        }
+    }
+
+    EXPECT_THROW(Emitter3D({.simulation = Simulation::Gpu}), std::invalid_argument);
+}
+
+// The CPU knows no particle of the GPU, so views leave its copies out by a box that holds every place that a particle may reach. The particles of the same emitter on the CPU never leave it.
+TEST_F(GpuSimulation3DTest, HoldsEveryPlaceThatAParticleMayReachInItsBox) {
+    using Collision = EmitterConfig3D::Collision;
+    using Shape = EmitterConfig3D::Shape;
+    start();
+    const graphics3d::Graphics3DPlugin& graphics = fixture->engine().getService<graphics3d::Graphics3DPlugin>();
+    const auto shared = std::make_shared<GpuSimulation3D>(fixture->engine().getGraphics(), fixture->engine().getFrameComposer(), graphics.getShaders());
+    const std::vector<std::pair<std::string_view, EmitterConfig3D>> cases{
+        {"gravity", {.speed = {2.0F, 5.0F}, .spread = 6.0F, .gravity = {0.0F, -9.81F, 0.0F}}}, {"damping", {.speed = {8.0F, 8.0F}, .damping = 4.0F, .shape = Shape::Box, .shapeSize = {1.0F, 2.0F, 3.0F}}}, {"growth", {.speed = {1.0F, 1.0F}, .damping = -1.0F, .shape = Shape::Ring, .shapeSize = {2.0F, 0.0F, 0.0F}, .shapeThickness = 0.5F}}, {"forces", {.radialAcceleration = {4.0F, 4.0F}, .tangentialAcceleration = {-3.0F, 3.0F}, .turbulence = {.strength = 6.0F, .frequency = 0.5F}, .attractors = {{.position = {4.0F, 4.0F, 0.0F}, .strength = 12.0F, .radius = 20.0F}}, .shape = Shape::Cone, .shapeSize = {1.0F, 2.0F, 0.0F}}}, {"floor", {.gravity = {0.0F, -20.0F, 0.0F}, .collision = {.type = Collision::Type::Floor, .y = 1.0F, .bounce = 1.0F}}}, {"bounds", {.speed = {6.0F, 6.0F}, .spread = 6.0F, .collision = {.type = Collision::Type::Bounds, .area = {{-1.0F, 2.0F, -1.0F}, {1.0F, 3.0F, 1.0F}}, .bounce = 0.5F}}}, {"wrap", {.speed = {6.0F, 6.0F}, .bounds = math::Box3D{{-2.0F, -5.0F, -2.0F}, {2.0F, 1.0F, 2.0F}}, .boundsMode = EmitterConfig3D::BoundsMode::Wrap}}, {"local", {.gravity = {0.0F, -9.81F, 0.0F}, .localSpace = true}}, {"stretch", {.speed = {10.0F, 10.0F}, .speedCurve = math::EasingCurve{math::Easing::Type::BackIn}, .inheritVelocity = 1.0F, .stretch = 0.5F, .facing = EmitterConfig3D::Facing::Velocity}},
+    };
+    for (auto [name, config] : cases) {
+        config.rate = 60.0F;
+        config.lifetime = {0.5F, 1.0F};
+        const std::shared_ptr<Emitter3D> onCpu = plugin().makeEmitter(config, 5);
+        config.simulation = Simulation::Gpu;
+        EmitterSimulation3D onGpu(config, 5, shared);
+        onCpu->setScale(1.5F);
+        onGpu.place.scale = 1.5F;
+        EmitterSimulation3D::Sink silent;
+        for (int step = 0; step < 64; ++step) {
+            const float along = static_cast<float>(step) * kStep;
+            const math::Vec3 at{along * 4.0F, 0.0F, 0.0F};
+            const math::Quat turn = math::Quat::fromAxisAngle({0.0F, 0.0F, 1.0F}, along);
+            onCpu->setPosition(at);
+            onCpu->setRotation(turn);
+            onCpu->update(kStep);
+            onGpu.place.position = at;
+            onGpu.place.setRotation(turn);
+            onGpu.update(kStep, nullptr, silent);
+
+            const std::optional<graphics3d::WrittenCopies3D> copies = onGpu.getGpu()->writeCopies(onGpu.place, std::nullopt);
+            ASSERT_TRUE(copies.has_value() || onCpu->getCount() == 0) << name << " at step " << step;
+            for (std::size_t index = 0; index < onCpu->getCount(); ++index) {
+                const Emitter3D::Particle particle = onCpu->getParticle(index);
+                const float reach = std::max(particle.size.x, particle.size.y) * 0.5F;
+                ASSERT_TRUE(copies->bounds.expanded(1e-3F - reach).contains(particle.position)) << name << " at step " << step << " with the particle at " << particle.position.x << ", " << particle.position.y << ", " << particle.position.z;
+            }
+
+            fixture->frames(1);
+        }
+
+        EXPECT_EQ(fixture->engine().getError(), nullptr) << name;
+    }
+}
+
+} // namespace haylen::particles3d

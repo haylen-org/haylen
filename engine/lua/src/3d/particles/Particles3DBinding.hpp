@@ -44,6 +44,9 @@ class Particles3DBinding final {
     static int getSystem(lua_State* L);
     static int getEmitter(lua_State* L);
 
+    // Returns where the emitters that ask for the GPU simulate with `support()`, a table with its `state`, `'supported'` or `'fallback'`, and the `reason` of the last one.
+    static int support(lua_State* L);
+
     static int open(lua_State* L);
 };
 

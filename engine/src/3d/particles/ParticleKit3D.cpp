@@ -11,11 +11,12 @@
 
 namespace haylen::particles3d {
 
-ParticleKit3D::ParticleKit3D(graphics::Device& graphicsDevice, const graphics3d::Shaders3D& shaderPackages, audio::Audio* sounds) noexcept : device(&graphicsDevice), shaders(&shaderPackages), audio(sounds) {}
+ParticleKit3D::ParticleKit3D(graphics::Device& graphicsDevice, const graphics3d::Shaders3D& shaderPackages, std::shared_ptr<GpuSimulation3D> sharedSimulation, audio::Audio* sounds) noexcept : device(&graphicsDevice), shaders(&shaderPackages), gpuSimulation(std::move(sharedSimulation)), audio(sounds) {}
 
 void ParticleKit3D::stop() noexcept {
     device = nullptr;
     shaders = nullptr;
+    gpuSimulation.reset();
     audio = nullptr;
     quad = {};
     entries.clear();

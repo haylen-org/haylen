@@ -33,7 +33,7 @@ class EmitterView3D;
 class HeightField3D;
 class ParticleKit3D;
 
-// Simulates particles of 3D on the frame thread and draws them as a part of a render world: their quads or meshes as copies of one batch, their trails as one mesh and their lights as lights of the world. Particles live in parallel arrays, so large emitters update in parallel chunks when given the job system, and the features a configuration leaves out cost nothing. The emitters of the sub-emitters and of the observers update and draw with their parent. The emitters that `Particles3DPlugin::makeEmitter` makes share the materials they draw with and play through the mixer of the app, and one made without the plugin simulates alone.
+// Simulates particles of 3D on the frame thread and draws them as a part of a render world: their quads or meshes as copies of one batch, their trails as one mesh and their lights as lights of the world. Particles live in parallel arrays, so large emitters update in parallel chunks when given the job system, and the features a configuration leaves out cost nothing. The emitters of the sub-emitters and of the observers update and draw with their parent. The emitters that `Particles3DPlugin::makeEmitter` makes share the materials they draw with and play through the mixer of the app, and one made without the plugin simulates alone. An emitter whose configuration asks for the GPU simulates there with its children on a device that runs the compute programs, where the CPU reads none of its particles.
 class Emitter3D final : public graphics3d::RenderWorld3D::Part {
   public:
     // A live particle as it moves and draws now, in the world: its width and height in meters, and its turn in radians.
@@ -55,7 +55,7 @@ class Emitter3D final : public graphics3d::RenderWorld3D::Part {
         float age = 0.0F;
     };
 
-    // Throws `std::invalid_argument` for a configuration that does not simulate, and for an observer that plays a sound in an emitter without the kit of the plugin, which holds the mixer.
+    // Throws `std::invalid_argument` for a configuration that does not simulate, and for an observer that plays a sound or a simulation on the GPU in an emitter without the kit of the plugin, which holds the mixer and the compute programs.
     explicit Emitter3D(EmitterConfig3D config, std::uint64_t seed = 0, std::shared_ptr<ParticleKit3D> sharedKit = {});
     ~Emitter3D() override;
 
@@ -68,12 +68,16 @@ class Emitter3D final : public graphics3d::RenderWorld3D::Part {
     // Clears every particle, takes back what the observers changed and starts the emission cycle again after its delay. The prewarm time runs on the next update, from the emitter position at that moment.
     void restart();
 
+    // Where the particles simulate now, which is the CPU for an emitter that asks for the GPU on a device that does not run the compute programs.
+    [[nodiscard]] EmitterConfig3D::Simulation getSimulation() const noexcept;
+
+    // The live particles, whose count arrives some frames later while they simulate on the GPU.
     [[nodiscard]] std::size_t getCount() const noexcept;
 
-    // The positions of the live particles in the world, or in the space of the emitter for an emitter of `localSpace`.
-    [[nodiscard]] std::span<const math::Vec3> getPositions() const noexcept;
+    // The positions of the live particles in the world, or in the space of the emitter for an emitter of `localSpace`. Throws `std::logic_error` for an emitter that simulates on the GPU.
+    [[nodiscard]] std::span<const math::Vec3> getPositions() const;
 
-    // The live particle at an index from 0 to the count, in the order particles were born. Throws `std::out_of_range` for an index past the count.
+    // The live particle at an index from 0 to the count, in the order particles were born. Throws `std::out_of_range` for an index past the count, and `std::logic_error` for an emitter that simulates on the GPU.
     [[nodiscard]] Particle getParticle(std::size_t index) const;
 
     // An emitter is alive while it emits, while it waits for its delay, or while it or its sub-emitters have particles.
@@ -81,7 +85,7 @@ class Emitter3D final : public graphics3d::RenderWorld3D::Part {
     [[nodiscard]] float getCycleTime() const noexcept;
     [[nodiscard]] const EmitterConfig3D& getConfig() const noexcept;
 
-    // Takes another configuration and keeps the live particles, up to the new `maxParticles`. Throws as the constructor does and keeps the old one then.
+    // Takes another configuration and keeps the live particles, up to the new `maxParticles`. An emitter that goes to the GPU or back starts without particles, as one on the GPU does whose particles, particle lights or sub-emitters need other room. Throws as the constructor does and keeps the old one then.
     void setConfig(EmitterConfig3D value);
 
     // Moves an attractor of the configuration, in the space it was given in. Throws `std::out_of_range` for an index past the attractors.
@@ -117,6 +121,9 @@ class Emitter3D final : public graphics3d::RenderWorld3D::Part {
     void leave(graphics3d::RenderWorld3D& world) noexcept override;
 
   private:
+    // Throws `std::logic_error` for an emitter whose particles the CPU does not hold.
+    void requireCpuParticles() const;
+
     // Throws `std::invalid_argument` for a configuration that plays sounds in an emitter without a mixer.
     void requireSounds(const EmitterConfig3D& config) const;
     void step(float deltaSeconds, core::JobSystem* jobs);
