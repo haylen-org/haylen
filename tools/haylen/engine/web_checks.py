@@ -3,6 +3,7 @@ import os
 import re
 import shutil
 import tempfile
+from collections.abc import Callable
 from pathlib import Path
 from typing import ClassVar
 
@@ -328,7 +329,15 @@ class WebChecks:
     def run(self, api: str | None, shard: SuiteShard | None) -> dict[str, object]:
         """Runs every check, or the checks of a shard, which take their places in the order of the checks."""
         WebChecks.require_api(api)
-        checks = {
+        reports = {}
+        for place, (name, check) in enumerate(self.checks().items()):
+            if shard is None or shard.takes(place):
+                reports[name] = check(api)
+        return {"graphicsApi": api, "memory": reports.get("memory"), "shard": shard.describe() if shard else None}
+
+    def checks(self) -> dict[str, Callable[[str | None], object]]:
+        """Every check by its name, in the order in which they run and in which the shards share them."""
+        return {
             "errorScreen": self.error_screen,
             "wakeLock": self.wake_lock,
             "fullscreen": self.fullscreen,
@@ -349,11 +358,6 @@ class WebChecks:
             "calendar": self.calendar,
             "xr": self.xr,
         }
-        reports = {}
-        for place, (name, check) in enumerate(checks.items()):
-            if shard is None or shard.takes(place):
-                reports[name] = check(api)
-        return {"graphicsApi": api, "memory": reports.get("memory"), "shard": shard.describe() if shard else None}
 
     def web_player(self) -> Path:
         """The web player of the installed web SDK of the current engine sources, which the checks of the web serve with the packages they play."""

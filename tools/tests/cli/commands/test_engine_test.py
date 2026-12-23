@@ -1,3 +1,4 @@
+import functools
 from pathlib import Path
 
 import pytest
@@ -32,6 +33,11 @@ class EngineTestCommandTest:
         recorded = RecordedCommands(tmp_path)
         commands[arguments.command_path].run(arguments, CommandSession(recorded.context, False))
         return recorded
+
+    @staticmethod
+    def record(ran: list[str], name: str, api: str | None) -> dict[str, object]:
+        ran.append(name)
+        return {}
 
     def test_the_simulators_mac_catalyst_android_and_devices_take_only_the_gpu_tests(self, tmp_path):
         for target in ("ios-simulator", "tvos-simulator", "visionos-simulator", "catalyst", "android", "ios", "tvos", "visionos"):
@@ -128,49 +134,11 @@ class EngineTestCommandTest:
                 EngineTestCommandTest.run(tmp_path, *words)
 
     def test_the_shards_of_the_checks_of_the_web_run_each_check_once(self, tmp_path, monkeypatch):
-        ran = []
-        for name in (
-            "error_screen",
-            "wake_lock",
-            "fullscreen",
-            "orientation",
-            "plugins",
-            "editor",
-            "memory",
-            "screens",
-            "canvas",
-            "text_input",
-            "gestures",
-            "clipboard",
-            "gamepads",
-            "loading",
-            "context_loss",
-            "native_views",
-            "audio_route",
-            "calendar",
-            "xr",
-        ):
-            monkeypatch.setattr(WebChecks, name, lambda self, api, name=name: ran.append(name) or {})
+        ran: list[str] = []
+        # Every check of the table is replaced, so one that joins it never runs for real here.
+        names = list(WebChecks(RecordedCommands(tmp_path).context, None).checks())
+        monkeypatch.setattr(WebChecks, "checks", lambda self: {name: functools.partial(EngineTestCommandTest.record, ran, name) for name in names})
         for index in (1, 2):
             EngineTestCommandTest.run(tmp_path, "--target", "web", "--shard", f"{index}/2")
-        assert ran == [
-            "error_screen",
-            "fullscreen",
-            "plugins",
-            "memory",
-            "canvas",
-            "gestures",
-            "gamepads",
-            "context_loss",
-            "audio_route",
-            "xr",
-            "wake_lock",
-            "orientation",
-            "editor",
-            "screens",
-            "text_input",
-            "clipboard",
-            "loading",
-            "native_views",
-            "calendar",
-        ]
+        assert "errorScreen" in names
+        assert ran == [*names[0::2], *names[1::2]]
