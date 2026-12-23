@@ -213,6 +213,9 @@ class Mesh3D final {
     [[nodiscard]] const math::Box3D& getBox() const noexcept;
     [[nodiscard]] const math::Sphere3D& getSphere() const noexcept;
 
+    // How many meters one repeat of a set of texture coordinates, 0 or 1, covers on the triangles of a material slot, within which nine tenths of their area stay as the mesh was made. The size tells how many pixels of the screen a texture covers, such as for `graphics::Device::requestLevels`. It is infinite where the triangles show one point of a texture, for a slot or a set that the mesh lacks and for a dynamic mesh, whose vertices change.
+    [[nodiscard]] float getRepeatSize(std::uint32_t material, int set) const noexcept;
+
     [[nodiscard]] bool isSkinned() const noexcept;
     [[nodiscard]] bool hasMorphTargets() const noexcept;
     [[nodiscard]] const Deformation& getDeformation() const noexcept;

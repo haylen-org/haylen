@@ -286,6 +286,7 @@ gpu::Device::ComputeBindings ComputeProgram::bind(Device& device, const Dispatch
             bound.storageImages[slot] = {.image = resource.texture.getResource()->getImage(), .mipLevel = resource.mipLevel};
             break;
         case Kind::Texture:
+            device.requestLevels(resource.texture);
             bound.textures[slot] = resource.texture.getResource()->getImage();
             break;
         }

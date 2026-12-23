@@ -26,7 +26,16 @@ class Reader final {
     // The extensions the reader knows besides the core of glTF 2.0, of which the reader decodes the compressed buffer views and meshes, takes the quantized attributes and reads the layers of materials and the texture transform into `Material`, and the physics of `physics3d::GltfPhysics3D` reads the rigid bodies and the shapes. A file that requires any other extension fails with a sentence that names it, unless the caller names it among the extensions that its code reads, such as those of `gltf::Extensions`, and other extensions that a file only uses are kept as their JSON.
     static constexpr std::array<std::string_view, 42> kSupportedExtensions{"EXT_lights_ies", "EXT_lights_image_based", "EXT_mesh_gpu_instancing", "EXT_mesh_manifold", "EXT_meshopt_compression", "EXT_texture_procedurals_mx_1_39", "EXT_texture_webp", "KHR_accessor_float64", "KHR_animation_pointer", "KHR_draco_mesh_compression", "KHR_gaussian_splatting", "KHR_gaussian_splatting_compression_spz_2", "KHR_implicit_shapes", "KHR_interactivity", "KHR_lights_punctual", "KHR_materials_anisotropy", "KHR_materials_clearcoat", "KHR_materials_diffuse_transmission", "KHR_materials_dispersion", "KHR_materials_emissive_strength", "KHR_materials_ior", "KHR_materials_iridescence", "KHR_materials_retroreflection", "KHR_materials_scatter", "KHR_materials_sheen", "KHR_materials_specular", "KHR_materials_transmission", "KHR_materials_unlit", "KHR_materials_variants", "KHR_materials_volume", "KHR_mesh_quantization", "KHR_meshopt_compression", "KHR_node_hoverability", "KHR_node_selectability", "KHR_node_visibility", "KHR_physics_rigid_bodies", "KHR_texture_basisu", "KHR_texture_procedurals", "KHR_texture_transform", "KHR_texture_video", "KHR_xmp_json_ld", "MSFT_lod"};
 
+    // Which images `loadResources` reads: every one, or every one but the KTX2 images, whose `Image::place` then tells where they lie, so a texture that streams its levels reads them from there.
+    enum class Images : std::uint8_t {
+        Whole,
+        KtxInPlace,
+    };
+
     [[nodiscard]] static Reader open(const io::Package& package, std::string_view path, Limits limits = {}, std::span<const std::string> extensions = {});
+
+    // Opens a file through a reader of it, whose buffers and images in files beside it the package holds.
+    [[nodiscard]] static Reader open(const io::Package& package, std::string_view path, std::shared_ptr<io::PackageReader> source, Limits limits = {}, std::span<const std::string> extensions = {});
 
     // Opens bytes in memory, which stay alive and unchanged until `loadResources` returns, so the binary chunk of a GLB file is copied once, into its buffer.
     [[nodiscard]] static Reader open(std::span<const std::uint8_t> bytes, std::string_view name, Limits limits = {}, std::span<const std::string> extensions = {});
@@ -48,17 +57,34 @@ class Reader final {
     // The paths in the content folder of the package of the files beside the document that its buffers, images, videos and light profiles name, each once.
     [[nodiscard]] std::vector<std::string> getExternalFiles() const;
 
-    void loadResources();
+    void loadResources(Images images = Images::Whole);
     [[nodiscard]] Document finish();
 
   private:
+    // The bytes from an offset of the binary chunk.
+    struct Range {
+        std::uint64_t offset = 0;
+        std::uint64_t length = 0;
+    };
+
+    // The first bytes of a KTX2 file.
+    static constexpr std::string_view kKtxSignature{"\xABKTX 20\xBB\r\n\x1A\n"};
+
     Reader(const io::Package* source, Limits value);
     [[nodiscard]] static Reader openBytes(const io::Package* package, std::span<const std::uint8_t> bytes, std::string_view name, Limits limits, std::span<const std::string> extensions);
 
     // Parses the JSON of the document and checks its shape and its links, for a GLB file or a text file, from a package or from memory.
     void parseDocument(std::string_view text, bool glb, bool filesAllowed, std::span<const std::string> extensions);
     void loadBuffer(Buffer& buffer, std::size_t index);
-    void loadImage(Image& image, std::size_t index);
+
+    // Notes where the KTX2 images of the binary chunk lie whose bytes nothing else reads.
+    void placeImages();
+    [[nodiscard]] bool sharesBytes(std::size_t bufferView) const;
+
+    // Reads the binary chunk of the file without the bytes of the images that stay there, which are zeros.
+    void readChunk(std::span<std::uint8_t> bytes);
+    void loadImageFile(Image& image, const std::string& owner, Images images);
+    void loadImage(Image& image, std::size_t index, Images images);
     void loadVideo(Video& video, std::size_t index);
     void loadLightProfile(LightProfile& profile, std::size_t index);
 
@@ -75,12 +101,15 @@ class Reader final {
     Document document;
 
     // Where the binary chunk of a GLB file lies in the file of a package or in the bytes in memory.
-    std::unique_ptr<io::PackageReader> file;
+    std::shared_ptr<io::PackageReader> file;
     std::span<const std::uint8_t> memory;
     std::uint64_t binaryOffset = 0;
     std::uint64_t binaryLength = 0;
     bool hasBinary = false;
     bool loaded = false;
+
+    // The images that stay in the binary chunk of the file, in the order of their bytes from its start.
+    std::vector<Range> placed;
 };
 
 } // namespace haylen::gltf

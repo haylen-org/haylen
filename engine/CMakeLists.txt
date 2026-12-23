@@ -559,6 +559,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/graphics/ImagePlaceholder.cpp
   src/graphics/Image.cpp
   src/graphics/ImageOutline.cpp
+  src/graphics/KtxLevels.cpp
   src/graphics/KtxTexture.cpp
   src/graphics/KtxWriter.cpp
   src/graphics/BasisTexture.cpp
@@ -589,6 +590,8 @@ set(HAYLEN_ENGINE_SOURCES
   src/graphics/TextureResource.cpp
   src/graphics/TextureReads.cpp
   src/graphics/TextureSimulation.cpp
+  src/graphics/TextureStream.cpp
+  src/graphics/TextureStreaming.cpp
   src/graphics/TextureWriter.cpp
   src/graphics/TextureUploads.cpp
   src/graphics/VectorImage.cpp
@@ -1777,6 +1780,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/RenderSettings3D.cpp
     src/3d/graphics/RenderWorld3D.cpp
     src/3d/graphics/Renderer3D.cpp
+    src/3d/graphics/RepeatSizes3D.cpp
     src/3d/graphics/SceneTransition3D.cpp
     src/3d/graphics/ScreenGlobalIllumination3D.cpp
     src/3d/graphics/ScreenPass3D.cpp

@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <map>
 #include <optional>
+#include <span>
 #include <string>
 #include <tuple>
 #include <utility>
@@ -17,6 +18,7 @@
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/ImageDecoders.hpp"
 #include "haylen/graphics/Texture.hpp"
+#include "haylen/graphics/TextureImage.hpp"
 #include "haylen/math/Color.hpp"
 
 namespace haylen::graphics3d {
@@ -89,6 +91,7 @@ class GltfMaterial3D final {
 
     // The place of the texture among those of the result, or nothing without the decoding of images. A texture that plays a video without an image shows the neutral color of its slot until the first frame.
     [[nodiscard]] std::optional<std::size_t> readTexture(const gltf::Material::TextureInfo& info, graphics::Texture::ColorSpace colorSpace, const std::string& owner, math::Color neutral);
+    [[nodiscard]] graphics::TextureImage decodeTexture(const gltf::Image& image, std::span<const std::uint8_t> bytes, const graphics::Texture::Options& options, const std::string& label, graphics::TextureImage::Sampling sampling) const;
     [[nodiscard]] ModelData3D::Video readVideo(std::size_t texture, math::Color neutral) const;
     [[nodiscard]] std::size_t findImage(std::size_t texture, const std::string& owner) const;
     [[nodiscard]] Material3D::TextureTransform readTransform(const gltf::Material::TextureInfo& info, const std::string& owner);

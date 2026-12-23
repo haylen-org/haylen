@@ -1751,10 +1751,12 @@ struct Renderer3D::State {
     [[nodiscard]] static AlphaDraw getAlphaDraw(const Material3D::Options& options, int samples) noexcept;
     [[nodiscard]] static std::uint32_t getOrderedBits(float distance) noexcept;
     [[nodiscard]] static const Material3D& getMaterial(const std::vector<Material3D>& materials, std::uint32_t slot) noexcept;
-    void foldSurface(View& view, const Mesh3D& mesh, const Material3D& material) const;
+    [[nodiscard]] bool foldSurface(View& view, const Mesh3D& mesh, const Material3D& material) const;
+    void askLevels(const View& view, const Draw& draw, const RenderWorld3D::Instances& instances, const Material3D& material) const;
+    void askCutoutLevels(const Material3D& material) const;
     void gatherCasters(View& view, std::size_t tile, std::span<const ShadowPlanner3D::Caster> planned, std::vector<Draw>& casters) const;
-    static void foldTexture(View& view, const graphics::Texture& texture);
-    static void foldCamera(View& view);
+    static bool foldTexture(View& view, const graphics::Texture& texture);
+    void foldCamera(View& view) const;
     [[nodiscard]] static std::uint64_t fold(std::uint64_t digest, std::uint64_t value) noexcept;
     [[nodiscard]] static math::Rect2D placePart(const math::Rect2D& part, const math::Rect2D& destination) noexcept;
     [[nodiscard]] static float getRecordIdentity(std::uint32_t slot, std::size_t copy) noexcept;
@@ -1896,6 +1898,8 @@ struct Renderer3D::State {
     void classify(View& view, const RenderWorld3D::Instances& instances) const;
     [[nodiscard]] static float getProjectionScale(const View& view) noexcept;
     [[nodiscard]] static float getShare(const View& view, const math::Sphere3D& bounds, float scale) noexcept;
+    [[nodiscard]] static float getPixelsPerMeter(const View& view, const math::Sphere3D& bounds) noexcept;
+    [[nodiscard]] static float getLargestScale(const RenderWorld3D::Instances& instances, std::uint32_t place) noexcept;
     [[nodiscard]] static bool cullsCopies(const gpu::Device::Capabilities& capabilities) noexcept;
     [[nodiscard]] bool hidesCopies(const View& view) const noexcept;
     void collectOccluders(View& view, const RenderWorld3D::Instances& instances) const;
@@ -2144,6 +2148,9 @@ struct Renderer3D::State {
     static constexpr std::array<std::string_view, 4> kCullingPrograms{"culling3d_frustum", "culling3d_occlusion", "culling3d_first_level", "culling3d_level"};
     static constexpr std::size_t kMaxOccluders = 64;
     static constexpr float kOccluderShare = 0.1F;
+
+    // The pixels of a tile of the shadow atlas that a texture whose holes let light through covers at most.
+    static constexpr float kCutoutPixels = 256.0F;
     static constexpr std::uint32_t kMaxOccluderIndices = 300'000;
 
     // The instances of a world that one job tests at a time.
@@ -3114,42 +3121,112 @@ const Material3D& Renderer3D::State::getMaterial(const std::vector<Material3D>& 
     return materials[std::min<std::size_t>(slot, materials.size() - 1)];
 }
 
-// A surface folds its mesh and its material into the digest of the view by their numbers and versions, with every texture that the material reads.
-void Renderer3D::State::foldSurface(View& view, const Mesh3D& mesh, const Material3D& material) const {
+// A surface folds its mesh and its material into the digest of the view by their numbers and versions, with every texture that the material reads, and tells whether one of them streams.
+bool Renderer3D::State::foldSurface(View& view, const Mesh3D& mesh, const Material3D& material) const {
     view.digest = fold(fold(fold(fold(view.digest, mesh.getId()), mesh.getVersion()), material.getId()), material.getVersion());
     const Material3D::Options& options = material.getOptions();
     if (options.shader.isValid()) {
         view.digest = parameters.digestScene(options.shader, fold(view.digest, options.shader.getVersion()));
+        bool streams = false;
         for (const graphics::Shader::TextureSlot& slot : options.shader.getTextures()) {
-            foldTexture(view, material.getTexture(slot.name));
+            streams = foldTexture(view, material.getTexture(slot.name)) || streams;
+        }
+
+        return streams;
+    }
+
+    bool streams = false;
+    for (const graphics::Texture* texture : {&options.baseColorTexture, &options.metallicRoughnessTexture, &options.normalTexture, &options.occlusionTexture, &options.emissiveTexture, &options.matcapTexture, &options.mapTexture}) {
+        streams = foldTexture(view, *texture) || streams;
+    }
+
+    return streams;
+}
+
+// Asks for the levels of the streamed textures of a surface that its draw shows, by the pixels that one repeat of each texture covers at the point of the instance nearest to the camera. A texture that the surface reads another way, such as through a shader of the app, asks for every level.
+void Renderer3D::State::askLevels(const View& view, const Draw& draw, const RenderWorld3D::Instances& instances, const Material3D& material) const {
+    const Material3D::Options& options = material.getOptions();
+    if (options.shader.isValid()) {
+        for (const graphics::Shader::TextureSlot& slot : options.shader.getTextures()) {
+            device.requestLevels(material.getTexture(slot.name));
         }
 
         return;
     }
 
-    foldTexture(view, options.baseColorTexture);
-    foldTexture(view, options.metallicRoughnessTexture);
-    foldTexture(view, options.normalTexture);
-    foldTexture(view, options.occlusionTexture);
-    foldTexture(view, options.emissiveTexture);
-    foldTexture(view, options.matcapTexture);
-    foldTexture(view, options.mapTexture);
+    device.requestLevels(options.matcapTexture);
+    device.requestLevels(options.mapTexture);
+
+    const Mesh3D& mesh = instances.meshes[draw.place];
+    const std::uint32_t slot = mesh.getSubmeshes(draw.level)[draw.submesh].material;
+    const float scale = options.projection == Material3D::Projection::World ? 1.0F : getLargestScale(instances, draw.place);
+    const float images = options.imageLayout == ImageLayout3D::Mono ? 1.0F : 2.0F;
+    const float pixels = getPixelsPerMeter(view, instances.bounds[draw.place]) * scale * images;
+    const std::array<const graphics::Texture*, 5> textures{&options.baseColorTexture, &options.metallicRoughnessTexture, &options.normalTexture, &options.occlusionTexture, &options.emissiveTexture};
+    const std::array<const Material3D::TextureTransform*, 5> transforms = Material3D::getTransforms(options);
+    for (std::size_t index = 0; index < textures.size(); ++index) {
+        if (!textures[index]->isStreamed()) {
+            continue;
+        }
+
+        const Material3D::TextureTransform& transform = *transforms[index];
+        const float meters = options.projection == Material3D::Projection::Uv ? mesh.getRepeatSize(slot, transform.texCoord) : 1.0F / options.projectionScale;
+        const float repeats = std::min(std::abs(transform.scale.x), std::abs(transform.scale.y));
+        device.requestLevels(*textures[index], pixels * meters / repeats);
+    }
 }
 
-// A texture folds its number and the revision of its pixels, and a texture that the GPU draws into keeps the view from holding still.
-void Renderer3D::State::foldTexture(View& view, const graphics::Texture& texture) {
+// The shadows of a surface with holes read its textures at the size of a tile of the shadow atlas alone.
+void Renderer3D::State::askCutoutLevels(const Material3D& material) const {
+    const Material3D::Options& options = material.getOptions();
+    if (options.shader.isValid()) {
+        for (const graphics::Shader::TextureSlot& slot : options.shader.getTextures()) {
+            device.requestLevels(material.getTexture(slot.name), kCutoutPixels);
+        }
+    } else if (options.alphaMode != Material3D::AlphaMode::Opaque) {
+        device.requestLevels(options.baseColorTexture, kCutoutPixels);
+        device.requestLevels(options.mapTexture, kCutoutPixels);
+    }
+}
+
+// The most pixels of the view that a meter of an instance covers, where its bounds come nearest to the camera.
+float Renderer3D::State::getPixelsPerMeter(const View& view, const math::Sphere3D& bounds) noexcept {
+    const Camera3D& sight = getSightCamera(view);
+    const float pixels = std::max(view.projection.get(0, 0) * static_cast<float>(view.width), view.projection.get(1, 1) * static_cast<float>(view.height)) * 0.5F;
+    const bool perspective = view.projection.get(3, 3) == 0.0F;
+    return perspective ? pixels / std::max(math::Vec3::distance(bounds.center, sight.position) - bounds.radius, sight.nearPlane) : pixels;
+}
+
+// The largest scale that an instance gives its mesh. The joints of a skin may scale it too, so a skinned instance measures its posed bounds.
+float Renderer3D::State::getLargestScale(const RenderWorld3D::Instances& instances, std::uint32_t place) noexcept {
+    const Mesh3D& mesh = instances.meshes[place];
+    if (mesh.isSkinned() && mesh.getSphere().radius > 0.0F) {
+        return instances.bounds[place].radius / mesh.getSphere().radius;
+    }
+
+    const math::Vec3& scale = instances.scales[place];
+    const RenderWorld3D::Batch& batch = instances.batches[place];
+    return std::max({std::abs(scale.x), std::abs(scale.y), std::abs(scale.z)}) * (batch.batched ? batch.scale : 1.0F);
+}
+
+// A texture folds its number and the revision of its pixels and tells whether it streams, and a texture that the GPU draws into keeps the view from holding still.
+bool Renderer3D::State::foldTexture(View& view, const graphics::Texture& texture) {
     if (!texture.isValid()) {
-        return;
+        return false;
     }
 
     const graphics::TextureResource& resource = *texture.getResource();
     view.digest = fold(fold(view.digest, resource.getId()), resource.getRevision());
     view.readsTargets = view.readsTargets || resource.isTarget();
+    return resource.isStreamed();
 }
 
-// The background image and the effects belong to the camera of each view, so the views of a group fold their own.
-void Renderer3D::State::foldCamera(View& view) {
+// The background image, the environment and the effects belong to the camera of each view, so the views of a group fold their own.
+void Renderer3D::State::foldCamera(View& view) const {
     foldTexture(view, view.camera.background.image);
+    device.requestLevels(view.camera.background.image);
+    device.requestLevels(view.camera.background.depth);
+    view.digest = fold(view.digest, view.environment ? view.environment->revision : 0U);
     for (const std::shared_ptr<ViewEffect3D>& effect : view.effects) {
         view.digest = fold(view.digest, std::hash<const ViewEffect3D*>{}(effect.get()));
     }
@@ -4430,7 +4507,10 @@ void Renderer3D::State::listDraw(View& view, const Draw& draw, const RenderWorld
     }
 
     view.digest = fold(fold(fold(fold(fold(view.digest, draw.place), draw.submesh), draw.level), draw.pass), static_cast<std::uint8_t>(draw.fade));
-    foldSurface(view, instances.meshes[draw.place], material);
+    if (foldSurface(view, instances.meshes[draw.place], material)) {
+        askLevels(view, draw, instances, material);
+    }
+
     view.splatDraws += isCloud(instances, draw) ? listed : 0U;
     view.weightedDraws += isWeighted(view, instances, draw, material) ? listed : 0U;
     view.blendedDraws += getQueue(material) == Queue::Blend && !isUntoned(material) ? listed : 0U;
@@ -4534,6 +4614,7 @@ void Renderer3D::State::prepareReflectionEnvironments(View& view) {
     std::erase_if(view.reflectionEnvironments, [](const ReflectionEnvironment& reflection) { return !reflection.listed; });
     for (ReflectionEnvironment& reflection : view.reflectionEnvironments) {
         reflection.bake = environments.request(reflection.environment, frame);
+        view.digest = fold(view.digest, reflection.bake ? reflection.bake->revision : 0U);
     }
 }
 
@@ -5251,7 +5332,9 @@ void Renderer3D::State::gatherCasters(View& view, std::size_t tile, std::span<co
         const Mesh3D& mesh = instances.meshes[caster.place];
         const Material3D& material = getMaterial(instances.materials[caster.place], mesh.getSubmeshes(caster.level)[caster.submesh].material);
         view.digest = fold(fold(fold(fold(view.digest, tile), caster.place), caster.submesh), caster.level);
-        foldSurface(view, mesh, material);
+        if (foldSurface(view, mesh, material)) {
+            askCutoutLevels(material);
+        }
     }
 }
 
@@ -12223,6 +12306,7 @@ void Renderer3D::State::drawOutput(const View& view, const graphics::FramePass& 
 // The output reads the light of the view, the color table of its grading, its automatic exposure, the light that its blended surfaces add to what lies behind it and the light of its surfaces without tone mapping, as its variant has them.
 gpu::Device::Bindings Renderer3D::State::makeOutputBindings(const View& view) {
     const graphics::Texture& table = view.camera.post.grading.lut;
+    device.requestLevels(table);
     gpu::Device::Bindings bindings;
     bindings.textures[0] = view.light;
     bindings.samplers[0] = device.getSampler({.filter = graphics::Texture::Filter::Nearest});

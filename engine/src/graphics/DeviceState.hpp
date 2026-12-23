@@ -14,6 +14,7 @@
 #include "graphics/SamplerCache.hpp"
 #include "graphics/StreamFrames.hpp"
 #include "graphics/TextureReads.hpp"
+#include "graphics/TextureStreaming.hpp"
 #include "graphics/TextureUploads.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/SerialQueue.hpp"
@@ -30,9 +31,9 @@ class ShaderPackage;
 class TextureResource;
 struct ShaderResource;
 
-// The private state of a graphics device: the GPU device, the queues of the preparations of its programs and of the compilations of its pipelines, the graveyard of its objects, its samplers, the uploads of dynamic textures, the conversions of the frames of streams, the reads with the textures they draw first, the images that start at zero, the capture, the textures that renderers keep for the frame, the white textures and the memory it holds for later, with the steps that make the images of textures and render targets.
+// The private state of a graphics device: the GPU device, the queues of the preparations of its programs and of the compilations of its pipelines, the graveyard of its objects, its samplers, the uploads of dynamic textures, the levels of streamed ones, the conversions of the frames of streams, the reads with the textures they draw first, the images that start at zero, the capture, the textures that renderers keep for the frame, the white textures and the memory it holds for later, with the steps that make the images of textures and render targets.
 struct DeviceState {
-    DeviceState(std::unique_ptr<gpu::Device> device, core::JobSystem& jobs) : gpu(std::move(device)), preparations(jobs, core::JobSystem::Pool::Task), pipelineCompiles(jobs, core::JobSystem::Pool::Task), pipelineWrites(jobs, core::JobSystem::Pool::Io), samplers(*gpu) {}
+    DeviceState(std::unique_ptr<gpu::Device> device, core::JobSystem& jobs) : gpu(std::move(device)), preparations(jobs, core::JobSystem::Pool::Task), pipelineCompiles(jobs, core::JobSystem::Pool::Task), pipelineWrites(jobs, core::JobSystem::Pool::Io), samplers(*gpu), streaming(jobs) {}
 
     std::unique_ptr<gpu::Device> gpu;
 
@@ -62,6 +63,7 @@ struct DeviceState {
     SamplerCache samplers;
     TextureUploads uploads;
     StreamFrames streams;
+    TextureStreaming streaming;
     Readbacks readbacks;
     TextureReads textureReads;
     ImageClears imageClears;

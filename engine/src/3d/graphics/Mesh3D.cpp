@@ -17,6 +17,7 @@
 
 #include "3d/graphics/MeshDeformation3D.hpp"
 #include "3d/graphics/MeshPicking3D.hpp"
+#include "3d/graphics/RepeatSizes3D.hpp"
 #include "3d/graphics/ShadowVolume3D.hpp"
 #include "3d/graphics/VertexLayout3D.hpp"
 #include "haylen/3d/animation/MorphTargets3D.hpp"
@@ -47,6 +48,7 @@ struct Mesh3D::State {
     std::vector<MeshData3D::Lod> lods;
     math::Box3D box;
     math::Sphere3D sphere;
+    RepeatSizes3D repeatSizes;
     std::optional<DrawRange> drawRange;
     std::unique_ptr<MeshPicking3D> picking;
 
@@ -112,6 +114,9 @@ Mesh3D Mesh3D::create(graphics::Device& device, const MeshData3D& data, const Op
     state->submeshes = data.getSubmeshes();
     state->lods = data.lods;
     std::tie(state->box, state->sphere) = MeshData3D::computeBounds(data.positions);
+    if (!options.dynamic) {
+        state->repeatSizes = RepeatSizes3D(data);
+    }
 
     const Mesh3D mesh(state);
     std::vector<std::vector<std::byte>> vertices(state->vertices.strides.size());
@@ -501,6 +506,10 @@ std::span<const MeshData3D::Submesh> Mesh3D::getSubmeshes(std::size_t level) con
         return state->submeshes;
     }
     return state->lods[std::min(level, state->lods.size()) - 1].submeshes;
+}
+
+float Mesh3D::getRepeatSize(std::uint32_t material, int set) const noexcept {
+    return state->repeatSizes.find(material, set);
 }
 
 bool Mesh3D::isSkinned() const noexcept {

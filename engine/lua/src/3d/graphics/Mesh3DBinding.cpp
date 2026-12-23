@@ -596,6 +596,20 @@ int Mesh3DBinding::readKeptData(lua_State* L) {
     return 1;
 }
 
+// Returns the meters that one repeat of the texture coordinates covers on a material slot, counted from 1, with `mesh:repeatSize(material, set)`.
+int Mesh3DBinding::repeatSize(lua_State* L) {
+    const Mesh3D& mesh = lua::Userdata::check<Mesh3D>(L, 1);
+    const lua_Integer material = luaL_checkinteger(L, 2);
+    luaL_argcheck(L, material >= 1 && material <= std::numeric_limits<std::uint32_t>::max(), 2, "must be a material slot, counted from 1");
+    const lua_Integer set = luaL_optinteger(L, 3, 0);
+    if (set != 0 && set != 1) {
+        throw std::invalid_argument("A mesh has the sets of texture coordinates 0 and 1.");
+    }
+
+    lua::Stack::push(L, mesh.getRepeatSize(static_cast<std::uint32_t>(material - 1), static_cast<int>(set)));
+    return 1;
+}
+
 // Returns a table of the nearest hit in the space of the mesh, with the submesh and the triangle counted from 1, or nil.
 int Mesh3DBinding::raycast(lua_State* L) {
     const Mesh3D& mesh = lua::Userdata::check<Mesh3D>(L, 1);
@@ -642,7 +656,7 @@ int Mesh3DBinding::getMorphTargetCount(lua_State* L) {
 }
 
 void Mesh3DBinding::install(lua_State* L) {
-    lua::ClassBuilder<Mesh3D>(L).property("vertexCount", &lua::Binding::method<&Mesh3D::getVertexCount>).property("indexCount", &lua::Binding::method<&Mesh3D::getIndexCount>).property("indexType", &lua::Binding::method<&Mesh3D::getIndexType>).property("layout", &lua::Binding::method<&Mesh3D::getLayout>).property("dynamic", &lua::Binding::method<&Mesh3D::isDynamic>).property("pickable", &lua::Binding::method<&Mesh3D::isPickable>).property("keepData", &lua::Binding::method<&Mesh3D::hasKeptData>).property("shadowVolume", &lua::Binding::native<&getShadowVolume>).property("attributes", &lua::Binding::native<&getAttributes>).property("pool", &lua::Binding::native<&getPool>).property("submeshes", &lua::Binding::native<&getSubmeshes>).property("lods", &lua::Binding::native<&getLods>).property("box", &lua::Binding::method<&Mesh3D::getBox>).property("sphere", &lua::Binding::method<&Mesh3D::getSphere>).property("jointCount", &lua::Binding::native<&getJointCount>).property("influenceCount", &lua::Binding::native<&getInfluenceCount>).property("morphTargetCount", &lua::Binding::native<&getMorphTargetCount>).property("drawRange", &lua::Binding::native<&getDrawRange>, &lua::Binding::native<&setDrawRange>).method<&Mesh3D::setBounds>("setBounds").function("updateVertices", &lua::Binding::native<&updateVertices>).function("updateIndices", &lua::Binding::native<&updateIndices>).function("raycast", &lua::Binding::native<&raycast>).function("data", &lua::Binding::native<&readKeptData>).install();
+    lua::ClassBuilder<Mesh3D>(L).property("vertexCount", &lua::Binding::method<&Mesh3D::getVertexCount>).property("indexCount", &lua::Binding::method<&Mesh3D::getIndexCount>).property("indexType", &lua::Binding::method<&Mesh3D::getIndexType>).property("layout", &lua::Binding::method<&Mesh3D::getLayout>).property("dynamic", &lua::Binding::method<&Mesh3D::isDynamic>).property("pickable", &lua::Binding::method<&Mesh3D::isPickable>).property("keepData", &lua::Binding::method<&Mesh3D::hasKeptData>).property("shadowVolume", &lua::Binding::native<&getShadowVolume>).property("attributes", &lua::Binding::native<&getAttributes>).property("pool", &lua::Binding::native<&getPool>).property("submeshes", &lua::Binding::native<&getSubmeshes>).property("lods", &lua::Binding::native<&getLods>).property("box", &lua::Binding::method<&Mesh3D::getBox>).property("sphere", &lua::Binding::method<&Mesh3D::getSphere>).property("jointCount", &lua::Binding::native<&getJointCount>).property("influenceCount", &lua::Binding::native<&getInfluenceCount>).property("morphTargetCount", &lua::Binding::native<&getMorphTargetCount>).property("drawRange", &lua::Binding::native<&getDrawRange>, &lua::Binding::native<&setDrawRange>).method<&Mesh3D::setBounds>("setBounds").function("updateVertices", &lua::Binding::native<&updateVertices>).function("updateIndices", &lua::Binding::native<&updateIndices>).function("raycast", &lua::Binding::native<&raycast>).function("repeatSize", &lua::Binding::native<&repeatSize>).function("data", &lua::Binding::native<&readKeptData>).install();
 }
 
 } // namespace haylen::lua::graphics3d

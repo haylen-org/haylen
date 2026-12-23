@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -35,6 +36,17 @@ class KtxTexture final {
     // Reads the data, checking every offset, length and count against the data and the size of each level against its format before it copies a byte, and transcodes a file of Basis Universal to the best format that the device samples. Throws `std::runtime_error` for a file that is damaged, holds a format or a supercompression that Haylen does not read or declares a side longer than the largest side, with the name of the file in the message when the data comes from one.
     [[nodiscard]] static KtxTexture read(std::span<const std::uint8_t> encoded, int maxSide, const gpu::Device::Capabilities& device, std::string_view file = {});
 
+    // The format of the GPU that a Vulkan format of a KTX2 file holds, or none for one that no texture of Haylen takes.
+    [[nodiscard]] static std::optional<gpu::Device::PixelFormat> findFormat(std::uint32_t vulkanFormat) noexcept;
+
+    // Throws `std::runtime_error` for a size that is empty or longer than the largest side, with the name of the file.
+    static void checkSize(std::uint32_t width, std::uint32_t height, std::uint32_t depth, int maxSide, std::string_view file);
+
+    // The little-endian words of the header and the level index, at offsets that the caller checked against the data, and the words that name a file in a message.
+    [[nodiscard]] static std::uint32_t readWord(std::span<const std::uint8_t> encoded, std::size_t offset) noexcept;
+    [[nodiscard]] static std::uint64_t readLong(std::span<const std::uint8_t> encoded, std::size_t offset) noexcept;
+    [[nodiscard]] static std::string describe(std::string_view file);
+
     gpu::Device::TextureType type = gpu::Device::TextureType::Flat;
     int width = 0;
     int height = 0;
@@ -50,11 +62,6 @@ class KtxTexture final {
   private:
     // The Vulkan formats that a KTX2 file names and the formats of the GPU they hold.
     static const std::array<std::pair<std::uint32_t, gpu::Device::PixelFormat>, 79>& getFormats();
-
-    // The little-endian words of the header and the level index, at offsets that the caller checked against the data.
-    [[nodiscard]] static std::uint32_t readWord(std::span<const std::uint8_t> encoded, std::size_t offset) noexcept;
-    [[nodiscard]] static std::uint64_t readLong(std::span<const std::uint8_t> encoded, std::size_t offset) noexcept;
-    [[nodiscard]] static std::string describe(std::string_view file);
 
     // The most layers of an array that a file may declare, far past what any GPU samples, so a damaged count never sizes a level.
     static constexpr std::uint32_t kMaxLayers = 2048;

@@ -256,14 +256,14 @@ void Graphics3DPlugin::addModelType(core::Engine& engine) {
     engine.getAssets().addType<Model3D, ModelLoad, Model3D>({
         .name = "model3d",
         .extensions = {".glb", ".gltf"},
-        .options = {"keepData", "mergeStatic", "barycentrics", "edgeAngle", "proceduralSize"},
+        .options = {"keepData", "mergeStatic", "barycentrics", "edgeAngle", "proceduralSize", "stream"},
         .normalize = [](const core::Json& options) {
             const ModelData3D::Options read = readModelOptions(options, {});
             const MeshTools3D::BarycentricOptions edges = read.barycentrics.value_or(MeshTools3D::BarycentricOptions{});
-            return core::Json{{"keepData", read.keepData}, {"mergeStatic", read.mergeStatic}, {"barycentrics", read.barycentrics.has_value()}, {"edgeAngle", edges.edgeAngle}, {"proceduralSize", read.proceduralSize}};
+            return core::Json{{"keepData", read.keepData}, {"mergeStatic", read.mergeStatic}, {"barycentrics", read.barycentrics.has_value()}, {"edgeAngle", edges.edgeAngle}, {"proceduralSize", read.proceduralSize}, {"stream", readsInRanges(options)}};
         },
         .decode = [capabilities = device.getGpu().getCapabilities(), &decoders, features = settings.features](assets::Manager::Request& request) {
-            const gltf::Document document = gltf::Reader::read(*request.package, request.path, request.bytes);
+            const gltf::Document document = readDocument(request);
             auto data = std::make_shared<ModelData3D>(ModelData3D::fromGltf(document, capabilities, decoders, readModelOptions(request.options, features)));
             Model3D::Upload upload(*data, capabilities);
             return ModelLoad{.data = std::move(data), .upload = std::move(upload)};
@@ -273,8 +273,9 @@ void Graphics3DPlugin::addModelType(core::Engine& engine) {
             return std::make_shared<Model3D>(load.upload.finish());
         },
         .view = [](std::shared_ptr<Model3D> model) { return Model3D::share(std::move(model)); },
+        .streams = [](const core::Json& options) { return readsInRanges(options); },
         .reload = [this, &engine, &device, &decoders](const std::shared_ptr<Model3D>& model, assets::Manager::Request& request) {
-            const gltf::Document document = gltf::Reader::read(*request.package, request.path, request.bytes);
+            const gltf::Document document = readDocument(request);
             const ModelData3D data = ModelData3D::fromGltf(document, device.getGpu().getCapabilities(), decoders, readModelOptions(request.options, settings.features));
             copies->reload(*model, createModel(device, data), engine.findService<nodes::NodesPlugin>());
         },
@@ -361,6 +362,23 @@ void Graphics3DPlugin::addSplatsType(core::Engine& engine) {
         .upload = [&device](Splats3D::Upload& upload, const assets::Manager::Request&) { return upload.step(device); },
     }, getLifetime());
     // clang-format on
+}
+
+bool Graphics3DPlugin::readsInRanges(const core::Json& options) {
+    bool stream = false;
+    core::JsonReader::fromSubject(options, "options of the asset type \"model3d\"").readInto("stream", stream);
+    return stream;
+}
+
+// A model that streams its textures reads its file in ranges and leaves the images of KTX2 there.
+gltf::Document Graphics3DPlugin::readDocument(const assets::Manager::Request& request) {
+    if (request.reader == nullptr) {
+        return gltf::Reader::read(*request.package, request.path, request.bytes);
+    }
+
+    gltf::Reader reader = gltf::Reader::open(*request.package, request.path, request.reader);
+    reader.loadResources(gltf::Reader::Images::KtxInPlace);
+    return reader.finish();
 }
 
 ModelData3D::Options Graphics3DPlugin::readModelOptions(const core::Json& options, const Features3D& features) {

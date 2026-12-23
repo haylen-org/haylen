@@ -20,6 +20,7 @@
 #include "haylen/graphics/TextureImage.hpp"
 #include "haylen/graphics/VideoFile.hpp"
 #include "haylen/io/MemoryReader.hpp"
+#include "haylen/io/PackageReader.hpp"
 
 namespace haylen::graphics3d {
 
@@ -332,10 +333,23 @@ std::optional<std::size_t> GltfMaterial3D::readTexture(const gltf::Material::Tex
     std::string label = source.name.empty() ? std::format("{} image {}", document.file, image) : source.name;
     // The sampler decodes the colors of sRGB of a KTX2 image, and the values of a map stay as they are.
     const auto sampling = colorSpace == graphics::Texture::ColorSpace::Srgb ? graphics::TextureImage::Sampling::Decoded : graphics::TextureImage::Sampling::Encoded;
-    graphics::TextureImage decoded = graphics::TextureImage::decode(document.getImageBytes(image), options, decoding->device, decoding->decoders, label, sampling);
-    result.textures.push_back({.image = std::move(decoded), .options = options, .label = std::move(label)});
+    result.textures.push_back({.image = decodeTexture(source, document.getImageBytes(image), options, label, sampling), .options = options, .label = std::move(label)});
     textures.emplace(key, result.textures.size() - 1);
     return result.textures.size() - 1;
+}
+
+// An image that the reader left in its file streams its levels from there, unless it has none past the small ones.
+graphics::TextureImage GltfMaterial3D::decodeTexture(const gltf::Image& image, std::span<const std::uint8_t> bytes, const graphics::Texture::Options& options, const std::string& label, graphics::TextureImage::Sampling sampling) const {
+    if (!image.place) {
+        return graphics::TextureImage::decode(bytes, options, decoding->device, decoding->decoders, label, sampling);
+    }
+
+    const gltf::Image::Place& place = *image.place;
+    if (std::optional<graphics::TextureImage> streamed = graphics::TextureImage::stream(place.file, place.offset, place.length, options, decoding->device, label, sampling)) {
+        return std::move(*streamed);
+    }
+
+    return graphics::TextureImage::decode(place.file->readRange(place.offset, place.length), options, decoding->device, decoding->decoders, label, sampling);
 }
 
 // A video in a file beside the document streams from the package, and one inside the document plays from a copy of its bytes, since the document goes once the model is read. The name of those bytes keeps the extension that decoders know the container by.

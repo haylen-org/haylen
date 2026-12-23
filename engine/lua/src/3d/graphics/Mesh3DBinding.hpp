@@ -130,6 +130,7 @@ class Mesh3DBinding final {
     static int updateVertices(lua_State* L);
     static int updateIndices(lua_State* L);
     static int raycast(lua_State* L);
+    static int repeatSize(lua_State* L);
     static int readKeptData(lua_State* L);
 };
 

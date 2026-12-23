@@ -75,7 +75,7 @@ struct Document {
     core::Json extras;
     core::Json extensions;
 
-    // The encoded bytes of an image, from its buffer view or from what the reader loaded. Throws `std::out_of_range` for an image the document lacks.
+    // The encoded bytes of an image, from its buffer view or from what the reader loaded, and none for an image that the reader left in its file. Throws `std::out_of_range` for an image the document lacks.
     [[nodiscard]] std::span<const std::uint8_t> getImageBytes(std::size_t image) const;
 
     // The text of a light profile of `EXT_lights_ies`, from its buffer view or from what the reader loaded. Throws `std::out_of_range` for a profile the document lacks.

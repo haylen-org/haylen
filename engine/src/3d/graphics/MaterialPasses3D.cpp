@@ -254,6 +254,7 @@ void MaterialPasses3D::draw(const Frame& frame, const graphics::ShaderValues& va
         for (const graphics::Shader::TextureSlot& slot : shader.getTextures()) {
             const graphics::Texture texture = values.getTextureAt(shader, slot.slot);
             const graphics::Texture& bound = texture.isValid() ? texture : device.getWhiteTexture(slot.type);
+            device.requestLevels(bound);
             bindings.textures[static_cast<std::size_t>(slot.slot)] = bound.getResource()->getImage();
             bindings.samplers[static_cast<std::size_t>(slot.slot)] = device.getSampler(bound.getOptions());
         }

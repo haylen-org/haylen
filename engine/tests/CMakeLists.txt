@@ -176,6 +176,7 @@ set(HAYLEN_TEST_SOURCES
   3d/graphics/TextComponent3DTests.cpp
   3d/graphics/TextMesher3DTests.cpp
   3d/graphics/TextPath3DTests.cpp
+  3d/graphics/TextureLevels3DTests.cpp
   3d/graphics/VertexAnimation3DTests.cpp
   3d/graphics/WorldInspector3DTests.cpp
   3d/graphics/XrControllers3DTests.cpp
@@ -377,6 +378,7 @@ set(HAYLEN_TEST_SOURCES
   graphics/BasisTextureTests.cpp
   graphics/TextureImageTests.cpp
   graphics/TextureSimulationTests.cpp
+  graphics/TextureStreamingTests.cpp
   graphics/TextureWriterTests.cpp
   graphics/GraphicsTests.cpp
   graphics/ImageFiltersTests.cpp

@@ -30,7 +30,7 @@ const core::Json* Document::findXmpPacket(const core::Json& objectExtensions) co
 
 std::span<const std::uint8_t> Document::getImageBytes(std::size_t image) const {
     const Image& found = images.at(image);
-    return getResourceBytes(found.bufferView, found.data, "an image");
+    return found.place ? std::span<const std::uint8_t>() : getResourceBytes(found.bufferView, found.data, "an image");
 }
 
 std::span<const std::uint8_t> Document::getVideoBytes(std::size_t video) const {

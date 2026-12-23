@@ -3,6 +3,8 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
+#include <optional>
 #include <span>
 #include <string_view>
 #include <vector>
@@ -13,7 +15,13 @@
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Mat3.hpp"
 
+namespace haylen::io {
+class PackageReader;
+}
+
 namespace haylen::graphics {
+
+class TextureStream;
 
 // An image prepared off the frame thread for a texture with the options of the texture, which `Device::createTexture` takes as it is: the RGBA8 pixels of the image with the mipmaps that the options keep, for an image of the color space `DisplayP3` its colors brought to the primaries of sRGB as RGBA half floats whose curve of sRGB continues past 0 and 1, with their mipmaps, so the colors that sRGB cannot show keep their values, for an image of high dynamic range, such as a Radiance `.hdr` file, its linear light as RGBA half floats, with mipmaps that average the light, or for a KTX2 file the data of its levels in its own format and kind of texture, which the GPU takes as it is.
 class TextureImage final {
@@ -28,6 +36,9 @@ class TextureImage final {
 
     // Reads the levels of a KTX2 file, transcoding a file of Basis Universal to the best format that the device samples, or decodes any other image through the decoders, bleeding the colors of an image of RGBA8 into its transparent pixels for a linear filter and keeping the linear light of an image of high dynamic range, such as a Radiance `.hdr` file, and prepares it. Throws as `ImageDecoders::decodePixels` does, `std::runtime_error` for a KTX2 file that is damaged or holds what Haylen does not read, and `std::invalid_argument` for an image of high dynamic range whose options name another color space than `Linear`.
     [[nodiscard]] static TextureImage decode(std::span<const std::uint8_t> encoded, Texture::Options options, const gpu::Device::Capabilities& device, const ImageDecoders& decoders, std::string_view file = {}, Sampling sampling = Sampling::Encoded);
+
+    // Prepares the small levels of a KTX2 file that lies in a range of a reader, whose larger levels a texture made of the image reads from it as draws ask for them, so the load reads no byte of them. Returns nothing for a file of another format, for a KTX2 file without levels larger than the small ones and for options without mipmaps, which `decode` reads whole. Throws `std::runtime_error` as `decode` does, and `std::invalid_argument` for options that keep the lookups within levels of their own, since the levels that the texture holds change.
+    [[nodiscard]] static std::optional<TextureImage> stream(std::shared_ptr<io::PackageReader> source, std::uint64_t offset, std::uint64_t length, Texture::Options options, const gpu::Device::Capabilities& device, std::string_view file = {}, Sampling sampling = Sampling::Encoded);
 
     // Prepares a decoded image for the options, making its mipmaps when the options keep them and it lacks them.
     [[nodiscard]] static TextureImage prepare(Image image, Texture::Options options);
@@ -78,7 +89,14 @@ class TextureImage final {
         return colorSpace;
     }
 
+    // Where a streamed texture takes its larger levels from, or null for an image that holds every level of its texture.
+    [[nodiscard]] const std::shared_ptr<const TextureStream>& getStream() const noexcept {
+        return levelStream;
+    }
+
   private:
+    friend class TextureStream;
+
     [[nodiscard]] static TextureImage prepareLight(int width, int height, std::vector<float> light, Texture::Options options, std::string_view subject);
     [[nodiscard]] static TextureImage prepareKtx(std::span<const std::uint8_t> encoded, const gpu::Device::Capabilities& device, std::string_view file, Sampling sampling);
     [[nodiscard]] static std::vector<std::uint16_t> toExtendedSrgb(const Image& level);
@@ -89,6 +107,7 @@ class TextureImage final {
     Image image;
     std::vector<std::vector<std::uint16_t>> halves;
     std::vector<std::vector<std::byte>> fileLevels;
+    std::shared_ptr<const TextureStream> levelStream;
     gpu::Device::PixelFormat format = gpu::Device::PixelFormat::Rgba8;
     gpu::Device::TextureType type = gpu::Device::TextureType::Flat;
     Texture::ColorSpace colorSpace = Texture::ColorSpace::Srgb;

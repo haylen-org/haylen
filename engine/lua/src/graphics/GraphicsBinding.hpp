@@ -22,6 +22,10 @@ class GraphicsBinding final {
     static void install(lua_State* L);
 
   private:
+    // The memory of the streamed textures crosses in megabytes, up to one terabyte.
+    static constexpr double kMegabyte = 1024.0 * 1024.0;
+    static constexpr double kMaxTextureBudget = 1024.0 * 1024.0;
+
     static constexpr std::array<std::string_view, 6> kTextureContentFields{"fill", "pixels", "dynamic", "kind", "layers", "depth"};
     static constexpr std::array<std::string_view, 1> kImageTextureFields{"dynamic"};
     static constexpr std::array<std::string_view, 5> kTextureDataFields{"format", "levels", "kind", "layers", "depth"};
@@ -31,6 +35,7 @@ class GraphicsBinding final {
     static constexpr std::array<std::string_view, 3> kCopyFields{"sourceOffset", "offset", "size"};
     static constexpr std::array<std::string_view, 6> kTargetFields{"colors", "depthFormat", "samples", "depthTexture", "depthResolve", "memoryless"};
     static constexpr std::array<std::string_view, 1> kCaptureFields{"clear"};
+    static constexpr std::array<std::string_view, 1> kStreamingFields{"budget"};
     static constexpr std::array<std::string_view, 4> kStorageTextureFields{"format", "kind", "layers", "depth"};
 
     static int newBuffer(lua_State* L);
@@ -60,6 +65,7 @@ class GraphicsBinding final {
     // Pushes a texture of a kind other than flat from its RGBA pixels or its fill color.
     static void pushLayeredTexture(lua_State* L, const haylen::graphics::Device::TextureData& shape, std::optional<std::string_view> pixels, haylen::math::Color fill, bool dynamic);
     static int viewTexture(lua_State* L);
+    static int requestLevels(lua_State* L);
     [[nodiscard]] static bool hasField(lua_State* L, int index, const char* name);
 
     // Pushes the texture of the image file whose bytes lie at index 1, with the options at index 2.
@@ -67,6 +73,8 @@ class GraphicsBinding final {
     static int updateTexture(lua_State* L);
     static int maxTextureSize(lua_State* L);
     static int trim(lua_State* L);
+    static int setTextureStreaming(lua_State* L);
+    static int textureStreaming(lua_State* L);
     static void setField(lua_State* L, const char* name, int value);
     static void setField(lua_State* L, const char* name, bool value);
     static void setCounts(lua_State* L, const char* name, std::uint8_t counts);
@@ -98,6 +106,8 @@ class GraphicsBinding final {
     static int textureLayers(lua_State* L);
     static int textureDepth(lua_State* L);
     static int textureMipLevels(lua_State* L);
+    static int textureStreamed(lua_State* L);
+    static int textureLoadedLevel(lua_State* L);
     static int textureStorage(lua_State* L);
 
     static int targetTexture(lua_State* L);

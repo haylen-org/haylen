@@ -50,6 +50,7 @@ int DecalAtlas3D::find(const graphics::Texture& texture, Content content, std::u
     }
 
     found->usedFrame = frame;
+    device.requestLevels(texture, static_cast<float>(side));
     return static_cast<int>(found - layers.begin()) + 1;
 }
 
@@ -123,12 +124,12 @@ void DecalAtlas3D::copy(const Layer& layer, std::size_t place) {
     }
 }
 
-// A texture with mip levels reads the level whose texels are as large as the pixels of the layer, and one without them a grid of lookups, each blending two texels along each side.
+// A texture with mip levels reads the level whose texels are as large as the pixels of the layer, or the largest one that a streamed texture holds, and one without them a grid of lookups, each blending two texels along each side.
 DecalAtlas3D::CopyBlock DecalAtlas3D::getSettings(const Layer& layer, int levelSide) const noexcept {
     const graphics::Texture& texture = layer.texture;
     const float covered = static_cast<float>(std::max(texture.getWidth(), texture.getHeight())) / static_cast<float>(levelSide);
     const bool mipmapped = texture.getMipLevels() > 1;
-    const float level = mipmapped ? std::log2(std::max(covered, 1.0F)) : 0.0F;
+    const float level = mipmapped ? std::max(std::log2(std::max(covered, 1.0F)) - static_cast<float>(texture.getLoadedLevel()), 0.0F) : 0.0F;
     const float lookups = mipmapped ? 1.0F : std::clamp(std::ceil(covered * 0.5F), 1.0F, kMaxLookups);
 
     float content = 0.0F;

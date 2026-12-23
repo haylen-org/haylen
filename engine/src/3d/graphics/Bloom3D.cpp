@@ -273,6 +273,7 @@ PostEffect3D::Result Bloom3D::render(const Frame& frame) {
     }
 
     const graphics::Texture& dirt = options.dirt.isValid() ? options.dirt : current.device.getWhiteTexture();
+    current.device.requestLevels(dirt);
     block.size = {1.0F / static_cast<float>(frame.width), 1.0F / static_cast<float>(frame.height), 1.0F / static_cast<float>(frame.width), 1.0F / static_cast<float>(frame.height)};
     block.glow = {options.intensity, options.dirt.isValid() ? options.dirtIntensity : 0.0F, 0.0F, 0.0F};
     gpu::Device::Bindings bindings;

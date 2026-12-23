@@ -437,6 +437,34 @@ int GraphicsBinding::trim(lua_State* L) {
     return 0;
 }
 
+// Sets the most memory that the levels of the streamed textures take with `graphics.setTextureStreaming({budget})`, in megabytes.
+int GraphicsBinding::setTextureStreaming(lua_State* L) {
+    double budget = static_cast<double>(haylen::graphics::Device::kTextureBudget) / kMegabyte;
+    lua::Options(L, 1, {kStreamingFields}).read("budget", budget);
+    if (!(budget >= 0.0) || budget > kMaxTextureBudget) {
+        throw std::invalid_argument(std::format("The \"budget\" of the streamed textures must be from 0 to {} megabytes.", kMaxTextureBudget));
+    }
+
+    lua::Runtime::getEngine(L).getGraphics().setTextureBudget(static_cast<std::size_t>(budget * kMegabyte));
+    return 0;
+}
+
+int GraphicsBinding::textureStreaming(lua_State* L) {
+    const haylen::graphics::Device::TextureStreamingStats stats = lua::Runtime::getEngine(L).getGraphics().getTextureStreaming();
+    lua_createtable(L, 0, 5);
+    lua::Stack::push(L, static_cast<double>(stats.budget) / kMegabyte);
+    lua_setfield(L, -2, "budget");
+    lua::Stack::push(L, stats.bytes);
+    lua_setfield(L, -2, "bytes");
+    lua::Stack::push(L, stats.wantedBytes);
+    lua_setfield(L, -2, "wantedBytes");
+    lua::Stack::push(L, stats.textures);
+    lua_setfield(L, -2, "textures");
+    lua::Stack::push(L, stats.loading);
+    lua_setfield(L, -2, "loading");
+    return 1;
+}
+
 void GraphicsBinding::setField(lua_State* L, const char* name, int value) {
     lua::Stack::push(L, value);
     lua_setfield(L, -2, name);
@@ -656,6 +684,28 @@ int GraphicsBinding::textureDepth(lua_State* L) {
 int GraphicsBinding::textureMipLevels(lua_State* L) {
     lua::Stack::push(L, lua::Userdata::check<haylen::graphics::Texture>(L, 1).getMipLevels());
     return 1;
+}
+
+int GraphicsBinding::textureStreamed(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<haylen::graphics::Texture>(L, 1).isStreamed());
+    return 1;
+}
+
+int GraphicsBinding::textureLoadedLevel(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<haylen::graphics::Texture>(L, 1).getLoadedLevel());
+    return 1;
+}
+
+// Asks for the levels that a draw of the frame needs with `texture:requestLevels(pixels)`, or for every level without the pixels.
+int GraphicsBinding::requestLevels(lua_State* L) {
+    const haylen::graphics::Texture& texture = lua::Userdata::check<haylen::graphics::Texture>(L, 1);
+    const float pixels = lua_isnoneornil(L, 2) ? haylen::graphics::Device::kEveryLevel : static_cast<float>(luaL_checknumber(L, 2));
+    if (!(pixels > 0.0F)) {
+        throw std::invalid_argument("The pixels that a texture covers on the screen must be more than 0.");
+    }
+
+    lua::Runtime::getEngine(L).getGraphics().requestLevels(texture, pixels);
+    return 0;
 }
 
 int GraphicsBinding::textureStorage(lua_State* L) {
@@ -1030,6 +1080,8 @@ int GraphicsBinding::open(lua_State* L) {
         {"apiName", &lua::Binding::native<&apiName>},
         {"maxTextureSize", &lua::Binding::native<&maxTextureSize>},
         {"trim", &lua::Binding::native<&trim>},
+        {"setTextureStreaming", &lua::Binding::native<&setTextureStreaming>},
+        {"textureStreaming", &lua::Binding::native<&textureStreaming>},
         {"capabilities", &lua::Binding::native<&capabilities>},
         {"formatSupport", &lua::Binding::native<&formatSupport>},
         {"depthRange", &lua::Binding::native<&depthRange>},
@@ -1064,6 +1116,7 @@ void GraphicsBinding::install(lua_State* L) {
     lua::ClassBuilder<haylen::graphics::Texture>(L)
         .function("update", &lua::Binding::native<&updateTexture>)
         .function("view", &lua::Binding::native<&viewTexture>)
+        .function("requestLevels", &lua::Binding::native<&requestLevels>)
         .function("readAsync", &lua::Binding::native<&ImageBinding::readTexture>)
         .function("readLightAsync", &lua::Binding::native<&ImageBinding::readTextureLight>)
         .function("encodeAsync", &lua::Binding::native<&ImageBinding::encodeTexture>)
@@ -1088,6 +1141,8 @@ void GraphicsBinding::install(lua_State* L) {
         .property("layers", &lua::Binding::native<&textureLayers>)
         .property("depth", &lua::Binding::native<&textureDepth>)
         .property("mipLevels", &lua::Binding::native<&textureMipLevels>)
+        .property("streamed", &lua::Binding::native<&textureStreamed>)
+        .property("loadedLevel", &lua::Binding::native<&textureLoadedLevel>)
         .property("storage", &lua::Binding::native<&textureStorage>)
         .meta("__eq", &lua::Binding::native<&lua::Userdata::equal<haylen::graphics::Texture>>)
         .install();

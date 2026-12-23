@@ -407,6 +407,7 @@ PostEffect3D::Result LensFlares3D::render(const Frame& frame) {
         for (const Element& element : options.elements) {
             const math::Color tint = element.color.getLinear();
             const graphics::Texture& image = element.image.isValid() ? element.image : current.device.getWhiteTexture();
+            current.device.requestLevels(image);
             gpu::Device::Bindings bindings;
             bindings.textures[State::kImageSlot] = image.getResource()->getImage();
             bindings.samplers[State::kImageSlot] = current.device.getSampler(image.getOptions());

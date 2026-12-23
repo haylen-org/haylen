@@ -19,13 +19,14 @@ namespace haylen::graphics3d {
 // The bakes of the environments that the views of the renderer draw, on the GPU: the sky of each environment drawn into a cube of half floats with its mip levels, the reflection cube that filters it by the reflection of GGX at a roughness for each of its levels, and the irradiance of its ambient light as nine spherical harmonics. An ambient light of one color or of two halves of a sky has harmonics that the baker works out itself, and the harmonics of any other sky come back from the GPU through a read a few frames later, while the frame stays incomplete. The cubes and the harmonics hold the sky without its rotation, which the views apply as they read them, so turning a sky bakes nothing. An environment bakes again when its sky or its ambient light changes, and one that no view drew for `kKeptFrames` frames lets its cubes go.
 class EnvironmentBaker3D final {
   public:
-    // What the lit surfaces of a view read of a baked environment: its reflection cube with the count of its mip levels, its reflection intensity, whether it gives ambient light, and the nine spherical harmonics of the illuminance of its ambient light in linear light times its ambient intensity, whose fourth numbers are 0.
+    // What the lit surfaces of a view read of a baked environment: its reflection cube with the count of its mip levels, its reflection intensity, whether it gives ambient light, and the nine spherical harmonics of the illuminance of its ambient light in linear light times its ambient intensity, whose fourth numbers are 0. The revision counts the times that the cube took a sky, which tells a view that holds still that its light changed.
     struct Bake {
         gpu::Device::Image cube{};
         int levels = 0;
         float reflectionIntensity = 0.0F;
         bool ambient = false;
         std::array<std::array<float, 4>, 9> irradiance{};
+        std::uint32_t revision = 0;
     };
 
     static constexpr std::uint64_t kKeptFrames = 120;
@@ -54,7 +55,7 @@ class EnvironmentBaker3D final {
     [[nodiscard]] static std::array<std::array<float, 4>, 9> turnIrradiance(const std::array<std::array<float, 4>, 9>& irradiance, const math::Quat& rotation) noexcept;
 
   private:
-    // An environment with what its cubes and harmonics hold: the options of its last bake, the frame that last asked for it, the sides and levels of its cubes, what the next `bake` draws again, the count of the reads of its harmonics, which tells a read that a later one replaced, and its harmonics of illuminance without its ambient intensity.
+    // An environment with what its cubes and harmonics hold: the options of its last bake, the frame that last asked for it, the sides and levels of its cubes, what the next `bake` draws again, the count of the reads of its harmonics, which tells a read that a later one replaced, its harmonics of illuminance without its ambient intensity, the count of the bakes of its sky, and the mip levels that the streamed textures of that sky lacked in the last one, added up.
     struct Entry {
         lighting3d::Environment3D environment;
         lighting3d::Environment3D::Options baked{};
@@ -71,6 +72,8 @@ class EnvironmentBaker3D final {
         graphics::GpuObject<gpu::Device::Image> cube{};
         graphics::RenderTarget harmonics{};
         std::array<std::array<float, 4>, 9> irradiance{};
+        std::uint32_t revision = 0;
+        int missingLevels = 0;
     };
 
     // The blocks of the bake, whose numbers `environment3d.glsl` describes.
@@ -125,6 +128,9 @@ class EnvironmentBaker3D final {
 
     [[nodiscard]] Entry& find(const lighting3d::Environment3D& environment);
     void prepareImages(Entry& entry, int resolution);
+
+    // The mip levels larger than the loaded ones that the faces of the cube of an entry would show of the streamed textures of its sky, added up, which it asks for.
+    [[nodiscard]] int askLevels(const Entry& entry) const;
     void bakeEntry(Entry& entry);
     void drawSource(const Entry& entry, int face);
     void filterLevel(const Entry& entry, int level, int face);

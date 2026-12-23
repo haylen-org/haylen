@@ -10,6 +10,7 @@
 #include "gpu/ImageInfo.hpp"
 #include "graphics/HdrImage.hpp"
 #include "graphics/KtxTexture.hpp"
+#include "graphics/TextureStream.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/ColorSpace.hpp"
 #include "math/HalfFloat.hpp"
@@ -31,6 +32,26 @@ TextureImage TextureImage::decode(std::span<const std::uint8_t> encoded, Texture
     }
 
     return prepare(std::move(decoded.image), options);
+}
+
+std::optional<TextureImage> TextureImage::stream(std::shared_ptr<io::PackageReader> source, std::uint64_t offset, std::uint64_t length, Texture::Options options, const gpu::Device::Capabilities& device, std::string_view file, Sampling sampling) {
+    if (!options.mipmaps.value_or(true)) {
+        return std::nullopt;
+    }
+
+    const Texture::Options whole;
+    if (options.minLod != whole.minLod || options.maxLod != whole.maxLod) {
+        throw std::invalid_argument("A texture that streams its levels takes neither \"minLod\" nor \"maxLod\", since the levels that it holds change as it draws. Load it without \"stream\", or leave the two options out.");
+    }
+
+    const std::shared_ptr<const TextureStream> opened = TextureStream::open(std::move(source), offset, length, device, file, sampling);
+    if (opened == nullptr) {
+        return std::nullopt;
+    }
+
+    TextureImage small = opened->getSmallLevels();
+    small.levelStream = opened;
+    return small;
 }
 
 TextureImage TextureImage::fromLight(int width, int height, std::vector<float> light, Texture::Options options) {

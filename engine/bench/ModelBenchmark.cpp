@@ -14,6 +14,7 @@
 #include <utility>
 #include <vector>
 
+#include "graphics/KtxWriter.hpp"
 #include "haylen/3d/gltf/AccessorReader.hpp"
 #include "haylen/3d/gltf/Reader.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
@@ -26,6 +27,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/Texture.hpp"
 #include "haylen/io/MemoryPackage.hpp"
 #include "haylen/lua/Application.hpp"
 #include "support/BenchmarkApp.hpp"
@@ -34,7 +36,7 @@
 
 namespace haylen::bench {
 
-// Times the reading of a large glTF file on the CPU: a skinned grid of a million vertices with normals, tangents, texture coordinates, joints and weights and two million triangles in a GLB file in memory, through each step of the reader, with the pass of the rules of the data on its own, and the reading of its positions. It loads the same file as a `model3d` asset inside an engine on the headless platform, cold from the file, warm from the cache and in the background, whose row times the frames that go on while the model reads and uploads. Then it times the mesh tools on a sphere of about a quarter of a million triangles, as an app runs them on the meshes it loads or makes: welding, simplifying, the levels of detail, the order for the GPU, the meshlets, sampling points, and on smaller meshes the subdivision, the convex hull and the unwrap of a lightmap.
+// Times the reading of a large glTF file on the CPU: a skinned grid of a million vertices with normals, tangents, texture coordinates, joints and weights and two million triangles in a GLB file in memory, through each step of the reader, with the pass of the rules of the data on its own, and the reading of its positions. It loads the same file as a `model3d` asset inside an engine on the headless platform, cold from the file, warm from the cache and in the background, whose row times the frames that go on while the model reads and uploads, and loads a large texture whole and streamed. Then it times the mesh tools on a sphere of about a quarter of a million triangles, as an app runs them on the meshes it loads or makes: welding, simplifying, the levels of detail, the order for the GPU, the meshlets, sampling points, and on smaller meshes the subdivision, the convex hull and the unwrap of a lightmap.
 class ModelBenchmark final {
   public:
     static int run() {
@@ -71,6 +73,7 @@ class ModelBenchmark final {
 
   private:
     static constexpr std::uint32_t kSide = 1000;
+    static constexpr int kTextureSide = 2048;
     static constexpr double kFrameSeconds = 1.0 / 60.0;
     static constexpr std::chrono::minutes kLoadBound{1};
 
@@ -81,6 +84,7 @@ class ModelBenchmark final {
         files.emplace("haylen.json", bytes(R"({"name": "Model Benchmark", "identifier": "com.haylen.app.modelbenchmark"})"));
         files.emplace("source/main.lua", std::vector<std::uint8_t>{});
         files.emplace("content/grid.glb", file);
+        files.emplace("content/wall.ktx2", buildTexture());
         const auto package = std::make_shared<io::MemoryPackage>("model-benchmark", std::move(files));
         core::Engine& engine = app.play(package, [] { return std::make_unique<lua::Application>(); });
         assets::Manager& assets = engine.getAssets();
@@ -121,9 +125,55 @@ class ModelBenchmark final {
             std::fprintf(stderr, "The model did not load in the background: %s\n", loading.getError() != nullptr ? loading.getError()->what() : "it took longer than a minute.");
         }
 
+        measureTextures(engine);
         measureContours(engine);
         engine.stop();
         return ready;
+    }
+
+    // A texture of 2048 by 2048 pixels with every mip level, of a pattern that compresses about as a painted one does.
+    [[nodiscard]] static std::vector<std::uint8_t> buildTexture() {
+        std::vector<std::vector<std::uint8_t>> levels;
+        for (int size = kTextureSide; size > 0; size /= 2) {
+            std::vector<std::uint8_t>& level = levels.emplace_back();
+            level.reserve(static_cast<std::size_t>(size) * static_cast<std::size_t>(size) * 4);
+            for (int pixel = 0; pixel < size * size; ++pixel) {
+                const int x = pixel % size;
+                const int y = pixel / size;
+                level.insert(level.end(), {static_cast<std::uint8_t>(x ^ y), static_cast<std::uint8_t>(x * y / 16), static_cast<std::uint8_t>(x + y), 255});
+            }
+        }
+
+        return graphics::KtxWriter::write(graphics::KtxWriter::Format::rgba8(true), {.width = kTextureSide, .height = kTextureSide}, levels, graphics::KtxWriter::kFastestCompression);
+    }
+
+    // Loads the texture whole and by its levels, each time cold, and plays frames that show the streamed one until its largest level is there.
+    static void measureTextures(core::Engine& engine) {
+        std::vector<double> levels;
+        for (const bool stream : {false, true}) {
+            std::vector<double> loads;
+            for (int run = 0; run < 5; ++run) {
+                {
+                    const auto start = std::chrono::steady_clock::now();
+                    const graphics::Texture wall = engine.getAssets().load<graphics::Texture>("texture", "wall.ktx2", core::Json{{"stream", stream}});
+                    loads.push_back(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());
+                    while (wall.getLoadedLevel() > 0 && std::chrono::steady_clock::now() - start < kLoadBound) {
+                        engine.getGraphics().requestLevels(wall);
+                        engine.frame(kFrameSeconds);
+                    }
+
+                    if (stream) {
+                        levels.push_back(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());
+                    }
+                }
+
+                engine.frame(kFrameSeconds);
+            }
+
+            BenchmarkTable::addRow(stream ? "Load a texture that streams, cold" : "Load the texture whole, cold", loads);
+        }
+
+        BenchmarkTable::addRow("Load it until its largest level shows", levels);
     }
 
     // Makes a box of about a hundred thousand vertices whose hard edges keep the normals of its contours, with them and without, and a frame after each row destroys its buffers.

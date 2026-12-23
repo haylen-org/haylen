@@ -5,6 +5,7 @@
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 namespace haylen::io {
 
@@ -39,6 +40,12 @@ class PackageReader {
 
     // Fills the whole target from an offset, and throws `std::runtime_error` when the file ends first.
     void readExactly(std::uint64_t offset, std::span<std::uint8_t> target);
+
+    // Returns a range of the file, or the whole file. Throws `std::runtime_error` for a range that the file does not hold or that is larger than `Package::kMaxReadSize`.
+    [[nodiscard]] std::vector<std::uint8_t> readRange(std::uint64_t offset, std::uint64_t length);
+    [[nodiscard]] std::vector<std::uint8_t> readWhole() {
+        return readRange(0, getSize());
+    }
 };
 
 } // namespace haylen::io

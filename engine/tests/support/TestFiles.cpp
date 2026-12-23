@@ -6,6 +6,7 @@
 #include <iterator>
 #include <stdexcept>
 
+#include "graphics/KtxWriter.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/math/Color.hpp"
 
@@ -74,6 +75,15 @@ std::string TestFiles::toText(std::span<const std::uint8_t> data) {
 
 std::vector<std::uint8_t> TestFiles::pngImage(int width, int height, std::uint32_t rgba) {
     return graphics::Image(width, height, math::Color::fromHex(rgba)).encodePng();
+}
+
+std::vector<std::uint8_t> TestFiles::ktxTexture(int side) {
+    std::vector<std::vector<std::uint8_t>> levels;
+    for (int size = side; size > 0; size /= 2) {
+        levels.push_back(randomBytes(static_cast<std::size_t>(size) * static_cast<std::size_t>(size) * 4, static_cast<std::uint64_t>(size)));
+    }
+
+    return graphics::KtxWriter::write(graphics::KtxWriter::Format::rgba8(true), {.width = side, .height = side}, levels, graphics::KtxWriter::kFastestCompression);
 }
 
 std::vector<std::uint8_t> TestFiles::wav(std::uint32_t sampleRate, std::uint16_t channels, const std::vector<float>& samples) {

@@ -59,6 +59,14 @@ int Texture::getMipLevels() const noexcept {
     return resource ? resource->getMipLevels() : 1;
 }
 
+bool Texture::isStreamed() const noexcept {
+    return resource && resource->isStreamed();
+}
+
+int Texture::getLoadedLevel() const noexcept {
+    return resource ? resource->getLoadedLevel() : 0;
+}
+
 bool Texture::isView() const noexcept {
     return resource && resource->isView();
 }

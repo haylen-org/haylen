@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <functional>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <span>
@@ -91,6 +92,21 @@ class Device final {
         int layers = 1;
     };
 
+    // The memory that the levels of the streamed textures take, next to what the last frame that drew asked for within the budget and without it, with how many textures stream and how many of them load levels.
+    struct TextureStreamingStats {
+        std::size_t budget = 0;
+        std::size_t bytes = 0;
+        std::size_t wantedBytes = 0;
+        std::size_t textures = 0;
+        std::size_t loading = 0;
+    };
+
+    // The memory that the levels of the streamed textures take at most until an app sets its own budget.
+    static constexpr std::size_t kTextureBudget = std::size_t{256} * 1024 * 1024;
+
+    // The pixels of a draw that asks for every level of a texture.
+    static constexpr float kEveryLevel = std::numeric_limits<float>::infinity();
+
     // The device prepares the programs of its shaders one at a time on the task pool of the job system.
     Device(std::unique_ptr<gpu::Device> device, core::JobSystem& jobs);
     ~Device();
@@ -101,7 +117,7 @@ class Device final {
     // Creates a texture of the pixels of an image, with the mipmaps that the options keep. An image of the color space `displayP3` takes the colors that `TextureImage` gives it, converted here on the frame thread, which an image decoded on a worker thread avoids by preparing a `TextureImage` there.
     [[nodiscard]] Texture createTexture(const Image& image, Texture::Options options = {});
 
-    // Creates a texture of an image prepared for it, the bytes of an image or the half floats of an image of Display P3, which hold colors of sRGB.
+    // Creates a texture of an image prepared for it, the bytes of an image or the half floats of an image of Display P3, which hold colors of sRGB. An image of `TextureImage::stream` makes a streamed texture, which starts with its small levels and loads the ones that `requestLevels` asks for.
     [[nodiscard]] Texture createTexture(const TextureImage& image, Texture::Options options = {});
 
     // Creates a texture of its type from its levels in their format, which keeps mipmaps when it brings more than one level and `mipmaps` is not `false`. A texture that brings its first level alone with `mipmaps` set to `true` keeps the smaller levels that the GPU generates from it, in a format whose mipmaps the device generates. Throws `std::invalid_argument` for a format that is no format of textures, a type or a size that the device lacks, sides that hold no whole blocks, levels of another count or size, or a format that the device does not sample, does not filter as the options ask or generates no mipmaps of, with a sentence that names what is wrong and the graphics API.
@@ -144,8 +160,24 @@ class Device final {
     // Replaces the pixels and size of an existing texture. Every handle to it sees the new contents from the next draw, and a dynamic texture stays dynamic.
     void replaceTexture(const Texture& texture, const Image& image);
 
-    // Replaces the image of a texture with one prepared for it, such as an asset that reloads. Throws `std::invalid_argument` as `replaceTexture` does, and for half floats in place of a dynamic texture.
+    // Replaces the image of a texture with one prepared for it, such as an asset that reloads, which streams from then on when the image does. Throws `std::invalid_argument` as `replaceTexture` does, and for half floats in place of a dynamic texture.
     void replaceTexture(const Texture& texture, const TextureImage& image);
+
+    // Asks for the levels of a streamed texture that a draw of the frame samples, by how many pixels of the screen the whole width of the texture covers, coordinates from 0 to 1, so a texture that repeats counts one repeat. The largest answer of a frame counts, and a texture that no draw asks for keeps its levels until others need their memory. `retain` asks for every level, and a texture that does not stream takes nothing. Several threads may ask at once.
+    void requestLevels(const Texture& texture, float pixels = kEveryLevel) noexcept;
+
+    // Sets the most memory that the levels of the streamed textures take, the larger images that replace others included, in bytes. The small levels of every texture, whose sides have at most 64 pixels, always stay.
+    void setTextureBudget(std::size_t bytes);
+    [[nodiscard]] TextureStreamingStats getTextureStreaming() const noexcept;
+
+    // Whether levels are on their way or arrived since the last frame, which a frame then shows.
+    [[nodiscard]] bool isStreamingTextures() const noexcept;
+
+    // Shows the levels that arrived and, after a frame that drew, starts to load what it asked for. The engine calls it once per frame, after the frame was submitted.
+    void streamTextures(bool drew);
+
+    // Gives back at once the memory of the larger levels of the textures that the last frame did not draw, or of every texture, and keeps the streamed textures to half of the memory they held for a while, as a low memory warning of the system asks.
+    void releaseLevels(bool every);
 
     // Shows a frame of a buffer of the platform, such as a frame of a camera that a plugin pushes, in a flat dynamic texture in place of its image, until an image of pixels replaces it. The GPU device imports the frame without a copy of its pixels on the CPU, and the GPU converts it into an image of the texture in the frame that it arrives, of the size of the frame, in RGBA of 8 bits or in half floats for 10-bit video, which the texture keeps for the next frames of that size and which every renderer samples as any other image. The buffer goes back to its producer once the GPU read it. Throws `std::invalid_argument` for a texture that is no flat dynamic texture, a frame larger than the textures of the device, of a kind of buffer that the graphics API of the device does not import or of a format outside `getFrameFormats`, whose message names the kind or the format and the API, and runs the release of the frame before it throws.
     void replaceTexture(const Texture& texture, gpu::Device::ExternalFrame&& frame);

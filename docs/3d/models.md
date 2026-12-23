@@ -28,6 +28,8 @@ A model of bytes in memory, such as a file that the app downloads, comes from `g
 
 The data of a model leaves the CPU once its meshes are on the GPU. An app that reads the vertices later, or exports the model with changes of its own, loads it with the option `keepData = true`, which both ways of loading take, and pays for it with about as much memory as the meshes take on the GPU. The option `barycentrics = true` gives the meshes the coordinates that the [wireframe](materials.md#wireframes) of a material reads, and `edgeAngle` leaves out the edges of flat faces.
 
+The textures of a model are most of its bytes. A model whose images are KTX2 textures with mip levels, as the [profiles of models](#images) write them, takes the option `stream = true`: the load reads the file by its ranges, leaves those images in it and finishes with their small levels, and the larger ones [stream in](../graphics/rendering.md#streaming-the-levels-of-a-texture) as the model comes near the camera, within the budget of the streamed textures. Images of other formats load whole.
+
 A scene of many small meshes that never move, such as the walls, the shelves and the crates of a warehouse, costs a draw for each of them. The option `mergeStatic = true`, which both ways of loading take too, joins them while the file loads into meshes of up to 65535 vertices, one for each scene, material and set of vertex attributes. The parts of a joined mesh lie near each other, so the camera still skips the ones it does not see.
 
 ```lua

@@ -151,6 +151,39 @@ local projection = m.perspective({nearPlane = 0.1, depthRange = graphics.depthRa
 print(projection:apply({0, 0, -0.1}).z)
 ```
 
+#### graphics.setTextureStreaming(options)
+
+Sets how the [streamed textures](../graphics/rendering.md#streaming-the-levels-of-a-texture) share memory. An unknown key raises `Unknown option "<key>".`
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `budget` | number | `256` | The most memory that the levels of the streamed textures take, in megabytes, from 0 to 1048576. The small levels of every texture always stay. |
+
+```lua
+local graphics = require('haylen.graphics')
+
+graphics.setTextureStreaming({budget = 384})
+```
+
+#### graphics.textureStreaming()
+
+Returns a table with what the streamed textures hold and need.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `budget` | number | The budget in megabytes. |
+| `bytes` | integer | The bytes of the levels that the textures hold, with the ones on their way and the ones that the GPU still reads. |
+| `wantedBytes` | integer | The bytes that the textures would hold with every level that the last frames asked for. A value above the budget means that some draw softer. |
+| `textures` | integer | The count of the streamed textures. |
+| `loading` | integer | The count of the loads of levels under way. |
+
+```lua
+local graphics = require('haylen.graphics')
+
+local streaming = graphics.textureStreaming()
+print(streaming.textures, streaming.loading, streaming.bytes / (1024 * 1024) .. ' MB')
+```
+
 #### graphics.renderGraph()
 
 Returns the description of the [render graph](../graphics/rendering.md#the-render-graph) that compiled last, the passes of the frame that drew last with the images they draw. The drawing of the next frame builds the graph again, so an update reads it whole. Passes and images of the device count from 1.
@@ -446,6 +479,8 @@ end
 | `layers` | integer | read | The layers of an array, the faces of a cube and of the cubes of a cube array, and 1 for the other kinds. |
 | `depth` | integer | read | The slices of a volume, and 1 for the other kinds. |
 | `mipLevels` | integer | read | The mip levels of the texture, 1 without mipmaps. |
+| `streamed` | boolean | read | Whether the texture [streams its levels](../graphics/rendering.md#streaming-the-levels-of-a-texture), an asset loaded with the option `stream`. |
+| `loadedLevel` | integer | read | The largest mip level that a streamed texture holds, `0` for the whole texture and for one that does not stream. |
 | `storage` | boolean | read | Whether compute programs write the texture, a storage texture or a view of one. |
 
 ```lua
@@ -533,6 +568,23 @@ if graphics.capabilities().imageViews then
     local small = sky:view({mipLevel = 2})
     print(side.kind, side.layers, small.width, small.mipLevels)
 end
+```
+
+### texture:requestLevels(pixels)
+
+Asks for the levels of a [streamed texture](../graphics/rendering.md#streaming-the-levels-of-a-texture) that a draw of the frame shows, by how many pixels of the screen its whole width covers, or for every level without `pixels`. The engine asks for the textures that it draws by itself, so an app calls it to bring levels ahead of time, such as those of the next room, in every frame until they arrived, or for a texture that it draws in a way of its own. The largest request of a frame counts, and a texture that does not stream takes nothing. A value of 0 or less raises `The pixels that a texture covers on the screen must be more than 0.`
+
+```lua
+local assets = require('haylen.assets')
+
+local Doors = {}
+
+function Doors.approach(poster)
+    poster:requestLevels(1024)
+    return poster.loadedLevel == 0
+end
+
+return Doors
 ```
 
 ### texture:readAsync(options)
@@ -2368,6 +2420,11 @@ These messages come from the functions and methods of the module.
 | Message | Cause |
 | --- | --- |
 | `Texture dimensions must be positive.` | A texture or render target has a size of 0 or less. |
+| `The "budget" of the streamed textures must be from 0 to 1048576 megabytes.` | The `budget` of `graphics.setTextureStreaming` is out of range. |
+| `The pixels that a texture covers on the screen must be more than 0.` | The `pixels` of `texture:requestLevels` are 0 or less. |
+| `A texture that streams its levels has no views, since its image changes with the levels that it holds. Load it without "stream" to make views of it.` | The method `texture:view` got a streamed texture. |
+| `The texture "<path>" streams its levels and holds them from the level <first> on, so the level <level> cannot be read. Ask for it with "requestLevels" in every frame until it arrived.` | A read of a streamed texture names a level that it does not hold. |
+| `The texture "<path>" let go of the level <level> before the frame read it.` | A streamed texture gave up the level between the call and the frame that reads it. |
 | `A capture needs a valid render target.` | The target of `graphics.beginCapture` is not valid. |
 | `A capture draws into the first color of a render target, of the format "<format>", which the graphics API "<api>" of this device does not blend into. ...` | The first color of the target of `graphics.beginCapture` is in a format that the device does not blend into. |
 | `The "endCapture" call has no matching "beginCapture".` | The function `graphics.endCapture` had no open capture. |

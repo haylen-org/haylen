@@ -32,10 +32,7 @@ KtxTexture KtxTexture::read(std::span<const std::uint8_t> encoded, int maxSide, 
     const std::uint32_t levelCount = std::max(readWord(encoded, 40), 1U);
     const std::uint32_t supercompression = readWord(encoded, 44);
 
-    if (pixelWidth < 1 || pixelHeight < 1 || pixelWidth > static_cast<std::uint32_t>(maxSide) || pixelHeight > static_cast<std::uint32_t>(maxSide) || pixelDepth > static_cast<std::uint32_t>(maxSide)) {
-        throw std::runtime_error(describe(file) + " of " + std::to_string(pixelWidth) + " by " + std::to_string(pixelHeight) + " pixels cannot be read. A texture of a KTX2 file has from 1 to " + std::to_string(maxSide) + " pixels on a side.");
-    }
-
+    checkSize(pixelWidth, pixelHeight, pixelDepth, maxSide, file);
     const bool cube = faceCount == 6;
     if ((faceCount != 1 && !cube) || (cube && (pixelWidth != pixelHeight || pixelDepth > 0)) || (pixelDepth > 0 && layerCount > 0) || layerCount > kMaxLayers) {
         throw std::runtime_error(damaged);
@@ -45,15 +42,14 @@ KtxTexture KtxTexture::read(std::span<const std::uint8_t> encoded, int maxSide, 
         return BasisTexture::transcode(encoded, device, file);
     }
 
-    const auto& formats = getFormats();
-    const auto found = std::ranges::find(formats, vulkanFormat, &std::pair<std::uint32_t, gpu::Device::PixelFormat>::first);
-    if (found == formats.end()) {
+    const std::optional<gpu::Device::PixelFormat> format = findFormat(vulkanFormat);
+    if (!format) {
         throw std::runtime_error(describe(file) + " holds the Vulkan format " + std::to_string(vulkanFormat) + ", which no texture of Haylen takes. Save it in a format of 8, 16 or 32 bits for each channel, in a format of BC, ETC2, EAC or ASTC, or in Basis Universal.");
     }
 
     // A file of ASTC HDR, which UASTC HDR 4x4 and ASTC HDR 6x6 of Basis Universal are, goes to the transcoder on a device that does not sample its format.
-    const bool astcHdr = found->second == gpu::Device::PixelFormat::Astc4x4Hdr || found->second == gpu::Device::PixelFormat::Astc6x6Hdr;
-    if (astcHdr && !device.getFormat(found->second).sample) {
+    const bool astcHdr = *format == gpu::Device::PixelFormat::Astc4x4Hdr || *format == gpu::Device::PixelFormat::Astc6x6Hdr;
+    if (astcHdr && !device.getFormat(*format).sample) {
         return BasisTexture::transcode(encoded, device, file);
     }
 
@@ -62,7 +58,7 @@ KtxTexture KtxTexture::read(std::span<const std::uint8_t> encoded, int maxSide, 
     }
 
     KtxTexture texture;
-    texture.format = found->second;
+    texture.format = *format;
     texture.colorSpace = gpu::ImageInfo::isSrgb(texture.format) ? Texture::ColorSpace::Srgb : Texture::ColorSpace::Linear;
     texture.width = static_cast<int>(pixelWidth);
     texture.height = static_cast<int>(pixelHeight);
@@ -131,6 +127,19 @@ KtxTexture KtxTexture::read(std::span<const std::uint8_t> encoded, int maxSide, 
     }
 
     return texture;
+}
+
+std::optional<gpu::Device::PixelFormat> KtxTexture::findFormat(std::uint32_t vulkanFormat) noexcept {
+    const auto& formats = getFormats();
+    const auto found = std::ranges::find(formats, vulkanFormat, &std::pair<std::uint32_t, gpu::Device::PixelFormat>::first);
+    return found == formats.end() ? std::nullopt : std::optional(found->second);
+}
+
+void KtxTexture::checkSize(std::uint32_t width, std::uint32_t height, std::uint32_t depth, int maxSide, std::string_view file) {
+    const auto longest = static_cast<std::uint32_t>(maxSide);
+    if (width < 1 || height < 1 || width > longest || height > longest || depth > longest) {
+        throw std::runtime_error(describe(file) + " of " + std::to_string(width) + " by " + std::to_string(height) + " pixels cannot be read. A texture of a KTX2 file has from 1 to " + std::to_string(maxSide) + " pixels on a side.");
+    }
 }
 
 std::uint32_t KtxTexture::readWord(std::span<const std::uint8_t> encoded, std::size_t offset) noexcept {

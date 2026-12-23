@@ -12,6 +12,7 @@
 #include "haylen/graphics/ExternalTextures.hpp"
 #include "haylen/graphics/ImageDecoders.hpp"
 #include "haylen/graphics/Texture.hpp"
+#include "haylen/graphics/TextureImage.hpp"
 
 namespace haylen::graphics {
 class ColorLut;
@@ -33,6 +34,11 @@ class GraphicsPlugin final : public core::Plugin {
     // The table of a color table asset by the extension of its file: a `.cube` file, a `.3dl` file, or an image that holds a strip of tiles.
     [[nodiscard]] static ColorLut decodeColorLut(const assets::Manager::Request& request, const ImageDecoders& decoders);
     [[nodiscard]] static Texture makeColorLutTexture(Device& device, const ColorLut& lut);
+
+    // The options of a texture asset are those of `TextureAssetOptions` and `stream`, which makes the texture load its levels as draws ask for them.
+    [[nodiscard]] static std::vector<std::string> listTextureOptions();
+    [[nodiscard]] static bool streamsLevels(const core::Json& options);
+    [[nodiscard]] TextureImage decodeTexture(assets::Manager::Request& request, const gpu::Device::Capabilities& capabilities) const;
 
     void addTextures(assets::Manager& assets, Device& device);
     void addImages(assets::Manager& assets);

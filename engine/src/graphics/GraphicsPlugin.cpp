@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <utility>
@@ -12,6 +13,7 @@
 #include "graphics/VectorImageResource.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Frames.hpp"
+#include "haylen/core/JsonReader.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/Stages.hpp"
@@ -26,6 +28,7 @@
 #include "haylen/graphics/TextureResource.hpp"
 #include "haylen/graphics/VectorImage.hpp"
 #include "haylen/graphics/VideoFile.hpp"
+#include "haylen/io/PackageReader.hpp"
 #include "haylen/io/Path.hpp"
 
 namespace haylen::graphics {
@@ -65,6 +68,10 @@ void GraphicsPlugin::start(core::Engine& engine) {
     engine.getEvents().on<core::Engine::AppBackground>([&device](const core::Engine::AppBackground&, core::EventBus::Event&) {
         device.keepPipelines();
     }, {.priority = core::EventBus::kAfterApp, .owner = getLifetime()});
+
+    engine.getEvents().on<core::Engine::AppLowMemory>([&device](const core::Engine::AppLowMemory& warning, core::EventBus::Event&) {
+        device.releaseLevels(warning.level == platform::Event::MemoryLevel::Critical);
+    }, {.priority = core::EventBus::kAfterApp, .owner = getLifetime()});
     // clang-format on
 }
 
@@ -79,7 +86,7 @@ void GraphicsPlugin::stop(core::Engine& engine) {
 }
 
 void GraphicsPlugin::requestFrames(core::Engine& engine, const core::Plugin::StageContext&) {
-    if (externalTextures.hasNewFrame()) {
+    if (externalTextures.hasNewFrame() || engine.getGraphics().isStreamingTextures()) {
         engine.getFrames().requestFrame(getLifetime());
     }
 }
@@ -94,22 +101,56 @@ void GraphicsPlugin::addTextures(assets::Manager& assets, Device& device) {
     assets.addType<Texture, TextureImage, TextureResource>({
         .name = "texture",
         .extensions = {".png", ".jpg", ".jpeg", ".webp", ".tga", ".bmp", ".gif", ".hdr", ".ktx2"},
-        .options = {TextureAssetOptions::kKeys.begin(), TextureAssetOptions::kKeys.end()},
-        .normalize = [](const core::Json& options) { return TextureAssetOptions::write(TextureAssetOptions::read(options)); },
+        .options = listTextureOptions(),
+        .normalize = [](const core::Json& options) {
+            core::Json written = TextureAssetOptions::write(TextureAssetOptions::read(TextureAssetOptions::pick(options)));
+            if (streamsLevels(options)) {
+                written["stream"] = true;
+            }
+
+            return written;
+        },
         .decode = [this, capabilities = device.getGpu().getCapabilities()](assets::Manager::Request& request) {
-            return TextureImage::decode(request.bytes, TextureAssetOptions::read(request.options), capabilities, imageDecoders, request.path);
+            return decodeTexture(request, capabilities);
         },
         .finalize = [&device](TextureImage image, const assets::Manager::Request& request) {
-            const Texture texture = device.createTexture(image, TextureAssetOptions::read(request.options));
+            const Texture texture = device.createTexture(image, TextureAssetOptions::read(TextureAssetOptions::pick(request.options)));
             device.setTextureLabel(texture, request.path);
             return texture.getResource();
         },
         .view = [](std::shared_ptr<TextureResource> resource) { return Texture(std::move(resource)); },
+        .streams = [](const core::Json& options) { return streamsLevels(options); },
         .reload = [this, &device](const std::shared_ptr<TextureResource>& resource, assets::Manager::Request& request) {
-            device.replaceTexture(Texture(resource), TextureImage::decode(request.bytes, TextureAssetOptions::read(request.options), device.getGpu().getCapabilities(), imageDecoders, request.path));
+            device.replaceTexture(Texture(resource), decodeTexture(request, device.getGpu().getCapabilities()));
         },
     }, getLifetime());
     // clang-format on
+}
+
+std::vector<std::string> GraphicsPlugin::listTextureOptions() {
+    std::vector<std::string> names(TextureAssetOptions::kKeys.begin(), TextureAssetOptions::kKeys.end());
+    names.emplace_back("stream");
+    return names;
+}
+
+bool GraphicsPlugin::streamsLevels(const core::Json& options) {
+    bool stream = false;
+    core::JsonReader::fromSubject(options, "options of the asset type \"texture\"").readInto("stream", stream);
+    return stream;
+}
+
+// A file without levels to stream, such as a PNG image or a small texture, loads whole.
+TextureImage GraphicsPlugin::decodeTexture(assets::Manager::Request& request, const gpu::Device::Capabilities& capabilities) const {
+    const Texture::Options options = TextureAssetOptions::read(TextureAssetOptions::pick(request.options));
+    if (request.reader == nullptr) {
+        return TextureImage::decode(request.bytes, options, capabilities, imageDecoders, request.path);
+    }
+
+    if (std::optional<TextureImage> streamed = TextureImage::stream(request.reader, 0, request.reader->getSize(), options, capabilities, request.path)) {
+        return std::move(*streamed);
+    }
+
+    return TextureImage::decode(request.reader->readWhole(), options, capabilities, imageDecoders, request.path);
 }
 
 // An image file read into pixels on the CPU, decoded on the worker pool, which the app composes and packs before it becomes a texture.

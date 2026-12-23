@@ -37,6 +37,8 @@
 #include "haylen/core/PluginSet.hpp"
 #include "haylen/core/ScopedConnection.hpp"
 #include "haylen/core/StartHolds.hpp"
+#include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/Texture.hpp"
 #include "haylen/io/MemoryPackage.hpp"
 #include "haylen/lua/ScriptPlugin.hpp"
 #include "haylen/platform/Event.hpp"
@@ -272,6 +274,23 @@ TEST_F(ContentManagerTest, LoadsAnAssetOnDemandOnlyAsynchronously) {
     EXPECT_GT(statistics.downloadedBytes, 0U);
     EXPECT_EQ(statistics.wantedRecords, 0U);
     EXPECT_EQ(statistics.activeTransfers, 0U);
+}
+
+// A streamed texture of a protected release takes its large levels out of the encrypted shards by their ranges.
+TEST_F(ContentManagerTest, StreamsTheLevelsOfATextureOfAProtectedRelease) {
+    game["content/walls/brick.ktx2"] = test::TestFiles::ktxTexture(512);
+    release.build(haylen::io::MemoryPackage("source", game));
+    run(ship());
+    ASSERT_TRUE(frameUntil([this] { return hasStarted(); }));
+
+    const auto brick = engine->getAssets().load<haylen::graphics::Texture>("texture", "walls/brick.ktx2", haylen::core::Json{{"stream", true}});
+    EXPECT_EQ(brick.getLoadedLevel(), 3);
+    // clang-format off
+    EXPECT_TRUE(frameUntil([&] {
+        engine->getGraphics().requestLevels(brick);
+        return brick.getLoadedLevel() == 0;
+    }));
+    // clang-format on
 }
 
 TEST_F(ContentManagerTest, PreloadsAGroupWhoseAssetsDownload) {

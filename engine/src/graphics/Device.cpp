@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <bit>
 #include <cstddef>
 #include <cstdint>
@@ -303,7 +304,12 @@ Texture Device::createTexture(const TextureImage& image, Texture::Options option
         }
 
         options.colorSpace = options.colorSpace.value_or(image.getColorSpace());
-        return createTexture(TextureData{.type = image.getType(), .width = image.getWidth(), .height = image.getHeight(), .layers = image.getLayers(), .depth = image.getDepth(), .format = image.getFormat(), .levels = levels}, options);
+        Texture texture = createTexture(TextureData{.type = image.getType(), .width = image.getWidth(), .height = image.getHeight(), .layers = image.getLayers(), .depth = image.getDepth(), .format = image.getFormat(), .levels = levels}, options);
+        if (image.getStream() != nullptr) {
+            state->streaming.add(texture.getResource(), image.getStream());
+        }
+
+        return texture;
     }
 
     std::vector<std::span<const std::byte>> levels;
@@ -475,6 +481,10 @@ void Device::validateView(const Texture& texture, const TextureView& view) const
 
     if (viewed->isSimulated()) {
         throw std::invalid_argument("The texture of a state of a simulation has no views, since each step shows another image in it. Sample the texture itself.");
+    }
+
+    if (viewed->streamed) {
+        throw std::invalid_argument("A texture that streams its levels has no views, since its image changes with the levels that it holds. Load it without \"stream\" to make views of it.");
     }
 
     const gpu::Device::TextureType type = viewed->type;
@@ -779,6 +789,7 @@ void Device::replaceTexture(const Texture& texture, const Image& image) {
     int mipLevels = 1;
     const TextureData shape{.width = image.getWidth(), .height = image.getHeight()};
     const gpu::Device::Image created = resource->dynamic ? state->createStagedImage(shape, resource->generatesMipmaps, mipLevels) : state->createTextureImage(image, resource->options.hasMipmaps(), bytes, mipLevels);
+    state->streaming.remove(*resource);
     resource->image = state->own(created);
     resource->frame = false;
     state->setFormat(*resource, gpu::Device::PixelFormat::Rgba8);
@@ -893,6 +904,8 @@ void Device::replaceTexture(const Texture& texture, const TextureImage& image) {
         throw std::invalid_argument(std::format("The image holds the format \"{}\", which this device samples only without filtering, so it replaces no image in a format that the device filters. Load it as a texture of its own, or keep the file in a format that the device filters.", core::EnumNames<gpu::Device::PixelFormat>::name(replacement->format)));
     }
 
+    state->streaming.remove(*resource);
+    state->streaming.move(*replacement, resource);
     resource->image = std::move(replacement->image);
     resource->format = replacement->format;
     resource->filterable = replacement->filterable;
@@ -949,6 +962,10 @@ void Device::validateReadTexture(const Texture& texture, TextureLayer place) {
 
     if (place.mipLevel < 0 || place.mipLevel >= texture.getMipLevels()) {
         throw std::invalid_argument(std::format("The texture has {} mip levels, counted from 0, so a read of the level {} finds none.", texture.getMipLevels(), place.mipLevel));
+    }
+
+    if (const int first = texture.getResource()->getLoadedLevel(); place.mipLevel < first) {
+        throw std::invalid_argument(std::format("The texture \"{}\" streams its levels and holds them from the level {} on, so the level {} cannot be read. Ask for it with \"requestLevels\" in every frame until it arrived.", texture.getLabel(), first, place.mipLevel));
     }
 
     const bool volume = texture.getType() == gpu::Device::TextureType::Volume;
@@ -1072,7 +1089,41 @@ gpu::Device::PixelFormat Device::getOffscreenFormat() const noexcept {
     return state->offscreenFormat;
 }
 
+void Device::requestLevels(const Texture& texture, float pixels) noexcept {
+    if (texture.isValid()) {
+        std::atomic<float>& asked = texture.getResource()->askedPixels;
+        float largest = asked.load(std::memory_order_relaxed);
+        bool stored = largest >= pixels;
+        while (!stored) {
+            stored = asked.compare_exchange_weak(largest, pixels, std::memory_order_relaxed) || largest >= pixels;
+        }
+    }
+}
+
+void Device::setTextureBudget(std::size_t bytes) {
+    checkThread();
+    state->streaming.setBudget(bytes);
+}
+
+Device::TextureStreamingStats Device::getTextureStreaming() const noexcept {
+    return state->streaming.getStats();
+}
+
+bool Device::isStreamingTextures() const noexcept {
+    return state->streaming.isBusy();
+}
+
+void Device::streamTextures(bool drew) {
+    state->streaming.update(*this, drew);
+}
+
+void Device::releaseLevels(bool every) {
+    checkThread();
+    state->streaming.release(*this, every);
+}
+
 void Device::retain(const Texture& texture) {
+    requestLevels(texture);
     const std::shared_ptr<TextureResource>& resource = texture.getResource();
     if (resource->retainedFrame != state->frame) {
         resource->retainedFrame = state->frame;

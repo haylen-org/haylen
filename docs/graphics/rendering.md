@@ -527,6 +527,43 @@ haylen-model texture --input content/stone.png --output build/stone.ktx2 --forma
 haylen-model texture --input content/stone-normal.png --output build/stone-normal.ktx2 --formats bc --mipmaps --normal-map
 ```
 
+### Streaming the levels of a texture
+
+A texture of 4096 by 4096 pixels takes about 22 MB in a compressed format, and most of that memory holds its largest mip level, which shows only while the texture covers thousands of pixels of the screen. The option `stream = true` of the asset types `texture` and `model3d` loads such a texture by its levels: the asset is ready as soon as its small levels are, the ones of at most 64 pixels along each side, and the larger levels arrive while the app draws it, read from the package by their ranges and decoded on the workers. A game with hundreds of large textures starts sooner that way and holds only the levels that its frames show.
+
+```lua
+local assets = require('haylen.assets')
+local graphics = require('haylen.graphics')
+
+graphics.setTextureStreaming({budget = 384})
+local wall = assets.texture('textures/wall.ktx2', {filter = 'linear', wrap = 'repeat', stream = true})
+local city = assets.load('models/city.glb', nil, {stream = true})
+```
+
+The size, the options and the handle of a streamed texture are those of the whole file from the start, so a material, a sprite or a view of 3D takes it like any texture. It draws the levels it has, from a smaller level to a larger one, so it is never empty or wrong, only softer for a moment. `texture.loadedLevel` tells the largest level that it holds, `0` for the whole texture.
+
+What a texture needs comes from the frames:
+
+- A surface of 3D asks for the level with about one texel for each pixel where its instance is nearest to the camera, by the size of one repeat of its texture coordinates, which [`mesh:repeatSize`](../lua-api/graphics3d.md#meshrepeatsizematerial-set) tells, the transform of the texture and the scale of the instance.
+- The sky of an environment asks for the levels that its reflection cube shows, bakes again as they arrive and then lets go of them.
+- 2D, the UI, the shaders of the app, the backgrounds of cameras and the map textures of materials ask for every level.
+- A renderer or a script that knows the size better asks with `graphics::Device::requestLevels` or [`texture:requestLevels`](../lua-api/graphics.md#texturerequestlevelspixels), in every frame that draws the texture. The largest request of a frame counts.
+
+The levels of every streamed texture share one budget of 256 MB, which `graphics.setTextureStreaming` changes and no moment exceeds: the image with the new levels and the one that it replaces both count until the old one is gone. The small levels always stay, whatever the budget. When the frames need more than the budget, the textures that no frame drew for the longest time go back to their small levels first, then the textures on the screen give up the levels that they no longer show, and then the largest ones draw one level softer, which the log says once with the memory that the frame needs. `graphics.textureStreaming()` returns the numbers to tune it by.
+
+A warning of the system that its memory is low lets go of the levels of the textures that the last frame did not draw, and a critical one takes every streamed texture back to its small levels at once. For 30 seconds after either, the levels take at most half of the memory that they held before it, so the largest textures on the screen draw softer until the system has room again.
+
+Only a KTX2 file with its mip levels streams, such as the ones that the [profiles of textures](#encoding-textures) write with `mipmaps`, as a file of its own or inside a GLB file. A PNG image, a KTX2 file of one level or a texture of at most 64 pixels loads whole with the option, so an app may set it for all of its textures. A streamed texture has no views, since its image changes with its levels, takes neither `minLod` nor `maxLod`, and reads back only the levels that it holds.
+
+```cpp
+#include "haylen/core/Engine.hpp"
+#include "haylen/graphics/Device.hpp"
+
+void Walls::drawWall(core::Engine& engine, const graphics::Texture& wall, float pixels) {
+    engine.getGraphics().requestLevels(wall, pixels);
+}
+```
+
 ## Render targets
 
 A render target, `graphics::RenderTarget`, is an image on the GPU that passes draw into and draws sample later, which `graphics.newRenderTarget` makes and `graphics::Device::createRenderTarget` in C++. Besides the filter and wrap of its textures, its options name its attachments, `graphics::RenderTarget::Options` in C++:

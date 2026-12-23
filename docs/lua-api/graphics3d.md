@@ -2439,6 +2439,18 @@ local hit = ball:raycast(m.ray3d({0, 0, 5}, {0, 0, -1}))
 print(hit.front, hit.distance) -- true, about 4 meters
 ```
 
+### mesh:repeatSize(material, set)
+
+Returns how many meters one repeat of the texture coordinates covers on the triangles of the material slot `material`, counted from 1, within which nine tenths of their area stay. The `set` is the set of texture coordinates, `0` by default or `1`. The renderer picks the levels of a [streamed texture](../graphics/rendering.md#streaming-the-levels-of-a-texture) by it, and a script multiplies it by the pixels that a meter covers on the screen to ask for them ahead with [`texture:requestLevels`](graphics.md#texturerequestlevelspixels). It is `math.huge` where the triangles show one point of a texture, for a slot or a set that the mesh lacks and for a dynamic mesh. Another set raises `A mesh has the sets of texture coordinates 0 and 1.`
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+
+local wall = graphics3d.newMesh(graphics3d.primitives.plane({size = m.vec2(4, 4)}))
+print(wall:repeatSize(1)) -- about 4 meters
+```
+
 ## MeshData3D
 
 A mesh on the CPU: the vertices and triangles of a mesh in meters, which code reads and changes while nothing of it lives on the GPU, such as the result of a [primitive](#primitives) or of a [mesh tool](#mesh-tools). [`graphics3d.newMesh`](#graphics3dnewmeshoptions) takes it to the GPU as often as the app likes, and the meshes it makes keep nothing of it. The [meshes guide](../3d/meshes.md#meshes-on-the-cpu) explains when to work on the CPU. Its properties read:
@@ -5893,6 +5905,7 @@ camera.effects = {'ambientOcclusion', 'wideBounce'}
 | `The index at place <place> of an update of a mesh names a vertex past the last of its <count> vertices.` | Raised by `mesh:updateIndices`, as its section explains. |
 | `The bounds of a mesh must be a finite box whose largest corner lies on no axis below its smallest corner.` | Raised by `mesh:setBounds`, as its section explains. |
 | `The mesh keeps no data on the CPU. Make it, or load its model, with the option "keepData" to read its data.` | Raised by `mesh:data`, as its section explains. |
+| `A mesh has the sets of texture coordinates 0 and 1.` | Raised by `mesh:repeatSize`, as its section explains. |
 | `The mesh is not pickable. Make it with the option "pickable" to cast rays against it.` | Raised by `mesh:raycast`, as its section explains. |
 | `The threshold angle of the edges of a mesh must be an angle from 0 to pi radians.` | Raised by `graphics3d.primitives.edges`, as its section explains. |
 | `A meshlet takes 4 to 256 vertices and 1 to 512 triangles, but <count> vertices and <count> triangles were asked for.` | Raised by `graphics3d.meshTools.buildMeshlets`, as its section explains. |

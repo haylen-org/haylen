@@ -139,6 +139,10 @@ class Texture final {
     // The mip levels of the texture, 1 for a texture without mipmaps.
     [[nodiscard]] int getMipLevels() const noexcept;
 
+    // Whether the texture loads its mip levels from its file as draws ask for them, and the first of the levels that it holds, which is 0 for a texture that holds every level.
+    [[nodiscard]] bool isStreamed() const noexcept;
+    [[nodiscard]] int getLoadedLevel() const noexcept;
+
     // Whether the texture is a view of a range of the mip levels and layers of another texture.
     [[nodiscard]] bool isView() const noexcept;
 

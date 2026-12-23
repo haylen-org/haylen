@@ -40,6 +40,7 @@ std::optional<EnvironmentBaker3D::Bake> EnvironmentBaker3D::request(const lighti
         if (skyChanged) {
             prepareImages(entry, options.resolution);
             entry.bakesSky = true;
+            ++entry.revision;
         }
 
         if (ambientChanged) {
@@ -48,7 +49,13 @@ std::optional<EnvironmentBaker3D::Bake> EnvironmentBaker3D::request(const lighti
         }
     }
 
-    Bake bake{.cube = entry.cube.get(), .levels = entry.levels, .reflectionIntensity = options.reflectionIntensity, .ambient = entry.harmonicsKnown};
+    // A sky whose textures stream bakes again as larger levels arrive, until its cube shows all it can, and then lets go of them. Its harmonics stay, since the small levels hold the same light.
+    if (!entry.bakesSky && entry.missingLevels > 0 && askLevels(entry) < entry.missingLevels) {
+        entry.bakesSky = true;
+        ++entry.revision;
+    }
+
+    Bake bake{.cube = entry.cube.get(), .levels = entry.levels, .reflectionIntensity = options.reflectionIntensity, .ambient = entry.harmonicsKnown, .revision = entry.revision};
     for (std::size_t index = 0; index < bake.irradiance.size(); ++index) {
         const std::array<float, 4>& value = entry.irradiance[index];
         bake.irradiance[index] = {value[0] * options.ambientIntensity, value[1] * options.ambientIntensity, value[2] * options.ambientIntensity, 0.0F};
@@ -101,6 +108,33 @@ void EnvironmentBaker3D::prepareImages(Entry& entry, int resolution) {
     entry.cube = device.own(gpu.makeImage({.type = gpu::Device::TextureType::Cube, .width = resolution, .height = resolution, .layers = 6, .mipLevels = entry.levels, .format = kFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-environment3d-reflection"}));
 }
 
+// Four faces of the cube lie around the width of a panorama, and one shows each face of a cube.
+int EnvironmentBaker3D::askLevels(const Entry& entry) const {
+    using Sky = lighting3d::Environment3D::Sky;
+    const lighting3d::Environment3D::Options& options = entry.baked;
+    std::span<const graphics::Texture> textures;
+    if (options.sky == Sky::Faces) {
+        textures = options.faces;
+    } else if (options.sky == Sky::Panorama || options.sky == Sky::Cube) {
+        textures = std::span(&options.texture, 1);
+    }
+
+    const auto pixels = static_cast<float>(options.sky == Sky::Panorama ? entry.resolution * 4 : entry.resolution);
+    int missing = 0;
+    for (const graphics::Texture& texture : textures) {
+        if (!texture.isStreamed()) {
+            continue;
+        }
+
+        device.requestLevels(texture, pixels);
+        const auto side = static_cast<float>(std::max(texture.getWidth(), texture.getHeight()));
+        const int wanted = static_cast<int>(std::floor(std::log2(std::max(side / pixels, 1.0F))));
+        missing += std::max(texture.getLoadedLevel() - wanted, 0);
+    }
+
+    return missing;
+}
+
 void EnvironmentBaker3D::bakeEntry(Entry& entry) {
     if (shader == nullptr) {
         shader = &shaders.get("environment3d");
@@ -108,6 +142,7 @@ void EnvironmentBaker3D::bakeEntry(Entry& entry) {
     }
 
     if (entry.bakesSky) {
+        entry.missingLevels = askLevels(entry);
         for (int face = 0; face < 6; ++face) {
             drawSource(entry, face);
         }

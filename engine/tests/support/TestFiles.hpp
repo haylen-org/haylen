@@ -30,6 +30,9 @@ class TestFiles final {
     // Encodes a PNG image of one color, given as `0xRRGGBBAA`.
     [[nodiscard]] static std::vector<std::uint8_t> pngImage(int width, int height, std::uint32_t rgba);
 
+    // The bytes of a KTX2 file of a square texture of noise in RGBA of sRGB, with every mip level down to one pixel.
+    [[nodiscard]] static std::vector<std::uint8_t> ktxTexture(int side);
+
     // Encodes interleaved samples in the range -1 to 1 as a 16-bit PCM WAV file.
     [[nodiscard]] static std::vector<std::uint8_t> wav(std::uint32_t sampleRate, std::uint16_t channels, const std::vector<float>& samples);
 

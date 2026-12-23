@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -17,6 +18,7 @@ namespace haylen::graphics {
 
 class Device;
 class TextureSimulation;
+class TextureStreaming;
 class TextureUploads;
 struct DeviceState;
 
@@ -88,6 +90,16 @@ class TextureResource final {
         return viewed != nullptr ? viewed->storage : storage;
     }
 
+    // Whether the texture reads its larger levels from its file as draws ask for them. Its image then holds the levels from the first loaded one on alone, while its size and its mip levels are those of the file.
+    [[nodiscard]] bool isStreamed() const noexcept {
+        return streamed;
+    }
+
+    // The mip level of the texture that the first level of its image holds, which is 0 for a texture that holds every level.
+    [[nodiscard]] int getLoadedLevel() const noexcept {
+        return loadedLevel;
+    }
+
     // The first mip level of the texture that a view shows, and 0 for a texture that is no view.
     [[nodiscard]] int getBaseMipLevel() const noexcept {
         return baseMipLevel;
@@ -129,6 +141,7 @@ class TextureResource final {
   private:
     friend class Device;
     friend class TextureSimulation;
+    friend class TextureStreaming;
     friend class TextureUploads;
     friend struct DeviceState;
 
@@ -157,6 +170,11 @@ class TextureResource final {
     gpu::Device::TextureType type = gpu::Device::TextureType::Flat;
     int layers = 1;
     int mipLevels = 1;
+
+    // What a streamed texture holds, and the most pixels of the screen that its whole width covers in a draw of the frame, which is infinite for a draw that asks for every level. Views that cull at once on several threads ask for the same texture.
+    bool streamed = false;
+    int loadedLevel = 0;
+    std::atomic<float> askedPixels{0.0F};
 
     // The path of a texture the assets loaded from the package, which debug drawings name it by.
     std::string label;

@@ -31,14 +31,18 @@ Reader& Reader::operator=(Reader&&) noexcept = default;
 Reader::~Reader() = default;
 
 Reader Reader::open(const io::Package& package, std::string_view path, Limits limits, std::span<const std::string> extensions) {
+    if (!package.assetExists(path)) {
+        Diagnostics(std::string(path)).refuse(Problem::MissingFile, "is not in the content folder of the package", "Check the path of the model, which is relative to the content folder.");
+    }
+
+    return open(package, path, package.openAssetReader(path), limits, extensions);
+}
+
+Reader Reader::open(const io::Package& package, std::string_view path, std::shared_ptr<io::PackageReader> source, Limits limits, std::span<const std::string> extensions) {
     Reader reader(&package, limits);
     reader.document.file = std::string(path);
     const Diagnostics diagnostics(reader.document.file);
-    if (!package.assetExists(path)) {
-        diagnostics.refuse(Problem::MissingFile, "is not in the content folder of the package", "Check the path of the model, which is relative to the content folder.");
-    }
-
-    reader.file = package.openAssetReader(path);
+    reader.file = std::move(source);
     const std::uint64_t size = reader.file->getSize();
     std::array<std::uint8_t, 4> head{};
     const std::size_t headSize = reader.file->read(0, head);
@@ -190,9 +194,13 @@ std::vector<std::string> Reader::getExternalFiles() const {
     return files;
 }
 
-void Reader::loadResources() {
+void Reader::loadResources(Images images) {
     if (loaded) {
         return;
+    }
+
+    if (images == Images::KtxInPlace && file != nullptr) {
+        placeImages();
     }
 
     for (std::size_t index = 0; index < document.buffers.size(); ++index) {
@@ -200,7 +208,7 @@ void Reader::loadResources() {
     }
 
     for (std::size_t index = 0; index < document.images.size(); ++index) {
-        loadImage(document.images[index], index);
+        loadImage(document.images[index], index, images);
     }
 
     for (std::size_t index = 0; index < document.videos.size(); ++index) {
@@ -232,7 +240,7 @@ void Reader::loadBuffer(Buffer& buffer, std::size_t index) {
     case Buffer::Storage::Glb:
         buffer.data.resize(static_cast<std::size_t>(buffer.byteLength));
         if (file) {
-            file->readExactly(binaryOffset, buffer.data);
+            readChunk(buffer.data);
         } else {
             std::ranges::copy(memory.subspan(static_cast<std::size_t>(binaryOffset), buffer.data.size()), buffer.data.begin());
         }
@@ -259,7 +267,83 @@ void Reader::loadBuffer(Buffer& buffer, std::size_t index) {
     }
 }
 
-void Reader::loadImage(Image& image, std::size_t index) {
+void Reader::placeImages() {
+    for (Image& image : document.images) {
+        if (!image.bufferView || sharesBytes(*image.bufferView)) {
+            continue;
+        }
+
+        const BufferView& view = document.bufferViews[*image.bufferView];
+        std::array<std::uint8_t, kKtxSignature.size()> head{};
+        if (document.buffers[view.buffer].storage != Buffer::Storage::Glb || view.compression || view.byteLength < head.size()) {
+            continue;
+        }
+
+        file->readExactly(binaryOffset + view.byteOffset, head);
+        if (holds(head, 0, kKtxSignature)) {
+            image.place = {.file = file, .offset = binaryOffset + view.byteOffset, .length = view.byteLength};
+            placed.push_back({.offset = view.byteOffset, .length = view.byteLength});
+        }
+    }
+
+    std::ranges::sort(placed, {}, &Range::offset);
+}
+
+// The bytes of an image that something else reads too, such as an accessor of a file that packs its data in views that overlap, are read with the rest of the chunk.
+bool Reader::sharesBytes(std::size_t bufferView) const {
+    const BufferView& view = document.bufferViews[bufferView];
+    // clang-format off
+    const auto overlaps = [&view](std::size_t buffer, std::uint64_t offset, std::uint64_t length) {
+        return buffer == view.buffer && offset < view.byteOffset + view.byteLength && view.byteOffset < offset + length;
+    };
+    // clang-format on
+    for (std::size_t index = 0; index < document.bufferViews.size(); ++index) {
+        const BufferView& other = document.bufferViews[index];
+        if (index != bufferView && overlaps(other.buffer, other.byteOffset, other.byteLength)) {
+            return true;
+        }
+
+        if (other.compression && overlaps(other.compression->buffer, other.compression->byteOffset, other.compression->byteLength)) {
+            return true;
+        }
+    }
+
+    return std::ranges::any_of(document.accessors, [bufferView](const Accessor& accessor) { return accessor.bufferView == bufferView; });
+}
+
+void Reader::readChunk(std::span<std::uint8_t> bytes) {
+    std::size_t start = 0;
+    for (const Range& range : placed) {
+        const auto offset = static_cast<std::size_t>(range.offset);
+        if (offset > start) {
+            file->readExactly(binaryOffset + start, bytes.subspan(start, offset - start));
+        }
+
+        start = offset + static_cast<std::size_t>(range.length);
+    }
+
+    file->readExactly(binaryOffset + start, bytes.subspan(start));
+}
+
+void Reader::loadImageFile(Image& image, const std::string& owner, Images images) {
+    if (images == Images::KtxInPlace) {
+        requireFile(image.path, owner);
+        std::shared_ptr<io::PackageReader> source = package->openAssetReader(image.path);
+        std::array<std::uint8_t, kKtxSignature.size()> head{};
+        if (source->getSize() >= head.size()) {
+            source->readExactly(0, head);
+        }
+
+        if (holds(head, 0, kKtxSignature)) {
+            image.place = {.file = source, .offset = 0, .length = source->getSize()};
+            return;
+        }
+    }
+
+    image.data = readFile(image.path, owner, limits.maxImageBytes, 0);
+}
+
+void Reader::loadImage(Image& image, std::size_t index, Images images) {
     const Diagnostics diagnostics(document.file);
     const std::string owner = Diagnostics::item("image", index);
     if (image.storage == Buffer::Storage::DataUri) {
@@ -267,11 +351,11 @@ void Reader::loadImage(Image& image, std::size_t index) {
         image.data = UriResolver::decodeDataUri(data, limits.maxDataUriBytes, owner, diagnostics);
         image.uri.clear();
     } else if (image.storage == Buffer::Storage::File) {
-        image.data = readFile(image.path, owner, limits.maxImageBytes, 0);
+        loadImageFile(image, owner, images);
     }
 
     // The bytes of an image tell its format, which must be the format the file names for it, besides the KTX2 texture that the build of the app encodes a file of the package into at the path of the file.
-    const std::string detected(detectMimeType(document.getImageBytes(index)));
+    const std::string detected(image.place ? "image/ktx2" : detectMimeType(document.getImageBytes(index)));
     if (image.storage == Buffer::Storage::File && detected == "image/ktx2") {
         image.mimeType = detected;
     }
@@ -349,7 +433,7 @@ std::string_view Reader::detectMimeType(std::span<const std::uint8_t> bytes) noe
         return "image/webp";
     }
 
-    if (holds(bytes, 0, "\xABKTX 20\xBB\r\n\x1A\n")) {
+    if (holds(bytes, 0, kKtxSignature)) {
         return "image/ktx2";
     }
 

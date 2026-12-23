@@ -318,6 +318,7 @@ void TextureSimulation::draw(FrameComposer& composer, const Slot& slot, gpu::Dev
     for (const ShaderResource::TextureInfo& texture : layout.textures) {
         const Texture set = data->values.getTexture(shader, texture.name);
         const Texture& bound = set.isValid() ? set : device.getWhiteTexture(texture.type);
+        device.requestLevels(bound);
         data->textures.push_back(bound);
         pass.bindings.textures[static_cast<std::size_t>(texture.slot)] = bound.getResource()->getImage();
         for (const ShaderResource::Pair& pair : layout.pairs) {

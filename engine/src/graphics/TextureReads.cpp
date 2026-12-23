@@ -2,7 +2,9 @@
 
 #include <algorithm>
 #include <exception>
+#include <format>
 #include <span>
+#include <stdexcept>
 #include <utility>
 #include <variant>
 
@@ -65,8 +67,14 @@ std::string_view TextureReads::getProgramName(gpu::Device::TextureType type, boo
     return "flat";
 }
 
+// A streamed texture may have let go of the level since the app asked for it, which the callback then hears.
 // One triangle covers a target of the size of the level, whose every pixel the program writes, so the pass keeps nothing of what the target held. The target and the pipeline are made before the pass opens, so a failure leaves no pass open.
 RenderTarget TextureReads::drawLayer(Device& device, const Texture& texture, Device::TextureLayer place, bool floats) {
+    const int level = place.mipLevel - texture.getResource()->getLoadedLevel();
+    if (level < 0) {
+        throw std::runtime_error(std::format("The texture \"{}\" let go of the level {} before the frame read it.", texture.getLabel(), place.mipLevel));
+    }
+
     const int width = std::max(1, texture.getWidth() >> place.mipLevel);
     const int height = std::max(1, texture.getHeight() >> place.mipLevel);
     const std::size_t count = floats ? kChannels : 1;
@@ -92,7 +100,7 @@ RenderTarget TextureReads::drawLayer(Device& device, const Texture& texture, Dev
     gpu.applyBindings(bindings);
 
     const bool decoded = gpu::ImageInfo::isSrgb(texture.getFormat());
-    const PlaceParams params{.place = {static_cast<float>(place.mipLevel), static_cast<float>(place.layer), static_cast<float>(width), decoded ? 1.0F : 0.0F}};
+    const PlaceParams params{.place = {static_cast<float>(level), static_cast<float>(place.layer), static_cast<float>(width), decoded ? 1.0F : 0.0F}};
     gpu.applyUniforms(kPlaceBlock, std::as_bytes(std::span(&params, 1)));
 
     // Only the images of a swapchain turn, so the positions of a render target stay as they are.

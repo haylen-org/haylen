@@ -1,6 +1,9 @@
 #include "haylen/io/PackageReader.hpp"
 
 #include <stdexcept>
+#include <string>
+
+#include "haylen/io/Package.hpp"
 
 namespace haylen::io {
 
@@ -18,6 +21,21 @@ void PackageReader::readExactly(std::uint64_t offset, std::span<std::uint8_t> ta
 
         filled += count;
     }
+}
+
+std::vector<std::uint8_t> PackageReader::readRange(std::uint64_t offset, std::uint64_t length) {
+    const std::uint64_t size = getSize();
+    if (offset > size || length > size - offset) {
+        throw std::runtime_error("A file of the package holds fewer bytes than the app reads, so the package is damaged or changed while the app read it.");
+    }
+
+    if (length > Package::kMaxReadSize) {
+        throw std::runtime_error("A file of the package holds " + std::to_string(length) + " bytes where the app reads them at once, more than a whole read allows.");
+    }
+
+    std::vector<std::uint8_t> bytes(static_cast<std::size_t>(length));
+    readExactly(offset, bytes);
+    return bytes;
 }
 
 } // namespace haylen::io

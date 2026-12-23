@@ -32,6 +32,7 @@
 #include "haylen/3d/nodes/BehaviorOperations3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/3d/nodes/NodeProperties3D.hpp"
+#include "haylen/assets/Manager.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
@@ -292,6 +293,9 @@ class Graphics3DPlugin final : public core::Plugin {
     // The options that a load of a model takes, for an app that keeps the features. The barycentric coordinates split vertices, so an app that leaves the wireframes out keeps the meshes of its models as they are.
     [[nodiscard]] static ModelData3D::Options readModelOptions(const core::Json& options, const Features3D& features);
     [[nodiscard]] static SplatOptions readSplatOptions(const core::Json& options);
+    // Whether the options of a load stream the textures of the model, whose load then reads its file in ranges.
+    [[nodiscard]] static bool readsInRanges(const core::Json& options);
+    [[nodiscard]] static gltf::Document readDocument(const assets::Manager::Request& request);
     static void warnOfSkippedParts(const ModelData3D& data);
     void checkMeshComponent(const nodes::Component& component) const;
     void addModelType(core::Engine& engine);
