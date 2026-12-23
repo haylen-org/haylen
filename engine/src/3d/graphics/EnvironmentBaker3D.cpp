@@ -601,7 +601,7 @@ void EnvironmentBaker3D::applyAtmosphereBindings(const Entry& entry, const AirTa
     }
     gpu.applyBindings(bindings);
     if (cloudy) {
-        const CloudLayers3D::Block layers = CloudLayers3D::makeBlock(entry.baked, entry.sight, sky.scale, false);
+        const CloudLayers3D::Block layers = CloudLayers3D::makeBlock(entry.baked, entry.sight, sky.scale, CloudLayers3D::Share::Flat);
         gpu.applyUniforms(CloudLayers3D::kBlock, std::as_bytes(std::span(&layers, 1)));
     }
 

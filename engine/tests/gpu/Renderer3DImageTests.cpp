@@ -536,6 +536,13 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Api> {
 
     static constexpr std::string_view kNoEnvironments = "The device draws, filters or makes the mip levels of no images of half floats, so it bakes no environments and no reflection probes.";
 
+    // Whether the device marches through the clouds with a body of the atmosphere, which it also bakes.
+    [[nodiscard]] bool marchesClouds() const {
+        return bakesEnvironments() && fixture->engine().getService<haylen::graphics3d::Renderer3D>().getTier() == graphics3d::Tier3D::Modern;
+    }
+
+    static constexpr std::string_view kNoCloudVolumes = "The device marches through no clouds, which only the modern tier does on a device that bakes environments.";
+
     // Whether the device samples the images of floats and of half floats that hold the splats of a cloud.
     [[nodiscard]] bool holdsSplats() const {
         const Device::Capabilities& capabilities = fixture->engine().getGraphics().getGpu().getCapabilities();
@@ -9457,12 +9464,8 @@ TEST_P(GpuRenderer3DTest, CoversTheShareOfTheSkyThatItsCloudsName) {
 
 // Clouds with a body stand in the world: a wall a kilometer away sinks into a closed layer that rises from 200 to 600 meters, while its foot and a wall closer than the layer stay in sight, and an eye inside the layer sees the wall no more.
 TEST_P(GpuRenderer3DTest, SinksATallWallIntoCloudsWithABody) {
-    if (!bakesEnvironments()) {
-        GTEST_SKIP() << kNoEnvironments;
-    }
-
-    if (fixture->engine().getService<haylen::graphics3d::Renderer3D>().getTier() != graphics3d::Tier3D::Modern) {
-        GTEST_SKIP() << "The device marches through no clouds, which only the modern tier does.";
+    if (!marchesClouds()) {
+        GTEST_SKIP() << kNoCloudVolumes;
     }
 
     static_cast<void>(world->addLight({.intensity = 8.0F, .direction = {0.0F, -1.0F, 0.0F}}));
@@ -9486,6 +9489,73 @@ TEST_P(GpuRenderer3DTest, SinksATallWallIntoCloudsWithABody) {
     camera.position.y = 400.0F;
     camera.lookAt(camera.position + math::Vec3{0.0F, 0.0F, -1.0F});
     EXPECT_LT(readLight(readScene(), kSize * 3 / 4, kSize / 2), 0.5F);
+}
+
+// A blended surface between the eye and clouds with a body shows, and one behind them hides, though neither writes a depth that the clouds could read.
+TEST_P(GpuRenderer3DTest, DrawsBlendedSurfacesBeforeAndBehindCloudsWithABody) {
+    if (!marchesClouds()) {
+        GTEST_SKIP() << kNoCloudVolumes;
+    }
+
+    static_cast<void>(world->addLight({.intensity = 8.0F, .direction = {0.0F, -1.0F, 0.0F}}));
+    lighting3d::Environment3D::Options options{.sky = lighting3d::Environment3D::Sky::Atmosphere, .resolution = 16};
+    options.clouds = {lighting3d::Environment3D::CloudLayer{.coverage = 1.0F, .density = 200.0F, .height = 300.0F, .size = 100.0F, .color = math::Color::black(), .thickness = 400.0F, .erosion = 0.0F}};
+    world->setEnvironment(lighting3d::Environment3D::create(options));
+    const graphics3d::Material3D pane = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = math::Color::white(), .alphaMode = graphics3d::Material3D::AlphaMode::Blend, .doubleSided = true});
+    const math::Quat upright = math::Quat::identity();
+    static_cast<void>(world->add({.mesh = makeWall(false), .materials = {pane}, .transform = math::Mat4::compose({-70.0F, 200.0F, -100.0F}, upright, {3.0F, 3.0F, 1.0F})}));
+    static_cast<void>(world->add({.mesh = makeWall(false), .materials = {pane}, .transform = math::Mat4::compose({636.0F, 1000.0F, -900.0F}, upright, {27.0F, 27.0F, 1.0F})}));
+    camera.clear = graphics3d::Camera3D::Clear::Environment;
+    camera.fieldOfView = math::Math::kPi * 0.5F;
+    camera.farPlane = 5000.0F;
+    camera.position = {0.0F, 100.0F, 0.0F};
+    camera.lookAt(camera.position + math::Vec3{0.0F, 1.0F, -1.0F});
+    const graphics::Image seen = readScene();
+    EXPECT_GT(readLight(seen, kSize / 4, kSize / 2), 0.95F);
+    EXPECT_LT(readLight(seen, kSize * 3 / 4, kSize / 2), 0.5F);
+}
+
+// Clouds with a body come to rest in a view that holds still, and a camera that flew under them for half a second sees nearly what a camera sees that always stood there, since the clouds of the frames before follow it.
+TEST_P(GpuRenderer3DTest, KeepsCloudsWithABodyInPlaceUnderACameraThatFlies) {
+    if (!marchesClouds()) {
+        GTEST_SKIP() << kNoCloudVolumes;
+    }
+
+    static_cast<void>(world->addLight({.intensity = 8.0F, .direction = math::Vec3{0.3F, -1.0F, -0.4F}.getNormalized()}));
+    lighting3d::Environment3D::Options options{.sky = lighting3d::Environment3D::Sky::Atmosphere, .resolution = 16};
+    options.clouds = {lighting3d::Environment3D::CloudLayer{.coverage = 0.5F, .density = 20.0F, .height = 300.0F, .size = 200.0F, .thickness = 300.0F}};
+    world->setEnvironment(lighting3d::Environment3D::create(options));
+    camera.clear = graphics3d::Camera3D::Clear::Environment;
+    // clang-format off
+    const auto stand = [this](float along) {
+        camera.position = {along, 2.0F, 0.0F};
+        camera.lookAt(camera.position + math::Vec3{0.0F, 1.0F, -1.0F});
+    };
+    const auto measure = [](const graphics::Image& first, const graphics::Image& second) {
+        float apart = 0.0F;
+        for (int y = 0; y < kSize; ++y) {
+            for (int x = 0; x < kSize; ++x) {
+                apart += std::abs(first.getPixel(x, y).r - second.getPixel(x, y).r);
+            }
+        }
+        return apart / static_cast<float>(kSize * kSize);
+    };
+    // clang-format on
+    stand(150.0F);
+    expectStillImage("Clouds with a body over a camera that holds still");
+    const graphics::Image expected = readTarget(target);
+    stand(0.0F);
+    camera.cut();
+    fixture->frames(kKeepFrames);
+    const graphics::Image start = readTarget(target);
+    constexpr int kSteps = 30;
+    for (int step = 1; step <= kSteps; ++step) {
+        stand(150.0F * static_cast<float>(step) / static_cast<float>(kSteps));
+        fixture->frames(1);
+    }
+    const graphics::Image arrived = readTarget(target);
+    EXPECT_GT(measure(start, expected), 0.02F) << "The clouds of both places look alike.";
+    EXPECT_LT(measure(arrived, expected), measure(start, expected) * 0.25F);
 }
 
 // A closed layer of clouds hides the disk of the sun, and takes the warm light of a sun that sets, while clouds under a high sun stay white.

@@ -813,6 +813,7 @@ struct Renderer3D::State {
         Queue queue = Queue::Opaque;
         float distance = 0.0F;
         bool shadowed = false;
+        bool clouded = false;
         Listing listing = Listing::Shown;
         std::span<const CopyRange> ranges;
     };
@@ -1379,6 +1380,11 @@ struct Renderer3D::State {
         // Whether the view marches through the clouds with a body of its sky, and the images that it marches into.
         bool marchesClouds = false;
         CloudVolumes3D::Images cloudImages;
+
+        // The arrivals of the blended instances that lie behind the clouds with a body, in this frame and in the one before, in order, and the first draw before those clouds that reads the light behind it once draws behind them ended the pass that it reads, or `kNoDraw`.
+        std::vector<std::uint64_t> cloudedInstances;
+        std::vector<std::uint64_t> previousClouded;
+        std::size_t cloudsCopied = kNoDraw;
 
         ViewEffect3D::Reconstruction previousReconstruction;
         math::DVec3 origin{};
@@ -2084,6 +2090,14 @@ struct Renderer3D::State {
     // The bits of the pipeline bits past the variant of the program: whether back faces draw, how the mesh lays out its vertices, which attributes it has and the size of its indices.
     static constexpr std::uint64_t kLayoutBits = 0x1FF00U;
 
+    // The bit of the sort key of a blended draw that lies before the clouds with a body, which every blended draw holds without such clouds and every overlay does, and no draw of a view.
+    static constexpr std::uint64_t kBeforeClouds = 1ULL << 61U;
+    static constexpr std::size_t kNoDraw = std::numeric_limits<std::size_t>::max();
+
+    // The optical depth of the clouds between the eye and an instance from which it draws behind them, and the one under which it draws before them again.
+    static constexpr float kEntersClouds = 1.0F;
+    static constexpr float kLeavesClouds = 0.5F;
+
     // The place of the pipeline bits in the sort key of an opaque or a masked draw.
     static constexpr std::uint32_t kPipelineShift = 37;
 
@@ -2272,7 +2286,7 @@ struct Renderer3D::State {
     // Binds the textures that the surface shader of a material declares, each with its sampler at its slot, and the white texture for a flat texture that the material lacks.
     void bindMaterialTextures(gpu::Device::Bindings& bindings, const Material3D& material) const;
     gpu::Device::Pipeline keepPipeline(const graphics::Shader& shader, std::uint64_t key, const graphics::Shader::Program& program, graphics::GpuObject<gpu::Device::Pipeline> made);
-    [[nodiscard]] static std::uint64_t makeKey(Queue queue, std::uint64_t pipeline, const Mesh3D& mesh, const Material3D& material, float distance) noexcept;
+    [[nodiscard]] static std::uint64_t makeKey(Queue queue, std::uint64_t pipeline, const Mesh3D& mesh, const Material3D& material, float distance, bool clouded) noexcept;
     [[nodiscard]] static bool isMasked(const Material3D::Options& options) noexcept;
     [[nodiscard]] static bool writesDepth(const Material3D::Options& options) noexcept;
     [[nodiscard]] static AlphaDraw getAlphaDraw(const Material3D::Options& options, int samples, bool clips = false) noexcept;
@@ -2477,7 +2491,7 @@ struct Renderer3D::State {
     void takePasses(View& view) const;
     void listDraw(View& view, const Draw& draw, const RenderWorld3D::Instances& instances, const Material3D& material, std::span<const CopyRange> ranges) const;
     static void listContour(View& view, const Draw& draw, std::span<const CopyRange> ranges);
-    void listWireframe(View& view, const Draw& draw, const RenderWorld3D::Instances& instances, const Material3D& material, Queue queue, float distance, std::span<const CopyRange> ranges) const;
+    void listWireframe(View& view, const Draw& draw, const RenderWorld3D::Instances& instances, const Material3D& material, Queue queue, const Listed& listed) const;
     static void takeWhole(std::vector<CopyRange>& ranges, const RenderWorld3D::Instances& instances, std::uint32_t place);
     void takeBlocks(Stream& stream, const RenderWorld3D::Instances& instances, std::uint32_t place, std::vector<CopyRange>& ranges) const;
     static void listShortRanges(Stream& stream, std::uint32_t place, std::vector<CopyRange>& ranges, std::size_t first, std::size_t most);
@@ -2695,7 +2709,7 @@ struct Renderer3D::State {
     void layOverlays(const View& view, std::size_t overlays, bool clearsAdded);
     [[nodiscard]] static std::size_t findOverlays(const View& view);
     [[nodiscard]] static std::size_t findLastPass(const View& view, std::size_t first, std::size_t end, DrawPass pass);
-    void beginBlendedPass(const View& view, DrawPass pass, bool clearsAdded, bool last, std::string_view label);
+    void beginBlendedPass(const View& view, DrawPass pass, bool clearsAdded, bool last, std::string_view label, bool resolves = false);
     void resolveAdded(const View& view, DrawPass lastPass);
     [[nodiscard]] gpu::Device::DepthStencilAttachment getViewDepth(const View& view, bool first, bool last) const;
     void drawWeighted(const View& view);
@@ -2769,8 +2783,11 @@ struct Renderer3D::State {
     // The clouds with a body: whether a view marches through them, its image of them and their place in its pass.
     [[nodiscard]] bool marchesThrough(const View& view) const noexcept;
     void marchClouds(View& view);
-    void layClouds(const View& view);
-    [[nodiscard]] CloudVolumes3D::Frame makeCloudFrame(const View& view, const CloudLayers3D::Block& block, std::array<CloudVolumes3D::Eye, gpu::Device::kMultiviewViews>& eyes) const;
+    void layClouds(const View& view, bool adds);
+    [[nodiscard]] CloudVolumes3D::Frame makeCloudFrame(const View& view, std::array<CloudVolumes3D::Eye, gpu::Device::kMultiviewViews>& eyes) const;
+    [[nodiscard]] static bool blends(const View& view, const std::vector<Material3D>& materials) noexcept;
+    [[nodiscard]] static bool isBehindClouds(View& view, math::Vec3 point, std::uint64_t arrival);
+    [[nodiscard]] static std::size_t findCloudsCopied(const View& view, const RenderWorld3D::Instances& instances, std::size_t end);
     [[nodiscard]] static const std::optional<lighting3d::Environment3D>& getEnvironment(const View& view) noexcept;
 
     // The environment that the app gives a view, which another one may stand in for.
@@ -2827,6 +2844,7 @@ struct Renderer3D::State {
     [[nodiscard]] gpu::Device::Pipeline getSkyPipeline(const View& view, SkyProgram program);
     [[nodiscard]] gpu::Device::Pipeline getBackgroundDepthPipeline(const View& view, bool showsImage);
     [[nodiscard]] math::Mat4 getSkyToWorld(const View& view) const;
+    [[nodiscard]] math::Mat4 getSkyToWorld(const math::Mat4& projection, const math::Mat4& viewMatrix) const;
 
     // The matrix of a view without the position of its camera.
     [[nodiscard]] static math::Mat4 getTurn(const math::Mat4& viewMatrix) noexcept;
@@ -4143,14 +4161,15 @@ bool Renderer3D::State::isMoments(lighting3d::Light3D::ShadowFilter filter) noex
 }
 
 // Every surface sorts first by the render order of its material within its queue, from the lowest. Opaque and masked surfaces then sort by pipeline, material and mesh, so the draws change state as seldom as they can, and then from front to back in coarse steps of distance, so near surfaces hide the work of far ones. Blended surfaces and those of the overlay queue sort from back to front by the distance of their instance alone, so every submesh of an instance draws together, in the order of its submeshes, and instances at the same distance draw in the order they joined the world. Transmissive surfaces draw first among the blended ones, over the copy of the light behind them, whatever their render order. The bits of a distance that is not negative leave the sign bit 0, so 31 bits hold it, and the low bits of the ids of a material and a mesh only group their draws, which `sharesDraw` tells apart by their ids.
-std::uint64_t Renderer3D::State::makeKey(Queue queue, std::uint64_t pipeline, const Mesh3D& mesh, const Material3D& material, float distance) noexcept {
+std::uint64_t Renderer3D::State::makeKey(Queue queue, std::uint64_t pipeline, const Mesh3D& mesh, const Material3D& material, float distance, bool clouded) noexcept {
     const Material3D::Options& options = material.getOptions();
     const auto queueBits = static_cast<std::uint64_t>(queue) << 62U;
     const auto order = static_cast<std::uint64_t>(options.renderOrder - Material3D::kMinRenderOrder);
     const std::uint64_t distanceBits = getOrderedBits(distance);
     if (queue == Queue::Blend || queue == Queue::Overlay) {
-        const std::uint64_t later = Material3D::isTransmissive(options) ? 0U : 1ULL << 61U;
-        return queueBits | later | (order << 53U) | ((0x7FFFFFFFULL - distanceBits) << 22U);
+        const std::uint64_t before = clouded && queue == Queue::Blend ? 0U : kBeforeClouds;
+        const std::uint64_t later = Material3D::isTransmissive(options) ? 0U : 1ULL << 60U;
+        return queueBits | before | later | (order << 52U) | (((0x7FFFFFFFULL - distanceBits) >> 1U) << 22U);
     }
 
     return queueBits | (order << 54U) | (static_cast<std::uint64_t>(pipeline & 0x1FFFFU) << kPipelineShift) | (static_cast<std::uint64_t>(material.getId() & 0xFFFFU) << 21U) | (static_cast<std::uint64_t>(mesh.getId() & 0xFFFU) << 9U) | (distanceBits >> 23U);
@@ -5866,13 +5885,13 @@ void Renderer3D::State::listContour(View& view, const Draw& draw, std::span<cons
 }
 
 // The lines of a surface blend in its place of the order of the view, after it.
-void Renderer3D::State::listWireframe(View& view, const Draw& draw, const RenderWorld3D::Instances& instances, const Material3D& material, Queue queue, float distance, std::span<const CopyRange> ranges) const {
+void Renderer3D::State::listWireframe(View& view, const Draw& draw, const RenderWorld3D::Instances& instances, const Material3D& material, Queue queue, const Listed& listed) const {
     const Material3D& lines = material.getWireframe();
     const Mesh3D& mesh = instances.meshes[draw.place];
     Draw drawn = draw;
-    drawn.key = makeKey(queue == Queue::Overlay ? queue : Queue::Blend, getPipelineBits(mesh, lines, false, false), mesh, lines, distance);
+    drawn.key = makeKey(queue == Queue::Overlay ? queue : Queue::Blend, getPipelineBits(mesh, lines, false, false), mesh, lines, listed.distance, listed.clouded);
     drawn.part = Part::Wireframe;
-    listDraw(view, drawn, instances, lines, ranges);
+    listDraw(view, drawn, instances, lines, listed.ranges);
 }
 
 // The views cull in parallel, so the materials of the contours and the wireframes that they list take their changes after it, on the frame thread.
@@ -6025,6 +6044,12 @@ void Renderer3D::State::cull(View& view) const {
     const bool shadowed = view.shadows.hasTiles();
     const RenderWorld3D::Instances instances = view.world->getInstances();
     view.draws.clear();
+    std::swap(view.cloudedInstances, view.previousClouded);
+    view.cloudedInstances.clear();
+    if (!view.continues) {
+        view.previousClouded.clear();
+    }
+
     view.caps.clear();
     view.capDraws.clear();
     view.stream.clear();
@@ -6145,6 +6170,7 @@ void Renderer3D::State::cull(View& view) const {
     // A batch that left the view shows its blocks at their levels at once when it comes back.
     std::erase_if(view.blockLevels, [this](const auto& entry) { return entry.second.frame != frame; });
     sortDraws(view.draws);
+    std::ranges::sort(view.cloudedInstances);
     joinRuns(view.draws, view.stream, instances, false, view.receiverLayers, view.cells != nullptr);
     for (std::size_t tile = 0; tile < view.casters.size(); ++tile) {
         std::vector<Draw>& casters = view.casters[tile];
@@ -6513,6 +6539,7 @@ bool Renderer3D::State::listInstance(View& view, const RenderWorld3D::Instances&
     const bool shows = listing == Listing::Shown;
     const auto fade = static_cast<std::int8_t>(shows ? step : -step);
     bool drawn = false;
+    const bool clouded = view.marchesClouds && shows && blends(view, materials) && isBehindClouds(view, sorted, instances.arrivals[place]);
     std::optional<std::uint32_t> capped;
     for (std::uint32_t submesh = 0; submesh < submeshes.size(); ++submesh) {
         const Material3D& material = getMaterial(materials, submeshes[submesh].material);
@@ -6521,7 +6548,7 @@ bool Renderer3D::State::listInstance(View& view, const RenderWorld3D::Instances&
         }
 
         const Draw draw{.place = place, .submesh = submesh, .level = level, .order = instances.arrivals[place], .fade = fade};
-        const ClipPlanes3D::Side side = listSubmesh(view, draw, instances, material, {.queue = getDrawQueue(material), .distance = distance, .shadowed = shadowed, .listing = listing, .ranges = ranges});
+        const ClipPlanes3D::Side side = listSubmesh(view, draw, instances, material, {.queue = getDrawQueue(material), .distance = distance, .shadowed = shadowed, .clouded = clouded, .listing = listing, .ranges = ranges});
         drawn = drawn || side != ClipPlanes3D::Side::Cut;
         if (side == ClipPlanes3D::Side::Crossed && !capped && ClipOwners3D::ofSurface(&sight, instances, place, material).findCap() != nullptr) {
             capped = submesh;
@@ -6552,7 +6579,7 @@ bool Renderer3D::State::listInstance(View& view, const RenderWorld3D::Instances&
             }
 
             const Draw draw{.place = place, .submesh = submesh, .level = level, .order = instances.arrivals[place], .pass = pass + 1, .fade = fade};
-            const ClipPlanes3D::Side side = listSubmesh(view, draw, instances, taken.material, {.queue = queue, .distance = distance, .shadowed = shadowed, .listing = listing, .ranges = ranges});
+            const ClipPlanes3D::Side side = listSubmesh(view, draw, instances, taken.material, {.queue = queue, .distance = distance, .shadowed = shadowed, .clouded = clouded, .listing = listing, .ranges = ranges});
             drawn = drawn || side != ClipPlanes3D::Side::Cut;
         }
     }
@@ -6694,7 +6721,7 @@ void Renderer3D::State::listParts(View& view, Draw draw, const RenderWorld3D::In
     const Mesh3D& mesh = instances.meshes[draw.place];
     const bool cloud = instances.splats[draw.place].has_value();
     const Queue queue = draw.clips != 0 && listed.queue == Queue::Opaque ? Queue::Mask : listed.queue;
-    draw.key = makeKey(queue, getPipelineBits(mesh, material, listed.shadowed, false) | (draw.clips != 0 ? kMaskBit : 0U), mesh, material, listed.distance);
+    draw.key = makeKey(queue, getPipelineBits(mesh, material, listed.shadowed, false) | (draw.clips != 0 ? kMaskBit : 0U), mesh, material, listed.distance, listed.clouded);
     if (material.drawsSurface() || cloud) {
         listSurface(view, draw, instances, material, listed.listing, listed.ranges);
     }
@@ -6708,7 +6735,7 @@ void Renderer3D::State::listParts(View& view, Draw draw, const RenderWorld3D::In
     }
 
     if (material.hasWireframe()) {
-        listWireframe(view, draw, instances, material, queue, listed.distance, listed.ranges);
+        listWireframe(view, draw, instances, material, queue, listed);
     }
 }
 
@@ -7254,8 +7281,9 @@ std::uint64_t Renderer3D::State::getInstanceKey(const RenderWorld3D::Instances& 
 // The end of the run of clouds of one color space that the draw at the place starts, whose splats blend in one layer, since no other surface draws between them.
 std::size_t Renderer3D::State::findCloudsEnd(const View& view, const RenderWorld3D::Instances& instances, std::size_t first) {
     const SplatData3D::ColorSpace colorSpace = instances.splats[view.draws[first].place]->getColorSpace();
+    const std::uint64_t side = view.draws[first].key & kBeforeClouds;
     std::size_t end = first + 1;
-    while (end < view.draws.size() && isCloud(instances, view.draws[end]) && instances.splats[view.draws[end].place]->getColorSpace() == colorSpace) {
+    while (end < view.draws.size() && isCloud(instances, view.draws[end]) && (view.draws[end].key & kBeforeClouds) == side && instances.splats[view.draws[end].place]->getColorSpace() == colorSpace) {
         ++end;
     }
 
@@ -11446,6 +11474,7 @@ void Renderer3D::State::drawView(View& view) {
     // The weighted surfaces draw in passes of their own after the pass of the view, and the overlays after them in the pass that lays them over the view.
     const RenderWorld3D::Instances instances = view.world->getInstances();
     const std::size_t overlays = weighing ? findOverlays(view) : view.draws.size();
+    view.cloudsCopied = findCloudsCopied(view, instances, overlays);
     const std::size_t lastPass = weighing ? view.draws.size() : findLastPass(view, 0, overlays, DrawPass::View);
     Applied applied;
     bool skyDrawn = !showsBackground(view) && !fogsBackground(view);
@@ -11461,6 +11490,7 @@ void Renderer3D::State::drawView(View& view) {
     drawCaps(view, applied);
     DrawPass current = DrawPass::View;
     bool addedCleared = false;
+    bool cloudsLaid = !view.marchesClouds;
     for (std::size_t index = 0; index < overlays; ++index) {
         const Draw& draw = view.draws[index];
         const Material3D& material = getDrawMaterial(view, instances, draw);
@@ -11481,12 +11511,33 @@ void Renderer3D::State::drawView(View& view) {
             continue;
         }
 
+        // The clouds with a body lie over the sky and the blended surfaces behind them. A transmissive surface before them reads the light with the clouds, which the pass of the view ended without, so the view copies its light again.
+        bool reopens = false;
+        if (!cloudsLaid && drawQueue >= Queue::Blend && (draw.key & kBeforeClouds) != 0) {
+            reopens = index == view.cloudsCopied && current != DrawPass::View;
+            if (reopens) {
+                composer.endPass();
+                beginBlendedPass(view, current, false, false, "haylen-cloudvolumes3d-lay-pass", true);
+            }
+
+            layClouds(view, current == DrawPass::Added);
+            cloudsLaid = true;
+            applied = {};
+            if (reopens) {
+                composer.endPass();
+                copyLight(view);
+            }
+        }
+
         // The blended surfaces draw in a pass of their own where the transmissive ones read the light behind them, which the pass of the view ends to copy, where the view keeps the light that they add in the second color of its image, and where a cloud of splats draws, whose layer covers the view in a pass that starts there.
         const DrawPass pass = getDrawPass(view, material, drawQueue);
         const bool cloud = isCloud(instances, draw);
         const std::size_t cloudsEnd = cloud ? findCloudsEnd(view, instances, index) : index;
-        if (pass != current || cloud) {
-            composer.endPass();
+        if (pass != current || cloud || reopens) {
+            if (!reopens) {
+                composer.endPass();
+            }
+
             if (view.transmits && current == DrawPass::View) {
                 copyLight(view);
             }
@@ -11526,6 +11577,10 @@ void Renderer3D::State::drawView(View& view) {
 
     if (!skyDrawn) {
         drawSky(view);
+    }
+
+    if (!cloudsLaid) {
+        layClouds(view, current == DrawPass::Added);
     }
 
     composer.endPass();
@@ -11831,7 +11886,7 @@ std::size_t Renderer3D::State::findLastPass(const View& view, std::size_t first,
         // Each run of clouds of splats starts a pass, which lays its layer over the view.
         const DrawPass drawn = getDrawPass(view, material, getDrawQueue(draw));
         const bool cloud = isCloud(instances, draw);
-        if (drawn != pass || cloud) {
+        if (drawn != pass || cloud || index == view.cloudsCopied) {
             last = index;
             pass = drawn;
         }
@@ -11857,9 +11912,9 @@ void Renderer3D::State::resolveAdded(const View& view, DrawPass lastPass) {
 }
 
 // A pass of the blended surfaces keeps the light and the depth of the view, and takes the light that they add as its second color where they draw it, cleared in the first such pass, for both eyes at once in a pass of two views. Its last pass resolves the samples of both.
-void Renderer3D::State::beginBlendedPass(const View& view, DrawPass pass, bool clearsAdded, bool last, std::string_view label) {
+void Renderer3D::State::beginBlendedPass(const View& view, DrawPass pass, bool clearsAdded, bool last, std::string_view label, bool resolves) {
     std::array<gpu::Device::ColorAttachment, 2> colors{};
-    colors[0] = getViewColor(view, false, last, false);
+    colors[0] = getViewColor(view, false, last, resolves);
     std::size_t count = 1;
     if (pass == DrawPass::Added) {
         const gpu::Device::Image added = view.eyeLayer == 0 ? view.stereoAdded.get() : view.target.getColorAttachment(1);
@@ -12914,7 +12969,6 @@ void Renderer3D::State::drawBackground(View& view) {
     if (view.camera.clear == Camera3D::Clear::Environment) {
         if (view.environment) {
             drawEnvironmentBackground(view);
-            layClouds(view);
         } else if (view.awaitsSky) {
             ++stats.waitingDraws;
         }
@@ -13156,7 +13210,7 @@ void Renderer3D::State::drawEnvironmentBackground(View& view) {
     }
     gpu.applyBindings(bindings);
     if (cloudy) {
-        const CloudLayers3D::Block layers = CloudLayers3D::makeBlock(options, view.sight, view.sky->scale, view.marchesClouds);
+        const CloudLayers3D::Block layers = CloudLayers3D::makeBlock(options, view.sight, view.sky->scale, view.marchesClouds ? CloudLayers3D::Share::Behind : CloudLayers3D::Share::Flat);
         gpu.applyUniforms(CloudLayers3D::kBlock, std::as_bytes(std::span(&layers, 1)));
     }
 
@@ -13470,7 +13524,12 @@ bool Renderer3D::State::marchesThrough(const View& view) const noexcept {
     const Camera3D::Projection projection = view.camera.projection;
     const bool perspective = projection == Camera3D::Projection::Perspective || projection == Camera3D::Projection::Frustum;
     const bool shown = !view.feedsWorld && !view.probeFace && !view.impostor && !view.traces;
-    return shown && perspective && deviceSupport.getTier() == Tier3D::Modern && showsClouds(view) && CloudVolumes3D::findVolume(getEnvironment(view)->getOptions()) != nullptr;
+    if (!shown || !perspective || deviceSupport.getTier() != Tier3D::Modern || !showsClouds(view)) {
+        return false;
+    }
+
+    const lighting3d::Environment3D::Options& options = getEnvironment(view)->getOptions();
+    return CloudVolumes3D::findVolume(options) < options.clouds.size();
 }
 
 void Renderer3D::State::marchClouds(View& view) {
@@ -13481,22 +13540,17 @@ void Renderer3D::State::marchClouds(View& view) {
 
     composer.pushDebugGroup("haylen-cloudvolumes3d");
     std::array<CloudVolumes3D::Eye, gpu::Device::kMultiviewViews> eyes{};
-    const CloudLayers3D::Block block = CloudLayers3D::makeBlock(getEnvironment(view)->getOptions(), view.sight, view.sky->scale, true);
-    cloudVolumes.march(view.cloudImages, makeCloudFrame(view, block, eyes));
-    ++stats.passes;
-    ++stats.drawCalls;
+    const CloudVolumes3D::Result result = cloudVolumes.march(view.cloudImages, makeCloudFrame(view, eyes));
+    view.settling = result.settling || view.settling;
+    stats.passes += result.passes;
+    stats.drawCalls += result.passes;
     composer.popDebugGroup();
 }
 
-// The clouds draw after the sky and before the blended surfaces, with the light that the sky draws with.
-void Renderer3D::State::layClouds(const View& view) {
-    if (!view.marchesClouds) {
-        return;
-    }
-
+// The clouds take the light that the sky draws with.
+void Renderer3D::State::layClouds(const View& view, bool adds) {
     const lighting3d::Environment3D::Options& options = getEnvironment(view)->getOptions();
     std::array<CloudVolumes3D::Eye, gpu::Device::kMultiviewViews> eyes{};
-    const CloudLayers3D::Block block = CloudLayers3D::makeBlock(options, view.sight, view.sky->scale, true);
     const CloudVolumes3D::Target target{
         .format = view.format,
         .depthFormat = view.depthFormat,
@@ -13504,22 +13558,24 @@ void Renderer3D::State::layClouds(const View& view) {
         .light = options.background.intensity * options.intensity * view.exposure * view.sky->scale,
         .compresses = view.compresses,
         .unsignedLight = view.unsignedLight,
+        .adds = adds,
     };
-    cloudVolumes.lay(view.cloudImages, makeCloudFrame(view, block, eyes), target);
+    cloudVolumes.lay(view.cloudImages, makeCloudFrame(view, eyes), target);
     ++stats.drawCalls;
     ++stats.pipelineChanges;
 }
 
-CloudVolumes3D::Frame Renderer3D::State::makeCloudFrame(const View& view, const CloudLayers3D::Block& block, std::array<CloudVolumes3D::Eye, gpu::Device::kMultiviewViews>& eyes) const {
+CloudVolumes3D::Frame Renderer3D::State::makeCloudFrame(const View& view, std::array<CloudVolumes3D::Eye, gpu::Device::kMultiviewViews>& eyes) const {
     const auto count = static_cast<std::size_t>(getViews(view));
     const std::array<float, 4> place = getSkyPlace(view);
     for (std::size_t index = 0; index < count; ++index) {
         const View& eye = index == 0 ? view : views[*view.partner];
         const std::array<float, 16>& rows = eye.viewMatrix.values;
         eyes[index] = {
-            .toWorld = getSkyToWorld(eye),
+            .toWorld = getSkyToWorld(eye.steadyProjection, eye.viewMatrix),
+            .toPrevious = eye.previousSteadyProjection * getTurn(eye.previousViewMatrix),
             .forward = {-rows[2], -rows[6], -rows[10]},
-            .pixel = std::abs(place[1] / eye.projection.values[5]),
+            .pixel = std::abs(place[1] / eye.steadyProjection.values[5]),
             .reconstruction = makeReconstruction(eye),
         };
     }
@@ -13532,12 +13588,58 @@ CloudVolumes3D::Frame Renderer3D::State::makeCloudFrame(const View& view, const 
         .place = place,
         .depth = view.surfaceDepths[view.depthIndex].get(),
         .farDepth = depth.reversedDepth ? 0.0F : 1.0F,
+        .motion = view.motion.get(),
+        .continues = view.history,
+        .still = view.stillFrames > 0,
+        .drifts = CloudLayers3D::isMoving(options) && view.world->getTimeScale() > 0.0F,
         .options = options,
+        .sight = view.sight,
         .layers = environments.getClouds(),
-        .block = block,
         .sky = *view.sky,
         .horizon = static_cast<float>(AirOptics3D(options.atmosphere).getHorizon(view.sight.height)),
     };
+}
+
+bool Renderer3D::State::blends(const View& view, const std::vector<Material3D>& materials) noexcept {
+    return !view.passes.empty() || std::ranges::any_of(materials, [](const Material3D& material) { return getDrawQueue(material) == Queue::Blend || material.hasWireframe(); });
+}
+
+// An instance draws whole, behind the clouds once enough of them lie between the eye and the point it sorts by to hide most of it, and before them again only once they became half as many, so one at their edge never flickers.
+bool Renderer3D::State::isBehindClouds(View& view, math::Vec3 point, std::uint64_t arrival) {
+    const lighting3d::Environment3D::Options& options = getEnvironment(view)->getOptions();
+    const std::size_t body = CloudVolumes3D::findVolume(options);
+    const lighting3d::Environment3D::CloudLayer& layer = *options.clouds[body];
+    const math::Vec3 away = point - getSightCamera(view).position;
+    const auto base = static_cast<float>(view.sight.clouds[body].y);
+    const float lowest = std::max(std::min(away.y, 0.0F), base);
+    const float highest = std::min(std::max(away.y, 0.0F), base + layer.thickness);
+    if (highest < lowest) {
+        return false;
+    }
+
+    const float rise = std::abs(away.y);
+    const float share = rise > 0.0F ? (highest - lowest) / rise : 1.0F;
+    const float hidden = share * away.getLength() * layer.coverage * layer.density / layer.thickness;
+    const bool wasBehind = std::ranges::binary_search(view.previousClouded, arrival);
+    if (hidden < (wasBehind ? kLeavesClouds : kEntersClouds)) {
+        return false;
+    }
+
+    view.cloudedInstances.push_back(arrival);
+    return true;
+}
+
+std::size_t Renderer3D::State::findCloudsCopied(const View& view, const RenderWorld3D::Instances& instances, std::size_t end) {
+    if (!view.marchesClouds || !view.transmits) {
+        return kNoDraw;
+    }
+
+    const auto first = std::ranges::find_if(view.draws, [](const Draw& draw) { return getDrawQueue(draw) >= Queue::Blend && (draw.key & kBeforeClouds) != 0; });
+    const auto index = static_cast<std::size_t>(first - view.draws.begin());
+    if (index == 0 || index >= end || getDrawQueue(view.draws[index - 1]) != Queue::Blend) {
+        return kNoDraw;
+    }
+    return Material3D::isTransmissive(getDrawMaterial(view, instances, *first).getOptions()) ? index : kNoDraw;
 }
 
 // The copy of the lights keeps its memory, and takes the lights of the world again only when one of them changed.
@@ -13687,10 +13789,14 @@ std::array<float, 4> Renderer3D::State::getBackgroundFit(const Camera3D::Backgro
 
 // The matrix from the corners of the view to the near plane in the world, through the projection and the turn of the view without its position, so the camera of the matrix stands at the origin.
 math::Mat4 Renderer3D::State::getSkyToWorld(const View& view) const {
+    return getSkyToWorld(view.projection, view.viewMatrix);
+}
+
+math::Mat4 Renderer3D::State::getSkyToWorld(const math::Mat4& projection, const math::Mat4& viewMatrix) const {
     const float nearDepth = depth.reversedDepth ? 1.0F : depth.depthRange == math::Mat4::DepthRange::ZeroToOne ? 0.0F : -1.0F;
     math::Mat4 nearPlane = math::Mat4::identity();
     nearPlane.values[10] = nearDepth;
-    return (view.projection * getTurn(view.viewMatrix)).getInverse() * nearPlane;
+    return (projection * getTurn(viewMatrix)).getInverse() * nearPlane;
 }
 
 math::Mat4 Renderer3D::State::getTurn(const math::Mat4& viewMatrix) noexcept {

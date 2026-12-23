@@ -56,10 +56,19 @@ class CloudLayers3D final {
         std::array<std::array<float, 4>, 2> place{};
         std::array<std::array<float, 4>, 2> shape{};
         std::array<std::array<float, 4>, 2> color{};
+
+        friend bool operator==(const Block&, const Block&) = default;
     };
 
     // The feature of the variants of the programs of the sky that show clouds, which only a world with clouds makes.
     static constexpr std::string_view kFeature = "clouds";
+
+    // The layers that a block holds: all of them in their flat form, those that a view which marches through the clouds with a body draws behind them, with the flat form of these last where the march gives way to it, and the flat one that lies between the eye and them.
+    enum class Share : std::uint8_t {
+        Flat,
+        Behind,
+        Before,
+    };
 
     // The binding of the block, and the first of the three textures of the clouds, in the programs of the sky and of its bake.
     static constexpr int kBlock = 3;
@@ -95,8 +104,11 @@ class CloudLayers3D final {
     // What the clouds of an environment leave of the light of a body, after `place` in the same frame. A light that throws a picture already, or that comes in low, takes the mean of the clouds.
     [[nodiscard]] Shadow findShadow(const lighting3d::Environment3D& environment, const SkySight3D& sight, const SkyBodies3D::Body& body, bool throwsPicture) const;
 
-    // The block and the textures that lay the clouds of an environment over the sky of a sight. A view that marches through the layer with a body takes its flat form only where the march gives way to it.
-    [[nodiscard]] static Block makeBlock(const lighting3d::Environment3D::Options& options, const SkySight3D& sight, float scale, bool marches) noexcept;
+    // The block and the textures that lay a share of the clouds of an environment over the sky of a sight. The layer with a body is the last one of the clouds behind.
+    [[nodiscard]] static Block makeBlock(const lighting3d::Environment3D::Options& options, const SkySight3D& sight, float scale, Share share) noexcept;
+
+    // Whether a flat layer lies between the eye of a sight and the visible layer with a body.
+    [[nodiscard]] static bool isVeiled(const lighting3d::Environment3D::Options& options, const SkySight3D& sight) noexcept;
     void bind(gpu::Device::Bindings& bindings, const AirTables3D::Sky& sky) const;
 
     // The way back of the clouds of an environment with a visible layer. A pixel holds one motion, so where two layers show it is that of the one closest to the eye, which passes by faster.
@@ -153,6 +165,7 @@ class CloudLayers3D final {
     static constexpr double kNearRise = 500.0;
 
     [[nodiscard]] Field& find(const RenderWorld3D* world, std::uint32_t environment, std::uint64_t frame);
+    [[nodiscard]] static double getAway(const Layer& layer, double rise) noexcept;
     [[nodiscard]] static const Layer* getCaster(const lighting3d::Environment3D::Options& options) noexcept;
 
     // The share of the light that the clouds of a layer let through on average, and the mean thickness from 0 to 1 where they cover the sky.
