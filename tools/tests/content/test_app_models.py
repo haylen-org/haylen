@@ -28,6 +28,7 @@ class AppModelsTest:
                         "clips": [{"name": "walk", "start": 0, "end": 1.5}, {"name": "run", "start": 1.5, "end": 2}],
                         "sampleRate": 30,
                         "maxError": 0.001,
+                        "quantize": True,
                         "rootMotion": False,
                         "tracks": ["rotation", "translation"],
                     },
@@ -62,7 +63,7 @@ class AppModelsTest:
             [
                 "models/people/ana.glb",
                 *("--tangents", "--lightmap-uvs", "--compress", "none", "--clips", "walk:0:1.5,run:1.5:2", "--tracks", "rotation,translation"),
-                *("--in-place", "--sample-rate", "30", "--max-error", "0.001"),
+                *("--in-place", "--sample-rate", "30", "--max-error", "0.001", "--quantize-clips"),
             ],
             ["models/ship.glb", *AppModelsTest.PROPS, "--texture-formats", "astc,none", "--texture-quality", "0.75", "--texture-max-size", "1024"],
             ["@kit/buoy.glb", "--compress", "none"],

@@ -196,7 +196,7 @@ Clip3D Clip3D::compressed(float tolerance) const {
         }
 
         Track3D steps = track.quantized();
-        const float scale = track.getType() == Track3D::Type::Quat ? 2.0F : 1.0F;
+        const float scale = track.getType() == Track3D::Type::Quat ? kTurnPerQuantizationError : 1.0F;
         compressedTracks.push_back(steps.getQuantizationError() * scale <= tolerance * 0.5F ? std::move(steps) : track);
     }
 

@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "3d/animation/GltfAccessors3D.hpp"
+#include "3d/gltf/FormatNames.hpp"
 #include "haylen/3d/animation/GltfNodeNames3D.hpp"
 
 namespace haylen::animation3d {
@@ -248,7 +249,10 @@ Track3D GltfClip3DReader::readChannel(std::size_t channel, const Binding& bindin
         fail(gltf::ReadError::Problem::AccessorFormat, std::format("channel {} gives {} weights to each key, while the mesh of \"{}\" has {} morph targets", channel, track->getComponentCount(), binding.target, binding.morphTargets));
     }
 
-    return std::move(*track);
+    // Values that the file keeps in 8 or 16 bits need no floats in memory either.
+    const gltf::Accessor::ComponentType stored = document.accessors[sampler.output].componentType;
+    const bool small = !gltf::FormatNames::isFloating(stored) && stored != gltf::Accessor::ComponentType::UnsignedInt;
+    return small && binding.type != Track3D::Type::Boolean ? track->quantized() : std::move(*track);
 }
 
 // The alpha of a value is 1, and the alpha of the tangents of a cubic spline, which come before and after each value, is 0.

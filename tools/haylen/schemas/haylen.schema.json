@@ -456,7 +456,8 @@
                     "properties": {
                         "clips": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["name", "start", "end"], "properties": {"name": {"type": "string", "pattern": "^[^,]+$", "description": "The name of the clip, which takes no comma."}, "start": {"type": "number", "minimum": 0}, "end": {"type": "number", "exclusiveMinimum": 0}}}, "description": "The named clips that the one animation of the file splits into, by their times in seconds."},
                         "sampleRate": {"type": "number", "exclusiveMinimum": 0, "maximum": 1000, "description": "The keys that every track that interpolates takes in a second."},
-                        "maxError": {"type": "number", "minimum": 0, "maximum": 1, "description": "The largest error in meters and radians that the keys that the build drops leave."},
+                        "maxError": {"type": "number", "minimum": 0, "maximum": 1, "description": "The largest error in meters and radians that the keys that the build drops and the 16-bit steps leave."},
+                        "quantize": {"type": "boolean", "description": "Whether the rotations and the weights of morph targets keep their values in 16-bit steps, half the bytes of floats in the file and in memory."},
                         "rootMotion": {"type": "boolean", "description": "Whether the clips keep the walk of the root of each skeleton, as they do by default, or play in place."},
                         "tracks": {"type": "array", "uniqueItems": true, "items": {"enum": ["translation", "rotation", "scale"]}, "description": "The transforms of nodes whose tracks the clips keep, or every one without the key. The weights of morph targets always stay."}
                     }

@@ -138,7 +138,7 @@ Clips are made and edited in Lua and in C++, and every edit returns a new clip:
 - `clip:joined(other)` plays another clip after this one, joining the tracks of the same property of the same target.
 - `clip:resampled(framesPerSecond)` gives every track that interpolates keys at a fixed rate, while tracks of steps keep their keys.
 - `clip:optimized(tolerance)` drops the keys that a line between the kept keys brings back within the tolerance, in the units of each track and in radians for rotations.
-- `clip:compressed(tolerance)` drops keys the same way and keeps values in 16-bit steps of the range of each track where that stays within the tolerance, which takes about half the memory.
+- `clip:compressed(tolerance)` drops keys the same way and keeps values in 16-bit steps of the range of each track where that stays within the tolerance, which takes about half the memory. A build does the same to the clips of a model with [`animation.quantize`](models.md#clips), and a clip of a glTF file whose keys are 8-bit or 16-bit numbers keeps them in 16-bit steps by itself.
 - `clip:toAdditive(reference)` makes the clip relative to the pose of another clip, which an [additive layer](#additive-layers) adds over another animation, such as a wave over a walk. Positions and other values become differences, scales ratios and rotations turns from the reference.
 - `animation3d.clipFromMorphSequence(target, targetCount)` plays the morph targets of a mesh one after another, each one fully at its frame, such as the frames of a mouth that a tool baked as targets.
 

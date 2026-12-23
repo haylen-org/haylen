@@ -119,6 +119,9 @@ class Clip3D final {
     [[nodiscard]] Clip3D retargeted(const BoneMap3D& from, const BoneMap3D& to, const Retargeting& options) const;
 
   private:
+    // How much farther than its numbers a rotation may turn in radians: four numbers that each move by an error move the quaternion by up to twice as much, and a rotation turns twice as far as its quaternion.
+    static constexpr float kTurnPerQuantizationError = 4.0F;
+
     std::string name;
     std::vector<Track3D> tracks;
     std::vector<animation::Event> events;

@@ -1,6 +1,7 @@
 #include "model/ClipPreparer.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 #include <format>
 #include <stdexcept>
@@ -16,7 +17,8 @@ namespace haylen::tools::model {
 void ClipPreparer::Options::describe(core::TypeBuilder<Options>& type) {
     type.name("ClipPreparation");
     type.field<&Options::sampleRate>("sampleRate", {.flags = {.serialize = true, .inspect = true}, .range = core::TypeDescriptor::Range{.min = 0.0, .max = 1000.0}, .hint = "The keys that every track that interpolates takes in a second, or 0 to keep the keys of the file."});
-    type.field<&Options::maxError>("maxError", {.flags = {.serialize = true, .inspect = true}, .range = core::TypeDescriptor::Range{.min = 0.0, .max = 1.0}, .hint = "The largest error that a dropped key leaves, in meters and radians, or 0 to keep every key."});
+    type.field<&Options::maxError>("maxError", {.flags = {.serialize = true, .inspect = true}, .range = core::TypeDescriptor::Range{.min = 0.0, .max = 1.0}, .hint = "The largest error that dropped keys and 16-bit steps leave, in meters and radians, or 0 to keep every key."});
+    type.field<&Options::quantizeClips>("quantizeClips", {.flags = {.serialize = true, .inspect = true}, .hint = "Keeps the rotations and the morph weights in 16-bit steps, half the bytes of floats."});
     type.field<&Options::inPlace>("inPlace", {.flags = {.serialize = true, .inspect = true}, .hint = "Takes the walk of the root of each skeleton across the ground out of the clips."});
     type.defaults();
 }
@@ -85,7 +87,8 @@ std::vector<ClipPreparer::Channel> ClipPreparer::readChannels(std::size_t animat
 
         const std::optional<std::size_t> node = pointer && pointer->object == gltf::AnimationPointer::Object::Node ? std::optional(pointer->index) : channel.node;
         Track track({.target = std::format("channel {}", index), .property = "value", .type = type, .interpolation = sampler.interpolation, .times = gltf::AccessorReader::readFloats(document, sampler.input), .values = gltf::AccessorReader::readFloats(document, sampler.output)});
-        channels.push_back({.index = index, .node = node, .transform = transform, .boolean = pointer && pointer->isBoolean(), .track = std::move(track)});
+        const bool weights = channel.path == gltf::Animation::Path::Weights || (pointer && pointer->property == gltf::AnimationPointer::Property::Weights);
+        channels.push_back({.index = index, .node = node, .transform = transform, .boolean = pointer && pointer->isBoolean(), .normalizes = weights || transform == Transform::Rotation, .track = std::move(track)});
     }
 
     return channels;
@@ -138,31 +141,31 @@ core::Json ClipPreparer::writeAnimation(std::size_t animation, const std::vector
     }
 
     const std::set<std::size_t> walkers = options.inPlace ? findWalkers(channels) : std::set<std::size_t>{};
-    std::vector<animation3d::Track3D> tracks;
-    tracks.reserve(channels.size());
+    std::vector<Edit> edits;
+    edits.reserve(channels.size());
     float last = 0.0F;
     for (const Channel& channel : channels) {
-        tracks.push_back(edit(channel, cut, walkers));
-        last = std::max(last, tracks.back().getEndTime());
+        edits.push_back(edit(channel, cut, walkers));
+        last = std::max(last, edits.back().track.getEndTime());
     }
 
     // An optimization keeps one key of a track that never changes, so a clip whose every track rests before its end holds one of them until it.
     const auto duration = static_cast<float>(cut.end - cut.start);
-    if (!tracks.empty() && last < duration) {
-        tracks.front() = holdUntil(tracks.front(), duration);
+    if (!edits.empty() && last < duration) {
+        edits.front().track = holdUntil(edits.front().track, duration);
     }
 
     for (std::size_t place = 0; place < channels.size(); ++place) {
         core::Json channel = original["channels"][channels[place].index];
         channel["sampler"] = written["samplers"].size();
         written["channels"].push_back(std::move(channel));
-        written["samplers"].push_back(writeSampler(channels[place], tracks[place]));
+        written["samplers"].push_back(writeSampler(channels[place], edits[place]));
     }
 
     return written;
 }
 
-animation3d::Track3D ClipPreparer::edit(const Channel& channel, const Cut& cut, const std::set<std::size_t>& walkers) const {
+ClipPreparer::Edit ClipPreparer::edit(const Channel& channel, const Cut& cut, const std::set<std::size_t>& walkers) const {
     animation3d::Track3D track = options.clips.empty() ? channel.track : channel.track.trimmed(static_cast<float>(cut.start), static_cast<float>(cut.end));
     if (channel.transform == Transform::Translation && channel.node && walkers.contains(*channel.node)) {
         track = pin(track, *channel.node);
@@ -172,11 +175,41 @@ animation3d::Track3D ClipPreparer::edit(const Channel& channel, const Cut& cut, 
         track = track.resampled(static_cast<float>(options.sampleRate), track.getStartTime(), track.getEndTime());
     }
 
+    // Steps take half of the error, and the dropped keys the other half.
+    const bool steps = takesSteps(channel, track);
     if (options.maxError > 0.0) {
-        track = track.optimized(static_cast<float>(options.maxError));
+        track = track.optimized(static_cast<float>(options.maxError) * (steps ? 0.5F : 1.0F));
     }
 
-    return track;
+    return {.track = std::move(track), .steps = steps};
+}
+
+// The tangents of cubic splines leave the range of normalized numbers and stretch what a step moves over the time between keys, so splines keep their floats.
+bool ClipPreparer::takesSteps(const Channel& channel, const animation3d::Track3D& track) const {
+    if (!options.quantizeClips || !channel.normalizes || track.getInterpolation() == animation::Interpolation::CubicSpline) {
+        return false;
+    }
+
+    const float error = channel.transform == Transform::Rotation ? kStep * kTurnPerStep : kStep;
+    if (options.maxError > 0.0 && error > static_cast<float>(options.maxError) * 0.5F) {
+        return false;
+    }
+
+    // A number that rounding left past one by less than half a step still takes the last step.
+    const std::vector<float> values = track.getValues();
+    return std::ranges::all_of(values, [](float value) { return std::abs(value) <= 1.0F + kStep * 0.5F; });
+}
+
+std::vector<std::uint8_t> ClipPreparer::toShorts(std::span<const float> values) {
+    std::vector<std::int16_t> shorts;
+    shorts.reserve(values.size());
+    for (const float value : values) {
+        shorts.push_back(static_cast<std::int16_t>(std::lround(std::clamp(value, -1.0F, 1.0F) / kStep)));
+    }
+
+    std::vector<std::uint8_t> bytes(shorts.size() * sizeof(std::int16_t));
+    std::memcpy(bytes.data(), shorts.data(), bytes.size());
+    return bytes;
 }
 
 animation3d::Track3D ClipPreparer::holdUntil(const animation3d::Track3D& track, float time) {
@@ -279,7 +312,8 @@ animation3d::Track3D ClipPreparer::pin(const animation3d::Track3D& track, std::s
 }
 
 // A cubic spline of one key is no sampler of the format, so its value becomes a key of a straight line.
-core::Json ClipPreparer::writeSampler(const Channel& channel, const animation3d::Track3D& track) {
+core::Json ClipPreparer::writeSampler(const Channel& channel, const Edit& edited) {
+    const animation3d::Track3D& track = edited.track;
     std::vector<float> values = track.getValues();
     animation::Interpolation interpolation = track.getInterpolation();
     if (interpolation == animation::Interpolation::CubicSpline && track.getKeyCount() == 1) {
@@ -295,6 +329,10 @@ core::Json ClipPreparer::writeSampler(const Channel& channel, const animation3d:
         for (const float value : values) {
             data.bytes.push_back(value == 0.0F ? 0 : 1);
         }
+    } else if (edited.steps) {
+        data.componentType = gltf::Accessor::ComponentType::Short;
+        data.normalized = true;
+        data.bytes = toShorts(values);
     } else {
         data.bytes.resize(values.size() * sizeof(float));
         std::memcpy(data.bytes.data(), values.data(), data.bytes.size());

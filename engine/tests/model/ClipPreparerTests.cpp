@@ -7,9 +7,11 @@
 #include <string>
 #include <vector>
 
+#include "haylen/3d/animation/Clip3D.hpp"
 #include "haylen/3d/gltf/AccessorReader.hpp"
 #include "haylen/3d/gltf/Reader.hpp"
 #include "haylen/io/Package.hpp"
+#include "haylen/math/Quat.hpp"
 #include "model/ModelTool.hpp"
 #include "support/GltfFiles.hpp"
 #include "support/TemporaryDirectory.hpp"
@@ -22,6 +24,10 @@ class ClipPreparerTest : public ::testing::Test {
   protected:
     ClipPreparerTest() {
         app.write("haylen.json", R"({"name": "Clip Test", "identifier": "com.haylen.app.prepare"})");
+        writeWalker();
+    }
+
+    void writeWalker() const {
         const std::vector<float> times{0.0F, 1.0F, 2.0F};
         const std::vector<float> walk{0.0F, 1.0F, 0.0F, 0.0F, 1.2F, 2.0F, 0.0F, 1.0F, 4.0F};
         const std::vector<float> turn{0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.70710677F, 0.0F, 0.70710677F, 0.0F, 0.0F, 0.0F, 1.0F};
@@ -56,6 +62,13 @@ class ClipPreparerTest : public ::testing::Test {
     static std::vector<float> readValues(const gltf::Document& document, std::size_t animation, std::size_t channel) {
         const gltf::Animation& source = document.animations.at(animation);
         return gltf::AccessorReader::readFloats(document, source.samplers.at(source.channels.at(channel).sampler).output);
+    }
+
+    static std::vector<float> sample(const animation3d::Clip3D& clip, float time) {
+        std::vector<float> values(clip.getValueCount());
+        std::vector<std::size_t> cursors(clip.getTracks().size());
+        clip.sample(time, values, cursors);
+        return values;
     }
 
     test::TemporaryDirectory app;
@@ -106,6 +119,63 @@ TEST_F(ClipPreparerTest, ResamplesAtAFixedRateAndDropsTheKeysThatTheOthersBringB
     const gltf::Document document = read();
     EXPECT_EQ(readTimes(document, 0, 0).size(), 3U);
     EXPECT_FLOAT_EQ(document.getDuration(0), 2.0F);
+}
+
+// The rotations come back within the error from half the bytes, in the track of the app too, while the positions, which the format takes only as floats, and rotations that ask for less than a step moves stay floats.
+TEST_F(ClipPreparerTest, KeepsRotationsInStepsOfSixteenBitsWithinTheError) {
+    const animation3d::Clip3D before = animation3d::Clip3D::fromGltf(read(), 0);
+    ASSERT_EQ(run({"--sample-rate", "30", "--max-error", "0.001", "--quantize-clips"}), 0) << errors.str();
+
+    const gltf::Document document = read();
+    const gltf::Animation& animation = document.animations.at(0);
+    const gltf::Accessor& turns = document.accessors.at(animation.samplers.at(animation.channels.at(1).sampler).output);
+    EXPECT_EQ(turns.componentType, gltf::Accessor::ComponentType::Short);
+    EXPECT_TRUE(turns.normalized);
+    EXPECT_EQ(document.accessors.at(animation.samplers.at(animation.channels.at(0).sampler).output).componentType, gltf::Accessor::ComponentType::Float);
+
+    const animation3d::Clip3D after = animation3d::Clip3D::fromGltf(document, 0);
+    EXPECT_EQ(after.getTracks()[0].getStorage(), animation3d::Track3D::Storage::Float);
+    EXPECT_EQ(after.getTracks()[1].getStorage(), animation3d::Track3D::Storage::Quantized);
+    for (int step = 0; step <= 60; ++step) {
+        const float time = static_cast<float>(step) / 30.0F;
+        const std::vector<float> exact = sample(before, time);
+        const std::vector<float> prepared = sample(after, time);
+        for (std::size_t index = 0; index < 3; ++index) {
+            EXPECT_NEAR(prepared[index], exact[index], 0.001F) << time;
+        }
+        EXPECT_LE(math::Quat::angleBetween({prepared[3], prepared[4], prepared[5], prepared[6]}, {exact[3], exact[4], exact[5], exact[6]}), 0.0015F) << time;
+    }
+
+    writeWalker();
+    ASSERT_EQ(run({"--max-error", "0.0001", "--quantize-clips"}), 0) << errors.str();
+    EXPECT_EQ(animation3d::Clip3D::fromGltf(read(), 0).getTracks()[1].getStorage(), animation3d::Track3D::Storage::Float);
+}
+
+TEST_F(ClipPreparerTest, KeepsMorphWeightsInStepsAndTheOtherTracksAsTheyWere) {
+    for (const char* file : {"morph.glb", "animation-pointer.glb", "character.glb"}) {
+        app.write(std::string("content/models/") + file, test::TestFiles::readText(test::GltfFiles::getFolder() / "content" / file));
+        const std::string model = std::string("models/") + file;
+        const gltf::Document original = read(model);
+        const animation3d::Clip3D before = animation3d::Clip3D::fromGltf(original, 0);
+        ASSERT_EQ(run({"--quantize-clips"}, model), 0) << errors.str();
+
+        const gltf::Document document = read(model);
+        const animation3d::Clip3D after = animation3d::Clip3D::fromGltf(document, 0);
+        ASSERT_EQ(after.getTracks().size(), before.getTracks().size()) << file;
+        for (std::size_t track = 0; track < before.getTracks().size(); ++track) {
+            const animation3d::Track3D& source = before.getTracks()[track];
+            const bool steps = after.getTracks()[track].getStorage() == animation3d::Track3D::Storage::Quantized;
+            const bool normalizes = source.getType() == animation3d::Track3D::Type::Quat || source.getType() == animation3d::Track3D::Type::Weights;
+            EXPECT_EQ(steps, normalizes && source.getInterpolation() != animation::Interpolation::CubicSpline) << file << " " << source.describe();
+
+            const std::vector<float> expected = source.getValues();
+            const std::vector<float> values = after.getTracks()[track].getValues();
+            ASSERT_EQ(values.size(), expected.size()) << file;
+            for (std::size_t index = 0; index < expected.size(); ++index) {
+                EXPECT_NEAR(values[index], expected[index], steps ? 1.1F / 32767.0F : 0.0F) << file << " " << source.describe();
+            }
+        }
+    }
 }
 
 TEST_F(ClipPreparerTest, KeepsTheLengthOfAClipWhoseTracksRestBeforeItsEnd) {

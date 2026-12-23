@@ -24,6 +24,7 @@ class ModelTool:
     # The option of the command `prepare` for each key of a model profile, of its `animation` and of the texture profile of the images inside the model.
     MODEL_FLAGS: ClassVar[dict[str, str]] = {"weld": "--weld", "optimize": "--optimize", "quantize": "--quantize", "tangents": "--tangents", "lightmapUvs": "--lightmap-uvs"}
     ANIMATION_VALUES: ClassVar[dict[str, str]] = {"sampleRate": "--sample-rate", "maxError": "--max-error"}
+    ANIMATION_FLAGS: ClassVar[dict[str, str]] = {"quantize": "--quantize-clips"}
     IMAGE_VALUES: ClassVar[dict[str, str]] = {"quality": "--texture-quality", "maxSize": "--texture-max-size"}
 
     def __init__(self, context: ToolingContext, executable: Path) -> None:
@@ -57,7 +58,7 @@ class ModelTool:
             arguments += ["--tracks", ",".join(animation["tracks"])]
         if not animation.get("rootMotion", True):
             arguments.append("--in-place")
-        arguments += ModelTool.values(ModelTool.ANIMATION_VALUES, animation)
+        arguments += [*ModelTool.values(ModelTool.ANIMATION_VALUES, animation), *ModelTool.flags(ModelTool.ANIMATION_FLAGS, animation)]
         if textures is not None:
             arguments += ["--texture-formats", ",".join(textures["formats"]), *ModelTool.values(ModelTool.IMAGE_VALUES, textures)]
 

@@ -138,6 +138,7 @@ A file exported from a modeling tool is rarely ready for a GPU. Its vertices rep
         "animation": {
           "clips": [{"name": "walk", "start": 0, "end": 1.2}, {"name": "wave", "start": 1.2, "end": 3}],
           "maxError": 0.001,
+          "quantize": true,
           "rootMotion": false
         }
       }
@@ -210,6 +211,27 @@ The object `animation` prepares the animations of the file, in the order of this
 | `rootMotion` | With `false`, the clips play in place: the joint that carries each skeleton keeps its height and its turns, and no longer walks across the ground. |
 | `sampleRate` | Gives every track that interpolates this number of keys in a second. |
 | `maxError` | Drops the keys that the others bring back within this error, in meters and radians. The keys of cubic splines stay unless `sampleRate` replaces them. |
+| `quantize` | With `true`, keeps the rotations and the weights of morph targets in 16-bit steps, half the bytes of floats in the file and in memory. |
+
+A file holds many more rotations than any other key, one for every joint, so `quantize` takes about half the bytes of a clip. The steps and the dropped keys share `maxError`, and a track that asks for less than the steps leave keeps its floats. The steps turn a joint by at most 0.00013 radians, so rotations take them from a `maxError` of 0.00025 on, and without `maxError` always. Every other track keeps its floats, and so do cubic splines, whose tangents leave the range of the steps.
+
+The same keys prepare the clips of the [models of other formats](#models-in-the-content). A motion capture in a BVH file becomes a GLB file with its skeleton and its clip, which the rule of the BVH file then prepares:
+
+```json
+{
+  "models": {
+    "profiles": {
+      "captures": {
+        "scale": 0.01,
+        "animation": {"clips": [{"name": "idle", "start": 0, "end": 4}, {"name": "jump", "start": 4, "end": 5.5}], "sampleRate": 30, "maxError": 0.001, "quantize": true, "rootMotion": false}
+      }
+    },
+    "rules": [{"match": "models/captures/*.bvh", "profile": "captures"}]
+  }
+}
+```
+
+The times of `clips` are those of the source: a BVH file starts at zero and counts its frames by its own frame time, and an FBX file keeps the times of its keys.
 
 Turn `rootMotion` off when the code of the app moves the character, such as a character controller, and keep it on for [root motion](animation.md#root-motion), which moves the character by its clip.
 
@@ -223,10 +245,10 @@ The model tool `haylen-model` of the desktop SDK does the preparation, and its c
 
 ```sh
 haylen-model prepare --app . --model models/rock.glb --output build/rock.glb --weld --optimize --quantize --compress meshopt --levels 0.5,0.25
-haylen-model prepare --app . --model models/people/guide.glb --output build/guide.glb --clips walk:0:1.2,wave:1.2:3 --in-place --max-error 0.001
+haylen-model prepare --app . --model models/people/guide.glb --output build/guide.glb --clips walk:0:1.2,wave:1.2:3 --in-place --max-error 0.001 --quantize-clips
 ```
 
-The option `--model` takes an asset path, and `--output` a path on the disk, or the model itself without it. The other options carry the keys of a profile: `--weld`, `--optimize`, `--quantize`, `--compress`, `--tangents`, `--lightmap-uvs` and `--levels` for the meshes, `--texture-formats`, `--texture-quality` and `--texture-max-size` for the images, and `--clips`, `--tracks`, `--in-place`, `--sample-rate` and `--max-error` for the animations. The option `--source` names the origin of a model that a conversion made. The tool prints the vertices and triangles of each mesh before and after, and what became of each image.
+The option `--model` takes an asset path, and `--output` a path on the disk, or the model itself without it. The other options carry the keys of a profile: `--weld`, `--optimize`, `--quantize`, `--compress`, `--tangents`, `--lightmap-uvs` and `--levels` for the meshes, `--texture-formats`, `--texture-quality` and `--texture-max-size` for the images, and `--clips`, `--tracks`, `--in-place`, `--sample-rate`, `--max-error` and `--quantize-clips` for the animations. The option `--source` names the origin of a model that a conversion made. The tool prints the vertices and triangles of each mesh before and after, and what became of each image.
 
 An extension that the reader of Haylen does not know stops the tool, since it could name data that the preparation moves.
 

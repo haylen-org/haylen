@@ -128,6 +128,9 @@ TEST_F(Clip3DTest, ReadsTheAnimationsOfAGltfFile) {
     ASSERT_EQ(morph.getTracks().size(), 1U);
     EXPECT_EQ(morph.getTracks()[0].getTarget(), "Quad");
     EXPECT_EQ(morph.getTracks()[0].getComponentCount(), 2U);
+    // The file keeps the weights in bytes, so the track keeps them in steps, while the floats of the other file stay floats.
+    EXPECT_EQ(morph.getTracks()[0].getStorage(), Track3D::Storage::Quantized);
+    EXPECT_EQ(rotation.getStorage(), Track3D::Storage::Float);
     EXPECT_EQ(sample(morph, 0.0F), (std::vector<float>{0.0F, 1.0F}));
     EXPECT_THROW(static_cast<void>(Clip3D::fromGltf(document, 1)), std::out_of_range);
 }

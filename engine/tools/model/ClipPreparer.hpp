@@ -20,7 +20,7 @@
 
 namespace haylen::tools::model {
 
-// Prepares the animations of a glTF file, as the key `animation` of the `models` profiles of `haylen.json` asks: it cuts the one animation of a file into named clips, leaves out the tracks of the transforms that the clips do not keep, takes the walk of the root of each skeleton across the ground out of the clips, gives the tracks keys at a fixed rate and drops the keys that the others bring back within an error, in this order. The morph weights and the properties that `KHR_animation_pointer` names besides the transforms of nodes always stay.
+// Prepares the animations of a glTF file, as the key `animation` of the `models` profiles of `haylen.json` asks: it cuts the one animation of a file into named clips, leaves out the tracks of the transforms that the clips do not keep, takes the walk of the root of each skeleton across the ground out of the clips, gives the tracks keys at a fixed rate, drops the keys that the others bring back within an error and keeps the rotations and morph weights in 16-bit steps, in this order. The morph weights and the properties that `KHR_animation_pointer` names besides the transforms of nodes always stay.
 class ClipPreparer final {
   public:
     // The transforms of nodes that a clip may leave out.
@@ -45,8 +45,10 @@ class ClipPreparer final {
         std::vector<Transform> tracks;
         // The keys that every track that interpolates takes in a second, or 0 to keep the keys of the file.
         double sampleRate = 0.0;
-        // The largest error that a dropped key leaves, in meters and radians, or 0 to keep every key.
+        // The largest error that dropped keys and 16-bit steps leave, in meters and radians, or 0 to keep every key.
         double maxError = 0.0;
+        // Whether the rotations and the morph weights take normalized 16-bit steps, half the bytes of floats.
+        bool quantizeClips = false;
         // Whether the clips play in place, without the walk of the root of each skeleton.
         bool inPlace = false;
 
@@ -54,7 +56,7 @@ class ClipPreparer final {
 
         // Whether the options change anything, so a file without them keeps its animations as they are.
         [[nodiscard]] bool changesClips() const noexcept {
-            return !clips.empty() || !tracks.empty() || sampleRate > 0.0 || maxError > 0.0 || inPlace;
+            return !clips.empty() || !tracks.empty() || sampleRate > 0.0 || maxError > 0.0 || quantizeClips || inPlace;
         }
     };
 
@@ -62,23 +64,36 @@ class ClipPreparer final {
     static void prepare(GltfRepacker& repacker, const gltf::Document& document, const Options& options);
 
   private:
-    // A channel of an animation with its keys, and whether its values are booleans, which stay unsigned bytes.
+    // The size of a normalized 16-bit step, which is also the most that a value moves in all: half a step in the file, and half a step again in the track of the app, whose steps are finer.
+    static constexpr float kStep = 1.0F / 32767.0F;
+    // How much farther than the numbers of a quaternion a rotation may turn in radians, since four numbers that move by one step each move the quaternion by two, and a rotation turns twice as far as its quaternion.
+    static constexpr float kTurnPerStep = 4.0F;
+
+    // A channel of an animation with its keys, whether its values are booleans, which stay unsigned bytes, and whether the format takes them as normalized integers, as it takes rotations and morph weights.
     struct Channel {
         std::size_t index = 0;
         std::optional<std::size_t> node;
         std::optional<Transform> transform;
         bool boolean = false;
+        bool normalizes = false;
         animation3d::Track3D track;
+    };
+
+    // The keys that a channel writes, and whether they take 16-bit steps.
+    struct Edit {
+        animation3d::Track3D track;
+        bool steps = false;
     };
 
     ClipPreparer(GltfRepacker& target, const gltf::Document& source, const Options& requested) : repacker(target), document(source), options(requested) {}
 
     [[nodiscard]] core::Json writeAnimation(std::size_t animation, const std::vector<Channel>& channels, const Cut& cut);
-    [[nodiscard]] core::Json writeSampler(const Channel& channel, const animation3d::Track3D& track);
+    [[nodiscard]] core::Json writeSampler(const Channel& channel, const Edit& edited);
     [[nodiscard]] std::size_t writeTimes(std::span<const float> times);
     void checkCut(const Cut& cut, double duration) const;
     [[nodiscard]] std::vector<Channel> readChannels(std::size_t animation) const;
-    [[nodiscard]] animation3d::Track3D edit(const Channel& channel, const Cut& cut, const std::set<std::size_t>& walkers) const;
+    [[nodiscard]] Edit edit(const Channel& channel, const Cut& cut, const std::set<std::size_t>& walkers) const;
+    [[nodiscard]] bool takesSteps(const Channel& channel, const animation3d::Track3D& track) const;
 
     // The joints that carry each skeleton across the ground, the highest joint of each skin that the channels move.
     [[nodiscard]] std::set<std::size_t> findWalkers(const std::vector<Channel>& channels) const;
@@ -87,6 +102,8 @@ class ClipPreparer final {
     [[nodiscard]] animation3d::Track3D pin(const animation3d::Track3D& track, std::size_t node) const;
     // Returns the track with a key at the time, where it holds its last value, so a clip keeps its length.
     [[nodiscard]] static animation3d::Track3D holdUntil(const animation3d::Track3D& track, float time);
+    // The values as normalized shorts, the bytes of an accessor.
+    [[nodiscard]] static std::vector<std::uint8_t> toShorts(std::span<const float> values);
     // The type of the accessor that holds the values of a track, which gives the weights of morph targets one after another.
     [[nodiscard]] static gltf::Accessor::Type getAccessorType(animation3d::Track3D::Type type);
     [[nodiscard]] static std::optional<Transform> findTransform(const gltf::Animation::Channel& channel, const std::optional<gltf::AnimationPointer>& pointer);
