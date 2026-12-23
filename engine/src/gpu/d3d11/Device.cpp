@@ -868,7 +868,7 @@ void Device::destroy(Buffer buffer) noexcept {
 
 // An image destroys its views with it, and a view leaves its image, which forgets the id of the view.
 void Device::destroy(Image image) noexcept {
-    const std::optional<ImageRecord> record = images.remove(image.id);
+    std::optional<ImageRecord> record = images.remove(image.id);
     if (!record) {
         return;
     }

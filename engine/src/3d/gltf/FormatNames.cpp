@@ -148,7 +148,7 @@ double FormatNames::getHighest(Accessor::ComponentType componentType) noexcept {
 }
 
 const FormatNames::ImageSource* FormatNames::findImageSource(std::string_view mimeType) noexcept {
-    const auto* const found = std::ranges::find(kImageSources, mimeType, &ImageSource::mimeType);
+    const auto found = std::ranges::find(kImageSources, mimeType, &ImageSource::mimeType);
     return found == kImageSources.end() ? nullptr : &*found;
 }
 
