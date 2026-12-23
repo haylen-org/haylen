@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <limits>
 #include <memory>
 #include <stdexcept>
@@ -53,7 +54,7 @@ Waveform Waveform::measure(const Sound& sound, std::size_t columns) {
         }
 
         const std::uint64_t kept = std::min(read, frames - first);
-        waveform.add(std::span<const float>(chunk).first(kept * content->channels), content->channels, first, frames);
+        waveform.add(std::span<const float>(chunk).first(static_cast<std::size_t>(kept * content->channels)), content->channels, first, frames);
         first += kept;
     }
 
@@ -63,9 +64,9 @@ Waveform Waveform::measure(const Sound& sound, std::size_t columns) {
 
 void Waveform::add(std::span<const float> samples, std::uint32_t channels, std::uint64_t first, std::uint64_t frames) {
     const std::uint64_t count = columns.size();
-    const std::uint64_t added = samples.size() / channels;
-    for (std::uint64_t frame = 0; frame < added; ++frame) {
-        Column& column = columns[(first + frame) * count / frames];
+    const std::size_t added = samples.size() / channels;
+    for (std::size_t frame = 0; frame < added; ++frame) {
+        Column& column = columns[static_cast<std::size_t>((first + frame) * count / frames)];
         for (std::uint32_t channel = 0; channel < channels; ++channel) {
             const float sample = samples[frame * channels + channel];
             column.low = std::min(column.low, sample);
