@@ -74,12 +74,16 @@ class GpuXrSessionTest : public test::Renderer3DFixture {
         std::shared_ptr<xr::Session> session;
         engine.getService<xr::Xr>().requestSession({.mode = xr::Session::Mode::ImmersiveVr}, {}, [&session](xr::Xr::Opening opening) { session = opening.session; });
         test::TestXrRuntime::Session* provided = runtime.getSession();
-        if (provided == nullptr || session == nullptr) {
+        if (provided != nullptr) {
+            provided->report(xr::Session::State::Ready);
+        }
+
+        if (session == nullptr) {
             ADD_FAILURE() << "The test runtime opened no session.";
+            runtimes.remove(added);
             return {};
         }
 
-        provided->report(xr::Session::State::Ready);
         provided->report(xr::Session::State::Focused);
 
         // The views of the test runtime move along x with each frame, so the camera moves the other way and the eyes stay 3.2 centimeters each side of the origin.
