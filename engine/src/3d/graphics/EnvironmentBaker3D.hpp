@@ -132,7 +132,8 @@ class EnvironmentBaker3D final {
     void readHarmonics(Entry& entry);
     void applyAnalyticBindings(const lighting3d::Environment3D::Options& options) const;
     [[nodiscard]] gpu::Device::Pipeline getPipeline(std::string_view program, std::uint64_t key);
-    void beginFace(gpu::Device::Image image, int level, int face, int side);
+    [[nodiscard]] gpu::Device::Pipeline getSourcePipeline(lighting3d::Environment3D::Sky sky);
+    void beginFace(gpu::Device::Image image, int level, int face, int side, gpu::Device::Pipeline pipeline);
     [[nodiscard]] static FaceBlock makeFaceBlock(int face, int side) noexcept;
 
     // Sets the irradiance of an entry whose ambient light the baker works out itself and tells whether it did.

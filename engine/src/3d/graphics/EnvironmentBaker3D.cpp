@@ -133,18 +133,10 @@ void EnvironmentBaker3D::drawSource(const Entry& entry, int face) {
     using Sky = lighting3d::Environment3D::Sky;
     const lighting3d::Environment3D::Options& options = entry.baked;
     gpu::Device& gpu = device.getGpu();
-    beginFace(entry.source.get(), 0, face, entry.resolution);
     const FaceBlock faceBlock = makeFaceBlock(face, entry.resolution);
     if (options.sky == Sky::Panorama || options.sky == Sky::Cube || options.sky == Sky::Faces) {
         const graphics::Texture& texture = options.sky == Sky::Faces ? options.faces[static_cast<std::size_t>(face)] : options.texture;
-        if (options.sky == Sky::Panorama) {
-            gpu.applyPipeline(getPipeline("environment3d_panorama", 1U));
-        } else if (options.sky == Sky::Cube) {
-            gpu.applyPipeline(getPipeline("environment3d_cube", 2U));
-        } else {
-            gpu.applyPipeline(getPipeline("environment3d_faces", 5U));
-        }
-
+        beginFace(entry.source.get(), 0, face, entry.resolution, getSourcePipeline(options.sky));
         gpu::Device::Bindings bindings;
         bindings.textures[0] = texture.getResource()->getImage();
         bindings.samplers[0] = device.getSampler({.filter = graphics::Texture::Filter::Linear, .mipmaps = false});
@@ -152,7 +144,7 @@ void EnvironmentBaker3D::drawSource(const Entry& entry, int face) {
         const SourceBlock block{.settings = {options.intensity, texture.isSampledEncoded() ? 1.0F : 0.0F, 0.0F, 0.0F}};
         gpu.applyUniforms(kProgramBlock, std::as_bytes(std::span(&block, 1)));
     } else {
-        gpu.applyPipeline(getPipeline("environment3d_analytic", 0U));
+        beginFace(entry.source.get(), 0, face, entry.resolution, getPipeline("environment3d_analytic", 0U));
         applyAnalyticBindings(options);
     }
 
@@ -186,8 +178,7 @@ void EnvironmentBaker3D::applyAnalyticBindings(const lighting3d::Environment3D::
 void EnvironmentBaker3D::filterLevel(const Entry& entry, int level, int face) {
     gpu::Device& gpu = device.getGpu();
     const int side = entry.resolution >> level;
-    beginFace(entry.cube.get(), level, face, side);
-    gpu.applyPipeline(getPipeline("environment3d_filter", 3U));
+    beginFace(entry.cube.get(), level, face, side, getPipeline("environment3d_filter", 3U));
     gpu::Device::Bindings bindings;
     bindings.textures[0] = entry.source.get();
     bindings.samplers[0] = device.getSampler({.filter = graphics::Texture::Filter::Linear, .mipmaps = true});
@@ -265,7 +256,18 @@ gpu::Device::Pipeline EnvironmentBaker3D::getPipeline(std::string_view program, 
     return shader->keepPipeline(key, device.own(device.getGpu().makePipeline({.program = made.program.get(), .colors = std::span(&color, 1), .label = "haylen-environment3d"})));
 }
 
-void EnvironmentBaker3D::beginFace(gpu::Device::Image image, int level, int face, int side) {
+// The program that resamples the texture of a sky of a panorama, of a cube or of faces.
+gpu::Device::Pipeline EnvironmentBaker3D::getSourcePipeline(lighting3d::Environment3D::Sky sky) {
+    using Sky = lighting3d::Environment3D::Sky;
+    if (sky == Sky::Panorama) {
+        return getPipeline("environment3d_panorama", 1U);
+    }
+
+    return sky == Sky::Cube ? getPipeline("environment3d_cube", 2U) : getPipeline("environment3d_faces", 5U);
+}
+
+// Begins the pass of a face of a cube with the pipeline that draws it, which the turn of its vertex stage follows, since a block reaches only the pipeline before it.
+void EnvironmentBaker3D::beginFace(gpu::Device::Image image, int level, int face, int side, gpu::Device::Pipeline pipeline) {
     gpu::Device& gpu = device.getGpu();
     const gpu::Device::ColorAttachment color{.image = image, .mipLevel = level, .layer = face, .load = gpu::Device::Load::DontCare, .store = gpu::Device::Store::Store};
     composer.beginPass({.colors = std::span(&color, 1), .label = "haylen-environment3d-pass"});
@@ -273,6 +275,7 @@ void EnvironmentBaker3D::beginFace(gpu::Device::Image image, int level, int face
     const math::Rect2D pixels{0.0F, 0.0F, size, size};
     gpu.applyViewport(pixels);
     gpu.applyScissor(pixels);
+    gpu.applyPipeline(pipeline);
     const TurnBlock turn{.turn = {1.0F, 0.0F, 0.0F, 1.0F}};
     gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(&turn, 1)));
 }
