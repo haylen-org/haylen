@@ -2402,6 +2402,9 @@ struct Renderer3D::State {
     void drawProbeFace(const ProbeFace3D& face, graphics::FrameSource& source);
     void renderProbeFace(View& view);
 
+    // Runs the drawing with the entries that it adds going into the target. The capture closes when the drawing throws too, so what the frame draws after a view that failed lands where it belongs.
+    template <typename Draw> void captureInto(const graphics::RenderTarget& target, math::Color clear, const Draw& draw);
+
     // Throws the sentence that says why the views of an impostor cannot draw the model: a material that blends, or a feature or a variant of a shader that the app leaves out.
     void checkImpostor(const Mesh3D& mesh, const std::vector<Material3D>& materials) const;
     void drawImpostors(graphics::FrameSource& source);
@@ -4694,6 +4697,18 @@ void Renderer3D::State::checkToneMapping(const Camera3D& camera) const {
     if (found->second->isBlocked()) {
         throw std::invalid_argument(std::format("The tone mapping of 3D views \"{}\" is blocked. Unblock its connection before a camera names it.", camera.post.toneMapping));
     }
+}
+
+template <typename Draw> void Renderer3D::State::captureInto(const graphics::RenderTarget& target, math::Color clear, const Draw& draw) {
+    composer.beginCapture(target, clear);
+    try {
+        draw();
+    } catch (...) {
+        composer.endCapture();
+        throw;
+    }
+
+    composer.endCapture();
 }
 
 template <typename Value> core::Connection Renderer3D::State::connect(typename Registration<Value>::Registry& registry, std::string name, Value value, core::Lifetime owner, std::string_view kind) {
@@ -10210,9 +10225,7 @@ void Renderer3D::State::drawLens(Renderer3D& renderer, const std::shared_ptr<Ren
     through.scissor.reset();
     const math::Rect2D whole{0.0F, 0.0F, size.x, size.y};
     const Sight sight{.camera = &through, .position = camera.getEyePosition(eye), .width = width, .height = height, .viewMatrix = camera.getEyeViewMatrix(eye), .projection = camera.getEyeProjectionMatrix(eye, placed.size, depth.depthRange, depth.reversedDepth), .area = whole, .eye = eye, .feedsWorld = options.feedsWorld, .without = getWithout(options)};
-    composer.beginCapture(image, math::Color::black());
-    composer.addEntry(renderer, addView(world, sight, whole, placed.samples, placed.format), std::nullopt);
-    composer.endCapture();
+    captureInto(image, math::Color::black(), [&] { composer.addEntry(renderer, addView(world, sight, whole, placed.samples, placed.format), std::nullopt); });
 
     draw.image = image;
     lenses.push_back(std::move(draw));
@@ -13366,9 +13379,7 @@ void Renderer3D::State::drawCapture(CaptureJob& job, graphics::FrameSource& sour
         .lockedExposure = job.exposure,
         .measuresWhole = measures,
     };
-    composer.beginCapture(job.target, math::Color::transparent());
-    composer.addEntry(source, addView(job.world, sight, {0.0F, 0.0F, size.x, size.y}, samples, format), 0);
-    composer.endCapture();
+    captureInto(job.target, math::Color::transparent(), [&] { composer.addEntry(source, addView(job.world, sight, {0.0F, 0.0F, size.x, size.y}, samples, format), 0); });
 }
 
 // The read of a tile lands on the frame thread, where the core of the tile goes into its place in the image, and the next tile or the end of the capture follows. A read of a capture that left, since its owner ended, lands on nothing.
@@ -13592,9 +13603,7 @@ void Renderer3D::State::drawSky(SkyJob& job, graphics::FrameSource& source) {
         const Camera3D camera = makeSkyCamera(job.camera, face);
         const graphics::RenderTarget target = device.createRenderTarget(side, side, {.filter = graphics::Texture::Filter::Linear}, {.colors = {gpu::Device::PixelFormat::Rgba16Float}});
         const Sight sight{.camera = &camera, .position = camera.position, .width = side, .height = side, .viewMatrix = camera.getViewMatrix(), .projection = camera.getProjectionMatrix(size, depth.depthRange, depth.reversedDepth), .area = {0.0F, 0.0F, size.x, size.y}, .feedsWorld = true};
-        composer.beginCapture(target, math::Color::transparent());
-        composer.addEntry(source, addView(job.world, sight, sight.area, samples, format), 0);
-        composer.endCapture();
+        captureInto(target, math::Color::transparent(), [&] { composer.addEntry(source, addView(job.world, sight, sight.area, samples, format), 0); });
         options.faces[face] = target.getTexture();
     }
 
@@ -13633,9 +13642,7 @@ void Renderer3D::State::drawProbeFace(const ProbeFace3D& face, graphics::FrameSo
     const math::Vec2 size = face.target.getSize();
     const auto [format, samples] = checkCamera(camera);
     const Sight sight{.camera = &camera, .position = camera.position, .width = face.target.getWidth(), .height = face.target.getHeight(), .viewMatrix = camera.getViewMatrix(), .projection = camera.getProjectionMatrix(size, depth.depthRange, depth.reversedDepth), .area = {0.0F, 0.0F, size.x, size.y}, .feedsWorld = true, .probeFace = face.slot};
-    composer.beginCapture(face.target, math::Color::transparent());
-    composer.addEntry(source, addView(face.world, sight, sight.area, samples, format), 0);
-    composer.endCapture();
+    captureInto(face.target, math::Color::transparent(), [&] { composer.addEntry(source, addView(face.world, sight, sight.area, samples, format), 0); });
     ++(face.slot.owner == ProbeFace3D::Slot::Owner::ReflectionProbe ? stats.reflectionProbeFaces : stats.lightProbeFaces);
 }
 
@@ -13693,14 +13700,15 @@ void Renderer3D::State::drawImpostors(graphics::FrameSource& source) {
         stillParameters = parameters;
         stillParameters.remove(Wind3D::kCollection);
         const auto [format, samples] = checkCamera(cells.front().camera);
-        composer.beginCapture(impostorTarget, math::Color::transparent());
-        for (const ImpostorBakes3D::Cell& cell : cells) {
-            const auto side = static_cast<float>(cell.side);
-            const Sight sight{.camera = &cell.camera, .position = cell.camera.position, .width = cell.side, .height = cell.side, .viewMatrix = cell.camera.getViewMatrix(), .projection = cell.camera.getProjectionMatrix({side, side}, depth.depthRange, depth.reversedDepth), .area = {0.0F, 0.0F, side, side}, .feedsWorld = true, .impostor = cell.slot};
-            composer.addEntry(source, addView(cell.world, sight, sight.area, samples, format), 0);
-        }
-
-        composer.endCapture();
+        // clang-format off
+        captureInto(impostorTarget, math::Color::transparent(), [&] {
+            for (const ImpostorBakes3D::Cell& cell : cells) {
+                const auto side = static_cast<float>(cell.side);
+                const Sight sight{.camera = &cell.camera, .position = cell.camera.position, .width = cell.side, .height = cell.side, .viewMatrix = cell.camera.getViewMatrix(), .projection = cell.camera.getProjectionMatrix({side, side}, depth.depthRange, depth.reversedDepth), .area = {0.0F, 0.0F, side, side}, .feedsWorld = true, .impostor = cell.slot};
+                composer.addEntry(source, addView(cell.world, sight, sight.area, samples, format), 0);
+            }
+        });
+        // clang-format on
     } catch (const std::invalid_argument& error) {
         impostors.fail(error.what());
     }
@@ -13733,17 +13741,18 @@ void Renderer3D::State::drawPreparation(PreparationJob& job, graphics::FrameSour
         .group = job.group ? &*job.group : nullptr,
         .groupProjection = job.groupProjection,
     };
-    composer.beginCapture(job.target, math::Color::transparent());
-    const std::size_t first = addView(job.world, sight, sight.area, samples, format);
-    composer.addEntry(source, first, 0);
-    if (job.paired) {
-        sight.leader = first;
-        const std::size_t second = addView(job.world, sight, sight.area, samples, format);
-        composer.addEntry(source, second, 0);
-        pairEyes(first, second);
-    }
-
-    composer.endCapture();
+    // clang-format off
+    captureInto(job.target, math::Color::transparent(), [&] {
+        const std::size_t first = addView(job.world, sight, sight.area, samples, format);
+        composer.addEntry(source, first, 0);
+        if (job.paired) {
+            sight.leader = first;
+            const std::size_t second = addView(job.world, sight, sight.area, samples, format);
+            composer.addEntry(source, second, 0);
+            pairEyes(first, second);
+        }
+    });
+    // clang-format on
 }
 
 // A face of a sky looks along an axis of the world from the position of the camera through a square of a right angle, and keeps the light of the world as it is, in an image of half floats without the curve of sRGB.
@@ -13996,14 +14005,15 @@ void Renderer3D::State::drawPicks(graphics::FrameSource& source) {
     }
 
     preparePickImages();
-    composer.beginCapture(pickTarget, math::Color::transparent());
-    for (PickJob& job : picks) {
-        if (job.step == PickStep::Drawing) {
-            drawPick(job, source);
+    // clang-format off
+    captureInto(pickTarget, math::Color::transparent(), [&] {
+        for (PickJob& job : picks) {
+            if (job.step == PickStep::Drawing) {
+                drawPick(job, source);
+            }
         }
-    }
-
-    composer.endCapture();
+    });
+    // clang-format on
 }
 
 void Renderer3D::State::followOrigin(PickJob& job) {
