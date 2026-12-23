@@ -4606,6 +4606,38 @@ TEST_P(GpuRenderer3DTest, DrawsASurfaceShaderWithTheValuesOfItsUniformAndTexture
     EXPECT_NEAR(plain.g, 0.5F, kLightTolerance);
 }
 
+// The hooks of a blended surface read the normal and the distance of the opaque surface behind it, a wall that turns 30 degrees around the axis that points up, and those of a transmissive one the light of the view, whose left half is red and whose right half is blue, from the other side of the view.
+TEST_P(GpuRenderer3DTest, ReadsTheSceneBehindASurfaceInItsHooks) {
+    if (!samplesViewDepth()) {
+        GTEST_SKIP() << "This device samples no depth image of 3D views, which the hooks of surfaces read.";
+    }
+
+    constexpr float kTurn = math::Math::kPi / 6.0F;
+    camera.samples = 1;
+    const graphics3d::Material3D white = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit});
+    const graphics3d::MeshInstance3D wall = world->add({.mesh = makeWall(true), .materials = {white}, .transform = math::Mat4::compose({0.0F, 0.0F, -2.0F}, math::Quat::fromAxisAngle(math::Vec3::up(), kTurn), {1.0F, 1.0F, 1.0F})});
+    graphics3d::Material3D::Options options{.model = graphics3d::Material3D::Model::Unlit, .alphaMode = graphics3d::Material3D::AlphaMode::Blend, .softDistance = 0.1F};
+    options.shader = graphics::Shader::parse(core::EmbeddedFiles::getSceneSurfaceShader());
+    const math::Mat4 before = math::Mat4::compose({0.0F, 0.0F, 1.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F});
+    const graphics3d::MeshInstance3D pane = world->add({.mesh = makeWall(true), .materials = {graphics3d::Material3D::create(options)}, .transform = before});
+    const math::Color read = readScene().getPixel(kSize / 2, kSize / 2).getLinear();
+    EXPECT_NEAR(read.r, std::sin(kTurn) * 0.5F + 0.5F, 0.02F);
+    EXPECT_NEAR(read.g, std::cos(kTurn) * 0.5F + 0.5F, 0.02F);
+    EXPECT_NEAR(read.b, (camera.position.z + 2.0F) * 0.1F, 0.02F);
+
+    world->remove(pane);
+    world->remove(wall);
+    addSplitWall(0.0F);
+    options.model = graphics3d::Material3D::Model::Lit;
+    options.alphaMode = graphics3d::Material3D::AlphaMode::Opaque;
+    options.softDistance = 0.0F;
+    options.transmission = 1.0F;
+    static_cast<void>(world->add({.mesh = makeWall(true), .materials = {graphics3d::Material3D::create(options)}, .transform = before}));
+    const graphics::Image mirrored = readScene();
+    expectColor(mirrored, kSize / 4, kSize / 2, {0.0F, 0.0F, 1.0F, 1.0F});
+    expectColor(mirrored, kSize * 3 / 4, kSize / 2, {1.0F, 0.0F, 0.0F, 1.0F});
+}
+
 // The surface shader reads the attributes of each copy, whose first moves it and whose second paints it, and an instance without a batch reads its own, while the hidden copy between the others draws nothing.
 TEST_P(GpuRenderer3DTest, DrawsEachCopyWithItsOwnAttributes) {
     graphics3d::Material3D::Options options{.model = graphics3d::Material3D::Model::Unlit};
