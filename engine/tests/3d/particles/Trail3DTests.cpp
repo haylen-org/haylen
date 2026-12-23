@@ -56,19 +56,22 @@ TEST_F(Trail3DTest, PlacesTheSidesOfAnAlignedRibbonAcrossItsAlignment) {
     EXPECT_FLOAT_EQ(box.max.x - box.min.x, 2.0F);
 }
 
+// A trail uploads once in each frame, as an app does, and after its strip reached the length that its lifetime gives it.
 TEST_F(Trail3DTest, AllocatesNothingAsItMovesAndUploads) {
     Trail3D trail = makeTrail({.maxPoints = 32, .lifetime = 0.3F, .minDistance = 0.05F});
     graphics::Device& device = fixture.engine().getGraphics();
-    trail.update(0.0F, {0.0F, 0.0F, 0.0F});
-    trail.upload(device);
-
-    const test::AllocationTracker tracker;
     for (int step = 0; step < 60; ++step) {
-        trail.update(1.0F / 60.0F, {static_cast<float>(step) * 0.1F, 0.0F, 0.0F});
-        trail.upload(device);
-    }
+        {
+            const test::AllocationTracker tracker;
+            trail.update(1.0F / 60.0F, {static_cast<float>(step) * 0.1F, 0.0F, 0.0F});
+            trail.upload(device);
+            if (step >= 30) {
+                EXPECT_EQ(tracker.getTotal(), 0U);
+            }
+        }
 
-    EXPECT_EQ(tracker.getTotal(), 0U);
+        fixture.frames(1);
+    }
 }
 
 TEST_F(Trail3DTest, RefusesOptionsOutOfTheirRangesAndKeepsItsPoints) {

@@ -105,7 +105,7 @@ TEST_F(BoneAttachment3DTest, StaysWhereItIsWithoutTheBone) {
     app.frames(1, 1.0 / 60.0);
     EXPECT_NEAR(sword.getWorldPosition().y, 0.5F, 1e-3F);
 
-    EXPECT_EQ(attachment.save(), (core::Json{{"bone", "Hand"}, {"offsetPosition", {0.0F, 0.5F, 0.0F}}, {"offsetRotation", {0.0F, 0.0F, 0.0F, 1.0F}}}));
+    EXPECT_EQ(attachment.save(), (core::Json{{"bone", "Hand"}, {"offsetPosition", {0.0F, 0.5F, 0.0F}}}));
     EXPECT_THROW(attachment.set("offsetPosition", core::Variant::fromVec2({1.0F, 2.0F})), std::invalid_argument);
     EXPECT_THROW(attachment.set("offsetRotation", core::Variant::fromQuat({.x = 0.0F, .y = 0.0F, .z = 0.0F, .w = 0.0F})), std::invalid_argument);
     EXPECT_THROW(attachment.set("length", core::Variant::fromNumber(2.0)), std::invalid_argument);

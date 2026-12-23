@@ -91,9 +91,7 @@ TEST_F(SoundOcclusion3DTest, LetsAVoiceGoWhenItEndsOrLeaves) {
     ASSERT_EQ(occlusion.size(), 2U);
 
     mixer.stop(ending);
-    std::vector<float> block(kRate / 10 * mixer.getChannels());
-    mixer.render(block);
-    mixer.update(0.0F);
+    mixer.update(0.1F);
     ASSERT_FALSE(mixer.isActive(ending));
     run(world, 1);
     EXPECT_FALSE(occlusion.has(ending));

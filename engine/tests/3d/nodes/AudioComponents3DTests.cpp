@@ -73,8 +73,9 @@ TEST_F(AudioComponents3DTest, PlaysASoundWhileItsNodeRuns) {
     EXPECT_EQ(mixer().getVoiceCount(), 1U);
     EXPECT_DOUBLE_EQ(speaker.get("outerHighGain").getNumber(), 0.25);
 
+    // The components stop their voices after the mixer played the frame, so the next frame plays the short fade that ends the voice without a click.
     radio.setEnabled(false);
-    fixture.frames(1);
+    fixture.frames(2);
     EXPECT_EQ(mixer().getVoiceCount(), 0U);
 
     radio.setEnabled(true);

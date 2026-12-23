@@ -85,10 +85,10 @@ TEST_F(TeleportArc3DTest, LandsOnlyWhereTheNavigationMeshHoldsTheLanding) {
     const NavMesh3D mesh = floorMesh(6.0F);
     const auto ground = [](const math::Ray3D& segment) { return castGround(segment, 0.0F, math::Vec3::up()); };
 
-    TeleportArc3D shortThrow({.speed = 4.0F});
+    TeleportArc3D shortThrow({.speed = 3.0F});
     ASSERT_TRUE(shortThrow.trace(aim, ground, &mesh));
     ASSERT_TRUE(shortThrow.getLanding().has_value());
-    EXPECT_NEAR(shortThrow.getLanding()->z, -reach(4.0F, 1.5F), 0.05F);
+    EXPECT_NEAR(shortThrow.getLanding()->z, -reach(3.0F, 1.5F), 0.05F);
     EXPECT_NEAR(shortThrow.getLanding()->y, 0.0F, 0.2F);
 
     TeleportArc3D longThrow;

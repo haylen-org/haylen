@@ -106,6 +106,12 @@ class WriterTest : public ::testing::Test {
         return found != kDefaults.end() && std::ranges::find(*found, value) != found->end();
     }
 
+    // Whether every image and light profile of the document lies in a buffer view.
+    [[nodiscard]] static bool liesInOneBuffer(const Document& document) {
+        const auto inBuffer = [](const auto& part) { return part.storage == Buffer::Storage::BufferView; };
+        return std::ranges::all_of(document.images, inBuffer) && std::ranges::all_of(document.lightProfiles, inBuffer);
+    }
+
     // Writing a file that lies in one buffer gives the JSON that it was read from.
     static void expectSame(const test::GltfFiles::File& file) {
         EXPECT_EQ(normalize(write(read(file))), normalize(file.document));
@@ -133,7 +139,12 @@ TEST_F(WriterTest, WritesEveryFileAsItWasRead) {
             EXPECT_TRUE(std::ranges::equal(again.getImageBytes(image), document.getImageBytes(image)));
         }
 
-        if (path.ends_with(".glb")) {
+        ASSERT_EQ(again.lightProfiles.size(), document.lightProfiles.size());
+        for (std::size_t profile = 0; profile < document.lightProfiles.size(); ++profile) {
+            EXPECT_TRUE(std::ranges::equal(again.getLightProfileBytes(profile), document.getLightProfileBytes(profile)));
+        }
+
+        if (path.ends_with(".glb") && liesInOneBuffer(document)) {
             EXPECT_EQ(normalize(test::GltfFiles::unpack(bytes).document), normalize(test::GltfFiles::unpack(package().readAsset(path)).document));
         }
     }

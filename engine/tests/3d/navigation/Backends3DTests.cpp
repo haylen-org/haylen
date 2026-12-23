@@ -119,8 +119,9 @@ class Backends3DTest : public ::testing::Test {
         return value;
     }
 
+    // The way from one half of the room to the place across the wall, which bends at the door.
     [[nodiscard]] static std::vector<math::Vec3> walk(const NavMesh3D& mesh) {
-        return mesh.findPath({-10.0F, 0.0F, -10.0F}, {10.0F, 0.0F, 10.0F}).points;
+        return mesh.findPath({-10.0F, 0.0F, -10.0F}, {10.0F, 0.0F, -10.0F}).points;
     }
 
     // Starts an app with the relay plugin whose `haylen.json` names the backend of its meshes.

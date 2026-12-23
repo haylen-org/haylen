@@ -184,9 +184,10 @@ TEST_F(Clip3DTest, RefusesHostileGltfAnimations) {
 
     gltf::Document weights = read("character.glb");
     weights.animations[0].channels[0].path = gltf::Animation::Path::Weights;
-    EXPECT_EQ(problemOf(weights), gltf::ReadError::Problem::AccessorFormat);
-    weights.animations[0].samplers[0].output = weights.animations[0].samplers[0].input;
     EXPECT_EQ(problemOf(weights), gltf::ReadError::Problem::AnimationTarget);
+    weights.nodes[3].mesh = 0;
+    weights.meshes[0].primitives[0].targets.emplace_back();
+    EXPECT_EQ(problemOf(weights), gltf::ReadError::Problem::AccessorFormat);
 
     gltf::Document unordered = read("character.glb");
     unordered.animations[0].samplers[0].input = unordered.animations[0].samplers[0].output;

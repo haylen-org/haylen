@@ -577,6 +577,7 @@ TEST_F(ReaderRulesTest, RefusesAnimationsThatBreakTheirRules) {
             file.document["accessors"].push_back({{"bufferView", 3}, {"componentType", 5126}, {"count", 2}, {"type", "SCALAR"}, {"min", {0.0}}, {"max", {1.0}}});
             file.document["accessors"].push_back({{"bufferView", 4}, {"componentType", 5126}, {"count", 2}, {"type", "VEC3"}});
             file.document["nodes"].push_back(node);
+            file.document["extensionsUsed"] = {"KHR_animation_pointer", "KHR_node_visibility"};
             file.document["animations"] = {{{"samplers", {sampler}}, {"channels", channels}}};
         };
     };

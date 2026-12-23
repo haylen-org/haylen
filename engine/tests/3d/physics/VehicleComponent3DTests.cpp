@@ -145,14 +145,11 @@ TEST_F(VehicleComponent3DTest, BuildsAgainWithItsSpeedAndLetsGoWithItsWorld) {
     EXPECT_NEAR(car.getBody()->getLinearVelocity().getLength(), speed, 0.1F);
     EXPECT_EQ(car.getWheeled()->getInput().forward, 1.0F);
 
-    // A wheel that leaves builds it again with three wheels, and the saved car keeps every property.
+    // A wheel that leaves builds it again with three wheels, and the saved car holds the property that differs from its default.
     node.find("rearRight").getComponents().front().remove();
     app.frames(1, kStep);
     EXPECT_EQ(car.getWheeled()->getWheelCount(), 3U);
-    const core::Json saved = car.getComponent().save();
-    EXPECT_EQ(saved.at("maxTorque"), 900.0F);
-    EXPECT_EQ(saved.at("drive"), "wheels");
-    EXPECT_EQ(saved.at("gearbox"), "automatic");
+    EXPECT_EQ(car.getComponent().save(), (core::Json{{"maxTorque", 900.0F}}));
 
     // A physics world that is destroyed lets go of the vehicles of its tree, and the car builds again in the next physics world of its world.
     world->destroy();
@@ -189,7 +186,7 @@ TEST_F(VehicleComponent3DTest, TurnsATankOfNodesOnTheSpot) {
     EXPECT_GT(uprightness(tank), 0.98F);
 }
 
-// The friction of a wheel reaches the vehicle it builds: a curve for a tire, a number for a wheel of a track and the friction of a road tire without one, and a saved wheel keeps the friction it was given.
+// The friction of a wheel reaches the vehicle it builds: a curve for a tire, a number for a wheel of a track and the friction of a road tire without one, and a saved wheel holds only the friction it was given.
 TEST_F(VehicleComponent3DTest, HandsTheFrictionOfItsWheelsToTheVehicleItBuilds) {
     Vehicle3D car = addCar({0.0F, 1.0F, 0.0F});
     const nodes3d::Node3D node = nodes3d::Node3D::from(car.getComponent().getNode());
@@ -204,7 +201,7 @@ TEST_F(VehicleComponent3DTest, HandsTheFrictionOfItsWheelsToTheVehicleItBuilds) 
     EXPECT_EQ(rear->lateralFriction, (std::vector<math::Vec2>{{0.0F, 0.0F}, {0.05F, 1.4F}, {0.35F, 1.2F}}));
     EXPECT_EQ(wheels.front().lateralFriction, WheeledVehicle3D::Wheel{}.lateralFriction);
     EXPECT_EQ(rearLeft.save().at("lateralFriction").size(), 3U);
-    EXPECT_EQ(node.find("frontLeft").getComponents().front().save().at("lateralFriction").size(), WheeledVehicle3D::Wheel{}.lateralFriction.size());
+    EXPECT_FALSE(node.find("frontLeft").getComponents().front().save().contains("lateralFriction"));
 }
 
 TEST_F(VehicleComponent3DTest, HandsTheFrictionOfItsTracksToTheTankItBuilds) {
