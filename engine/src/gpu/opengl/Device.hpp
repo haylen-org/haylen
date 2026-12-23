@@ -329,6 +329,7 @@ class Device final : public gpu::Device {
     [[nodiscard]] bool acquireWindowFrame();
     void endWindowFrame() noexcept;
     [[nodiscard]] const ImageRules::Description* findImage(Image image) const noexcept;
+    [[nodiscard]] bool isExternal(const ColorAttachment& color) const noexcept;
     void recordPass(const PassDesc& desc, const PassRules::Extent& extent);
     void applyPassDefaults();
     [[nodiscard]] NativeScope describeNativePass() const;

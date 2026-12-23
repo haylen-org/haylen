@@ -1508,10 +1508,16 @@ const ImageRules::Description* Device::findImage(Image image) const noexcept {
     return record == nullptr ? nullptr : &record->description;
 }
 
+// A multisampled image of the device takes the rows of the image it resolves into, since a resolve turns none.
+bool Device::isExternal(const ColorAttachment& color) const noexcept {
+    const ImageRules::Description* shown = findImage(color.resolve.isValid() ? color.resolve : color.image);
+    return shown != nullptr && shown->external;
+}
+
 // Each pass starts with the viewport on all of its attachments, no scissor, no stencil reference and a transparent blend color, as the passes of every device do.
 void Device::recordPass(const PassDesc& desc, const PassRules::Extent& extent) {
     const bool swapchain = desc.colors.empty() && !desc.depthStencil;
-    const bool shown = !desc.colors.empty() && images.get(desc.colors.front().image.id).description.external;
+    const bool shown = !desc.colors.empty() && isExternal(desc.colors.front());
     beginFrame();
     pass = {};
     pass.upright = swapchain || shown;
