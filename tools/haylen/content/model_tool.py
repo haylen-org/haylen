@@ -55,7 +55,7 @@ class ModelTool:
         self.write(["texture", "--input", image.resolve(), "--output", texture.resolve(), *arguments], image, ModelTool.TEXTURE_SECONDS)
 
     def prepare(self, app: Path, model: str, output: Path, profile: Mapping[str, object]) -> None:
-        """Prepares a glTF file of the content of an app folder, by its asset path, with the options of a model profile of `haylen.json`, whose `textures` holds the options of the texture profile that it names, and shows what the tool kept as it was with the reason. It fails with the sentence of the tool, which names the model and what to change."""
+        """Prepares a glTF file of the content of an app folder, by its asset path, with the options of a model profile of `haylen.json`, whose `textures` holds the options of the texture profile that it names, and shows what the tool kept as it was with the reason and warns of what it left out. It fails with the sentence of the tool, which names the model and what to change."""
         animation = profile.get("animation", {})
         textures = profile.get("textures")
         lightmaps = profile.get("lightmapUvs")
@@ -78,6 +78,8 @@ class ModelTool:
         for line in report.splitlines():
             if line.startswith("Kept "):
                 self.context.terminal.note(f"In `{model}`: {line}")
+            elif line.startswith("Left out "):
+                self.context.terminal.warning(f"In `{model}`: {line}")
 
     def write(self, arguments: Sequence[object], source: Path, seconds: float) -> str:
         """Runs a command of the tool that writes an asset and returns its report, or fails with the sentence of the tool."""

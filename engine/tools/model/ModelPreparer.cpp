@@ -46,7 +46,7 @@ ModelPreparer::Result ModelPreparer::prepare(const Request& request) {
     const gltf::Document document = gltf::Reader::read(*package, request.model);
     GltfFileWriter original(*package, request.model);
     GltfRepacker repacker(document, original.getJson());
-    Result result{.meshes = {}, .images = {}, .materials = {}, .animations = 0, .bytesBefore = original.getSize(), .bytes = 0};
+    Result result{.meshes = {}, .images = {}, .materials = {}, .droppedExtensions = repacker.getDroppedExtensions(), .animations = 0, .bytesBefore = original.getSize(), .bytes = 0};
     for (const gltf::Buffer& buffer : document.buffers) {
         result.bytesBefore += buffer.storage == gltf::Buffer::Storage::File ? buffer.data.size() : 0;
     }

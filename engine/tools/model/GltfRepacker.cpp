@@ -15,10 +15,59 @@
 
 namespace haylen::tools::model {
 
+// The reader refuses a file that requires an extension it does not know, so such an extension only adds to what the file shows without it.
 GltfRepacker::GltfRepacker(const gltf::Document& source, core::Json text) : document(source), json(std::move(text)) {
     for (const std::string& extension : document.extensionsUsed) {
-        if (std::ranges::find(gltf::Reader::kSupportedExtensions, extension) == gltf::Reader::kSupportedExtensions.end()) {
-            throw std::invalid_argument(std::format("The glTF file \"{}\" uses the extension \"{}\", which Haylen does not read, so a preparation would lose what it names. Remove the extension from the file, or leave the file out of the preparation.", document.file, extension));
+        const bool known = std::ranges::find(gltf::Reader::kSupportedExtensions, extension) != gltf::Reader::kSupportedExtensions.end();
+        if (!known && holdsNumbers(json, extension)) {
+            eraseExtension(json, extension);
+            unmarkExtension(json, extension);
+            droppedExtensions.push_back(extension);
+        }
+    }
+}
+
+bool GltfRepacker::holdsNumbers(const core::Json& part, const std::string& extension) {
+    if (part.is_array()) {
+        return std::ranges::any_of(part, [&extension](const core::Json& item) { return holdsNumbers(item, extension); });
+    }
+    if (!part.is_object()) {
+        return false;
+    }
+
+    const auto extensions = part.find("extensions");
+    if (extensions != part.end() && extensions->contains(extension) && holdsNumber(extensions->at(extension))) {
+        return true;
+    }
+
+    for (const auto& [key, value] : part.items()) {
+        if (key != "extras" && holdsNumbers(value, extension)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool GltfRepacker::holdsNumber(const core::Json& value) {
+    return value.is_number_integer() || (value.is_structured() && std::ranges::any_of(value, &GltfRepacker::holdsNumber));
+}
+
+void GltfRepacker::eraseExtension(core::Json& part, const std::string& extension) {
+    if (part.is_object() && part.contains("extensions") && part["extensions"].is_object()) {
+        part["extensions"].erase(extension);
+        if (part["extensions"].empty()) {
+            part.erase("extensions");
+        }
+    }
+    if (part.is_array()) {
+        for (core::Json& item : part) {
+            eraseExtension(item, extension);
+        }
+    } else if (part.is_object()) {
+        for (auto& [key, value] : part.items()) {
+            if (key != "extras") {
+                eraseExtension(value, extension);
+            }
         }
     }
 }

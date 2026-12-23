@@ -67,7 +67,7 @@ BooleanBaker::Result BooleanBaker::bake(const Request& request) {
     json["nodes"][other].erase("mesh");
 
     static_cast<void>(GltfRepacker::save(repacker.write({written}, false), request.app / "content" / std::filesystem::path(request.output)));
-    return {.trianglesBefore = (first.getIndexCount() + second.getIndexCount()) / 3, .triangles = combined.getIndexCount() / 3};
+    return {.trianglesBefore = (first.getIndexCount() + second.getIndexCount()) / 3, .triangles = combined.getIndexCount() / 3, .droppedExtensions = repacker.getDroppedExtensions()};
 }
 
 std::size_t BooleanBaker::findNode(const gltf::Document& document, std::string_view name) {

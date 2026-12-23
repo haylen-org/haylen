@@ -5,6 +5,7 @@
 #include <filesystem>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "haylen/3d/gltf/Document.hpp"
 #include "haylen/3d/graphics/MeshBooleans3D.hpp"
@@ -39,6 +40,8 @@ class BooleanBaker final {
     struct Result {
         std::size_t trianglesBefore = 0;
         std::size_t triangles = 0;
+        // The extensions that the file no longer holds, since the bake could not follow what they name.
+        std::vector<std::string> droppedExtensions;
     };
 
     [[nodiscard]] static Result bake(const Request& request);

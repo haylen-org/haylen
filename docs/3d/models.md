@@ -222,6 +222,8 @@ animation3d.animator(guide:component('animator3d')).clip = 'walk'
 
 The prepared models lie in the folder `prepared/<platform>/` of the build folder of the app, and the folder of the app keeps the files of the modeling tool alone. A model is prepared again only when it, its profile or the model tool changed. The development server prepares a model again as soon as it is saved. When a part of a model stays as it was, the build says which part and why.
 
+A preparation keeps the data of an extension that Haylen does not read, such as the one of another program. It leaves the extension out, with a warning that names it, when its data holds a whole number, since that number may name a part of the file that moved. A file that requires such an extension does not load at all.
+
 A `.glb` file stays one file. A `.gltf` file gets one buffer beside it, named after the model, such as `ship.gltf.bin` for `ship.gltf`. The buffers that the file named before leave the package, unless another `.gltf` file of the package still reads them. So a delivery rule that names single files of a `.gltf` model names `ship.gltf.bin` too, while a pattern such as `models/**` needs no change.
 
 ### Meshes

@@ -27,6 +27,7 @@ class ModelTool final {
     void runPrepare(common::CommandLine& arguments);
     void runTexture(common::CommandLine& arguments);
     void runVertexAnimation(common::CommandLine& arguments);
+    void reportDropped(std::span<const std::string> extensions);
     // Reads the clips of `--clips`, each a name, a start and an end in seconds apart by colons, such as `walk:0:1.2`.
     [[nodiscard]] static std::vector<ClipPreparer::Cut> takeClips(common::CommandLine& arguments);
 

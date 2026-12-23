@@ -60,6 +60,7 @@ void ModelTool::runBoolean(common::CommandLine& arguments) {
     arguments.finish();
 
     const BooleanBaker::Result result = BooleanBaker::bake(request);
+    reportDropped(result.droppedExtensions);
     output << std::format("Combined {} triangles of the nodes \"{}\" and \"{}\" into {}.\n", result.trianglesBefore, request.node, request.with, result.triangles);
     output << std::format("Wrote the mesh into \"{}\".\n", request.output);
 }
@@ -125,6 +126,7 @@ void ModelTool::runPrepare(common::CommandLine& arguments) {
     arguments.finish();
 
     const ModelPreparer::Result result = ModelPreparer::prepare(request);
+    reportDropped(result.droppedExtensions);
     for (const ModelPreparer::Mesh& mesh : result.meshes) {
         if (!mesh.kept.empty()) {
             output << std::format("Kept the mesh {} as it is, since {}.\n", mesh.mesh, mesh.kept);
@@ -165,6 +167,12 @@ void ModelTool::runPrepare(common::CommandLine& arguments) {
     }
 
     output << std::format("Wrote \"{}\" in {} bytes, which were {}.\n", target.value_or(request.model), result.bytes, result.bytesBefore);
+}
+
+void ModelTool::reportDropped(std::span<const std::string> extensions) {
+    for (const std::string& extension : extensions) {
+        output << std::format("Left out the extension \"{}\", which Haylen does not read, since its data may name parts of the file that moved.\n", extension);
+    }
 }
 
 // A name may hold colons of its own, so the numbers are the last two parts.

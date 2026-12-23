@@ -78,11 +78,12 @@ class ModelPreparer final {
         std::optional<ImagePreparer::Options> images;
     };
 
-    // What a preparation did to each mesh, when it prepares meshes, to each image and to each material with procedural graphs, with the bytes of the file and of the buffers beside it before and after.
+    // What a preparation did to each mesh, when it prepares meshes, to each image and to each material with procedural graphs, and the extensions that it left out, with the bytes of the file and of the buffers beside it before and after.
     struct Result {
         std::vector<Mesh> meshes;
         std::vector<ImagePreparer::Image> images;
         std::vector<MaterialShaderWriter::Material> materials;
+        std::vector<std::string> droppedExtensions;
         std::size_t animations = 0;
         std::size_t bytesBefore = 0;
         std::size_t bytes = 0;

@@ -46,11 +46,16 @@ class GltfRepacker final {
         std::vector<std::uint8_t> binary;
     };
 
-    // Takes the document that the reader made of the file and the JSON of the file. Throws `std::invalid_argument` with a sentence that names the file for an extension that the reader does not know, whose references to accessors and buffer views the repacking cannot follow.
+    // Takes the document that the reader made of the file and the JSON of the file. An extension that the reader does not know stays with its data, unless a whole number in it may name an accessor or a buffer view, which the repacking moves without following it, so that extension goes out of the file.
     GltfRepacker(const gltf::Document& document, core::Json json);
 
     [[nodiscard]] core::Json& getJson() noexcept {
         return json;
+    }
+
+    // The extensions that went out of the file, in the order in which it lists them.
+    [[nodiscard]] const std::vector<std::string>& getDroppedExtensions() const noexcept {
+        return droppedExtensions;
     }
 
     // Adds an accessor and returns its index in the written file.
@@ -97,6 +102,10 @@ class GltfRepacker final {
         bool resource = false;
     };
 
+    // Whether the data of an extension holds a whole number anywhere in a part of the file, whose `extras` belong to the app.
+    [[nodiscard]] static bool holdsNumbers(const core::Json& part, const std::string& extension);
+    [[nodiscard]] static bool holdsNumber(const core::Json& value);
+    static void eraseExtension(core::Json& part, const std::string& extension);
     [[nodiscard]] std::size_t keep(std::size_t accessor, Use use);
     [[nodiscard]] std::size_t keepResource(std::size_t view);
     void renameMeshes(const std::set<std::size_t>& written);
@@ -126,6 +135,7 @@ class GltfRepacker final {
 
     const gltf::Document& document;
     core::Json json;
+    std::vector<std::string> droppedExtensions;
     std::vector<core::Json> describedAccessors;
     std::vector<View> views;
     std::map<std::pair<std::size_t, Use>, std::size_t> kept;

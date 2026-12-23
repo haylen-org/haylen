@@ -344,6 +344,22 @@ TEST_F(ModelPreparerTest, KeepsTheOriginAndTheLicenseOfTheFileInItsMetadata) {
     EXPECT_EQ(test::TestFiles::readText(getPath("models/cube.glb")), first);
 }
 
+// A file only uses an extension that the engine does not know, so it never stops a preparation. The first one holds no number that could name data, and the packet of the second one is such a number for all that the tool knows.
+TEST_F(ModelPreparerTest, KeepsAnUnknownExtensionWithoutNumbersAndLeavesOutAnotherOneByName) {
+    test::GltfFiles::File file = makeGrid(1.0F);
+    file.document["extensionsUsed"] = {"VENDOR_label", "KHR_xmp"};
+    file.document["extensions"] = {{"KHR_xmp", {{"packets", {{{"dc:title", "Grid"}}}}}}};
+    file.document["asset"]["extensions"] = {{"KHR_xmp", {{"packet", 0}}}};
+    file.document["nodes"][0]["extensions"] = {{"VENDOR_label", {{"text", "Field"}}}};
+    save(file);
+    ASSERT_EQ(run({"--weld"}), 0) << errors.str();
+
+    const gltf::Document document = read();
+    EXPECT_NE(std::ranges::find(document.extensionsUsed, "VENDOR_label"), document.extensionsUsed.end());
+    EXPECT_EQ(std::ranges::find(document.extensionsUsed, "KHR_xmp"), document.extensionsUsed.end());
+    EXPECT_NE(output.str().find("Left out the extension \"KHR_xmp\", which Haylen does not read, since its data may name parts of the file that moved.\n"), std::string::npos) << output.str();
+}
+
 TEST_F(ModelPreparerTest, RefusesAnOutputThatIsNoGltfFileAndLevelsThatDoNotShrink) {
     EXPECT_EQ(run({"--output", "models/grid.obj"}), 1);
     EXPECT_EQ(errors.str(), "Error: The output \"models/grid.obj\" is no glTF file. A preparation writes \".glb\" and \".gltf\" files, such as \"models/ship.glb\".\n");
