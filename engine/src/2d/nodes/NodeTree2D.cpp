@@ -79,8 +79,8 @@ std::vector<Node2D> NodeTree2D::findTagged(std::string_view tag) const {
     return tagged;
 }
 
-Node2D NodeTree2D::findByKey(std::uint64_t key) const {
-    return Node2D{NodeTree::findByKey(key)};
+Node2D NodeTree2D::findByKey(std::uint64_t nodeKey) const {
+    return Node2D{NodeTree::findByKey(nodeKey)};
 }
 
 Node2D NodeTree2D::getNodeAt(std::uint32_t index) const {
@@ -279,9 +279,9 @@ void NodeTree2D::writeLocal(std::uint32_t index, core::Json& description, const 
     const Slot& slot = slots[index];
     const NodeProperties2D before = readProperties(base, {});
     // clang-format off
-    const auto put = [&description](std::string_view key, float value, float held) {
+    const auto put = [&description](std::string_view field, float value, float held) {
         if (value != held) {
-            description[std::string(key)] = core::JsonNumber::fromFloat(value);
+            description[std::string(field)] = core::JsonNumber::fromFloat(value);
         }
     };
     // clang-format on

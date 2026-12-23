@@ -80,8 +80,8 @@ std::vector<Node3D> NodeTree3D::findTagged(std::string_view tag) const {
     return tagged;
 }
 
-Node3D NodeTree3D::findByKey(std::uint64_t key) const {
-    return Node3D{NodeTree::findByKey(key)};
+Node3D NodeTree3D::findByKey(std::uint64_t nodeKey) const {
+    return Node3D{NodeTree::findByKey(nodeKey)};
 }
 
 void NodeTree3D::updateRange(std::size_t begin, std::size_t end) noexcept {
@@ -343,9 +343,9 @@ void NodeTree3D::writeLocal(std::uint32_t index, core::Json& description, const 
     }
 
     // clang-format off
-    const auto put = [&description](std::string_view key, auto value, auto held) {
+    const auto put = [&description](std::string_view field, auto value, auto held) {
         if (value != held) {
-            description[std::string(key)] = value;
+            description[std::string(field)] = value;
         }
     };
     // clang-format on

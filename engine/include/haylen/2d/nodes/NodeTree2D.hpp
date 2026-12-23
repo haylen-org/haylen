@@ -51,7 +51,7 @@ class NodeTree2D final : public nodes::NodeTree {
     [[nodiscard]] Node2D find(std::string_view path) const;
     [[nodiscard]] std::vector<Node2D> getRoots() const;
     [[nodiscard]] std::vector<Node2D> findTagged(std::string_view tag) const;
-    [[nodiscard]] Node2D findByKey(std::uint64_t key) const;
+    [[nodiscard]] Node2D findByKey(std::uint64_t nodeKey) const;
     [[nodiscard]] Node2D getNodeAt(std::uint32_t index) const;
 
     // The world state of the node at the slot, as `Node::getIndex` names it, as of the last update, for a part that walks every node through `getOrder`.

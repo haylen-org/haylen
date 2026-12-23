@@ -51,7 +51,7 @@ class NodeTree3D final : public nodes::NodeTree {
     [[nodiscard]] Node3D find(std::string_view path) const;
     [[nodiscard]] std::vector<Node3D> getRoots() const;
     [[nodiscard]] std::vector<Node3D> findTagged(std::string_view tag) const;
-    [[nodiscard]] Node3D findByKey(std::uint64_t key) const;
+    [[nodiscard]] Node3D findByKey(std::uint64_t nodeKey) const;
 
     // Sets the local position and rotation of each node from seven floats of the values, in the order of `kTransformFloats`, which moves many nodes in one call. A rotation is normalized. Throws `std::invalid_argument` unless the values hold seven floats for each node, more being left as they are, and `std::logic_error` for a node that is gone or of another tree, before it moves any node.
     void writeTransforms(std::span<const Node3D> nodes, std::span<const float> values);
