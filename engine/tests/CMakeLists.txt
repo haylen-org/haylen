@@ -178,6 +178,7 @@ set(HAYLEN_TEST_SOURCES
   3d/graphics/RenderWorld3DTests.cpp
   3d/graphics/SceneTransition3DTests.cpp
   3d/graphics/Lines3DTests.cpp
+  3d/graphics/PointOctree3DTests.cpp
   3d/graphics/Points3DTests.cpp
   3d/graphics/Sprite3DTests.cpp
   3d/graphics/SpriteComponent3DTests.cpp
