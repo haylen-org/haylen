@@ -19,7 +19,7 @@ namespace haylen::graphics3d {
 // The bakes of the environments that the views of the renderer draw, on the GPU: the sky of each environment drawn into a cube of half floats with its mip levels, the reflection cube that filters it by the reflection of GGX at a roughness for each of its levels, and the irradiance of its ambient light as nine spherical harmonics. An ambient light of one color or of two halves of a sky has harmonics that the baker works out itself, and the harmonics of any other sky come back from the GPU through a read a few frames later, while the frame stays incomplete. The cubes and the harmonics hold the sky without its rotation, which the views apply as they read them, so turning a sky bakes nothing. An environment bakes again when its sky or its ambient light changes, and one that no view drew for `kKeptFrames` frames lets its cubes go.
 class EnvironmentBaker3D final {
   public:
-    // What the lit surfaces of a view read of a baked environment: its reflection cube with the count of its mip levels, its reflection intensity, whether it gives ambient light, and the nine spherical harmonics of the illuminance of its ambient light in linear light times its ambient intensity, whose fourth numbers are 0. The revision counts the times that the cube took a sky, which tells a view that holds still that its light changed.
+    // What the lit surfaces of a view read of a baked environment: its reflection cube with the count of its mip levels, its reflection intensity, whether it gives ambient light, and the nine spherical harmonics of the illuminance of its ambient light in linear light times its ambient intensity, whose fourth numbers are 0. The revision counts the times that the cube took a sky, which tells a view that holds still that its light changed, and a bake is complete once its cube shows all that the textures of its sky hold.
     struct Bake {
         gpu::Device::Image cube{};
         int levels = 0;
@@ -27,6 +27,7 @@ class EnvironmentBaker3D final {
         bool ambient = false;
         std::array<std::array<float, 4>, 9> irradiance{};
         std::uint32_t revision = 0;
+        bool complete = false;
     };
 
     static constexpr std::uint64_t kKeptFrames = 120;
@@ -41,6 +42,9 @@ class EnvironmentBaker3D final {
 
     // Returns the bake of an environment for a view of the frame, and asks for a bake of its version when its cube holds another, which `bake` records before the views draw, so the cube of a first bake shows in the frame that asks for it. A device that cannot bake returns nothing.
     [[nodiscard]] std::optional<Bake> request(const lighting3d::Environment3D& environment, std::uint64_t frame);
+
+    // Bakes the sky of an environment again that the frame asked for, whose textures took other pixels while its options stayed the same, such as render targets that drew again.
+    void refresh(const lighting3d::Environment3D& environment);
 
     // Records the passes of the bakes that the frame asked for, once for each frame.
     void bake(std::uint64_t frame);

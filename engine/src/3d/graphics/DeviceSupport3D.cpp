@@ -109,6 +109,8 @@ std::string_view DeviceSupport3D::getReason(Kind kind) const noexcept {
         return "This device draws, blends or filters no images of half floats, so 3D views keep their light in 8 bits, compressed as x / (1 + x): translucent surfaces and the edges that the samples of a pixel smooth mix the compressed light, so a translucent surface over bright light comes out darker than in floats.";
     case Kind::Environment:
         return "This device draws, filters or makes the mip levels of no images of half floats, so 3D views draw without their environments: no sky light, reflections or background of the environment.";
+    case Kind::ReflectionProbes:
+        return "This device draws, filters or makes the mip levels of no images of half floats, so the reflection probes of 3D give their surfaces no light.";
     case Kind::Samples:
         return "This device draws fewer than 4 samples in each pixel of a 3D view, so the edges of its surfaces show more steps.";
     case Kind::SampleResolve:
@@ -152,6 +154,7 @@ std::string_view DeviceSupport3D::getReason(Kind kind) const noexcept {
     case Kind::DebugDepth:
     case Kind::DebugDrawings:
     case Kind::StreamedLevels:
+    case Kind::ReflectionProbeTiles:
         break;
     }
 
@@ -198,6 +201,7 @@ bool DeviceSupport3D::runs(Kind kind) const noexcept {
     case Kind::ColorFormat:
         return colorFormat == gpu::Device::PixelFormat::Rgba16Float;
     case Kind::Environment:
+    case Kind::ReflectionProbes:
         return EnvironmentBaker3D::canBake(capabilities);
     case Kind::Samples:
         return samples == kDefaultSamples;
@@ -241,6 +245,7 @@ bool DeviceSupport3D::runs(Kind kind) const noexcept {
     case Kind::DebugDepth:
     case Kind::DebugDrawings:
     case Kind::StreamedLevels:
+    case Kind::ReflectionProbeTiles:
         break;
     }
 

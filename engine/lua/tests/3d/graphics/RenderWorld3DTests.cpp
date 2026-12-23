@@ -269,6 +269,36 @@ TEST_F(RenderWorld3DTest, DecalsReadAndWriteTheirWorldAndShowAtNodes) {
     EXPECT_NE(lua("graphics3d.setDecal(tree:add({}):addComponent('light3d'), {})").find("A decal of a node needs a component of the type \"decal3d\"."), std::string::npos);
 }
 
+// A reflection probe takes its options as properties, belongs to the world that made it, and lights around a node through the component `reflectionProbe3d`, whose properties read what `graphics3d.setReflectionProbe` gave it.
+TEST_F(RenderWorld3DTest, ReflectionProbesReadAndWriteTheirWorldAndLightAroundNodes) {
+    fixture.runLua("sky = require('haylen.lighting3d').newEnvironment({resolution = 16}) hall = world:addReflectionProbe({position = {1, 2, 3}, size = {8, 4, 6}, update = 'interval', updateInterval = 0.5, facesPerFrame = 2, environment = sky})");
+    EXPECT_EQ(lua("return world.reflectionProbeCount .. ' ' .. tostring(hall.valid) .. ' ' .. f(hall.position.x, hall.size.z, hall.updateInterval) .. ' ' .. hall.update .. ' ' .. hall.facesPerFrame .. ' ' .. tostring(hall.environment == sky)"), "1 true 1.00 6.00 0.50 interval 2 true");
+    EXPECT_EQ(lua("local plain = world:addReflectionProbe() local text = f(plain.size.x, plain.blendDistance, plain.intensity, plain.nearPlane, plain.farPlane) .. ' ' .. plain.resolution .. ' ' .. plain.update .. ' ' .. tostring(plain.boxProjection) .. ' ' .. tostring(plain.environment) .. ' ' .. tostring(plain == hall) world:removeReflectionProbe(plain) return text"), "10.00 0.50 1.00 0.10 100.00 128 once true nil false");
+
+    fixture.runLua("hall.environment = nil hall.boxProjection = false hall.priority = 2 hall.captureOffset = {0, 1, 0} hall.captureLayers = 5 hall:refresh()");
+    EXPECT_EQ(lua("return tostring(hall.environment) .. ' ' .. tostring(hall.boxProjection) .. ' ' .. hall.priority .. ' ' .. f(hall.captureOffset.y) .. ' ' .. hall.captureLayers"), "nil false 2 1.00 5");
+    EXPECT_NE(lua("hall.resolution = 100").find("The resolution of a reflection probe must be a power of 2 from 16 to 512."), std::string::npos);
+    EXPECT_NE(lua("world:addReflectionProbe({box = true})").find("Unknown option \"box\"."), std::string::npos);
+    EXPECT_NE(lua("graphics3d.renderWorld(nodes.newWorld()):removeReflectionProbe(hall)").find("This reflection probe belongs to another render world."), std::string::npos);
+
+    fixture.runLua("world:removeReflectionProbe(hall)");
+    EXPECT_EQ(lua("return world.reflectionProbeCount .. ' ' .. tostring(hall.valid)"), "0 false");
+    EXPECT_NE(lua("hall:refresh()").find("The reflection probe is not in this render world"), std::string::npos);
+
+    // clang-format off
+    fixture.runLua(R"(
+        tree = require('haylen.nodes3d').tree(nodesWorld)
+        room = tree:add({position = {0, 1, 0}, scale = {2, 2, 2}}):addComponent('reflectionProbe3d', {size = {4, 3, 5}, update = 'move'})
+        graphics3d.setReflectionProbe(room, {size = {4, 3, 5}, resolution = 64, environment = sky})
+        graphics3d.refreshReflectionProbe(room)
+        room:set('priority', 3)
+    )");
+    // clang-format on
+    fixture.frames(1);
+    EXPECT_EQ(lua("return world.reflectionProbeCount .. ' ' .. room:get('update') .. ' ' .. room:get('resolution') .. ' ' .. room:get('priority') .. ' ' .. f(room:get('size').z)"), "1 once 64 3 5.00");
+    EXPECT_NE(lua("graphics3d.setReflectionProbe(tree:add({}):addComponent('light3d'), {})").find("A reflection probe of a node needs a component of the type \"reflectionProbe3d\"."), std::string::npos);
+}
+
 TEST_F(RenderWorld3DTest, InstancesReadAndWriteTheirWorld) {
     fixture.runLua("instance = world:add({mesh = mesh, materials = {material}, transform = m.compose({2, 0, 0})})");
     EXPECT_EQ(lua("return world.size .. ' ' .. tostring(instance.valid) .. ' ' .. tostring(world:contains(instance)) .. ' ' .. f(instance.transform:translation().x, instance.bounds.center.x)"), "1 true true 2.00 2.00");

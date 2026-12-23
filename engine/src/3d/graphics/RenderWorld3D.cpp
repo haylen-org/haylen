@@ -90,6 +90,10 @@ void RenderWorld3D::setOrigin(const math::DVec3& value) {
         decal.options.position = offset.rebase(decal.options.position);
     }
 
+    for (ReflectionProbe& reflection : reflectionProbes) {
+        reflection.probe.position = offset.rebase(reflection.probe.position);
+    }
+
     for (std::size_t place = 0; place < occluders.size(); ++place) {
         occluders[place].transform = offset.rebase(occluders[place].transform);
         placedOccluders[place] = placeOccluder(occluders[place]);
@@ -1257,6 +1261,52 @@ const RenderWorld3D::DecalOptions& RenderWorld3D::getDecal(DecalInstance3D decal
     return decals[placeOf(decal)].options;
 }
 
+ReflectionProbeInstance3D RenderWorld3D::addReflectionProbe(const lighting3d::ReflectionProbe3D& probe) {
+    checkThread();
+    const lighting3d::ReflectionProbe3D checked = lighting3d::ReflectionProbe3D::check(probe);
+    const auto place = static_cast<std::uint32_t>(reflectionProbes.size());
+    reflectionProbes.push_back({.probe = checked, .turn = ++lastReflectionProbeTurn});
+    const auto [slot, generation] = reflectionProbeSlots.claim(place);
+    return {.slot = slot, .generation = generation};
+}
+
+void RenderWorld3D::removeReflectionProbe(ReflectionProbeInstance3D probe) {
+    checkThread();
+    if (!containsReflectionProbe(probe)) {
+        return;
+    }
+
+    // The last probe moves into the place that the removed one leaves, so the array stays contiguous.
+    const std::uint32_t place = reflectionProbeSlots.getPlace(probe.slot);
+    const auto last = static_cast<std::uint32_t>(reflectionProbes.size() - 1);
+    if (place != last) {
+        reflectionProbes[place] = std::move(reflectionProbes[last]);
+        reflectionProbeSlots.move(last, place);
+    }
+
+    reflectionProbes.pop_back();
+    reflectionProbeSlots.release(probe.slot);
+}
+
+bool RenderWorld3D::containsReflectionProbe(ReflectionProbeInstance3D probe) const noexcept {
+    return probe.isValid() && reflectionProbeSlots.contains(probe.slot, probe.generation);
+}
+
+void RenderWorld3D::setReflectionProbe(ReflectionProbeInstance3D probe, const lighting3d::ReflectionProbe3D& value) {
+    checkThread();
+    const std::uint32_t place = placeOf(probe);
+    reflectionProbes[place].probe = lighting3d::ReflectionProbe3D::check(value);
+}
+
+const lighting3d::ReflectionProbe3D& RenderWorld3D::getReflectionProbe(ReflectionProbeInstance3D probe) const {
+    return reflectionProbes[placeOf(probe)].probe;
+}
+
+void RenderWorld3D::refreshReflectionProbe(ReflectionProbeInstance3D probe) {
+    checkThread();
+    ++reflectionProbes[placeOf(probe)].refreshes;
+}
+
 OccluderInstance3D RenderWorld3D::addOccluder(const OccluderOptions& options) {
     checkThread();
     const Occluder placed = placeOccluder(options);
@@ -1412,6 +1462,14 @@ std::uint32_t RenderWorld3D::placeOf(DecalInstance3D decal) const {
     }
 
     return decalSlots.getPlace(decal.slot);
+}
+
+std::uint32_t RenderWorld3D::placeOf(ReflectionProbeInstance3D probe) const {
+    if (!containsReflectionProbe(probe)) {
+        throw std::invalid_argument("The reflection probe is not in this render world, since it was removed or belongs to another world.");
+    }
+
+    return reflectionProbeSlots.getPlace(probe.slot);
 }
 
 std::uint32_t RenderWorld3D::placeOf(OccluderInstance3D occluder) const {

@@ -62,12 +62,19 @@ std::optional<EnvironmentBaker3D::Bake> EnvironmentBaker3D::request(const lighti
         ++entry.revision;
     }
 
-    Bake bake{.cube = entry.cube.get(), .levels = entry.levels, .reflectionIntensity = options.reflectionIntensity, .ambient = entry.harmonicsKnown, .revision = entry.revision};
+    Bake bake{.cube = entry.cube.get(), .levels = entry.levels, .reflectionIntensity = options.reflectionIntensity, .ambient = entry.harmonicsKnown, .revision = entry.revision, .complete = !entry.bakesSky && !entry.awaitsTextures && entry.missingLevels == 0};
     for (std::size_t index = 0; index < bake.irradiance.size(); ++index) {
         const std::array<float, 4>& value = entry.irradiance[index];
         bake.irradiance[index] = {value[0] * options.ambientIntensity, value[1] * options.ambientIntensity, value[2] * options.ambientIntensity, 0.0F};
     }
     return bake;
+}
+
+void EnvironmentBaker3D::refresh(const lighting3d::Environment3D& environment) {
+    Entry& entry = find(environment);
+    entry.bakesSky = true;
+    entry.bakesHarmonics = takesSkyLight(entry.baked);
+    ++entry.revision;
 }
 
 void EnvironmentBaker3D::bake(std::uint64_t frame) {

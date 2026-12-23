@@ -80,6 +80,8 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.splats(component)`](#graphics3dsplatscomponent) | A [`Splats3D`](#splats3d) or `nil` | [The mesh component](#the-mesh-component) |
 | [`graphics3d.newSplats(splats, options)`](#graphics3dnewsplatssplats-options) | A new cloud of gaussian splats | [Splats3D](#splats3d) |
 | [`graphics3d.setDecal(component, options)`](#graphics3dsetdecalcomponent-options) | Nothing | [The decal component](#the-decal-component) |
+| [`graphics3d.setReflectionProbe(component, options)`](#graphics3dsetreflectionprobecomponent-options) | Nothing | [The reflection probe component](#the-reflection-probe-component) |
+| [`graphics3d.refreshReflectionProbe(component)`](#graphics3drefreshreflectionprobecomponent) | Nothing | [The reflection probe component](#the-reflection-probe-component) |
 | [`graphics3d.setEnvironment(component, environment)`](#graphics3dsetenvironmentcomponent-environment) | Nothing | [The environment component](#the-environment-component) |
 | [`graphics3d.environment(component)`](#graphics3denvironmentcomponent) | An [`Environment3D`](lighting3d.md#environment3d) or `nil` | [The environment component](#the-environment-component) |
 | [`graphics3d.behavior(component)`](#graphics3dbehaviorcomponent) | A [`Behavior3D`](#behavior3d) | [Behavior3D](#behavior3d) |
@@ -1030,6 +1032,48 @@ The properties of the `decal3d` component, which `node:addComponent('decal3d', o
 | `order` | integer | `0` | Which decal lies on top where decals cross. |
 | `visible` | boolean | `true` | Whether the decal shows while its node is on. |
 
+### The reflection probe component
+
+The `reflectionProbe3d` component of a [3D node](nodes.md#component) keeps a [reflection probe](#reflectionprobeinstance3d) in the render world of the [world](nodes.md#world) of its tree at the world position and rotation of its node, with its `size` and its `captureOffset` times the world scale of the node, as the [reflection probes guide](../3d/reflection-probes.md#probes-of-nodes) explains. The probe joins the world in the next frame, hides while its node is off or scaled to nothing and leaves with its component. A clone of its node shows the whole probe of its source.
+
+```lua
+local tree = nodes3d.tree(scene.world(self))
+local room = tree:add({name = 'kitchen', position = m.vec3(0, 1.5, 0)})
+local probe = room:addComponent('reflectionProbe3d', {size = m.vec3(6, 3, 4), resolution = 256})
+probe:set('intensity', 0.8)
+```
+
+#### graphics3d.setReflectionProbe(component, options)
+
+Gives a [`Component`](nodes.md#component) of the type `reflectionProbe3d` the probe of the table `options`, which takes the options of [`world:addReflectionProbe`](#worldaddreflectionprobeoptions) with their checks and their defaults, such as an `environment`, which no property of the component holds and no save of the node keeps. The node gives the `position` and the `rotation` in place of those of the table. A component of another type raises `A reflection probe of a node needs a component of the type "reflectionProbe3d".`.
+
+#### graphics3d.refreshReflectionProbe(component)
+
+Captures the world again for the probe of a [`Component`](nodes.md#component) of the type `reflectionProbe3d`, as [`probe:refresh`](#proberefresh) does, with the errors of `graphics3d.setReflectionProbe` for the component.
+
+#### Reflection probe component properties
+
+The properties of the `reflectionProbe3d` component, which `node:addComponent('reflectionProbe3d', options)` takes and `component:set` changes, with the meanings and the errors of the properties of a [`ReflectionProbeInstance3D`](#reflectionprobeinstance3d).
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `size` | Vec3 | `(10, 10, 10)` | The size of the box in meters before the scale of the node, which tweens animate. |
+| `captureOffset` | Vec3 | `(0, 0, 0)` | Where the capture stands from the node, along its axes and before its scale. |
+| `blendDistance` | number | `0.5` | The meters outside the faces of the box over which the share of the probe shrinks to nothing, which tweens animate. |
+| `boxProjection` | boolean | `true` | Whether the reflections meet the walls of the box. |
+| `intensity` | number | `1` | The scale of the light of the probe, which tweens animate. |
+| `priority` | integer | `0` | Which probe gives its share first where the light of two meets. |
+| `resolution` | integer | `128` | The side in pixels of the faces of the capture. |
+| `update` | string | `'once'` | `'once'`, `'interval'` or `'move'`. |
+| `updateInterval` | number | `0` | The seconds between the captures of `'interval'`. |
+| `facesPerFrame` | integer | `1` | The faces of a capture that one frame draws. |
+| `layers` | integer | every layer | The layers of the instances that take the light of the probe. |
+| `captureLayers` | integer | every layer | The layers of the instances that its captures draw. |
+| `nearPlane` | number | `0.1` | The nearest distance in meters that a capture draws. |
+| `farPlane` | number | `100` | The farthest distance in meters that a capture draws. |
+| `clearColor` | Color | black | The color behind the surfaces of a capture in a world without an environment. |
+| `visible` | boolean | `true` | Whether the probe gives its light while its node is on. |
+
 ### The camera component
 
 The `camera3d` component of a [3D node](nodes.md#component) holds a [`Camera3D`](#camera3d) at the world position and rotation of its node, which looks along the negative z axis of its node, so a camera that a model places or that rides on a moving node goes where its node goes, as the [cameras guide](../3d/cameras.md#cameras-on-nodes) explains. A new component starts from the camera of `graphics3d.newCamera()`, its projection is a property of the component, and `setCamera` gives it the rest of how its view draws. A model gives every camera of its file such a component, with the projection of the file, and a clone of its node draws with the whole camera of its source.
@@ -1508,6 +1552,9 @@ Returns a table with what the 3D views of the last frame drew and the memory tha
 | `lightsCut` | integer | The lights past the light budget. |
 | `decals` | integer | The decals that the views drew. |
 | `decalsCut` | integer | The decals past the limit of a view. |
+| `reflectionProbes` | integer | The reflection probes that the views took. |
+| `reflectionProbesCut` | integer | The reflection probes past the limit of a view. |
+| `reflectionProbeFaces` | integer | The faces of the captures of reflection probes that the frame drew. |
 | `shadowCasters` | integer | The instances that the shadow maps drew, once for each tile that drew them. |
 | `shadowTiles` | integer | The tiles of the shadow atlas that the frame drew. |
 | `shadowTilesCached` | integer | The tiles of spot and point lights that the atlas kept without a draw. |
@@ -1764,7 +1811,7 @@ Returns what the 3D renderer does on this device, before any view draws. An app 
 
 Each answer is a table with two fields, as `effect:support()` returns it. The `state` is `'supported'`, `'fallback'` where views draw something close in its place, or `'unsupported'` where they leave it out. The `reason` is a sentence that says what the device lacks, and an empty string for `'supported'`.
 
-The kinds of `features` are `colorFormat`, `environment`, `samples`, `sampleResolve`, `transparency`, `transmission`, `transmissionBlur`, `stencil`, `splats`, `outlines`, `autoExposure`, `shadows`, `shadowAtlas`, `shadowEdges`, `shadowFilter`, `shadowTransmittance`, `screenShadows`, `caustics` and `anchors`. The [performance guide](../3d/performance.md#what-a-device-draws-with-less) explains each one. The answers hold for cameras that name no color format and no count of samples.
+The kinds of `features` are `colorFormat`, `environment`, `reflectionProbes`, `samples`, `sampleResolve`, `transparency`, `transmission`, `transmissionBlur`, `stencil`, `splats`, `outlines`, `autoExposure`, `shadows`, `shadowAtlas`, `shadowEdges`, `shadowFilter`, `shadowTransmittance`, `screenShadows`, `caustics` and `anchors`. The [performance guide](../3d/performance.md#what-a-device-draws-with-less) explains each one. The answers hold for cameras that name no color format and no count of samples.
 
 The effects and the antialiasings are the ones of the renderer and the ones that the app and its plugins added, while they are connected.
 
@@ -3965,7 +4012,7 @@ A path outside `shaders/` or without the extension raises `A material graph save
 
 ## RenderWorld3D
 
-What the 3D renderer draws: mesh instances placed in the world in meters, the lights that light them and the decals that lie on them. The renderer keeps the data of each instance on the GPU and sends only what changed since the frame before. Its properties `size`, the count of its instances, `lightCount`, the count of its lights, `decalCount`, the count of its decals, `occluderCount`, the count of its occluders, and `lodGroupCount`, the count of its groups of levels of detail, read. The property `origin`, a [`DVec3`](math.md#dvec3), reads the place in the world that the zero of its positions stands for, which is the [origin](nodes3d.md#treeorigin) of the tree of 3D nodes of its scene. Everything in the render world moves with it. These properties read and write:
+What the 3D renderer draws: mesh instances placed in the world in meters, the lights that light them, the decals that lie on them and the reflection probes that they mirror. The renderer keeps the data of each instance on the GPU and sends only what changed since the frame before. Its properties `size`, the count of its instances, `lightCount`, the count of its lights, `decalCount`, the count of its decals, `reflectionProbeCount`, the count of its reflection probes, `occluderCount`, the count of its occluders, and `lodGroupCount`, the count of its groups of levels of detail, read. The property `origin`, a [`DVec3`](math.md#dvec3), reads the place in the world that the zero of its positions stands for, which is the [origin](nodes3d.md#treeorigin) of the tree of 3D nodes of its scene. Everything in the render world moves with it. These properties read and write:
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -4361,6 +4408,30 @@ Removes a decal of the world. The decal then reads `valid` as `false`, and its o
 ```lua
 world:removeDecal(mark)
 print(mark.valid) -- false
+```
+
+### world:addReflectionProbe(options)
+
+Adds a [`ReflectionProbeInstance3D`](#reflectionprobeinstance3d), whose light the surfaces inside its box mirror in front of the environment, as the [reflection probes guide](../3d/reflection-probes.md) explains, and returns it. The renderer captures it once a view sees its box. The table `options` is optional and takes every property of a probe, with its checks. An unknown key raises `Unknown option "<key>".`
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+local nodes = require('haylen.nodes')
+
+local nodesWorld = nodes.newWorld()
+local world = graphics3d.renderWorld(nodesWorld)
+local kitchen = world:addReflectionProbe({position = m.vec3(0, 1.5, 0), size = m.vec3(6, 3, 4), resolution = 256})
+print(world.reflectionProbeCount) -- 1
+```
+
+### world:removeReflectionProbe(probe)
+
+Removes a reflection probe of the world. The probe then reads `valid` as `false`, and its other properties raise `The reflection probe is not in this render world, since it was removed or belongs to another world.` A probe of another world raises `This reflection probe belongs to another render world.`
+
+```lua
+world:removeReflectionProbe(kitchen)
+print(kitchen.valid) -- false
 ```
 
 ### world:addOccluder(options)
@@ -5023,6 +5094,49 @@ A texture array, a cube or a volume raises `The textures of a decal must be flat
 mark.color = {r = 0.2, g = 0.4, b = 0.9, a = 1}
 mark.order = 2
 mark.maxDistance = 30
+```
+
+## ReflectionProbeInstance3D
+
+A reflection probe of a render world, which keeps its world alive and lets the surfaces inside its box mirror the place around them, as the [reflection probes guide](../3d/reflection-probes.md) explains. Its properties read and write the world, and `valid` only reads:
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `position` | `Vec3` | `(0, 0, 0)` | The middle of the box in meters. |
+| `rotation` | `Quat` | identity | The turn of the box, kept at a length of 1. A quaternion of length 0 or that is not finite raises `The rotation of a reflection probe must be a finite quaternion longer than 0.` |
+| `size` | `Vec3` | `(10, 10, 10)` | The width, the height and the depth of the box in meters along its own axes, above 0. Another value raises `The size of a reflection probe must be a finite width, height and depth in meters above 0.` |
+| `captureOffset` | `Vec3` | `(0, 0, 0)` | Where the capture stands from the middle of the box, along the axes of the box. A position or a capture offset that is not finite raises `The position and the capture offset of a reflection probe must hold finite numbers.` |
+| `blendDistance` | number | `0.5` | The meters outside the faces of the box over which the share of the probe shrinks to nothing, 0 or more, where 0 ends the probe at its faces. Another value raises `The blend distance of a reflection probe must be a finite number of meters of 0 or more.` |
+| `boxProjection` | boolean | `true` | Whether the reflections meet the walls of the box, so they stay where the walls stand as the camera moves. Without it the light of the probe lies far away, as that of a sky. |
+| `intensity` | number | `1` | The scale of the light of the probe, 0 or more. Another value raises `The intensity of a reflection probe must be a finite number of 0 or more.` |
+| `priority` | integer | `0` | Which probe gives its share first where the light of two meets: the one of the higher priority, and among probes of one priority the one with the smaller box. |
+| `resolution` | integer | `128` | The side in pixels of the faces of the capture, a power of 2 from 16 to 512. Another value raises `The resolution of a reflection probe must be a power of 2 from 16 to 512.` |
+| `update` | string | `'once'` | When the probe captures the world again: `'once'`, never by itself, `'interval'`, every `updateInterval` seconds while a view sees its box, or `'move'`, whenever the place of its capture changed. |
+| `updateInterval` | number | `0` | The seconds from the start of a capture to the next one with `'interval'`, 0 or more, where 0 starts the next one as soon as the last one shows. Another value raises `The update interval of a reflection probe must be a finite number of seconds of 0 or more.` |
+| `facesPerFrame` | integer | `1` | The faces of a capture that one frame draws. A count outside 1 to 6 raises `A reflection probe draws from 1 to 6 faces of its capture in a frame.` |
+| `layers` | integer | every layer | The layers of the instances that take the light of the probe, as bits. |
+| `captureLayers` | integer | every layer | The layers of the instances that its captures draw, as bits. |
+| `nearPlane` | number | `0.1` | The nearest distance in meters that a capture draws, above 0. |
+| `farPlane` | number | `100` | The farthest distance in meters that a capture draws. Planes out of order raise `The near plane of a reflection probe must be above 0 meters and its far plane a finite distance beyond it.` |
+| `clearColor` | `Color` | black | The color in sRGB behind the surfaces of a capture in a world without an environment. A color that is not finite raises `The clear color of a reflection probe must hold finite numbers.` |
+| `environment` | [`Environment3D`](lighting3d.md#environment3d) or `nil` | `nil` | The sky that the probe shows instead of a capture of the world. |
+| `visible` | boolean | `true` | Whether the probe gives its light. |
+| `valid` | boolean | | Whether it is still in its world. |
+
+Two handles of one probe of one world are `==`.
+
+```lua
+local kitchen = world:addReflectionProbe({position = m.vec3(0, 1.5, 0), size = m.vec3(6, 3, 4)})
+kitchen.intensity = 0.8
+kitchen.update = 'move'
+```
+
+### probe:refresh()
+
+Captures the world again, whatever the `update` of the probe is, such as after a door opened or the light of a room changed. The probe keeps its light until the new capture shows.
+
+```lua
+kitchen:refresh()
 ```
 
 ## OccluderInstance3D
@@ -6829,6 +6943,19 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `The largest distance of a decal must be a number of meters above 0, and its fade a finite number of meters of 0 or more.` | Raised by [DecalInstance3D](#decalinstance3d), as its section explains. |
 | `The textures of a decal must be flat images. Name the part of a sheet that a decal shows with its region.` | Raised by [DecalInstance3D](#decalinstance3d), as its section explains. |
 | `The decals around the cameras of a frame draw more than 255 different textures. Share the textures of the decals, or put several pictures in one image and name the part of each decal with its region.` | Raised by a frame whose decals use more textures than their texture array holds, as [DecalInstance3D](#decalinstance3d) explains. |
+| `The reflection probe is not in this render world, since it was removed or belongs to another world.` | Raised by the properties of a [ReflectionProbeInstance3D](#reflectionprobeinstance3d) that left its world. |
+| `This reflection probe belongs to another render world.` | Raised by `world:removeReflectionProbe`, as its section explains. |
+| `A reflection probe of a node needs a component of the type "reflectionProbe3d".` | Raised by `graphics3d.setReflectionProbe` and `graphics3d.refreshReflectionProbe`, as their sections explain. |
+| `The rotation of a reflection probe must be a finite quaternion longer than 0.` | Raised by [ReflectionProbeInstance3D](#reflectionprobeinstance3d), as its section explains. |
+| `The size of a reflection probe must be a finite width, height and depth in meters above 0.` | Raised by [ReflectionProbeInstance3D](#reflectionprobeinstance3d), as its section explains. |
+| `The position and the capture offset of a reflection probe must hold finite numbers.` | Raised by [ReflectionProbeInstance3D](#reflectionprobeinstance3d), as its section explains. |
+| `The blend distance of a reflection probe must be a finite number of meters of 0 or more.` | Raised by [ReflectionProbeInstance3D](#reflectionprobeinstance3d), as its section explains. |
+| `The intensity of a reflection probe must be a finite number of 0 or more.` | Raised by [ReflectionProbeInstance3D](#reflectionprobeinstance3d), as its section explains. |
+| `The resolution of a reflection probe must be a power of 2 from 16 to 512.` | Raised by [ReflectionProbeInstance3D](#reflectionprobeinstance3d), as its section explains. |
+| `The update interval of a reflection probe must be a finite number of seconds of 0 or more.` | Raised by [ReflectionProbeInstance3D](#reflectionprobeinstance3d), as its section explains. |
+| `A reflection probe draws from 1 to 6 faces of its capture in a frame.` | Raised by [ReflectionProbeInstance3D](#reflectionprobeinstance3d), as its section explains. |
+| `The near plane of a reflection probe must be above 0 meters and its far plane a finite distance beyond it.` | Raised by [ReflectionProbeInstance3D](#reflectionprobeinstance3d), as its section explains. |
+| `The clear color of a reflection probe must hold finite numbers.` | Raised by [ReflectionProbeInstance3D](#reflectionprobeinstance3d), as its section explains. |
 | `The occluder is not in this render world, since it was removed or belongs to another world.` | Raised by `world:removeOccluder`, as its section explains. |
 | `This occluder belongs to another render world.` | Raised by `world:removeOccluder`, as its section explains. |
 | `A mesh of a node needs a component of the type "mesh3d".` | Raised by `graphics3d.setMesh`, `graphics3d.setMorphWeights`, `graphics3d.morphWeights`, `graphics3d.setAttributes`, `graphics3d.attributes`, `graphics3d.setBatch`, `graphics3d.clearBatch` and `graphics3d.batch`, as their sections explain. |

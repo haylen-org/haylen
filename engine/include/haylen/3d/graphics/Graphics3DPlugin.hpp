@@ -35,6 +35,7 @@
 #include "haylen/3d/graphics/Text3D.hpp"
 #include "haylen/3d/lighting/Environment3D.hpp"
 #include "haylen/3d/lighting/Light3D.hpp"
+#include "haylen/3d/lighting/ReflectionProbe3D.hpp"
 #include "haylen/3d/nodes/BehaviorOperations3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/3d/nodes/NodeProperties3D.hpp"
@@ -66,6 +67,7 @@ class LodGroupComponent3D;
 class MeshComponent3D;
 class PointComponent3D;
 class PointerComponent3D;
+class ReflectionProbeComponent3D;
 class SpriteComponent3D;
 class StrokeKit3D;
 class TextComponent3D;
@@ -221,6 +223,12 @@ class Graphics3DPlugin final : public core::Plugin {
     [[nodiscard]] std::shared_ptr<const nodes::ComponentType> getDecalType() const noexcept;
     void setDecal(const nodes::Component& component, const RenderWorld3D::DecalOptions& decal) const;
     [[nodiscard]] RenderWorld3D::DecalOptions getDecal(const nodes::Component& component) const;
+
+    // The `reflectionProbe3d` component type, and the reflection probe of a component of it in the render world of its tree, whose box lies around the node, turns with it and grows with its world scale. A refresh captures the world again. Each throws `std::invalid_argument` for a component of another type and with the errors of `RenderWorld3D::addReflectionProbe`, and as `nodes::Component` does once its node is gone.
+    [[nodiscard]] std::shared_ptr<const nodes::ComponentType> getReflectionProbeType() const noexcept;
+    void setReflectionProbe(const nodes::Component& component, const lighting3d::ReflectionProbe3D& probe) const;
+    [[nodiscard]] lighting3d::ReflectionProbe3D getReflectionProbe(const nodes::Component& component) const;
+    void refreshReflectionProbe(const nodes::Component& component) const;
 
     // The `camera3d` component type, and the camera of a component of it, at the world position and rotation of its node, which a view draws with. A new component starts from the camera of the settings of the app. Throws `std::invalid_argument` for a component of another type, and as `nodes::Component` does once its node is gone.
     [[nodiscard]] std::shared_ptr<const nodes::ComponentType> getCameraType() const noexcept;
@@ -391,6 +399,7 @@ class Graphics3DPlugin final : public core::Plugin {
     void checkEnvironmentComponent(const nodes::Component& component) const;
     void checkLightComponent(const nodes::Component& component) const;
     void checkDecalComponent(const nodes::Component& component) const;
+    void checkReflectionProbeComponent(const nodes::Component& component) const;
     void checkCameraComponent(const nodes::Component& component) const;
     void checkRunning() const;
 
@@ -426,6 +435,7 @@ class Graphics3DPlugin final : public core::Plugin {
     std::shared_ptr<EnvironmentComponent3D> environment;
     std::shared_ptr<LightComponent3D> light;
     std::shared_ptr<DecalComponent3D> decal;
+    std::shared_ptr<ReflectionProbeComponent3D> reflectionProbe;
     std::shared_ptr<CameraComponent3D> camera;
     std::shared_ptr<BillboardKit3D> billboards;
     std::shared_ptr<StrokeKit3D> strokes;

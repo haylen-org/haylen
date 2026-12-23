@@ -210,6 +210,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/lighting/IesReader3D.cpp
   src/3d/lighting/Light3D.cpp
   src/3d/lighting/LightProfile3D.cpp
+  src/3d/lighting/ReflectionProbe3D.cpp
   src/3d/nodes/BehaviorCall3D.cpp
   src/3d/nodes/BehaviorCompiler3D.cpp
   src/3d/nodes/BehaviorEvents3D.cpp
@@ -1755,6 +1756,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/LightComponent3D.cpp
     src/3d/graphics/LightClusters3D.cpp
     src/3d/graphics/LightCulling3D.cpp
+    src/3d/graphics/LightLayers3D.cpp
     src/3d/graphics/LightShafts3D.cpp
     src/3d/graphics/LinearTints3D.cpp
     src/3d/graphics/LightmapSeams3D.cpp
@@ -1842,8 +1844,11 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/Posterize3D.cpp
     src/3d/graphics/PostMaterial3D.cpp
     src/3d/graphics/Primitives3D.cpp
+    src/3d/graphics/ProbeTiles3D.cpp
     src/3d/graphics/RadialBlur3D.cpp
     src/3d/graphics/RailControl3D.cpp
+    src/3d/graphics/ReflectionProbeComponent3D.cpp
+    src/3d/graphics/ReflectionProbes3D.cpp
     src/3d/graphics/RenderSettings3D.cpp
     src/3d/graphics/RenderWorld3D.cpp
     src/3d/graphics/RenderWorldPart3D.cpp
@@ -2202,6 +2207,7 @@ if(HAYLEN_PLUGIN_GRAPHICS3D)
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/shadowtiles3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/clusters3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/decals3d.glsl")
+  haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/probe3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/preskin3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/culling3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/resolve3d.glsl")

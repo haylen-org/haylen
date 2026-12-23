@@ -662,7 +662,7 @@ vec3 haylen_scene_normal() {
 #ifdef HAYLEN_TRANSMISSION
 // The light of the view behind the surface at a place from 0 at the top-left corner of the view to 1 at the bottom-right one, in linear light as the surface gives off its emission, or the light of the sky where nothing but the sky lies there.
 vec3 haylen_scene_color(vec2 place) {
-    return haylen_transmission_light(vec3(place, 1.0), vec3(0.0, 0.0, -1.0), 0.0);
+    return haylen_transmission_light(haylen_eye.xyz, vec3(place, 1.0), vec3(0.0, 0.0, -1.0), 0.0);
 }
 
 // The place of the pixel on the view, from 0 at the top-left corner to 1 at the bottom-right one, which `haylen_scene_color` reads.

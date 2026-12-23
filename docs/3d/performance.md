@@ -97,7 +97,7 @@ if shadows.state == 'unsupported' then
 end
 ```
 
-In C++, `Renderer3D::getCapabilities` returns a `graphics3d::Capabilities3D`. The kinds `shadowsCut`, `shadowTiles`, `screenShadowsCut`, `debugDepth`, `debugDrawings` and `streamedLevels` depend on what the app draws and not on the device alone, so only the list has them.
+In C++, `Renderer3D::getCapabilities` returns a `graphics3d::Capabilities3D`. The kinds `shadowsCut`, `shadowTiles`, `screenShadowsCut`, `debugDepth`, `debugDrawings`, `streamedLevels` and `reflectionProbeTiles` depend on what the app draws and not on the device alone, so only the list has them.
 
 | Kind | What draws with less | What `count` counts |
 | --- | --- | --- |
@@ -129,8 +129,10 @@ In C++, `Renderer3D::getCapabilities` returns a `graphics3d::Capabilities3D`. Th
 | `debugDepth` | The lines of the debug drawings, which draw over every surface. | Views |
 | `debugDrawings` | The debug drawings past the limit of a frame, which are left out. | Views |
 | `streamedLevels` | Streamed textures and meshes that show smaller levels because the [budget](../lua-api/graphics.md#graphicsstreaming) is full. | Textures and meshes |
+| `reflectionProbes` | The [reflection probes](reflection-probes.md), which give their surfaces no light. | Probes |
+| `reflectionProbeTiles` | The reflection probes that show their captures at a smaller resolution because the probes in sight ask for more room than their pages have. | Probes |
 
-The lights and decals past their limits and the draws that wait for their pipelines are numbers of their own, `lightsCut`, `decalsCut` and `waitingDraws`.
+The lights, decals and reflection probes past their limits and the draws that wait for their pipelines are numbers of their own, `lightsCut`, `decalsCut`, `reflectionProbesCut` and `waitingDraws`.
 
 ## Which tool fits which problem
 

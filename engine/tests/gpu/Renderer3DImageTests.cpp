@@ -84,6 +84,7 @@
 #include "haylen/3d/graphics/Posterize3D.hpp"
 #include "haylen/3d/graphics/Primitives3D.hpp"
 #include "haylen/3d/graphics/RadialBlur3D.hpp"
+#include "haylen/3d/graphics/ReflectionProbeInstance3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/3d/graphics/SceneTransition3D.hpp"
@@ -101,6 +102,7 @@
 #include "haylen/3d/graphics/Wind3D.hpp"
 #include "haylen/3d/lighting/Environment3D.hpp"
 #include "haylen/3d/lighting/Light3D.hpp"
+#include "haylen/3d/lighting/ReflectionProbe3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/3d/particles/Emitter3D.hpp"
 #include "haylen/3d/particles/EmitterConfig3D.hpp"
@@ -514,6 +516,14 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Api> {
         const graphics3d::Splats3D cloud = graphics3d::Splats3D::create(fixture->engine().getGraphics(), data);
         world->setSplats(world->add({.mesh = cloud.getMesh(), .materials = {cloud.getMaterial()}}), cloud);
     }
+
+    // Whether the device draws, filters and makes the mip levels of the images of half floats that hold the environments and the reflection probes.
+    [[nodiscard]] bool bakesEnvironments() const {
+        const Device::FormatSupport& halves = fixture->engine().getGraphics().getGpu().getCapabilities().getFormat(Device::PixelFormat::Rgba16Float);
+        return halves.render && halves.filter && halves.mipmaps;
+    }
+
+    static constexpr std::string_view kNoEnvironments = "The device draws, filters or makes the mip levels of no images of half floats, so it bakes no environments and no reflection probes.";
 
     // Whether the device samples the images of floats and of half floats that hold the splats of a cloud.
     [[nodiscard]] bool holdsSplats() const {
@@ -1663,6 +1673,115 @@ TEST_P(GpuRenderer3DTest, ReflectsTheEnvironmentOfItsMaterialInPlaceOfTheEnviron
     const math::Color seen = readScene().getPixel(kSize / 2, kSize / 2).getLinear();
     EXPECT_NEAR(seen.b, 0.216F, kLightTolerance);
     EXPECT_NEAR(seen.r, 0.0F, kLightTolerance);
+}
+
+// A mirror inside a room shows the wall where the box of its probe says that it stands, which moves with the eye along the mirror, while a probe without the box projection shows what its capture saw along the same direction. The mirror lies in a layer that the capture leaves out.
+TEST_P(GpuRenderer3DTest, MirrorsTheWallsOfARoomWhereTheBoxOfItsProbePutsThem) {
+    if (!bakesEnvironments()) {
+        GTEST_SKIP() << kNoEnvironments;
+    }
+
+    // The wall behind the camera is red up to 1.4 meters from its middle and green past them, so the ray of a point of the mirror 0.8 meters from its middle, which leaves along (0.8, 0, 3), meets it 1.87 meters from its middle, and the same direction from the middle of the room meets it at 1.07 meters.
+    const math::Quat turned = math::Quat::fromAxisAngle(math::Vec3::up(), math::Math::kPi);
+    for (const auto& [x, color] : {std::pair{-8.6F, math::Color::fromHex(0xFF0000FFU)}, std::pair{11.4F, math::Color::fromHex(0x00FF00FFU)}}) {
+        const graphics3d::Material3D material = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = color});
+        static_cast<void>(world->add({.mesh = makeWall(false), .materials = {material}, .transform = math::Mat4::compose({x, 0.0F, 4.0F}, turned, {1.0F, 1.0F, 1.0F})}));
+    }
+
+    static_cast<void>(world->add({.mesh = makeWall(true), .materials = {graphics3d::Material3D::create({.metallic = 1.0F, .roughness = 0.0F})}, .layers = 2}));
+    camera.position = {0.0F, 0.0F, 3.0F};
+    const math::Vec3 place = camera.project({0.8F, 0.0F, 0.0F}, {0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)});
+
+    lighting3d::ReflectionProbe3D options{.size = {8.0F, 8.0F, 8.0F}, .blendDistance = 0.5F, .captureLayers = 1};
+    const graphics3d::ReflectionProbeInstance3D probe = world->addReflectionProbe(options);
+    const graphics::Image boxed = readScene();
+    const math::Color middle = boxed.getPixel(kSize / 2, kSize / 2).getLinear();
+    EXPECT_GT(middle.r, 0.95F);
+    EXPECT_LT(middle.g, 0.05F);
+    const math::Color side = boxed.getPixel(static_cast<int>(place.x), static_cast<int>(place.y)).getLinear();
+    EXPECT_GT(side.g, 0.95F);
+    EXPECT_LT(side.r, 0.05F);
+
+    options.boxProjection = false;
+    world->setReflectionProbe(probe, options);
+    const math::Color distant = readScene().getPixel(static_cast<int>(place.x), static_cast<int>(place.y)).getLinear();
+    EXPECT_GT(distant.r, 0.95F);
+    EXPECT_LT(distant.g, 0.05F);
+}
+
+// The share of a probe is whole inside its box, shrinks to nothing over its blend distance outside it and leaves the rest to the sky, a probe of a higher priority comes before the others, its intensity scales it, and only the instances of its layers take it.
+TEST_P(GpuRenderer3DTest, BlendsReflectionProbesIntoEachOtherAndIntoTheSky) {
+    if (!bakesEnvironments()) {
+        GTEST_SKIP() << kNoEnvironments;
+    }
+
+    // clang-format off
+    const auto makeSky = [](const math::Color& color) {
+        return lighting3d::Environment3D::create({.sky = lighting3d::Environment3D::Sky::Color, .color = color, .resolution = 16});
+    };
+    // clang-format on
+    world->setEnvironment(makeSky({.r = 0.0F, .g = 0.0F, .b = 1.0F, .a = 1.0F}));
+    const graphics3d::MeshInstance3D mirror = world->add({.mesh = makeWall(true), .materials = {graphics3d::Material3D::create({.metallic = 1.0F, .roughness = 0.0F})}});
+    lighting3d::ReflectionProbe3D options{.size = {1.4F, 2.0F, 2.0F}, .blendDistance = 0.5F, .environment = makeSky({.r = 1.0F, .g = 0.0F, .b = 0.0F, .a = 1.0F})};
+    const graphics3d::ReflectionProbeInstance3D red = world->addReflectionProbe(options);
+    const math::Rect2D destination{0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)};
+    const float step = 1.0F / (camera.project({1.0F, 0.0F, 0.0F}, destination).x - camera.project({0.0F, 0.0F, 0.0F}, destination).x);
+    // clang-format off
+    const auto readAt = [](const graphics::Image& image, int pixels) { return image.getPixel(kSize / 2 + pixels, kSize / 2).getLinear(); };
+    // clang-format on
+
+    const graphics::Image blended = readScene();
+    EXPECT_NEAR(readAt(blended, 0).r, 1.0F, 0.03F);
+    EXPECT_NEAR(readAt(blended, 0).b, 0.0F, 0.03F);
+    const int halfway = static_cast<int>(0.95F / step);
+    const float share = 1.0F - ((static_cast<float>(halfway) + 0.5F) * step - 0.7F) / 0.5F;
+    EXPECT_NEAR(readAt(blended, static_cast<int>(0.65F / step)).r, 1.0F, 0.03F);
+    EXPECT_NEAR(readAt(blended, halfway).r, share, 0.04F);
+    EXPECT_NEAR(readAt(blended, halfway).b, 1.0F - share, 0.04F);
+    EXPECT_NEAR(readAt(blended, static_cast<int>(1.3F / step)).b, 1.0F, 0.03F);
+
+    // A larger probe gives its share after the smaller one, until its priority puts it first.
+    lighting3d::ReflectionProbe3D wide{.size = {6.0F, 6.0F, 6.0F}, .blendDistance = 0.5F, .intensity = 0.5F, .environment = makeSky({.r = 0.0F, .g = 1.0F, .b = 0.0F, .a = 1.0F})};
+    const graphics3d::ReflectionProbeInstance3D green = world->addReflectionProbe(wide);
+    const graphics::Image behind = readScene();
+    EXPECT_NEAR(readAt(behind, 0).r, 1.0F, 0.03F);
+    EXPECT_NEAR(readAt(behind, static_cast<int>(1.3F / step)).g, 0.5F, 0.03F);
+    wide.priority = 1;
+    world->setReflectionProbe(green, wide);
+    EXPECT_NEAR(readAt(readScene(), 0).g, 0.5F, 0.03F);
+
+    world->removeReflectionProbe(green);
+    world->setLayers(mirror, 1);
+    options.layers = 0x80000002U;
+    world->setReflectionProbe(red, options);
+    EXPECT_NEAR(readAt(readScene(), 0).b, 1.0F, 0.03F);
+    options.layers = 0x80000001U;
+    world->setReflectionProbe(red, options);
+    EXPECT_NEAR(readAt(readScene(), 0).r, 1.0F, 0.03F);
+}
+
+// A probe around everything that shows the sky of the world, turned and dimmed as the world shows it, gives spheres of every roughness the reflections that the sky itself gives them.
+TEST_P(GpuRenderer3DTest, MirrorsAnEnvironmentThroughAProbeAsTheWorldDoes) {
+    if (!bakesEnvironments()) {
+        GTEST_SKIP() << kNoEnvironments;
+    }
+
+    for (const auto& [x, y, roughness] : {std::tuple{-0.8F, 0.8F, 0.0F}, std::tuple{0.8F, 0.8F, 0.3F}, std::tuple{-0.8F, -0.8F, 0.6F}, std::tuple{0.8F, -0.8F, 1.0F}}) {
+        const graphics3d::Material3D metal = graphics3d::Material3D::create({.metallic = 1.0F, .roughness = roughness});
+        static_cast<void>(world->add({.mesh = makeSphere(0.7F), .materials = {metal}, .transform = math::Mat4::compose({x, y, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
+    }
+
+    lighting3d::Environment3D::Options sky{.sky = lighting3d::Environment3D::Sky::Studio, .resolution = 128};
+    sky.rotation = math::Quat::fromAxisAngle(math::Vec3{1.0F, 1.0F, 0.0F}.getNormalized(), 0.8F);
+    sky.reflectionIntensity = 0.5F;
+    world->setEnvironment(lighting3d::Environment3D::create(sky));
+    const graphics::Image expected = readScene();
+
+    static_cast<void>(world->addReflectionProbe({.size = {40.0F, 40.0F, 40.0F}, .boxProjection = false, .environment = lighting3d::Environment3D::create(sky)}));
+    sky.reflectionIntensity = 0.0F;
+    world->setEnvironment(lighting3d::Environment3D::create(sky));
+    const test::ImageComparison::Result result = test::ImageComparison::compare(readScene(), expected, 12);
+    EXPECT_LE(result.differing, kSize * kSize / 100) << "by " << result.largest;
 }
 
 // A floor seen from above and the side, under a cube that floats a meter over it: the sun straight above, through each count of cascades, a spot light straight above and a point light straight above leave the floor under the cube dark and light the floor beside it as fully as a floor without the cube, so no surface shadows itself.

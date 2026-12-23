@@ -20,7 +20,7 @@ layout(binding=6) uniform sampler haylen_light_sampler;
 
 uint haylen_cluster_word(int word) {
     int texel = word / 2;
-    vec4 halves = texelFetch(sampler2D(haylen_light_data, haylen_light_sampler), ivec2(texel % 1024, 28 + texel / 1024), 0);
+    vec4 halves = texelFetch(sampler2D(haylen_light_data, haylen_light_sampler), ivec2(texel % 1024, 29 + texel / 1024), 0);
     vec2 pair = (word % 2) == 0 ? halves.xy : halves.zw;
     return uint(pair.x + 0.5) | (uint(pair.y + 0.5) << 16u);
 }
@@ -215,6 +215,10 @@ layout(binding=4) uniform haylen_surface_shadows {
 layout(binding=5) uniform texture2D haylen_shadow_atlas;
 layout(binding=5) uniform samplerShadow haylen_shadow_sampler;
 #endif
+#ifdef HAYLEN_LIT
+// The layers of half floats of the light. While a frame has transparent casters or variance filters, the first two lie over the atlas at half its size with the same texture coordinates. The first is the transmittance map of the shadows, which the tiles whose casters include transparent surfaces fill: the share of each color of the light that those casters let through, the product of every one that a texel sees, and the depth of the nearest of them in its alpha. The second holds the moments of the depths of the tiles of the variance filters: the depth and its square, or the two warped depths and their squares of the exponential variance filter. The layers after them hold the pages of the reflection probes, each probe at the place that its record names. One texture holds them all, since a stage reads at most 16 textures on WebGL2. Every read of them names the linear sampler, since OpenGL ES and WebGL2 count a texture once for each sampler that a stage reads it through.
+layout(binding=7) uniform texture2DArray haylen_light_layers;
+#endif
 #if defined(HAYLEN_OCCLUSION) || defined(HAYLEN_SHADOWS)
 // The sampler that reads single texels, of the images of the light of the screen and of the depths of the shadow atlas.
 @sampler_type haylen_nearest_sampler nonfiltering
@@ -224,9 +228,6 @@ layout(binding=8) uniform sampler haylen_nearest_sampler;
 // The shadow atlas again, whose depths the search for the casters in front of a point reads one by one.
 @sample_type haylen_shadow_depths depth
 layout(binding=15) uniform texture2D haylen_shadow_depths;
-
-// Two layers of half floats over the atlas at half its size with the same texture coordinates. The first is the transmittance map of the shadows, which the tiles whose casters include transparent surfaces fill: the share of each color of the light that those casters let through, the product of every one that a texel sees, and the depth of the nearest of them in its alpha. The second holds the moments of the depths of the tiles of the variance filters: the depth and its square, or the two warped depths and their squares of the exponential variance filter. Every read of them names the linear sampler, since OpenGL ES and WebGL2 count a texture once for each sampler that a stage reads it through.
-layout(binding=7) uniform texture2DArray haylen_shadow_layers;
 #endif
 #ifdef HAYLEN_OCCLUSION
 // The occlusion image of the view, the share of the light of the sky that reaches each pixel in its red channel and the shares of the direct light of the lights with contact shadows in the others, which the effects of the view wrote at its size, and the images of the reflections and the indirect light of the view, light without exposure premultiplied by the share in their alpha that it replaces of the light of the sky, which read at each pixel through the sampler of single texels. A view whose effects write neither of them binds an image of one black texel in its place, which every pixel reads. The images of a pass of two views are arrays of a layer for each eye, which each fragment reads at the layer of its eye.
@@ -328,7 +329,7 @@ vec3 haylen_shadow_tint(vec2 place, float depth, vec2 slope) {
     vec3 tint = vec3(0.0);
     for (int y = 0; y < 2; ++y) {
         for (int x = 0; x < 2; ++x) {
-            vec4 stored = texelFetch(sampler2DArray(haylen_shadow_layers, haylen_linear_sampler), ivec3(ivec2(base) + ivec2(x, y), 0), 0);
+            vec4 stored = texelFetch(sampler2DArray(haylen_light_layers, haylen_linear_sampler), ivec3(ivec2(base) + ivec2(x, y), 0), 0);
             float behind = reversed ? stored.a - depth : depth - stored.a;
             float weight = (x == 0 ? 1.0 - share.x : share.x) * (y == 0 ? 1.0 - share.y : share.y);
             tint += (behind > climb ? stored.rgb : vec3(1.0)) * weight;
@@ -462,7 +463,7 @@ float haylen_chebyshev(vec2 moments, float depth, float least, float leak) {
 
 // The variance filter reads the blurred moments of the depths at the point, each kept in two parts that add up, and the exponential one compares the depth warped up and down, whose sharper falls keep less light from leaking.
 float haylen_filter_moments(vec2 place, float depth, bool exponential, float leak) {
-    vec4 moments = textureLod(sampler2DArray(haylen_shadow_layers, haylen_linear_sampler), vec3(place, 1.0), 0.0);
+    vec4 moments = textureLod(sampler2DArray(haylen_light_layers, haylen_linear_sampler), vec3(place, 1.0), 0.0);
     if (!exponential) {
         return haylen_chebyshev(moments.xy + moments.zw, depth, kHaylenMinVariance, leak);
     }
@@ -1119,6 +1120,7 @@ void haylen_apply_decals(vec3 p, vec3 across, vec3 down, vec3 surface_normal, in
     }
 
     int lights = int(haylen_light_counts.x + haylen_light_counts.y + 0.5);
+    int decals = int(haylen_screen_light.y + 0.5);
     int first = int(haylen_cluster_word(cluster * 2));
     int count = int(haylen_cluster_word(cluster * 2 + 1));
     int start = count;
@@ -1135,9 +1137,112 @@ void haylen_apply_decals(vec3 p, vec3 across, vec3 down, vec3 surface_normal, in
             break;
         }
 
+        // The reflection probes of the cluster follow its decals in the list.
         int decal = haylen_cluster_entry(first + start + index) - lights;
+        if (decal >= decals) {
+            break;
+        }
+
         haylen_apply_decal(lights + decal * 2, p, across, down, surface_normal, s);
     }
+}
+#endif
+
+#ifndef HAYLEN_SIMPLE
+// The place of a direction in the square of a level of a probe, from 0 to 1 along each side: the sphere folded over an octahedron around the up axis, whose upper half fills the middle of the square and whose lower half its corners.
+vec2 haylen_probe_place(vec3 direction) {
+    vec3 share = direction / (abs(direction.x) + abs(direction.y) + abs(direction.z));
+    vec2 side = vec2(share.x >= 0.0 ? 1.0 : -1.0, share.z >= 0.0 ? 1.0 : -1.0);
+    vec2 place = share.y >= 0.0 ? share.xz : (1.0 - abs(share.zx)) * side;
+    return place * 0.5 + 0.5;
+}
+
+// The light that a level of a probe holds along a direction. The levels lie as mip levels do in a page: the first at the corner of the probe, and each smaller one to the right of it, under the one before. Every level keeps a border of one texel that holds what lies past its edges, so the lookup blends across the folds of the octahedron.
+vec3 haylen_probe_level(vec4 corner, vec2 place, float level) {
+    float side = corner.z * exp2(-level);
+    vec2 start = level < 0.5 ? vec2(0.0) : vec2(corner.z, corner.z - 2.0 * side);
+    vec2 texel = corner.xy + start + 1.0 + place * (side - 2.0);
+    vec2 size = vec2(textureSize(sampler2DArray(haylen_light_layers, haylen_linear_sampler), 0).xy);
+    return textureLod(sampler2DArray(haylen_light_layers, haylen_linear_sampler), vec3(texel / size, corner.w), 0.0).rgb;
+}
+
+// What one reflection probe mirrors toward a point along a direction at a roughness, with the share of the light that it takes in its alpha. Its record takes the places of two lights: the three rows that take a point of the world into its box, in meters from its middle, the half of the size of the box with 1 over its blend distance, its place in a page in texels with the side of its first level and its layer, the place of its capture in its box with its intensity, the count of its levels less 1 with 1 where its box bends the directions, and its layers. The share is whole inside the box and its faces and shrinks to 0 over the blend distance outside them. The box takes the reflected ray to the wall that it hits, and the probe shows what its capture sees there, so the reflection of a room stays where its walls stand.
+vec4 haylen_read_probe(int record, vec3 p, vec3 direction, float roughness) {
+    vec4 settings = haylen_light(record + 1, 2);
+    if (!haylen_layers_reach(settings.zw)) {
+        return vec4(0.0);
+    }
+
+    vec4 across = haylen_light(record, 0);
+    vec4 up = haylen_light(record, 1);
+    vec4 back = haylen_light(record, 2);
+    vec4 box = haylen_light(record, 3);
+    vec4 point = vec4(p, 1.0);
+    vec3 inside = vec3(dot(across, point), dot(up, point), dot(back, point));
+    vec3 held = clamp(inside, -box.xyz, box.xyz);
+    float share = 1.0 - distance(inside, held) * box.w;
+    if (share <= 0.0) {
+        return vec4(0.0);
+    }
+
+    vec4 capture = haylen_light(record + 1, 1);
+    vec3 seen = direction;
+    if (settings.y > 0.5) {
+        vec3 ray = vec3(dot(across.xyz, direction), dot(up.xyz, direction), dot(back.xyz, direction));
+        vec3 safe = vec3(abs(ray.x) < 1e-6 ? 1e-6 : ray.x, abs(ray.y) < 1e-6 ? 1e-6 : ray.y, abs(ray.z) < 1e-6 ? 1e-6 : ray.z);
+        vec3 walls = (vec3(safe.x > 0.0 ? box.x : -box.x, safe.y > 0.0 ? box.y : -box.y, safe.z > 0.0 ? box.z : -box.z) - held) / safe;
+        vec3 hit = held + ray * min(walls.x, min(walls.y, walls.z)) - capture.xyz;
+        seen = normalize(across.xyz * hit.x + up.xyz * hit.y + back.xyz * hit.z);
+    }
+
+    vec4 corner = haylen_light(record + 1, 0);
+    vec2 place = haylen_probe_place(seen);
+    float level = clamp(roughness, 0.0, 1.0) * settings.x;
+    float lower = floor(level);
+    vec3 light = haylen_probe_level(corner, place, lower);
+    if (level > lower) {
+        light = mix(light, haylen_probe_level(corner, place, lower + 1.0), level - lower);
+    }
+    return vec4(light * capture.w, share);
+}
+
+// The light that the reflection probes around a point mirror along a direction at a roughness, with the share that they leave to the sky in its alpha. The probes of the cluster of the point end its list in the order of their priority, and each one takes its share of what those before it left.
+vec4 haylen_probe_light(vec3 p, vec3 direction, float roughness) {
+    vec4 gathered = vec4(0.0, 0.0, 0.0, 1.0);
+    int cluster = haylen_environment.w > 0.5 ? haylen_find_cluster(dot(haylen_depth_row, vec4(p, 1.0))) : -1;
+    if (cluster < 0) {
+        return gathered;
+    }
+
+    int lights = int(haylen_light_counts.x + haylen_light_counts.y + 0.5);
+    int decals = int(haylen_screen_light.y + 0.5);
+    int first = int(haylen_cluster_word(cluster * 2));
+    int count = int(haylen_cluster_word(cluster * 2 + 1));
+    int start = count;
+    for (int index = 0; index < 32; ++index) {
+        if (start <= 0 || haylen_cluster_entry(first + start - 1) < lights + decals) {
+            break;
+        }
+
+        --start;
+    }
+
+    for (int index = 0; index < 32; ++index) {
+        if (start + index >= count || gathered.a < 0.004) {
+            break;
+        }
+
+        int probe = haylen_cluster_entry(first + start + index) - lights - decals;
+        vec4 found = haylen_read_probe(lights + (decals + probe) * 2, p, direction, roughness);
+        gathered = vec4(gathered.rgb + found.rgb * (found.a * gathered.a), gathered.a * (1.0 - found.a));
+    }
+    return gathered;
+}
+
+// The light of the sky along a direction, as the illuminance of a sky of its radiance, with the reflection probes around the point in front of it.
+vec3 haylen_cover_sky(vec3 sky, vec3 p, vec3 direction, float roughness) {
+    vec4 probes = haylen_probe_light(p, direction, roughness);
+    return sky * probes.a + probes.rgb * kHaylenPi;
 }
 #endif
 
@@ -1285,6 +1390,17 @@ vec3 haylen_light_surface(vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 base
         }
 #endif
     }
+#ifndef HAYLEN_SIMPLE
+    if (haylen_environment.w > 0.5) {
+        sky = haylen_cover_sky(sky, p, reflected, roughness);
+#ifdef HAYLEN_LAYERS
+        coat_sky = haylen_cover_sky(coat_sky, p, coat_reflected, layers.clearcoat_roughness);
+        if (lobes.retroreflection > 0.0) {
+            retro_sky = haylen_cover_sky(retro_sky, p, retro_reflected, roughness);
+        }
+#endif
+    }
+#endif
 
 #ifdef HAYLEN_OCCLUSION
     occlusion *= mix(1.0, haylen_screen_shares.r, haylen_screen_light.x);
@@ -1352,8 +1468,8 @@ vec3 haylen_light_surface(vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 base
 // The share of the half size of the view, from its edges inward, over which the light that a transmissive surface bends turns at most from the copy of the light of the view to the light of the sky, so what bends out of the view never ends at a hard line.
 const float kHaylenTransmissionEdge = 0.1;
 
-// The light of the sky that comes from a direction, the radiance E / pi of the ambient and hemisphere lights of the view with the sharp sky of its environment, which shows behind a transmissive surface where its light comes from outside the view.
-vec3 haylen_sky_light(vec3 direction) {
+// The light of the sky that reaches a point from a direction, the radiance E / pi of the ambient and hemisphere lights of the view with the sharp sky of its environment, behind the reflection probes around the point, which shows behind a transmissive surface where its light comes from outside the view.
+vec3 haylen_sky_light(vec3 p, vec3 direction) {
     vec3 sky = vec3(0.0);
     int count = int(haylen_light_counts.x + 0.5);
     for (int index = 0; index < 2048; ++index) {
@@ -1366,7 +1482,12 @@ vec3 haylen_sky_light(vec3 direction) {
             sky += haylen_sky_color(index, direction);
         }
     }
-    return max(sky, vec3(0.0)) / kHaylenPi + haylen_environment_light(direction, 0.0);
+    vec3 light = max(sky, vec3(0.0)) / kHaylenPi + haylen_environment_light(direction, 0.0);
+#ifndef HAYLEN_SIMPLE
+    vec4 probes = haylen_probe_light(p, direction, 0.0);
+    light = light * probes.a + probes.rgb;
+#endif
+    return light;
 }
 
 // Where the light that leaves the volume of a transmissive surface meets the scene, as a point, or as a direction with a w of 0: on the plane that faces the camera at the distance whose reciprocal the scene gives, inside the volume where the scene lies closer than the point where the light leaves, as the floor of a pool does, and along the light where nothing lies or the light runs away from the plane. The distance that the light crossed inside the volume comes back in `crossed`.
@@ -1436,12 +1557,12 @@ vec3 haylen_transmission_target(vec3 n, vec3 v, vec3 p, float ior, int refractio
 }
 
 // The light that reaches a place of the copy of the light of the view at a mip level, or the light of the sky along the direction the light leaves in, where the place lies outside the view.
-vec3 haylen_transmission_light(vec3 place, vec3 leaving, float level) {
+vec3 haylen_transmission_light(vec3 p, vec3 place, vec3 leaving, float level) {
     vec3 copied = haylen_view_copy_lod(place.xy, level).rgb;
     if (haylen_light_counts.z > 0.5) {
         copied = haylen_expand_light(copied);
     }
-    return mix(haylen_sky_light(leaving), copied / haylen_eye.w, place.z);
+    return mix(haylen_sky_light(p, leaving), copied / haylen_eye.w, place.z);
 }
 
 // The light behind a transmissive surface that passes through it. The ray of the view bends into the surface by the index of refraction and crosses the volume that the refraction describes, as thick as the thickness: a thin wall lets it through as it came, a sphere tangent to the surface at the point bends it out again where it leaves, as far from the center as it came in, so it never reflects inside, and a slab lets it out parallel to how it came in. The light that leaves meets the scene on the plane of the opaque surface behind the pixel, which the depth of the G-buffer holds, and once more on the plane of the surface it reached there, and the copy of the light of the view shows what lies at that point, or the light of the sky where the point lies outside the view. The copy blurs by the roughness of the material as the index of refraction spreads it, and by how far the first guess moves across the pixel, so a view that the volume shrinks never sparkles. A dispersion above 0 bends the red and the blue light by indices of refraction spread around the index of the surface, as the Abbe number of glTF describes, so the edges of what lies behind split into their colors. The light takes the base color, the attenuation color over the distance it crossed, and the share that the surface does not reflect.
@@ -1456,7 +1577,7 @@ vec3 haylen_transmit_light(vec3 n, vec3 v, vec3 p, vec3 base, float metallic, fl
     float footprint = max(length(dFdx(guess_texels)), length(dFdy(guess_texels)));
     float spread = roughness * clamp(ior * 2.0 - 2.0, 0.0, 1.0);
     float level = min(max(log2(max(haylen_transmission_pixels.x, haylen_transmission_pixels.y)) * spread, log2(max(footprint, 1.0))), haylen_transmission_pixels.w - 1.0);
-    vec3 behind = haylen_transmission_light(place, leaving, level);
+    vec3 behind = haylen_transmission_light(p, place, leaving, level);
 
     // A dispersive volume bends red less and blue more than the index of refraction, by a spread that its Abbe number sets, so the light behind it splits into its colors at the edges.
     if (dispersion > 0.0) {
@@ -1469,8 +1590,8 @@ vec3 haylen_transmit_light(vec3 n, vec3 v, vec3 p, vec3 base, float metallic, fl
         vec3 blue_leaving = vec3(0.0);
         float blue_crossed = 0.0;
         vec3 blue = haylen_transmission_target(n, v, p, ior + half_spread, refraction, thickness, scene, depth_numbers, blue_guess, blue_leaving, blue_crossed);
-        behind.r = haylen_transmission_light(red, red_leaving, level).r;
-        behind.b = haylen_transmission_light(blue, blue_leaving, level).b;
+        behind.r = haylen_transmission_light(p, red, red_leaving, level).r;
+        behind.b = haylen_transmission_light(p, blue, blue_leaving, level).b;
     }
 
     vec3 tint = attenuation > 0.0 ? pow(attenuation_color, vec3(crossed * attenuation)) : vec3(1.0);

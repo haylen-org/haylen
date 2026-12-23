@@ -39,6 +39,7 @@
 #include "3d/graphics/PointComponent3D.hpp"
 #include "3d/graphics/PointerComponent3D.hpp"
 #include "3d/graphics/PostEffects3DService.hpp"
+#include "3d/graphics/ReflectionProbeComponent3D.hpp"
 #include "3d/graphics/RenderWorldPart3D.hpp"
 #include "3d/graphics/SoundTrack3D.hpp"
 #include "3d/graphics/SpriteComponent3D.hpp"
@@ -195,6 +196,7 @@ void Graphics3DPlugin::start(core::Engine& engine) {
     environment = std::make_shared<EnvironmentComponent3D>(engine.getTypes(), mesh);
     light = std::make_shared<LightComponent3D>(engine.getTypes(), mesh, engine.getAssets());
     decal = std::make_shared<DecalComponent3D>(engine.getTypes(), mesh, engine.getAssets());
+    reflectionProbe = std::make_shared<ReflectionProbeComponent3D>(engine.getTypes(), mesh);
     camera = std::make_shared<CameraComponent3D>(engine.getTypes(), settings.camera);
     behavior = std::make_shared<BehaviorComponent3D>(engine.getTypes(), renderer, behaviorOperations);
     billboards = std::make_shared<BillboardKit3D>(engine.getGraphics(), *shaders);
@@ -221,6 +223,7 @@ void Graphics3DPlugin::start(core::Engine& engine) {
         plugin->getComponentTypes().add(environment);
         plugin->getComponentTypes().add(light);
         plugin->getComponentTypes().add(decal);
+        plugin->getComponentTypes().add(reflectionProbe);
         plugin->getComponentTypes().add(camera);
         plugin->getComponentTypes().add(behavior);
         plugin->getComponentTypes().add(sprites);
@@ -680,12 +683,12 @@ void Graphics3DPlugin::renderOverlay(core::Engine& engine, const core::Plugin::S
 }
 
 void Graphics3DPlugin::finishFrame(core::Engine& engine, const core::Plugin::StageContext&) {
-    if (renderer.isCompilingPipelines()) {
+    if (renderer.isCompilingPipelines() || renderer.isAwaitingReflectionProbes()) {
         engine.getFrames().markIncomplete();
     }
 }
 
-// The lines that code keeps on the views take their time in every frame, also in those that an app that redraws on change skips, and ask for a frame alone once one of them ends.
+// The lines that code keeps on the views and the reflection probes that capture by an interval take their time in every frame, also in those that an app that redraws on change skips, and ask for a frame alone once a line ends or a probe in sight captures.
 void Graphics3DPlugin::requestFrames(core::Engine& engine, const core::Plugin::StageContext&) {
     if (worldPointers) {
         worldPointers->settle();
@@ -693,14 +696,16 @@ void Graphics3DPlugin::requestFrames(core::Engine& engine, const core::Plugin::S
 
     const bool settled = panels && panels->settle();
     const double time = engine.getFrames().getTime();
-    const bool ended = renderer.getDebugDraw().advance(static_cast<float>(time - std::exchange(linesTime, time)));
+    const double elapsed = time - std::exchange(linesTime, time);
+    const bool ended = renderer.getDebugDraw().advance(static_cast<float>(elapsed));
+    renderer.advanceReflectionProbes(elapsed);
     if (settled || ended || isMoving()) {
         engine.getFrames().requestFrame(getLifetime());
     }
 }
 
 bool Graphics3DPlugin::isMoving() const {
-    return renderer.isRunning() && (renderer.isSettling() || renderer.isCapturing() || renderer.isReadingShaders() || renderer.isCompilingPipelines() || renderer.isBakingEnvironments());
+    return renderer.isRunning() && (renderer.isSettling() || renderer.isCapturing() || renderer.isReadingShaders() || renderer.isCompilingPipelines() || renderer.isBakingEnvironments() || renderer.isCapturingReflectionProbes());
 }
 
 const Shaders3D& Graphics3DPlugin::getShaders() const {
@@ -881,6 +886,31 @@ RenderWorld3D::DecalOptions Graphics3DPlugin::getDecal(const nodes::Component& c
 void Graphics3DPlugin::checkDecalComponent(const nodes::Component& component) const {
     if (component.getType() != decal) {
         throw std::invalid_argument("A decal of a node needs a component of the type \"decal3d\".");
+    }
+}
+
+std::shared_ptr<const nodes::ComponentType> Graphics3DPlugin::getReflectionProbeType() const noexcept {
+    return reflectionProbe;
+}
+
+void Graphics3DPlugin::setReflectionProbe(const nodes::Component& component, const lighting3d::ReflectionProbe3D& value) const {
+    checkReflectionProbeComponent(component);
+    ReflectionProbeComponent3D::setReflectionProbe(component, value);
+}
+
+lighting3d::ReflectionProbe3D Graphics3DPlugin::getReflectionProbe(const nodes::Component& component) const {
+    checkReflectionProbeComponent(component);
+    return ReflectionProbeComponent3D::getReflectionProbe(component);
+}
+
+void Graphics3DPlugin::refreshReflectionProbe(const nodes::Component& component) const {
+    checkReflectionProbeComponent(component);
+    ReflectionProbeComponent3D::refreshReflectionProbe(component);
+}
+
+void Graphics3DPlugin::checkReflectionProbeComponent(const nodes::Component& component) const {
+    if (component.getType() != reflectionProbe) {
+        throw std::invalid_argument("A reflection probe of a node needs a component of the type \"reflectionProbe3d\".");
     }
 }
 

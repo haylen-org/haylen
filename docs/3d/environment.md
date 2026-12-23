@@ -95,7 +95,7 @@ The test `L3D-003` of the [test project](../../samples/tests/README.md) shows fo
 
 ## Reflections
 
-A surface mirrors the sky around it by its roughness. A mirror shows the sky sharp, and a rough surface shows it blurred, since its microscopic facets spread the light that reaches it. The share of the sky that a surface sends to the eye grows at grazing angles, as the edge of a lake mirrors more of the sky than the water under your feet. The renderer reads that share from a table of the reflection of GGX that the engine embeds, by the roughness and the angle of the view, and the clear coat of a material mirrors the sky once more at the roughness of its coat.
+A surface mirrors the sky around it by its roughness. A mirror shows the sky sharp, and a rough surface shows it blurred, since its microscopic facets spread the light that reaches it. The share of the sky that a surface sends to the eye grows at grazing angles, as the edge of a lake mirrors more of the sky than the water under your feet. The renderer reads that share from a table of the reflection of GGX that the engine embeds, by the roughness and the angle of the view, and the clear coat of a material mirrors the sky once more at the roughness of its coat. Inside a room the sky is the wrong thing to mirror, and [reflection probes](reflection-probes.md) give the surfaces there the room itself.
 
 ### The reflection environment of a material
 
@@ -161,7 +161,7 @@ async.spawn(function()
 end)
 ```
 
-A capture costs six views in one frame, so an app captures again only when the scene around the probe changes, such as when a door opens, or when the event [`graphicsRestored`](../lua-api/graphics.md#events) tells that the GPU lost the images. The C++ function is `Renderer3D::captureSky` of `haylen/3d/graphics/Renderer3D.hpp`, which takes the same world, camera, environment and options and calls its callback with an empty sentence once the environment holds the faces.
+A sky holds one place for the whole world, while a [reflection probe](reflection-probes.md) gives its light to the surfaces of one room and captures by itself. A capture costs six views in one frame, so an app captures again only when the scene around the probe changes, such as when a door opens, or when the event [`graphicsRestored`](../lua-api/graphics.md#events) tells that the GPU lost the images. The C++ function is `Renderer3D::captureSky` of `haylen/3d/graphics/Renderer3D.hpp`, which takes the same world, camera, environment and options and calls its callback with an empty sentence once the environment holds the faces.
 
 ## How the renderer bakes an environment
 

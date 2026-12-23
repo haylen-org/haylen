@@ -151,12 +151,14 @@ set(HAYLEN_TEST_SOURCES
   3d/graphics/PostMasks3DTests.cpp
   3d/graphics/PostMaterial3DTests.cpp
   3d/graphics/Primitives3DTests.cpp
+  3d/graphics/ProbeTiles3DTests.cpp
   3d/graphics/RawShaders3DTests.cpp
   3d/graphics/Contour3DTests.cpp
   3d/graphics/SvgExport3DTests.cpp
   3d/graphics/Wireframe3DTests.cpp
   3d/graphics/DebugDraw3DTests.cpp
   3d/graphics/DecalComponent3DTests.cpp
+  3d/graphics/ReflectionProbeComponent3DTests.cpp
   3d/graphics/RenderPasses3DTests.cpp
   3d/graphics/MaterialMaps3DTests.cpp
   3d/graphics/MaterialModels3DTests.cpp

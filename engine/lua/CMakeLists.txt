@@ -480,6 +480,7 @@ haylen_add_plugin_module(haylen.graphics3d PLUGIN haylen.graphics3d CLASS haylen
   src/3d/graphics/PostMaterial3DBinding.cpp
   src/3d/graphics/Primitives3DBinding.cpp
   src/3d/graphics/RenderParts3D.cpp
+  src/3d/graphics/ReflectionProbe3DBinding.cpp
   src/3d/graphics/RenderWorld3DBinding.cpp
   src/3d/graphics/ScreenGlobalIllumination3DBinding.cpp
   src/3d/graphics/ScreenReflections3DBinding.cpp

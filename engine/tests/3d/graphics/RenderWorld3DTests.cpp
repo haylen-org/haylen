@@ -24,10 +24,12 @@
 #include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/3d/graphics/OccluderMesh3D.hpp"
 #include "haylen/3d/graphics/Primitives3D.hpp"
+#include "haylen/3d/graphics/ReflectionProbeInstance3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/WrittenCopies3D.hpp"
 #include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/3d/lighting/LightProfile3D.hpp"
+#include "haylen/3d/lighting/ReflectionProbe3D.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/math/DVec3.hpp"
@@ -252,6 +254,7 @@ TEST_F(RenderWorld3DTest, KeepsWhatItHoldsInPlaceAsItsOriginMoves) {
     world.writeTransforms(instances, floats, {});
     const LightInstance3D lamp = world.addLight({.type = lighting3d::Light3D::Type::Point, .position = {4097.0F, 3.0F, 0.0F}, .shadowPlane = {.normal = {1.0F, 0.0F, 0.0F}, .distance = 4090.0F}});
     const DecalInstance3D stain = world.addDecal({.position = {4098.0F, 0.0F, 0.0F}});
+    const ReflectionProbeInstance3D hall = world.addReflectionProbe({.position = {4102.0F, 0.0F, 0.0F}});
     const OccluderInstance3D wall = world.addOccluder({.transform = placedAt(4099.0F)});
     const LodGroup3D house = world.addLodGroup({.screenSizes = {0.2F}, .bounds = math::Sphere3D{{4101.0F, 0.0F, 0.0F}, 5.0F}});
     const auto beacon = std::make_shared<Beacon>(mesh, material);
@@ -272,6 +275,7 @@ TEST_F(RenderWorld3DTest, KeepsWhatItHoldsInPlaceAsItsOriginMoves) {
     EXPECT_FLOAT_EQ(world.getLight(lamp).shadowPlane.distance, -6.0F);
     EXPECT_NE(world.getLightsVersion(), lightsVersion);
     EXPECT_EQ(world.getDecal(stain).position, (math::Vec3{2.0F, 0.0F, 0.0F}));
+    EXPECT_EQ(world.getReflectionProbe(hall).position, (math::Vec3{6.0F, 0.0F, 0.0F}));
     EXPECT_EQ(world.getOccluder(wall).transform, placedAt(3.0F));
     EXPECT_EQ(world.getOccluders()[0].bounds.center, (math::Vec3{3.0F, 0.0F, 0.0F}));
     EXPECT_EQ(world.getLodGroupBounds(house).center, (math::Vec3{5.0F, 0.0F, 0.0F}));
@@ -512,6 +516,54 @@ TEST_F(RenderWorld3DTest, RefusesDecalsThatCannotShow) {
     const DecalInstance3D decal = world.addDecal({.order = 2});
     EXPECT_THROW(world.setDecal(decal, {.size = {-1.0F, 1.0F, 1.0F}}), std::invalid_argument);
     EXPECT_EQ(world.getDecal(decal).order, 2);
+}
+
+// A reflection probe keeps its handle while others leave, takes a refused change without losing its options, and its old handle never names the probe that takes its slot.
+TEST_F(RenderWorld3DTest, KeepsReflectionProbesWithStableHandles) {
+    const ReflectionProbeInstance3D hall = world.addReflectionProbe({.rotation = {0.0F, 0.0F, 0.0F, 2.0F}});
+    const ReflectionProbeInstance3D garage = world.addReflectionProbe({.priority = 3});
+    EXPECT_EQ(world.getReflectionProbe(hall).rotation, math::Quat::identity());
+    world.removeReflectionProbe(hall);
+    ASSERT_EQ(world.getReflectionProbeCount(), 1U);
+    EXPECT_FALSE(world.containsReflectionProbe(hall));
+
+    EXPECT_THROW(world.setReflectionProbe(garage, {.resolution = 1024}), std::invalid_argument);
+    EXPECT_EQ(world.getReflectionProbe(garage).priority, 3);
+    world.refreshReflectionProbe(garage);
+    EXPECT_EQ(world.getReflectionProbes()[0].refreshes, 1U);
+
+    const ReflectionProbeInstance3D next = world.addReflectionProbe({});
+    EXPECT_NE(next, hall);
+    EXPECT_THROW(static_cast<void>(world.getReflectionProbe(hall)), std::invalid_argument);
+    EXPECT_THROW(world.refreshReflectionProbe(hall), std::invalid_argument);
+}
+
+TEST_F(RenderWorld3DTest, RefusesReflectionProbesThatCannotCapture) {
+    constexpr float kNan = std::numeric_limits<float>::quiet_NaN();
+    constexpr float kInfinity = std::numeric_limits<float>::infinity();
+    const std::array<lighting3d::ReflectionProbe3D, 16> refused{{
+        {.position = {kNan, 0.0F, 0.0F}},
+        {.rotation = {0.0F, 0.0F, 0.0F, 0.0F}},
+        {.size = {1.0F, 0.0F, 1.0F}},
+        {.size = {1.0F, 1.0F, kInfinity}},
+        {.captureOffset = {0.0F, kNan, 0.0F}},
+        {.blendDistance = -1.0F},
+        {.intensity = kNan},
+        {.resolution = 8},
+        {.resolution = 100},
+        {.updateInterval = -0.5F},
+        {.facesPerFrame = 0},
+        {.facesPerFrame = 7},
+        {.nearPlane = 0.0F},
+        {.nearPlane = 5.0F, .farPlane = 5.0F},
+        {.farPlane = kInfinity},
+        {.clearColor = {.r = kNan, .g = 0.0F, .b = 0.0F, .a = 1.0F}},
+    }};
+    for (std::size_t index = 0; index < refused.size(); ++index) {
+        EXPECT_THROW(static_cast<void>(world.addReflectionProbe(refused[index])), std::invalid_argument) << index;
+    }
+
+    EXPECT_EQ(world.getReflectionProbeCount(), 0U);
 }
 
 // Options that a light already holds, such as the place of a lamp that follows a still object in every frame, keep the version of the lights, so a view of the world holds still.

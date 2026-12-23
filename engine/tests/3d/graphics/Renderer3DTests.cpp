@@ -44,6 +44,7 @@
 #include "haylen/3d/graphics/PostEffect3D.hpp"
 #include "haylen/3d/graphics/PostSettings3D.hpp"
 #include "haylen/3d/graphics/Primitives3D.hpp"
+#include "haylen/3d/graphics/ReflectionProbeInstance3D.hpp"
 #include "haylen/3d/graphics/RenderSettings3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
@@ -56,6 +57,7 @@
 #include "haylen/3d/graphics/ViewEffect3D.hpp"
 #include "haylen/3d/lighting/Environment3D.hpp"
 #include "haylen/3d/lighting/Light3D.hpp"
+#include "haylen/3d/lighting/ReflectionProbe3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Log.hpp"
@@ -1441,6 +1443,112 @@ TEST_F(Renderer3DTest, StartsItsStillFramesOverWhenADecalChanges) {
     world->removeDecal(decal);
     fixture.frames(1);
     EXPECT_EQ(effect->stillFrames, 0U);
+}
+
+// A reflection probe captures its six faces over as many frames as it asks for, which stay incomplete until its first light shows, and captures again after a refresh, once it moved or once its interval passed, as its update mode says, and never while no view sees it.
+TEST_F(Renderer3DTest, CapturesAReflectionProbeWhenItsUpdateModeSays) {
+    using Update = lighting3d::ReflectionProbe3D::Update;
+    static_cast<void>(addAt({}, Material3D::create()));
+    lighting3d::ReflectionProbe3D options{.size = {3.0F, 3.0F, 3.0F}, .resolution = 16, .facesPerFrame = 2};
+    const ReflectionProbeInstance3D probe = world->addReflectionProbe(options);
+    renderWorldEachFrame();
+    // clang-format off
+    const auto countFaces = [this](int frames) {
+        std::size_t faces = 0;
+        for (int frame = 0; frame < frames; ++frame) {
+            fixture.frames(1);
+            const std::size_t drawn = getRenderer().getStats().reflectionProbeFaces;
+            EXPECT_LE(drawn, 2U);
+            faces += drawn;
+        }
+
+        return faces;
+    };
+    // clang-format on
+
+    ASSERT_TRUE(fixture.frameUntil([this] { return getRenderer().getStats().reflectionProbes == 1; }));
+    EXPECT_TRUE(getRenderer().isAwaitingReflectionProbes());
+    EXPECT_FALSE(fixture.engine().isFrameComplete());
+    ASSERT_TRUE(fixture.frameUntil([this] { return !getRenderer().isAwaitingReflectionProbes(); }));
+    fixture.frames(1);
+    EXPECT_TRUE(fixture.engine().isFrameComplete());
+    EXPECT_FALSE(getRenderer().isCapturingReflectionProbes());
+
+    // Another place, box or intensity changes nothing of what a probe that captures once shows.
+    options.position = {0.5F, 0.0F, 0.0F};
+    options.size = {4.0F, 4.0F, 4.0F};
+    options.intensity = 0.5F;
+    world->setReflectionProbe(probe, options);
+    EXPECT_EQ(countFaces(10), 0U);
+    world->refreshReflectionProbe(probe);
+    EXPECT_EQ(countFaces(10), 6U);
+
+    options.update = Update::Move;
+    world->setReflectionProbe(probe, options);
+    EXPECT_EQ(countFaces(10), 0U);
+    options.position = {1.0F, 0.0F, 0.0F};
+    world->setReflectionProbe(probe, options);
+    EXPECT_EQ(countFaces(10), 6U);
+
+    // The interval of a second starts with the capture of the refresh, which draws in the first frames of the count.
+    options.update = Update::Interval;
+    options.updateInterval = 1.0F;
+    world->setReflectionProbe(probe, options);
+    world->refreshReflectionProbe(probe);
+    static_cast<void>(countFaces(10));
+    EXPECT_EQ(countFaces(30), 0U);
+    EXPECT_EQ(countFaces(40), 6U);
+
+    camera.lookAt({0.0F, 0.0F, 100.0F});
+    fixture.frames(2);
+    EXPECT_EQ(countFaces(90), 0U);
+    EXPECT_FALSE(getRenderer().isCapturingReflectionProbes());
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
+// The new light of a probe starts the still frames of a view over once it lands, so what a view gathered over its frames never keeps the old one.
+TEST_F(Renderer3DTest, StartsItsStillFramesOverWhenTheLightOfAProbeLands) {
+    const auto effect = std::make_shared<RecordingEffect>(ViewEffect3D::Outputs{.reflections = true}, ViewEffect3D::Needs{.motion = true});
+    const core::Connection connection = getRenderer().addEffect("recording", effect);
+    static_cast<void>(addAt({}, Material3D::create()));
+    const ReflectionProbeInstance3D probe = world->addReflectionProbe({.resolution = 16, .facesPerFrame = 6});
+    camera.effects = {"recording"};
+    renderWorldEachFrame();
+    ASSERT_TRUE(fixture.frameUntil([this] { return getRenderer().getStats().reflectionProbes == 1 && !getRenderer().isAwaitingReflectionProbes(); }));
+    fixture.frames(4);
+    const std::uint64_t still = effect->stillFrames;
+    ASSERT_GE(still, 3U);
+
+    // The faces draw after the views of a frame, and the light lands in the next one.
+    world->refreshReflectionProbe(probe);
+    fixture.frames(1);
+    EXPECT_EQ(effect->stillFrames, still + 1);
+    fixture.frames(1);
+    EXPECT_EQ(effect->stillFrames, still + 2);
+    EXPECT_EQ(getRenderer().getStats().reflectionProbeFaces, 6U);
+    fixture.frames(1);
+    EXPECT_EQ(effect->stillFrames, 0U);
+}
+
+// A view takes at most the reflection probes that its programs hold, those that cover the most of it, and counts the ones it leaves out, and a probe with an environment of its own lights at once without a capture.
+TEST_F(Renderer3DTest, TakesTheReflectionProbesThatItSeesUpToItsLimit) {
+    static_cast<void>(addAt({}, Material3D::create()));
+    const lighting3d::Environment3D sky = lighting3d::Environment3D::create({.sky = lighting3d::Environment3D::Sky::Color, .resolution = 16});
+    for (std::size_t index = 0; index < RenderWorld3D::kMaxViewReflectionProbes + 3; ++index) {
+        static_cast<void>(world->addReflectionProbe({.position = {static_cast<float>(index) * 0.001F, 0.0F, 0.0F}, .environment = sky}));
+    }
+
+    static_cast<void>(world->addReflectionProbe({.visible = false}));
+    static_cast<void>(world->addReflectionProbe({.layers = 0}));
+    renderWorldEachFrame();
+    ASSERT_TRUE(fixture.frameUntil([this] { return getRenderer().getStats().views == 1; }));
+    EXPECT_FALSE(getRenderer().isAwaitingReflectionProbes());
+    fixture.frames(1);
+    const Renderer3D::Stats& stats = getRenderer().getStats();
+    EXPECT_EQ(stats.reflectionProbes, RenderWorld3D::kMaxViewReflectionProbes);
+    EXPECT_EQ(stats.reflectionProbesCut, 3U);
+    EXPECT_EQ(stats.reflectionProbeFaces, 0U);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
 // Lit and unlit surfaces draw with programs of their own, and a lit mesh with normals with another one than a lit mesh without them.

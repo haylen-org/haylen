@@ -1,0 +1,380 @@
+#include "3d/graphics/ReflectionProbes3D.hpp"
+
+#include <algorithm>
+#include <bit>
+#include <cmath>
+#include <functional>
+#include <span>
+#include <tuple>
+#include <utility>
+
+#include "3d/graphics/ScreenPass3D.hpp"
+#include "haylen/core/Log.hpp"
+#include "haylen/graphics/TextureResource.hpp"
+#include "haylen/math/Rect2D.hpp"
+
+namespace haylen::graphics3d {
+
+ReflectionProbes3D::ReflectionProbes3D(graphics::Device& graphics, graphics::FrameComposer& frames, const Shaders3D& packages, EnvironmentBaker3D& baker, LightLayers3D& lightLayers) noexcept : device(graphics), composer(frames), shaders(packages), environments(baker), layers(lightLayers), tiles(lightLayers.getWidth(), lightLayers.getHeight(), kMaxPages) {}
+
+void ReflectionProbes3D::beginFrame(std::uint64_t value) {
+    frame = value;
+    folds.clear();
+    // clang-format off
+    std::erase_if(entries, [this](Entry& entry) {
+        if (isSeen(entry) || isHeld(entry)) {
+            return false;
+        }
+
+        releaseTile(entry);
+        return true;
+    });
+    // clang-format on
+    std::erase_if(studios, [this](const Studio& studio) { return studio.usedFrame + kKeptFrames < frame; });
+    if (job && find(job->address, job->turn) == nullptr) {
+        job.reset();
+    }
+}
+
+bool ReflectionProbes3D::isHeld(const Entry& entry) noexcept {
+    const std::shared_ptr<const RenderWorld3D> world = entry.world.lock();
+    return world && std::ranges::any_of(world->getReflectionProbes(), [&entry](const RenderWorld3D::ReflectionProbe& reflection) { return reflection.turn == entry.turn; });
+}
+
+ReflectionProbes3D::Entry* ReflectionProbes3D::find(const RenderWorld3D* world, std::uint64_t turn) noexcept {
+    const auto found = std::ranges::find_if(entries, [&](const Entry& entry) { return entry.address == world && entry.turn == turn; });
+    return found != entries.end() ? &*found : nullptr;
+}
+
+ReflectionProbes3D::Subject ReflectionProbes3D::getSubject(const RenderWorld3D& world, const RenderWorld3D::ReflectionProbe& reflection) noexcept {
+    const lighting3d::ReflectionProbe3D& probe = reflection.probe;
+    return {
+        .place = world.getOrigin() + math::DVec3::fromVec3(probe.getCapturePosition()),
+        .resolution = probe.resolution,
+        .layers = probe.captureLayers,
+        .nearPlane = probe.nearPlane,
+        .farPlane = probe.farPlane,
+        .clearColor = probe.clearColor,
+        .refreshes = reflection.refreshes,
+    };
+}
+
+// A place moves by less than a millimeter when the origin of its world does, so only a longer way counts as a move.
+bool ReflectionProbes3D::isDue(const Entry& entry) const noexcept {
+    using Update = lighting3d::ReflectionProbe3D::Update;
+    if (entry.failed || entry.probe.environment) {
+        return false;
+    }
+
+    if (!entry.captured || !entry.captured->isSameBut(entry.subject)) {
+        return true;
+    }
+
+    constexpr double kLeastMove = 1e-3;
+    switch (entry.probe.update) {
+    case Update::Once:
+        return false;
+    case Update::Interval:
+        return clock >= entry.startedAt + static_cast<double>(entry.probe.updateInterval);
+    case Update::Move:
+        return math::DVec3::distance(entry.captured->place, entry.subject.place) > kLeastMove;
+    }
+
+    return false;
+}
+
+void ReflectionProbes3D::startNext() {
+    const Entry* next = nullptr;
+    for (const Entry& entry : entries) {
+        if (isSeen(entry) && isDue(entry) && !entry.world.expired() && (next == nullptr || std::tuple(entry.ready, entry.startedAt) < std::tuple(next->ready, next->startedAt))) {
+            next = &entry;
+        }
+    }
+
+    if (next != nullptr) {
+        job = Job{.address = next->address, .turn = next->turn, .subject = next->subject, .startedAt = clock};
+    }
+}
+
+ReflectionProbes3D::Studio& ReflectionProbes3D::getStudio(int resolution) {
+    auto studio = std::ranges::find(studios, resolution, &Studio::resolution);
+    if (studio == studios.end()) {
+        studio = studios.insert(studios.end(), Studio{.resolution = resolution});
+        for (graphics::RenderTarget& face : studio->faces) {
+            face = device.createRenderTarget(resolution, resolution, {.filter = graphics::Texture::Filter::Linear}, {.colors = {EnvironmentBaker3D::kFormat}, .announcesLoss = false});
+        }
+    }
+
+    studio->usedFrame = frame;
+    return *studio;
+}
+
+// The options of the probe that change nothing of its capture, such as the faces of a frame, count as they are now.
+std::vector<ReflectionProbes3D::Face> ReflectionProbes3D::takeFaces() {
+    std::vector<Face> faces;
+    if (!isCapturing()) {
+        return faces;
+    }
+
+    if (!job) {
+        startNext();
+    }
+
+    const Entry* entry = job ? find(job->address, job->turn) : nullptr;
+    const std::shared_ptr<RenderWorld3D> world = entry != nullptr ? entry->world.lock() : nullptr;
+    if (!world) {
+        return faces;
+    }
+
+    const Studio& studio = getStudio(job->subject.resolution);
+    for (std::size_t index = 0; index < kFaces && faces.size() < static_cast<std::size_t>(entry->probe.facesPerFrame); ++index) {
+        if (!job->drawn[index]) {
+            faces.push_back({.world = world, .probe = entry->probe, .place = job->subject.place, .index = index, .target = studio.faces[index]});
+        }
+    }
+
+    return faces;
+}
+
+void ReflectionProbes3D::finishFace(std::size_t index, bool waited) noexcept {
+    if (job) {
+        job->drawn[index] = !waited;
+    }
+}
+
+void ReflectionProbes3D::fail(std::string_view reason) {
+    if (!job) {
+        return;
+    }
+
+    core::Log::error("A reflection probe of 3D could not capture its world, so its surfaces mirror the environment: {}", reason);
+    if (Entry* entry = find(job->address, job->turn); entry != nullptr) {
+        entry->captured = job->subject;
+        entry->failed = true;
+    }
+
+    job.reset();
+}
+
+// The faces drew in frames before this one, so the bake of this frame reads them whole. Every capture draws into the same images, so the baker bakes them again although the options of the environment stay the same.
+void ReflectionProbes3D::prepare() {
+    if (!job || !std::ranges::all_of(job->drawn, std::identity{})) {
+        return;
+    }
+
+    Entry* entry = find(job->address, job->turn);
+    Studio& studio = getStudio(job->subject.resolution);
+    if (!studio.environment) {
+        lighting3d::Environment3D::Options options{.sky = lighting3d::Environment3D::Sky::Faces, .ambient = lighting3d::Environment3D::Ambient::Color, .ambientColor = math::Color::black(), .resolution = studio.resolution};
+        std::ranges::transform(studio.faces, options.faces.begin(), [](const graphics::RenderTarget& face) { return face.getTexture(); });
+        studio.environment = lighting3d::Environment3D::create(options);
+    }
+
+    const std::optional<EnvironmentBaker3D::Bake> bake = environments.request(*studio.environment, frame);
+    if (entry != nullptr && bake) {
+        environments.refresh(*studio.environment);
+        entry->captured = job->subject;
+        entry->startedAt = job->startedAt;
+        entry->source.reset();
+        land(*entry, *bake, studio.resolution, math::Quat::identity(), 1.0F);
+    }
+
+    job.reset();
+}
+
+std::optional<ReflectionProbes3D::Light> ReflectionProbes3D::request(const std::shared_ptr<RenderWorld3D>& world, const RenderWorld3D::ReflectionProbe& reflection) {
+    Entry* entry = find(world.get(), reflection.turn);
+    if (entry == nullptr) {
+        entry = &entries.emplace_back(Entry{.world = world, .address = world.get(), .turn = reflection.turn});
+    }
+
+    if (entry->probe != reflection.probe) {
+        entry->failed = false;
+        entry->probe = reflection.probe;
+    }
+
+    entry->seenFrame = frame;
+    entry->subject = getSubject(*world, reflection);
+    if (entry->probe.environment) {
+        followEnvironment(*entry);
+    } else if (entry->source) {
+        entry->source.reset();
+        entry->captured.reset();
+    }
+
+    if (!entry->ready) {
+        return std::nullopt;
+    }
+
+    return Light{.layer = layers.getPageLayer(entry->tile->page), .x = entry->tile->x, .y = entry->tile->y, .side = entry->tile->side, .levels = countLevels(entry->tile->side), .revision = entry->revision};
+}
+
+// The baker keeps the cubes of an environment only while something asks for it, so a probe stops asking once its light holds the whole of it.
+void ReflectionProbes3D::followEnvironment(Entry& entry) {
+    const lighting3d::Environment3D& environment = *entry.probe.environment;
+    const bool same = entry.source && entry.source->id == environment.getId() && entry.source->version == environment.getVersion();
+    if (entry.failed || (same && entry.source->complete)) {
+        return;
+    }
+
+    const std::optional<EnvironmentBaker3D::Bake> bake = environments.request(environment, frame);
+    if (!bake) {
+        return;
+    }
+
+    const Source source{.id = environment.getId(), .version = environment.getVersion(), .revision = bake->revision, .complete = bake->complete};
+    if (entry.source == source) {
+        return;
+    }
+
+    const bool landed = same && entry.source->revision == source.revision;
+    entry.source = source;
+    if (!landed) {
+        const lighting3d::Environment3D::Options& options = environment.getOptions();
+        land(entry, *bake, options.resolution, options.rotation.getNormalized(), options.reflectionIntensity);
+    }
+}
+
+void ReflectionProbes3D::land(Entry& entry, const EnvironmentBaker3D::Bake& bake, int cubeSide, const math::Quat& rotation, float intensity) {
+    const std::optional<ProbeTiles3D::Tile> tile = place(entry, std::min(cubeSide, lighting3d::ReflectionProbe3D::kMaxResolution));
+    if (!tile) {
+        entry.failed = true;
+        entry.ready = false;
+        return;
+    }
+
+    entry.ready = true;
+    ++entry.revision;
+    folds.push_back({.tile = *tile, .cube = bake.cube, .cubeLevels = bake.levels, .cubeSide = cubeSide, .rotation = rotation, .intensity = intensity});
+}
+
+std::optional<ProbeTiles3D::Tile> ReflectionProbes3D::place(Entry& entry, int resolution) {
+    const int wanted = std::min(2 * resolution, tiles.getLargestSide());
+    if (entry.tile && entry.tile->side == wanted) {
+        return entry.tile;
+    }
+
+    releaseTile(entry);
+    for (int side = wanted; side >= kSmallestSide; side /= 2) {
+        entry.tile = tiles.take(side);
+        while (!entry.tile && evictOldest(entry)) {
+            entry.tile = tiles.take(side);
+        }
+
+        if (entry.tile) {
+            return entry.tile;
+        }
+    }
+
+    return std::nullopt;
+}
+
+bool ReflectionProbes3D::evictOldest(const Entry& kept) {
+    Entry* oldest = nullptr;
+    for (Entry& entry : entries) {
+        if (entry.tile && &entry != &kept && !isSeen(entry) && (oldest == nullptr || entry.seenFrame < oldest->seenFrame)) {
+            oldest = &entry;
+        }
+    }
+
+    if (oldest == nullptr) {
+        return false;
+    }
+
+    // A probe that lost its place captures again, or takes its environment again, once a view sees it.
+    releaseTile(*oldest);
+    oldest->captured.reset();
+    oldest->source.reset();
+    return true;
+}
+
+void ReflectionProbes3D::releaseTile(Entry& entry) {
+    if (entry.tile) {
+        tiles.release(*entry.tile);
+    }
+
+    entry.tile.reset();
+    entry.ready = false;
+}
+
+bool ReflectionProbes3D::isWaiting() const noexcept {
+    return EnvironmentBaker3D::canBake(device.getGpu().getCapabilities()) && std::ranges::any_of(entries, [this](const Entry& entry) { return entry.seenFrame == frame && !entry.ready && !entry.failed; });
+}
+
+std::size_t ReflectionProbes3D::countReduced() const noexcept {
+    // clang-format off
+    return static_cast<std::size_t>(std::ranges::count_if(entries, [this](const Entry& entry) {
+        const int resolution = entry.probe.environment ? entry.probe.environment->getOptions().resolution : entry.captured.value_or(entry.subject).resolution;
+        return entry.seenFrame == frame && entry.ready && entry.tile->side < 2 * resolution;
+    }));
+    // clang-format on
+}
+
+bool ReflectionProbes3D::isCapturing() const noexcept {
+    return EnvironmentBaker3D::canBake(device.getGpu().getCapabilities()) && (job || std::ranges::any_of(entries, [this](const Entry& entry) { return isSeen(entry) && isDue(entry); }));
+}
+
+void ReflectionProbes3D::forget() noexcept {
+    job.reset();
+    folds.clear();
+    studios.clear();
+    for (Entry& entry : entries) {
+        entry.ready = false;
+        entry.failed = false;
+        entry.captured.reset();
+        entry.source.reset();
+    }
+}
+
+// The levels of the reflection cube of a face as large as half the side, the count that the baker gives a cube.
+int ReflectionProbes3D::countLevels(int side) noexcept {
+    return std::max(std::countr_zero(static_cast<unsigned>(side)) - 3, 2);
+}
+
+void ReflectionProbes3D::render() {
+    for (const Fold& fold : folds) {
+        draw(fold);
+    }
+
+    folds.clear();
+}
+
+// Each level takes its corner of the block, as `haylen_probe_level` of the shader library reads it, and the level of the cube of its roughness, or the one whose texels are half as large as its own where the cube is larger, which one lookup blends.
+void ReflectionProbes3D::draw(const Fold& fold) {
+    if (!shader) {
+        shader = shaders.get("probe3d");
+    }
+
+    gpu::Device& gpu = device.getGpu();
+    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, *shader, 1, kProgram, LightLayers3D::kFormat, gpu::Device::ColorMask::All);
+    const int levels = countLevels(fold.tile.side);
+    const float finest = std::log2(static_cast<float>(fold.cubeSide) / static_cast<float>(fold.tile.side));
+    const math::Quat turn = fold.rotation.getInverse();
+    const gpu::Device::ColorAttachment target{.image = layers.getImage(), .layer = layers.getPageLayer(fold.tile.page), .load = gpu::Device::Load::Keep, .store = gpu::Device::Store::Store};
+    composer.beginPass({.colors = std::span(&target, 1), .label = "haylen-reflection-probe3d-pass"});
+    for (int level = 0; level < levels; ++level) {
+        const int side = fold.tile.side >> level;
+        const int x = fold.tile.x + (level > 0 ? fold.tile.side : 0);
+        const int y = fold.tile.y + (level > 0 ? fold.tile.side - 2 * side : 0);
+        const math::Rect2D pixels{static_cast<float>(x), static_cast<float>(y), static_cast<float>(side), static_cast<float>(side)};
+        gpu.applyViewport(pixels);
+        gpu.applyScissor(pixels);
+        gpu.applyPipeline(pipeline);
+
+        gpu::Device::Bindings bindings;
+        bindings.textures[0] = fold.cube;
+        bindings.samplers[0] = device.getSampler({.filter = graphics::Texture::Filter::Linear, .mipmaps = true});
+        gpu.applyBindings(bindings);
+
+        constexpr std::array<float, 4> kTurn{1.0F, 0.0F, 0.0F, 1.0F};
+        const float rough = static_cast<float>(level * (fold.cubeLevels - 1)) / static_cast<float>(levels - 1);
+        const LevelBlock block{.place = {pixels.x, pixels.y, pixels.width, std::max(rough, finest)}, .turn = {turn.x, turn.y, turn.z, turn.w}, .light = {fold.intensity, 0.0F, 0.0F, 0.0F}};
+        gpu.applyUniforms(1, std::as_bytes(std::span(kTurn)));
+        gpu.applyUniforms(0, std::as_bytes(std::span(&block, 1)));
+        gpu.draw(0, 3, 1);
+    }
+
+    composer.endPass();
+}
+
+} // namespace haylen::graphics3d

@@ -160,6 +160,7 @@ void WorldInspector3D::listWorld(const Place& place, debug::Inspector::Writer& e
     debug::Inspector::appendCount(entries.add(kInstances, kInstances, true).value, world.size(), "instance", "instances");
     debug::Inspector::appendCount(entries.add(kLights, kLights, true).value, world.getLightCount(), "light", "lights");
     debug::Inspector::appendInteger(entries.add("decals", "integer", false).value, static_cast<std::int64_t>(world.getDecalCount()));
+    debug::Inspector::appendInteger(entries.add("reflectionProbes", "integer", false).value, static_cast<std::int64_t>(world.getReflectionProbeCount()));
     debug::Inspector::appendInteger(entries.add("occluders", "integer", false).value, static_cast<std::int64_t>(world.getOccluderCount()));
     debug::Inspector::Entry& time = entries.add(kTime, "number", false);
     debug::Inspector::appendNumber(time.value, world.getTime());

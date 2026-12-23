@@ -85,7 +85,7 @@ class Renderer3D final : public graphics::FrameSource {
         int order = 0;
     };
 
-    // What the last frame drew: its views, those of them that held still since the frame before, whose camera, instances, lights, meshes, materials and textures stayed the same, and those of them that settled, which hold still and draw without jitter the image that their effects and antialiasing gathered, so the next frame draws the same image while nothing changes but the exposure that a camera adapts, the passes and draw calls of the views, of their G-buffers and of their images on their destinations, the triangles that their meshes sent to the GPU in every pass, once for each instance and before the GPU culled any copy, the effects that the views ran, the instances drawn, those that the cameras could not see, those past their draw distances, those that occluders hid and those drawn at a coarser level of detail, the lights that the views took and those they cut past the light budget, the instances that the shadow maps drew, once for each map that drew them, the tiles of the shadow atlas they drew and those of spot and point lights that the atlas kept from the frame before without a draw, the changes of pipeline between draws, the draws skipped while their pipelines compiled, the bytes of the instances and of the lights sent to the GPU, and the views of two eyes that drew both eyes in one pass of two views.
+    // What the last frame drew: its views, those of them that held still since the frame before, whose camera, instances, lights, meshes, materials and textures stayed the same, and those of them that settled, which hold still and draw without jitter the image that their effects and antialiasing gathered, so the next frame draws the same image while nothing changes but the exposure that a camera adapts, the passes and draw calls of the views, of their G-buffers and of their images on their destinations, the triangles that their meshes sent to the GPU in every pass, once for each instance and before the GPU culled any copy, the effects that the views ran, the instances drawn, those that the cameras could not see, those past their draw distances, those that occluders hid and those drawn at a coarser level of detail, the lights that the views took and those they cut past the light budget, the decals and the reflection probes alike, the faces of the captures of reflection probes that drew, the instances that the shadow maps drew, once for each map that drew them, the tiles of the shadow atlas they drew and those of spot and point lights that the atlas kept from the frame before without a draw, the changes of pipeline between draws, the draws skipped while their pipelines compiled, the bytes of the instances and of the lights sent to the GPU, and the views of two eyes that drew both eyes in one pass of two views.
     struct Stats {
         std::size_t views = 0;
         std::size_t stillViews = 0;
@@ -104,6 +104,9 @@ class Renderer3D final : public graphics::FrameSource {
         std::size_t lightsCut = 0;
         std::size_t decals = 0;
         std::size_t decalsCut = 0;
+        std::size_t reflectionProbes = 0;
+        std::size_t reflectionProbesCut = 0;
+        std::size_t reflectionProbeFaces = 0;
         std::size_t shadowCasters = 0;
         std::size_t shadowTiles = 0;
         std::size_t shadowTilesCached = 0;
@@ -259,7 +262,7 @@ class Renderer3D final : public graphics::FrameSource {
     // Finds the surface that the camera shows at a point through the GPU, which draws the surfaces around the one pixel under the point with their numbers in the next frame, and hands it to `done` on the frame thread in a later frame, never waiting for the GPU: nothing where no surface lies, and nothing with the sentence that says why for a pick that could not draw. It finds what the shaders draw, a mesh that needs no copy on the CPU, a surface that its shader moves, the holes of a masked texture and an effect of particles alike, while `RenderWorld3D::raycast` answers at once from the pickable meshes, with the triangle, the normal and the texture coordinates. A surface of the overlay queue lies in front of every other, a cloud of splats covers no surface, and the pick sees the world as the frame draws it and the camera as it is when the call is made. Every pick draws in the same frame as the others. The picks draw through the variants of the masks of outlines, so the app declares the feature `outlines` of `graphics3d.features`, and `alphaMask` for the blended surfaces with a texture or colors of vertices. Throws `std::invalid_argument` without a world, for a stereo camera, a view smaller than a pixel, an alpha outside its range, on a device that samples no depth image, and for every camera that `render` refuses.
     void pick(std::shared_ptr<RenderWorld3D> world, const Camera3D& camera, const PickOptions& options, PickCallback done, core::Lifetime owner = {});
 
-    // Draws the next frame of the capture, the sky, the preparation and the picks that run, which the 3D plugin calls once in every frame after the app drew, and whether one of them waits or runs, which keeps an app that redraws on change drawing.
+    // Draws the next frame of the capture, the sky, the preparation and the picks that run and the next faces of the reflection probes, which the 3D plugin calls once in every frame after the app drew, and whether a capture, a sky, a preparation or a pick waits or runs, which keeps an app that redraws on change drawing.
     void drawCaptures();
     [[nodiscard]] bool isCapturing() const noexcept;
 
@@ -271,6 +274,15 @@ class Renderer3D final : public graphics::FrameSource {
 
     // Whether a view of the frame drew an environment whose first bake waits for the GPU to hand back the harmonics of its ambient light, which takes a few frames. The 3D plugin marks such a frame incomplete and asks for the next one, so the splash screen stays until the light of the environment is whole.
     [[nodiscard]] bool isBakingEnvironments() const noexcept;
+
+    // Moves the clock of the reflection probes that capture by an interval, which the 3D plugin does in every frame, also in those that an app that redraws on change skips.
+    void advanceReflectionProbes(double seconds) noexcept;
+
+    // Whether a reflection probe that the last frame saw has a capture to draw, which asks for the next frame.
+    [[nodiscard]] bool isCapturingReflectionProbes() const noexcept;
+
+    // Whether a view of the frame sees a reflection probe that has no light yet. The 3D plugin marks such a frame incomplete, so the splash screen stays until the first captures show.
+    [[nodiscard]] bool isAwaitingReflectionProbes() const noexcept;
 
     // Measures how much of the anchor the first view of its camera sees in each frame, from the depth of its G-buffer, which the view then draws in the frames that measure, and hands the share to the anchor a frame or more later. A view measures only when its camera, its world or the point of an anchor changed since it last measured, so a frame that changes nothing measures nothing. The renderer holds the anchor while anything else owns it, and adding it twice changes nothing. Throws `std::invalid_argument` without an anchor.
     void addAnchor(const std::shared_ptr<Anchor3D>& anchor);

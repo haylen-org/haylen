@@ -21,11 +21,13 @@
 #include "haylen/3d/graphics/MeshInstance3D.hpp"
 #include "haylen/3d/graphics/OccluderInstance3D.hpp"
 #include "haylen/3d/graphics/OccluderMesh3D.hpp"
+#include "haylen/3d/graphics/ReflectionProbeInstance3D.hpp"
 #include "haylen/3d/graphics/Splats3D.hpp"
 #include "haylen/3d/graphics/WrittenCopies3D.hpp"
 #include "haylen/3d/lighting/Environment3D.hpp"
 #include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/3d/lighting/LightProfile3D.hpp"
+#include "haylen/3d/lighting/ReflectionProbe3D.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/FrameThread.hpp"
 #include "haylen/core/FunctionRef.hpp"
@@ -134,6 +136,9 @@ class RenderWorld3D final {
     // The most decals that one view draws, the ones that cover the most of it.
     static constexpr std::size_t kMaxViewDecals = 256;
 
+    // The most reflection probes that light one view, the ones that cover the most of it.
+    static constexpr std::size_t kMaxViewReflectionProbes = 32;
+
     // A picture that the world projects onto the lit surfaces inside a box, such as a bullet hole, a stain, a poster or a road marking, without a mesh of its own: the box of `size` meters around its position, whose width runs along the `x` axis of its rotation, its height along its `y` axis and its depth along its `z` axis, and which projects along negative `z`, as a camera looks. The surfaces take it before their lights, so it lies on them exactly and takes their light and shadows. The width and the height of the box show the whole of its textures, or the part of them that `region` names in shares of their size, as a sheet of several decals gives.
     struct DecalOptions {
         math::Vec3 position{};
@@ -183,6 +188,13 @@ class RenderWorld3D final {
     struct Decal {
         DecalOptions options{};
         std::uint64_t turn = 0;
+    };
+
+    // A reflection probe of the world with the number of its turn, which grows with every probe that the world adds, and the count of the refreshes that the app asked it for.
+    struct ReflectionProbe {
+        lighting3d::ReflectionProbe3D probe{};
+        std::uint64_t turn = 0;
+        std::uint64_t refreshes = 0;
     };
 
     // Which instances a ray reaches: those seen by the layers and, unless it asks for them, only the visible ones that are not shadow only. The camera that the person looks through and the size of its view in points of the screen tell how the sprites and texts that turn toward a camera or keep their size on the screen lie, so the ray meets them where the person sees them. Without a camera they turn toward the origin of the ray, and the ray passes those that keep their size on the screen. A ray meets the lines and the points of `Lines3D` and `Points3D` also where it passes them by up to `threshold` meters and `screenThreshold` points of the screen past their edge, as a finger that taps near a thin line does, and without a camera a width in points of the screen counts as 0.
@@ -388,7 +400,7 @@ class RenderWorld3D final {
     RenderWorld3D(const RenderWorld3D&) = delete;
     RenderWorld3D& operator=(const RenderWorld3D&) = delete;
 
-    // The place in the world that the zero of its positions stands for, which the render world of a scene takes from the 3D node tree. Another origin moves everything that the world holds, its instances, lights, decals, occluders, levels of detail and parts, so each one stays where it is, and the views keep what they gathered over the last frames. Throws `std::invalid_argument` for an origin that is not finite.
+    // The place in the world that the zero of its positions stands for, which the render world of a scene takes from the 3D node tree. Another origin moves everything that the world holds, its instances, lights, decals, reflection probes, occluders, levels of detail and parts, so each one stays where it is, and the views keep what they gathered over the last frames. Throws `std::invalid_argument` for an origin that is not finite.
     [[nodiscard]] const math::DVec3& getOrigin() const noexcept {
         return origin;
     }
@@ -629,6 +641,28 @@ class RenderWorld3D final {
         return decals;
     }
 
+    // Adds a reflection probe, whose rotation the world keeps at a length of 1, with the errors of `lighting3d::ReflectionProbe3D::check`. The renderer captures it once a view sees its box, and until its first capture shows, the surfaces inside the box mirror the environment.
+    ReflectionProbeInstance3D addReflectionProbe(const lighting3d::ReflectionProbe3D& probe);
+
+    // Removes a reflection probe, and does nothing for a handle that names none.
+    void removeReflectionProbe(ReflectionProbeInstance3D probe);
+    [[nodiscard]] bool containsReflectionProbe(ReflectionProbeInstance3D probe) const noexcept;
+    [[nodiscard]] std::size_t getReflectionProbeCount() const noexcept {
+        return reflectionProbes.size();
+    }
+
+    // Changes a reflection probe, checked as `addReflectionProbe` checks it, which keeps its light until its next capture shows. Throws `std::invalid_argument` for a handle that names no probe.
+    void setReflectionProbe(ReflectionProbeInstance3D probe, const lighting3d::ReflectionProbe3D& value);
+    [[nodiscard]] const lighting3d::ReflectionProbe3D& getReflectionProbe(ReflectionProbeInstance3D probe) const;
+
+    // Captures the world again for a reflection probe, such as after a door opened or the light of a room changed, whatever its update mode is. Throws `std::invalid_argument` for a handle that names no probe.
+    void refreshReflectionProbe(ReflectionProbeInstance3D probe);
+
+    // The reflection probes of the world, which the renderer reads. A removal moves the last probe into the place it leaves.
+    [[nodiscard]] std::span<const ReflectionProbe> getReflectionProbes() const noexcept {
+        return reflectionProbes;
+    }
+
     // Adds an occluder. Throws `std::invalid_argument` for a transform that is not finite or a size whose sides are not finite numbers above 0.
     OccluderInstance3D addOccluder(const OccluderOptions& options);
 
@@ -789,6 +823,7 @@ class RenderWorld3D final {
     [[nodiscard]] std::uint32_t placeOf(MeshInstance3D instance) const;
     [[nodiscard]] std::uint32_t placeOf(LightInstance3D light) const;
     [[nodiscard]] std::uint32_t placeOf(DecalInstance3D decal) const;
+    [[nodiscard]] std::uint32_t placeOf(ReflectionProbeInstance3D probe) const;
     [[nodiscard]] std::uint32_t placeOf(OccluderInstance3D occluder) const;
 
     // A light that comes to shine by a profile takes it into the profiles of the world, past the profiles that it holds already, and a light that leaves one gives it back, so a profile that no light shines by leaves the list.
@@ -886,6 +921,9 @@ class RenderWorld3D final {
     std::vector<Decal> decals;
     Slots decalSlots;
     std::uint64_t lastDecalTurn = 0;
+    std::vector<ReflectionProbe> reflectionProbes;
+    Slots reflectionProbeSlots;
+    std::uint64_t lastReflectionProbeTurn = 0;
     std::vector<OccluderOptions> occluders;
     std::vector<Occluder> placedOccluders;
     Slots occluderSlots;

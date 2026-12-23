@@ -21,7 +21,7 @@ class DeviceSupport3D final {
     static constexpr int kDefaultSamples = 4;
 
     // The features that depend on the device, in the order they are listed.
-    static constexpr std::array kFeatures{Kind::ColorFormat, Kind::Environment, Kind::Samples, Kind::SampleResolve, Kind::Transparency, Kind::Transmission, Kind::TransmissionBlur, Kind::Stencil, Kind::Splats, Kind::Outlines, Kind::AutoExposure, Kind::Shadows, Kind::ShadowAtlas, Kind::ShadowEdges, Kind::ShadowFilter, Kind::ShadowTransmittance, Kind::ScreenShadows, Kind::Caustics, Kind::Anchors};
+    static constexpr std::array kFeatures{Kind::ColorFormat, Kind::Environment, Kind::ReflectionProbes, Kind::Samples, Kind::SampleResolve, Kind::Transparency, Kind::Transmission, Kind::TransmissionBlur, Kind::Stencil, Kind::Splats, Kind::Outlines, Kind::AutoExposure, Kind::Shadows, Kind::ShadowAtlas, Kind::ShadowEdges, Kind::ShadowFilter, Kind::ShadowTransmittance, Kind::ScreenShadows, Kind::Caustics, Kind::Anchors};
 
     explicit DeviceSupport3D(const gpu::Device::Capabilities& device);
 

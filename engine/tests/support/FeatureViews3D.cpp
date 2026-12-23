@@ -12,6 +12,7 @@
 #include "haylen/3d/graphics/Splats3D.hpp"
 #include "haylen/3d/lighting/Environment3D.hpp"
 #include "haylen/3d/lighting/Light3D.hpp"
+#include "haylen/3d/lighting/ReflectionProbe3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/SceneManager.hpp"
@@ -99,6 +100,7 @@ void FeatureViews3D::addSurfaces() {
     static_cast<void>(add({1.0F, 0.0F, 0.0F}, {0.5F, 0.5F, 0.5F}, {.stencil = Material3D::Stencil{.front = {.pass = gpu::Device::StencilOperation::Replace}, .reference = 1}}));
     static_cast<void>(world->add({.mesh = box, .materials = {Material3D::create()}, .transform = math::Mat4::compose({0.0F, 1.0F, 0.0F}, math::Quat::identity(), {0.5F, 0.5F, 0.5F}), .outline = graphics3d::RenderWorld3D::Outline{}}));
     world->setEnvironment(lighting3d::Environment3D::create({.sky = lighting3d::Environment3D::Sky::Color, .resolution = 16}));
+    static_cast<void>(world->addReflectionProbe({.resolution = 16}));
 }
 
 // Three lights from above, whose shadows a map, the moments of a variance filter and stencil volumes keep.
