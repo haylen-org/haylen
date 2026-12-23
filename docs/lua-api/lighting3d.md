@@ -58,12 +58,12 @@ Every property reads and writes, and a write takes the checks of `lighting3d.new
 | `starIntensity` | number | `1` | The light of the brightest [stars](../3d/environment.md#the-stars) of the night of an `'atmosphere'` sky, in the units of the sky, 0 or more, and 0 for a sky without stars. |
 | `shader` | `Shader` or `nil` | `nil` | The shader of a `'shader'` sky, whose source includes `haylen/3d/sky3d.glsl`, as the [guide](../3d/environment.md#the-sky-of-a-shader) explains. Another shader starts without values. |
 | `lightInterval` | number | `0` | The seconds of the time of the world after which a `'shader'` sky that reads the time bakes its light again, and 0 for a light that stands still until a value changes. |
-| `intensity` | number | `1` | The factor of the light of the sky, 0 or more. |
+| `intensity` | number | `1` | The factor of the light of the sky, 0 or more. A new value [bakes](../3d/environment.md#how-the-renderer-bakes-an-environment) every sky but an atmosphere again. |
 | `rotation` | `Quat` | identity | The rotation of the whole sky, a quaternion of length one, which turns its ambient light and its reflections with it. The sky of an `'atmosphere'` follows the sun of the world, so the rotation turns its stars alone. |
 | `ambient` | string | `'sky'` | `'sky'`, `'color'`, `'hemisphere'` or `'harmonics'`, where the ambient light comes from, as the [guide](../3d/environment.md#ambient-light) explains. |
 | `ambientColor` | `Color` | white | The sRGB color of a `'color'` ambient light, and the color above of a `'hemisphere'` one. |
 | `groundColor` | `Color` | black | The sRGB color below of a `'hemisphere'` ambient light. |
-| `ambientHarmonics` | list of `Vec3` | nine zero vectors | The nine spherical harmonics of the radiance of a `'harmonics'` ambient light in linear light, in the order of their bands and in the units of the sky. |
+| `ambientHarmonics` | list of `Vec3` | nine zero vectors | The nine spherical harmonics of the radiance of a `'harmonics'` ambient light in linear light, in the order of their bands and in the units of the sky, such as the `colors` of a [`LightHarmonics3D`](#lightharmonics3d). |
 | `ambientIntensity` | number | `1` | The factor of the ambient light, 0 or more. |
 | `reflectionIntensity` | number | `1` | The factor of the reflection of the sky in the surfaces, 0 or more. |
 | `background` | table | `blur` of `0`, `intensity` of `1`, `rotation` of the identity and no `ground` | The background, which reads and writes as one table: `blur`, from `0`, sharp, to `1`, as blurred as the roughest reflection, `intensity`, the factor of its light, `rotation`, a quaternion of length one that turns the background before the rotation of the sky turns it, and `ground`, a table that lays the lower half of the sky [on the ground](../3d/environment.md#a-panorama-on-the-ground) with its `center`, a point of the world of `(0, 0, 0)` by default, its `radius` of `50` meters and the `height` of `1.6` meters over it that the sky was seen from. A table takes the defaults for what it leaves out, and `nil` takes them all back. |
@@ -186,6 +186,8 @@ local m = require('haylen.math')
 local light = lighting3d.newLightHarmonics()
 light:addLight(m.vec3(0, 1, 0), m.vec3(1, 0.9, 0.8), 0.5)
 print(light:illuminance(m.vec3(0, 1, 0)).x > light:illuminance(m.vec3(1, 0, 0)).x) -- true
+
+local environment = lighting3d.newEnvironment({ambient = 'harmonics', ambientHarmonics = light.colors})
 ```
 
 ## LightProbes3D
@@ -231,7 +233,7 @@ Returns the [`LightHarmonics3D`](#lightharmonics3d) at a `place` of the grid, a 
 
 ## TimeOfDay3D
 
-A moment of a day at a place of a planet like the Earth, a value that tells where its sun, its moon and its stars stand, as [the time of day](../3d/environment.md#the-time-of-day) explains. It reads no clock and changes no light.
+A moment of a day at a place of a planet like the Earth, a value that tells where its sun, its moon and its stars stand, as [the time of day](../3d/environment.md#the-time-of-day) explains. It reads no clock and changes no light. Two moments compare equal with `==` when the values that can be written are the same.
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
@@ -261,7 +263,7 @@ print(time.sunDirection.y > 0 and 'Night' or 'Day')
 
 | Message | Cause |
 | --- | --- |
-| `Unknown option "<key>".` | Raised by `lighting3d.newEnvironment` by the tables of `gradient`, `atmosphere`, `clouds`, `background` and its `ground` and by `lighting3d.newLightProbes`. |
+| `Unknown option "<key>".` | Raised by `lighting3d.newEnvironment`, by the tables of its `gradient`, `atmosphere`, `clouds`, `background` and `ground`, by `lighting3d.newLightProbes` and by `lighting3d.timeOfDay`. |
 | `An environment with a panorama sky needs a flat texture of the panorama, twice as wide as it is tall.` | Raised for a `'panorama'` sky without a flat `texture`. |
 | `An environment with a cube sky needs a cube texture of six faces.` | Raised for a `'cube'` sky without a cube `texture`. |
 | `An environment with a sky of faces needs six square flat textures of one size, the faces +X, -X, +Y, -Y, +Z and -Z.` | Raised for a `'faces'` sky whose `faces` are missing, not square and flat, or of different sizes. |
