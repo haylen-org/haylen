@@ -20,9 +20,13 @@ double JsonNumber::fromFloat(float value) noexcept {
     return shortest;
 }
 
+bool JsonNumber::fitsFloat(double number) noexcept {
+    return std::fabs(number) < kRoundingLimit;
+}
+
 float JsonNumber::toFloat(const Json& value) {
     const auto number = value.get<double>();
-    if (std::fabs(number) >= kRoundingLimit) {
+    if (!fitsFloat(number)) {
         throw std::invalid_argument(std::format("The number {:.14g} lies outside the numbers from {:.14g} to {:.14g} that the engine holds.", number, static_cast<double>(std::numeric_limits<float>::lowest()), static_cast<double>(std::numeric_limits<float>::max())));
     }
 

@@ -139,8 +139,7 @@ double JsonReader::readNumber() const {
 }
 
 float JsonReader::readFloat() const {
-    const double number = readNumber();
-    if (std::abs(number) > static_cast<double>(std::numeric_limits<float>::max())) {
+    if (!JsonNumber::fitsFloat(readNumber())) {
         fail("a number of the range of a float");
     }
 

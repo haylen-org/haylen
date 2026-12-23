@@ -15,6 +15,7 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/core/JsonBytes.hpp"
 #include "haylen/core/JsonNumber.hpp"
+#include "haylen/core/JsonReader.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Snapshots.hpp"
 #include "haylen/core/StatePart.hpp"
@@ -461,6 +462,9 @@ TEST(JsonNumberTest, ReadsOnlyTheNumbersThatAFloatHolds) {
     EXPECT_EQ(JsonNumber::toFloat(Json(7)), 7.0F);
     EXPECT_EQ(JsonNumber::toFloat(Json(JsonNumber::fromFloat(std::numeric_limits<float>::max()))), std::numeric_limits<float>::max());
     EXPECT_EQ(JsonNumber::toFloat(Json(JsonNumber::fromFloat(std::numeric_limits<float>::lowest()))), std::numeric_limits<float>::lowest());
+
+    const Json farthest{{"distance", JsonNumber::fromFloat(std::numeric_limits<float>::max())}};
+    EXPECT_EQ(JsonReader(farthest, "The settings").readFloat("distance", 0.0F), std::numeric_limits<float>::max());
     EXPECT_EQ(JsonNumber::toFloat(Json{{"speed", 2.5}}, "speed", 1.0F), 2.5F);
     EXPECT_EQ(JsonNumber::toFloat(Json::object(), "speed", 1.0F), 1.0F);
 
