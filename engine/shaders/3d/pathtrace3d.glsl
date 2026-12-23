@@ -140,8 +140,12 @@ vec3 path_passed = vec3(1.0);
 uint path_random_state = 0u;
 vec4 path_spread = vec4(0.0);
 
-float path_random() {
+void path_step_random() {
     path_random_state = path_random_state * 747796405u + 2891336453u;
+}
+
+float path_random() {
+    path_step_random();
     uint word = ((path_random_state >> ((path_random_state >> 28u) + 4u)) ^ path_random_state) * 277803737u;
     return float(((word >> 22u) ^ word) >> 8u) / 16777216.0;
 }
@@ -153,7 +157,7 @@ vec2 path_random_pair() {
 
 void path_seed(uvec2 pixel, uint index) {
     path_random_state = pixel.x * 1973u + pixel.y * 9277u + 1u;
-    path_random();
+    path_step_random();
     path_random_state ^= path_random_state >> 16u;
     vec4 start = vec4(path_random_pair(), path_random_pair());
 
@@ -161,7 +165,7 @@ void path_seed(uvec2 pixel, uint index) {
     uvec4 steps = index * uvec4(3679390609u, 3152041523u, 2700274806u, 2313257605u);
     path_spread = fract(start + vec4(steps >> 8u) / 16777216.0);
     path_random_state += index * 26699u;
-    path_random();
+    path_step_random();
 }
 
 uint haylen_trace_root() {
