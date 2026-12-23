@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -12,6 +13,8 @@
 
 #include "haylen/3d/animation/Animation3DPlugin.hpp"
 #include "haylen/3d/animation/Animator3D.hpp"
+#include "haylen/3d/gltf/Document.hpp"
+#include "haylen/3d/gltf/Node.hpp"
 #include "haylen/3d/gltf/Reader.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
@@ -30,6 +33,7 @@
 #include "haylen/graphics/ImageDecoders.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Mat4.hpp"
+#include "haylen/math/Vec3.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
 #include "haylen/nodes/World.hpp"
@@ -63,8 +67,8 @@ class ModelExport3DTest : public ::testing::Test {
         return place(app.engine().getAssets().load<Model3D>("model3d", path, core::Json{{"keepData", true}}), std::move(properties));
     }
 
-    // Writes the copy into a file and places the model that the file gives.
-    [[nodiscard]] Placed writeAndPlace(const Placed& source, const ModelExport3D& options = {}) {
+    // Writes the copy into a file and reads it back.
+    [[nodiscard]] gltf::Document write(const Placed& source, const ModelExport3D& options = {}) {
         std::optional<std::vector<std::uint8_t>> file;
         std::string failure;
         bool done = false;
@@ -79,8 +83,13 @@ class ModelExport3DTest : public ::testing::Test {
             throw std::runtime_error("The export wrote no file. " + failure);
         }
 
+        return gltf::Reader::read(*file, "export.glb");
+    }
+
+    // Writes the copy into a file and places the model that the file gives.
+    [[nodiscard]] Placed writeAndPlace(const Placed& source, const ModelExport3D& options = {}) {
         const graphics::ImageDecoders decoders;
-        const gltf::Document document = gltf::Reader::read(*file, "export.glb");
+        const gltf::Document document = write(source, options);
         return place(Graphics3DPlugin::createModel(app.engine().getGraphics(), ModelData3D::fromGltf(document, app.engine().getGraphics().getGpu().getCapabilities(), decoders, {})));
     }
 
@@ -233,7 +242,7 @@ TEST_F(ModelExport3DTest, KeepsTheMeshesAndTheirMaterials) {
     }
 }
 
-// The clip of a file bends the joints and moves the morph targets of a character as the clip of its source does at every time.
+// The clip of a file bends the joints and moves the morph targets of a character as the clip of its source does at every time, and what a bone holds hangs from that bone with every level of its detail.
 TEST_F(ModelExport3DTest, KeepsTheMotionOfACharacter) {
     const Placed source = placeFile("character-morph.glb");
     const Placed copy = writeAndPlace(source);
@@ -246,6 +255,23 @@ TEST_F(ModelExport3DTest, KeepsTheMotionOfACharacter) {
         ASSERT_FALSE(getInstances(source).palettes[0].empty());
         expectNear(getInstances(copy).palettes[0], getInstances(source).palettes[0]);
         expectNear(getInstances(copy).morphWeights[0], getInstances(source).morphWeights[0]);
+    }
+
+    const Placed rack = placeFile("lod.glb");
+    app.frames(1);
+    const Mesh3D blade = getInstances(rack).meshes[0];
+    const nodes3d::Node3D sword = source.root.add({.name = "Sword"});
+    graphics().setMesh(sword.addComponent(graphics().getMeshType()), blade, getInstances(rack).materials[0]);
+    static_cast<void>(sword.addComponent(app.engine().getService<animation3d::Animation3DPlugin>().getBoneAttachmentType(), {{"bone", "Head"}, {"offsetPosition", {0.0F, 0.5F, 0.0F}}}));
+    const gltf::Document document = write(source);
+    const auto held = std::ranges::find(document.nodes, "Sword", &gltf::Node::name);
+    ASSERT_NE(held, document.nodes.end());
+    ASSERT_TRUE(held->parent);
+    EXPECT_EQ(document.nodes[*held->parent].name, "Head");
+    EXPECT_EQ(held->translation, (math::Vec3{0.0F, 0.5F, 0.0F}));
+    ASSERT_FALSE(held->lods.empty());
+    for (const std::size_t level : held->lods) {
+        EXPECT_EQ(document.nodes[level].translation, held->translation);
     }
 }
 

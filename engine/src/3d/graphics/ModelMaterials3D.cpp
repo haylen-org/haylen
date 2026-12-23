@@ -165,13 +165,14 @@ void ModelMaterials3D::warn(const Material3D& material) {
         plan.warnings.insert(std::format("A glTF file holds lit and unlit materials, so a material of the model \"{}\" becomes a lit one.", core::EnumNames<Material3D::Model>::name(options.model)));
     }
 
-    const std::array<std::pair<bool, std::string_view>, 16> lost{{
+    const std::array<std::pair<bool, std::string_view>, 17> lost{{
         {options.projection != Material3D::Projection::Uv, "projection"},
         {options.blend != Material3D::Blend::Normal, "blend"},
         {options.normalSpace != Material3D::NormalSpace::Tangent, "normalSpace"},
         {options.shells > 1, "shells"},
         {options.contourWidth > 0.0F, "contourWidth"},
         {options.flakes > 0.0F, "flakes"},
+        {options.wireframeWidth > 0.0F, "wireframeWidth"},
         {options.subsurface > 0.0F, "subsurface"},
         {options.reflectionEnvironment.has_value(), "reflectionEnvironment"},
         {options.alphaMap.layer >= 0, "alphaMap"},

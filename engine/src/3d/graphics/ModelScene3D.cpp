@@ -60,6 +60,10 @@ void ModelScene3D::add(std::span<const nodes3d::Node3D> nodes) {
         addParts(place);
     }
 
+    for (std::size_t place = 0; place < placed.size(); ++place) {
+        placeLevels(place);
+    }
+
     linkChildren();
     if (!leftOut.empty()) {
         std::string names;
@@ -202,9 +206,6 @@ void ModelScene3D::addLevels(std::size_t place, const MeshComponent3D::Entry& en
         const gltf::Node source = plan.document.nodes[place];
         gltf::Node& made = plan.document.nodes.emplace_back();
         made.name = source.name.empty() ? std::string() : std::format("{} level {}", source.name, level + 1);
-        made.translation = source.translation;
-        made.rotation = source.rotation;
-        made.scale = source.scale;
         made.weights = source.weights;
         made.mesh = mesh;
         made.skin = source.skin;
@@ -218,6 +219,17 @@ void ModelScene3D::addLevels(std::size_t place, const MeshComponent3D::Entry& en
 
     plan.document.nodes[place].lods = std::move(levels);
     plan.document.nodes[place].lodCoverages = std::move(coverages);
+}
+
+// The attachment of a node to a bone may come after its mesh, so the levels take the transform once every part of the node is in the file.
+void ModelScene3D::placeLevels(std::size_t place) {
+    const gltf::Node& source = plan.document.nodes[place];
+    for (const std::size_t level : source.lods) {
+        gltf::Node& made = plan.document.nodes[level];
+        made.translation = source.translation;
+        made.rotation = source.rotation;
+        made.scale = source.scale;
+    }
 }
 
 std::optional<std::size_t> ModelScene3D::makeMesh(const MeshComponent3D::Entry& entry, std::size_t level, bool skinned) {

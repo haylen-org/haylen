@@ -80,6 +80,9 @@ class ModelScene3D final {
     void addParts(std::size_t place);
     void addMesh(std::size_t place, const MeshComponent3D::Entry& entry);
     void addLevels(std::size_t place, const MeshComponent3D::Entry& entry, bool skinned);
+
+    // Gives the levels of detail of a node the transform of the node, whose place they take.
+    void placeLevels(std::size_t place);
     void addCamera(std::size_t place, const nodes::Component& component);
     void addLight(std::size_t place, const nodes::Component& component);
 
