@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `7f63a578690e0e9d02d3752bc9d98013b6f625d80cbe76d1dc67b461a6763810`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `7fb5b536b0aca69a2ae41e0463e35fd380be7280bb48c76872f2463c775f8f33`.
 #pragma once
 
 #include <array>
@@ -35,6 +35,8 @@ class SystemClient final {
         Phone,
         Tablet,
         Tv,
+        Watch,
+        Car,
         Browser,
     };
 
@@ -125,7 +127,7 @@ template <> struct EnumNames<haylen::platform::SystemClient::Os> : EnumTable<hay
 };
 
 template <> struct EnumNames<haylen::platform::SystemClient::DeviceKind> : EnumTable<haylen::platform::SystemClient::DeviceKind> {
-    static constexpr std::array<Entry, 5> kNames{{{"desktop", Value::Desktop}, {"phone", Value::Phone}, {"tablet", Value::Tablet}, {"tv", Value::Tv}, {"browser", Value::Browser}}};
+    static constexpr std::array<Entry, 7> kNames{{{"desktop", Value::Desktop}, {"phone", Value::Phone}, {"tablet", Value::Tablet}, {"tv", Value::Tv}, {"watch", Value::Watch}, {"car", Value::Car}, {"browser", Value::Browser}}};
 };
 
 } // namespace haylen::core

@@ -9,6 +9,7 @@ from haylen.model.build_product import BuildProduct
 from haylen.model.package_request import PackageRequest
 from haylen.model.product_component import ProductComponent
 from haylen.platforms.android.android_apk import AndroidApk
+from haylen.platforms.android.android_module_manifest import AndroidModuleManifest
 from haylen.platforms.android.android_verifier import AndroidVerifier
 from tests.platforms.android.android_fixture import AndroidFixture
 from tests.support.native_binaries import NativeBinaries
@@ -71,6 +72,33 @@ class AndroidFormFactorTest:
         media = (fixture.prepare(fixture.resolve(app, profile="car"), "music").project / "app" / "src" / "main" / "AndroidManifest.xml").read_text(encoding="utf-8")
         assert "android.intent.category.LAUNCHER" not in media
         assert 'android:name="dev.haylen.HaylenActivity"' in media
+
+    def test_a_car_lists_an_app_of_templates_through_the_activity_of_its_plugin(self, tmp_path):
+        fixture = AndroidFixture(tmp_path)
+        category = {"category": "androidx.car.app.category.POI"}
+        profiles = {name: {"formats": ["automotive"], "parameters": {"templates": parameters}} for name, parameters in {"plain": {}, "poi": {**category, "launcher": True}, "hidden": category}.items()}
+        app = fixture.app({"plugins": {"templates": {}}, "profiles": profiles})
+        service = '<service android:name="com.haylen.plugins.templates.CarService" android:exported="true"><intent-filter><action android:name="androidx.car.app.CarAppService" /><category android:name="${category}" /></intent-filter></service>'
+        activity = '<activity android:name="androidx.car.app.activity.CarAppActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity>'
+        contributions = [
+            {"type": "android.manifest", "platforms": ["android"], "when": {"parameter": parameter, **test}, "application": {"children": [child]}}
+            for parameter, test, child in (("category", {}, service), ("launcher", {"equals": True}, activity))
+        ]
+        parameters = {
+            "category": {"type": "string", "description": "The category of the car app."},
+            "launcher": {"type": "boolean", "default": False, "description": "Whether the car lists the templates."},
+        }
+        fixture.plugin(app, "templates", {"parameters": parameters, "contributions": contributions})
+
+        listed = {}
+        for profile in ("plain", "poi"):
+            project = fixture.prepare(fixture.resolve(app, profile=profile), profile).project
+            root = AndroidModuleManifest.root(project / "app")
+            listed[profile] = [element.get(f"{AndroidModuleManifest.ANDROID}name") for element in root.iter("activity") if AndroidModuleManifest.has_launcher(element)]
+        assert listed == {"plain": ["dev.haylen.HaylenActivity"], "poi": ["androidx.car.app.activity.CarAppActivity"]}
+
+        with pytest.raises(InvalidManifestError, match=r'no plugin adds the activity of the templates to the launcher of the car.*the profile "hidden" gives the plugin'):
+            fixture.prepare(fixture.resolve(app, profile="hidden"), "hidden")
 
     def test_one_profile_builds_for_one_kind_of_device(self, tmp_path):
         fixture = AndroidFixture(tmp_path)

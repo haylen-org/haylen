@@ -26,10 +26,15 @@ class AndroidModuleManifest:
         return needs
 
     @staticmethod
-    def service_actions(module: Path) -> frozenset[str]:
-        """The actions of the intent filters of the services that the module declares, through which the system binds them, such as the media browser that the media center of a car binds."""
-        services = AndroidModuleManifest.root(module).iter("service")
-        return frozenset(action.get(f"{AndroidModuleManifest.ANDROID}name", "") for service in services for action in service.iter("action"))
+    def service_actions(root: xml.etree.ElementTree.Element) -> frozenset[str]:
+        """The actions of the intent filters of the services under an element of a manifest, through which the system binds them, such as the media browser that the media center of a car binds."""
+        return frozenset(action.get(f"{AndroidModuleManifest.ANDROID}name", "") for service in root.iter("service") for action in service.iter("action"))
+
+    @staticmethod
+    def has_launcher(root: xml.etree.ElementTree.Element) -> bool:
+        """Whether an activity under an element of a manifest joins the launcher of the device."""
+        categories = (category for activity in root.iter("activity") for category in activity.iter("category"))
+        return any(category.get(f"{AndroidModuleManifest.ANDROID}name") == "android.intent.category.LAUNCHER" for category in categories)
 
     @staticmethod
     def root(module: Path) -> xml.etree.ElementTree.Element:

@@ -1058,12 +1058,18 @@ ui::StyleKey Ui::getPlatformConditions(const platform::SystemInfo& info) {
     using Condition = ui::StyleKey::Condition;
     using Kind = platform::SystemInfo::DeviceKind;
 
-    // A desktop and a browser point with a mouse or a trackpad that hovers, a phone and a tablet with a finger, and a TV moves the focus with its remote.
+    // A desktop and a browser point with a mouse or a trackpad that hovers, a phone, a tablet, a watch and a car with a finger, and a TV moves the focus with its remote.
     ui::StyleKey conditions;
     if (info.deviceKind == Kind::Desktop || info.deviceKind == Kind::Browser) {
         conditions = ui::StyleKey::of(Condition::FinePointer) | ui::StyleKey::of(Condition::HoverCapable);
-    } else if (info.deviceKind == Kind::Phone || info.deviceKind == Kind::Tablet) {
+    } else if (info.deviceKind != Kind::Tv) {
         conditions = ui::StyleKey::of(Condition::CoarsePointer);
+    }
+
+    if (info.deviceKind == Kind::Watch) {
+        conditions |= ui::StyleKey::of(Condition::Watch);
+    } else if (info.deviceKind == Kind::Car) {
+        conditions |= ui::StyleKey::of(Condition::Car);
     }
 
     switch (info.os) {

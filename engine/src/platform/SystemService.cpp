@@ -70,6 +70,12 @@ SystemClient::Info SystemService::toContract(const SystemInfo& value) noexcept {
     case SystemInfo::DeviceKind::Tv:
         kind = DeviceKind::Tv;
         break;
+    case SystemInfo::DeviceKind::Watch:
+        kind = DeviceKind::Watch;
+        break;
+    case SystemInfo::DeviceKind::Car:
+        kind = DeviceKind::Car;
+        break;
     case SystemInfo::DeviceKind::Browser:
         kind = DeviceKind::Browser;
         break;
@@ -124,6 +130,12 @@ SystemInfo SystemService::fromContract(const SystemClient::Info& value) {
         break;
     case DeviceKind::Tv:
         result.deviceKind = SystemInfo::DeviceKind::Tv;
+        break;
+    case DeviceKind::Watch:
+        result.deviceKind = SystemInfo::DeviceKind::Watch;
+        break;
+    case DeviceKind::Car:
+        result.deviceKind = SystemInfo::DeviceKind::Car;
         break;
     case DeviceKind::Browser:
         result.deviceKind = SystemInfo::DeviceKind::Browser;

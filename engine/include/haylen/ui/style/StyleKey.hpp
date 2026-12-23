@@ -16,7 +16,7 @@ namespace haylen::ui {
 // The states of a node and the conditions of its GUI and of the system that a block of a style applies in, such as `selected.hovered` or `compact`. A block applies while every state and condition of its key holds.
 class StyleKey final {
   public:
-    // The conditions a style tells apart: the width class and the orientation of the area of the GUI, the colors, the contrast, the motion and the transparency that the system asks for, the direction of the node, the pointer of the device, whether a screen reader runs and the platform.
+    // The conditions a style tells apart: the width class and the orientation of the area of the GUI, the colors, the contrast, the motion and the transparency that the system asks for, the direction of the node, the pointer of the device, whether a screen reader runs, the platform and whether the device is a watch or a car, whose blocks apply after the ones of its platform.
     enum class Condition : std::uint8_t {
         Compact,
         Regular,
@@ -42,9 +42,11 @@ class StyleKey final {
         Web,
         Windows,
         Linux,
+        Watch,
+        Car,
     };
 
-    static constexpr std::size_t kConditionCount = 24;
+    static constexpr std::size_t kConditionCount = 26;
 
     // The states in the order their blocks apply, from the states of what a node holds to those of what the person does to it, so a press shows over a hover and `disabled` over everything.
     static constexpr std::array<InteractionState::State, InteractionState::kStateCount> kStateOrder{{
@@ -139,8 +141,8 @@ class StyleKey final {
 namespace haylen::core {
 
 template <> struct EnumNames<haylen::ui::StyleKey::Condition> : EnumTable<haylen::ui::StyleKey::Condition> {
-    static constexpr std::array<Entry, 24> kNames{{
-        {"compact", Value::Compact}, {"regular", Value::Regular}, {"portrait", Value::Portrait}, {"landscape", Value::Landscape}, {"dark", Value::Dark}, {"light", Value::Light}, {"highContrast", Value::HighContrast}, {"forcedColors", Value::ForcedColors}, {"reducedMotion", Value::ReducedMotion}, {"reducedTransparency", Value::ReducedTransparency}, {"rtl", Value::Rtl}, {"coarsePointer", Value::CoarsePointer}, {"finePointer", Value::FinePointer}, {"hoverCapable", Value::HoverCapable}, {"screenReader", Value::ScreenReader}, {"ios", Value::Ios}, {"ipados", Value::Ipados}, {"tvos", Value::Tvos}, {"macos", Value::Macos}, {"android", Value::Android}, {"androidTv", Value::AndroidTv}, {"web", Value::Web}, {"windows", Value::Windows}, {"linux", Value::Linux},
+    static constexpr std::array<Entry, 26> kNames{{
+        {"compact", Value::Compact}, {"regular", Value::Regular}, {"portrait", Value::Portrait}, {"landscape", Value::Landscape}, {"dark", Value::Dark}, {"light", Value::Light}, {"highContrast", Value::HighContrast}, {"forcedColors", Value::ForcedColors}, {"reducedMotion", Value::ReducedMotion}, {"reducedTransparency", Value::ReducedTransparency}, {"rtl", Value::Rtl}, {"coarsePointer", Value::CoarsePointer}, {"finePointer", Value::FinePointer}, {"hoverCapable", Value::HoverCapable}, {"screenReader", Value::ScreenReader}, {"ios", Value::Ios}, {"ipados", Value::Ipados}, {"tvos", Value::Tvos}, {"macos", Value::Macos}, {"android", Value::Android}, {"androidTv", Value::AndroidTv}, {"web", Value::Web}, {"windows", Value::Windows}, {"linux", Value::Linux}, {"watch", Value::Watch}, {"car", Value::Car},
     }};
 };
 

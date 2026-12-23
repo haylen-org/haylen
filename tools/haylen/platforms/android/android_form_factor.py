@@ -3,6 +3,7 @@ from enum import Enum, nonmember
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.model.plugin_part import PluginPart
 from haylen.model.resolved_product import ResolvedProduct
+from haylen.platforms.android.android_manifest_additions import AndroidManifestAdditions
 from haylen.platforms.android.android_module_manifest import AndroidModuleManifest
 
 
@@ -18,6 +19,8 @@ class AndroidFormFactor(Enum):
     CAR_SERVICES = nonmember(
         frozenset({"android.media.browse.MediaBrowserService", "androidx.media3.session.MediaLibraryService", "androidx.media3.session.MediaSessionService", "androidx.car.app.CarAppService"})
     )
+    # The service of an app of templates, whose activity of the Car App Library opens from the launcher of the car.
+    CAR_APP_SERVICE = nonmember("androidx.car.app.CarAppService")
 
     def __init__(self, package_format: str, devices: str, feature: str | None, permissions: tuple[str, ...], libraries: tuple[str, ...], meta_data: tuple[str, ...]) -> None:
         self.package_format = package_format
@@ -48,11 +51,17 @@ class AndroidFormFactor(Enum):
         return self is AndroidFormFactor.DEFAULT
 
     def has_launcher(self, product: ResolvedProduct) -> bool:
-        """Whether the launcher of the devices lists the activity of the engine. A car lists a media app and an app of templates through the service of the plugin that the car binds to, so a build for cars whose plugins bring such a service leaves the activity out of the launcher."""
+        """Whether the launcher of the devices lists the activity of the engine. A car lists a media app and an app of templates through the service of the plugin that the car binds to, so a build for cars whose plugins bring such a service, in the manifest of a module or in a contribution to the manifest of the app, leaves the activity out of the launcher."""
         if self is not AndroidFormFactor.AUTOMOTIVE:
             return True
-        for plugin in product.plugins:
-            part = plugin.part(PluginPart.ANDROID)
-            if part is not None and AndroidModuleManifest.service_actions(plugin.folder / str(part.field("module"))) & AndroidFormFactor.CAR_SERVICES:
-                return False
-        return True
+        parts = [(plugin, plugin.part(PluginPart.ANDROID)) for plugin in product.plugins]
+        manifests = [AndroidModuleManifest.root(plugin.folder / str(part.field("module"))) for plugin, part in parts if part is not None]
+        manifests += AndroidManifestAdditions.of(product, AndroidManifestAdditions.APPLICATION).roots
+        services = frozenset().union(*(AndroidModuleManifest.service_actions(manifest) for manifest in manifests))
+        if AndroidFormFactor.CAR_APP_SERVICE in services and not any(AndroidModuleManifest.has_launcher(manifest) for manifest in manifests):
+            app = product.app
+            raise InvalidManifestError(
+                f'A plugin of `{app.origin}` shows the app in cars through the templates of the Car App Library, while no plugin adds the activity of the templates to the launcher of the car, so nobody could open the app there. Turn that activity on in the parameters that the profile "{app.profile.name}" gives the plugin.',
+                origin=app.origin,
+            )
+        return not services & AndroidFormFactor.CAR_SERVICES

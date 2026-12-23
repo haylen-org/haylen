@@ -31,6 +31,8 @@ struct SystemInfo {
         Phone,
         Tablet,
         Tv,
+        Watch,
+        Car,
         Browser,
     };
 
@@ -94,7 +96,7 @@ template <> struct EnumNames<haylen::platform::SystemInfo::Os> : EnumTable<hayle
 };
 
 template <> struct EnumNames<haylen::platform::SystemInfo::DeviceKind> : EnumTable<haylen::platform::SystemInfo::DeviceKind> {
-    static constexpr std::array<Entry, 5> kNames{{{"desktop", Value::Desktop}, {"phone", Value::Phone}, {"tablet", Value::Tablet}, {"tv", Value::Tv}, {"browser", Value::Browser}}};
+    static constexpr std::array<Entry, 7> kNames{{{"desktop", Value::Desktop}, {"phone", Value::Phone}, {"tablet", Value::Tablet}, {"tv", Value::Tv}, {"watch", Value::Watch}, {"car", Value::Car}, {"browser", Value::Browser}}};
 };
 
 template <> struct EnumNames<haylen::platform::SystemInfo::Architecture> : EnumTable<haylen::platform::SystemInfo::Architecture> {

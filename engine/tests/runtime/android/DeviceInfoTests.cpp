@@ -21,6 +21,8 @@ TEST(AndroidDeviceInfoTest, ReadsWhatTheJavaSideTells) {
 TEST(AndroidDeviceInfoTest, TellsTheKindOfDeviceAndLeavesTheRestUnknown) {
     EXPECT_EQ(DeviceInfo::toSystemInfo(R"({"tablet": true})").deviceKind, SystemInfo::DeviceKind::Tablet);
     EXPECT_EQ(DeviceInfo::toSystemInfo(R"({"television": true, "tablet": true})").deviceKind, SystemInfo::DeviceKind::Tv);
+    EXPECT_EQ(DeviceInfo::toSystemInfo(R"({"watch": true})").deviceKind, SystemInfo::DeviceKind::Watch);
+    EXPECT_EQ(DeviceInfo::toSystemInfo(R"({"car": true, "tablet": true})").deviceKind, SystemInfo::DeviceKind::Car);
 
     // The processor has no name before Android 12, and Java reports nothing when it fails.
     const SystemInfo empty = DeviceInfo::toSystemInfo("{}");

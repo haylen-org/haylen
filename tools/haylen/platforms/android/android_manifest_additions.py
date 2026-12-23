@@ -33,7 +33,7 @@ class AndroidManifestAdditions:
         fields = Frozen.thaw(contribution.field(element, {}))
         additions = AndroidManifestAdditions(element, dict(fields.get("attributes", {})), tuple(fields.get("children", ())), contribution.owners, contribution.origins)
         for child in additions.children:
-            additions.check(child)
+            additions.parsed(child)
         return additions
 
     @property
@@ -41,8 +41,13 @@ class AndroidManifestAdditions:
         names = " and ".join(f'"{owner}"' for owner in self.owners)
         return f"the plugin {names}" if len(self.owners) == 1 else f"the plugins {names}"
 
-    def check(self, child: str) -> None:
-        """Fails on a child that is not one element of XML, which the manifest of the app could not hold."""
+    @property
+    def roots(self) -> tuple[ElementTree.Element, ...]:
+        """The children of the element as XML, each one under a root of its own."""
+        return tuple(self.parsed(child) for child in self.children)
+
+    def parsed(self, child: str) -> ElementTree.Element:
+        """Reads a child, which fails when it is not one element of XML, since the manifest of the app could not hold it."""
         try:
             root = ElementTree.fromstring(f"<children {AndroidManifestAdditions.NAMESPACES}>{child}</children>")
         except ElementTree.ParseError as error:
@@ -53,6 +58,7 @@ class AndroidManifestAdditions:
             raise InvalidContributionError(
                 f'The contribution "{AndroidContributions.MANIFEST}" of {self.described_owners} gives the {self.element} a child that holds {len(root)} elements or text beside its element. Give each element as a child of its own.'
             )
+        return root
 
     def joined(self, owned: Mapping[str, tuple[str, str]]) -> dict[str, str]:
         """The attributes that the element takes from the plugins over the ones of `owned`, each with its value and the sentence that names its owner, which fails with both owners for a value of a plugin that contradicts one of them."""

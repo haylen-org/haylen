@@ -1802,6 +1802,8 @@
             {"name": "phone", "documentation": "A phone."},
             {"name": "tablet", "documentation": "A tablet."},
             {"name": "tv", "documentation": "A TV or a console on a TV."},
+            {"name": "watch", "documentation": "A watch."},
+            {"name": "car", "documentation": "A car that runs the app itself."},
             {"name": "browser", "documentation": "A web browser, whose device the page does not know."}
           ]
         }

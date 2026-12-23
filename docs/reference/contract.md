@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 261 of the contract.
+The engine follows version 262 of the contract.
 
 ## The context ai
 
@@ -9924,6 +9924,8 @@ What kind of device runs the app.
 | `phone` | A phone. |
 | `tablet` | A tablet. |
 | `tv` | A TV or a console on a TV. |
+| `watch` | A watch. |
+| `car` | A car that runs the app itself. |
 | `browser` | A web browser, whose device the page does not know. |
 
 #### The struct `System.Info` of platform

@@ -2,6 +2,7 @@ package dev.haylen;
 
 import android.app.ActivityManager;
 import android.content.Context;
+import android.content.pm.PackageManager;
 import android.os.Build;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
@@ -12,7 +13,7 @@ import org.json.JSONObject;
 final class HaylenSystem {
     private HaylenSystem() {}
 
-    // Called from the frame thread of the engine when the first app of the process starts, with what Android tells about the device as the JSON that `android::DeviceInfo` reads. A tablet is a device whose smallest screen side has the 600 dp that the tablet layouts of Android start at, the processor has a name from Android 12 on, and a value that the device reports as `Build.UNKNOWN` stays unknown.
+    // Called from the frame thread of the engine when the first app of the process starts, with what Android tells about the device as the JSON that `android::DeviceInfo` reads. A watch and a car declare the hardware of Wear OS and of Android Automotive OS, a tablet is a device whose smallest screen side has the 600 dp that the tablet layouts of Android start at, the processor has a name from Android 12 on, and a value that the device reports as `Build.UNKNOWN` stays unknown.
     static byte[] info() {
         Context context = HaylenEngine.context();
         ActivityManager.MemoryInfo memory = new ActivityManager.MemoryInfo();
@@ -31,6 +32,8 @@ final class HaylenSystem {
 
         info.put("cpuCores", Runtime.getRuntime().availableProcessors());
         info.put("memoryBytes", memory.totalMem);
+        info.put("watch", context.getPackageManager().hasSystemFeature(PackageManager.FEATURE_WATCH));
+        info.put("car", context.getPackageManager().hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE));
         info.put("television", HaylenActivity.isTelevision(context));
         info.put("tablet", context.getResources().getConfiguration().smallestScreenWidthDp >= 600);
         return new JSONObject(info).toString().getBytes(StandardCharsets.UTF_8);

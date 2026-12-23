@@ -8,12 +8,16 @@
 
 namespace haylen::platform::android {
 
-// A TV counts as a TV whatever the size of its screen.
+// A watch, a car and a TV count as what they are whatever the size of their screen.
 SystemInfo DeviceInfo::toSystemInfo(std::string_view json) {
     const core::Json device = core::Json::parse(json);
     SystemInfo info;
     info.os = SystemInfo::Os::Android;
-    if (device.value("television", false)) {
+    if (device.value("watch", false)) {
+        info.deviceKind = SystemInfo::DeviceKind::Watch;
+    } else if (device.value("car", false)) {
+        info.deviceKind = SystemInfo::DeviceKind::Car;
+    } else if (device.value("television", false)) {
         info.deviceKind = SystemInfo::DeviceKind::Tv;
     } else {
         info.deviceKind = device.value("tablet", false) ? SystemInfo::DeviceKind::Tablet : SystemInfo::DeviceKind::Phone;
