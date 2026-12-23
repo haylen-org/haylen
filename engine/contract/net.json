@@ -56,7 +56,7 @@
             },
             {
               "name": "left",
-              "documentation": "A player is no longer reachable, and a send to it fails."
+              "documentation": "A player is no longer reachable. A message to it is lost or fails until the next call of `receive`, and fails from then on."
             },
             {
               "name": "received",

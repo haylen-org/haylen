@@ -144,7 +144,24 @@ TEST_F(PeerWatchTest, LosesTheMessagesToAPlayerWhoseLeaveIsOnItsWay) {
 
     step(0.2);
     static_cast<void>(read(0));
+    static_cast<void>(read(0));
     EXPECT_THROW(peers[0].send(player, Peer::Channel::ReliableOrdered, PeerHarness::bytesOf("Gone")), core::ContractError);
+}
+
+// An app answers the messages of a list before it comes to the leave at the end of the same list.
+TEST_F(PeerWatchTest, AnswersAPlayerThatLeftInTheSameFrame) {
+    const std::uint32_t player = peers[1].getLocalPlayer();
+    send(1, 0, "Ping");
+    network->advance(0.0);
+    peers.pop_back();
+    network->advance(0.0);
+    EXPECT_NO_THROW(peers[0].send(player, Peer::Channel::Unreliable, PeerHarness::bytesOf("Before the app reads")));
+
+    EXPECT_EQ(read(0), std::vector<std::string>{"Ping"});
+    EXPECT_NO_THROW(peers[0].send(player, Peer::Channel::Unreliable, PeerHarness::bytesOf("Pong")));
+
+    static_cast<void>(read(0));
+    EXPECT_THROW(peers[0].send(player, Peer::Channel::Unreliable, PeerHarness::bytesOf("Gone")), core::ContractError);
 }
 
 // A change to a better network never lets a message pass the ones that wait.

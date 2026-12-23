@@ -36,7 +36,11 @@ bool WatchedPeer::isSimulating() const noexcept {
 // A message that waits is refused at once for the reasons that its transport refuses it for.
 void WatchedPeer::send(std::uint32_t player, PeerClient::Channel channel, std::span<const std::byte> data) {
     if (!isSimulating()) {
-        inner.send(player, channel, data);
+        if (isCounted(player)) {
+            carry(player, channel, data);
+        } else {
+            inner.send(player, channel, data);
+        }
     } else {
         const bool reached = findStats(player).has_value();
         const std::uint64_t largest = inner.getMaxMessageSize(channel);
@@ -77,7 +81,13 @@ void WatchedPeer::carry(std::uint32_t player, PeerClient::Channel channel, std::
     }
 }
 
+// The app takes the events of a call as one list, so a player whose leave the last call handed over counts until this one.
 void WatchedPeer::receive(HaylenSink events) noexcept {
+    for (const std::uint32_t player : leavers) {
+        forget(player);
+    }
+
+    leavers.clear();
     Reading reading{.peer = *this, .events = events};
     const HaylenSink sink{.write = &WatchedPeer::forward, .user = &reading};
     if (!isSimulating()) {
@@ -107,9 +117,11 @@ void WatchedPeer::forward(void* user, const void* item) {
 
 void WatchedPeer::hear(const PeerClient::Event& event) {
     if (event.kind == PeerClient::EventKind::Joined) {
+        forget(event.player);
         links[event.player].joined = true;
     } else if (event.kind == PeerClient::EventKind::Left) {
-        forget(event.player);
+        links[event.player].left = true;
+        leavers.push_back(event.player);
     }
 
     for (const Recording& recording : recordings) {
@@ -119,10 +131,10 @@ void WatchedPeer::hear(const PeerClient::Event& event) {
     }
 }
 
-// The link of a player that left stays only while the player joins again on the simulated network.
+// The link of a player that left stays only while the player joins again, on the simulated network or for the app.
 void WatchedPeer::forget(std::uint32_t player) {
     const auto found = links.find(player);
-    if (found == links.end()) {
+    if (found == links.end() || !found->second.left) {
         return;
     }
 
@@ -156,13 +168,17 @@ void WatchedPeer::hold(const PeerClient::Event& event) {
     inbound.add({.arrival = arrival, .from = event.player, .kind = event.kind, .channel = event.channel}, event.data);
 }
 
+bool WatchedPeer::isCounted(std::uint32_t player) const noexcept {
+    const auto found = links.find(player);
+    return found != links.end() && found->second.joined;
+}
+
 // The figures of the transport, or nothing for a player that it lost while the news of it still waits for the app. A player that the app never heard join, or heard leave, is refused as the transport refuses it.
 std::optional<PeerClient::Stats> WatchedPeer::findStats(std::uint32_t player) {
     try {
         return inner.getStats(player);
     } catch (const core::ContractError& error) {
-        const auto found = links.find(player);
-        if (error.getResult() != HAYLEN_RESULT_NOT_FOUND || found == links.end() || !found->second.joined) {
+        if (error.getResult() != HAYLEN_RESULT_NOT_FOUND || !isCounted(player)) {
             throw;
         }
 
@@ -212,7 +228,7 @@ double WatchedPeer::smooth(double last, double value) noexcept {
 // A player that left without the app having read so keeps its last figures.
 void WatchedPeer::measure(double seconds) {
     for (auto& [player, link] : links) {
-        if (!link.joined) {
+        if (!link.isConnected()) {
             continue;
         }
 
@@ -236,7 +252,7 @@ void WatchedPeer::measure(double seconds) {
 
 void WatchedPeer::readConnections(std::vector<PeerWatch::Connection>& connections) {
     for (const auto& [player, link] : links) {
-        if (!link.joined) {
+        if (!link.isConnected()) {
             continue;
         }
 
@@ -256,7 +272,7 @@ void WatchedPeer::startRecording(PeerWatch::Recorder recorder, std::size_t maxBy
     const double now = watch->getTime();
     recording = {.writer = std::make_unique<MatchRecorder>(now, maxBytes), .ended = std::move(ended)};
     for (const auto& [player, link] : links) {
-        if (link.joined) {
+        if (link.isConnected()) {
             recording.writer->addEvent(now, {.kind = Peer::EventKind::Joined, .player = player});
         }
     }

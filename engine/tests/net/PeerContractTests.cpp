@@ -133,6 +133,9 @@ TEST_P(PeerContractTest, TellsBothSidesThatADisconnectedPlayerLeft) {
     EXPECT_EQ(client[0].kind, Peer::EventKind::Left);
     EXPECT_EQ(client[0].player, peers[0].getLocalPlayer());
 
+    // A message may still be lost instead of refused until the next call of `receive`.
+    EXPECT_TRUE(harness->settle(peers[0]).empty());
+    EXPECT_TRUE(harness->settle(peers[1]).empty());
     EXPECT_EQ(test::ContractFailure::codeOf([&] { peers[1].send(peers[0].getLocalPlayer(), Peer::Channel::ReliableOrdered, PeerHarness::bytesOf("Hello.")); }), "notFound");
     EXPECT_EQ(test::ContractFailure::codeOf([&] { peers[0].send(peers[1].getLocalPlayer(), Peer::Channel::ReliableOrdered, PeerHarness::bytesOf("Hello.")); }), "notFound");
 }

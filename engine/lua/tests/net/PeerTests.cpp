@@ -70,6 +70,7 @@ TEST_F(PeerTest, PlaysASessionOnALocalNetworkFromLua) {
     fixture.runLua("client:close() client:close() network:advance(0.05) left = server:receive()[1]");
     EXPECT_EQ(fixture.lua("return left.kind .. ' ' .. left.player"), "left 2");
     EXPECT_EQ(failureOf(fixture, "client:send(1, 'Hello.')"), "notOpen: The peer is closed.");
+    fixture.runLua("server:send(2, 'Lost.') server:receive()");
     EXPECT_EQ(failureOf(fixture, "server:send(2, 'Hello.')"), "notFound: The player 1 does not reach the player 2.");
     EXPECT_NE(failureOf(fixture, "server:send(1, 'Hello.', {reliable = true})").find("invalid: Unknown option \"reliable\""), std::string::npos);
     EXPECT_EQ(failureOf(fixture, "require('haylen.net').newLocalNetwork({loss = 1})"), "invalid: A local network needs a loss from 0 up to below 1.");

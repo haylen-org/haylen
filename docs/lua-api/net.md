@@ -1131,7 +1131,7 @@ Returns the list of the events that arrived since the last call, in the order th
 | Kind | Meaning |
 | --- | --- |
 | `'joined'` | The player `player` became reachable. The server of WebSockets, of WebTransport or of a UDP session also names the numeric `address` that it sees the player at, such as `'203.0.113.7'`, for a limit or a ban of its own. Behind a proxy it is the address of the proxy. |
-| `'left'` | The player `player` is no longer reachable, and a send to it raises an error. |
+| `'left'` | The player `player` is no longer reachable. A message to it is lost until the next call of `peer:receive`, so the code that answers the messages of this list needs no check, and raises an error from then on. |
 | `'received'` | A message of the player `player` arrived on `channel` with the bytes `data`. |
 
 ```lua

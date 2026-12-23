@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 266 of the contract.
+The engine follows version 267 of the contract.
 
 ## The context ai
 
@@ -5945,7 +5945,7 @@ What happened in the session.
 | Value | Description |
 | --- | --- |
 | `joined` | A player became reachable. |
-| `left` | A player is no longer reachable, and a send to it fails. |
+| `left` | A player is no longer reachable. A message to it is lost or fails until the next call of `receive`, and fails from then on. |
 | `received` | A message of a player arrived. |
 
 #### The struct `Peer.Event` of net

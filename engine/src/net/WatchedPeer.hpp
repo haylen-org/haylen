@@ -60,8 +60,9 @@ class WatchedPeer final : public PeerProvider {
   private:
     // What the peer knows of a player that joined.
     struct Link {
-        // Whether the app heard the player join and has not heard it leave.
+        // Whether the app heard the player join, and whether the last call of `receive` told the app that it left.
         bool joined = false;
+        bool left = false;
         DelayLine::Track incoming{};
         DelayLine::Track outgoing{};
 
@@ -75,6 +76,10 @@ class WatchedPeer final : public PeerProvider {
         double jitter = 0.0;
         double sentRate = 0.0;
         double receivedRate = 0.0;
+
+        [[nodiscard]] bool isConnected() const noexcept {
+            return joined && !left;
+        }
     };
 
     // One call of `receive`, which hands each event of the transport to the reader of the app.
@@ -93,6 +98,8 @@ class WatchedPeer final : public PeerProvider {
     [[nodiscard]] bool isSimulating() const noexcept;
     [[nodiscard]] static double smooth(double last, double value) noexcept;
     void addSimulated(PeerClient::Stats& stats) const noexcept;
+    // Whether the player is one that the app may still send to, which it is until the call of `receive` after the one that told of its leave.
+    [[nodiscard]] bool isCounted(std::uint32_t player) const noexcept;
     [[nodiscard]] std::optional<PeerClient::Stats> findStats(std::uint32_t player);
     [[nodiscard]] std::vector<std::byte> finish(Recording& recording);
     static void forward(void* user, const void* item);
@@ -107,6 +114,7 @@ class WatchedPeer final : public PeerProvider {
     DelayLine outbound;
     PeerEvents ready;
     std::map<std::uint32_t, Link> links;
+    std::vector<std::uint32_t> leavers;
     std::array<Recording, 2> recordings;
     bool carrier = false;
 };

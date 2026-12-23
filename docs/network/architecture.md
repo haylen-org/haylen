@@ -25,7 +25,7 @@ A peer is the connection of one player to a session. Every player has an ID abov
 
 A message travels on one of three channels. `reliableOrdered` delivers every message once and in order, such as chat and commands. `reliableUnordered` delivers every message once in any order, such as the pieces of a level. `unreliable` delivers a message at most once, such as the state of a moving player that the next message replaces. Each channel has a largest message, which `getMaxMessageSize` answers.
 
-A peer never calls the app. The app asks for the events with `receive` once for each step of the match, which keeps the step in one place and costs nothing between steps. An event tells that a player `joined`, `left` or that a message was `received`, with its bytes.
+A peer never calls the app. The app asks for the events with `receive` once for each step of the match, which keeps the step in one place and costs nothing between steps. An event tells that a player `joined`, `left` or that a message was `received`, with its bytes. A connection may end at any moment, so a script may still send to a player until the call of `receive` after the one that told of its `left`, and those messages are lost.
 
 ```lua
 local net = require('haylen.net')
