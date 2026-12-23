@@ -493,7 +493,6 @@ class Device final : public gpu::Device {
         bool indexDirty = true;
         bool resourcesDirty = true;
         bool uniformsDirty = true;
-        const ProgramRecord* uniformSetProgram = nullptr;
         VkDescriptorSet uniformSet = VK_NULL_HANDLE;
         std::uint32_t uniformMask = 0;
         std::array<VkBuffer, kMaxBlocks> uniformBuffers{};

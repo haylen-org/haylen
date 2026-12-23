@@ -2225,7 +2225,6 @@ void Device::destroy(Pipeline pipeline) noexcept {
         bound.program = nullptr;
         bound.layout = VK_NULL_HANDLE;
         bound.resourceLayout = VK_NULL_HANDLE;
-        bound.uniformSetProgram = nullptr;
         bound.uniformSet = VK_NULL_HANDLE;
     }
 
@@ -3286,7 +3285,6 @@ void Device::resetDrawState() noexcept {
     bound.resourcesDirty = true;
     bound.uniformsDirty = true;
     bound.uniformSet = VK_NULL_HANDLE;
-    bound.uniformSetProgram = nullptr;
     bound.uniformMask = 0;
 }
 
@@ -3405,9 +3403,8 @@ void Device::bindUniforms() {
         }
     }
 
-    if (bound.uniformSet == VK_NULL_HANDLE || bound.uniformSetProgram == nullptr || !sharesUniforms(*bound.uniformSetProgram, program)) {
+    if (bound.uniformSet == VK_NULL_HANDLE) {
         bound.uniformSet = descriptors.getUniformSet(program.uniformLayout, program.uniformBlocks, std::span(bound.uniformBuffers).first(program.uniformBlocks.size()));
-        bound.uniformSetProgram = &program;
     }
 
     bound.uniformsDirty = false;
