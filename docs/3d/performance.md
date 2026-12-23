@@ -86,6 +86,19 @@ end
 
 In C++, `Renderer3D::getDegradations` returns the same entries.
 
+The list tells what the last frame drew. An app that wants to know before it draws asks [`graphics3d.capabilities()`](../lua-api/graphics3d.md#graphics3dcapabilities), which answers for every feature that depends on the device, every effect and every antialiasing. The features take the kinds of the table below, and the `reason` is the same sentence in both places.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local shadows = graphics3d.capabilities().features.shadows
+if shadows.state == 'unsupported' then
+    self:drawBlobShadows()
+end
+```
+
+In C++, `Renderer3D::getCapabilities` returns a `graphics3d::Capabilities3D`. The kinds `shadowsCut`, `shadowTiles`, `screenShadowsCut`, `debugDepth`, `debugDrawings` and `streamedLevels` depend on what the app draws and not on the device alone, so only the list has them.
+
 | Kind | What draws with less | What `count` counts |
 | --- | --- | --- |
 | `effect` | An effect of the screen that runs another way or not at all, by its `name`. | Views |

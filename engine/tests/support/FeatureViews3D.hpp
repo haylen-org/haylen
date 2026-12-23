@@ -1,0 +1,57 @@
+#pragma once
+
+#include <memory>
+#include <set>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "haylen/3d/graphics/Anchor3D.hpp"
+#include "haylen/3d/graphics/Camera3D.hpp"
+#include "haylen/3d/graphics/Capabilities3D.hpp"
+#include "haylen/3d/graphics/Degradation3D.hpp"
+#include "haylen/3d/graphics/RenderWorld3D.hpp"
+#include "haylen/graphics/RenderTarget.hpp"
+
+namespace haylen::core {
+class Engine;
+}
+
+namespace haylen::test {
+class EngineFixture;
+
+// Draws a world of 3D that uses every feature of the capabilities of the renderer, and every effect and antialiasing that a camera can name, and compares what its views drew with less with what the capabilities told before. It holds the same on a simulated device and on a real one.
+class FeatureViews3D final {
+  public:
+    explicit FeatureViews3D(EngineFixture& engine);
+
+    // Draws the views for a few frames and returns a sentence for each feature, effect and antialiasing whose state the views contradict.
+    [[nodiscard]] std::vector<std::string> findDisagreements();
+
+  private:
+    using Support = graphics3d::Capabilities3D::Support;
+
+    // The kinds, or the names of the effects and the antialiasings, that the views drew with less, each with its reason.
+    using Reduced = std::set<std::pair<std::string, std::string>>;
+
+    static constexpr int kSize = 64;
+    static constexpr int kFrames = 3;
+
+    void addSurfaces();
+    void addLights();
+    void addCameras();
+    void addSplats();
+    void render(core::Engine& engine) const;
+
+    // Compares the state of one feature with what the views drew with less, whose reason is that of the feature that it builds on where that one does not run at all.
+    static void compare(const std::string& name, const Support& support, const Reduced& reduced, std::vector<std::string>& disagreements);
+
+    EngineFixture& fixture;
+    graphics3d::Capabilities3D capabilities;
+    std::shared_ptr<graphics3d::RenderWorld3D> world = std::make_shared<graphics3d::RenderWorld3D>();
+    std::vector<graphics3d::Camera3D> cameras;
+    std::shared_ptr<graphics3d::Anchor3D> anchor;
+    graphics::RenderTarget target;
+};
+
+} // namespace haylen::test

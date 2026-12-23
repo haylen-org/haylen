@@ -113,6 +113,15 @@ TEST_F(Renderer3DTest, RunsTheEffectsThatTheCameraNames) {
     EXPECT_NE(lua("graphics3d.addEffect('ambientOcclusion', wide)").find("Another effect of 3D views already has the name \"ambientOcclusion\"."), std::string::npos);
 }
 
+// The capabilities hold the features by their kinds and the effects, the effects of the lens and the antialiasings by the names that cameras give them, with those that the app adds while they are connected.
+TEST_F(Renderer3DTest, TellsHowEachFeatureAndEffectRunsOnTheDevice) {
+    EXPECT_EQ(lua("local c = graphics3d.capabilities() return c.tier .. ' ' .. c.features.shadows.state .. ' ' .. c.effects.ambientOcclusion.state .. ' ' .. c.postEffects.bloom.state .. ' ' .. c.antialiasings.temporal.state"), "modern supported supported supported supported");
+    fixture.runLua("added = graphics3d.addEffect('wide', graphics3d.newAmbientOcclusion())");
+    EXPECT_EQ(lua("local wide = graphics3d.capabilities().effects.wide return wide.state .. '|' .. wide.reason .. '|'"), "supported||");
+    fixture.runLua("added:disconnect()");
+    EXPECT_EQ(lua("return tostring(graphics3d.capabilities().effects.wide)"), "nil");
+}
+
 // Every effect of the screen takes its options as properties and tells how it runs on the device, the renderer tells its tier, a light asks for contact shadows, and a camera runs the built-in effects by their names.
 TEST_F(Renderer3DTest, MakesEveryEffectOfTheScreenWithItsOptions) {
     // clang-format off

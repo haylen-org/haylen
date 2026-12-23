@@ -37,7 +37,7 @@ class EnvironmentBaker3D final {
     EnvironmentBaker3D(graphics::Device& graphics, graphics::FrameComposer& frames, const Shaders3D& packages);
 
     // Whether the device bakes environments, which needs `kFormat`.
-    [[nodiscard]] bool canBake() const;
+    [[nodiscard]] static bool canBake(const gpu::Device::Capabilities& capabilities) noexcept;
 
     // Returns the bake of an environment for a view of the frame, and asks for a bake of its version when its cube holds another, which `bake` records before the views draw, so the cube of a first bake shows in the frame that asks for it. A device that cannot bake returns nothing.
     [[nodiscard]] std::optional<Bake> request(const lighting3d::Environment3D& environment, std::uint64_t frame);

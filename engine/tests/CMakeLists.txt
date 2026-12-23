@@ -114,6 +114,7 @@ set(HAYLEN_TEST_SOURCES
   3d/graphics/BehaviorOperations3DContractTests.cpp
   3d/graphics/Camera3DTests.cpp
   3d/graphics/CameraControl3DTests.cpp
+  3d/graphics/Capabilities3DTests.cpp
   3d/graphics/Captions3DTests.cpp
   3d/graphics/EffectMaterial3DTests.cpp
   3d/graphics/Frame3DTests.cpp
@@ -768,6 +769,7 @@ set(HAYLEN_TEST_SUPPORT_SOURCES
   support/LoopbackWebSocket.cpp
   support/EventLoop.cpp
   support/FakeVideoDecoder.cpp
+  support/FeatureViews3D.cpp
   support/GltfFiles.cpp
   support/HeldAuthenticator.cpp
   support/HttpHead.cpp

@@ -30,6 +30,9 @@ class ShadowPlanner3D final {
     static constexpr std::size_t kMaxLocalTiles = 128;
     static constexpr std::size_t kMaxTiles = kCascades + kMaxLocalTiles;
 
+    // The texels along the whole atlas, which takes half of them on a device whose images are smaller.
+    static constexpr int kAtlasWidth = 4096;
+
     // The bits of the pipeline of a caster, past those of its mesh: an alpha mask, a base color texture and colors of the vertices that its alpha reads, back faces that cast too, back faces that cast alone, a skin that bends its mesh, morph targets that move it, the moments of the variance filters, which it writes as a color, the transmittance map, which a transparent caster writes the light it lets through into, the normals and tangents of a mesh that the hooks of a surface shader read, which a caster variant without them leaves out, the extensions of a masked standard surface whose alpha comes through them, and the projection of such a surface on a mesh without texture coordinates, which reads its base color texture along the projection, the stencil of a view, which a caster flattened onto the plane of a planar shadow marks, the caustics of a transparent caster, which read the depths of its tile, the two eyes of a pass of two views, whose planar shadows mark the stencil of both eyes at once, and the positions of a skinned or morphed caster that a compute program bent, which it reads in the place of its skin and its morph targets.
     static constexpr std::uint32_t kMaskBit = 1;
     static constexpr std::uint32_t kTextureBit = 2;
@@ -266,7 +269,7 @@ class ShadowPlanner3D final {
     DepthConvention3D depth;
     bool momentsDrawn = false;
     bool transmittanceDrawn = false;
-    int atlasWidth = 4096;
+    int atlasWidth = kAtlasWidth;
     int atlasHeight = 2048;
     int cascadeSize = 1024;
     int minTileSize = 64;

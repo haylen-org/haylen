@@ -123,6 +123,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.newScreenReflections(options)`](#graphics3dnewscreenreflectionsoptions) | New reflections of the screen | [ScreenReflections3D](#screenreflections3d) |
 | [`graphics3d.newScreenGlobalIllumination(options)`](#graphics3dnewscreenglobalilluminationoptions) | A new global illumination of the screen | [ScreenGlobalIllumination3D](#screenglobalillumination3d) |
 | [`graphics3d.tier()`](#graphics3dtier) | A string | [Effects](#effects) |
+| [`graphics3d.capabilities()`](#graphics3dcapabilities) | A table | [Effects](#effects) |
 | [`graphics3d.addEffect(name, effect, options)`](#graphics3daddeffectname-effect-options) | A `Connection` | [Effects](#effects) |
 | [`graphics3d.newEffectMaterial(shader, options)`](#graphics3dneweffectmaterialshader-options) | A new effect material | [EffectMaterial3D](#effectmaterial3d) |
 | [`graphics3d.addPass(name, pass, options)`](#graphics3daddpassname-pass-options) | A `Connection` | [Passes](#passes) |
@@ -1720,6 +1721,41 @@ local graphics3d = require('haylen.graphics3d')
 
 if graphics3d.tier() == 'portable' then
     print(graphics3d.newScreenGlobalIllumination():support().reason)
+end
+```
+
+#### graphics3d.capabilities()
+
+Returns what the 3D renderer does on this device, before any view draws. An app picks its quality with it, or tells the person why something looks simpler. Each call makes a new table, so an app asks once and keeps the answer.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `tier` | string | The tier of the renderer, as [`graphics3d.tier()`](#graphics3dtier) returns it. |
+| `features` | table | How each feature that depends on the device runs, under its kind. |
+| `effects` | table | How each effect of the screen runs, under the name that a camera gives it in `effects`. |
+| `postEffects` | table | How each effect of the lens runs, under the name that a camera gives it in `post.effects`. |
+| `antialiasings` | table | How each antialiasing runs, under the name that a camera gives it in `antialiasing`. |
+
+Each answer is a table with two fields, as `effect:support()` returns it. The `state` is `'supported'`, `'fallback'` where views draw something close in its place, or `'unsupported'` where they leave it out. The `reason` is a sentence that says what the device lacks, and an empty string for `'supported'`.
+
+The kinds of `features` are `colorFormat`, `environment`, `samples`, `sampleResolve`, `transparency`, `transmission`, `transmissionBlur`, `stencil`, `splats`, `outlines`, `autoExposure`, `shadows`, `shadowAtlas`, `shadowEdges`, `shadowFilter`, `shadowTransmittance`, `screenShadows`, `caustics` and `anchors`. The [performance guide](../3d/performance.md#what-a-device-draws-with-less) explains each one. The answers hold for cameras that name no color format and no count of samples.
+
+The effects and the antialiasings are the ones of the renderer and the ones that the app and its plugins added, while they are connected.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local capabilities = graphics3d.capabilities()
+if capabilities.antialiasings.temporal.state == 'supported' then
+    self.camera.antialiasing = 'temporal'
+else
+    self.camera.antialiasing = 'fxaa'
+end
+
+for kind, support in pairs(capabilities.features) do
+    if support.state ~= 'supported' then
+        print(kind, support.state, support.reason)
+    end
 end
 ```
 

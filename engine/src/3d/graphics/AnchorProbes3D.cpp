@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "3d/graphics/Degradations3D.hpp"
+#include "3d/graphics/DeviceSupport3D.hpp"
 #include "3d/graphics/ScreenPass3D.hpp"
 #include "haylen/3d/graphics/Anchor3D.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
@@ -23,7 +24,7 @@
 
 namespace haylen::graphics3d {
 
-AnchorProbes3D::AnchorProbes3D(graphics::Device& graphics, Degradations3D& record) : device(graphics), degradations(record) {}
+AnchorProbes3D::AnchorProbes3D(graphics::Device& graphics, const DeviceSupport3D& support, Degradations3D& record) : device(graphics), deviceSupport(support), degradations(record) {}
 
 void AnchorProbes3D::add(const std::shared_ptr<Anchor3D>& anchor) {
     if (contains(*anchor)) {
@@ -91,8 +92,8 @@ bool AnchorProbes3D::plan(const Plan& request) {
         return false;
     }
 
-    if (!request.samplesDepth) {
-        degradations.add(Degradation3D::Kind::Anchors, counted, "This device samples no depth image of 3D views, so 3D anchors cannot tell when surfaces cover them and always show.");
+    if (!deviceSupport.samplesDepth()) {
+        degradations.add(Degradation3D::Kind::Anchors, counted, deviceSupport.getReason(Degradation3D::Kind::Anchors));
         return false;
     }
 

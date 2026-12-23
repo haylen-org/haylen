@@ -16,13 +16,13 @@ namespace haylen::graphics3d {
 
 EnvironmentBaker3D::EnvironmentBaker3D(graphics::Device& graphics, graphics::FrameComposer& frames, const Shaders3D& packages) : device(graphics), composer(frames), shaders(packages) {}
 
-bool EnvironmentBaker3D::canBake() const {
-    const gpu::Device::FormatSupport& support = device.getGpu().getCapabilities().getFormat(kFormat);
+bool EnvironmentBaker3D::canBake(const gpu::Device::Capabilities& capabilities) noexcept {
+    const gpu::Device::FormatSupport& support = capabilities.getFormat(kFormat);
     return support.render && support.filter && support.mipmaps;
 }
 
 std::optional<EnvironmentBaker3D::Bake> EnvironmentBaker3D::request(const lighting3d::Environment3D& environment, std::uint64_t frame) {
-    if (!canBake()) {
+    if (!canBake(device.getGpu().getCapabilities())) {
         return std::nullopt;
     }
 

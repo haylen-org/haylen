@@ -30,6 +30,7 @@
 #include "3d/graphics/Deformations3D.hpp"
 #include "3d/graphics/Degradations3D.hpp"
 #include "3d/graphics/DepthPyramid3D.hpp"
+#include "3d/graphics/DeviceSupport3D.hpp"
 #include "3d/graphics/EnvironmentBaker3D.hpp"
 #include "3d/graphics/InstanceAssembly3D.hpp"
 #include "3d/graphics/InstanceAttributes3D.hpp"
@@ -1584,10 +1585,10 @@ struct Renderer3D::State {
     static constexpr std::uint32_t kContourNormalsBit = kTransmittanceBit;
 
     // The format of the transmittance map of the shadows, which a device draws into and blends for it, as half floats that keep the depth of the nearest transparent caster in their alpha.
-    static constexpr gpu::Device::PixelFormat kTransmittanceFormat = gpu::Device::PixelFormat::Rgba16Float;
+    static constexpr gpu::Device::PixelFormat kTransmittanceFormat = DeviceSupport3D::kTransmittanceFormat;
 
     // The format of the moments of the variance filters, which a device draws into and filters for them, and the blocks of the passes that keep the tiles of the atlas: the depth that a clear writes, the light of the moments that a caster writes, and the step, the radius and the first pixel of a blur.
-    static constexpr gpu::Device::PixelFormat kMomentsFormat = gpu::Device::PixelFormat::Rgba16Float;
+    static constexpr gpu::Device::PixelFormat kMomentsFormat = DeviceSupport3D::kMomentsFormat;
 
     // The exponent that warps the depths of the exponential variance filter, as `kHaylenMomentsExponent` of `haylen/3d/lighting3d.glsl` does.
     static constexpr float kEvsmExponent = 5.54F;
@@ -1685,8 +1686,8 @@ struct Renderer3D::State {
     static constexpr std::uint32_t kCasterFormatShift = 32U;
 
     // The formats of the images of weighted transparency: half floats for the sums of the light and the alpha that each surface adds, and bytes for the revealage, the product of 1 minus the alpha of every surface.
-    static constexpr gpu::Device::PixelFormat kSumsFormat = gpu::Device::PixelFormat::Rgba16Float;
-    static constexpr gpu::Device::PixelFormat kRevealageFormat = gpu::Device::PixelFormat::R8;
+    static constexpr gpu::Device::PixelFormat kSumsFormat = DeviceSupport3D::kSumsFormat;
+    static constexpr gpu::Device::PixelFormat kRevealageFormat = DeviceSupport3D::kRevealageFormat;
 
     // The step of the turn of the noise of hashed alpha from one frame to the next, in steps of 1 over `ViewEffect3D::kNoiseFrames`, an odd number near that count times the fraction of the golden ratio. The frames of a turn thus take each of that many evenly spaced turns once, so every pixel of a view whose antialiasing gathers those frames meets every threshold of its noise once and averages into its alpha, the first frames already spread over 0 to 1, and the frames of each offset of the jitter spread too.
     static constexpr std::uint64_t kAlphaNoiseStride = 39;
@@ -1776,8 +1777,6 @@ struct Renderer3D::State {
     [[nodiscard]] static int getModelNumber(Material3D::Model model) noexcept;
     [[nodiscard]] static std::optional<IndexRange> getIndexRange(const Mesh3D& mesh, const MeshData3D::Submesh& submesh) noexcept;
     [[nodiscard]] const graphics::Shader& getSurfaceShader(const Material3D& material) const noexcept;
-    [[nodiscard]] static bool drawsMoments(const gpu::Device::Capabilities& capabilities) noexcept;
-    [[nodiscard]] static bool drawsTransmittance(const gpu::Device::Capabilities& capabilities) noexcept;
     [[nodiscard]] static bool isMoments(lighting3d::Light3D::ShadowFilter filter) noexcept;
 
     // Whether the draw draws the mirrored copies of its instances, which its key tells, the bits that the draw itself gives its pipelines, for its mirrored copies and its contour, the front faces of the pipelines of a set of bits, and the first record of the copies that the draw of a batch draws.
@@ -1901,6 +1900,9 @@ struct Renderer3D::State {
     [[nodiscard]] graphics::GpuObject<gpu::Device::Image> makeStepImage(const View& view, int width, int height, gpu::Device::PixelFormat format, std::string_view label);
     void checkEffects(const Camera3D& camera) const;
     void findEffects(View& view);
+    [[nodiscard]] ViewEffect3D::Support measureEffect(const ViewEffect3D& effect) const;
+    [[nodiscard]] PostEffect3D::Support measurePostEffect(const PostEffect3D& effect) const;
+    [[nodiscard]] Antialiasing3D::Support measureAntialiasing(const Antialiasing3D& antialiasing) const;
     void checkAntialiasing(const Camera3D& camera) const;
     [[nodiscard]] bool gathersSamples(const Camera3D& camera) const;
     void findAntialiasing(View& view, const Camera3D& camera);
@@ -1992,7 +1994,6 @@ struct Renderer3D::State {
     [[nodiscard]] static bool isCloud(const RenderWorld3D::Instances& instances, const Draw& draw) noexcept;
     [[nodiscard]] static std::uint64_t getInstanceKey(const RenderWorld3D::Instances& instances, std::uint32_t place) noexcept;
     [[nodiscard]] static std::size_t findCloudsEnd(const View& view, const RenderWorld3D::Instances& instances, std::size_t first);
-    [[nodiscard]] gpu::Device::PixelFormat getSplatFormat(int samples) const noexcept;
     void prepareSplats(View& view);
     void drawSplats(const View& view, std::size_t first, std::size_t end);
     void drawCloud(const View& view, const Draw& draw, const SplatDrawer3D::Look& look, SplatDrawer3D::Part part, const SplatDrawer3D::Target& target);
@@ -2113,7 +2114,6 @@ struct Renderer3D::State {
     [[nodiscard]] gpu::Device::Pipeline getOutlinePipeline(const graphics::Shader& shader, std::uint64_t bits, const Mesh3D& mesh, int samples, MaskLayers layers);
     [[nodiscard]] static bool isWeighted(const View& view, const RenderWorld3D::Instances& instances, const Draw& draw, const Material3D& material) noexcept;
     [[nodiscard]] static bool sharesTag(std::span<const std::string> tags, std::span<const std::string> wanted) noexcept;
-    [[nodiscard]] bool canWeigh(int samples) const noexcept;
     void prepareTransparency(View& view);
     [[nodiscard]] gpu::Device::ColorAttachment getViewColor(const View& view, bool first, bool last, bool resolves) const;
     [[nodiscard]] static DrawPass getDrawPass(const View& view, const Material3D& material, Queue queue) noexcept;
@@ -2176,7 +2176,6 @@ struct Renderer3D::State {
     [[nodiscard]] std::uint64_t getStateKey(std::uint64_t key, const RenderState& render);
     [[nodiscard]] static std::uint64_t foldStencilFace(const gpu::Device::StencilFace& face) noexcept;
     [[nodiscard]] static RenderState getViewState(const View& view, const RenderState& render) noexcept;
-    [[nodiscard]] std::optional<gpu::Device::PixelFormat> findStencilDepthFormat() const noexcept;
     [[nodiscard]] static bool testsStencil(const View& view, const Material3D& material) noexcept;
     void applyStencilReference(const View& view, const Material3D& material, Applied& applied);
     [[nodiscard]] gpu::Device::DepthStencil getDepthState(const RenderState& render) const noexcept;
@@ -2186,11 +2185,7 @@ struct Renderer3D::State {
     [[nodiscard]] gpu::Device::Pipeline getBackgroundDepthPipeline(const View& view, bool showsImage);
     [[nodiscard]] math::Mat4 getSkyToWorld(const View& view) const;
     [[nodiscard]] SkyStereoDepthBlock makeSkyStereoBlock(const View& view) const;
-    [[nodiscard]] bool drawsLight(gpu::Device::PixelFormat format) const noexcept;
     [[nodiscard]] gpu::Device::PixelFormat chooseFormat(const Camera3D& camera) const;
-    [[nodiscard]] bool drawsSamples(int samples, gpu::Device::PixelFormat format) const noexcept;
-    [[nodiscard]] int getDefaultSamples(gpu::Device::PixelFormat format) const noexcept;
-    [[nodiscard]] bool weighsSamples(int samples, gpu::Device::PixelFormat format) const noexcept;
     void resolveView(const View& view, std::size_t index);
     [[nodiscard]] gpu::Device::Image getAdded(const View& view);
     void adaptExposure(View& view);
@@ -2225,12 +2220,9 @@ struct Renderer3D::State {
     const Shaders3D& shaders;
     const std::uint32_t lightBudget;
     DepthConvention3D depth;
-    gpu::Device::PixelFormat colorFormat = gpu::Device::PixelFormat::Rgba8Srgb;
-    gpu::Device::PixelFormat depthFormat = gpu::Device::PixelFormat::Depth32Float;
 
-    // The format of the depth of the views that draw surfaces with a stencil, none on a device that draws no depth with a stencil the way the views need theirs.
-    std::optional<gpu::Device::PixelFormat> stencilDepthFormat;
-    Tier3D tier = Tier3D::Portable;
+    // What the device lets the views do, which they draw by and the capabilities answer with.
+    DeviceSupport3D deviceSupport;
 
     // Whether compute programs list the lights of the clusters of the views on the GPU, which the modern tier does on a device with compute, through the programs of `clusters3d`.
     bool computesClusters = false;
@@ -2257,10 +2249,6 @@ struct Renderer3D::State {
     // The indices from 0 up that the draws of single instances and of batches read on the modern tier.
     graphics::Buffer instanceIndices;
     std::size_t indexCapacity = 0;
-    int defaultSamples = 1;
-
-    // The samples of a pixel that a view asks for when its camera names none.
-    static constexpr int kDefaultSamples = 4;
 
     // The planner and the cache of the shadow atlas, whose tiles of spot and point lights draw once in a frame, before the first view, with the draws of the casters of depth and of the transparent casters of each entry of the cache that draws in the frame and the view whose stream holds their runs, the atlas of the moments of the variance filters at half its size, with the images of each side of a tile that their blur passes through, and the transmittance map at half its size.
     ShadowPlanner3D planner;
@@ -2269,7 +2257,6 @@ struct Renderer3D::State {
     std::vector<std::vector<Draw>> localTransparent;
     std::vector<std::size_t> localViews;
     std::vector<std::uint8_t> localComplete;
-    std::optional<gpu::Device::PixelFormat> shadowFormat;
     graphics::Texture shadowAtlas;
     graphics::GpuObject<gpu::Device::Sampler> shadowSampler;
     graphics::Texture shadowLayers;
@@ -2277,7 +2264,6 @@ struct Renderer3D::State {
     std::optional<graphics::Shader> tilesShader;
 
     // The format of the stencil images of the volumes and planar shadows, none on a device that draws no depth with stencil, and their programs.
-    std::optional<gpu::Device::PixelFormat> screenStencilFormat;
     std::optional<graphics::Shader> screenShadowsShader;
     bool localDrawn = false;
     bool preparedShadowsWait = false;
@@ -2413,39 +2399,12 @@ struct Renderer3D::State {
     DecalAtlas3D decalAtlas;
 };
 
-Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, std::uint32_t budget, int decalTextureSize) : device(graphics), jobs(workers), composer(frames), shaders(packages), lightBudget(budget), planner(DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, drawsMoments(graphics.getGpu().getCapabilities()), drawsTransmittance(graphics.getGpu().getCapabilities())), shadowCache(planner), anchors(graphics, degradations), environments(graphics, frames, packages), decalAtlas(graphics, frames, packages, decalTextureSize) {
-    device.follow({.released = [this](gpu::Device&) { forgetImages(); }, .refill = [this] { environments.refill(); }}, reading.getLifetime());
+Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, std::uint32_t budget, int decalTextureSize) : device(graphics), jobs(workers), composer(frames), shaders(packages), lightBudget(budget), deviceSupport(graphics.getGpu().getCapabilities()), planner(DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, deviceSupport.drawsMoments(), deviceSupport.drawsTransmittance()), shadowCache(planner), anchors(graphics, deviceSupport, degradations), environments(graphics, frames, packages), decalAtlas(graphics, frames, packages, decalTextureSize) {
+    device.follow({.released = [this](gpu::Device&) { forgetImages(); }, .restored = [this](gpu::Device& gpu) { deviceSupport = DeviceSupport3D(gpu.getCapabilities()); }, .refill = [this] { environments.refill(); }}, reading.getLifetime());
     const gpu::Device::Capabilities& capabilities = device.getGpu().getCapabilities();
     depth = DepthConvention3D::of(capabilities);
 
-    if (!capabilities.getFormat(gpu::Device::PixelFormat::Depth32Float).render) {
-        depthFormat = gpu::Device::PixelFormat::Depth24Stencil8;
-    }
-
-    stencilDepthFormat = findStencilDepthFormat();
-    tier = capabilities.hasStorageBuffers() ? Tier3D::Modern : Tier3D::Portable;
-    computesClusters = tier == Tier3D::Modern && capabilities.compute;
-    if (drawsLight(gpu::Device::PixelFormat::Rgba16Float)) {
-        colorFormat = gpu::Device::PixelFormat::Rgba16Float;
-    }
-
-    defaultSamples = getDefaultSamples(colorFormat);
-    screenStencilFormat = ScreenShadows3D::findFormat(capabilities);
-
-    // The shadow atlas takes the first depth format that the device draws into, samples and blends the comparisons of, for soft edges, or else the first that it draws into and samples, on a device whose draws keep their comparisons beside the depths that the lit surfaces read.
-    if (!capabilities.depthReadsBesideComparisons) {
-        return;
-    }
-
-    constexpr std::array<gpu::Device::PixelFormat, 3> kShadowFormats{gpu::Device::PixelFormat::Depth32Float, gpu::Device::PixelFormat::Depth24Stencil8, gpu::Device::PixelFormat::Depth16};
-    for (const bool blended : {true, false}) {
-        for (const gpu::Device::PixelFormat format : kShadowFormats) {
-            const gpu::Device::FormatSupport& support = capabilities.getFormat(format);
-            if (!shadowFormat && support.render && support.sample && (support.compareFilter || !blended)) {
-                shadowFormat = format;
-            }
-        }
-    }
+    computesClusters = deviceSupport.getTier() == Tier3D::Modern && capabilities.compute;
 }
 
 // Runs before a lost GPU device goes, whose images and buffers held the frames so far. The views and the worlds start as new ones do, without a history, and a capture measures its whole view again before it goes on with the tile it was at.
@@ -2851,7 +2810,7 @@ int Renderer3D::State::bindMesh(gpu::Device::Bindings& bindings, const Mesh3D& m
         return 0;
     }
 
-    if (tier == Tier3D::Modern) {
+    if (deviceSupport.getTier() == Tier3D::Modern) {
         return bindInstanceIndices(bindings, records, buffer, stream, draw, instances);
     }
 
@@ -2930,7 +2889,7 @@ int Renderer3D::State::bindInstanceIndices(gpu::Device::Bindings& bindings, std:
 // The shells of a draw read the entries of its stream on the modern tier, whose records lie in the storage buffer of its world or of its batch, and the records of the shells themselves on the portable one.
 void Renderer3D::State::bindShells(gpu::Device::Bindings& bindings, std::size_t slot, const WorldBuffer& buffer, const Stream& stream, const Draw& draw, const RenderWorld3D::Instances& instances) const {
     bindings.vertexBuffers[slot] = stream.shells.buffer.getGpuBuffer();
-    if (tier != Tier3D::Modern) {
+    if (deviceSupport.getTier() != Tier3D::Modern) {
         bindings.vertexOffsets[slot] = static_cast<int>(draw.firstShell * sizeof(ShellRecord));
         return;
     }
@@ -3195,18 +3154,6 @@ gpu::Device::Pipeline Renderer3D::State::keepPipeline(const graphics::Shader& sh
 
     programBlocks[made.get().id] = blocks;
     return shader.keepPipeline(key, std::move(made));
-}
-
-// The moments of the variance filters keep half floats that the device draws into and blends between texels.
-bool Renderer3D::State::drawsMoments(const gpu::Device::Capabilities& capabilities) noexcept {
-    const gpu::Device::FormatSupport& support = capabilities.getFormat(kMomentsFormat);
-    return support.render && support.sample && support.filter;
-}
-
-// The transmittance map keeps half floats that the device draws into and blends, multiplying their colors and keeping the nearest depth.
-bool Renderer3D::State::drawsTransmittance(const gpu::Device::Capabilities& capabilities) noexcept {
-    const gpu::Device::FormatSupport& support = capabilities.getFormat(kTransmittanceFormat);
-    return support.render && support.sample && support.blend;
 }
 
 bool Renderer3D::State::isMoments(lighting3d::Light3D::ShadowFilter filter) noexcept {
@@ -3712,7 +3659,7 @@ void Renderer3D::State::loadShaders() {
         preskinShader->prepare(device);
     }
 
-    if (tier == Tier3D::Modern && cullsCopies(device.getGpu().getCapabilities())) {
+    if (deviceSupport.getTier() == Tier3D::Modern && cullsCopies(device.getGpu().getCapabilities())) {
         cullingShader = shaders.get("culling3d");
         cullingShader->prepare(device);
     }
@@ -3748,7 +3695,7 @@ void Renderer3D::State::loadLtcTable() {
         }
     }
 
-    if (tier == Tier3D::Modern) {
+    if (deviceSupport.getTier() == Tier3D::Modern) {
         ltcBuffer = device.createBuffer(std::as_bytes(std::span(ltcCells)), {.usage = {.storage = true}, .update = gpu::Device::BufferUpdate::Immutable, .label = "haylen-ltc3d-table"});
     }
 
@@ -3780,54 +3727,25 @@ void Renderer3D::State::claimBuffer(View& view) {
     buffers.push_back({.world = view.world, .buffer = {}, .capacity = 0, .drawn = true});
 }
 
-// A view draws its light into a format that the device draws into, blends and filters, since its output reads the image between its pixels.
-bool Renderer3D::State::drawsLight(gpu::Device::PixelFormat format) const noexcept {
-    const gpu::Device::FormatSupport& support = device.getGpu().getCapabilities().getFormat(format);
-    return support.render && support.blend && support.filter;
-}
-
 // A camera that names no color format takes the one of the device, and one that names a format the device does not draw into raises.
 gpu::Device::PixelFormat Renderer3D::State::chooseFormat(const Camera3D& camera) const {
     if (!camera.colorFormat) {
-        return colorFormat;
+        return deviceSupport.getColorFormat();
     }
 
     Camera3D::checkColorFormat(*camera.colorFormat);
-    if (!drawsLight(*camera.colorFormat)) {
-        throw std::invalid_argument(std::format("This device draws no 3D views into \"{}\". Leave the color format of the camera unset for the format the device draws, \"{}\".", core::EnumNames<gpu::Device::PixelFormat>::name(*camera.colorFormat), core::EnumNames<gpu::Device::PixelFormat>::name(colorFormat)));
+    if (!deviceSupport.drawsLight(*camera.colorFormat)) {
+        throw std::invalid_argument(std::format("This device draws no 3D views into \"{}\". Leave the color format of the camera unset for the format the device draws, \"{}\".", core::EnumNames<gpu::Device::PixelFormat>::name(*camera.colorFormat), core::EnumNames<gpu::Device::PixelFormat>::name(deviceSupport.getColorFormat())));
     }
 
     return *camera.colorFormat;
 }
 
-bool Renderer3D::State::drawsSamples(int samples, gpu::Device::PixelFormat format) const noexcept {
-    const gpu::Device::Capabilities& capabilities = device.getGpu().getCapabilities();
-    const auto bit = static_cast<std::uint8_t>(samples);
-    return (capabilities.getFormat(format).sampleCounts & bit) != 0 && (capabilities.getFormat(depthFormat).sampleCounts & bit) != 0;
-}
-
-// A view takes 4 samples where the device draws them in its format and its depth, or else 2, or else 1.
-int Renderer3D::State::getDefaultSamples(gpu::Device::PixelFormat format) const noexcept {
-    for (const int samples : {kDefaultSamples, 2}) {
-        if (drawsSamples(samples, format)) {
-            return samples;
-        }
-    }
-
-    return 1;
-}
-
-// The samples of a view resolve by their weights where the device reads them one by one in the color format of the views, and by the plain average of the hardware elsewhere, as on WebGL2 and OpenGL ES 3.0.
-bool Renderer3D::State::weighsSamples(int samples, gpu::Device::PixelFormat format) const noexcept {
-    const gpu::Device::Capabilities& capabilities = device.getGpu().getCapabilities();
-    return capabilities.multisampledTextures && (capabilities.getFormat(format).sampledCounts & static_cast<unsigned>(samples)) != 0;
-}
-
 // The image of a view keeps its size, its format and its samples while the view does, so a frame that draws what the frame before drew makes nothing. A view that weighs its samples keeps them for the pass that resolves them, with a depth of its own that lives only inside the pass of a view that clears, and the samples of a view that the hardware resolves live only inside its pass when it clears, which a tile GPU keeps in the memory of its tiles. A view that keeps what it drew before keeps its samples and its depth too, and a view that keeps the light that its blended surfaces add holds it in a second color, which its blended surfaces draw in a pass of their own.
 void Renderer3D::State::prepareTarget(View& view) {
     const bool cleared = view.camera.clear != Camera3D::Clear::None && !view.split && view.untonedDraws == 0;
-    const bool weighted = view.samples > 1 && weighsSamples(view.samples, view.format);
-    degradations.add(Degradation3D::Kind::SampleResolve, view.samples > 1 && !weighted ? 1 : 0, "This device resolves the samples of 3D views by their plain average, since it reads no samples one by one in the format of the views, so the edges of very bright surfaces may show steps.", core::Log::Level::Info);
+    const bool weighted = view.samples > 1 && deviceSupport.weighsSamples(view.samples, view.format);
+    degradations.add(Degradation3D::Kind::SampleResolve, view.samples > 1 && !weighted ? 1 : 0, deviceSupport.getReason(Degradation3D::Kind::SampleResolve), core::Log::Level::Info);
     const bool memoryless = view.samples > 1 && !weighted && cleared;
     const bool transientDepth = weighted && cleared;
     const std::size_t colors = 1 + (view.blendsAdded ? 1U : 0U) + (view.untonedDraws > 0 ? 1U : 0U);
@@ -3851,28 +3769,12 @@ void Renderer3D::State::prepareTarget(View& view) {
     view.sampleDepth = device.makeImage({.width = view.width, .height = view.height, .sampleCount = view.samples, .format = view.depthFormat, .kind = gpu::Device::ImageKind::DepthStencil, .transient = transientDepth, .label = "haylen-view3d-depth"});
 }
 
-// A stencil takes the place of the depth of the views on a device whose format with a stencil draws, samples and multisamples wherever that of the views does, so a view that draws surfaces with a stencil loses nothing else.
-std::optional<gpu::Device::PixelFormat> Renderer3D::State::findStencilDepthFormat() const noexcept {
-    const gpu::Device::Capabilities& capabilities = device.getGpu().getCapabilities();
-    const gpu::Device::FormatSupport& plain = capabilities.getFormat(depthFormat);
-    for (const gpu::Device::PixelFormat candidate : {gpu::Device::PixelFormat::Depth32FloatStencil8, gpu::Device::PixelFormat::Depth24Stencil8}) {
-        const gpu::Device::FormatSupport& support = capabilities.getFormat(candidate);
-        const bool samples = support.sample || !plain.sample;
-        const bool multisamples = (support.sampleCounts & plain.sampleCounts) == plain.sampleCounts;
-        if (support.render && samples && multisamples) {
-            return candidate;
-        }
-    }
-
-    return std::nullopt;
-}
-
 // A view keeps the light that its blended surfaces and effects add where its camera clears only its depth, and lets its transmissive surfaces read the light behind them on a device that samples the depth images it draws into. Either one draws the surfaces of the view in more than one pass, as weighted transparency and clouds of splats do, and the images of a pair of eyes follow them.
 void Renderer3D::State::measureSurfaces(View& view) {
     // A debug view shows what one pass over its G-buffer finds, so it takes no steps for the light of its surfaces.
     if (view.debugView != DebugView3D::None) {
         view.stencilDepth = false;
-        view.depthFormat = depthFormat;
+        view.depthFormat = deviceSupport.getDepthFormat();
         view.weightedDraws = 0;
         view.softDraws = 0;
         view.untonedDraws = 0;
@@ -3883,12 +3785,11 @@ void Renderer3D::State::measureSurfaces(View& view) {
         return;
     }
 
-    const gpu::Device::Capabilities& capabilities = device.getGpu().getCapabilities();
-    view.stencilDepth = stencilDepthFormat.has_value() && (view.stencilDraws > 0 || (view.stencilDepth && view.history));
-    view.depthFormat = view.stencilDepth ? *stencilDepthFormat : depthFormat;
+    view.stencilDepth = deviceSupport.getStencilDepthFormat().has_value() && (view.stencilDraws > 0 || (view.stencilDepth && view.history));
+    view.depthFormat = view.stencilDepth ? *deviceSupport.getStencilDepthFormat() : deviceSupport.getDepthFormat();
     const bool sorted = view.camera.transparency == Camera3D::Transparency::Weighted && !view.weighs;
-    degradations.add(Degradation3D::Kind::Transparency, sorted ? view.blendedDraws : 0, "This device draws or blends no images of half floats with the samples of the view, which weighted transparency adds its surfaces into, so 3D views whose cameras ask for weighted transparency draw their blended surfaces sorted from back to front.");
-    degradations.add(Degradation3D::Kind::Stencil, view.stencilDepth ? 0 : view.stencilDraws, "This device draws no depth image with a stencil that 3D views can use, so the materials with a stencil draw as if they had none.");
+    degradations.add(Degradation3D::Kind::Transparency, sorted ? view.blendedDraws : 0, deviceSupport.getReason(Degradation3D::Kind::Transparency));
+    degradations.add(Degradation3D::Kind::Stencil, view.stencilDepth ? 0 : view.stencilDraws, deviceSupport.getReason(Degradation3D::Kind::Stencil));
 
     const bool depthOnly = view.camera.clear == Camera3D::Clear::Depth;
     view.blendsAdded = depthOnly && view.blendedDraws > 0;
@@ -3900,9 +3801,9 @@ void Renderer3D::State::measureSurfaces(View& view) {
         }
     }
 
-    view.transmits = view.transmissiveDraws > 0 && shadowFormat.has_value() && capabilities.getFormat(depthFormat).sample;
+    view.transmits = view.transmissiveDraws > 0 && deviceSupport.getShadowFormat().has_value() && deviceSupport.samplesDepth();
     view.split = view.weightedDraws > 0 || view.transmits || view.blendsAdded || view.splatDraws > 0;
-    degradations.add(Degradation3D::Kind::Transmission, view.transmits ? 0 : view.transmissiveDraws, "This device samples no depth image that it draws into, which the shadows and the depth of the view that transmissive surfaces read need, so the transmissive surfaces of 3D views draw without the light behind them.");
+    degradations.add(Degradation3D::Kind::Transmission, view.transmits ? 0 : view.transmissiveDraws, deviceSupport.getReason(Degradation3D::Kind::Transmission));
 }
 
 // A view whose camera names effects keeps a G-buffer of its size, a depth image and an image of normals and roughness of one sample, and the images of the light of the screen that its effects write, while an image that they do not write leaves. A view with transmissive surfaces keeps one too, whose depth they read to find where the light behind them comes from, on a device that samples the depth images it draws into. Where its effects read the motion, it keeps a second depth image for the frame before and the motion image, where the device draws half floats, and where they read the light of the frame before, an image of it. A view that makes any of them starts its history over.
@@ -4057,6 +3958,48 @@ template <typename Value> core::Connection Renderer3D::State::connect(typename R
     return core::Connection(std::weak_ptr<core::Connection::Link>(entry));
 }
 
+// How the effects and the antialiasings run on the device, for the views and the capabilities alike: what each one says for itself, or that it does not run where it reads images of the view that the device cannot give it.
+ViewEffect3D::Support Renderer3D::State::measureEffect(const ViewEffect3D& effect) const {
+    ViewEffect3D::Support support = effect.getSupport(deviceSupport.getTier(), device.getGpu().getCapabilities());
+    if (support.state != ViewEffect3D::Support::State::Unsupported && !deviceSupport.samplesDepth()) {
+        return {.state = ViewEffect3D::Support::State::Unsupported, .reason = "It reads the G-buffer of the view, whose surfaces need their depth, and this device samples no depth image of the format of 3D views."};
+    }
+
+    return support;
+}
+
+PostEffect3D::Support Renderer3D::State::measurePostEffect(const PostEffect3D& effect) const {
+    const gpu::Device::Capabilities& capabilities = device.getGpu().getCapabilities();
+    PostEffect3D::Support support = effect.getSupport(deviceSupport.getTier(), capabilities);
+    const PostEffect3D::Needs needs = effect.getNeeds(deviceSupport.getTier(), capabilities);
+    const bool readsGBuffer = needs.depth || needs.normals || needs.motion;
+    if (support.state != PostEffect3D::Support::State::Unsupported && readsGBuffer && !deviceSupport.samplesDepth()) {
+        return {.state = PostEffect3D::Support::State::Unsupported, .reason = "It reads the G-buffer of the view, whose surfaces need their depth, and this device samples no depth image of the format of 3D views."};
+    }
+
+    return support;
+}
+
+Antialiasing3D::Support Renderer3D::State::measureAntialiasing(const Antialiasing3D& antialiasing) const {
+    const gpu::Device::Capabilities& capabilities = device.getGpu().getCapabilities();
+    Antialiasing3D::Support support = antialiasing.getSupport(deviceSupport.getTier(), capabilities);
+    if (support.state == Antialiasing3D::Support::State::Unsupported) {
+        return support;
+    }
+
+    const Antialiasing3D::Needs needs = antialiasing.getNeeds(deviceSupport.getTier(), capabilities);
+    if (needs.motion && !deviceSupport.samplesDepth()) {
+        return {.state = Antialiasing3D::Support::State::Unsupported, .reason = "It follows the motion of the surfaces of the view, which needs their depth, and this device samples no depth image of the format of 3D views."};
+    }
+
+    const gpu::Device::FormatSupport& mask = capabilities.getFormat(kRevealageFormat);
+    if (needs.reactive && !(mask.render && mask.blend)) {
+        return {.state = Antialiasing3D::Support::State::Unsupported, .reason = "It reads the reactive mask of the view, which its blended surfaces draw into an image of one byte with blending, and this device blends no such image."};
+    }
+
+    return support;
+}
+
 // The view takes the effects that its camera names in their order, past those whose connection is blocked and those that the device cannot run, as it runs none where it samples no depth image of the views, and gathers what they read and write. The log says once for each effect when it runs another way or not at all on the device.
 // The names of the effects come from the camera that the view keeps for the frame, which the debug groups of the effects name.
 void Renderer3D::State::findEffects(View& view) {
@@ -4072,11 +4015,7 @@ void Renderer3D::State::findEffects(View& view) {
         }
 
         const ViewEffect3D& effect = *entry.value;
-        ViewEffect3D::Support support = effect.getSupport(tier, capabilities);
-        if (support.state != ViewEffect3D::Support::State::Unsupported && !capabilities.getFormat(depthFormat).sample) {
-            support = {.state = ViewEffect3D::Support::State::Unsupported, .reason = "It reads the G-buffer of the view, whose surfaces need their depth, and this device samples no depth image of the format of 3D views."};
-        }
-
+        const ViewEffect3D::Support support = measureEffect(effect);
         if (support.state != ViewEffect3D::Support::State::Supported) {
             noteSupport(Degradation3D::Kind::Effect, "effect", name, support.state == ViewEffect3D::Support::State::Fallback, support.reason);
         }
@@ -4085,8 +4024,8 @@ void Renderer3D::State::findEffects(View& view) {
             continue;
         }
 
-        const ViewEffect3D::Needs needs = effect.getNeeds(tier, capabilities);
-        const ViewEffect3D::Outputs outputs = effect.getOutputs(tier, capabilities);
+        const ViewEffect3D::Needs needs = effect.getNeeds(deviceSupport.getTier(), capabilities);
+        const ViewEffect3D::Outputs outputs = effect.getOutputs(deviceSupport.getTier(), capabilities);
         view.needs.motion = view.needs.motion || needs.motion;
         view.needs.previousLight = view.needs.previousLight || needs.previousLight;
         view.outputs.occlusion = static_cast<gpu::Device::ColorMask>(static_cast<std::uint8_t>(view.outputs.occlusion) | static_cast<std::uint8_t>(outputs.occlusion));
@@ -4123,7 +4062,7 @@ bool Renderer3D::State::gathersSamples(const Camera3D& camera) const {
     }
 
     const AntialiasingEntry& entry = *antialiasings.find(camera.antialiasing)->second;
-    return !entry.blocked && entry.value->getNeeds(tier, device.getGpu().getCapabilities()).jitter;
+    return !entry.blocked && entry.value->getNeeds(deviceSupport.getTier(), device.getGpu().getCapabilities()).jitter;
 }
 
 // The view takes the antialiasing that its camera names, unless its connection is blocked, the device cannot run it, or it follows the motion of the G-buffer on a device that samples no depth image of the views. The log says once for each antialiasing when it does not run on the device.
@@ -4139,18 +4078,7 @@ void Renderer3D::State::findAntialiasing(View& view, const Camera3D& camera) {
         return;
     }
 
-    const gpu::Device::Capabilities& capabilities = device.getGpu().getCapabilities();
-    Antialiasing3D::Support support = entry.value->getSupport(tier, capabilities);
-    const Antialiasing3D::Needs needs = entry.value->getNeeds(tier, capabilities);
-    if (support.state == Antialiasing3D::Support::State::Supported && needs.motion && !capabilities.getFormat(depthFormat).sample) {
-        support = {.state = Antialiasing3D::Support::State::Unsupported, .reason = "It follows the motion of the surfaces of the view, which needs their depth, and this device samples no depth image of the format of 3D views."};
-    }
-
-    const gpu::Device::FormatSupport& mask = capabilities.getFormat(kRevealageFormat);
-    if (support.state == Antialiasing3D::Support::State::Supported && needs.reactive && !(mask.render && mask.blend)) {
-        support = {.state = Antialiasing3D::Support::State::Unsupported, .reason = "It reads the reactive mask of the view, which its blended surfaces draw into an image of one byte with blending, and this device blends no such image."};
-    }
-
+    const Antialiasing3D::Support support = measureAntialiasing(*entry.value);
     if (support.state != Antialiasing3D::Support::State::Supported) {
         noteSupport(Degradation3D::Kind::Antialiasing, "antialiasing", camera.antialiasing, support.state == Antialiasing3D::Support::State::Fallback, support.reason);
     }
@@ -4160,7 +4088,7 @@ void Renderer3D::State::findAntialiasing(View& view, const Camera3D& camera) {
     }
 
     view.antialiasing = entry.value;
-    view.antialiasingNeeds = needs;
+    view.antialiasingNeeds = entry.value->getNeeds(deviceSupport.getTier(), device.getGpu().getCapabilities());
 }
 
 // Each pixel of jitter moves the view by two pixels of the range from -1 to 1, scaled by w so it holds at every depth, as the jitter of a camera does: the rows of clip space along x and y take the jitter times the row of w.
@@ -4214,14 +4142,9 @@ void Renderer3D::State::findPostEffects(View& view) {
             continue;
         }
 
-        PostEffect3D::Support support = entry.value->getSupport(tier, capabilities);
-        const PostEffect3D::Needs needs = entry.value->getNeeds(tier, capabilities);
-        const bool readsGBuffer = needs.depth || needs.normals || needs.motion;
-        if (support.state != PostEffect3D::Support::State::Unsupported && readsGBuffer && !capabilities.getFormat(depthFormat).sample) {
-            support = {.state = PostEffect3D::Support::State::Unsupported, .reason = "It reads the G-buffer of the view, whose surfaces need their depth, and this device samples no depth image of the format of 3D views."};
-        }
-
-        if (support.state != PostEffect3D::Support::State::Unsupported && effect.mask && !capabilities.getFormat(depthFormat).sample) {
+        PostEffect3D::Support support = measurePostEffect(*entry.value);
+        const PostEffect3D::Needs needs = entry.value->getNeeds(deviceSupport.getTier(), capabilities);
+        if (support.state != PostEffect3D::Support::State::Unsupported && effect.mask && !deviceSupport.samplesDepth()) {
             support = {.state = PostEffect3D::Support::State::Unsupported, .reason = "The camera gives it a mask, which tells the surfaces in sight by the depth of the view, and this device samples no depth image of the format of 3D views."};
         }
 
@@ -4448,7 +4371,7 @@ void Renderer3D::State::runPostEffects(View& view, PostEffect3D::Stage stage) {
             .camera = view.camera,
             .name = view.postEntries[index]->name,
             .settings = view.postEntries[index]->settings,
-            .tier = tier,
+            .tier = deviceSupport.getTier(),
             .view = static_cast<std::size_t>(&view - views.data()),
             .frame = getEffectFrame(view),
             .width = shown ? view.areaWidth : view.width,
@@ -4607,7 +4530,7 @@ void Renderer3D::State::antialias(View& view) {
         .composer = composer,
         .shaders = shaders,
         .camera = view.camera,
-        .tier = tier,
+        .tier = deviceSupport.getTier(),
         .view = static_cast<std::size_t>(&view - views.data()),
         .frame = getEffectFrame(view),
         .eyes = makeEyes(view, false, storage),
@@ -5368,7 +5291,7 @@ bool Renderer3D::State::cullsCopies(const gpu::Device::Capabilities& capabilitie
 // The surfaces of a view hide its copies on a device whose compute programs read the depth pyramid beside the other buffers. The views of a group camera share their draws and each sees past the occluders from its own eye, so they test the frustum of the group alone.
 bool Renderer3D::State::hidesCopies(const View& view) const noexcept {
     const gpu::Device::Capabilities& capabilities = device.getGpu().getCapabilities();
-    return view.camera.occlusionCulling && !view.grouped && capabilities.maxComputeStorageBuffers >= 5 && capabilities.getFormat(depthFormat).sample;
+    return view.camera.occlusionCulling && !view.grouped && capabilities.maxComputeStorageBuffers >= 5 && deviceSupport.samplesDepth();
 }
 
 // The surfaces that hide the most of a view are its opaque ones that write their depth as they stand, whatever the stencil holds, and cover a large share of it, the largest first, each with the level of detail that the view draws, so the depth they leave is the depth of the frame itself. No app asks for a surface to hide copies, so one whose shader draws no depth alone, such as a sky, is never picked.
@@ -5679,13 +5602,6 @@ std::size_t Renderer3D::State::findCloudsEnd(const View& view, const RenderWorld
     return end;
 }
 
-// The layer of the clouds keeps half floats where the device blends them with the samples of the view, whose colors past 1 stay as bright as the harmonics make them, and bytes elsewhere.
-gpu::Device::PixelFormat Renderer3D::State::getSplatFormat(int samples) const noexcept {
-    constexpr gpu::Device::PixelFormat kHalf = gpu::Device::PixelFormat::Rgba16Float;
-    const gpu::Device::FormatSupport& half = device.getGpu().getCapabilities().getFormat(kHalf);
-    return half.render && half.blend && half.sample && drawsSamples(samples, kHalf) ? kHalf : gpu::Device::PixelFormat::Rgba8;
-}
-
 // A view without clouds and the second eye of a pair that draws in one pass of two views keep no layer.
 void Renderer3D::State::prepareSplats(View& view) {
     if (view.splatDraws == 0 || view.eyeLayer == 1) {
@@ -5695,8 +5611,8 @@ void Renderer3D::State::prepareSplats(View& view) {
     }
 
     const int layers = getViews(view);
-    const gpu::Device::PixelFormat format = getSplatFormat(view.samples);
-    degradations.add(Degradation3D::Kind::Splats, format == gpu::Device::PixelFormat::Rgba8 ? view.splatDraws : 0, "This device draws or blends no images of half floats with the samples of the view, so clouds of splats keep their colors in 8 bits, which hold nothing brighter than white.", core::Log::Level::Info);
+    const gpu::Device::PixelFormat format = deviceSupport.getSplatFormat(view.samples);
+    degradations.add(Degradation3D::Kind::Splats, format == gpu::Device::PixelFormat::Rgba8 ? view.splatDraws : 0, deviceSupport.getReason(Degradation3D::Kind::Splats), core::Log::Level::Info);
     const bool kept = view.splatLayer.isValid() && view.splatWidth == view.width && view.splatHeight == view.height && view.splatSampleCount == view.samples && view.splatLayers == layers;
     if (kept) {
         return;
@@ -5736,7 +5652,7 @@ void Renderer3D::State::drawSplats(const View& view, std::size_t first, std::siz
     device.getGpu().applyViewport(pixels);
     device.getGpu().applyScissor(pixels);
     const SplatDrawer3D::Look look = getSplatLook(view);
-    const SplatDrawer3D::Target target{.format = getSplatFormat(view.samples), .depthFormat = view.depthFormat, .samples = view.samples};
+    const SplatDrawer3D::Target target{.format = deviceSupport.getSplatFormat(view.samples), .depthFormat = view.depthFormat, .samples = view.samples};
     for (std::size_t index = first; index < end; ++index) {
         drawCloud(view, view.draws[index], look, SplatDrawer3D::Part::Color, target);
     }
@@ -5827,7 +5743,7 @@ void Renderer3D::State::joinRuns(std::vector<Draw>& draws, Stream& stream, const
 
     draws.resize(kept);
     const gpu::Device::Capabilities& capabilities = device.getGpu().getCapabilities();
-    if (tier == Tier3D::Modern && capabilities.indirectBuffers && capabilities.indirectFirstInstance) {
+    if (deviceSupport.getTier() == Tier3D::Modern && capabilities.indirectBuffers && capabilities.indirectFirstInstance) {
         joinPools(draws, stream, instances, casters, receiverLayers);
     }
 }
@@ -6232,7 +6148,7 @@ void Renderer3D::State::assignScreenShadows(View& view, std::size_t taken) const
             continue;
         }
 
-        if (!screenStencilFormat) {
+        if (!deviceSupport.getScreenStencilFormat()) {
             ++view.screenShadowsRefused;
             continue;
         }
@@ -6344,14 +6260,14 @@ void Renderer3D::State::prepareLightBuffers(View& view) {
     view.writtenProfiles.clear();
     view.shadowsBuffer = device.createBuffer(sizeof(ShadowPlanner3D::Block), {.usage = {.uniform = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-shadows3d", .announcesLoss = false});
     view.writtenShadows.reset();
-    if (tier == Tier3D::Modern) {
+    if (deviceSupport.getTier() == Tier3D::Modern) {
         view.lightRecordsBuffer = device.createBuffer(kProfilesVectors * 4 * sizeof(float) + (2 * lightBudget + RenderWorld3D::kMaxViewDecals * kDecalRecords) * sizeof(LightRecord), {.usage = {.storage = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-lights3d-records", .announcesLoss = false});
     }
 }
 
 // The records of the lights of a view lie in a storage buffer, or in the first rows of its data image, as large as the light budget, each light with its details, with the most decals of a view, and the words of its clusters in a storage buffer, or under the records, that keeps its rows while the lists fit them and grows to twice its rows when they do not, up to the rows of a view whose lights each reach every cluster. On a device with compute the dispatches of the frame list the lights of the clusters into their storage buffer, from the boxes that the view planned. A frame whose records or clusters changed writes them, before the images of the frame upload, while the lights block and the shadows block go with the upload when they changed.
 void Renderer3D::State::prepareClusters(View& view) {
-    const bool storage = tier == Tier3D::Modern;
+    const bool storage = deviceSupport.getTier() == Tier3D::Modern;
     bool made = false;
 
     const int rows = view.clusters.getRows();
@@ -6441,7 +6357,7 @@ int Renderer3D::State::writeLightRecords(View& view) {
     const std::span<const std::byte> bytes = std::as_bytes(std::span(view.writtenRecords));
     stats.uploadedBytes += bytes.size();
     const int recordRows = static_cast<int>((view.writtenRecords.size() + kLightRecordsPerRow - 1) / kLightRecordsPerRow);
-    if (tier == Tier3D::Modern) {
+    if (deviceSupport.getTier() == Tier3D::Modern) {
         return recordRows;
     }
 
@@ -6462,7 +6378,7 @@ void Renderer3D::State::writeLightProfiles(View& view) {
     }
 
     stats.uploadedBytes += view.profileSamples.size() * sizeof(float);
-    if (tier == Tier3D::Modern) {
+    if (deviceSupport.getTier() == Tier3D::Modern) {
         return;
     }
 
@@ -6496,7 +6412,7 @@ void Renderer3D::State::planShadows(View& view, std::size_t taken) const {
         }
 
         ++view.shadowLights;
-        if (!shadowFormat) {
+        if (!deviceSupport.getShadowFormat()) {
             continue;
         }
 
@@ -6638,7 +6554,7 @@ void Renderer3D::State::prepareShadows() {
     }
 
     if (planned && !shadowAtlas.isValid()) {
-        shadowAtlas = device.createAttachment({.width = planner.getAtlasWidth(), .height = planner.getAtlasHeight(), .format = *shadowFormat, .kind = gpu::Device::ImageKind::DepthStencil, .label = "haylen-shadows3d"}, "3D shadow maps");
+        shadowAtlas = device.createAttachment({.width = planner.getAtlasWidth(), .height = planner.getAtlasHeight(), .format = *deviceSupport.getShadowFormat(), .kind = gpu::Device::ImageKind::DepthStencil, .label = "haylen-shadows3d"}, "3D shadow maps");
         prepareShadowSampler();
     }
 
@@ -6679,25 +6595,24 @@ void Renderer3D::State::noteShadows() {
         caustics += countCaustics(entry.tile, entry.key.world->getInstances());
     }
 
-    if (!shadowFormat) {
-        const bool reads = device.getGpu().getCapabilities().depthReadsBesideComparisons;
-        degradations.add(Degradation3D::Kind::Shadows, lights, reads ? "This device draws into no depth image that it also samples, so the lights of 3D cast no shadows on it." : "This device breaks the comparisons of the shadow maps of 3D where a draw also reads their depths, so the lights of 3D cast no shadows on it.");
+    if (!deviceSupport.getShadowFormat()) {
+        degradations.add(Degradation3D::Kind::Shadows, lights, deviceSupport.getReason(Degradation3D::Kind::Shadows));
         return;
     }
 
-    const bool blends = device.getGpu().getCapabilities().getFormat(*shadowFormat).compareFilter;
+    const bool blends = device.getGpu().getCapabilities().getFormat(*deviceSupport.getShadowFormat()).compareFilter;
     degradations.add(Degradation3D::Kind::ShadowsCut, cut, "The shadow atlas holds the shadow maps of one directional light and of a bounded number of spot and point lights in a 3D view, so the lights past them light without shadows. Turn \"castsShadows\" off on the lights whose shadows matter least.");
-    degradations.add(Degradation3D::Kind::ShadowAtlas, planner.isHalved() ? lights : 0, "The images of this device are smaller than the whole shadow atlas, so the shadow maps of 3D take half their size on a side.", core::Log::Level::Info);
+    degradations.add(Degradation3D::Kind::ShadowAtlas, planner.isHalved() ? lights : 0, deviceSupport.getReason(Degradation3D::Kind::ShadowAtlas), core::Log::Level::Info);
     degradations.add(Degradation3D::Kind::ShadowTiles, shadowCache.getReducedCount(), "The spot and point lights in sight ask for more texels than the shadow atlas holds, so the largest of their shadow maps draw at a smaller size.", core::Log::Level::Info);
-    degradations.add(Degradation3D::Kind::ShadowEdges, blends ? 0 : lights, "This device blends no comparisons of the shadow maps of 3D, so the edges of the shadows show the texels of the maps.", core::Log::Level::Info);
-    degradations.add(Degradation3D::Kind::ShadowFilter, refused, "This device draws into no images of half floats that it also filters, which the \"vsm\" and \"evsm\" shadow filters of 3D lights keep their moments in, so those lights filter their shadows with \"pcf\".");
-    degradations.add(Degradation3D::Kind::ShadowTransmittance, planner.drawsTransmittance() ? 0 : translucent, "This device draws into no images of half floats that it also blends, which the shadows of transparent 3D surfaces keep the light they let through in, so transmissive surfaces cast whole shadows and blended surfaces cast none.");
-    degradations.add(Degradation3D::Kind::Caustics, caustics, "The portable tier of the 3D renderer focuses no caustics, so the transmissive 3D surfaces whose materials ask for them tint their shadows without brightening them.");
+    degradations.add(Degradation3D::Kind::ShadowEdges, blends ? 0 : lights, deviceSupport.getReason(Degradation3D::Kind::ShadowEdges), core::Log::Level::Info);
+    degradations.add(Degradation3D::Kind::ShadowFilter, refused, deviceSupport.getReason(Degradation3D::Kind::ShadowFilter));
+    degradations.add(Degradation3D::Kind::ShadowTransmittance, planner.drawsTransmittance() ? 0 : translucent, deviceSupport.getReason(Degradation3D::Kind::ShadowTransmittance));
+    degradations.add(Degradation3D::Kind::Caustics, caustics, deviceSupport.getReason(Degradation3D::Kind::Caustics));
 }
 
 // The transparent casters of a tile whose materials focus caustics on a device whose tier draws none.
 std::size_t Renderer3D::State::countCaustics(const ShadowPlanner3D::Tile& tile, const RenderWorld3D::Instances& instances) const {
-    if (tier == Tier3D::Modern) {
+    if (deviceSupport.getTier() == Tier3D::Modern) {
         return 0;
     }
 
@@ -6746,7 +6661,7 @@ void Renderer3D::State::prepareShadowSampler() {
     }
 
     gpu::Device& gpu = device.getGpu();
-    const bool filters = gpu.getCapabilities().getFormat(*shadowFormat).compareFilter;
+    const bool filters = gpu.getCapabilities().getFormat(*deviceSupport.getShadowFormat()).compareFilter;
     const gpu::Device::Filter filter = filters ? gpu::Device::Filter::Linear : gpu::Device::Filter::Nearest;
     const gpu::Device::CompareFunction compare = depth.reversedDepth ? gpu::Device::CompareFunction::GreaterEqual : gpu::Device::CompareFunction::LessEqual;
     shadowSampler = device.makeSampler({.minification = filter, .magnification = filter, .compare = compare, .label = "haylen-shadows3d"});
@@ -6929,13 +6844,13 @@ void Renderer3D::State::writeAllInstances(WorldBuffer& buffer, const RenderWorld
 
 // The records of the instances lie in a storage buffer on the modern tier, which the draws read by the indices of their vertex streams, and in a vertex buffer that steps once for each instance on the portable tier.
 graphics::Buffer::Options Renderer3D::State::getRecordOptions(std::string_view label) const noexcept {
-    const bool storage = tier == Tier3D::Modern;
+    const bool storage = deviceSupport.getTier() == Tier3D::Modern;
     return {.usage = {.vertex = !storage, .storage = storage}, .update = gpu::Device::BufferUpdate::Dynamic, .label = label, .announcesLoss = false};
 }
 
 // The vertex buffer of the indices 0, 1, 2 and on, which a draw of one instance reads at the offset of its place and a draw of a batch from its start, holds as many as the largest world or batch of the modern tier.
 void Renderer3D::State::reserveIndices(std::size_t count) {
-    if (tier != Tier3D::Modern || indexCapacity >= count) {
+    if (deviceSupport.getTier() != Tier3D::Modern || indexCapacity >= count) {
         return;
     }
 
@@ -6951,7 +6866,7 @@ void Renderer3D::State::writeStream(Stream& stream, const WorldBuffer& buffer) {
         return;
     }
 
-    if (tier == Tier3D::Modern) {
+    if (deviceSupport.getTier() == Tier3D::Modern) {
         writeStreamIndices(stream);
         return;
     }
@@ -7025,7 +6940,7 @@ void Renderer3D::State::writeShells(ShellStream& stream, const WorldBuffer& buff
         return;
     }
 
-    const bool modern = tier == Tier3D::Modern;
+    const bool modern = deviceSupport.getTier() == Tier3D::Modern;
     const std::size_t count = stream.entries.size();
     const std::size_t size = modern ? kInstanceIndexSize : sizeof(ShellRecord);
     if (!stream.buffer.isValid() || stream.capacity < count) {
@@ -7206,14 +7121,14 @@ void Renderer3D::State::cullCopies(View& view) {
 
 // The occluders draw their depth through the caster variants of their surface shaders with the projection of the view, whose jitter their copies draw through too.
 void Renderer3D::State::drawPyramid(View& view) {
-    view.pyramid.prepare(device, view.width, view.height, depthFormat, depth.reversedDepth);
+    view.pyramid.prepare(device, view.width, view.height, deviceSupport.getDepthFormat(), depth.reversedDepth);
     const gpu::Device::DepthStencilAttachment attachment{.image = view.pyramid.getImage(), .depthLoad = gpu::Device::Load::Clear, .depthStore = gpu::Device::Store::Store, .clearDepth = depth.reversedDepth ? 0.0F : 1.0F};
     composer.beginPass({.depthStencil = attachment, .label = "haylen-occluders3d-pass"});
     ++stats.passes;
     const math::Rect2D pixels{0.0F, 0.0F, static_cast<float>(view.width), static_cast<float>(view.height)};
     device.getGpu().applyViewport(pixels);
     device.getGpu().applyScissor(pixels);
-    CasterPass pass{.format = depthFormat, .samples = 1, .label = "haylen-occluders3d", .view = &view, .stream = &view.stream, .viewBlock = view.block, .instances = view.world->getInstances()};
+    CasterPass pass{.format = deviceSupport.getDepthFormat(), .samples = 1, .label = "haylen-occluders3d", .view = &view, .stream = &view.stream, .viewBlock = view.block, .instances = view.world->getInstances()};
     pass.viewBlock.viewProjection = view.viewProjection.values;
     for (const Draw& draw : view.occluderDraws) {
         drawCaster(pass, draw);
@@ -7484,7 +7399,7 @@ void Renderer3D::State::drawCasters(const ShadowPlanner3D::Tile& tile, std::span
     gpu.applyViewport(pixels);
     gpu.applyScissor(pixels);
 
-    CasterPass pass{.format = *shadowFormat, .samples = 1, .label = "haylen-shadow3d", .view = &view, .stream = &stream, .viewBlock = view.block, .instances = view.world->getInstances(), .alphaNoise = std::max(view.alphaNoise, 0.0F), .shadows = true};
+    CasterPass pass{.format = *deviceSupport.getShadowFormat(), .samples = 1, .label = "haylen-shadow3d", .view = &view, .stream = &stream, .viewBlock = view.block, .instances = view.world->getInstances(), .alphaNoise = std::max(view.alphaNoise, 0.0F), .shadows = true};
     pass.viewBlock.viewProjection = tile.viewProjection.values;
     if (moments) {
         const float exponential = tile.filter == lighting3d::Light3D::ShadowFilter::Evsm ? 1.0F : 0.0F;
@@ -7513,7 +7428,7 @@ void Renderer3D::State::drawTransmittance(const ShadowPlanner3D::Tile& tile, std
     pass.viewBlock.viewProjection = tile.viewProjection.values;
 
     // The caustics of the modern tier read the depths of the tile, or the first moment of a tile of a variance filter, which its moments still hold unblurred in the images of its side.
-    if (tier == Tier3D::Modern) {
+    if (deviceSupport.getTier() == Tier3D::Modern) {
         pass.caustics = makeCausticsBlock(tile);
         pass.causticsMoments = isMoments(tile.filter) ? getMomentsScratch(static_cast<int>(tile.pixels.width) / 2).moments.get() : blackTexel.get();
     }
@@ -7607,9 +7522,9 @@ void Renderer3D::State::prepareCasters(const View& view) {
     const RenderWorld3D::Instances instances = view.world->getInstances();
     CasterPass shadow{.label = "haylen-shadow3d", .view = &view, .viewBlock = view.block, .instances = instances, .shadows = true};
     CasterPass transmittance{.format = kTransmittanceFormat, .label = "haylen-transmittance3d", .view = &view, .viewBlock = view.block, .instances = instances, .shadows = true, .transmittance = true};
-    const CasterPass occluder{.format = depthFormat, .label = "haylen-occluders3d", .view = &view, .viewBlock = view.block, .instances = instances};
-    shadow.format = shadowFormat.value_or(shadow.format);
-    if (tier == Tier3D::Modern) {
+    const CasterPass occluder{.format = deviceSupport.getDepthFormat(), .label = "haylen-occluders3d", .view = &view, .viewBlock = view.block, .instances = instances};
+    shadow.format = deviceSupport.getShadowFormat().value_or(shadow.format);
+    if (deviceSupport.getTier() == Tier3D::Modern) {
         transmittance.caustics.emplace();
     }
 
@@ -7784,7 +7699,7 @@ Renderer3D::State::MomentsScratch& Renderer3D::State::getMomentsScratch(int size
     }
 
     scratch.moments = device.makeImage({.width = size, .height = size, .format = kMomentsFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-moments3d-casters"});
-    scratch.depth = device.makeImage({.width = size, .height = size, .format = *shadowFormat, .kind = gpu::Device::ImageKind::DepthStencil, .label = "haylen-moments3d-depth"});
+    scratch.depth = device.makeImage({.width = size, .height = size, .format = *deviceSupport.getShadowFormat(), .kind = gpu::Device::ImageKind::DepthStencil, .label = "haylen-moments3d-depth"});
     scratch.blurred = device.makeImage({.width = size, .height = size, .format = kMomentsFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-moments3d-blurred"});
     return scratch;
 }
@@ -7802,7 +7717,7 @@ gpu::Device::Pipeline Renderer3D::State::getTilesPipeline(bool blur) {
         return tilesShader->keepPipeline(key, device.makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .label = "haylen-moments3d-blur"}));
     }
 
-    const gpu::Device::DepthStencil depthStencil{.format = *shadowFormat, .depthCompare = gpu::Device::CompareFunction::Always, .depthWrite = true};
+    const gpu::Device::DepthStencil depthStencil{.format = *deviceSupport.getShadowFormat(), .depthCompare = gpu::Device::CompareFunction::Always, .depthWrite = true};
     const graphics::Shader::Program& program = tilesShader->getProgram(device, "shadowtiles3d_clear");
     return tilesShader->keepPipeline(key, device.makePipeline({.program = program.program.get(), .depthStencil = depthStencil, .label = "haylen-shadows3d-clear"}));
 }
@@ -7947,8 +7862,8 @@ void Renderer3D::State::collectOutlines(View& view) {
         return;
     }
 
-    if (!device.getGpu().getCapabilities().getFormat(depthFormat).sample) {
-        degradations.add(Degradation3D::Kind::Outlines, view.world->getOutlinedCount(), "This device samples no depth image that it draws into, which the outlines of mesh instances read to tell the parts in sight from the hidden ones, so 3D views draw no outlines.");
+    if (!deviceSupport.samplesDepth()) {
+        degradations.add(Degradation3D::Kind::Outlines, view.world->getOutlinedCount(), deviceSupport.getReason(Degradation3D::Kind::Outlines));
         return;
     }
 
@@ -8016,8 +7931,8 @@ void Renderer3D::State::prepareOutlines(View& view) {
         outlineShader = shaders.get("outline3d");
     }
 
-    const int samples = drawsSamples(view.samples, SurfaceMask3D::kFormat) ? view.samples : 1;
-    view.outline.prepare(device, view.width, view.height, samples, getViews(view), depthFormat);
+    const int samples = deviceSupport.drawsSamples(view.samples, SurfaceMask3D::kFormat) ? view.samples : 1;
+    view.outline.prepare(device, view.width, view.height, samples, getViews(view), deviceSupport.getDepthFormat());
 }
 
 // The mask draws through the projection of the view without the jitter of its antialiasing, so the outline holds still while the antialiasing gathers frames, and its own depth keeps the nearest outlined surface of each sample. The first eye of a pair that draws in one pass of two views draws the mask of both eyes at once.
@@ -8176,7 +8091,7 @@ gpu::Device::Pipeline Renderer3D::State::getOutlinePipeline(const graphics::Shad
     const graphics::Shader::Program& program = shader.getProgram(device, name, (bits & kStereoBit) != 0 ? gpu::Device::kMultiviewViews : 1);
     const VertexInputs inputs = getVertexInputs(shader, name, mesh);
     gpu::Device::ColorTarget color{.format = SurfaceMask3D::kFormat};
-    gpu::Device::DepthStencil depthStencil{.format = depthFormat, .depthCompare = depth.reversedDepth ? gpu::Device::CompareFunction::Greater : gpu::Device::CompareFunction::Less, .depthWrite = true};
+    gpu::Device::DepthStencil depthStencil{.format = deviceSupport.getDepthFormat(), .depthCompare = depth.reversedDepth ? gpu::Device::CompareFunction::Greater : gpu::Device::CompareFunction::Less, .depthWrite = true};
     const bool lines = layers == MaskLayers::Edges;
     if (layers != MaskLayers::Nearest) {
         using Factor = gpu::Device::BlendFactor;
@@ -8253,10 +8168,10 @@ void Renderer3D::State::collectPostMasks(View& view) {
 
 // Each mask takes the samples of the view where the device draws them in the format of masks, so its edges keep the antialiasing of the view, and a layer for each eye of a pair that draws in one pass of two views. The masks that the frame does not use let go of their images, as do those of the second eye of such a pair, whose first eye draws the masks of both.
 void Renderer3D::State::preparePostMasks(View& view) {
-    const int samples = drawsSamples(view.samples, SurfaceMask3D::kFormat) ? view.samples : 1;
+    const int samples = deviceSupport.drawsSamples(view.samples, SurfaceMask3D::kFormat) ? view.samples : 1;
     for (std::size_t index = 0; index < view.postMasks.size(); ++index) {
         if (index < view.postMaskCount && view.eyeLayer != 1) {
-            view.postMasks[index].mask.prepare(device, view.width, view.height, samples, getViews(view), depthFormat);
+            view.postMasks[index].mask.prepare(device, view.width, view.height, samples, getViews(view), deviceSupport.getDepthFormat());
         } else {
             view.postMasks[index].mask.release();
         }
@@ -8285,7 +8200,7 @@ void Renderer3D::State::checkDebugView(DebugView3D value) const {
     }
 
     const gpu::Device::Capabilities& capabilities = device.getGpu().getCapabilities();
-    if (!capabilities.getFormat(depthFormat).sample) {
+    if (!deviceSupport.samplesDepth()) {
         throw std::invalid_argument("This device samples no depth image of the format of 3D views, which the debug views of 3D read.");
     }
 
@@ -8317,7 +8232,7 @@ void Renderer3D::State::prepareDebugView(View& view) {
 
     const bool masked = view.debugView == DebugView3D::Wireframe || view.debugView == DebugView3D::Overdraw || view.debugView == DebugView3D::Lods;
     if (masked) {
-        view.debugMask.prepare(device, view.width, view.height, 1, 1, depthFormat);
+        view.debugMask.prepare(device, view.width, view.height, 1, 1, deviceSupport.getDepthFormat());
     } else {
         view.debugMask.release();
     }
@@ -8375,7 +8290,7 @@ void Renderer3D::State::drawDebugView(View& view) {
 
     bindings.samplers[0] = nearest;
     bindings.uniformBuffers[kLightsBlock] = {.buffer = view.lightsBuffer.getGpuBuffer()};
-    if (tier == Tier3D::Modern) {
+    if (deviceSupport.getTier() == Tier3D::Modern) {
         bindings.storageBuffers[kClusterWordsStorage] = view.clusterBuffer.getGpuBuffer();
     } else {
         bindings.textures[kLightDataSlot] = view.lightImage.get();
@@ -8555,7 +8470,7 @@ void Renderer3D::State::drawMaskClouds(const View& view, const PostMaskPass& pas
     }
 
     const RenderWorld3D::Instances instances = view.world->getInstances();
-    const SplatDrawer3D::Target target{.format = SurfaceMask3D::kFormat, .depthFormat = depthFormat, .samples = pass.mask.getSamples(), .sceneDepth = view.surfaceDepths[view.depthIndex].get(), .tolerance = Outline3D::kDepthTolerance};
+    const SplatDrawer3D::Target target{.format = SurfaceMask3D::kFormat, .depthFormat = deviceSupport.getDepthFormat(), .samples = pass.mask.getSamples(), .sceneDepth = view.surfaceDepths[view.depthIndex].get(), .tolerance = Outline3D::kDepthTolerance};
     for (const Draw& draw : pass.draws) {
         if (isCloud(instances, draw)) {
             drawCloud(view, draw, look, SplatDrawer3D::Part::Seen, target);
@@ -8754,14 +8669,14 @@ gpu::Device::Pipeline Renderer3D::State::getCoverPipeline(graphics::Shader& shad
 
 // A view keeps the stencil image of the volumes and planar shadows of its lights while it has such lights, and a device without the image draws those lights without shadows.
 void Renderer3D::State::prepareScreenShadows(View& view) {
-    degradations.add(Degradation3D::Kind::ScreenShadows, view.screenShadowsRefused, "This device draws no depth with stencil, which the volumes and planar shadows of lights need, so the lights of 3D views that cast their shadows as volumes or onto a plane cast none.");
+    degradations.add(Degradation3D::Kind::ScreenShadows, view.screenShadowsRefused, deviceSupport.getReason(Degradation3D::Kind::ScreenShadows));
     degradations.add(Degradation3D::Kind::ScreenShadowsCut, view.screenShadowsCut, "The contact shadows, the shadow volumes and the planar shadows of the lights of a 3D view share three channels of one image, so the lights past them cast none of these.");
     if (view.screenShadowCount == 0) {
         view.screenStencil.release();
         return;
     }
 
-    view.screenStencil.prepare(device, view.width, view.height, *screenStencilFormat, getViews(view));
+    view.screenStencil.prepare(device, view.width, view.height, *deviceSupport.getScreenStencilFormat(), getViews(view));
 }
 
 // The channels of the volumes and planar shadows start at full light, which the contact shadows of the view already wrote where they ran, and each light marks its shadows in the stencil and lowers its channel there. The volumes test against the depth of the G-buffer, which the stencil image takes once. The first eye of a pair that draws both eyes in one pass marks and lowers the shadows of both eyes in passes of two views, each eye with its own matrices and plane.
@@ -8922,7 +8837,7 @@ void Renderer3D::State::drawPlanarCasters(View& view, const lighting3d::Light3D&
     const math::Vec4 source = positional ? math::Vec4::fromVec3(light.position, 1.0F) : math::Vec4::fromVec3(-light.direction, 0.0F);
     const math::Mat4 flattening = ScreenShadows3D::getFlattening(light.shadowPlane, source);
     const math::Vec3 seen = positional ? light.position : light.direction.getNormalized();
-    CasterPass pass{.format = *screenStencilFormat, .samples = 1, .label = "haylen-screenshadows3d-planar", .view = &view, .stream = &getStream(view), .viewBlock = view.block, .instances = view.world->getInstances(), .alphaNoise = std::max(view.alphaNoise, 0.0F), .shadows = true, .planar = true, .ray = std::array{seen.x, seen.y, seen.z, positional ? 1.0F : 0.0F}};
+    CasterPass pass{.format = *deviceSupport.getScreenStencilFormat(), .samples = 1, .label = "haylen-screenshadows3d-planar", .view = &view, .stream = &getStream(view), .viewBlock = view.block, .instances = view.world->getInstances(), .alphaNoise = std::max(view.alphaNoise, 0.0F), .shadows = true, .planar = true, .ray = std::array{seen.x, seen.y, seen.z, positional ? 1.0F : 0.0F}};
     pass.viewBlock.viewProjection = (math::Mat4{view.block.viewProjection} * flattening).values;
     pass.viewBlock.up[3] = getPlaneSide(light.shadowPlane, view.block);
     if (view.eyeLayer == 0) {
@@ -8965,7 +8880,7 @@ void Renderer3D::State::runEffects(View& view) {
         .composer = composer,
         .shaders = shaders,
         .camera = view.camera,
-        .tier = tier,
+        .tier = deviceSupport.getTier(),
         .view = static_cast<std::size_t>(&view - views.data()),
         .frame = getEffectFrame(view),
         .stillFrames = view.stillFrames,
@@ -9541,14 +9456,6 @@ bool Renderer3D::State::sharesTag(std::span<const std::string> tags, std::span<c
     return std::ranges::any_of(tags, [wanted](const std::string& tag) { return std::ranges::find(wanted, tag) != wanted.end(); });
 }
 
-// Weighted transparency adds half floats with blending into images of the samples of the view, and the revealage multiplies bytes.
-bool Renderer3D::State::canWeigh(int samples) const noexcept {
-    const gpu::Device::Capabilities& capabilities = device.getGpu().getCapabilities();
-    const gpu::Device::FormatSupport& sums = capabilities.getFormat(kSumsFormat);
-    const gpu::Device::FormatSupport& revealed = capabilities.getFormat(kRevealageFormat);
-    return sums.render && sums.blend && revealed.render && revealed.blend && drawsSamples(samples, kSumsFormat) && drawsSamples(samples, kRevealageFormat);
-}
-
 // A view that weighs blended surfaces keeps the images of its weighted transparency at its size, with images of its samples that live in the memory of the tiles of a tile GPU for the passes that resolve them. The second eye of a pair that draws in one pass of two views keeps none, since the images of the first hold a layer for each eye.
 void Renderer3D::State::prepareTransparency(View& view) {
     if (view.eyeLayer == 1) {
@@ -9566,7 +9473,7 @@ void Renderer3D::State::prepareTransparency(View& view) {
     if (view.transmits) {
         // The copy keeps a mip level down to one pixel where the device makes the smaller levels of the format of the view, and the shadows of a frame without an atlas read a stand-in of one texel, which no light reads.
         const bool levels = gpu.getCapabilities().getFormat(view.format).mipmaps;
-        degradations.add(Degradation3D::Kind::TransmissionBlur, levels ? 0 : view.transmissiveDraws, "This device makes no smaller levels of the light of 3D views, which rough transmissive surfaces read, so the light behind them stays sharp.", core::Log::Level::Info);
+        degradations.add(Degradation3D::Kind::TransmissionBlur, levels ? 0 : view.transmissiveDraws, deviceSupport.getReason(Degradation3D::Kind::TransmissionBlur), core::Log::Level::Info);
         const int count = levels ? static_cast<int>(std::bit_width(static_cast<unsigned>(std::max(view.width, view.height)))) : 1;
         const bool copyKept = view.lightCopy.isValid() && view.copyWidth == view.width && view.copyHeight == view.height && view.copyLevels == count && view.copyLayers == layers && view.copyFormat == view.format;
         if (!copyKept) {
@@ -9579,7 +9486,7 @@ void Renderer3D::State::prepareTransparency(View& view) {
         }
 
         if (!shadowAtlas.isValid() && !shadowStandIn.isValid()) {
-            shadowStandIn = device.makeImage({.width = 1, .height = 1, .format = *shadowFormat, .kind = gpu::Device::ImageKind::DepthStencil, .label = "haylen-shadows3d-stand-in"});
+            shadowStandIn = device.makeImage({.width = 1, .height = 1, .format = *deviceSupport.getShadowFormat(), .kind = gpu::Device::ImageKind::DepthStencil, .label = "haylen-shadows3d-stand-in"});
         }
 
         prepareShadowSampler();
@@ -9946,7 +9853,7 @@ void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Ma
     const ReflectionEnvironment* reflection = findReflectionEnvironment(view, material);
     bindings.uniformBuffers[kLightsBlock] = {.buffer = (reflection != nullptr ? reflection->buffer : view.lightsBuffer).getGpuBuffer()};
     const gpu::Device::Sampler clusterSampler = device.getSampler({.filter = graphics::Texture::Filter::Nearest});
-    if ((bits & kLitBit) != 0 && tier == Tier3D::Modern) {
+    if ((bits & kLitBit) != 0 && deviceSupport.getTier() == Tier3D::Modern) {
         bindings.storageBuffers[kLightRecordsStorage] = view.lightRecordsBuffer.getGpuBuffer();
         bindings.storageBuffers[kClusterWordsStorage] = view.clusterBuffer.getGpuBuffer();
         bindings.storageBuffers[kLtcStorage] = ltcBuffer.getGpuBuffer();
@@ -10101,7 +10008,7 @@ Renderer3D::State::VertexInputs Renderer3D::State::getVertexInputs(const graphic
 
     const auto recordsBuffer = static_cast<int>(records);
     inputs.bufferCount = records + 1;
-    if (tier == Tier3D::Modern) {
+    if (deviceSupport.getTier() == Tier3D::Modern) {
         inputs.layouts[records] = {.stride = static_cast<int>(kInstanceIndexSize), .perInstance = true};
         if (const std::optional<int> location = shader.findAttribute(device, program, kInstanceIndexInput)) {
             inputs.attributes[inputs.attributeCount++] = {.location = *location, .buffer = recordsBuffer, .offset = 0, .format = gpu::Device::VertexFormat::UInt};
@@ -10283,7 +10190,7 @@ gpu::Device::DepthStencil Renderer3D::State::getDepthState(const RenderState& re
     }
 
     const float toward = reversed ? 1.0F : -1.0F;
-    gpu::Device::DepthStencil depthStencil{.format = render.stencilDepth ? stencilDepthFormat : depthFormat, .depthCompare = compare, .depthBias = render.depthBias * toward, .depthBiasSlope = render.depthBiasSlope * toward};
+    gpu::Device::DepthStencil depthStencil{.format = render.stencilDepth ? deviceSupport.getStencilDepthFormat() : deviceSupport.getDepthFormat(), .depthCompare = compare, .depthBias = render.depthBias * toward, .depthBiasSlope = render.depthBiasSlope * toward};
     if (render.stencil) {
         const Material3D::Stencil& stencil = *render.stencil;
         depthStencil.stencilEnabled = true;
@@ -10676,7 +10583,7 @@ void Renderer3D::State::findEnvironment(View& view, const RenderWorld3D& world, 
     view.environment = environments.request(*environment, frame);
     const math::Quat& rotation = environment->getOptions().rotation;
     view.environmentRotation = camera.environment ? rotation.getNormalized() : (world.getEnvironmentRotation() * rotation).getNormalized();
-    degradations.add(Degradation3D::Kind::Environment, view.environment ? 0 : 1, "This device draws, filters or makes the mip levels of no images of half floats, so 3D views draw without their environments: no sky light, reflections or background of the environment.", core::Log::Level::Info);
+    degradations.add(Degradation3D::Kind::Environment, view.environment ? 0 : 1, deviceSupport.getReason(Degradation3D::Kind::Environment), core::Log::Level::Info);
 }
 
 // The scale and offset of the texture coordinates of the image across the view: the image fills the view when stretched, fills its longer side and loses the edges of the other when it covers, and fills its shorter side with bars along the other when the view contains it.
@@ -10909,18 +10816,18 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     }
     findEffects(view);
     findPostEffects(view);
-    const bool measures = sight.capture == 0 && anchors.plan({.camera = given, .viewProjection = view.steadyProjection * view.viewMatrix, .worldChanged = !world->getChanged().empty(), .frame = frame, .samplesDepth = device.getGpu().getCapabilities().getFormat(depthFormat).sample});
+    const bool measures = sight.capture == 0 && anchors.plan({.camera = given, .viewProjection = view.steadyProjection * view.viewMatrix, .worldChanged = !world->getChanged().empty(), .frame = frame});
     view.anchorCamera = measures ? &given : nullptr;
-    view.weighs = camera.transparency == Camera3D::Transparency::Weighted && canWeigh(samples);
+    view.weighs = camera.transparency == Camera3D::Transparency::Weighted && deviceSupport.weighsTransparency(samples);
     view.tone = toneMappings.find(camera.post.toneMapping)->second;
     if (sight.picks) {
         return viewCount++;
     }
 
-    const bool fewer = !camera.samples && samples < kDefaultSamples && !gathersSamples(camera);
-    degradations.add(Degradation3D::Kind::ColorFormat, view.compresses && !camera.colorFormat ? 1 : 0, "This device draws, blends or filters no images of half floats, so 3D views keep their light in 8 bits, compressed as x / (1 + x): translucent surfaces and the edges that the samples of a pixel smooth mix the compressed light, so a translucent surface over bright light comes out darker than in floats.", core::Log::Level::Info);
-    degradations.add(Degradation3D::Kind::Samples, fewer ? 1 : 0, "This device draws fewer than 4 samples in each pixel of a 3D view, so the edges of its surfaces show more steps.", core::Log::Level::Info);
-    degradations.add(Degradation3D::Kind::AutoExposure, camera.autoExposure && !view.adapts ? 1 : 0, "This device draws into no images of one channel of half floats, which an automatic exposure measures, so 3D views keep the exposure of their cameras.");
+    const bool fewer = !camera.samples && samples < DeviceSupport3D::kDefaultSamples && !gathersSamples(camera);
+    degradations.add(Degradation3D::Kind::ColorFormat, view.compresses && !camera.colorFormat ? 1 : 0, deviceSupport.getReason(Degradation3D::Kind::ColorFormat), core::Log::Level::Info);
+    degradations.add(Degradation3D::Kind::Samples, fewer ? 1 : 0, deviceSupport.getReason(Degradation3D::Kind::Samples), core::Log::Level::Info);
+    degradations.add(Degradation3D::Kind::AutoExposure, camera.autoExposure && !view.adapts ? 1 : 0, deviceSupport.getReason(Degradation3D::Kind::AutoExposure));
     ++stats.views;
     world->seeParts({.world = world, .camera = view.camera, .destination = view.onScreen ? composer.getViewport().getVisibleRect() : destination, .pixels = {static_cast<float>(width), static_cast<float>(height)}, .viewer = sight.viewer.value_or(camera.position), .screenOrder = view.onScreen ? sight.order : std::nullopt});
     return viewCount++;
@@ -11339,10 +11246,10 @@ std::pair<gpu::Device::PixelFormat, int> Renderer3D::State::checkCamera(const Ca
     checkToneMapping(camera);
     checkDebugView(camera.debugView);
     const gpu::Device::PixelFormat format = chooseFormat(camera);
-    const int fitting = gathersSamples(camera) ? 1 : getDefaultSamples(format);
+    const int fitting = gathersSamples(camera) ? 1 : deviceSupport.getDefaultSamples(format);
     const int samples = camera.samples.value_or(fitting);
     Camera3D::checkSamples(samples);
-    if (!drawsSamples(samples, format)) {
+    if (!deviceSupport.drawsSamples(samples, format)) {
         throw std::invalid_argument(std::format("This device draws no {} samples in the formats of this 3D view. Leave the samples of the camera unset for the count the device draws, {}.", samples, fitting));
     }
 
@@ -11745,7 +11652,7 @@ void Renderer3D::pick(std::shared_ptr<RenderWorld3D> world, const Camera3D& came
         throw std::invalid_argument("The least alpha of a pick must be a number from 0 to 1.");
     }
 
-    if (!current.device.getGpu().getCapabilities().getFormat(current.depthFormat).sample) {
+    if (!current.deviceSupport.samplesDepth()) {
         throw std::invalid_argument("This device samples no depth image of 3D views, which the surfaces of a pick draw with. Cast a ray into the render world instead.");
     }
 
@@ -11867,8 +11774,8 @@ void Renderer3D::State::preparePickImages() {
     }
 
     pickTarget = device.createRenderTarget(1, 1, {}, {.announcesLoss = false});
-    pickDepth = device.makeImage({.width = 2, .height = 1, .format = depthFormat, .kind = gpu::Device::ImageKind::DepthStencil, .label = "haylen-pick3d-depth"});
-    pickScene = device.makeImage({.width = 1, .height = 1, .format = depthFormat, .kind = gpu::Device::ImageKind::DepthStencil, .label = "haylen-pick3d-scene"});
+    pickDepth = device.makeImage({.width = 2, .height = 1, .format = deviceSupport.getDepthFormat(), .kind = gpu::Device::ImageKind::DepthStencil, .label = "haylen-pick3d-depth"});
+    pickScene = device.makeImage({.width = 1, .height = 1, .format = deviceSupport.getDepthFormat(), .kind = gpu::Device::ImageKind::DepthStencil, .label = "haylen-pick3d-scene"});
 }
 
 // Every surface that the pixel may see takes a number of its own, the surfaces of the overlays after the others, as the view orders them.
@@ -12388,19 +12295,48 @@ const DepthConvention3D& Renderer3D::getDepthConvention() const noexcept {
 }
 
 gpu::Device::PixelFormat Renderer3D::getColorFormat() const noexcept {
-    return state->colorFormat;
+    return state->deviceSupport.getColorFormat();
 }
 
 gpu::Device::PixelFormat Renderer3D::getDepthFormat() const noexcept {
-    return state->depthFormat;
+    return state->deviceSupport.getDepthFormat();
 }
 
 Tier3D Renderer3D::getTier() const noexcept {
-    return state->tier;
+    return state->deviceSupport.getTier();
+}
+
+Capabilities3D Renderer3D::getCapabilities() const {
+    Capabilities3D capabilities;
+    capabilities.tier = getTier();
+    capabilities.features.reserve(DeviceSupport3D::kFeatures.size());
+    for (const Degradation3D::Kind kind : DeviceSupport3D::kFeatures) {
+        capabilities.features.push_back({.kind = kind, .support = state->deviceSupport.getSupport(kind)});
+    }
+
+    for (const auto& [name, entry] : state->effects) {
+        if (entry->isConnected()) {
+            capabilities.effects.push_back({.name = name, .support = state->measureEffect(*entry->value)});
+        }
+    }
+
+    for (const auto& [name, entry] : state->postEffects) {
+        if (entry->isConnected()) {
+            capabilities.postEffects.push_back({.name = name, .support = state->measurePostEffect(*entry->value)});
+        }
+    }
+
+    for (const auto& [name, entry] : state->antialiasings) {
+        if (entry->isConnected()) {
+            capabilities.antialiasings.push_back({.name = name, .support = state->measureAntialiasing(*entry->value)});
+        }
+    }
+
+    return capabilities;
 }
 
 int Renderer3D::getDefaultSamples() const noexcept {
-    return state->defaultSamples;
+    return state->deviceSupport.getDefaultSamples(state->deviceSupport.getColorFormat());
 }
 
 void Renderer3D::setPicking(debug::Picking* value) noexcept {
@@ -13240,7 +13176,7 @@ void Renderer3D::State::prepareDebug(View& view) {
     }
 
     constexpr std::array<std::string_view, 1> kGBuffer{"gbuffer"};
-    const bool samples = device.getGpu().getCapabilities().getFormat(depthFormat).sample;
+    const bool samples = deviceSupport.samplesDepth();
     const bool kept = !shaders.getFeatures().findMissing(kGBuffer).has_value();
     if (samples && kept) {
         view.debugTests = true;

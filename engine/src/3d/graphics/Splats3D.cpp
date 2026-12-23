@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "3d/graphics/DeviceSupport3D.hpp"
 #include "3d/graphics/SplatSorter3D.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "math/HalfFloat.hpp"
@@ -99,9 +100,8 @@ Splats3D Splats3D::Upload::finish() {
 
 // The order of a cloud and its centers take one texel for each splat of a flat image, so the rows of an image bound the splats of a cloud before the layers of its shapes and harmonics do.
 void Splats3D::checkDevice(const gpu::Device::Capabilities& capabilities, std::size_t count, int harmonicTexels) {
-    const bool samples = capabilities.getFormat(gpu::Device::PixelFormat::Rgba32Float).sample && capabilities.getFormat(gpu::Device::PixelFormat::Rgba16Float).sample && capabilities.getFormat(gpu::Device::PixelFormat::R32Float).sample;
-    if (!samples) {
-        throw std::runtime_error("This device samples no images of floats or of half floats, which hold the splats of a cloud, so it draws no gaussian splats.");
+    if (!DeviceSupport3D::holdsSplats(capabilities)) {
+        throw std::runtime_error(std::string(DeviceSupport3D::kNoSplats));
     }
 
     const std::size_t flat = static_cast<std::size_t>(capabilities.maxImageSize) * kImageSize;

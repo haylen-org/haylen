@@ -1227,17 +1227,18 @@ These rows change only the cost, and the image stays the same:
 | Both eyes of [XR](../xr/rendering.md) in one pass | The Apple5 and Mac2 families | On Direct3D 12 with shader model 6.1 and view instancing | With the feature `multiview` | With `GL_OVR_multiview2` | With `GL_OVR_multiview2` | With `OVR_multiview2` | No | Each eye draws in passes of its own. |
 | Pipelines of surfaces [compiled in the background](../3d/performance.md#pipelines-that-compile-in-the-background) | Yes | On Direct3D 12 | Yes | With `GL_KHR_parallel_shader_compile` or `GL_ARB_parallel_shader_compile` | With `GL_KHR_parallel_shader_compile` | With `KHR_parallel_shader_compile` | Yes | A pipeline compiles when its first draw needs it. |
 
-An app asks at run time with [`graphics3d.tier()`](../lua-api/graphics3d.md#graphics3dtier), [`graphics3d.colorFormat()`](../lua-api/graphics3d.md#graphics3dcolorformat) and the method `support` of an effect, and never by the name of a graphics API:
+An app asks at run time with [`graphics3d.capabilities()`](../lua-api/graphics3d.md#graphics3dcapabilities), which tells how every feature, effect and antialiasing runs on the device, and never by the name of a graphics API:
 
 ```lua
 local graphics3d = require('haylen.graphics3d')
 
-local bounce = graphics3d.newScreenGlobalIllumination()
-local answer = bounce:support()
-if answer.state ~= 'supported' then
-    print('The light of the walls does not bounce here. ' .. answer.reason)
+local bounce = graphics3d.capabilities().effects.screenGlobalIllumination
+if bounce.state ~= 'supported' then
+    print('The light of the walls does not bounce here. ' .. bounce.reason)
 end
 ```
+
+The renderer draws by the same answers. The test `DrawsEachFeatureAsTheCapabilitiesTell` of `GpuRenderer3DTest` draws every feature, effect and antialiasing on the device of a graphics API and fails where the views and the answers disagree. It has not run on the device of any graphics API yet.
 
 A plugin that needs a capability of its own reads it from the capabilities of `graphics.capabilities()`, and an effect of a plugin answers its `getSupport` in the same way. The table [3D and XR](../tools/distribution.md#3d-and-xr) lists which platform draws through which graphics API.
 

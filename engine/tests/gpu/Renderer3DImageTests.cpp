@@ -140,6 +140,7 @@
 #include "haylen/ui/paint/Painter.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/FeatureViews3D.hpp"
 
 namespace haylen::gpu {
 
@@ -7732,6 +7733,14 @@ TEST_P(GpuRenderer3DTest, ShowsTheValuesOfItsSurfacesInTheDebugViews) {
     const graphics::Image moved = readTarget(target);
     expectColor(moved, kColumns[0], kRow - 8, math::Color::fromLinear({0.125F, 0.0F, 0.25F, 1.0F}));
     expectColor(moved, kColumns[1], kRow, math::Color::black());
+}
+
+// What the renderer tells of the device before a view draws is what the views then draw, for every feature, effect and antialiasing.
+TEST_P(GpuRenderer3DTest, DrawsEachFeatureAsTheCapabilitiesTell) {
+    test::FeatureViews3D views(*fixture);
+    for (const std::string& disagreement : views.findDisagreements()) {
+        ADD_FAILURE() << disagreement;
+    }
 }
 
 INSTANTIATE_TEST_SUITE_P(Devices, GpuRenderer3DTest, ::testing::ValuesIn(test::GpuFixture::getTestedApis()), test::GpuFixture::nameApi);
