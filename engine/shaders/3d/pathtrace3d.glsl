@@ -9,6 +9,7 @@
 @include haylen/3d/air3d.glsl
 @include haylen/3d/media3d.glsl
 @include haylen/3d/pathmaterial3d.glsl
+@include haylen/3d/pathlight3d.glsl
 // The header of the lights that `pathtrace3d_show` reads knows views of two eyes, which trace no paths, so no program declares the variant.
 @feature stereo HAYLEN_STEREO
 
@@ -28,14 +29,11 @@ layout(binding=0) uniform pathtrace3d_params {
     ivec4 path_lights;
 };
 
-const float kPathPi = 3.14159265;
+@include_block haylen_path_sky3d
 
 // The cells along each side of the table of the sky, whose octahedral map gives every cell the same share of the sphere.
 const int kPathSkySide = 64;
 const int kPathSkyCells = 4096;
-
-layout(binding=0) uniform textureCube path_sky_cube;
-layout(binding=0) uniform sampler path_sky_sampler;
 
 // The direction of a place of the table, by the map of Clarberg from the square to the sphere, which keeps areas.
 vec3 path_sky_direction(vec2 place) {
@@ -49,15 +47,6 @@ vec3 path_sky_direction(vec2 place) {
     return vec3((folded.x < 0.0 ? -1.0 : 1.0) * cos(angle) * across, height, (folded.y < 0.0 ? -1.0 : 1.0) * sin(angle) * across);
 }
 
-// The light of the sky of the environment that a direction looks along.
-vec3 path_environment(vec3 direction, float level) {
-    if (path_sky.w < 0.5) {
-        return vec3(0.0);
-    }
-    vec4 turn = path_sky_turn;
-    vec3 turned = direction + 2.0 * cross(turn.xyz, cross(turn.xyz, direction) + turn.w * direction);
-    return textureLod(samplerCube(path_sky_cube, path_sky_sampler), turned, level).rgb;
-}
 @end
 
 @cs pathtrace3d_sky_cs
@@ -122,43 +111,14 @@ vec4 haylen_ltc_lookup(int layer, vec2 place) {
 @include_block haylen_lobes3d
 @include_block haylen_trace3d
 @include_block haylen_path_material3d
+@include_block haylen_path_lights3d
 
 vec3 haylen_toon_ramp(float n_dot_l, float bands, float softness) {
     return haylen_toon_steps(n_dot_l, bands, softness);
 }
 
-const vec3 kPathLuminance = vec3(0.2126, 0.7152, 0.0722);
-const float kPathFar = 1e30;
-
-// What a ray looks for: what the camera or a bounce of the light sees, the lamps past what holds their light back, or the sky and the areas of light past everything that they light.
-const int kPathSees = 0;
-const int kPathSeesCamera = 1;
-const int kPathSeesLamp = 2;
-const int kPathSeesSky = 3;
-
-int path_ray = kPathSees;
-
-// The share of the light of each color that the surfaces between a point and a light let through.
-vec3 path_passed = vec3(1.0);
-
-// The state of the random numbers of the path, and the numbers of its first choices, which the samples of a pixel spread evenly over.
-uint path_random_state = 0u;
+// The numbers of the first choices of a path, which the samples of a pixel spread evenly over.
 vec4 path_spread = vec4(0.0);
-
-void path_step_random() {
-    path_random_state = path_random_state * 747796405u + 2891336453u;
-}
-
-float path_random() {
-    path_step_random();
-    uint word = ((path_random_state >> ((path_random_state >> 28u) + 4u)) ^ path_random_state) * 277803737u;
-    return float(((word >> 22u) ^ word) >> 8u) / 16777216.0;
-}
-
-vec2 path_random_pair() {
-    float first = path_random();
-    return vec2(first, path_random());
-}
 
 void path_seed(uvec2 pixel, uint index) {
     path_random_state = pixel.x * 1973u + pixel.y * 9277u + 1u;
@@ -177,81 +137,8 @@ uint haylen_trace_root() {
     return uint(path_sample.w);
 }
 
-// Whether a ray stops at a triangle. A blended surface stops the share of the paths that its alpha covers and holds back that share of the light of a lamp, and a masked one stops where its alpha reaches the cutoff.
-bool haylen_trace_accept(HaylenTraceHit hit, vec3 direction) {
-    uint flags = path_instance_flags(hit.instance);
-    bool shadow = path_ray == kPathSeesLamp;
-    if (shadow ? (flags & kPathCastsShadows) == 0u : (flags & kPathShadowOnly) != 0u) {
-        return false;
-    }
-    if (path_ray == kPathSeesCamera && (haylen_trace_places[hit.instance * 8u + 3u].w & uint(path_sample.z)) == 0u) {
-        return false;
-    }
-
-    // The front of a triangle, in the space of its mesh, shows its corners in their order counter-clockwise.
-    uvec4 corners = haylen_trace_corners[hit.triangle];
-    vec3 corner = uintBitsToFloat(haylen_trace_points[corners.x].xyz);
-    vec3 across = uintBitsToFloat(haylen_trace_points[corners.y].xyz) - corner;
-    vec3 along = uintBitsToFloat(haylen_trace_points[corners.z].xyz) - corner;
-    bool front = dot(cross(across, along), haylen_trace_turn(hit.instance, 0u, vec4(direction, 0.0))) < 0.0;
-    uint material = path_find_material(hit.instance, hit.triangle);
-    uint kind = path_records[material + kPathKind].x;
-    if ((kind & kPathLeftOut) != 0u) {
-        return false;
-    }
-
-    bool shown = shadow ? (kind & (front ? kPathFrontShadows : kPathBackShadows)) != 0u : front || (kind & (kPathDoubleSided | kPathVolume)) != 0u;
-    if (!shown) {
-        return false;
-    }
-
-    // A whole surface that lets no light through stops every ray without a look at its textures.
-    float mode = path_material(material, kPathKind).w;
-    float straight = path_material(material, 4u).x * (1.0 - path_material(material, 2u).x) * (1.0 - path_material(material, kPathLayerValues + 13u).w);
-    if (mode < 0.5 && straight <= 0.0) {
-        return true;
-    }
-
-    PathPoint point;
-    point.material = material;
-    point.instance = hit.instance;
-    point.coordinates = path_find_coordinates(hit);
-    point.color = path_find_color(hit);
-    vec4 color = path_material(material, 7u).x > 0.5 ? path_material(material, 0u) * point.color : path_base_color(point);
-    if (mode > 0.5 && mode < 1.5) {
-        return color.a >= path_material(material, 1u).x;
-    }
-    if (path_ray == kPathSees || path_ray == kPathSeesCamera) {
-        return mode < 1.5 || path_random() < color.a;
-    }
-
-    // The paths themselves find the light that a sky sends through glass, so the rays toward the sky stop at it, while a lamp, which no path meets, shines through in the color of the glass.
-    vec3 clear = shadow && straight > 0.0 ? (front ? color.rgb * straight : vec3(1.0)) : vec3(0.0);
-    path_passed *= mode > 1.5 ? mix(vec3(1.0), clear, color.a) : clear;
-    return max(path_passed.r, max(path_passed.g, path_passed.b)) < 1e-4;
-}
-
-vec3 path_offset(vec3 position, vec3 normal) {
-    vec3 size = abs(position);
-    return position + normal * (1e-5 + 1e-5 * max(size.x, max(size.y, size.z)));
-}
-
-// The share of each color of the light between two points that arrives, for a ray that looks for a lamp or for the sky.
-vec3 path_reach(vec3 origin, vec3 direction, float farthest, int looks) {
-    HaylenTraceHit hit;
-    path_ray = looks;
-    path_passed = vec3(1.0);
-    bool stopped = haylen_trace(origin, direction, farthest, true, hit);
-    path_ray = kPathSees;
-    return stopped ? vec3(0.0) : path_passed;
-}
-
-vec4 path_light(int index, int row) {
-    return path_number(uint(path_lights.x + index * 5 + row));
-}
-
-bool path_light_reaches(int index, uint instance) {
-    return (floatBitsToUint(path_light(index, 4).y) & haylen_trace_places[instance * 8u + 3u].w) != 0u;
+uint path_seen_layers() {
+    return uint(path_sample.z);
 }
 
 // The light of the ambient and hemisphere lights along a direction, each a sky of the radiance E / pi, for diffuse light in the first place and for reflections in the second.
@@ -323,11 +210,6 @@ PathShare path_reflect(HaylenLobes lobes, vec3 normal, vec3 view, vec3 l) {
     share.specular = haylen_reflect_light(lobes, normal, view, l);
     share.diffuse = max(whole - share.specular, vec3(0.0));
     return share;
-}
-
-mat3 path_axes(vec3 normal) {
-    vec3 across = normalize(cross(abs(normal.y) < 0.999 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0), normal));
-    return mat3(across, cross(normal, across), normal);
 }
 
 mat3 path_lobe_axes(HaylenLobes lobes, vec3 normal) {
@@ -442,141 +324,34 @@ float path_weigh(float taken, float other) {
     return squared / max(squared + other * other, 1e-30);
 }
 
-// The unshadowed light of a lamp at a point: the direction toward it, its distance, and the light that reaches the point from there, with the size of its source as half of the angle that the point sees.
-struct PathLamp {
-    vec3 direction;
-    float distance;
-    vec3 light;
-    float width;
-};
-
-PathLamp path_find_lamp(int index, vec3 position) {
-    PathLamp lamp;
-    vec4 place = path_light(index, 0);
-    vec4 facing = path_light(index, 1);
-    vec4 extra = path_light(index, 3);
-    lamp.light = path_light(index, 2).rgb;
-    int type = int(place.w + 0.5);
-    if (type == 0) {
-        lamp.direction = -facing.xyz;
-        lamp.distance = kPathFar;
-        lamp.width = extra.z * 0.5;
-        return lamp;
-    }
-
-    vec3 to_light = place.xyz - position;
-    lamp.distance = max(length(to_light), 1e-4);
-    lamp.direction = to_light / lamp.distance;
-    lamp.light *= haylen_fade_with_distance(lamp.distance, facing.w);
-    lamp.width = extra.z / lamp.distance;
-    if (type == 2) {
-        float along = clamp((dot(-lamp.direction, facing.xyz) - extra.x) * extra.y, 0.0, 1.0);
-        lamp.light *= along * along;
-    }
-    return lamp;
-}
-
-bool path_is_area(int index) {
-    return path_light(index, 0).w > 4.5;
-}
-
-// The two halves of the sides of an area light, and the area that it lights with.
-void path_find_sides(int index, out vec3 across, out vec3 up, out float area) {
-    vec4 extra = path_light(index, 3);
-    across = extra.xyz;
-    up = normalize(cross(path_light(index, 1).xyz, across)) * extra.w;
-    float half_sides = length(across) * extra.w;
-    area = path_light(index, 0).w > 5.5 ? kPathPi * half_sides : 4.0 * half_sides;
-}
-
-float path_area_window(int index, vec3 position) {
-    float ratio = length(path_light(index, 0).xyz - position) / path_light(index, 1).w;
-    float window = clamp(1.0 - ratio * ratio * ratio * ratio, 0.0, 1.0);
-    return window * window;
-}
-
-// A guess of the light that a lamp or an area of light gives a point, by which a path picks one of them.
-float path_guess(int index, vec3 position, vec3 normal, bool passes) {
-    if (!path_is_area(index)) {
-        PathLamp lamp = path_find_lamp(index, position);
-        float facing = dot(normal, lamp.direction);
-        float reached = passes ? abs(facing) : max(facing + lamp.width, 0.0);
-        return dot(abs(lamp.light), kPathLuminance) * min(reached + 0.05, 1.0) * (reached > 0.0 ? 1.0 : 0.0);
-    }
-
-    vec3 across;
-    vec3 up;
-    float area;
-    path_find_sides(index, across, up, area);
-    vec3 to_light = path_light(index, 0).xyz - position;
-    if (dot(path_light(index, 1).xyz, to_light) >= 0.0) {
-        return 0.0;
-    }
-    float reach2 = dot(across, across) + dot(up, up);
-    if (!passes && dot(normal, to_light) < -sqrt(reach2)) {
-        return 0.0;
-    }
-    return dot(abs(path_light(index, 2).rgb), kPathLuminance) * path_area_window(index, position) * area / (dot(to_light, to_light) + reach2 * 0.5);
-}
-
 // The light of one of the lamps and the areas of light, picked by its guess, that the surface sends toward the view. An area shares its light with the paths that meet it by the densities of both, for which the sum of the guesses stays.
 vec3 path_light_directly(PathPoint point, PathSurface surface, PathChoice choice, vec3 view, out float total) {
-    bool passes = choice.back > 0.0;
-    total = 0.0;
-    float taken = 0.0;
-    int picked = -1;
-    float random = path_random();
-    for (int index = path_lights.w; index < path_lights.y; ++index) {
-        if (!path_light_reaches(index, point.instance)) {
-            continue;
-        }
-        float guess = path_guess(index, point.position, surface.normal, passes);
-        total += guess;
-        if (guess > 0.0 && random * total < guess) {
-            random = random * total / guess;
-            picked = index;
-            taken = guess;
-        } else if (total > 0.0) {
-            random = (random * total - guess) / max(total - guess, 1e-30);
-        }
-    }
+    float taken;
+    int picked = path_pick_light(point.instance, point.position, surface.normal, choice.back > 0.0, taken, total);
     if (picked < 0) {
         return vec3(0.0);
     }
 
     float share = taken / total;
-    vec4 details = path_light(picked, 4);
     float specular = path_light(picked, 2).a;
     vec2 pair = path_random_pair();
     if (path_is_area(picked)) {
-        vec3 across;
-        vec3 up;
-        float area;
-        path_find_sides(picked, across, up, area);
-        vec2 place = pair * 2.0 - 1.0;
-        if (path_light(picked, 0).w > 5.5) {
-            float radius = sqrt(pair.x);
-            place = radius * vec2(cos(2.0 * kPathPi * pair.y), sin(2.0 * kPathPi * pair.y));
-        }
-        vec3 to_light = path_light(picked, 0).xyz + across * place.x + up * place.y - point.position;
-        float distance = max(length(to_light), 1e-4);
-        vec3 l = to_light / distance;
-        float facing = -dot(path_light(picked, 1).xyz, l);
-        if (facing <= 0.0) {
+        PathAim aim = path_aim_at_area(picked, point.position, pair);
+        if (aim.density <= 0.0) {
             return vec3(0.0);
         }
-        PathShare reflected = path_reflect(surface.lobes, surface.normal, view, l);
+        PathShare reflected = path_reflect(surface.lobes, surface.normal, view, aim.direction);
         vec3 sent = reflected.diffuse + reflected.specular * specular;
         if (max(sent.r, max(sent.g, sent.b)) <= 0.0) {
             return vec3(0.0);
         }
-        float density = share * distance * distance / (facing * area);
-        float weight = path_weigh(density, path_density(surface.lobes, choice, surface.normal, view, l));
-        vec3 start = path_offset(point.position, dot(point.face_normal, l) > 0.0 ? point.face_normal : -point.face_normal);
-        vec3 reached = path_reach(start, l, distance * 0.9999, kPathSeesSky);
+        float density = share * aim.density;
+        float weight = path_weigh(density, path_density(surface.lobes, choice, surface.normal, view, aim.direction));
+        vec3 reached = path_reach(path_leave(point, aim.direction), aim.direction, aim.distance * 0.9999, kPathSeesSky);
         return sent * path_light(picked, 2).rgb * reached * (path_area_window(picked, point.position) * weight / density);
     }
 
+    // The highlight takes the size of the source as the raster gives it, and the shadow a place of the source.
     PathLamp lamp = path_find_lamp(picked, point.position);
     HaylenLobes lobes = surface.lobes;
     haylen_widen_lobes(lobes, lamp.width * 0.5);
@@ -585,16 +360,7 @@ vec3 path_light_directly(PathPoint point, PathSurface surface, PathChoice choice
     if (dot(abs(sent), vec3(1.0)) <= 0.0) {
         return vec3(0.0);
     }
-
-    // The highlight takes the size of the source as the raster gives it, and the shadow a point of the source, which softens its edge.
-    vec3 reached = vec3(1.0);
-    if (details.x > 0.0 && (path_instance_flags(point.instance) & kPathReceivesShadows) != 0u) {
-        float radius = sqrt(pair.x) * lamp.width;
-        vec3 l = normalize(path_axes(lamp.direction) * vec3(radius * cos(2.0 * kPathPi * pair.y), radius * sin(2.0 * kPathPi * pair.y), 1.0));
-        vec3 start = path_offset(point.position, dot(point.face_normal, l) > 0.0 ? point.face_normal : -point.face_normal);
-        reached = mix(vec3(1.0), path_reach(start, l, lamp.distance, kPathSeesLamp), details.x);
-    }
-    return sent * reached / share;
+    return sent * path_reach_lamp(point, lamp, path_light(picked, 4).x, pair) / share;
 }
 
 // The light of the sky from a direction of its table that the surface sends toward the view, shared with the paths that leave into the sky.
@@ -612,8 +378,7 @@ vec3 path_light_from_sky(PathPoint point, PathSurface surface, PathChoice choice
     }
     float density = path_sky_density(l);
     float weight = path_weigh(density, path_density(surface.lobes, choice, surface.normal, view, l));
-    vec3 start = path_offset(point.position, dot(point.face_normal, l) > 0.0 ? point.face_normal : -point.face_normal);
-    return sent * path_reach(start, l, kPathFar, kPathSeesSky) * (weight / density);
+    return sent * path_reach(path_leave(point, l), l, kPathFar, kPathSeesSky) * (weight / density);
 }
 
 // The light that a path leaves with from a surface, and what the lights that it may meet need to share their light with the lights that the surface looked for itself.
