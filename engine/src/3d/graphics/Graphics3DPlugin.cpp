@@ -50,6 +50,7 @@
 #include "3d/graphics/ToneMappings3DService.hpp"
 #include "3d/graphics/VideoTrack3D.hpp"
 #include "3d/graphics/VisibilityComponent3D.hpp"
+#include "3d/graphics/WaterKit3D.hpp"
 #include "3d/graphics/WorldInspector3D.hpp"
 #include "3d/graphics/WorldPointers3D.hpp"
 #include "haylen/3d/animation/Animation3DPlugin.hpp"
@@ -206,6 +207,7 @@ void Graphics3DPlugin::start(core::Engine& engine) {
     billboards = std::make_shared<BillboardKit3D>(engine.getGraphics(), *shaders);
     sprites = std::make_shared<SpriteComponent3D>(engine.getTypes(), mesh, billboards, engine.getAssets());
     strokes = std::make_shared<StrokeKit3D>(engine.getGraphics(), *shaders);
+    waters = std::make_shared<WaterKit3D>(engine.getGraphics(), engine.getFrameComposer(), *shaders);
     lines = std::make_shared<LineComponent3D>(engine.getTypes(), mesh, strokes);
     points = std::make_shared<PointComponent3D>(engine.getTypes(), mesh, strokes, engine.getAssets());
     fonts = engine.findService<text::FontLibrary>();
@@ -656,6 +658,10 @@ void Graphics3DPlugin::stop(core::Engine& engine) {
         strokes->stop();
     }
 
+    if (waters) {
+        waters->stop();
+    }
+
     renderer.setPicking(nullptr);
     renderer.stop();
     shaders.reset();
@@ -730,7 +736,8 @@ void Graphics3DPlugin::renderOverlay(core::Engine& engine, const core::Plugin::S
 }
 
 void Graphics3DPlugin::finishFrame(core::Engine& engine, const core::Plugin::StageContext&) {
-    if (renderer.isCompilingPipelines() || renderer.isAwaitingReflectionProbes()) {
+    waters->endFrame();
+    if (renderer.isCompilingPipelines() || renderer.isAwaitingReflectionProbes() || waters->isWaiting()) {
         engine.getFrames().markIncomplete();
     }
 }
@@ -758,7 +765,7 @@ bool Graphics3DPlugin::isMoving() const {
         return atlas && atlas->isDrawing();
     });
     // clang-format on
-    return draws || (renderer.isRunning() && (renderer.isSettling() || renderer.isCapturing() || renderer.isReadingShaders() || renderer.isCompilingPipelines() || renderer.isBakingEnvironments() || renderer.isCapturingReflectionProbes()));
+    return draws || (renderer.isRunning() && (renderer.isSettling() || renderer.isCapturing() || renderer.isReadingShaders() || renderer.isCompilingPipelines() || renderer.isBakingEnvironments() || renderer.isCapturingReflectionProbes() || waters->isWaiting()));
 }
 
 const Shaders3D& Graphics3DPlugin::getShaders() const {
@@ -1015,6 +1022,11 @@ std::shared_ptr<Lines3D> Graphics3DPlugin::createLines(Lines3D::Options options)
 std::shared_ptr<Points3D> Graphics3DPlugin::createPoints(Points3D::Options options) const {
     checkRunning();
     return std::make_shared<Points3D>(strokes, std::move(options));
+}
+
+std::shared_ptr<Water3D> Graphics3DPlugin::createWater(Water3D::Options options) const {
+    checkRunning();
+    return std::make_shared<Water3D>(waters, std::move(options));
 }
 
 std::shared_ptr<const nodes::ComponentType> Graphics3DPlugin::getLinesType() const noexcept {

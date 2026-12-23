@@ -1,14 +1,45 @@
-// The surface of water on the surface contract of `haylen/3d/surface3d.glsl`: a flat grid whose vertices the Gerstner waves of its material move, the same waves that `math::GerstnerWaves3D` gives the buoyancy of 3D physics, so what floats rides the waves it shows, with the normal of the waves at each vertex, ripples that scroll over them, foam on the sharp crests, the light that passes through it where the view draws transmission, a fade by the depth of the water over what lies under it for a soft material, so the shallows show their bed and the line where it meets a hull is soft, and no water inside the boxes that keep it out, such as the dry hold of a boat.
+// The surface of water on the surface contract of `haylen/3d/surface3d.glsl`: a flat grid whose vertices the Gerstner waves of its material move, the same waves that `math::GerstnerWaves3D` gives the buoyancy of 3D physics, so what floats rides the waves it shows, with the normal of the waves at each vertex, ripples that scroll over them, foam on the sharp crests, the light that passes through it where the view draws transmission, a fade by the depth of the water over what lies under it for a soft material, so the shallows show their bed and the line where it meets a hull is soft, and no water inside the boxes that keep it out, such as the dry hold of a boat. The water of a wind also reads the short waves of its spectrum, which the compute programs of `waterwaves3d.glsl` sum into images: they move the vertices where the grid is fine enough to follow them, tilt the normal of every pixel in place of the ripples and add the foam of their own crests.
 @include haylen/3d/surface3d.glsl
 
+@block water3d_short
+// The short waves of a wind, which `Water3D` writes: 1 while the water draws them, and for each of their three squares 1 over its length in meters, how far the zero of the world lies inside it along both axes and its texels in a meter.
+layout(binding=7) uniform water3d_detail {
+    vec4 water_detail;
+    vec4 water_cascades[3];
+};
+@end
+
 @block surface_vertex
-// The waves: their count, the time of the waves in seconds and its value in the frame before, which `graphics3d.setWaves` writes from the time of the water of the physics, so what floats rides the waves that show, and two rows for each wave: its direction on the plane with its wave number and its frequency, then its amplitude in meters, how far it moves the water along its direction, its phase, and how much it lifts the normal at its crests. Then the cells of the grid that the waves move, which `water_grid` gives: the size in meters of a cell under the camera and how much it grows for each meter away from the camera. Then what pushes the water, which `graphics3d.setWaterPushers` writes: the place of each pusher on the plane, its radius in meters, 0 for none, and how deep the water sinks under it in meters.
+@include_block water3d_short
+// The waves: their count, the time of the waves in seconds and its value in the frame before, which `Water3D` writes from the time of the water of the physics, so what floats rides the waves that show, and two rows for each wave: its direction on the plane with its wave number and its frequency, then its amplitude in meters, how far it moves the water along its direction, its phase, and how much it lifts the normal at its crests. Then the cells of the grid that the waves move, which `water_grid` gives: the size in meters of a cell under the camera and how much it grows for each meter away from the camera. Then what pushes the water, which `Water3D` writes: the place of each pusher on the plane, its radius in meters, 0 for none, and how deep the water sinks under it in meters.
 layout(binding=1) uniform water3d_waves {
     vec4 water_count;
     vec4 water_waves[32];
     vec4 water_grid;
     vec4 water_pushers[8];
 };
+
+// How far the short waves move the water now and in the frame before, a layer for each square.
+layout(binding=0) uniform texture2DArray water_displacement;
+layout(binding=0) uniform sampler water_displacement_sampler;
+layout(binding=1) uniform texture2DArray water_displacement_before;
+layout(binding=1) uniform sampler water_displacement_before_sampler;
+
+// The short waves at a place at rest on cells of the size, whose mip level leaves out the waves that the cells are too large to follow, as the long ones fade.
+vec3 water3d_displacement(vec2 rest, float cell, bool previous) {
+    vec3 moved = vec3(0.0);
+    for (int index = 0; index < 3; ++index) {
+        vec4 cascade = water_cascades[index];
+        vec3 place = vec3(rest * cascade.x + cascade.yz, float(index));
+        float level = log2(max(cell * 2.0 * cascade.w, 1.0));
+        if (previous) {
+            moved += textureLod(sampler2DArray(water_displacement_before, water_displacement_before_sampler), place, level).xyz;
+        } else {
+            moved += textureLod(sampler2DArray(water_displacement, water_displacement_sampler), place, level).xyz;
+        }
+    }
+    return moved;
+}
 
 void haylen_vertex(inout HaylenVertex v) {
     vec2 rest = v.world_position.xz;
@@ -48,6 +79,10 @@ void haylen_vertex(inout HaylenVertex v) {
         }
     }
 
+    if (water_detail.x > 0.0) {
+        moved += water3d_displacement(rest, cell, v.previous);
+    }
+
     v.world_position += moved;
     v.world_normal = normalize(vec3(-slope.x, 1.0 - lift, -slope.y));
     v.custom0 = vec4(lift, rest, stirred);
@@ -55,7 +90,8 @@ void haylen_vertex(inout HaylenVertex v) {
 @end
 
 @block surface_fragment
-// The look of the water: its color in linear light with its alpha, the color of its foam with the sharpness of the crests where the foam starts, which reaches the mean steepness of the waves where all their crests meet, its roughness, the strength of the ripples, their size in meters and their speed in meters per second, and the light that passes through it: its share, its thickness in meters and the distance in meters at which it keeps the share of its color. Then the boxes where the water never shows, such as the dry hold of a boat, which `graphics3d.setWaterExclusions` writes: their count, and three rows for each box that take a point of the world into the box, which spans -1 to 1 on each axis.
+@include_block water3d_short
+// The look of the water: its color in linear light with its alpha, the color of its foam with the sharpness of the crests where the foam starts, which reaches the mean steepness of the waves where all their crests meet, its roughness, the strength of the ripples, their size in meters and their speed in meters per second, and the light that passes through it: its share, its thickness in meters and the distance in meters at which it keeps the share of its color. Then the boxes where the water never shows, such as the dry hold of a boat, which `Water3D` writes: their count, and three rows for each box that take a point of the world into the box, which spans -1 to 1 on each axis.
 layout(binding=6) uniform water3d_material {
     vec4 water_color;
     vec4 water_foam;
@@ -66,6 +102,10 @@ layout(binding=6) uniform water3d_material {
     vec4 water_ripples;
     vec4 water_cells[3];
 };
+
+// The slope of the short waves along both axes, the sharpness of their crests and the mean square of the slope, a layer for each square.
+layout(binding=2) uniform texture2DArray water_slopes;
+layout(binding=2) uniform sampler water_slopes_sampler;
 
 // A value of 0 to 1 that hashes a cell of the plane, the same on every graphics API.
 float water3d_hash(vec2 cell) {
@@ -100,7 +140,30 @@ float haylen_coverage(HaylenFragment f) {
     return covered;
 }
 
+// The short waves of a pixel: their slope, their sharpness and the mean square of the slopes that the pixel is too large to show.
+vec4 water3d_slopes(vec2 rest) {
+    vec2 across = dFdx(rest) * haylen_texture_scale();
+    vec2 along = dFdy(rest) * haylen_texture_scale();
+    vec4 waves = vec4(0.0);
+    for (int index = 0; index < 3; ++index) {
+        vec4 cascade = water_cascades[index];
+        vec4 square = textureGrad(sampler2DArray(water_slopes, water_slopes_sampler), vec3(rest * cascade.x + cascade.yz, float(index)), across * cascade.x, along * cascade.x);
+        waves += vec4(square.xyz, max(square.w - dot(square.xy, square.xy), 0.0));
+    }
+    return waves;
+}
+
 void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
+    // The short waves of a wind take the place of the ripples, and those that a pixel is too large to show widen its highlight instead, so the glitter of the sun spreads over far water as it does over the sea.
+    vec4 waves = vec4(0.0);
+    if (water_detail.x > 0.0) {
+        waves = water3d_slopes(f.custom0.yz);
+    }
+
+    float side = f.face_normal.y < 0.0 ? -1.0 : 1.0;
+    float rough = water_surface.x * water_surface.x;
+    float roughness = min(sqrt(sqrt(rough * rough + waves.w)), 1.0);
+
     // Two sets of ripples that scroll across each other tilt the normal of the waves. Each ripple fades out where its phase turns by more than half a radian from one pixel to the next and is gone at a radian, as a texture takes a smaller level of its mipmap, so the ripples of far water never break into false lines and specks.
     vec2 point = f.custom0.yz / max(water_surface.z, 1e-3);
     float travel = f.time * water_surface.w / max(water_surface.z, 1e-3);
@@ -108,11 +171,11 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
     vec4 ripples = cos(phases) * (1.0 - smoothstep(vec4(0.5), vec4(1.0), fwidth(phases)));
     vec2 first = ripples.xy;
     vec2 second = ripples.zw;
-    vec2 ripple = (first + second * 0.5) * water_surface.y;
-    s.normal = normalize(f.face_normal + vec3(ripple.x, 0.0, ripple.y));
+    vec2 ripple = (first + second * 0.5) * water_surface.y * (1.0 - water_detail.x);
+    s.normal = normalize(f.face_normal + vec3(ripple.x, 0.0, ripple.y) - side * vec3(waves.x, 0.0, waves.y));
 
     // The foam covers only the crests whose sharpness passes where the foam starts, so a swell whose crests stay under that sharpness never foams. Two octaves of noise that drift with the ripples set where the foam of a crest breaks off, and a sharper crest covers more of its noise, so its foam grows from a few flecks to whole whitecaps. The edge of each patch fades over one pixel at any distance, and a finer noise thins the foam inside it into streaks, so it never shows as a smooth smear, a flat sheet or a pattern of straight lines.
-    float coverage = max(smoothstep(water_foam.w, water_foam.w + 0.12, f.custom0.x), f.custom0.w * 0.6);
+    float coverage = max(smoothstep(water_foam.w, water_foam.w + 0.12, f.custom0.x + waves.z), f.custom0.w * 0.6);
     vec2 drift = vec2(travel, -travel * 0.6);
     float breakup = water3d_noise(point * 2.0 + drift, water_cells[0]) * 0.65 + water3d_noise(point * 5.3 - drift * 1.7, water_cells[1]) * 0.35;
     float edge = coverage * 1.2 - 0.1 - breakup;
@@ -121,7 +184,7 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
     float foam = patches * mix(0.7, 1.0, streaks);
     s.base_color = mix(water_color.rgb, water_foam.rgb, foam);
     s.alpha = mix(water_color.a, 1.0, foam);
-    s.roughness = mix(water_surface.x, 0.8, foam);
+    s.roughness = mix(roughness, 0.8, foam);
     s.transmission = water_transmission.x * (1.0 - foam);
     s.ior = 1.333;
     s.refraction = kHaylenRefractionPlanar;

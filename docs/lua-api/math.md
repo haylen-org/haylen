@@ -5171,6 +5171,47 @@ surface:updateVertices({positions = places, normals = normals})
 | `waveCount` | integer | The waves. |
 | `maxHeight` | number | The highest the surface rises above its rest height, the sum of the amplitudes. |
 
+## WaveSpectrum3D
+
+A `WaveSpectrum3D` is the sea that a wind raises over open water, by the JONSWAP spectrum of ocean waves, made with `m.waveSpectrum3d`. It gives its 16 longest waves, which carry almost all of its height, as [`GerstnerWaves3D`](#gerstnerwaves3d) for the water of [`haylen.physics3d`](physics3d.md#forcefield3d), and the [water of a render world](graphics3d.md#water3d) draws them and adds the shorter ones. The same options give the same waves on every platform. A sea never changes, so a wind that turns takes a new one.
+
+### m.waveSpectrum3d(options)
+
+Returns the `WaveSpectrum3D` of a wind. The table `options` is optional and takes these keys, and an unknown key raises `Unknown option "<key>".`:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `direction` | Vec2 | `{1, 0}` | The direction on the plane `x`, `z` that the wind blows along, of any length above 0. |
+| `windSpeed` | number | `8` | The speed of the wind in meters per second, ten meters above the water. |
+| `fetch` | number | `100000` | The meters of open water that the wind blew over, few for a lake. |
+| `spread` | number | `0.2` | The share of the waves, from 0 to 1, that runs in every direction, while the rest follows the wind. |
+| `choppiness` | number | `1` | How sharp the crests turn, from 0 for round waves to 2, where 1 moves the water as deep water moves. |
+| `height` | number | from the wind | The height of the sea in meters from trough to crest, the mean of its highest third. |
+| `seed` | integer | `1` | Which of the many seas of the same wind it is. |
+
+Values out of range raise `The waves of a wind need a direction that is not zero, a wind speed, a fetch and a height above zero, a spread from 0 to 1 and a choppiness from 0 to 2.`
+
+```lua
+local m = require('haylen.math')
+
+local breeze = m.waveSpectrum3d({direction = {1, 0.4}, windSpeed = 6})
+local lake = m.waveSpectrum3d({windSpeed = 6, fetch = 2000})
+print(breeze.height > lake.height) -- true
+```
+
+### WaveSpectrum3D properties
+
+Every property only reads.
+
+| Property | Type | Meaning |
+| --- | --- | --- |
+| `waves` | GerstnerWaves3D | The 16 longest waves. |
+| `height` | number | The height of the whole sea in meters from trough to crest, the mean of its highest third. |
+| `detailHeight` | number | The same height of the shorter waves alone, which `waves` leaves out. |
+| `detailWavelength` | number | The length in meters of the longest of the shorter waves. |
+| `peakFrequency` | number | The frequency of the highest waves in radians per second. |
+| `scale` | number | The scale of the spectrum, the numerator of its density, for a shader or a script that sums the spectrum itself. |
+
 ## Ray2D
 
 A `Ray2D`, named `haylen.Ray2D` in messages, is a 2D half-line from its `origin` along its `direction`, which stops after its `length`. The ray casts of a physics world of [`haylen.physics2d`](physics2d.md#queries-and-ray-casts) take one, and their hits measure their `distance` from its origin and their `fraction` of its length. The fields `origin`, `direction` and `length` read and write, so one ray serves every frame of a probe that moves. A direction of another length than `1` raises `The direction of a ray must have a length of one. Make the ray with "ray2d" of "haylen.math", which scales its direction.`

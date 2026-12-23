@@ -176,7 +176,7 @@ The library `haylen/3d/sampling3d.glsl`, which the contract includes, gives surf
 
 ## Uniforms and textures of a material
 
-The uniform blocks of a surface shader take the bindings 1, 6 and 7, and its textures with their samplers take the bindings 0 to 4, since the renderer keeps the others for the view, the draw, the lights, the shadows and the light of the screen. A uniform keeps zeros until the material sets it, and a flat texture that the material lacks reads as white, while a missing texture of another kind raises `The material of the shader "<name>" has no texture "<texture>". Give the material a texture of that name, since only a flat texture has the white texture in its place.` at its first draw.
+The uniform blocks of a surface shader take the bindings 1, 6 and 7, and its textures with their samplers take the bindings 0 to 4, since the renderer keeps the others for the view, the draw, the lights, the shadows and the light of the screen. A uniform keeps zeros until the material sets it, and a texture that the material lacks, of any kind, reads as white.
 
 The method `material:set(name, value)` takes a number for a `float` or `int`, a `Vec2` or `Vec3` for a `vec2` or `vec3`, a `Color` for a `vec3` or `vec4`, a `Mat4` for a `mat4`, a list of numbers for an array or any uniform at once, and a texture or `nil` for a texture. The method `material:get(name)` answers in the same forms, as the [reference](../lua-api/graphics3d.md#materialsetname-value) lists. A material keeps the bytes of its blocks between frames, so a frame that changes no value sends nothing.
 
@@ -729,60 +729,81 @@ The function `graphics3d.surfaceShader(name)` returns a surface shader of the en
 | `'terrain'` | A terrain with up to 8 paint layers that blend by their heights, take their textures along the axes of the world on steep slopes, grow their tiles with the distance and hide their repeats with stochastic tiling, as the [terrain guide](terrain.md#surfaces) explains. | [`terrain3d.newSurface`](../lua-api/terrain3d.md#terrain3dnewsurfaceoptions) |
 | `'trail'` | Trails and ribbons, a strip that turns toward the camera or lies across its alignment, as the [particles guide](particles.md#trails) explains. | [`haylen.particles3d`](../lua-api/particles3d.md) |
 | `'vertexAnimation'` | A [crowd](#crowds), instances of one mesh that each play a clip at their own time from frames in a texture, such as the people of a stadium, birds or fish. Its color is `crowd_color` in linear light times the texture `crowd_texture`, the colors of the vertices and the tint of the instance, and a mask cuts it. | [`animation:newMaterials`](../lua-api/graphics3d.md#animationnewmaterialsmaterials) |
-| `'water'` | Water, a flat grid that Gerstner waves move, with ripples, foam on the sharp crests and the light that passes through it. | [`graphics3d.setWaves`](../lua-api/graphics3d.md#graphics3dsetwavesmaterial-waves-time-options), [`graphics3d.setWaterPushers`](../lua-api/graphics3d.md#graphics3dsetwaterpushersmaterial-pushers) |
+| `'water'` | [Water](#water), a flat grid that waves move, with ripples, foam on the sharp crests and the light that passes through it. | [`world:addWater`](../lua-api/graphics3d.md#worldaddwateroptions) |
 
 An unknown name raises an error that lists the names of these surfaces.
 
 ### Water
 
-The water surface moves a flat grid of the app, such as a plane of many cells, by the same Gerstner waves that the water of [3D physics](physics.md) floats bodies on, so what floats rides the waves that show. The function `graphics3d.setWaves(material, waves, time)` writes up to 16 waves and their time into the material each frame, and the time comes from the water of the physics, so both see the same sea. The uniforms `water_color`, `water_foam`, `water_surface`, `water_transmission` and `water_grid` give its color, its foam, its roughness with its ripples, the light that passes through it and the cells of its grid. In a [large world](world-cells.md), the option `origin` of `setWaves` keeps the sea in place as the origin of the tree moves.
+The water of a render world moves a flat grid of the app, such as a plane of many cells or the mesh of a pool. The app gives the grid a material with the water surface and hands that material to `world:addWater`, which returns a [`Water3D`](../lua-api/graphics3d.md#water3d). The water then writes its waves, what pushes it and the boxes that keep it out into the material by itself in every frame. A material belongs to one water, and several meshes may share it, such as the two halves of a lake.
+
+The waves are the same Gerstner waves that the water of [3D physics](physics.md) floats bodies on, up to 16 of them, so what floats rides the waves that show. The water follows the time of its world, or the `time` that the app gives it, such as the time of the water of the physics. The uniforms `water_color`, `water_foam`, `water_surface`, `water_transmission` and `water_grid` of the material give its color, its foam, its roughness with its ripples, the light that passes through it and the cells of its grid. In a [large world](world-cells.md), the sea stays in place as the origin of the tree moves.
 
 ```lua
 local graphics3d = require('haylen.graphics3d')
 local m = require('haylen.math')
 
 local waves = m.gerstnerWaves3d({{direction = {1, 0.3}, wavelength = 12, amplitude = 0.4}, {direction = {-0.4, 1}, wavelength = 5, amplitude = 0.15}})
-local sea = graphics3d.newMaterial({shader = graphics3d.surfaceShader('water'), alphaMode = 'blend'})
-sea:set('water_color', {0.02, 0.12, 0.16, 0.85})
-sea:set('water_foam', {0.9, 0.95, 1, 0.3})
-sea:set('water_surface', {0.05, 0.2, 2, 0.5})
+local surface = graphics3d.newMaterial({shader = graphics3d.surfaceShader('water'), alphaMode = 'blend'})
+surface:set('water_color', {0.02, 0.12, 0.16, 0.85})
+surface:set('water_foam', {0.9, 0.95, 1, 0.3})
+surface:set('water_surface', {0.05, 0.2, 2, 0.5})
+
+local world = graphics3d.renderWorld(scene.world(self))
+world:add({mesh = grid, materials = {surface}, castsShadows = false})
+local sea = world:addWater({material = surface, waves = waves})
 
 function scene:update(dt)
-    graphics3d.setWaves(sea, waves, field.time)
+    sea.time = field.time
 end
 ```
 
+#### The sea of a wind
+
+A few waves by hand make a calm lake. An open sea holds thousands, from the long swell down to the chop that glitters in the sun, and their heights follow the wind. The function [`m.waveSpectrum3d`](../lua-api/math.md#wavespectrum3d) makes such a sea from the speed of the wind in meters per second and its direction, by the JONSWAP spectrum that sailors and harbor builders use. A light breeze of 4 meters per second gives small waves, and a gale of 20 gives a rough sea. The `fetch` is the open water that the wind blew over, so a lake of 2000 meters stays flatter than the ocean under the same wind.
+
+```lua
+local wind = m.waveSpectrum3d({direction = {1, 0.4}, windSpeed = 11})
+local sea = world:addWater({material = surface, spectrum = wind})
+local field = physics:addForceField({kind = 'buoyancy', position = {0, -10, 0}, size = {400, 20, 400}, waves = wind.waves})
+```
+
+The water draws the 16 longest waves of the wind and adds the shorter ones on the GPU, with three squares of waves of different lengths that repeat without a pattern that shows. Their crests foam where they break, and the foam fades over the `foamLife` of the water. The floating bodies of the physics follow the 16 long waves alone, since the short ones live only on the GPU. The property `detailHeight` of the water tells how high those short waves are, about 6 centimeters in a light breeze of 4 meters per second, 25 at 8 and 57 in a gale of 20.
+
+The short waves need a device with compute programs that write images of half floats. Elsewhere, such as in WebGL2, the water draws the long waves with the ripples of its material, `water:support()` answers `fallback` for `detail` with the reason, and the log says it once. The option `detailSize` gives the texels along each square, 256 by default, 128 for a phone, 64 for a distant lake and 0 for the long waves alone. The squares take about 18 MB of the memory of the GPU at 256 texels, 4.5 MB at 128 and 1.1 MB at 64. A sea whose time stands still computes nothing.
+
+#### Foam and far water
+
 Foam shows only on sharp crests. The sharpness of the water at a point is the steepness of each wave where its crest passes there, averaged over the waves, so it reaches the mean steepness of the waves where all their crests meet and stays at 0 on a flat sea. The first three numbers of `water_foam` give the color of the foam, and the fourth gives the sharpness where the foam starts. Crests sharper than that foam, and two octaves of noise that drift with the ripples break their foam into irregular patches, so a crest that barely passes that sharpness shows a few flecks and a sharper one a whole whitecap. The edge of each patch fades over one pixel at any distance, and a finer noise thins the foam inside it into streaks. A swell whose crests never pass that sharpness never foams, however large its waves are, so a calm sea stays clear while a storm, whose waves are steeper, foams on many crests.
 
-A grid draws a wave only where it has more than two cells along the length of the wave, and a pixel shows a ripple only where the ripple spans more than a few pixels. Past that point the wave or the ripple turns into false lines and specks. The water fades each wave out where the cells of its grid grow past a quarter of its length, and it is gone where they reach half of it. It fades each ripple out where the ripple turns too fast from one pixel to the next, as a texture takes a smaller level of its mipmap. Far water therefore shows the long swell that its cells follow and reflects the sky smoothly. The uniform `water_grid` describes the cells: the size in meters of a cell under the camera, and how much it grows for each meter away from the camera, followed by two zeros. A grid whose cells grow with the distance, such as rings around the camera whose spacing grows by the same share each time, reaches the horizon with few vertices. Without `water_grid`, every wave shows at every distance. The fade changes only what shows, and the water of the physics floats bodies on every wave.
+A grid draws a wave only where it has more than two cells along the length of the wave, and a pixel shows a ripple only where the ripple spans more than a few pixels. Past that point the wave or the ripple turns into false lines and specks. The water fades each wave out where the cells of its grid grow past a quarter of its length, and it is gone where they reach half of it. It fades each ripple out where the ripple turns too fast from one pixel to the next, as a texture takes a smaller level of its mipmap. Far water therefore shows the long swell that its cells follow and reflects the sky smoothly. The uniform `water_grid` describes the cells: the size in meters of a cell under the camera, and how much it grows for each meter away from the camera, followed by two zeros. A grid whose cells grow with the distance, such as rings around the camera whose spacing grows by the same share each time, reaches the horizon with few vertices. Without `water_grid`, every wave shows at every distance. The fade changes only what shows, and the water of the physics floats bodies on every wave. The short waves of a wind fade the same way with the cells, and far water where they no longer show keeps a wider highlight in their place, as real water does.
 
 ```lua
 -- Rings around the camera, 256 cells around each ring, so a cell spans 2 pi over 256 of its distance.
-sea:set('water_grid', {0, 2 * math.pi / 256, 0, 0})
+surface:set('water_grid', {0, 2 * math.pi / 256, 0, 0})
 ```
+
+#### Shores, boats and dry holds
 
 Water reads as water by its depth as much as by its waves. A water material with a `softDistance` fades by the depth of the water over what lies under it, measured along the camera: over a bed a few centimeters down it shows the bed, over deep water it keeps its own color, and the line where it meets a hull, a rock or a quay is soft instead of a hard cut. The fade reads the depth of the opaque surfaces of the view, so a soft water material makes its view draw a G-buffer, as soft particles do. A soft material takes no transmission.
 
 ```lua
-local sea = graphics3d.newMaterial({shader = graphics3d.surfaceShader('water'), alphaMode = 'blend', softDistance = 1.5})
+local surface = graphics3d.newMaterial({shader = graphics3d.surfaceShader('water'), alphaMode = 'blend', softDistance = 1.5})
 ```
 
-The water never shows inside the boxes that keep it out, such as the dry hold of a boat whose floor lies under the water line. The function `graphics3d.setWaterExclusions(material, boxes)` writes up to 8 `Obb3D` boxes, and the shader cuts away every point of the water inside one of them in every pass, so the floor of the hold shows through the waves around it at any angle of the boat. The exclusions of the water of [3D physics](physics.md#gravity-water-and-wind) give these boxes where they lie now with `field:exclusionBoxes()`, so what the eye sees dry is what the physics keeps dry.
+The water never shows inside the boxes that keep it out, such as the dry hold of a boat whose floor lies under the water line. The property `exclusions` of the water takes up to 8 `Obb3D` boxes, and the shader cuts away every point of the water inside one of them in every pass, so the floor of the hold shows through the waves around it at any angle of the boat. The exclusions of the water of [3D physics](physics.md#gravity-water-and-wind) give these boxes where they lie now with `field:exclusionBoxes()`, so what the eye sees dry is what the physics keeps dry.
+
+A boat, a duck or a person who wades pushes the water. The property `pushers` takes up to 8 pushers, each with its center in the world, its radius and how deep the water sinks under it. The water sinks under a pusher and rises in a ring around it, where it foams. The pushers move only what shows, so what floats on the water of the physics keeps to the waves, and a grid needs cells smaller than the radius to show them.
 
 ```lua
 function scene:update(dt)
-    graphics3d.setWaves(sea, field.waves, field.time)
-    graphics3d.setWaterExclusions(sea, field:exclusionBoxes())
+    sea.time = field.time
+    sea.exclusions = field:exclusionBoxes()
+    sea.pushers = {{center = hero.position, radius = 0.6, depth = 0.12}}
 end
 ```
 
-A boat, a duck or a person who wades pushes the water. The function `graphics3d.setWaterPushers(material, pushers)` writes up to 8 pushers, each with its center in the world, its radius and how deep the water sinks under it. The water sinks under a pusher and rises in a ring around it, where it foams. The pushers move only what shows, so what floats on the water of the physics keeps to the waves, and a grid needs cells smaller than the radius to show them.
-
-```lua
-function scene:update(dt)
-    graphics3d.setWaterPushers(sea, {{center = hero.position, radius = 0.6, depth = 0.12}})
-end
-```
+In C++, `graphics3d::Graphics3DPlugin::createWater` makes a `graphics3d::Water3D` from its `Options`, `graphics3d::RenderWorld3D::addPart` adds it to a world, and `math::WaveSpectrum3D` makes the sea of a wind.
 
 ### Foliage and wind
 
@@ -1014,7 +1035,7 @@ The surface `'impostor'` draws an atlas of views that the app makes itself, take
 
 ## From C++
 
-A surface shader is a `graphics::Shader` in `graphics3d::Material3D::Options::shader`, and `Material3D::set`, `setTexture`, `get` and `getTexture` take the values. `graphics3d::Shaders3D::getSurface` returns the surfaces of the engine, `graphics3d::WaterWaves3D::write`, `graphics3d::WaterExclusions3D::write` and `graphics3d::WaterPushers3D::write` write the waves of water, the boxes that keep it out and what pushes it, `graphics3d::Wind3D::writeTo` writes the wind of a material of foliage or of the scene for a renderer, `graphics3d::Fur3D::writeTo` writes a coat of fur, `graphics3d::Bend3D::write` writes the curve of a bend and returns the box of the bent mesh, `graphics3d::Impostor3D::makeQuad` makes the quad of impostors, `graphics3d::VertexAnimationBaker3D::bake` bakes the clips of a `graphics3d::ModelData3D` into the `graphics3d::VertexAnimationData3D` of a crowd, `graphics3d::VertexAnimation3D::create` takes it to the GPU, with its `makeMaterials` and `getCustomData`, and `graphics3d::RenderWorld3D::setBatch`, `setTime` and `setTimeScale` draw batches and move the time.
+A surface shader is a `graphics::Shader` in `graphics3d::Material3D::Options::shader`, and `Material3D::set`, `setTexture`, `get` and `getTexture` take the values. `graphics3d::Shaders3D::getSurface` returns the surfaces of the engine, `graphics3d::Wind3D::writeTo` writes the wind of a material of foliage or of the scene for a renderer, `graphics3d::Fur3D::writeTo` writes a coat of fur, `graphics3d::Bend3D::write` writes the curve of a bend and returns the box of the bent mesh, `graphics3d::Impostor3D::makeQuad` makes the quad of impostors, `graphics3d::VertexAnimationBaker3D::bake` bakes the clips of a `graphics3d::ModelData3D` into the `graphics3d::VertexAnimationData3D` of a crowd, `graphics3d::VertexAnimation3D::create` takes it to the GPU, with its `makeMaterials` and `getCustomData`, and `graphics3d::RenderWorld3D::setBatch`, `setTime` and `setTimeScale` draw batches and move the time.
 
 ```cpp
 #include "haylen/3d/graphics/Material3D.hpp"

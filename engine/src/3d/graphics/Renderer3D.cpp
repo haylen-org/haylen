@@ -3269,16 +3269,11 @@ void Renderer3D::State::forgetParameters() noexcept {
     parameterBytes.clear();
 }
 
-// A flat texture that a material lacks reads the white texture of the device, and the other kinds of textures have no stand-in, so a material of a surface shader names each of them.
 void Renderer3D::State::bindMaterialTextures(gpu::Device::Bindings& bindings, const Material3D& material) const {
     const graphics::Shader& shader = material.getOptions().shader;
     for (const graphics::Shader::TextureSlot& slot : shader.getTextures()) {
         const graphics::Texture texture = material.getTextureAt(slot.slot);
-        if (!texture.isValid() && slot.type != gpu::Device::TextureType::Flat) {
-            throw std::invalid_argument(std::format("The material of the shader \"{}\" has no texture \"{}\". Give the material a texture of that name, since only a flat texture has the white texture in its place.", shader.getName(), slot.name));
-        }
-
-        bindTexture(bindings, static_cast<std::size_t>(slot.slot), texture);
+        bindTexture(bindings, static_cast<std::size_t>(slot.slot), texture.isValid() ? texture : device.getWhiteTexture(slot.type));
     }
 }
 

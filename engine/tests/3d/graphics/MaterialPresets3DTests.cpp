@@ -17,7 +17,6 @@
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/3d/graphics/Shaders3D.hpp"
 #include "haylen/3d/graphics/ShieldHits3D.hpp"
-#include "haylen/3d/graphics/WaterPushers3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "support/DrawingScene.hpp"
@@ -25,7 +24,7 @@
 
 namespace haylen::graphics3d {
 
-// The ready materials of the engine, with the hits of a shield and the pushers of the water that their shaders read.
+// The ready materials of the engine, with the hits of a shield that its shader reads.
 class MaterialPresets3DTest : public ::testing::Test {
   protected:
     using Preset = MaterialPresets3D::Preset;
@@ -77,24 +76,6 @@ TEST_F(MaterialPresets3DTest, AHitTakesThePlaceOfTheOldestOne) {
     EXPECT_THROW(ShieldHits3D::add(shield, {}, 0.0F), std::invalid_argument);
     Material3D brick = make(Preset::Brick);
     EXPECT_THROW(ShieldHits3D::add(brick, {}, 1.0F), std::invalid_argument);
-}
-
-// The pushers reach the water by their place on its plane, and the ones that a shorter list leaves out stop pushing.
-TEST_F(MaterialPresets3DTest, TheWaterTakesThePushersOfTheLastList) {
-    using Pusher = WaterPushers3D::Pusher;
-    Material3D water = make(Preset::Water);
-    WaterPushers3D::write(water, std::array{Pusher{.center = {1.0F, 5.0F, 2.0F}, .radius = 0.8F, .depth = 0.2F}, Pusher{}});
-    const std::vector<float> rows = water.get("water_pushers");
-    EXPECT_EQ((std::vector<float>(rows.begin(), rows.begin() + 4)), (std::vector<float>{1.0F, 2.0F, 0.8F, 0.2F}));
-    EXPECT_GT(rows[6], 0.0F);
-
-    WaterPushers3D::write(water, std::array{Pusher{}});
-    EXPECT_EQ(water.get("water_pushers")[6], 0.0F);
-
-    EXPECT_THROW(WaterPushers3D::write(water, std::vector<Pusher>(WaterPushers3D::kMaxPushers + 1)), std::invalid_argument);
-    EXPECT_THROW(WaterPushers3D::write(water, std::array{Pusher{.radius = 0.0F}}), std::invalid_argument);
-    Material3D brick = make(Preset::Brick);
-    EXPECT_THROW(WaterPushers3D::write(brick, {}), std::invalid_argument);
 }
 
 } // namespace haylen::graphics3d

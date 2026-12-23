@@ -40,7 +40,7 @@ Water.segments = 384
 local kCode = [[
 local waves = m.gerstnerWaves3d({{direction = {1, 0.2}, wavelength = 10, amplitude = 0.3}})
 local sea = graphics3d.newMaterial({shader = graphics3d.surfaceShader('water'), alphaMode = 'blend'})
-graphics3d.setWaves(sea, waves, world.time)
+local water = world:addWater({material = sea, waves = waves})
 local height, normal = waves:sample(m.vec2(x, z), world.time)]]
 
 function Water:enter()
@@ -54,6 +54,7 @@ function Water:enter()
     -- The sea reaches the sky in every direction from the camera, with its finest cells under the camera, over a sandy floor that its edge hides.
     self.world:add({mesh = shapes.floor(2 * Water.reach), materials = {sand}, transform = m.compose({0, -1.5, 0})})
     self.world:add({mesh = outdoors.disc(Water.eyeAt, Water.reach, Water.segments), materials = {self.sea}})
+    self.water = self.world:addWater({material = self.sea})
     self.buoyParts = {}
     for index, part in ipairs(kBuoyParts) do
         local shape = part.shape
@@ -80,13 +81,13 @@ end
 
 function Water:weather(name)
     self.waves = m.gerstnerWaves3d(kSeas[name])
+    self.water.waves = self.waves
     self.sea:set('water_foam', {0.9, 0.95, 1, kFoamStart[name]})
 end
 
 function Water:update(dt)
     Water.super.update(self, dt)
     local time = self.world.time
-    graphics3d.setWaves(self.sea, self.waves, time)
     local height, normal = self.waves:sample(m.vec2(0.8, 1.2), time)
     -- The buoy leans with the surface, turned from up toward the normal around the line across the slope.
     local across = m.vec3(normal.z, 0, -normal.x)

@@ -53,9 +53,6 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.setBend(material, box, curve, options)`](#graphics3dsetbendmaterial-box-curve-options) | A `Box3D` | [Surface shaders](#surface-shaders) |
 | [`graphics3d.setFur(material, fur)`](#graphics3dsetfurmaterial-fur) | Nothing | [Surface shaders](#surface-shaders) |
 | [`graphics3d.setSceneWind(wind)`](#graphics3dsetscenewindwind) | Nothing | [Surface shaders](#surface-shaders) |
-| [`graphics3d.setWaterExclusions(material, boxes)`](#graphics3dsetwaterexclusionsmaterial-boxes) | Nothing | [Surface shaders](#surface-shaders) |
-| [`graphics3d.setWaterPushers(material, pushers)`](#graphics3dsetwaterpushersmaterial-pushers) | Nothing | [Surface shaders](#surface-shaders) |
-| [`graphics3d.setWaves(material, waves, time, options)`](#graphics3dsetwavesmaterial-waves-time-options) | Nothing | [Surface shaders](#surface-shaders) |
 | [`graphics3d.setWind(material, wind)`](#graphics3dsetwindmaterial-wind) | Nothing | [Surface shaders](#surface-shaders) |
 | [`graphics3d.shiftWind(wind, offset)`](#graphics3dshiftwindwind-offset) | Nothing | [Surface shaders](#surface-shaders) |
 | [`graphics3d.setParameters(name, values)`](#graphics3dsetparametersname-values) | Nothing | [Surface shaders](#surface-shaders) |
@@ -1213,55 +1210,6 @@ Sets the wind of the scene, which every coat of fur and every surface shader wit
 
 ```lua
 graphics3d.setSceneWind({direction = m.vec3(1, 0, 0), strength = 0.4, gustLength = 3})
-```
-
-#### graphics3d.setWaterExclusions(material, boxes)
-
-Writes up to 8 boxes, a list of [`Obb3D`](math.md#obb3d), into a material of the water surface, and the water never shows inside them in any pass, such as the dry hold of a boat whose floor lies under the water line. An empty list shows the water everywhere again. The function `field:exclusionBoxes()` of the water of [`haylen.physics3d`](physics3d.md#forcefield3d) gives the boxes of its exclusions where they lie now, so the water that shows is the water that floats. A material of another shader raises `Only a material with the water surface shader of "graphics3d.surfaceShader" takes boxes that keep the water out.`, more boxes raise `The water surface cuts away at most 8 boxes, while the list holds <count>.`, and a box with a center or a rotation that is not finite or a half extent of 0 raises `A box that keeps the water out needs a finite center and rotation and half extents above zero.`
-
-```lua
-local sea = graphics3d.newMaterial({shader = graphics3d.surfaceShader('water'), alphaMode = 'blend', softDistance = 1.5})
-
-function scene:update(dt)
-    graphics3d.setWaves(sea, field.waves, field.time)
-    graphics3d.setWaterExclusions(sea, field:exclusionBoxes())
-end
-```
-
-#### graphics3d.setWaterPushers(material, pushers)
-
-Writes what pushes the water of a material of the water surface, as the [surface shaders guide](../3d/surfaces.md#water) explains, a list of up to 8 tables with these keys. An empty list takes every pusher away.
-
-| Key | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `center` | `Vec3` | `{0, 0, 0}` | Where the pusher stands in the world, whose height the water ignores. |
-| `radius` | number | `0.5` | Its radius in meters, above 0. |
-| `depth` | number | `0.1` | How deep the water sinks under it in meters, 0 or more. |
-
-A material of another shader raises `Only a material with the water surface shader of "graphics3d.surfaceShader" takes pushers of the water.`, more pushers raise `The water surface takes at most 8 pushers, while the list holds <count>.`, values out of range raise `A pusher of the water needs a finite center, a radius above 0 and a depth of 0 or more.`, and an unknown key raises `Unknown option "<key>".`
-
-```lua
-graphics3d.setWaterPushers(sea, {{center = duck.position, radius = 0.4, depth = 0.05}})
-```
-
-#### graphics3d.setWaves(material, waves, time, options)
-
-Writes up to 16 Gerstner waves into a material of the water surface with their time in seconds, a [`GerstnerWaves3D`](math.md#gerstnerwaves3d) or a list of its waves, so the water moves its grid as the water of [`haylen.physics3d`](physics3d.md#forcefield3d) moves what floats on it, when the time is the `time` of that field. It keeps the time it wrote before, so the motion of the water reaches the effects of the screen. A material of another shader raises `Only a material with the water surface shader of "graphics3d.surfaceShader" takes waves of water.`, more waves raise `The water surface draws at most 16 waves, while the waves hold <count>.`, and a time that is not finite raises `The time of the waves must be a finite number of seconds.`
-
-The table `options` is optional and holds one key:
-
-| Option | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `origin` | `DVec3` | `(0, 0, 0)` | Where the zero of the render world lies in the space of the waves. The [`origin`](nodes3d.md#treeorigin) of the tree of its nodes keeps the waves, the ripples and the foam in place as that origin moves. An origin that is not finite raises `The origin of the waves must be a finite place.`. |
-
-```lua
-local graphics3d = require('haylen.graphics3d')
-local m = require('haylen.math')
-
-local waves = m.gerstnerWaves3d({{direction = {1, 0.3}, wavelength = 12, amplitude = 0.4}})
-function scene:update(dt)
-    graphics3d.setWaves(sea, waves, field.time, {origin = tree.origin})
-end
 ```
 
 #### graphics3d.setWind(material, wind)
@@ -4245,9 +4193,23 @@ local captions = world:addCaptions({owner = self})
 captions:show('Mind the step.', {speaker = 'Guide'})
 ```
 
+### world:addWater(options)
+
+Adds water that moves the surfaces of its material, a [`Water3D`](#water3d), and returns it. The table `options` takes the `material` and every property of the water besides `detailHeight` and `valid`. The option `material` is required. The option `waves` and the option `spectrum` exclude each other. An unknown key raises `Unknown option "<key>".`, and a value that no water takes raises one of the errors of [Water3D](#water3d).
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local m = require('haylen.math')
+
+local surface = graphics3d.newMaterial({preset = 'water'})
+local grid = graphics3d.newMesh(graphics3d.primitives.plane({size = m.vec2(200, 200), widthSegments = 256, depthSegments = 256}))
+world:add({mesh = grid, materials = {surface}, castsShadows = false})
+local sea = world:addWater({material = surface, spectrum = {direction = {1, 0.4}, windSpeed = 9}})
+```
+
 ### world:remove(instance)
 
-Removes an instance or a part of the world, which is a [`Sprite3D`](#sprite3d), [`Text3D`](#text3d), [`Lines3D`](#lines3d), [`Points3D`](#points3d), [`GuiPanel3D`](#guipanel3d), [`Captions3D`](#captions3d) or what [`haylen.particles3d`](particles3d.md) makes. A part of another world raises `This part belongs to another render world. Remove it from the world that you added it to.`. The instance then reads `valid` as `false`, and its other properties raise `The mesh instance is not in this render world, since it was removed or belongs to another world.` An instance of another world raises `This mesh instance belongs to another render world.`
+Removes an instance or a part of the world, which is a [`Sprite3D`](#sprite3d), [`Text3D`](#text3d), [`Lines3D`](#lines3d), [`Points3D`](#points3d), [`GuiPanel3D`](#guipanel3d), [`Captions3D`](#captions3d), [`Water3D`](#water3d) or what [`haylen.particles3d`](particles3d.md) makes. A part of another world raises `This part belongs to another render world. Remove it from the world that you added it to.`. The instance then reads `valid` as `false`, and its other properties raise `The mesh instance is not in this render world, since it was removed or belongs to another world.` An instance of another world raises `This mesh instance belongs to another render world.`
 
 ```lua
 local m = require('haylen.math')
@@ -4981,6 +4943,68 @@ A float buffer holds 3 numbers for each point, 4 for each color and 1 for each s
 
 ```lua
 cloud:setData({points = positions, colors = colors, count = 2000})
+```
+
+## Water3D
+
+The water of a render world, which [`world:addWater`](#worldaddwateroptions) adds and which keeps its world alive, as the [surface shaders guide](../3d/surfaces.md#water) explains. It moves the surfaces that draw with its material and keeps the material up to date in every frame. A material belongs to one water and keeps what the water wrote last once `world:remove(water)` takes it out.
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `material` | [`Material3D`](#material3d) | required | The material of the water surface shader that it moves. It only reads. |
+| `waves` | list or [`GerstnerWaves3D`](math.md#gerstnerwaves3d) | none | Up to 16 waves, or the long waves of the `spectrum`. Writing takes the `spectrum` away. |
+| `spectrum` | table, [`WaveSpectrum3D`](math.md#wavespectrum3d) or `nil` | `nil` | The sea of a wind, or the options of `m.waveSpectrum3d`. Writing `nil` leaves water without waves. |
+| `time` | number or `nil` | `nil` | The time of the waves in seconds, such as the `time` of the water of the physics, or `nil` for the time of the world. |
+| `origin` | `DVec3` | `(0, 0, 0)` | Where the zero of the render world lies in the space of the waves, whose `x` and `z` count. It moves by itself with the origin of the tree of the world. The waves of a field of [`haylen.physics3d`](physics3d.md#forcefield3d) start at the middle of its box, so water that shows them takes the negative of the `position` of the field. |
+| `pushers` | list | `{}` | What pushes the water, up to 8 tables `{center, radius, depth}` as listed below. |
+| `exclusions` | list of [`Obb3D`](math.md#obb3d) | `{}` | Up to 8 boxes where the water never shows, such as those of `field:exclusionBoxes()`. |
+| `detailSize` | integer | `256` | The texels along each of the three squares that hold the short waves of a wind, 64, 128 or 256, or 0 for the long waves alone. It only reads. |
+| `foamLife` | number | `2` | The seconds after which the foam of a short wave that broke keeps about a third of itself. It only reads. |
+| `detailHeight` | number | | The height in meters from trough to crest of the short waves that the water draws and that floating bodies do not follow, 0 for water without them. It only reads. |
+| `valid` | boolean | | Whether the water is still in its world. |
+
+A pusher takes these keys, and an unknown one raises `Unknown option "<key>".`:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `center` | `Vec3` | `{0, 0, 0}` | Where the pusher stands in the world, whose height the water ignores. |
+| `radius` | number | `0.5` | Its radius in meters, above 0. |
+| `depth` | number | `0.1` | How deep the water sinks under it in meters, 0 or more. |
+
+A list that a property returns is a copy, so a change of it reaches the water once the app writes the list back. A value that a property or an option refuses leaves the water as it was and raises one of these sentences:
+
+- `The water of a world needs its "material", whose surfaces it moves.`
+- `The water of a world needs a material with the water surface shader of "graphics3d.surfaceShader", such as the one that "graphics3d.newMaterial" makes with the preset "water".`
+- `The water of a world takes "waves" or a "spectrum", which brings waves of its own, not both.`
+- `The water surface draws at most 16 waves, while the waves hold <count>.`
+- `The time of the waves must be a finite number of seconds.`
+- `The origin of the waves must be a finite place.`
+- `The water surface takes at most 8 pushers, while the list holds <count>.`
+- `A pusher of the water needs a finite center, a radius above 0 and a depth of 0 or more.`
+- `The water surface cuts away at most 8 boxes, while the list holds <count>.`
+- `A box that keeps the water out needs a finite center and rotation and half extents above zero.`
+- `The "detailSize" of the water is 64, 128 or 256 texels, or 0 for water without short waves, not <size>.`
+- `The "foamLife" of the water must be a finite number of seconds above 0.`
+
+```lua
+local sea = world:addWater({material = surface, waves = field.waves})
+
+function scene:update(dt)
+    sea.time = field.time
+    sea.exclusions = field:exclusionBoxes()
+    sea.pushers = {{center = duck.position, radius = 0.4, depth = 0.05}}
+end
+```
+
+### water:support()
+
+Returns how the parts of the water that depend on the device run, a table with `detail`, the short waves of a wind. It holds the `state`, `'supported'` or `'fallback'`, and the `reason`, a sentence that says why the water draws the long waves alone, or `''`.
+
+```lua
+local detail = sea:support().detail
+if detail.state == 'fallback' then
+    print(detail.reason)
+end
 ```
 
 ## GuiPanel3D
@@ -7234,21 +7258,23 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `The shells of fur show its strands by what their alpha cuts away, so a material of fur takes the alpha mode "mask" or "hashed".` | Raised by `graphics3d.setFur`, as its section explains. |
 | `A coat of fur needs finite numbers, a length, a droop and a wind influence of 0 or more and a density of 1 strand or more along each texture coordinate.` | Raised by `graphics3d.setFur`, as its section explains. |
 | `The length variation, the thickness, the root shade, the roughness and the shade variation of a coat of fur must lie from 0 to 1.` | Raised by `graphics3d.setFur`, as its section explains. |
-| `Only a material with the water surface shader of "graphics3d.surfaceShader" takes boxes that keep the water out.` | Raised by `graphics3d.setWaterExclusions`, as its section explains. |
-| `The water surface cuts away at most 8 boxes, while the list holds <count>.` | Raised by `graphics3d.setWaterExclusions`, as its section explains. |
-| `A box that keeps the water out needs a finite center and rotation and half extents above zero.` | Raised by `graphics3d.setWaterExclusions`, as its section explains. |
-| `Only a material with the water surface shader of "graphics3d.surfaceShader" takes pushers of the water.` | Raised by `graphics3d.setWaterPushers`, as its section explains. |
-| `The water surface takes at most 8 pushers, while the list holds <count>.` | Raised by `graphics3d.setWaterPushers`, as its section explains. |
-| `A pusher of the water needs a finite center, a radius above 0 and a depth of 0 or more.` | Raised by `graphics3d.setWaterPushers`, as its section explains. |
+| `The water of a world needs its "material", whose surfaces it moves.` | Raised by `world:addWater`, as its section explains. |
+| `The water of a world needs a material with the water surface shader of "graphics3d.surfaceShader", such as the one that "graphics3d.newMaterial" makes with the preset "water".` | Raised by `world:addWater`, as its section explains. |
+| `The water of a world takes "waves" or a "spectrum", which brings waves of its own, not both.` | Raised by `world:addWater`, as its section explains. |
+| `The "detailSize" of the water is 64, 128 or 256 texels, or 0 for water without short waves, not <size>.` | Raised by `world:addWater`, as its section explains. |
+| `The "foamLife" of the water must be a finite number of seconds above 0.` | Raised by `world:addWater`, as its section explains. |
+| `The water surface cuts away at most 8 boxes, while the list holds <count>.` | Raised by `world:addWater` and the properties of `Water3D`, as [its section](#water3d) explains. |
+| `A box that keeps the water out needs a finite center and rotation and half extents above zero.` | Raised by `world:addWater` and the properties of `Water3D`, as [its section](#water3d) explains. |
+| `The water surface takes at most 8 pushers, while the list holds <count>.` | Raised by `world:addWater` and the properties of `Water3D`, as [its section](#water3d) explains. |
+| `A pusher of the water needs a finite center, a radius above 0 and a depth of 0 or more.` | Raised by `world:addWater` and the properties of `Water3D`, as [its section](#water3d) explains. |
 | `Only a material with the energy surface shader of "graphics3d.surfaceShader", such as the presets "shield" and "hologram", shows hits.` | Raised by `graphics3d.addShieldHit`, as its section explains. |
 | `A hit needs a finite point in the space of the mesh and the time of the world in seconds, a finite number above 0.` | Raised by `graphics3d.addShieldHit`, as its section explains. |
 | `A material takes a "preset" or a "shader", not both, since a preset brings the surface shader that it needs.` | Raised by `graphics3d.newMaterial`, as its section explains. |
 | `The preset "<name>" never reads "<option>", so leave it out.` | Raised by `graphics3d.newMaterial`, as its section explains. |
 | `The preset "<name>" takes its <subject> from "<value>" in "values", not from "<option>".` | Raised by `graphics3d.newMaterial`, as its section explains. |
-| `Only a material with the water surface shader of "graphics3d.surfaceShader" takes waves of water.` | Raised by `graphics3d.setWaves`, as its section explains. |
-| `The water surface draws at most 16 waves, while the waves hold <count>.` | Raised by `graphics3d.setWaves`, as its section explains. |
-| `The time of the waves must be a finite number of seconds.` | Raised by `graphics3d.setWaves`, as its section explains. |
-| `The origin of the waves must be a finite place.` | Raised by `graphics3d.setWaves`, as its section explains. |
+| `The water surface draws at most 16 waves, while the waves hold <count>.` | Raised by `world:addWater` and the properties of `Water3D`, as [its section](#water3d) explains. |
+| `The time of the waves must be a finite number of seconds.` | Raised by `world:addWater` and the properties of `Water3D`, as [its section](#water3d) explains. |
+| `The origin of the waves must be a finite place.` | Raised by `world:addWater` and the properties of `Water3D`, as [its section](#water3d) explains. |
 | `The name of a collection of parameters is made of letters, digits and underscores, as the uniform block of a shader that reads it writes it, not "<name>".` | Raised by `graphics3d.setParameters` and `camera:updateParameters`, as their sections explain. |
 | `The name of a parameter is made of letters, digits and underscores, as the uniform block of a shader that reads it writes it, not "<name>".` | Raised by `graphics3d.setParameters` and `camera:updateParameters`, as their sections explain. |
 | `The parameter "<name>" of the collection "<collection>" takes one finite number or more.` | Raised by `graphics3d.setParameters` and `camera:updateParameters`, as their sections explain. |

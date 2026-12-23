@@ -19,7 +19,7 @@ struct lua_State;
 
 namespace haylen::lua::graphics3d {
 
-// Installs `haylen.graphics3d` with its cameras, meshes, materials, render worlds, the effects of the screen, ambient occlusions, contact shadows, reflections and global illumination of the screen, the methods of antialiasing, temporal and fast approximate, and the effects of the lens, such as bloom, tells the tier of the renderer with `tier`, gives the surface shaders of the engine with `surfaceShader`, their waves of water with `setWaves` and the boxes that keep their water out with `setWaterExclusions`, their wind with `setWind` and the quad of impostors with `newImpostorMesh`, draws worlds through cameras with `render` and through the subcameras of a group camera with `renderGroup`, compiles their pipelines ahead with `prepare`, captures them into images with `capture`, into panoramas with `capturePanorama` and into the skies of environments with `captureSky`, makes the cameras of mirrors, refractors and portals with `reflect`, `refract` and `throughPortal`, offers effects, methods of antialiasing, effects of the lens and tone mappings to the views of cameras with `addEffect`, `addAntialiasing`, `addPostEffect` and `addToneMapping`, and adds the passes that every view draws with `addPass`.
+// Installs `haylen.graphics3d` with its cameras, meshes, materials, render worlds, the effects of the screen, ambient occlusions, contact shadows, reflections and global illumination of the screen, the methods of antialiasing, temporal and fast approximate, and the effects of the lens, such as bloom, tells the tier of the renderer with `tier`, gives the surface shaders of the engine with `surfaceShader`, their wind with `setWind` and the quad of impostors with `newImpostorMesh`, draws worlds through cameras with `render` and through the subcameras of a group camera with `renderGroup`, compiles their pipelines ahead with `prepare`, captures them into images with `capture`, into panoramas with `capturePanorama` and into the skies of environments with `captureSky`, makes the cameras of mirrors, refractors and portals with `reflect`, `refract` and `throughPortal`, offers effects, methods of antialiasing, effects of the lens and tone mappings to the views of cameras with `addEffect`, `addAntialiasing`, `addPostEffect` and `addToneMapping`, and adds the passes that every view draws with `addPass`.
 class Graphics3DBinding final {
   public:
     static void install(lua_State* L);
@@ -31,9 +31,7 @@ class Graphics3DBinding final {
     static constexpr std::array<std::string_view, 3> kCaptureFields{"width", "height", "tileSize"};
     static constexpr std::array<std::string_view, 4> kPickFields{"destination", "layers", "minAlpha", "throughUi"};
     static constexpr std::array<std::string_view, 8> kWindFields{"direction", "strength", "frequency", "gustLength", "flutter", "bendHeight", "benders", "phase"};
-    static constexpr std::array<std::string_view, 1> kWaveFields{"origin"};
     static constexpr std::array<std::string_view, 2> kBenderFields{"center", "radius"};
-    static constexpr std::array<std::string_view, 3> kPusherFields{"center", "radius", "depth"};
     static constexpr std::array<std::string_view, 2> kPanoramaFields{"layout", "size"};
     static constexpr std::array<std::string_view, 1> kSkyFields{"resolution"};
 
@@ -104,15 +102,6 @@ class Graphics3DBinding final {
 
     // Returns the surface shader of the engine of the name with `surfaceShader(name)`, `'bend'`, `'effects'`, `'energy'`, `'foliage'`, `'fur'`, `'impostor'`, `'particle'`, `'retro'`, `'terrain'`, `'trail'`, `'vertexAnimation'` or `'water'`, which a material takes as its `shader`.
     static int surfaceShader(lua_State* L);
-
-    // Writes Gerstner waves into a material of the water surface shader with `setWaves(material, waves, time[, {origin}])`, the waves of `math.newGerstnerWaves3D` or a list of their tables, at the time in seconds of the waves of the physics.
-    static int setWaves(lua_State* L);
-
-    // Writes the boxes where a material of the water surface shader never shows its water with `setWaterExclusions(material, boxes)`, a list of up to 8 `Obb3D`, such as those of `field:exclusionBoxes()`.
-    static int setWaterExclusions(lua_State* L);
-
-    // Writes what pushes the water of a material of the water surface shader with `setWaterPushers(material, pushers)`, a list of up to 8 tables `{center, radius, depth}`.
-    static int setWaterPushers(lua_State* L);
 
     // Adds a hit to a material of the energy surface shader, such as a shield, with `addShieldHit(material, point, time)`, whose point lies in the space of the mesh and whose time is the time of the world in seconds.
     static int addShieldHit(lua_State* L);

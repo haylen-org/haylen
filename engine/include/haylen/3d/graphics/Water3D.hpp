@@ -1,0 +1,118 @@
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <vector>
+
+#include "haylen/3d/graphics/Material3D.hpp"
+#include "haylen/3d/graphics/RenderWorld3D.hpp"
+#include "haylen/3d/graphics/ViewEffect3D.hpp"
+#include "haylen/core/EnumTable.hpp"
+#include "haylen/math/DVec3.hpp"
+#include "haylen/math/GerstnerWaves3D.hpp"
+#include "haylen/math/Obb3D.hpp"
+#include "haylen/math/Vec3.hpp"
+#include "haylen/math/WaveSpectrum3D.hpp"
+
+namespace haylen::graphics3d {
+
+class WaterKit3D;
+
+// The water of a render world, which moves the surfaces that draw with its material, a material of the water surface shader of the engine, such as the grid of a sea or the mesh of a pool that the app adds itself. Its long waves are the same sums that `math::GerstnerWaves3D` gives the physics, so what floats rides the waves that show, and the water of a wind adds the short waves of its spectrum on the GPU, which only the eye sees. It sinks under what pushes it and shows nothing inside the boxes that keep it out, such as the dry hold of a boat. `Graphics3DPlugin::createWater` makes it, and it moves once `RenderWorld3D::addPart` adds it to a world. A material belongs to one water, and it keeps what the water wrote last once the water leaves its world.
+class Water3D final : public RenderWorld3D::Part {
+  public:
+    // The most waves that the water surface shader sums, the most pushers and the most boxes that keep the water out.
+    static constexpr std::size_t kMaxWaves = 16;
+    static constexpr std::size_t kMaxPushers = 8;
+    static constexpr std::size_t kMaxExclusions = 8;
+
+    // The most texels along a side of each square of the short waves.
+    static constexpr int kMaxDetailSize = 256;
+
+    // The parts of the water that depend on the device: the short waves of a wind.
+    enum class Feature : std::uint8_t {
+        Detail,
+    };
+
+    // What pushes the water in the world, such as a boat, a duck or a person who wades through it: where it stands, its radius in meters and how deep the water sinks under it in meters. The water rises in a ring around it with foam. What floats on the water of 3D physics keeps to the waves alone.
+    struct Pusher {
+        math::Vec3 center{};
+        float radius = 0.5F;
+        float depth = 0.1F;
+    };
+
+    struct Options {
+        std::optional<Material3D> material{};
+
+        // The long waves, or the sea of a wind, whose long waves take their place and whose short waves the GPU adds.
+        math::GerstnerWaves3D waves{};
+        std::optional<math::WaveSpectrum3D> spectrum{};
+
+        // The time of the waves in seconds, such as the time of the water of the physics, or nothing for the time of the world.
+        std::optional<double> time{};
+
+        // Where the zero of the render world lies in the space of the waves, such as the origin of the tree of its nodes, so the waves stay in place as that origin moves. A world that shifts its origin moves it.
+        math::DVec3 origin{};
+        std::vector<Pusher> pushers{};
+        std::vector<math::Obb3D> exclusions{};
+
+        // The texels along a side of each of the three squares that hold the short waves, 64, 128 or 256, or 0 for a sea of its long waves alone.
+        int detailSize = kMaxDetailSize;
+
+        // The seconds after which the foam of a short wave that broke keeps about a third of itself.
+        float foamLife = 2.0F;
+    };
+
+    // Throws `std::invalid_argument` for options without a material of the water surface shader, with both waves and a spectrum, with a detail size other than 0, 64, 128 or 256 and a foam life that is not finite and above 0, and for what the setters refuse.
+    Water3D(std::shared_ptr<WaterKit3D> sharedKit, Options value);
+    ~Water3D() override;
+
+    // The options with what the setters changed, whose waves are the long waves of the spectrum when the water has one.
+    [[nodiscard]] const Options& getOptions() const noexcept;
+
+    // Sets the waves, which take the spectrum away. Throws `std::invalid_argument` for more than `kMaxWaves` waves.
+    void setWaves(math::GerstnerWaves3D value);
+
+    // Sets the sea of a wind with its long and its short waves, or takes it away with nothing, which leaves water without waves.
+    void setSpectrum(std::optional<math::WaveSpectrum3D> value);
+
+    // Sets the time of the waves, or lets it follow the time of the world with nothing. Throws `std::invalid_argument` for a time that is not finite.
+    void setTime(std::optional<double> value);
+
+    // Throws `std::invalid_argument` for an origin that is not finite.
+    void setOrigin(const math::DVec3& value);
+
+    // Throws `std::invalid_argument` for more than `kMaxPushers` pushers or one with a number that is not finite, a radius that is not above 0 or a depth below 0.
+    void setPushers(std::vector<Pusher> value);
+
+    // Throws `std::invalid_argument` for more than `kMaxExclusions` boxes or a box whose numbers are not finite or whose half extents are not above zero.
+    void setExclusions(std::vector<math::Obb3D> value);
+
+    // The height in meters from trough to crest, the mean of the highest third, of the short waves that the water draws and that the physics does not see, 0 for water without them.
+    [[nodiscard]] float getDetailHeight() const noexcept;
+
+    // How a part of the water runs on this device, with the sentence that says why where it does not run as itself.
+    [[nodiscard]] ViewEffect3D::Support getSupport(Feature feature) const;
+
+    void prepare(RenderWorld3D& world) override;
+    void shiftOrigin(const math::DVec3& offset) override;
+    void leave(RenderWorld3D& world) noexcept override;
+
+  private:
+    struct State;
+
+    std::unique_ptr<State> state;
+};
+
+} // namespace haylen::graphics3d
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::graphics3d::Water3D::Feature> : EnumTable<haylen::graphics3d::Water3D::Feature> {
+    static constexpr std::array<Entry, 1> kNames{{{"detail", Value::Detail}}};
+};
+
+} // namespace haylen::core

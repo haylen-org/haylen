@@ -98,8 +98,7 @@
 #include "haylen/3d/graphics/Splats3D.hpp"
 #include "haylen/3d/graphics/VertexAnimation3D.hpp"
 #include "haylen/3d/graphics/VertexAnimationData3D.hpp"
-#include "haylen/3d/graphics/WaterExclusions3D.hpp"
-#include "haylen/3d/graphics/WaterWaves3D.hpp"
+#include "haylen/3d/graphics/Water3D.hpp"
 #include "haylen/3d/graphics/Wind3D.hpp"
 #include "haylen/3d/lighting/Environment3D.hpp"
 #include "haylen/3d/lighting/Light3D.hpp"
@@ -862,6 +861,13 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Api> {
         graphics3d::Material3D sea = graphics3d::Material3D::create(options);
         static_cast<void>(world->add({.mesh = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), gridData), .materials = {sea}}));
         return sea;
+    }
+
+    // Adds the water that moves the surfaces of the material to the world of the test, whose waves stand at the first second.
+    std::shared_ptr<graphics3d::Water3D> addWater(const graphics3d::Material3D& sea, math::GerstnerWaves3D waves = {}) {
+        std::shared_ptr<graphics3d::Water3D> water = fixture->engine().getService<haylen::graphics3d::Graphics3DPlugin>().createWater({.material = sea, .waves = std::move(waves), .time = 1.0});
+        world->addPart(water);
+        return water;
     }
 
     // A room of a white back wall, a red wall on the left and a green one on the right over a polished floor, with a cube under a spot light with shadows and contact shadows, which the camera sees from the front, as the test of the indirect light of the screen shows it.
@@ -6785,7 +6791,7 @@ TEST_P(GpuRenderer3DTest, ShowsWaterFromAboveAndBelowItsWavesWithoutHoles) {
     sea.set("water_foam", foam);
     sea.set("water_surface", waterSurface);
     const math::GerstnerWaves3D waves({{.direction = {1.0F, 0.3F}, .wavelength = 6.0F, .amplitude = 0.3F}, {.direction = {-0.4F, 1.0F}, .wavelength = 3.0F, .amplitude = 0.1F}});
-    graphics3d::WaterWaves3D::write(sea, waves, 1.0F);
+    static_cast<void>(addWater(sea, waves));
     static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Hemisphere, .color = {0.6F, 0.7F, 1.0F, 1.0F}, .groundColor = {0.2F, 0.5F, 0.3F, 1.0F}, .intensity = 1.0F}));
     static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = math::Vec3{-0.3F, -1.0F, -0.2F}.getNormalized()}));
     camera.clearColor = {1.0F, 0.0F, 0.0F, 1.0F};
@@ -6825,7 +6831,7 @@ TEST_P(GpuRenderer3DTest, FadesTheWavesAndRipplesThatItsGridAndPixelsCannotFollo
     sea.set("water_foam", foam);
     sea.set("water_grid", grid);
     sea.set("water_surface", calm);
-    graphics3d::WaterWaves3D::write(sea, math::GerstnerWaves3D(), 1.0F);
+    const std::shared_ptr<graphics3d::Water3D> water = addWater(sea);
     static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Hemisphere, .color = {0.6F, 0.7F, 1.0F, 1.0F}, .groundColor = {0.2F, 0.5F, 0.3F, 1.0F}, .intensity = 1.0F}));
     static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = math::Vec3{-0.3F, -1.0F, -0.2F}.getNormalized()}));
     camera.position = {0.0F, 8.0F, 2.0F};
@@ -6833,19 +6839,74 @@ TEST_P(GpuRenderer3DTest, FadesTheWavesAndRipplesThatItsGridAndPixelsCannotFollo
     const graphics::Image flat = readScene();
 
     // A wave of 3 meters on cells of 2 meters fades out, while a wave of 16 meters moves the water.
-    graphics3d::WaterWaves3D::write(sea, math::GerstnerWaves3D({{.direction = {1.0F, 0.3F}, .wavelength = 3.0F, .amplitude = 0.3F}}), 1.0F);
+    water->setWaves(math::GerstnerWaves3D({{.direction = {1.0F, 0.3F}, .wavelength = 3.0F, .amplitude = 0.3F}}));
     expectSameImage(readScene(), flat);
-    graphics3d::WaterWaves3D::write(sea, math::GerstnerWaves3D({{.direction = {1.0F, 0.3F}, .wavelength = 16.0F, .amplitude = 0.5F}}), 1.0F);
+    water->setWaves(math::GerstnerWaves3D({{.direction = {1.0F, 0.3F}, .wavelength = 16.0F, .amplitude = 0.5F}}));
     EXPECT_GT(countChangedPixels(readScene(), flat), kSize * kSize / 4);
 
     // Ripples of 2 centimeters under pixels of tens of centimeters fade out, while ripples of 8 meters tilt the water.
-    graphics3d::WaterWaves3D::write(sea, math::GerstnerWaves3D(), 1.0F);
+    water->setWaves({});
     const std::array fine{0.6F, 0.5F, 0.02F, 0.0F};
     sea.set("water_surface", fine);
     expectSameImage(readScene(), flat);
     const std::array broad{0.6F, 0.5F, 8.0F, 0.0F};
     sea.set("water_surface", broad);
     EXPECT_GT(countChangedPixels(readScene(), flat), kSize * kSize / 4);
+}
+
+// The short waves of a wind that the GPU sums stand as high as the spectrum says, move with the time and come back as they were with it, and the water without them keeps its long waves, so a wrong sum or a lost band shows at once.
+TEST_P(GpuRenderer3DTest, RaisesTheShortWavesOfAWindAsHighAsItsSpectrumSays) {
+    const graphics3d::Material3D sea = addSea(8, 40.0F);
+    const math::WaveSpectrum3D spectrum({.direction = {1.0F, 0.5F}, .windSpeed = 9.0F});
+    const std::shared_ptr<graphics3d::Water3D> water = fixture->engine().getService<haylen::graphics3d::Graphics3DPlugin>().createWater({.material = sea, .spectrum = spectrum, .time = 3.0});
+    world->addPart(water);
+    if (const graphics3d::ViewEffect3D::Support support = water->getSupport(graphics3d::Water3D::Feature::Detail); support.state != graphics3d::ViewEffect3D::Support::State::Supported) {
+        EXPECT_FALSE(support.reason.empty());
+        EXPECT_EQ(water->getDetailHeight(), 0.0F);
+        GTEST_SKIP() << support.reason;
+    }
+
+    // clang-format off
+    const auto readHeights = [&] {
+        std::vector<float> heights;
+        for (int square = 0; square < 3; ++square) {
+            bool done = false;
+            const core::LifetimeSource reading;
+            fixture->engine().getGraphics().readTextureLight(sea.getTexture("water_displacement"), {.layer = square}, [&](std::optional<graphics::Device::TargetLight> read, const std::string& error) {
+                EXPECT_TRUE(read.has_value()) << error;
+                for (std::size_t texel = 1; read && texel < read->values.size(); texel += 4) {
+                    heights.push_back(read->values[texel]);
+                }
+
+                done = true;
+            }, reading.getLifetime());
+            EXPECT_TRUE(fixture->frameUntil([&done] { return done; }));
+        }
+
+        return heights;
+    };
+    // clang-format on
+    static_cast<void>(drawScene({}, std::nullopt));
+    waitForView();
+    ASSERT_TRUE(sea.getTexture("water_displacement").isValid());
+    const std::vector<float> heights = readHeights();
+    ASSERT_FALSE(heights.empty());
+
+    // The squares hold as many texels each, so the energy of the waves of all three is three times the mean of the squares of their heights.
+    double energy = 0.0;
+    for (const float height : heights) {
+        energy += static_cast<double>(height) * static_cast<double>(height);
+    }
+
+    const float raised = 4.0F * static_cast<float>(std::sqrt(3.0 * energy / static_cast<double>(heights.size())));
+    EXPECT_NEAR(raised, spectrum.getDetailHeight(), spectrum.getDetailHeight() * 0.15F);
+
+    water->setTime(4.0);
+    fixture->frames(1);
+    EXPECT_NE(readHeights(), heights);
+    water->setTime(3.0);
+    fixture->frames(1);
+    EXPECT_EQ(readHeights(), heights);
 }
 
 // The water foams only on the crests whose lift passes where its foam starts, which its noise breaks into patches, so a swell whose crests stay under it draws the same whatever the color of its foam.
@@ -6859,7 +6920,7 @@ TEST_P(GpuRenderer3DTest, FoamsOnlyTheCrestsThatPassWhereItsFoamStarts) {
     sea.set("water_color", color);
     sea.set("water_grid", grid);
     sea.set("water_surface", ripples);
-    graphics3d::WaterWaves3D::write(sea, math::GerstnerWaves3D({{.direction = {1.0F, 0.3F}, .wavelength = 16.0F, .amplitude = 0.5F, .steepness = 0.3F}}), 1.0F);
+    static_cast<void>(addWater(sea, math::GerstnerWaves3D({{.direction = {1.0F, 0.3F}, .wavelength = 16.0F, .amplitude = 0.5F, .steepness = 0.3F}})));
     static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Hemisphere, .color = {0.6F, 0.7F, 1.0F, 1.0F}, .groundColor = {0.2F, 0.5F, 0.3F, 1.0F}, .intensity = 1.0F}));
     camera.position = {0.0F, 12.0F, 3.0F};
     camera.lookAt({});
@@ -6889,7 +6950,7 @@ TEST_P(GpuRenderer3DTest, FoamsTheSharpestCrestsWholeAndTheMildOnesInPatches) {
     sea.set("water_color", color);
     sea.set("water_surface", ripples);
     sea.set("water_foam", never);
-    graphics3d::WaterWaves3D::write(sea, math::GerstnerWaves3D(), 1.0F);
+    static_cast<void>(addWater(sea));
     static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Hemisphere, .color = {0.6F, 0.7F, 1.0F, 1.0F}, .groundColor = {0.2F, 0.5F, 0.3F, 1.0F}, .intensity = 1.0F}));
     camera.position = {0.0F, 12.0F, 3.0F};
     camera.lookAt({});
@@ -6950,15 +7011,15 @@ TEST_P(GpuRenderer3DTest, CutsTheWaterAwayInsideItsExclusionsAndFadesItOverTheSh
     EXPECT_NEAR(covered.getPixel(shallow, middle).r, waterRed, 0.05F);
 
     // A box around the middle of the surface cuts the water away there and leaves it everywhere else.
-    const std::array box{math::Obb3D{.center = {0.25F, 0.0F, 0.0F}, .rotation = math::Quat::identity(), .halfExtents = {0.5F, 0.5F, 0.5F}}};
-    graphics3d::WaterExclusions3D::write(sea, box);
+    const std::shared_ptr<graphics3d::Water3D> water = addWater(sea);
+    water->setExclusions({{.center = {0.25F, 0.0F, 0.0F}, .rotation = math::Quat::identity(), .halfExtents = {0.5F, 0.5F, 0.5F}}});
     const graphics::Image cut = readScene();
     EXPECT_GT(cut.getPixel(middle + 1, middle).r, 0.95F);
     EXPECT_NEAR(cut.getPixel(shallow, middle).r, waterRed, 0.05F);
     EXPECT_NEAR(cut.getPixel(deep, kSize / 8).r, waterRed, 0.05F);
 
     // Soft water a meter deep in its fade shows most of the bed 20 centimeters under it and none of the bed 5 meters under it.
-    graphics3d::WaterExclusions3D::write(sea, {});
+    water->setExclusions({});
     options.softDistance = 1.0F;
     sea.setOptions(options);
     const graphics::Image soft = readScene();
@@ -6981,7 +7042,7 @@ TEST_P(GpuRenderer3DTest, KeepsTheScatteredLightOfASurfaceOutsideTheTransmissive
     sea.set("water_color", color);
     sea.set("water_foam", foam);
     sea.set("water_surface", waterSurface);
-    graphics3d::WaterWaves3D::write(sea, math::GerstnerWaves3D(), 0.0F);
+    static_cast<void>(addWater(sea));
     static_cast<void>(world->add({.mesh = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), squareData), .materials = {sea}}));
     static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = math::Vec3{0.0F, -1.0F, 0.0F}}));
     camera.position = {0.0F, 3.0F, 0.01F};

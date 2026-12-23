@@ -36,8 +36,7 @@
 #include "haylen/3d/graphics/VertexAnimation3D.hpp"
 #include "haylen/3d/graphics/VertexAnimationData3D.hpp"
 #include "haylen/3d/graphics/ViewEffect3D.hpp"
-#include "haylen/3d/graphics/WaterExclusions3D.hpp"
-#include "haylen/3d/graphics/WaterWaves3D.hpp"
+#include "haylen/3d/graphics/Water3D.hpp"
 #include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
@@ -524,7 +523,8 @@ class Render3DBenchmark final {
         sea.set("water_foam", foam);
         sea.set("water_surface", waterSurface);
         const math::GerstnerWaves3D waves({{.direction = {1.0F, 0.0F}, .wavelength = 8.0F, .amplitude = 0.1F, .steepness = 0.3F}, {.direction = {-1.0F, 0.3F}, .wavelength = 2.5F, .amplitude = 0.027F}});
-        graphics3d::WaterWaves3D::write(sea, waves, 1.0F);
+        const std::shared_ptr<graphics3d::Water3D> water = engine.getService<haylen::graphics3d::Graphics3DPlugin>().createWater({.material = sea, .waves = waves, .time = 1.0});
+        world->addPart(water);
         const graphics3d::MeshData3D waterData = graphics3d::Primitives3D::plane({.size = {120.0F, 100.0F}, .widthSegments = kWaterSegments, .depthSegments = kWaterSegments, .tangents = false});
         static_cast<void>(world->add({.mesh = graphics3d::Mesh3D::create(engine.getGraphics(), waterData), .materials = {sea}, .transform = math::Mat4::compose({0.0F, 0.0F, -30.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F}), .castsShadows = false}));
 
@@ -546,13 +546,25 @@ class Render3DBenchmark final {
         frames.measure("3D water over a bank, soft edge", draw);
 
         std::vector<math::Obb3D> boxes;
-        for (std::size_t index = 0; index < graphics3d::WaterExclusions3D::kMaxBoxes; ++index) {
+        for (std::size_t index = 0; index < graphics3d::Water3D::kMaxExclusions; ++index) {
             const math::Vec3 center{static_cast<float>(index % 4) * 6.0F - 9.0F, 0.0F, -static_cast<float>(index / 4) * 8.0F - 4.0F};
             boxes.push_back({.center = center, .rotation = math::Quat::fromAxisAngle(math::Vec3::up(), static_cast<float>(index) * 0.4F), .halfExtents = {1.5F, 0.5F, 0.8F}});
         }
 
-        graphics3d::WaterExclusions3D::write(sea, boxes);
+        water->setExclusions(boxes);
         frames.measure("3D water over a bank, soft edge, 8 dry boxes", draw);
+
+        // The short waves of a wind run their programs in every frame that moves their time.
+        water->setExclusions({});
+        water->setSpectrum(math::WaveSpectrum3D(math::WaveSpectrum3D::Options{}));
+        // clang-format off
+        const auto blow = [draw, water, time = 1.0](core::Engine& current) mutable {
+            time += 1.0 / 60.0;
+            water->setTime(time);
+            draw(current);
+        };
+        // clang-format on
+        frames.measure("3D water over a bank, the short waves of a wind", blow);
     }
 
     // A 3D view of a hill of a quarter of a million gaussian splats of degree 1 and then of a million, each once with a camera that stays, whose order lasts, and once with one that goes around the hill, whose splats sort again in every frame, so the difference is what the sort costs, on the GPU where compute programs run and on the task pool elsewhere.

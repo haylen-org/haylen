@@ -185,6 +185,7 @@ set(HAYLEN_LUA_SOURCES
   src/math/SpringBinding.cpp
   src/math/Transform3DBinding.cpp
   src/math/VectorBinding.cpp
+  src/math/WaveSpectrum3DBinding.cpp
   src/modules/AccessibilityModule.cpp
   src/modules/AiModule.cpp
   src/modules/Animation2DModule.cpp
@@ -500,6 +501,7 @@ haylen_add_plugin_module(haylen.graphics3d PLUGIN haylen.graphics3d CLASS haylen
   src/3d/graphics/VertexAnimationData3DBinding.cpp
   src/3d/graphics/ViewEffect3DBinding.cpp
   src/3d/graphics/ViewGizmo3DBinding.cpp
+  src/3d/graphics/Water3DBinding.cpp
   src/3d/graphics/XrControllers3DBinding.cpp
   src/3d/graphics/XrHands3DBinding.cpp
   src/modules/Graphics3DModule.cpp

@@ -1055,10 +1055,10 @@ end
 
 ### field:exclusionBoxes()
 
-Returns the boxes of the exclusions of the water where they lie now, a list of [`Obb3D`](math.md#obb3d), each moved and turned with its body, without the exclusions of destroyed bodies, such as for the water surface of the renderer, which cuts them away with [`graphics3d.setWaterExclusions`](graphics3d.md#graphics3dsetwaterexclusionsmaterial-boxes), so a dry hold shows dry.
+Returns the boxes of the exclusions of the water where they lie now, a list of [`Obb3D`](math.md#obb3d), each moved and turned with its body, without the exclusions of destroyed bodies, such as for the `exclusions` of the [water of the renderer](graphics3d.md#water3d), which cuts them away, so a dry hold shows dry.
 
 ```lua
-graphics3d.setWaterExclusions(seaMaterial, sea:exclusionBoxes())
+water.exclusions = sea:exclusionBoxes()
 ```
 
 ### field:destroy()

@@ -35,6 +35,7 @@ function Sea:fill(boatBody, hold)
         waves = config.waves,
         exclusions = {{body = boatBody, position = hold.position, size = hold.size}},
     })
+    self.water = self.world:addWater({material = self.material, waves = self.field.waves})
 end
 
 -- Builds the surface again with the cells of the detail that the player picked.
@@ -93,8 +94,8 @@ end
 -- Moves the surface with the eye, since the waves run in the space of the world, and shows the waves of the water of this moment.
 function Sea:update(eye)
     self.surface.transform = m.compose(m.vec3(eye.x, 0, eye.z))
-    graphics3d.setWaves(self.material, self.field.waves, self.field.time)
-    graphics3d.setWaterExclusions(self.material, self.field:exclusionBoxes())
+    self.water.time = self.field.time
+    self.water.exclusions = self.field:exclusionBoxes()
 end
 
 -- The height of the water over a point.

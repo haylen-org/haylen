@@ -30,8 +30,6 @@
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/3d/graphics/Shaders3D.hpp"
 #include "haylen/3d/graphics/Tier3D.hpp"
-#include "haylen/3d/graphics/WaterExclusions3D.hpp"
-#include "haylen/3d/graphics/WaterWaves3D.hpp"
 #include "haylen/3d/graphics/Wind3D.hpp"
 #include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/assets/Manager.hpp"
@@ -42,10 +40,8 @@
 #include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/math/DVec3.hpp"
-#include "haylen/math/GerstnerWaves3D.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Math.hpp"
-#include "haylen/math/Obb3D.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Spline3D.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -57,7 +53,7 @@
 
 namespace haylen::graphics3d {
 
-// The surface shaders of the engine, which apps give their materials through `Shaders3D::getSurface`: each one draws through every pass of a view on the surface contract, the water takes the waves of the physics, the foliage takes a wind and the bend takes a curve.
+// The surface shaders of the engine, which apps give their materials through `Shaders3D::getSurface`: each one draws through every pass of a view on the surface contract, the foliage takes a wind and the bend takes a curve.
 class SurfaceShaders3DTest : public ::testing::Test {
   protected:
     void SetUp() override {
@@ -107,17 +103,6 @@ class SurfaceShaders3DTest : public ::testing::Test {
         }
 
         return material;
-    }
-
-    // Whether a point of the world lies inside a box of the rows that the water surface takes, as the shader tests it.
-    [[nodiscard]] static bool isInsideBox(const std::vector<float>& rows, std::size_t box, math::Vec3 point) {
-        std::array<float, 3> place{};
-        for (std::size_t axis = 0; axis < place.size(); ++axis) {
-            const float* row = rows.data() + (box * 3 + axis) * 4;
-            place[axis] = row[0] * point.x + row[1] * point.y + row[2] * point.z + row[3];
-        }
-
-        return std::max({std::abs(place[0]), std::abs(place[1]), std::abs(place[2])}) < 1.0F;
     }
 
     void renderWorldEachFrame() {
@@ -310,112 +295,6 @@ TEST_F(SurfaceShaders3DTest, RefusesASurfaceThatTheEngineDoesNotHaveAndNamesTheO
     } catch (const std::invalid_argument& error) {
         EXPECT_STREQ(error.what(), "The engine has no surface shader \"lava\". The surface shaders are \"bend\", \"effects\", \"energy\", \"foliage\", \"fur\", \"impostor\", \"particle\", \"retro\", \"terrain\", \"trail\", \"vertexAnimation\" and \"water\".");
     }
-}
-
-// The water takes the constants of the waves that the buoyancy of the physics evaluates, and keeps the time of the write before for its motion vectors.
-TEST_F(SurfaceShaders3DTest, WaterTakesTheWavesOfThePhysicsAndKeepsTheTimeBefore) {
-    Material3D water = makeMaterial("water");
-    const math::GerstnerWaves3D waves({{.direction = {3.0F, 4.0F}, .wavelength = 8.0F, .amplitude = 0.5F, .steepness = 0.6F, .phase = 0.25F}, {.direction = {-1.0F, 0.0F}, .wavelength = 20.0F, .amplitude = 1.0F, .steepness = 0.2F}});
-    WaterWaves3D::write(water, waves, 2.0F);
-    WaterWaves3D::write(water, waves, 2.5F);
-
-    const std::vector<float> header = water.get("water_count");
-    EXPECT_FLOAT_EQ(header[0], 2.0F);
-    EXPECT_FLOAT_EQ(header[1], 2.5F);
-    EXPECT_FLOAT_EQ(header[2], 2.0F);
-
-    // The first wave travels along its direction, with the frequency that deep water gives its length and its share of the steepness of both waves.
-    const std::vector<float> rows = water.get("water_waves");
-    const float number = math::Math::kTau / 8.0F;
-    const float sharpness = 0.6F / (number * 0.5F * 2.0F);
-    EXPECT_FLOAT_EQ(rows[0], 0.6F);
-    EXPECT_FLOAT_EQ(rows[1], 0.8F);
-    EXPECT_FLOAT_EQ(rows[2], number);
-    EXPECT_FLOAT_EQ(rows[3], std::sqrt(math::Math::kStandardGravity * number));
-    EXPECT_FLOAT_EQ(rows[4], 0.5F);
-    EXPECT_FLOAT_EQ(rows[5], sharpness * 0.5F);
-    EXPECT_FLOAT_EQ(rows[6], 0.25F);
-    EXPECT_FLOAT_EQ(rows[7], sharpness * number * 0.5F);
-
-    // The surface at a point of the grid of the shader rises as the physics says it does.
-    const math::Vec3 moved = waves.getDisplacement({1.0F, 2.0F}, 2.5F);
-    float height = 0.0F;
-    for (std::size_t wave = 0; wave < 2; ++wave) {
-        const float* row = rows.data() + wave * 8;
-        height += row[4] * std::sin(row[2] * (row[0] * 1.0F + row[1] * 2.0F) - row[3] * 2.5F + row[6]);
-    }
-
-    EXPECT_NEAR(height, moved.y, 1e-5F);
-}
-
-TEST_F(SurfaceShaders3DTest, RefusesWavesForAMaterialWithoutWaterAndMoreWavesThanTheShaderDraws) {
-    Material3D foliage = makeMaterial("foliage");
-    EXPECT_THROW(WaterWaves3D::write(foliage, math::GerstnerWaves3D({{}}), 0.0F), std::invalid_argument);
-
-    Material3D water = makeMaterial("water");
-    const std::vector<math::GerstnerWaves3D::Wave> many(WaterWaves3D::kMaxWaves + 1);
-    EXPECT_THROW(WaterWaves3D::write(water, math::GerstnerWaves3D(many), 0.0F), std::invalid_argument);
-}
-
-// Each box that keeps the water out reaches the shader as three rows that take a point of the world into the box, which spans -1 to 1 on each axis, so a point is cut away exactly where it lies inside the box however the box turns.
-TEST_F(SurfaceShaders3DTest, WaterTakesTheBoxesThatKeepItOutAsRowsIntoEachBox) {
-    Material3D water = makeMaterial("water");
-    const math::Quat turn = math::Quat::fromAxisAngle(math::Vec3::up(), math::Math::kPi * 0.5F);
-    const std::array boxes{math::Obb3D{.center = {1.0F, 2.0F, 3.0F}, .rotation = math::Quat::identity(), .halfExtents = {0.5F, 1.0F, 2.0F}}, math::Obb3D{.center = {-4.0F, 0.0F, 0.0F}, .rotation = turn, .halfExtents = {1.0F, 0.5F, 0.25F}}};
-    WaterExclusions3D::write(water, boxes);
-
-    EXPECT_FLOAT_EQ(water.get("water_exclusion_count")[0], 2.0F);
-    const std::vector<float> rows = water.get("water_exclusions");
-    ASSERT_EQ(rows.size(), WaterExclusions3D::kMaxBoxes * 12);
-    EXPECT_TRUE(isInsideBox(rows, 0, {1.4F, 2.9F, 1.1F}));
-    EXPECT_FALSE(isInsideBox(rows, 0, {1.6F, 2.0F, 3.0F}));
-    // The second box turns a quarter around up, so its long side runs along z of the world and its short side along x.
-    EXPECT_TRUE(isInsideBox(rows, 1, {-4.0F, 0.0F, 0.9F}));
-    EXPECT_FALSE(isInsideBox(rows, 1, {-4.9F, 0.0F, 0.0F}));
-    EXPECT_NEAR(rows[12 + 3], 0.0F, 1.0e-5F);
-
-    WaterExclusions3D::write(water, {});
-    EXPECT_FLOAT_EQ(water.get("water_exclusion_count")[0], 0.0F);
-}
-
-TEST_F(SurfaceShaders3DTest, RefusesBoxesForAMaterialWithoutWaterAndBoxesThatHoldNothing) {
-    const math::Obb3D box{.center = {}, .rotation = math::Quat::identity(), .halfExtents = {1.0F, 1.0F, 1.0F}};
-    Material3D foliage = makeMaterial("foliage");
-    EXPECT_THROW(WaterExclusions3D::write(foliage, std::array{box}), std::invalid_argument);
-
-    Material3D water = makeMaterial("water");
-    const std::vector<math::Obb3D> many(WaterExclusions3D::kMaxBoxes + 1, box);
-    EXPECT_THROW(WaterExclusions3D::write(water, many), std::invalid_argument);
-    math::Obb3D flat = box;
-    flat.halfExtents.y = 0.0F;
-    EXPECT_THROW(WaterExclusions3D::write(water, std::array{flat}), std::invalid_argument);
-    math::Obb3D lost = box;
-    lost.center.x = std::nanf("");
-    EXPECT_THROW(WaterExclusions3D::write(water, std::array{lost}), std::invalid_argument);
-}
-
-// The water of a world whose origin moved shows the waves, the ripples and the foam of the same places: the height of the physics, the phase of a ripple and the cell of the noise at a point far from the zero of the world.
-TEST_F(SurfaceShaders3DTest, WaterStaysInPlaceAsTheOriginMoves) {
-    Material3D water = makeMaterial("water");
-    water.set("water_surface", std::array{0.05F, 0.2F, 0.5F, 0.3F});
-    const math::GerstnerWaves3D waves({{.direction = {3.0F, 4.0F}, .wavelength = 8.0F, .amplitude = 0.5F, .phase = 0.25F}});
-    const math::DVec3 origin{4096.0, 0.0, -64.0};
-    const math::Vec2 rest{3.25F, 1.5F};
-    WaterWaves3D::write(water, waves, 2.0F, origin);
-
-    const std::vector<float> row = water.get("water_waves");
-    const float height = row[4] * std::sin(row[2] * (row[0] * rest.x + row[1] * rest.y) - row[3] * 2.0F + row[6]);
-    EXPECT_NEAR(height, waves.getDisplacement({4099.25F, -62.5F}, 2.0F).y, 2e-3F);
-
-    const std::vector<float> ripples = water.get("water_ripples");
-    EXPECT_NEAR(std::cos(rest.x / 0.5F * 1.7F + ripples[0]), std::cos(4099.25 / 0.5 * static_cast<double>(1.7F)), 1e-4);
-
-    const std::vector<float> cells = water.get("water_cells");
-    const float place = rest.x / 0.5F * 5.3F + cells[6];
-    const double distant = 4099.25 / 0.5 * static_cast<double>(5.3F);
-    EXPECT_EQ(static_cast<double>(std::floor(place) + cells[4]), std::floor(distant));
-    EXPECT_NEAR(place - std::floor(place), distant - std::floor(distant), 1e-3);
-    EXPECT_THROW(WaterWaves3D::write(water, waves, 2.0F, {std::nan(""), 0.0, 0.0}), std::invalid_argument);
 }
 
 // The gusts pass a place of the world at the same time after the origin moved, also when the wind turned since, and the benders stay where they stand.

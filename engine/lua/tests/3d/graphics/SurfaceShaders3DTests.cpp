@@ -41,33 +41,26 @@ TEST_F(SurfaceShaders3DTest, GivesMaterialsTheSurfacesOfTheEngineAndTheirUniform
     EXPECT_EQ(lua("local ok, message = pcall(graphics3d.surfaceShader, 'lava') return message"), "The engine has no surface shader \"lava\". The surface shaders are \"bend\", \"effects\", \"energy\", \"foliage\", \"fur\", \"impostor\", \"particle\", \"retro\", \"terrain\", \"trail\", \"vertexAnimation\" and \"water\".");
 }
 
-TEST_F(SurfaceShaders3DTest, WritesWavesOfWaterAndTheWindOfFoliage) {
+TEST_F(SurfaceShaders3DTest, WritesTheWindOfFoliage) {
     // clang-format off
     EXPECT_EQ(lua(R"(
-        local water = graphics3d.newMaterial({shader = graphics3d.surfaceShader('water')})
-        graphics3d.setWaves(water, m.gerstnerWaves3d({{direction = {1, 0}, wavelength = 10, amplitude = 0.5}}), 3)
-        graphics3d.setWaves(water, {{direction = {0, 1}, wavelength = 5, amplitude = 0.2}}, 4)
-        local header = water:get('water_count')
         local foliage = graphics3d.newMaterial({shader = graphics3d.surfaceShader('foliage')})
         graphics3d.setWind(foliage, {direction = m.vec3(0, 0, 2), strength = 0.3, benders = {{center = m.vec3(1, 0, 1), radius = 2}}})
         local direction = foliage:get('wind_direction')
-        return string.format('%g %g %g %g %g', header.r, header.g, header.b, direction.b, direction.a)
-    )"), "1 4 3 1 0.3");
+        return string.format('%g %g', direction.b, direction.a)
+    )"), "1 0.3");
     // clang-format on
     EXPECT_NE(lua("local foliage = graphics3d.newMaterial({shader = graphics3d.surfaceShader('foliage')}) local ok, message = pcall(graphics3d.setWind, foliage, {gusts = 1}) return message").find("Unknown option \"gusts\"."), std::string::npos);
 }
 
-// As the origin of a world moves, `setWaves` takes it with its waves, and `shiftWind` moves the benders and the phase that the table of a wind keeps.
-TEST_F(SurfaceShaders3DTest, KeepsTheWavesAndTheWindInPlaceAsTheOriginMoves) {
+// As the origin of a world moves, `shiftWind` moves the benders and the phase that the table of a wind keeps.
+TEST_F(SurfaceShaders3DTest, KeepsTheWindInPlaceAsTheOriginMoves) {
     // clang-format off
     EXPECT_EQ(lua(R"(
-        local water = graphics3d.newMaterial({shader = graphics3d.surfaceShader('water')})
-        graphics3d.setWaves(water, {{direction = {1, 0}, wavelength = 8, amplitude = 0.5}}, 0, {origin = m.dvec3(66, 0, 0)})
         local wind = {direction = m.vec3(1, 0, 0), gustLength = 8, benders = {{center = m.vec3(70, 0, 1), radius = 2}}}
         graphics3d.shiftWind(wind, m.dvec3(66, 0, 0))
-        local phase = water:get('water_waves')[7]
-        return string.format('%.3f %.3f %g', phase, wind.phase.x, wind.benders[1].center.x)
-    )"), "1.571 0.250 4");
+        return string.format('%.3f %g', wind.phase.x, wind.benders[1].center.x)
+    )"), "0.250 4");
     // clang-format on
 }
 
@@ -100,32 +93,16 @@ TEST_F(SurfaceShaders3DTest, WritesACoatOfFurAndTheWindOfTheScene) {
     EXPECT_NE(lua("local coat = graphics3d.newMaterial({shader = graphics3d.surfaceShader('fur'), alphaMode = 'mask'}) graphics3d.setFur(coat, {strands = 4})").find("Unknown option \"strands\"."), std::string::npos);
 }
 
-TEST_F(SurfaceShaders3DTest, WritesTheBoxesThatKeepTheWaterOut) {
-    // clang-format off
-    EXPECT_EQ(lua(R"(
-        local water = graphics3d.newMaterial({shader = graphics3d.surfaceShader('water'), alphaMode = 'blend', softDistance = 1})
-        graphics3d.setWaterExclusions(water, {m.obb3d({1, 2, 3}, nil, {0.5, 1, 2}), m.obb3d({0, 0, 0}, nil, {1, 1, 1})})
-        local rows = water:get('water_exclusions')
-        local count = water:get('water_exclusion_count')
-        return string.format('%g %g %g', count.r, rows[1], rows[4])
-    )"), "2 2 -2");
-    // clang-format on
-    EXPECT_NE(lua("local water = graphics3d.newMaterial({shader = graphics3d.surfaceShader('water')}) local boxes = {} for index = 1, 9 do boxes[index] = m.obb3d({0, 0, 0}, nil, {1, 1, 1}) end local ok, message = pcall(graphics3d.setWaterExclusions, water, boxes) return message").find("The water surface cuts away at most 8 boxes, while the list holds 9."), std::string::npos);
-    EXPECT_NE(lua("local foliage = graphics3d.newMaterial({shader = graphics3d.surfaceShader('foliage')}) local ok, message = pcall(graphics3d.setWaterExclusions, foliage, {}) return message").find("Only a material with the water surface shader"), std::string::npos);
-}
-
-// The options change those of the preset, the values change what its shader starts with, and the hits and the pushers reach the materials whose shaders read them.
+// The options change those of the preset, the values change what its shader starts with, and the hits reach the material whose shader reads them.
 TEST_F(SurfaceShaders3DTest, MakesTheMaterialOfAPresetWithTheOptionsAndValuesOfTheTable) {
     // clang-format off
     EXPECT_EQ(lua(R"(
         local rust = graphics3d.newMaterial({preset = 'dissolve', doubleSided = false, values = {dissolve_amount = 0.25}})
         local shield = graphics3d.newMaterial({preset = 'shield'})
         graphics3d.addShieldHit(shield, m.vec3(1, 2, 3), 4)
-        local water = graphics3d.newMaterial({preset = 'water'})
-        graphics3d.setWaterPushers(water, {{center = m.vec3(5, 0, 6), radius = 2}})
-        local hits, pushers = shield:get('hit_points'), water:get('water_pushers')
-        return string.format('%s %s %g %g %g %g %g', rust.alphaMode, rust.doubleSided, rust:get('dissolve_amount'), hits[3], hits[4], pushers[2], pushers[3])
-    )"), "mask false 0.25 3 4 6 2");
+        local hits = shield:get('hit_points')
+        return string.format('%s %s %g %g %g', rust.alphaMode, rust.doubleSided, rust:get('dissolve_amount'), hits[3], hits[4])
+    )"), "mask false 0.25 3 4");
     // clang-format on
     EXPECT_NE(lua("local ok, message = pcall(graphics3d.newMaterial, {preset = 'ice', shader = graphics3d.surfaceShader('water')}) return message").find("A material takes a \"preset\" or a \"shader\", not both"), std::string::npos);
     EXPECT_NE(lua("local ok, message = pcall(graphics3d.newMaterial, {preset = 'dissolve', values = {melt = 1}}) return message").find("has no uniform named \"melt\"."), std::string::npos);

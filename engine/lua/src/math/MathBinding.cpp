@@ -41,6 +41,7 @@
 #include "math/SpringBinding.hpp"
 #include "math/Transform3DBinding.hpp"
 #include "math/VectorBinding.hpp"
+#include "math/WaveSpectrum3DBinding.hpp"
 
 namespace haylen::lua::math {
 
@@ -701,6 +702,7 @@ void MathBinding::installClasses(lua_State* L) {
     MatrixBinding::install(L);
     Noise3DBinding::install(L);
     GerstnerWaves3DBinding::install(L);
+    WaveSpectrum3DBinding::install(L);
     QuatBinding::install(L);
     Geometry3DBinding::install(L);
     Raycast2DBinding::install(L);
@@ -722,6 +724,7 @@ int MathBinding::open(lua_State* L) {
     MatrixBinding::addFunctions(L);
     Noise3DBinding::addFunctions(L);
     GerstnerWaves3DBinding::addFunctions(L);
+    WaveSpectrum3DBinding::addFunctions(L);
     QuatBinding::addFunctions(L);
     Geometry3DBinding::addFunctions(L);
     Transform3DBinding::addFunctions(L);

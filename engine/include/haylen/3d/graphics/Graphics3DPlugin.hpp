@@ -35,6 +35,7 @@
 #include "haylen/3d/graphics/Sprite3D.hpp"
 #include "haylen/3d/graphics/SvgExport3D.hpp"
 #include "haylen/3d/graphics/Text3D.hpp"
+#include "haylen/3d/graphics/Water3D.hpp"
 #include "haylen/3d/lighting/Environment3D.hpp"
 #include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/3d/lighting/ReflectionProbe3D.hpp"
@@ -74,6 +75,7 @@ class SpriteComponent3D;
 class StrokeKit3D;
 class TextComponent3D;
 class VisibilityComponent3D;
+class WaterKit3D;
 class WorldInspector3D;
 class WorldPointers3D;
 } // namespace haylen::graphics3d
@@ -250,6 +252,9 @@ class Graphics3DPlugin final : public core::Plugin {
     // Make lines and points of the world, which show once `RenderWorld3D::addPart` adds them to a render world, and which draw no more once the plugin stops. Throw as the constructors of `Lines3D` and `Points3D` do, and `std::logic_error` before the plugin starts and after it stops.
     [[nodiscard]] std::shared_ptr<Lines3D> createLines(Lines3D::Options options) const;
     [[nodiscard]] std::shared_ptr<Points3D> createPoints(Points3D::Options options) const;
+
+    // Makes the water that moves the surfaces of a material, once `RenderWorld3D::addPart` adds it to a render world, and which moves no more once the plugin stops. Throws as the constructor of `Water3D` does, and `std::logic_error` before the plugin starts and after it stops.
+    [[nodiscard]] std::shared_ptr<Water3D> createWater(Water3D::Options options) const;
 
     // The `lines3d` and `points3d` component types, and showing data in a component of them, which the components that show the same data share and which takes the place of the points of its values, so saving leaves it out. Throw `std::invalid_argument` for a component of another type and for data that `validate` of the data refuses, and as `nodes::Component` does once its node is gone.
     [[nodiscard]] std::shared_ptr<const nodes::ComponentType> getLinesType() const noexcept;
@@ -450,6 +455,7 @@ class Graphics3DPlugin final : public core::Plugin {
     std::shared_ptr<CameraComponent3D> camera;
     std::shared_ptr<BillboardKit3D> billboards;
     std::shared_ptr<StrokeKit3D> strokes;
+    std::shared_ptr<WaterKit3D> waters;
     nodes3d::BehaviorOperations3D behaviorOperations;
     std::shared_ptr<BehaviorComponent3D> behavior;
     std::vector<RenderWorld3D::Hit> hits;

@@ -497,7 +497,7 @@ end
 
 ### Ready materials from C++
 
-The class `graphics3d::MaterialPresets3D` makes the material of a `Preset`. `ShieldHits3D::add` adds a hit and `WaterPushers3D::write` writes what pushes the [water](surfaces.md#water).
+The class `graphics3d::MaterialPresets3D` makes the material of a `Preset`. `ShieldHits3D::add` adds a hit, and a `Water3D` moves the [water](surfaces.md#water) of the preset `water`.
 
 ```cpp
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"

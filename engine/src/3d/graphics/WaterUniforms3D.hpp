@@ -1,0 +1,51 @@
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <span>
+
+#include "haylen/3d/graphics/Material3D.hpp"
+#include "haylen/3d/graphics/Water3D.hpp"
+#include "haylen/graphics/Shader.hpp"
+#include "haylen/math/DVec3.hpp"
+#include "haylen/math/GerstnerWaves3D.hpp"
+#include "haylen/math/Math.hpp"
+#include "haylen/math/Obb3D.hpp"
+#include "haylen/math/Vec2.hpp"
+
+namespace haylen::graphics3d {
+
+// Writes what `Water3D` holds into the uniforms of a material of the water surface shader, without allocating, and checks it against what the shader takes.
+class WaterUniforms3D final {
+  public:
+    // Throw `std::invalid_argument` with a sentence that says what the water takes.
+    static void checkShader(const Material3D& material);
+    static void checkWaves(const math::GerstnerWaves3D& waves);
+    static void checkPushers(std::span<const Water3D::Pusher> pushers);
+    static void checkExclusions(std::span<const math::Obb3D> boxes);
+
+    // Writes the waves at the time in seconds and at the time of the frame before, which their motion vectors take.
+    static void writeWaves(Material3D& material, const math::GerstnerWaves3D& waves, float time, float previous, const math::DVec3& origin);
+    static void writePushers(Material3D& material, std::span<const Water3D::Pusher> pushers);
+    static void writeExclusions(Material3D& material, std::span<const math::Obb3D> boxes);
+
+    // Writes where the squares of the short waves lie, of the lengths in meters and the texels along a side, or that the water has none with no texels.
+    static void writeDetail(Material3D& material, std::span<const float, 3> lengths, int texels, const math::DVec3& origin);
+
+  private:
+    static constexpr std::size_t kRowsPerWave = 2;
+    static constexpr std::size_t kRowsPerBox = 3;
+    static constexpr double kTurn = static_cast<double>(math::Math::kTau);
+
+    // The ripples and the octaves of the foam of the shader: how fast the phase of each ripple turns along `x` and `z`, and how many cells of noise lie in the size of a ripple.
+    static constexpr std::array<math::Vec2, 4> kRipples{{{1.7F, 0.0F}, {0.0F, 2.3F}, {3.1F, 3.1F}, {2.7F, -2.7F}}};
+    static constexpr std::array<float, 3> kFoamCells{2.0F, 5.3F, 11.0F};
+
+    // Writes how far the ripples and the noise of the foam lie from those of the zero of the waves.
+    static void writePlace(Material3D& material, const math::DVec3& origin);
+
+    // The size of the ripples of the material in meters.
+    [[nodiscard]] static float readRippleSize(const Material3D& material);
+};
+
+} // namespace haylen::graphics3d

@@ -83,6 +83,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   3d/graphics/SurfaceShaders3DTests.cpp
   3d/graphics/VertexAnimation3DTests.cpp
   3d/graphics/Visibility3DTests.cpp
+  3d/graphics/Water3DTests.cpp
   3d/lighting/Environment3DTests.cpp
   3d/navigation/Navigation3DTests.cpp
   3d/nodes/NodeTree3DTests.cpp
@@ -223,6 +224,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   math/SphericalTests.cpp
   math/Transform3DTests.cpp
   math/VectorTests.cpp
+  math/WaveSpectrum3DTests.cpp
   net/CommandHistoryTests.cpp
   net/HttpDownloadTests.cpp
   net/MatchClockTests.cpp

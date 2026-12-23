@@ -190,6 +190,7 @@ set(HAYLEN_TEST_SOURCES
   3d/graphics/MeshLevels3DTests.cpp
   3d/graphics/TextureLevels3DTests.cpp
   3d/graphics/VertexAnimation3DTests.cpp
+  3d/graphics/Water3DTests.cpp
   3d/graphics/WorldInspector3DTests.cpp
   3d/graphics/XrControllers3DTests.cpp
   3d/graphics/XrHands3DTests.cpp
@@ -470,6 +471,7 @@ set(HAYLEN_TEST_SOURCES
   math/Vec3Tests.cpp
   math/Voronoi2DTests.cpp
   math/VectorTests.cpp
+  math/WaveSpectrum3DTests.cpp
   model/BooleanBakerTests.cpp
   model/ClipPreparerTests.cpp
   model/CollisionBakerTests.cpp

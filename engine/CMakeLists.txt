@@ -751,6 +751,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/math/Triangle3D.cpp
   src/math/Triangulator.cpp
   src/math/Voronoi2D.cpp
+  src/math/WaveSpectrum3D.cpp
   src/math/WeightedChoice.cpp
   src/net/BitReader.cpp
   src/net/BitWriter.cpp
@@ -1925,9 +1926,10 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/VertexAnimationFile3D.cpp
     src/3d/graphics/VertexCodec3D.cpp
     src/3d/graphics/ViewLight3D.cpp
-    src/3d/graphics/WaterExclusions3D.cpp
-    src/3d/graphics/WaterPushers3D.cpp
-    src/3d/graphics/WaterWaves3D.cpp
+    src/3d/graphics/Water3D.cpp
+    src/3d/graphics/WaterDetail3D.cpp
+    src/3d/graphics/WaterKit3D.cpp
+    src/3d/graphics/WaterUniforms3D.cpp
     src/3d/graphics/WorldInspector3D.cpp
     src/3d/graphics/NodeDrawings3D.cpp
     src/3d/graphics/Visibility3D.cpp
@@ -2231,6 +2233,7 @@ if(HAYLEN_PLUGIN_GRAPHICS3D)
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/splat3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/splatsort3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/metaballs3d.glsl")
+  haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/waterwaves3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/shadowtiles3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/clusters3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/decals3d.glsl")

@@ -238,7 +238,7 @@ function PhysicsView3D:showSoft(softBody, options)
     return entry
 end
 
--- Shows the surface of the water of a force field in the `pane` of the options over a flat grid of `columns` by `rows` points that starts at `x`, `z` of the field and spans `width` by `depth` meters, which the water surface shader moves by the waves of the field and cuts away inside the boxes of its exclusions, so what floats rides the water that shows and a dry hold shows dry.
+-- Shows the surface of the water of a force field in the `pane` of the options over a flat grid of `columns` by `rows` points that starts at `x`, `z` of the field and spans `width` by `depth` meters, which the water of the render world moves by the waves of the field and cuts away inside the boxes of its exclusions, so what floats rides the water that shows and a dry hold shows dry.
 function PhysicsView3D:showWater(field, options)
     local columns, rows = options.columns or 48, options.rows or 16
     local entry = {field = field, pane = options.pane or 1, x = options.x, z = options.z, width = options.width, depth = options.depth}
@@ -267,7 +267,10 @@ function PhysicsView3D:showWater(field, options)
     for name, value in pairs(PhysicsView3D.water) do
         entry.material:set(name, value)
     end
-    entry.instance = self:renderWorld(entry.pane):add({mesh = entry.mesh, materials = {entry.material}, castsShadows = false})
+    local world, position = self:renderWorld(entry.pane), field.position
+    entry.instance = world:add({mesh = entry.mesh, materials = {entry.material}, castsShadows = false})
+    -- The waves of a field start at the middle of its box.
+    entry.water = world:addWater({material = entry.material, origin = {-position.x, 0, -position.z}})
     self.seas[#self.seas + 1] = entry
     self:syncWater(entry)
     return entry
@@ -312,7 +315,9 @@ function PhysicsView3D:clear()
         end
     end
     for _, entry in ipairs(self.seas) do
-        self:renderWorld(entry.pane):remove(entry.instance)
+        local world = self:renderWorld(entry.pane)
+        world:remove(entry.instance)
+        world:remove(entry.water)
     end
     self.shown, self.softs, self.seas = {}, {}, {}
 end
@@ -372,8 +377,8 @@ end
 -- The grid of the sea lies on the top face of the box of the field, and the shader reads the waves of the field at its time and the boxes of its exclusions where they lie now.
 function PhysicsView3D:syncWater(entry)
     local field = entry.field
-    graphics3d.setWaves(entry.material, field.waves, field.time)
-    graphics3d.setWaterExclusions(entry.material, field:exclusionBoxes())
+    entry.water.waves, entry.water.time = field.waves, field.time
+    entry.water.exclusions = field:exclusionBoxes()
     local height = field.waves.maxHeight
     entry.mesh:setBounds(m.box3d({entry.x - height, -field.size.y, entry.z - height}, {entry.x + entry.width + height, height, entry.z + entry.depth + height}))
     entry.instance.transform = m.compose({field.position.x, field.position.y + field.size.y * 0.5, field.position.z})
