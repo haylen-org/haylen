@@ -64,11 +64,12 @@ class DecalAtlas3D final {
     }
 
   private:
-    // The texture of a layer with what it holds, the revision of its pixels that the layer took and the frame that last asked for it, or no texture for a layer that is free.
+    // The texture of a layer with what it holds, the revision of its pixels and the last write of the GPU into it that the layer took and the frame that last asked for it, or no texture for a layer that is free.
     struct Layer {
         graphics::Texture texture{};
         Content content = Content::Values;
         std::uint64_t revision = 0;
+        std::uint64_t lastWrite = 0;
         std::uint64_t usedFrame = 0;
         bool waits = false;
     };

@@ -27,7 +27,7 @@ int DecalAtlas3D::requestCookie(const graphics::Texture& cookie, std::uint64_t f
     return find(cookie, Content::Color, frame);
 }
 
-// The layer of a texture waits for a copy when the texture is new to it, when the pixels of the texture changed since the last one, and in every frame for a texture that the GPU draws into.
+// The layer of a texture waits for a copy when the texture is new to it and when its pixels changed since the last one, while `render` finds what the GPU drew into it, up to the passes of the same frame.
 int DecalAtlas3D::find(const graphics::Texture& texture, Content content, std::uint64_t frame) {
     if (!texture.isValid()) {
         return 0;
@@ -48,7 +48,7 @@ int DecalAtlas3D::find(const graphics::Texture& texture, Content content, std::u
         *found = {.texture = texture, .content = content, .waits = true};
     }
 
-    if (found->revision != resource.getRevision() || resource.isTarget()) {
+    if (found->revision != resource.getRevision()) {
         found->revision = resource.getRevision();
         found->waits = true;
     }
@@ -64,7 +64,12 @@ void DecalAtlas3D::render(std::uint64_t frame) {
     }
 
     renderedFrame = frame;
-    const bool waiting = std::ranges::any_of(layers, [](const Layer& layer) { return layer.waits; });
+    bool waiting = false;
+    for (Layer& layer : layers) {
+        layer.waits = layer.waits || (layer.usedFrame == frame && layer.lastWrite != device.getLastWrite(layer.texture));
+        waiting = waiting || layer.waits;
+    }
+
     if (!waiting) {
         return;
     }
@@ -75,6 +80,7 @@ void DecalAtlas3D::render(std::uint64_t frame) {
         if (layer.waits) {
             copy(layer, place);
             layer.waits = false;
+            layer.lastWrite = device.getLastWrite(layer.texture);
         }
     }
 }

@@ -76,7 +76,7 @@ end
 
 In C++, `Renderer3D::findPathTracing(camera)` gives the same answer.
 
-The image starts over when anything that it shows changes: the camera moves or turns, the view changes its size, or an instance, a mesh, a material, a texture, a light or the sky changes. So hold a camera still for the image to finish. A material that shows a video, or a render target that the app draws into in every frame, changes in every frame and keeps the image at its first paths for good, so show a still frame of it while the view traces. A render target that the app drew once changes nothing more, and the image finishes.
+The image starts over when anything that it shows changes: the camera moves or turns, the view changes its size, or an instance, a mesh, a material, a texture, a light or the sky changes. So hold a camera still for the image to finish. A material that shows a video, or a render target that the app draws into in every frame, changes in every frame and keeps the image at its first paths for good, so show a still frame of it while the view traces. An [embedded app](../platform/embedded-apps.md) that a material shows counts as such a target while it runs. A render target that the app drew once changes nothing more, and the image finishes.
 
 The smoothing at the end averages neighbor pixels only where their surfaces look alike, by their normals, their distances and their colors, so edges and textures stay sharp. A picture that must hold nothing but its paths, such as a reference to measure with, turns it off and takes more samples.
 

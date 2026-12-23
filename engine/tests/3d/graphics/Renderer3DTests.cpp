@@ -411,6 +411,20 @@ class Renderer3DTest : public ::testing::Test {
         // clang-format on
     }
 
+    // Renders the world in every frame, after a capture that clears the target in the frames that `draws` holds for, both of which outlive the frames of the test.
+    void drawWithTarget(const graphics::RenderTarget& target, const bool& draws) {
+        // clang-format off
+        drawEachFrame([this, &target, &draws](core::Engine& engine) {
+            if (draws) {
+                engine.getFrameComposer().beginCapture(target);
+                engine.getFrameComposer().endCapture();
+            }
+
+            getRenderer().render(world, camera);
+        });
+        // clang-format on
+    }
+
     test::EngineFixture fixture;
     Mesh3D mesh;
     Camera3D camera;
@@ -1438,7 +1452,7 @@ TEST_F(Renderer3DTest, SplitsADrawOnlyWhereADecalTellsItsInstancesApart) {
     EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 1);
 }
 
-// The textures of the decals copy into the layers of one texture array when a view first shows them and when their pixels change, once for a texture that several decals share, and in every frame for one that the GPU draws into.
+// The textures of the decals copy into the layers of one texture array when a view first shows them and when their pixels change, once for a texture that several decals share, and for a render target once after each frame that draws into it.
 TEST_F(Renderer3DTest, CopiesTheTexturesOfDecalsWhenTheyChange) {
     // clang-format off
     const auto countCopies = [this] {
@@ -1451,7 +1465,9 @@ TEST_F(Renderer3DTest, CopiesTheTexturesOfDecalsWhenTheyChange) {
     static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
     static_cast<void>(world->addDecal({.position = {-0.5F, 0.0F, 0.0F}, .baseColorTexture = painted}));
     static_cast<void>(world->addDecal({.position = {0.5F, 0.0F, 0.0F}, .baseColorTexture = painted}));
-    renderWorldEachFrame();
+    const graphics::RenderTarget drawn = graphics.createRenderTarget(2, 2);
+    bool drawsTarget = false;
+    drawWithTarget(drawn, drawsTarget);
     fixture.frames(1);
 
     // Each mip level of a layer takes a pass of its own.
@@ -1465,12 +1481,22 @@ TEST_F(Renderer3DTest, CopiesTheTexturesOfDecalsWhenTheyChange) {
     fixture.frames(1);
     EXPECT_EQ(countCopies(), kLevels);
 
-    const graphics::RenderTarget drawn = graphics.createRenderTarget(2, 2);
     static_cast<void>(world->addDecal({.emissiveTexture = drawn.getTexture()}));
     fixture.frames(1);
     EXPECT_EQ(countCopies(), kLevels);
     fixture.frames(1);
-    EXPECT_EQ(countCopies(), kLevels);
+    EXPECT_EQ(countCopies(), 0);
+
+    drawsTarget = true;
+    fixture.frames(1);
+    drawsTarget = false;
+    std::ptrdiff_t copies = countCopies();
+    for (int frame = 0; frame < 3; ++frame) {
+        fixture.frames(1);
+        copies += countCopies();
+    }
+
+    EXPECT_EQ(copies, kLevels);
 }
 
 // A decal that changes, a texture of one whose pixels change and a decal that leaves start the still frames of a view over.
@@ -3333,21 +3359,14 @@ TEST_F(Renderer3DTest, GathersThePathsOfAViewUntilItsImageIsDone) {
     // A render target on a material starts the image over in the frames that draw into it alone.
     const graphics::RenderTarget screen = fixture.engine().getGraphics().createRenderTarget(4, 4);
     bool drawsScreen = true;
-    // clang-format off
-    drawEachFrame([&](core::Engine& engine) {
-        if (std::exchange(drawsScreen, false)) {
-            engine.getFrameComposer().beginCapture(screen);
-            engine.getFrameComposer().endCapture();
-        }
-
-        getRenderer().render(world, camera);
-    });
-    // clang-format on
+    drawWithTarget(screen, drawsScreen);
     world->setMaterials(instance, {Material3D::create({.baseColorTexture = screen.getTexture()})});
-    fixture.frames(1);
+    fixture.frames(2);
+    drawsScreen = false;
     ASSERT_TRUE(fixture.frameUntil(isDone));
     drawsScreen = true;
     ASSERT_TRUE(fixture.frameUntil([&isDone] { return !isDone(); }));
+    drawsScreen = false;
     ASSERT_TRUE(fixture.frameUntil(isDone));
 
     // A camera whose near plane leans cannot trace, and says why.
@@ -3614,7 +3633,9 @@ TEST_F(Renderer3DTest, StartsItsStillFramesOverWhenWhatTheViewDrawsChanges) {
     static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Ambient}));
     const LightInstance3D sun = world->addLight({.direction = {0.0F, -1.0F, 0.0F}});
     camera.effects = {"recording"};
-    renderWorldEachFrame();
+    const graphics::RenderTarget drawn = graphics.createRenderTarget(2, 2);
+    bool drawsTarget = false;
+    drawWithTarget(drawn, drawsTarget);
     fixture.frames(3);
     ASSERT_EQ(effect->stillFrames, 2U);
 
@@ -3660,9 +3681,11 @@ TEST_F(Renderer3DTest, StartsItsStillFramesOverWhenWhatTheViewDrawsChanges) {
     fixture.frames(1);
     EXPECT_EQ(effect->stillFrames, 0U);
 
-    const graphics::RenderTarget drawn = graphics.createRenderTarget(2, 2);
     options.baseColorTexture = drawn.getTexture();
     material.setOptions(options);
+    fixture.frames(3);
+    EXPECT_EQ(effect->stillFrames, 2U);
+    drawsTarget = true;
     fixture.frames(3);
     EXPECT_EQ(effect->stillFrames, 0U);
 }
@@ -3681,8 +3704,11 @@ TEST_F(Renderer3DTest, StartsTheStillFramesOfAViewOfAGroupOverWhenWhatItDrawsCha
     right.viewport = {0.5F, 0.0F, 0.5F, 1.0F};
     right.effects = {"recording"};
     const std::array<const Camera3D*, 2> eyes{&left, &right};
+    const graphics::RenderTarget drawn = fixture.engine().getGraphics().createRenderTarget(2, 2);
     // clang-format off
-    drawEachFrame([this, &eyes](core::Engine&) {
+    drawEachFrame([this, &eyes, &drawn](core::Engine& engine) {
+        engine.getFrameComposer().beginCapture(drawn);
+        engine.getFrameComposer().endCapture();
         getRenderer().renderGroup(world, camera, eyes);
     });
     // clang-format on
@@ -3697,7 +3723,6 @@ TEST_F(Renderer3DTest, StartsTheStillFramesOfAViewOfAGroupOverWhenWhatItDrawsCha
     fixture.frames(1);
     EXPECT_EQ(effect->stillFrames, 1U);
 
-    const graphics::RenderTarget drawn = fixture.engine().getGraphics().createRenderTarget(2, 2);
     options.baseColorTexture = drawn.getTexture();
     material.setOptions(options);
     fixture.frames(3);

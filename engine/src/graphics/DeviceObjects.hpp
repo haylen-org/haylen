@@ -31,8 +31,8 @@ class DeviceObjects final {
     void keep(gpu::Device::Pipeline pipeline, const gpu::Device::ComputePipelineDesc& desc);
     void keep(gpu::Device::QuerySet queries, const gpu::Device::QuerySetDesc& desc);
 
-    // Notes that the GPU writes an image, and tells the number of its last write, which grows with every write of the device and is 0 for an image that the GPU never wrote or that its owner made by itself.
-    void noteWrite(gpu::Device::Image image) noexcept;
+    // Notes that the GPU writes an image, and tells the number of its last write, which grows with every write of the device and is 0 for an image that the GPU never wrote.
+    void noteWrite(gpu::Device::Image image);
     [[nodiscard]] std::uint64_t getLastWrite(gpu::Device::Image image) const noexcept;
 
     void forget(gpu::Device::Image image) noexcept;
@@ -51,7 +51,6 @@ class DeviceObjects final {
         gpu::Device::ImageDesc desc;
         std::string label;
         std::optional<ContentCopy> content;
-        std::uint64_t lastWrite = 0;
     };
 
     struct ViewRecord {
@@ -102,6 +101,9 @@ class DeviceObjects final {
     std::unordered_map<std::uint64_t, PipelineRecord> pipelines;
     std::unordered_map<std::uint64_t, ComputePipelineRecord> computePipelines;
     std::unordered_map<std::uint64_t, QuerySetRecord> querySets;
+
+    // The number of the last write of each image that the GPU wrote, those that their owner made outside the device among them.
+    std::unordered_map<std::uint64_t, std::uint64_t> lastWrites;
     std::uint64_t writes = 0;
 };
 
