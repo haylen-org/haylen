@@ -139,6 +139,11 @@ class ScrollArbiter final {
         return held.has_value();
     }
 
+    // Whether the finger that the UI held lifted as a tap before this frame, which then presses what it tapped.
+    [[nodiscard]] bool hasHeldTap() const noexcept {
+        return heldTap;
+    }
+
     // Whether a gesture of a wheel without phases lasts, which only a pause between its motions ends, so the frames keep counting the pause.
     [[nodiscard]] bool isWaitingForPause() const noexcept {
         return gesture && !phased && !fingers;
@@ -269,6 +274,8 @@ class ScrollArbiter final {
     std::vector<Offer> wheelOffers;
     Press press;
     std::optional<HeldFinger> held;
+    bool pendingHeldTap = false;
+    bool heldTap = false;
     VelocityTracker heldTracker;
     std::optional<math::Vec2> liftVelocity;
     VelocityTracker trackpad;

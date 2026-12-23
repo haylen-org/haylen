@@ -126,8 +126,8 @@ Widgets::Interaction Widgets::interactPart(Context& context, const math::Rect2D&
         held = pressed && press->isHeld();
         hovered = pointer.getHoveredPart() == id || (held && press->over == id);
         interaction.clicked = pressed && press->tapped && press->over == id;
-        if (pressed && press->began && takesFocus) {
-            context.getFocus().focusPressed(id, bounds);
+        if (pressed && navigable) {
+            context.focusPress(*press, id, bounds);
         }
     }
 
@@ -572,10 +572,11 @@ Widgets::SliderInteraction Widgets::slider(Context& context, const math::Rect2D&
     const PointerState& pointer = node->getPointerState();
     const std::optional<PointerState::Press>& press = pointer.getPress();
     const bool enabled = !context.isDisabled();
-    const bool held = enabled && press && press->part == id && press->isHeld();
+    const bool pressed = enabled && press && press->part == id;
+    const bool held = pressed && press->isHeld();
     const bool hovered = enabled && (pointer.getHoveredPart() == id || held);
-    if (held && press->began && context.getFocus().isFocusable()) {
-        context.getFocus().focusPressed(id, bounds);
+    if (pressed) {
+        context.focusPress(*press, id, bounds);
     }
 
     // The knob travels inside the track by its own size and a padding of two units, and a press that goes down on the knob keeps its offset from the middle of the knob, so the knob never jumps under the pointer. A right-to-left slider grows toward the left.

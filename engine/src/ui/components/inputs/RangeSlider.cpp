@@ -177,16 +177,17 @@ bool RangeSlider::follow(Context& context, const math::Rect2D& bounds, const mat
 
     const std::optional<PointerState::Press>& press = getPointerState().getPress();
     const bool enabled = !context.isDisabled();
-    if (!enabled || !press || press->part != itemId || !press->isHeld()) {
+    if (!enabled || !press || press->part != itemId) {
+        return false;
+    }
+
+    context.focusPress(*press, itemId, bounds);
+    if (!press->isHeld()) {
         return false;
     }
 
     holding = true;
     if (press->began) {
-        if (context.getFocus().isFocusable()) {
-            context.getFocus().focusPressed(itemId, bounds);
-        }
-
         const float highX = toPosition(context, high, track);
         const float toLow = std::fabs(press->start.x - toPosition(context, low, track));
         const float toHigh = std::fabs(press->start.x - highX);

@@ -143,12 +143,14 @@ bool ScrollArbiter::releaseFinger(double seconds) noexcept {
         liftVelocity = heldTracker.getVelocity(seconds);
     }
 
-    return finger && !finger->travelled;
+    pendingHeldTap = finger && !finger->travelled;
+    return pendingHeldTap;
 }
 
 void ScrollArbiter::beginFrame(float seconds, const PointerFrame& frame) {
     pointer = frame.getPosition();
     frameSeconds = seconds;
+    heldTap = std::exchange(pendingHeldTap, false);
     readPress(frame);
 
     edgeAreas.swap(previousEdgeAreas);

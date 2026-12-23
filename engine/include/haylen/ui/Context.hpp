@@ -43,6 +43,7 @@
 #include "haylen/ui/Transform.hpp"
 #include "haylen/ui/accessibility/AccessibilityTree.hpp"
 #include "haylen/ui/editing/TextValue.hpp"
+#include "haylen/ui/input/PointerState.hpp"
 #include "haylen/ui/layout/LayoutStats.hpp"
 #include "haylen/ui/paint/DrawList.hpp"
 #include "haylen/ui/paint/DrawListPlayer.hpp"
@@ -612,6 +613,9 @@ class Context final {
 
     // Adds a part of the node being drawn that a press presses on its own, such as the arrow of a stepper or a row of a list, to the display list of its GUI, inside the node, with the id that names it in the pointer state of the node and whether a press on it claims the pointer at once, such as the knob of a slider that follows the pointer wherever it moves.
     void addPointerPart(const math::Rect2D& area, std::uint32_t part, bool claims = false);
+
+    // Gives the focus to the item that a press of its node pressed as the press goes down, or, for a finger that the UI holds since a field edits, once that finger taps. An item that cannot take the focus leaves it where it is.
+    void focusPress(const PointerState::Press& press, ItemStack::Id item, const math::Rect2D& bounds);
 
     // The layout of the GUIs depends on what every node reads from around it, the theme, the fonts, the text scale, the direction of the UI and the images, so a change of any of them changes the revision, and every measure that the GUIs kept from an earlier revision is measured again.
     void changeLayoutEnvironment() noexcept {

@@ -241,8 +241,8 @@ void ModelView3D::followItem(ui::Context& context, const math::Rect2D& bounds, b
     }
 
     const std::optional<ui::PointerState::Press>& press = getPointerState().getPress();
-    if (press && press->began && focus.isFocusable()) {
-        focus.focusPressed(viewId, bounds);
+    if (press) {
+        context.focusPress(*press, viewId, bounds);
     }
 
     if (takeFocusRequest()) {
