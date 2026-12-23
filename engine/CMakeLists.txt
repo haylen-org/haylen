@@ -1734,6 +1734,7 @@ haylen_add_plugin(haylen.physics3d CLASS haylen::physics3d::Physics3DPlugin HEAD
     src/3d/physics/Articulation3D.cpp
     src/3d/physics/ArticulationContacts3D.cpp
     src/3d/physics/ArticulationDynamics3D.cpp
+    src/3d/physics/ArticulationIslands3D.cpp
     src/3d/physics/ArticulationSolver3D.cpp
     src/3d/physics/Backend.cpp
     src/3d/physics/BackendRegistry.cpp

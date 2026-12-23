@@ -7,17 +7,27 @@
 
 namespace haylen::physics3d {
 
-void ArticulationSolver3D::reset(std::size_t count) {
-    degrees = count;
-    held = 0;
-    matrix.assign(count * count, 0.0);
+void ArticulationSolver3D::reset() {
+    trees.clear();
+    matrices.clear();
     rows.clear();
+    parts.clear();
     jacobians.clear();
 }
 
+std::size_t ArticulationSolver3D::addTree(std::size_t count) {
+    const std::size_t offset = trees.empty() ? 0 : trees.back().offset + trees.back().degrees;
+    trees.push_back({.offset = offset, .degrees = count, .matrix = matrices.size()});
+    matrices.resize(matrices.size() + count * count, 0.0);
+    return trees.size() - 1;
+}
+
 // Each row of the rest moves by what the held degrees take, and the held rows and columns turn into those of the identity, which keeps the matrix positive definite.
-void ArticulationSolver3D::prescribe(std::span<const double> values, std::span<double> momentum) {
-    held = values.size();
+void ArticulationSolver3D::prescribe(std::size_t tree, std::span<const double> values, std::span<double> momentum) {
+    const std::size_t degrees = trees[tree].degrees;
+    const std::span<double> matrix = getMatrix(tree);
+    const std::size_t held = values.size();
+    trees[tree].held = held;
     for (std::size_t row = held; row < degrees; ++row) {
         for (std::size_t column = 0; column < held; ++column) {
             momentum[row] -= matrix[row * degrees + column] * values[column];
@@ -36,7 +46,9 @@ void ArticulationSolver3D::prescribe(std::span<const double> values, std::span<d
 }
 
 // The Cholesky factor of the lower triangle replaces the matrix in place, row by row.
-void ArticulationSolver3D::factor() {
+void ArticulationSolver3D::factor(std::size_t tree) {
+    const std::size_t degrees = trees[tree].degrees;
+    const std::span<double> matrix = getMatrix(tree);
     for (std::size_t row = 0; row < degrees; ++row) {
         for (std::size_t column = 0; column <= row; ++column) {
             double sum = matrix[row * degrees + column];
@@ -58,7 +70,9 @@ void ArticulationSolver3D::factor() {
     }
 }
 
-void ArticulationSolver3D::solve(std::span<double> vector) const {
+void ArticulationSolver3D::solve(std::size_t tree, std::span<double> vector) const {
+    const std::size_t degrees = trees[tree].degrees;
+    const std::span<const double> matrix = std::span<const double>(matrices).subspan(trees[tree].matrix, degrees * degrees);
     for (std::size_t row = 0; row < degrees; ++row) {
         double sum = vector[row];
         for (std::size_t inner = 0; inner < row; ++inner) {
@@ -84,8 +98,20 @@ std::size_t ArticulationSolver3D::addBody(const BodyState& state) {
 }
 
 std::size_t ArticulationSolver3D::addRow(const Row& row) {
+    Part part{.offset = jacobians.size()};
+    if (row.tree) {
+        part.count = trees[*row.tree].degrees;
+        part.first = trees[*row.tree].offset;
+    }
+
+    if (row.otherTree) {
+        part.otherCount = trees[*row.otherTree].degrees;
+        part.otherFirst = trees[*row.otherTree].offset;
+    }
+
     rows.push_back(row);
-    jacobians.resize(rows.size() * degrees, 0.0);
+    parts.push_back(part);
+    jacobians.resize(part.offset + part.count + part.otherCount, 0.0);
     return rows.size() - 1;
 }
 
@@ -117,7 +143,24 @@ double ArticulationSolver3D::bodyResponse(const Row& row) const noexcept {
     return static_cast<double>(state.inverseMass * row.body->direction.getLengthSquared()) + static_cast<double>(math::Vec3::dot(row.body->arm, turn));
 }
 
-// The response of a row is how the velocities of the tree move for a unit impulse along it, which never moves the held degrees, and its effective mass turns a missing velocity into the impulse that makes it up. A spring turns its depth into a pull on the target and into a softness that gives way to the impulse that the row holds already, from the stiffness and the damping that its frequency gives the mass of the row.
+double ArticulationSolver3D::velocityOf(std::size_t row, std::span<const double> velocities) const noexcept {
+    const Part& part = parts[row];
+    const std::span<const double> jacobian = std::span<const double>(jacobians).subspan(part.offset, part.count + part.otherCount);
+    double velocity = dot(jacobian.first(part.count), velocities.subspan(part.first, part.count));
+    if (part.otherCount > 0) {
+        velocity += dot(jacobian.last(part.otherCount), velocities.subspan(part.otherFirst, part.otherCount));
+    }
+
+    return velocity - bodyVelocity(rows[row]);
+}
+
+double ArticulationSolver3D::respond(std::size_t tree, std::span<const double> jacobian, std::span<double> response) const {
+    solve(tree, response);
+    std::fill_n(response.begin(), trees[tree].held, 0.0);
+    return dot(jacobian, response);
+}
+
+// The response of a row is how the velocities of its trees move for a unit impulse along it, which never moves the held degrees, and its effective mass turns a missing velocity into the impulse that makes it up. A spring turns its depth into a pull on the target and into a softness that gives way to the impulse that the row holds already, from the stiffness and the damping that its frequency gives the mass of the row.
 void ArticulationSolver3D::prepareRows() {
     responses.assign(jacobians.begin(), jacobians.end());
     effectiveMasses.assign(rows.size(), 0.0);
@@ -126,10 +169,18 @@ void ArticulationSolver3D::prepareRows() {
     impulses.assign(rows.size(), 0.0);
     for (std::size_t index = 0; index < rows.size(); ++index) {
         const Row& row = rows[index];
-        const std::span<double> response = std::span<double>(responses).subspan(index * degrees, degrees);
-        solve(response);
-        std::fill_n(response.begin(), held, 0.0);
-        double inverse = dot(getJacobian(index), response) + bodyResponse(row);
+        const Part& part = parts[index];
+        const std::span<double> response = std::span<double>(responses).subspan(part.offset, part.count + part.otherCount);
+        double inverse = 0.0;
+        if (row.tree) {
+            inverse += respond(*row.tree, getJacobian(index), response.first(part.count));
+        }
+
+        if (row.otherTree) {
+            inverse += respond(*row.otherTree, getOtherJacobian(index), response.last(part.otherCount));
+        }
+
+        inverse += bodyResponse(row);
         targets[index] = row.target;
         if (!(inverse > 0.0)) {
             continue;
@@ -158,9 +209,14 @@ void ArticulationSolver3D::prepareRows() {
 
 void ArticulationSolver3D::push(std::size_t row, double change, std::span<double> velocities) {
     impulses[row] += change;
-    const std::span<const double> response = std::span<const double>(responses).subspan(row * degrees, degrees);
-    for (std::size_t degree = 0; degree < degrees; ++degree) {
-        velocities[degree] += response[degree] * change;
+    const Part& moved = parts[row];
+    const std::span<const double> response = std::span<const double>(responses).subspan(moved.offset, moved.count + moved.otherCount);
+    for (std::size_t degree = 0; degree < moved.count; ++degree) {
+        velocities[moved.first + degree] += response[degree] * change;
+    }
+
+    for (std::size_t degree = 0; degree < moved.otherCount; ++degree) {
+        velocities[moved.otherFirst + degree] += response[moved.count + degree] * change;
     }
 
     if (const std::optional<BodyPart>& part = rows[row].body) {
@@ -180,7 +236,7 @@ void ArticulationSolver3D::solveRows(std::span<double> velocities, int iteration
     for (int iteration = 0; iteration < iterations; ++iteration) {
         for (std::size_t index = 0; index < rows.size(); ++index) {
             const Row& row = rows[index];
-            const double velocity = dot(getJacobian(index), velocities) - bodyVelocity(row);
+            const double velocity = velocityOf(index, velocities);
             double lower = row.lower;
             double upper = row.upper;
             if (row.normal) {

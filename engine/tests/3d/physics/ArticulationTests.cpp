@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <memory>
 #include <optional>
@@ -32,6 +33,9 @@ class Articulation3DTest : public ::testing::Test {
 
     // How far a body at rest stands from the ground at most, besides the slop that every body of the world may sink into it.
     static constexpr float kRestTolerance = 1.0e-3F;
+
+    // How far a body at rest may move up or down in a second, which tells a rest within the slop from a slow sink.
+    static constexpr float kStillTolerance = 1.0e-4F;
 
     [[nodiscard]] std::shared_ptr<const CollisionShape3D> box(math::Vec3 size) const {
         return backend.createShape({.geometry = CollisionShape3D::Box{.size = size}});
@@ -287,28 +291,70 @@ TEST_F(Articulation3DTest, HoldsASlideAtItsLowerLimitUnderGravity) {
     EXPECT_NEAR(slide.getJointVelocity(0), 0.0F, 0.05F);
 }
 
+// The top of the floor lies at the height 0 under a sensor that fills the way down to it, and a floor that moves starts once the box lies on it.
 TEST_F(Articulation3DTest, RestsAFlatBoxStillOnTheContactsOfItsCorners) {
+    struct Case {
+        const char* name;
+        Body::Type type;
+        math::Vec3 velocity;
+    };
+
+    const std::array<Case, 3> cases{{{"ground", Body::Type::Static, {}}, {"platform that carries it aside", Body::Type::Kinematic, {0.5F, 0.0F, 0.0F}}, {"platform that lifts it", Body::Type::Kinematic, {0.0F, 0.5F, 0.0F}}}};
+    for (const Case& given : cases) {
+        SCOPED_TRACE(given.name);
+        World world({}, backend);
+        world.addBody({.type = Body::Type::Static, .shape = box({20.0F, 0.1F, 20.0F}), .position = {0.0F, 0.2F, 0.0F}, .sensor = true});
+        Body floor = world.addBody({.type = given.type, .shape = box({20.0F, 1.0F, 20.0F}), .position = {0.0F, -0.5F, 0.0F}, .friction = 0.8F});
+        const Articulation3D articulation(world, slab(0.4F, false));
+        for (int step = 0; step < 120; ++step) {
+            world.step(kStep);
+        }
+
+        if (given.type == Body::Type::Kinematic) {
+            floor.setLinearVelocity(given.velocity);
+        }
+
+        for (int step = 0; step < 60; ++step) {
+            world.step(kStep);
+        }
+
+        const math::Vec3 rest = articulation.getRootTransform().position - floor.getPosition();
+        for (int step = 0; step < 60; ++step) {
+            world.step(kStep);
+        }
+
+        const Body::Transform later = articulation.getRootTransform();
+        const math::Vec3 place = later.position - floor.getPosition();
+        const math::Vec3 up{0.0F, 1.0F, 0.0F};
+        EXPECT_TRUE(articulation.isAwake());
+        EXPECT_LE(place.y, 0.6F + kRestTolerance);
+        EXPECT_GE(place.y, 0.6F - world.getPenetrationSlop() - kRestTolerance);
+        EXPECT_NEAR(place.y, rest.y, kStillTolerance);
+        EXPECT_LT((place - rest).getLength(), 1.0e-3F);
+        EXPECT_GT(math::Vec3::dot(later.rotation.rotate(up), up), 0.9999F);
+        EXPECT_LT(articulation.getRootAngularVelocity().getLength(), 0.01F);
+        EXPECT_LT((articulation.getRootLinearVelocity() - given.velocity).getLength(), 0.01F);
+    }
+}
+
+TEST_F(Articulation3DTest, RestsOnAnotherArticulationUntilBothFallAsleep) {
     World world({}, backend);
     addGround(world, box({20.0F, 1.0F, 20.0F}));
-    Articulation3D articulation(world, slab(0.4F, false));
-    for (int step = 0; step < 180; ++step) {
+    const Articulation3D lower(world, slab(0.2F, true));
+    const Articulation3D upper(world, slab(0.6F, true));
+    for (int step = 0; step < 240; ++step) {
         world.step(kStep);
     }
 
-    const Body::Transform rest = articulation.getRootTransform();
-    for (int step = 0; step < 60; ++step) {
-        world.step(kStep);
-    }
-
-    const Body::Transform later = articulation.getRootTransform();
-    const math::Vec3 up{0.0F, 1.0F, 0.0F};
-    EXPECT_TRUE(articulation.isAwake());
-    EXPECT_LE(later.position.y, 0.1F + kRestTolerance);
-    EXPECT_GE(later.position.y, 0.1F - world.getPenetrationSlop() - kRestTolerance);
-    EXPECT_GT(math::Vec3::dot(later.rotation.rotate(up), up), 0.9999F);
-    EXPECT_LT((later.position - rest.position).getLength(), 1.0e-3F);
-    EXPECT_LT(articulation.getRootAngularVelocity().getLength(), 0.01F);
-    EXPECT_LT(articulation.getRootLinearVelocity().getLength(), 0.01F);
+    const float slop = world.getPenetrationSlop();
+    const float bottom = lower.getRootTransform().position.y;
+    const float gap = upper.getRootTransform().position.y - bottom;
+    EXPECT_FALSE(lower.isAwake());
+    EXPECT_FALSE(upper.isAwake());
+    EXPECT_LE(bottom, 0.1F + kRestTolerance);
+    EXPECT_GE(bottom, 0.1F - slop - kRestTolerance);
+    EXPECT_LE(gap, 0.2F + kRestTolerance);
+    EXPECT_GE(gap, 0.2F - slop - kRestTolerance);
 }
 
 // The two links overlap where their joint holds them, and only the lower one reaches the ground.

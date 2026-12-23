@@ -520,11 +520,11 @@ void ArticulationDynamics3D::computeRow(std::size_t link, const Wrench& wrench, 
     }
 }
 
-void ArticulationDynamics3D::addLimitRows(ArticulationSolver3D& solver, std::span<const double> predicted, float seconds) const {
+void ArticulationDynamics3D::addLimitRows(ArticulationSolver3D& solver, std::size_t tree, std::span<const double> predicted, float seconds) const {
     for (std::size_t link = 0; link < joints.size(); ++link) {
         const Joint& joint = joints[link];
         if (joint.type == Articulation3D::JointType::Spherical) {
-            addSphericalRows(link, solver, predicted, seconds);
+            addSphericalRows(link, solver, tree, predicted, seconds);
             continue;
         }
 
@@ -534,17 +534,17 @@ void ArticulationDynamics3D::addLimitRows(ArticulationSolver3D& solver, std::spa
 
         const float value = positions[positionOffsets[link]];
         if (joint.lower) {
-            addLimitRow(solver, link, kAxes[0], value - *joint.lower, predicted, seconds);
+            addLimitRow(solver, tree, link, kAxes[0], value - *joint.lower, predicted, seconds);
         }
 
         if (joint.upper) {
-            addLimitRow(solver, link, -kAxes[0], *joint.upper - value, predicted, seconds);
+            addLimitRow(solver, tree, link, -kAxes[0], *joint.upper - value, predicted, seconds);
         }
     }
 }
 
 // The swing is the angle between the axis of the link and where its joint turned it, and the twist the turn around that axis. Each limit compares the sines and cosines of half angles, whose difference is the angle left before the limit, near enough where a limit acts.
-void ArticulationDynamics3D::addSphericalRows(std::size_t link, ArticulationSolver3D& solver, std::span<const double> predicted, float seconds) const {
+void ArticulationDynamics3D::addSphericalRows(std::size_t link, ArticulationSolver3D& solver, std::size_t tree, std::span<const double> predicted, float seconds) const {
     const Joint& joint = joints[link];
     const math::Quat turn = readQuat(positions, positionOffsets[link]);
     if (joint.swingLimit) {
@@ -556,7 +556,7 @@ void ArticulationDynamics3D::addSphericalRows(std::size_t link, ArticulationSolv
             const float halfSine = std::sqrt(std::max(0.0F, (1.0F - cosine) * 0.5F));
             const float halfCosine = std::sqrt(std::max(0.0F, (1.0F + cosine) * 0.5F));
             const float gap = 2.0F * (joint.swingLimit->sine * halfCosine - joint.swingLimit->cosine * halfSine);
-            addLimitRow(solver, link, normal / sine, gap, predicted, seconds);
+            addLimitRow(solver, tree, link, normal / sine, gap, predicted, seconds);
         }
     }
 
@@ -575,16 +575,16 @@ void ArticulationDynamics3D::addSphericalRows(std::size_t link, ArticulationSolv
     }
 
     if (joint.twistUpper) {
-        addLimitRow(solver, link, -joint.axis, 2.0F * (joint.twistUpper->sine * scalar - joint.twistUpper->cosine * along), predicted, seconds);
+        addLimitRow(solver, tree, link, -joint.axis, 2.0F * (joint.twistUpper->sine * scalar - joint.twistUpper->cosine * along), predicted, seconds);
     }
 
     if (joint.twistLower) {
-        addLimitRow(solver, link, joint.axis, 2.0F * (along * joint.twistLower->cosine - scalar * joint.twistLower->sine), predicted, seconds);
+        addLimitRow(solver, tree, link, joint.axis, 2.0F * (along * joint.twistLower->cosine - scalar * joint.twistLower->sine), predicted, seconds);
     }
 }
 
 // A limit that still has room lets the joint close it within the substep, and one that is passed pulls the joint back by a share of the depth.
-void ArticulationDynamics3D::addLimitRow(ArticulationSolver3D& solver, std::size_t link, math::Vec3 direction, float gap, std::span<const double> predicted, float seconds) const {
+void ArticulationDynamics3D::addLimitRow(ArticulationSolver3D& solver, std::size_t tree, std::size_t link, math::Vec3 direction, float gap, std::span<const double> predicted, float seconds) const {
     const std::size_t first = velocityOffsets[link];
     const std::size_t count = degreesOf(joints[link].type);
     const std::array<float, 3> parts{direction.x, direction.y, direction.z};
@@ -599,7 +599,7 @@ void ArticulationDynamics3D::addLimitRow(ArticulationSolver3D& solver, std::size
     }
 
     const double target = room < 0.0 ? -kLimitRecovery * room / static_cast<double>(seconds) : -room / static_cast<double>(seconds);
-    const std::size_t row = solver.addRow({.target = target, .lower = 0.0, .upper = std::numeric_limits<double>::infinity()});
+    const std::size_t row = solver.addRow({.tree = tree, .target = target, .lower = 0.0, .upper = std::numeric_limits<double>::infinity()});
     const std::span<double> jacobian = solver.getJacobian(row);
     for (std::size_t axis = 0; axis < count; ++axis) {
         jacobian[first + axis] = static_cast<double>(parts[axis]);

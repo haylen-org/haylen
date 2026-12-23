@@ -13,6 +13,7 @@
 #include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Fnv1a.hpp"
+#include "haylen/math/Box3D.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
 
@@ -20,6 +21,7 @@ namespace haylen::physics3d {
 
 class ArticulationContacts3D;
 class ArticulationDynamics3D;
+class ArticulationIslands3D;
 class ArticulationSolver3D;
 class World;
 
@@ -57,7 +59,7 @@ class Articulation3D final {
         float friction = 0.2F;
     };
 
-    // Each step of the world splits into `substeps`, each of which solves the contacts and limits of the tree in `iterations`, since light links under a heavy load or a hard pull swing faster than a step of a frame can follow. The root holds to the world, or with `parent` to a body of the same world, which the joint of the root links it to where both stand at the start. A dynamic parent and the tree are solved as one: its contacts and the joints that hold it join those of the links in the solve of the tree, with their springs and motors, as `Simulation::readJointRows` lists them, and the world leaves those joints out of its own step, the dynamic bodies that the contacts and joints reach join the solve with their gravity and the static and kinematic bodies that hold them up, and the pushes, forces, flotation and changes of velocity that the world and the app give it reach the whole tree, so a crane sinks the boat that carries it deeper and a cart tips under the arm that it carries. A kinematic parent carries the base of the tree with its own motion and an infinite mass, as a platform that moves carries an arm, and a static parent holds the base where it stands. The links and the parent never collide, and while the parent is gone the tree stands still. With `sleepEnabled` and the sleep of the world on, the tree falls asleep once every point of every link moves slower than the `sleepVelocity` of the world for its `timeBeforeSleep`, with a dynamic parent, and wakes when an awake body that its filter meets reaches the bounds of its links, when its parent wakes, or when the app moves it, pushes it or moves the target of a joint.
+    // Each step of the world splits into `substeps`, each of which solves the contacts and limits of the tree in `iterations`, since light links under a heavy load or a hard pull swing faster than a step of a frame can follow. The root holds to the world, or with `parent` to a body of the same world, which the joint of the root links it to where both stand at the start. A dynamic parent and the tree are solved as one: its contacts and the joints that hold it join those of the links in the solve of the tree, with their springs and motors, as `Simulation::readJointRows` lists them, and the world leaves those joints out of its own step, the dynamic bodies that the contacts and joints reach join the solve with their gravity and the static and kinematic bodies that hold them up, and the pushes, forces, flotation and changes of velocity that the world and the app give it reach the whole tree, so a crane sinks the boat that carries it deeper and a cart tips under the arm that it carries. A kinematic parent carries the base of the tree with its own motion and an infinite mass, as a platform that moves carries an arm, and a static parent holds the base where it stands. The links and the parent never collide, and while the parent is gone the tree stands still. With `sleepEnabled` and the sleep of the world on, the tree falls asleep once every point of every link moves slower than the `sleepVelocity` of the world for its `timeBeforeSleep`, with a dynamic parent, together with the articulations close enough to touch it, and wakes when an awake body that its filter meets reaches the bounds of its links, when its parent wakes, or when the app moves it, pushes it or moves the target of a joint.
     struct Options {
         std::vector<Link> links{};
         int substeps = 4;
@@ -123,6 +125,7 @@ class Articulation3D final {
     }
 
   private:
+    friend class ArticulationIslands3D;
     friend class World;
 
     // The time the tree has been still, whether it is awake and whether it still has to stop its links.
@@ -167,11 +170,36 @@ class Articulation3D final {
     // Whether an awake body that the filter meets reaches the bounds of the links, or the parent woke.
     [[nodiscard]] bool isDisturbed();
 
-    // Counts the time that every point of the tree moves slower than the sleep velocity of the world, and puts the tree and its parent to sleep once it lasts.
-    void updateSleep(float deltaSeconds);
+    // Puts a tree whose parent is gone to sleep, and the links of a tree that fell asleep in the last step.
+    void settle();
 
-    // Solves the tree for one step of the world and moves its links to where it ends, which the world runs after its hooks before the step, so every push of those hooks reaches the tree in the same step.
-    void step(float deltaSeconds);
+    // Wakes a tree that something disturbs and tells whether the tree moves in this step: a tree without its parent and a tree that nothing wakes stand still. Every tree of the world settles first, so the trees that fell asleep together never wake each other.
+    [[nodiscard]] bool prepare();
+    [[nodiscard]] math::Box3D getBounds() const;
+
+    // Everything that the links and a dynamic parent may touch in this step.
+    [[nodiscard]] math::Box3D getReach() const;
+
+    // Whether the filters let the links and the parent of either tree meet those of the other.
+    [[nodiscard]] bool canMeet(const Articulation3D& other) const;
+    [[nodiscard]] bool sharesParent(const Articulation3D& other) const;
+
+    // The parts of a step that `ArticulationIslands3D` runs for each tree of an island, in this order: the base reads its parent, the tree joins the contacts of the island and finds its own, each substep predicts the velocities of the tree, adds the limits that they reach and integrates the ones that the island solved, the base lands and gives a dynamic parent its velocities, and the links move to where the tree puts them.
+    void start(float deltaSeconds);
+    void join(ArticulationContacts3D& contacts) const;
+    void collect(ArticulationContacts3D& contacts, ArticulationSolver3D& solver, std::size_t tree);
+    void predict(ArticulationSolver3D& solver, std::span<double> velocities, float seconds);
+    void addLimits(ArticulationSolver3D& solver, std::size_t tree, std::span<double> velocities, float seconds) const;
+    void integrate(std::span<const double> solved, float seconds);
+    void finish(float deltaSeconds);
+    void moveLinks(float deltaSeconds);
+    [[nodiscard]] std::size_t getDegrees() const noexcept;
+
+    // Counts the time that every point of the tree moves slower than the sleep velocity of the world, and tells whether it lasted long enough to sleep.
+    [[nodiscard]] bool countSleep(float deltaSeconds);
+
+    // Puts the tree and its dynamic parent to sleep, once every tree of its island is still.
+    void fallAsleep();
 
     // Places the links at once where the state puts them, after the app changed it.
     void placeLinks();
@@ -186,13 +214,12 @@ class Articulation3D final {
     Options options;
     std::vector<Body> links;
     std::unique_ptr<ArticulationDynamics3D> dynamics;
-    std::unique_ptr<ArticulationSolver3D> solver;
-    std::unique_ptr<ArticulationContacts3D> contacts;
     std::vector<double> forces;
-    std::vector<double> velocities;
     std::vector<Body> ignored;
     std::vector<Body> nearby;
     std::array<double, kBaseDegrees> held{};
+    Body::Transform startTransform{};
+    math::Vec3 startCenter{};
     math::Vec3 givenLinear{};
     math::Vec3 givenAngular{};
     float sleepTime = 0.0F;

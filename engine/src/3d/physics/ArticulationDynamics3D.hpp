@@ -138,8 +138,8 @@ class ArticulationDynamics3D final {
     // Writes how fast the motion of every degree of freedom moves the link against the wrench, such as the push of a contact along its normal at its point.
     void computeRow(std::size_t link, const Wrench& wrench, std::span<double> row) const;
 
-    // Adds a row to the solver for each limit that the velocities that the substep predicts reach.
-    void addLimitRows(ArticulationSolver3D& solver, std::span<const double> predicted, float seconds) const;
+    // Adds a row to the solver, on the tree of the solver that holds these joints, for each limit that the velocities that the substep predicts reach.
+    void addLimitRows(ArticulationSolver3D& solver, std::size_t tree, std::span<const double> predicted, float seconds) const;
 
     // Takes the velocities and moves the coordinates by them over the seconds.
     void integrate(std::span<const double> solved, float seconds);
@@ -217,10 +217,10 @@ class ArticulationDynamics3D final {
     void addTension(std::size_t link, std::span<double> matrix, double share) const;
 
     // Adds the rows of the swing and twist limits of a spherical joint.
-    void addSphericalRows(std::size_t link, ArticulationSolver3D& solver, std::span<const double> predicted, float seconds) const;
+    void addSphericalRows(std::size_t link, ArticulationSolver3D& solver, std::size_t tree, std::span<const double> predicted, float seconds) const;
 
     // Adds a row that keeps a measure of a joint from shrinking below zero, when the velocities that the substep predicts would take it there.
-    void addLimitRow(ArticulationSolver3D& solver, std::size_t link, math::Vec3 direction, float gap, std::span<const double> predicted, float seconds) const;
+    void addLimitRow(ArticulationSolver3D& solver, std::size_t tree, std::size_t link, math::Vec3 direction, float gap, std::span<const double> predicted, float seconds) const;
 
     std::vector<Joint> joints;
     std::vector<std::size_t> positionOffsets;

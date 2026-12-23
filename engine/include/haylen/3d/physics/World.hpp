@@ -44,6 +44,7 @@ class JobSystem;
 namespace haylen::physics3d {
 
 class Articulation3D;
+class ArticulationIslands3D;
 class Character3D;
 class QueryJobs3D;
 
@@ -466,6 +467,9 @@ class World final {
 
     // The articulations of the world in the order they were made, whose trees a saved state and the hash hold.
     std::vector<Articulation3D*> articulations;
+
+    // Steps the articulations, once the world has one.
+    std::unique_ptr<ArticulationIslands3D> articulationIslands;
 
     std::vector<Motion> motions;
     std::vector<Simulation::BodyId> activeBodies;

@@ -6,6 +6,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "3d/physics/ArticulationIslands3D.hpp"
 #include "3d/physics/JointValidator.hpp"
 #include "3d/physics/PortableState3D.hpp"
 #include "3d/physics/QueryJobs3D.hpp"
@@ -255,7 +256,7 @@ void World::finishReads() {
     pendingReads.clear();
 }
 
-// A hook before the step may start a batch of queries, so the step finishes the reads after the hooks. The articulations solve after every hook before the step, so the pushes that those hooks give the bodies that carry them reach their trees in the same step, and they run in the order they were made.
+// A hook before the step may start a batch of queries, so the step finishes the reads after the hooks. The articulations solve after every hook before the step, so the pushes that those hooks give the bodies that carry them reach their trees in the same step, and their islands go in the order they were made.
 void World::step(float deltaSeconds) {
     checkLive();
     checkStepTime(deltaSeconds);
@@ -264,8 +265,8 @@ void World::step(float deltaSeconds) {
         return;
     }
 
-    for (Articulation3D* articulation : articulations) {
-        articulation->step(deltaSeconds);
+    if (articulationIslands != nullptr) {
+        articulationIslands->step(*this, articulations, deltaSeconds);
     }
 
     moveAttachedVertices(deltaSeconds);
