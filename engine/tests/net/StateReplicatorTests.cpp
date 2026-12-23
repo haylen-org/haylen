@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <memory>
 #include <optional>
 #include <span>
@@ -133,7 +134,7 @@ class StateReplicatorTest : public ::testing::Test {
         }
 
         std::shared_ptr<LocalNetwork> network;
-        std::vector<Player> players;
+        std::deque<Player> players;
     };
 
     static core::Variant at(float x, float y) {
@@ -738,7 +739,7 @@ TEST_F(StateReplicatorTest, RefusesDamagedPacketsAndKeepsItsState) {
         try {
             client.read(1, damaged);
             client.update(1e9);
-        } catch (const std::invalid_argument&) {
+        } catch (const core::ContractError&) {
             EXPECT_TRUE(client.getObjects().empty());
         }
     }
