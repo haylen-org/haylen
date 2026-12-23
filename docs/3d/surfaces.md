@@ -145,6 +145,8 @@ The field `shading` picks how the lights reflect from the surface, and only the 
 A toon surface takes its shades from the hook `vec3 haylen_toon_ramp(float n_dot_l, float bands, float softness)`, which answers the shade for the cosine between the normal and a light, from 0 to 1. A source that defines `HAYLEN_TOON_RAMP` writes the hook itself, such as one that reads a ramp texture, and calls `haylen_toon_steps` with the same numbers for the plain bands. Without that define the hook answers those bands.
 
 ```glsl
+@include haylen/3d/surface3d.glsl
+
 @block surface_fragment
 void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
     s.shading = kHaylenShadingToon;
