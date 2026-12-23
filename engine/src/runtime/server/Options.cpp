@@ -106,7 +106,7 @@ int Options::readNumber(std::string_view text, std::string_view name, int lowest
 core::Log::Format Options::readFormat(std::string_view text, std::string_view name) {
     const std::optional<core::Log::Format> format = core::EnumNames<core::Log::Format>::fromName(text);
     if (!format) {
-        throw std::invalid_argument(std::format("The value of \"{}\" is \"{}\", and it takes \"text\" or \"json\".", name, text));
+        throw std::invalid_argument(std::format("The value of \"{}\" is \"{}\", and it takes \"text\" or \"jsonLines\".", name, text));
     }
 
     return *format;

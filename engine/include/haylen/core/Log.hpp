@@ -29,7 +29,7 @@ class Log final {
     // How the platform log writes each line: as text, its time, its level and its message, or as one JSON object per line with `time`, `level`, `name` and `message`, which the collectors of logs of servers read field by field.
     enum class Format : std::uint8_t {
         Text,
-        Json,
+        JsonLines,
     };
 
     // Listeners receive every printed line, from engine code and scripts alike, on whatever thread wrote it. They must not log, add listeners or remove listeners themselves. Once `removeListener` returns, the listener is never called again.
@@ -123,7 +123,7 @@ template <> struct EnumNames<Log::Level> : EnumTable<Log::Level> {
 };
 
 template <> struct EnumNames<Log::Format> : EnumTable<Log::Format> {
-    static constexpr std::array<Entry, 2> kNames{{{"text", Value::Text}, {"json", Value::Json}}};
+    static constexpr std::array<Entry, 2> kNames{{{"text", Value::Text}, {"jsonLines", Value::JsonLines}}};
 };
 
 } // namespace haylen::core

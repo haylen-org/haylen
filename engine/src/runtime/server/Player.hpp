@@ -30,7 +30,7 @@ class Player final {
     static int run(const Options& options);
 
   private:
-    static constexpr std::string_view kUsage = "Usage: \"haylen-server [<app folder or zip>] [--tick-rate <ticks>] [--health-port <port>] [--health-host <address>] [--stop-seconds <seconds>] [--data <folder>] [--log-format text|json] [--dev] [--dev-server <address>] [--plugins <list>] [-- <arguments of the app>]\".\n";
+    static constexpr std::string_view kUsage = "Usage: \"haylen-server [<app folder or zip>] [--tick-rate <ticks>] [--health-port <port>] [--health-host <address>] [--stop-seconds <seconds>] [--data <folder>] [--log-format text|jsonLines] [--dev] [--dev-server <address>] [--plugins <list>] [-- <arguments of the app>]\".\n";
 
     static int play(const Options& options);
     [[nodiscard]] static std::shared_ptr<io::Package> openBundledPackage(const std::filesystem::path& dataDirectory);

@@ -90,7 +90,7 @@ Log::Format Log::getFormat() noexcept {
 }
 
 varn::log::Format Log::toVarnFormat(Format value) noexcept {
-    return value == Format::Json ? varn::log::Format::Json : varn::log::Format::Text;
+    return value == Format::JsonLines ? varn::log::Format::Json : varn::log::Format::Text;
 }
 
 void Log::write(Level level, std::string_view message) {

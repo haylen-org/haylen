@@ -85,7 +85,7 @@ log.warning('This line shows everywhere.')
 
 ### log.format()
 
-Returns the format of the lines of the platform log, `'text'` or `'json'`.
+Returns the format of the lines of the platform log, `'text'` or `'jsonLines'`.
 
 ```lua
 local log = require('haylen.log')
@@ -95,13 +95,13 @@ log.info('The log writes ' .. log.format() .. '.')
 
 ### log.setFormat(format)
 
-Sets the format of the lines of the platform log, `'text'`, the default, or `'json'`, as [formats](#formats) describes. The format belongs to the process, so it stays the same when the app restarts. Any other value raises an error that names it, such as `bad argument #1 to 'setFormat' (unknown value 'xml')`.
+Sets the format of the lines of the platform log, `'text'`, the default, or `'jsonLines'`, as [formats](#formats) describes. The format belongs to the process, so it stays the same when the app restarts. Any other value raises an error that names it, such as `bad argument #1 to 'setFormat' (unknown value 'xml')`.
 
 ```lua
 local log = require('haylen.log')
 
 -- A server whose host collects its log reads every field of a line.
-log.setFormat('json')
+log.setFormat('jsonLines')
 log.info('The match started.')
 ```
 
@@ -148,7 +148,7 @@ Every line carries its time and its level, such as `[2026-01-02 10:00:00.123] [i
 
 ### Formats
 
-The format `'text'` writes each line as its time, its level and its message, as above. The format `'json'` writes each line as one JSON object, which the collectors of logs of servers and containers read field by field: `time`, the time in UTC in the form of RFC 3339 with milliseconds, `level`, one of `debug`, `info`, `warn` and `error`, `name`, which is `haylen`, and `message`. A line that `print` wrote has no `level`, and bytes of a message that are not UTF-8 become the character `U+FFFD`. Only the platform log changes: the sinks of `log.addSink`, the developer console and the files of the log keep the text. The [dedicated server](../network/dedicated-server.md) writes JSON when its option `--log-format` asks for it.
+The format `'text'` writes each line as its time, its level and its message, as above. The format `'jsonLines'` writes each line as one JSON object, which the collectors of logs of servers and containers read field by field: `time`, the time in UTC in the form of RFC 3339 with milliseconds, `level`, one of `debug`, `info`, `warn` and `error`, `name`, which is `haylen`, and `message`. A line that `print` wrote has no `level`, and bytes of a message that are not UTF-8 become the character `U+FFFD`. Only the platform log changes: the sinks of `log.addSink`, the developer console and the files of the log keep the text. The [dedicated server](../network/dedicated-server.md) writes JSON when its option `--log-format` asks for it.
 
 ```json
 {"time":"2026-01-02T10:00:00.123Z","level":"info","name":"haylen","message":"The match started."}

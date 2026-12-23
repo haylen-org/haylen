@@ -341,9 +341,9 @@ TEST(CoreTest, WritesTheLinesOfThePlatformLogInTheFormatOfTheScript) {
     fixture.runLua("log = require('haylen.log')");
     EXPECT_EQ(fixture.lua("return log.format()"), "text");
 
-    fixture.runLua("log.setFormat('json') log.info('In JSON')");
-    EXPECT_EQ(haylen::core::Log::getFormat(), haylen::core::Log::Format::Json);
-    EXPECT_EQ(fixture.lua("return log.format()"), "json");
+    fixture.runLua("log.setFormat('jsonLines') log.info('In JSON')");
+    EXPECT_EQ(haylen::core::Log::getFormat(), haylen::core::Log::Format::JsonLines);
+    EXPECT_EQ(fixture.lua("return log.format()"), "jsonLines");
     fixture.runLua("log.setFormat('text')");
 
     listener.stop();

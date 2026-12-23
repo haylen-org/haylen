@@ -54,7 +54,7 @@ TEST_F(OptionsTest, RunsTheShippedAppWithTheDefaultsOfEveryOption) {
 }
 
 TEST_F(OptionsTest, ReadsEveryOptionFromTheCommandLine) {
-    const Options options = parse({"game", "--tick-rate", "60", "--health-port", "8081", "--health-host", "127.0.0.1", "--stop-seconds", "20", "--data", "/data", "--log-format", "json", "--dev", "--dev-server", "ws://127.0.0.1:7000", "--", "--port", "7777"});
+    const Options options = parse({"game", "--tick-rate", "60", "--health-port", "8081", "--health-host", "127.0.0.1", "--stop-seconds", "20", "--data", "/data", "--log-format", "jsonLines", "--dev", "--dev-server", "ws://127.0.0.1:7000", "--", "--port", "7777"});
     ASSERT_TRUE(options.package.has_value());
     EXPECT_EQ(*options.package, std::filesystem::path("game"));
     EXPECT_EQ(options.tickRate, 60);
@@ -62,18 +62,18 @@ TEST_F(OptionsTest, ReadsEveryOptionFromTheCommandLine) {
     EXPECT_EQ(options.healthHost, "127.0.0.1");
     EXPECT_EQ(options.stopSeconds, 20);
     EXPECT_EQ(options.dataDirectory, std::filesystem::path("/data"));
-    EXPECT_EQ(options.logFormat, core::Log::Format::Json);
+    EXPECT_EQ(options.logFormat, core::Log::Format::JsonLines);
     EXPECT_TRUE(options.development);
     EXPECT_EQ(options.developmentServer, "ws://127.0.0.1:7000");
     EXPECT_EQ(options.arguments, (std::vector<std::string>{"--port", "7777"}));
 }
 
 TEST_F(OptionsTest, ReadsTheEnvironmentAndLetsTheCommandLineWin) {
-    environment = {{"HAYLEN_SERVER_TICK_RATE", "20"}, {"HAYLEN_SERVER_HEALTH_PORT", "9000"}, {"HAYLEN_SERVER_LOG_FORMAT", "json"}, {"HAYLEN_SERVER_DATA", "/srv/data"}, {"HAYLEN_SERVER_STOP_SECONDS", "25"}};
+    environment = {{"HAYLEN_SERVER_TICK_RATE", "20"}, {"HAYLEN_SERVER_HEALTH_PORT", "9000"}, {"HAYLEN_SERVER_LOG_FORMAT", "jsonLines"}, {"HAYLEN_SERVER_DATA", "/srv/data"}, {"HAYLEN_SERVER_STOP_SECONDS", "25"}};
     const Options options = parse({"--tick-rate", "64"});
     EXPECT_EQ(options.tickRate, 64);
     EXPECT_EQ(options.healthPort, 9000);
-    EXPECT_EQ(options.logFormat, core::Log::Format::Json);
+    EXPECT_EQ(options.logFormat, core::Log::Format::JsonLines);
     EXPECT_EQ(options.dataDirectory, std::filesystem::path("/srv/data"));
     EXPECT_EQ(options.stopSeconds, 25);
 }
@@ -81,7 +81,7 @@ TEST_F(OptionsTest, ReadsTheEnvironmentAndLetsTheCommandLineWin) {
 TEST_F(OptionsTest, RefusesValuesItCannotTakeWithASentenceThatNamesThem) {
     EXPECT_EQ(failure({"--tick-rate", "0"}), "The value of \"--tick-rate\" is \"0\", and it takes a whole number from 1 to 1000.");
     EXPECT_EQ(failure({"--health-port", "http"}), "The value of \"--health-port\" is \"http\", and it takes a whole number from 1 to 65535.");
-    EXPECT_EQ(failure({"--log-format", "xml"}), "The value of \"--log-format\" is \"xml\", and it takes \"text\" or \"json\".");
+    EXPECT_EQ(failure({"--log-format", "xml"}), "The value of \"--log-format\" is \"xml\", and it takes \"text\" or \"jsonLines\".");
     EXPECT_EQ(failure({"--stop-seconds"}), "The option \"--stop-seconds\" takes a value. Write it after the option.");
     EXPECT_EQ(failure({"--port", "7777"}), "The server has no option \"--port\". Run \"haylen-server --help\" to list its options.");
     EXPECT_EQ(failure({"one", "two"}), "The server plays one app, so it takes one folder or zip file, and \"two\" is a second one.");

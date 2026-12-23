@@ -25,7 +25,7 @@ Each option of the command line has a variable of the environment, which suits c
 | `--health-host <address>` | `HAYLEN_SERVER_HEALTH_HOST` | `0.0.0.0` | The address of the health checks. `0.0.0.0` takes every network of the machine. |
 | `--stop-seconds <seconds>` | `HAYLEN_SERVER_STOP_SECONDS` | `8` | How long the app may take to quit after the first stop signal, from `0` to `3600`. |
 | `--data <folder>` | `HAYLEN_SERVER_DATA` | `data` in the current folder | The folder of the user data of the app and of the content store of a protected release. |
-| `--log-format <format>` | `HAYLEN_SERVER_LOG_FORMAT` | `text` | The format of the log, `text` or `json`. |
+| `--log-format <format>` | `HAYLEN_SERVER_LOG_FORMAT` | `text` | The format of the log, `text` or `jsonLines`. |
 | `--dev` | None | Off | Runs the app in development with hot reload of its folder. |
 | `--dev-server <address>` | None | None | Runs the app in development with the development server at the address, which pushes saved files. |
 | `--plugins <list>` | None | None | The list of the libraries of the plugins of the app, as for the player. |
@@ -91,7 +91,7 @@ curl http://127.0.0.1:8081/ready
 
 ## Log
 
-The server writes its log to the standard output, with warnings and errors on the standard error, as every desktop app does. With `--log-format json`, each line is one JSON object, which the log collectors of container platforms read field by field, as the [formats of `haylen.log`](../lua-api/log.md#formats) describe.
+The server writes its log to the standard output, with warnings and errors on the standard error, as every desktop app does. With `--log-format jsonLines`, each line is one JSON object, which the log collectors of container platforms read field by field, as the [formats of `haylen.log`](../lua-api/log.md#formats) describe.
 
 ```json
 {"time":"2026-01-02T10:00:00.123Z","level":"info","name":"haylen","message":"The match started."}
