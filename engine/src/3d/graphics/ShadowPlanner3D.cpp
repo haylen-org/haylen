@@ -133,7 +133,7 @@ void ShadowPlanner3D::begin(Plan& plan, const Camera3D& camera) const noexcept {
     plan.block.atlasTexel = {1.0F / static_cast<float>(atlasWidth), 1.0F / static_cast<float>(atlasHeight), depth.reversedDepth ? 1.0F : 0.0F, 0.0F};
 }
 
-// The cascades split the view from its near plane to the shadow distance, or to its far plane when that comes first, and a view whose near plane lies past the shadow distance takes no cascade. Each cascade covers its part of the view where what the view holds lies, inside the square of the sphere around that part, whose size stays the same as the camera turns: each side shrinks by whole steps to the rectangle where the part of the view and the footprints of what lies in it meet, and the rectangle moves by whole texels, so the edges of the shadows hold still. Its depth reaches back to the nearest caster in front of it, so what lies between the light and the view still casts, wherever it stands.
+// The cascades split the view from its near plane to the shadow distance, or to its far plane when that comes first, and a view whose near plane lies past the shadow distance takes no cascade. Each cascade covers its part of the view where what the view holds lies, inside the square of the sphere around that part, whose size stays the same as the camera turns: each side shrinks by whole steps to the rectangle where the part of the view and the footprints of what lies in it meet, and the rectangle moves by whole texels, so the edges of the shadows hold still. Its depth reaches back to the nearest caster in front of it, so what lies between the light and the view still casts, wherever it stands, while a caster without bounds casts from the depth that the others give the cascade.
 float ShadowPlanner3D::addSun(Plan& plan, const RenderWorld3D& world, const Camera3D& camera, const math::Mat4& viewProjection, const math::Mat4& inverseViewProjection, const lighting3d::Light3D& light) const {
     const float nearDistance = camera.nearPlane;
     const float farDistance = std::min(camera.farPlane, light.shadowDistance);
@@ -220,11 +220,11 @@ float ShadowPlanner3D::addSun(Plan& plan, const RenderWorld3D& world, const Came
         float nearest = placed.z + radius;
         const RenderWorld3D::Instances instances = world.getInstances();
         for (std::size_t place = 0; place < instances.meshes.size(); ++place) {
-            if (!isCasting(instances, place)) {
+            const math::Sphere3D& bounds = instances.bounds[place];
+            if (!isCasting(instances, place) || bounds.radius >= RenderWorld3D::kBoundless) {
                 continue;
             }
 
-            const math::Sphere3D& bounds = instances.bounds[place];
             const math::Vec3 local = lightView.apply(bounds.center);
             const bool withinWidth = std::abs(local.x - placed.x) < width * 0.5F + bounds.radius;
             const bool withinHeight = std::abs(local.y - placed.y) < height * 0.5F + bounds.radius;
@@ -272,7 +272,7 @@ float ShadowPlanner3D::snapSide(float side, float texel, const math::DVec3& orig
     return std::floor((side + rest) / texel) * texel - rest;
 }
 
-// The footprint of every instance that the view sees: the box of its mesh where its transform places it, or the sphere around the copies of a batch, in the space of the sun, and its sphere along the camera.
+// The footprint of every instance with bounds that the view sees: the box of its mesh where its transform places it, or the sphere around the copies of a batch, in the space of the sun, and its sphere along the camera.
 void ShadowPlanner3D::measureFootprints(Plan& plan, const RenderWorld3D& world, const Camera3D& camera, const math::Mat4& viewProjection, const math::Mat4& lightView) const {
     const RenderWorld3D::Instances instances = world.getInstances();
     const math::Frustum3D frustum = math::Frustum3D::fromMatrix(viewProjection, depth.depthRange);
@@ -282,7 +282,7 @@ void ShadowPlanner3D::measureFootprints(Plan& plan, const RenderWorld3D& world, 
     for (std::size_t place = 0; place < instances.meshes.size(); ++place) {
         const math::Sphere3D& bounds = instances.bounds[place];
         const LodGroups3D::Member* member = instances.getMember(place);
-        if (instances.visible[place] == 0 || instances.shadowOnly[place] != 0 || (member != nullptr && member->leftOut) || frustum.classify(bounds) == math::Frustum3D::Containment::Outside) {
+        if (instances.visible[place] == 0 || instances.shadowOnly[place] != 0 || bounds.radius >= RenderWorld3D::kBoundless || (member != nullptr && member->leftOut) || frustum.classify(bounds) == math::Frustum3D::Containment::Outside) {
             continue;
         }
 

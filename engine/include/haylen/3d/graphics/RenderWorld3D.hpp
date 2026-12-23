@@ -60,6 +60,9 @@ class Camera3D;
 // What the 3D renderer draws: mesh instances placed in the world in meters and the lights that light them, kept in contiguous arrays, which an app fills directly or a tree of nodes keeps through its components, and which views draw through their cameras. The renderer keeps the data of each instance on the GPU and sends only what changed since the frame before. An instance with a batch draws its mesh once for each copy of the batch in one draw call, as grass, trees and crowds do. The world keeps its own time, which the surface shaders read and which moves by the time of each frame that draws it times its time scale. Every method runs on the frame thread, and a change from another one throws `std::logic_error` before it touches anything.
 class RenderWorld3D final {
   public:
+    // The radius of bounds in meters from which on they do not tell where an instance is, such as the bounds of particles that nothing holds. Every view draws such an instance, and the cascades of a sun take their size and their depth from the other instances.
+    static constexpr float kBoundless = 1.0e6F;
+
     // The most profiles that the lights of one world shine by, which the lights of a view read from the data of its lights.
     static constexpr std::size_t kMaxLightProfiles = 8;
 

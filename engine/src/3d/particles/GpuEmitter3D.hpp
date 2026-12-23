@@ -15,6 +15,7 @@
 #include "3d/particles/EmitterPlace3D.hpp"
 #include "3d/particles/GpuSimulation3D.hpp"
 #include "3d/particles/ParticleMotion3D.hpp"
+#include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/SceneDepth3D.hpp"
 #include "haylen/3d/graphics/WrittenCopies3D.hpp"
 #include "haylen/3d/particles/EmitterConfig3D.hpp"
@@ -203,7 +204,7 @@ class GpuEmitter3D final {
     static constexpr std::size_t kCurveSamples = 64;
 
     // How far the box of an emitter reaches in meters, and how fast its particles are taken to be in meters per second, where nothing bounds them.
-    static constexpr float kFar = 1.0e6F;
+    static constexpr float kFar = graphics3d::RenderWorld3D::kBoundless;
 
     void prepareModules();
     [[nodiscard]] Layout plan() const;

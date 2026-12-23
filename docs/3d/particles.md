@@ -335,7 +335,7 @@ void main() {
 
 The tooling compiles the source in `content/shaders/` of the plugin with the other shaders of the app, and the module reads the package from the package of the app, as the [module of 2D](../2d/particles.md#modules-on-the-gpu) does.
 
-The engine cannot know how far the program of a module carries a particle, so nothing but the `bounds` of the emitter limits the box that culls it. Give such an emitter `bounds` where you can: without them it draws in every view, and an emitter that casts shadows stretches the depth of the shadows of the sun over that box. A module may also keep its particles younger than their lifetime, and they then live on until it lets them age.
+The engine cannot know how far the program of a module carries a particle, so nothing but the `bounds` of the emitter limits the box that culls it. Give such an emitter `bounds` where you can, since it draws in every view without them. A module may also keep its particles younger than their lifetime, and they then live on until it lets them age.
 
 ## GPU simulation
 

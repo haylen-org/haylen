@@ -20,6 +20,7 @@
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Texture.hpp"
+#include "haylen/math/Box3D.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/DVec3.hpp"
 #include "haylen/math/Mat4.hpp"
@@ -272,6 +273,32 @@ TEST_F(ShadowPlanner3DTest, CoversTheCopiesOfABatch) {
     ASSERT_GT(planner.addSun(plan, world, camera, view, view.getInverse(), sun), 0.0F);
     const math::Vec4 clip = plan.cascades[0].viewProjection * math::Vec4{far.x, far.y, far.z, 1.0F};
     EXPECT_LE(std::max(std::abs(clip.x), std::abs(clip.y)), 1.0F);
+}
+
+// Particles that nothing holds may be anywhere, so their bounds change neither the size nor the depth of the cascades, which would blur and lift every other shadow, while they still cast.
+TEST_F(ShadowPlanner3DTest, KeepsTheCascadesForACasterWithoutBounds) {
+    const lighting3d::Light3D sun{.type = lighting3d::Light3D::Type::Directional, .direction = {0.4F, -1.0F, 0.3F}, .castsShadows = true};
+    static_cast<void>(addAt(opaque, 0.0F));
+    Camera3D camera;
+    camera.position = {0.0F, 3.0F, 8.0F};
+    const math::Mat4 view = camera.getProjectionMatrix({1280.0F, 720.0F}, math::Mat4::DepthRange::ZeroToOne, true) * camera.getViewMatrix();
+    ShadowPlanner3D::Plan before;
+    planner.begin(before, camera);
+    ASSERT_GT(planner.addSun(before, world, camera, view, view.getInverse(), sun), 0.0F);
+
+    constexpr float kReach = RenderWorld3D::kBoundless;
+    MeshData3D data;
+    data.positions = {{-1.0F, 0.0F, -1.0F}, {1.0F, 0.0F, -1.0F}, {0.0F, 0.0F, 1.0F}};
+    data.indices = {0, 1, 2};
+    const Mesh3D loose = Mesh3D::create(device, data, {.bounds = math::Box3D{{-kReach, -kReach, -kReach}, {kReach, kReach, kReach}}});
+    static_cast<void>(world.add({.mesh = loose, .materials = {opaque}}));
+    ShadowPlanner3D::Plan after;
+    planner.begin(after, camera);
+    ASSERT_GT(planner.addSun(after, world, camera, view, view.getInverse(), sun), 0.0F);
+    for (std::size_t cascade = 0; cascade < before.cascadeCount; ++cascade) {
+        EXPECT_EQ(after.cascades[cascade].viewProjection, before.cascades[cascade].viewProjection);
+        EXPECT_EQ(after.cascades[cascade].casters.size(), before.cascades[cascade].casters.size() + 1U);
+    }
 }
 
 } // namespace haylen::graphics3d
