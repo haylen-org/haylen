@@ -659,6 +659,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/io/PackageReader.cpp
   src/io/PackageWatcher.cpp
   src/io/Path.cpp
+  src/io/RecordingPackage.cpp
   src/io/ZipArchive.cpp
   src/io/ZipPackage.cpp
   src/io/ZipReader.cpp

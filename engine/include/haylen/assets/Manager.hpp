@@ -5,15 +5,18 @@
 #include <cstddef>
 #include <cstdint>
 #include <deque>
+#include <exception>
 #include <functional>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <type_traits>
 #include <typeindex>
 #include <typeinfo>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -46,14 +49,14 @@ namespace haylen::assets {
 // Loads, caches and preloads assets by their path inside the package content folder. Cached assets stay alive while anything, including a preload group, still holds them. The manager publishes `assetLoaded` when an asset enters the cache, `assetReloaded` when a changed file updates it in place, `assetChanged` when a changed file leaves a live asset of a type that cannot update in place behind, and `assetUnloaded` when its last holder lets go, queued on the event bus with the type and path of the asset.
 class Manager final {
   public:
-    // What a loader receives: the bytes of the file, or a reader of it for an asset that streams. Decoders may read companion files, such as the image of an atlas, through the package from their worker thread. The bytes of a request in memory come from the app instead of a file, and its path only names them.
+    // What a loader receives: the bytes of the file, or a reader of it for an asset that streams. Decoders may read companion files, such as the image of an atlas, through the package from their worker thread, and the asset loads again when one of them changes. The bytes of a request in memory come from the app instead of a file, and its path only names them.
     struct Request {
         std::string type;
         std::string path;
         core::Json options;
         std::vector<std::uint8_t> bytes{};
         std::shared_ptr<io::PackageReader> reader{};
-        const io::Package* package = nullptr;
+        std::shared_ptr<const io::Package> package{};
         bool inMemory = false;
     };
 
@@ -62,6 +65,14 @@ class Manager final {
         std::string type;
         std::string path;
         core::Json options;
+    };
+
+    // What an asset uses: another asset, or a file that its decoder read beside its own, which has an empty type.
+    struct Use {
+        std::string type;
+        std::string path;
+
+        friend bool operator==(const Use&, const Use&) = default;
     };
 
     // The names of options that every type leaves to the loads themselves, such as the owner of a load of Lua, so no type declares them.
@@ -268,8 +279,21 @@ class Manager final {
         friend bool operator==(const Reload&, const Reload&) = default;
     };
 
-    // Reloads every live asset read from a changed file, a path relative to the content folder. Assets nobody holds anymore just leave the cache.
+    // Reloads every live asset read from a changed file, a path relative to the content folder, and the assets that use it: the ones whose decoder read the file beside their own, and up the chain the ones that took an asset that went stale. An asset that took one which changed in place stays as it is, since it shows the new content already. Assets nobody holds anymore just leave the cache. Throws the failure of the first asset that did not reload, which stays as it was.
     Reload reload(std::string_view path);
+
+    // What the reload of several files did with one of them, with the failure of the first asset that did not reload.
+    struct FileReload {
+        std::string path;
+        Reload reload{};
+        std::optional<LoadError> error{};
+    };
+
+    // Reloads the assets that the files of one save reach, such as a model with its buffer and its images, as `reload` does for one, each asset once, and returns what it did for each file in their order. An asset that several of the files reach counts for the first of them alone. A failure stays with its file and holds no other one back.
+    std::vector<FileReload> reload(std::span<const std::string> paths);
+
+    // Lists what an asset used as it loaded, each type and path once: the assets that its load took and the files that its decoder read beside its own. Answers nothing for an asset that nothing holds loaded, and loads none.
+    [[nodiscard]] std::optional<std::vector<Use>> getDependencies(std::string_view type, std::string_view path, const core::Json& options = core::Json::object()) const;
 
     // Brings the files of the content folder that are not on the device, such as the files that a model names beside it, and calls back on the frame thread with an error message, empty once every file is on the device. Files that are all on the device call back at once.
     void acquireAsync(std::vector<std::string> paths, std::function<void(std::string)> callback, core::Lifetime owner = {});
@@ -383,6 +407,40 @@ class Manager final {
         }
     };
 
+    // An asset that another one took, with its key in the cache.
+    struct Taken {
+        std::string key;
+        std::string type;
+        std::string path;
+    };
+
+    // What an asset used as it loaded, by names alone, so nothing lives longer because another asset used it.
+    struct Uses {
+        std::vector<Taken> assets{};
+        std::vector<std::string> files{};
+
+        void take(const std::string& key, const Request& request);
+    };
+
+    // Makes the loads that run on the frame thread while it lives count as uses of the asset being made.
+    class Recording final {
+      public:
+        Recording(std::vector<Uses*>& active, Uses& uses);
+        ~Recording();
+
+        Recording(const Recording&) = delete;
+        Recording& operator=(const Recording&) = delete;
+
+      private:
+        std::vector<Uses*>& recordings;
+    };
+
+    // What a reload did with the assets of one changed file, with the failure of the first one that did not reload.
+    struct Outcome {
+        Reload reload{};
+        std::exception_ptr failure{};
+    };
+
     // A decoded asset waiting on the frame thread for its finalizer, or the error that ended its load, with the dependencies it holds in the cache until it is finalized.
     struct Upload {
         std::string key;
@@ -391,6 +449,7 @@ class Manager final {
         std::shared_ptr<void> decoded{};
         std::optional<LoadError> error{};
         std::vector<std::shared_ptr<void>> held{};
+        Uses uses{};
     };
 
     // An asynchronous load whose file has not answered or whose bytes have not arrived, where reads cannot wait, which goes on once the reader has the bytes at the offset, or opens the file again in a later frame while it has no reader.
@@ -434,12 +493,13 @@ class Manager final {
         std::vector<std::string> needs{};
     };
 
-    // A cached asset with the type, path and options it was loaded with, so a changed file finds every asset read from it.
+    // A cached asset with the type, path and options it was loaded with and what it used, so a changed file finds every asset that it reaches.
     struct Cached {
         std::weak_ptr<void> asset;
         std::string type;
         std::string path;
         core::Json options;
+        Uses uses{};
     };
 
     // Publishes the asset events from any thread for as long as the manager lives, because the last holder of an asset may let go anywhere.
@@ -512,8 +572,26 @@ class Manager final {
     // Decodes and finalizes the asset of a request from memory on the frame thread.
     [[nodiscard]] std::shared_ptr<void> decodeResource(Request request);
 
-    // Decodes and finalizes the asset of a request that holds its bytes, with the files that it names loaded through the cache first.
-    [[nodiscard]] std::shared_ptr<void> makeResource(Request& request, const Loader& loader);
+    // Decodes and finalizes the asset of a request that holds its bytes, with the files that it names loaded through the cache first, and records what it used.
+    [[nodiscard]] std::shared_ptr<void> makeResource(Request& request, const Loader& loader, Uses& uses);
+
+    // Counts an asset as a use of the one being made, if any.
+    void recordUse(const std::string& key, const Request& request);
+
+    // The files that the decoder of a request read beside its own, as paths of assets.
+    [[nodiscard]] static std::vector<std::string> listCompanions(const Request& request);
+
+    // Reloads what the changed files reach, the used assets before the ones that use them, and returns what it did for each file.
+    [[nodiscard]] std::vector<Outcome> reloadFiles(std::span<const std::string> changed);
+
+    // Puts the keys of the assets that an asset uses, and then its own, at the end of the order, each once.
+    void orderByUses(const std::string& key, std::unordered_set<std::string>& seen, std::vector<std::string>& order) const;
+
+    // The place of the first changed file that reaches a cached asset: its own, one that its decoder read, one of a used asset that left the cache, or the file whose reload made a used asset leave.
+    [[nodiscard]] std::optional<std::size_t> findChange(const Cached& entry, std::span<const std::string> changed, const std::unordered_map<std::string, std::size_t>& gone) const;
+
+    // Reads the file of a live asset again and changes the asset in place. A failure leaves the asset as it was and adds what the attempt used to its record, so the next change of a file that failed reaches it.
+    void reloadInPlace(const std::string& key, const std::shared_ptr<void>& asset, const TypeEntry& source, const std::string& changed);
 
     [[nodiscard]] static std::string cacheKey(std::string_view type, std::string_view path, const core::Json& options);
 
@@ -630,6 +708,9 @@ class Manager final {
 
     // The keys of the synchronous loads that run, each inside the one before it.
     std::vector<std::string> running;
+
+    // The records of the assets being made on the frame thread, each inside the one before it.
+    std::vector<Uses*> recordings;
     std::unordered_map<std::string, Group> groups;
     std::vector<std::shared_ptr<SourceLink>> sources;
     std::deque<Upload> uploads;

@@ -389,28 +389,31 @@ void HotReloadPlugin::apply(core::Engine& engine, const DevelopmentSession::Chan
     finish(report);
 }
 
-// An editor may still be writing a file when it is seen, so a failed reload waits for the next save instead of stopping the app, and the report rejects the file with its reason. Assets of a type that cannot change in place leave the cache and announce `assetChanged`, so the next load reads the file.
+// An editor may still be writing a file when it is seen, so a failed reload waits for the next save instead of stopping the app, and the report rejects the file with its reason. Assets of a type that cannot change in place leave the cache and announce `assetChanged`, so the next load reads the file. The manager takes the files of a save together, so a model whose file, buffer and images changed at once reloads once, for the first of them.
 void HotReloadPlugin::reloadAssets(core::Engine& engine, const Batch& batch, Report& report) const {
-    for (std::size_t index = 0; index < batch.assets.size(); ++index) {
+    const std::vector<assets::Manager::FileReload> files = engine.getAssets().reload(batch.assets);
+    for (std::size_t index = 0; index < files.size(); ++index) {
         const std::string& asset = batch.assets[index];
         const std::string& path = batch.files[index];
-        try {
-            const assets::Manager::Reload result = engine.getAssets().reload(asset);
-            if (result.stale > 0) {
-                report.files.push_back({.path = path, .change = Change::NextLoad, .reason = "Assets of a type that cannot change in place were read from the file, so they announced \"assetChanged\", and the next load reads the file."});
-            } else if (result.inPlace > 0) {
-                core::Log::info("Reloaded \"{}\".", asset);
-                report.assets.push_back(asset);
-                report.files.push_back({.path = path, .change = Change::InPlace, .reason = "The assets read from the file changed in place."});
-            } else {
-                report.files.push_back({.path = path, .change = Change::NextLoad, .reason = "No live asset was read from the file, so the next load reads it, and what the app built from it, such as its texts and themes, builds again."});
-            }
-        } catch (const std::exception& error) {
-            core::Log::warning("The asset \"{}\" could not be reloaded yet: {}", asset, error.what());
-            core::AppError rejection(std::string("The asset \"") + asset + "\" could not be reloaded: " + error.what());
+        const assets::Manager::Reload& result = files[index].reload;
+        if (files[index].error) {
+            const std::string reason = files[index].error->what();
+            core::Log::warning("The asset \"{}\" could not be reloaded yet: {}", asset, reason);
+            core::AppError rejection("The asset \"" + asset + "\" could not be reloaded: " + reason);
             rejection.setCode(core::AppError::Code::Asset);
             report.files.push_back({.path = path, .change = Change::Rejected, .reason = rejection.getMessage()});
             report.rejected.push_back({.path = path, .error = std::move(rejection)});
+            continue;
+        }
+
+        if (result.stale > 0) {
+            report.files.push_back({.path = path, .change = Change::NextLoad, .reason = "Assets of a type that cannot change in place use the file, so they announced \"assetChanged\", and the next load reads the file."});
+        } else if (result.inPlace > 0) {
+            core::Log::info("Reloaded \"{}\".", asset);
+            report.assets.push_back(asset);
+            report.files.push_back({.path = path, .change = Change::InPlace, .reason = "The assets that use the file changed in place."});
+        } else {
+            report.files.push_back({.path = path, .change = Change::NextLoad, .reason = "No live asset uses the file, or another file of the same save already changed the ones that do, so the next load reads it, and what the app built from it, such as its texts and themes, builds again."});
         }
     }
 }

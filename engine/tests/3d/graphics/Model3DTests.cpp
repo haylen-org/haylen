@@ -35,6 +35,7 @@
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/assets/Handle.hpp"
 #include "haylen/assets/Manager.hpp"
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/ImageDecoders.hpp"
@@ -52,6 +53,7 @@
 #include "math/HalfFloat.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/GltfFiles.hpp"
+#include "support/TestFiles.hpp"
 
 namespace haylen::graphics3d {
 
@@ -486,6 +488,75 @@ TEST_F(Model3DTest, ChangesInPlaceWhenItsFileReloads) {
     EXPECT_EQ(std::ranges::count(instances.meshes, model.getMeshes()[0]), 2);
     EXPECT_EQ(std::ranges::count(instances.materials, std::vector<Material3D>{model.getMaterials()[0]}), 1);
     EXPECT_EQ(std::ranges::count(instances.materials, std::vector<Material3D>{own}), 1);
+}
+
+// A save of a model with its buffer and its image reloads the model once, each of its files alone reaches it, a file that no longer reads leaves it as it was, and an asset over one of a type that goes stale takes the new one.
+TEST_F(Model3DTest, ReloadsOnceWithTheFilesBesideIt) {
+    test::GltfFiles::File file = test::GltfFiles::triangle();
+    constexpr std::array<float, 6> kCorners{0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 1.0F};
+    file.document["meshes"][0]["primitives"][0]["attributes"]["TEXCOORD_0"] = test::GltfFiles::addAccessor(file, kCorners, "VEC2", 3);
+    file.document["meshes"][0]["primitives"][0]["material"] = 0;
+    file.document["buffers"][0]["uri"] = "shape.bin";
+    file.document["images"] = core::Json::array({core::Json{{"uri", "paint.png"}}});
+    file.document["textures"] = core::Json::array({core::Json{{"source", 0}}});
+    file.document["materials"] = core::Json::array({core::Json{{"pbrMetallicRoughness", {{"baseColorTexture", {{"index", 0}}}}}}});
+    // clang-format off
+    const auto save = [this, &file](int width) {
+        app.package().setFile("content/models/shape.gltf", test::TestFiles::bytes(file.document.dump()));
+        app.package().setFile("content/models/shape.bin", file.binary);
+        app.package().setFile("content/models/paint.png", test::TestFiles::pngImage(width, 4, 0xFF0000FFU));
+    };
+    // clang-format on
+    save(4);
+    const Model3D model = load("models/shape.gltf");
+    ASSERT_EQ(model.getTextures().size(), 1U);
+
+    save(8);
+    assets::Manager& assets = app.engine().getAssets();
+    const std::vector<std::string> saved{"models/paint.png", "models/shape.bin", "models/shape.gltf"};
+    const std::vector<assets::Manager::FileReload> files = assets.reload(saved);
+    ASSERT_EQ(files.size(), 3U);
+    EXPECT_EQ(files[0].reload, (assets::Manager::Reload{.inPlace = 1}));
+    EXPECT_EQ(files[1].reload, assets::Manager::Reload{});
+    EXPECT_EQ(files[2].reload, assets::Manager::Reload{});
+    EXPECT_EQ(model.getTextures()[0].getWidth(), 8);
+
+    app.package().setFile("content/models/shape.bin", {0, 0, 0, 0});
+    const std::vector<assets::Manager::FileReload> broken = assets.reload(std::span(saved).subspan(1, 1));
+    ASSERT_TRUE(broken[0].error.has_value());
+    const std::string reason = broken[0].error->what();
+    EXPECT_NE(reason.find("models/shape.gltf"), std::string::npos) << reason;
+    EXPECT_NE(reason.find("models/shape.bin"), std::string::npos) << reason;
+    EXPECT_EQ(model.getTextures()[0].getWidth(), 8);
+
+    save(16);
+    EXPECT_EQ(assets.reload("models/shape.bin"), (assets::Manager::Reload{.inPlace = 1}));
+    EXPECT_EQ(model.getTextures()[0].getWidth(), 16);
+
+    using Text = std::shared_ptr<std::string>;
+    // clang-format off
+    const core::Connection notes = assets.addType<Text, std::string, std::string>({
+        .name = "note",
+        .normalize = [](const core::Json&) { return core::Json::object(); },
+        .decode = [](assets::Manager::Request& request) { return std::string(request.bytes.begin(), request.bytes.end()); },
+        .finalize = [](std::string text, const assets::Manager::Request&) { return std::make_shared<std::string>(std::move(text)); },
+    }, {});
+    const core::Connection boards = assets.addType<Text, std::string, std::string>({
+        .name = "board",
+        .normalize = [](const core::Json&) { return core::Json::object(); },
+        .decode = [](assets::Manager::Request& request) { return std::string(request.bytes.begin(), request.bytes.end()); },
+        .finalize = [&assets](const std::string& note, const assets::Manager::Request&) { return std::make_shared<std::string>(*assets.load<Text>("note", note)); },
+        .reload = [&assets](const Text& board, assets::Manager::Request& request) { *board = *assets.load<Text>("note", std::string(request.bytes.begin(), request.bytes.end())); },
+    }, {});
+    // clang-format on
+    app.package().setFile("content/open.board", test::TestFiles::bytes("today.note"));
+    app.package().setFile("content/today.note", test::TestFiles::bytes("Rain"));
+    const Text board = assets.load<Text>("board", "open.board");
+    const Text note = assets.load<Text>("note", "today.note");
+    app.package().setFile("content/today.note", test::TestFiles::bytes("Sun"));
+    EXPECT_EQ(assets.reload("today.note"), (assets::Manager::Reload{.inPlace = 1, .stale = 1}));
+    EXPECT_EQ(*note, "Rain");
+    EXPECT_EQ(*board, "Sun");
 }
 
 // A copy shows the scene of the file that it asks for, keeps it when the file reloads, and a name that the file lacks is an error.

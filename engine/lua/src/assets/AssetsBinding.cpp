@@ -456,6 +456,33 @@ int AssetsBinding::reload(lua_State* L) {
     return 1;
 }
 
+// Lists what a loaded asset used with `dependencies(path, type, options)`, one table of its `path` and its `type` for each use, whose type is nil for a file that its decoder read beside its own, or returns nil for an asset that nothing holds loaded.
+int AssetsBinding::dependencies(lua_State* L) {
+    const std::string path = lua::Stack::read<std::string>(L, 1);
+    const std::string type = readType(L, 2, path);
+    const std::optional<std::vector<haylen::assets::Manager::Use>> uses = getAssets(L).getDependencies(type, path, readOptions(L, 3));
+    if (!uses) {
+        lua_pushnil(L);
+        return 1;
+    }
+
+    lua_createtable(L, static_cast<int>(uses->size()), 0);
+    lua_Integer index = 0;
+    for (const haylen::assets::Manager::Use& use : *uses) {
+        lua_createtable(L, 0, 2);
+        lua::Stack::push(L, use.path);
+        lua_setfield(L, -2, "path");
+        if (!use.type.empty()) {
+            lua::Stack::push(L, use.type);
+            lua_setfield(L, -2, "type");
+        }
+
+        lua_rawseti(L, -2, ++index);
+    }
+
+    return 1;
+}
+
 // Brings the files of the list that are not on the device with `acquireAsync(paths, {owner, cancel})`, and returns a promise that resolves once every file is on the device and rejects with the code `download` and the reason of a file that did not come down.
 int AssetsBinding::acquireAsync(lua_State* L) {
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
@@ -511,7 +538,7 @@ int AssetsBinding::uploadCount(lua_State* L) {
 
 int AssetsBinding::open(lua_State* L) {
     const auto functions = std::to_array<luaL_Reg>({
-        {"texture", &lua::Binding::native<&texture>}, {"font", &lua::Binding::native<&font>}, {"shader", &lua::Binding::native<&shader>}, {"vectorImage", &lua::Binding::native<&vectorImage>}, {"json", &lua::Binding::native<&json>}, {"text", &lua::Binding::native<&text>}, {"bytes", &lua::Binding::native<&bytes>}, {"bytesAsync", &lua::Binding::native<&bytesAsync>}, {"fileSize", &lua::Binding::native<&fileSize>}, {"exists", &lua::Binding::native<&exists>}, {"locate", &lua::Binding::native<&locate>}, {"findId", &lua::Binding::native<&findId>}, {"findPath", &lua::Binding::native<&findPath>}, {"list", &lua::Binding::native<&list>}, {"typeForPath", &lua::Binding::native<&typeForPath>}, {"hasType", &lua::Binding::native<&hasType>}, {"load", &lua::Binding::native<&load>}, {"loadAsync", &lua::Binding::native<&loadAsync>}, {"decode", &lua::Binding::native<&decode>}, {"decodeAsync", &lua::Binding::native<&decodeAsync>}, {"defineGroups", &lua::Binding::native<&defineGroups>}, {"defineGroup", &lua::Binding::native<&defineGroup>}, {"preloadAsync", &lua::Binding::native<&preload>}, {"unloadGroup", &lua::Binding::native<&unloadGroup>}, {"groupProgress", &lua::Binding::native<&groupProgress>}, {"groupLoaded", &lua::Binding::native<&groupLoaded>}, {"groups", &lua::Binding::native<&groups>}, {"groupPaths", &lua::Binding::native<&groupPaths>}, {"cachedCount", &lua::Binding::native<&cachedCount>}, {"loaded", &lua::Binding::native<&loaded>}, {"pendingCount", &lua::Binding::native<&pendingCount>}, {"addSource", &lua::Binding::native<&addSource>}, {"addExtensions", &lua::Binding::native<&addExtensions>}, {"addType", &lua::Binding::native<&addType>}, {"replaceType", &lua::Binding::native<&replaceType>}, {"normalizeOptions", &lua::Binding::native<&normalizeOptions>}, {"reload", &lua::Binding::native<&reload>}, {"acquireAsync", &lua::Binding::native<&acquireAsync>}, {"requireLocal", &lua::Binding::native<&requireLocal>}, {"releaseUnused", &lua::Binding::native<&releaseUnused>}, {"setUploadBudget", &lua::Binding::native<&setUploadBudget>}, {"uploadBudget", &lua::Binding::native<&uploadBudget>}, {"uploadCount", &lua::Binding::native<&uploadCount>}, {nullptr, nullptr},
+        {"texture", &lua::Binding::native<&texture>}, {"font", &lua::Binding::native<&font>}, {"shader", &lua::Binding::native<&shader>}, {"vectorImage", &lua::Binding::native<&vectorImage>}, {"json", &lua::Binding::native<&json>}, {"text", &lua::Binding::native<&text>}, {"bytes", &lua::Binding::native<&bytes>}, {"bytesAsync", &lua::Binding::native<&bytesAsync>}, {"fileSize", &lua::Binding::native<&fileSize>}, {"exists", &lua::Binding::native<&exists>}, {"locate", &lua::Binding::native<&locate>}, {"findId", &lua::Binding::native<&findId>}, {"findPath", &lua::Binding::native<&findPath>}, {"list", &lua::Binding::native<&list>}, {"typeForPath", &lua::Binding::native<&typeForPath>}, {"hasType", &lua::Binding::native<&hasType>}, {"load", &lua::Binding::native<&load>}, {"loadAsync", &lua::Binding::native<&loadAsync>}, {"decode", &lua::Binding::native<&decode>}, {"decodeAsync", &lua::Binding::native<&decodeAsync>}, {"defineGroups", &lua::Binding::native<&defineGroups>}, {"defineGroup", &lua::Binding::native<&defineGroup>}, {"preloadAsync", &lua::Binding::native<&preload>}, {"unloadGroup", &lua::Binding::native<&unloadGroup>}, {"groupProgress", &lua::Binding::native<&groupProgress>}, {"groupLoaded", &lua::Binding::native<&groupLoaded>}, {"groups", &lua::Binding::native<&groups>}, {"groupPaths", &lua::Binding::native<&groupPaths>}, {"cachedCount", &lua::Binding::native<&cachedCount>}, {"loaded", &lua::Binding::native<&loaded>}, {"pendingCount", &lua::Binding::native<&pendingCount>}, {"addSource", &lua::Binding::native<&addSource>}, {"addExtensions", &lua::Binding::native<&addExtensions>}, {"addType", &lua::Binding::native<&addType>}, {"replaceType", &lua::Binding::native<&replaceType>}, {"normalizeOptions", &lua::Binding::native<&normalizeOptions>}, {"reload", &lua::Binding::native<&reload>}, {"dependencies", &lua::Binding::native<&dependencies>}, {"acquireAsync", &lua::Binding::native<&acquireAsync>}, {"requireLocal", &lua::Binding::native<&requireLocal>}, {"releaseUnused", &lua::Binding::native<&releaseUnused>}, {"setUploadBudget", &lua::Binding::native<&setUploadBudget>}, {"uploadBudget", &lua::Binding::native<&uploadBudget>}, {"uploadCount", &lua::Binding::native<&uploadCount>}, {nullptr, nullptr},
     });
     lua::Binding::newModule(L, functions.data());
     return 1;

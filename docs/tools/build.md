@@ -1356,8 +1356,8 @@ The `files` hold one `{path, change, reason}` for every file of the batch, whose
 
 | Change | Meaning |
 | --- | --- |
-| `inPlace` | The file applied while the app runs on with its state: a module that reloaded, a module whose file holds again the code that runs, a removed module that no code requires, which left the app, or an asset that changed in place, such as a texture, a shader, JSON, a font or a sound. |
-| `nextLoad` | Nothing of the app uses the file now, such as a Lua file that no module loaded yet or an asset that nothing holds, or the file holds assets of a type that cannot change in place, which announced `assetChanged`. The next load reads it. |
+| `inPlace` | The file applied while the app runs on with its state: a module that reloaded, a module whose file holds again the code that runs, a removed module that no code requires, which left the app, or an asset that uses the file and changed in place, such as a texture, a shader, JSON, a font, a sound or a model whose image changed. |
+| `nextLoad` | Nothing of the app uses the file now, such as a Lua file that no module loaded yet or an asset that nothing holds, or an earlier file of the same batch already changed every asset that uses it, or assets of a type that cannot change in place use it, which announced `assetChanged`. The next load reads it. |
 | `ignored` | Hot reload never reads the file, such as a hidden file, a backup file or a file under `source/` that is not Lua. |
 | `rejected` | The file could not apply, and `rejected` holds its error record. |
 | `restart` | The app restarts for the file, such as for `haylen.json`, `source/main.lua`, a plugin manifest, a removed module that code of the app requires or a module that cannot change in place, or the restart that another file asked for applies it too. |

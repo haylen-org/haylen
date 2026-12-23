@@ -85,6 +85,7 @@ class AssetsBinding final {
 
     static int normalizeOptions(lua_State* L);
     static int reload(lua_State* L);
+    static int dependencies(lua_State* L);
     static int acquireAsync(lua_State* L);
     static int requireLocal(lua_State* L);
     static int releaseUnused(lua_State* L);

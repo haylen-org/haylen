@@ -520,13 +520,28 @@ print(level.type, level.path, #level.value.rows)
 
 #### assets.reload(path)
 
-Reloads every live asset read from a file that changed, a path relative to the content folder, and returns the table `{inPlace = count, stale = count}`. The assets of types that reload change in place, so every holder sees the new content and `assetReloaded` is published. The assets of the other types leave the cache and count as stale, and `assetChanged` is published for them. Assets that nothing holds just leave the cache. Development reloads every changed file this way by itself, so an app calls it for files that it changes on its own, such as a mounted folder of a mod. A file that no longer reads raises the error of its type.
+Reloads every live asset that a changed file reaches, a path relative to the content folder, and returns the table `{inPlace = count, stale = count}`. The assets of types that reload change in place, so every holder sees the new content and `assetReloaded` is published. The assets of the other types leave the cache and count as stale, and `assetChanged` is published for them. Assets that nothing holds just leave the cache. The file reaches the assets read from it, the ones whose type read it beside their own file, such as a model whose image changed, and the ones that use an asset that went stale, as [hot reload of assets](#hot-reload-of-assets) describes. Development reloads every changed file this way by itself, so an app calls it for files that it changes on its own, such as a mounted folder of a mod. A file that no longer reads raises the error of its type, and the asset stays as it was.
 
 ```lua
 local assets = require('haylen.assets')
 
 local reloaded = assets.reload('levels/forest.level')
 print(reloaded.inPlace, reloaded.stale)
+```
+
+#### assets.dependencies(path, type, options)
+
+Returns what a loaded asset used as it loaded, a list of tables `{path = string, type = string}` that names each use once, or `nil` when nothing holds the asset loaded. It never loads an asset. The `type` and `options` work as in [`assets.load`](#assetsloadpath-type-options), so the call names the asset by the values that loaded it.
+
+A use with a `type` is another asset, such as the texture of a material. A use without one is a file that the type read beside the file of the asset, such as the buffer of a `.gltf` file. The list holds the direct uses alone, so a tool that wants the whole chain asks for the uses of each asset in turn.
+
+```lua
+local assets = require('haylen.assets')
+
+local crate = assets.load('materials/crate.material3d')
+for _, use in ipairs(assets.dependencies('materials/crate.material3d') or {}) do
+    print(use.path, use.type or 'file')
+end
 ```
 
 #### assets.normalizeOptions(type, options)
@@ -905,7 +920,9 @@ scene.push({
 
 ### Hot reload of assets
 
-While an app runs in development, a changed file reloads the assets read from it.
+While an app runs in development, a changed file reloads the assets that it reaches: the ones read from it, and the ones whose type read it beside their own file, such as a model whose buffer or image changed. An asset that uses another one, such as a material with its textures, shows a texture that changed in place without a reload of its own. When the asset it uses goes stale instead, the asset that uses it reloads too, up the whole chain. The function [`assets.dependencies`](#assetsdependenciespath-type-options) lists what an asset uses.
+
+The files of one save reload together, and each asset reloads once. An asset that several of them reach, such as a model whose file, buffer and image an exporter wrote at once, counts for the first of these files in the list of the save and for that one alone. A file that does not read leaves the asset as it was, and the error names the file and the asset that uses it.
 
 - Textures, shaders, JSON, state graphs, TrueType and OpenType fonts, sounds and the models and materials of 3D update in place. So every sprite that uses a texture shows the new pixels, `assets.json` returns the new data even while a preload group holds it, text drawn with a font lays out again with the glyphs of the new file, the UI draws a family of the font library that holds the font with it from the next frame, a sound plays the new samples from its next voice on, while the voices that play keep the samples they started with, every player of a state graph follows the new graph, a model of 3D changes with the copies of it, and a material of 3D shows the options and values of its new file on every surface that draws it. Each updated asset publishes `assetReloaded`.
 - The other types leave the cache, so the next load reads the new file. A live asset of such a type, such as a sprite atlas, a particle effect, a map or a vector image, publishes `assetChanged` with its type and path, so the app loads it again where it uses it.

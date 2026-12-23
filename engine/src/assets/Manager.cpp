@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <exception>
 #include <mutex>
 #include <new>
 #include <optional>
@@ -18,6 +19,7 @@
 #include "haylen/io/Package.hpp"
 #include "haylen/io/PackageReader.hpp"
 #include "haylen/io/Path.hpp"
+#include "io/RecordingPackage.hpp"
 
 namespace haylen::assets {
 
@@ -181,40 +183,210 @@ std::string Manager::getTypeForPath(std::string_view path) const {
 }
 
 Manager::Reload Manager::reload(std::string_view path) {
-    const std::string changed = io::Path::normalizeAsset(path);
+    const std::vector<std::string> changed{std::string(path)};
+    const Outcome outcome = reloadFiles(changed).front();
+    if (outcome.failure) {
+        std::rethrow_exception(outcome.failure);
+    }
 
-    // A type may load other assets while it reloads one, so the entries of the file are taken before any of them reloads.
-    std::vector<std::pair<std::string, Cached>> entries;
+    return outcome.reload;
+}
+
+std::vector<Manager::FileReload> Manager::reload(std::span<const std::string> paths) {
+    const std::vector<Outcome> outcomes = reloadFiles(paths);
+    std::vector<FileReload> files;
+    for (std::size_t index = 0; index < paths.size(); ++index) {
+        FileReload& file = files.emplace_back(FileReload{.path = paths[index], .reload = outcomes[index].reload});
+        if (!outcomes[index].failure) {
+            continue;
+        }
+
+        try {
+            std::rethrow_exception(outcomes[index].failure);
+        } catch (const LoadError& failure) {
+            file.error = failure;
+        } catch (const std::exception& failure) {
+            file.error = LoadError(LoadError::Problem::Unreadable, failure.what());
+        }
+    }
+
+    return files;
+}
+
+std::vector<Manager::Outcome> Manager::reloadFiles(std::span<const std::string> paths) {
+    std::vector<std::string> changed;
+    for (const std::string& path : paths) {
+        changed.push_back(locate(path));
+    }
+
+    // A type may load other assets while it reloads one, so the order is taken before any of them reloads.
+    std::unordered_set<std::string> seen;
+    std::vector<std::string> order;
     for (const auto& [key, entry] : cache) {
+        orderByUses(key, seen, order);
+    }
+
+    // The assets that left the cache, with the place of the file that made them leave, whose users load them again.
+    std::unordered_map<std::string, std::size_t> gone;
+    std::vector<Outcome> outcomes(changed.size());
+    for (const std::string& key : order) {
+        const auto found = cache.find(key);
+        const std::optional<std::size_t> file = found == cache.end() ? std::nullopt : findChange(found->second, changed, gone);
+        if (!file) {
+            continue;
+        }
+
+        Outcome& outcome = outcomes[*file];
+        const std::string type = found->second.type;
+        const std::string path = found->second.path;
+        const std::shared_ptr<void> asset = found->second.asset.lock();
+        const std::shared_ptr<const TypeEntry> source = findType(type);
+        if (!asset || !source || !source->type.reload) {
+            gone.emplace(key, *file);
+            cache.erase(found);
+            if (asset) {
+                ++outcome.reload.stale;
+                publisher->publish<AssetChanged>(type, path);
+            }
+
+            continue;
+        }
+
+        try {
+            reloadInPlace(key, asset, *source, changed[*file]);
+            ++outcome.reload.inPlace;
+            publisher->publish<AssetReloaded>(type, path);
+        } catch (...) {
+            if (!outcome.failure) {
+                outcome.failure = std::current_exception();
+            }
+        }
+    }
+
+    return outcomes;
+}
+
+void Manager::orderByUses(const std::string& key, std::unordered_set<std::string>& seen, std::vector<std::string>& order) const {
+    const auto found = cache.find(key);
+    if (found == cache.end() || !seen.insert(key).second) {
+        return;
+    }
+
+    for (const Taken& used : found->second.uses.assets) {
+        orderByUses(used.key, seen, order);
+    }
+
+    order.push_back(key);
+}
+
+std::optional<std::size_t> Manager::findChange(const Cached& entry, std::span<const std::string> changed, const std::unordered_map<std::string, std::size_t>& gone) const {
+    std::size_t first = changed.size();
+    // clang-format off
+    const auto reach = [&changed, &first](const std::string& path) {
+        const auto place = static_cast<std::size_t>(std::ranges::find(changed, path) - changed.begin());
+        first = std::min(first, place);
+    };
+    // clang-format on
+    reach(entry.path);
+    std::ranges::for_each(entry.uses.files, reach);
+    for (const Taken& used : entry.uses.assets) {
+        if (const auto left = gone.find(used.key); left != gone.end()) {
+            first = std::min(first, left->second);
+        } else if (!findCached(used.key)) {
+            reach(used.path);
+        }
+    }
+
+    return first < changed.size() ? std::optional(first) : std::nullopt;
+}
+
+void Manager::reloadInPlace(const std::string& key, const std::shared_ptr<void>& asset, const TypeEntry& source, const std::string& changed) {
+    const Cached entry = cache.at(key);
+    Request fresh{.type = entry.type, .path = entry.path, .options = entry.options, .package = std::make_shared<const io::RecordingPackage>(package)};
+    Uses uses;
+    try {
+        const Recording recording(recordings, uses);
+        readFile(fresh, isStreamed(fresh, source.type));
+        source.type.reload(asset, fresh);
+    } catch (const std::exception& failure) {
+        const std::vector<std::string> companions = listCompanions(fresh);
+        if (const auto found = cache.find(key); found != cache.end()) {
+            Uses& known = found->second.uses;
+            known.assets.insert(known.assets.end(), uses.assets.begin(), uses.assets.end());
+            known.files.insert(known.files.end(), companions.begin(), companions.end());
+        }
+
         if (entry.path == changed) {
-            entries.emplace_back(key, entry);
+            throw;
+        }
+
+        const auto* error = dynamic_cast<const LoadError*>(&failure);
+        throw LoadError(error != nullptr ? error->getProblem() : LoadError::Problem::Unreadable, "The asset \"" + entry.path + "\" stays as it was after a change of the file \"" + changed + "\", which it uses. " + failure.what());
+    }
+
+    uses.files = listCompanions(fresh);
+    if (const auto found = cache.find(key); found != cache.end()) {
+        found->second.uses = std::move(uses);
+    }
+}
+
+std::optional<std::vector<Manager::Use>> Manager::getDependencies(std::string_view type, std::string_view path, const core::Json& options) const {
+    const Request loading = makeRequest(type, path, options);
+    const auto found = cache.find(cacheKey(loading.type, loading.path, loading.options));
+    if (found == cache.end() || found->second.asset.expired()) {
+        return std::nullopt;
+    }
+
+    std::vector<Use> uses;
+    // clang-format off
+    const auto add = [&uses](Use use) {
+        if (std::ranges::find(uses, use) == uses.end()) {
+            uses.push_back(std::move(use));
+        }
+    };
+    // clang-format on
+    for (const Taken& used : found->second.uses.assets) {
+        add({.type = used.type, .path = used.path});
+    }
+
+    for (const std::string& file : found->second.uses.files) {
+        add({.type = {}, .path = file});
+    }
+
+    return uses;
+}
+
+Manager::Recording::Recording(std::vector<Uses*>& active, Uses& uses) : recordings(active) {
+    recordings.push_back(&uses);
+}
+
+Manager::Recording::~Recording() {
+    recordings.pop_back();
+}
+
+void Manager::recordUse(const std::string& key, const Request& request) {
+    if (!recordings.empty()) {
+        recordings.back()->take(key, request);
+    }
+}
+
+void Manager::Uses::take(const std::string& key, const Request& request) {
+    if (std::ranges::find(assets, key, &Taken::key) == assets.end()) {
+        assets.push_back({.key = key, .type = request.type, .path = request.path});
+    }
+}
+
+// Every request that decodes reads through a package that keeps the files it opened. The addresses of the file systems of plugins are the paths of their assets already, and a file outside the content folders is no asset, so nothing reloads it.
+std::vector<std::string> Manager::listCompanions(const Request& request) {
+    std::vector<std::string> companions;
+    for (const std::string& file : static_cast<const io::RecordingPackage&>(*request.package).getFiles()) {
+        std::string asset = io::Path::scheme(file).empty() ? io::Path::findAsset(file) : file;
+        if (!asset.empty() && asset != request.path) {
+            companions.push_back(std::move(asset));
         }
     }
 
-    Reload reloaded;
-    for (const auto& [key, entry] : entries) {
-        const std::shared_ptr<void> asset = entry.asset.lock();
-        if (!asset) {
-            cache.erase(key);
-            continue;
-        }
-
-        const std::shared_ptr<const TypeEntry> source = findType(entry.type);
-        if (!source || !source->type.reload) {
-            ++reloaded.stale;
-            publisher->publish<AssetChanged>(entry.type, changed);
-            cache.erase(key);
-            continue;
-        }
-
-        Request fresh{.type = entry.type, .path = changed, .options = entry.options, .package = &package};
-        readFile(fresh, isStreamed(fresh, source->type));
-        source->type.reload(asset, fresh);
-        ++reloaded.inPlace;
-        publisher->publish<AssetReloaded>(entry.type, changed);
-    }
-
-    return reloaded;
+    return companions;
 }
 
 std::string Manager::cacheKey(std::string_view type, std::string_view path, const core::Json& options) {
@@ -222,12 +394,12 @@ std::string Manager::cacheKey(std::string_view type, std::string_view path, cons
 }
 
 Manager::Request Manager::makeRequest(std::string_view typeName, std::string_view path, const core::Json& options) const {
-    return {.type = std::string(typeName), .path = locate(path), .options = normalizeOptions(typeName, options), .package = &package};
+    return {.type = std::string(typeName), .path = locate(path), .options = normalizeOptions(typeName, options)};
 }
 
 // The name of bytes in memory stands for the path of a file, never for an id.
 Manager::Request Manager::makeMemoryRequest(std::string_view typeName, std::string_view name, std::vector<std::uint8_t> bytes, const core::Json& options) const {
-    Request request{.type = std::string(typeName), .path = io::Path::normalizeAsset(name), .options = normalizeOptions(typeName, options), .package = &package};
+    Request request{.type = std::string(typeName), .path = io::Path::normalizeAsset(name), .options = normalizeOptions(typeName, options)};
     request.inMemory = true;
     if (isStreamed(request, getType(typeName)->type)) {
         request.reader = std::make_shared<io::MemoryReader>(std::make_shared<const std::vector<std::uint8_t>>(std::move(bytes)));
@@ -240,10 +412,13 @@ Manager::Request Manager::makeMemoryRequest(std::string_view typeName, std::stri
 
 std::shared_ptr<void> Manager::decodeResource(Request request) {
     const std::shared_ptr<const TypeEntry> source = getType(request.type);
-    return makeResource(request, source->type);
+    Uses uses;
+    return makeResource(request, source->type, uses);
 }
 
-std::shared_ptr<void> Manager::makeResource(Request& request, const Loader& loader) {
+std::shared_ptr<void> Manager::makeResource(Request& request, const Loader& loader, Uses& uses) {
+    const Recording recording(recordings, uses);
+    request.package = std::make_shared<const io::RecordingPackage>(package);
     std::shared_ptr<void> decoded = decode(request, loader);
 
     // The dependencies stay cached while the finalizer takes them.
@@ -256,7 +431,9 @@ std::shared_ptr<void> Manager::makeResource(Request& request, const Loader& load
         }
     }
 
-    return finalize(std::move(decoded), request, loader);
+    std::shared_ptr<void> asset = finalize(std::move(decoded), request, loader);
+    uses.files = listCompanions(request);
+    return asset;
 }
 
 std::shared_ptr<void> Manager::findCached(const std::string& key) const {
@@ -295,6 +472,7 @@ std::shared_ptr<void> Manager::loadResource(std::string_view typeName, std::stri
     const Loader& assetType = source->type;
     Request loading = makeRequest(typeName, path, options);
     const std::string key = cacheKey(loading.type, loading.path, loading.options);
+    recordUse(key, loading);
     if (std::shared_ptr<void> cached = findCached(key)) {
         return cached;
     }
@@ -306,9 +484,10 @@ std::shared_ptr<void> Manager::loadResource(std::string_view typeName, std::stri
     requireLocal(loading.path);
     readFile(loading, isStreamed(loading, assetType));
     running.push_back(key);
+    Uses uses;
     std::shared_ptr<void> made;
     try {
-        made = makeResource(loading, assetType);
+        made = makeResource(loading, assetType, uses);
     } catch (...) {
         running.pop_back();
         throw;
@@ -316,7 +495,7 @@ std::shared_ptr<void> Manager::loadResource(std::string_view typeName, std::stri
 
     running.pop_back();
     std::shared_ptr<void> asset = track(std::move(made), loading);
-    cache.insert_or_assign(key, Cached{.asset = asset, .type = loading.type, .path = loading.path, .options = loading.options});
+    cache.insert_or_assign(key, Cached{.asset = asset, .type = loading.type, .path = loading.path, .options = loading.options, .uses = std::move(uses)});
     return asset;
 }
 
@@ -366,6 +545,7 @@ void Manager::startLoad(Request request, Waiter waiter) {
         const std::shared_ptr<const TypeEntry> source = getType(request.type);
         const std::string key = std::string(kMemoryKey) + std::to_string(++memoryLoads);
         pending[key].waiters.push_back(std::move(waiter));
+        request.package = std::make_shared<const io::RecordingPackage>(package);
         readAndDecode(std::make_shared<Request>(std::move(request)), key, source);
         return;
     }
@@ -386,6 +566,7 @@ void Manager::startLoad(Request request, Waiter waiter) {
     }
 
     const std::shared_ptr<const TypeEntry> source = getType(request.type);
+    request.package = std::make_shared<const io::RecordingPackage>(package);
     auto loading = std::make_shared<Request>(std::move(request));
     if (isLocal(loading->path)) {
         readAndDecode(loading, key, source);
@@ -511,6 +692,7 @@ void Manager::queueUpload(Upload upload) {
                 throw makeCycleError(request.path);
             }
 
+            waiting->uses.take(neededKey, request);
             pending[waiting->key].needs.push_back(neededKey);
             startLoad(std::move(request), {.done = arrive});
         } catch (const LoadError& failure) {
@@ -1153,6 +1335,7 @@ bool Manager::finalizePending() {
         } else if (!upload.error) {
             try {
                 const Request& request = *upload.request;
+                const Recording recording(recordings, upload.uses);
                 if (!upload.source->isConnected()) {
                     throw LoadError(LoadError::Problem::TypeRemoved, "The asset type \"" + request.type + "\" was removed before the asset \"" + request.path + "\" finished loading. Load it again once a plugin adds the type.");
                 }
@@ -1165,8 +1348,9 @@ bool Manager::finalizePending() {
 
                 asset = finalize(std::move(upload.decoded), request, upload.source->type);
                 if (cached) {
+                    upload.uses.files = listCompanions(request);
                     asset = track(std::move(asset), request);
-                    cache.insert_or_assign(upload.key, Cached{.asset = asset, .type = request.type, .path = request.path, .options = request.options});
+                    cache.insert_or_assign(upload.key, Cached{.asset = asset, .type = request.type, .path = request.path, .options = request.options, .uses = std::move(upload.uses)});
                 }
             } catch (const LoadError& failure) {
                 upload.error = failure;
