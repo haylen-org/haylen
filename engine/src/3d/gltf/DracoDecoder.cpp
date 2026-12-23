@@ -1,6 +1,5 @@
 #include "3d/gltf/DracoDecoder.hpp"
 
-#include <draco/attributes/attribute_octahedron_transform.h>
 #include <draco/attributes/attribute_quantization_transform.h>
 #include <draco/compression/decode.h>
 #include <draco/compression/mesh/mesh_edgebreaker_decoder.h>
@@ -8,7 +7,6 @@
 
 #include <algorithm>
 #include <array>
-#include <cmath>
 #include <cstring>
 #include <limits>
 #include <utility>
@@ -23,11 +21,11 @@ using Component = Accessor::ComponentType;
 DracoDecoder::DracoDecoder(Document& target, const Limits& readerLimits, const Diagnostics& documentDiagnostics) : document(target), limits(readerLimits), diagnostics(documentDiagnostics) {}
 
 std::vector<double> DracoDecoder::decode(Document& document, const Limits& limits, const Diagnostics& diagnostics) {
-    std::vector<double> tolerances(document.accessors.size(), 0.0);
+    std::vector<double> steps(document.accessors.size(), 0.0);
     DracoDecoder decoder(document, limits, diagnostics);
     decoder.collect();
     if (decoder.fills.empty()) {
-        return tolerances;
+        return steps;
     }
 
     Buffer decoded;
@@ -54,7 +52,7 @@ std::vector<double> DracoDecoder::decode(Document& document, const Limits& limit
             const std::span<std::uint8_t> target = std::span(decoded.data).subspan(static_cast<std::size_t>(fill.byteOffset), static_cast<std::size_t>(accessor.count * fill.byteStride));
             if (fill.attribute) {
                 decoder.fillAttribute(*mesh.mesh, fill, target);
-                tolerances[fill.accessor] = getTolerance(mesh, fill);
+                steps[fill.accessor] = getStep(mesh, fill);
             } else {
                 decoder.fillIndices(*mesh.mesh, fill, target);
             }
@@ -86,7 +84,7 @@ std::vector<double> DracoDecoder::decode(Document& document, const Limits& limit
         }
     }
 
-    return tolerances;
+    return steps;
 }
 
 void DracoDecoder::collect() {
@@ -199,8 +197,8 @@ template <typename Base> DracoDecoder::Decoded DracoDecoder::decodeWithin(draco:
     return {.decoder = std::move(decoder), .mesh = std::move(mesh)};
 }
 
-// Quantization stores each component in steps of the range of the attribute, so a decoded value lies within one step of the value that the file was made from. Normals on the octahedron move each of its two coordinates by at most half a step of its grid, which moves the point on the octahedron by at most the square root of 1.5 steps, and turning that point into a unit vector stretches the difference by at most the square root of 3.
-double DracoDecoder::getTolerance(Decoded& decoded, const Fill& fill) {
+// Quantization stores each component in steps of the range of the attribute, so a decoded value lies within one step of the value that the file was made from.
+double DracoDecoder::getStep(Decoded& decoded, const Fill& fill) {
     const int id = decoded.mesh->GetAttributeIdByUniqueId(*fill.attribute);
     const draco::PointAttribute* portable = decoded.decoder->GetPortableAttribute(id);
     if (portable == nullptr || portable->GetAttributeTransformData() == nullptr) {
@@ -211,12 +209,6 @@ double DracoDecoder::getTolerance(Decoded& decoded, const Fill& fill) {
     if (quantization.InitFromAttribute(*portable)) {
         const double steps = static_cast<double>((1U << static_cast<std::uint32_t>(quantization.quantization_bits())) - 1U);
         return static_cast<double>(quantization.range()) / steps;
-    }
-
-    draco::AttributeOctahedronTransform octahedron;
-    if (octahedron.InitFromAttribute(*portable)) {
-        const double steps = static_cast<double>((1U << static_cast<std::uint32_t>(octahedron.quantization_bits())) - 1U);
-        return std::sqrt(4.5) * 2.0 / steps;
     }
 
     return 0.0;

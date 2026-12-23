@@ -528,11 +528,11 @@ TEST_F(ReaderRulesTest, RefusesDracoDataThatAsksForMoreThanItsFileHolds) {
     EXPECT_NE(read(attributes).find("whose attributes decode into more than the 1048576 bytes"), std::string::npos) << read(attributes);
 }
 
-// The bounds of an attribute of Draco hold the data that the file was made from, so they match the decoded data within one step of its quantization and no further.
-TEST_F(ReaderRulesTest, ChecksTheBoundsOfMeshesOfDracoWithinTheStepsOfTheirQuantization) {
-    const auto bounds = [](double offset) { return problemOfFile("mesh-draco.glb", [offset](test::GltfFiles::File& file) { file.document["accessors"][0]["max"] = {0.5 + offset, 0.5, 0.5 - offset}; }); };
-    EXPECT_EQ(bounds(0.00002), std::nullopt);
-    EXPECT_EQ(bounds(0.01), Problem::BoundsMismatch);
+// The bounds of compressed data tell of the values that the file was made from, which the compression rounds.
+TEST_F(ReaderRulesTest, TakesTheBoundsOfCompressedMeshesThatDifferFromTheirDecodedData) {
+    for (const std::string_view path : {"mesh-draco.glb", "mesh-meshopt.glb"}) {
+        EXPECT_EQ(problemOfFile(path, [](test::GltfFiles::File& file) { file.document["accessors"][0]["max"][0] = 0.51; }), std::nullopt) << path;
+    }
 }
 
 // The count of vertices fits the mode that joins them.

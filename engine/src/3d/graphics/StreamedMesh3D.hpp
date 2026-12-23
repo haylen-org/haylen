@@ -13,6 +13,7 @@
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/ModelData3D.hpp"
 #include "haylen/graphics/StreamedResource.hpp"
+#include "haylen/math/Box3D.hpp"
 
 namespace haylen::graphics3d {
 
@@ -75,6 +76,9 @@ class StreamedMesh3D final : public graphics::StreamedResource {
 
     std::weak_ptr<Mesh3D::State> mesh;
     std::shared_ptr<const MeshStream3D> stream;
+
+    // The box that the mesh streams with, which grows with each level that reaches past it, unless the app gave the mesh a box of its own.
+    math::Box3D box;
 
     // The starts of the stream, whose bytes become exact as each one shows.
     std::vector<Start> starts;

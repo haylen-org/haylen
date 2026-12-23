@@ -318,8 +318,8 @@ void MeshSource::readRanges(const File& file, std::span<const BufferTrimmer::Ran
 void MeshSource::finish(Document& document) const {
     const Diagnostics diagnostics(document.file);
     MeshoptDecoder::decode(document, diagnostics);
-    const std::vector<double> boundsTolerances = DracoDecoder::decode(document, limits, diagnostics);
-    DataValidator::validate(document, diagnostics, boundsTolerances);
+    const std::vector<double> compressionSteps = DracoDecoder::decode(document, limits, diagnostics);
+    DataValidator::validate(document, diagnostics, compressionSteps);
 }
 
 bool MeshSource::isWaiting(std::uint64_t offset) const noexcept {

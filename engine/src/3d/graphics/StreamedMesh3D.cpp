@@ -7,6 +7,7 @@ namespace haylen::graphics3d {
 
 StreamedMesh3D::StreamedMesh3D(const Mesh3D& target, std::shared_ptr<const MeshStream3D> source) : mesh(target.state), stream(std::move(source)), starts(stream->getStarts().begin(), stream->getStarts().end()) {
     target.beginStreaming(*stream, static_cast<std::uint32_t>(getSmallest()));
+    box = target.getBox();
     const std::size_t bytes = target.countBytes();
     const std::size_t spare = starts.back().bytes - std::min(starts.back().bytes, bytes);
     for (Start& start : starts) {
@@ -24,12 +25,18 @@ std::unique_ptr<StreamedMesh3D::Load> StreamedMesh3D::makeLoad(std::size_t start
     return std::make_unique<Levels>(stream, start);
 }
 
+// The bounds in the file of a compressed mesh tell of the vertices before the compression, so a level that decoded may reach past them.
 void StreamedMesh3D::show(graphics::Device& device, std::size_t start, Load& load) {
     const ModelData3D::Mesh& levels = static_cast<const Levels&>(load).getMesh();
     const Mesh3D fresh = Mesh3D::create(device, levels.data, {.contourNormals = &*levels.contourNormals, .skinWeights = levels.skinWeights ? &*levels.skinWeights : nullptr, .indexType = stream->getIndexType(), .keepContent = false});
     starts[start].bytes = fresh.countBytes() + (start < getSmallest() ? starts.back().bytes : 0);
 
-    const Mesh3D shown(mesh.lock());
+    Mesh3D shown(mesh.lock());
+    if (shown.getBox() == box) {
+        shown.setBounds(box.merged(fresh.getBox()));
+        box = shown.getBox();
+    }
+
     shown.exchange(fresh, static_cast<std::uint32_t>(start));
     if (!lowest.isValid() && start < getSmallest()) {
         lowest = fresh;

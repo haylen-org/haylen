@@ -350,7 +350,7 @@ class Mesh3D final {
     // Makes the mesh stream its levels from the stream while it holds the level, with the bounds of every level.
     void beginStreaming(const MeshStream3D& stream, std::uint32_t level) const;
 
-    // Swaps the vertices, the indices, the skin, the targets and the ranges of the levels with those of another mesh of the same attributes, so every handle of the mesh draws them from the next frame on, from the level that they start at. The box and the sphere stay, and the spheres of the joints grow to hold the vertices that arrive.
+    // Swaps the vertices, the indices, the skin, the targets and the ranges of the levels with those of another mesh of the same attributes, so every handle of the mesh draws them from the next frame on, from the level that they start at. The box and the sphere stay, and the spheres of the joints and the reaches of the targets grow to hold the vertices that arrive.
     void exchange(const Mesh3D& other, std::uint32_t level) const;
     void growJointBounds(std::span<const JointBounds> others) const;
     [[nodiscard]] static math::Sphere3D joinSpheres(const math::Sphere3D& first, const math::Sphere3D& second) noexcept;

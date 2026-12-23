@@ -264,8 +264,8 @@ Document Reader::finish() {
     loadResources();
     const Diagnostics diagnostics(document.file);
     MeshoptDecoder::decode(document, diagnostics);
-    const std::vector<double> boundsTolerances = DracoDecoder::decode(document, limits, diagnostics);
-    DataValidator::validate(document, diagnostics, boundsTolerances);
+    const std::vector<double> compressionSteps = DracoDecoder::decode(document, limits, diagnostics);
+    DataValidator::validate(document, diagnostics, compressionSteps);
     return std::move(document);
 }
 

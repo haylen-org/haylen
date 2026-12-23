@@ -16,10 +16,10 @@ namespace haylen::gltf {
 
 using Problem = ReadError::Problem;
 
-DataValidator::DataValidator(const Document& target, const Diagnostics& documentDiagnostics, std::span<const double> tolerances) : document(target), diagnostics(documentDiagnostics), checks(target.accessors.size()), boundsTolerances(tolerances) {}
+DataValidator::DataValidator(const Document& target, const Diagnostics& documentDiagnostics, std::span<const double> steps) : document(target), diagnostics(documentDiagnostics), checks(target.accessors.size()), compressionSteps(steps) {}
 
-void DataValidator::validate(const Document& document, const Diagnostics& diagnostics, std::span<const double> boundsTolerances) {
-    DataValidator validator(document, diagnostics, boundsTolerances);
+void DataValidator::validate(const Document& document, const Diagnostics& diagnostics, std::span<const double> compressionSteps) {
+    DataValidator validator(document, diagnostics, compressionSteps);
     validator.collect();
     for (std::size_t accessor = 0; accessor < document.accessors.size(); ++accessor) {
         validator.validateSparse(accessor);
@@ -166,6 +166,16 @@ void DataValidator::fail(Problem problem, std::size_t accessor, std::uint64_t el
     diagnostics.invalid(problem, subject + " " + std::string(rule));
 }
 
+// A view of the codecs of meshoptimizer names its stream, and what Draco decoded lies in a buffer of the reader.
+bool DataValidator::isCompressed(const Accessor& accessor) const noexcept {
+    if (!accessor.bufferView) {
+        return false;
+    }
+
+    const BufferView& view = document.bufferViews[*accessor.bufferView];
+    return view.compression || document.buffers[view.buffer].storage == Buffer::Storage::Decoded;
+}
+
 void DataValidator::validateAccessor(std::size_t accessor) const {
     const Accessor& found = document.accessors[accessor];
     const Checks& check = checks[accessor];
@@ -174,7 +184,7 @@ void DataValidator::validateAccessor(std::size_t accessor) const {
     }
 
     const bool floats = FormatNames::isFloating(found.componentType);
-    const bool bounded = !found.min.empty() || !found.max.empty();
+    const bool bounded = !isCompressed(found) && (!found.min.empty() || !found.max.empty());
     const bool needed = floats || bounded || !check.indices.empty() || !check.times.empty() || !check.rotations.empty() || !check.inverseBindMatrices.empty();
     if (!needed) {
         return;
@@ -213,7 +223,7 @@ void DataValidator::validateAccessor(std::size_t accessor) const {
 
         if (!check.colors.empty()) {
             for (std::size_t component = 0; component < components; ++component) {
-                if (values[component] < -boundsTolerances[accessor] || values[component] > 1.0 + boundsTolerances[accessor]) {
+                if (values[component] < -compressionSteps[accessor] || values[component] > 1.0 + compressionSteps[accessor]) {
                     fail(Problem::NotClamped, accessor, element, check.colors, "holds a color outside the range from 0 to 1");
                 }
             }
@@ -263,11 +273,14 @@ void DataValidator::validateAccessor(std::size_t accessor) const {
     const AccessorView view(document, accessor);
     view.forEach(visit);
 
+    if (!bounded) {
+        return;
+    }
+
     // The bounds of floats match the data as floats, and the bounds of integers match the stored integers, also of normalized ones.
-    const double tolerance = boundsTolerances[accessor];
     for (std::size_t component = 0; component < components; ++component) {
-        const bool minimumDiffers = !found.min.empty() && std::abs(found.min[component] - lowest[component]) > tolerance;
-        const bool maximumDiffers = !found.max.empty() && std::abs(found.max[component] - highest[component]) > tolerance;
+        const bool minimumDiffers = !found.min.empty() && found.min[component] != lowest[component];
+        const bool maximumDiffers = !found.max.empty() && found.max[component] != highest[component];
         if (minimumDiffers || maximumDiffers) {
             const std::string bound = minimumDiffers ? "\"min\"" : "\"max\"";
             const double declared = minimumDiffers ? found.min[component] : found.max[component];
@@ -397,7 +410,7 @@ void DataValidator::validateInfluences(const Mesh::Primitive& primitive, std::ui
 
         jointSets.push_back(AccessorReader::readUnsigned(document, *jointAccessor));
         weightSets.push_back(AccessorReader::readFloats(document, *weightAccessor));
-        tolerance += boundsTolerances[*weightAccessor] * 4.0;
+        tolerance += compressionSteps[*weightAccessor] * 4.0;
     }
 
     if (jointSets.empty()) {

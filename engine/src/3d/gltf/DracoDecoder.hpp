@@ -20,7 +20,7 @@ class MeshDecoder;
 
 namespace haylen::gltf {
 
-// Decodes the meshes that the extension `KHR_draco_mesh_compression` compresses into the accessors of the attributes and the indices of their primitives, after the reader loaded the buffers and before it checks the data of the accessors. The decoded data goes into one buffer after the buffers of the file, with one buffer view for each accessor, and a primitive drawn as a strip of triangles becomes a list, since a Draco mesh holds its triangles one by one. It refuses data that does not decode, data that asks for more than the accessors hold, before it makes room for it, an attribute or a count that the data does not give, and an accessor that two compressed meshes fill. It returns the tolerance of the bounds of every accessor: the largest difference that the quantization of Draco leaves between the decoded data of an attribute and the data that the file was made from, whose bounds the file holds, and zero for every other accessor.
+// Decodes the meshes that the extension `KHR_draco_mesh_compression` compresses into the accessors of the attributes and the indices of their primitives, after the reader loaded the buffers and before it checks the data of the accessors. The decoded data goes into one buffer after the buffers of the file, with one buffer view for each accessor, and a primitive drawn as a strip of triangles becomes a list, since a Draco mesh holds its triangles one by one. It refuses data that does not decode, data that asks for more than the accessors hold, before it makes room for it, an attribute or a count that the data does not give, and an accessor that two compressed meshes fill. It returns the step of the quantization of every accessor, the most that a decoded value of an attribute differs from the value that the file was made from, and zero for an accessor that Draco did not quantize.
 class DracoDecoder final {
   public:
     [[nodiscard]] static std::vector<double> decode(Document& document, const Limits& limits, const Diagnostics& diagnostics);
@@ -51,7 +51,7 @@ class DracoDecoder final {
     [[nodiscard]] Decoded decodeMesh(std::size_t bufferView) const;
     // Decodes the data with the decoder of its method, within what the accessors that it fills hold, and names the problem of data that does not decode.
     template <typename Base> [[nodiscard]] Decoded decodeWithin(draco::DecoderBuffer& buffer, std::size_t bufferView, const std::string& problem) const;
-    [[nodiscard]] static double getTolerance(Decoded& decoded, const Fill& fill);
+    [[nodiscard]] static double getStep(Decoded& decoded, const Fill& fill);
     void fillAttribute(const draco::Mesh& mesh, const Fill& fill, std::span<std::uint8_t> target) const;
     void fillIndices(const draco::Mesh& mesh, const Fill& fill, std::span<std::uint8_t> target) const;
     template <typename T> void writeAttribute(const draco::Mesh& mesh, const Fill& fill, std::span<std::uint8_t> target) const;

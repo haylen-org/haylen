@@ -801,6 +801,7 @@ void Mesh3D::beginStreaming(const MeshStream3D& stream, std::uint32_t level) con
 void Mesh3D::exchange(const Mesh3D& other, std::uint32_t level) const {
     State& theirs = *other.state;
     growJointBounds(theirs.jointBounds);
+    std::ranges::transform(state->morphReaches, theirs.morphReaches, state->morphReaches.begin(), [](float held, float reach) { return std::max(held, reach); });
     std::swap(state->vertexCount, theirs.vertexCount);
     std::swap(state->indexCount, theirs.indexCount);
     std::swap(state->buffers, theirs.buffers);

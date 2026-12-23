@@ -12,10 +12,10 @@
 
 namespace haylen::gltf {
 
-// Checks the rules of glTF 2.0 about the data that accessors hold, in one pass over each accessor: finite floats, bounds that match the data, unit normals, tangents and rotations, colors within their range, indices that name a vertex and are never the value that restarts a strip, inverse bind matrices without projection, times that grow from zero, sparse indices that grow and stay below the count, and joints and weights that name joints of the skin, never twice for one vertex, with weights that sum to one, and the manifolds of `EXT_mesh_manifold`, whose edges pair up and whose merges join vertices at one position into their indices. The bounds of an accessor that a compressed mesh fills match its data, its weights sum to one and its colors stay in their range within the tolerance that the decoder gives for it, since compression may store the data in steps. The thresholds of the lengths and the sums are those of the official validator of glTF.
+// Checks the rules of glTF 2.0 about the data that accessors hold, in one pass over each accessor: finite floats, bounds that match the data, unit normals, tangents and rotations, colors within their range, indices that name a vertex and are never the value that restarts a strip, inverse bind matrices without projection, times that grow from zero, sparse indices that grow and stay below the count, and joints and weights that name joints of the skin, never twice for one vertex, with weights that sum to one, and the manifolds of `EXT_mesh_manifold`, whose edges pair up and whose merges join vertices at one position into their indices. The bounds of an accessor that decodes from compressed data tell of the values before the compression, which rounds them, orders the vertices anew and drops triangles without area, so they are not compared, while its weights sum to one and its colors stay in their range within the step that the decoder gives for it. The thresholds of the lengths and the sums are those of the official validator of glTF.
 class DataValidator final {
   public:
-    static void validate(const Document& document, const Diagnostics& diagnostics, std::span<const double> boundsTolerances);
+    static void validate(const Document& document, const Diagnostics& diagnostics, std::span<const double> compressionSteps);
 
   private:
     // What one accessor must obey, with the use that asked for each rule, which its message names.
@@ -35,11 +35,12 @@ class DataValidator final {
         bool described = false;
     };
 
-    DataValidator(const Document& target, const Diagnostics& documentDiagnostics, std::span<const double> tolerances);
+    DataValidator(const Document& target, const Diagnostics& documentDiagnostics, std::span<const double> steps);
 
     void collect();
     void describe(const Mesh& mesh);
     void validateSparse(std::size_t accessor) const;
+    [[nodiscard]] bool isCompressed(const Accessor& accessor) const noexcept;
     void validateAccessor(std::size_t accessor) const;
     void validateSkinning() const;
     void validateManifold(std::size_t mesh) const;
@@ -52,7 +53,7 @@ class DataValidator final {
     const Document& document;
     const Diagnostics& diagnostics;
     std::vector<Checks> checks;
-    std::span<const double> boundsTolerances;
+    std::span<const double> compressionSteps;
 };
 
 } // namespace haylen::gltf
