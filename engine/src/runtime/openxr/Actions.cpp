@@ -158,12 +158,8 @@ void Actions::read(XrSession session, XrSpace space, XrTime time, bool focused) 
         return;
     }
 
-    std::vector<XrActiveActionSet> active{{.actionSet = set.get(), .subactionPath = XR_NULL_PATH}};
-    if (appSet.isPresent()) {
-        active.push_back({.actionSet = appSet.get(), .subactionPath = XR_NULL_PATH});
-    }
-
-    const XrActionsSyncInfo sync{.type = XR_TYPE_ACTIONS_SYNC_INFO, .next = nullptr, .countActiveActionSets = static_cast<std::uint32_t>(active.size()), .activeActionSets = active.data()};
+    const std::array<XrActiveActionSet, 2> active{{{.actionSet = set.get(), .subactionPath = XR_NULL_PATH}, {.actionSet = appSet.get(), .subactionPath = XR_NULL_PATH}}};
+    const XrActionsSyncInfo sync{.type = XR_TYPE_ACTIONS_SYNC_INFO, .next = nullptr, .countActiveActionSets = appSet.isPresent() ? 2U : 1U, .activeActionSets = active.data()};
     gpu::openxr::Results::check(xrSyncActions(session, &sync), "read the controllers");
     readAppActions(session);
 
