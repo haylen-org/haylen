@@ -1,4 +1,5 @@
 // The kernels of the particles of 2D that simulate on the GPU, which `particles2d::GpuEmitter2D` runs in the compute pass of the frame, step by step as the emitter updates, and which keep every particle in the order it was born, as the simulation on the CPU does. A step plans its dispatches, moves the particles, marks the ones that live and fires the sub-emitters of the hits, the lives and the deaths, scans the marks, compacts the particles that live into the other buffer of particles, gives birth to the particles of the emission after them and samples the trails, and the births of a sub-emitter follow the step of its parent. A draw writes the sprites, the lights and the trails of the particles. The words of `particles2d_inputs` hold the settings of the emitter from the places that `particles2d_settings` names, and the words of `particles2d_state` hold the counts of the emitter, the sums of the scan, the marks of the particles and the particles that the emitter asks its sub-emitters to spawn.
+@include haylen/particles.glsl
 @include haylen/particles2d.glsl
 
 @block particles2d_params
@@ -37,6 +38,8 @@ uvec4 field_cells() {
 @end
 
 @block particles2d_settings
+@include_block particles_words
+
 // The places of the settings of an emitter in the words of its inputs, which `GpuEmitter2D` writes in the same order.
 const int kFlags = 0;
 const int kShape = 1;
@@ -110,21 +113,6 @@ const uint kColorFromImage = 256u;
 const uint kHasEndSizeScale = 512u;
 const uint kNewestFirst = 1024u;
 
-// The words of the state: the count of the live particles, the ones the last compaction kept, the ones the last spawn made and how many of them the first request made, every particle the emitter spawned and the count before the last spawn, the count before the step, where the two regions of the trails, the sums of the workgroups, the records of the sub-emitters and the counts of the records lie, with the most workgroups and the count of the sub-emitters, which the emitter writes once, and for each sub-emitter the records that the step fires and the records that the births fire after them.
-const int kCount = 0;
-const int kKept = 1;
-const int kMade = 2;
-const int kMadeFirst = 3;
-const int kSpawned = 4;
-const int kSpawnedBefore = 5;
-const int kPrevious = 6;
-const int kTrails = 7;
-const int kBlocks = 8;
-const int kGroups = 9;
-const int kRecords = 10;
-const int kSubCount = 11;
-const int kTriggerCounts = 12;
-
 // The words of the arguments.
 const int kParticleGroups = 0;
 const int kBirthGroups = 3;
@@ -133,11 +121,6 @@ const int kLightDraw = 10;
 const int kTrailDraw = 14;
 const int kLightGroups = 19;
 const int kLiveGroups = 22;
-
-// The flags of a particle.
-const uint kStuck = 1u;
-const uint kHit = 2u;
-const uint kTrailShift = 8u;
 
 // The shapes, the modes and the results, in the order of their enums.
 const uint kShapePoint = 0u;
@@ -158,66 +141,15 @@ const uint kCollisionField = 4u;
 const uint kResultBounce = 0u;
 const uint kResultStick = 1u;
 const uint kResultDie = 2u;
-const uint kTriggerBirth = 0u;
-const uint kTriggerDeath = 1u;
-const uint kTriggerCollision = 2u;
-const uint kTriggerAlive = 3u;
 
 // Hits slower than this only stop a particle against the surface, as on the CPU.
 const float kRestingSpeed = 30.0;
-const float kTau = 6.2831853;
-const float kPi = 3.1415927;
-const int kCurveSamples = 64;
-const int kSubEmitterWords = 12;
 const int kTriggerWords = 8;
 @end
 
 @block particles2d_reading
-float setting(int index) {
-    return uintBitsToFloat(inputs_words[index]);
-}
-
-uint setting_word(int index) {
-    return inputs_words[index];
-}
-
-vec2 setting_pair(int index) {
-    return vec2(setting(index), setting(index + 1));
-}
-
-bool has_flag(uint flag) {
-    return (setting_word(kFlags) & flag) != 0u;
-}
-
-// The random numbers of a step come from the seed of the step and the place of the invocation, so every invocation draws its own sequence.
-uint hash_word(uint value) {
-    uint state = value * 747796405u + 2891336453u;
-    uint word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
-    return (word >> 22u) ^ word;
-}
-
-uint next_word(inout uint seed) {
-    seed = hash_word(seed);
-    return seed;
-}
-
-float next_float(inout uint seed) {
-    return float(next_word(seed) >> 8u) / 16777216.0;
-}
-
-float next_range(inout uint seed, float low, float high) {
-    return low + (high - low) * next_float(seed);
-}
-
-float pick(inout uint seed, int index) {
-    float low = setting(index);
-    float high = setting(index + 1);
-    return low == high ? low : next_range(seed, low, high);
-}
-
-uint pick_count(inout uint seed, uint low, uint high) {
-    return low == high ? low : low + next_word(seed) % (high - low + 1u);
-}
+@include_block particles_reading
+@include_block particles_life
 
 vec2 rotate(vec2 point, float angle) {
     float c = cos(angle);
@@ -227,66 +159,6 @@ vec2 rotate(vec2 point, float angle) {
 
 vec2 from_angle(float angle, float length_value) {
     return vec2(cos(angle), sin(angle)) * length_value;
-}
-
-// The curves of the emitter come as 64 samples from the start to the end of the life, between which the curve runs straight.
-float curve_at(int index, float life) {
-    int first = int(setting_word(index));
-    float place = clamp(life, 0.0, 1.0) * float(kCurveSamples - 1);
-    int low = min(int(place), kCurveSamples - 2);
-    float low_value = setting(first + low);
-    return low_value + (setting(first + low + 1) - low_value) * (place - float(low));
-}
-
-float ease_down(int curve, uint flag, float life) {
-    return has_flag(flag) ? 1.0 - curve_at(curve, life) : 1.0;
-}
-
-vec4 unpack_color(uint packed) {
-    return unpackUnorm4x8(packed);
-}
-
-vec4 color_of(int first) {
-    return vec4(setting(first), setting(first + 1), setting(first + 2), setting(first + 3));
-}
-
-// The color over the life, as `Emitter::colorAt` blends it.
-vec4 color_at(float life) {
-    int count = int(setting_word(kColors));
-    int first = int(setting_word(kColors + 1));
-    if (count == 1) {
-        return color_of(first);
-    }
-
-    float progress = clamp(life, 0.0, 1.0);
-    bool steps = has_flag(kColorSteps);
-    int times = int(setting_word(kColorTimes));
-    if (times == 0) {
-        if (steps) {
-            return color_of(first + 4 * min(int(progress * float(count)), count - 1));
-        }
-
-        float scaled = progress * float(count - 1);
-        int index = min(int(scaled), count - 2);
-        return mix(color_of(first + 4 * index), color_of(first + 4 * index + 4), scaled - float(index));
-    }
-
-    int after = 0;
-    while (after < count && setting(times + after) <= progress) {
-        after += 1;
-    }
-
-    if (after == 0) {
-        return color_of(first);
-    }
-
-    int index = after - 1;
-    if (index + 1 >= count || steps) {
-        return color_of(first + 4 * index);
-    }
-
-    float span = setting(times + index + 1) - setting(times + index);
-    return span > 0.0 ? mix(color_of(first + 4 * index), color_of(first + 4 * index + 4), (progress - setting(times + index)) / span) : color_of(first + 4 * index + 4);
 }
 
 float life_of(Particle2D particle) {
@@ -966,10 +838,9 @@ Particle2D spawn_particle(inout uint seed, vec2 origin, vec2 inherited, vec4 tin
 @end
 
 @block particles2d_triggers
-// The records of the sub-emitters lie in the state of their parent in the order of the particles that fire them, as the simulation on the CPU spawns them. A dispatch counts the records that each particle fires and a scan turns the counts of its workgroups into where they start, then a second dispatch fires them again from the same seeds and writes each record in its place, so the order never depends on which workgroup ran first.
-const uint kPhaseStep = 0u;
-const uint kPhaseBirth = 1u;
+@include_block particles_firing
 
+// The records of the sub-emitters lie in the state of their parent in the order of the particles that fire them, as the simulation on the CPU spawns them. A dispatch counts the records that each particle fires and a scan turns the counts of its workgroups into where they start, then a second dispatch fires them again from the same seeds and writes each record in its place, so the order never depends on which workgroup ran first.
 // Writes the records that one firing of the sub-emitter asks for from the place on, where the particle was the seconds ago, with the velocity and the color it passes on, as `Emitter::trigger` does, and the records past the room of the sub-emitter stay out.
 void write_records(int sub, uint first, uint count, Particle2D particle, float lived) {
     int at = int(setting_word(kSubEmitters + 1)) + sub * kSubEmitterWords;
@@ -990,45 +861,17 @@ void write_records(int sub, uint first, uint count, Particle2D particle, float l
     }
 }
 
-// Fires the sub-emitter for the particle at the index in the phase and gives in `total` how many records the firings ask for, writing them from the place on when `write` holds: a hit, every firing of the life of a particle that the step spreads along the way it went, and a death in the step, or a birth. The seed of each particle and sub-emitter is the same in both dispatches of a phase.
+// Fires the sub-emitter for the particle at the index in the phase and gives in `total` how many records the firings ask for, writing them from the place on when `write` holds.
 void fire(int sub, Particle2D particle, uint index, uint phase, uint first, bool write, out uint total) {
-    int at = int(setting_word(kSubEmitters + 1)) + sub * kSubEmitterWords;
-    uint kind = setting_word(at);
-    uint capacity = setting_word(at + 7);
-    uint seed = hash_word(step_counts().y ^ hash_word(index * 2u + phase) ^ hash_word(uint(sub) + 0x9E3779B9u));
-    uint times = 0u;
-    float lived = 0.0;
-    float spread = 0.0;
-    if (phase == kPhaseBirth) {
-        // A newborn particle that hit a surface since it was born fires its hit too, since the next step forgets it.
-        bool hit = kind == kTriggerCollision && (particle.flags & kHit) != 0u;
-        times = kind == kTriggerBirth || hit ? 1u : 0u;
-        lived = hit ? 0.0 : particle.age;
-    } else if (kind == kTriggerCollision) {
-        times = (particle.flags & kHit) != 0u ? 1u : 0u;
-    } else if (kind == kTriggerDeath) {
-        times = particle.age >= particle.lifetime ? 1u : 0u;
-    } else if (kind == kTriggerAlive) {
-        // The firings of a step spread over it along the way the particle went, so a fast particle leaves a stream instead of a clump every frame.
-        float due = setting(at + 3) * step_update.x + next_float(seed);
-        times = due < float(capacity) ? uint(due) : capacity;
-        spread = step_update.x;
-    }
-
+    Firing firing = begin_firing(sub, particle.flags, particle.age, particle.lifetime, index, phase);
     total = 0u;
-    for (uint repeat = 0u; repeat < times && total < capacity; ++repeat) {
-        float probability = setting(at + 4);
-        if (probability < 1.0 && !(next_float(seed) < probability)) {
-            continue;
-        }
-
-        uint count = pick_count(seed, setting_word(at + 1), setting_word(at + 2));
-        float when = spread > 0.0 ? spread * float(times - 1u - repeat) / float(times) : lived;
+    for (uint repeat = 0u; repeat < firing.times && total < firing.capacity; ++repeat) {
+        uint count = next_firing(firing, sub);
         if (write) {
-            write_records(sub, first + total, count, particle, when);
+            write_records(sub, first + total, count, particle, firing_age(firing, repeat));
         }
 
-        total = min(total + count, capacity);
+        total = min(total + count, firing.capacity);
     }
 }
 
@@ -1040,49 +883,6 @@ uint fire_count(bool valid, int sub, Particle2D particle, uint index, uint phase
     }
 
     return total;
-}
-@end
-
-@block particles2d_scan
-// The workgroups of 128 invocations that scan their values, where each invocation of the workgroup reaches every call.
-shared uint scan_values[128];
-
-// Leaves in `scan_values` the sum of the values of each invocation and of the invocations before it in the workgroup.
-void scan_inclusive(uint value) {
-    uint local = gl_LocalInvocationID.x;
-    scan_values[local] = value;
-    barrier();
-    for (uint step = 1u; step < 128u; step <<= 1u) {
-        uint before = local >= step ? scan_values[local - step] : 0u;
-        barrier();
-        scan_values[local] += before;
-        barrier();
-    }
-}
-
-// Returns the sum of the values of the invocations before this one in the workgroup, and the sum of every value in `total`.
-uint scan_workgroup(uint value, out uint total) {
-    scan_inclusive(value);
-    total = scan_values[127];
-    uint inclusive = scan_values[gl_LocalInvocationID.x];
-    barrier();
-    return inclusive - value;
-}
-
-uint sum_workgroup(uint value) {
-    scan_inclusive(value);
-    uint total = scan_values[127];
-    barrier();
-    return total;
-}
-
-uint group_count(uint count) {
-    return (count + 127u) / 128u;
-}
-
-// The place of the sum of a workgroup of an array of sums, where the first array counts the particles that live and each other one the records of a sub-emitter.
-int block_of(int array, uint group) {
-    return int(state_words[kBlocks]) + array * int(state_words[kGroups]) + int(group);
 }
 @end
 
@@ -1139,23 +939,7 @@ layout(binding=0) buffer particles2d_state {
     uint state_words[];
 };
 
-// Ends every particle of the emitter and the records of its sub-emitters, in the order of the dispatches of the frame, and for a restart numbers the next particle as the first one, as the emitter on the CPU counts the particles it spawned from a restart on.
-void main() {
-    state_words[kCount] = 0u;
-    state_words[kKept] = 0u;
-    state_words[kMade] = 0u;
-    state_words[kMadeFirst] = 0u;
-    state_words[kPrevious] = 0u;
-    if (step_births().w != 0u) {
-        state_words[kSpawned] = 0u;
-        state_words[kSpawnedBefore] = 0u;
-    }
-
-    for (uint sub = 0u; sub < state_words[kSubCount]; ++sub) {
-        state_words[kTriggerCounts + int(sub) * 2] = 0u;
-        state_words[kTriggerCounts + int(sub) * 2 + 1] = 0u;
-    }
-}
+@include_block particles_clear_main
 @end
 
 @cs particles2d_plan_cs
@@ -1170,13 +954,7 @@ layout(binding=1) buffer particles2d_arguments {
     uint argument_words[];
 };
 
-void main() {
-    uint count = state_words[kCount];
-    state_words[kPrevious] = count;
-    argument_words[kParticleGroups] = (count + 127u) / 128u;
-    argument_words[kParticleGroups + 1] = 1u;
-    argument_words[kParticleGroups + 2] = 1u;
-}
+@include_block particles_plan_main
 @end
 
 @cs particles2d_simulate_cs
@@ -1240,7 +1018,7 @@ layout(binding=0) readonly buffer particles2d_particles {
 @include_block particles2d_reading
 @include_block particles2d_triggers
 @include_block particles2d_load
-@include_block particles2d_scan
+@include_block particles_scan
 
 // Counts the particles of the workgroup that live and the records that they fire for each sub-emitter, which the scan places.
 void main() {
@@ -1279,67 +1057,9 @@ layout(binding=1) buffer particles2d_arguments {
 
 @include_block particles2d_inputs_buffer
 @include_block particles2d_reading
-@include_block particles2d_scan
+@include_block particles_scan
 
-// Turns the sums of the workgroups of each array into where each workgroup starts, the count of the records of each sub-emitter, capped by its room, where a step clears the records that the births of the last step counted, and after a step the particles that the compaction keeps and the ones that the emission makes, in the order of its requests.
-void main() {
-    uint local = gl_LocalInvocationID.x;
-    bool births = step_births().w != 0u;
-    uint groups = group_count(births ? state_words[kMade] : state_words[kPrevious]);
-    uint per = (groups + 127u) / 128u;
-    uint first = min(local * per, groups);
-    uint last = min(first + per, groups);
-    int subs = int(setting_word(kSubEmitters));
-    uint kept = 0u;
-    for (int array = births ? 1 : 0; array <= subs; ++array) {
-        uint sum = 0u;
-        for (uint group = first; group < last; ++group) {
-            sum += state_words[block_of(array, group)];
-        }
-
-        // The records that the births fire follow the records of the step.
-        int counts = kTriggerCounts + (array - 1) * 2;
-        uint after = births ? state_words[counts] : 0u;
-        uint total;
-        uint start = scan_workgroup(sum, total) + after;
-        for (uint group = first; group < last; ++group) {
-            uint value = state_words[block_of(array, group)];
-            state_words[block_of(array, group)] = start;
-            start += value;
-        }
-
-        if (array == 0) {
-            kept = total;
-        } else if (local == 0u) {
-            int at = int(setting_word(kSubEmitters + 1)) + (array - 1) * kSubEmitterWords;
-            state_words[births ? counts + 1 : counts] = min(total, setting_word(at + 7));
-            if (!births) {
-                state_words[counts + 1] = 0u;
-            }
-        }
-    }
-
-    if (births || local != 0u) {
-        return;
-    }
-
-    uint room = setting_word(kMaxParticles) - min(kept, setting_word(kMaxParticles));
-    uint made_first = min(spawn_counts().x, room);
-    uint made = made_first + min(spawn_counts().y, room - made_first);
-    uint count = kept + made;
-    state_words[kKept] = kept;
-    state_words[kMade] = made;
-    state_words[kMadeFirst] = made_first;
-    state_words[kSpawnedBefore] = state_words[kSpawned];
-    state_words[kSpawned] += made;
-    state_words[kCount] = count;
-    argument_words[kBirthGroups] = group_count(made);
-    argument_words[kBirthGroups + 1] = 1u;
-    argument_words[kBirthGroups + 2] = 1u;
-    argument_words[kLiveGroups] = group_count(count);
-    argument_words[kLiveGroups + 1] = 1u;
-    argument_words[kLiveGroups + 2] = 1u;
-}
+@include_block particles_scan_main
 @end
 
 @cs particles2d_compact_cs
@@ -1361,7 +1081,7 @@ layout(binding=3) writeonly buffer particles2d_to {
 @include_block particles2d_reading
 @include_block particles2d_triggers
 @include_block particles2d_load
-@include_block particles2d_scan
+@include_block particles_scan
 
 // Moves the particles that live into the other buffer in the order they were born, and writes the records that they fire for each sub-emitter where the scan placed them.
 void main() {
@@ -1403,7 +1123,7 @@ layout(binding=0) readonly buffer particles2d_particles {
 @include_block particles2d_state_buffer
 @include_block particles2d_inputs_buffer
 @include_block particles2d_reading
-@include_block particles2d_scan
+@include_block particles_scan
 @include_block particles2d_trails
 @include_block particles2d_load
 
@@ -1455,7 +1175,7 @@ layout(binding=3) readonly buffer particles2d_collision {
 @include_block particles2d_birth
 @include_block particles2d_triggers
 @include_block particles2d_store
-@include_block particles2d_scan
+@include_block particles_scan
 
 // Makes the newborn at the place of the emission, in the order of its requests, where each request spreads its particles along its segment and over its seconds, as `Emitter::spawn` does, and moves it for the seconds it lived. The first pass writes the newborn after the particles that the compaction kept, casts the part of the step it lived through the shapes of the world from where it was born and counts the records it fires, and the second pass makes it again from the same seed and writes those records.
 void main() {
@@ -1519,29 +1239,7 @@ layout(binding=1) buffer particles2d_arguments {
     uint argument_words[];
 };
 
-// Plans a burst that the app asks for between two steps after the particles that live, as many as the room takes, which the spawn makes as it makes the emission of a step. The records that the last step fired went to the sub-emitters already, so the burst starts the records of its sub-emitters again.
-void main() {
-    uint capacity = step_births().z;
-    uint count = state_words[kCount];
-    uint made = min(spawn_counts().x, capacity - min(count, capacity));
-    state_words[kKept] = count;
-    state_words[kMade] = made;
-    state_words[kMadeFirst] = made;
-    state_words[kSpawnedBefore] = state_words[kSpawned];
-    state_words[kSpawned] += made;
-    state_words[kCount] = count + made;
-    for (uint sub = 0u; sub < state_words[kSubCount]; ++sub) {
-        state_words[kTriggerCounts + int(sub) * 2] = 0u;
-        state_words[kTriggerCounts + int(sub) * 2 + 1] = 0u;
-    }
-
-    argument_words[kBirthGroups] = (made + 127u) / 128u;
-    argument_words[kBirthGroups + 1] = 1u;
-    argument_words[kBirthGroups + 2] = 1u;
-    argument_words[kLiveGroups] = (count + made + 127u) / 128u;
-    argument_words[kLiveGroups + 1] = 1u;
-    argument_words[kLiveGroups + 2] = 1u;
-}
+@include_block particles_burst_plan_main
 @end
 
 @cs particles2d_births_plan_cs
@@ -1561,29 +1259,7 @@ layout(binding=2) readonly buffer particles2d_parent {
     uint parent_words[];
 };
 
-// Plans the births of a sub-emitter from the records of its parent, which the step and the births of the parent wrote, as many as its room takes. The records that its own step fired went to its sub-emitters already, so its births start the records of its sub-emitters again.
-void main() {
-    uint capacity = step_births().z;
-    uint records = min(parent_words[step_births().x] + parent_words[step_births().x + 1u], capacity);
-    uint count = state_words[kCount];
-    uint made = min(records, capacity - min(count, capacity));
-    state_words[kKept] = count;
-    state_words[kMade] = made;
-    state_words[kMadeFirst] = made;
-    state_words[kSpawnedBefore] = state_words[kSpawned];
-    state_words[kSpawned] += made;
-    state_words[kCount] = count + made;
-    for (uint sub = 0u; sub < state_words[kSubCount]; ++sub) {
-        state_words[kTriggerCounts + int(sub) * 2] = 0u;
-    }
-
-    argument_words[kBirthGroups] = (made + 127u) / 128u;
-    argument_words[kBirthGroups + 1] = 1u;
-    argument_words[kBirthGroups + 2] = 1u;
-    argument_words[kLiveGroups] = (count + made + 127u) / 128u;
-    argument_words[kLiveGroups + 1] = 1u;
-    argument_words[kLiveGroups + 2] = 1u;
-}
+@include_block particles_births_plan_main
 @end
 
 @cs particles2d_births_cs
@@ -1611,7 +1287,7 @@ layout(binding=3) readonly buffer particles2d_parent {
 @include_block particles2d_birth
 @include_block particles2d_triggers
 @include_block particles2d_store
-@include_block particles2d_scan
+@include_block particles_scan
 
 // Makes the particles that the records of the parent ask for, each where its record places it with the velocity and the tint it passes on, and moves it for the seconds the record says it lived, as `Emitter::trigger` spawns them. The first pass writes the newborn after the particles of the sub-emitter and counts the records it fires, and the second pass makes it again from the same seed and writes those records.
 void main() {

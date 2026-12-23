@@ -1,0 +1,108 @@
+#include "haylen/graphics/ComputePrograms.hpp"
+
+#include <algorithm>
+#include <format>
+#include <utility>
+
+#include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/FrameComposer.hpp"
+
+namespace haylen::graphics {
+
+ComputePrograms::ComputePrograms(Device& graphicsDevice, FrameComposer& frameComposer, std::string_view packageName, std::vector<std::string_view> programNames, Loader shaderLoader) : device(graphicsDevice), composer(frameComposer), package(packageName), uniformsLabel(std::format("haylen-{}-uniforms", packageName)), names(std::move(programNames)), loader(std::move(shaderLoader)) {}
+
+ComputePrograms::~ComputePrograms() = default;
+
+std::optional<std::string> ComputePrograms::getRefusal(const gpu::Device::Capabilities& capabilities, const Needs& needs) {
+    if (!capabilities.compute) {
+        return "the graphics API of this device runs no compute programs";
+    }
+
+    if (!capabilities.indirectBuffers) {
+        return "the graphics API of this device takes no indirect arguments";
+    }
+
+    if (capabilities.maxComputeStorageBuffers < needs.storageBuffers || capabilities.maxWorkgroupInvocations < needs.invocations) {
+        return std::format("the compute programs of this device bind fewer than {} storage buffers or run fewer than {} invocations in a workgroup", needs.storageBuffers, needs.invocations);
+    }
+
+    return std::nullopt;
+}
+
+std::string ComputePrograms::getProgramName(std::string_view name) const {
+    std::string made = package + '_';
+    for (const char letter : name) {
+        if (letter >= 'A' && letter <= 'Z') {
+            made += '_';
+            made += static_cast<char>(letter - 'A' + 'a');
+        } else {
+            made += letter;
+        }
+    }
+
+    return made;
+}
+
+const ComputeProgram& ComputePrograms::get(std::size_t program) {
+    if (programs.empty()) {
+        const Shader shader = loader();
+        std::vector<ComputeProgram> made;
+        made.reserve(names.size());
+        for (const std::string_view name : names) {
+            made.emplace_back(device, shader, getProgramName(name));
+        }
+
+        programs = std::move(made);
+    }
+
+    return programs.at(program);
+}
+
+// Each binding takes its resource by its name, since the compiler leaves out of a program the bindings that it never reads.
+ComputeProgram::Dispatch ComputePrograms::bind(const ComputeProgram& program, std::initializer_list<Named> named) const {
+    ComputeProgram::Dispatch made;
+    const std::vector<ComputeProgram::Binding>& bindings = program.getBindings(device);
+    for (std::size_t slot = 0; slot < bindings.size(); ++slot) {
+        const auto found = std::ranges::find(named, std::string_view(bindings[slot].name), &Named::name);
+        if (found != named.end()) {
+            made.resources[slot] = found->resource;
+        }
+    }
+
+    return made;
+}
+
+void ComputePrograms::dispatch(const ComputeProgram& program, std::initializer_list<Named> named, int groups) {
+    ComputeProgram::Dispatch made = bind(program, named);
+    made.groups = {groups, 1, 1};
+    composer.dispatch(program, made);
+}
+
+void ComputePrograms::dispatch(const ComputeProgram& program, std::initializer_list<Named> named, const Buffer& arguments, std::size_t offset) {
+    ComputeProgram::Dispatch made = bind(program, named);
+    made.indirect = arguments;
+    made.indirectOffset = offset;
+    composer.dispatch(program, made);
+}
+
+// A frame that outgrows the buffer moves on to a buffer twice as large, while the dispatches that read the old one keep it until the frame ends.
+ComputeProgram::Resource ComputePrograms::writeUniforms(std::span<const std::byte> block) {
+    const std::size_t slot = (block.size() + gpu::Device::kUniformBufferAlignment - 1) / gpu::Device::kUniformBufferAlignment * gpu::Device::kUniformBufferAlignment;
+    if (!uniforms.isValid() || uniformOffset + slot > uniforms.getSize()) {
+        const std::size_t size = std::max({uniforms.isValid() ? uniforms.getSize() * 2 : 0, kUniformSlots * gpu::Device::kUniformBufferAlignment, uniformOffset + slot});
+        uniforms = device.createBuffer(size, {.usage = {.uniform = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = uniformsLabel, .announcesLoss = false});
+        uniformOffset = 0;
+    }
+
+    device.writeBuffer(uniforms, uniformOffset, block);
+    ComputeProgram::Resource placed{.buffer = uniforms, .offset = uniformOffset};
+    uniformOffset += slot;
+    return placed;
+}
+
+void ComputePrograms::endFrame() noexcept {
+    uniformOffset = 0;
+    ++frame;
+}
+
+} // namespace haylen::graphics

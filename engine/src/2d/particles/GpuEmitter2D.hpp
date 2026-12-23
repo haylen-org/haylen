@@ -17,6 +17,7 @@
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/graphics/Buffer.hpp"
 #include "haylen/graphics/ComputeProgram.hpp"
+#include "haylen/graphics/ComputePrograms.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
@@ -141,11 +142,7 @@ class GpuEmitter2D final {
         [[nodiscard]] bool operator==(const Layout& other) const noexcept = default;
     };
 
-    // A resource of a dispatch with the name of its binding.
-    struct Named {
-        std::string_view name;
-        graphics::ComputeProgram::Resource resource;
-    };
+    using Named = graphics::ComputePrograms::Named;
 
     // The words of the state, the arguments and the inputs that the CPU writes or reads, as `particles2d_settings` names them.
     static constexpr std::size_t kTrails = 7;
@@ -204,6 +201,7 @@ class GpuEmitter2D final {
     void readCount();
 
     GpuSimulation2D& gpu;
+    graphics::ComputePrograms& programs;
     Place place;
     Layout layout;
     bool hasBirthSubs = false;

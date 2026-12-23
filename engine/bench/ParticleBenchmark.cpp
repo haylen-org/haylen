@@ -268,7 +268,7 @@ class ParticleBenchmark final {
 
                 milliseconds.push_back(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count());
                 engine.getFrameComposer().endFrame(engine.getWindow().isTransparent());
-                simulation.endFrame();
+                simulation.getPrograms().endFrame();
                 gpu.addFrame(engine, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count());
             }
 

@@ -17,15 +17,13 @@
 #include "haylen/2d/particles/ImageShape.hpp"
 #include "haylen/2d/physics/World2D.hpp"
 #include "haylen/graphics/Device.hpp"
-#include "haylen/graphics/FrameComposer.hpp"
-#include "haylen/graphics/Shader.hpp"
 #include "math/NoiseHelper.hpp"
 
 namespace haylen::particles2d {
 
-GpuEmitter2D::GpuEmitter2D(GpuSimulation2D& simulation, const EmitterConfig& config, const Derived& derived) : gpu(simulation) {
+GpuEmitter2D::GpuEmitter2D(GpuSimulation2D& simulation, const EmitterConfig& config, const Derived& derived) : gpu(simulation), programs(simulation.getPrograms()) {
     configure(config, derived);
-    gpu.getDevice().follow({.refill = [this] { refill(); }}, reads.getLifetime());
+    programs.getDevice().follow({.refill = [this] { refill(); }}, reads.getLifetime());
 }
 
 GpuEmitter2D::~GpuEmitter2D() = default;
@@ -74,7 +72,7 @@ void GpuEmitter2D::configure(const EmitterConfig& config, const Derived& derived
 
 // A buffer larger than the device binds stops the configuration before any buffer exists, with the room that the emitter asked for.
 void GpuEmitter2D::build(const Layout& planned) {
-    graphics::Device& device = gpu.getDevice();
+    graphics::Device& device = programs.getDevice();
     const std::size_t largest = device.getGpu().getCapabilities().maxStorageBufferSize;
     const std::size_t vertices = planned.capacity * (planned.trailLength + 1) * kTrailVertices * graphics2d::MeshBuffer2D::kVertexSize;
     const std::size_t needed = std::max({planned.capacity * kParticleBytes, planned.words * sizeof(std::uint32_t), vertices});
@@ -125,7 +123,7 @@ void GpuEmitter2D::build(const Layout& planned) {
 void GpuEmitter2D::refill() {
     const Layout kept = layout;
     build(kept);
-    gpu.getDevice().writeBuffer(inputs, 0, std::as_bytes(std::span(inputWords)));
+    programs.getDevice().writeBuffer(inputs, 0, std::as_bytes(std::span(inputWords)));
 }
 
 // Every segment between two points of a ribbon joins the four vertices across each point with three quads, the fade, the core and the other fade.
@@ -212,11 +210,11 @@ void GpuEmitter2D::writeInputs(const EmitterConfig& config, const Derived& deriv
     inputWords = makeInputs(config, derived, layout);
     const std::span<const std::byte> bytes = std::as_bytes(std::span(inputWords));
     if (inputs.isValid() && inputs.getSize() >= bytes.size()) {
-        gpu.getDevice().writeBuffer(inputs, 0, bytes);
+        programs.getDevice().writeBuffer(inputs, 0, bytes);
         return;
     }
 
-    inputs = gpu.getDevice().createBuffer(bytes, {.usage = {.storage = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-particles2d-settings", .announcesLoss = false});
+    inputs = programs.getDevice().createBuffer(bytes, {.usage = {.storage = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-particles2d-settings", .announcesLoss = false});
 }
 
 // The settings lie where `particles2d_settings` names them, and the lists that a configuration sizes follow them, each named by its count and its first word.
@@ -467,16 +465,16 @@ void GpuEmitter2D::writeCollision() {
 
     const std::span<const std::byte> bytes = std::as_bytes(std::span(collisionWords));
     if (collision.getSize() < bytes.size()) {
-        collision = gpu.getDevice().createBuffer(std::max(collision.getSize() * 2, bytes.size()), {.usage = {.storage = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-particles2d-world", .announcesLoss = false});
+        collision = programs.getDevice().createBuffer(std::max(collision.getSize() * 2, bytes.size()), {.usage = {.storage = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-particles2d-world", .announcesLoss = false});
     }
 
-    gpu.getDevice().writeBuffer(collision, 0, bytes);
+    programs.getDevice().writeBuffer(collision, 0, bytes);
 }
 
 // A field that collides needs its texture on the device, which the field writes when it uploads after a build, and every other emitter binds the white texture in its place.
 graphics::ComputeProgram::Resource GpuEmitter2D::getField() const {
     if (!usesField || collisionField == nullptr) {
-        return {.texture = gpu.getDevice().getWhiteTexture()};
+        return {.texture = programs.getDevice().getWhiteTexture()};
     }
 
     if (!collisionField->getTexture().isValid()) {
@@ -503,7 +501,7 @@ GpuEmitter2D::Block GpuEmitter2D::makeBlock() const {
 
 graphics::ComputeProgram::Resource GpuEmitter2D::writeBlock(const Block& block) {
     static_assert(sizeof(Block) == 240);
-    return gpu.writeUniforms(std::as_bytes(std::span(&block, 1)));
+    return programs.writeUniforms(std::as_bytes(std::span(&block, 1)));
 }
 
 graphics::ComputeProgram::Resource GpuEmitter2D::bound(const graphics::Buffer& buffer) noexcept {
@@ -523,23 +521,14 @@ std::size_t GpuEmitter2D::getRecordsWord(std::size_t subEmitter) const noexcept 
     return layout.records + first * kRecordWords;
 }
 
-// Each binding takes its resource by its name, since the compiler leaves out of a program the bindings that it never reads.
+// A dispatch without a word of the arguments runs one workgroup.
 void GpuEmitter2D::dispatch(const graphics::ComputeProgram& program, std::initializer_list<Named> named, std::optional<std::size_t> groupsWord) {
-    graphics::ComputeProgram::Dispatch made;
-    const std::vector<graphics::ComputeProgram::Binding>& bindings = program.getBindings(gpu.getDevice());
-    for (std::size_t slot = 0; slot < bindings.size(); ++slot) {
-        const auto found = std::find_if(named.begin(), named.end(), [&](const Named& entry) { return entry.name == bindings[slot].name; });
-        if (found != named.end()) {
-            made.resources[slot] = found->resource;
-        }
-    }
-
     if (groupsWord) {
-        made.indirect = arguments;
-        made.indirectOffset = *groupsWord * sizeof(std::uint32_t);
+        programs.dispatch(program, named, arguments, *groupsWord * sizeof(std::uint32_t));
+    } else {
+        programs.dispatch(program, named, 1);
     }
 
-    gpu.getComposer().dispatch(program, made);
     simulated = true;
 }
 
@@ -598,7 +587,7 @@ void GpuEmitter2D::step(float deltaSeconds, const std::array<Request, 2>& reques
 
     const std::array<float, 4> moduleStep{deltaSeconds, place.center.x, place.center.y, 0.0F};
     for (const graphics::ComputeProgram& module : modules) {
-        const graphics::ComputeProgram::Resource uniforms = gpu.writeUniforms(std::as_bytes(std::span(moduleStep)));
+        const graphics::ComputeProgram::Resource uniforms = programs.writeUniforms(std::as_bytes(std::span(moduleStep)));
         dispatch(module, {{"particles2d_step", uniforms}, {"particles2d_particles", bound(particles[current])}, {"particles2d_state", stateBound}}, kParticleGroups);
     }
 
@@ -714,13 +703,13 @@ void GpuEmitter2D::readCount() {
     const std::uint64_t asked = changes;
     const std::uint64_t askedGeneration = generation;
     // clang-format off
-    gpu.getDevice().readBuffer(state, 0, sizeof(std::uint32_t), [this, asked, askedGeneration](std::optional<std::vector<std::uint8_t>> bytes, const std::string& error) {
+    programs.getDevice().readBuffer(state, 0, sizeof(std::uint32_t), [this, asked, askedGeneration](std::optional<std::vector<std::uint8_t>> bytes, const std::string& error) {
         if (askedGeneration != generation) {
             return;
         }
 
         reading = false;
-        if (gpu.getDevice().getGpu().isLost()) {
+        if (programs.getDevice().getGpu().isLost()) {
             return;
         }
 
@@ -758,8 +747,8 @@ void GpuEmitter2D::writeDraws(graphics2d::Renderer2D& renderer) {
 
 void GpuEmitter2D::draw(graphics2d::Renderer2D& renderer, const EmitterConfig& config) {
     runClear();
-    if (drawnFrame != gpu.getFrame()) {
-        drawnFrame = gpu.getFrame();
+    if (drawnFrame != programs.getFrame()) {
+        drawnFrame = programs.getFrame();
         writeDraws(renderer);
     }
 

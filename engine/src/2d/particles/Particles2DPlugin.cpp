@@ -136,7 +136,7 @@ void Particles2DPlugin::stop(core::Engine&) {
 }
 
 void Particles2DPlugin::endFrame(core::Engine&, const core::Plugin::StageContext&) {
-    gpuSimulation->endFrame();
+    gpuSimulation->getPrograms().endFrame();
 }
 
 EmitterConfig::Module Particles2DPlugin::findModule(std::string_view name) const {
