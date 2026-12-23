@@ -1600,7 +1600,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 5
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** Auditoria do código em 2026-12-22: falta `graphics3d.capabilities()`, `degradedFeatures` nas estatísticas e os testes com capacidades simuladas no device nulo.
+- **Progress:** A lista de recursos degradados existe em `graphics3d.stats().degraded`, feita com a KB-100. Faltam `graphics3d.capabilities()` e os testes com capacidades simuladas no device nulo.
 
 #### Description
 
@@ -3455,7 +3455,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 5
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** Em 2026-12-23 começaram as estatísticas do 3D. As visões de depuração vêm em seguida.
+- **Progress:** A lista do que as visões 3D desenham com menos está no `main`, em `graphics3d.stats().degraded` e na janela de estatísticas. Seguem as visões de depuração.
 
 #### Description
 
@@ -7721,7 +7721,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 5
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** O jogo está escrito no `main`, em `samples/games/lantern-cove`. Ele ainda não rodou numa engine: faltam a corrida no player headless, as capturas olhadas e a leitura do código junto com o resultado delas.
+- **Progress:** O jogo está no `main`, em `samples/games/lantern-cove`, e roda inteiro no player headless, por roteiro e ao acaso, com substitutos no lugar de três partes: o apoio dos pés, a cúpula do céu e o shader do céu. Faltam a corrida sem substitutos, as capturas olhadas e os aparelhos.
 
 #### Description
 
@@ -7738,12 +7738,13 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 
 #### Testes pendentes
 
-- [ ] **Player headless do handoff/headless-1223 com os pacotes 3D reais, ou o primeiro player headless do SDK de um main atual:** Rodar samples/games/lantern-cove inteiro. O jogo joga sozinho por source/tour.lua: acende o farol da colina, navega até uma ilhota, acende o segundo farol e vence um caranguejo à noite. Esperado: O log termina com "The tour finished." e a saída é 0. A amostra nunca rodou em uma engine antes disso.
+- [ ] **Primeiro player headless do SDK de um main atual:** Rodar samples/games/lantern-cove como está no main, sem mudança: o jogo joga sozinho por source/tour.lua, do acampamento ao segundo farol e ao caranguejo da noite. Esperado: O log termina com "The tour finished." e a saída é 0. Já passou: o jogo por roteiro e ao acaso no player headless de handoff/headless-1223, com substitutos no lugar de três partes, que essa rodada não prova: o modificador de apoio dos pés (footPlacement), a cúpula do céu com a escrita de profundidade do exemplo e o shader do céu compilado pela ferramenta a partir do exemplo.
 - [ ] **Navegador em WebGPU e em WebGL2, e o player do Mac:** Capturar o título, --play, --phase dusk --place dock, --phase night --place beacon e --phase dawn, o barco navegando e o farol aceso, com dois quadros seguidos de um momento parado. Esperado: Uma ideia clara por quadro, sombras no chão, mar e céu sem emendas, o barril nas mãos, o jogador sentado no banco do barco com a lanterna da proa na frente, chamas e areia sem quadrados visíveis, HUD legível e nada cortado.
 - [ ] **macOS, Windows, Linux, simuladores de iPhone, iPad e Apple TV, emulador Android e navegador:** Abrir o jogo, zarpar, andar, pegar um barril, pausar, trocar o idioma e a imagem nas configurações e voltar ao título, com mouse e teclado, toque, controle e o controle remoto da TV. Esperado: Todo caminho funciona em cada aparelho, o mouse volta livre nos menus, os controles de toque aparecem só com toque e as dicas mostram o botão certo.
 - [ ] **Player do Mac com o motor de física real:** Entrar no barco parado, acelerar, virar, dar ré, bater no cais e chegar a cada ilhota com três barris. Rolar um barril para o mar. Esperado: O barco flutua reto com o piso seco, chega perto de 7 m/s, vira sem capotar, para sozinho e deixa desembarcar. O barril flutua e volta ao acampamento se sair da enseada.
 - [ ] **iPhone 13, moto g8 e Apple TV 4K do dono:** Medir o tempo de quadro no acampamento, no barco e à noite com oito caranguejos, com a imagem Rápida e a Bonita. Esperado: 60 quadros por segundo com a imagem padrão do aparelho. Se faltar, ajustar os valores de setDetail e nunca esconder a perda.
 - [ ] **Qualquer aparelho com som:** Ouvir a música do dia e da noite, o mar, os passos, o cais, o barco, o fogo e os golpes. Esperado: Volumes equilibrados, laços sem emenda e sons que vêm do lugar certo. Ninguém ouviu os sons ainda.
+- [ ] **Player headless e depois uma pessoa no player do Mac:** Jogar oito noites, com o roteiro e à mão, agora que os caranguejos andam em toda encosta que o jogador anda e cercam quem sobe numa pedra. Contar os corações perdidos e os desmaios por noite. Esperado: A noite assusta e dá para vencer: quem fica perto do farol aceso sobrevive, e quem joga pela primeira vez não desmaia em todas. Se passar do ponto, ajustar os valores de crabs em source/config.lua.
 
 #### Attachments
 
