@@ -2989,6 +2989,8 @@ if(haylen_benchmarks)
 
   # The render benchmark times whole frames of sprites, shapes, text, rich text and interface components on the headless platform, with the draw calls, uploads and allocations of each frame.
   haylen_add_benchmark(haylen-render-benchmark RenderBenchmark.cpp DRAWS LIBRARIES haylen-benchmark-table haylen::lua haylen::headless haylen-benchmark-app haylen-benchmark-frames)
+  haylen_compile_shader(haylen-render-benchmark SOURCE "${CMAKE_CURRENT_LIST_DIR}/bench/shaders/benchmark-layer.glsl" SYMBOL getBenchmarkLayerShader)
+  haylen_join_shaders(haylen-render-benchmark-shaders haylen-render-benchmark)
 
   # The render benchmark of 3D times whole frames of views of 3D the same way, with their lights, shadows, instances, materials, water, crowds and skinned characters.
   haylen_add_benchmark(haylen-render3d-benchmark Render3DBenchmark.cpp DRAWS LIBRARIES haylen-benchmark-table haylen::lua haylen::headless haylen-benchmark-app haylen-benchmark-frames haylen-benchmark-meshlets haylen-benchmark-rays)

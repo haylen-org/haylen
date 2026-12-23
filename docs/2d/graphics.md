@@ -1621,9 +1621,10 @@ haylen engine bench --suite render
 The suite `render` builds `haylen-render-benchmark` in Release, from `engine/bench/RenderBenchmark.cpp`. It runs whole engine frames on the headless platform, whose null GPU device takes the draw calls and uploads without a GPU. So it measures what the frame thread spends to record, sort, batch and submit. With `--graphics-api` or `--gpu` it draws the same frames offscreen through the GPU devices of the build and adds the time of the GPU, as the [benchmarks guide](../tools/benchmarks.md) explains. Each scene runs 30 warm-up frames and 300 measured frames of a 1920 by 1080 design area:
 
 - Ten thousand sprites in runs of four textures, and then alternating them.
+- Eight layers of sprites that each cover the whole screen, in one batch of one, two, four and eight textures, from two of eight textures and through a material, whose GPU time shows what the textures of a batch cost in every pixel, with the time of the first frame of a batch, which makes its pipelines.
 - 400 gems of 256 pixels that overlap across the screen, drawn as their rectangles and then through the outlines that their atlas traced, whose GPU time on a real device shows the fill that the transparent corners cost.
 - A thousand circles, rounded panels and lines.
-- 400 circles under a bar, a card and a sheet of glass, and the same circles without the glass.
+- 400 circles under a bar, a card and a sheet of glass, and the same circles without the glass, and then one glass over the whole screen, with and without a rim and a refraction along its edge.
 - 200 kept paths of curves, arcs and a hole, each filled by the even-odd rule and stroked with round joins, and then one wave of 16 curves whose commands change every frame.
 - 200 labels that stay the same, and 200 labels whose numbers change every frame.
 - Text that draws a new character every frame, and a page of 500 new characters of many strokes every frame, as a page of Chinese opens.

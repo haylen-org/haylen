@@ -93,6 +93,9 @@ class EmbeddedFiles final {
 
     // The shader package of the rays that the render benchmark of 3D counts, which only that benchmark embeds.
     [[nodiscard]] static std::span<const std::uint8_t> getBenchmarkRaysShader();
+
+    // The shader package of the material of the layers that the render benchmark draws, which only that benchmark embeds.
+    [[nodiscard]] static std::span<const std::uint8_t> getBenchmarkLayerShader();
 };
 
 } // namespace haylen::core

@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -18,9 +19,13 @@
 #include "core/EmbeddedFiles.hpp"
 #include "haylen/2d/animation/AtlasBuilder.hpp"
 #include "haylen/2d/graphics/Camera.hpp"
+#include "haylen/2d/graphics/DrawOrder.hpp"
 #include "haylen/2d/graphics/Glass.hpp"
+#include "haylen/2d/graphics/Material.hpp"
 #include "haylen/2d/graphics/Path.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
+#include "haylen/2d/graphics/SpriteData.hpp"
+#include "haylen/2d/graphics/SpriteInstance.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Utf8.hpp"
@@ -29,6 +34,7 @@
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/GpuAlgorithms.hpp"
 #include "haylen/graphics/Image.hpp"
+#include "haylen/graphics/Shader.hpp"
 #include "haylen/io/MemoryPackage.hpp"
 #include "haylen/lua/Application.hpp"
 #include "haylen/math/Math.hpp"
@@ -69,6 +75,7 @@ class RenderBenchmark final {
         BenchmarkTable::printTitles("Scene", BenchmarkFrames::kColumns);
         BenchmarkFrames frames(engine, gpu);
         measureSprites(engine, frames);
+        measureLayers(engine, frames);
         measureOverdraw(engine, frames);
         measureShapes(frames);
         measureGlass(frames);
@@ -91,6 +98,9 @@ class RenderBenchmark final {
     // The numbers that the algorithms over buffers work on, and the cells that they lie in.
     static constexpr std::size_t kNumbers = std::size_t{1} << 20U;
     static constexpr std::size_t kCells = 65536;
+
+    // The sprites of 120 units, 16 across and 9 down, that cover the screen once.
+    static constexpr std::size_t kLayerSprites = 144;
 
     // A face whose letters are strokes across and down, each a contour of its own, with the lines and the size that a Chinese character has on average.
     class StrokeFace final : public text::FontFace {
@@ -172,6 +182,65 @@ class RenderBenchmark final {
             }
         });
         // clang-format on
+    }
+
+    // Eight layers of half transparent sprites that each cover the whole screen, in one batch of one, two, four and eight textures, from two of eight textures, which the program of eight draws, and from two textures through a material, so the time of the GPU shows what the textures that a batch could read cost in every pixel. The first batch comes with the time of its first frame, which makes its pipelines.
+    static void measureLayers(core::Engine& engine, BenchmarkFrames& frames) {
+        struct Layers {
+            std::string_view name;
+            std::size_t held;
+            std::size_t used;
+            bool shaded;
+        };
+
+        static constexpr std::array<Layers, 6> kRows{{
+            {"Layers, 8 full screens from 2 textures", 2, 2, false},
+            {"Layers, 8 full screens from 1 texture", 1, 1, false},
+            {"Layers, 8 full screens from 4 textures", 4, 4, false},
+            {"Layers, 8 full screens from 8 textures", 8, 8, false},
+            {"Layers, 8 full screens from 2 of 8 textures", 8, 2, false},
+            {"Layers, 8 full screens from 2 textures, material", 2, 2, true},
+        }};
+        std::vector<graphics::Texture> textures;
+        for (std::size_t index = 0; index < graphics2d::SpriteData::kMaxTextures; ++index) {
+            textures.push_back(engine.getGraphics().createTexture(graphics::Image(128, 128, math::Color{0.125F * static_cast<float>(index + 1), 0.5F, 0.8F, 1.0F})));
+        }
+
+        graphics2d::Material material(graphics::Shader::parse(core::EmbeddedFiles::getBenchmarkLayerShader(), "benchmark-layer"));
+        material.set("tint", math::Color{0.9F, 1.0F, 0.8F, 1.0F});
+
+        const graphics2d::Camera camera;
+        for (const Layers& row : kRows) {
+            std::vector<graphics2d::SpriteInstance> sprites(kLayerSprites * 8);
+            std::vector<graphics2d::SpriteData> data(sprites.size());
+            for (std::size_t index = 0; index < sprites.size(); ++index) {
+                const std::size_t place = index % kLayerSprites;
+                sprites[index] = {.position = {static_cast<float>(place % 16) * 120.0F - 900.0F, static_cast<float>(place / 16) * 120.0F - 480.0F}, .size = {120.0F, 120.0F}, .color = {1.0F, 1.0F, 1.0F, 0.5F}};
+                data[index].texture = static_cast<std::uint8_t>(index % row.used);
+            }
+
+            graphics2d::DrawOrder order;
+            if (row.shaded) {
+                order.material = material;
+            }
+
+            const std::span<const graphics::Texture> held = std::span(textures).first(row.held);
+            std::vector<std::chrono::steady_clock::time_point> starts;
+            // clang-format off
+            frames.measure(row.name, [&camera, &sprites, &data, &order, &starts, held](core::Engine& current) {
+                if (starts.size() < 2) {
+                    starts.push_back(std::chrono::steady_clock::now());
+                }
+
+                graphics2d::Renderer2D& renderer = current.getService<haylen::graphics2d::Renderer2D>();
+                renderer.beginWorld(camera);
+                renderer.drawBatch(held, sprites, data, order);
+            });
+            // clang-format on
+            if (&row == &kRows.front() && starts.size() == 2) {
+                BenchmarkTable::printValue("Their first frame, ms", std::format("{:.1f}", std::chrono::duration<double, std::milli>(starts[1] - starts[0]).count()));
+            }
+        }
     }
 
     // Draws 400 gems of 256 pixels that overlap across the screen, from an atlas that draws their rectangles and from one that traced their outlines, so the time of the GPU shows the fill that the transparent corners cost.
@@ -293,6 +362,18 @@ class RenderBenchmark final {
                 renderer.drawGlass({.bounds = {60.0F, 40.0F, 1800.0F, 140.0F}, .radii = {70.0F, 70.0F, 70.0F, 70.0F}}, look);
                 renderer.drawGlass({.bounds = {660.0F, 300.0F, 600.0F, 360.0F}, .radii = {40.0F, 40.0F, 40.0F, 40.0F}}, look);
                 renderer.drawGlass({.bounds = {0.0F, 680.0F, 1920.0F, 400.0F}, .radii = {40.0F, 40.0F, 0.0F, 0.0F}}, look);
+            });
+            // clang-format on
+        }
+
+        // One glass over the whole screen that only blurs, and one that also bends and lights the image along its edge, so the difference is what the band of the edge costs in every pixel.
+        for (const bool edge : {false, true}) {
+            // clang-format off
+            frames.measure(edge ? "Glass, the whole screen with an edge" : "Glass, the whole screen", [edge](core::Engine& current) {
+                graphics2d::Renderer2D& renderer = current.getService<haylen::graphics2d::Renderer2D>();
+                renderer.beginScreen();
+                renderer.drawRect({0.0F, 0.0F, 960.0F, 1080.0F}, math::Color{0.9F, 0.5F, 0.2F, 1.0F});
+                renderer.drawGlass({.bounds = {0.0F, 0.0F, 1920.0F, 1080.0F}, .radii = {40.0F, 40.0F, 40.0F, 40.0F}}, {.blur = 24.0F, .rim = edge ? 0.6F : 0.0F, .refraction = edge ? 12.0F : 0.0F});
             });
             // clang-format on
         }
