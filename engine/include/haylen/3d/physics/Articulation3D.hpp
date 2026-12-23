@@ -162,7 +162,7 @@ class Articulation3D final {
     void readCarrier();
 
     // Places the base where the parent stands at the end of the step when it moves its center of mass and turns from where it started at these velocities.
-    void placeBase(float deltaSeconds, const Body::Transform& start, math::Vec3 startCenter, math::Vec3 angular, math::Vec3 linear);
+    void placeBase(float deltaSeconds, const Body::Transform& start, math::Vec3 parentCenter, math::Vec3 angular, math::Vec3 linear);
 
     // Gives a dynamic parent the velocities of the base, less the gravity that the step of the world adds.
     void moveParent(float deltaSeconds);

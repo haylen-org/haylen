@@ -676,8 +676,8 @@ void Articulation3D::readCarrier() {
 }
 
 // A body moves its center of mass along its velocity and turns around it by its angular velocity over a step of the world, so the base that stands where the parent does at the start of the step lands where the step of the world takes the parent, with the links that hang from it.
-void Articulation3D::placeBase(float deltaSeconds, const Body::Transform& start, math::Vec3 startCenter, math::Vec3 angular, math::Vec3 linear) {
-    const math::Vec3 center = startCenter + linear * deltaSeconds;
+void Articulation3D::placeBase(float deltaSeconds, const Body::Transform& start, math::Vec3 parentCenter, math::Vec3 angular, math::Vec3 linear) {
+    const math::Vec3 center = parentCenter + linear * deltaSeconds;
     const math::Vec3 turn = angular * deltaSeconds;
     const float angle = turn.getLength();
     const math::Quat rotation = angle > 0.0F ? (math::Quat::fromAxisAngle(turn / angle, angle) * start.rotation).getNormalized() : start.rotation;
