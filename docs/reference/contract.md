@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 247 of the contract.
+The engine follows version 248 of the contract.
 
 ## The context ai
 
@@ -11738,6 +11738,266 @@ In Lua: the module `haylen.storage` reaches it.
 | `add(name: string, backend: object<SaveBackend>, owner: owner)` | `handle<SaveBackend>` | `frame` | `invalid`, `stale` | Adds a backend under a name until its owner ends or it is removed. |
 | `remove(backend: handle<SaveBackend>)` | Nothing | `frame` | `stale` | Removes a backend, and a push or a pull that waits for its answer fails with a sentence that names the backend. |
 | `find(name: string)` | `object<SaveBackend>` | `frame` | `notFound` | Finds a backend by its name. |
+
+## The context text
+
+The text of the engine: the formats of the font files that fonts read, the shapers that turn the letters of a run into the glyphs of a font, the language segmenters that change the scripts, the characters and the line breaks of text by the rules of a language, and the families of the font library that names find.
+
+### `haylen.text.FontFace`
+
+An interface. One face of a font file whose format holds its glyphs in a way of its own, which a `FontFormat` opens. Every length is in font units, with y pointing up from the baseline, and the glyph 0 is the glyph of missing characters. Any thread calls a face, so what it holds never changes, and the engine lets it go once with `release`. The C++ layer calls it through `text::FontFaceClient` and implements it through `text::FontFaceProvider`.
+
+In Lua: Faces draw their glyphs on the threads of the workers, where Lua never runs, and scripts load the fonts of every format through `haylen.assets`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getMetrics()` | `struct<Metrics>` | `any` | `failed` | Returns the size of the face and the heights of its lines. |
+| `findGlyph(codePoint: char)` | `u32` | `any` | `failed` | Returns the glyph of a code point, or 0 for a code point that the face lacks. |
+| `measure(glyph: u32)` | `struct<Glyph>` | `any` | `failed` | Measures a glyph. |
+| `drawOutline(glyph: u32, segments: sink<Segment>)` | Nothing | `any` | `failed` | Writes the segments of the outline of a glyph into the sink in order, each contour from its `move`. |
+| `paint(glyph: u32, width: i32, height: i32, target: view)` | Nothing | `any` | `failed` | Paints a colored glyph so its box fills an image, in RGBA8 pixels of sRGB with straight alpha from the top row. The engine asks for each size that the glyph draws at. |
+| `release()` | Nothing | `any` | None | Lets the face go, after which nothing calls it. |
+
+#### The enum `FontFace.Curve` of text
+
+What a segment of an outline draws from the end of the segment before it.
+
+| Value | Description |
+| --- | --- |
+| `move` | Starts a contour at `to`, which closes with a line back to its start. |
+| `line` | A straight line to `to`. |
+| `quadratic` | A quadratic curve with the control point `first` to `to`. |
+| `cubic` | A cubic curve with the control points `first` and `second` to `to`. |
+
+#### The struct `FontFace.Metrics` of text
+
+The size of the face and the heights of its lines.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `unitsPerEm` | `i32` | The height of the em square in font units, from 1 to 65536. |
+| `glyphCount` | `u32` | How many glyphs the face holds, at least 1. |
+| `ascender` | `i32` | How far a line reaches above the baseline. |
+| `descender` | `i32` | How far a line reaches below the baseline, negative below it and under the ascender. |
+| `lineGap` | `i32` | The room between two lines. |
+
+#### The struct `FontFace.Glyph` of text
+
+The measures of a glyph.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `advance` | `i32` | How far the pen moves after the glyph. |
+| `left` | `i32` | The left edge of the box of what the glyph draws. |
+| `bottom` | `i32` | The bottom edge of the box. |
+| `right` | `i32` | The right edge of the box, equal to the left one for a glyph that draws nothing, such as a space. |
+| `top` | `i32` | The top edge of the box. |
+| `colored` | `bool` | Whether the glyph draws in its own colors through `paint`, such as an emoji, instead of the outline in the color of the text. |
+
+#### The struct `FontFace.Segment` of text
+
+One segment of an outline.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `curve` | `enum<Curve>` | What the segment draws. |
+| `to` | `vec2` | Where the segment ends. |
+| `first` | `vec2` | The first control point of a curve. |
+| `second` | `vec2` | The second control point of a cubic curve. |
+
+### `haylen.text.FontFormat`
+
+An interface. Reads the font files of one format, such as a packed web font or a font of drawn emoji, which `FontFormats` holds. A format either unpacks its files into the bytes of an OpenType font, which the engine reads as any font, or opens a face of its own. Any thread calls a format, so it keeps no state of a file. The C++ layer calls it through `text::FontFormatClient` and implements it through `text::FontFormatProvider`.
+
+In Lua: Formats read files on the threads of the workers, where Lua never runs, and scripts load the fonts of every format through `haylen.assets`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `listExtensions(extensions: sink<Extension>)` | Nothing | `any` | None | Writes the extensions of the files of the format into the sink. |
+| `recognizes(file: bytes)` | `bool` | `any` | `failed` | Tells from the bytes of a file whether the format reads it. |
+| `getKind(file: bytes)` | `enum<Kind>` | `any` | `failed` | Tells what the format makes of a file that it recognized. |
+| `unpack(file: bytes, chunks: sink<Chunk>)` | Nothing | `any` | `failed`, `unsupported` | Writes the bytes of the OpenType font that a file of the kind `openType` packs into the sink, in order, failing with `failed` for data that does not unpack. |
+| `open(file: bytes, index: u32)` | `object<FontFace>` | `any` | `failed`, `unsupported` | Opens a face of a file of the kind `face`, failing with `failed` for data that does not read or for a face that the file lacks. |
+
+#### The enum `FontFormat.Kind` of text
+
+What a format makes of a file.
+
+| Value | Description |
+| --- | --- |
+| `openType` | The bytes of a TrueType or OpenType font or collection, which `unpack` writes. |
+| `face` | A face of the format, which `open` returns. |
+
+#### The struct `FontFormat.Extension` of text
+
+One extension of the files of the format.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `text` | `string` | The extension in lowercase with its dot, such as `.woff2`. |
+
+#### The struct `FontFormat.Chunk` of text
+
+The next bytes of an unpacked font.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `data` | `bytes` | The bytes, which stay valid during the call of the sink. |
+
+### `haylen.text.LanguageSegmenter`
+
+An interface. Changes how the engine splits text, by the rules of a language that Unicode leaves to a dictionary, such as where the words of Khmer or Lao break, which `LanguageSegmenters` holds. Each function gets what the engine and the segmenters added before found, and either returns false to leave it as it is or writes the whole list that replaces it and returns true. Every place is an offset in bytes of the UTF-8 text, at the start of a code point. The C++ layer calls it through `text::LanguageSegmenterClient` and implements it through `text::LanguageSegmenterProvider`.
+
+In Lua: the module `haylen.text` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `segmentScripts(text: string, found: list<struct<ScriptRun>>, runs: sink<ScriptRun>)` | `bool` | `frame` | `failed`, `unsupported` | Changes the scripts of the runs of a paragraph, which pick the rules of its shaping. The runs that the segmenter writes cover the whole text in order. |
+| `segmentCharacters(text: string, found: list<struct<CharacterStart>>, starts: sink<CharacterStart>)` | `bool` | `frame` | `failed`, `unsupported` | Changes where the characters of a paragraph start. |
+| `segmentLines(text: string, language: string, found: list<struct<LineBreak>>, breaks: sink<LineBreak>)` | `bool` | `frame` | `failed`, `unsupported` | Changes where the lines of a paragraph may break. |
+
+#### The enum `LanguageSegmenter.BreakKind` of text
+
+What a line may do at a place of the text.
+
+| Value | Description |
+| --- | --- |
+| `overflow` | The line breaks there only when the word around the place is wider than a whole line. |
+| `allowed` | The line may break there. |
+| `mandatory` | The line ends there. |
+
+#### The struct `LanguageSegmenter.ScriptRun` of text
+
+A part of the text in one script.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `from` | `u32` | The offset of the start of the run. |
+| `to` | `u32` | The offset of the end of the run, where the next one starts. |
+| `script` | `string` | The four letters of the ISO 15924 tag of the script, such as `Latn` or `Khmr`. |
+
+#### The struct `LanguageSegmenter.CharacterStart` of text
+
+Where a character that a person sees starts, a letter with its marks or a whole emoji sequence, which a caret and a cut never split.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `offset` | `u32` | The offset of the start. |
+
+#### The struct `LanguageSegmenter.LineBreak` of text
+
+A place where a line may end and the next one start.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `offset` | `u32` | The offset of the first byte of the next line. |
+| `kind` | `enum<BreakKind>` | What the line may do there. |
+
+### `haylen.text.Shaper`
+
+An interface. Turns the letters of runs of text into the glyphs of a font, in place of the shaper of the engine, which `Shapers` holds, such as a shaper of a script with rules of its own or one that uses the text system of the platform. The C++ layer calls it through `text::ShaperClient` and implements it through `text::ShaperProvider`.
+
+In Lua: A shaper reads the tables of a font file for every run of text, which is the work of native code, and scripts change how text splits through `text.addLanguageSegmenter`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `shape(font: struct<Font>, run: struct<Run>, glyphs: sink<Glyph>)` | `bool` | `frame` | `failed`, `unsupported` | Shapes a run, writing its glyphs into the sink from left to right as they show, or returns false to leave the run to the shaper added before, and in the end to the engine. |
+| `releaseFont(font: u64)` | Nothing | `frame` | None | Tells that a font ended or read another file, so the shaper lets go of what it kept under its id, if it kept anything. |
+
+#### The struct `Shaper.Font` of text
+
+The font that draws a run.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `id` | `u64` | The id of the font, which no other font of the app takes, so a shaper keeps what it read of the file under it until `releaseFont`. |
+| `file` | `bytes` | The bytes of the font: the OpenType font or collection that the engine reads, or the file as it is for a font of a format with faces of its own. They stay where they are until `releaseFont`. |
+| `face` | `u32` | The index of the face from 0 in a file of several faces. |
+| `unitsPerEm` | `u32` | The height of the em square in font units. |
+| `glyphCount` | `u32` | How many glyphs the font holds. |
+
+#### The struct `Shaper.Run` of text
+
+A run of text in one script, language and direction, inside its paragraph.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `text` | `list<u32>` | The code points of the paragraph, whose letters around the run give its ends their joining forms. |
+| `begin` | `u32` | The index of the first code point of the run. |
+| `end` | `u32` | The index after the last code point of the run. |
+| `script` | `u32` | The ISO 15924 tag of the script, its four letters from the highest byte down. |
+| `language` | `string` | The language tag that the text was given, or an empty text without one. |
+| `rightToLeft` | `bool` | Whether the run reads from right to left. |
+| `ligatures` | `bool` | Whether letters may join into ligatures, which code never does. |
+
+#### The struct `Shaper.Glyph` of text
+
+A glyph of a shaped run, with its lengths in font units and y pointing up.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `glyph` | `u32` | The index of the glyph in the font. |
+| `cluster` | `u32` | The index of the first code point that the glyph draws, inside the run, which every glyph of the same letters shares. |
+| `advance` | `f32` | How far the pen moves after the glyph. |
+| `offset` | `vec2` | Where the glyph sits from the pen. |
+
+### `haylen.text.FontFamilies`
+
+A singleton service. The families of fonts that names find, in a theme, a `[font]` tag of rich text and a draw. The name `default` is the family that text without a font draws with, and `monospace` the one of code, and a plugin replaces either of them, as it replaces any family, by adding a family under its name. The C++ layer calls it through `text::FontFamiliesClient` and implements it through `text::FontFamiliesProvider`.
+
+In Lua: Scripts add families with `graphics.addFontFamily`, whose families hold fonts of Lua.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(name: string, family: struct<Family>, owner: owner)` | `handle<Family>` | `frame` | `failed`, `invalid`, `stale`, `unsupported` | Loads the fonts of a family and adds it under a name until its owner ends or it is removed. The family added last under a name answers, and the one before it answers again once it ends. The fonts are on the device, since the call never waits for the network. |
+| `remove(family: handle<Family>)` | Nothing | `frame` | `stale` | Removes a family. |
+
+#### The struct `FontFamilies.Family` of text
+
+The fonts of a family, each the path of a font asset, such as `@brand-kit/fonts/text.ttf`, or an empty text for a face that the family lacks, which the engine draws from a face it has.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `regular` | `string` | The regular face, which every family needs. |
+| `bold` | `string` | The bold face. |
+| `italic` | `string` | The italic face. |
+| `boldItalic` | `string` | The bold italic face. |
+| `mono` | `string` | The face of code, whose letters share one width. |
+| `fallbacks` | `list<string>` | The fonts that draw what the faces lack, in order. |
+| `withoutSystemFonts` | `bool` | Whether the fonts of the system stay out of the family, which otherwise draw what none of its fonts holds. |
+
+### `haylen.text.FontFormats`
+
+A registry service. The formats of font files, which every font that the engine reads goes through, the fonts of the system included, starting with the format of the engine, of TrueType and OpenType fonts and collections. A file that a format of a plugin recognizes reads through it before the engine, the format added last first. The C++ layer calls it through `text::FontFormatsClient` and implements it through `text::FontFormatsProvider`.
+
+In Lua: Formats read files on the threads of the workers, where Lua never runs, and scripts load the fonts of every format through `haylen.assets`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(format: object<FontFormat>, owner: owner)` | `handle<FontFormat>` | `frame` | `invalid`, `stale` | Adds a format until its owner ends or it is removed. |
+| `remove(format: handle<FontFormat>)` | Nothing | `frame` | `stale` | Removes a format. The fonts that it opened stay. |
+
+### `haylen.text.LanguageSegmenters`
+
+A registry service. The language segmenters, which change what the Unicode rules of the engine find in every text that the engine lays out, in the order they were added, after the one of the engine for Thai. Text that is laid out already is laid out again once a segmenter is added or leaves. The C++ layer calls it through `text::LanguageSegmentersClient` and implements it through `text::LanguageSegmentersProvider`.
+
+In Lua: the module `haylen.text` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(segmenter: object<LanguageSegmenter>, owner: owner)` | `handle<LanguageSegmenter>` | `frame` | `stale` | Adds a segmenter until its owner ends or it is removed. |
+| `remove(segmenter: handle<LanguageSegmenter>)` | Nothing | `frame` | `stale` | Removes a segmenter. |
+
+### `haylen.text.Shapers`
+
+A registry service. The shapers of text, which each run of text asks from the one added last, and which leave to the engine the runs that none of them shapes. Bitmap fonts set one glyph for each letter and ask no shaper. Text that is laid out already is laid out again once a shaper is added or leaves. The C++ layer calls it through `text::ShapersClient` and implements it through `text::ShapersProvider`.
+
+In Lua: A shaper reads the tables of a font file for every run of text, which is the work of native code, and scripts change how text splits through `text.addLanguageSegmenter`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(shaper: object<Shaper>, owner: owner)` | `handle<Shaper>` | `frame` | `stale` | Adds a shaper until its owner ends or it is removed. |
+| `remove(shaper: handle<Shaper>)` | Nothing | `frame` | `stale` | Removes a shaper. |
 
 ## The context tiled
 

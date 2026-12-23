@@ -32,6 +32,9 @@ class TileMapRenderer2DBinding final {
     static constexpr std::array<std::string_view, 3> kDrawFields{"x", "y", "ysort"};
 
     [[nodiscard]] static haylen::graphics2d::TileMapRenderer2D& check(lua_State* L);
+
+    // Returns the renderer with the default font of the font library, which the app may have replaced since the last draw.
+    [[nodiscard]] static haylen::graphics2d::TileMapRenderer2D& checkDrawn(lua_State* L);
     [[nodiscard]] static haylen::graphics2d::TileMapRenderer2D::View readView(lua_State* L, int index);
     [[nodiscard]] static haylen::graphics2d::TileMapRenderer2D::DrawOptions readDrawOptions(lua_State* L, int index);
     static int update(lua_State* L);

@@ -290,6 +290,8 @@ class LayoutBuilder final {
 
 // The storage a builder lays text out in, which the layout cache of a font or a family keeps between layouts, so laying out new text allocates nothing once its lists have grown to the sizes in use. A paragraph keeps its bidirectional analysis and its source apart from those of its drop cap or list marker, which are shaped while it is measured.
 struct LayoutBuilder::Workspace {
+    explicit Workspace(std::shared_ptr<const LanguageSegmenters> segmenters) : segmenter(std::move(segmenters)) {}
+
     Segmenter segmenter;
     BidiParagraph bidi;
     BidiParagraph asideBidi;

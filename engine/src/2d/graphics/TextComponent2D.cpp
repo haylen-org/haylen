@@ -74,7 +74,8 @@ void TextComponent2D::Pool::apply(std::size_t index) {
     Entry& entry = entries[index];
     const Settings& settings = entry.settings;
     if (!entry.font || settings.font != entry.fontPath) {
-        entry.font = settings.font.empty() ? engine.getService<text::FontLibrary>().getDefaultFont() : engine.getAssets().load<std::shared_ptr<text::Font>>("font", settings.font);
+        entry.followsDefault = settings.font.empty();
+        entry.font = entry.followsDefault ? engine.getService<text::FontLibrary>().getDefaultFont() : engine.getAssets().load<std::shared_ptr<text::Font>>("font", settings.font);
         entry.fontPath = settings.font;
     }
 
@@ -98,9 +99,20 @@ void TextComponent2D::Pool::apply(std::size_t index) {
 }
 
 void TextComponent2D::Pool::measure(Entry& entry) {
+    entry.fontRevision = entry.font->getRevision();
     const math::Vec2 block = entry.font->measure(entry.settings.text, entry.style);
     const math::Vec2 anchor = entry.style.anchor;
     entry.bounds = {-anchor.x * block.x, -anchor.y * block.y, block.x, block.y};
+}
+
+void TextComponent2D::Pool::refresh(Entry& entry) {
+    std::shared_ptr<text::Font> current = entry.followsDefault ? engine.getService<text::FontLibrary>().getDefaultFont() : entry.font;
+    if (current == entry.font && current->getRevision() == entry.fontRevision) {
+        return;
+    }
+
+    entry.font = std::move(current);
+    measure(entry);
 }
 
 void TextComponent2D::Pool::copy(std::size_t index, const nodes::Node&) {
@@ -113,6 +125,7 @@ void TextComponent2D::Pool::run(nodes::Phase, const Batch&) {}
 void TextComponent2D::Pool::setFont(std::size_t index, std::shared_ptr<text::Font> value) {
     Entry& entry = entries[index];
     entry.font = std::move(value);
+    entry.followsDefault = false;
     entry.fontPath.clear();
     entry.settings.font.clear();
     measure(entry);
@@ -125,6 +138,7 @@ std::optional<math::Rect2D> TextComponent2D::Pool::getBounds(std::size_t index) 
 // The text turns and scales with its node, and the world color multiplies its colors and the alpha of its outline and shadow.
 void TextComponent2D::Pool::draw(Renderer2D& renderer, std::size_t index, const nodes2d::WorldState2D& world) {
     Entry& entry = entries[index];
+    refresh(entry);
     const nodes2d::Placement2D placement = nodes2d::Placement2D::of(world.transform);
     text::Style style = entry.style;
     style.rotation = placement.rotation;

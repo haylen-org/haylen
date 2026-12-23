@@ -28,10 +28,18 @@
 
 namespace haylen::text {
 
-// Owns the text services the engine shares: the font library `haylen.text.FontLibrary` with the fonts that the engine embeds, the families of names and the fonts of the system, which `haylen.platform.SystemFonts` finds where the platform provides it, the registry of the effects and icons rich text markup names, and the `font` asset type for TrueType and OpenType files, the `bitmapFont` type for BMFont files, the `gridFont` type for images of equal cells and the `fontFamily` type for files that name the fonts of a family.
+class FontFamiliesService;
+class FontFormatsService;
+class LanguageSegmentersService;
+class ShapersService;
+
+// Owns the text services the engine shares: the font library `haylen.text.FontLibrary` with the fonts that the engine embeds, the families of names and the fonts of the system, which `haylen.platform.SystemFonts` finds where the platform provides it, the registries of the contract that plugins of any language add font formats, shapers, language segmenters and font families to, `haylen.text.FontFormats`, `Shapers`, `LanguageSegmenters` and `FontFamilies`, the registry of the effects and icons rich text markup names, and the `font` asset type for TrueType and OpenType files, the `bitmapFont` type for BMFont files, the `gridFont` type for images of equal cells and the `fontFamily` type for files that name the fonts of a family.
 class TextPlugin final : public core::Plugin {
   public:
     static constexpr std::string_view kService = "haylen.text.Text";
+
+    TextPlugin();
+    ~TextPlugin() override;
 
     void define(core::PluginDefinition& definition) override;
     void start(core::Engine& engine) override;
@@ -69,7 +77,7 @@ class TextPlugin final : public core::Plugin {
         struct Found {
             std::string name;
             int face = 0;
-            std::vector<std::uint8_t> bytes;
+            FontFormat::Decoded decoded;
         };
 
         std::vector<Found> faces;
@@ -79,7 +87,10 @@ class TextPlugin final : public core::Plugin {
 
     // Looks up the code points that families asked for since the last lookup, one lookup at a time, and adds the faces it finds once they arrive.
     void lookUpSystemFonts(core::Engine& engine);
-    [[nodiscard]] static SystemLookup findSystemFaces(const platform::SystemFontsClient& fonts, std::span<const char32_t> codePoints, std::vector<std::string> known);
+    [[nodiscard]] SystemLookup findSystemFaces(const platform::SystemFontsClient& fonts, std::span<const char32_t> codePoints, std::vector<std::string> known) const;
+
+    // Tells whether the engine draws a code point with the face of a font.
+    [[nodiscard]] static bool draws(const FontFormat::Decoded& decoded, unsigned int face, char32_t codePoint);
     void addSystemFonts(core::Engine& engine, core::JobSystem::Result<SystemLookup> lookup);
 
     struct DrawnText {
@@ -94,25 +105,19 @@ class TextPlugin final : public core::Plugin {
     [[nodiscard]] static std::size_t hashDrawn(std::string_view markup, const RichTextOptions& options) noexcept;
     [[nodiscard]] static bool isSameDrawn(const DrawnText& drawn, std::string_view markup, const RichTextOptions& options, std::span<const FontName> fonts) noexcept;
 
-    // The paths of the fonts of the faces that a font family file names, empty for the faces it leaves out.
-    struct FamilyFile {
-        std::string regular;
-        std::string bold;
-        std::string italic;
-        std::string boldItalic;
-        std::string mono;
-        std::vector<std::string> fallbacks;
-        bool systemFonts = true;
-    };
-
-    [[nodiscard]] static FamilyFile readFamily(const assets::Manager::Request& request);
-    [[nodiscard]] static std::vector<std::string> listFamilyFonts(const FamilyFile& file);
+    // Reads a font file through the font formats of the library, which any thread may do.
+    [[nodiscard]] FontFormat::Decoded decodeFont(assets::Manager::Request& request) const;
+    [[nodiscard]] static std::string describeFamily(const assets::Manager::Request& request);
     [[nodiscard]] static core::Json normalizeGrid(const core::Json& options);
     [[nodiscard]] static BitmapFont::Grid readGrid(const core::Json& options);
 
     HaylenObject systemFontsObject{};
     platform::SystemFontsClient systemFontsService;
     FontLibrary library;
+    std::unique_ptr<FontFamiliesService> familiesService;
+    std::unique_ptr<FontFormatsService> formatsService;
+    std::unique_ptr<LanguageSegmentersService> segmentersService;
+    std::unique_ptr<ShapersService> shapersService;
     std::shared_ptr<RichTextRegistry> registry;
     std::vector<char32_t> requested;
     bool lookingUp = false;

@@ -7,6 +7,7 @@
 
 #include "haylen/text/FontFamily.hpp"
 #include "haylen/text/SystemFonts.hpp"
+#include "haylen/text/Typesetter.hpp"
 #include "text/LayoutBuilder.hpp"
 #include "text/MarkupParser.hpp"
 
@@ -156,7 +157,7 @@ RichText::CachedLayout& RichText::getCachedLayout(float maxWidth) {
 
     RichTextOptions at = options;
     at.maxWidth = maxWidth;
-    LayoutBuilder::Workspace workspace;
+    LayoutBuilder::Workspace workspace(Typesetter::shareSegmenters(options.family->getFaces().regular->getTypesetter()));
     Layout built;
     LayoutBuilder(document, at, *registry, workspace, built).build();
     const std::uint64_t fontRevisions = built.waitingForFonts ? countFontRevisions(built) : 0;
@@ -190,7 +191,7 @@ std::uint64_t RichText::countFontRevisions(const Layout& laid) noexcept {
     return sum;
 }
 
-std::uint64_t RichText::countFacesRevisions(const Layout& laid) noexcept {
+std::uint64_t RichText::countFacesRevisions(const Layout& laid) {
     std::uint64_t sum = 0;
     for (const std::shared_ptr<FontFamily>& family : laid.families) {
         sum += family->getRevision();

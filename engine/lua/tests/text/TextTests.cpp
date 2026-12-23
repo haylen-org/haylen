@@ -66,6 +66,28 @@ TEST_F(TextTest, SegmentsTextByTheRulesOfUnicode) {
     EXPECT_EQ(lua("local ok, message = pcall(text.lineBreaks, 'go', {locale = 'en'}) return message:match('Unknown.*')"), "Unknown option \"locale\".");
 }
 
+// A script changes how the engine splits text with a table of one or more methods, text laid out before lays out again when the segmenter comes and when its owner ends, and the methods that the table lacks stay with the engine.
+TEST_F(TextTest, SplitsTextByTheRulesOfASegmenterOfAScript) {
+    // clang-format off
+    fixture.runLua(R"(text = require('haylen.text')
+        function lines(value) return font:layout(value, {size = 20}).lineCount end
+        before = lines('a|b')
+        crosses = {segmentLines = function(self, value, language, found, write)
+            for _, place in ipairs(found) do write(place) end
+            local at = value:find('|', 1, true)
+            if at then write({offset = at, kind = 'mandatory'}) end
+            return at ~= nil
+        end}
+        owner = {}
+        connection = text.addLanguageSegmenter(crosses, {owner = owner}))");
+    // clang-format on
+    EXPECT_EQ(lua("return before .. ' ' .. lines('a|b') .. ' ' .. lines('ab') .. ' ' .. #text.graphemes('ab') .. ' ' .. tostring(connection.connected)"), "1 2 1 2 true");
+    fixture.runLua("owner = nil connection = nil collectgarbage() collectgarbage()");
+    EXPECT_EQ(lua("return lines('a|b')"), "1");
+    EXPECT_NE(lua("text.addLanguageSegmenter({segmentWords = function() end})").find("The language segmenter needs one of the methods \"segmentScripts\", \"segmentCharacters\" and \"segmentLines\"."), std::string::npos);
+    EXPECT_NE(lua("text.addLanguageSegmenter(crosses, {owned = {}})").find("Unknown option \"owned\"."), std::string::npos);
+}
+
 // Text with the style option "code", or rich text with the option of the same name, breaks only between the tokens of its code, so a string that fits on a line stays whole.
 TEST_F(TextTest, BreaksCodeBetweenTokens) {
     fixture.runLua("function widest(layout) local width = 0 for _, quad in ipairs(layout.quads) do width = math.max(width, quad.position.x + quad.size.x) end return width end");
@@ -438,6 +460,10 @@ TEST_F(TextTest, NamesFamiliesInTheFontLibrary) {
     fixture.runLua("connection:disconnect()");
     EXPECT_EQ(lua("return tostring(graphics.fontFamily('story'))"), "nil");
     EXPECT_NE(lua("graphics2d.newRichText('[font=story]x[/font]'):frame()").find("Add the family with \"graphics.addFontFamily\""), std::string::npos);
+    EXPECT_EQ(lua("cover = {} graphics.addFontFamily('default', hebrew, {owner = cover}) return tostring(graphics2d.defaultFont() == hebrew) .. ' ' .. tostring(graphics.fontFamily('engine').regular == hebrew)"), "true false");
+    fixture.runLua("cover = nil collectgarbage() collectgarbage()");
+    EXPECT_EQ(lua("return tostring(graphics2d.defaultFont() == font)"), "true");
+    EXPECT_NE(lua("graphics.addFontFamily('engine', story)").find("\"engine\""), std::string::npos);
     EXPECT_NE(lua("graphics.addFontFamily('', story)").find("A font family needs a name."), std::string::npos);
     EXPECT_NE(lua("graphics.addFontFamily('story', story, {owned = owner})").find("Unknown option \"owned\"."), std::string::npos);
 }

@@ -17,6 +17,7 @@ local text = require('haylen.text')
 | [`text.graphemes(text)`](#textgraphemestext) | The starts of the grapheme clusters | [Segmentation](#segmentation) |
 | [`text.lineBreaks(text, options)`](#textlinebreakstext-options) | The places where a line may start | [Segmentation](#segmentation) |
 | [`text.scripts(text)`](#textscriptstext) | The runs of the scripts | [Segmentation](#segmentation) |
+| [`text.addLanguageSegmenter(segmenter, options)`](#textaddlanguagesegmentersegmenter-options) | A `Connection` that removes the segmenter | [Segmentation](#segmentation) |
 
 ## Functions
 
@@ -113,6 +114,36 @@ local text = require('haylen.text')
 for _, run in ipairs(text.scripts('Haylen \u{645}\u{631}\u{62D}\u{628}\u{627}')) do
     print(run.script, run.from, run.to)
 end
+```
+
+#### text.addLanguageSegmenter(segmenter, options)
+
+Adds a segmenter that changes how the engine splits every text, in the functions above and in every layout, and returns a `Connection` that removes it. The [text guide](../graphics/text.md#language-segmenters) explains language segmenters. The `segmenter` is a table with one or more of these methods:
+
+| Method | What it changes |
+| --- | --- |
+| `segmentScripts(text, found, write)` | The runs of the scripts, each a `{from, to, script}` table as `text.scripts` returns them. The runs that it writes cover the whole text in order. |
+| `segmentCharacters(text, found, write)` | The starts of the characters that a person sees, each an `{offset}` table. |
+| `segmentLines(text, language, found, write)` | The places where a line may start, each an `{offset, kind}` table as `text.lineBreaks` returns them. The `language` is the language tag of the text, or an empty text. |
+
+A method gets in `found` the list that the engine and the segmenters added before made. It either returns `false`, which keeps that list, or calls `write(item)` for every item of the list that takes its place and returns `true`. A method that the table lacks changes nothing. The text is one paragraph, and the end of a text keeps the break that the engine gives it.
+
+The table `options` takes the `owner` that the segmenter ends with, or the default owner, as [subscription scopes](../core/lifecycle.md#subscription-scopes) describe. Text that is laid out already lays out again when the segmenter comes or leaves. The methods run while text is laid out, so they look words up in tables that they prepared before.
+
+```lua
+local text = require('haylen.text')
+
+text.addLanguageSegmenter({
+    segmentLines = function(self, value, language, found, write)
+        for _, place in ipairs(found) do
+            write(place)
+        end
+        for from in value:gmatch('()_') do
+            write({offset = from, kind = 'overflow'})
+        end
+        return true
+    end,
+}, {owner = self})
 ```
 
 ## TextLayout
@@ -438,6 +469,12 @@ print(first, heights:top(first), heights.total)
 | Message | Cause |
 | --- | --- |
 | `Unknown option "<key>".` | Raised by `text.layout`, as its section explains. |
+| `The language segmenter needs one of the methods "segmentScripts", "segmentCharacters" and "segmentLines".` | The table of `text.addLanguageSegmenter` has none of its methods. |
+| `A language segmenter named the byte <offset> of a text of <count> bytes, where no character starts.` | A method of a segmenter wrote an offset inside a character or past the end of the text. |
+| `A language segmenter broke a line before the first character of the text. Give the byte where the next line starts, after the first character.` | The method `segmentLines` wrote the offset `0`. |
+| `A language segmenter named the script "<script>". Name a script by the four letters of its ISO 15924 tag, such as "Latn".` | The method `segmentScripts` wrote a script that has no four letters. |
+| `A language segmenter gave script runs that do not follow each other from the byte <offset> of the text. Give runs that cover the whole text in order.` | The method `segmentScripts` wrote runs with a hole, out of order or without text. |
+| `A language segmenter gave script runs that end at the byte <offset> of a text of <count> bytes. Give runs that cover the whole text in order.` | The method `segmentScripts` left the end of the text out. |
 | `The text of a document must be valid UTF-8.` | Raised by `text.newDocument`, as its section explains. |
 | `The "endGroup" call has no matching "beginGroup".` | Raised by `buffer:endGroup`, as its section explains. |
 | `The text buffer has no event "<event>". Its only event is "change".` | Raised by `buffer:on`, as its section explains. |

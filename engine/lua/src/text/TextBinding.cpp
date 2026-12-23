@@ -26,6 +26,7 @@ int TextBinding::open(lua_State* L) {
         {"graphemes", &lua::Binding::native<&SegmenterBinding::graphemes>},
         {"lineBreaks", &lua::Binding::native<&SegmenterBinding::lineBreaks>},
         {"scripts", &lua::Binding::native<&SegmenterBinding::scripts>},
+        {"addLanguageSegmenter", &lua::Binding::native<&SegmenterBinding::addLanguageSegmenter>},
         {nullptr, nullptr},
     });
     lua::Binding::newModule(L, functions.data());

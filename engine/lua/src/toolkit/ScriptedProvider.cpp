@@ -6,6 +6,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/Promise.hpp"
@@ -30,14 +31,20 @@ lua_State* ScriptedProvider::requireState(const char* function) const {
     return Runtime::getMainThread(table.getState());
 }
 
-void ScriptedProvider::pushMethod(lua_State* L, const char* function) const {
+bool ScriptedProvider::pushMethod(lua_State* L, const char* function) const {
     table.push(L);
     lua_getfield(L, -1, function);
     if (!lua_isfunction(L, -1)) {
-        throw std::runtime_error(std::format("The table that gives \"{}\" has no function \"{}\". Give the table every function of \"{}\".", name, function, name));
+        lua_pop(L, 2);
+        return false;
     }
 
     lua_insert(L, -2);
+    return true;
+}
+
+void ScriptedProvider::failMissing(const char* function) const {
+    throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::format("The table that gives \"{}\" has no function \"{}\". Give the table every function of \"{}\".", name, function, name));
 }
 
 void ScriptedProvider::callMethod(lua_State* L, int arguments, int results) {

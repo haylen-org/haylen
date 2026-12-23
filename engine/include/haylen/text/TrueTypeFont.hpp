@@ -10,10 +10,12 @@
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/text/Font.hpp"
+#include "haylen/text/FontFormat.hpp"
+#include "haylen/text/Shaper.hpp"
 
 namespace haylen::text {
 
-// A TrueType or OpenType font shaped by HarfBuzz and rendered through a signed distance field atlas that grows as new glyphs are used, so text stays sharp at any size and takes outlines, weights and soft edges. The glyphs that its `COLR` table paints, such as color emoji, draw in their own colors as vector images instead.
+// A font of outlines, a TrueType or OpenType font or a face of a font format, shaped by the shapers of its typesetter or by HarfBuzz and rendered through a signed distance field atlas that grows as new glyphs are used, so text stays sharp at any size and takes outlines, weights and soft edges. The glyphs with colors of their own, such as color emoji of the `COLR` table, draw in their own colors as vector images instead.
 class TrueTypeFont final : public Font {
   public:
     // The spread is how far in pixels at the bake size the distance field reaches past the edge of a glyph, which bounds outlines, weights, glows and blurred shadows. The bake size, the spread and the atlas size must be positive and at most the maximum texture size of the device. The face picks a font of a collection, a `.ttc` file, by its index from 0, and a file of one font has only the face 0.
@@ -26,6 +28,8 @@ class TrueTypeFont final : public Font {
 
     // Reads the font file, which throws `std::runtime_error` when it is not a TrueType or OpenType font or holds no such face, and `std::invalid_argument` for options out of range.
     TrueTypeFont(graphics::Device& graphicsDevice, std::vector<std::uint8_t> ttf, const Options& fontOptions = kDefaultOptions);
+    // Reads a file that a font format of `FontFormats` decoded, which picked the face of the options already where the format has faces of its own, and lays its text out by the rules of the typesetter.
+    TrueTypeFont(graphics::Device& graphicsDevice, FontFormat::Decoded decoded, const Options& fontOptions = kDefaultOptions, std::shared_ptr<Typesetter> shared = nullptr);
     ~TrueTypeFont() override;
 
     [[nodiscard]] bool isDistanceField() const noexcept override {
@@ -47,7 +51,7 @@ class TrueTypeFont final : public Font {
     [[nodiscard]] std::vector<std::vector<math::Vec2>> getOutlines(std::uint32_t index, float tolerance) override;
 
     // Reads a changed font file in place of the one the font has, with the same options, such as when hot reload sees the file saved, so text laid out with the font lays out again with the new glyphs. Throws like the constructor and keeps the font as it was.
-    void replace(std::vector<std::uint8_t> ttf);
+    void replace(FontFormat::Decoded decoded);
 
   private:
     struct Face;
@@ -60,20 +64,26 @@ class TrueTypeFont final : public Font {
 
     static const Options kDefaultOptions;
 
-    TrueTypeFont(graphics::Device& graphicsDevice, std::unique_ptr<Face> opened, const Options& fontOptions);
+    TrueTypeFont(graphics::Device& graphicsDevice, std::unique_ptr<Face> opened, const Options& fontOptions, std::shared_ptr<Typesetter> shared);
 
     [[nodiscard]] static const Options& validate(const Options& value, const graphics::Device& graphicsDevice);
-    [[nodiscard]] static std::unique_ptr<Face> open(std::vector<std::uint8_t> ttf, const Options& fontOptions);
+    [[nodiscard]] static std::unique_ptr<Face> open(FontFormat::Decoded decoded, const Options& fontOptions);
     [[nodiscard]] static Metrics readMetrics(const Face& opened, const Options& fontOptions);
 
     [[nodiscard]] Coverage cover(char32_t codePoint);
-    [[nodiscard]] bool isColor(std::uint32_t index) const noexcept;
     void checkIndex(std::uint32_t index) const;
+
+    // Shapes a run through the shapers that apps and plugins added, and returns whether one of them took it.
+    [[nodiscard]] bool shapeByPlugins(const Run& run, std::vector<ShapedGlyph>& shaped);
     [[nodiscard]] Glyph rasterize(std::uint32_t index);
     [[nodiscard]] Glyph paintColors(Glyph glyph, std::uint32_t index) const;
     void grow();
 
     std::unique_ptr<Face> face;
+
+    // The id that the shapers know the file of the font by, and the storage that they write their glyphs into.
+    std::uint64_t shapingId = 0;
+    std::vector<Shaper::Glyph> plugged;
     graphics::Device& device;
     Options options;
     graphics::Texture texture;

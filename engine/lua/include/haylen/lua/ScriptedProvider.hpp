@@ -29,16 +29,22 @@ class ScriptedProvider {
   protected:
     explicit ScriptedProvider(std::string_view service) noexcept : name(service) {}
 
-    // Calls the method `function` of the table in a protected call on the main thread of its state, where `body` pushes the arguments, calls `callMethod` and reads the result, so a failure of the method or of the reading of its result throws `core::AppError` with its stack.
+    // Calls the method `function` of the table in a protected call on the main thread of its state, where `body` pushes the arguments, calls `callMethod` and reads the result, so a failure of the method or of the reading of its result throws `core::AppError` with its stack. A table without the method throws `core::ContractError` with `HAYLEN_RESULT_UNSUPPORTED`, so a caller that can do without it goes on.
     template <typename Body> void runMethod(const char* function, Body&& body) const {
         lua_State* L = requireState(function);
+        bool given = false;
 
         // clang-format off
-        Runtime::protectedRun(L, [this, function, &body](lua_State* running) {
-            pushMethod(running, function);
-            body(running);
+        Runtime::protectedRun(L, [this, function, &body, &given](lua_State* running) {
+            given = pushMethod(running, function);
+            if (given) {
+                body(running);
+            }
         });
         // clang-format on
+        if (!given) {
+            failMissing(function);
+        }
     }
 
     // Calls the method that `runMethod` pushed, with the table as its first argument before the arguments that the body pushed.
@@ -55,7 +61,10 @@ class ScriptedProvider {
     static int complete(lua_State* L);
 
     [[nodiscard]] lua_State* requireState(const char* function) const;
-    void pushMethod(lua_State* L, const char* function) const;
+
+    // Pushes the method and the table, or answers `false` for a table without the method.
+    [[nodiscard]] bool pushMethod(lua_State* L, const char* function) const;
+    [[noreturn]] void failMissing(const char* function) const;
 
     std::string_view name;
     Reference table;

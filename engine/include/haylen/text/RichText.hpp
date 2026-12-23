@@ -108,7 +108,7 @@ class RichText final {
     // Returns whether a font or an image that a layout waited for arrived since it was built.
     [[nodiscard]] bool hasArrived(const CachedLayout& entry) const;
     [[nodiscard]] static std::uint64_t countFontRevisions(const Layout& laid) noexcept;
-    [[nodiscard]] static std::uint64_t countFacesRevisions(const Layout& laid) noexcept;
+    [[nodiscard]] static std::uint64_t countFacesRevisions(const Layout& laid);
     [[nodiscard]] std::size_t countReadyImages() const;
     [[nodiscard]] const std::vector<float>& getRevealTimes();
     [[nodiscard]] std::size_t countRevealed(float clock);

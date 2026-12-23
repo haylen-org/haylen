@@ -5,13 +5,14 @@
 #include <utility>
 
 #include "haylen/text/Segmenter.hpp"
+#include "haylen/text/Typesetter.hpp"
 #include "text/LayoutCache.hpp"
 
 namespace haylen::text {
 
 debug::ObjectCounter& FontFamily::counter = *new debug::ObjectCounter("FontFamily", debug::ObjectCounter::Kind::Native);
 
-FontFamily::FontFamily(Faces familyFaces) : faces(std::move(familyFaces)), layouts(std::make_unique<LayoutCache>(this, nullptr)) {
+FontFamily::FontFamily(Faces familyFaces) : faces(std::move(familyFaces)) {
     if (!faces.regular) {
         throw std::invalid_argument("A font family needs a regular face.");
     }
@@ -21,6 +22,8 @@ FontFamily::FontFamily(Faces familyFaces) : faces(std::move(familyFaces)), layou
             throw std::invalid_argument("A font family fallback must be a font.");
         }
     }
+
+    layouts = std::make_unique<LayoutCache>(this, nullptr, Typesetter::shareSegmenters(faces.regular->getTypesetter()));
 }
 
 FontFamily::~FontFamily() = default;
@@ -125,10 +128,10 @@ FontFamily::Selection FontFamily::resolve(const Selection& face, std::u32string_
     return missing;
 }
 
-std::uint64_t FontFamily::getRevision() const noexcept {
+std::uint64_t FontFamily::getRevision() const {
     std::uint64_t sum = 0;
-    for (const std::shared_ptr<Font>& face : {faces.regular, faces.bold, faces.italic, faces.boldItalic, faces.mono}) {
-        sum += face ? face->getRevision() : 0;
+    for (const std::shared_ptr<Font>* face : {&faces.regular, &faces.bold, &faces.italic, &faces.boldItalic, &faces.mono}) {
+        sum += *face ? (*face)->getRevision() : 0;
     }
 
     for (const std::shared_ptr<Font>& fallback : faces.fallbacks) {

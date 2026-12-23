@@ -1413,6 +1413,7 @@ The function `assets.font(path, options)` of [`haylen.assets`](assets.md#assetsf
 
 - A `.ttf` or `.otf` file takes `bakeSize`, the em size of the glyphs in the atlas, 48 by default. It takes `spread`, how far the distance field reaches past a glyph in pixels at the bake size, 8 by default, which bounds outlines, glows and blurred shadows. It takes `atlasSize`, the first size of the atlas, 512 by default. It takes `face`, the index from 0 of the face of a collection, a `.ttc` file, 0 by default. Each one must be positive and at most the maximum texture size of the device, or it raises an error such as `The bake size of a TrueType font must be positive and at most the maximum texture size of 4096.`.
 - A `.fnt` BMFont file takes the `filter` and `wrap` of its page textures.
+- A file of a [font format of a plugin](../graphics/text.md#font-formats-of-plugins) takes the options of a `.ttf` file.
 
 The functions `graphics.newGridFont` and `graphics.newBitmapFont` make bitmap fonts from textures, and `graphics2d.defaultFont()` returns the font of the engine.
 
@@ -1726,7 +1727,7 @@ local assets = require('haylen.assets')
 local serif = assets.load('fonts/serif.fontfamily')
 ```
 
-A file without `regular` raises `The font family "<path>" lacks the key "regular".`, a key that is not one of the keys above raises `Unknown key "<key>" in the font family "<path>".`, a path of a file that is no font raises `The font family "<path>" names "<font>", which is no font. Name a .ttf, .otf, .ttc or .fnt file.`, and an empty fallback raises `The font family "<path>" names a fallback without a path. Give every fallback the path of its font.`.
+A file without `regular` raises `The font family "<path>" lacks the key "regular".`, a key that is not one of the keys above raises `Unknown key "<key>" in the font family "<path>".`, a path of a file that is no font raises `The font family "<path>" names "<font>", which is no font. Name a .ttf, .otf, .ttc or .fnt file, or a file of a font format that a plugin adds.`, and an empty fallback raises `The font family "<path>" names a fallback without a path. Give every fallback the path of its font.`.
 
 ### Properties
 
@@ -1793,9 +1794,9 @@ end
 
 ### graphics.addFontFamily(name, family, options)
 
-Adds a family under a name of the font library, which every lookup of a family by name shares, such as the `[font=name]` tags of rich text whose options give no family of that name, and returns a `Connection` that removes it. The argument `family` is a `FontFamily`, or a `Font` that becomes the regular face of a family that draws what it lacks with the fonts of the system. The family added last under a name answers, so a family can cover one of the engine, such as `default`, and the family before it answers again once it is removed. The family ends with the `owner` of `options`, or with the default owner, as [subscription scopes](../core/lifecycle.md#subscription-scopes) describe. The [text guide](../graphics/text.md#font-families) explains the font library.
+Adds a family under a name of the font library, which every lookup of a family by name shares, such as the `[font=name]` tags of rich text whose options give no family of that name, and returns a `Connection` that removes it. The argument `family` is a `FontFamily`, or a `Font` that becomes the regular face of a family that draws what it lacks with the fonts of the system. The family added last under a name answers, so a family replaces one of the engine, `default` or `monospace`, for [all text that uses it](../graphics/text.md#default-fonts), and the family before it answers again once it is removed. The family ends with the `owner` of `options`, or with the default owner, as [subscription scopes](../core/lifecycle.md#subscription-scopes) describe. The [text guide](../graphics/text.md#font-families) explains the font library.
 
-An empty name raises `A font family needs a name.`, and unknown keys of `options` raise `Unknown option "<key>".`.
+An empty name raises `A font family needs a name.`, the names `engine` and `engineMonospace` raise `The font family name "<name>" belongs to the engine. Add the family under another name, or under "default" or "monospace" to replace the fonts of the app.`, and unknown keys of `options` raise `Unknown option "<key>".`.
 
 ```lua
 local assets = require('haylen.assets')
@@ -1809,7 +1810,7 @@ graphics2d.drawRichText('[font=title][b]Night 3[/b][/font] begins', 40, 40, {siz
 
 ### graphics.fontFamily(name)
 
-Returns the family that a name of the font library answers with, or `nil` for a name that no family has. The names `default` and `monospace` always answer, with the family of the default font, whose mono face is the monospace font, and with the family of the monospace font.
+Returns the family that a name of the font library answers with, or `nil` for a name that no family has. The names `default` and `monospace` always answer, with the family added last under them or with the family of the default font, whose mono face is the monospace font, and with the family of the monospace font. The names `engine` and `engineMonospace` answer with the fonts that the engine embeds, whatever families replace them.
 
 ```lua
 local graphics = require('haylen.graphics')
@@ -1820,7 +1821,7 @@ print(default.regular.nativeSize, default.mono ~= nil, graphics.fontFamily('titl
 
 ### graphics.fontFamilyNames()
 
-Returns the names of the font library, `default` and `monospace` first and then the names that families were added under, in the order they were first added.
+Returns the names of the font library, `default` and `monospace` first and then the names that families were added under, in the order they were first added, without `engine` and `engineMonospace`, which no family replaces.
 
 ```lua
 local graphics = require('haylen.graphics')

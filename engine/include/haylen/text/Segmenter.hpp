@@ -10,7 +10,9 @@
 
 namespace haylen::text {
 
-// Splits text into the pieces layout works with, by the rules of Unicode: the scripts of its runs, its grapheme clusters and the places where a line may break. A segmenter keeps the storage of the libraries it runs and writes into lists its caller keeps, so segmenting text again allocates nothing once that storage has grown to the length of the text.
+class LanguageSegmenters;
+
+// Splits text into the pieces layout works with, by the rules of Unicode and then of the language segmenters: the scripts of its runs, its grapheme clusters and the places where a line may break. A segmenter keeps the storage of the libraries it runs and writes into lists its caller keeps, so segmenting text again allocates nothing once that storage has grown to the length of the text.
 class Segmenter final {
   public:
     // What a line may do after a code point. A line takes an overflow break only when the word around it is wider than a whole line, such as after a slash of a path, so a name stays whole while it fits.
@@ -21,7 +23,8 @@ class Segmenter final {
         Mandatory,
     };
 
-    Segmenter();
+    // A segmenter that follows the language segmenters given, such as those of the font library, or without them those of the engine alone.
+    explicit Segmenter(std::shared_ptr<const LanguageSegmenters> segmenters = nullptr);
     ~Segmenter();
     Segmenter(const Segmenter&) = delete;
     Segmenter& operator=(const Segmenter&) = delete;
@@ -32,7 +35,10 @@ class Segmenter final {
     // Writes whether a grapheme cluster, a letter with its marks or an emoji sequence, starts at every code point.
     void findGraphemeStarts(std::u32string_view text, std::vector<bool>& starts);
 
-    // Writes whether a line may break after every code point by the Unicode line breaking rules, tailored to the language when it has rules of its own, such as Japanese and Chinese, and between the phrases of Thai. A slash, and a hyphen-minus inside a name, give only overflow breaks, so paths, addresses, identifiers and dates break at their joints only when they are wider than a line.
+    // Writes the grapheme starts that the Unicode rules alone find, working in the storage that the caller keeps.
+    static void findUnicodeCharacters(std::u32string_view text, std::vector<char>& storage, std::vector<bool>& starts);
+
+    // Writes whether a line may break after every code point by the Unicode line breaking rules, tailored to the language when it has rules of its own, such as Japanese and Chinese, and then by the language segmenters, such as between the phrases of Thai. A slash, and a hyphen-minus inside a name, give only overflow breaks, so paths, addresses, identifiers and dates break at their joints only when they are wider than a line.
     void findLineBreaks(std::u32string_view text, std::string_view language, std::vector<Break>& found);
 
     // Tailors the breaks of a run of code from `begin` to `end`, which breaks only between its tokens: a string, from a quote to the same quote, gives only overflow breaks, and the indentation of a line never ends it.
@@ -59,7 +65,7 @@ class Segmenter final {
     [[nodiscard]] static char32_t getMirror(char32_t codePoint) noexcept;
 
   private:
-    // The script locator of SheenBidi, the breaks that libunibreak writes, the language tag it reads and the grapheme starts of Thai runs.
+    // The script locator of SheenBidi, the breaks that libunibreak writes and the language tag it reads.
     struct Workspace;
 
     static constexpr char32_t kFirstSkinTone = U'\U0001F3FB';
@@ -68,10 +74,10 @@ class Segmenter final {
     static constexpr char32_t kLastRegionalIndicator = U'\U0001F1FF';
 
     static void keepNames(std::u32string_view text, std::vector<Break>& found);
-    void addThaiPhrases(std::u32string_view text, std::vector<Break>& found);
     [[nodiscard]] static bool isLetterOrDigit(char32_t codePoint) noexcept;
     [[nodiscard]] static bool isQuote(char32_t codePoint) noexcept;
 
+    std::shared_ptr<const LanguageSegmenters> languages;
     std::unique_ptr<Workspace> workspace;
 };
 

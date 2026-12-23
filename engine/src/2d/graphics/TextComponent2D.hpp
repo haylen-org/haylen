@@ -58,11 +58,13 @@ class TextComponent2D final : public nodes::ComponentType {
         static void describe(core::TypeBuilder<Settings>& type);
     };
 
-    // One block of text: its settings, the font that draws it, the path that font loaded from, empty for the default font and for a font made in code, its style and the area it covers around its node.
+    // One block of text: its settings, the font that draws it, the path that font loaded from, empty for the default font and for a font made in code, whether it follows the default font of the font library, the revision of the font that measured it, its style and the area it covers around its node.
     struct Entry {
         Settings settings{};
         std::shared_ptr<text::Font> font{};
         std::string fontPath{};
+        bool followsDefault = false;
+        std::uint64_t fontRevision = 0;
         text::Style style{};
         math::Rect2D bounds{};
     };
@@ -95,6 +97,9 @@ class TextComponent2D final : public nodes::ComponentType {
 
       private:
         void measure(Entry& entry);
+
+        // Takes the default font that another family replaced, and measures again a text whose font changed.
+        void refresh(Entry& entry);
 
         core::Engine& engine;
         std::vector<Entry> entries;

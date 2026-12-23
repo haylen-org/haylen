@@ -278,6 +278,12 @@ Theme Theme::debug() {
 
     for (std::size_t index = 0; index < kFontCount; ++index) {
         theme.fonts[index].size = kDebugFontSizes[index];
+        theme.fonts[index].font = text::FontLibrary::kEngineName;
+    }
+
+    theme.fonts[static_cast<std::size_t>(Font::Monospace)].font = text::FontLibrary::kEngineMonospaceName;
+    for (TypeStyle& role : theme.typeScale) {
+        role.font = text::FontLibrary::kEngineName;
     }
 
     return theme;

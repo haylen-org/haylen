@@ -542,10 +542,12 @@ set(HAYLEN_TEST_SOURCES
   text/ChangeSetTests.cpp
   text/ColorGlyphTests.cpp
   text/DocumentTests.cpp
+  text/FontFormatsTests.cpp
   text/FontLibraryTests.cpp
   text/FontTests.cpp
   text/GlyphTablesTests.cpp
   text/HighlightRulesTests.cpp
+  text/LanguageSegmentersTests.cpp
   text/LineDiffTests.cpp
   text/LineHeightTests.cpp
   text/LineHeightsTests.cpp
@@ -556,6 +558,7 @@ set(HAYLEN_TEST_SOURCES
   text/RuleHighlighterTests.cpp
   text/SearchTests.cpp
   text/SelectionTests.cpp
+  text/ShapersTests.cpp
   text/ShapingTests.cpp
   timers/TimersTests.cpp
   tweens/TweensTests.cpp

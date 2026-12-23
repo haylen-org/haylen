@@ -46,9 +46,10 @@ The class `text::BitmapFont` draws BMFont files and grids of equal cells from th
 
 ## Fonts from any package
 
-A font file is data that anyone can make, and an app may download and launch another app with fonts of its own. So the engine reads every TrueType and OpenType file through HarfBuzz alone, which checks every table, offset and count of a file before it uses them. The private class `text::FontFile` opens a file with HarfBuzz for both places that read fonts: the distance fields of `text::TrueTypeFont`, and the faces of the system that a font family draws what it lacks with.
+A font file is data that anyone can make, and an app may download and launch another app with fonts of its own. So the engine reads every TrueType and OpenType file through HarfBuzz alone, which checks every table, offset and count of a file before it uses them. The private class `text::FontFile` opens a file with HarfBuzz for both places that read fonts: the distance fields of `text::TrueTypeFont`, and the faces of the system that a font family draws what it lacks with. The [font formats of plugins](#font-formats-of-plugins) add the files of other formats.
 
-- A file must hold glyphs, a character map, outlines in a `glyf`, `CFF` or `CFF2` table, and an ascender above its descender. Any other file raises `Font data is not a valid TrueType or OpenType font.` from `assets.font`.
+- A file that no format reads raises `The font "<path>" is damaged, or it is not a file of a font format that the engine or a plugin reads, which are .ttf, .otf, .ttc.` from `assets.font`.
+- A TrueType or OpenType file must hold glyphs, a character map, outlines in a `glyf`, `CFF` or `CFF2` table, and an ascender above its descender. One that lacks a part of these raises `Font data is not a valid TrueType or OpenType font.`.
 - A table that a file damages reads as missing. A glyph whose outline lies outside its table, or whose parts are made of the glyph itself, draws nothing, and a character map that counts more entries than it holds maps no character. A glyph that the character map or a substitution names past the glyphs of the file is the glyph of missing characters.
 - A glyph whose box reaches more than 65536 font units from its origin, farther than any coordinate of a font file can reach, has no box and draws nothing. The box of a color glyph, which its layers and their transforms paint, is held to the same reach.
 
@@ -83,6 +84,32 @@ scene.push({
     end,
 })
 ```
+
+## Font formats of plugins
+
+The engine reads TrueType and OpenType fonts and collections, and a plugin adds any other format, such as a packed web font or a font of drawn emoji. The formats are the `text::FontFormats` of the font library, `getFormats()`, and every font file goes through them: the files of `assets.font`, those of families and themes, and the faces of the system. A file that a format of a plugin recognizes by its bytes reads through it before the engine, the format added last first, and a plugin can read `.ttf` files in its own way like this too.
+
+A `text::FontFormat` gives a font one of two things:
+
+- The bytes of an OpenType font that its file packs. The engine reads them like any font, with their shaping tables and their color glyphs.
+- A `text::FontFace` of its own, for a file that is no OpenType font. The face gives its em square and the heights of its lines, finds the glyph of a character, measures it, and either draws its outline into a pen or paints it in its own colors at the size the engine asks for. Its outlines draw through the distance field, so they stay sharp at any size and take outlines, weights and shadows.
+
+A face draws a glyph for each letter, and a [shaper](#shapers-of-plugins) joins letters and places marks for it. A format runs on the workers that load fonts, so it keeps no state of a file. Its extensions load as `font` once the plugin adds them with [`assets.addExtensions`](../lua-api/assets.md#assetsaddextensionstype-extensions-options) or `assets::Manager::addExtensions`. The fonts that a format opened stay when the format leaves.
+
+```cpp
+#include <memory>
+
+#include "haylen/assets/Manager.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/text/FontLibrary.hpp"
+
+void PackedFontsPlugin::start(haylen::core::Engine& engine) {
+    engine.getService<haylen::text::FontLibrary>().getFormats().add(std::make_shared<PackedFontFormat>(), getLifetime());
+    engine.getAssets().addExtensions("font", {".woff2"}, getLifetime());
+}
+```
+
+A plugin of any language adds its formats to the registry `haylen.text.FontFormats` of the [plugin contract](../tools/contract.md), whose interfaces `FontFormat` and `FontFace` hold the same functions.
 
 ## Gradient text
 
@@ -147,6 +174,17 @@ scene.push({
 ## Default fonts
 
 The engine embeds two fonts from `engine/fonts/`, each with its license. Roboto Medium is the default font, which `graphics2d.defaultFont()` and `text::FontLibrary::getDefaultFont()` return and which every text function uses when it gets `nil` as its font. Space Mono is the monospace font of the UI and the mono face of the default family, which draws the `[code]` of rich text.
+
+An app or a plugin replaces either font with a family of its own under the name `default` or `monospace`. The family takes the place of the one of the engine everywhere while its owner lives: in text without a font, in the themes of the UI that name it, in rich text, in the text components of nodes, and in the mono face of the default family when it is the monospace one. Then the font of the engine answers again.
+
+```lua
+local assets = require('haylen.assets')
+local graphics = require('haylen.graphics')
+
+graphics.addFontFamily('default', assets.font('fonts/body.ttf'), {owner = self})
+```
+
+The families `engine` and `engineMonospace` always mean the fonts that the engine embeds, laid out by the engine alone without the shapers and the segmenters of plugins. The error screen, the statistics and the windows of the developer tools draw with them, so they show whatever an app adds. No family can be added under these two names.
 
 The function `assets.font(path, options)` loads other fonts, TrueType or BMFont by the extension of the file. A larger `bakeSize` keeps corners sharper at large sizes, at the price of atlas space. Each font has its own atlas texture, so switching fonts between draws starts a new draw call. The [assets reference](../lua-api/assets.md#assetsfontpath-options) describes the options.
 
@@ -333,6 +371,26 @@ scene.push({
 
 A bitmap font has no shaping tables, so it maps every code point to its own glyph and applies the kerning pairs of its file. It lays out and orders right-to-left text, with mirrored brackets, but it draws neither joined Arabic letters nor Indic conjuncts, which need a TrueType or OpenType font.
 
+## Shapers of plugins
+
+HarfBuzz shapes the text of every TrueType and OpenType font. A plugin puts a shaper of its own in front of it, such as one that uses the text system of the platform or one for a script with rules of its own. The shapers are the `text::Shapers` of the typesetter that all fonts of the font library share. Each run of text, a stretch in one font, script, language and direction, asks the shapers from the one added last. A shaper writes the glyphs of the run from left to right, each with the character it draws, its advance and its offset in font units, or returns `false` to leave the run to the shaper added before it, and in the end to HarfBuzz.
+
+A shaper gets the bytes of the font file and an id of the font, so it opens the font once and keeps it under that id until `releaseFont` tells that the font ended or read another file. Text that is laid out already lays out again when a shaper comes or leaves. A glyph that belongs to no letter of its run raises an error that names the character, and a bitmap font asks no shaper.
+
+```cpp
+#include <memory>
+
+#include "haylen/core/Engine.hpp"
+#include "haylen/text/FontLibrary.hpp"
+#include "haylen/text/Shapers.hpp"
+
+void NastaliqPlugin::start(haylen::core::Engine& engine) {
+    engine.getService<haylen::text::FontLibrary>().getTypesetter()->getShapers().add(std::make_shared<NastaliqShaper>(), getLifetime());
+}
+```
+
+A plugin of any language adds its shapers to the registry `haylen.text.Shapers` of the [plugin contract](../tools/contract.md). A shaper runs for every run of text that is laid out, so scripts have none.
+
 ## Ligatures
 
 A ligature joins letters, such as f and i, or f, f and i, into one glyph where the font draws one. A book sets prose this way, so text takes ligatures by default. Code and identifiers must read as their letters, and a ligature turns the name `ffi` into one glyph that no keyboard can type. So text turns ligatures off where it shows code and names:
@@ -349,7 +407,7 @@ Lines break where the Unicode Line Breaking Algorithm of libunibreak allows: aft
 
 These characters end a paragraph: a line feed, a carriage return, CRLF, which counts as one, next line (U+0085), the paragraph separator U+2029 and the information separators U+001C to U+001E. A line separator (U+2028), a vertical tab or a form feed breaks the line inside its paragraph. Tabs and the other control characters draw nothing and take no room.
 
-The language tailors the rules: the quotation marks of English, German, Spanish, French and Russian text, and the ambiguous punctuation of Chinese text. Thai writes no spaces between words, so a line of Thai breaks between the phrases that the Thai model of BudouX finds. That model is small and weighs the letters around every place of the text. Lao, Khmer and Burmese also write without spaces, and their lines break only at spaces and punctuation, because the engine has no model for them.
+The language tailors the rules: the quotation marks of English, German, Spanish, French and Russian text, and the ambiguous punctuation of Chinese text. Thai writes no spaces between words, so a line of Thai breaks between the phrases that the Thai model of BudouX finds. That model is small and weighs the letters around every place of the text. Lao, Khmer and Burmese also write without spaces, and their lines break only at spaces and punctuation, because the engine has no model for them, which a [language segmenter](#language-segmenters) adds.
 
 A slash joins the parts of a path or an address, and a hyphen-minus between two letters or digits joins the parts of one name, such as an identifier, a file name or a date. So a path such as `levels/forest/map.json` moves to the next line whole while it fits on one line, and a line breaks at its joints only when the whole name is wider than the line. Then it breaks after the last slash or hyphen that fits. A hyphen after a space may still end a line. A word without such a joint that is wider than a whole line breaks between its characters, never inside a cluster.
 
@@ -386,6 +444,36 @@ scene.push({
     end,
 })
 ```
+
+### Language segmenters
+
+The rules of Unicode leave some languages to a dictionary, such as where the words of Khmer, Lao or Burmese end. A language segmenter adds what they miss. It changes how the engine splits every text, in three functions, of which it brings the ones that it has rules for:
+
+- The scripts of the runs of a text, which pick the rules of its shaping.
+- The places where a character that a person sees starts, which a caret and a cut never split.
+- The places where a line may break, in the language that the text was given.
+
+Each function gets what the engine and the segmenters added before found, and changes it. The model for Thai of the engine is the first segmenter. Text that is laid out already lays out again when a segmenter comes or leaves. A script adds one with [`text.addLanguageSegmenter`](../lua-api/text.md#textaddlanguagesegmentersegmenter-options), whose offsets count bytes of the UTF-8 text.
+
+```lua
+local text = require('haylen.text')
+
+local words = require('khmer-words')
+
+text.addLanguageSegmenter({
+    segmentLines = function(self, value, language, found, write)
+        if language ~= 'km' then
+            return false
+        end
+        for _, offset in ipairs(words.ends(value)) do
+            write({offset = offset, kind = 'allowed'})
+        end
+        return true
+    end,
+}, {owner = self})
+```
+
+In C++ a segmenter is a `text::LanguageSegmenter` that `text::LanguageSegmenters::add` of the typesetter of the font library takes, and a plugin of any language adds one to the registry `haylen.text.LanguageSegmenters` of the [plugin contract](../tools/contract.md).
 
 ### Balanced lines
 
@@ -833,7 +921,7 @@ The text types live in `haylen::text` under `engine/include/haylen/text/`:
 
 - The class `text::Font` is the interface of both kinds of font, with `text::TrueTypeFont` and `text::BitmapFont` behind it. The methods `BitmapFont::parse` and `BitmapFont::describeGrid` read BMFont files and grids.
 - The method `Font::shape` shapes one run into `Font::ShapedGlyph` values. The methods `Font::layout` and `FontFamily::layout` lay plain text out into a cached `text::Layout` of glyphs, characters and lines.
-- The class `text::FontLibrary`, the service `haylen.text.FontLibrary` of the text plugin, is the one owner of the fonts that an app names. It holds the default font and the monospace font that the engine embeds, the families `default` and `monospace` made of them, the fonts of the system and the families that the app and its plugins add by name with `addFamily`, which answer while their owner lives, the one added last first. A `[font]` tag of rich text that the options of the text do not name takes the family of the library, and `getRevision` grows whenever a name answers with another family, so what keeps families by name takes them again.
+- The class `text::FontLibrary`, the service `haylen.text.FontLibrary` of the text plugin, is the one owner of the fonts that an app names. It holds the default font and the monospace font that the engine embeds, the families `default` and `monospace` made of them, the fonts of the system, the `text::FontFormats` of font files, the `text::Typesetter` with the shapers and the language segmenters, and the families that the app and its plugins add by name with `addFamily`, which answer while their owner lives, the one added last first, those under `default` and `monospace` included. A plugin of any language adds families of the font assets it names through the service `haylen.text.FontFamilies` of the plugin contract. A `[font]` tag of rich text that the options of the text do not name takes the family of the library, and `getRevision` grows whenever a name answers with another family, so what keeps families by name takes them again.
 - The class `text::FontFamily` selects faces and resolves fallbacks. Its `Faces::systemFonts` takes the `text::SystemFonts` of `text::FontLibrary::getSystemFonts`, which the engine fills with the fonts of the system that the families ask for. The text plugin finds and reads them through the service `haylen.platform.SystemFonts` of the plugin contract, which the runtime of each platform provides, so a plugin can provide the fonts of the system of a platform too.
 - The class `text::Gradient` holds the 1 to 4 color stops and the angle of the `gradient` of a `text::Style`, of a run of rich text and of a `text::Layout::Look`.
 - The types `text::Direction` and `text::Alignment` set the direction and alignment of a `text::Style`. Their names, which Lua, markup and GUIs share, come from `core::EnumNames<text::Alignment>` and `core::EnumNames<text::Direction>` in the headers that declare them.
@@ -875,7 +963,7 @@ engine.getService<haylen::graphics2d::Renderer2D>().drawText(world, "مرحبا 
 
 - Bitmap fonts draw one glyph per code point, so Arabic, Indic and other scripts that join or combine their letters need a TrueType or OpenType font.
 - The fonts of the system reach only families, the web has none, Android has them from Android 10 on and Linux through fontconfig, as [fonts of the system](#fonts-of-the-system) explains.
-- Lao, Khmer and Burmese lines break only at spaces and punctuation, since the engine has a phrase model for Thai alone.
+- Lao, Khmer and Burmese lines break only at spaces and punctuation, since the engine has a phrase model for Thai alone, unless a [language segmenter](#language-segmenters) brings the words of the language.
 - Every line is shaped as part of its paragraph and never shaped again after it wraps. So a letter at the end of a wrapped line keeps the joining form it had before the break.
 - Color glyphs come from the `COLR` table alone. The engine builds HarfBuzz without the readers of the bitmap tables `CBDT` and `sbix` and of the `SVG` table, so a font that holds its emoji only as bitmaps or SVG documents, such as the bitmap build of Noto Color Emoji, draws them from their outlines, and the emoji of such fonts have none, so they draw nothing. Bitmaps blur when they scale and take far more room than the curves of `COLR`, which suit text drawn at any size, so use the `COLR` build of such a font.
 - Vertical text and the ruby annotations of Japanese are not laid out.

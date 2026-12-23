@@ -55,7 +55,7 @@ class BitmapFont final : public Font {
         float baseline = 0.0F;
     };
 
-    BitmapFont(const Description& description, std::vector<graphics::Texture> pageTextures);
+    BitmapFont(const Description& description, std::vector<graphics::Texture> pageTextures, std::shared_ptr<Typesetter> shared = nullptr);
 
     // Reads a BMFont file in its text or binary format.
     [[nodiscard]] static Description parse(std::span<const std::uint8_t> bytes);

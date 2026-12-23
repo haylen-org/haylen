@@ -877,24 +877,36 @@ set(HAYLEN_ENGINE_SOURCES
   src/text/ChangeSet.cpp
   src/text/ColorGlyphImage.cpp
   src/text/ColorRun.cpp
+  src/text/ContractFontFace.cpp
+  src/text/ContractFontFormat.cpp
+  src/text/ContractLanguageSegmenter.cpp
+  src/text/ContractShaper.cpp
   src/text/DistanceField.cpp
   src/text/Document.cpp
   src/text/Effect.cpp
+  src/text/FaceGlyphImage.cpp
   src/text/Font.cpp
+  src/text/FontFamiliesService.cpp
   src/text/FontAssetOptions.cpp
   src/text/FontFamily.cpp
+  src/text/FontFamilyFile.cpp
   src/text/FontFile.cpp
+  src/text/FontFormats.cpp
+  src/text/FontFormatsService.cpp
   src/text/FontLibrary.cpp
   src/text/Gradient.cpp
   src/text/HighlightRules.cpp
   src/text/History.cpp
   src/text/KeyframeEffect.cpp
+  src/text/LanguageSegmenters.cpp
+  src/text/LanguageSegmentersService.cpp
   src/text/Layout.cpp
   src/text/LayoutBuilder.cpp
   src/text/LayoutCache.cpp
   src/text/LineDiff.cpp
   src/text/LineHeights.cpp
   src/text/MarkupParser.cpp
+  src/text/OpenTypeFormat.cpp
   src/text/Outlines.cpp
   src/text/Pattern.cpp
   src/text/PhraseBreaker.cpp
@@ -905,10 +917,13 @@ set(HAYLEN_ENGINE_SOURCES
   src/text/Search.cpp
   src/text/Segmenter.cpp
   src/text/Selection.cpp
+  src/text/Shapers.cpp
+  src/text/ShapersService.cpp
   src/text/Style.cpp
   src/text/SystemFonts.cpp
   src/text/Fit.cpp
   src/text/TextPlugin.cpp
+  src/text/ThaiSegmenter.cpp
   src/text/TrueTypeFont.cpp
   src/timers/TimersPlugin.cpp
   src/timers/TimersService.cpp

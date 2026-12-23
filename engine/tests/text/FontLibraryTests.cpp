@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <span>
 #include <stdexcept>
@@ -8,9 +9,15 @@
 #include <vector>
 
 #include "core/EmbeddedFiles.hpp"
+#include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Connection.hpp"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/LifetimesClient.hpp"
+#include "haylen/core/Names.hpp"
+#include "haylen/text/Font.hpp"
+#include "haylen/text/FontFamiliesClient.hpp"
 #include "haylen/text/FontFamily.hpp"
 #include "haylen/text/FontLibrary.hpp"
 #include "haylen/text/Layout.hpp"
@@ -18,6 +25,7 @@
 #include "haylen/text/TextPlugin.hpp"
 #include "haylen/text/TrueTypeFont.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/FontCollection.hpp"
 
 namespace haylen::text {
 
@@ -33,7 +41,12 @@ class FontLibraryTest : public ::testing::Test {
         return std::make_shared<FontFamily>(FontFamily::Faces{.regular = std::make_shared<TrueTypeFont>(fixture.engine().getGraphics(), std::vector<std::uint8_t>(data.begin(), data.end()))});
     }
 
-    test::EngineFixture fixture;
+    [[nodiscard]] static std::map<std::string, std::string> files() {
+        const std::vector<std::uint8_t> font = test::FontCollection::read("lilita-one-regular.ttf");
+        return {{"content/fonts/title.ttf", {font.begin(), font.end()}}, {"content/fonts/notes.txt", "Notes"}};
+    }
+
+    test::EngineFixture fixture{files()};
 };
 
 TEST_F(FontLibraryTest, StartsWithTheFontsThatTheEngineEmbeds) {
@@ -83,6 +96,52 @@ TEST_F(FontLibraryTest, AnswersANameWithTheFamilyAddedLastWhileItsOwnerLives) {
 
     EXPECT_THROW(static_cast<void>(library().addFamily("", first, {})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(library().addFamily("empty", std::make_shared<FontFamily>(FontFamily::Faces{}), {})), std::invalid_argument);
+}
+
+// A family added under `default` or `monospace` takes the place of the one of the engine everywhere, the mono text of the default family included, while the families of the engine alone keep its fonts and their names.
+TEST_F(FontLibraryTest, ReplacesTheDefaultFamiliesWhileTheirOwnerLives) {
+    const std::shared_ptr<Font> regular = library().getDefaultFont();
+    const std::shared_ptr<Font> monospace = library().getMonospaceFont();
+    const std::shared_ptr<FontFamily> text = makeFamily();
+    const std::shared_ptr<FontFamily> code = makeFamily();
+    core::LifetimeSource plugin;
+
+    library().addFamily("monospace", code, plugin.getLifetime());
+    EXPECT_EQ(library().getMonospaceFont(), code->getFaces().regular);
+    EXPECT_EQ(library().getDefaultFont(), regular);
+    EXPECT_EQ(library().getDefaultFamily()->getFaces().mono, code->getFaces().regular);
+    library().addFamily("default", text, plugin.getLifetime());
+    EXPECT_EQ(library().getDefaultFamily(), text);
+    EXPECT_EQ(library().getDefaultFont(), text->getFaces().regular);
+    EXPECT_NE(library().getEngineFont(), text->getFaces().regular);
+    EXPECT_NE(library().findFamily("engineMonospace")->getFaces().regular, code->getFaces().regular);
+    EXPECT_THROW(static_cast<void>(library().addFamily("engine", text, plugin.getLifetime())), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(library().addFamily("engineMonospace", text, plugin.getLifetime())), std::invalid_argument);
+
+    plugin.end();
+    EXPECT_EQ(library().getDefaultFont(), regular);
+    EXPECT_EQ(library().getMonospaceFont(), monospace);
+    EXPECT_EQ(library().getDefaultFamily()->getFaces().mono, monospace);
+}
+
+TEST_F(FontLibraryTest, AddsAFamilyOfAPluginOfAnyLanguageWhileItsOwnerLasts) {
+    const FontFamiliesClient client(fixture.engine().findObject(core::Names::intern(FontFamiliesClient::kName)));
+    const core::LifetimesClient lifetimes(fixture.engine().findObject(core::Names::intern(core::LifetimesClient::kName)));
+    const HaylenOwner owner = lifetimes.create({.parent = 0, .next = nullptr});
+    const std::shared_ptr<Font> regular = library().getDefaultFont();
+
+    FontFamiliesClient::Family family;
+    family.regular = "fonts/title.ttf";
+    static_cast<void>(client.add("default", family, owner));
+    EXPECT_NE(library().getDefaultFont(), regular);
+    EXPECT_EQ(library().getDefaultFamily()->getFaces().systemFonts, library().getSystemFonts());
+    lifetimes.end(owner);
+    EXPECT_EQ(library().getDefaultFont(), regular);
+
+    family.regular = "fonts/notes.txt";
+    EXPECT_THROW(static_cast<void>(client.add("title", family, 0)), core::ContractError);
+    family.regular = {};
+    EXPECT_THROW(static_cast<void>(client.add("title", family, 0)), core::ContractError);
 }
 
 // The `[font]` tags of drawn rich text name the families of the library, and a text lays out again once the family of its name changes.

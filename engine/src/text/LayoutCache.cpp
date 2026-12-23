@@ -9,7 +9,7 @@
 
 namespace haylen::text {
 
-LayoutCache::LayoutCache(const FontFamily* textFamily, Font* textFont) : family(textFamily), font(textFont) {}
+LayoutCache::LayoutCache(const FontFamily* textFamily, Font* textFont, std::shared_ptr<const LanguageSegmenters> segmenters) : family(textFamily), font(textFont), workspace(std::move(segmenters)) {}
 
 std::size_t LayoutCache::KeyHash::operator()(const Key& key) const noexcept {
     std::size_t hash = std::hash<std::string_view>{}(key.text);

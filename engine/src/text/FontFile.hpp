@@ -8,9 +8,11 @@
 
 #include <hb.h>
 
+#include "haylen/text/FontFormat.hpp"
+
 namespace haylen::text {
 
-// A TrueType or OpenType font file read by HarfBuzz, which checks every table, offset and count of the file before it uses them, so a font from any package is safe to read. Its font measures and draws in font units, the units of the em square of the file.
+// A font file read by HarfBuzz, which checks every table, offset and count of a TrueType or OpenType file before it uses them, so a font from any package is safe to read. A file of a font format with faces of its own reads through its `FontFace`, which gives HarfBuzz its characters, measures and outlines, and shapes without the tables of OpenType. Its font measures and draws in font units, the units of the em square of the file.
 class FontFile final {
   public:
     // The heights of a line in font units, with the descender below the baseline negative.
@@ -28,6 +30,9 @@ class FontFile final {
 
     // Reads the face of bytes that the file takes along, which live while HarfBuzz holds any font made from them.
     [[nodiscard]] static std::optional<FontFile> read(std::vector<std::uint8_t> bytes, unsigned int face = 0);
+
+    // Reads a file that a font format decoded, an OpenType font or a face of its own, which picked its face already.
+    [[nodiscard]] static std::optional<FontFile> read(FontFormat::Decoded decoded, unsigned int face = 0);
 
     // Returns how many faces the bytes hold: the fonts of a collection, 1 for a font file and 0 for bytes that are neither.
     [[nodiscard]] static unsigned int countFaces(std::span<const std::uint8_t> bytes);
@@ -64,21 +69,54 @@ class FontFile final {
     // Returns the box of the outline of a glyph in font units, or nothing for a glyph without one, such as a space, or with a box that reaches past `kMaxReach`.
     [[nodiscard]] std::optional<hb_glyph_extents_t> getExtents(std::uint32_t glyph) const noexcept;
 
-    // Whether the engine draws the glyphs of the face, as `GlyphTables::isDrawable` decides from its tables.
+    // Whether the glyph draws in its own colors: the `COLR` table of an OpenType font paints it, through a paint graph of version 1 or the layers of version 0, or the face of its format says so.
+    [[nodiscard]] bool isColored(std::uint32_t glyph) const;
+
+    // The face of a format with faces of its own, which keeps the bytes that it reads, or null for an OpenType font.
+    [[nodiscard]] const std::shared_ptr<const FontFace>& getDrawnFace() const noexcept {
+        return drawnFace;
+    }
+
+    // Whether the engine draws the glyphs of the face, as `GlyphTables::isDrawable` decides from the tables of an OpenType font, while a face of a format draws all of its own.
     [[nodiscard]] bool isDrawable() const;
 
   private:
     using Blob = std::unique_ptr<hb_blob_t, decltype(&hb_blob_destroy)>;
 
+    // A face of a format with the bytes that it reads, which go after it.
+    struct Drawn {
+        std::vector<std::uint8_t> bytes;
+        std::shared_ptr<const FontFace> face;
+    };
+
+    // Turns the outline that a face draws into the calls of HarfBuzz.
+    class OutlinePen;
+
     FontFile(Blob fileBlob, unsigned int index);
+    explicit FontFile(const std::shared_ptr<const Drawn>& drawn);
 
     [[nodiscard]] static std::optional<FontFile> open(Blob fileBlob, unsigned int length, unsigned int index);
     static void release(void* owned);
+
+    // The functions that read a face of a format for HarfBuzz, whose font data is the pointer that shares it.
+    [[nodiscard]] static hb_font_funcs_t* getDrawnFuncs();
+    [[nodiscard]] static hb_font_funcs_t* makeDrawnFuncs();
+    [[nodiscard]] static const FontFace& getSharedFace(void* shared) noexcept;
+    static void releaseFace(void* shared);
+    static hb_blob_t* findNoTable(hb_face_t* tables, hb_tag_t tag, void* user);
+    static hb_bool_t readLines(hb_font_t* source, void* shared, hb_font_extents_t* extents, void* user);
+    static hb_bool_t readGlyph(hb_font_t* source, void* shared, hb_codepoint_t codePoint, hb_codepoint_t* glyph, void* user);
+    static hb_position_t readAdvance(hb_font_t* source, void* shared, hb_codepoint_t glyph, void* user);
+    static hb_bool_t readExtents(hb_font_t* source, void* shared, hb_codepoint_t glyph, hb_glyph_extents_t* extents, void* user);
+    static hb_bool_t drawGlyph(hb_font_t* source, void* shared, hb_codepoint_t glyph, hb_draw_funcs_t* funcs, void* data, void* user);
+
+    void measureLines();
 
     [[nodiscard]] bool hasTable(hb_tag_t tag) const;
     [[nodiscard]] bool isUsable() const;
 
     Blob blob;
+    std::shared_ptr<const FontFace> drawnFace;
     std::unique_ptr<hb_face_t, decltype(&hb_face_destroy)> face;
     std::unique_ptr<hb_font_t, decltype(&hb_font_destroy)> font;
     std::span<const std::uint8_t> bytes;

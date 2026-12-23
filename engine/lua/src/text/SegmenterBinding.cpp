@@ -3,21 +3,36 @@
 #include <lua.hpp>
 
 #include <cstdint>
+#include <memory>
+#include <optional>
+#include <stdexcept>
 #include <string>
+#include <utility>
 
+#include "haylen/core/Connection.hpp"
+#include "haylen/core/Engine.hpp"
 #include "haylen/core/Utf8.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/Options.hpp"
+#include "haylen/lua/Reference.hpp"
+#include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "haylen/lua/text/ScriptedLanguageSegmenterProvider.hpp"
+#include "haylen/text/FontLibrary.hpp"
+#include "haylen/text/LanguageSegmenterClient.hpp"
+#include "haylen/text/LanguageSegmentersClient.hpp"
+#include "haylen/text/Typesetter.hpp"
+#include "runtime/Owners.hpp"
 
 namespace haylen::lua::text {
 
 haylen::text::Segmenter& SegmenterBinding::getSegmenter(lua_State* L) {
     if (lua_getfield(L, LUA_REGISTRYINDEX, kSegmenter) != LUA_TUSERDATA) {
         lua_pop(L, 1);
-        lua::Userdata::emplace<haylen::text::Segmenter>(L);
+        lua::Userdata::emplace<haylen::text::Segmenter>(L, haylen::text::Typesetter::shareSegmenters(lua::Runtime::getEngine(L).getService<haylen::text::FontLibrary>().getTypesetter()));
         lua_pushvalue(L, -1);
         lua_setfield(L, LUA_REGISTRYINDEX, kSegmenter);
     }
@@ -115,6 +130,40 @@ int SegmenterBinding::scripts(lua_State* L) {
         first = index;
     }
 
+    return 1;
+}
+
+// Adds a language segmenter with `addLanguageSegmenter(segmenter[, {owner}])`, a table with one or more of the methods `segmentScripts(text, found, write)`, `segmentCharacters(text, found, write)` and `segmentLines(text, language, found, write)`, and returns the connection that removes it.
+int SegmenterBinding::addLanguageSegmenter(lua_State* L) {
+    luaL_checktype(L, 1, LUA_TTABLE);
+    bool known = false;
+    for (const char* method : kSegmentMethods) {
+        known = lua_getfield(L, 1, method) == LUA_TFUNCTION || known;
+        lua_pop(L, 1);
+    }
+
+    if (!known) {
+        throw std::runtime_error("The language segmenter needs one of the methods \"segmentScripts\", \"segmentCharacters\" and \"segmentLines\".");
+    }
+
+    const std::optional<lua::Options> fields = lua::Options::find(L, 2, {kOwnerOptions});
+    HaylenOwner owner = 0;
+    haylen::core::Connection connection = lua::ContractValues::makeOwner(L, lua::Owners::pushOwner(L, fields), owner);
+    auto segmenter = std::make_unique<ScriptedLanguageSegmenterProvider>();
+    segmenter->bindTable(lua::Reference(L, 1));
+    const haylen::text::LanguageSegmenterClient object(segmenter->getProvidedObject());
+
+    lua::ContractValues::Storage storage;
+    storage.keepProvider(std::move(segmenter));
+    storage.keepUntilEnd(L, owner);
+    try {
+        static_cast<void>(lua::Runtime::getEngine(L).getClient<haylen::text::LanguageSegmentersClient>().add(object, owner));
+    } catch (...) {
+        connection.disconnect();
+        throw;
+    }
+
+    lua::Userdata::emplace<haylen::core::Connection>(L, std::move(connection));
     return 1;
 }
 

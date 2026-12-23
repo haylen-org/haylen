@@ -138,7 +138,7 @@ void StatsDisplay::drawCompact(core::Engine& engine, const Counters& rendering) 
     }
 
     graphics::ScreenCanvas& canvas = engine.getScreenCanvas();
-    text::Font& font = *engine.getService<text::FontLibrary>().getDefaultFont();
+    text::Font& font = *engine.getService<text::FontLibrary>().getEngineFont();
     const float unit = engine.getWindow().getDpiScale() / engine.getService<graphics::Viewport>().getPixelsPerUnit().y;
     const text::Style style{.size = kTextSize * unit, .color = math::Color::fromHex(0xE8F0FFFFU)};
     float width = 0.0F;

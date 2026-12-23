@@ -7,12 +7,13 @@
 #include <stdexcept>
 #include <string>
 
-#include <hb-ot.h>
 #include <hb.h>
 
 #include "haylen/graphics/Device.hpp"
+#include "haylen/text/Typesetter.hpp"
 #include "text/ColorGlyphImage.hpp"
 #include "text/DistanceField.hpp"
+#include "text/FaceGlyphImage.hpp"
 #include "text/FontFile.hpp"
 
 namespace haylen::text {
@@ -56,14 +57,14 @@ const TrueTypeFont::Options& TrueTypeFont::validate(const Options& value, const 
     return value;
 }
 
-std::unique_ptr<TrueTypeFont::Face> TrueTypeFont::open(std::vector<std::uint8_t> ttf, const Options& fontOptions) {
+std::unique_ptr<TrueTypeFont::Face> TrueTypeFont::open(FontFormat::Decoded decoded, const Options& fontOptions) {
     const auto index = static_cast<unsigned int>(fontOptions.face);
-    const unsigned int faces = FontFile::countFaces(ttf);
+    const unsigned int faces = decoded.face ? 0 : FontFile::countFaces(decoded.bytes);
     if (faces > 0 && index >= faces) {
         throw std::runtime_error("The font data holds " + std::to_string(faces) + (faces == 1 ? " face" : " faces") + ", so it has no face " + std::to_string(index) + ".");
     }
 
-    std::optional<FontFile> file = FontFile::read(std::move(ttf), index);
+    std::optional<FontFile> file = FontFile::read(std::move(decoded), index);
     if (!file) {
         throw std::runtime_error("Font data is not a valid TrueType or OpenType font.");
     }
@@ -94,21 +95,28 @@ Font::Metrics TrueTypeFont::readMetrics(const Face& opened, const Options& fontO
     };
 }
 
-TrueTypeFont::TrueTypeFont(graphics::Device& graphicsDevice, std::vector<std::uint8_t> ttf, const Options& fontOptions) : TrueTypeFont(graphicsDevice, open(std::move(ttf), validate(fontOptions, graphicsDevice)), fontOptions) {}
+TrueTypeFont::TrueTypeFont(graphics::Device& graphicsDevice, std::vector<std::uint8_t> ttf, const Options& fontOptions) : TrueTypeFont(graphicsDevice, open({.bytes = std::move(ttf)}, validate(fontOptions, graphicsDevice)), fontOptions, nullptr) {}
 
-TrueTypeFont::TrueTypeFont(graphics::Device& graphicsDevice, std::unique_ptr<Face> opened, const Options& fontOptions) : Font(readMetrics(*opened, fontOptions)), face(std::move(opened)), device(graphicsDevice), options(fontOptions) {
+TrueTypeFont::TrueTypeFont(graphics::Device& graphicsDevice, FontFormat::Decoded decoded, const Options& fontOptions, std::shared_ptr<Typesetter> shared) : TrueTypeFont(graphicsDevice, open(std::move(decoded), validate(fontOptions, graphicsDevice)), fontOptions, std::move(shared)) {}
+
+TrueTypeFont::TrueTypeFont(graphics::Device& graphicsDevice, std::unique_ptr<Face> opened, const Options& fontOptions, std::shared_ptr<Typesetter> shared) : Font(readMetrics(*opened, fontOptions), std::move(shared)), face(std::move(opened)), shapingId(getTypesetter()->getShapers().addFont()), device(graphicsDevice), options(fontOptions) {
     atlasWidth = options.atlasSize;
     atlasHeight = options.atlasSize;
     atlas.assign(static_cast<std::size_t>(atlasWidth) * static_cast<std::size_t>(atlasHeight), 0);
     texture = device.createDynamicDistanceTexture(atlasWidth, atlasHeight, atlas, {.filter = graphics::Texture::Filter::Linear});
 }
 
-TrueTypeFont::~TrueTypeFont() = default;
+TrueTypeFont::~TrueTypeFont() {
+    getTypesetter()->getShapers().releaseFont(shapingId);
+}
 
 // The glyphs of the earlier file go with a new atlas, so text queued for drawing before keeps the image it was measured on.
-void TrueTypeFont::replace(std::vector<std::uint8_t> ttf) {
-    std::unique_ptr<Face> opened = open(std::move(ttf), options);
+void TrueTypeFont::replace(FontFormat::Decoded decoded) {
+    std::unique_ptr<Face> opened = open(std::move(decoded), options);
     const Metrics fresh = readMetrics(*opened, options);
+    Shapers& shapers = getTypesetter()->getShapers();
+    shapers.releaseFont(shapingId);
+    shapingId = shapers.addFont();
     face = std::move(opened);
     glyphs.clear();
     coverage.clear();
@@ -139,7 +147,7 @@ TrueTypeFont::Coverage TrueTypeFont::cover(char32_t codePoint) {
 
     const std::uint32_t index = face->file.findGlyph(codePoint);
     if (index != 0) {
-        entry->second = isColor(index) ? Coverage::Color : Coverage::Outline;
+        entry->second = face->file.isColored(index) ? Coverage::Color : Coverage::Outline;
     }
 
     return entry->second;
@@ -153,14 +161,34 @@ bool TrueTypeFont::hasColorGlyph(char32_t codePoint) {
     return cover(codePoint) == Coverage::Color;
 }
 
-// A glyph has colors when the `COLR` table paints it, through a paint graph of version 1 or the layers of version 0.
-bool TrueTypeFont::isColor(std::uint32_t index) const noexcept {
-    hb_face_t* shaping = &face->file.getFace();
-    return hb_ot_color_glyph_has_paint(shaping, index) || hb_ot_color_glyph_get_layers(shaping, index, 0, nullptr, nullptr) > 0;
+// A glyph that the font does not hold becomes the glyph of missing characters, as the ones of HarfBuzz do.
+bool TrueTypeFont::shapeByPlugins(const Run& run, std::vector<ShapedGlyph>& shaped) {
+    const FontFile& file = face->file;
+    const Shaper::Source source{.id = shapingId, .file = file.getBytes(), .face = static_cast<unsigned int>(options.face), .unitsPerEm = file.getUnitsPerEm(), .glyphCount = file.getGlyphCount()};
+    plugged.clear();
+    if (!getTypesetter()->getShapers().shape(source, run, plugged)) {
+        return false;
+    }
+
+    shaped.reserve(shaped.size() + plugged.size());
+    for (const Shaper::Glyph& glyph : plugged) {
+        shaped.push_back({
+            .index = file.getHeldGlyph(glyph.index),
+            .cluster = glyph.cluster,
+            .advance = glyph.advance * face->scale,
+            .offset = {glyph.offset.x * face->scale, -glyph.offset.y * face->scale},
+        });
+    }
+
+    return true;
 }
 
 // HarfBuzz keeps the context around the run for the joining of its ends, and its default cluster level keeps every mark in the cluster of its letter. Without a language it applies no language-specific forms.
 void TrueTypeFont::shape(const Run& run, std::vector<ShapedGlyph>& shaped) {
+    if (shapeByPlugins(run, shaped)) {
+        return;
+    }
+
     hb_buffer_t* buffer = face->buffer.get();
     hb_buffer_clear_contents(buffer);
     hb_buffer_add_utf32(buffer, reinterpret_cast<const std::uint32_t*>(run.text.data()), static_cast<int>(run.text.size()), static_cast<unsigned int>(run.begin), static_cast<int>(run.end - run.begin));
@@ -204,7 +232,7 @@ const Font::Glyph& TrueTypeFont::getGlyph(std::uint32_t index) {
 
 std::vector<std::vector<math::Vec2>> TrueTypeFont::getOutlines(std::uint32_t index, float tolerance) {
     checkIndex(index);
-    return isColor(index) ? std::vector<std::vector<math::Vec2>>{} : DistanceField::readOutlines(face->file, index, face->scale, tolerance);
+    return face->file.isColored(index) ? std::vector<std::vector<math::Vec2>>{} : DistanceField::readOutlines(face->file, index, face->scale, tolerance);
 }
 
 void TrueTypeFont::checkIndex(std::uint32_t index) const {
@@ -221,7 +249,7 @@ Font::Glyph TrueTypeFont::rasterize(std::uint32_t index) {
         glyph.ink = {static_cast<float>(extents->x_bearing) * scale, static_cast<float>(-extents->y_bearing) * scale, static_cast<float>(extents->width) * scale, static_cast<float>(-extents->height) * scale};
     }
 
-    if (isColor(index)) {
+    if (face->file.isColored(index)) {
         return paintColors(glyph, index);
     }
 
@@ -269,7 +297,13 @@ Font::Glyph TrueTypeFont::paintColors(Glyph glyph, std::uint32_t index) const {
     }
 
     const hb_glyph_extents_t& extents = *found;
-    glyph.image = graphics::VectorImage(std::make_shared<ColorGlyphImage>(face->file.getFont(), index, extents, face->scale));
+    if (const std::shared_ptr<const FontFace>& drawn = face->file.getDrawnFace()) {
+        const math::Vec2 size{static_cast<float>(extents.width) * face->scale, static_cast<float>(-extents.height) * face->scale};
+        glyph.image = graphics::VectorImage(std::make_shared<FaceGlyphImage>(drawn, index, size));
+    } else {
+        glyph.image = graphics::VectorImage(std::make_shared<ColorGlyphImage>(face->file.getFont(), index, extents, face->scale));
+    }
+
     glyph.source = {0.0F, 0.0F, glyph.image.getSize().x, glyph.image.getSize().y};
     glyph.offset = {static_cast<float>(extents.x_bearing) * face->scale, static_cast<float>(-extents.y_bearing) * face->scale};
     glyph.visible = true;

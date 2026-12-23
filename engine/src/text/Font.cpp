@@ -1,12 +1,15 @@
 #include "haylen/text/Font.hpp"
 
+#include <utility>
+
+#include "haylen/text/Typesetter.hpp"
 #include "text/LayoutCache.hpp"
 
 namespace haylen::text {
 
 debug::ObjectCounter& Font::counter = *new debug::ObjectCounter("Font", debug::ObjectCounter::Kind::Native);
 
-Font::Font(Metrics fontMetrics) : metrics(fontMetrics), layouts(std::make_unique<LayoutCache>(nullptr, this)) {}
+Font::Font(Metrics fontMetrics, std::shared_ptr<Typesetter> shared) : metrics(fontMetrics), typesetter(shared ? std::move(shared) : std::make_shared<Typesetter>()), layouts(std::make_unique<LayoutCache>(nullptr, this, Typesetter::shareSegmenters(typesetter))), rulesRevision(typesetter->getRevision()) {}
 
 Font::~Font() = default;
 
@@ -14,6 +17,10 @@ void Font::change(Metrics value) noexcept {
     metrics = value;
     layouts->clear();
     ++revision;
+}
+
+std::uint64_t Font::getRevision() const {
+    return revision + typesetter->getRevision();
 }
 
 float Font::getLineHeight(float size) const noexcept {
@@ -42,6 +49,11 @@ float Font::toDistance(float pixels, float size) const noexcept {
 }
 
 std::shared_ptr<const Layout> Font::layout(std::string_view text, const Style& style) {
+    if (const std::uint64_t rules = typesetter->getRevision(); rules != rulesRevision) {
+        rulesRevision = rules;
+        layouts->clear();
+    }
+
     return layouts->layout(text, style);
 }
 

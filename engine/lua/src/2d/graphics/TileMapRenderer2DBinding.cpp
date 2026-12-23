@@ -29,6 +29,12 @@ haylen::graphics2d::TileMapRenderer2D& TileMapRenderer2DBinding::check(lua_State
     return lua::Userdata::check<haylen::graphics2d::TileMapRenderer2D>(L, 1);
 }
 
+haylen::graphics2d::TileMapRenderer2D& TileMapRenderer2DBinding::checkDrawn(lua_State* L) {
+    haylen::graphics2d::TileMapRenderer2D& renderer = check(L);
+    renderer.setFont(lua::Runtime::getEngine(L).getService<haylen::text::FontLibrary>().getDefaultFont());
+    return renderer;
+}
+
 // Parallax follows the point the camera shows, and culling uses the area the active canvas shows, which covers a render target canvas too.
 haylen::graphics2d::TileMapRenderer2D::View TileMapRenderer2DBinding::readView(lua_State* L, int index) {
     if (lua_isnoneornil(L, index)) {
@@ -64,12 +70,12 @@ int TileMapRenderer2DBinding::update(lua_State* L) {
 }
 
 int TileMapRenderer2DBinding::draw(lua_State* L) {
-    check(L).draw(lua::Runtime::getEngine(L).getService<haylen::graphics2d::Renderer2D>(), readView(L, 2), readDrawOptions(L, 3));
+    checkDrawn(L).draw(lua::Runtime::getEngine(L).getService<haylen::graphics2d::Renderer2D>(), readView(L, 2), readDrawOptions(L, 3));
     return 0;
 }
 
 int TileMapRenderer2DBinding::drawLayer(lua_State* L) {
-    check(L).drawLayer(lua::Runtime::getEngine(L).getService<haylen::graphics2d::Renderer2D>(), lua::Stack::read<std::string_view>(L, 2), readView(L, 3), readDrawOptions(L, 4));
+    checkDrawn(L).drawLayer(lua::Runtime::getEngine(L).getService<haylen::graphics2d::Renderer2D>(), lua::Stack::read<std::string_view>(L, 2), readView(L, 3), readDrawOptions(L, 4));
     return 0;
 }
 

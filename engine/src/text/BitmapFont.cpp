@@ -24,7 +24,7 @@ Font::Metrics BitmapFont::readMetrics(const Description& description) {
     return {.nativeSize = description.size, .ascent = description.base, .lineHeight = description.lineHeight, .capHeight = capHeight};
 }
 
-BitmapFont::BitmapFont(const Description& description, std::vector<graphics::Texture> pageTextures) : Font(readMetrics(description)), pages(std::move(pageTextures)) {
+BitmapFont::BitmapFont(const Description& description, std::vector<graphics::Texture> pageTextures, std::shared_ptr<Typesetter> shared) : Font(readMetrics(description), std::move(shared)), pages(std::move(pageTextures)) {
     if (pages.size() != description.pages.size()) {
         throw std::invalid_argument("A bitmap font needs one texture for each of its " + std::to_string(description.pages.size()) + " pages.");
     }

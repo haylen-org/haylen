@@ -55,7 +55,7 @@ class FontFamily final {
     [[nodiscard]] Selection resolve(const Selection& face, std::u32string_view cluster, bool bold, bool italic, Font* previous = nullptr) const;
 
     // The sum of the revisions of the faces and fallbacks of the family, which grows whenever one of them changes.
-    [[nodiscard]] std::uint64_t getRevision() const noexcept;
+    [[nodiscard]] std::uint64_t getRevision() const;
 
     // Lays UTF-8 text out like a font does, with the faces the bold and italic of the style pick and the fallbacks for what they lack. Layouts are cached by text and style, a layout that waited for a font of the system is laid out again once one arrives, and every layout is laid out again once a font of the family changed.
     [[nodiscard]] std::shared_ptr<const Layout> layout(std::string_view text, const Style& style);

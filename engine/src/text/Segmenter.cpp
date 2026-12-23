@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <memory>
 #include <string>
+#include <utility>
 
 #include <SheenBidi/SheenBidi.h>
 #include <graphemebreak.h>
@@ -13,7 +14,7 @@ extern "C" {
 #include <emojidef.h>
 }
 
-#include "text/PhraseBreaker.hpp"
+#include "haylen/text/LanguageSegmenters.hpp"
 
 namespace haylen::text {
 
@@ -21,10 +22,9 @@ struct Segmenter::Workspace {
     std::unique_ptr<_SBScriptLocator, decltype(&SBScriptLocatorRelease)> locator{SBScriptLocatorCreate(), &SBScriptLocatorRelease};
     std::vector<char> breaks;
     std::string language;
-    std::vector<bool> thaiGraphemes;
 };
 
-Segmenter::Segmenter() : workspace(std::make_unique<Workspace>()) {}
+Segmenter::Segmenter(std::shared_ptr<const LanguageSegmenters> segmenters) : languages(segmenters ? std::move(segmenters) : std::make_shared<const LanguageSegmenters>()), workspace(std::make_unique<Workspace>()) {}
 
 Segmenter::~Segmenter() = default;
 
@@ -42,20 +42,32 @@ void Segmenter::findScripts(std::u32string_view text, std::vector<std::uint32_t>
         const SBScriptAgent& agent = *SBScriptLocatorGetAgent(locator);
         std::fill_n(scripts.begin() + static_cast<std::ptrdiff_t>(agent.offset), agent.length, SBScriptGetUnicodeTag(agent.script));
     }
+
+    languages->segmentScripts(text, scripts);
+}
+
+// A character starts where the text does whatever a segmenter says, so a caret always has a place before it.
+void Segmenter::findGraphemeStarts(std::u32string_view text, std::vector<bool>& starts) {
+    findUnicodeCharacters(text, workspace->breaks, starts);
+    if (text.empty()) {
+        return;
+    }
+
+    languages->segmentCharacters(text, starts);
+    starts.front() = true;
 }
 
 // The libunibreak segmenter writes a break after empty text, so empty text returns before it runs.
-void Segmenter::findGraphemeStarts(std::u32string_view text, std::vector<bool>& starts) {
+void Segmenter::findUnicodeCharacters(std::u32string_view text, std::vector<char>& storage, std::vector<bool>& starts) {
     starts.assign(text.size(), false);
     if (text.empty()) {
         return;
     }
 
-    std::vector<char>& breaks = workspace->breaks;
-    breaks.resize(text.size());
-    set_graphemebreaks_utf32(reinterpret_cast<const utf32_t*>(text.data()), text.size(), nullptr, breaks.data());
+    storage.resize(text.size());
+    set_graphemebreaks_utf32(reinterpret_cast<const utf32_t*>(text.data()), text.size(), nullptr, storage.data());
     for (std::size_t index = 0; index < text.size(); ++index) {
-        starts[index] = index == 0 || breaks[index - 1] == GRAPHEMEBREAK_BREAK;
+        starts[index] = index == 0 || storage[index - 1] == GRAPHEMEBREAK_BREAK;
     }
 }
 
@@ -79,7 +91,7 @@ void Segmenter::findLineBreaks(std::u32string_view text, std::string_view langua
     }
 
     keepNames(text, found);
-    addThaiPhrases(text, found);
+    languages->segmentLines(text, language, found);
 }
 
 // A slash joins the parts of a path or an address, and a hyphen-minus between two letters or digits the parts of one name, such as an identifier, a file name or a date, so a line breaks there only when the whole name does not fit on it.
@@ -133,38 +145,6 @@ bool Segmenter::isQuote(char32_t codePoint) noexcept {
 bool Segmenter::isLetterOrDigit(char32_t codePoint) noexcept {
     const SBGeneralCategory category = SBCodepointGetGeneralCategory(codePoint);
     return (category >= SBGeneralCategoryLU && category <= SBGeneralCategoryLO) || (category >= SBGeneralCategoryND && category <= SBGeneralCategoryNO);
-}
-
-// Thai writes no spaces between words, which the Unicode rules leave unbroken, so its runs may also break between the phrases the Thai model finds, where a grapheme cluster starts.
-void Segmenter::addThaiPhrases(std::u32string_view text, std::vector<Break>& found) {
-    std::vector<bool>& graphemes = workspace->thaiGraphemes;
-    graphemes.clear();
-    std::size_t begin = 0;
-    while (begin < text.size()) {
-        if (!PhraseBreaker::isThai(text[begin])) {
-            ++begin;
-            continue;
-        }
-
-        std::size_t end = begin + 1;
-        while (end < text.size() && PhraseBreaker::isThai(text[end])) {
-            ++end;
-        }
-
-        if (graphemes.empty()) {
-            findGraphemeStarts(text, graphemes);
-        }
-
-        const std::vector<bool> phrases = PhraseBreaker::findThaiPhrases(text.substr(begin, end - begin));
-        for (std::size_t offset = 1; offset < phrases.size(); ++offset) {
-            const std::size_t index = begin + offset;
-            if (phrases[offset] && graphemes[index] && found[index - 1] == Break::Never) {
-                found[index - 1] = Break::Allowed;
-            }
-        }
-
-        begin = end;
-    }
 }
 
 bool Segmenter::isSpace(char32_t codePoint) noexcept {

@@ -150,12 +150,16 @@ const std::shared_ptr<haylen::text::SystemFonts>& FontBinding::getSystemFonts(lu
     return lua::Runtime::getEngine(L).getService<haylen::text::FontLibrary>().getSystemFonts();
 }
 
+const std::shared_ptr<haylen::text::Typesetter>& FontBinding::getTypesetter(lua_State* L) {
+    return lua::Runtime::getEngine(L).getService<haylen::text::FontLibrary>().getTypesetter();
+}
+
 // Creates a BMFont from the text or binary contents of a `.fnt` file and one texture per page with `newBitmapFont(data, {page, ...})`.
 int FontBinding::newBitmapFont(lua_State* L) {
     const std::string_view data = lua::Stack::read<std::string_view>(L, 1);
     std::vector<haylen::graphics::Texture> pages = lua::Stack::read<std::vector<haylen::graphics::Texture>>(L, 2);
     const haylen::text::BitmapFont::Description description = haylen::text::BitmapFont::parse({reinterpret_cast<const std::uint8_t*>(data.data()), data.size()});
-    lua::Stack::push(L, std::static_pointer_cast<haylen::text::Font>(std::make_shared<haylen::text::BitmapFont>(description, std::move(pages))));
+    lua::Stack::push(L, std::static_pointer_cast<haylen::text::Font>(std::make_shared<haylen::text::BitmapFont>(description, std::move(pages), getTypesetter(L))));
     return 1;
 }
 
@@ -173,7 +177,7 @@ int FontBinding::newGridFont(lua_State* L) {
     fields.read("advance", grid.advance);
     fields.read("lineHeight", grid.lineHeight);
     fields.read("baseline", grid.baseline);
-    lua::Stack::push(L, std::static_pointer_cast<haylen::text::Font>(std::make_shared<haylen::text::BitmapFont>(haylen::text::BitmapFont::describeGrid(grid, texture.getSize()), std::vector<haylen::graphics::Texture>{texture})));
+    lua::Stack::push(L, std::static_pointer_cast<haylen::text::Font>(std::make_shared<haylen::text::BitmapFont>(haylen::text::BitmapFont::describeGrid(grid, texture.getSize()), std::vector<haylen::graphics::Texture>{texture}, getTypesetter(L))));
     return 1;
 }
 

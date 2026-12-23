@@ -18,6 +18,7 @@
 namespace haylen::text {
 
 class LayoutCache;
+class Typesetter;
 
 // A font whose glyph images live in texture pages: a TrueType font drawn through a signed distance field, or a bitmap font drawn from its own images. Sizes are pixel sizes, and every font shapes and lays text out the same way.
 class Font {
@@ -97,10 +98,13 @@ class Font {
     // Converts a length in pixels at a text size to the distance field units the text shader reads, where 0.5 spans the spread of the field. Fonts without a distance field convert everything to zero.
     [[nodiscard]] float toDistance(float pixels, float size) const noexcept;
 
-    // Counts the changes of the font itself, such as a font file that hot reload read again, so text laid out before a change lays out again.
-    [[nodiscard]] std::uint64_t getRevision() const noexcept {
-        return revision;
+    // The rules that the font lays text out with beyond those of the engine, which the fonts of the font library share.
+    [[nodiscard]] const std::shared_ptr<Typesetter>& getTypesetter() const noexcept {
+        return typesetter;
     }
+
+    // Counts the changes of the font, such as a font file that hot reload read again, and of its typesetter, such as a shaper that a plugin added, so text laid out before a change lays out again.
+    [[nodiscard]] std::uint64_t getRevision() const;
 
   protected:
     // Line metrics at the native size, with the height of the capital H above the baseline, or the ascent of a font without one. The spread is the reach of the distance field in native pixels, zero for a font without one, and the counter is the width of the counter of the letter o across its middle in native pixels, zero for a font without one.
@@ -113,7 +117,8 @@ class Font {
         float counter = 0.0F;
     };
 
-    explicit Font(Metrics fontMetrics);
+    // A font without a typesetter lays text out by the rules of the engine alone.
+    Font(Metrics fontMetrics, std::shared_ptr<Typesetter> shared);
 
     // Takes the metrics of the font that changed, drops its layouts and counts a new revision.
     void change(Metrics value) noexcept;
@@ -122,8 +127,10 @@ class Font {
     static debug::ObjectCounter& counter;
 
     Metrics metrics;
+    std::shared_ptr<Typesetter> typesetter;
     std::unique_ptr<LayoutCache> layouts;
     std::uint64_t revision = 0;
+    std::uint64_t rulesRevision = 0;
     debug::TrackedObject tracked{counter};
 };
 

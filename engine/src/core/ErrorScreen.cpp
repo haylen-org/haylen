@@ -497,7 +497,7 @@ float ErrorScreen::drawLine(graphics::ScreenCanvas& canvas, text::Font& font, st
 
 void ErrorScreen::render() {
     graphics::ScreenCanvas& canvas = engine.getScreenCanvas();
-    text::Font& font = *engine.getService<text::FontLibrary>().getDefaultFont();
+    text::Font& font = *engine.getService<text::FontLibrary>().getEngineFont();
     const float unit = getUnit();
     const math::Rect2D safe = engine.getService<graphics::Viewport>().getSafeRect().inset(math::Insets::uniform(kMargin * unit));
 

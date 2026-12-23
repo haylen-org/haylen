@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `300388e5f86e678af6735a412a04569f36055031976d0589e9699979872d3ca8`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `7623f492768bcbb47a4c6813f3821b3fb5864175c21247b5fe59669dbf43da79`.
 #pragma once
 
 #include <array>
@@ -153,6 +153,8 @@
 #include "haylen/lua/storage/SettingsSectionClientBinding.hpp"
 #include "haylen/lua/storage/SettingsSectionsClientBinding.hpp"
 #include "haylen/lua/storage/SharedContainerClientBinding.hpp"
+#include "haylen/lua/text/LanguageSegmenterClientBinding.hpp"
+#include "haylen/lua/text/LanguageSegmentersClientBinding.hpp"
 #include "haylen/lua/timers/TimersClientBinding.hpp"
 #include "haylen/lua/tweens/EasingClientBinding.hpp"
 #include "haylen/lua/tweens/EasingsClientBinding.hpp"
@@ -351,6 +353,8 @@ class ContractClients final {
         ContractValues::installObject(L, haylen::lua::storage::SharedContainerClientBinding::kMetatable, haylen::lua::storage::SharedContainerClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::storage::SaveBackendsClientBinding::kMetatable, haylen::lua::storage::SaveBackendsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::storage::SettingsSectionClientBinding::kMetatable, haylen::lua::storage::SettingsSectionClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::text::LanguageSegmentersClientBinding::kMetatable, haylen::lua::text::LanguageSegmentersClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::text::LanguageSegmenterClientBinding::kMetatable, haylen::lua::text::LanguageSegmenterClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::tiled::Maps2DClientBinding::kMetatable, haylen::lua::tiled::Maps2DClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::timers::TimersClientBinding::kMetatable, haylen::lua::timers::TimersClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::tweens::TweensClientBinding::kMetatable, haylen::lua::tweens::TweensClientBinding::getMethods());
@@ -475,6 +479,9 @@ class ContractClients final {
         if (registry == "haylen.storage.SettingsSections") {
             return Contribution{.parameters = kStorageSettingsSections, .owner = 2};
         }
+        if (registry == "haylen.text.LanguageSegmenters") {
+            return Contribution{.parameters = kTextLanguageSegmenters, .owner = 1};
+        }
         if (registry == "haylen.tweens.Easings") {
             return Contribution{.parameters = kTweensEasings, .owner = 2};
         }
@@ -544,6 +551,7 @@ class ContractClients final {
     static constexpr std::array<std::string_view, 4> kPlatformScreenOpeners{"plugin", "screen", "opener", "owner"};
     static constexpr std::array<std::string_view, 3> kScenesSceneTypes{"name", "type", "owner"};
     static constexpr std::array<std::string_view, 3> kStorageSettingsSections{"key", "section", "owner"};
+    static constexpr std::array<std::string_view, 2> kTextLanguageSegmenters{"segmenter", "owner"};
     static constexpr std::array<std::string_view, 3> kTweensEasings{"name", "easing", "owner"};
     static constexpr std::array<std::string_view, 3> kTweensInterpolators{"name", "interpolator", "owner"};
     static constexpr std::array<std::string_view, 3> kTweensMotions{"name", "factory", "owner"};

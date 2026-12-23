@@ -1,0 +1,162 @@
+#include <gtest/gtest.h>
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <span>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractError.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/LifetimesClient.hpp"
+#include "haylen/core/Names.hpp"
+#include "haylen/test/FakeTextLanguageSegmenter.hpp"
+#include "haylen/text/Font.hpp"
+#include "haylen/text/FontLibrary.hpp"
+#include "haylen/text/LanguageSegmenter.hpp"
+#include "haylen/text/LanguageSegmenterClient.hpp"
+#include "haylen/text/LanguageSegmenters.hpp"
+#include "haylen/text/LanguageSegmentersClient.hpp"
+#include "haylen/text/Segmenter.hpp"
+#include "haylen/text/Typesetter.hpp"
+#include "support/EngineFixture.hpp"
+
+namespace haylen::text {
+
+// Splits text by the rules of segmenters that plugins add in C++ and through the contract.
+class LanguageSegmentersTest : public ::testing::Test {
+  protected:
+    // Lets a line break after every letter x and nowhere else inside the text.
+    class CrossSegmenter final : public LanguageSegmenter {
+      public:
+        void segmentLines(std::u32string_view text, std::string_view, std::span<Segmenter::Break> breaks) override {
+            for (std::size_t index = 0; index + 1 < text.size(); ++index) {
+                breaks[index] = text[index] == U'x' ? Segmenter::Break::Mandatory : Segmenter::Break::Never;
+            }
+        }
+    };
+
+    [[nodiscard]] FontLibrary& library() {
+        return fixture.engine().getService<FontLibrary>();
+    }
+    [[nodiscard]] LanguageSegmentersClient client() {
+        return LanguageSegmentersClient(fixture.engine().findObject(core::Names::intern(LanguageSegmentersClient::kName)));
+    }
+    [[nodiscard]] std::size_t linesOf(std::string_view text) {
+        return library().getDefaultFont()->layout(text, {.size = 10.0F, .maxWidth = 1000.0F})->lineCount;
+    }
+
+    // The sentence of the failure of a call.
+    [[nodiscard]] static std::string refusal(const std::function<void()>& call) {
+        try {
+            call();
+        } catch (const std::exception& error) {
+            return error.what();
+        }
+
+        return {};
+    }
+
+    static void writeBreak(HaylenSink breaks, std::uint32_t offset, LanguageSegmenterClient::BreakKind kind) {
+        const HaylenTextLanguageSegmenterLineBreak place = LanguageSegmenterClient::LineBreak::toC({.offset = offset, .kind = kind, .next = nullptr});
+        breaks.write(breaks.user, &place);
+    }
+
+    test::FakeTextLanguageSegmenter fake;
+    test::EngineFixture fixture;
+};
+
+// Text laid out before a segmenter came or left is laid out again.
+TEST_F(LanguageSegmentersTest, BreaksLinesByTheRulesOfASegmenterWhileItsOwnerLives) {
+    EXPECT_EQ(linesOf("axb xc"), 1U);
+    core::LifetimeSource plugin;
+    static_cast<void>(library().getTypesetter()->getSegmenters().add(std::make_shared<CrossSegmenter>(), plugin.getLifetime()));
+    EXPECT_EQ(linesOf("axb xc"), 3U);
+
+    plugin.end();
+    EXPECT_EQ(linesOf("axb xc"), 1U);
+    EXPECT_THROW(static_cast<void>(library().getTypesetter()->getSegmenters().add(nullptr, {})), std::invalid_argument);
+}
+
+// A segmenter of the contract reads and writes places in bytes, which count two for the letter é, and leaves the functions that it does not support to the engine without another call.
+TEST_F(LanguageSegmentersTest, SplitsTextThroughASegmenterOfAPluginOfAnyLanguage) {
+    const core::LifetimesClient lifetimes(fixture.engine().findObject(core::Names::intern(core::LifetimesClient::kName)));
+    const HaylenOwner owner = lifetimes.create({.parent = 0, .next = nullptr});
+    // clang-format off
+    fake.answers.segmentLines = [](std::string_view text, std::string_view language, std::span<const HaylenTextLanguageSegmenterLineBreak> found, HaylenSink breaks) {
+        EXPECT_EQ(text, "é b c");
+        EXPECT_EQ(language, "km");
+        EXPECT_EQ(found.size(), 3U);
+        EXPECT_EQ(found.front().offset, 3U);
+        writeBreak(breaks, 3, LanguageSegmenterClient::BreakKind::Mandatory);
+        return true;
+    };
+    fake.answers.segmentCharacters = [](std::string_view, std::span<const HaylenTextLanguageSegmenterCharacterStart>, HaylenSink) -> bool {
+        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The segmenter splits no characters.");
+    };
+    fake.answers.segmentScripts = [](std::string_view, std::span<const HaylenTextLanguageSegmenterScriptRun> found, HaylenSink runs) {
+        EXPECT_EQ(found.size(), 1U);
+        const HaylenTextLanguageSegmenterScriptRun run = LanguageSegmenterClient::ScriptRun::toC({.from = found.front().from, .to = found.front().to, .script = "Khmr", .next = nullptr});
+        runs.write(runs.user, &run);
+        return true;
+    };
+    // clang-format on
+    static_cast<void>(client().add(fake.getClient(), owner));
+
+    Segmenter segmenter(Typesetter::shareSegmenters(library().getTypesetter()));
+    const std::u32string text = U"é b c";
+    std::vector<Segmenter::Break> breaks;
+    segmenter.findLineBreaks(text, "km", breaks);
+    ASSERT_EQ(breaks.size(), 5U);
+    EXPECT_EQ(breaks[1], Segmenter::Break::Mandatory);
+    EXPECT_EQ(breaks[3], Segmenter::Break::Never);
+    EXPECT_NE(breaks[4], Segmenter::Break::Never);
+
+    std::vector<bool> starts;
+    segmenter.findGraphemeStarts(text, starts);
+    segmenter.findGraphemeStarts(text, starts);
+    EXPECT_EQ(starts, std::vector<bool>(5, true));
+    EXPECT_EQ(std::ranges::count(fake.calls, "segmentCharacters"), 1);
+
+    std::vector<std::uint32_t> scripts;
+    segmenter.findScripts(text, scripts);
+    EXPECT_EQ(scripts, std::vector<std::uint32_t>(5, 0x4B686D72U));
+
+    lifetimes.end(owner);
+    segmenter.findLineBreaks(text, "km", breaks);
+    EXPECT_EQ(breaks[1], Segmenter::Break::Allowed);
+}
+
+// A place inside a character, a break before the text and script runs with a hole fail with the reason instead of reaching the layout.
+TEST_F(LanguageSegmentersTest, RefusesPlacesThatStartNoCharacterAndRunsThatLeaveTextOut) {
+    std::uint32_t offset = 1;
+    // clang-format off
+    fake.answers.segmentLines = [&offset](std::string_view, std::string_view, std::span<const HaylenTextLanguageSegmenterLineBreak>, HaylenSink breaks) {
+        writeBreak(breaks, offset, LanguageSegmenterClient::BreakKind::Allowed);
+        return true;
+    };
+    fake.answers.segmentScripts = [](std::string_view, std::span<const HaylenTextLanguageSegmenterScriptRun>, HaylenSink runs) {
+        const HaylenTextLanguageSegmenterScriptRun run = LanguageSegmenterClient::ScriptRun::toC({.from = 0, .to = 2, .script = "Latn", .next = nullptr});
+        runs.write(runs.user, &run);
+        return true;
+    };
+    // clang-format on
+    static_cast<void>(client().add(fake.getClient(), 0));
+
+    Segmenter segmenter(Typesetter::shareSegmenters(library().getTypesetter()));
+    std::vector<Segmenter::Break> breaks;
+    EXPECT_NE(refusal([&] { segmenter.findLineBreaks(U"éa", {}, breaks); }).find("named the byte 1 of a text of 3 bytes, where no character starts"), std::string::npos);
+    offset = 0;
+    EXPECT_NE(refusal([&] { segmenter.findLineBreaks(U"éa", {}, breaks); }).find("broke a line before the first character"), std::string::npos);
+    std::vector<std::uint32_t> scripts;
+    EXPECT_NE(refusal([&] { segmenter.findScripts(U"éa", scripts); }).find("end at the byte 2 of a text of 3 bytes"), std::string::npos);
+}
+
+} // namespace haylen::text

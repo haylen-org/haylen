@@ -20,7 +20,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Frames.hpp"
 #include "haylen/core/JsonNumber.hpp"
-#include "haylen/core/JsonValidator.hpp"
+#include "haylen/core/Kernel.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/graphics/Device.hpp"
@@ -35,15 +35,28 @@
 #include "haylen/text/FontAssetOptions.hpp"
 #include "haylen/text/FontFamily.hpp"
 #include "haylen/text/TrueTypeFont.hpp"
+#include "text/FontFamiliesService.hpp"
+#include "text/FontFamilyFile.hpp"
 #include "text/FontFile.hpp"
+#include "text/FontFormatsService.hpp"
+#include "text/LanguageSegmentersService.hpp"
+#include "text/ShapersService.hpp"
 
 namespace haylen::text {
+
+TextPlugin::TextPlugin() : familiesService(std::make_unique<FontFamiliesService>(library)), formatsService(std::make_unique<FontFormatsService>(library)), segmentersService(std::make_unique<LanguageSegmentersService>(library)), shapersService(std::make_unique<ShapersService>(library)) {}
+
+TextPlugin::~TextPlugin() = default;
 
 void TextPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.text");
     definition.setName("Text");
     definition.provide(*this);
     definition.provide(library);
+    definition.provide(FontFamiliesClient::kName, familiesService->getObject());
+    definition.provide(FontFormatsClient::kName, formatsService->getObject());
+    definition.provide(LanguageSegmentersClient::kName, segmentersService->getObject());
+    definition.provide(ShapersClient::kName, shapersService->getObject());
     definition.require(platform::SystemFontsClient::kName, systemFontsObject, core::PluginDefinition::Need::Optional);
     definition.hook<&TextPlugin::requestFrames>(core::Stages::kPlatform);
     definition.hook<&TextPlugin::beginFrame>(core::Stages::kPreUpdate);
@@ -110,27 +123,36 @@ core::Json TextPlugin::normalizeGrid(const core::Json& options) {
 void TextPlugin::start(core::Engine& engine) {
     assets::Manager& manager = engine.getAssets();
     graphics::Device& device = engine.getGraphics();
-    const std::span<const std::uint8_t> regular = core::EmbeddedFiles::getDefaultFont();
-    const std::span<const std::uint8_t> monospace = core::EmbeddedFiles::getMonospaceFont();
-    std::shared_ptr<Font> defaultFont = std::make_shared<TrueTypeFont>(device, std::vector<std::uint8_t>(regular.begin(), regular.end()));
-    std::shared_ptr<Font> monospaceFont = std::make_shared<TrueTypeFont>(device, std::vector<std::uint8_t>(monospace.begin(), monospace.end()));
-    library.setBuiltInFonts(std::move(defaultFont), std::move(monospaceFont));
+    // clang-format off
+    library.setBuiltInFonts([&device](FontLibrary::BuiltIn font, std::shared_ptr<Typesetter> typesetter) -> std::shared_ptr<Font> {
+        const std::span<const std::uint8_t> file = font == FontLibrary::BuiltIn::Regular ? core::EmbeddedFiles::getDefaultFont() : core::EmbeddedFiles::getMonospaceFont();
+        FontFormat::Decoded decoded{.bytes = std::vector<std::uint8_t>(file.begin(), file.end())};
+        return std::make_shared<TrueTypeFont>(device, std::move(decoded), TrueTypeFont::Options{}, std::move(typesetter));
+    });
+    // clang-format on
+
+    core::LifetimesService& lifetimes = engine.getKernel().getLifetimes();
+    familiesService->start(lifetimes, manager);
+    formatsService->start(lifetimes);
+    segmentersService->start(lifetimes);
+    shapersService->start(lifetimes);
     systemFontsService = platform::SystemFontsClient(systemFontsObject);
     running.restart();
     registry = std::make_shared<RichTextRegistry>();
 
     // clang-format off
-    manager.addType<std::shared_ptr<Font>, std::vector<std::uint8_t>, Font>({
+    // The font formats read a file on the thread of the worker that decodes it, so a format of a plugin that unpacks a font never holds a frame.
+    manager.addType<std::shared_ptr<Font>, FontFormat::Decoded, Font>({
         .name = "font",
         .extensions = {".ttf", ".otf", ".ttc"},
         .options = {FontAssetOptions::kKeys.begin(), FontAssetOptions::kKeys.end()},
         .normalize = [](const core::Json& options) { return FontAssetOptions::write(FontAssetOptions::read(options)); },
-        .decode = [](assets::Manager::Request& request) { return std::move(request.bytes); },
-        .finalize = [&device](std::vector<std::uint8_t> data, const assets::Manager::Request& request) -> std::shared_ptr<Font> {
-            return std::make_shared<TrueTypeFont>(device, std::move(data), FontAssetOptions::read(request.options));
+        .decode = [this](assets::Manager::Request& request) { return decodeFont(request); },
+        .finalize = [this, &device](FontFormat::Decoded decoded, const assets::Manager::Request& request) -> std::shared_ptr<Font> {
+            return std::make_shared<TrueTypeFont>(device, std::move(decoded), FontAssetOptions::read(request.options), library.getTypesetter());
         },
-        .reload = [](const std::shared_ptr<Font>& font, assets::Manager::Request& request) {
-            static_cast<TrueTypeFont&>(*font).replace(std::move(request.bytes));
+        .reload = [this](const std::shared_ptr<Font>& font, assets::Manager::Request& request) {
+            static_cast<TrueTypeFont&>(*font).replace(decodeFont(request));
         },
     }, getLifetime());
 
@@ -148,13 +170,13 @@ void TextPlugin::start(core::Engine& engine) {
 
             return decoded;
         },
-        .finalize = [&manager](DecodedFont decoded, const assets::Manager::Request& request) -> std::shared_ptr<Font> {
+        .finalize = [this, &manager](DecodedFont decoded, const assets::Manager::Request& request) -> std::shared_ptr<Font> {
             std::vector<graphics::Texture> pages;
             for (const std::string& path : decoded.paths) {
                 pages.push_back(manager.load<graphics::Texture>("texture", path, request.options));
             }
 
-            return std::make_shared<BitmapFont>(decoded.description, std::move(pages));
+            return std::make_shared<BitmapFont>(decoded.description, std::move(pages), library.getTypesetter());
         },
         .dependencies = [](const DecodedFont& decoded, const assets::Manager::Request& request) {
             std::vector<assets::Manager::Dependency> needed;
@@ -172,9 +194,9 @@ void TextPlugin::start(core::Engine& engine) {
         .options = {"characters", "cellWidth", "cellHeight", "spacing", "margin", "advance", "lineHeight", "baseline", "filter", "wrap"},
         .normalize = &normalizeGrid,
         .decode = [](assets::Manager::Request& request) { return readGrid(request.options); },
-        .finalize = [&manager](BitmapFont::Grid grid, const assets::Manager::Request& request) -> std::shared_ptr<Font> {
+        .finalize = [this, &manager](BitmapFont::Grid grid, const assets::Manager::Request& request) -> std::shared_ptr<Font> {
             const graphics::Texture page = manager.load<graphics::Texture>("texture", request.path, graphics::TextureAssetOptions::pick(request.options));
-            return std::make_shared<BitmapFont>(BitmapFont::describeGrid(grid, page.getSize()), std::vector<graphics::Texture>{page});
+            return std::make_shared<BitmapFont>(BitmapFont::describeGrid(grid, page.getSize()), std::vector<graphics::Texture>{page}, library.getTypesetter());
         },
         .streams = [](const core::Json&) { return true; },
         .dependencies = [](const BitmapFont::Grid&, const assets::Manager::Request& request) {
@@ -182,36 +204,19 @@ void TextPlugin::start(core::Engine& engine) {
         },
     }, getLifetime());
 
-    // A family file names the font of each face by its path, and the fonts load as assets of the types of their extensions, so families that share a font share one.
-    manager.addType<std::shared_ptr<FontFamily>, FamilyFile, FontFamily>({
+    manager.addType<std::shared_ptr<FontFamily>, FontFamilyFile, FontFamily>({
         .name = "fontFamily",
         .extensions = {".fontfamily"},
         .normalize = [](const core::Json&) { return core::Json::object(); },
-        .decode = [](assets::Manager::Request& request) { return readFamily(request); },
-        .finalize = [this, &manager](FamilyFile file, const assets::Manager::Request&) {
-            const auto load = [&manager](const std::string& path) -> std::shared_ptr<Font> {
-                return path.empty() ? nullptr : manager.load<std::shared_ptr<Font>>(manager.getTypeForPath(path), path);
-            };
-            FontFamily::Faces faces{.regular = load(file.regular), .bold = load(file.bold), .italic = load(file.italic), .boldItalic = load(file.boldItalic), .mono = load(file.mono)};
-            for (const std::string& fallback : file.fallbacks) {
-                faces.fallbacks.push_back(load(fallback));
-            }
-
-            if (file.systemFonts) {
-                faces.systemFonts = library.getSystemFonts();
-            }
-
-            return std::make_shared<FontFamily>(std::move(faces));
+        .decode = [](assets::Manager::Request& request) { return FontFamilyFile::read(request); },
+        .finalize = [this, &manager](const FontFamilyFile& file, const assets::Manager::Request& request) {
+            return file.load(manager, describeFamily(request), library.getSystemFonts());
         },
-        .dependencies = [&manager](const FamilyFile& file, const assets::Manager::Request& request) {
+        .dependencies = [&manager](const FontFamilyFile& file, const assets::Manager::Request& request) {
+            const std::string label = describeFamily(request);
             std::vector<assets::Manager::Dependency> fonts;
-            for (std::string& path : listFamilyFonts(file)) {
-                const std::string extension = io::Path::lowercaseExtension(path);
-                if (extension != ".ttf" && extension != ".otf" && extension != ".ttc" && extension != ".fnt") {
-                    throw std::invalid_argument("The font family \"" + request.path + "\" names \"" + path + "\", which is no font. Name a .ttf, .otf, .ttc or .fnt file.");
-                }
-
-                std::string type = manager.getTypeForPath(path);
+            for (std::string& path : file.listFonts(label)) {
+                std::string type = FontFamilyFile::findType(manager, label, path);
                 fonts.push_back({.type = std::move(type), .path = std::move(path), .options = core::Json::object()});
             }
 
@@ -221,42 +226,18 @@ void TextPlugin::start(core::Engine& engine) {
     // clang-format on
 }
 
-// The keys of a family file are the fields of `graphics.newFontFamily`, with the path of a font in place of each font.
-TextPlugin::FamilyFile TextPlugin::readFamily(const assets::Manager::Request& request) {
-    const std::string_view text(reinterpret_cast<const char*>(request.bytes.data()), request.bytes.size());
-    const core::Json json = core::JsonValidator::parse(text, request.path);
-    core::JsonValidator::requireKnownKeys(json, {"regular", "bold", "italic", "boldItalic", "mono", "fallbacks", "systemFonts"}, "the font family \"" + request.path + "\"");
-
-    FamilyFile file;
-    try {
-        file.regular = json.at("regular").get<std::string>();
-        file.bold = json.value("bold", std::string());
-        file.italic = json.value("italic", std::string());
-        file.boldItalic = json.value("boldItalic", std::string());
-        file.mono = json.value("mono", std::string());
-        file.fallbacks = json.value("fallbacks", std::vector<std::string>());
-        file.systemFonts = json.value("systemFonts", true);
-    } catch (const core::Json::exception& failure) {
-        throw std::invalid_argument(core::JsonValidator::describe(failure, text, "The font family \"" + request.path + "\""));
+// A format with faces of its own opens the face of the options, and a face of an OpenType collection is picked as the font reads it.
+FontFormat::Decoded TextPlugin::decodeFont(assets::Manager::Request& request) const {
+    const TrueTypeFont::Options options = FontAssetOptions::read(request.options);
+    if (options.face < 0) {
+        throw std::invalid_argument("The face of a TrueType font is an index from 0.");
     }
 
-    if (std::ranges::find(file.fallbacks, std::string()) != file.fallbacks.end()) {
-        throw std::invalid_argument("The font family \"" + request.path + "\" names a fallback without a path. Give every fallback the path of its font.");
-    }
-
-    return file;
+    return library.getFormats().decode(std::move(request.bytes), static_cast<unsigned int>(options.face), request.path);
 }
 
-std::vector<std::string> TextPlugin::listFamilyFonts(const FamilyFile& file) {
-    std::vector<std::string> paths;
-    for (const std::string* face : {&file.regular, &file.bold, &file.italic, &file.boldItalic, &file.mono}) {
-        if (!face->empty()) {
-            paths.push_back(*face);
-        }
-    }
-
-    paths.insert(paths.end(), file.fallbacks.begin(), file.fallbacks.end());
-    return paths;
+std::string TextPlugin::describeFamily(const assets::Manager::Request& request) {
+    return "The font family \"" + request.path + "\"";
 }
 
 // Effects registered from Lua hold Lua functions, which must go before the Lua state closes.
@@ -287,7 +268,7 @@ void TextPlugin::lookUpSystemFonts(core::Engine& engine) {
     lookingUp = true;
     // clang-format off
     engine.getJobs().run(
-        [fonts = systemFontsService, codePoints = requested, known = std::move(known)]() mutable {
+        [this, fonts = systemFontsService, codePoints = requested, known = std::move(known)]() mutable {
             return findSystemFaces(fonts, codePoints, std::move(known));
         },
         [this, &engine](core::JobSystem::Result<SystemLookup> lookup) {
@@ -296,8 +277,8 @@ void TextPlugin::lookUpSystemFonts(core::Engine& engine) {
     // clang-format on
 }
 
-// Each face is read once, so a run of Chinese reads its font once. A face counts only when HarfBuzz reads it, the engine draws its tables and it holds the character, so the bitmaps of an emoji face and a face that the platform names for a character it lacks are refused.
-TextPlugin::SystemLookup TextPlugin::findSystemFaces(const platform::SystemFontsClient& client, std::span<const char32_t> codePoints, std::vector<std::string> known) {
+// Each face is read once, so a run of Chinese reads its font once, through the font formats like any font. A face counts only when it reads, the engine draws its glyphs and it holds the character, so the bitmaps of an emoji face that no format of a plugin draws and a face that the platform names for a character it lacks are refused.
+TextPlugin::SystemLookup TextPlugin::findSystemFaces(const platform::SystemFontsClient& client, std::span<const char32_t> codePoints, std::vector<std::string> known) const {
     SystemLookup lookup;
     for (const char32_t codePoint : codePoints) {
         const platform::SystemFontsClient::Face face = client.find(static_cast<std::uint32_t>(codePoint));
@@ -319,18 +300,38 @@ TextPlugin::SystemLookup TextPlugin::findSystemFaces(const platform::SystemFonts
             continue;
         }
 
-        const int index = static_cast<int>(face.index);
-        const std::optional<FontFile> file = FontFile::read(std::span<const std::uint8_t>(bytes), static_cast<unsigned int>(index));
-        const bool drawn = file && file->isDrawable() && file->findGlyph(codePoint) != 0;
-        if (!drawn) {
+        if (!library.getFormats().recognizes(bytes)) {
             lookup.refused.push_back(name);
             continue;
         }
 
-        lookup.faces.push_back({.name = name, .face = index, .bytes = std::move(bytes)});
+        FontFormat::Decoded decoded;
+        try {
+            decoded = library.getFormats().decode(std::move(bytes), face.index, face.name);
+        } catch (const std::runtime_error& error) {
+            lookup.failures.emplace_back(error.what());
+            lookup.refused.push_back(name);
+            continue;
+        }
+
+        if (!draws(decoded, face.index, codePoint)) {
+            lookup.refused.push_back(name);
+            continue;
+        }
+
+        lookup.faces.push_back({.name = name, .face = static_cast<int>(face.index), .decoded = std::move(decoded)});
     }
 
     return lookup;
+}
+
+bool TextPlugin::draws(const FontFormat::Decoded& decoded, unsigned int face, char32_t codePoint) {
+    if (decoded.face) {
+        return decoded.face->findGlyph(codePoint) != 0;
+    }
+
+    const std::optional<FontFile> file = FontFile::read(std::span<const std::uint8_t>(decoded.bytes), face);
+    return file && file->isDrawable() && file->findGlyph(codePoint) != 0;
 }
 
 // A face that the system did not hand over logs why, and the characters of the faces that were refused draw the missing glyph of their font.
@@ -355,7 +356,7 @@ void TextPlugin::addSystemFonts(core::Engine& engine, core::JobSystem::Result<Sy
 
     for (SystemLookup::Found& found : lookup.value->faces) {
         const TrueTypeFont::Options options{.face = found.face};
-        systemFonts.add({.name = found.name, .font = std::make_shared<TrueTypeFont>(engine.getGraphics(), std::move(found.bytes), options)});
+        systemFonts.add({.name = found.name, .font = std::make_shared<TrueTypeFont>(engine.getGraphics(), std::move(found.decoded), options, library.getTypesetter())});
     }
 
     systemFonts.finish(requested);

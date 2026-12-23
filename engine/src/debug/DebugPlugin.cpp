@@ -227,10 +227,10 @@ void DebugPlugin::drawOverlay(core::Engine& engine, graphics2d::Renderer2D& rend
     }
 
     // The debug drawings draw over everything else the canvas holds and take no light.
-    graphics2d::DebugDraw2D target(renderer, *engine.getService<text::FontLibrary>().getDefaultFont(), {.layer = std::numeric_limits<int>::max() / 2, .unshaded = true});
+    graphics2d::DebugDraw2D target(renderer, *engine.getService<text::FontLibrary>().getEngineFont(), {.layer = std::numeric_limits<int>::max() / 2, .unshaded = true});
     draw(target.getClient());
     if (drawings.contains(kBoundsDrawing)) {
-        renderer.drawBounds(*engine.getService<text::FontLibrary>().getDefaultFont(), kBoundsColor, kBoundsLabelSize);
+        renderer.drawBounds(*engine.getService<text::FontLibrary>().getEngineFont(), kBoundsColor, kBoundsLabelSize);
     }
 }
 
@@ -910,7 +910,7 @@ void DebugPlugin::drawLabels(core::Engine& engine) {
     }
 
     graphics::ScreenCanvas& canvas = engine.getScreenCanvas();
-    text::Font& font = *engine.getService<text::FontLibrary>().getDefaultFont();
+    text::Font& font = *engine.getService<text::FontLibrary>().getEngineFont();
     const float unit = engine.getWindow().getDpiScale() / engine.getService<graphics::Viewport>().getPixelsPerUnit().y;
     const float padding = kLabelPadding * unit;
     canvas.begin({.order = std::numeric_limits<int>::max()});

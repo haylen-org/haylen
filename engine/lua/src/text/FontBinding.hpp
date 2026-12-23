@@ -82,6 +82,7 @@ class FontBinding final {
     static int familyFallbacks(lua_State* L);
     static int familySystemFonts(lua_State* L);
     [[nodiscard]] static const std::shared_ptr<haylen::text::SystemFonts>& getSystemFonts(lua_State* L);
+    [[nodiscard]] static const std::shared_ptr<haylen::text::Typesetter>& getTypesetter(lua_State* L);
     static int familySelect(lua_State* L);
     static int familyResolve(lua_State* L);
     static int familyMeasure(lua_State* L);

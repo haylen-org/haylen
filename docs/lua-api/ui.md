@@ -3646,7 +3646,7 @@ A font role with an empty font name or a size of zero raises `A theme font needs
 
 #### Fonts
 
-The UI draws with the families of the font library of [`haylen.graphics`](graphics.md#graphicsaddfontfamilyname-family-options). Theme font roles and the `[font=name]` tags of `ui.richText` name a family of the library, and `graphics.addFontFamily(name, familyOrFont, {owner})` adds one for as long as its owner lives. The families `default`, the default font of the engine, and `monospace` are always there. A name that a later family covers draws with that family from the next frame, and with the family before it again once its owner ends.
+The UI draws with the families of the font library of [`haylen.graphics`](graphics.md#graphicsaddfontfamilyname-family-options). Theme font roles and the `[font=name]` tags of `ui.richText` name a family of the library, and `graphics.addFontFamily(name, familyOrFont, {owner})` adds one for as long as its owner lives. The families `default`, the default font of the engine, and `monospace` are always there, and `engine` and `engineMonospace` always mean the fonts that the engine embeds. A name that a later family covers draws with that family from the next frame, and with the family before it again once its owner ends.
 
 A family gives every text component of the roles that name it its faces and fallback fonts:
 

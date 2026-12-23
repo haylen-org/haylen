@@ -53,6 +53,11 @@ class TileMapRenderer2D final {
         return *map;
     }
 
+    // Draws the text objects of the map with another font from the next draw on.
+    void setFont(std::shared_ptr<text::Font> value) noexcept {
+        font = std::move(value);
+    }
+
     // Advances the animated tiles.
     void update(float deltaSeconds) noexcept;
 
