@@ -2534,6 +2534,22 @@ TEST_F(Renderer3DTest, DrawsTheOutlinesOfInstancesOnlyWhileAnyHasOne) {
     EXPECT_EQ(getGpu().getImageCount(), outlinedImages - 4U);
 }
 
+// The mask of an outlined instance holds every shell of its coat, so the outline surrounds the strands of its fur and not its skin alone.
+TEST_F(Renderer3DTest, OutlinesTheWholeCoatOfAnInstance) {
+    const graphics3d::Shaders3D& shaders = fixture.engine().getService<graphics3d::Graphics3DPlugin>().getShaders();
+    const Material3D coat = Material3D::create({.shells = 8, .shader = shaders.getSurface("fur")});
+    static_cast<void>(addAt({-1.0F, 0.0F, 0.0F}, coat));
+    world->setOutline(addAt({1.0F, 0.0F, 0.0F}, coat), RenderWorld3D::Outline{});
+    renderWorldEachFrame();
+    fixture.frames(2);
+    ASSERT_EQ(fixture.engine().getError(), nullptr);
+
+    const gpu::NullDevice::FrameRecord& frame = getGpu().getLastFrame();
+    ASSERT_EQ(frame.passes.size(), 6U);
+    EXPECT_EQ(frame.passes[1].draws, 1);
+    EXPECT_EQ(frame.passes[1].instances, 8);
+}
+
 // A view whose camera clears only its depth and draws blended surfaces draws them in a pass of their own after the others, which keeps the light that they add to what lies behind the view as a second color of its image, and one that runs an effect that adds light, such as bloom, clears an image of that light for the effect. A view that clears its color, or that clears only its depth and has neither, draws in the passes and images of a view without that light.
 TEST_F(Renderer3DTest, KeepsTheAddedLightOnlyInAViewThatClearsItsDepthAndAddsLight) {
     struct Drawn {

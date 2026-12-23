@@ -1931,6 +1931,7 @@ struct Renderer3D::State {
     void prepareOutlines(View& view);
     void drawOutlines(View& view);
     [[nodiscard]] MaskView makeMaskView(const View& view, bool jittered) const;
+    [[nodiscard]] static Draw takeCopy(const Draw& draw, const RenderWorld3D::Instances& instances, std::uint32_t member, std::uint32_t place);
     void drawMaskSurface(const View& view, const MaskView& mask, const Draw& draw, float style, int samples, Applied& applied);
     void collectPostMasks(View& view);
     void preparePostMasks(View& view);
@@ -7468,7 +7469,7 @@ void Renderer3D::State::collectOutlines(View& view) {
                 continue;
             }
 
-            view.outlineDraws.push_back({.key = draw.key, .place = place, .submesh = draw.submesh, .level = draw.level, .order = draw.order});
+            view.outlineDraws.push_back(takeCopy(draw, instances, member, place));
             view.outlineStyles.push_back(view.outline.addStyle(*outline));
             const math::Rect2D reach = getPixelBounds(steady, instances.bounds[place], view.width, view.height);
             if (!reach.isEmpty()) {
@@ -7563,6 +7564,12 @@ Renderer3D::State::MaskView Renderer3D::State::makeMaskView(const View& view, bo
     mask.eyes.viewProjection[1] = (secondProjection * second.viewMatrix).values;
     mask.stereo = true;
     return mask;
+}
+
+// The draw of one instance of a run, with the shells of its material, which follow one another for each record that the draw covers.
+Renderer3D::State::Draw Renderer3D::State::takeCopy(const Draw& draw, const RenderWorld3D::Instances& instances, std::uint32_t member, std::uint32_t place) {
+    const std::uint32_t before = instances.batches[place].batched ? 0U : member;
+    return {.key = draw.key, .place = place, .submesh = draw.submesh, .level = draw.level, .order = draw.order, .shells = draw.shells, .firstShell = draw.firstShell + before * draw.shells};
 }
 
 // A surface of the overlay queue draws over everything in its view, so it stays in sight in a mask wherever it lies.
@@ -7689,7 +7696,7 @@ void Renderer3D::State::collectPostMasks(View& view) {
                 const std::uint32_t place = draw.copies > 1 ? stream.runPlaces[draw.first + member] : draw.place;
                 const bool matches = (instances.layers[place] & pass.layers) != 0 && (!pass.stencil || instances.stencils[place] == *pass.stencil);
                 if (matches) {
-                    pass.draws.push_back({.key = draw.key, .place = place, .submesh = draw.submesh, .level = draw.level, .order = draw.order});
+                    pass.draws.push_back(takeCopy(draw, instances, member, place));
                 }
             }
         }
