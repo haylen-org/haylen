@@ -132,25 +132,28 @@ std::optional<RayHit3D> Geometry3D::raycast(const Ray3D& ray, const Obb3D& box) 
     return makeHit(ray, hit->distance, box.rotation.rotate(hit->normal));
 }
 
+// Measures from the point of the ray nearest to the center, whose small numbers keep a far sphere as exact as a near one.
 std::optional<RayHit3D> Geometry3D::raycastSphere(const Ray3D& ray, Vec3 center, float radius) noexcept {
     const Vec3 offset = ray.origin - center;
-    const float along = Vec3::dot(offset, ray.direction);
-    const float outside = offset.getLengthSquared() - radius * radius;
-    if (outside <= 0.0F) {
+    if (offset.getLengthSquared() <= radius * radius) {
         return makeHit(ray, 0.0F, {});
     }
 
-    const float discriminant = along * along - outside;
-    if (discriminant < 0.0F || along > 0.0F) {
+    const float along = Vec3::dot(offset, ray.direction);
+    const Vec3 nearest = offset - ray.direction * along;
+    const float discriminant = radius * radius - nearest.getLengthSquared();
+    if (!(along <= 0.0F && discriminant >= 0.0F)) {
         return std::nullopt;
     }
 
-    const float distance = -along - std::sqrt(discriminant);
+    const float inside = std::sqrt(discriminant);
+    const float distance = std::max(-along - inside, 0.0F);
     if (!isWithin(ray, distance)) {
         return std::nullopt;
     }
 
-    return makeHit(ray, distance, (ray.at(distance) - center) / radius);
+    // A sphere without a radius is a point, which faces the ray that strikes it.
+    return makeHit(ray, distance, radius > 0.0F ? (nearest - ray.direction * inside) / radius : -ray.direction);
 }
 
 std::optional<RayHit3D> Geometry3D::raycast(const Ray3D& ray, const Sphere3D& sphere) noexcept {
@@ -171,7 +174,7 @@ std::optional<RayHit3D> Geometry3D::raycast(const Ray3D& ray, const Plane3D& pla
     return makeHit(ray, distance, facing < 0.0F ? plane.normal : -plane.normal);
 }
 
-// Takes the nearest of the hits on the side of the capsule, a cylinder around its axis, and on the spheres at its ends.
+// Takes the nearest of the hits on the side of the capsule, a cylinder around its axis, and on the spheres at its ends. The side measures from the point of the ray beside the start of the axis, whose small numbers keep a far capsule as exact as a near one.
 std::optional<RayHit3D> Geometry3D::raycast(const Ray3D& ray, const Capsule3D& capsule) noexcept {
     if (capsule.contains(ray.origin)) {
         return makeHit(ray, 0.0F, {});
@@ -184,7 +187,9 @@ std::optional<RayHit3D> Geometry3D::raycast(const Ray3D& ray, const Capsule3D& c
     }
 
     const Vec3 axis = capsule.end - capsule.start;
-    const Vec3 offset = ray.origin - capsule.start;
+    const Vec3 toOrigin = ray.origin - capsule.start;
+    const float beside = -Vec3::dot(toOrigin, ray.direction);
+    const Vec3 offset = toOrigin + ray.direction * beside;
     const float axisSquared = axis.getLengthSquared();
     const float axisAlong = Vec3::dot(axis, ray.direction);
     const float quadratic = axisSquared - axisAlong * axisAlong;
@@ -200,14 +205,15 @@ std::optional<RayHit3D> Geometry3D::raycast(const Ray3D& ray, const Capsule3D& c
         return nearest;
     }
 
-    const float distance = (-linear - std::sqrt(discriminant)) / quadratic;
-    const float height = offsetAlong + distance * axisAlong;
+    const float further = (-linear - std::sqrt(discriminant)) / quadratic;
+    const float height = offsetAlong + further * axisAlong;
+    const float distance = beside + further;
     if (height <= 0.0F || height >= axisSquared || !isWithin(ray, distance) || (nearest && nearest->distance <= distance)) {
         return nearest;
     }
 
-    const Vec3 onAxis = capsule.start + axis * (height / axisSquared);
-    return makeHit(ray, distance, (ray.at(distance) - onAxis) / capsule.radius);
+    const Vec3 outward = offset + ray.direction * further - axis * (height / axisSquared);
+    return makeHit(ray, distance, capsule.radius > 0.0F ? outward / capsule.radius : -ray.direction);
 }
 
 // The box and the triangle are apart when their shadows on one of thirteen axes do not meet: the three axes of the box, the normal of the triangle and the nine cross products of the axes of the box with the edges of the triangle.

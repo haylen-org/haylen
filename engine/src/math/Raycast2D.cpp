@@ -109,28 +109,29 @@ std::optional<RayHit2D> Raycast2D::rect(const Ray2D& ray, const Rect2D& target) 
     return RayHit2D{.point = ray.at(enter), .normal = normal, .distance = enter, .fraction = ray.fractionAt(enter)};
 }
 
+// Measures from the point of the ray nearest to the center, whose small numbers keep a far circle as exact as a near one.
 std::optional<RayHit2D> Raycast2D::circle(const Ray2D& ray, const Circle2D& target) noexcept {
     const Vec2 offset = ray.origin - target.center;
-    const float outside = offset.getLengthSquared() - target.radius * target.radius;
-    if (outside <= 0.0F) {
+    if (offset.getLengthSquared() <= target.radius * target.radius) {
         return RayHit2D{.point = ray.origin};
     }
 
     const float along = Vec2::dot(offset, ray.direction);
-    const float discriminant = along * along - outside;
-    if (along > 0.0F || discriminant < 0.0F) {
+    const Vec2 nearest = offset - ray.direction * along;
+    const float discriminant = target.radius * target.radius - nearest.getLengthSquared();
+    if (!(along <= 0.0F && discriminant >= 0.0F)) {
         return std::nullopt;
     }
 
-    const float distance = -along - std::sqrt(discriminant);
-    if (distance > ray.length) {
+    const float inside = std::sqrt(discriminant);
+    const float distance = std::max(-along - inside, 0.0F);
+    if (!(distance <= ray.length)) {
         return std::nullopt;
     }
 
     // A circle without a radius is a point, which faces the ray that strikes it.
-    const Vec2 point = ray.at(distance);
-    const Vec2 outward = point - target.center;
-    return RayHit2D{.point = point, .normal = outward.isZero() ? -ray.direction : outward.getNormalized(), .distance = distance, .fraction = ray.fractionAt(distance)};
+    const Vec2 normal = target.radius > 0.0F ? (nearest - ray.direction * inside) / target.radius : -ray.direction;
+    return RayHit2D{.point = ray.at(distance), .normal = normal, .distance = distance, .fraction = ray.fractionAt(distance)};
 }
 
 std::optional<RayHit2D> Raycast2D::polygon(const Ray2D& ray, std::span<const Vec2> points) noexcept {

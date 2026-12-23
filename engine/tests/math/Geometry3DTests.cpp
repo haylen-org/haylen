@@ -126,6 +126,17 @@ TEST_F(Geometry3DTest, HitsSpheresPlanesAndCapsules) {
     EXPECT_NEAR(grazing->distance, 10.0F, 1e-4F);
     EXPECT_FALSE(Geometry3D::raycast(Ray3D::between({2.1F, 0.0F, 10.0F}, {2.1F, 0.0F, -10.0F}), Sphere3D{{}, 2.0F}).has_value());
 
+    // A small ball and a thin pole far away are hit where they are, although the square of the distance has no room for their radius.
+    const Vec3 aim = Vec3{3.0F, 1.0F, -2.0F}.getNormalized();
+    const std::optional<RayHit3D> distant = Geometry3D::raycast(Ray3D{{}, aim}, Sphere3D{aim * 10000.0F, 0.5F});
+    ASSERT_TRUE(distant.has_value());
+    EXPECT_NEAR(distant->distance, 9999.5F, 0.01F);
+    EXPECT_TRUE(Vec3::approximately(distant->normal, -aim, 0.01F));
+    const Vec3 pole = aim * 10000.0F;
+    const std::optional<RayHit3D> thin = Geometry3D::raycast(Ray3D{{}, aim}, Capsule3D{pole - Vec3::up() * 20.0F, pole + Vec3::up() * 20.0F, 0.5F});
+    ASSERT_TRUE(thin.has_value());
+    EXPECT_NEAR(thin->distance, 10000.0F - 0.5F * std::sqrt(14.0F / 13.0F), 0.02F);
+
     const Plane3D ground = Plane3D::fromPoint(Vec3::up(), {0.0F, 1.0F, 0.0F});
     const std::optional<RayHit3D> land = Geometry3D::raycast(down(3.0F, 4.0F), ground);
     ASSERT_TRUE(land.has_value());
