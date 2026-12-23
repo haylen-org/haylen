@@ -1297,6 +1297,8 @@ class Device {
     virtual void applyPipeline(Pipeline pipeline) = 0;
     virtual void applyBindings(const Bindings& bindings) = 0;
     virtual void applyUniforms(int slot, std::span<const std::byte> data) = 0;
+
+    // Every pass begins with a stencil reference of 0 and a transparent blend color, whatever the pass before it applied.
     virtual void applyStencilReference(std::uint8_t value) = 0;
     virtual void applyBlendColor(math::Color value) = 0;
     virtual void draw(int first, int count, int instances) = 0;

@@ -1864,6 +1864,12 @@ void Device::recordPass(const PassDesc& desc, const PassRules::Extent& extent) {
     // The ranges of the tables promise that what their descriptors point to stays as it is while a table is set, and a pass may draw into an image that a table of an earlier pass still points to, so each pass sets its tables again.
     bound.tablesSet = {};
 
+    // The list keeps the blend factor and the stencil reference of the pass before it.
+    blendColor = {};
+    stencilReference = 0;
+    commands->OMSetBlendFactor(blendColor.data());
+    commands->OMSetStencilRef(stencilReference);
+
     if (desc.colors.empty() && !desc.depthStencil) {
         beginSwapchainPass(desc);
     } else {

@@ -1426,6 +1426,15 @@ void Device::unbindVertexInputs() {
     bound.indexBuffer = nullptr;
 }
 
+// The blend color and the stencil reference belong to the states that the next pipeline sets, so forgetting those states gives the pass the default ones.
+void Device::resetPassState() noexcept {
+    blendColor = {};
+    stencilReference = 0;
+    bound.pipeline = 0;
+    bound.blend = nullptr;
+    bound.depthStencil = nullptr;
+}
+
 void Device::setViewportAndScissor(int width, int height) {
     const D3D11_VIEWPORT viewport{.TopLeftX = 0.0F, .TopLeftY = 0.0F, .Width = static_cast<float>(width), .Height = static_cast<float>(height), .MinDepth = 0.0F, .MaxDepth = 1.0F};
     const D3D11_RECT scissor{.left = 0, .top = 0, .right = width, .bottom = height};
@@ -1461,6 +1470,7 @@ void Device::recordPass(const PassDesc& desc, const PassRules::Extent& extent) {
     pass = {};
     skipping = false;
     unbindTextures();
+    resetPassState();
 
     if (desc.colors.empty() && !desc.depthStencil) {
         beginSwapchainPass(desc);

@@ -380,6 +380,7 @@ class Device final : public gpu::Device {
     void unbindTextures();
     void unbindComputeResources();
     void unbindVertexInputs();
+    void resetPassState() noexcept;
     void setViewportAndScissor(int width, int height);
     [[nodiscard]] NativeScope describeNativePass() const;
     [[nodiscard]] const ImageRules::Description* findImage(Image image) const noexcept;
