@@ -39,6 +39,22 @@ abstract class TestProjectCase : HaylenUiTestCase() {
         waitFor(code)
     }
 
+    // Waits until no node of the screen has the label, such as the title of a sheet that left.
+    fun waitUntilGone(label: String) {
+        waitUntil("The screen still shows \"$label\".") { element(label) == null }
+    }
+
+    // Presses the back button once the screen settled, since the activity takes back only once the app asked for it, which reaches the main thread after the first frames.
+    fun goBack() {
+        device.waitForIdle(TIMEOUT)
+        device.pressBack()
+    }
+
+    // Waits until the list of the tests of the category with the prefix and the title shows, which a back that nothing in the test takes goes to.
+    fun waitForList(prefix: String, title: String) {
+        waitFor(Pattern.compile("$prefix\\s+$title,.*", Pattern.DOTALL))
+    }
+
     // The node of the check with the name, in whatever state it is. The accessibility tree holds only the cards that the list of checks shows, so a check that the list keeps out of view comes into view the way a person finds it, by dragging the list toward each end.
     fun check(name: String): UiObject2? {
         val pattern = Pattern.compile("(Waiting|Pass|Fail|Info|N/A): ${Pattern.quote(name)}\\..*", Pattern.DOTALL)

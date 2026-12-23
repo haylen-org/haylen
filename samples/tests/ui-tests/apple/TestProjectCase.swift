@@ -44,6 +44,24 @@ class TestProjectCase: HaylenUiTestCase {
     }
 #endif
 
+#if os(iOS)
+    // Waits until no element has the label, such as the title of a sheet that left.
+    func waitUntilGone(_ label: String, file: StaticString = #filePath, line: UInt = #line) {
+        waitUntil("The app still shows \"\(label)\".", file: file, line: line) { !element(label).exists }
+    }
+
+    // Taps the start edge of the app halfway down, which lies beside every presentation that covers a part of the screen in the middle, at the end or at the bottom.
+    func tapBeside() {
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.3)).tap()
+    }
+
+    // Drags an element up or down with a finger that rests before it lifts, so nothing flings.
+    func drag(_ target: XCUIElement, by distance: CGFloat) {
+        let start = target.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: distance)), withVelocity: .slow, thenHoldForDuration: 0.3)
+    }
+#endif
+
     // The card of the check with the name, in whatever state it is.
     func check(_ name: String) -> XCUIElement {
         let pattern = "(?s)(Waiting|Pass|Fail|Info|N/A): \(NSRegularExpression.escapedPattern(for: name))\\..*"

@@ -57,5 +57,14 @@ return {
         {code = 'GUI-054', dimension = '2d', title = 'Components in Lua', description = 'A kind of the app whose tiles paint their bars and values in the look of its style and of the variant that the catch of the day picks, and a harbor log whose toggle, slider and text field bind the fields of one model with the tiles, so the form and the tiles follow each other, and a button that calms the sea by writing the model.', module = 'lua-components'},
         {code = 'GUI-055', dimension = '2d', title = 'Drag and drop', description = 'A market stall and a basket whose rows trade fruit, a crate whose slots take them too, a bin that takes every item and a stone that only the quarry accepts, which the mouse, a finger, the keyboard, a gamepad, a remote and a screen reader move.', module = 'drag-drop'},
         {code = 'GUI-056', dimension = '2d', title = 'Painted kinds', description = 'A chart of the catch of three harbors that a kind of the app paints from its properties in one list of drawings, with a bar for each harbor that its slider moves and the goal of the harbors, whose bars screen readers read and pick through the elements that the app describes for the chart.', module = 'painted-kinds'},
+        {code = 'GUI-057', dimension = '2d', title = 'Beside the list of the system', description = 'A list of the GUI beside a list that the system scrolls, a scroll view of UIKit or a RecyclerView of Android, to flick with the same movement, with how far and how fast the last fling of each one went.', module = 'system-scroll',
+            platforms = {'ios', 'android'}, unsupported = {
+                macos = 'No finger flings a list on a Mac, whose trackpad sends the momentum of the system.',
+                windows = 'The demo plugin has no list of Windows to compare with, since its lists belong to frameworks that no app of the engine links.',
+                linux = 'Linux has no list of its own to compare with, since each toolkit brings another.',
+                tvos = 'The remote of the Apple TV moves the focus and flings no list.',
+                web = 'Each browser flings the areas of a page by a curve of its own.',
+                headless = 'The headless platform loads no native parts of plugins.',
+            }},
     },
 }

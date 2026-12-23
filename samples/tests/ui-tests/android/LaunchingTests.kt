@@ -1,5 +1,7 @@
 package com.haylen.app.uitests
 
+import android.os.Build
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 
 // PLT-007: a launched app hears every single press, the B of a gamepad and the back button of Android among them, and leaves for the test project only through the hold of the player.
@@ -26,5 +28,22 @@ class LaunchingTests : TestProjectCase() {
         device.executeShellCommand("input keyboard keyevent --duration 2500 KEYCODE_ESCAPE")
         waitFor("Launch the small app")
         saveScreenshot("hold-left")
+    }
+
+    // The remotes of many Android TVs have no play and pause, so a launcher lets a held back leave, while a press of it still belongs to the launched app.
+    @Test
+    fun theHeldBackOfARemoteLeavesTheLaunchedAppWhenTheLauncherAsksForIt() {
+        assumeTrue("Android 13 reports only the release of back, so no hold of it reaches an app.", Build.VERSION.SDK_INT != Build.VERSION_CODES.TIRAMISU)
+        tap("Launch it with the hold of Back")
+        waitFor(LAUNCHED)
+        waitFor("No press yet")
+
+        device.executeShellCommand("input dpad keyevent KEYCODE_BACK")
+        waitFor("Heard the escape key")
+        waitFor(LAUNCHED)
+
+        device.executeShellCommand("input dpad keyevent --duration 2500 KEYCODE_BACK")
+        waitFor("Launch the small app")
+        saveScreenshot("held-back-left")
     }
 }

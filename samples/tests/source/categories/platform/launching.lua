@@ -43,10 +43,11 @@ function Launching:enter()
     self.logged = 0
     local manifest = Launching.manifest
     self:frame{
-        hint = 'Launch the small app, then press its Back button, or hold Escape, play and pause, Menu and Options or three fingers, to come back to the test project, which starts again from its menu.',
+        hint = 'Launch the small app, then press its Back button, or hold Escape, play and pause, Menu and Options or three fingers, to come back to the test project, which starts again from its menu. The second button lets a held Back of a TV remote leave too.',
         focus = 'launch',
         controls = {
             ui.button{id = 'launch', text = 'Launch the small app', variant = 'primary', onClick = function() self:launch() end},
+            ui.button{id = 'launchBack', text = 'Launch it with the hold of Back', onClick = function() self:launch({returnHold = {back = true}}) end},
             ui.button{id = 'missing', text = 'Launch a missing package', onClick = function() self:launchMissing() end},
             ui.label{text = haylen.launched() and 'Another app launched this project, so quitting it goes back there.' or 'Nothing launched this project, so its own quit closes it.', color = 'textMuted', font = 'caption'},
         },
@@ -88,13 +89,13 @@ function Launching:record(text, detail)
     self:set('answersScroll', {visible = true})
 end
 
--- Writes the package of the small app into the storage, where a downloaded package would land.
-function Launching:launch()
+-- Writes the package of the small app into the storage, where a downloaded package would land, and launches it with the options of `haylen.launch`.
+function Launching:launch(options)
     storage.writeJson(Launching.folder .. '/haylen.json', Launching.manifest)
     storage.writeText(Launching.folder .. '/source/main.lua', Launching.main)
     local path = storage.root() .. '/' .. Launching.folder
     self:log('Launching the package at "%s".', path)
-    haylen.launch(path)
+    haylen.launch(path, options)
 end
 
 function Launching:launchMissing()
