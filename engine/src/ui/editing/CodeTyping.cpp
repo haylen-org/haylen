@@ -208,6 +208,11 @@ std::optional<CodeTyping::Edit> CodeTyping::erasePair(const text::Document& docu
             return std::nullopt;
         }
 
+        // The pairs of two carets that share a quote, such as those inside three quotes in a row, are no pairs of their own.
+        if (!pieces.empty() && pieces.back().changes.front().to > range.head - 1) {
+            return std::nullopt;
+        }
+
         pieces.push_back({.changes = {{.from = range.head - 1, .to = range.head + 1, .text = {}}}, .place = Piece::Place::Inside, .caret = 0});
     }
 

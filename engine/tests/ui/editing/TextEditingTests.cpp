@@ -201,6 +201,24 @@ TEST_F(TextEditingTest, TakesTheWholeTextOfANativeFieldAsOneEdit) {
     EXPECT_EQ(getText(), "café");
 }
 
+// Two carets in one word or line reach for the same text when they delete to its start or its end, which goes once.
+TEST_F(TextEditingTest, DeletesTheTextThatTwoCaretsShareOnce) {
+    const text::Selection carets({{.anchor = 6, .head = 6}, {.anchor = 8, .head = 8}});
+    // clang-format off
+    const auto erase = [this, &carets](Command command) {
+        editing.reset("");
+        editing.reset("one three");
+        editing.select(carets);
+        run(command);
+        return getText();
+    };
+    // clang-format on
+
+    EXPECT_EQ(erase(Command::DeleteWordBackward), "one e");
+    EXPECT_EQ(erase(Command::DeleteWordForward), "one th");
+    EXPECT_EQ(erase(Command::DeleteLineBackward), "e");
+}
+
 // Each family of systems edits with its own keys, and a page takes both without letting the Control bindings of Apple platforms take the shortcuts of the others.
 TEST_F(TextEditingTest, BindsTheKeysOfEachSystem) {
     using Binding = TextEditing::Binding;

@@ -524,7 +524,7 @@ TextEditing::Result TextEditing::move(Command command, bool extend, const Surrou
     return place(text::Selection(std::move(moved), selection.getMainIndex()));
 }
 
-// Each range that is empty grows to the character, word or line start it deletes toward, and ranges that already select text delete what they select.
+// Each range that is empty grows to the character, word or line start it deletes toward, and ranges that already select text delete what they select. Two carets in one word or line reach for the same text, which goes once.
 TextEditing::Result TextEditing::erase(Command command, double time) {
     std::vector<text::ChangeSet::Change> changes;
     for (const text::Selection::Range& range : selection.getRanges()) {
@@ -550,6 +550,9 @@ TextEditing::Result TextEditing::erase(Command command, double time) {
             }
         }
 
+        const std::size_t erased = changes.empty() ? 0 : changes.back().to;
+        from = std::max(from, erased);
+        to = std::max(to, erased);
         if (from != to) {
             changes.push_back({.from = from, .to = to});
         }
