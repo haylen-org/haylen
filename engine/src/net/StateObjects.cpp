@@ -1,0 +1,58 @@
+#include "net/StateObjects.hpp"
+
+namespace haylen::net {
+
+StateObject& StateObjects::add(std::uint32_t id, std::size_t type, const StateLayout& layout, std::size_t history) {
+    std::unique_ptr<StateObject> object = std::make_unique<StateObject>(id, type, layout, history);
+    std::size_t slot = slots.size();
+    if (freeSlots.empty()) {
+        slots.push_back(std::move(object));
+    } else {
+        slot = freeSlots.back();
+        freeSlots.pop_back();
+        slots[slot] = std::move(object);
+    }
+
+    slotOf.emplace(id, slot);
+    tombstones.erase(id);
+    return *slots[slot];
+}
+
+void StateObjects::remove(std::uint32_t id, std::uint64_t step) {
+    const auto found = slotOf.find(id);
+    const std::size_t slot = found->second;
+    slotOf.erase(found);
+    freeSlots.push_back(slot);
+
+    // The subjects of the object are app code, so it leaves the store before it is destroyed.
+    const std::unique_ptr<StateObject> object = std::move(slots[slot]);
+    bury(id, object->type, step);
+}
+
+void StateObjects::bury(std::uint32_t id, std::optional<std::size_t> type, std::uint64_t step) {
+    tombstones.insert_or_assign(id, Tombstone{.type = type, .step = step});
+    burials.push_back({.id = id, .step = step});
+    if (burials.size() <= kMaxTombstones) {
+        return;
+    }
+
+    // An identifier that was buried again keeps the tombstone of its later burial.
+    const Burial oldest = burials.front();
+    burials.pop_front();
+    const auto found = tombstones.find(oldest.id);
+    if (found != tombstones.end() && found->second.step == oldest.step) {
+        tombstones.erase(found);
+    }
+}
+
+StateObject* StateObjects::find(std::uint32_t id) const noexcept {
+    const auto found = slotOf.find(id);
+    return found == slotOf.end() ? nullptr : slots[found->second].get();
+}
+
+const StateObjects::Tombstone* StateObjects::findTombstone(std::uint32_t id) const noexcept {
+    const auto found = tombstones.find(id);
+    return found == tombstones.end() ? nullptr : &found->second;
+}
+
+} // namespace haylen::net

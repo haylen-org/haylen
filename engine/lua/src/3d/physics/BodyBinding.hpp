@@ -9,6 +9,7 @@
 
 #include "3d/physics/ScriptedBody3D.hpp"
 #include "haylen/3d/physics/Body.hpp"
+#include "haylen/lua/RegisteredObjects.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 
@@ -38,6 +39,7 @@ class BodyBinding final {
     static constexpr std::array<std::string_view, 1> kPushFields{"wake"};
 
     [[nodiscard]] static std::uint32_t readBits(lua_State* L, int index, std::string_view subject, std::string_view option);
+    [[nodiscard]] static lua::RegisteredObjects::Object findObject(lua_State* L, int index);
     [[nodiscard]] static haylen::physics3d::Body::MotionLocks readLocks(lua_State* L, int index);
     static void pushLocks(lua_State* L, const haylen::physics3d::Body::MotionLocks& locks);
 

@@ -238,7 +238,9 @@ set(HAYLEN_LUA_SOURCES
   src/net/MessagePackExtensions.cpp
   src/net/NetBinding.cpp
   src/net/PeerBinding.cpp
+  src/net/ScriptedStateSubject.cpp
   src/net/SignInBinding.cpp
+  src/net/StateReplicatorBinding.cpp
   src/net/WebTransportBinding.cpp
   src/nodes/ComponentBinding.cpp
   src/nodes/ScriptedComponentType.cpp
@@ -299,6 +301,7 @@ set(HAYLEN_LUA_SOURCES
   src/toolkit/ObjectEvents.cpp
   src/toolkit/Promise.cpp
   src/toolkit/Reference.cpp
+  src/toolkit/RegisteredObjects.cpp
   src/toolkit/Runtime.cpp
   src/toolkit/ScriptPlugin.cpp
   src/toolkit/ScriptedProvider.cpp

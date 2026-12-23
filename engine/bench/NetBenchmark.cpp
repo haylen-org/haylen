@@ -1,6 +1,7 @@
 #include <array>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -12,6 +13,7 @@
 #include <map>
 #include <memory>
 #include <new>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -23,13 +25,14 @@
 #include "haylen/lua/ScriptPlugin.hpp"
 #include "haylen/net/LocalNetwork.hpp"
 #include "haylen/net/Peer.hpp"
+#include "haylen/net/StateReplicator.hpp"
 #include "support/BenchmarkApp.hpp"
 #include "support/BenchmarkProgram.hpp"
 #include "support/BenchmarkTable.hpp"
 
 namespace haylen::bench {
 
-// Times the steps of the network of a session on the local network, which carries every message through the plugin contract like every transport, with the allocations of each step, so the goals of the network guide, no allocation for each send or step once warm, show in the numbers. It also times how long Lua takes to decode the state of a match of 64 players that a game server sends, with `string.unpack`, a byte reader and MessagePack.
+// Times the steps of the network of a session on the local network, which carries every message through the plugin contract like every transport, with the allocations of each step, so the goals of the network guide, no allocation for each send or step once warm, show in the numbers. It replicates the state of a match of many moving objects and prints the bytes that one object takes in a step. It also times how long Lua takes to decode the state of a match of 64 players that a game server sends, with `string.unpack`, a byte reader and MessagePack.
 class NetBenchmark final {
   public:
     // Counts the allocations of the whole process while a measurement runs, which the replaced global allocation functions report.
@@ -57,6 +60,7 @@ class NetBenchmark final {
             measureServer();
             measureMembers();
             measureMessages();
+            measureState();
         } catch (const std::exception& error) {
             std::fprintf(stderr, "The benchmark failed: %s\n", error.what());
             return 1;
@@ -69,6 +73,8 @@ class NetBenchmark final {
     static constexpr std::size_t kClients = 64;
     static constexpr std::size_t kMembers = 8;
     static constexpr std::size_t kMessages = 10000;
+    static constexpr std::size_t kObjects = 1000;
+    static constexpr std::size_t kStatePlayers = 16;
     static constexpr double kStepSeconds = 1.0 / 60.0;
     static constexpr int kWarmRuns = 8;
     static constexpr std::string_view kAllocations = "Allocations";
@@ -271,6 +277,73 @@ class NetBenchmark final {
             drain(server, events);
         });
         // clang-format on
+    }
+
+    [[nodiscard]] static net::StateSchema makeSchema() {
+        using Kind = net::StateSchema::FieldKind;
+        net::StateSchema schema;
+        schema.add({.name = "unit", .fields = {{.name = "position", .kind = Kind::Vec3, .min = -500.0, .max = 500.0, .precision = 0.01, .interpolate = true}, {.name = "rotation", .kind = Kind::Quat, .precision = 0.01, .interpolate = true}, {.name = "health", .kind = Kind::Integer, .min = 0.0, .max = 100.0}}, .position = "position"});
+        return schema;
+    }
+
+    // Walks every object along a circle of its own at 5 meters in a second, turned to where it goes.
+    static void moveObjects(net::StateReplicator& server, std::uint64_t step) {
+        for (std::size_t index = 0; index < kObjects; ++index) {
+            const double radius = 5.0 + static_cast<double>(index % 40);
+            const double angle = static_cast<double>(index) + (static_cast<double>(step) * kStepSeconds * 5.0 / radius);
+            const auto x = static_cast<float>((static_cast<double>(index % 32) * 20.0) - 320.0 + (std::cos(angle) * radius));
+            const auto z = static_cast<float>((static_cast<double>(index / 32) * 20.0) - 320.0 + (std::sin(angle) * radius));
+            const auto object = static_cast<std::uint32_t>(index + 1);
+            server.setValue(object, 0, core::Variant::fromVec3({x, 0.0F, z}));
+            server.setValue(object, 1, core::Variant::fromQuat(math::Quat::fromAxisAngle(math::Vec3::up(), static_cast<float>(-angle))));
+        }
+    }
+
+    // A step of the state of a match whose every object moves: the server captures the objects and writes the packets of each player, and every player reads its packets, shows the state and confirms it.
+    static void measureState() {
+        net::StateReplicator server({.schema = makeSchema(), .authority = true});
+        std::vector<net::StateReplicator> players;
+        for (std::uint32_t player = 1; player <= kStatePlayers; ++player) {
+            server.addPlayer(player);
+            players.emplace_back(net::StateReplicator::Options{.schema = makeSchema(), .localPlayer = player}).addPlayer(0);
+        }
+
+        for (std::size_t index = 0; index < kObjects; ++index) {
+            static_cast<void>(server.addObject(0));
+        }
+
+        std::uint64_t step = 0;
+        // clang-format off
+        const auto advance = [&] {
+            ++step;
+            moveObjects(server, step);
+            server.capture(step);
+            for (std::uint32_t player = 1; player <= kStatePlayers; ++player) {
+                net::StateReplicator& client = players[player - 1];
+                for (std::span<const std::byte> packet = server.write(player); !packet.empty(); packet = server.write(player)) {
+                    client.read(0, packet);
+                }
+
+                client.update(static_cast<double>(step) - 3.0);
+                client.capture(step);
+                for (std::span<const std::byte> packet = client.write(0); !packet.empty(); packet = client.write(0)) {
+                    server.read(player, packet);
+                }
+            }
+        };
+        // clang-format on
+
+        // The histories of the objects double until they are full, which the measured steps come after.
+        for (int warm = 0; warm < 100; ++warm) {
+            advance();
+        }
+
+        const net::StateReplicator::Stats before = server.getStats(1);
+        measure("step of the state of 1000 moving objects for 16 players", 300, advance);
+        const net::StateReplicator::Stats after = server.getStats(1);
+        const double bytes = static_cast<double>(after.sentBytes - before.sentBytes);
+        BenchmarkTable::printValue("bytes of a moving object in a step", std::format("{:.2f}", bytes / static_cast<double>(after.sentObjects - before.sentObjects)));
+        BenchmarkTable::printValue("bytes of a step for a player", std::format("{:.0f}", bytes / static_cast<double>(step - 100)));
     }
 };
 

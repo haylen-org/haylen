@@ -18,6 +18,7 @@ class Fuzzers:
         "haylen-qpack-fuzzer",
         "haylen-http3-wire-fuzzer",
         "haylen-udp-packet-fuzzer",
+        "haylen-state-packet-fuzzer",
         "haylen-highlight-rules-fuzzer",
         "haylen-placeholder-fuzzer",
         "haylen-image-fuzzer",

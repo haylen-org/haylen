@@ -424,6 +424,7 @@ set(HAYLEN_TEST_SOURCES
   model/ModelPreparerTests.cpp
   model/TextureEncoderTests.cpp
   model/VertexAnimationBakerTests.cpp
+  net/BitStreamTests.cpp
   net/CommandHistoryTests.cpp
   net/ConnectTokenTests.cpp
   net/ContractSocketTests.cpp
@@ -441,6 +442,8 @@ set(HAYLEN_TEST_SOURCES
   net/RemoteFilesPluginTests.cpp
   net/SocketTests.cpp
   net/SocketsServiceTests.cpp
+  net/StateReplicatorTests.cpp
+  net/StateSchemaTests.cpp
   net/UdpCipherTests.cpp
   net/UdpConnectionTests.cpp
   net/UdpHandshakeTests.cpp
@@ -900,7 +903,7 @@ gtest_discover_tests(haylen-tests
   PROPERTIES TIMEOUT 120
 )
 
-# The fuzzers of the content formats, of input recordings, of MessagePack, of the messages of peers, of the packets of UDP sessions, of highlight rules, of state graphs, of image placeholders, of image files, of the OpenEXR images that the content tool converts, of SVG documents, of navigation meshes, of Ogg pages, of TrueType fonts, of glTF files, of compressed splats, of vertex animations, of BMFont files, of the data of 3D physics shapes and of 3D physics queries run their parsers on the inputs libFuzzer generates.
+# The fuzzers of the content formats, of input recordings, of MessagePack, of the messages of peers, of the packets of UDP sessions, of the state packets of a match, of highlight rules, of state graphs, of image placeholders, of image files, of the OpenEXR images that the content tool converts, of SVG documents, of navigation meshes, of Ogg pages, of TrueType fonts, of glTF files, of compressed splats, of vertex animations, of BMFont files, of the data of 3D physics shapes and of 3D physics queries run their parsers on the inputs libFuzzer generates.
 if(HAYLEN_BUILD_FUZZERS)
   add_executable(haylen-content-fuzzer fuzz/ContentFuzzer.cpp support/ContentParsers.cpp support/ReleaseFixture.cpp support/TemporaryDirectory.cpp support/TestFiles.cpp)
   set_target_properties(haylen-content-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
@@ -947,6 +950,12 @@ if(HAYLEN_BUILD_FUZZERS)
   target_link_libraries(haylen-qpack-fuzzer PRIVATE haylen::engine)
   target_link_options(haylen-qpack-fuzzer PRIVATE -fsanitize=fuzzer)
   haylen_enable_warnings(haylen-qpack-fuzzer)
+
+  add_executable(haylen-state-packet-fuzzer fuzz/StatePacketFuzzer.cpp)
+  set_target_properties(haylen-state-packet-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
+  target_link_libraries(haylen-state-packet-fuzzer PRIVATE haylen::engine)
+  target_link_options(haylen-state-packet-fuzzer PRIVATE -fsanitize=fuzzer)
+  haylen_enable_warnings(haylen-state-packet-fuzzer)
 
   add_executable(haylen-udp-packet-fuzzer fuzz/UdpPacketFuzzer.cpp)
   set_target_properties(haylen-udp-packet-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")

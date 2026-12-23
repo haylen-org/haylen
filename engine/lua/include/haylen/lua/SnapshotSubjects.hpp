@@ -9,6 +9,7 @@
 #include "haylen/lua/Reference.hpp"
 #include "haylen/lua/Type.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "haylen/lua/UserdataFunctions.hpp"
 
 namespace haylen::lua {
 
@@ -19,19 +20,19 @@ class SnapshotSubjects final {
     using Maker = std::unique_ptr<haylen::core::SnapshotPartProvider> (*)(lua_State* L, int index, std::string_view name);
 
     template <typename T> static void add(lua_State* L) {
-        addMaker(L, Type<T>::kName, &make<T>);
+        kMakers.add(L, Type<T>::kName, &make<T>);
     }
 
     // Adds a type whose part keeps more than the states of its object, such as a tree of nodes that also keeps the data tables of its nodes.
     template <typename T> static void add(lua_State* L, Maker maker) {
-        addMaker(L, Type<T>::kName, maker);
+        kMakers.add(L, Type<T>::kName, maker);
     }
 
     // Returns the part of the userdata at index, or nothing when no binding added its type.
     [[nodiscard]] static std::unique_ptr<haylen::core::SnapshotPartProvider> find(lua_State* L, int index, std::string_view name);
 
   private:
-    static constexpr const char* kRegistryKey = "haylen.snapshotSubjects";
+    static constexpr UserdataFunctions<Maker> kMakers{"haylen.snapshotSubjects"};
 
     template <typename T> class Part final : public haylen::core::StatePart<T> {
       public:
@@ -44,8 +45,6 @@ class SnapshotSubjects final {
     template <typename T> static std::unique_ptr<haylen::core::SnapshotPartProvider> make(lua_State* L, int index, std::string_view) {
         return std::make_unique<Part<T>>(L, index);
     }
-
-    static void addMaker(lua_State* L, const char* name, Maker maker);
 };
 
 } // namespace haylen::lua

@@ -706,6 +706,8 @@ set(HAYLEN_ENGINE_SOURCES
   src/math/Triangulator.cpp
   src/math/Voronoi2D.cpp
   src/math/WeightedChoice.cpp
+  src/net/BitReader.cpp
+  src/net/BitWriter.cpp
   src/net/CommandHistory.cpp
   src/net/ConnectToken.cpp
   src/net/ContractSocket.cpp
@@ -731,6 +733,14 @@ set(HAYLEN_ENGINE_SOURCES
   src/net/Socket.cpp
   src/net/SocketLink.cpp
   src/net/SocketTransport.cpp
+  src/net/StateArrivals.cpp
+  src/net/StateField.cpp
+  src/net/StateLayout.cpp
+  src/net/StateLink.cpp
+  src/net/StateObjects.cpp
+  src/net/StateReplicator.cpp
+  src/net/StateSchema.cpp
+  src/net/StateTimeline.cpp
   src/net/UdpCipher.cpp
   src/net/UdpConnection.cpp
   src/net/UdpGate.cpp

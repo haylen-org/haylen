@@ -1,6 +1,6 @@
 # 📖 `haylen.net`
 
-The module `haylen.net` opens WebSocket connections to `ws://` and `wss://` servers and WebTransport sessions of any protocol with `https://` servers, encodes and decodes MessagePack, and runs sessions of players on a local network inside the app, over a WebSocket server, over UDP between native apps and dedicated servers, over the WebRTC connections of a browser, over WebTransport or over the transports of plugins, and meets players in the lobbies of the matchmakers of plugins and signs them in with their authenticators. Use it for live connections where the server sends at any time, such as a chat, live events or a multiplayer match. For HTTP requests and raw TCP and UDP, use the `http` and `socket` modules of Varn. The [networking guide](../network/networking.md) explains when to use which, how a socket lives and what each platform allows, and the [network architecture guide](../network/architecture.md) explains the peers of a session.
+The module `haylen.net` opens WebSocket connections to `ws://` and `wss://` servers and WebTransport sessions of any protocol with `https://` servers, encodes and decodes MessagePack, and runs sessions of players on a local network inside the app, over a WebSocket server, over UDP between native apps and dedicated servers, over the WebRTC connections of a browser, over WebTransport or over the transports of plugins, and meets players in the lobbies of the matchmakers of plugins and signs them in with their authenticators. It also holds the pieces that a match builds on, the clock of its steps, the history of its commands and the replication of its state. Use it for live connections where the server sends at any time, such as a chat, live events or a multiplayer match. For HTTP requests and raw TCP and UDP, use the `http` and `socket` modules of Varn. The [networking guide](../network/networking.md) explains when to use which, how a socket lives and what each platform allows, and the [network architecture guide](../network/architecture.md) explains the peers of a session.
 
 ```lua
 local net = require('haylen.net')
@@ -357,6 +357,68 @@ Makes a [`CommandHistory`](#commandhistory), the commands of the players of a ma
 local net = require('haylen.net')
 
 local commands = net.newCommandHistory({players = 2, steps = 120, commandSize = 2})
+```
+
+### net.newStateReplicator(options)
+
+Makes a [`StateReplicator`](#statereplicator), which shares the state of the objects of a match from its authority, such as the server or the host, to every other player over unreliable messages. Every player describes the same types of objects in `types`, in the same order, and each field of a type says how many bits it takes, who receives it and who writes it. The [network architecture guide](../network/architecture.md#replicated-state) explains how it works.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `types` | list | Required | The types of the objects, one table for each, as the table of types below describes. |
+| `authority` | boolean | `false` | Whether this player decides the state: it adds the objects, removes them and picks their owners. |
+| `localPlayer` | integer | None | The ID of this player, as its peer numbers it. Only an authority without a player of its own, such as a dedicated server, leaves it out. |
+| `packetSize` | integer | `1100` | The most bytes of a packet, at most `65535`, which must fit in one unreliable message of the peer. |
+| `history` | integer | `64` | The states of each object that the replicator keeps, from `64` to `1024`, which bounds how far back [`state:valueAt`](#statevalueatobject-field-step) reaches. |
+| `extrapolation` | number | `6` | The most steps that a moving value goes on past the newest state that arrived, before it waits for the next one. |
+| `maxObjects` | integer | `16384` | The most objects at once, up to `65536`, which every player sets alike. |
+
+Each table of `types` describes one type of objects:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `name` | string | Required | The name of the type, which no other type has. |
+| `fields` | list | Required | The fields of the type, from 1 to 64 tables, as the table of fields below describes. |
+| `position` | string | None | The name of the field that holds the place of the object, a `vec2` or a `vec3`, from which the distance to the viewpoint of a player counts. |
+| `priority` | number | `1` | How soon the changes of an object travel when they do not all fit, compared with the other objects. |
+| `radius` | number | `0` | The distance from the viewpoint of a player within which it receives the object, or `0` for any distance. It needs a `position`. |
+
+Each table of `fields` describes one field:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `name` | string | Required | The name of the field, which no other field of the type has. |
+| `kind` | string | `'number'` | What the field holds: `'bool'`, `'integer'`, `'number'`, `'vec2'`, `'vec3'`, `'quat'`, `'color'` or `'string'`. |
+| `min`, `max` | number | None | The smallest and the largest value of an integer, a number or each component of a vector or a color. An integer without a range takes 32 bits with a sign, and a color without one goes from `0` to `1`. |
+| `precision` | number | None | The step between two values of a number or a component, and the largest error in radians of a rotation. A number with a range and no precision takes 16 bits, and one with neither travels as a float of 32 bits. |
+| `maxSize` | integer | `64` | The most bytes of a string, up to `255`. |
+| `audience` | string | `'everyone'` | Who receives the field: `'everyone'`, only the `'owner'` of the object, such as its ammunition, or the `'others'`, which is everyone but the owner. |
+| `writer` | string | `'authority'` | Who writes the field: the `'authority'`, or the `'owner'` of the object while a player owns it, such as the direction that a player looks in. |
+| `interpolate` | boolean | `false` | Whether a player shows the values between two received steps, for a number, a vector, a rotation or a color. |
+| `snapDistance` | number | `0` | The change between two received steps from which the value jumps instead of moving, such as a teleport, in the unit of the field, or `0` for a value that never jumps. |
+| `notify` | boolean | `false` | Whether [`state:update`](#stateupdatestep) returns an event when the value that this player shows changes. |
+| `initial` | any | See the meaning | The value of a new object that nobody wrote yet. Without it, the value is `false`, `0` or the end of the range closest to it, a rotation without a turn, white or an empty string. |
+
+```lua
+local net = require('haylen.net')
+
+local types = {
+    {
+        name = 'soldier',
+        position = 'position',
+        radius = 80,
+        fields = {
+            {name = 'position', kind = 'vec3', min = -500, max = 500, precision = 0.01, interpolate = true, snapDistance = 5},
+            {name = 'heading', kind = 'quat', precision = 0.002, interpolate = true},
+            {name = 'health', kind = 'integer', min = 0, max = 100, initial = 100, notify = true},
+            {name = 'ammunition', kind = 'integer', min = 0, max = 999, audience = 'owner'},
+            {name = 'aim', min = -1.6, max = 1.6, precision = 0.01, writer = 'owner', interpolate = true},
+        },
+    },
+}
+
+local server = net.newStateReplicator({types = types, authority = true})
+local client = net.newStateReplicator({types = types, localPlayer = peer.localPlayer})
 ```
 
 ### net.newPeer(transport, role, options)
@@ -1559,6 +1621,342 @@ Read-only integer with the players of the match.
 print(commands.players)
 ```
 
+## StateReplicator
+
+A `StateReplicator`, named `haylen.StateReplicator` in messages, shares the state of the objects of a match that [`net.newStateReplicator`](#netnewstatereplicatoroptions) describes. It needs no network itself: the app carries its packets as strings of bytes on the `unreliable` channel of any peer. An object is an integer that names it on every player and never comes back. The steps are those of the [clock of the match](#matchclock).
+
+The authority runs this loop in every step, where `peer` is its [`Peer`](#peer) and `game` the simulation of the app:
+
+```lua
+function Match:stepServer(step)
+    for _, event in ipairs(peer:receive()) do
+        if event.kind == 'joined' then
+            state:addPlayer(event.player, {bytesPerStep = 400})
+            self.players[event.player] = true
+        elseif event.kind == 'left' then
+            state:removePlayer(event.player)
+            self.players[event.player] = nil
+        else
+            state:read(event.player, event.data)
+        end
+    end
+
+    state:update(step)
+    game:step(step)
+    state:capture(step)
+    for player in pairs(self.players) do
+        local packet = state:write(player)
+        while packet do
+            peer:send(player, packet, {channel = 'unreliable'})
+            packet = state:write(player)
+        end
+    end
+end
+```
+
+Every other player adds the authority alone, reads what arrives and shows the state some steps behind the newest one, so the next state is there before it is needed. It captures and writes in every step too, since its packets confirm what arrived and carry the fields that it writes.
+
+```lua
+function Match:stepClient(step)
+    for _, event in ipairs(peer:receive()) do
+        if event.kind == 'received' then
+            state:read(event.player, event.data)
+        end
+    end
+
+    state:capture(step)
+    local packet = state:write(server)
+    while packet do
+        peer:send(server, packet, {channel = 'unreliable'})
+        packet = state:write(server)
+    end
+end
+
+function Match:show(clock)
+    for _, event in ipairs(state:update(clock.preciseStep - 6)) do
+        self:hear(event)
+    end
+end
+```
+
+### state:addPlayer(player, options)
+
+Adds a player that packets travel to and from. The authority adds every other player as it joins, one that joins in the middle of a match included, which then receives every object as it is now. Any other player adds the authority alone.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `groups` | integer | `0` | The groups that the player is in, one for each bit, such as `1 << 2` for the third one. |
+| `bytesPerStep` | number | `0` | The bytes that the packets to the player take in a step on average, or `0` for no bound. |
+
+```lua
+state:addPlayer(event.player, {groups = team, bytesPerStep = 400})
+```
+
+### state:removePlayer(player)
+
+Removes a player that left. The objects that it owned stay without an owner until the authority gives them to another player or removes them.
+
+```lua
+state:removePlayer(event.player)
+```
+
+### state:hasPlayer(player)
+
+Returns whether packets travel to and from the player.
+
+```lua
+if not state:hasPlayer(2) then
+    state:addPlayer(2)
+end
+```
+
+### state:setViewpoint(player, place)
+
+Moves the place from which the distances of a player to the objects count, a `vec2` or a `vec3`. The objects beyond their `radius` leave the player, and near objects travel sooner when not everything fits. The place `nil` lets the player receive the objects at any distance.
+
+```lua
+state:setViewpoint(player, soldier.position)
+```
+
+### state:setPlayerGroups(player, groups)
+
+Moves the player to other groups, one for each bit, so it receives the objects of those groups and the ones without groups.
+
+```lua
+state:setPlayerGroups(player, 1 << room)
+```
+
+### state:setBytesPerStep(player, bytes)
+
+Changes the bytes that the packets to a player take in a step on average, or takes the bound away with `0`. A server lowers it for a player whose connection got slower, and raises it again as the connection recovers.
+
+```lua
+local slow = peer:stats(player).loss > 0.1
+state:setBytesPerStep(player, slow and 150 or 400)
+```
+
+### state:stats(player)
+
+Returns a table of what travelled between this player and another one: `sentBytes`, `receivedBytes`, `sentPackets` and `receivedPackets`, the `rejectedPackets` that arrived but build on a state that this player no longer has, which their sender repeats, the states of objects in `sentObjects` and `receivedObjects`, the `waitingObjects` whose change waits for the next step and the `roundTripSteps` between a packet and its confirmation.
+
+```lua
+local stats = state:stats(player)
+print(string.format('%.1f bytes for each object', stats.sentBytes / math.max(1, stats.sentObjects)))
+```
+
+### state:addObject(type, options)
+
+Adds an object of a type, which only the authority does, and returns the integer that names it on every player. Its fields start with their `initial` values.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | integer | None | The player that owns the object and writes its fields whose `writer` is `'owner'`. |
+| `groups` | integer | `0` | The groups of players that receive the object, one for each bit, or `0` for every player. |
+| `priority` | number | That of the type | The priority of this object. |
+| `radius` | number | That of the type | The radius of this object. |
+
+```lua
+local soldier = state:addObject('soldier', {owner = player})
+state:setValue(soldier, 'position', m.vec3(0, 0, 4))
+```
+
+### state:removeObject(object)
+
+Removes an object for every player, which only the authority does.
+
+```lua
+state:removeObject(soldier)
+```
+
+### state:setOwner(object, player)
+
+Gives the object to another player, or takes it back when `player` is `nil`, which only the authority does. The new owner goes on from the values that it shows.
+
+```lua
+state:setOwner(vehicle, driver)
+```
+
+### state:setGroups(object, groups)
+
+Moves the object to other groups of players, one for each bit, or to every player with `0`, which only the authority does.
+
+```lua
+state:setGroups(soldier, 1 << room)
+```
+
+### state:hasObject(object)
+
+Returns whether the authority holds the object, or whether another player shows it.
+
+```lua
+if not state:hasObject(target) then
+    aim:clear()
+end
+```
+
+### state:objects()
+
+Returns the list of the objects that the authority holds, or that another player shows.
+
+```lua
+for _, object in ipairs(state:objects()) do
+    print(object, state:type(object))
+end
+```
+
+### state:type(object)
+
+Returns the name of the type of the object.
+
+```lua
+print(state:type(soldier))
+```
+
+### state:owner(object)
+
+Returns the player that owns the object, or `nil`.
+
+```lua
+local mine = state:owner(soldier) == peer.localPlayer
+```
+
+### state:isWritable(object, field)
+
+Returns whether this player writes the field. The authority writes its fields and every field of an object without another owner, and an owner writes the fields whose `writer` is `'owner'`.
+
+```lua
+if state:isWritable(soldier, 'aim') then
+    state:setValue(soldier, 'aim', pitch)
+end
+```
+
+### state:setValue(object, field, value)
+
+Writes a field that this player writes. The value takes the precision of the field at once, so this player reads what every other one reads.
+
+```lua
+state:setValue(soldier, 'health', 70)
+```
+
+### state:value(object, field)
+
+Returns the value that this player writes, or the one that the last [`state:update`](#stateupdatestep) shows.
+
+```lua
+print(state:value(soldier, 'health'))
+```
+
+### state:newestValue(object, field)
+
+Returns the newest value that arrived, ahead of the one that the updates show, from which a client that predicts starts.
+
+```lua
+local place = state:newestValue(soldier, 'position')
+```
+
+### state:newestStep(object)
+
+Returns the step of the newest state of the object that arrived, or `nil` before the first one.
+
+```lua
+print(state:newestStep(soldier))
+```
+
+### state:valueAt(object, field, step)
+
+Returns the value at a time in the past, which may fall between two steps, such as the place of a target when another player saw it and fired. A time before the history returns the oldest value that it holds.
+
+```lua
+local place = state:valueAt(target, 'position', shot.step)
+```
+
+### state:bind(object, target, fields)
+
+Lets a target hold the fields of the object, so [`state:capture`](#statecapturestep) reads the fields that this player writes from it and [`state:update`](#stateupdatestep) writes the others into it, without a call for each object. The target is a table, whose keys are the names of the fields, or an object of a registered type, such as a `Node2D`, a `Node3D` or a `Body3D`, whose properties have the names and the kinds of the fields. The list `fields` names the fields that the target holds. Without it, a table holds every field and an object the ones that it has a property for. A field leaves the target that held it before, so two targets can share the fields of one object.
+
+```lua
+state:bind(soldier, node, {'position'})
+state:bind(soldier, record, {'health', 'ammunition'})
+```
+
+### state:unbind(object)
+
+Lets go of every target of the object.
+
+```lua
+state:unbind(soldier)
+```
+
+### state:capture(step)
+
+Captures the state of a step, which every player does once for each step before it writes the packets. The steps only grow.
+
+```lua
+state:capture(clock.step)
+```
+
+### state:write(player)
+
+Returns the next packet of the captured step for a player, a string of bytes, or `nil` once nothing more is to send in this step. Send every packet that it returns.
+
+```lua
+local packet = state:write(player)
+while packet do
+    peer:send(player, packet, {channel = 'unreliable'})
+    packet = state:write(player)
+end
+```
+
+### state:read(player, packet)
+
+Takes a packet of a player. Hand over every packet that arrives, in any order. A packet that no replicator of the same types wrote raises an error with the code `badData`, after which nothing changed, so a server may disconnect the player that sent it.
+
+```lua
+state:read(event.player, event.data)
+```
+
+### state:update(step)
+
+Shows the state of a time in steps, which may fall between two of them, and returns the list of what changed since the last update. A time some steps behind the newest state, about the jitter of the network and three steps more, lets the values move without a pause. An event is a table with these keys:
+
+| Key | Type | Meaning |
+| --- | --- | --- |
+| `kind` | string | `'created'` for an object that appeared, `'removed'` for one that left, `'ownerChanged'` for a new owner and `'changed'` for a field with `notify` that shows another value. |
+| `object` | integer | The object. The fields of an object that left keep their last values until the next update. |
+| `type` | string | The name of the type of the object. |
+| `field` | string | The name of the field that changed, in an event `'changed'`. |
+| `destroyed` | boolean | In an event `'removed'`, whether the authority removed the object, rather than the object leaving the radius or the groups of this player. |
+
+```lua
+for _, event in ipairs(state:update(clock.preciseStep - 6)) do
+    if event.kind == 'created' then
+        nodes[event.object] = tree:add({name = event.type})
+        state:bind(event.object, nodes[event.object])
+    elseif event.kind == 'removed' then
+        nodes[event.object]:destroy()
+        nodes[event.object] = nil
+    end
+end
+```
+
+### Properties
+
+#### state.authority
+
+Read-only boolean with whether this player decides the state.
+
+```lua
+print(state.authority)
+```
+
+#### state.hash
+
+Read-only integer that tells two descriptions of `types` apart. Two players compare it as they meet, since players whose types differ cannot read each other's packets.
+
+```lua
+peer:send(server, net.encodeMessagePack({hash = state.hash}))
+```
+
 ## Lobby
 
 A `Lobby`, named `haylen.Lobby` in messages, is the place of the player in a lobby of a matchmaker, which [`net.hostLobby`](#nethostlobbymatchmaker-options) and [`net.joinLobby`](#netjoinlobbymatchmaker-lobby) return. It keeps the state of the lobby, which the matchmaker updates, and the events that arrived since the last [`lobby:receive`](#lobbyreceive). A lobby that the app no longer holds closes when Lua collects it.
@@ -1738,7 +2136,7 @@ end
 
 | Code | Cause |
 | --- | --- |
-| `badData` | The other side sent bytes that break the form of its protocol, or that no session of players sends. |
+| `badData` | The other side sent bytes that break the form of its protocol, or that no session of players or state replicator of the same types sends. |
 | `busy` | The other side takes nothing more until it caught up, such as a server that allows no more streams at once or a UDP client that acknowledged nothing for a while. The same call works later. |
 | `cancelled` | The owner or the cancellation of a call ended first, or the player turned the sign-in down. |
 | `failed` | Any other failure, such as a refused connection, a host that does not resolve or a port that another program holds. |
@@ -1900,6 +2298,61 @@ These messages are raised by the functions and methods. Each one has the code `i
 | `The command history no longer keeps the step <step>, since its first step is <step>. Keep more steps.` | The methods `commands:add` or `commands:get` named a step before `firstStep`. |
 | `The command history keeps <count> steps, so it cannot reach the step <step> while a player has not confirmed the step <step>. Keep more steps, or wait for the commands of the slowest player.` | The methods `commands:add` or `commands:get` named a step beyond the window. |
 | `bad argument #<n> to '<function>' (players count from 1)` | A player of `commands:add` or `commands:get` is below `1`. |
+| `A state replicator needs at least one type of object.` | The option `types` of `net.newStateReplicator` is missing or empty. |
+| `A state replicator that is not the authority needs its "localPlayer", by which it knows the objects that it owns.` | The option `localPlayer` is missing without `authority = true`. |
+| `A packet of a state replicator holds up to 65535 bytes, and <size> is more.` | The option `packetSize` is out of its range. |
+| `A state replicator keeps from 64 to 1024 states of an object, and <count> is not.` | The option `history` is out of its range. |
+| `A state replicator takes from 1 to 65536 objects, and <count> is not.` | The option `maxObjects` is out of its range. |
+| `The extrapolation of a state replicator is a finite count of steps of 0 or more.` | The option `extrapolation` is negative or not finite. |
+| `The whole state of an object of the type "<type>" takes up to <size> bytes, and a packet holds <size>. Give its fields fewer bits, split the type or raise "packetSize".` | A type is too large for one packet. |
+| `The state takes up to 4096 types.` | The list `types` is too long. |
+| `A type of the state needs a name that no other type has, and "<type>" is not.` | A `name` of `types` is missing or repeats. |
+| `The type "<type>" needs from 1 to 64 fields, and <count> is not.` | The list `fields` of a type is missing, empty or too long. |
+| `A field of the type "<type>" needs a name that no other field has, and "<field>" is not.` | A `name` of `fields` is missing or repeats. |
+| `The position of the type "<type>" names one of its fields that holds a vector, and "<field>" is not.` | The key `position` of a type names no field, or one of another kind. |
+| `The priority of the type "<type>" is finite and above 0.` | The key `priority` of a type is out of its range. |
+| `The radius of the type "<type>" is finite and 0 or more, and needs the "position" that it measures from.` | The key `radius` of a type is out of its range, or the type has no `position`. |
+| `The field "<field>" of the type "<type>" takes no "min" and no "max", which only integers, numbers, vectors and colors have.` | A field of another kind has a range. |
+| `The field "<field>" of the type "<type>" needs both "min" and "max", or none of them.` | A number or a vector has only one end of its range. |
+| `The field "<field>" of the type "<type>" needs a finite "min" below its "max".` | The range of a field is empty or not finite. |
+| `The field "<field>" of the type "<type>" needs a "min" and a "max" without a fraction, since it holds integers.` | An integer has a range with a fraction. |
+| `The field "<field>" of the type "<type>" has more values than 32 bits hold. Give it a smaller range or a larger "precision".` | The range of a field divided by its precision is too large. |
+| `The field "<field>" of the type "<type>" takes no "precision", which only numbers, vectors, rotations and colors have.` | A field of another kind has a precision. |
+| `The field "<field>" of the type "<type>" needs a "precision" above 0 that is finite.` | The key `precision` is out of its range. |
+| `The field "<field>" of the type "<type>" needs a "precision" from 0.000001 to 1 radian.` | The key `precision` of a rotation is out of its range. |
+| `The field "<field>" of the type "<type>" needs a "maxSize" from 1 to 255 bytes.` | The key `maxSize` of a string is out of its range. |
+| `The field "<field>" of the type "<type>" cannot interpolate, which only numbers, vectors, rotations and colors do.` | A field of another kind has `interpolate`. |
+| `The field "<field>" of the type "<type>" takes a "snapDistance" of 0 or more that is finite, and only when it interpolates.` | The key `snapDistance` is out of its range, or the field does not interpolate. |
+| `The field "<field>" of the type "<type>" takes a value of the kind "<kind>", and got one of the kind "<kind>".` | A value of `state:setValue`, of a target or of `initial` has another kind. |
+| `The field "<field>" of the type "<type>" takes values from <min> to <max>, and <value> is not.` | A value is outside the range of its field. |
+| `The field "<field>" of the type "<type>" takes integers, and <value> is not.` | A value of an integer has a fraction. |
+| `The field "<field>" of the type "<type>" takes strings of up to <size> bytes, and one of <size> bytes is longer.` | A text is longer than `maxSize`. |
+| `The field "<field>" of the type "<type>" travels as a float of 32 bits, which cannot hold <value>.` | A number without a range is too large or not finite. |
+| `The field "<field>" of the type "<type>" cannot hold <value> with its precision of <precision>.` | A number with a precision and no range is too large or not finite. |
+| `The field "<field>" of the type "<type>" belongs to <writer>, so this player only reads it.` | The method `state:setValue` wrote a field of the authority or of the owner of the object. |
+| `The type "<type>" has no field "<field>".` | A method named a field that the type does not describe. |
+| `The state replicator has no type of objects named "<type>".` | The method `state:addObject` named a type that `types` does not describe. |
+| `The state replicator has no object <object>.` | A method named an object that left or that this player does not show. |
+| `The state replicator has no player <player>.` | A method named a player that `state:addPlayer` did not add. |
+| `The state replicator already has the player <player>.` | The method `state:addPlayer` ran twice for a player. |
+| `A state replicator that is not the authority takes one player, the authority.` | The method `state:addPlayer` ran a second time on a client. |
+| `Only the authority of the state adds and removes objects and changes their owner and groups. Ask it with a message.` | The methods `state:addObject`, `state:removeObject`, `state:setOwner` or `state:setGroups` ran on another player. |
+| `The state replicator holds <count> objects, the most that it takes. Raise "maxObjects" for every player.` | The method `state:addObject` passed `maxObjects`. |
+| `The authority shares more than the <count> objects that this player takes. Raise "maxObjects" for every player.` | A packet for `state:read` holds more objects than the `maxObjects` of this player lets it take. |
+| `The bytes in a step of a player are finite and 0 or more.` | The option `bytesPerStep` of `state:addPlayer` or the bytes of `state:setBytesPerStep` are out of their range. |
+| `The viewpoint of a player is finite.` | The place of `state:setViewpoint` is not finite. |
+| `The priority of an object is finite and above 0.` | The option `priority` of `state:addObject` is out of its range. |
+| `The radius of an object is finite and 0 or more, and needs a type with a "position", which "<type>" may lack.` | The option `radius` of `state:addObject` is out of its range, or its type has no `position`. |
+| `The state captures its steps in ascending order up to 4294967295, and <step> does not come after <step>.` | The method `state:capture` got a step that is not after the last one. |
+| `The state replicator writes the packets of a step that it captured. Call "capture" first.` | The method `state:write` ran before `state:capture`. |
+| `The state shows a finite step.` | The step of `state:update` is not finite. |
+| `The step of a value in the past is finite.` | The step of `state:valueAt` is not finite. |
+| `The state packet is damaged or comes from an app that describes its objects another way.` | The method `state:read` got bytes that no replicator of the same `types` wrote. |
+| `The state replicator is still showing or capturing the state. Call it again once that call returned.` | A metamethod of a target called the replicator while it read or wrote that target. |
+| `A table that holds an object of the type "<type>" has no "<field>", which this player writes. Set the field in the table before it captures the state, or bind the table to the other fields alone.` | The method `state:capture` read a table without a value for a field. |
+| `An object of the type "<name>" cannot hold the field "<field>" of the type "<type>", since it has no property with that name and the kind "<kind>" that can be written.` | The method `state:bind` named a field that the target has no property for. |
+| `An object of the type "<name>" has no property that holds a field of the type "<type>". A property holds the field with its name and its kind.` | The method `state:bind` got an object that has none of the fields. |
+| `bad argument #2 to 'bind' (table or object of a registered type, such as a node expected, got <type>)` | The target of `state:bind` is something else. |
 
 These messages reach the `error` event of a socket. A connection that did not open in time has the code `timeout`, a message larger than `maxMessageSize` the code `tooLarge`, bytes that break the form of a WebSocket or of a session the code `badData`, and every other one the code `failed`.
 

@@ -462,6 +462,7 @@ A network model decides how the players of a match share one simulation, such as
 - The snapshots of `core::Snapshots`, `haylen.snapshots` in Lua, save the state of the simulation by the number of its step, take a step back and forget the steps that no restore needs. The state belongs to parts with names, and each part keeps its own states, so a part may hold objects in memory, such as a physics world, while a script marks plain tables of its game.
 - The hash of a step joins the hashes of its parts in the order of their names. Two players that send each other the hashes of a step find a desync, and `compare` names the parts that differ, so the report points at the physics, the score or the state of a plugin.
 - The command history of `net::CommandHistory`, `haylen.CommandHistory` in Lua, keeps the commands of every player by step in a window that it reserves once. A step without the command of a player predicts the newest command of that player, and a late command that differs marks the step from which the model plays again.
+- The state replicator of `net::StateReplicator`, `haylen.StateReplicator` in Lua, shares the state of the objects of an authority with every other player, as [replicated state](#replicated-state) describes.
 - The timers and the tweens of the simulation run on schedulers of their own, `core::TimerScheduler` and `core::TweenScheduler` with `advance`, or `timer.newScheduler` and `tween.newScheduler` in Lua, which count the seconds of each step instead of the frames. Each scheduler joins the snapshots as a part, so a restore brings back the timers and the tweens of a step with the values the tweens started from. The simulation uses the timers and tweens of its schedulers, while what only shows it, such as the HUD, the camera and the effects, keeps the timers and tweens of the frames, since the frames of two players never match.
 - The objects of the simulation that keep their own state join the snapshots as parts the same way: a 2D physics world saves every body, part, contact, joint and helper, such as a vehicle, a fluid or a character, and a 3D physics world every body, joint, vehicle, character and articulation, both exact to the bit, the animators of 2D and 3D save the clips, times, fades and weights of their layers, and the node trees of 2D and 3D save every node with its key, its place in the hierarchy, its local state and the properties of its components, so the nodes that the steps add again take the same keys.
 - While the model plays steps again, it marks them through `setResimulating`. The engine publishes `Snapshots::ResimulationChanged`, and the audio plugin holds the plays of sounds until the steps catch up, so a jump sounds once. The bursts of 2D and 3D emitters wait the same way. A plugin with other effects that cannot be taken back listens to the same event.
@@ -550,7 +551,7 @@ void MatchPlugin::start(haylen::core::Engine& engine) {
 }
 ```
 
-An object that copies its whole state into a value, such as a timer scheduler, a tween scheduler or a world of physics, joins through `core::StatePart` instead of a class of its own. The object declares a `State` and three methods: `save(State&) const` fills a state, `restore(const State&)` takes it back and `computeStateHash() const` mixes every field into a `core::Fnv1a<std::uint64_t>` in a fixed order, with floats by their bits. The part keeps one state for each step and reuses the states of the discarded steps, so it allocates nothing once every state grew. The Lua binding of such an object calls `lua::SnapshotSubjects::add<T>` when it installs, and `snapshots.add` then takes the object itself. A binding whose part keeps more than the object, such as a tree of nodes that also keeps the `data` tables of its nodes, hands `add<T>` the function that makes its part.
+An object that copies its whole state into a value, such as a timer scheduler, a tween scheduler or a world of physics, joins through `core::StatePart` instead of a class of its own. The object declares a `State` and three methods: `save(State&) const` fills a state, `restore(const State&)` takes it back and `computeStateHash() const` mixes every field into a `core::Fnv1a<std::uint64_t>` in a fixed order, with floats by their bits. The part keeps one state for each step and reuses the states of the discarded steps, so it allocates nothing once every state grew. The Lua binding of such an object calls `lua::SnapshotSubjects::add<T>` when it installs, and `snapshots.add` then takes the object itself. A binding whose part keeps more than the object, such as a tree of nodes that also keeps the `data` tables of its nodes, hands `add<T>` the function that makes its part. A binding whose objects hold the fields of a [replicated state](#replicated-state), or are handed to other parts of the engine by their registered type, calls `lua::RegisteredObjects::add<T>` the same way.
 
 ```cpp
 #include "haylen/core/StatePart.hpp"
@@ -569,6 +570,89 @@ void MatchPlugin::step() {
 ```
 
 The tests `SnapshotsTest` and `CommandHistoryTest` roll two machines back with commands that arrive late and reach the same hash on both, the tests `TimerSchedulerTest` and `TweenSchedulerTest` bring back the timers and the tweens of a step, and the Lua tests check that the steps that play again hold their sounds and that a generator of random numbers draws the same numbers after a restore.
+
+## Replicated state
+
+In a match where one player decides, such as a dedicated server, the authority runs the simulation and every other player sees its state. `net::StateReplicator`, `haylen.StateReplicator` in Lua, keeps that state the same for everyone over unreliable messages. It is a piece as the clock and the command history are: it makes and reads packets as bytes, and the model that uses it decides the steps, the peer and the messages around them.
+
+- A type of objects, such as a soldier or a door, has fields with a kind, a range and a precision, so a position within one kilometer at one centimeter takes 17 bits for each axis instead of 32. A field also says who receives it, such as an ammunition that only its owner sees, and who writes it, such as the aim that the owner of a soldier sends to the authority.
+- The authority captures the fields of every object once in a step, and each packet holds an object as the difference to the last state that its player confirmed. A lost packet needs no repeat, since the next one holds the newest state against the last confirmed one, so a loss never delays what comes after it.
+- An object appears and leaves by itself. A player that joins in the middle of a match confirmed nothing yet, so its first packets hold every object whole.
+- A player receives only what concerns it. An object has groups, such as the room it stands in, and a radius around the viewpoint of the player, with a margin of a tenth before an object that it shows leaves, so one that walks along the edge never flickers.
+- A player on a slow network takes a bound of bytes in a step. The changes that do not fit wait, and they travel by the priority of the object, its nearness and the time it waited, so a near soldier moves smoothly while a far one moves in larger steps and none is forgotten.
+- A player shows the state some steps in the past, between two states that arrived, so movement is smooth although the packets are not. When the next state is late, a moving value goes on at its speed for up to `extrapolation` steps and then waits.
+
+Every player runs the same steps. In each one it reads the packets that arrived, captures its step and sends the packets that `write` returns, and `update` shows a time. The authority first shows the values that the owners wrote, runs its simulation and then captures. An object that stopped sends its last state again after three steps, which tells a rest from a loss, so a view that lags the newest state by the jitter of the network and about three steps never overshoots.
+
+The fields live where the game already keeps them. `bind` hands the fields of an object to a node, a body or any object of a registered type, whose properties have the names of the fields, or to a table of Lua. The capture then reads them and the update writes them in one call for the whole match, never one for each object.
+
+```lua
+local net = require('haylen.net')
+
+local types = {
+    {
+        name = 'soldier',
+        position = 'position',
+        radius = 80,
+        fields = {
+            {name = 'position', kind = 'vec3', min = -500, max = 500, precision = 0.01, interpolate = true, snapDistance = 5},
+            {name = 'health', kind = 'integer', min = 0, max = 100, initial = 100, notify = true},
+            {name = 'ammunition', kind = 'integer', min = 0, max = 999, audience = 'owner'},
+        },
+    },
+}
+
+-- On the server, for a player that joined in any step of the match.
+local state = net.newStateReplicator({types = types, authority = true})
+state:addPlayer(player, {bytesPerStep = 400})
+local soldier = state:addObject('soldier', {owner = player})
+state:bind(soldier, node, {'position'})
+state:setViewpoint(player, node.position)
+
+-- On the player, which shows the state six steps behind.
+for _, event in ipairs(view:update(clock.preciseStep - 6)) do
+    if event.kind == 'created' then
+        view:bind(event.object, tree:add({name = event.type}), {'position'})
+    end
+end
+```
+
+```cpp
+#include "haylen/net/Peer.hpp"
+#include "haylen/net/StateReplicator.hpp"
+
+using haylen::net::StateReplicator;
+using haylen::net::StateSchema;
+
+StateSchema Match::describe() {
+    StateSchema schema;
+    schema.add({
+        .name = "soldier",
+        .fields = {
+            {.name = "position", .kind = StateSchema::FieldKind::Vec3, .min = -500.0, .max = 500.0, .precision = 0.01, .interpolate = true, .snapDistance = 5.0},
+            {.name = "health", .kind = StateSchema::FieldKind::Integer, .min = 0.0, .max = 100.0, .notify = true},
+        },
+        .position = "position",
+        .radius = 80.0,
+    });
+    return schema;
+}
+
+void Match::send(StateReplicator& state, haylen::net::Peer& peer, std::uint64_t step) {
+    state.capture(step);
+    for (const std::uint32_t player : players) {
+        for (std::span<const std::byte> packet = state.write(player); !packet.empty(); packet = state.write(player)) {
+            peer.send(player, haylen::net::Peer::Channel::Unreliable, packet);
+        }
+    }
+}
+```
+
+`getValueAt`, `state:valueAt` in Lua, looks at a time in the past, such as the place of a target in the step that a player saw when it fired, which a server that checks the shot compares with. `getNewestValue` reads the newest state that arrived, from which a client that predicts its own moves starts.
+
+The packets name the description of the types by its hash, and `getHash` lets two players compare it as they meet, since players of two versions of a game that describe their objects differently cannot read each other. A server hands every packet of a client to `read`, which checks each value against its field and refuses a damaged packet with the code `badData` without a change, and a client writes only the fields that the server lets an owner write, only on its own objects. The game still checks those values as it checks any input of a player.
+
+The tests `StateReplicatorTest` play matches over a `LocalNetwork` with loss, late packets, limited bytes and players that join and leave, and the fuzzer `haylen-state-packet-fuzzer` hands both sides broken packets.
 
 ## Deterministic Lua
 
@@ -702,9 +786,10 @@ The peers keep these goals, which the tests and the benchmark of the network che
 
 - A send, a step of the network and a receive allocate nothing once the buffers have grown to the size of a step. The test `LocalNetworkTest.SendsCarriesAndReceivesWithoutAllocatingOnceWarm` fails on an allocation.
 - A step reads the events of a peer in one call, so a model of a match crosses the plugin contract once for each peer in a step, never once for each message or object.
+- A step of a `net::StateReplicator` allocates nothing once its histories are full, and an object that moves takes few bytes in a step. The tests `StateReplicatorTest.AStepAllocatesNothingOnceWarm` and `StateReplicatorTest.AMovingObjectTakesFewBytes` fail otherwise.
 - The events of a step reach Lua as one list for each peer, so a script never pays a call across the Lua boundary for each message.
 
-The command `haylen engine bench --suite net` builds `haylen-net-benchmark` and prints the average microseconds and the allocations of each measurement: the step of a server with 64 clients that send their input unreliably and receive their state reliably, the step of 8 members that send their input to each other, 10 thousand messages of one step between two peers, and the time that Lua takes to decode 100 states of a match of 64 players with `string.unpack`, with a byte reader and from MessagePack.
+The command `haylen engine bench --suite net` builds `haylen-net-benchmark` and prints the average microseconds and the allocations of each measurement: the step of a server with 64 clients that send their input unreliably and receive their state reliably, the step of 8 members that send their input to each other, 10 thousand messages of one step between two peers, the step of the state of a thousand moving objects that a `net::StateReplicator` shares with 16 players, with the bytes that one object and one player take in a step, and the time that Lua takes to decode 100 states of a match of 64 players with `string.unpack`, with a byte reader and from MessagePack.
 
 ```bash
 ./haylen engine bench --suite net

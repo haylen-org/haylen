@@ -17,6 +17,7 @@
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Options.hpp"
+#include "haylen/lua/RegisteredObjects.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/SnapshotSubjects.hpp"
 #include "haylen/lua/Stack.hpp"
@@ -155,6 +156,7 @@ void Nodes2DBinding::install(lua_State* L) {
     NodeBinding::addNodeMembers(nodes);
     nodes.liveAccessor<&Node2D::getPosition, &Node2D::setPosition>("position").liveAccessor<&Node2D::getX, &Node2D::setX>("x").liveAccessor<&Node2D::getY, &Node2D::setY>("y").liveAccessor<&Node2D::getRotation, &Node2D::setRotation>("rotation").liveAccessor<&Node2D::getScale, &Node2D::setScale>("scale").liveAccessor<&Node2D::getScaleX, &Node2D::setScaleX>("scaleX").liveAccessor<&Node2D::getScaleY, &Node2D::setScaleY>("scaleY").liveAccessor<&Node2D::getColor, &Node2D::setColor>("color").accessor<&Node2D::isVisible, &Node2D::setVisible>("visible").accessor<&Node2D::getLayer, &Node2D::setLayer>("layer").liveAccessor<&Node2D::getDepth, &Node2D::setDepth>("depth").accessor<&Node2D::getSortOffset, &Node2D::setSortOffset>("sortOffset").property("worldTransform", &lua::Binding::method<&Node2D::getWorldTransform>).liveAccessor<&Node2D::getWorldPosition, &Node2D::setWorldPosition>("worldPosition").liveAccessor<&Node2D::getWorldRotation, &Node2D::setWorldRotation>("worldRotation").property("worldScale", &lua::Binding::method<&Node2D::getWorldScale>).property("worldColor", &lua::Binding::method<&Node2D::getWorldColor>).property("worldLayer", &lua::Binding::method<&Node2D::getWorldLayer>).property("worldVisible", &lua::Binding::method<&Node2D::isWorldVisible>).function("add", &lua::Binding::native<&add>).function("toWorld", &lua::Binding::method<&Node2D::toWorld>).function("toLocal", &lua::Binding::method<&Node2D::toLocal>).install();
 
+    lua::RegisteredObjects::add<Node2D>(L);
     lua::SnapshotSubjects::add<NodeTree2D>(L, &NodeBinding::makeSnapshotPart);
     lua::Binding::preload(L, "haylen.nodes2d", &lua::Binding::native<&open>);
 }
