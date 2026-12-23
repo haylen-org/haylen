@@ -8,6 +8,7 @@
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/Shaders3D.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/AppError.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/EmbeddingClient.hpp"
 #include "haylen/gpu/Device.hpp"
@@ -30,7 +31,7 @@ EngineFixture::EngineFixture(std::map<std::string, std::string> files, std::uniq
 EngineFixture::EngineFixture(std::map<std::string, std::string> files, std::unique_ptr<core::Application> application, Options options) : EngineFixture(std::move(files), std::move(application), std::move(options), [] { return std::make_unique<TestApplication>(nullptr); }) {}
 
 // The process of the fixture plays the app through the player the way the headless runtime does, with the package as the app that the device ships. The plugins of the process start before the first engine, the plugin of the headless runtime first.
-EngineFixture::EngineFixture(std::map<std::string, std::string> files, std::unique_ptr<core::Application> application, Options options, ApplicationMaker maker) : nativeViews(options.nativeViews), nativeHandles(options.nativeHandles), headlessDevice(getUserDataDirectory()), firstApplication(std::move(application)), makeApplication(std::move(maker)) {
+EngineFixture::EngineFixture(std::map<std::string, std::string> files, std::unique_ptr<core::Application> application, Options options, ApplicationMaker maker) : nativeViews(options.nativeViews), nativeHandles(options.nativeHandles), headlessDevice(getUserDataDirectory()), firstApplication(std::move(application)), makeApplication(std::move(maker)), development(options.development || !options.developmentServer.empty()) {
     headlessDevice.setAudioOutput(options.audioOutput);
     headlessDevice.setAudioRoute(options.audioRoute);
     if (nativeViews != nullptr) {
@@ -166,8 +167,15 @@ void EngineFixture::frames(int count, double seconds) {
 
 bool EngineFixture::frameUntil(const std::function<bool()>& condition, std::chrono::milliseconds timeout) {
     const auto deadline = std::chrono::steady_clock::now() + timeout;
+    const bool waitsPastErrors = development || engine().getError() != nullptr;
     while (!condition()) {
         if (std::chrono::steady_clock::now() > deadline) {
+            return false;
+        }
+
+        const core::AppError* error = engine().getError();
+        if (error != nullptr && !waitsPastErrors) {
+            ADD_FAILURE() << "The app stopped with an error while the test waited: " << error->getMessage();
             return false;
         }
 

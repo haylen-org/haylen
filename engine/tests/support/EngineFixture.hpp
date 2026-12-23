@@ -114,6 +114,8 @@ class EngineFixture {
 
     // The fixture plays frames through the player the way the platform does, and waits before each frame while the GPU still runs as many frames as the device keeps in flight.
     void frames(int count, double seconds = 1.0 / 60.0);
+
+    // Plays frames until the condition holds or the timeout passes. An app outside development that stops with an error while the test waits ends the wait at once with the message of the error as a failure, since nothing starts it again.
     bool frameUntil(const std::function<bool()>& condition, std::chrono::milliseconds timeout = std::chrono::seconds(10));
 
     // Plays frames on the engine itself until the condition holds or the timeout passes, so a restart or a launch that a frame asks for stays for the test to read instead of the player acting on it.
@@ -146,6 +148,7 @@ class EngineFixture {
     std::shared_ptr<io::MemoryPackage> memoryPackage;
     std::unique_ptr<core::Application> firstApplication;
     ApplicationMaker makeApplication;
+    bool development = false;
     int launches = 0;
     std::uint64_t inputTime = platform::InputClock::now();
     std::unique_ptr<platform::Process> process;
