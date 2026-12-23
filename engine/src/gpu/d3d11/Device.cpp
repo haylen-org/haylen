@@ -779,7 +779,7 @@ gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
         return {};
     }
 
-    ProgramRecord record{.slots = direct3d::ShaderRegisters::check(desc, capabilities, {.blocks = D3D11_COMMONSHADER_CONSTANT_BUFFER_API_SLOT_COUNT, .samplers = static_cast<int>(kMaxSamplers)})};
+    ProgramRecord record{.slots = direct3d::ShaderRegisters::check(desc, capabilities, getLanguage(), {.blocks = D3D11_COMMONSHADER_CONSTANT_BUFFER_API_SLOT_COUNT, .samplers = static_cast<int>(kMaxSamplers)})};
     for (const BlockBinding& block : desc.blocks) {
         record.blocks[static_cast<std::size_t>(block.slot)] = BlockRegister{.slot = block.slot, .stages = block.stages, .number = static_cast<UINT>(block.binding), .size = block.size};
     }

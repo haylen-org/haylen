@@ -15,6 +15,7 @@ target_sources(haylen-gpu PRIVATE
   "${CMAKE_CURRENT_LIST_DIR}/Staging.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/StateDescriptions.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/UploadMemory.cpp"
+  "${CMAKE_CURRENT_LIST_DIR}/ViewInstancing.cpp"
 )
 target_compile_definitions(haylen-gpu PUBLIC HAYLEN_GPU_DIRECT3D12)
 target_link_libraries(haylen-gpu PRIVATE d3d12)

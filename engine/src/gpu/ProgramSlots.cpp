@@ -111,7 +111,7 @@ void ProgramSlots::checkCompute(const Device::ProgramDesc& desc, const Device::C
     }
 }
 
-// SPIR-V comes as the words of a module, the language of a port as the bytes its shader tool wrote, and every other language as text, whose blocks GLSL finds by their names. A render program brings the code of its vertex and fragment stages and a compute program the code of its compute stage.
+// SPIR-V comes as the words of a module, DXIL as the bytes of one, the language of a port as the bytes its shader tool wrote, and every other language as text, whose blocks GLSL finds by their names. A render program brings the code of its vertex and fragment stages and a compute program the code of its compute stage.
 void ProgramSlots::checkCode(const Device::ProgramDesc& desc, Language language) {
     const std::array<const Device::StageCode*, 2> render{&desc.vertex, &desc.fragment};
     const std::array<const Device::StageCode*, 1> compute{&desc.compute};

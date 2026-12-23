@@ -99,7 +99,7 @@ Returns a table of what the GPU device of this app can do, as the [RHI guide](..
 | `maxWorkgroupInvocations` | integer | The most invocations of a workgroup in all. |
 | `maxWorkgroupCount` | integer | The most workgroups that a dispatch runs along each axis. |
 | `subgroups` | boolean | Whether shaders whose stages declare `@requires subgroups` draw, with the [subgroup functions](../graphics/shaders.md#requirements) of their fragment stages. Vulkan devices with them, Metal on Apple GPUs from the A14 and on the Macs of the family Mac 2 and WebGPU with the feature have them, while Direct3D, OpenGL, OpenGL ES and WebGL2 have none. |
-| `multiview` | boolean | Whether shaders whose vertex stages declare `@requires multiview` draw, in passes of two views at once. Vulkan, Metal on the Apple5 and Mac2 families, OpenGL and OpenGL ES with `GL_OVR_multiview2` and WebGL2 with `OVR_multiview2` have it, while Direct3D and WebGPU lack it. |
+| `multiview` | boolean | Whether shaders whose vertex stages declare `@requires multiview` draw, in passes of two views at once. Vulkan, Metal on the Apple5 and Mac2 families, OpenGL and OpenGL ES with `GL_OVR_multiview2`, WebGL2 with `OVR_multiview2` and Direct3D 12 with shader model 6.1 and view instancing have it, while Direct3D 11 and WebGPU lack it. |
 | `maxUniformBlockSize` | integer | The most bytes of one uniform block of a shader. |
 | `uniformBufferAlignment` | integer | The multiple of bytes, 256, at which the uniform blocks of shaders read a uniform buffer. |
 

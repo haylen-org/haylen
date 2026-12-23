@@ -568,10 +568,10 @@ class Device {
         int maxWorkgroupInvocations = 0;
         int maxWorkgroupCount = 0;
 
-        // Whether programs whose fragment stages require `subgroups` run, with the basic, vote, arithmetic, ballot and shuffle functions of subgroups: Vulkan 1.1 devices that have them in fragment stages, Metal on GPUs of the families Apple 7 and Mac 2 and WebGPU with the feature `subgroups`, while Direct3D 11, Direct3D 12 with the shaders of shader model 5.0, OpenGL, OpenGL ES and WebGL2 lack them.
+        // Whether programs whose fragment stages require `subgroups` run, with the basic, vote, arithmetic, ballot and shuffle functions of subgroups: Vulkan 1.1 devices that have them in fragment stages, Metal on GPUs of the families Apple 7 and Mac 2 and WebGPU with the feature `subgroups`, while Direct3D 11, Direct3D 12, whose code the shader compiler writes without them, OpenGL, OpenGL ES and WebGL2 lack them.
         bool subgroups = false;
 
-        // Whether passes draw `kMultiviewViews` views at once with programs whose vertex stages require `multiview`: Vulkan, Metal on GPUs with layered rendering, OpenGL and OpenGL ES with `GL_OVR_multiview2` and WebGL2 with `OVR_multiview2`, while Direct3D 11, Direct3D 12, whose view instancing needs shaders of a newer shader model than the packages carry, and WebGPU lack them.
+        // Whether passes draw `kMultiviewViews` views at once with programs whose vertex stages require `multiview`: Vulkan, Metal on GPUs with layered rendering, OpenGL and OpenGL ES with `GL_OVR_multiview2`, WebGL2 with `OVR_multiview2` and Direct3D 12 with view instancing on a driver of shader model 6.1, while Direct3D 11 and WebGPU lack them.
         bool multiview = false;
 
         // Whether the device draws into the textures that `importImage` takes, which every device of a graphics API does, and into the framebuffers of an owner outside it, which only the devices of OpenGL, OpenGL ES and WebGL2 do.
@@ -682,7 +682,7 @@ class Device {
         std::string_view label{};
     };
 
-    // One stage of a program in the language of the device, with the source it runs and its entry point, and the profile that HLSL compiles it for. SPIR-V comes as the bytes of the module, and the language of a port as the bytes its shader tool wrote.
+    // One stage of a program in the language of the device, with the source it runs and its entry point, and the profile that HLSL compiles it for. SPIR-V and DXIL come as the bytes of the module, and the language of a port as the bytes its shader tool wrote.
     struct StageCode {
         std::string_view source{};
         std::span<const std::byte> bytecode{};

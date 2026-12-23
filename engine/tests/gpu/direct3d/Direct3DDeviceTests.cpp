@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -20,10 +21,16 @@
 #if defined(HAYLEN_GPU_DIRECT3D12)
 #include "gpu/d3d12/Device.hpp"
 #endif
+#include "core/EmbeddedFiles.hpp"
 #include "gpu/Desktop.hpp"
 #include "gpu/direct3d/Adapter.hpp"
+#include "graphics/ResourceGraveyard.hpp"
+#include "graphics/ShaderResource.hpp"
+#include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/core/SerialQueue.hpp"
 #include "haylen/gpu/ContractError.hpp"
+#include "haylen/graphics/Shader.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/ContractRule.hpp"
 
@@ -47,19 +54,6 @@ class Direct3DDeviceTest : public ::testing::TestWithParam<Api> {
   protected:
     static constexpr int kSize = 8;
 
-    // clang-format off
-    static constexpr const char* kVertexSource = R"(
-cbuffer params : register(b0) { float4 offset; };
-float4 main(float2 position : TEXCOORD0) : SV_Position { return float4(position + offset.xy, 0.5, 1); }
-)";
-    // clang-format on
-    // clang-format off
-    static constexpr const char* kFragmentSource = R"(
-cbuffer params : register(b0) { float4 color; };
-float4 main() : SV_Target0 { return color; }
-)";
-    // clang-format on
-
     void SetUp() override {
         // clang-format off
         listener = core::Log::addListener([this](core::Log::Level level, std::string_view line) {
@@ -70,11 +64,18 @@ float4 main() : SV_Target0 { return color; }
             }
         });
         // clang-format on
+        shaders = graphics::Shader::parse(core::EmbeddedFiles::getConformanceShader());
+        shaders.getResource()->graveyard = graveyard;
     }
 
     void TearDown() override {
         for (const Pipeline pipeline : pipelines) {
             device->destroy(pipeline);
+        }
+
+        shaders = {};
+        if (device != nullptr) {
+            graveyard->collect(*device);
         }
 
         for (const Program program : programs) {
@@ -154,13 +155,11 @@ float4 main() : SV_Target0 { return color; }
     }
 
     [[nodiscard]] Pipeline makePipeline(bool swapchain) {
-        const Device::Attribute attribute{.location = 0, .name = "position"};
-        const std::array<Device::BlockBinding, 2> blocks{{{.slot = 0, .stages = {.vertex = true}, .size = 16, .binding = 0}, {.slot = 1, .stages = {.fragment = true}, .size = 16, .binding = 0}}};
-        programs.push_back(device->makeProgram({.vertex = {.source = kVertexSource, .entry = "main", .profile = "vs_5_0"}, .fragment = {.source = kFragmentSource, .entry = "main", .profile = "ps_5_0"}, .attributes = std::span(&attribute, 1), .blocks = blocks, .label = "haylen-test-solid"}));
+        const Program program = shaders.getResource()->getProgram(*device, preparations, "solid").program.get();
         const Device::VertexBufferLayout layout{.stride = 8};
         const Device::VertexAttribute vertexAttribute{.location = 0, .format = Device::VertexFormat::Float2};
         const Device::ColorTarget color;
-        pipelines.push_back(device->makePipeline({.program = programs.back(), .buffers = std::span(&layout, 1), .attributes = std::span(&vertexAttribute, 1), .colors = std::span(&color, 1), .swapchain = swapchain, .label = "haylen-test-solid"}));
+        pipelines.push_back(device->makePipeline({.program = program, .buffers = std::span(&layout, 1), .attributes = std::span(&vertexAttribute, 1), .colors = std::span(&color, 1), .swapchain = swapchain, .label = "haylen-test-solid"}));
         return pipelines.back();
     }
 
@@ -209,6 +208,10 @@ float4 main() : SV_Target0 { return color; }
         }
     }
 
+    core::JobSystem jobs{[](const std::string& error) { ADD_FAILURE() << error; }};
+    core::SerialQueue preparations{jobs, core::JobSystem::Pool::Task};
+    std::shared_ptr<graphics::ResourceGraveyard> graveyard = std::make_shared<graphics::ResourceGraveyard>();
+    graphics::Shader shaders;
     std::unique_ptr<Device> device;
     std::vector<Pipeline> pipelines;
     std::vector<Program> programs;
@@ -223,7 +226,10 @@ float4 main() : SV_Target0 { return color; }
 TEST_P(Direct3DDeviceTest, DrawsAndReadsBackOnWarp) {
     start();
     EXPECT_EQ(device->getApi(), GetParam());
-    EXPECT_EQ(device->getLanguage(), Language::Hlsl5);
+    // Direct3D 12 runs DXIL on a driver of shader model 6.1, whose version of WARP depends on the Windows of the machine, and draws two views only with it.
+    const bool dxil = device->getLanguage() == Language::Dxil;
+    EXPECT_TRUE(dxil ? GetParam() == Api::Direct3D12 : device->getLanguage() == Language::Hlsl5);
+    EXPECT_TRUE(dxil || !device->getCapabilities().multiview);
     EXPECT_FALSE(device->getAdapterName().empty());
     images.push_back(device->makeImage({.width = kSize, .height = kSize, .kind = Device::ImageKind::RenderTarget, .label = "haylen-test-target"}));
     const Pipeline pipeline = makePipeline(false);
@@ -389,18 +395,6 @@ TEST_P(Direct3DDeviceTest, ReportsTheWarningsOfTheDebugLayerAsErrors) {
     errors.clear();
 }
 
-TEST_P(Direct3DDeviceTest, ReportsTheErrorsOfAShaderThatDoesNotCompile) {
-    start();
-    const Device::ProgramDesc desc{.vertex = {.source = kVertexSource, .entry = "main", .profile = "vs_5_0"}, .fragment = {.source = "float4 main() : SV_Target0 { return missing; }", .entry = "main", .profile = "ps_5_0"}, .label = "haylen-test-broken"};
-    try {
-        static_cast<void>(device->makeProgram(desc));
-        FAIL() << "The broken shader compiled.";
-    } catch (const std::runtime_error& error) {
-        EXPECT_NE(std::string(error.what()).find("The shader \"haylen-test-broken\" does not compile for Direct3D"), std::string::npos) << error.what();
-        EXPECT_NE(std::string(error.what()).find("missing"), std::string::npos) << error.what();
-    }
-}
-
 TEST_P(Direct3DDeviceTest, RepeatsAFrameWithoutAllocatingAndMeasuresTheGpu) {
     start();
     images.push_back(device->makeImage({.width = kSize, .height = kSize, .kind = Device::ImageKind::RenderTarget, .label = "haylen-test-target"}));
@@ -540,10 +534,15 @@ TEST_P(Direct3DDeviceTest, GivesBackTheViewsOfASurfaceThatFailsToBeAdded) {
     }
 }
 
-// The HLSL of a program binds each texture of a stage at a register of its own, so two textures of one stage at one register break the contract, while a texture that both stages sample takes a register in each.
+// The code of a program binds each texture of a stage at a register of its own, so two textures of one stage at one register break the contract, while a texture that both stages sample takes a register in each.
 TEST_P(Direct3DDeviceTest, RefusesTexturesOfOneStageAtOneRegister) {
     start();
-    const Device::ProgramDesc base{.vertex = {.source = kVertexSource, .entry = "main", .profile = "vs_5_0"}, .fragment = {.source = kFragmentSource, .entry = "main", .profile = "ps_5_0"}, .label = "haylen-test-registers"};
+    // The device reads DXIL only when it makes a pipeline, which the test never does, so any bytes stand for it.
+    static constexpr std::array<std::byte, 4> kBytecode{};
+    const bool dxil = device->getLanguage() == Language::Dxil;
+    const Device::StageCode vertex = dxil ? Device::StageCode{.bytecode = kBytecode, .entry = "main"} : Device::StageCode{.source = "float4 main() : SV_Position { return 0; }", .entry = "main", .profile = "vs_5_0"};
+    const Device::StageCode fragment = dxil ? Device::StageCode{.bytecode = kBytecode, .entry = "main"} : Device::StageCode{.source = "float4 main() : SV_Target0 { return 1; }", .entry = "main", .profile = "ps_5_0"};
+    const Device::ProgramDesc base{.vertex = vertex, .fragment = fragment, .label = "haylen-test-registers"};
 
     const std::array<Device::TextureBinding, 2> colliding{{{.slot = 0, .binding = 0}, {.slot = 1, .binding = 0}}};
     Device::ProgramDesc refused = base;

@@ -183,6 +183,31 @@ void main() {
 }
 @end
 
+// Flat triangles of two coordinates for each vertex, moved by a uniform of the vertex stage and colored by one of the fragment stage.
+@vs solid_vs
+layout(binding=0) uniform solid_place {
+    vec4 solid_offset;
+};
+
+in vec2 position;
+
+void main() {
+    gl_Position = vec4(position + solid_offset.xy, 0.5, 1.0);
+}
+@end
+
+@fs solid_fs
+layout(binding=1) uniform solid_paint {
+    vec4 solid_color;
+};
+
+out vec4 frag_color;
+
+void main() {
+    frag_color = solid_color;
+}
+@end
+
 // One triangle that covers the viewport in one color at one depth, without a vertex buffer.
 @vs plane_vs
 layout(binding=0) uniform plane_params {
@@ -504,6 +529,7 @@ void main() {
 @program points points_vs color_fs
 @program stored stored_vs stored_fs
 @program tinted moved_vs tinted_fs
+@program solid solid_vs solid_fs
 @program plane plane_vs plane_fs
 @program depth plane_vs depth_fs
 @program views views_vs plane_fs

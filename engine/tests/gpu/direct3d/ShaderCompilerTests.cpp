@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <format>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <thread>
@@ -68,6 +69,18 @@ TEST_F(ShaderCompilerTest, ReleasesTheBytecodeThatNoProgramTookWhileItsLibrarySt
     }
 
     SUCCEED();
+}
+
+// The compiler hands the program of a stage that does not compile the label of the program and the messages that say why.
+TEST_F(ShaderCompilerTest, ReportsTheErrorsOfAShaderThatDoesNotCompile) {
+    ShaderCompiler compiler(false);
+    try {
+        static_cast<void>(compiler.compile({.source = "float4 main() : SV_Target0 { return missing; }", .entry = "main", .profile = "ps_5_0"}, "haylen-test-broken"));
+        FAIL() << "The broken shader compiled.";
+    } catch (const std::runtime_error& error) {
+        EXPECT_NE(std::string(error.what()).find("The shader \"haylen-test-broken\" does not compile for Direct3D"), std::string::npos) << error.what();
+        EXPECT_NE(std::string(error.what()).find("missing"), std::string::npos) << error.what();
+    }
 }
 
 // A compilation holds the library and never the compiler, so a compiler that goes away while its threads compile drops every compilation that waits, and the threads fall idle once the ones that run finish, as when a device goes away with an app that restarts.

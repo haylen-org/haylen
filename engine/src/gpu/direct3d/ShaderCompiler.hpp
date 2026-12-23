@@ -20,7 +20,7 @@
 
 namespace haylen::gpu::direct3d {
 
-// Compiles the HLSL of shader packages into the bytecode of shader model 5.0, which Direct3D 11 and 12 both run, through `D3DCompile` of the system library `d3dcompiler_47.dll`, which the first compiler of the process loads and nothing unloads, since its bytecode and the threads that compile with it may outlive every compiler. Programs prepared ahead compile on the threads of its `CompileQueue`, and the frame thread takes their bytecode when it makes the program, waiting only for a compilation of that program that runs and compiling one that did not start itself. Every method may run on any thread.
+// Compiles the HLSL of shader packages into the bytecode of shader model 5.0, which Direct3D 11 runs and Direct3D 12 runs on a driver without shader model 6.1, through `D3DCompile` of the system library `d3dcompiler_47.dll`, which the first compiler of the process loads and nothing unloads, since its bytecode and the threads that compile with it may outlive every compiler. Programs prepared ahead compile on the threads of its `CompileQueue`, and the frame thread takes their bytecode when it makes the program, waiting only for a compilation of that program that runs and compiling one that did not start itself. Every method may run on any thread.
 class ShaderCompiler final {
   public:
     // Loads the compiler, which keeps debug information in the bytecode for GPU debuggers when `debug` is on. Throws `std::runtime_error` when the system lacks it.

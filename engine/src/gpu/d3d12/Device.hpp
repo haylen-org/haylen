@@ -171,8 +171,8 @@ class Device final : public gpu::Device {
     // The tables of textures and of samplers of the vertex, the fragment and the compute stage, then the table of the storage images of compute programs.
     static constexpr std::size_t kStorageImageTable = RootSignatures::kStages * 2;
     static constexpr std::size_t kTables = kStorageImageTable + 1;
-    // A pass moves each color attachment and the image it resolves into, and both planes of a depth stencil image or the one plane of a depth image and the image it resolves into.
-    static constexpr std::size_t kMaxPassBarriers = (kMaxColorTargets * 2) + 2;
+    // A pass moves each color attachment and the image it resolves into, or the layer of each view, and both planes of a depth stencil image for each view or the one plane of a depth image and the image it resolves into.
+    static constexpr std::size_t kMaxPassBarriers = (kMaxColorTargets * 2) + (std::size_t{2} * kMultiviewViews);
 
     // Buffers rest in the common state, from which each list promotes them to what it does with them, and to which they return when the list ends. A buffer holds a range of a block of the arena at the offset of the range, or a resource of its own when it is large, takes part in copies, is storage or is dynamic. A buffer that the list of the passes writes, a dynamic buffer or the destination of copies, goes from the state that list gave it to the copy and on to the read states of its usages around each write, so the list keeps the state of the buffer for the frame that `stateFrame` numbers.
     struct BufferRecord {
@@ -198,9 +198,11 @@ class Device final : public gpu::Device {
         D3D12_RESOURCE_STATES state = D3D12_RESOURCE_STATE_COMMON;
     };
 
+    // A view of a mip level of an image that a pass draws into, over one layer or over a layer for each view of the pass.
     struct Attachment {
         int mipLevel = 0;
         int layer = 0;
+        int layers = 1;
         D3D12_CPU_DESCRIPTOR_HANDLE handle{};
     };
 
@@ -354,6 +356,7 @@ class Device final : public gpu::Device {
 
     void createDevice(bool validation, DeviceRequestList& requests);
     void readCapabilities();
+    void readShaderModel();
     void openFrame();
     void checkFrame(HRESULT result, std::string_view action);
     void submit(ID3D12GraphicsCommandList& list);
@@ -386,7 +389,7 @@ class Device final : public gpu::Device {
     void moveNativeUses(std::span<const NativeUse> uses, bool leaving);
     void checkNativeStates(std::span<const NativeUse> uses);
     void restoreListState();
-    [[nodiscard]] D3D12_CPU_DESCRIPTOR_HANDLE getAttachment(ImageRecord& image, int mipLevel, int layer);
+    [[nodiscard]] D3D12_CPU_DESCRIPTOR_HANDLE getAttachment(ImageRecord& image, int mipLevel, int layer, int layers = 1);
     [[nodiscard]] D3D12_CPU_DESCRIPTOR_HANDLE makeTextureView(ID3D12Resource& resource, const ImageRules::Description& description);
     [[nodiscard]] D3D12_CPU_DESCRIPTOR_HANDLE makePlaneView(ID3D12Resource& resource, DXGI_FORMAT format, UINT plane);
     [[nodiscard]] bool samplesPlanes(DXGI_FORMAT format) const;
@@ -452,6 +455,8 @@ class Device final : public gpu::Device {
     std::string adapterName;
     std::uint64_t adapterLuid = 0;
     Capabilities capabilities;
+    // The DXIL of shader model 6.1 on a driver that runs it, and otherwise the HLSL of shader model 5.0.
+    Language language = Language::Hlsl5;
     bool dred = false;
     // Whether the options asked for extended range, and whether the swapchains hold it, which the device settles when it is made from what the driver shows, with the format that their pipelines draw into.
     bool extendedRangeAsked = false;

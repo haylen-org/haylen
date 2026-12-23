@@ -22,6 +22,7 @@
 #include "gpu/SurfaceRules.hpp"
 #include "gpu/d3d12/Staging.hpp"
 #include "gpu/d3d12/StateDescriptions.hpp"
+#include "gpu/d3d12/ViewInstancing.hpp"
 #include "gpu/direct3d/Adapter.hpp"
 #include "gpu/direct3d/ExtendedRange.hpp"
 #include "gpu/direct3d/Formats.hpp"
@@ -81,6 +82,7 @@ Device::Device(ComPtr<IDXGIFactory6> dxgiFactory, ComPtr<IDXGIAdapter1> card, co
     extendedRange = extendedRangeAsked && direct3d::Swapchain::canShowExtendedRange(*factory.Get(), *queue.Get());
     captureFrames();
     readCapabilities();
+    readShaderModel();
     direct3d::WindowSamples::check(target, direct3d::WindowSamples::getSwapchainCounts(capabilities), "Direct3D 12");
     compiler = std::make_unique<direct3d::ShaderCompiler>(options.validation);
 
@@ -268,8 +270,19 @@ void Device::readCapabilities() {
     }
 }
 
+// A runtime that does not know shader model 6.1 refuses the question, and one that does answers with the newest model up to it that the driver runs. Only the stages of that model read the index of their view, so a driver without it draws no pass of two views.
+void Device::readShaderModel() {
+    D3D12_FEATURE_DATA_SHADER_MODEL model{.HighestShaderModel = D3D_SHADER_MODEL_6_1};
+    if (FAILED(device->CheckFeatureSupport(D3D12_FEATURE_SHADER_MODEL, &model, sizeof(model))) || model.HighestShaderModel < D3D_SHADER_MODEL_6_1) {
+        return;
+    }
+
+    language = Language::Dxil;
+    capabilities.multiview = ViewInstancing::isSupported(*device.Get());
+}
+
 gpu::Language Device::getLanguage() const noexcept {
-    return Language::Hlsl5;
+    return language;
 }
 
 gpu::Api Device::getApi() const noexcept {
@@ -1027,7 +1040,7 @@ gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
         return {};
     }
 
-    const ProgramSlots::Description slots = direct3d::ShaderRegisters::check(desc, capabilities);
+    const ProgramSlots::Description slots = direct3d::ShaderRegisters::check(desc, capabilities, language);
     ProgramRecord record{.layout = rootSignatures->make(desc), .frames = readFrames(desc), .slots = slots};
     if (desc.isCompute()) {
         record.computeCode = compiler->compile(desc.compute, desc.label);
@@ -1111,7 +1124,12 @@ gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
     }
 
     RetireQueue<Garbage>::Hold room = garbage.hold();
-    HResult::check(device->CreateGraphicsPipelineState(&state, IID_PPV_ARGS(record.state.GetAddressOf())), std::format("create the pipeline \"{}\"", desc.label));
+    if (program.slots.views == 1) {
+        HResult::check(device->CreateGraphicsPipelineState(&state, IID_PPV_ARGS(record.state.GetAddressOf())), std::format("create the pipeline \"{}\"", desc.label));
+    } else {
+        record.state = ViewInstancing::makePipeline(*device.Get(), state, desc.label);
+    }
+
     setName(*record.state.Get(), desc.label);
 
     // Only a pipeline of the swapchain is ever made again, so the others let go of what made them.
@@ -1647,7 +1665,7 @@ void Device::beginSwapchainPass(const PassDesc& desc) {
     setViewportAndScissor(pass.width, pass.height);
 }
 
-// The subresources that the pass draws and resolves into leave the state that shaders read for the pass, the two planes of a depth stencil image with a stencil each, and the barriers that bring them back wait for its end, so its draws sample the other mip levels and layers of the same images. A multisampled color resolves as its render pass ends, which tile GPUs do without writing the samples back to memory, and a multisampled depth that resolves keeps its samples past the render pass for `resolveDepth`, whatever its store says.
+// A pass of two views draws into two layers of each attachment, which one view of the image spans. The subresources that the pass draws and resolves into leave the state that shaders read for the pass, the two planes of a depth stencil image with a stencil each, and the barriers that bring them back wait for its end, so its draws sample the other mip levels and layers of the same images. A multisampled color resolves as its render pass ends, which tile GPUs do without writing the samples back to memory, and a multisampled depth that resolves keeps its samples past the render pass for `resolveDepth`, whatever its store says.
 void Device::beginOffscreenPass(const PassDesc& desc, const PassRules::Extent& extent) {
     std::array<D3D12_RESOURCE_BARRIER, kMaxPassBarriers> barriers{};
     UINT barrierCount = 0;
@@ -1658,11 +1676,14 @@ void Device::beginOffscreenPass(const PassDesc& desc, const PassRules::Extent& e
         ImageRecord& image = images.get(attachment.image.id);
         const ImageRules::Description& target = image.description;
         const UINT subresource = getSubresource(image, attachment.mipLevel, attachment.layer);
-        addTransition(barriers, barrierCount, image.resource.Get(), image.home, D3D12_RESOURCE_STATE_RENDER_TARGET, subresource);
-        addTransition(pass.endBarriers, pass.endBarrierCount, image.resource.Get(), D3D12_RESOURCE_STATE_RENDER_TARGET, image.home, subresource);
+        for (int view = 0; view < desc.views; ++view) {
+            const UINT drawn = getSubresource(image, attachment.mipLevel, attachment.layer + view);
+            addTransition(barriers, barrierCount, image.resource.Get(), image.home, D3D12_RESOURCE_STATE_RENDER_TARGET, drawn);
+            addTransition(pass.endBarriers, pass.endBarrierCount, image.resource.Get(), D3D12_RESOURCE_STATE_RENDER_TARGET, image.home, drawn);
+        }
 
         D3D12_RENDER_PASS_RENDER_TARGET_DESC& color = colors[index];
-        color.cpuDescriptor = getAttachment(image, attachment.mipLevel, attachment.layer);
+        color.cpuDescriptor = getAttachment(image, attachment.mipLevel, attachment.layer, desc.views);
         color.BeginningAccess.Type = attachment.load == Load::Clear ? D3D12_RENDER_PASS_BEGINNING_ACCESS_TYPE_CLEAR : (attachment.load == Load::Keep ? D3D12_RENDER_PASS_BEGINNING_ACCESS_TYPE_PRESERVE : D3D12_RENDER_PASS_BEGINNING_ACCESS_TYPE_DISCARD);
         color.BeginningAccess.Clear.ClearValue = {.Format = Formats::getViewFormat(target.format), .Color = {attachment.clear.r, attachment.clear.g, attachment.clear.b, attachment.clear.a}};
         color.EndingAccess.Type = attachment.store == Store::Store ? D3D12_RENDER_PASS_ENDING_ACCESS_TYPE_PRESERVE : D3D12_RENDER_PASS_ENDING_ACCESS_TYPE_DISCARD;
@@ -1689,16 +1710,18 @@ void Device::beginOffscreenPass(const PassDesc& desc, const PassRules::Extent& e
         const bool stencil = ImageInfo::hasStencil(target.format);
         const bool resolves = attachment.resolve.isValid();
         const D3D12_RESOURCE_STATES ended = resolves ? D3D12_RESOURCE_STATE_RESOLVE_SOURCE : D3D12_RESOURCE_STATE_DEPTH_WRITE;
-        for (UINT plane = 0; plane < (stencil ? 2U : 1U); ++plane) {
-            const UINT subresource = getSubresource(image, attachment.mipLevel, attachment.layer, plane);
-            addTransition(barriers, barrierCount, image.resource.Get(), image.home, D3D12_RESOURCE_STATE_DEPTH_WRITE, subresource);
-            addTransition(pass.endBarriers, pass.endBarrierCount, image.resource.Get(), ended, image.home, subresource);
+        for (int view = 0; view < desc.views; ++view) {
+            for (UINT plane = 0; plane < (stencil ? 2U : 1U); ++plane) {
+                const UINT drawn = getSubresource(image, attachment.mipLevel, attachment.layer + view, plane);
+                addTransition(barriers, barrierCount, image.resource.Get(), image.home, D3D12_RESOURCE_STATE_DEPTH_WRITE, drawn);
+                addTransition(pass.endBarriers, pass.endBarrierCount, image.resource.Get(), ended, image.home, drawn);
+            }
         }
 
         const auto access = [](Load load) { return load == Load::Clear ? D3D12_RENDER_PASS_BEGINNING_ACCESS_TYPE_CLEAR : (load == Load::Keep ? D3D12_RENDER_PASS_BEGINNING_ACCESS_TYPE_PRESERVE : D3D12_RENDER_PASS_BEGINNING_ACCESS_TYPE_DISCARD); };
         const auto ending = [](Store store) { return store == Store::Store ? D3D12_RENDER_PASS_ENDING_ACCESS_TYPE_PRESERVE : D3D12_RENDER_PASS_ENDING_ACCESS_TYPE_DISCARD; };
         const D3D12_CLEAR_VALUE clear{.Format = Formats::getDepthFormat(target.format), .DepthStencil = {.Depth = attachment.clearDepth, .Stencil = attachment.clearStencil}};
-        depth.cpuDescriptor = getAttachment(image, attachment.mipLevel, attachment.layer);
+        depth.cpuDescriptor = getAttachment(image, attachment.mipLevel, attachment.layer, desc.views);
         depth.DepthBeginningAccess.Type = access(attachment.depthLoad);
         depth.DepthBeginningAccess.Clear.ClearValue = clear;
         depth.DepthEndingAccess.Type = resolves ? D3D12_RENDER_PASS_ENDING_ACCESS_TYPE_PRESERVE : ending(attachment.depthStore);
@@ -1751,19 +1774,20 @@ void Device::resolveDepth() {
     commands->ResolveSubresourceRegion(resolution.image, resolution.subresource, 0, 0, resolution.samples, resolution.samplesSubresource, nullptr, resolution.format, resolution.mode);
 }
 
-D3D12_CPU_DESCRIPTOR_HANDLE Device::getAttachment(ImageRecord& image, int mipLevel, int layer) {
+D3D12_CPU_DESCRIPTOR_HANDLE Device::getAttachment(ImageRecord& image, int mipLevel, int layer, int layers) {
     for (const Attachment& attachment : image.attachments) {
-        if (attachment.mipLevel == mipLevel && attachment.layer == layer) {
+        if (attachment.mipLevel == mipLevel && attachment.layer == layer && attachment.layers == layers) {
             return attachment.handle;
         }
     }
 
     const auto mip = static_cast<UINT>(mipLevel);
     const auto slice = static_cast<UINT>(layer);
+    const auto slices = static_cast<UINT>(layers);
     const ImageRules::Description& description = image.description;
     const bool multisampled = description.sampleCount > 1;
 
-    // A depth stencil view of an array, a cube or a cube array writes one of its layers or faces at a mip level.
+    // A depth stencil view of an array, a cube or a cube array writes one of its layers or faces at a mip level, or one for each view of the pass.
     if (description.kind == ImageKind::DepthStencil) {
         D3D12_DEPTH_STENCIL_VIEW_DESC view{};
         view.Format = Formats::getDepthFormat(description.format);
@@ -1775,13 +1799,13 @@ D3D12_CPU_DESCRIPTOR_HANDLE Device::getAttachment(ImageRecord& image, int mipLev
             if (multisampled) {
                 view.Texture2DMSArray = {.FirstArraySlice = slice, .ArraySize = 1};
             } else {
-                view.Texture2DArray = {.MipSlice = mip, .FirstArraySlice = slice, .ArraySize = 1};
+                view.Texture2DArray = {.MipSlice = mip, .FirstArraySlice = slice, .ArraySize = slices};
             }
         }
 
         const D3D12_CPU_DESCRIPTOR_HANDLE handle = depthViews->allocate();
         device->CreateDepthStencilView(image.resource.Get(), &view, handle);
-        return image.attachments.emplace_back(Attachment{.mipLevel = mipLevel, .layer = layer, .handle = handle}).handle;
+        return image.attachments.emplace_back(Attachment{.mipLevel = mipLevel, .layer = layer, .layers = layers, .handle = handle}).handle;
     }
 
     D3D12_RENDER_TARGET_VIEW_DESC view{};
@@ -1798,7 +1822,7 @@ D3D12_CPU_DESCRIPTOR_HANDLE Device::getAttachment(ImageRecord& image, int mipLev
         if (multisampled) {
             view.Texture2DMSArray = {.FirstArraySlice = slice, .ArraySize = 1};
         } else {
-            view.Texture2DArray = {.MipSlice = mip, .FirstArraySlice = slice, .ArraySize = 1, .PlaneSlice = 0};
+            view.Texture2DArray = {.MipSlice = mip, .FirstArraySlice = slice, .ArraySize = slices, .PlaneSlice = 0};
         }
 
         break;
@@ -1810,7 +1834,7 @@ D3D12_CPU_DESCRIPTOR_HANDLE Device::getAttachment(ImageRecord& image, int mipLev
 
     const D3D12_CPU_DESCRIPTOR_HANDLE handle = targetViews->allocate();
     device->CreateRenderTargetView(image.resource.Get(), &view, handle);
-    return image.attachments.emplace_back(Attachment{.mipLevel = mipLevel, .layer = layer, .handle = handle}).handle;
+    return image.attachments.emplace_back(Attachment{.mipLevel = mipLevel, .layer = layer, .layers = layers, .handle = handle}).handle;
 }
 
 void Device::applyViewport(const math::Rect2D& pixels) {
