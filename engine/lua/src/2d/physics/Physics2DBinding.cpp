@@ -1,6 +1,7 @@
 #include "2d/physics/Physics2DBinding.hpp"
 #include "2d/physics/BodyList2DBinding.hpp"
 
+#include <array>
 #include <memory>
 #include <optional>
 #include <stdexcept>
@@ -171,10 +172,14 @@ int Physics2DBinding::getCategories(lua_State* L) {
 }
 
 int Physics2DBinding::open(lua_State* L) {
-    const luaL_Reg functions[] = {
-        {"world", &lua::Binding::native<&world>}, {"backends", &lua::Binding::native<&getBackends>}, {"category", &lua::Binding::native<&getCategory>}, {"categories", &lua::Binding::native<&getCategories>}, {nullptr, nullptr},
-    };
-    lua::Binding::newModule(L, functions);
+    const auto functions = std::to_array<luaL_Reg>({
+        {"world", &lua::Binding::native<&world>},
+        {"backends", &lua::Binding::native<&getBackends>},
+        {"category", &lua::Binding::native<&getCategory>},
+        {"categories", &lua::Binding::native<&getCategories>},
+        {nullptr, nullptr},
+    });
+    lua::Binding::newModule(L, functions.data());
     DestructionBinding::addFunctions(L);
     WorldRaycastBinding::addFunctions(L);
     Senses2DBinding::addFunctions(L);

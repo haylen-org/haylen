@@ -1,5 +1,6 @@
 #include "input/InputRecordingBinding.hpp"
 
+#include <array>
 #include <lua.hpp>
 #include <optional>
 
@@ -192,13 +193,13 @@ void InputRecordingBinding::install(lua_State* L) {
 }
 
 void InputRecordingBinding::addFunctions(lua_State* L) {
-    const luaL_Reg functions[] = {
+    const auto functions = std::to_array<luaL_Reg>({
         {"newRecorder", &lua::Binding::native<&newRecorder>},
         {"loadRecording", &lua::Binding::native<&loadRecording>},
         {"newPlayback", &lua::Binding::native<&newPlayback>},
         {nullptr, nullptr},
-    };
-    luaL_setfuncs(L, functions, 0);
+    });
+    luaL_setfuncs(L, functions.data(), 0);
 }
 
 } // namespace haylen::lua::input

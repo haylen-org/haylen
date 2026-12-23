@@ -2,6 +2,7 @@
 
 #include <lua.hpp>
 
+#include <array>
 #include <optional>
 #include <span>
 
@@ -129,10 +130,24 @@ int ViewportBinding::setSafeAreaSimulation(lua_State* L) {
 }
 
 int ViewportBinding::open(lua_State* L) {
-    const luaL_Reg functions[] = {
-        {"designSize", &lua::Binding::native<&designSize>}, {"visibleRect", &lua::Binding::native<&visibleRect>}, {"safeRect", &lua::Binding::native<&safeRect>}, {"reservedInsets", &lua::Binding::native<&reservedInsets>}, {"cutouts", &lua::Binding::native<&cutouts>}, {"pixelRect", &lua::Binding::native<&pixelRect>}, {"pixelsPerUnit", &lua::Binding::native<&pixelsPerUnit>}, {"toDesign", &lua::Binding::native<&toDesign>}, {"toFramebuffer", &lua::Binding::native<&toFramebuffer>}, {"scaling", &lua::Binding::native<&scaling>}, {"setScaling", &lua::Binding::native<&setScaling>}, {"setDesignSize", &lua::Binding::native<&setDesignSize>}, {"safeAreaSimulation", &lua::Binding::native<&safeAreaSimulation>}, {"setSafeAreaSimulation", &lua::Binding::native<&setSafeAreaSimulation>}, {nullptr, nullptr},
-    };
-    lua::Binding::newModule(L, functions);
+    const auto functions = std::to_array<luaL_Reg>({
+        {"designSize", &lua::Binding::native<&designSize>},
+        {"visibleRect", &lua::Binding::native<&visibleRect>},
+        {"safeRect", &lua::Binding::native<&safeRect>},
+        {"reservedInsets", &lua::Binding::native<&reservedInsets>},
+        {"cutouts", &lua::Binding::native<&cutouts>},
+        {"pixelRect", &lua::Binding::native<&pixelRect>},
+        {"pixelsPerUnit", &lua::Binding::native<&pixelsPerUnit>},
+        {"toDesign", &lua::Binding::native<&toDesign>},
+        {"toFramebuffer", &lua::Binding::native<&toFramebuffer>},
+        {"scaling", &lua::Binding::native<&scaling>},
+        {"setScaling", &lua::Binding::native<&setScaling>},
+        {"setDesignSize", &lua::Binding::native<&setDesignSize>},
+        {"safeAreaSimulation", &lua::Binding::native<&safeAreaSimulation>},
+        {"setSafeAreaSimulation", &lua::Binding::native<&setSafeAreaSimulation>},
+        {nullptr, nullptr},
+    });
+    lua::Binding::newModule(L, functions.data());
     return 1;
 }
 

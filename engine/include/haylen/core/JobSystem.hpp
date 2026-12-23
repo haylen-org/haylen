@@ -106,7 +106,7 @@ class JobSystem final {
     }
     template <typename Work> TaskHandle schedule(Work&& work, const Options& options) {
         using Callable = std::decay_t<Work>;
-        if constexpr (InplaceFunction<void()>::fits<Callable>) {
+        if constexpr (InplaceFunction<void()>::kFits<Callable>) {
             return scheduleTask(InplaceFunction<void()>(std::forward<Work>(work)), options);
         } else {
             return scheduleTask(InplaceFunction<void()>([boxed = std::make_unique<Callable>(std::forward<Work>(work))] { (*boxed)(); }), options);

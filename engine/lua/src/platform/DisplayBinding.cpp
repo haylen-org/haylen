@@ -3,6 +3,7 @@
 #include <lua.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <span>
 #include <string_view>
@@ -111,10 +112,15 @@ int DisplayBinding::requestEveryScreen(lua_State* L) {
 }
 
 int DisplayBinding::open(lua_State* L) {
-    const luaL_Reg functions[] = {
-        {"list", &lua::Binding::native<&list>}, {"current", &lua::Binding::native<&current>}, {"unlisted", &lua::Binding::native<&unlisted>}, {"requestEveryScreenAsync", &lua::Binding::native<&requestEveryScreen>}, {"open", &lua::Binding::native<&OutputBinding::open>}, {nullptr, nullptr},
-    };
-    lua::Binding::newModule(L, functions);
+    const auto functions = std::to_array<luaL_Reg>({
+        {"list", &lua::Binding::native<&list>},
+        {"current", &lua::Binding::native<&current>},
+        {"unlisted", &lua::Binding::native<&unlisted>},
+        {"requestEveryScreenAsync", &lua::Binding::native<&requestEveryScreen>},
+        {"open", &lua::Binding::native<&OutputBinding::open>},
+        {nullptr, nullptr},
+    });
+    lua::Binding::newModule(L, functions.data());
     return 1;
 }
 

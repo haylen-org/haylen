@@ -1,5 +1,6 @@
 #include "2d/physics/WorldRaycastBinding.hpp"
 
+#include <array>
 #include <cmath>
 #include <functional>
 #include <memory>
@@ -661,12 +662,12 @@ int WorldRaycastBinding::drawRay(lua_State* L) {
 }
 
 void WorldRaycastBinding::addFunctions(lua_State* L) {
-    const luaL_Reg functions[] = {
+    const auto functions = std::to_array<luaL_Reg>({
         {"newRayBatch", &lua::Binding::native<&newRayBatch>},
         {"drawRay", &lua::Binding::native<&drawRay>},
         {nullptr, nullptr},
-    };
-    luaL_setfuncs(L, functions, 0);
+    });
+    luaL_setfuncs(L, functions.data(), 0);
 }
 
 void WorldRaycastBinding::install(lua_State* L) {

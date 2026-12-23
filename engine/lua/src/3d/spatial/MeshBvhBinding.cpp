@@ -1,5 +1,6 @@
 #include "3d/spatial/MeshBvhBinding.hpp"
 
+#include <array>
 #include <format>
 #include <limits>
 #include <optional>
@@ -208,11 +209,11 @@ int MeshBvhBinding::depth(lua_State* L) {
 }
 
 void MeshBvhBinding::addFunctions(lua_State* L) {
-    const luaL_Reg functions[] = {
+    const auto functions = std::to_array<luaL_Reg>({
         {"newMeshBvh", &lua::Binding::native<&newMeshBvh>},
         {nullptr, nullptr},
-    };
-    luaL_setfuncs(L, functions, 0);
+    });
+    luaL_setfuncs(L, functions.data(), 0);
 }
 
 void MeshBvhBinding::install(lua_State* L) {

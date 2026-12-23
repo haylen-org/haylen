@@ -1,6 +1,7 @@
 #include "net/WebTransportBinding.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <format>
@@ -278,11 +279,11 @@ int WebTransportBinding::isWritable(lua_State* L) {
 }
 
 void WebTransportBinding::addFunctions(lua_State* L) {
-    const luaL_Reg functions[] = {
+    const auto functions = std::to_array<luaL_Reg>({
         {"connectWebTransport", &lua::Binding::native<&connectWebTransport>},
         {nullptr, nullptr},
-    };
-    luaL_setfuncs(L, functions, 0);
+    });
+    luaL_setfuncs(L, functions.data(), 0);
 }
 
 void WebTransportBinding::install(lua_State* L) {

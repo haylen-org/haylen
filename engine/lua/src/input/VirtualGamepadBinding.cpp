@@ -2,6 +2,7 @@
 
 #include <lua.hpp>
 
+#include <array>
 #include <cstddef>
 #include <format>
 #include <memory>
@@ -158,11 +159,11 @@ void VirtualGamepadBinding::install(lua_State* L) {
 }
 
 void VirtualGamepadBinding::addFunctions(lua_State* L) {
-    const luaL_Reg functions[] = {
+    const auto functions = std::to_array<luaL_Reg>({
         {"addGamepad", &lua::Binding::native<&addGamepad>},
         {nullptr, nullptr},
-    };
-    luaL_setfuncs(L, functions, 0);
+    });
+    luaL_setfuncs(L, functions.data(), 0);
 }
 
 } // namespace haylen::lua::input

@@ -2,6 +2,7 @@
 
 #include <lua.hpp>
 
+#include <array>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -26,8 +27,8 @@ void DebugWindowBinding::install(lua_State* L) {
 }
 
 void DebugWindowBinding::addFunctions(lua_State* L) {
-    const luaL_Reg functions[] = {{"addWindow", &lua::Binding::native<&addWindow>}, {nullptr, nullptr}};
-    luaL_setfuncs(L, functions, 0);
+    const auto functions = std::to_array<luaL_Reg>({{"addWindow", &lua::Binding::native<&addWindow>}, {nullptr, nullptr}});
+    luaL_setfuncs(L, functions.data(), 0);
 }
 
 // Reads the function of a field of the description of a window at index 1, or nothing for a field without one.

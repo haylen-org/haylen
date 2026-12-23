@@ -1,5 +1,6 @@
 #include "input/UserBinding.hpp"
 
+#include <array>
 #include <lua.hpp>
 #include <optional>
 
@@ -134,13 +135,13 @@ void UserBinding::install(lua_State* L) {
 }
 
 void UserBinding::addFunctions(lua_State* L) {
-    const luaL_Reg functions[] = {
+    const auto functions = std::to_array<luaL_Reg>({
         {"addUser", &lua::Binding::native<&addUser>},
         {"users", &lua::Binding::native<&users>},
         {"gamepadUser", &lua::Binding::native<&gamepadUser>},
         {nullptr, nullptr},
-    };
-    luaL_setfuncs(L, functions, 0);
+    });
+    luaL_setfuncs(L, functions.data(), 0);
 }
 
 } // namespace haylen::lua::input

@@ -1,5 +1,6 @@
 #include "net/PeerBinding.hpp"
 
+#include <array>
 #include <optional>
 #include <span>
 #include <stdexcept>
@@ -402,10 +403,18 @@ int PeerBinding::close(lua_State* L) {
 }
 
 void PeerBinding::addFunctions(lua_State* L) {
-    const luaL_Reg functions[] = {
-        {"newPeer", &lua::Binding::native<&newPeer>}, {"newLocalNetwork", &lua::Binding::native<&newLocalNetwork>}, {"newWebRtcSession", &lua::Binding::native<&newWebRtcSession>}, {"newWebTransportSession", &lua::Binding::native<&newWebTransportSession>}, {"newWebSocketServer", &lua::Binding::native<&newWebSocketServer>}, {"newWebTransportServer", &lua::Binding::native<&newWebTransportServer>}, {"newUdpSession", &lua::Binding::native<&newUdpSession>}, {"sessionKeys", &lua::Binding::native<&sessionKeys>}, {nullptr, nullptr},
-    };
-    luaL_setfuncs(L, functions, 0);
+    const auto functions = std::to_array<luaL_Reg>({
+        {"newPeer", &lua::Binding::native<&newPeer>},
+        {"newLocalNetwork", &lua::Binding::native<&newLocalNetwork>},
+        {"newWebRtcSession", &lua::Binding::native<&newWebRtcSession>},
+        {"newWebTransportSession", &lua::Binding::native<&newWebTransportSession>},
+        {"newWebSocketServer", &lua::Binding::native<&newWebSocketServer>},
+        {"newWebTransportServer", &lua::Binding::native<&newWebTransportServer>},
+        {"newUdpSession", &lua::Binding::native<&newUdpSession>},
+        {"sessionKeys", &lua::Binding::native<&sessionKeys>},
+        {nullptr, nullptr},
+    });
+    luaL_setfuncs(L, functions.data(), 0);
 }
 
 void PeerBinding::install(lua_State* L) {

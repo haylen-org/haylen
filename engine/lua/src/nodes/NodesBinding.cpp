@@ -1,5 +1,6 @@
 #include "nodes/NodesBinding.hpp"
 
+#include <array>
 #include <utility>
 
 #include "haylen/lua/Binding.hpp"
@@ -35,10 +36,14 @@ int NodesBinding::prefabDimension(lua_State* L) {
 }
 
 int NodesBinding::open(lua_State* L) {
-    const luaL_Reg functions[] = {
-        {"newPrefab", &lua::Binding::native<&newPrefab>}, {"newWorld", &lua::Binding::native<&WorldBinding::create>}, {"addComponentType", &lua::Binding::native<&ComponentBinding::addType>}, {"componentTypes", &lua::Binding::native<&ComponentBinding::types>}, {nullptr, nullptr},
-    };
-    lua::Binding::newModule(L, functions);
+    const auto functions = std::to_array<luaL_Reg>({
+        {"newPrefab", &lua::Binding::native<&newPrefab>},
+        {"newWorld", &lua::Binding::native<&WorldBinding::create>},
+        {"addComponentType", &lua::Binding::native<&ComponentBinding::addType>},
+        {"componentTypes", &lua::Binding::native<&ComponentBinding::types>},
+        {nullptr, nullptr},
+    });
+    lua::Binding::newModule(L, functions.data());
     return 1;
 }
 

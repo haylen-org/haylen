@@ -2,6 +2,7 @@
 
 #include <lua.hpp>
 
+#include <array>
 #include <memory>
 #include <optional>
 #include <span>
@@ -477,11 +478,11 @@ int DebugBinding::breakpoint(lua_State* L) {
 }
 
 int DebugBinding::open(lua_State* L) {
-    const luaL_Reg functions[] = {
+    const auto functions = std::to_array<luaL_Reg>({
         {"setStatsMode", &lua::Binding::native<&setStatsMode>}, {"statsMode", &lua::Binding::native<&statsMode>}, {"setStatsItem", &lua::Binding::native<&setStatsItem>}, {"statsItem", &lua::Binding::native<&statsItem>}, {"statsItems", &lua::Binding::native<&statsItems>}, {"setToggleKey", &lua::Binding::native<&setToggleKey>}, {"toggleKey", &lua::Binding::native<&toggleKey>}, {"setDrawing", &lua::Binding::native<&setDrawing>}, {"drawing", &lua::Binding::native<&drawing>}, {"drawings", &lua::Binding::native<&drawings>}, {"drawingNames", &lua::Binding::native<&drawingNames>}, {"setDrawKey", &lua::Binding::native<&setDrawKey>}, {"drawKey", &lua::Binding::native<&drawKey>}, {"addDrawer", &lua::Binding::native<&addDrawer>}, {"setObjectEvents", &lua::Binding::native<&setObjectEvents>}, {"objectEvents", &lua::Binding::native<&objectEvents>}, {"stats", &lua::Binding::native<&stats>}, {"addMonitor", &lua::Binding::native<&addMonitor>}, {"removeMonitor", &lua::Binding::native<&removeMonitor>}, {"monitors", &lua::Binding::native<&monitors>}, {"frame", &lua::Binding::native<&frame>}, {"frameHistory", &lua::Binding::native<&frameHistory>}, {"beginScope", &lua::Binding::native<&beginScope>}, {"endScope", &lua::Binding::native<&endScope>}, {"profile", &lua::Binding::native<&profile>}, {"recentLog", &lua::Binding::native<&recentLog>}, {"breakpoint", &lua::Binding::native<&breakpoint>}, {nullptr, nullptr},
-    };
+    });
     DebugWindowBinding::install(L);
-    lua::Binding::newModule(L, functions);
+    lua::Binding::newModule(L, functions.data());
     ConsoleBinding::addFunctions(L);
     TraceBinding::addFunctions(L);
     GpuCaptureBinding::addFunctions(L);

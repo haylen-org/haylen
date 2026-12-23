@@ -36,7 +36,7 @@ TEST(InplaceFunctionTest, KeepsMovesAndDestroysItsCallableWithoutAllocating) {
     EXPECT_EQ(result, 22);
     EXPECT_TRUE(watched.expired());
     EXPECT_EQ(allocated, 0U);
-    EXPECT_FALSE((InplaceFunction<void()>::fits<std::array<std::byte, InplaceFunction<void()>::kCapacity + 1>>));
+    EXPECT_FALSE((InplaceFunction<void()>::kFits<std::array<std::byte, InplaceFunction<void()>::kCapacity + 1>>));
 }
 
 TEST(FunctionRefTest, CallsTheCallableItRefersTo) {

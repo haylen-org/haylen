@@ -1,5 +1,6 @@
 #include "math/Polygon2DBinding.hpp"
 
+#include <array>
 #include <cstdint>
 #include <optional>
 
@@ -186,18 +187,26 @@ int Polygon2DBinding::traceBitmap(lua_State* L) {
 }
 
 void Polygon2DBinding::addFunctions(lua_State* L) {
-    const luaL_Reg polygon[] = {
-        {"unite", &lua::Binding::native<&unite>}, {"subtract", &lua::Binding::native<&subtract>}, {"intersect", &lua::Binding::native<&intersect>}, {"exclude", &lua::Binding::native<&exclude>}, {"offset", &lua::Binding::native<&offset>}, {"simplify", &lua::Binding::native<&simplify>}, {"decompose", &lua::Binding::native<&decompose>}, {"area", &lua::Binding::native<&area>}, {nullptr, nullptr},
-    };
-    lua::Binding::newModule(L, polygon);
+    const auto polygon = std::to_array<luaL_Reg>({
+        {"unite", &lua::Binding::native<&unite>},
+        {"subtract", &lua::Binding::native<&subtract>},
+        {"intersect", &lua::Binding::native<&intersect>},
+        {"exclude", &lua::Binding::native<&exclude>},
+        {"offset", &lua::Binding::native<&offset>},
+        {"simplify", &lua::Binding::native<&simplify>},
+        {"decompose", &lua::Binding::native<&decompose>},
+        {"area", &lua::Binding::native<&area>},
+        {nullptr, nullptr},
+    });
+    lua::Binding::newModule(L, polygon.data());
     lua_setfield(L, -2, "polygon");
 
-    const luaL_Reg marchingSquares[] = {
+    const auto marchingSquares = std::to_array<luaL_Reg>({
         {"trace", &lua::Binding::native<&trace>},
         {"traceBitmap", &lua::Binding::native<&traceBitmap>},
         {nullptr, nullptr},
-    };
-    lua::Binding::newModule(L, marchingSquares);
+    });
+    lua::Binding::newModule(L, marchingSquares.data());
     lua_setfield(L, -2, "marchingSquares");
 }
 

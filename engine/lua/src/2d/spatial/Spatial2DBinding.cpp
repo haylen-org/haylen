@@ -2,6 +2,8 @@
 
 #include <lua.hpp>
 
+#include <array>
+
 #include "2d/spatial/GridBinding.hpp"
 #include "2d/spatial/OverlapWorldBinding.hpp"
 #include "2d/spatial/SpatialIndexBinding.hpp"
@@ -10,10 +12,10 @@
 namespace haylen::lua::spatial2d {
 
 int Spatial2DBinding::open(lua_State* L) {
-    const luaL_Reg functions[] = {
+    const auto functions = std::to_array<luaL_Reg>({
         {nullptr, nullptr},
-    };
-    lua::Binding::newModule(L, functions);
+    });
+    lua::Binding::newModule(L, functions.data());
     SpatialIndexBinding::addFunctions(L);
     GridBinding::addFunctions(L);
     OverlapWorldBinding::addFunctions(L);

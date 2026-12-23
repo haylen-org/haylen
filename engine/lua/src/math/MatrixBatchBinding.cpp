@@ -1,5 +1,6 @@
 #include "math/MatrixBatchBinding.hpp"
 
+#include <array>
 #include <format>
 #include <stdexcept>
 #include <string_view>
@@ -42,13 +43,13 @@ int MatrixBatchBinding::transformPoints(lua_State* L) {
 }
 
 void MatrixBatchBinding::addFunctions(lua_State* L) {
-    const luaL_Reg functions[] = {
+    const auto functions = std::to_array<luaL_Reg>({
         {"multiply", &lua::Binding::native<&multiply>},
         {"multiplyPairs", &lua::Binding::native<&multiplyPairs>},
         {"transformPoints", &lua::Binding::native<&transformPoints>},
         {nullptr, nullptr},
-    };
-    lua::Binding::newModule(L, functions);
+    });
+    lua::Binding::newModule(L, functions.data());
     const std::string_view instructions = haylen::math::MatrixBatch::getInstructions();
     lua_pushlstring(L, instructions.data(), instructions.size());
     lua_setfield(L, -2, "instructions");

@@ -327,6 +327,29 @@ jobs:
       - name: Save the caches
         uses: ./.github/actions/caches
 
+  # The compilers check no names and no ownership, so clang-tidy checks every source of the engine against the rules of `.clang-tidy`, without compiling it.
+  tidy:
+    if: inputs.platform == 'linux' || inputs.platform == 'all'
+    name: Clang-Tidy Rules
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Set up the build
+        uses: ./.github/actions/build-environment
+        with:
+          dependencies: tidy
+          engine-packages: "true"
+          packages: clang-tidy
+      - name: Check the rules of the code
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine tidy
+      - name: Report the compiler cache
+        uses: ./.github/actions/compiler-cache
+        if: always()
+      - name: Save the caches
+        uses: ./.github/actions/caches
+
   fuzz:
     if: inputs.platform == 'linux' || inputs.platform == 'all'
     name: Fuzzers

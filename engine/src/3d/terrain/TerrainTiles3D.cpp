@@ -1,6 +1,7 @@
 #include "haylen/3d/terrain/TerrainTiles3D.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <format>
 #include <stdexcept>
@@ -91,7 +92,7 @@ void TerrainTiles3D::shareEdges(Key key, Terrain3D& terrain) const {
     std::vector<float> heights(terrain.getHeights().begin(), terrain.getHeights().end());
     const auto side = static_cast<std::size_t>(last + 1);
     bool shared = false;
-    const Terrain3D* neighbors[4] = {find({key.column - 1, key.row}), find({key.column + 1, key.row}), find({key.column, key.row - 1}), find({key.column, key.row + 1})};
+    const std::array<const Terrain3D*, 4> neighbors = {find({key.column - 1, key.row}), find({key.column + 1, key.row}), find({key.column, key.row - 1}), find({key.column, key.row + 1})};
     for (int sample = 0; sample <= last; ++sample) {
         const auto along = static_cast<std::size_t>(sample);
         const auto end = static_cast<std::size_t>(last);

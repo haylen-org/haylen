@@ -1,6 +1,7 @@
 #include "2d/particles/Particles2DBinding.hpp"
 
 #include <algorithm>
+#include <array>
 #include <format>
 #include <optional>
 #include <span>
@@ -1143,10 +1144,17 @@ int Particles2DBinding::componentEmitter(lua_State* L) {
 }
 
 int Particles2DBinding::open(lua_State* L) {
-    const luaL_Reg functions[] = {
-        {"newEmitter", &lua::Binding::native<&newEmitter>}, {"newSystem", &lua::Binding::native<&newSystem>}, {"newTrail", &lua::Binding::native<&newTrail>}, {"setEffect", &lua::Binding::native<&setComponentEffect>}, {"setEmitter", &lua::Binding::native<&setComponentEmitter>}, {"system", &lua::Binding::native<&componentSystem>}, {"emitter", &lua::Binding::native<&componentEmitter>}, {nullptr, nullptr},
-    };
-    lua::Binding::newModule(L, functions);
+    const auto functions = std::to_array<luaL_Reg>({
+        {"newEmitter", &lua::Binding::native<&newEmitter>},
+        {"newSystem", &lua::Binding::native<&newSystem>},
+        {"newTrail", &lua::Binding::native<&newTrail>},
+        {"setEffect", &lua::Binding::native<&setComponentEffect>},
+        {"setEmitter", &lua::Binding::native<&setComponentEmitter>},
+        {"system", &lua::Binding::native<&componentSystem>},
+        {"emitter", &lua::Binding::native<&componentEmitter>},
+        {nullptr, nullptr},
+    });
+    lua::Binding::newModule(L, functions.data());
     return 1;
 }
 

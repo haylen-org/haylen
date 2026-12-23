@@ -1,5 +1,6 @@
 #include "2d/navigation/NavGraphBinding.hpp"
 
+#include <array>
 #include <cmath>
 #include <optional>
 #include <vector>
@@ -179,11 +180,11 @@ int NavGraphBinding::size(lua_State* L) {
 }
 
 void NavGraphBinding::addFunctions(lua_State* L) {
-    const luaL_Reg functions[] = {
+    const auto functions = std::to_array<luaL_Reg>({
         {"newGraph", &lua::Binding::native<&newGraph>},
         {nullptr, nullptr},
-    };
-    luaL_setfuncs(L, functions, 0);
+    });
+    luaL_setfuncs(L, functions.data(), 0);
 }
 
 void NavGraphBinding::install(lua_State* L) {

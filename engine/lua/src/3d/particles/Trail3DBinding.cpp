@@ -2,6 +2,8 @@
 
 #include <lua.hpp>
 
+#include <array>
+
 #include "3d/graphics/Mesh3DBinding.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -103,11 +105,11 @@ int Trail3DBinding::setEmitting(lua_State* L) {
 }
 
 void Trail3DBinding::addFunctions(lua_State* L) {
-    const luaL_Reg functions[] = {
+    const auto functions = std::to_array<luaL_Reg>({
         {"newTrail", &lua::Binding::native<&newTrail>},
         {nullptr, nullptr},
-    };
-    luaL_setfuncs(L, functions, 0);
+    });
+    luaL_setfuncs(L, functions.data(), 0);
 }
 
 void Trail3DBinding::install(lua_State* L) {

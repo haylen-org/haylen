@@ -1,5 +1,6 @@
 #include "graphics/VideoBinding.hpp"
 
+#include <array>
 #include <format>
 #include <lua.hpp>
 #include <optional>
@@ -292,12 +293,12 @@ void VideoBinding::pushFile(lua_State* L, const std::shared_ptr<haylen::graphics
 }
 
 int VideoBinding::open(lua_State* L) {
-    const luaL_Reg functions[] = {
+    const auto functions = std::to_array<luaL_Reg>({
         {"load", &lua::Binding::native<&load>},
         {"loadAsync", &lua::Binding::native<&loadAsync>},
         {nullptr, nullptr},
-    };
-    lua::Binding::newModule(L, functions);
+    });
+    lua::Binding::newModule(L, functions.data());
     return 1;
 }
 

@@ -2,6 +2,8 @@
 
 #include <lua.hpp>
 
+#include <array>
+
 #include "haylen/lua/Binding.hpp"
 #include "text/BufferBinding.hpp"
 #include "text/DocumentBinding.hpp"
@@ -14,10 +16,19 @@
 namespace haylen::lua::text {
 
 int TextBinding::open(lua_State* L) {
-    const luaL_Reg functions[] = {
-        {"layout", &lua::Binding::native<&LayoutBinding::layout>}, {"newDocument", &lua::Binding::native<&DocumentBinding::newDocument>}, {"newBuffer", &lua::Binding::native<&BufferBinding::newBuffer>}, {"newHighlighter", &lua::Binding::native<&HighlighterBinding::newHighlighter>}, {"newRangeSet", &lua::Binding::native<&RangeSetBinding::newRangeSet>}, {"newLineHeights", &lua::Binding::native<&LineHeightsBinding::newLineHeights>}, {"graphemes", &lua::Binding::native<&SegmenterBinding::graphemes>}, {"lineBreaks", &lua::Binding::native<&SegmenterBinding::lineBreaks>}, {"scripts", &lua::Binding::native<&SegmenterBinding::scripts>}, {nullptr, nullptr},
-    };
-    lua::Binding::newModule(L, functions);
+    const auto functions = std::to_array<luaL_Reg>({
+        {"layout", &lua::Binding::native<&LayoutBinding::layout>},
+        {"newDocument", &lua::Binding::native<&DocumentBinding::newDocument>},
+        {"newBuffer", &lua::Binding::native<&BufferBinding::newBuffer>},
+        {"newHighlighter", &lua::Binding::native<&HighlighterBinding::newHighlighter>},
+        {"newRangeSet", &lua::Binding::native<&RangeSetBinding::newRangeSet>},
+        {"newLineHeights", &lua::Binding::native<&LineHeightsBinding::newLineHeights>},
+        {"graphemes", &lua::Binding::native<&SegmenterBinding::graphemes>},
+        {"lineBreaks", &lua::Binding::native<&SegmenterBinding::lineBreaks>},
+        {"scripts", &lua::Binding::native<&SegmenterBinding::scripts>},
+        {nullptr, nullptr},
+    });
+    lua::Binding::newModule(L, functions.data());
     return 1;
 }
 

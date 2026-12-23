@@ -497,9 +497,15 @@ core::Json ActionMap::saveBindings(const std::vector<Binding>& list) {
 void ActionMap::validate(const Action& action) {
     const bool axis = action.type == Action::Type::Axis;
     const bool vector = action.type == Action::Type::Vector;
-    const std::tuple<const char*, const std::vector<Binding>*, bool> fields[] = {
-        {"bindings", &action.bindings, !axis}, {"positive", &action.positive, axis}, {"negative", &action.negative, axis}, {"up", &action.up, vector}, {"down", &action.down, vector}, {"left", &action.left, vector}, {"right", &action.right, vector},
-    };
+    const auto fields = std::to_array<std::tuple<const char*, const std::vector<Binding>*, bool>>({
+        {"bindings", &action.bindings, !axis},
+        {"positive", &action.positive, axis},
+        {"negative", &action.negative, axis},
+        {"up", &action.up, vector},
+        {"down", &action.down, vector},
+        {"left", &action.left, vector},
+        {"right", &action.right, vector},
+    });
     for (const auto& [field, list, read] : fields) {
         if (!read && !list->empty()) {
             throw std::invalid_argument("The " + std::string(core::EnumNames<Action::Type>::name(action.type)) + " action \"" + action.name + "\" does not read \"" + field + "\".");

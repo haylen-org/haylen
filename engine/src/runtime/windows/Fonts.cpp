@@ -5,6 +5,7 @@
 #include <dwrite_2.h>
 #include <wrl/client.h>
 
+#include <array>
 #include <string>
 
 #include "core/WideText.hpp"
@@ -35,9 +36,9 @@ std::optional<SystemFont> Fonts::find(char32_t codePoint) {
         text = {static_cast<wchar_t>(codePoint)};
     }
 
-    wchar_t locale[LOCALE_NAME_MAX_LENGTH] = {};
-    GetUserDefaultLocaleName(locale, LOCALE_NAME_MAX_LENGTH);
-    FontText source(text, locale);
+    std::array<wchar_t, LOCALE_NAME_MAX_LENGTH> locale = {};
+    GetUserDefaultLocaleName(locale.data(), static_cast<int>(locale.size()));
+    FontText source(text, locale.data());
     UINT32 mapped = 0;
     ComPtr<IDWriteFont> font;
     FLOAT scale = 1.0F;

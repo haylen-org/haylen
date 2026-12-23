@@ -2,6 +2,7 @@
 
 #include <lua.hpp>
 
+#include <array>
 #include <cstddef>
 #include <filesystem>
 #include <optional>
@@ -103,12 +104,12 @@ void GpuCaptureBinding::reject(lua_State* L, const lua::Promise& promise, std::s
 }
 
 void GpuCaptureBinding::addFunctions(lua_State* L) {
-    const luaL_Reg functions[] = {
+    const auto functions = std::to_array<luaL_Reg>({
         {"gpuCaptureTool", &lua::Binding::native<&gpuCaptureTool>},
         {"captureGpuAsync", &lua::Binding::native<&captureGpuAsync>},
         {nullptr, nullptr},
-    };
-    luaL_setfuncs(L, functions, 0);
+    });
+    luaL_setfuncs(L, functions.data(), 0);
 }
 
 } // namespace haylen::lua::debug

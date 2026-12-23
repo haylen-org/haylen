@@ -2,6 +2,7 @@
 
 #include <lua.hpp>
 
+#include <array>
 #include <cstddef>
 #include <optional>
 #include <string>
@@ -148,12 +149,12 @@ int TypesBinding::describe(lua_State* L) {
 }
 
 int TypesBinding::open(lua_State* L) {
-    const luaL_Reg functions[] = {
+    const auto functions = std::to_array<luaL_Reg>({
         {"list", &lua::Binding::native<&list>},
         {"describe", &lua::Binding::native<&describe>},
         {nullptr, nullptr},
-    };
-    lua::Binding::newModule(L, functions);
+    });
+    lua::Binding::newModule(L, functions.data());
     return 1;
 }
 

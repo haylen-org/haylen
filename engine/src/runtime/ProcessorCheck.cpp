@@ -1,5 +1,6 @@
 #include "runtime/ProcessorCheck.hpp"
 
+#include <array>
 #include <cstdio>
 
 #if defined(_M_X64)
@@ -26,8 +27,8 @@ const char* ProcessorCheck::describeMissing(std::uint32_t features) noexcept {
 
 std::uint32_t ProcessorCheck::readFeatures() noexcept {
 #if defined(_M_X64)
-    int registers[4]{};
-    __cpuid(registers, 1);
+    std::array<int, 4> registers{};
+    __cpuid(registers.data(), 1);
     return static_cast<std::uint32_t>(registers[2]);
 #elif defined(__x86_64__)
     unsigned int eax = 0;

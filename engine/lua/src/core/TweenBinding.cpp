@@ -3,6 +3,7 @@
 #include <lua.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <format>
@@ -1242,10 +1243,10 @@ int TweenBinding::stepActive(lua_State* L) {
 }
 
 int TweenBinding::open(lua_State* L) {
-    const luaL_Reg functions[] = {
+    const auto functions = std::to_array<luaL_Reg>({
         {"to", &lua::Binding::native<&to>}, {"from", &lua::Binding::native<&from>}, {"by", &lua::Binding::native<&by>}, {"fromTo", &lua::Binding::native<&fromTo>}, {"move", &lua::Binding::native<&move>}, {"scale", &lua::Binding::native<&scale>}, {"rotate", &lua::Binding::native<&rotate>}, {"fade", &lua::Binding::native<&fade>}, {"tint", &lua::Binding::native<&tint>}, {"jump", &lua::Binding::native<&jump>}, {"path", &lua::Binding::native<&path>}, {"bezier", &lua::Binding::native<&bezier>}, {"blink", &lua::Binding::native<&blink>}, {"shake", &lua::Binding::native<&shake>}, {"punch", &lua::Binding::native<&punch>}, {"timeline", &lua::Binding::native<&timeline>}, {"stagger", &lua::Binding::native<&stagger>}, {"cancelTag", &lua::Binding::native<&cancelTag>}, {"completeTag", &lua::Binding::native<&completeTag>}, {"pauseTag", &lua::Binding::native<&pauseTag>}, {"resumeTag", &lua::Binding::native<&resumeTag>}, {"setTimeScale", &lua::Binding::native<&setTimeScale>}, {"timeScale", &lua::Binding::native<&getTimeScale>}, {"cancelTarget", &lua::Binding::native<&cancelTarget>}, {"cancelAll", &lua::Binding::native<&cancelAll>}, {"size", &lua::Binding::native<&size>}, {"addEasing", &lua::Binding::native<&addEasing>}, {"removeEasing", &lua::Binding::native<&removeEasing>}, {"addInterpolator", &lua::Binding::native<&addInterpolator>}, {"removeInterpolator", &lua::Binding::native<&removeInterpolator>}, {"addMotion", &lua::Binding::native<&addMotion>}, {"removeMotion", &lua::Binding::native<&removeMotion>}, {"newScheduler", &lua::Binding::native<&newScheduler>}, {nullptr, nullptr},
-    };
-    lua::Binding::newModule(L, functions);
+    });
+    lua::Binding::newModule(L, functions.data());
     return 1;
 }
 

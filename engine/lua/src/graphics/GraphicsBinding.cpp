@@ -981,7 +981,7 @@ int GraphicsBinding::capturing(lua_State* L) {
 
 int GraphicsBinding::open(lua_State* L) {
     // clang-format off
-    const luaL_Reg functions[] = {
+    const auto functions = std::to_array<luaL_Reg>({
         {"newBuffer", &lua::Binding::native<&newBuffer>},
         {"newTexture", &lua::Binding::native<&newTexture>},
         {"newStorageTexture", &lua::Binding::native<&newStorageTexture>},
@@ -1017,9 +1017,9 @@ int GraphicsBinding::open(lua_State* L) {
         {"newBitmapFont", &lua::Binding::native<&lua::text::FontBinding::newBitmapFont>},
         {"newGridFont", &lua::Binding::native<&lua::text::FontBinding::newGridFont>},
         {nullptr, nullptr},
-    };
+    });
     // clang-format on
-    lua::Binding::newModule(L, functions);
+    lua::Binding::newModule(L, functions.data());
     return 1;
 }
 

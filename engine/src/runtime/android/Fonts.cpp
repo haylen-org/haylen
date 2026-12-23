@@ -2,6 +2,7 @@
 
 #include <dlfcn.h>
 
+#include <array>
 #include <string>
 
 namespace haylen::platform::android {
@@ -14,7 +15,7 @@ std::optional<SystemFont> Fonts::find(char32_t codePoint) const {
         return std::nullopt;
     }
 
-    std::uint16_t units[2];
+    std::array<std::uint16_t, 2> units;
     std::uint32_t length = 1;
     if (codePoint > 0xFFFFU) {
         const char32_t shifted = codePoint - 0x10000U;
@@ -27,7 +28,7 @@ std::optional<SystemFont> Fonts::find(char32_t codePoint) const {
 
     void* matching = matcher->create();
     std::uint32_t run = 0;
-    void* font = matcher->match(matching, "sans-serif", units, length, &run);
+    void* font = matcher->match(matching, "sans-serif", units.data(), length, &run);
     matcher->destroy(matching);
     const char* path = matcher->getPath(font);
     const int face = static_cast<int>(matcher->getIndex(font));

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -73,12 +74,12 @@ class Conversation final {
     [[nodiscard]] std::vector<std::string> getTexts() const;
 
   private:
-    static constexpr std::string_view kLineKeys[] = {"if", "speaker", "text", "tags"};
-    static constexpr std::string_view kCommandKeys[] = {"if", "command", "arguments"};
-    static constexpr std::string_view kSetKeys[] = {"if", "set"};
-    static constexpr std::string_view kJumpKeys[] = {"if", "jump"};
-    static constexpr std::string_view kChoiceKeys[] = {"if", "text", "next", "once"};
-    static constexpr std::string_view kNodeKeys[] = {"steps", "choices", "next"};
+    static constexpr auto kLineKeys = std::to_array<std::string_view>({"if", "speaker", "text", "tags"});
+    static constexpr auto kCommandKeys = std::to_array<std::string_view>({"if", "command", "arguments"});
+    static constexpr auto kSetKeys = std::to_array<std::string_view>({"if", "set"});
+    static constexpr auto kJumpKeys = std::to_array<std::string_view>({"if", "jump"});
+    static constexpr auto kChoiceKeys = std::to_array<std::string_view>({"if", "text", "next", "once"});
+    static constexpr auto kNodeKeys = std::to_array<std::string_view>({"steps", "choices", "next"});
 
     [[nodiscard]] Step readStep(const core::JsonReader& value) const;
     [[nodiscard]] Choice readChoice(const core::JsonReader& value) const;

@@ -2,6 +2,7 @@
 
 #include <lua.hpp>
 
+#include <array>
 #include <cstdint>
 #include <format>
 #include <memory>
@@ -325,13 +326,13 @@ int ConversationBinding::runStep(lua_State* L) {
 }
 
 int ConversationBinding::open(lua_State* L) {
-    const luaL_Reg functions[] = {
+    const auto functions = std::to_array<luaL_Reg>({
         {"newConversation", &lua::Binding::native<&create>},
         {"addFunction", &lua::Binding::native<&addFunction>},
         {"addStepType", &lua::Binding::native<&addStepType>},
         {nullptr, nullptr},
-    };
-    lua::Binding::newModule(L, functions);
+    });
+    lua::Binding::newModule(L, functions.data());
     return 1;
 }
 

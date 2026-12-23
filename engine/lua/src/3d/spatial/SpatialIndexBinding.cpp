@@ -1,5 +1,6 @@
 #include "3d/spatial/SpatialIndexBinding.hpp"
 
+#include <array>
 #include <format>
 #include <limits>
 #include <optional>
@@ -502,10 +503,15 @@ template <typename Structure> lua::ClassBuilder<ScriptedIndex3D<Structure>>& Spa
 }
 
 void SpatialIndexBinding::addFunctions(lua_State* L) {
-    const luaL_Reg functions[] = {
-        {"newHashGrid", &lua::Binding::native<&newHashGrid>}, {"newOctree", &lua::Binding::native<&newOctree>}, {"newAabbTree", &lua::Binding::native<&newAabbTree>}, {"newBvh", &lua::Binding::native<&newBvh>}, {"newKdTree", &lua::Binding::native<&newKdTree>}, {nullptr, nullptr},
-    };
-    luaL_setfuncs(L, functions, 0);
+    const auto functions = std::to_array<luaL_Reg>({
+        {"newHashGrid", &lua::Binding::native<&newHashGrid>},
+        {"newOctree", &lua::Binding::native<&newOctree>},
+        {"newAabbTree", &lua::Binding::native<&newAabbTree>},
+        {"newBvh", &lua::Binding::native<&newBvh>},
+        {"newKdTree", &lua::Binding::native<&newKdTree>},
+        {nullptr, nullptr},
+    });
+    luaL_setfuncs(L, functions.data(), 0);
 }
 
 void SpatialIndexBinding::install(lua_State* L) {

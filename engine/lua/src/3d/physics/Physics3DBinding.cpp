@@ -2,6 +2,7 @@
 #include "3d/physics/Articulation3DBinding.hpp"
 #include "3d/physics/Chain3DBinding.hpp"
 
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -148,10 +149,14 @@ int Physics3DBinding::getBackends(lua_State* L) {
 }
 
 int Physics3DBinding::open(lua_State* L) {
-    const luaL_Reg functions[] = {
-        {"world", &lua::Binding::native<&world>}, {"backends", &lua::Binding::native<&getBackends>}, {"category", &lua::Binding::native<&getCategory>}, {"categories", &lua::Binding::native<&getCategories>}, {nullptr, nullptr},
-    };
-    lua::Binding::newModule(L, functions);
+    const auto functions = std::to_array<luaL_Reg>({
+        {"world", &lua::Binding::native<&world>},
+        {"backends", &lua::Binding::native<&getBackends>},
+        {"category", &lua::Binding::native<&getCategory>},
+        {"categories", &lua::Binding::native<&getCategories>},
+        {nullptr, nullptr},
+    });
+    lua::Binding::newModule(L, functions.data());
     CollisionShape3DBinding::addFunctions(L);
     Fracture3DBinding::addFunctions(L);
     SoftBody3DBinding::addFunctions(L);

@@ -1,5 +1,6 @@
 #include "debug/ConsoleBinding.hpp"
 
+#include <array>
 #include <lua.hpp>
 #include <optional>
 
@@ -136,10 +137,15 @@ int ConsoleBinding::consoleEnabled(lua_State* L) {
 }
 
 void ConsoleBinding::addFunctions(lua_State* L) {
-    const luaL_Reg functions[] = {
-        {"addCommand", &lua::Binding::native<&addCommand>}, {"removeCommand", &lua::Binding::native<&removeCommand>}, {"runCommand", &lua::Binding::native<&runCommand>}, {"commands", &lua::Binding::native<&commands>}, {"consoleEnabled", &lua::Binding::native<&consoleEnabled>}, {nullptr, nullptr},
-    };
-    luaL_setfuncs(L, functions, 0);
+    const auto functions = std::to_array<luaL_Reg>({
+        {"addCommand", &lua::Binding::native<&addCommand>},
+        {"removeCommand", &lua::Binding::native<&removeCommand>},
+        {"runCommand", &lua::Binding::native<&runCommand>},
+        {"commands", &lua::Binding::native<&commands>},
+        {"consoleEnabled", &lua::Binding::native<&consoleEnabled>},
+        {nullptr, nullptr},
+    });
+    luaL_setfuncs(L, functions.data(), 0);
 }
 
 } // namespace haylen::lua::debug

@@ -14,7 +14,7 @@ class CiNamesTest:
     JOB_NAME = re.compile(r"^    name: (?P<name>.+)$")
     STEPS = re.compile(r"^(?P<indent> *)steps:$")
     PLATFORM_JOB = re.compile(r"^(linux|windows|macos|web|web-dynamic|android|android-auto|apple|apple-simulator|carplay|visionos)-(sdk|tests|apps|gpu|ui)$")
-    ENGINE_JOBS = ("checks", "sanitizers", "gcc", "test-project", "fuzz", "port")
+    ENGINE_JOBS = ("checks", "sanitizers", "gcc", "tidy", "test-project", "fuzz", "port")
     EXPRESSION = "${{"
     # The names that keep the spelling of their brand, which starts with a lowercase letter.
     BRANDS = ("iOS", "macOS", "tvOS", "visionOS")

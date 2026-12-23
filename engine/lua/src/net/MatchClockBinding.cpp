@@ -1,5 +1,6 @@
 #include "net/MatchClockBinding.hpp"
 
+#include <array>
 #include <optional>
 
 #include "haylen/lua/Binding.hpp"
@@ -102,11 +103,11 @@ int MatchClockBinding::getStepRate(lua_State* L) {
 }
 
 void MatchClockBinding::addFunctions(lua_State* L) {
-    const luaL_Reg functions[] = {
+    const auto functions = std::to_array<luaL_Reg>({
         {"newMatchClock", &lua::Binding::native<&newMatchClock>},
         {nullptr, nullptr},
-    };
-    luaL_setfuncs(L, functions, 0);
+    });
+    luaL_setfuncs(L, functions.data(), 0);
 }
 
 void MatchClockBinding::install(lua_State* L) {

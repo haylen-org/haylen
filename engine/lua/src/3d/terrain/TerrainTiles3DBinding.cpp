@@ -2,6 +2,7 @@
 
 #include <lua.hpp>
 
+#include <array>
 #include <memory>
 #include <optional>
 #include <span>
@@ -146,11 +147,11 @@ int TerrainTiles3DBinding::tileCount(lua_State* L) {
 }
 
 void TerrainTiles3DBinding::addFunctions(lua_State* L) {
-    const luaL_Reg functions[] = {
+    const auto functions = std::to_array<luaL_Reg>({
         {"newTiles", &lua::Binding::native<&newTiles>},
         {nullptr, nullptr},
-    };
-    luaL_setfuncs(L, functions, 0);
+    });
+    luaL_setfuncs(L, functions.data(), 0);
 }
 
 void TerrainTiles3DBinding::install(lua_State* L) {

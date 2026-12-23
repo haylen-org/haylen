@@ -90,35 +90,35 @@ class BoxInstance final {
   private:
     // The center and half size of the box, the margin of its quad and its flags, its fill and border colors, the widths of its sides as shares of its height or width, and the horizontal radii of its corners as shares of its width.
     struct FrameRecord {
-        float frame[4];
-        float form[2];
+        std::array<float, 4> frame;
+        std::array<float, 2> form;
         std::uint32_t fill;
         std::uint32_t border;
-        std::uint16_t widths[4];
-        std::uint16_t radiiX[4];
+        std::array<std::uint16_t, 4> widths;
+        std::array<std::uint16_t, 4> radiiX;
     };
 
     // The vertical radii of the corners as shares of the height, their exponents as half floats, the colors of the sides, and the dash, the gap and 1 for dots.
     struct CornerRecord {
-        std::uint16_t radiiY[4];
-        std::uint16_t exponents[4];
-        std::uint32_t sides[4];
-        float dash[4];
+        std::array<std::uint16_t, 4> radiiY;
+        std::array<std::uint16_t, 4> exponents;
+        std::array<std::uint32_t, 4> sides;
+        std::array<float, 4> dash;
     };
 
     // Where the gradients of the fill and the border lie on the box and the kinds and rows of both.
     struct PaintRecord {
-        float fill[4];
-        float border[4];
-        float paints[4];
+        std::array<float, 4> fill;
+        std::array<float, 4> border;
+        std::array<float, 4> paints;
     };
 
     // The vertical radii and exponents of the corners, and the offset, deviation and spread of the shadow.
     struct ShadowRecord {
-        std::uint16_t radiiY[4];
-        std::uint16_t exponents[4];
-        float shadow[4];
-        std::uint8_t unused[16];
+        std::array<std::uint16_t, 4> radiiY;
+        std::array<std::uint16_t, 4> exponents;
+        std::array<float, 4> shadow;
+        std::array<std::uint8_t, 16> unused;
     };
 
     static constexpr float kInsetFlag = 1.0F;

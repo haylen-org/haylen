@@ -1,5 +1,6 @@
 #include "development/HotReloadBinding.hpp"
 
+#include <array>
 #include <memory>
 #include <optional>
 #include <stdexcept>
@@ -85,10 +86,15 @@ int HotReloadBinding::addHandler(lua_State* L) {
 }
 
 int HotReloadBinding::open(lua_State* L) {
-    const luaL_Reg functions[] = {
-        {"active", &Binding::native<&active>}, {"mode", &Binding::native<&mode>}, {"keep", &Binding::native<&keep>}, {"restartOnChange", &Binding::native<&restartOnChange>}, {"addHandler", &Binding::native<&addHandler>}, {nullptr, nullptr},
-    };
-    Binding::newModule(L, functions);
+    const auto functions = std::to_array<luaL_Reg>({
+        {"active", &Binding::native<&active>},
+        {"mode", &Binding::native<&mode>},
+        {"keep", &Binding::native<&keep>},
+        {"restartOnChange", &Binding::native<&restartOnChange>},
+        {"addHandler", &Binding::native<&addHandler>},
+        {nullptr, nullptr},
+    });
+    Binding::newModule(L, functions.data());
     return 1;
 }
 

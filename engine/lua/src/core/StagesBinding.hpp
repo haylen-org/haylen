@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -28,7 +29,7 @@ class StagesBinding final {
     [[nodiscard]] static haylen::core::Connection addHook(lua_State* L, std::string_view stage, const Order& order, std::shared_ptr<Owners::Function> function);
 
   private:
-    static constexpr std::string_view kAddFields[] = {"before", "after", "owner"};
+    static constexpr auto kAddFields = std::to_array<std::string_view>({"before", "after", "owner"});
 
     // The plugin that the hooks of scripts belong to, which the `before` and `after` of other hooks name.
     static constexpr std::string_view kPlugin = "haylen.lua";

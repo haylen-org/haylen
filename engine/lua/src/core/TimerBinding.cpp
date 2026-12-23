@@ -2,6 +2,7 @@
 
 #include <lua.hpp>
 
+#include <array>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -226,10 +227,14 @@ bool TimerBinding::ServiceTimer::isBlocked() const noexcept {
 }
 
 int TimerBinding::open(lua_State* L) {
-    const luaL_Reg functions[] = {
-        {"after", &lua::Binding::native<&after>}, {"every", &lua::Binding::native<&every>}, {"waitAsync", &lua::Binding::native<&waitAsync>}, {"newScheduler", &lua::Binding::native<&newScheduler>}, {nullptr, nullptr},
-    };
-    lua::Binding::newModule(L, functions);
+    const auto functions = std::to_array<luaL_Reg>({
+        {"after", &lua::Binding::native<&after>},
+        {"every", &lua::Binding::native<&every>},
+        {"waitAsync", &lua::Binding::native<&waitAsync>},
+        {"newScheduler", &lua::Binding::native<&newScheduler>},
+        {nullptr, nullptr},
+    });
+    lua::Binding::newModule(L, functions.data());
     return 1;
 }
 

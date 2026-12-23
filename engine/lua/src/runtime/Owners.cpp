@@ -127,7 +127,8 @@ Owners::Scope& Owners::pushScope(lua_State* L, int owner) {
     lua_pop(L, 1);
 
     // The scope keeps the functions of the owner's listeners in its user value, reachable only through the owner.
-    auto* scope = new (lua_newuserdatauv(L, sizeof(Scope), 1)) Scope{.queue = &Runtime::getEngine(L).getFrameQueue()};
+    auto* scope = std::construct_at(static_cast<Scope*>(lua_newuserdatauv(L, sizeof(Scope), 1)));
+    scope->queue = &Runtime::getEngine(L).getFrameQueue();
     luaL_setmetatable(L, kScopeType);
     lua_newtable(L);
     lua_setiuservalue(L, -2, 1);

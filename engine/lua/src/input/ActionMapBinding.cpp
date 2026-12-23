@@ -2,6 +2,7 @@
 
 #include <lua.hpp>
 
+#include <array>
 #include <cstdint>
 #include <format>
 #include <memory>
@@ -334,10 +335,10 @@ void ActionMapBinding::install(lua_State* L) {
 }
 
 void ActionMapBinding::addFunctions(lua_State* L) {
-    const luaL_Reg functions[] = {
+    const auto functions = std::to_array<luaL_Reg>({
         {"newActionMap", &lua::Binding::native<&newActionMap>}, {"actions", &lua::Binding::native<&actions>}, {"loadActions", &onDefault<&load>}, {"saveActions", &onDefault<&save>}, {"actionNames", &onDefault<&names>}, {"defineAction", &onDefault<&define>}, {"removeAction", &onDefault<&remove>}, {"clearActions", &onDefault<&clear>}, {"actionDefinition", &onDefault<&definition>}, {"setPressThreshold", &onDefault<&setPressThreshold>}, {"down", &onDefault<&readFlag<&haylen::input::ActionMap::isDown>>}, {"pressed", &onDefault<&readFlag<&haylen::input::ActionMap::isPressed>>}, {"released", &onDefault<&readFlag<&haylen::input::ActionMap::isReleased>>}, {"value", &onDefault<&value>}, {"vector", &onDefault<&vector>}, {"stepDown", &onDefault<&readFlag<&haylen::input::ActionMap::isStepDown>>}, {"stepPressed", &onDefault<&readFlag<&haylen::input::ActionMap::isStepPressed>>}, {"stepReleased", &onDefault<&readFlag<&haylen::input::ActionMap::isStepReleased>>}, {"consumePress", &onDefault<&consumePress>}, {"setContext", &onDefault<&setContext>}, {"removeContext", &onDefault<&removeContext>}, {"contexts", &onDefault<&contexts>}, {nullptr, nullptr},
-    };
-    luaL_setfuncs(L, functions, 0);
+    });
+    luaL_setfuncs(L, functions.data(), 0);
 }
 
 } // namespace haylen::lua::input

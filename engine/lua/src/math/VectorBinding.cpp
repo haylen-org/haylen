@@ -1,5 +1,7 @@
 #include "math/VectorBinding.hpp"
 
+#include <array>
+
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "math/NumberText.hpp"
@@ -72,10 +74,15 @@ void VectorBinding::install(lua_State* L) {
 }
 
 void VectorBinding::addFunctions(lua_State* L) {
-    const luaL_Reg functions[] = {
-        {"vec3", &lua::Binding::native<&newVec3>}, {"vec4", &lua::Binding::native<&newVec4>}, {"right", &lua::Binding::function<&haylen::math::Vec3::right>}, {"up", &lua::Binding::function<&haylen::math::Vec3::up>}, {"forward", &lua::Binding::function<&haylen::math::Vec3::forward>}, {nullptr, nullptr},
-    };
-    luaL_setfuncs(L, functions, 0);
+    const auto functions = std::to_array<luaL_Reg>({
+        {"vec3", &lua::Binding::native<&newVec3>},
+        {"vec4", &lua::Binding::native<&newVec4>},
+        {"right", &lua::Binding::function<&haylen::math::Vec3::right>},
+        {"up", &lua::Binding::function<&haylen::math::Vec3::up>},
+        {"forward", &lua::Binding::function<&haylen::math::Vec3::forward>},
+        {nullptr, nullptr},
+    });
+    luaL_setfuncs(L, functions.data(), 0);
 }
 
 } // namespace haylen::lua::math

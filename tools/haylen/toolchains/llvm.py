@@ -10,7 +10,7 @@ from haylen.model.tool_status import ToolStatus
 
 
 class Llvm:
-    """The LLVM tools of the fuzzers and of the coverage report: a Clang that links libFuzzer, which the Clang of Xcode does not ship, from the folder that `--llvm` or `HAYLEN_LLVM` names or from a package manager, and the profile tools, which Xcode ships on macOS and the path holds elsewhere."""
+    """The LLVM tools of the fuzzers, of the coverage report and of the check of the rules of the code: a Clang that links libFuzzer, which the Clang of Xcode does not ship, from the folder that `--llvm` or `HAYLEN_LLVM` names or from a package manager, clang-tidy from the same folders or from the path, and the profile tools, which Xcode ships on macOS and the path holds elsewhere."""
 
     VARIABLE = "HAYLEN_LLVM"
     PACKAGE_FOLDERS = ("/opt/homebrew/opt/llvm/bin", "/usr/local/opt/llvm/bin")
@@ -43,6 +43,18 @@ class Llvm:
             if clang.is_file() and clangxx.is_file():
                 return clang, clangxx
         raise MissingToolchainError(f"No Clang with libFuzzer was found. {Llvm.INSTALL}")
+
+    @staticmethod
+    def clang_tidy(requested: str | None, environment: Mapping[str, str]) -> Path:
+        """The clang-tidy of the LLVM that the command, the environment or a package manager gives, or the one on the path."""
+        for folder in Llvm.folders(requested, environment):
+            tool = folder / Host.executable("clang-tidy")
+            if tool.is_file():
+                return tool
+        found = None if requested else shutil.which("clang-tidy")
+        if found is None:
+            raise MissingToolchainError(f'The command "clang-tidy" was not found. {Llvm.INSTALL.replace("apt install clang libclang-rt-dev", "apt install clang-tidy")}')
+        return Path(found)
 
     @staticmethod
     def tool(name: str, context: ToolingContext) -> Path:

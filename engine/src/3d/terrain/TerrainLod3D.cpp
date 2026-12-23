@@ -1,5 +1,6 @@
 #include "haylen/3d/terrain/TerrainLod3D.hpp"
 
+#include <array>
 #include <cmath>
 #include <stdexcept>
 
@@ -113,7 +114,7 @@ bool TerrainLod3D::balance(std::span<const Tile> tiles) {
         const int row = leaf.row * span;
         bool tooCoarse = false;
         for (int step = 0; step < span && leaf.level > 1 && !tooCoarse; ++step) {
-            const int around[4] = {getLevelAt(tiles, leaf.tile, column - 1, row + step), getLevelAt(tiles, leaf.tile, column + span, row + step), getLevelAt(tiles, leaf.tile, column + step, row - 1), getLevelAt(tiles, leaf.tile, column + step, row + span)};
+            const std::array<int, 4> around = {getLevelAt(tiles, leaf.tile, column - 1, row + step), getLevelAt(tiles, leaf.tile, column + span, row + step), getLevelAt(tiles, leaf.tile, column + step, row - 1), getLevelAt(tiles, leaf.tile, column + step, row + span)};
             for (const int level : around) {
                 tooCoarse = tooCoarse || (level >= 0 && level < leaf.level - 1);
             }

@@ -1,6 +1,7 @@
 #include "3d/navigation/recast/TileBaker.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <limits>
 #include <memory>
@@ -79,14 +80,14 @@ TileBaker::Column TileBaker::bake(const SourceGeometry3D& source, std::span<cons
     }
 
     const math::Box3D area = grid.getBakeBounds(x, z, settings.cellSize);
-    const float minimum[3] = {area.min.x, bottom, area.min.z};
-    const float maximum[3] = {area.max.x, top, area.max.z};
+    const std::array<float, 3> minimum = {area.min.x, bottom, area.min.z};
+    const std::array<float, 3> maximum = {area.max.x, top, area.max.z};
     const auto vertexCount = static_cast<int>(vertices.size() / 3);
     const auto triangleCount = static_cast<int>(areas.size());
 
     const std::unique_ptr<rcHeightfield, decltype(&rcFreeHeightField)> solid(rcAllocHeightfield(), &rcFreeHeightField);
     require(solid != nullptr, x, z);
-    require(rcCreateHeightfield(&context, *solid, config.width, config.height, minimum, maximum, config.cs, config.ch), x, z);
+    require(rcCreateHeightfield(&context, *solid, config.width, config.height, minimum.data(), maximum.data(), config.cs, config.ch), x, z);
     rcClearUnwalkableTriangles(&context, slopeDegrees, vertices.data(), vertexCount, corners.data(), triangleCount, areas.data());
     require(rcRasterizeTriangles(&context, vertices.data(), vertexCount, corners.data(), areas.data(), triangleCount, *solid, config.walkableClimb), x, z);
 

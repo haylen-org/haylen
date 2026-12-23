@@ -1,5 +1,6 @@
 #include "math/Geometry3DBinding.hpp"
 
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <format>
@@ -258,10 +259,26 @@ void Geometry3DBinding::install(lua_State* L) {
 }
 
 void Geometry3DBinding::addFunctions(lua_State* L) {
-    const luaL_Reg functions[] = {
-        {"plane3d", &lua::Binding::function<&haylen::math::Plane3D::fromNormal>}, {"plane3dFromPoint", &lua::Binding::function<&haylen::math::Plane3D::fromPoint>}, {"plane3dFromPoints", &lua::Binding::function<&haylen::math::Plane3D::fromPoints>}, {"ray3d", &lua::Binding::function<&newRay>}, {"ray3dBetween", &lua::Binding::function<&haylen::math::Ray3D::between>}, {"ray3dFromView", &lua::Binding::native<&rayFromView>}, {"segment3d", &lua::Binding::function<&newSegment>}, {"box3d", &lua::Binding::function<&newBox>}, {"box3dFromCenter", &lua::Binding::function<&haylen::math::Box3D::fromCenter>}, {"box3dBounds", &lua::Binding::function<&boxBounds>}, {"sphere3d", &lua::Binding::function<&newSphere>}, {"obb3d", &lua::Binding::function<&newObb>}, {"obb3dFromTransform", &lua::Binding::function<&haylen::math::Obb3D::fromTransform>}, {"capsule3d", &lua::Binding::function<&newCapsule>}, {"triangle3d", &lua::Binding::function<&newTriangle>}, {"frustum3d", &lua::Binding::function<&newFrustum>}, {nullptr, nullptr},
-    };
-    luaL_setfuncs(L, functions, 0);
+    const auto functions = std::to_array<luaL_Reg>({
+        {"plane3d", &lua::Binding::function<&haylen::math::Plane3D::fromNormal>},
+        {"plane3dFromPoint", &lua::Binding::function<&haylen::math::Plane3D::fromPoint>},
+        {"plane3dFromPoints", &lua::Binding::function<&haylen::math::Plane3D::fromPoints>},
+        {"ray3d", &lua::Binding::function<&newRay>},
+        {"ray3dBetween", &lua::Binding::function<&haylen::math::Ray3D::between>},
+        {"ray3dFromView", &lua::Binding::native<&rayFromView>},
+        {"segment3d", &lua::Binding::function<&newSegment>},
+        {"box3d", &lua::Binding::function<&newBox>},
+        {"box3dFromCenter", &lua::Binding::function<&haylen::math::Box3D::fromCenter>},
+        {"box3dBounds", &lua::Binding::function<&boxBounds>},
+        {"sphere3d", &lua::Binding::function<&newSphere>},
+        {"obb3d", &lua::Binding::function<&newObb>},
+        {"obb3dFromTransform", &lua::Binding::function<&haylen::math::Obb3D::fromTransform>},
+        {"capsule3d", &lua::Binding::function<&newCapsule>},
+        {"triangle3d", &lua::Binding::function<&newTriangle>},
+        {"frustum3d", &lua::Binding::function<&newFrustum>},
+        {nullptr, nullptr},
+    });
+    luaL_setfuncs(L, functions.data(), 0);
 }
 
 haylen::math::Segment3D Geometry3DBinding::newSegment(haylen::math::Vec3 start, haylen::math::Vec3 end) {

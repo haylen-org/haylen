@@ -156,10 +156,15 @@ void SphericalBinding::install(lua_State* L) {
 }
 
 void SphericalBinding::addFunctions(lua_State* L) {
-    const luaL_Reg functions[] = {
-        {"spherical", &lua::Binding::native<&newSpherical>}, {"cylindrical", &lua::Binding::native<&newCylindrical>}, {"sphericalHarmonics", &lua::Binding::native<&newHarmonics>}, {"sphericalHarmonicsFromCubemap", &lua::Binding::native<&harmonicsFromCubemap>}, {"sphericalHarmonicsFromPanorama", &lua::Binding::native<&harmonicsFromPanorama>}, {nullptr, nullptr},
-    };
-    luaL_setfuncs(L, functions, 0);
+    const auto functions = std::to_array<luaL_Reg>({
+        {"spherical", &lua::Binding::native<&newSpherical>},
+        {"cylindrical", &lua::Binding::native<&newCylindrical>},
+        {"sphericalHarmonics", &lua::Binding::native<&newHarmonics>},
+        {"sphericalHarmonicsFromCubemap", &lua::Binding::native<&harmonicsFromCubemap>},
+        {"sphericalHarmonicsFromPanorama", &lua::Binding::native<&harmonicsFromPanorama>},
+        {nullptr, nullptr},
+    });
+    luaL_setfuncs(L, functions.data(), 0);
 }
 
 } // namespace haylen::lua::math

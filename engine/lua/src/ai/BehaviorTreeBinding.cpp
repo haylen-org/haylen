@@ -1,6 +1,7 @@
 #include "ai/BehaviorTreeBinding.hpp"
 
 #include <algorithm>
+#include <array>
 #include <format>
 #include <optional>
 #include <stdexcept>
@@ -425,10 +426,25 @@ void BehaviorTreeBinding::install(lua_State* L) {
 }
 
 void BehaviorTreeBinding::addFunctions(lua_State* L) {
-    const luaL_Reg functions[] = {
-        {"sequence", &lua::Binding::native<&sequence>}, {"selector", &lua::Binding::native<&selector>}, {"parallel", &lua::Binding::native<&parallel>}, {"inverter", &lua::Binding::native<&inverter>}, {"succeeder", &lua::Binding::native<&succeeder>}, {"failer", &lua::Binding::native<&failer>}, {"repeater", &lua::Binding::native<&repeater>}, {"retry", &lua::Binding::native<&retry>}, {"cooldown", &lua::Binding::native<&cooldown>}, {"timeout", &lua::Binding::native<&timeout>}, {"wait", &lua::Binding::native<&wait>}, {"condition", &lua::Binding::native<&condition>}, {"action", &lua::Binding::native<&action>}, {"node", &lua::Binding::native<&node>}, {"newBehaviorTree", &lua::Binding::native<&newTree>}, {nullptr, nullptr},
-    };
-    luaL_setfuncs(L, functions, 0);
+    const auto functions = std::to_array<luaL_Reg>({
+        {"sequence", &lua::Binding::native<&sequence>},
+        {"selector", &lua::Binding::native<&selector>},
+        {"parallel", &lua::Binding::native<&parallel>},
+        {"inverter", &lua::Binding::native<&inverter>},
+        {"succeeder", &lua::Binding::native<&succeeder>},
+        {"failer", &lua::Binding::native<&failer>},
+        {"repeater", &lua::Binding::native<&repeater>},
+        {"retry", &lua::Binding::native<&retry>},
+        {"cooldown", &lua::Binding::native<&cooldown>},
+        {"timeout", &lua::Binding::native<&timeout>},
+        {"wait", &lua::Binding::native<&wait>},
+        {"condition", &lua::Binding::native<&condition>},
+        {"action", &lua::Binding::native<&action>},
+        {"node", &lua::Binding::native<&node>},
+        {"newBehaviorTree", &lua::Binding::native<&newTree>},
+        {nullptr, nullptr},
+    });
+    luaL_setfuncs(L, functions.data(), 0);
 }
 
 } // namespace haylen::lua::ai

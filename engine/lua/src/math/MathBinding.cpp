@@ -1,6 +1,7 @@
 #include "math/MathBinding.hpp"
 
 #include <algorithm>
+#include <array>
 #include <format>
 #include <optional>
 #include <stdexcept>
@@ -729,10 +730,10 @@ void MathBinding::installClasses(lua_State* L) {
 }
 
 int MathBinding::open(lua_State* L) {
-    const luaL_Reg functions[] = {
+    const auto functions = std::to_array<luaL_Reg>({
         {"vec2", &lua::Binding::native<&vec2New>}, {"fromAngle", &lua::Binding::function<&vec2FromAngle>}, {"rect2d", &lua::Binding::native<&rectNew>}, {"fromMinMax", &lua::Binding::function<&haylen::math::Rect2D::fromMinMax>}, {"fromCenter", &lua::Binding::function<&haylen::math::Rect2D::fromCenter>}, {"color", &lua::Binding::native<&colorNew>}, {"white", &lua::Binding::function<&haylen::math::Color::white>}, {"black", &lua::Binding::function<&haylen::math::Color::black>}, {"transparent", &lua::Binding::function<&haylen::math::Color::transparent>}, {"fromRgba8", &lua::Binding::native<&colorFromRgba8>}, {"fromHex", &lua::Binding::native<&colorFromHex>}, {"fromHsv", &lua::Binding::function<&colorFromHsv>}, {"fromLinear", &lua::Binding::function<&haylen::math::Color::fromLinear>}, {"fromTemperature", &lua::Binding::function<&haylen::math::Color::fromTemperature>}, {"contrast", &lua::Binding::function<&haylen::math::Color::contrast>}, {"transform2d", &lua::Binding::function<&transformCompose>}, {"identity", &lua::Binding::function<&haylen::math::Transform2D::identity>}, {"translation", &lua::Binding::function<&haylen::math::Transform2D::translation>}, {"rotation", &lua::Binding::function<&haylen::math::Transform2D::rotation>}, {"scaling", &lua::Binding::function<&haylen::math::Transform2D::scaling>}, {"random", &lua::Binding::native<&randomNew>}, {"noise2d", &lua::Binding::native<&noiseNew>}, {"ease", &lua::Binding::function<&ease>}, {"clamp", &lua::Binding::native<&clampValue>}, {"lerp", &lua::Binding::function<&haylen::math::Math::lerp>}, {"inverseLerp", &lua::Binding::function<&haylen::math::Math::inverseLerp>}, {"remap", &lua::Binding::function<&haylen::math::Math::remap>}, {"smoothstep", &lua::Binding::function<&haylen::math::Math::smoothstep>}, {"moveToward", &lua::Binding::function<&haylen::math::Math::moveToward>}, {"wrapAngle", &lua::Binding::function<&haylen::math::Math::wrapAngle>}, {"dampFactor", &lua::Binding::function<&haylen::math::Math::dampFactor>}, {"sin", &lua::Binding::function<&haylen::math::Math::sin>}, {"cos", &lua::Binding::function<&haylen::math::Math::cos>}, {"asin", &lua::Binding::function<&haylen::math::Math::asin>}, {"acos", &lua::Binding::function<&haylen::math::Math::acos>}, {"atan2", &lua::Binding::function<&haylen::math::Math::atan2>}, {"exp", &lua::Binding::function<&haylen::math::Math::exp>}, {"radians", &lua::Binding::function<&haylen::math::Math::radians>}, {"degrees", &lua::Binding::function<&haylen::math::Math::degrees>}, {"approximately", &lua::Binding::function<&approximatelyValue>}, {"sign", &lua::Binding::function<&haylen::math::Math::sign>}, {"saturate", &lua::Binding::function<&haylen::math::Math::saturate>}, {"intersects", &lua::Binding::native<&circleIntersects>}, {"intersection", &lua::Binding::function<&haylen::math::Geometry2D::intersection>}, {"closestPoint", &lua::Binding::function<&haylen::math::Geometry2D::closestPoint>}, {"distanceToSegment", &lua::Binding::function<&haylen::math::Geometry2D::distanceToSegment>}, {"bounds", &lua::Binding::function<&pointBounds>}, {"polygonContains", &lua::Binding::function<&polygonContains>}, {"polygonSignedArea", &lua::Binding::function<&polygonSignedArea>}, {"polygonCentroid", &lua::Binding::function<&polygonCentroid>}, {"polygonConvex", &lua::Binding::function<&polygonConvex>}, {"convexHull", &lua::Binding::function<&hull>}, {"triangulate", &lua::Binding::native<&triangulatePolygon>}, {"poissonDisk2d", &lua::Binding::native<&poissonDisk2D>}, {"poissonDisk3d", &lua::Binding::native<&poissonDisk3D>}, {nullptr, nullptr},
-    };
-    lua::Binding::newModule(L, functions);
+    });
+    lua::Binding::newModule(L, functions.data());
     VectorBinding::addFunctions(L);
     MatrixBinding::addFunctions(L);
     Noise3DBinding::addFunctions(L);

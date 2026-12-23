@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -30,7 +31,7 @@ class ScriptInspector final : public haylen::debug::Inspector::Provider {
     static void watch(lua_State* L, std::string_view name, int index);
 
   private:
-    static constexpr std::string_view kRoots[] = {"watched", "scenes", "autoloads", "globals", "selected"};
+    static constexpr auto kRoots = std::to_array<std::string_view>({"watched", "scenes", "autoloads", "globals", "selected"});
 
     static void collect(lua_State* L, std::span<const std::string> path, std::vector<haylen::debug::Inspector::Entry>& found, std::size_t& count);
 

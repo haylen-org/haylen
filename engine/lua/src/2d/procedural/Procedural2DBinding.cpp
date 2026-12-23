@@ -1,6 +1,7 @@
 #include "2d/procedural/Procedural2DBinding.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <limits>
 #include <optional>
@@ -409,10 +410,18 @@ int Procedural2DBinding::relaxAsync(lua_State* L) {
 }
 
 int Procedural2DBinding::open(lua_State* L) {
-    const luaL_Reg functions[] = {
-        {"region", &lua::Binding::native<&newRegion>}, {"scatter", &lua::Binding::native<&scatter>}, {"scatterAsync", &lua::Binding::native<&scatterAsync>}, {"delaunay", &lua::Binding::native<&delaunay>}, {"voronoi", &lua::Binding::native<&voronoi>}, {"voronoiAsync", &lua::Binding::native<&voronoiAsync>}, {"relax", &lua::Binding::native<&relax>}, {"relaxAsync", &lua::Binding::native<&relaxAsync>}, {nullptr, nullptr},
-    };
-    lua::Binding::newModule(L, functions);
+    const auto functions = std::to_array<luaL_Reg>({
+        {"region", &lua::Binding::native<&newRegion>},
+        {"scatter", &lua::Binding::native<&scatter>},
+        {"scatterAsync", &lua::Binding::native<&scatterAsync>},
+        {"delaunay", &lua::Binding::native<&delaunay>},
+        {"voronoi", &lua::Binding::native<&voronoi>},
+        {"voronoiAsync", &lua::Binding::native<&voronoiAsync>},
+        {"relax", &lua::Binding::native<&relax>},
+        {"relaxAsync", &lua::Binding::native<&relaxAsync>},
+        {nullptr, nullptr},
+    });
+    lua::Binding::newModule(L, functions.data());
     MapGeneratorsBinding::addFunctions(L);
     PlacementBinding::addFunctions(L);
     return 1;

@@ -1,5 +1,7 @@
 #include "math/QuatBinding.hpp"
 
+#include <array>
+
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Stack.hpp"
@@ -98,10 +100,15 @@ void QuatBinding::install(lua_State* L) {
 }
 
 void QuatBinding::addFunctions(lua_State* L) {
-    const luaL_Reg functions[] = {
-        {"quat", &lua::Binding::native<&newQuat>}, {"fromAxisAngle", &lua::Binding::function<&haylen::math::Quat::fromAxisAngle>}, {"fromEuler", &lua::Binding::function<&fromEuler>}, {"rotationBetween", &lua::Binding::function<&haylen::math::Quat::between>}, {"lookRotation", &lua::Binding::function<&lookRotation>}, {nullptr, nullptr},
-    };
-    luaL_setfuncs(L, functions, 0);
+    const auto functions = std::to_array<luaL_Reg>({
+        {"quat", &lua::Binding::native<&newQuat>},
+        {"fromAxisAngle", &lua::Binding::function<&haylen::math::Quat::fromAxisAngle>},
+        {"fromEuler", &lua::Binding::function<&fromEuler>},
+        {"rotationBetween", &lua::Binding::function<&haylen::math::Quat::between>},
+        {"lookRotation", &lua::Binding::function<&lookRotation>},
+        {nullptr, nullptr},
+    });
+    luaL_setfuncs(L, functions.data(), 0);
 }
 
 } // namespace haylen::lua::math

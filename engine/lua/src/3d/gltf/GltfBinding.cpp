@@ -1,6 +1,7 @@
 #include "3d/gltf/GltfBinding.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <exception>
 #include <optional>
@@ -43,10 +44,16 @@ namespace haylen::lua::gltf {
 using haylen::gltf::Document;
 
 int GltfBinding::open(lua_State* L) {
-    const luaL_Reg functions[] = {
-        {"addExtension", &lua::Binding::native<&addExtension>}, {"read", &lua::Binding::native<&read>}, {"readAsync", &lua::Binding::native<&readAsync>}, {"decode", &lua::Binding::native<&decode>}, {"decodeAsync", &lua::Binding::native<&decodeAsync>}, {"parsePointer", &lua::Binding::native<&parsePointer>}, {nullptr, nullptr},
-    };
-    lua::Binding::newModule(L, functions);
+    const auto functions = std::to_array<luaL_Reg>({
+        {"addExtension", &lua::Binding::native<&addExtension>},
+        {"read", &lua::Binding::native<&read>},
+        {"readAsync", &lua::Binding::native<&readAsync>},
+        {"decode", &lua::Binding::native<&decode>},
+        {"decodeAsync", &lua::Binding::native<&decodeAsync>},
+        {"parsePointer", &lua::Binding::native<&parsePointer>},
+        {nullptr, nullptr},
+    });
+    lua::Binding::newModule(L, functions.data());
     return 1;
 }
 

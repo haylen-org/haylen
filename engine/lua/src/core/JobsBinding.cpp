@@ -3,6 +3,7 @@
 #include <lua.hpp>
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <memory>
@@ -78,10 +79,15 @@ int JobsBinding::runningCount(lua_State* L) {
 }
 
 int JobsBinding::open(lua_State* L) {
-    const luaL_Reg functions[] = {
-        {"spawn", &Binding::native<&spawn>}, {"checkpoint", &checkpoint}, {"setBudget", &Binding::native<&setBudget>}, {"budget", &Binding::native<&budget>}, {"runningCount", &Binding::native<&runningCount>}, {nullptr, nullptr},
-    };
-    Binding::newModule(L, functions);
+    const auto functions = std::to_array<luaL_Reg>({
+        {"spawn", &Binding::native<&spawn>},
+        {"checkpoint", &checkpoint},
+        {"setBudget", &Binding::native<&setBudget>},
+        {"budget", &Binding::native<&budget>},
+        {"runningCount", &Binding::native<&runningCount>},
+        {nullptr, nullptr},
+    });
+    Binding::newModule(L, functions.data());
     return 1;
 }
 

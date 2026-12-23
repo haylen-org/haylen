@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <functional>
 #include <new>
@@ -10,20 +11,20 @@ namespace haylen::core {
 
 template <typename Signature> class InplaceFunction;
 
-// A move-only function that keeps its callable inside itself and never allocates, for the jobs that the engine schedules every frame. A callable that does not fit its room, or that may throw when it moves, does not compile, and `fits` tells whether one does.
+// A move-only function that keeps its callable inside itself and never allocates, for the jobs that the engine schedules every frame. A callable that does not fit its room, or that may throw when it moves, does not compile, and `kFits` tells whether one does.
 template <typename Result, typename... Args> class InplaceFunction<Result(Args...)> final {
   public:
     static constexpr std::size_t kCapacity = 64;
 
-    template <typename Callable> static constexpr bool fits = sizeof(Callable) <= kCapacity && alignof(Callable) <= alignof(std::max_align_t) && std::is_nothrow_move_constructible_v<Callable>;
+    template <typename Callable> static constexpr bool kFits = sizeof(Callable) <= kCapacity && alignof(Callable) <= alignof(std::max_align_t) && std::is_nothrow_move_constructible_v<Callable>;
 
     InplaceFunction() noexcept = default;
 
     template <typename Callable>
         requires(!std::is_same_v<std::remove_cvref_t<Callable>, InplaceFunction> && std::is_invocable_r_v<Result, std::decay_t<Callable>&, Args...>)
     InplaceFunction(Callable&& callable) : operations(&kOperations<std::decay_t<Callable>>) {
-        static_assert(fits<std::decay_t<Callable>>, "The callable of an inplace function must fit its room and move without throwing.");
-        ::new (static_cast<void*>(storage)) std::decay_t<Callable>(std::forward<Callable>(callable));
+        static_assert(kFits<std::decay_t<Callable>>, "The callable of an inplace function must fit its room and move without throwing.");
+        ::new (static_cast<void*>(storage.data())) std::decay_t<Callable>(std::forward<Callable>(callable));
     }
 
     ~InplaceFunction() {
@@ -35,7 +36,7 @@ template <typename Result, typename... Args> class InplaceFunction<Result(Args..
 
     InplaceFunction(InplaceFunction&& other) noexcept : operations(std::exchange(other.operations, nullptr)) {
         if (operations != nullptr) {
-            operations->relocate(other.storage, storage);
+            operations->relocate(other.storage.data(), storage.data());
         }
     }
 
@@ -44,7 +45,7 @@ template <typename Result, typename... Args> class InplaceFunction<Result(Args..
             reset();
             operations = std::exchange(other.operations, nullptr);
             if (operations != nullptr) {
-                operations->relocate(other.storage, storage);
+                operations->relocate(other.storage.data(), storage.data());
             }
         }
 
@@ -52,7 +53,7 @@ template <typename Result, typename... Args> class InplaceFunction<Result(Args..
     }
 
     Result operator()(Args... args) {
-        return operations->invoke(storage, std::forward<Args>(args)...);
+        return operations->invoke(storage.data(), std::forward<Args>(args)...);
     }
 
     [[nodiscard]] bool isEmpty() const noexcept {
@@ -62,7 +63,7 @@ template <typename Result, typename... Args> class InplaceFunction<Result(Args..
     // Destroys the callable and what it holds, which leaves the function empty.
     void reset() noexcept {
         if (const Operations* current = std::exchange(operations, nullptr)) {
-            current->destroy(storage);
+            current->destroy(storage.data());
         }
     }
 
@@ -97,7 +98,7 @@ template <typename Result, typename... Args> class InplaceFunction<Result(Args..
 
     template <typename Callable> static constexpr Operations kOperations{&invokeCallable<Callable>, &relocateCallable<Callable>, &destroyCallable<Callable>};
 
-    alignas(std::max_align_t) std::byte storage[kCapacity];
+    alignas(std::max_align_t) std::array<std::byte, kCapacity> storage;
     const Operations* operations = nullptr;
 };
 

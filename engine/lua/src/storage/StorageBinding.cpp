@@ -2,6 +2,7 @@
 
 #include <lua.hpp>
 
+#include <array>
 #include <exception>
 #include <format>
 #include <initializer_list>
@@ -549,10 +550,10 @@ void StorageBinding::installSharedStorage(lua_State* L) {
 int StorageBinding::open(lua_State* L) {
     constexpr Target target = Target::App;
     installSharedStorage(L);
-    const luaL_Reg functions[] = {
+    const auto functions = std::to_array<luaL_Reg>({
         {"readText", &lua::Binding::native<&readText<target>>}, {"writeText", &lua::Binding::native<&writeText<target>>}, {"readJson", &lua::Binding::native<&readJson<target>>}, {"writeJson", &lua::Binding::native<&writeJson<target>>}, {"exists", &lua::Binding::native<&exists<target>>}, {"remove", &lua::Binding::native<&remove<target>>}, {"list", &lua::Binding::native<&list<target>>}, {"flush", &lua::Binding::native<&flush<target>>}, {"root", &lua::Binding::native<&root<target>>}, {"shared", &lua::Binding::native<&shared>}, {"setSaveVersion", &lua::Binding::native<&setSaveVersion>}, {"saveVersion", &lua::Binding::native<&saveVersion>}, {"addMigration", &lua::Binding::native<&addMigration>}, {"clearMigrations", &lua::Binding::native<&clearMigrations>}, {"exportSlot", &lua::Binding::native<&exportSlot>}, {"importSlot", &lua::Binding::native<&importSlot>}, {"writeSlot", &lua::Binding::native<&writeSlot>}, {"readSlot", &lua::Binding::native<&readSlot>}, {"slotInfo", &lua::Binding::native<&slotInfo>}, {"slotExists", &lua::Binding::native<&slotExists>}, {"removeSlot", &lua::Binding::native<&removeSlot>}, {"listSlots", &lua::Binding::native<&listSlots>}, {"readTextAsync", &lua::Binding::native<&readTextAsync<target>>}, {"writeTextAsync", &lua::Binding::native<&writeTextAsync<target>>}, {"readJsonAsync", &lua::Binding::native<&readJsonAsync<target>>}, {"writeJsonAsync", &lua::Binding::native<&writeJsonAsync<target>>}, {"removeAsync", &lua::Binding::native<&removeAsync<target>>}, {"listAsync", &lua::Binding::native<&listAsync<target>>}, {"writeSlotAsync", &lua::Binding::native<&writeSlotAsync>}, {"readSlotAsync", &lua::Binding::native<&readSlotAsync>}, {"slotInfoAsync", &lua::Binding::native<&slotInfoAsync>}, {"removeSlotAsync", &lua::Binding::native<&removeSlotAsync>}, {"listSlotsAsync", &lua::Binding::native<&listSlotsAsync>}, {"pushSlotAsync", &lua::Binding::native<&pushSlotAsync>}, {"pullSlotAsync", &lua::Binding::native<&pullSlotAsync>}, {"listRemoteSlotsAsync", &lua::Binding::native<&listRemoteSlotsAsync>}, {"removeRemoteSlotAsync", &lua::Binding::native<&removeRemoteSlotAsync>}, {"setResumeState", &lua::Binding::native<&setResumeState>}, {"resumeState", &lua::Binding::native<&resumeState>}, {nullptr, nullptr},
-    };
-    lua::Binding::newModule(L, functions);
+    });
+    lua::Binding::newModule(L, functions.data());
     return 1;
 }
 

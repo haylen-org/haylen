@@ -1,5 +1,6 @@
 #include "2d/lighting/Lighting2DBinding.hpp"
 
+#include <array>
 #include <cstdint>
 
 #include "2d/lighting/LightBinding.hpp"
@@ -30,10 +31,16 @@ int Lighting2DBinding::flicker(lua_State* L) {
 }
 
 int Lighting2DBinding::open(lua_State* L) {
-    const luaL_Reg functions[] = {
-        {"flicker", &lua::Binding::native<&flicker>}, {"newLight", &lua::Binding::native<&LightBinding::newLight>}, {"illuminate", &lua::Binding::native<&LightBinding::illuminate>}, {"falloff", &lua::Binding::native<&LightBinding::falloff>}, {"newOccluder", &lua::Binding::native<&OccluderBinding::newOccluder>}, {"occludersFromMap", &lua::Binding::native<&OccluderBinding::fromMap>}, {nullptr, nullptr},
-    };
-    lua::Binding::newModule(L, functions);
+    const auto functions = std::to_array<luaL_Reg>({
+        {"flicker", &lua::Binding::native<&flicker>},
+        {"newLight", &lua::Binding::native<&LightBinding::newLight>},
+        {"illuminate", &lua::Binding::native<&LightBinding::illuminate>},
+        {"falloff", &lua::Binding::native<&LightBinding::falloff>},
+        {"newOccluder", &lua::Binding::native<&OccluderBinding::newOccluder>},
+        {"occludersFromMap", &lua::Binding::native<&OccluderBinding::fromMap>},
+        {nullptr, nullptr},
+    });
+    lua::Binding::newModule(L, functions.data());
     return 1;
 }
 

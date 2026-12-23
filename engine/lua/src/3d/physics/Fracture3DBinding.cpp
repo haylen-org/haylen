@@ -1,5 +1,6 @@
 #include "3d/physics/Fracture3DBinding.hpp"
 
+#include <array>
 #include <memory>
 #include <stdexcept>
 
@@ -275,13 +276,13 @@ template <auto Field> int Fracture3DBinding::setOption(lua_State* L) {
 }
 
 void Fracture3DBinding::addFunctions(lua_State* L) {
-    const luaL_Reg functions[] = {
+    const auto functions = std::to_array<luaL_Reg>({
         {"cutShape", &lua::Binding::native<&cutShape>},
         {"splitVoronoi", &lua::Binding::native<&splitVoronoi>},
         {"piecesFromGltf", &lua::Binding::native<&piecesFromGltf>},
         {nullptr, nullptr},
-    };
-    luaL_setfuncs(L, functions, 0);
+    });
+    luaL_setfuncs(L, functions.data(), 0);
 }
 
 void Fracture3DBinding::install(lua_State* L) {

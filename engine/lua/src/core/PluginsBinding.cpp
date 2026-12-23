@@ -2,6 +2,7 @@
 
 #include <lua.hpp>
 
+#include <array>
 #include <cstdint>
 #include <format>
 #include <optional>
@@ -87,13 +88,13 @@ int PluginsBinding::section(lua_State* L) {
 }
 
 int PluginsBinding::open(lua_State* L) {
-    const luaL_Reg functions[] = {
+    const auto functions = std::to_array<luaL_Reg>({
         {"list", &Binding::native<&list>},
         {"section", &Binding::native<&section>},
         {"service", &Binding::native<&service>},
         {nullptr, nullptr},
-    };
-    Binding::newModule(L, functions);
+    });
+    Binding::newModule(L, functions.data());
     return 1;
 }
 

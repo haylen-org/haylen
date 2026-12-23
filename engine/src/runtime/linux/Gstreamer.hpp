@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <mutex>
@@ -50,7 +51,7 @@ class Gstreamer final {
         void (*needData)(void* source, unsigned int length, void* data);
         void (*enoughData)(void* source, void* data);
         int (*seekData)(void* source, std::uint64_t offset, void* data);
-        void* reserved[4];
+        std::array<void*, 4> reserved;
     };
 
     // The functions that the decoders call, with the objects of GStreamer as opaque pointers, and the handle of its core library, whose dependencies bring the signals of GObject.

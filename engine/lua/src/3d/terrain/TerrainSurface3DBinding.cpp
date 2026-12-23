@@ -2,6 +2,7 @@
 
 #include <lua.hpp>
 
+#include <array>
 #include <memory>
 
 #include "3d/graphics/Material3DBinding.hpp"
@@ -113,11 +114,11 @@ int TerrainSurface3DBinding::highWeights(lua_State* L) {
 }
 
 void TerrainSurface3DBinding::addFunctions(lua_State* L) {
-    const luaL_Reg functions[] = {
+    const auto functions = std::to_array<luaL_Reg>({
         {"newSurface", &lua::Binding::native<&newSurface>},
         {nullptr, nullptr},
-    };
-    luaL_setfuncs(L, functions, 0);
+    });
+    luaL_setfuncs(L, functions.data(), 0);
 }
 
 void TerrainSurface3DBinding::install(lua_State* L) {

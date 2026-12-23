@@ -1,5 +1,6 @@
 #include "math/Transform3DBinding.hpp"
 
+#include <array>
 #include <vector>
 
 #include "haylen/lua/Binding.hpp"
@@ -122,13 +123,13 @@ void Transform3DBinding::install(lua_State* L) {
 }
 
 void Transform3DBinding::addFunctions(lua_State* L) {
-    const luaL_Reg functions[] = {
+    const auto functions = std::to_array<luaL_Reg>({
         {"transform3d", &lua::Binding::native<&newTransform>},
         {"dualQuat", &lua::Binding::function<&newDualQuat>},
         {"blendDualQuats", &lua::Binding::native<&blendDualQuats>},
         {nullptr, nullptr},
-    };
-    luaL_setfuncs(L, functions, 0);
+    });
+    luaL_setfuncs(L, functions.data(), 0);
 }
 
 } // namespace haylen::lua::math

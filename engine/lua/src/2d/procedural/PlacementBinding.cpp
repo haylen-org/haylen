@@ -1,5 +1,6 @@
 #include "2d/procedural/PlacementBinding.hpp"
 
+#include <array>
 #include <utility>
 
 #include "2d/procedural/Procedural2DBinding.hpp"
@@ -118,12 +119,12 @@ int PlacementBinding::placeAsync(lua_State* L) {
 }
 
 void PlacementBinding::addFunctions(lua_State* L) {
-    const luaL_Reg functions[] = {
+    const auto functions = std::to_array<luaL_Reg>({
         {"place", &lua::Binding::native<&place>},
         {"placeAsync", &lua::Binding::native<&placeAsync>},
         {nullptr, nullptr},
-    };
-    luaL_setfuncs(L, functions, 0);
+    });
+    luaL_setfuncs(L, functions.data(), 0);
 }
 
 } // namespace haylen::lua::procedural2d

@@ -2,6 +2,7 @@
 
 #include <lua.hpp>
 
+#include <array>
 #include <cstddef>
 #include <optional>
 
@@ -209,12 +210,12 @@ int Emitter3DBinding::cycleTime(lua_State* L) {
 }
 
 int Emitter3DBinding::open(lua_State* L) {
-    const luaL_Reg functions[] = {
+    const auto functions = std::to_array<luaL_Reg>({
         {"newEmitter", &lua::Binding::native<&newEmitter>},
         {"newQuadMesh", &lua::Binding::native<&newQuadMesh>},
         {nullptr, nullptr},
-    };
-    lua::Binding::newModule(L, functions);
+    });
+    lua::Binding::newModule(L, functions.data());
     Trail3DBinding::addFunctions(L);
     return 1;
 }

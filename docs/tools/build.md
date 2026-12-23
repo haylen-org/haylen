@@ -451,7 +451,7 @@ The other folders of `build/` belong to apps, SDKs and logs:
 
 ## Engine commands
 
-The group `engine` builds the engine of this machine for developing it. Apps never build against these trees. The commands `engine fuzz`, `engine coverage` and `engine format` are in the [testing guide](testing.md), and every option of every command is in the [command reference](../reference/commands.md).
+The group `engine` builds the engine of this machine for developing it. Apps never build against these trees. The commands `engine fuzz`, `engine coverage`, `engine format` and `engine tidy` are in the [testing guide](testing.md), and every option of every command is in the [command reference](../reference/commands.md).
 
 ### engine configure
 

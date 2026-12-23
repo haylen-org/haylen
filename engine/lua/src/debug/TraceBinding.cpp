@@ -2,6 +2,7 @@
 
 #include <lua.hpp>
 
+#include <array>
 #include <cstddef>
 #include <memory>
 #include <optional>
@@ -85,13 +86,13 @@ int TraceBinding::stopTraceAsync(lua_State* L) {
 }
 
 void TraceBinding::addFunctions(lua_State* L) {
-    const luaL_Reg functions[] = {
+    const auto functions = std::to_array<luaL_Reg>({
         {"startTrace", &lua::Binding::native<&startTrace>},
         {"tracing", &lua::Binding::native<&tracing>},
         {"stopTraceAsync", &lua::Binding::native<&stopTraceAsync>},
         {nullptr, nullptr},
-    };
-    luaL_setfuncs(L, functions, 0);
+    });
+    luaL_setfuncs(L, functions.data(), 0);
 }
 
 } // namespace haylen::lua::debug

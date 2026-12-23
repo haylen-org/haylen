@@ -64,7 +64,7 @@ class Userdata final {
     template <Bound T, typename... Args> static typename Type<T>::Storage& emplace(lua_State* L, Args&&... args) {
         using Storage = typename Type<T>::Storage;
         void* memory = lua_newuserdatauv(L, sizeof(Storage), 1);
-        auto* storage = new (memory) Storage(std::forward<Args>(args)...);
+        auto* storage = std::construct_at(static_cast<Storage*>(memory), std::forward<Args>(args)...);
         luaL_setmetatable(L, Type<T>::kName);
         getCounter<T>().add();
         return *storage;

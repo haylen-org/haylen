@@ -2,6 +2,7 @@
 
 #include <lua.hpp>
 
+#include <array>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -107,10 +108,19 @@ int SystemBinding::setClipboard(lua_State* L) {
 }
 
 int SystemBinding::open(lua_State* L) {
-    const luaL_Reg functions[] = {
-        {"info", &lua::Binding::native<&info>}, {"theme", &lua::Binding::native<&theme>}, {"battery", &lua::Binding::native<&battery>}, {"powerSaving", &lua::Binding::native<&powerSaving>}, {"thermalState", &lua::Binding::native<&thermalState>}, {"timeZone", &lua::Binding::native<&timeZone>}, {"languages", &lua::Binding::native<&languages>}, {"readClipboardAsync", &lua::Binding::native<&clipboard>}, {"writeClipboardAsync", &lua::Binding::native<&setClipboard>}, {nullptr, nullptr},
-    };
-    lua::Binding::newModule(L, functions);
+    const auto functions = std::to_array<luaL_Reg>({
+        {"info", &lua::Binding::native<&info>},
+        {"theme", &lua::Binding::native<&theme>},
+        {"battery", &lua::Binding::native<&battery>},
+        {"powerSaving", &lua::Binding::native<&powerSaving>},
+        {"thermalState", &lua::Binding::native<&thermalState>},
+        {"timeZone", &lua::Binding::native<&timeZone>},
+        {"languages", &lua::Binding::native<&languages>},
+        {"readClipboardAsync", &lua::Binding::native<&clipboard>},
+        {"writeClipboardAsync", &lua::Binding::native<&setClipboard>},
+        {nullptr, nullptr},
+    });
+    lua::Binding::newModule(L, functions.data());
     return 1;
 }
 

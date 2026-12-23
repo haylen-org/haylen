@@ -1,5 +1,6 @@
 #include "2d/nodes/Nodes2DBinding.hpp"
 
+#include <array>
 #include <cstdint>
 #include <span>
 #include <utility>
@@ -134,11 +135,11 @@ int Nodes2DBinding::treeReadTransforms(lua_State* L) {
 }
 
 int Nodes2DBinding::open(lua_State* L) {
-    const luaL_Reg functions[] = {
+    const auto functions = std::to_array<luaL_Reg>({
         {"tree", &lua::Binding::native<&tree>},
         {nullptr, nullptr},
-    };
-    lua::Binding::newModule(L, functions);
+    });
+    lua::Binding::newModule(L, functions.data());
     return 1;
 }
 

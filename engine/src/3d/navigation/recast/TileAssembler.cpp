@@ -3,6 +3,7 @@
 #include <DetourNavMesh.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <stdexcept>
 #include <string>
@@ -105,17 +106,17 @@ void TileAssembler::mark(dtTileCacheLayer& voxels, const TileLayer& layer, const
     const float reach = settings.agentRadius;
     const float rise = settings.agentHeight;
     if (obstacle.shape == NavObstacle3D::Shape::Cylinder) {
-        const float base[3] = {obstacle.position.x, obstacle.position.y - rise, obstacle.position.z};
-        dtMarkCylinderArea(voxels, layer.min.data(), settings.cellSize, settings.cellHeight, base, obstacle.radius + reach, obstacle.height + rise, 0);
+        const std::array<float, 3> base = {obstacle.position.x, obstacle.position.y - rise, obstacle.position.z};
+        dtMarkCylinderArea(voxels, layer.min.data(), settings.cellSize, settings.cellHeight, base.data(), obstacle.radius + reach, obstacle.height + rise, 0);
         return;
     }
 
-    const float center[3] = {obstacle.position.x, obstacle.position.y - rise * 0.5F, obstacle.position.z};
-    const float halfExtents[3] = {std::fabs(obstacle.halfExtents.x) + reach, std::fabs(obstacle.halfExtents.y) + rise * 0.5F, std::fabs(obstacle.halfExtents.z) + reach};
+    const std::array<float, 3> center = {obstacle.position.x, obstacle.position.y - rise * 0.5F, obstacle.position.z};
+    const std::array<float, 3> halfExtents = {std::fabs(obstacle.halfExtents.x) + reach, std::fabs(obstacle.halfExtents.y) + rise * 0.5F, std::fabs(obstacle.halfExtents.z) + reach};
 
     // The turn travels as half the cosine of the yaw and minus half its sine, the form the marking of Detour takes.
-    const float turn[2] = {-0.5F * std::sin(obstacle.yaw), 0.5F * std::cos(obstacle.yaw)};
-    dtMarkBoxArea(voxels, layer.min.data(), settings.cellSize, settings.cellHeight, center, halfExtents, turn, 0);
+    const std::array<float, 2> turn = {-0.5F * std::sin(obstacle.yaw), 0.5F * std::cos(obstacle.yaw)};
+    dtMarkBoxArea(voxels, layer.min.data(), settings.cellSize, settings.cellHeight, center.data(), halfExtents.data(), turn.data(), 0);
 }
 
 TileAssembler::Tile TileAssembler::assemble(const TileLayer& layer, std::span<const NavObstacle3D> obstacles, std::span<const MeshLink> links) {

@@ -1,5 +1,6 @@
 #include "net/MessagePackBinding.hpp"
 
+#include <array>
 #include <lua.hpp>
 
 #include <cstddef>
@@ -210,10 +211,15 @@ int MessagePackBinding::timestampToString(lua_State* L) {
 }
 
 void MessagePackBinding::addFunctions(lua_State* L) {
-    const luaL_Reg functions[] = {
-        {"encodeMessagePack", &lua::Binding::native<&encodeMessagePack>}, {"decodeMessagePack", &lua::Binding::native<&decodeMessagePack>}, {"decodeMessagePackAsync", &lua::Binding::native<&decodeMessagePackAsync>}, {"newMessagePack", &lua::Binding::native<&newMessagePack>}, {"messagePackTimestamp", &lua::Binding::native<&messagePackTimestamp>}, {nullptr, nullptr},
-    };
-    luaL_setfuncs(L, functions, 0);
+    const auto functions = std::to_array<luaL_Reg>({
+        {"encodeMessagePack", &lua::Binding::native<&encodeMessagePack>},
+        {"decodeMessagePack", &lua::Binding::native<&decodeMessagePack>},
+        {"decodeMessagePackAsync", &lua::Binding::native<&decodeMessagePackAsync>},
+        {"newMessagePack", &lua::Binding::native<&newMessagePack>},
+        {"messagePackTimestamp", &lua::Binding::native<&messagePackTimestamp>},
+        {nullptr, nullptr},
+    });
+    luaL_setfuncs(L, functions.data(), 0);
 }
 
 void MessagePackBinding::install(lua_State* L) {

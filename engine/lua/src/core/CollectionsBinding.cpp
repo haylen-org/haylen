@@ -2,6 +2,7 @@
 
 #include <lua.hpp>
 
+#include <array>
 #include <cstdint>
 #include <format>
 #include <stdexcept>
@@ -342,10 +343,15 @@ int CollectionsBinding::bufferFull(lua_State* L) {
 }
 
 int CollectionsBinding::open(lua_State* L) {
-    const luaL_Reg functions[] = {
-        {"newPool", &lua::Binding::native<&newPool>}, {"newRingBuffer", &lua::Binding::native<&newRingBuffer>}, {"newFloatBuffer", &lua::Binding::native<&FloatBufferBinding::create>}, {"newByteWriter", &lua::Binding::native<&BytesBinding::newByteWriter>}, {"newByteReader", &lua::Binding::native<&BytesBinding::newByteReader>}, {nullptr, nullptr},
-    };
-    lua::Binding::newModule(L, functions);
+    const auto functions = std::to_array<luaL_Reg>({
+        {"newPool", &lua::Binding::native<&newPool>},
+        {"newRingBuffer", &lua::Binding::native<&newRingBuffer>},
+        {"newFloatBuffer", &lua::Binding::native<&FloatBufferBinding::create>},
+        {"newByteWriter", &lua::Binding::native<&BytesBinding::newByteWriter>},
+        {"newByteReader", &lua::Binding::native<&BytesBinding::newByteReader>},
+        {nullptr, nullptr},
+    });
+    lua::Binding::newModule(L, functions.data());
     return 1;
 }
 

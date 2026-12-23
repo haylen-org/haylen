@@ -2,6 +2,7 @@
 
 #include <lua.hpp>
 
+#include <array>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -25,7 +26,7 @@ namespace haylen::lua::ui {
 void InspectorBinding::addTo(lua_State* L, int module) {
     const int target = lua_absindex(L, module);
     // clang-format off
-    const luaL_Reg functions[] = {
+    const auto functions = std::to_array<luaL_Reg>({
         {"inspecting", &lua::Binding::native<&inspecting>},
         {"setInspecting", &lua::Binding::native<&setInspecting>},
         {"layoutBoundsVisible", &lua::Binding::native<&layoutBoundsVisible>},
@@ -36,9 +37,9 @@ void InspectorBinding::addTo(lua_State* L, int module) {
         {"clearEventLog", &lua::Binding::native<&clearEventLog>},
         {"counters", &lua::Binding::native<&counters>},
         {nullptr, nullptr},
-    };
+    });
     // clang-format on
-    for (const luaL_Reg* entry = functions; entry->name != nullptr; ++entry) {
+    for (const luaL_Reg* entry = functions.data(); entry->name != nullptr; ++entry) {
         lua_pushcfunction(L, entry->func);
         lua_setfield(L, target, entry->name);
     }

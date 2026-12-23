@@ -1,6 +1,7 @@
 #include "2d/procedural/MapGeneratorsBinding.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -452,10 +453,10 @@ void MapGeneratorsBinding::install(lua_State* L) {
 }
 
 void MapGeneratorsBinding::addFunctions(lua_State* L) {
-    const luaL_Reg functions[] = {
+    const auto functions = std::to_array<luaL_Reg>({
         {"cellularAutomaton", &lua::Binding::native<&cellularAutomaton>}, {"cellularAutomatonAsync", &lua::Binding::native<&cellularAutomatonAsync>}, {"cellularAutomatonStep", &lua::Binding::native<&cellularAutomatonStep>}, {"drunkardWalk", &lua::Binding::native<&drunkardWalk>}, {"drunkardWalkAsync", &lua::Binding::native<&drunkardWalkAsync>}, {"dungeon", &lua::Binding::native<&dungeon>}, {"dungeonAsync", &lua::Binding::native<&dungeonAsync>}, {"maze", &lua::Binding::native<&maze>}, {"mazeAsync", &lua::Binding::native<&mazeAsync>}, {"newMaze", &lua::Binding::native<&newMaze>}, {"waveFunctionCollapse", &lua::Binding::native<&waveFunctionCollapse>}, {"waveFunctionCollapseAsync", &lua::Binding::native<&waveFunctionCollapseAsync>}, {"waveFunctionCollapseRules", &lua::Binding::native<&newRules>}, {"mask4", &lua::Binding::native<&mask4>}, {"mask8", &lua::Binding::native<&mask8>}, {"blobIndex", &lua::Binding::native<&blobIndex>}, {"autotile4", &lua::Binding::native<&autotile4>}, {"autotile8", &lua::Binding::native<&autotile8>}, {"autotileWang", &lua::Binding::native<&autotileWang>}, {nullptr, nullptr},
-    };
-    luaL_setfuncs(L, functions, 0);
+    });
+    luaL_setfuncs(L, functions.data(), 0);
     for (const auto& [name, side] : {std::pair{"north", haylen::procedural2d::Maze::kNorth}, std::pair{"east", haylen::procedural2d::Maze::kEast}, std::pair{"south", haylen::procedural2d::Maze::kSouth}, std::pair{"west", haylen::procedural2d::Maze::kWest}}) {
         lua_pushinteger(L, side);
         lua_setfield(L, -2, name);

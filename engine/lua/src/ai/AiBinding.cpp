@@ -1,5 +1,6 @@
 #include "ai/AiBinding.hpp"
 
+#include <array>
 #include <format>
 #include <stdexcept>
 #include <string>
@@ -257,11 +258,11 @@ int AiBinding::machineOn(lua_State* L) {
 }
 
 int AiBinding::open(lua_State* L) {
-    const luaL_Reg functions[] = {
+    const auto functions = std::to_array<luaL_Reg>({
         {"newStateMachine", &lua::Binding::native<&newStateMachine>},
         {nullptr, nullptr},
-    };
-    lua::Binding::newModule(L, functions);
+    });
+    lua::Binding::newModule(L, functions.data());
     BehaviorTreeBinding::addFunctions(L);
     UtilityBinding::addFunctions(L);
     InfluenceMapBinding::addFunctions(L);

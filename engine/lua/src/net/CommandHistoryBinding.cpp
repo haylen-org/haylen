@@ -1,5 +1,6 @@
 #include "net/CommandHistoryBinding.hpp"
 
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <span>
@@ -79,11 +80,11 @@ int CommandHistoryBinding::getPlayers(lua_State* L) {
 }
 
 void CommandHistoryBinding::addFunctions(lua_State* L) {
-    const luaL_Reg functions[] = {
+    const auto functions = std::to_array<luaL_Reg>({
         {"newCommandHistory", &lua::Binding::native<&newCommandHistory>},
         {nullptr, nullptr},
-    };
-    luaL_setfuncs(L, functions, 0);
+    });
+    luaL_setfuncs(L, functions.data(), 0);
 }
 
 void CommandHistoryBinding::install(lua_State* L) {

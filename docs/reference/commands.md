@@ -747,6 +747,16 @@ Formats the C, C++ and Objective-C sources with `clang-format` and every Python 
 
 Result: `files`, `checked`, `lambdas`, the lambdas without markers, and `rawStrings`, the raw strings of the tests without markers.
 
+### engine tidy
+
+```sh
+haylen engine tidy [<path> ...] [--llvm <folder>]
+```
+
+Checks the sources of the engine, of its Lua layer and of its host tools, with the headers they include, against the rules of the file `.clang-tidy`, such as the names of types and members, with clang-tidy. Every finding is an error. Without a path it checks every source that this machine compiles, and with paths the ones in those files and folders. The option `--llvm`, or the variable `HAYLEN_LLVM`, names the `bin` folder of the LLVM whose `clang-tidy` runs. The [testing guide](../tools/testing.md#the-rules-of-the-code) lists the rules.
+
+Result: `tree` and `sources`, the number of checked sources.
+
 ### engine contract
 
 ```sh

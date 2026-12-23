@@ -1,5 +1,6 @@
 #include "net/SignInBinding.hpp"
 
+#include <array>
 #include <memory>
 #include <optional>
 #include <string>
@@ -72,12 +73,12 @@ void SignInBinding::settle(const lua::Promise& promise, const haylen::net::Authe
 }
 
 void SignInBinding::addFunctions(lua_State* L) {
-    const luaL_Reg functions[] = {
+    const auto functions = std::to_array<luaL_Reg>({
         {"signInAsync", &lua::Binding::native<&signInAsync>},
         {"signOut", &lua::Binding::native<&signOut>},
         {nullptr, nullptr},
-    };
-    luaL_setfuncs(L, functions, 0);
+    });
+    luaL_setfuncs(L, functions.data(), 0);
 }
 
 } // namespace haylen::lua::net

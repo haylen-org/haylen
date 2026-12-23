@@ -451,10 +451,27 @@ int SceneBinding::addEffect(lua_State* L) {
 }
 
 int SceneBinding::open(lua_State* L) {
-    const luaL_Reg functions[] = {
-        {"push", &lua::Binding::native<&push>}, {"replace", &lua::Binding::native<&replace>}, {"pop", &lua::Binding::native<&pop>}, {"popTo", &lua::Binding::native<&popTo>}, {"popToRoot", &lua::Binding::native<&popToRoot>}, {"preloadAsync", &lua::Binding::native<&preloadAsync>}, {"clear", &lua::Binding::native<&clear>}, {"size", &lua::Binding::native<&size>}, {"top", &lua::Binding::native<&top>}, {"at", &lua::Binding::native<&at>}, {"list", &lua::Binding::native<&list>}, {"transitioning", &lua::Binding::native<&transitioning>}, {"loadingViewOpacity", &lua::Binding::native<&loadingViewOpacity>}, {"state", &lua::Binding::native<&state>}, {"loadProgress", &lua::Binding::native<&sceneLoadProgress>}, {"world", &lua::Binding::native<&world>}, {"addEffect", &lua::Binding::native<&addEffect>}, {nullptr, nullptr},
-    };
-    lua::Binding::newModule(L, functions);
+    const auto functions = std::to_array<luaL_Reg>({
+        {"push", &lua::Binding::native<&push>},
+        {"replace", &lua::Binding::native<&replace>},
+        {"pop", &lua::Binding::native<&pop>},
+        {"popTo", &lua::Binding::native<&popTo>},
+        {"popToRoot", &lua::Binding::native<&popToRoot>},
+        {"preloadAsync", &lua::Binding::native<&preloadAsync>},
+        {"clear", &lua::Binding::native<&clear>},
+        {"size", &lua::Binding::native<&size>},
+        {"top", &lua::Binding::native<&top>},
+        {"at", &lua::Binding::native<&at>},
+        {"list", &lua::Binding::native<&list>},
+        {"transitioning", &lua::Binding::native<&transitioning>},
+        {"loadingViewOpacity", &lua::Binding::native<&loadingViewOpacity>},
+        {"state", &lua::Binding::native<&state>},
+        {"loadProgress", &lua::Binding::native<&sceneLoadProgress>},
+        {"world", &lua::Binding::native<&world>},
+        {"addEffect", &lua::Binding::native<&addEffect>},
+        {nullptr, nullptr},
+    });
+    lua::Binding::newModule(L, functions.data());
     return 1;
 }
 

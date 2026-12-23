@@ -2,6 +2,7 @@
 
 #include <lua.hpp>
 
+#include <array>
 #include <memory>
 #include <optional>
 #include <string>
@@ -65,11 +66,11 @@ haylen::core::Connection StagesBinding::addHook(lua_State* L, std::string_view s
 }
 
 int StagesBinding::open(lua_State* L) {
-    const luaL_Reg functions[] = {
+    const auto functions = std::to_array<luaL_Reg>({
         {"add", &Binding::native<&add>},
         {nullptr, nullptr},
-    };
-    Binding::newModule(L, functions);
+    });
+    Binding::newModule(L, functions.data());
     return 1;
 }
 

@@ -3,6 +3,7 @@
 #include <lua.hpp>
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <format>
@@ -18,13 +19,13 @@
 namespace haylen::lua::net {
 
 void ConnectTokenBinding::addFunctions(lua_State* L) {
-    const luaL_Reg functions[] = {
+    const auto functions = std::to_array<luaL_Reg>({
         {"tokenKeys", &lua::Binding::native<&tokenKeys>},
         {"connectToken", &lua::Binding::native<&connectToken>},
         {"verifyConnectToken", &lua::Binding::native<&verifyConnectToken>},
         {nullptr, nullptr},
-    };
-    luaL_setfuncs(L, functions, 0);
+    });
+    luaL_setfuncs(L, functions.data(), 0);
 }
 
 ConnectTokenBinding::Key ConnectTokenBinding::toKey(std::string_view bytes, std::string_view name) {

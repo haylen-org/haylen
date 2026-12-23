@@ -2,6 +2,7 @@
 
 #include <lua.hpp>
 
+#include <array>
 #include <cstddef>
 #include <optional>
 #include <string>
@@ -138,10 +139,20 @@ int InspectorBinding::selected(lua_State* L) {
 }
 
 void InspectorBinding::addFunctions(lua_State* L) {
-    const luaL_Reg functions[] = {
-        {"watch", &lua::Binding::native<&watch>}, {"unwatch", &lua::Binding::native<&unwatch>}, {"inspect", &lua::Binding::native<&inspect>}, {"setInspectorVisible", &lua::Binding::native<&setInspectorVisible>}, {"inspectorVisible", &lua::Binding::native<&inspectorVisible>}, {"setInspectorKey", &lua::Binding::native<&setInspectorKey>}, {"inspectorKey", &lua::Binding::native<&inspectorKey>}, {"setPicking", &lua::Binding::native<&setPicking>}, {"picking", &lua::Binding::native<&picking>}, {"selected", &lua::Binding::native<&selected>}, {nullptr, nullptr},
-    };
-    luaL_setfuncs(L, functions, 0);
+    const auto functions = std::to_array<luaL_Reg>({
+        {"watch", &lua::Binding::native<&watch>},
+        {"unwatch", &lua::Binding::native<&unwatch>},
+        {"inspect", &lua::Binding::native<&inspect>},
+        {"setInspectorVisible", &lua::Binding::native<&setInspectorVisible>},
+        {"inspectorVisible", &lua::Binding::native<&inspectorVisible>},
+        {"setInspectorKey", &lua::Binding::native<&setInspectorKey>},
+        {"inspectorKey", &lua::Binding::native<&inspectorKey>},
+        {"setPicking", &lua::Binding::native<&setPicking>},
+        {"picking", &lua::Binding::native<&picking>},
+        {"selected", &lua::Binding::native<&selected>},
+        {nullptr, nullptr},
+    });
+    luaL_setfuncs(L, functions.data(), 0);
 }
 
 } // namespace haylen::lua::debug

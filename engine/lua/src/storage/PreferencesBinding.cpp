@@ -2,6 +2,7 @@
 
 #include <lua.hpp>
 
+#include <array>
 #include <string>
 #include <string_view>
 
@@ -87,10 +88,21 @@ int PreferencesBinding::apply(lua_State* L) {
 }
 
 int PreferencesBinding::open(lua_State* L) {
-    const luaL_Reg functions[] = {
-        {"get", &lua::Binding::native<&get>}, {"set", &lua::Binding::native<&set>}, {"has", &lua::Binding::native<&has>}, {"remove", &lua::Binding::native<&remove>}, {"clear", &lua::Binding::native<&clear>}, {"save", &lua::Binding::native<&save>}, {"load", &lua::Binding::native<&load>}, {"dirty", &lua::Binding::native<&dirty>}, {"values", &lua::Binding::native<&values>}, {"capture", &lua::Binding::native<&capture>}, {"apply", &lua::Binding::native<&apply>}, {nullptr, nullptr},
-    };
-    lua::Binding::newModule(L, functions);
+    const auto functions = std::to_array<luaL_Reg>({
+        {"get", &lua::Binding::native<&get>},
+        {"set", &lua::Binding::native<&set>},
+        {"has", &lua::Binding::native<&has>},
+        {"remove", &lua::Binding::native<&remove>},
+        {"clear", &lua::Binding::native<&clear>},
+        {"save", &lua::Binding::native<&save>},
+        {"load", &lua::Binding::native<&load>},
+        {"dirty", &lua::Binding::native<&dirty>},
+        {"values", &lua::Binding::native<&values>},
+        {"capture", &lua::Binding::native<&capture>},
+        {"apply", &lua::Binding::native<&apply>},
+        {nullptr, nullptr},
+    });
+    lua::Binding::newModule(L, functions.data());
     return 1;
 }
 

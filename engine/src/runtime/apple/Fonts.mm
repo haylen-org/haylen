@@ -4,6 +4,7 @@
 #import <Foundation/Foundation.h>
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <stdexcept>
 #include <string>
@@ -21,8 +22,8 @@ Fonts::~Fonts() {
 // The cascade of CoreText lists, after the font of the interface of the system, the faces that draw each script in the languages the person prefers. The first face of that order that holds the character and whose glyphs the engine draws answers, so a face whose outlines are in a table the engine does not read, such as the Chinese faces of recent versions of macOS, gives way to the next face of the cascade that holds the character. The faces of the interface have names that CoreText refuses to open again, so the descriptor of each face that answers stays for its read.
 std::optional<SystemFont> Fonts::find(char32_t codePoint) {
     @autoreleasepool {
-        UniChar units[2];
-        const bool pair = CFStringGetSurrogatePairForLongCharacter(static_cast<UTF32Char>(codePoint), units);
+        std::array<UniChar, 2> units;
+        const bool pair = CFStringGetSurrogatePairForLongCharacter(static_cast<UTF32Char>(codePoint), units.data());
         const CFIndex length = pair ? 2 : 1;
 
         if (!pair) {
@@ -37,8 +38,8 @@ std::optional<SystemFont> Fonts::find(char32_t codePoint) {
 
         for (id descriptor in candidates) {
             id font = CFBridgingRelease(CTFontCreateWithFontDescriptor((__bridge CTFontDescriptorRef)descriptor, 12.0, nullptr));
-            CGGlyph glyphs[2] = {0, 0};
-            if (font == nil || !CTFontGetGlyphsForCharacters((__bridge CTFontRef)font, units, glyphs, length)) {
+            std::array<CGGlyph, 2> glyphs = {0, 0};
+            if (font == nil || !CTFontGetGlyphsForCharacters((__bridge CTFontRef)font, units.data(), glyphs.data(), length)) {
                 continue;
             }
 

@@ -1,5 +1,6 @@
 #include "net/NetBinding.hpp"
 
+#include <array>
 #include <cstdint>
 #include <format>
 #include <optional>
@@ -236,12 +237,12 @@ int NetBinding::openSocketCount(lua_State* L) {
 }
 
 int NetBinding::open(lua_State* L) {
-    const luaL_Reg functions[] = {
+    const auto functions = std::to_array<luaL_Reg>({
         {"connectWebSocket", &lua::Binding::native<&connectWebSocket>},
         {"openSocketCount", &lua::Binding::native<&openSocketCount>},
         {nullptr, nullptr},
-    };
-    lua::Binding::newModule(L, functions);
+    });
+    lua::Binding::newModule(L, functions.data());
     MessagePackBinding::addFunctions(L);
     PeerBinding::addFunctions(L);
     ConnectTokenBinding::addFunctions(L);

@@ -1,5 +1,6 @@
 #include "2d/animation/Animation2DBinding.hpp"
 
+#include <array>
 #include <memory>
 #include <span>
 #include <string>
@@ -352,10 +353,21 @@ int Animation2DBinding::atlasAnimationFromFrames(lua_State* L) {
 }
 
 int Animation2DBinding::open(lua_State* L) {
-    const luaL_Reg functions[] = {
-        {"fromGrid", &lua::Binding::native<&fromGrid>}, {"fromFrames", &lua::Binding::native<&fromFrames>}, {"newSpriteAnimator", &lua::Binding::native<&SpriteAnimator2DBinding::create>}, {"newAnimatedBatch", &lua::Binding::native<&AnimatedBatchBinding::create>}, {"newSkeleton", &lua::Binding::native<&Skeleton2DBinding::create>}, {"newPose", &lua::Binding::native<&Pose2DBinding::create>}, {"animator", &lua::Binding::native<&Animator2DBinding::create>}, {"newClipPlayer", &lua::Binding::native<&ClipPlayer2DBinding::create>}, {"newBoneMask", &lua::Binding::native<&BoneMask2DBinding::create>}, {"newAtlasBuilder", &lua::Binding::native<&AtlasBuilderBinding::create>}, {"newChain", &lua::Binding::native<&ChainBinding::create>}, {nullptr, nullptr},
-    };
-    lua::Binding::newModule(L, functions);
+    const auto functions = std::to_array<luaL_Reg>({
+        {"fromGrid", &lua::Binding::native<&fromGrid>},
+        {"fromFrames", &lua::Binding::native<&fromFrames>},
+        {"newSpriteAnimator", &lua::Binding::native<&SpriteAnimator2DBinding::create>},
+        {"newAnimatedBatch", &lua::Binding::native<&AnimatedBatchBinding::create>},
+        {"newSkeleton", &lua::Binding::native<&Skeleton2DBinding::create>},
+        {"newPose", &lua::Binding::native<&Pose2DBinding::create>},
+        {"animator", &lua::Binding::native<&Animator2DBinding::create>},
+        {"newClipPlayer", &lua::Binding::native<&ClipPlayer2DBinding::create>},
+        {"newBoneMask", &lua::Binding::native<&BoneMask2DBinding::create>},
+        {"newAtlasBuilder", &lua::Binding::native<&AtlasBuilderBinding::create>},
+        {"newChain", &lua::Binding::native<&ChainBinding::create>},
+        {nullptr, nullptr},
+    });
+    lua::Binding::newModule(L, functions.data());
     return 1;
 }
 

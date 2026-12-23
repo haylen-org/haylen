@@ -2,6 +2,8 @@
 
 #include <lua.hpp>
 
+#include <array>
+
 #include "2d/navigation/AgentBinding.hpp"
 #include "2d/navigation/AvoidanceBinding.hpp"
 #include "2d/navigation/CrowdBinding.hpp"
@@ -15,10 +17,17 @@
 namespace haylen::lua::navigation2d {
 
 int Navigation2DBinding::open(lua_State* L) {
-    const luaL_Reg functions[] = {
-        {"newSourceGeometry", &lua::Binding::native<&GeometryBinding::create>}, {"buildNavMesh", &lua::Binding::native<&NavMeshBinding::build>}, {"buildNavMeshAsync", &lua::Binding::native<&NavMeshBinding::buildAsync>}, {"decodeNavMesh", &lua::Binding::native<&NavMeshBinding::decode>}, {"newCrowd", &lua::Binding::native<&CrowdBinding::create>}, {"newAgent", &lua::Binding::native<&AgentBinding::create>}, {"newAvoidance", &lua::Binding::native<&AvoidanceBinding::create>}, {nullptr, nullptr},
-    };
-    lua::Binding::newModule(L, functions);
+    const auto functions = std::to_array<luaL_Reg>({
+        {"newSourceGeometry", &lua::Binding::native<&GeometryBinding::create>},
+        {"buildNavMesh", &lua::Binding::native<&NavMeshBinding::build>},
+        {"buildNavMeshAsync", &lua::Binding::native<&NavMeshBinding::buildAsync>},
+        {"decodeNavMesh", &lua::Binding::native<&NavMeshBinding::decode>},
+        {"newCrowd", &lua::Binding::native<&CrowdBinding::create>},
+        {"newAgent", &lua::Binding::native<&AgentBinding::create>},
+        {"newAvoidance", &lua::Binding::native<&AvoidanceBinding::create>},
+        {nullptr, nullptr},
+    });
+    lua::Binding::newModule(L, functions.data());
     NavGridBinding::addFunctions(L);
     NavGraphBinding::addFunctions(L);
     return 1;

@@ -3,6 +3,7 @@
 #include <lua.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <format>
@@ -1273,7 +1274,7 @@ int NavigationBinding::messageResult(lua_State* L) {
 void NavigationBinding::addTo(lua_State* L, int module) {
     const int target = lua_absindex(L, module);
     // clang-format off
-    const luaL_Reg functions[] = {
+    const auto functions = std::to_array<luaL_Reg>({
         {"newNavigationStack", &lua::Binding::native<&navigationStack>},
         {"newNavigationTabs", &lua::Binding::native<&navigationTabs>},
         {"newNavigationSplit", &lua::Binding::native<&navigationSplit>},
@@ -1291,9 +1292,9 @@ void NavigationBinding::addTo(lua_State* L, int module) {
         {"messages", &lua::Binding::native<&messages>},
         {"screenState", &lua::Binding::native<&screenState>},
         {nullptr, nullptr},
-    };
+    });
     // clang-format on
-    for (const luaL_Reg* entry = functions; entry->name != nullptr; ++entry) {
+    for (const luaL_Reg* entry = functions.data(); entry->name != nullptr; ++entry) {
         lua_pushcfunction(L, entry->func);
         lua_setfield(L, target, entry->name);
     }

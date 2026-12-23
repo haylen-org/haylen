@@ -1,5 +1,6 @@
 #include "2d/physics/CollisionShape2DBinding.hpp"
 
+#include <array>
 #include <cstdint>
 #include <format>
 #include <limits>
@@ -358,10 +359,17 @@ void CollisionShape2DBinding::pushFilter(lua_State* L, const haylen::physics2d::
 }
 
 void CollisionShape2DBinding::addFunctions(lua_State* L) {
-    const luaL_Reg functions[] = {
-        {"newCircle", &lua::Binding::native<&newCircle>}, {"newBox", &lua::Binding::native<&newBox>}, {"newCapsule", &lua::Binding::native<&newCapsule>}, {"newSegment", &lua::Binding::native<&newSegment>}, {"newPolygon", &lua::Binding::native<&newPolygon>}, {"newChain", &lua::Binding::native<&newChain>}, {"newCompound", &lua::Binding::native<&newCompound>}, {nullptr, nullptr},
-    };
-    luaL_setfuncs(L, functions, 0);
+    const auto functions = std::to_array<luaL_Reg>({
+        {"newCircle", &lua::Binding::native<&newCircle>},
+        {"newBox", &lua::Binding::native<&newBox>},
+        {"newCapsule", &lua::Binding::native<&newCapsule>},
+        {"newSegment", &lua::Binding::native<&newSegment>},
+        {"newPolygon", &lua::Binding::native<&newPolygon>},
+        {"newChain", &lua::Binding::native<&newChain>},
+        {"newCompound", &lua::Binding::native<&newCompound>},
+        {nullptr, nullptr},
+    });
+    luaL_setfuncs(L, functions.data(), 0);
 }
 
 void CollisionShape2DBinding::install(lua_State* L) {

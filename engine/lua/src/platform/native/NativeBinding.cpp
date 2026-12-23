@@ -1,5 +1,6 @@
 #include "platform/native/NativeBinding.hpp"
 
+#include <array>
 #include <string>
 #include <thread>
 #include <utility>
@@ -128,10 +129,14 @@ void NativeBinding::pushFfi(lua_State* L) {
 int NativeBinding::open(lua_State* L) {
     lua::ClassBuilder<haylen::platform::NativeCallback>(L).property("pointer", &lua::Binding::native<&getPointer>).property("released", &lua::Binding::native<&isReleased>).function("release", &lua::Binding::native<&releaseCallback>).install();
 
-    const luaL_Reg functions[] = {
-        {"available", &lua::Binding::native<&available>}, {"load", &lua::Binding::native<&load>}, {"findSymbol", &lua::Binding::native<&findSymbol>}, {"callback", &lua::Binding::native<&callback>}, {nullptr, nullptr},
-    };
-    lua::Binding::newModule(L, functions);
+    const auto functions = std::to_array<luaL_Reg>({
+        {"available", &lua::Binding::native<&available>},
+        {"load", &lua::Binding::native<&load>},
+        {"findSymbol", &lua::Binding::native<&findSymbol>},
+        {"callback", &lua::Binding::native<&callback>},
+        {nullptr, nullptr},
+    });
+    lua::Binding::newModule(L, functions.data());
     return 1;
 }
 

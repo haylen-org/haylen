@@ -1,6 +1,7 @@
 #include "platform/BridgeBinding.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <memory>
@@ -336,10 +337,17 @@ haylen::platform::Screens::Options BridgeBinding::readScreenOptions(lua_State* L
 int BridgeBinding::open(lua_State* L) {
     lua::ClassBuilder<haylen::platform::NativePlugin>(L).property("id", &lua::Binding::native<&getPluginId>).property("version", &lua::Binding::native<&getPluginVersion>).property("parameters", &lua::Binding::native<&getPluginParameters>).property("native", &lua::Binding::native<&isPluginNative>).function("callAsync", &lua::Binding::native<&callPluginAsync>).function("send", &lua::Binding::native<&sendToPlugin>).function("on", &lua::Binding::native<&onPlugin>).function("videoStream", &lua::Binding::native<&videoStreamOfPlugin>).function("audioStream", &lua::Binding::native<&audioStreamOfPlugin>).function("openScreenAsync", &lua::Binding::native<&openScreenOfPluginAsync>).install();
 
-    const luaL_Reg functions[] = {
-        {"callAsync", &lua::Binding::native<&callAsync>}, {"send", &lua::Binding::native<&send>}, {"on", &lua::Binding::native<&on>}, {"bytes", &lua::Binding::native<&bytes>}, {"plugins", &lua::Binding::native<&plugins>}, {"plugin", &lua::Binding::native<&plugin>}, {"screenShowing", &lua::Binding::native<&screenShowing>}, {nullptr, nullptr},
-    };
-    lua::Binding::newModule(L, functions);
+    const auto functions = std::to_array<luaL_Reg>({
+        {"callAsync", &lua::Binding::native<&callAsync>},
+        {"send", &lua::Binding::native<&send>},
+        {"on", &lua::Binding::native<&on>},
+        {"bytes", &lua::Binding::native<&bytes>},
+        {"plugins", &lua::Binding::native<&plugins>},
+        {"plugin", &lua::Binding::native<&plugin>},
+        {"screenShowing", &lua::Binding::native<&screenShowing>},
+        {nullptr, nullptr},
+    });
+    lua::Binding::newModule(L, functions.data());
     return 1;
 }
 

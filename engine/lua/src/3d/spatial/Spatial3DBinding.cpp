@@ -2,6 +2,7 @@
 
 #include <lua.hpp>
 
+#include <array>
 #include <stdexcept>
 
 #include "3d/spatial/MeshBvhBinding.hpp"
@@ -55,11 +56,11 @@ int Spatial3DBinding::traverseGrid(lua_State* L) {
 }
 
 int Spatial3DBinding::open(lua_State* L) {
-    const luaL_Reg functions[] = {
+    const auto functions = std::to_array<luaL_Reg>({
         {"traverseGrid", &lua::Binding::native<&traverseGrid>},
         {nullptr, nullptr},
-    };
-    lua::Binding::newModule(L, functions);
+    });
+    lua::Binding::newModule(L, functions.data());
     SpatialIndexBinding::addFunctions(L);
     MeshBvhBinding::addFunctions(L);
     return 1;

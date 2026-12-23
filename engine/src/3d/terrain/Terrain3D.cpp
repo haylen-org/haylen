@@ -1,8 +1,10 @@
 #include "haylen/3d/terrain/Terrain3D.hpp"
 
 #include <algorithm>
+#include <array>
 #include <bit>
 #include <cmath>
+#include <cstddef>
 #include <format>
 #include <limits>
 #include <stdexcept>
@@ -259,11 +261,11 @@ std::optional<math::RayHit3D> Terrain3D::raycast(const math::Ray3D& ray) const n
     const math::Box3D box = getBounds();
     float enter = 0.0F;
     float exit = ray.length;
-    const float origins[3] = {ray.origin.x, ray.origin.y, ray.origin.z};
-    const float directions[3] = {ray.direction.x, ray.direction.y, ray.direction.z};
-    const float minimums[3] = {box.min.x, box.min.y, box.min.z};
-    const float maximums[3] = {box.max.x, box.max.y, box.max.z};
-    for (int axis = 0; axis < 3; ++axis) {
+    const std::array<float, 3> origins = {ray.origin.x, ray.origin.y, ray.origin.z};
+    const std::array<float, 3> directions = {ray.direction.x, ray.direction.y, ray.direction.z};
+    const std::array<float, 3> minimums = {box.min.x, box.min.y, box.min.z};
+    const std::array<float, 3> maximums = {box.max.x, box.max.y, box.max.z};
+    for (std::size_t axis = 0; axis < origins.size(); ++axis) {
         if (directions[axis] == 0.0F) {
             if (origins[axis] < minimums[axis] || origins[axis] > maximums[axis]) {
                 return std::nullopt;
@@ -289,7 +291,7 @@ std::optional<math::RayHit3D> Terrain3D::raycast(const math::Ray3D& ray) const n
     const float infinity = std::numeric_limits<float>::infinity();
     const float deltaColumn = ray.direction.x == 0.0F ? infinity : spacing / std::fabs(ray.direction.x);
     const float deltaRow = ray.direction.z == 0.0F ? infinity : spacing / std::fabs(ray.direction.z);
-    const float local[2] = {ray.origin.x - options.position.x, ray.origin.z - options.position.z};
+    const std::array<float, 2> local = {ray.origin.x - options.position.x, ray.origin.z - options.position.z};
     const float columnEdge = static_cast<float>(column + (stepColumn > 0 ? 1 : 0)) * spacing;
     const float rowEdge = static_cast<float>(row + (stepRow > 0 ? 1 : 0)) * spacing;
     float nextColumn = ray.direction.x == 0.0F ? infinity : (columnEdge - local[0]) / ray.direction.x;

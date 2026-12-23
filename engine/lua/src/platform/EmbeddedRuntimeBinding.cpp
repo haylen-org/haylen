@@ -2,6 +2,7 @@
 
 #include <lua.hpp>
 
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <cstddef>
@@ -516,10 +517,15 @@ void EmbeddedRuntimeBinding::pushRequests(lua_State* L, const EmbeddedRuntime::W
 }
 
 int EmbeddedRuntimeBinding::open(lua_State* L) {
-    const luaL_Reg functions[] = {
-        {"newRuntime", &lua::Binding::native<&newRuntime>}, {"hosted", &lua::Binding::native<&hosted>}, {"send", &lua::Binding::native<&sendToHost>}, {"on", &lua::Binding::native<&onHost>}, {"loadRecording", &lua::Binding::native<&EmbeddedRecordingBinding::load>}, {nullptr, nullptr},
-    };
-    lua::Binding::newModule(L, functions);
+    const auto functions = std::to_array<luaL_Reg>({
+        {"newRuntime", &lua::Binding::native<&newRuntime>},
+        {"hosted", &lua::Binding::native<&hosted>},
+        {"send", &lua::Binding::native<&sendToHost>},
+        {"on", &lua::Binding::native<&onHost>},
+        {"loadRecording", &lua::Binding::native<&EmbeddedRecordingBinding::load>},
+        {nullptr, nullptr},
+    });
+    lua::Binding::newModule(L, functions.data());
     return 1;
 }
 

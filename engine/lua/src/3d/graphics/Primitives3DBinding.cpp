@@ -1,5 +1,6 @@
 #include "3d/graphics/Primitives3DBinding.hpp"
 
+#include <array>
 #include <lua.hpp>
 #include <optional>
 
@@ -374,10 +375,10 @@ int Primitives3DBinding::wireframe(lua_State* L) {
 }
 
 void Primitives3DBinding::push(lua_State* L) {
-    const luaL_Reg functions[] = {
+    const auto functions = std::to_array<luaL_Reg>({
         {"box", &lua::Binding::native<&box>}, {"roundedBox", &lua::Binding::native<&roundedBox>}, {"sphere", &lua::Binding::native<&sphere>}, {"icosphere", &lua::Binding::native<&icosphere>}, {"capsule", &lua::Binding::native<&capsule>}, {"cylinder", &lua::Binding::native<&cylinder>}, {"prism", &lua::Binding::native<&prism>}, {"plane", &lua::Binding::native<&plane>}, {"quad", &lua::Binding::native<&quad>}, {"ring", &lua::Binding::native<&ring>}, {"torus", &lua::Binding::native<&torus>}, {"torusKnot", &lua::Binding::native<&torusKnot>}, {"tetrahedron", &lua::Binding::native<&solid<&Primitives3D::tetrahedron>>}, {"octahedron", &lua::Binding::native<&solid<&Primitives3D::octahedron>>}, {"dodecahedron", &lua::Binding::native<&solid<&Primitives3D::dodecahedron>>}, {"icosahedron", &lua::Binding::native<&solid<&Primitives3D::icosahedron>>}, {"teapot", &lua::Binding::native<&teapot>}, {"polyhedron", &lua::Binding::native<&polyhedron>}, {"surface", &lua::Binding::native<&surface>}, {"parametric", &lua::Binding::native<&parametric>}, {"shape", &lua::Binding::native<&shape>}, {"extrude", &lua::Binding::native<&extrude>}, {"lathe", &lua::Binding::native<&lathe>}, {"tube", &lua::Binding::native<&tube>}, {"sweep", &lua::Binding::native<&sweep>}, {"loft", &lua::Binding::native<&loft>}, {"nurbs", &lua::Binding::native<&nurbs>}, {"edges", &lua::Binding::native<&edges>}, {"wireframe", &lua::Binding::native<&wireframe>}, {nullptr, nullptr},
-    };
-    lua::Binding::newModule(L, functions);
+    });
+    lua::Binding::newModule(L, functions.data());
 }
 
 } // namespace haylen::lua::graphics3d

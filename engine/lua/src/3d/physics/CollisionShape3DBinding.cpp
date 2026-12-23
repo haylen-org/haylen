@@ -1,6 +1,7 @@
 #include "3d/physics/CollisionShape3DBinding.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <format>
@@ -497,10 +498,26 @@ int CollisionShape3DBinding::isSolid(lua_State* L) {
 }
 
 void CollisionShape3DBinding::addFunctions(lua_State* L) {
-    const luaL_Reg functions[] = {
-        {"newSphere", &lua::Binding::native<&newSphere>}, {"newBox", &lua::Binding::native<&newBox>}, {"newCapsule", &lua::Binding::native<&newCapsule>}, {"newTaperedCapsule", &lua::Binding::native<&newTaperedCapsule>}, {"newCylinder", &lua::Binding::native<&newCylinder>}, {"newTaperedCylinder", &lua::Binding::native<&newTaperedCylinder>}, {"newConvexHull", &lua::Binding::native<&newConvexHull>}, {"newConvexHullAsync", &lua::Binding::native<&newConvexHullAsync>}, {"newMesh", &lua::Binding::native<&newMesh>}, {"newMeshAsync", &lua::Binding::native<&newMeshAsync>}, {"newHeightField", &lua::Binding::native<&newHeightField>}, {"newHeightFieldAsync", &lua::Binding::native<&newHeightFieldAsync>}, {"newPlane", &lua::Binding::native<&newPlane>}, {"newCompound", &lua::Binding::native<&newCompound>}, {"newScaled", &lua::Binding::native<&newScaled>}, {"newOffsetCenterOfMass", &lua::Binding::native<&newOffsetCenterOfMass>}, {nullptr, nullptr},
-    };
-    luaL_setfuncs(L, functions, 0);
+    const auto functions = std::to_array<luaL_Reg>({
+        {"newSphere", &lua::Binding::native<&newSphere>},
+        {"newBox", &lua::Binding::native<&newBox>},
+        {"newCapsule", &lua::Binding::native<&newCapsule>},
+        {"newTaperedCapsule", &lua::Binding::native<&newTaperedCapsule>},
+        {"newCylinder", &lua::Binding::native<&newCylinder>},
+        {"newTaperedCylinder", &lua::Binding::native<&newTaperedCylinder>},
+        {"newConvexHull", &lua::Binding::native<&newConvexHull>},
+        {"newConvexHullAsync", &lua::Binding::native<&newConvexHullAsync>},
+        {"newMesh", &lua::Binding::native<&newMesh>},
+        {"newMeshAsync", &lua::Binding::native<&newMeshAsync>},
+        {"newHeightField", &lua::Binding::native<&newHeightField>},
+        {"newHeightFieldAsync", &lua::Binding::native<&newHeightFieldAsync>},
+        {"newPlane", &lua::Binding::native<&newPlane>},
+        {"newCompound", &lua::Binding::native<&newCompound>},
+        {"newScaled", &lua::Binding::native<&newScaled>},
+        {"newOffsetCenterOfMass", &lua::Binding::native<&newOffsetCenterOfMass>},
+        {nullptr, nullptr},
+    });
+    luaL_setfuncs(L, functions.data(), 0);
 }
 
 void CollisionShape3DBinding::install(lua_State* L) {

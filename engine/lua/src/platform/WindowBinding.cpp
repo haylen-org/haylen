@@ -2,6 +2,7 @@
 
 #include <lua.hpp>
 
+#include <array>
 #include <cstddef>
 #include <format>
 #include <optional>
@@ -702,10 +703,10 @@ int WindowBinding::startDrag(lua_State* L) {
 }
 
 int WindowBinding::open(lua_State* L) {
-    const luaL_Reg functions[] = {
+    const auto functions = std::to_array<luaL_Reg>({
         {"attached", &lua::Binding::native<&attached>}, {"framebufferSize", &lua::Binding::native<&framebufferSize>}, {"dpiScale", &lua::Binding::native<&dpiScale>}, {"fullscreen", &lua::Binding::native<&fullscreen>}, {"setFullscreenAsync", &lua::Binding::native<&setFullscreen>}, {"resizable", &lua::Binding::native<&resizable>}, {"setResizable", &lua::Binding::native<&setResizable>}, {"setTitle", &lua::Binding::native<&setTitle>}, {"cursor", &lua::Binding::native<&cursor>}, {"setCursor", &lua::Binding::native<&setCursor>}, {"addCursor", &lua::Binding::native<&addCursor>}, {"addFullscreen", &lua::Binding::native<&addFullscreen>}, {"addMouseMode", &lua::Binding::native<&addMouseMode>}, {"addOrientationLock", &lua::Binding::native<&addOrientationLock>}, {"addStatusBar", &lua::Binding::native<&addStatusBar>}, {"addKeepScreenOn", &lua::Binding::native<&addKeepScreenOn>}, {"addFrameRate", &lua::Binding::native<&addFrameRate>}, {"mouseMode", &lua::Binding::native<&mouseMode>}, {"mouseRaw", &lua::Binding::native<&mouseRaw>}, {"setMouseModeAsync", &lua::Binding::native<&setMouseMode>}, {"setKeyboardVisible", &lua::Binding::native<&setKeyboardVisible>}, {"orientation", &lua::Binding::native<&orientation>}, {"lockOrientationAsync", &lua::Binding::native<&lockOrientation>}, {"statusBar", &lua::Binding::native<&statusBar>}, {"setStatusBar", &lua::Binding::native<&setStatusBar>}, {"statusBarColor", &lua::Binding::native<&statusBarColor>}, {"setStatusBarColor", &lua::Binding::native<&setStatusBarColor>}, {"systemGestures", &lua::Binding::native<&systemGestures>}, {"setSystemGestures", &lua::Binding::native<&setSystemGestures>}, {"redraw", &lua::Binding::native<&redraw>}, {"dynamicRange", &lua::Binding::native<&dynamicRange>}, {"colorSpace", &lua::Binding::native<&colorSpace>}, {"setRedraw", &lua::Binding::native<&setRedraw>}, {"requestRedraw", &lua::Binding::native<&requestRedraw>}, {"fold", &lua::Binding::native<&fold>}, {"posture", &lua::Binding::native<&posture>}, {"segments", &lua::Binding::native<&segments>}, {"foldSimulation", &lua::Binding::native<&foldSimulation>}, {"setFoldSimulation", &lua::Binding::native<&setFoldSimulation>}, {"round", &lua::Binding::native<&round>}, {"ambient", &lua::Binding::native<&ambient>}, {"hasPointerDevice", &lua::Binding::native<&hasPointerDevice>}, {"hasKeyRepeats", &lua::Binding::native<&hasKeyRepeats>}, {"backLeavesApp", &lua::Binding::native<&backLeavesApp>}, {"setBackLeavesApp", &lua::Binding::native<&setBackLeavesApp>}, {"keepScreenOn", &lua::Binding::native<&keepScreenOn>}, {"setKeepScreenOnAsync", &lua::Binding::native<&setKeepScreenOn>}, {"frameRate", &lua::Binding::native<&frameRate>}, {"setFrameRate", &lua::Binding::native<&setFrameRate>}, {"maxPixelDensity", &lua::Binding::native<&maxPixelDensity>}, {"setMaxPixelDensity", &lua::Binding::native<&setMaxPixelDensity>}, {"canBeTransparent", &lua::Binding::native<&canBeTransparent>}, {"transparent", &lua::Binding::native<&transparent>}, {"setTransparent", &lua::Binding::native<&setTransparent>}, {"decorated", &lua::Binding::native<&decorated>}, {"setDecorated", &lua::Binding::native<&setDecorated>}, {"alwaysOnTop", &lua::Binding::native<&alwaysOnTop>}, {"setAlwaysOnTop", &lua::Binding::native<&setAlwaysOnTop>}, {"showInTaskbar", &lua::Binding::native<&showInTaskbar>}, {"setShowInTaskbar", &lua::Binding::native<&setShowInTaskbar>}, {"focusable", &lua::Binding::native<&focusable>}, {"setFocusable", &lua::Binding::native<&setFocusable>}, {"frame", &lua::Binding::native<&frame>}, {"setFrame", &lua::Binding::native<&setFrame>}, {"place", &lua::Binding::native<&place>}, {"mousePassthrough", &lua::Binding::native<&mousePassthrough>}, {"setMousePassthrough", &lua::Binding::native<&setMousePassthrough>}, {"startDrag", &lua::Binding::native<&startDrag>}, {nullptr, nullptr},
-    };
-    lua::Binding::newModule(L, functions);
+    });
+    lua::Binding::newModule(L, functions.data());
     return 1;
 }
 

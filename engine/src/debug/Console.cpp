@@ -1,6 +1,7 @@
 #include "haylen/debug/Console.hpp"
 
 #include <algorithm>
+#include <array>
 #include <charconv>
 #include <cmath>
 #include <exception>
@@ -259,8 +260,8 @@ std::string_view Console::describeKind(Kind kind) noexcept {
 }
 
 std::string_view Console::describePosition(std::size_t index) noexcept {
-    static constexpr std::string_view kPositions[] = {"first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth"};
-    return index < std::size(kPositions) ? kPositions[index] : "next";
+    static constexpr auto kPositions = std::to_array<std::string_view>({"first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth"});
+    return index < kPositions.size() ? kPositions[index] : "next";
 }
 
 std::string Console::help(const core::Json& arguments) const {

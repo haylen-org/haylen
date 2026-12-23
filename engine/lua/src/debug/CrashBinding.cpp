@@ -2,6 +2,7 @@
 
 #include <lua.hpp>
 
+#include <array>
 #include <string>
 #include <utility>
 
@@ -61,13 +62,13 @@ int CrashBinding::lastCrash(lua_State* L) {
 }
 
 void CrashBinding::addFunctions(lua_State* L) {
-    const luaL_Reg functions[] = {
+    const auto functions = std::to_array<luaL_Reg>({
         {"addBreadcrumb", &lua::Binding::native<&addBreadcrumb>},
         {"breadcrumbs", &lua::Binding::native<&breadcrumbs>},
         {"lastCrash", &lua::Binding::native<&lastCrash>},
         {nullptr, nullptr},
-    };
-    luaL_setfuncs(L, functions, 0);
+    });
+    luaL_setfuncs(L, functions.data(), 0);
     lua::core::EventsBinding::addPayload<haylen::debug::DebugPlugin::BreadcrumbAdded>(&pushBreadcrumbAdded);
 }
 

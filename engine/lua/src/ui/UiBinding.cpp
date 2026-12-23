@@ -1561,7 +1561,7 @@ int UiBinding::kinds(lua_State* L) {
 
 int UiBinding::open(lua_State* L) {
     // clang-format off
-    const luaL_Reg functions[] = {
+    const auto functions = std::to_array<luaL_Reg>({
         {"mount", &lua::Binding::native<&mount>},
         {"node", &lua::Binding::native<&node>},
         {"setTheme", &lua::Binding::native<&setTheme>},
@@ -1607,9 +1607,9 @@ int UiBinding::open(lua_State* L) {
         {"kinds", &lua::Binding::native<&kinds>},
         {"on", &lua::Binding::native<&on>},
         {nullptr, nullptr},
-    };
+    });
     // clang-format on
-    lua::Binding::newModule(L, functions);
+    lua::Binding::newModule(L, functions.data());
     NavigationBinding::addTo(L, -1);
     InspectorBinding::addTo(L, -1);
     lua_createtable(L, 0, 1);

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <string_view>
 
 struct lua_State;
@@ -19,7 +20,7 @@ class JobsBinding final {
     [[nodiscard]] static bool isCheckpoint(lua_State* job, int results);
 
   private:
-    static constexpr std::string_view kSpawnFields[] = {"owner"};
+    static constexpr auto kSpawnFields = std::to_array<std::string_view>({"owner"});
 
     // Its address marks the yields that come from `jobs.checkpoint`.
     inline static char checkpointKey = 0;

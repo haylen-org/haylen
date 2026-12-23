@@ -1,5 +1,6 @@
 #include "animation/StateGraphBinding.hpp"
 
+#include <array>
 #include <format>
 #include <stdexcept>
 #include <string>
@@ -200,11 +201,11 @@ int StateGraphBinding::on(lua_State* L) {
 }
 
 int StateGraphBinding::open(lua_State* L) {
-    const luaL_Reg functions[] = {
+    const auto functions = std::to_array<luaL_Reg>({
         {"newStateGraph", &lua::Binding::native<&create>},
         {nullptr, nullptr},
-    };
-    lua::Binding::newModule(L, functions);
+    });
+    lua::Binding::newModule(L, functions.data());
     return 1;
 }
 

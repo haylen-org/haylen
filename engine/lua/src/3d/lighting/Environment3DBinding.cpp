@@ -251,11 +251,11 @@ void Environment3DBinding::install(lua_State* L) {
 }
 
 int Environment3DBinding::open(lua_State* L) {
-    const luaL_Reg functions[] = {
+    const auto functions = std::to_array<luaL_Reg>({
         {"newEnvironment", &lua::Binding::native<&create>},
         {nullptr, nullptr},
-    };
-    lua::Binding::newModule(L, functions);
+    });
+    lua::Binding::newModule(L, functions.data());
     return 1;
 }
 

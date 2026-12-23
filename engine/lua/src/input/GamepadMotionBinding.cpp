@@ -1,5 +1,6 @@
 #include "input/GamepadMotionBinding.hpp"
 
+#include <array>
 #include <lua.hpp>
 #include <optional>
 
@@ -176,10 +177,17 @@ void GamepadMotionBinding::install(lua_State* L) {
 }
 
 void GamepadMotionBinding::addFunctions(lua_State* L) {
-    const luaL_Reg functions[] = {
-        {"startGamepadMotion", &lua::Binding::native<&startGamepadMotion>}, {"gamepadSensors", &lua::Binding::native<&gamepadSensors>}, {"gamepadAcceleration", &lua::Binding::native<&gamepadAcceleration>}, {"gamepadRotationRate", &lua::Binding::native<&gamepadRotationRate>}, {"gamepadAttitude", &lua::Binding::native<&gamepadAttitude>}, {"gamepadTilt", &lua::Binding::native<&gamepadTilt>}, {"gamepadTouches", &lua::Binding::native<&gamepadTouches>}, {nullptr, nullptr},
-    };
-    luaL_setfuncs(L, functions, 0);
+    const auto functions = std::to_array<luaL_Reg>({
+        {"startGamepadMotion", &lua::Binding::native<&startGamepadMotion>},
+        {"gamepadSensors", &lua::Binding::native<&gamepadSensors>},
+        {"gamepadAcceleration", &lua::Binding::native<&gamepadAcceleration>},
+        {"gamepadRotationRate", &lua::Binding::native<&gamepadRotationRate>},
+        {"gamepadAttitude", &lua::Binding::native<&gamepadAttitude>},
+        {"gamepadTilt", &lua::Binding::native<&gamepadTilt>},
+        {"gamepadTouches", &lua::Binding::native<&gamepadTouches>},
+        {nullptr, nullptr},
+    });
+    luaL_setfuncs(L, functions.data(), 0);
 }
 
 } // namespace haylen::lua::input

@@ -2,6 +2,7 @@
 
 #include <lua.hpp>
 
+#include <array>
 #include <cstddef>
 #include <memory>
 #include <optional>
@@ -108,10 +109,14 @@ int XrBinding::sessions(lua_State* L) {
 }
 
 int XrBinding::open(lua_State* L) {
-    const luaL_Reg functions[] = {
-        {"sessionSupportAsync", &lua::Binding::native<&sessionSupport>}, {"requestSessionAsync", &lua::Binding::native<&requestSession>}, {"sessions", &lua::Binding::native<&sessions>}, {"newRig", &lua::Binding::native<&RigBinding::create>}, {nullptr, nullptr},
-    };
-    lua::Binding::newModule(L, functions);
+    const auto functions = std::to_array<luaL_Reg>({
+        {"sessionSupportAsync", &lua::Binding::native<&sessionSupport>},
+        {"requestSessionAsync", &lua::Binding::native<&requestSession>},
+        {"sessions", &lua::Binding::native<&sessions>},
+        {"newRig", &lua::Binding::native<&RigBinding::create>},
+        {nullptr, nullptr},
+    });
+    lua::Binding::newModule(L, functions.data());
     return 1;
 }
 

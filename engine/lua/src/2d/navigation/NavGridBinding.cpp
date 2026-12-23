@@ -1,5 +1,6 @@
 #include "2d/navigation/NavGridBinding.hpp"
 
+#include <array>
 #include <memory>
 #include <optional>
 #include <stdexcept>
@@ -517,11 +518,11 @@ int NavGridBinding::hierarchyDiagonal(lua_State* L) {
 }
 
 void NavGridBinding::addFunctions(lua_State* L) {
-    const luaL_Reg functions[] = {
+    const auto functions = std::to_array<luaL_Reg>({
         {"newGrid", &lua::Binding::native<&newGrid>},
         {nullptr, nullptr},
-    };
-    luaL_setfuncs(L, functions, 0);
+    });
+    luaL_setfuncs(L, functions.data(), 0);
 }
 
 void NavGridBinding::install(lua_State* L) {

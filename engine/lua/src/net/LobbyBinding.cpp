@@ -1,5 +1,6 @@
 #include "net/LobbyBinding.hpp"
 
+#include <array>
 #include <optional>
 #include <span>
 #include <utility>
@@ -186,13 +187,13 @@ int LobbyBinding::getMessage(lua_State* L) {
 }
 
 void LobbyBinding::addFunctions(lua_State* L) {
-    const luaL_Reg functions[] = {
+    const auto functions = std::to_array<luaL_Reg>({
         {"hostLobby", &lua::Binding::native<&hostLobby>},
         {"joinLobby", &lua::Binding::native<&joinLobby>},
         {"findLobbiesAsync", &lua::Binding::native<&findLobbiesAsync>},
         {nullptr, nullptr},
-    };
-    luaL_setfuncs(L, functions, 0);
+    });
+    luaL_setfuncs(L, functions.data(), 0);
 }
 
 void LobbyBinding::install(lua_State* L) {

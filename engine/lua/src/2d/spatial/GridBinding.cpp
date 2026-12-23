@@ -1,6 +1,7 @@
 #include "2d/spatial/GridBinding.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <format>
 #include <optional>
@@ -302,10 +303,20 @@ int GridBinding::components(lua_State* L) {
 }
 
 void GridBinding::addFunctions(lua_State* L) {
-    const luaL_Reg functions[] = {
-        {"newCellGrid", &lua::Binding::native<&newCellGrid>}, {"newUnionFind", &lua::Binding::native<&newUnionFind>}, {"raycastGrid", &lua::Binding::native<&raycastGrid>}, {"traverseGrid", &lua::Binding::native<&traverseGrid>}, {"line", &lua::Binding::native<&line>}, {"circle", &lua::Binding::native<&circle>}, {"fieldOfView", &lua::Binding::native<&fieldOfView>}, {"visibilityPolygon", &lua::Binding::native<&visibilityPolygon>}, {"floodFill", &lua::Binding::native<&floodFill>}, {"components", &lua::Binding::native<&components>}, {nullptr, nullptr},
-    };
-    luaL_setfuncs(L, functions, 0);
+    const auto functions = std::to_array<luaL_Reg>({
+        {"newCellGrid", &lua::Binding::native<&newCellGrid>},
+        {"newUnionFind", &lua::Binding::native<&newUnionFind>},
+        {"raycastGrid", &lua::Binding::native<&raycastGrid>},
+        {"traverseGrid", &lua::Binding::native<&traverseGrid>},
+        {"line", &lua::Binding::native<&line>},
+        {"circle", &lua::Binding::native<&circle>},
+        {"fieldOfView", &lua::Binding::native<&fieldOfView>},
+        {"visibilityPolygon", &lua::Binding::native<&visibilityPolygon>},
+        {"floodFill", &lua::Binding::native<&floodFill>},
+        {"components", &lua::Binding::native<&components>},
+        {nullptr, nullptr},
+    });
+    luaL_setfuncs(L, functions.data(), 0);
 }
 
 void GridBinding::install(lua_State* L) {

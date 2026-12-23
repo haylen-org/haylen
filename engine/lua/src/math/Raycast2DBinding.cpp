@@ -1,5 +1,6 @@
 #include "math/Raycast2DBinding.hpp"
 
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <limits>
@@ -176,10 +177,21 @@ void Raycast2DBinding::install(lua_State* L) {
 }
 
 void Raycast2DBinding::addFunctions(lua_State* L) {
-    const luaL_Reg functions[] = {
-        {"ray2d", &lua::Binding::function<&newRay>}, {"ray2dBetween", &lua::Binding::function<&haylen::math::Ray2D::between>}, {"raycastSegment", &lua::Binding::native<&raycastSegment>}, {"raycastRect", &lua::Binding::native<&raycastRect>}, {"raycastCircle", &lua::Binding::native<&raycastCircle>}, {"raycastPolygon", &lua::Binding::native<&raycastPolygon>}, {"raycastChain", &lua::Binding::native<&raycastChain>}, {"raycastSegments", &lua::Binding::native<&raycastSegments>}, {"raycastSegmentsAll", &lua::Binding::native<&raycastSegmentsAll>}, {"bounceRay", &lua::Binding::native<&bounceRay>}, {"rayFan", &lua::Binding::native<&rayFan>}, {nullptr, nullptr},
-    };
-    luaL_setfuncs(L, functions, 0);
+    const auto functions = std::to_array<luaL_Reg>({
+        {"ray2d", &lua::Binding::function<&newRay>},
+        {"ray2dBetween", &lua::Binding::function<&haylen::math::Ray2D::between>},
+        {"raycastSegment", &lua::Binding::native<&raycastSegment>},
+        {"raycastRect", &lua::Binding::native<&raycastRect>},
+        {"raycastCircle", &lua::Binding::native<&raycastCircle>},
+        {"raycastPolygon", &lua::Binding::native<&raycastPolygon>},
+        {"raycastChain", &lua::Binding::native<&raycastChain>},
+        {"raycastSegments", &lua::Binding::native<&raycastSegments>},
+        {"raycastSegmentsAll", &lua::Binding::native<&raycastSegmentsAll>},
+        {"bounceRay", &lua::Binding::native<&bounceRay>},
+        {"rayFan", &lua::Binding::native<&rayFan>},
+        {nullptr, nullptr},
+    });
+    luaL_setfuncs(L, functions.data(), 0);
 }
 
 } // namespace haylen::lua::math

@@ -1,5 +1,6 @@
 #include "2d/tiled/TiledBinding.hpp"
 
+#include <array>
 #include <format>
 #include <span>
 #include <stdexcept>
@@ -638,13 +639,13 @@ int TiledBinding::tileId(lua_State* L) {
 }
 
 int TiledBinding::open(lua_State* L) {
-    const luaL_Reg functions[] = {
+    const auto functions = std::to_array<luaL_Reg>({
         {"newMap", &lua::Binding::native<&MapBuilderBinding::newMap>},
         {"tileId", &lua::Binding::native<&tileId>},
         {nullptr, nullptr},
-    };
-    lua::Binding::newModule(L, functions);
-    const std::pair<const char*, std::uint32_t> flags[] = {{"flipHorizontal", haylen::tiled::Map2D::kFlipHorizontal}, {"flipVertical", haylen::tiled::Map2D::kFlipVertical}, {"flipDiagonal", haylen::tiled::Map2D::kFlipDiagonal}, {"rotateHexagonal", haylen::tiled::Map2D::kRotateHexagonal}, {"flagMask", haylen::tiled::Map2D::kFlagMask}};
+    });
+    lua::Binding::newModule(L, functions.data());
+    const auto flags = std::to_array<std::pair<const char*, std::uint32_t>>({{"flipHorizontal", haylen::tiled::Map2D::kFlipHorizontal}, {"flipVertical", haylen::tiled::Map2D::kFlipVertical}, {"flipDiagonal", haylen::tiled::Map2D::kFlipDiagonal}, {"rotateHexagonal", haylen::tiled::Map2D::kRotateHexagonal}, {"flagMask", haylen::tiled::Map2D::kFlagMask}});
     for (const auto& [name, value] : flags) {
         lua::Stack::push(L, value);
         lua_setfield(L, -2, name);

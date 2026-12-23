@@ -31,14 +31,14 @@ struct GpuInstance {
         float softness = 0.0F;
     };
 
-    float position[2];
-    float size[2];
-    std::uint16_t uv[4];
+    std::array<float, 2> position;
+    std::array<float, 2> size;
+    std::array<std::uint16_t, 4> uv;
     std::uint32_t color;
     std::uint32_t flash;
     float rotation;
-    std::uint8_t parameters[4];
-    float pivot[2];
+    std::array<std::uint8_t, 4> parameters;
+    std::array<float, 2> pivot;
 
     [[nodiscard]] static GpuInstance make(const graphics::TextureResource& texture, const SpriteInstance& sprite) noexcept;
 
@@ -82,43 +82,43 @@ struct GpuInstance {
   private:
     // The dissolve, outline and glow colors, the dissolve, its edge and the size of its noise, the reach of the quad and the outline and glow widths in pixels.
     struct Effect {
-        std::uint32_t colors[3];
-        std::uint8_t amounts[4];
-        float reach[2];
-        float widths[2];
-        std::uint8_t unused[16];
+        std::array<std::uint32_t, 3> colors;
+        std::array<std::uint8_t, 4> amounts;
+        std::array<float, 2> reach;
+        std::array<float, 2> widths;
+        std::array<std::uint8_t, 16> unused;
     };
 
     // The four numbers of a sprite of a batch and the index of its texture.
     struct DataRecord {
-        float values[4];
+        std::array<float, 4> values;
         float texture;
-        std::uint8_t unused[28];
+        std::array<std::uint8_t, 28> unused;
     };
 
     // The axis and the base of the position along a text gradient, its colors and their offsets. A gradient with fewer stops repeats its last one, which changes nothing past it.
     struct GradientRecord {
-        float line[3];
-        std::uint32_t colors[4];
-        std::uint16_t offsets[4];
-        std::uint8_t unused[12];
+        std::array<float, 3> line;
+        std::array<std::uint32_t, 4> colors;
+        std::array<std::uint16_t, 4> offsets;
+        std::array<std::uint8_t, 12> unused;
     };
 
     // The colors of the red, green, blue and yellow parts in the first bytes of a record.
     struct Parts {
-        std::uint32_t colors[4];
-        std::uint8_t unused[32];
+        std::array<std::uint32_t, 4> colors;
+        std::array<std::uint8_t, 32> unused;
     };
 
     // The center, half size and rotation of a shape in canvas units, its softness and margin as half floats, its fill and border colors, its border width as a share of its shorter half side, its sweep and the angle the sweep starts at as shares of a full turn, its flags, and the radii of its corners as shares of its shorter half side.
     struct ShapeRecord {
-        float center[2];
-        float halfSize[2];
+        std::array<float, 2> center;
+        std::array<float, 2> halfSize;
         float rotation;
-        std::uint16_t reach[2];
-        std::uint32_t colors[2];
-        std::uint16_t form[4];
-        std::uint16_t radii[4];
+        std::array<std::uint16_t, 2> reach;
+        std::array<std::uint32_t, 2> colors;
+        std::array<std::uint16_t, 4> form;
+        std::array<std::uint16_t, 4> radii;
     };
 
     // The outline and the softness reach half the distance field, the spread of a synthetic bold reaches a quarter of the quad and the skew is a signed byte, so zeroed parameters leave a quad untouched.

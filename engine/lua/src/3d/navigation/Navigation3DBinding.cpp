@@ -2,6 +2,8 @@
 
 #include <lua.hpp>
 
+#include <array>
+
 #include "3d/navigation/AgentBinding.hpp"
 #include "3d/navigation/CrowdBinding.hpp"
 #include "3d/navigation/GeometryBinding.hpp"
@@ -14,10 +16,19 @@
 namespace haylen::lua::navigation3d {
 
 int Navigation3DBinding::open(lua_State* L) {
-    const luaL_Reg functions[] = {
-        {"newSourceGeometry", &lua::Binding::native<&GeometryBinding::create>}, {"buildNavMesh", &lua::Binding::native<&NavMeshBinding::build>}, {"buildNavMeshAsync", &lua::Binding::native<&NavMeshBinding::buildAsync>}, {"decodeNavMesh", &lua::Binding::native<&NavMeshBinding::decode>}, {"newCrowd", &lua::Binding::native<&CrowdBinding::create>}, {"newAgent", &lua::Binding::native<&AgentBinding::create>}, {"buildVolume", &lua::Binding::native<&NavVolumeBinding::build>}, {"buildVolumeAsync", &lua::Binding::native<&NavVolumeBinding::buildAsync>}, {"newTeleportArc", &lua::Binding::native<&TeleportArcBinding::create>}, {nullptr, nullptr},
-    };
-    lua::Binding::newModule(L, functions);
+    const auto functions = std::to_array<luaL_Reg>({
+        {"newSourceGeometry", &lua::Binding::native<&GeometryBinding::create>},
+        {"buildNavMesh", &lua::Binding::native<&NavMeshBinding::build>},
+        {"buildNavMeshAsync", &lua::Binding::native<&NavMeshBinding::buildAsync>},
+        {"decodeNavMesh", &lua::Binding::native<&NavMeshBinding::decode>},
+        {"newCrowd", &lua::Binding::native<&CrowdBinding::create>},
+        {"newAgent", &lua::Binding::native<&AgentBinding::create>},
+        {"buildVolume", &lua::Binding::native<&NavVolumeBinding::build>},
+        {"buildVolumeAsync", &lua::Binding::native<&NavVolumeBinding::buildAsync>},
+        {"newTeleportArc", &lua::Binding::native<&TeleportArcBinding::create>},
+        {nullptr, nullptr},
+    });
+    lua::Binding::newModule(L, functions.data());
     return 1;
 }
 

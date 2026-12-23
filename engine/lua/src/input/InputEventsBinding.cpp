@@ -2,6 +2,7 @@
 
 #include <lua.hpp>
 
+#include <array>
 #include <cmath>
 #include <format>
 #include <optional>
@@ -25,11 +26,11 @@
 namespace haylen::lua::input {
 
 void InputEventsBinding::addFunctions(lua_State* L) {
-    const luaL_Reg functions[] = {
+    const auto functions = std::to_array<luaL_Reg>({
         {"emit", &lua::Binding::native<&emit>},
         {nullptr, nullptr},
-    };
-    luaL_setfuncs(L, functions, 0);
+    });
+    luaL_setfuncs(L, functions.data(), 0);
 }
 
 // Posts the input of a list with `emit(inputs)`, each input a table as `input.on` hears it, with positions in design units, which the engine handles in order at the start of the next frame. A mouse input without a place happens where the mouse is, a move without `dx` and `dy` moves from there, and the modifiers of an input are those held, as the keys before it in the list leave them, unless it names its own.

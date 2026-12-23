@@ -2,6 +2,7 @@
 
 #include <lua.hpp>
 
+#include <array>
 #include <cstdint>
 #include <format>
 #include <memory>
@@ -860,10 +861,10 @@ void InputBinding::recognize(const lua::Owners::Function& function, const lua::W
 }
 
 int InputBinding::open(lua_State* L) {
-    const luaL_Reg functions[] = {
+    const auto functions = std::to_array<luaL_Reg>({
         {"keyDown", &lua::Binding::native<&keyDown>}, {"keyPressed", &lua::Binding::native<&keyPressed>}, {"keyReleased", &lua::Binding::native<&keyReleased>}, {"anyKeyPressed", &lua::Binding::native<&anyKeyPressed>}, {"modifiers", &lua::Binding::native<&modifiers>}, {"text", &lua::Binding::native<&text>}, {"mouseDown", &lua::Binding::native<&mouseDown>}, {"mousePressed", &lua::Binding::native<&mousePressed>}, {"mouseReleased", &lua::Binding::native<&mouseReleased>}, {"mousePosition", &lua::Binding::native<&mousePosition>}, {"mouseFramebufferPosition", &lua::Binding::native<&mouseFramebufferPosition>}, {"mouseDelta", &lua::Binding::native<&mouseDelta>}, {"mouseScroll", &lua::Binding::native<&mouseScroll>}, {"rotary", &lua::Binding::native<&rotary>}, {"mouseInside", &lua::Binding::native<&mouseInside>}, {"pointerCaptured", &lua::Binding::native<&pointerCaptured>}, {"keyCaptured", &lua::Binding::native<&keyCaptured>}, {"gamepadButtonCaptured", &lua::Binding::native<&gamepadButtonCaptured>}, {"gamepadAxisCaptured", &lua::Binding::native<&gamepadAxisCaptured>}, {"touches", &lua::Binding::native<&touches>}, {"controlTouches", &lua::Binding::native<&controlTouches>}, {"findTouch", &lua::Binding::native<&findTouch>}, {"gestures", &lua::Binding::native<&gestures>}, {"setGestureSettings", &lua::Binding::native<&setGestureSettings>}, {"gestureSettings", &lua::Binding::native<&gestureSettings>}, {"gamepadConnected", &lua::Binding::native<&gamepadConnected>}, {"gamepadName", &lua::Binding::native<&gamepadName>}, {"gamepadLabels", &lua::Binding::native<&gamepadLabels>}, {"rumble", &lua::Binding::native<&rumble>}, {"devices", &lua::Binding::native<&devices>}, {"control", &lua::Binding::native<&control>}, {"controlDown", &lua::Binding::native<&controlDown>}, {"controlPressed", &lua::Binding::native<&controlPressed>}, {"controlReleased", &lua::Binding::native<&controlReleased>}, {"rumbleDevice", &lua::Binding::native<&rumbleDevice>}, {"addActionSource", &lua::Binding::native<&ActionSourceBinding::add>}, {"gamepadDown", &lua::Binding::native<&gamepadDown>}, {"gamepadPressed", &lua::Binding::native<&gamepadPressed>}, {"gamepadReleased", &lua::Binding::native<&gamepadReleased>}, {"gamepadAxis", &lua::Binding::native<&gamepadAxis>}, {"gamepadStick", &lua::Binding::native<&gamepadStick>}, {"setGamepadDeadzone", &lua::Binding::native<&setGamepadDeadzone>}, {"gamepadDeadzone", &lua::Binding::native<&gamepadDeadzone>}, {"setScrollSpeed", &lua::Binding::native<&setScrollSpeed>}, {"scrollSpeed", &lua::Binding::native<&scrollSpeed>}, {"lastDevice", &lua::Binding::native<&lastDevice>}, {"editText", &lua::Binding::native<&editText>}, {"finishText", &lua::Binding::native<&finishText>}, {"editingText", &lua::Binding::native<&editingText>}, {"setMouseAsTouch", &lua::Binding::native<&setMouseAsTouch>}, {"mouseAsTouch", &lua::Binding::native<&mouseAsTouch>}, {"setTouchAsMouse", &lua::Binding::native<&setTouchAsMouse>}, {"touchAsMouse", &lua::Binding::native<&touchAsMouse>}, {"findGamepadPress", &lua::Binding::native<&findGamepadPress>}, {"setVirtualButton", &lua::Binding::native<&setVirtualButton>}, {"setVirtualStick", &lua::Binding::native<&setVirtualStick>}, {"clearVirtual", &lua::Binding::native<&clearVirtual>}, {"on", &lua::Binding::native<&on>}, {"addFilter", &lua::Binding::native<&addFilter>}, {"addRecognizer", &lua::Binding::native<&addRecognizer>}, {"emitGesture", &lua::Binding::native<&emitGesture>}, {"addGlyphSet", &lua::Binding::native<&addGlyphSet>}, {"addGamepadMapping", &lua::Binding::native<&addGamepadMapping>}, {"glyph", &lua::Binding::native<&glyph>}, {nullptr, nullptr},
-    };
-    lua::Binding::newModule(L, functions);
+    });
+    lua::Binding::newModule(L, functions.data());
     ActionMapBinding::addFunctions(L);
     InputRecordingBinding::addFunctions(L);
     GamepadMotionBinding::addFunctions(L);

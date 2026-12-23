@@ -1,5 +1,6 @@
 #include "math/MatrixBinding.hpp"
 
+#include <array>
 #include <format>
 #include <stdexcept>
 
@@ -296,10 +297,18 @@ void MatrixBinding::install(lua_State* L) {
 }
 
 void MatrixBinding::addFunctions(lua_State* L) {
-    const luaL_Reg functions[] = {
-        {"mat3", &lua::Binding::native<&newMat3>}, {"mat4", &lua::Binding::native<&newMat4>}, {"compose", &lua::Binding::function<&compose>}, {"lookAt", &lua::Binding::function<&lookAt>}, {"perspective", &lua::Binding::native<&perspective>}, {"asymmetricPerspective", &lua::Binding::native<&asymmetricPerspective>}, {"orthographic", &lua::Binding::native<&orthographic>}, {"depthRangeConversion", &lua::Binding::function<&haylen::math::Mat4::depthRangeConversion>}, {nullptr, nullptr},
-    };
-    luaL_setfuncs(L, functions, 0);
+    const auto functions = std::to_array<luaL_Reg>({
+        {"mat3", &lua::Binding::native<&newMat3>},
+        {"mat4", &lua::Binding::native<&newMat4>},
+        {"compose", &lua::Binding::function<&compose>},
+        {"lookAt", &lua::Binding::function<&lookAt>},
+        {"perspective", &lua::Binding::native<&perspective>},
+        {"asymmetricPerspective", &lua::Binding::native<&asymmetricPerspective>},
+        {"orthographic", &lua::Binding::native<&orthographic>},
+        {"depthRangeConversion", &lua::Binding::function<&haylen::math::Mat4::depthRangeConversion>},
+        {nullptr, nullptr},
+    });
+    luaL_setfuncs(L, functions.data(), 0);
 }
 
 } // namespace haylen::lua::math

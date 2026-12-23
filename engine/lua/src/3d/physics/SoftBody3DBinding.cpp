@@ -1,6 +1,7 @@
 #include "3d/physics/SoftBody3DBinding.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <format>
@@ -620,10 +621,16 @@ int SoftBody3DBinding::equal(lua_State* L) {
 }
 
 void SoftBody3DBinding::addFunctions(lua_State* L) {
-    const luaL_Reg functions[] = {
-        {"newCloth", &lua::Binding::native<&newCloth>}, {"newRope", &lua::Binding::native<&newRope>}, {"newSoftBox", &lua::Binding::native<&newSoftBox>}, {"newSoftSphere", &lua::Binding::native<&newSoftSphere>}, {"newSoftBodyShape", &lua::Binding::native<&newSoftBodyShape>}, {"newSoftBodyShapeAsync", &lua::Binding::native<&newSoftBodyShapeAsync>}, {nullptr, nullptr},
-    };
-    luaL_setfuncs(L, functions, 0);
+    const auto functions = std::to_array<luaL_Reg>({
+        {"newCloth", &lua::Binding::native<&newCloth>},
+        {"newRope", &lua::Binding::native<&newRope>},
+        {"newSoftBox", &lua::Binding::native<&newSoftBox>},
+        {"newSoftSphere", &lua::Binding::native<&newSoftSphere>},
+        {"newSoftBodyShape", &lua::Binding::native<&newSoftBodyShape>},
+        {"newSoftBodyShapeAsync", &lua::Binding::native<&newSoftBodyShapeAsync>},
+        {nullptr, nullptr},
+    });
+    luaL_setfuncs(L, functions.data(), 0);
 }
 
 void SoftBody3DBinding::install(lua_State* L) {

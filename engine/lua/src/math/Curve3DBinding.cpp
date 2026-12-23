@@ -1,5 +1,6 @@
 #include "math/Curve3DBinding.hpp"
 
+#include <array>
 #include <optional>
 #include <string>
 #include <vector>
@@ -533,10 +534,20 @@ void Curve3DBinding::install(lua_State* L) {
 }
 
 void Curve3DBinding::addFunctions(lua_State* L) {
-    const luaL_Reg functions[] = {
-        {"spline3d", &lua::Binding::native<&newSpline>}, {"ellipse3d", &lua::Binding::native<&newEllipse>}, {"arc3d", &lua::Binding::native<&newArc>}, {"arcThrough3d", &lua::Binding::native<&newArcThrough>}, {"curvePath3d", &lua::Binding::native<&newPath>}, {"helix", &lua::Binding::native<&newHelix>}, {"torusKnot", &lua::Binding::native<&newTorusKnot>}, {"lissajous3d", &lua::Binding::native<&newLissajous>}, {"nurbsSurface", &lua::Binding::native<&newSurface>}, {"nurbsVolume", &lua::Binding::native<&newVolume>}, {nullptr, nullptr},
-    };
-    luaL_setfuncs(L, functions, 0);
+    const auto functions = std::to_array<luaL_Reg>({
+        {"spline3d", &lua::Binding::native<&newSpline>},
+        {"ellipse3d", &lua::Binding::native<&newEllipse>},
+        {"arc3d", &lua::Binding::native<&newArc>},
+        {"arcThrough3d", &lua::Binding::native<&newArcThrough>},
+        {"curvePath3d", &lua::Binding::native<&newPath>},
+        {"helix", &lua::Binding::native<&newHelix>},
+        {"torusKnot", &lua::Binding::native<&newTorusKnot>},
+        {"lissajous3d", &lua::Binding::native<&newLissajous>},
+        {"nurbsSurface", &lua::Binding::native<&newSurface>},
+        {"nurbsVolume", &lua::Binding::native<&newVolume>},
+        {nullptr, nullptr},
+    });
+    luaL_setfuncs(L, functions.data(), 0);
 }
 
 } // namespace haylen::lua::math

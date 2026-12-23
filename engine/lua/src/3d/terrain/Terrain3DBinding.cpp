@@ -1,5 +1,6 @@
 #include "3d/terrain/Terrain3DBinding.hpp"
 
+#include <array>
 #include <lua.hpp>
 #include <optional>
 
@@ -335,7 +336,7 @@ int Terrain3DBinding::sampleDensity(lua_State* L) {
 // Picks the chunks for a viewer with `selectChunks(viewer[, {lodDistance}])`.
 int Terrain3DBinding::selectChunks(lua_State* L) {
     const Terrain3D& terrain = lua::Userdata::check<Terrain3D>(L, 1);
-    const TerrainLod3D::Tile tiles[] = {{.terrain = &terrain, .column = 0, .row = 0}};
+    const auto tiles = std::to_array<TerrainLod3D::Tile>({{.terrain = &terrain, .column = 0, .row = 0}});
     TerrainLod3D lod;
     const std::span<const TerrainLod3D::Chunk> chunks = lod.select(tiles, lua::Stack::read<haylen::math::Vec3>(L, 2), readLodOptions(L, 3));
     pushChunks(L, tiles, chunks);
@@ -344,7 +345,7 @@ int Terrain3DBinding::selectChunks(lua_State* L) {
 
 int Terrain3DBinding::newChunkMesh(lua_State* L) {
     const Terrain3D& terrain = lua::Userdata::check<Terrain3D>(L, 1);
-    const TerrainLod3D::Tile tiles[] = {{.terrain = &terrain, .column = 0, .row = 0}};
+    const auto tiles = std::to_array<TerrainLod3D::Tile>({{.terrain = &terrain, .column = 0, .row = 0}});
     pushChunkMesh(L, tiles, readChunk(L, 2, tiles));
     return 1;
 }
@@ -507,11 +508,11 @@ int Terrain3DBinding::editRows(lua_State* L) {
 }
 
 int Terrain3DBinding::open(lua_State* L) {
-    const luaL_Reg functions[] = {
+    const auto functions = std::to_array<luaL_Reg>({
         {"newTerrain", &lua::Binding::native<&newTerrain>},
         {nullptr, nullptr},
-    };
-    lua::Binding::newModule(L, functions);
+    });
+    lua::Binding::newModule(L, functions.data());
     TerrainTiles3DBinding::addFunctions(L);
     TerrainSurface3DBinding::addFunctions(L);
     return 1;

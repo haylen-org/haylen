@@ -1,18 +1,35 @@
+# The rules of `AGENTS.md` that a compiler can check on the code of the engine and of its Lua layer, which "haylen engine tidy" runs: the names of its types, functions, members and constants, no `else` after a `return`, owning types instead of owning pointers, `nullptr` and `std::array` instead of C arrays.
 Checks: >
   -*,
-  bugprone-*,
-  clang-analyzer-*,
-  concurrency-*,
-  cppcoreguidelines-avoid-goto,
-  cppcoreguidelines-init-variables,
-  cppcoreguidelines-pro-type-member-init,
-  misc-*,
-  modernize-*,
-  performance-*,
-  portability-*,
-  readability-container-size-empty,
-  readability-duplicate-include,
-  readability-redundant-* 
-WarningsAsErrors: ''
-HeaderFilterRegex: 'Engine/(include|src)/.*'
+  cppcoreguidelines-avoid-c-arrays,
+  cppcoreguidelines-owning-memory,
+  modernize-use-nullptr,
+  readability-else-after-return,
+  readability-identifier-naming
+WarningsAsErrors: '*'
+HeaderFilterRegex: '/engine/(include|src|lua)/.*\.hpp$'
 FormatStyle: file
+CheckOptions:
+  readability-identifier-naming.NamespaceCase: lower_case
+  readability-identifier-naming.ClassCase: CamelCase
+  readability-identifier-naming.StructCase: CamelCase
+  readability-identifier-naming.UnionCase: CamelCase
+  readability-identifier-naming.EnumCase: CamelCase
+  readability-identifier-naming.EnumConstantCase: CamelCase
+  readability-identifier-naming.ConceptCase: CamelCase
+  readability-identifier-naming.TypeAliasCase: CamelCase
+  # The names that the standard library reads in a type, such as the ones of an iterator.
+  readability-identifier-naming.TypeAliasIgnoredRegexp: '^(iterator_category|iterator_concept|value_type|difference_type|size_type|pointer|reference|const_reference|iterator|const_iterator|is_transparent|element_type|type)$'
+  readability-identifier-naming.TemplateParameterCase: CamelCase
+  readability-identifier-naming.FunctionCase: camelBack
+  readability-identifier-naming.MethodCase: camelBack
+  # The state of Lua has the name that its own API gives it.
+  readability-identifier-naming.ParameterCase: camelBack
+  readability-identifier-naming.ParameterIgnoredRegexp: '^L$'
+  readability-identifier-naming.VariableCase: camelBack
+  readability-identifier-naming.VariableIgnoredRegexp: '^L$'
+  readability-identifier-naming.MemberCase: camelBack
+  readability-identifier-naming.ClassConstexprCase: CamelCase
+  readability-identifier-naming.ClassConstexprPrefix: k
+  readability-identifier-naming.ClassConstantCase: CamelCase
+  readability-identifier-naming.ClassConstantPrefix: k

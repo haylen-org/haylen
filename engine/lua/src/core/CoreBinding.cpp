@@ -372,10 +372,10 @@ int CoreBinding::rootFinishBackgroundTask(lua_State* L) {
 
 int CoreBinding::openRoot(lua_State* L) {
     haylen::core::Engine& owner = lua::Runtime::getEngine(L);
-    const luaL_Reg functions[] = {
+    const auto functions = std::to_array<luaL_Reg>({
         {"quit", &lua::Binding::native<&rootQuit>}, {"canQuit", &lua::Binding::native<&rootCanQuit>}, {"launch", &lua::Binding::native<&rootLaunch>}, {"launched", &lua::Binding::native<&rootLaunched>}, {"launchArguments", &lua::Binding::native<&rootLaunchArguments>}, {"launchReason", &lua::Binding::native<&rootLaunchReason>}, {"appVariant", &lua::Binding::native<&rootAppVariant>}, {"packageInfoAsync", &lua::Binding::native<&rootPackageInfo>}, {"requestRestart", &lua::Binding::native<&rootRequestRestart>}, {"elapsed", &lua::Binding::native<&rootElapsed>}, {"delta", &lua::Binding::native<&rootDelta>}, {"unscaledDelta", &lua::Binding::native<&rootUnscaledDelta>}, {"frameIndex", &lua::Binding::native<&rootFrameIndex>}, {"timeScale", &lua::Binding::native<&rootTimeScale>}, {"setTimeScale", &lua::Binding::native<&rootSetTimeScale>}, {"fixedStep", &lua::Binding::native<&rootFixedStep>}, {"interpolation", &lua::Binding::native<&rootInterpolation>}, {"reportError", &lua::Binding::native<&rootReportError>}, {"recoverable", &lua::Binding::native<&rootRecoverable>}, {"setRecoverable", &lua::Binding::native<&rootSetRecoverable>}, {"recover", &lua::Binding::native<&rootRecover>}, {"paused", &lua::Binding::native<&rootPaused>}, {"setPaused", &lua::Binding::native<&rootSetPaused>}, {"appState", &lua::Binding::native<&rootAppState>}, {"appCovered", &lua::Binding::native<&rootAppCovered>}, {"networkState", &lua::Binding::native<&rootNetworkState>}, {"halted", &lua::Binding::native<&rootHalted>}, {"drawing", &lua::Binding::native<&rootDrawing>}, {"lifecycle", &lua::Binding::native<&rootLifecycle>}, {"setLifecycle", &lua::Binding::native<&rootSetLifecycle>}, {"autoload", &lua::Binding::native<&rootAutoload>}, {"backgroundTasks", &lua::Binding::native<&rootBackgroundTasks>}, {"finishBackgroundTask", &lua::Binding::native<&rootFinishBackgroundTask>}, {"spawn", &lua::Binding::native<&TaskBinding::spawn>}, {"newCancellation", &lua::Binding::native<&CancellationBinding::newCancellation>}, {nullptr, nullptr},
-    };
-    lua::Binding::newModule(L, functions);
+    });
+    lua::Binding::newModule(L, functions.data());
     ClassBinding::push(L);
     lua_setfield(L, -2, "class");
     lua::Autoloads::pushTable(L);

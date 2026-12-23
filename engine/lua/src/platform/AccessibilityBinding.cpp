@@ -2,6 +2,7 @@
 
 #include <lua.hpp>
 
+#include <array>
 #include <cmath>
 #include <format>
 #include <optional>
@@ -224,10 +225,20 @@ int AccessibilityBinding::outputMirrorEnabled(lua_State* L) {
 }
 
 int AccessibilityBinding::open(lua_State* L) {
-    const luaL_Reg functions[] = {
-        {"settings", &lua::Binding::native<&settings>}, {"scaleText", &lua::Binding::native<&scaleText>}, {"announce", &lua::Binding::native<&announce>}, {"elements", &lua::Binding::native<&elements>}, {"focused", &lua::Binding::native<&focused>}, {"perform", &lua::Binding::native<&perform>}, {"setTreeEnabled", &lua::Binding::native<&setTreeEnabled>}, {"treeEnabled", &lua::Binding::native<&treeEnabled>}, {"setOutputMirrorEnabled", &lua::Binding::native<&setOutputMirrorEnabled>}, {"outputMirrorEnabled", &lua::Binding::native<&outputMirrorEnabled>}, {nullptr, nullptr},
-    };
-    lua::Binding::newModule(L, functions);
+    const auto functions = std::to_array<luaL_Reg>({
+        {"settings", &lua::Binding::native<&settings>},
+        {"scaleText", &lua::Binding::native<&scaleText>},
+        {"announce", &lua::Binding::native<&announce>},
+        {"elements", &lua::Binding::native<&elements>},
+        {"focused", &lua::Binding::native<&focused>},
+        {"perform", &lua::Binding::native<&perform>},
+        {"setTreeEnabled", &lua::Binding::native<&setTreeEnabled>},
+        {"treeEnabled", &lua::Binding::native<&treeEnabled>},
+        {"setOutputMirrorEnabled", &lua::Binding::native<&setOutputMirrorEnabled>},
+        {"outputMirrorEnabled", &lua::Binding::native<&outputMirrorEnabled>},
+        {nullptr, nullptr},
+    });
+    lua::Binding::newModule(L, functions.data());
     return 1;
 }
 

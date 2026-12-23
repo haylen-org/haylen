@@ -36,6 +36,7 @@ from haylen.cli.commands.engine_coverage import EngineCoverageCommand
 from haylen.cli.commands.engine_format import EngineFormatCommand
 from haylen.cli.commands.engine_fuzz import EngineFuzzCommand
 from haylen.cli.commands.engine_test import EngineTestCommand
+from haylen.cli.commands.engine_tidy import EngineTidyCommand
 from haylen.cli.commands.engine_tools import EngineToolsCommand
 from haylen.cli.commands.plugin_add import PluginAddCommand
 from haylen.cli.commands.plugin_list import PluginListCommand
@@ -113,6 +114,7 @@ class CommandTree:
         EngineFuzzCommand,
         EngineCoverageCommand,
         EngineFormatCommand,
+        EngineTidyCommand,
         EngineContractCommand,
         EngineCommitsCommand,
         EngineCleanCommand,

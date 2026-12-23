@@ -1,5 +1,6 @@
 #include "core/EventsBinding.hpp"
 
+#include <array>
 #include <lua.hpp>
 #include <optional>
 
@@ -263,10 +264,16 @@ int EventsBinding::topics(lua_State* L) {
 }
 
 int EventsBinding::open(lua_State* L) {
-    const luaL_Reg functions[] = {
-        {"on", &lua::Binding::native<&on>}, {"emit", &lua::Binding::native<&emit>}, {"emitTo", &lua::Binding::native<&emitTo>}, {"post", &lua::Binding::native<&post>}, {"postTo", &lua::Binding::native<&postTo>}, {"topics", &lua::Binding::native<&topics>}, {nullptr, nullptr},
-    };
-    lua::Binding::newModule(L, functions);
+    const auto functions = std::to_array<luaL_Reg>({
+        {"on", &lua::Binding::native<&on>},
+        {"emit", &lua::Binding::native<&emit>},
+        {"emitTo", &lua::Binding::native<&emitTo>},
+        {"post", &lua::Binding::native<&post>},
+        {"postTo", &lua::Binding::native<&postTo>},
+        {"topics", &lua::Binding::native<&topics>},
+        {nullptr, nullptr},
+    });
+    lua::Binding::newModule(L, functions.data());
     return 1;
 }
 

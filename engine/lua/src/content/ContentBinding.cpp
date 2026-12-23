@@ -1,5 +1,6 @@
 #include "content/ContentBinding.hpp"
 
+#include <array>
 #include <lua.hpp>
 #include <optional>
 
@@ -312,10 +313,27 @@ int ContentBinding::stats(lua_State* L) {
 }
 
 int ContentBinding::open(lua_State* L) {
-    const luaL_Reg functions[] = {
-        {"isProtected", &lua::Binding::native<&isProtected>}, {"generation", &lua::Binding::native<&generation>}, {"channel", &lua::Binding::native<&channel>}, {"status", &lua::Binding::native<&status>}, {"progress", &lua::Binding::native<&progress>}, {"error", &lua::Binding::native<&error>}, {"update", &lua::Binding::native<&update>}, {"isLocal", &lua::Binding::native<&isLocal>}, {"isGroupLocal", &lua::Binding::native<&isGroupLocal>}, {"addPackFolder", &lua::Binding::native<&addPackFolder>}, {"addPackSource", &lua::Binding::native<&addPackSource>}, {"prefetchAsync", &lua::Binding::native<&prefetch>}, {"checkAsync", &lua::Binding::native<&check>}, {"downloadAsync", &lua::Binding::native<&download>}, {"apply", &lua::Binding::native<&apply>}, {"cancel", &lua::Binding::native<&cancel>}, {"stats", &lua::Binding::native<&stats>}, {nullptr, nullptr},
-    };
-    lua::Binding::newModule(L, functions);
+    const auto functions = std::to_array<luaL_Reg>({
+        {"isProtected", &lua::Binding::native<&isProtected>},
+        {"generation", &lua::Binding::native<&generation>},
+        {"channel", &lua::Binding::native<&channel>},
+        {"status", &lua::Binding::native<&status>},
+        {"progress", &lua::Binding::native<&progress>},
+        {"error", &lua::Binding::native<&error>},
+        {"update", &lua::Binding::native<&update>},
+        {"isLocal", &lua::Binding::native<&isLocal>},
+        {"isGroupLocal", &lua::Binding::native<&isGroupLocal>},
+        {"addPackFolder", &lua::Binding::native<&addPackFolder>},
+        {"addPackSource", &lua::Binding::native<&addPackSource>},
+        {"prefetchAsync", &lua::Binding::native<&prefetch>},
+        {"checkAsync", &lua::Binding::native<&check>},
+        {"downloadAsync", &lua::Binding::native<&download>},
+        {"apply", &lua::Binding::native<&apply>},
+        {"cancel", &lua::Binding::native<&cancel>},
+        {"stats", &lua::Binding::native<&stats>},
+        {nullptr, nullptr},
+    });
+    lua::Binding::newModule(L, functions.data());
     return 1;
 }
 

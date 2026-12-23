@@ -1,5 +1,6 @@
 #include "core/SignalBinding.hpp"
 
+#include <array>
 #include <lua.hpp>
 #include <optional>
 
@@ -262,12 +263,12 @@ int SignalBinding::list(lua_State* L) {
 }
 
 int SignalBinding::open(lua_State* L) {
-    const luaL_Reg functions[] = {
+    const auto functions = std::to_array<luaL_Reg>({
         {"newSignal", &lua::Binding::native<&create>},
         {"list", &lua::Binding::native<&list>},
         {nullptr, nullptr},
-    };
-    lua::Binding::newModule(L, functions);
+    });
+    lua::Binding::newModule(L, functions.data());
     return 1;
 }
 
