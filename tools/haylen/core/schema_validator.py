@@ -95,6 +95,10 @@ class SchemaValidator:
         subject = SchemaValidator.subject(error.absolute_path)
         kind = error.validator
         instance = error.instance
+        # A key that breaks the rule of the names of its object fails with the validator of that rule, such as a pattern, and the key as its instance.
+        if "propertyNames" in error.schema_path:
+            detail = f" {error.schema['description']}" if "description" in error.schema else ""
+            return f"{subject} has the key {json.dumps(instance)}, which does not have the form of its names.{detail}"
 
         if kind == "additionalProperties":
             known = sorted(error.schema.get("properties", {}))
@@ -111,8 +115,6 @@ class SchemaValidator:
             return f"{subject} has the unknown value {json.dumps(instance)}. It is {SchemaValidator.choices(error.validator_value)}."
         if kind == "const":
             return f"{subject} must be {json.dumps(error.validator_value)}, not {json.dumps(instance)}."
-        if kind == "propertyNames":
-            return f"{subject} has the key {json.dumps(instance)}, which does not have the form of its names."
         if kind in SchemaValidator.RANGE_WORDS:
             return f"{subject} is {json.dumps(instance)}, and it must be {SchemaValidator.RANGE_WORDS[kind]} {error.validator_value}."
         if kind in {"minItems", "minProperties", "minLength"} and error.validator_value == 1:
