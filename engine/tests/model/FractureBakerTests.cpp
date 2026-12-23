@@ -81,7 +81,7 @@ TEST_F(FractureBakerTest, WritesThePiecesOfANodeIntoASceneOfTheirOwnThatTheRunti
 TEST_F(FractureBakerTest, RefusesNodesItCannotSplitAndFilesThatHoldTheirPieces) {
     const std::string folder = app.getPath().generic_string();
     EXPECT_EQ(run({"fracture", "--app", folder, "--model", "models/slab.glb", "--node", "Rock"}), 1);
-    EXPECT_EQ(errors.str(), "Error: The glTF file \"models/slab.glb\" has no node named \"Rock\".\n");
+    EXPECT_EQ(errors.str(), "Error: The model \"models/slab.glb\" has no node named \"Rock\".\n");
     EXPECT_EQ(run({"fracture", "--app", folder, "--model", "models/slab.glb", "--node", "Empty"}), 1);
     EXPECT_EQ(errors.str(), "Error: The node \"Empty\" of the glTF file \"models/slab.glb\" has no mesh to break into pieces.\n");
     ASSERT_EQ(run({"fracture", "--app", folder, "--model", "models/slab.glb", "--node", "Slab"}), 0) << errors.str();

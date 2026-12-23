@@ -6,6 +6,7 @@
 #include <optional>
 #include <stdexcept>
 
+#include "3d/gltf/NodeNames.hpp"
 #include "3d/physics/jolt/Backend.hpp"
 #include "haylen/3d/gltf/Reader.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
@@ -47,17 +48,12 @@ FractureBaker::Result FractureBaker::bake(const std::filesystem::path& app, std:
 }
 
 std::size_t FractureBaker::findNode(const gltf::Document& document, std::string_view name) {
-    for (std::size_t index = 0; index < document.nodes.size(); ++index) {
-        if (document.nodes[index].name == name) {
-            if (!document.nodes[index].mesh) {
-                throw std::invalid_argument(std::format("The node \"{}\" of the glTF file \"{}\" has no mesh to break into pieces.", name, document.file));
-            }
-
-            return index;
-        }
+    const std::size_t node = gltf::NodeNames::find(document.nodes, name, document.file);
+    if (!document.nodes[node].mesh) {
+        throw std::invalid_argument(std::format("The node \"{}\" of the glTF file \"{}\" has no mesh to break into pieces.", name, document.file));
     }
 
-    throw std::invalid_argument(std::format("The glTF file \"{}\" has no node named \"{}\".", document.file, name));
+    return node;
 }
 
 // Each triangle of a piece takes three vertices of its own with the normal of its face, so the faces of the cuts look flat.

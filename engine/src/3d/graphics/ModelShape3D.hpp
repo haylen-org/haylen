@@ -27,7 +27,7 @@ class ModelShape3D final {
         bool shown = true;
     };
 
-    // Takes the meshes at and under the node of the name, with the place of that node at rest as the origin, or the whole scene that the file shows for an empty name. The model outlives the shape. Throws `std::invalid_argument` with a sentence that names the file for a node that the model lacks and for a node or a model without a mesh.
+    // Takes the meshes at and under the node of the name, with the place of that node at rest as the origin, or the whole scene that the file shows for an empty name. The model outlives the shape. Throws `std::invalid_argument` with a sentence that names the file for a name that no node or several nodes of the model have and for a node or a model without a mesh.
     ModelShape3D(const ModelData3D& source, std::string_view node);
 
     // The vertices that the joined mesh holds.

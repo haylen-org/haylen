@@ -9,6 +9,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "3d/gltf/NodeNames.hpp"
 #include "3d/graphics/GltfMesh3D.hpp"
 #include "3d/procedural/manifold/ManifoldBoolean3D.hpp"
 #include "haylen/3d/gltf/Reader.hpp"
@@ -70,12 +71,7 @@ BooleanBaker::Result BooleanBaker::bake(const Request& request) {
 }
 
 std::size_t BooleanBaker::findNode(const gltf::Document& document, std::string_view name) {
-    const auto found = std::ranges::find(document.nodes, name, &gltf::Node::name);
-    if (found == document.nodes.end()) {
-        throw std::invalid_argument(std::format("The glTF file \"{}\" has no node named \"{}\".", document.file, name));
-    }
-
-    const auto index = static_cast<std::size_t>(found - document.nodes.begin());
+    const std::size_t index = gltf::NodeNames::find(document.nodes, name, document.file);
     const std::string reason = findReason(document, index);
     if (!reason.empty()) {
         throw std::invalid_argument(std::format("The node \"{}\" of the glTF file \"{}\" cannot combine with another, since {}.", name, document.file, reason));

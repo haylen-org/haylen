@@ -6,6 +6,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "3d/gltf/NodeNames.hpp"
 #include "haylen/3d/animation/Skin3D.hpp"
 #include "haylen/3d/graphics/MeshTools3D.hpp"
 #include "haylen/math/Quat.hpp"
@@ -23,12 +24,7 @@ ModelShape3D::ModelShape3D(const ModelData3D& source, std::string_view node) : m
             collectParts(root);
         }
     } else {
-        const auto found = std::ranges::find(model.nodes, node, &ModelData3D::Node::name);
-        if (found == model.nodes.end()) {
-            throw std::invalid_argument(std::format("The model \"{}\" has no node named \"{}\".", model.file, node));
-        }
-
-        const auto place = static_cast<std::size_t>(found - model.nodes.begin());
+        const std::size_t place = gltf::NodeNames::find(model.nodes, node, model.file);
         origin = states[place].matrix.getTranslation();
         collectParts(place);
     }

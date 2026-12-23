@@ -26,7 +26,7 @@ class BooleanBakerTest : public ::testing::Test {
         addBox(file, "Wall", {4.0F, 3.0F, 0.5F}, 0);
         addBox(file, "Door", {1.0F, 1.0F, 2.0F}, 1);
         file.document["nodes"] = {
-            {{"name", "House"}, {"translation", {10, 0, 0}}, {"children", {1, 2}}}, {{"name", "Wall"}, {"mesh", 0}, {"translation", {0, 1, 0}}}, {{"name", "Door"}, {"mesh", 1}, {"translation", {0, 1, 0}}, {"rotation", {0.70710678, 0, 0, 0.70710678}}}, {{"name", "Other wall"}, {"mesh", 0}}, {{"name", "Far"}, {"mesh", 1}, {"translation", {90, 0, 0}}}, {{"name", "Empty"}},
+            {{"name", "House"}, {"translation", {10, 0, 0}}, {"children", {1, 2}}}, {{"name", "Wall"}, {"mesh", 0}, {"translation", {0, 1, 0}}}, {{"name", "Door"}, {"mesh", 1}, {"translation", {0, 1, 0}}, {"rotation", {0.70710678, 0, 0, 0.70710678}}}, {{"name", "Other wall"}, {"mesh", 0}}, {{"name", "Far"}, {"mesh", 1}, {"translation", {90, 0, 0}}}, {{"name", "Empty"}}, {{"name", "Post"}}, {{"name", "Post"}},
         };
         file.document["scenes"] = {{{"nodes", {0, 3, 4, 5}}}};
         file.document["buffers"] = {{{"byteLength", file.binary.size()}}};
@@ -86,7 +86,9 @@ TEST_F(BooleanBakerTest, CutsADoorIntoTheWallThatTakesTheResult) {
 
 TEST_F(BooleanBakerTest, NamesTheNodesThatDoNotCombine) {
     EXPECT_EQ(bake({"--node", "Roof", "--with", "Door"}), 1);
-    EXPECT_EQ(errors.str(), "Error: The glTF file \"models/house.glb\" has no node named \"Roof\".\n");
+    EXPECT_EQ(errors.str(), "Error: The model \"models/house.glb\" has no node named \"Roof\".\n");
+    EXPECT_EQ(bake({"--node", "Wall", "--with", "Post"}), 1);
+    EXPECT_EQ(errors.str(), "Error: The model \"models/house.glb\" has 2 nodes named \"Post\", so the name tells none of them. Rename the node in the source of the model, so no other node has its name.\n");
     EXPECT_EQ(bake({"--node", "Wall", "--with", "Empty"}), 1);
     EXPECT_EQ(errors.str(), "Error: The node \"Empty\" of the glTF file \"models/house.glb\" cannot combine with another, since it has no mesh.\n");
     EXPECT_EQ(bake({"--node", "Wall", "--with", "Far", "--operation", "intersect"}), 1);

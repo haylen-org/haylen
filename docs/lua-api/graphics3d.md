@@ -6913,6 +6913,7 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `A vertex animation of <count> vertices holds at most <count> frames, but its clips have <count>. Bake fewer clips, a lower rate or a mesh with fewer vertices.` | Raised by `graphics3d.newVertexAnimationData` and `graphics3d.bakeVertexAnimationAsync` for more frames than one texture holds. |
 | `A vertex animation bakes at a finite number of frames per second above 0.` | Raised by `graphics3d.bakeVertexAnimationAsync` for another `framesPerSecond`. |
 | `The model "<name>" has no node named "<name>".` | Raised by `graphics3d.bakeVertexAnimationAsync` for a `node` that the model lacks. |
+| `The model "<name>" has <count> nodes named "<name>", so the name tells none of them. Rename the node in the source of the model, so no other node has its name.` | Raised by `graphics3d.bakeVertexAnimationAsync` for a `node` whose name several nodes have. |
 | `The model "<name>" has no clip named "<name>".` | Raised by `graphics3d.bakeVertexAnimationAsync` for a name of `clips` or `heldClips` that the model lacks. |
 | `The model "<name>" has no clips to bake.` | Raised by `graphics3d.bakeVertexAnimationAsync` for a model without animations. |
 | `The model "<name>" shows no mesh to bake.` | Raised by `graphics3d.bakeVertexAnimationAsync` for a model whose scene shows no triangles. |
