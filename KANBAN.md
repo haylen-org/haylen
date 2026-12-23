@@ -2795,7 +2795,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 7
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** Os planos de corte de câmeras e materiais, com as sombras e as imagens vetoriais, estão na `main`, lidos linha a linha e sem teste rodado. Os grupos de recorte, com o componente `clipGroup3d` e os raios que passam pelo que foi cortado, estão escritos e lidos em um ramo local. Em escrita: as tampas da seção. Depois vem a página `G3D-069`.
+- **Progress:** Os planos de corte de câmeras e materiais, com as sombras e as imagens vetoriais, e os grupos de recorte, com o componente `clipGroup3d` e os raios que passam pelo que foi cortado, estão na `main`, lidos linha a linha e sem teste rodado. Em escrita: as tampas da seção. Depois vem a página `G3D-069`.
 
 #### Description
 
@@ -4880,7 +4880,7 @@ Cada material diz se a névoa o alcança, com `Material3D::Options::fog` e o seu
 - **Priority:** medium
 - **Complexity:** 5
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** O céu com atmosfera, o disco do sol e da lua, a luz deles pelo ar e a luz do ambiente que acompanha o sol ao longo de vários quadros estão na `main`, lidos linha a linha e sem teste rodado. Em escrita: o salto do sol, que atualiza a luz de uma vez, e a página `G3D-070`. Depois vêm a hora do dia com lua e estrelas, o panorama no chão e as nuvens.
+- **Progress:** O céu com atmosfera, o disco do sol e da lua, a luz deles pelo ar, a luz do ambiente que acompanha o sol ao longo de vários quadros e a que muda de uma vez quando o sol salta estão na `main`, lidos linha a linha e sem teste rodado. Em escrita: a página `G3D-070`. Depois vêm a hora do dia com lua e estrelas, o panorama no chão e as nuvens.
 
 #### Description
 
@@ -6618,7 +6618,7 @@ Os módulos de partículas 3D formam um registro do contrato de plugins, como os
 - **Priority:** medium
 - **Complexity:** 5
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** Estão na `main`, revisados por leitura, um lote de cópias 3D que um programa de compute escreve, o emissor 3D que simula na GPU com `simulation = 'gpu'`, até 4194304 partículas ou o limite do aparelho, a colisão com campos de distância, que também nascem de uma malha fechada com `field:addMesh`, os campos vetoriais, que empurram as partículas ou as levam como um vento, a espera enquanto os programas compilam (KB-781), a colisão com a profundidade da vista, com `type = 'depth'`, e os programas de compute dos módulos de plugins. Faltam os rastros, em escrita, o teste de carga `STR-013`, os fluidos e o tecido visual. Nenhum programa das partículas 3D rodou em uma GPU ainda.
+- **Progress:** Estão na `main`, lidos linha a linha, um lote de cópias 3D que um programa de compute escreve, o emissor 3D que simula na GPU com `simulation = "gpu"`, até 4194304 partículas ou o limite do aparelho, a colisão com campos de distância e com a profundidade da vista, os campos vetoriais, os rastros, os programas de compute dos módulos de plugins, a espera enquanto os programas compilam (KB-781) e os líquidos de `particles3d.newFluid`, com os métodos `sph` e `mpm` e a superfície como malha, na GPU ou nas threads. Em escrita: o tecido visual. Depois vêm as capturas do teste de carga `STR-013` e as páginas `E3D-003` a `E3D-005`. Os líquidos ainda não rodaram em uma GPU.
 
 #### Description
 
@@ -6676,7 +6676,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 5
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** As ondas, a esteira do que se move na água e a correnteza estão na `main`. Os reflexos do céu, da tela e do plano, a luz do sol no fundo e a vista debaixo da água estão escritos e lidos em ramos locais, com cinco ajustes pedidos nos dois últimos. Entram depois dos planos de corte do KB-077. A página `G3D-067` está em escrita. Nenhum teste rodou ainda.
+- **Progress:** As ondas, a esteira do que se move na água, a correnteza e os reflexos do céu, da tela e do plano estão na `main`, lidos linha a linha. A luz do sol no fundo e a vista debaixo da água estão escritas e lidas em um ramo local, e entram depois das grades de luz do KB-139. A página `G3D-067` está em escrita. Nenhum teste rodou ainda.
 
 #### Description
 
