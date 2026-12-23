@@ -17,6 +17,7 @@
 #include "haylen/debug/Counters.hpp"
 #include "haylen/gpu/SurfaceTurn.hpp"
 #include "haylen/graphics/FrameSource.hpp"
+#include "haylen/graphics/GpuAlgorithms.hpp"
 #include "haylen/graphics/ScreenCanvas.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/TextureResource.hpp"
@@ -95,11 +96,12 @@ struct FrameComposer::State {
 
     static constexpr gpu::SurfaceTurn::Matrix kIdentity{1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F};
 
-    State(FrameComposer& owner, Device& graphics, core::JobSystem& workers) : device(graphics), jobs(workers), graph(graphics), extendedRange(graphics.getGpu().getDynamicRange().extended), displayP3(graphics.getGpu().getGamut().displayP3), convertsToDisplayP3(displayP3 && !extendedRange), enginePresenter(owner), presenter(enginePresenter.getObject()) {}
+    State(FrameComposer& owner, Device& graphics, core::JobSystem& workers) : device(graphics), jobs(workers), graph(graphics), algorithms(owner), extendedRange(graphics.getGpu().getDynamicRange().extended), displayP3(graphics.getGpu().getGamut().displayP3), convertsToDisplayP3(displayP3 && !extendedRange), enginePresenter(owner), presenter(enginePresenter.getObject()) {}
 
     Device& device;
     core::JobSystem& jobs;
     RenderGraph graph;
+    GpuAlgorithms algorithms;
     // The range and the colors of the swapchains, which the device settles when it is made. The screen of a swapchain of Display P3 draws in the colors of sRGB into an image of half floats, which keeps the colors beyond sRGB below 0 and above 1, and a swapchain of standard range takes them as encoded colors of Display P3 as the image reaches it.
     bool extendedRange = false;
     bool displayP3 = false;
@@ -404,6 +406,10 @@ void FrameComposer::addImagePass(ImagePass pass, std::span<const ImagePass::Bloc
 
     current.imagePassTextures.insert(current.imagePassTextures.end(), textures.begin(), textures.end());
     current.imagePasses.push_back({.pass = std::move(pass), .blockBegin = begin, .blockEnd = current.imagePassBlocks.size()});
+}
+
+GpuAlgorithms& FrameComposer::getAlgorithms() noexcept {
+    return state->algorithms;
 }
 
 void FrameComposer::beginComputePass(std::string_view label) {
@@ -1030,6 +1036,7 @@ void FrameComposer::finishFrame() noexcept {
     current.presentations.clear();
     current.imageWrites.clear();
     current.dispatches.clear();
+    current.algorithms.finishFrame();
     current.imagePasses.clear();
     current.imagePassBlocks.clear();
     current.imagePassBytes.clear();

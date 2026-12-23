@@ -259,6 +259,44 @@ class Ripple final {
 
 Every capability of the engine works on a device without compute, such as OpenGL ES 3.0 and WebGL2, and a part of the engine that runs compute programs where a device has them does the same work another way elsewhere, as its guide says. The 3D renderer lists the lights of the clusters of its views through the compute programs of `clusters3d` on a device with compute and on the CPU elsewhere, with the same lists, as the [lights of 3D](../3d/lighting.md#the-lights-that-a-view-takes) describe. It bends the skinned and morphed instances that cast shadows through the compute program of `preskin3d` once for every pose on a device with compute and storage buffers in its vertex stages, and in the vertex stage of every shadow map elsewhere, as [skinned and morphed instances](../3d/render-worlds.md#skinned-and-morphed-instances) describe. It also tests the copies of large batches and runs through the compute programs of `culling3d` on a device with compute and indirect draws, and draws them whole elsewhere, as [culling on the GPU](../3d/performance.md#culling-on-the-gpu) describes.
 
+## Algorithms over buffers
+
+Many effects need the same few steps between their own dispatches: sort particles by their distance, find the neighbors in a grid, keep only the objects that a view shows or measure how bright an image is. The engine brings these steps ready as compute programs over the 32-bit numbers of storage buffers, in C++ as `graphics::GpuAlgorithms` and in Lua as functions of `haylen.graphics`. They run in the frame in the order of the calls, between the dispatches of the app, so the numbers never leave the GPU.
+
+| Step | Lua | What it gives |
+| --- | --- | --- |
+| Sort | [`graphics.sortBuffer`](../lua-api/graphics.md#graphicssortbufferkeys-options) | The keys in order, with a value that moves with each one. |
+| Scan | [`graphics.scanBuffer`](../lua-api/graphics.md#graphicsscanbuffernumbers-options) | The sum of the numbers before each one, which turns counts into places. |
+| Reduce | [`graphics.reduceBuffer`](../lua-api/graphics.md#graphicsreducebuffernumbers-target-options) | One number for all: the sum, the lowest or the highest. |
+| Compact | [`graphics.compactBuffer`](../lua-api/graphics.md#graphicscompactbufferflags-target-options) | Only the numbers with a flag, side by side, and how many they are. |
+| Histogram | [`graphics.histogramBuffer`](../lua-api/graphics.md#graphicshistogrambuffernumbers-target-options) | How many numbers fall into each part of a range. |
+
+A sort has three methods. The radix sort, the default, suits most work: it takes the same time for any keys, keeps equal keys in their order and takes fewer steps when `bits` says that the keys are small. The bitonic sort works in the buffers of the keys and values alone, so it saves memory and suits a few thousand keys. The counting sort is the one for the cells of a grid: it sorts small integers in one pass and tells where the keys of each cell start, so a particle finds its neighbors without a search.
+
+```lua
+local graphics = require('haylen.graphics')
+
+-- Draws the far particles first: a dispatch of the app writes the distances and the indices, and the sort moves the indices with them.
+local function orderParticles(measure, groups, bindings, distances, indices)
+    graphics.dispatch(measure, {groups = {groups}, bindings = bindings})
+    graphics.sortBuffer(distances, {values = indices, type = 'float', descending = true})
+end
+```
+
+```cpp
+#include "haylen/core/Engine.hpp"
+#include "haylen/graphics/FrameComposer.hpp"
+#include "haylen/graphics/GpuAlgorithms.hpp"
+
+// Sorts particles by the cell that holds each one, so the particles of the cell `n` lie from `starts[n]` up to the place before `starts[n + 1]`.
+void sortByCell(haylen::core::Engine& engine, const haylen::graphics::Buffer& cells, const haylen::graphics::Buffer& particles, const haylen::graphics::Buffer& starts, std::size_t cellCount) {
+    using haylen::graphics::GpuAlgorithms;
+    engine.getFrameComposer().getAlgorithms().sort(cells, {.values = particles, .method = GpuAlgorithms::SortMethod::Counting, .keyCount = cellCount, .starts = starts});
+}
+```
+
+The algorithms need compute programs that bind 5 storage buffers and run 128 invocations in a workgroup, which some devices of OpenGL ES 3.1 lack, as every device without compute does. There the calls answer with the code `unsupported` and the reason, and `GpuAlgorithms::getRefusal` tells it before. An app then does the work on the CPU, such as in a job, as the 3D renderer does: it orders the splats of a [gaussian splat cloud](../3d/rendering.md#gaussian-splats) with this radix sort where the device runs it and on the workers of the task pool elsewhere.
+
 ## Simulations in textures
 
 A simulation that keeps its numbers in textures runs in fragment programs, so it also works where no compute program runs, such as WebGL2 and OpenGL ES 3.0. The function `graphics.newTextureSimulation` in Lua, or the class `graphics::TextureSimulation` in C++, keeps each state of the simulation, such as the positions and the velocities of particles, in a pair of textures of floats of the same size. Each texel is one element, such as one particle or one point of a cloth or of water. A step draws the program of each state over one texture of its pair, while every program reads what all the states held before the step from the other ones. Then the pairs trade places, so the texture that the simulation hands out always shows the last step.

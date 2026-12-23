@@ -2,7 +2,7 @@
 return {
     prefix = 'SHD',
     title = 'Shaders',
-    description = 'Custom fragment shaders compiled into ".shader" files: materials on sprites and text, uniforms from tweens and textures, post-processing chains, hot reload and a simulation in fragment programs.',
+    description = 'Custom fragment shaders compiled into ".shader" files: materials on sprites and text, uniforms from tweens and textures, post-processing chains, hot reload, a simulation in fragment programs and a sort in compute programs.',
     tests = {
         {code = 'SHD-001', dimension = '2d', title = 'Sprite materials', description = 'Dissolve, outline, hit flash, wave distortion, palette swap, hologram, pixelation and rainbow shaders on painted sprites.', module = 'materials'},
         {code = 'SHD-002', dimension = '2d', title = 'Uniforms with tweens', description = 'Shader values driven by tweens, yoyos, elastic curves and a timeline.', module = 'tweened-uniforms'},
@@ -12,5 +12,6 @@ return {
         {code = 'SHD-006', dimension = '2d', title = 'Hot reload', description = 'How a development run recompiles and reloads a shader while the app keeps running.', module = 'hot-reload'},
         {code = 'SHD-007', dimension = '2d', title = 'Shader load time', description = 'Every shader of the category loaded in the background and drawn at once, with the time of the files and of the first frame on the graphics API of the platform.', module = 'load-time'},
         {code = 'SHD-009', dimension = '2d', title = 'Simulation by textures', description = 'Water whose height and velocity live in two float textures that fragment programs step, with both states shown beside the pool, on every graphics API that draws into float textures.', module = 'texture-simulation'},
+        {code = 'SHD-010', dimension = '2d', title = 'Sorting on the GPU', description = 'Sixteen thousand tiles with random colors that a sort of the GPU puts in order, by the radix, the bitonic and the counting method in turn, beside the board before the sort.', module = 'gpu-sorting'},
     },
 }

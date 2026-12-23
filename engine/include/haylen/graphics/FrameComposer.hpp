@@ -33,6 +33,7 @@ class JobSystem;
 namespace haylen::graphics {
 
 class FrameSource;
+class GpuAlgorithms;
 class ScreenCanvas;
 
 // Composes each frame of the engine from the entries of its renderers, such as the canvases of 2D and the views of 3D, which every renderer records as a `FrameSource`. It orders the entries of every source, sends them to the screen or to the captures that the app opens, uploads the textures of the frame once, renders the passes of each entry, the captures and the swapchain pass, shows the outputs on other displays, hands their images to the listeners of `outputDrawn`, presents the frame through its presenter and reads back the screen that the app asked for. It reports its own counters and those of every source as the counters of the rendering of the last frame. Every method runs on the frame thread.
@@ -147,6 +148,9 @@ class FrameComposer final : public debug::StatsSource {
 
     // Runs a dispatch of a compute program in the frame, in the order of the calls, once the textures and buffers that the frame writes reached the GPU and before the passes of its entries, which see what it wrote. The composer keeps the program and the resources of the dispatch until the frame ends. Throws what `ComputeProgram::check` throws, and `std::logic_error` once the frame renders.
     void dispatch(const ComputeProgram& program, const ComputeProgram::Dispatch& dispatch);
+
+    // The algorithms that sort, sum and count the numbers of storage buffers with dispatches of the frame.
+    [[nodiscard]] GpuAlgorithms& getAlgorithms() noexcept;
 
     // Draws a pass over an image in the frame, in the order of the calls, once the textures and buffers that the frame writes reached the GPU and before its dispatches and the passes of its entries, which see what it drew. The composer keeps the owner of the pass and the textures until the frame ends, and the label stays valid until then. Throws `std::logic_error` once the frame renders.
     void addImagePass(ImagePass pass, std::span<const ImagePass::Block> blocks, std::span<const Texture> textures);

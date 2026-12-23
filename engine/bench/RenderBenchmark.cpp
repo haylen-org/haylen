@@ -1,10 +1,15 @@
+#include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <filesystem>
 #include <format>
 #include <map>
 #include <memory>
+#include <optional>
+#include <random>
 #include <span>
 #include <string>
 #include <utility>
@@ -19,6 +24,10 @@
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Utf8.hpp"
+#include "haylen/graphics/Buffer.hpp"
+#include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/FrameComposer.hpp"
+#include "haylen/graphics/GpuAlgorithms.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/io/MemoryPackage.hpp"
 #include "haylen/lua/Application.hpp"
@@ -40,7 +49,7 @@
 
 namespace haylen::bench {
 
-// Times whole engine frames that draw sprites, shapes, paths, text, rich text and a screen of interface components on the headless platform, through its null device or offscreen through the device that `--graphics-api` names, with the columns of `BenchmarkFrames`, and the packing of the frames of an atlas.
+// Times whole engine frames that draw sprites, shapes, paths, text, rich text, a screen of interface components and the algorithms over buffers on the headless platform, through its null device or offscreen through the device that `--graphics-api` names, with the columns of `BenchmarkFrames`, and the packing of the frames of an atlas.
 class RenderBenchmark final {
   public:
     static int run(BenchmarkGpu& gpu) {
@@ -63,6 +72,7 @@ class RenderBenchmark final {
         measureText(engine, frames);
         measureRichText(engine, frames);
         measureInterface(engine, frames);
+        measureAlgorithms(engine, frames);
         measurePacking();
         const bool failed = engine.getError() != nullptr;
         engine.stop();
@@ -73,6 +83,10 @@ class RenderBenchmark final {
     // The packings that warm the packing up before the ones that the row times.
     static constexpr int kPackingWarmups = 5;
     static constexpr int kPackingRuns = 30;
+
+    // The numbers that the algorithms over buffers work on, and the cells that they lie in.
+    static constexpr std::size_t kNumbers = std::size_t{1} << 20U;
+    static constexpr std::size_t kCells = 65536;
 
     [[nodiscard]] static std::vector<std::uint8_t> bytes(std::string_view text) {
         return {text.begin(), text.end()};
@@ -149,6 +163,39 @@ class RenderBenchmark final {
             });
             // clang-format on
         }
+    }
+
+    // The algorithms over a million random numbers of a storage buffer: the three sorts with a value for each key, the counting one over the cells of a grid, a scan and a compaction. Each frame copies the numbers into place first, since a sort leaves them in order.
+    static void measureAlgorithms(core::Engine& engine, BenchmarkFrames& frames) {
+        using graphics::Buffer;
+        using graphics::GpuAlgorithms;
+        graphics::Device& device = engine.getGraphics();
+        if (const std::optional<std::string> refusal = GpuAlgorithms::getRefusal(device.getGpu().getCapabilities())) {
+            std::puts(refusal->c_str());
+            return;
+        }
+
+        std::vector<std::uint32_t> numbers(kNumbers);
+        std::mt19937 random(48);
+        std::ranges::generate(numbers, [&random] { return static_cast<std::uint32_t>(random() % kCells); });
+        const std::span<const std::byte> data = std::as_bytes(std::span(numbers));
+        const Buffer source = device.createBuffer(data, {.usage = {.storage = true, .copySource = true}, .label = "haylen-benchmark-numbers"});
+        const Buffer::Options written{.usage = {.storage = true, .copyDestination = true}, .update = Buffer::Update::Dynamic, .label = "haylen-benchmark-keys"};
+        const Buffer keys = device.createBuffer(data, written);
+        const Buffer values = device.createBuffer(data, written);
+        GpuAlgorithms& algorithms = engine.getFrameComposer().getAlgorithms();
+        // clang-format off
+        const auto sort = [&](const GpuAlgorithms::SortOptions& options) {
+            device.copyBuffer(source, 0, keys, 0, data.size());
+            algorithms.sort(keys, options);
+        };
+        // clang-format on
+
+        frames.measure("Radix sort, 1048576 keys", [&](core::Engine&) { sort({.values = values}); });
+        frames.measure("Bitonic sort, 1048576 keys", [&](core::Engine&) { sort({.values = values, .method = GpuAlgorithms::SortMethod::Bitonic}); });
+        frames.measure("Counting sort, 1048576 keys in 65536 cells", [&](core::Engine&) { sort({.values = values, .method = GpuAlgorithms::SortMethod::Counting, .keyCount = kCells}); });
+        frames.measure("Scan, 1048576 numbers", [&](core::Engine&) { algorithms.scan(source, {.target = keys}); });
+        frames.measure("Compaction, 1048576 numbers", [&](core::Engine&) { algorithms.compact(source, keys, {}); });
     }
 
     // Packs 400 images of 8 to 72 pixels a side, trimmed, padded and extruded, as a game packs its art when it starts. The packing repeats after a few runs that warm it up, as the frames of the other rows do, so its time is that of the packing and not of the state that the rows before left the processor in, which a single run of a few milliseconds takes in.

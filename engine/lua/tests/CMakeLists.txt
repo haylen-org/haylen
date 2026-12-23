@@ -183,6 +183,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   development/ThreadWalkTests.cpp
   graphics/GradientTests.cpp
   graphics/ComputeProgramTests.cpp
+  graphics/GpuAlgorithmsTests.cpp
   graphics/GraphicsTests.cpp
   graphics/ImageFiltersTests.cpp
   graphics/ImagePaletteTests.cpp

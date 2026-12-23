@@ -753,6 +753,92 @@ async.spawn(function()
 end)
 ```
 
+### graphics.sortBuffer(keys, options)
+
+Sorts the 32-bit numbers of the `Buffer` `keys` in their buffer on the GPU, the lowest first, with a value that moves with each key. This function and the four below run compute programs of the engine in the frame, in the order of the calls and of [`graphics.dispatch`](#graphicsdispatchprogram-options), so a dispatch before them writes the numbers and a dispatch or a draw after them reads the result, and nothing travels to the CPU. The [shader guide](../graphics/shaders.md#algorithms-over-buffers) explains how to choose between the methods.
+
+Every buffer has the usage `'storage'`, and one that a function writes has the update `'dynamic'`. A device that cannot run them, such as one that draws through WebGL2, raises an error with the code `unsupported` whose message says what it lacks.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `values` | `Buffer` | none | The numbers that move with the keys, such as the indices of what the keys belong to. |
+| `count` | integer | every key | How many of the first keys to sort. |
+| `method` | string | `'radix'` | `'radix'` keeps equal keys in their order. `'bitonic'` compares the keys and leaves equal ones in any order. `'counting'` sorts integers from 0 up to `keyCount`, such as the cells of a grid, and leaves equal ones in any order. |
+| `type` | string | `'uint'` | What the bits of the keys hold: `'uint'`, `'int'` or `'float'`. |
+| `descending` | boolean | `false` | Whether the highest key comes first. |
+| `bits` | integer | `32` | The lowest bits of the keys that a radix sort of the type `'uint'` reads. Fewer bits take less time. |
+| `keyCount` | integer | required by `'counting'` | How many different keys a counting sort takes. A higher key counts as the last one. |
+| `starts` | `Buffer` | none | Takes the place where the keys of each number start after a counting sort, in `keyCount + 1` numbers, so the keys of the number `n` lie from `starts[n]` up to the place before `starts[n + 1]`. |
+
+```lua
+local graphics = require('haylen.graphics')
+
+local distances = graphics.newBuffer(string.pack('<ffff', 4, 1, 3, 2), {usage = {'storage'}, update = 'dynamic'})
+local order = graphics.newBuffer(string.pack('<I4I4I4I4', 0, 1, 2, 3), {usage = {'storage', 'copySource'}, update = 'dynamic'})
+graphics.sortBuffer(distances, {values = order, type = 'float', descending = true})
+```
+
+### graphics.scanBuffer(numbers, options)
+
+Writes for each number the sum of the numbers before it, which turns counts into places.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `target` | `Buffer` | `numbers` | Where the sums go. Without a target they take the place of the numbers. |
+| `count` | integer | every number | How many of the first numbers to sum. |
+| `type` | string | `'uint'` | `'uint'`, `'int'` or `'float'`. |
+| `inclusive` | boolean | `false` | Whether each sum also holds its own number. |
+
+```lua
+graphics.scanBuffer(counts, {target = places})
+```
+
+### graphics.reduceBuffer(numbers, target, options)
+
+Writes the sum, the lowest or the highest of the numbers into the `Buffer` `target`.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `operation` | string | `'sum'` | `'sum'`, `'minimum'` or `'maximum'`. |
+| `offset` | integer | `0` | The place of the result in the target, a multiple of 4 bytes. |
+| `count` | integer | every number | How many of the first numbers to reduce. |
+| `type` | string | `'uint'` | `'uint'`, `'int'` or `'float'`. |
+
+```lua
+graphics.reduceBuffer(heights, range, {type = 'float', operation = 'minimum'})
+graphics.reduceBuffer(heights, range, {type = 'float', operation = 'maximum', offset = 4})
+```
+
+### graphics.compactBuffer(flags, target, options)
+
+Writes the numbers whose flag is not 0 into the `Buffer` `target`, one after the other in their order, such as the objects that a culling pass keeps. The target has room for as many numbers as the flags.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `source` | `Buffer` | the indices of the flags | The numbers to keep, one for each flag. |
+| `counter` | `Buffer` | none | Takes how many numbers the target holds, such as the instances of an indirect draw. |
+| `counterOffset` | integer | `0` | The place of that count in `counter`, a multiple of 4 bytes. |
+| `count` | integer | every flag | How many of the first flags to read. |
+
+```lua
+graphics.compactBuffer(visible, instances, {counter = arguments, counterOffset = 4})
+```
+
+### graphics.histogramBuffer(numbers, target, options)
+
+Writes into each number of the `Buffer` `target` how many numbers fall into its bin of the range. The last bin also holds the numbers equal to `maximum`, and numbers beyond the range fall into none.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `minimum`, `maximum` | number | `0`, `1` | The range that the bins share in equal parts. |
+| `bins` | integer | every number of `target` | How many bins the range has. |
+| `count` | integer | every number | How many of the first numbers to count. |
+| `type` | string | `'float'` | `'uint'`, `'int'` or `'float'`. |
+
+```lua
+graphics.histogramBuffer(luminances, bins, {minimum = -10, maximum = 4})
+```
+
 ## RenderTarget
 
 A `RenderTarget` is an image on the GPU that canvases draw into, such as a minimap, a mirror or a captured frame. Draw into it with `graphics2d.beginTarget` or [`graphics.beginCapture`](#graphicsbegincapturetarget-options), and draw its picture with `target.texture`. A target holds up to four colors, a depth with or without stencil, and several samples for each pixel that resolve into its textures, which a scene of a renderer of 3D takes. Canvases draw into its first color, as the [rendering guide](../graphics/rendering.md#render-targets) explains. Two target values compare equal with `==` when they refer to the same target.
@@ -2351,6 +2437,19 @@ These messages come from the functions and methods of the module.
 | `A dispatch of the compute program "<shader>/<program>" runs from 0 to <most> workgroups along each axis, not <count>.` | A count of `groups` is negative or larger than `maxWorkgroupCount`. |
 | `The indirect dispatch of the compute program "<shader>/<program>" reads its three counts of workgroups from a buffer of the usage "indirect", at an offset that is a multiple of 4 bytes with 12 bytes from there.` | The `indirect` buffer of `graphics.dispatch` lacks the usage or the room. |
 | `A binding of "graphics.dispatch" takes a buffer, a texture, {buffer = buffer, offset = bytes} or {texture = texture, mipLevel = level}.` | A value of `bindings` is none of these. |
+| `The graphics API of this device runs no compute programs, which the algorithms over buffers need. ...` | The device runs none of `graphics.sortBuffer`, `graphics.scanBuffer`, `graphics.reduceBuffer`, `graphics.compactBuffer` and `graphics.histogramBuffer`, an error with the code `unsupported`. |
+| `The algorithms over buffers need compute programs that bind 5 storage buffers and run 128 invocations in a workgroup, ...` | The compute programs of the device are too small for the same functions, an error with the code `unsupported`. |
+| `An algorithm takes a buffer with the "storage" usage for the "<name>".` | A buffer of one of these functions lacks the usage. |
+| `The buffer of the "<name>" holds <held> numbers of 32 bits, and the algorithm needs <count>.` | A buffer of one of these functions is too small for the `count`. |
+| `An algorithm writes the buffer of the "<name>", which must have the update "dynamic".` | One of these functions writes an immutable buffer. |
+| `An algorithm takes a buffer of its own for each of its options, and one buffer serves two of them.` | Two arguments of one of these functions name one buffer. |
+| `An algorithm takes up to <most> for the count of the "<name>" on this device, not <count>.` | The numbers are more than the workgroups of the device take. |
+| `The offset of a number in the "<name>" is a multiple of 4 bytes, not <offset>.` | An `offset` or a `counterOffset` names no whole number. |
+| `The option "<name>" must not be negative.` | A count or an offset of one of these functions is negative. |
+| `The "bits" of a sort are from 1 to 32, and fewer than 32 only for a radix sort of keys of the type "uint".` | The `bits` of `graphics.sortBuffer` do not fit its other options. |
+| `A counting sort takes keys of the type "uint" from 0 up to a "keyCount" and sorts the lowest first.` | A counting sort has another type, no `keyCount` or `descending`. |
+| `Only a counting sort takes a "keyCount" and "starts".` | Another method has one of them. |
+| `A histogram takes at least one bin and a "maximum" above its "minimum".` | The range or the bins of `graphics.histogramBuffer` are empty. |
 | `The frame renders, so it takes no more dispatches. ...` | A dispatch came while the frame renders, such as from a callback of a renderer. |
 | `A bitmap font needs one texture for each of its <count> pages.` | The pages of `graphics.newBitmapFont` have another count. |
 | `A bitmap font page needs a texture.` | A page of `graphics.newBitmapFont` is not a texture. |

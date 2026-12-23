@@ -41,6 +41,7 @@ class EmbeddedFiles final {
     // The shader package of the program that converts the frames of streams into images of the engine, which every renderer samples.
     [[nodiscard]] static std::span<const std::uint8_t> getStreamShader();
     [[nodiscard]] static std::span<const std::uint8_t> getTexelsShader();
+    [[nodiscard]] static std::span<const std::uint8_t> getAlgorithmsShader();
 
     // The shader packages of the programs of 3D: the meshes, their shadows, the output of a view onto its destination through each tone mapping of the engine, the resolve of the samples of a view by their weights, the ambient occlusion of a view and its automatic exposure.
     [[nodiscard]] static std::span<const std::uint8_t> getMesh3DShader();

@@ -545,6 +545,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/graphics/GizmoDrag.cpp
   src/graphics/GizmoPointHandle.cpp
   src/graphics/GizmoView.cpp
+  src/graphics/GpuAlgorithms.cpp
   src/graphics/GpuObject.cpp
   src/graphics/Gradient.cpp
   src/graphics/GraphicsPlugin.cpp
@@ -2011,6 +2012,7 @@ haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/2d/composite.glsl" SYM
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/filter.glsl" SYMBOL getFilterShader)
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/stream.glsl" SYMBOL getStreamShader)
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/texels.glsl" SYMBOL getTexelsShader)
+haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/algorithms.glsl" SYMBOL getAlgorithmsShader)
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/2d/effect.glsl" SYMBOL getEffectShader)
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/2d/light.glsl" SYMBOL getLightShader)
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/2d/particles2d.glsl" SYMBOL getParticles2DShader)

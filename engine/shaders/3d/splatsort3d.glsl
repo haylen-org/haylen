@@ -1,16 +1,8 @@
-// The programs that order the splats of a cloud of 3D on a device with compute, from the farthest to the nearest, as `SplatOrder3D` orders them on the CPU. The program `splatsort3d_keys` gives each splat a key of 16 bits from the logarithm of its distance from the eye, 0 for the farthest, and the last key to a splat outside the view. A stable radix sort then runs four times, once for each four bits of the keys: `splatsort3d_count` counts the digits of each block of 1024 pairs into a table, digit by digit, `splatsort3d_reduce` adds up each 1024 numbers of the table, `splatsort3d_scan` turns first those sums and then the table into the places where each digit of each block starts, and `splatsort3d_scatter` moves the pairs of each block there in their order. The program `splatsort3d_write` writes the splat of each place into the image that the vertex stage of `splat3d` reads, below 0 past the splats in the view, and `splatsort3d_finish` writes the arguments of the draw of those places alone.
+// The programs around the sort of the splats of a cloud of 3D on a device with compute, from the farthest to the nearest, as `SplatOrder3D` orders them on the CPU. The program `splatsort3d_keys` gives each splat a key of 16 bits from the logarithm of its distance from the eye, 0 for the farthest, and the last key to a splat outside the view, and `graphics::GpuAlgorithms` sorts the splats by their keys. The program `splatsort3d_write` writes the splat of each place into the image that the vertex stage of `splat3d` reads, below 0 past the splats in the view, and `splatsort3d_finish` writes the arguments of the draw of those places alone.
 @block splatsort3d_params
-// The splats of the cloud, the blocks of 1024 pairs that hold them, the lowest bit of the digit of the pass and the numbers of the table. For the scan, the place of its first number and the place in the table of the number that each of its groups starts from, below 0 for the scan of the sums, which starts from 0.
+// The splats of the cloud.
 layout(binding=0) uniform splatsort3d_pass {
     ivec4 sort_counts;
-    ivec4 sort_scan;
-};
-@end
-
-@block splatsort3d_pairs
-// The key and the splat of each place, one word after the other.
-layout(binding=0) readonly buffer splatsort3d_source {
-    uint sort_source[];
 };
 @end
 
@@ -31,8 +23,12 @@ layout(binding=1) uniform splatsort3d_sight {
 layout(binding=0) uniform texture2D sort_centers;
 layout(binding=0) uniform sampler sort_centers_sampler;
 
-layout(binding=0) buffer splatsort3d_target {
-    uint sort_target[];
+layout(binding=0) buffer splatsort3d_order {
+    uint sort_order_keys[];
+};
+
+layout(binding=1) buffer splatsort3d_splats {
+    uint sort_splats[];
 };
 
 void main() {
@@ -55,183 +51,22 @@ void main() {
         key = uint(clamp((sort_range.x - log2(range)) * sort_range.y, 0.0, 65534.0));
     }
 
-    sort_target[splat * 2] = key;
-    sort_target[splat * 2 + 1] = uint(splat);
-}
-@end
-
-@cs splatsort3d_count_cs
-@include_block splatsort3d_params
-@include_block splatsort3d_pairs
-layout(local_size_x=128) in;
-
-layout(binding=1) buffer splatsort3d_table {
-    uint sort_table[];
-};
-
-shared uint sort_digits[16];
-
-void main() {
-    int block = int(gl_WorkGroupID.x);
-    int first = block * 1024 + int(gl_LocalInvocationID.x) * 8;
-    if (gl_LocalInvocationID.x < 16u) {
-        sort_digits[gl_LocalInvocationID.x] = 0u;
-    }
-
-    barrier();
-    for (int index = first; index < min(first + 8, sort_counts.x); ++index) {
-        uint digit = (sort_source[index * 2] >> uint(sort_counts.z)) & 15u;
-        atomicAdd(sort_digits[digit], 1u);
-    }
-
-    barrier();
-    if (gl_LocalInvocationID.x < 16u) {
-        sort_table[int(gl_LocalInvocationID.x) * sort_counts.y + block] = sort_digits[gl_LocalInvocationID.x];
-    }
-}
-@end
-
-@cs splatsort3d_reduce_cs
-@include_block splatsort3d_params
-layout(local_size_x=128) in;
-
-layout(binding=0) buffer splatsort3d_table {
-    uint sort_table[];
-};
-
-shared uint sort_sum;
-
-void main() {
-    int group = int(gl_WorkGroupID.x);
-    int first = group * 1024 + int(gl_LocalInvocationID.x) * 8;
-    if (gl_LocalInvocationID.x == 0u) {
-        sort_sum = 0u;
-    }
-
-    barrier();
-    uint sum = 0u;
-    for (int index = first; index < min(first + 8, sort_counts.w); ++index) {
-        sum += sort_table[index];
-    }
-
-    atomicAdd(sort_sum, sum);
-    barrier();
-    if (gl_LocalInvocationID.x == 0u) {
-        sort_table[sort_counts.w + group] = sort_sum;
-    }
-}
-@end
-
-@cs splatsort3d_scan_cs
-@include_block splatsort3d_params
-layout(local_size_x=128) in;
-
-layout(binding=0) buffer splatsort3d_table {
-    uint sort_table[];
-};
-
-shared uint sort_sums[128];
-
-// Each invocation adds up its eight numbers, one invocation turns the sums into the sums before them, and each invocation then writes the sum before each of its numbers in place of the number.
-void main() {
-    int group = int(gl_WorkGroupID.x);
-    int invocation = int(gl_LocalInvocationID.x);
-    int first = sort_scan.x + group * 1024 + invocation * 8;
-    int end = min(first + 8, sort_scan.y);
-    uint sum = 0u;
-    for (int index = first; index < end; ++index) {
-        sum += sort_table[index];
-    }
-
-    sort_sums[invocation] = sum;
-    barrier();
-    if (invocation == 0) {
-        uint total = sort_scan.z >= 0 ? sort_table[sort_scan.z + group] : 0u;
-        for (int index = 0; index < 128; ++index) {
-            uint own = sort_sums[index];
-            sort_sums[index] = total;
-            total += own;
-        }
-    }
-
-    barrier();
-    uint place = sort_sums[invocation];
-    for (int index = first; index < end; ++index) {
-        uint own = sort_table[index];
-        sort_table[index] = place;
-        place += own;
-    }
-}
-@end
-
-@cs splatsort3d_scatter_cs
-@include_block splatsort3d_params
-@include_block splatsort3d_pairs
-layout(local_size_x=128) in;
-
-layout(binding=1) readonly buffer splatsort3d_table {
-    uint sort_table[];
-};
-
-layout(binding=2) buffer splatsort3d_target {
-    uint sort_target[];
-};
-
-// The counts of the sixteen digits of the eight pairs of each invocation, two digits in each word.
-shared uint sort_counted[1024];
-
-void main() {
-    int block = int(gl_WorkGroupID.x);
-    int invocation = int(gl_LocalInvocationID.x);
-    int first = block * 1024 + invocation * 8;
-    int end = min(first + 8, sort_counts.x);
-    uint own[8];
-    for (int word = 0; word < 8; ++word) {
-        own[word] = 0u;
-    }
-
-    for (int index = first; index < end; ++index) {
-        uint digit = (sort_source[index * 2] >> uint(sort_counts.z)) & 15u;
-        own[digit >> 1u] += 1u << ((digit & 1u) * 16u);
-    }
-
-    for (int word = 0; word < 8; ++word) {
-        sort_counted[word * 128 + invocation] = own[word];
-    }
-
-    // The first eight invocations turn the counts of two digits each into the counts of the invocations before.
-    barrier();
-    if (invocation < 8) {
-        uint total = 0u;
-        for (int index = invocation * 128; index < invocation * 128 + 128; ++index) {
-            uint counted = sort_counted[index];
-            sort_counted[index] = total;
-            total += counted;
-        }
-    }
-
-    barrier();
-    for (int word = 0; word < 8; ++word) {
-        own[word] = sort_counted[word * 128 + invocation];
-    }
-
-    for (int index = first; index < end; ++index) {
-        uint key = sort_source[index * 2];
-        uint digit = (key >> uint(sort_counts.z)) & 15u;
-        uint shift = (digit & 1u) * 16u;
-        uint before = (own[digit >> 1u] >> shift) & 65535u;
-        own[digit >> 1u] += 1u << shift;
-        int place = int(sort_table[int(digit) * sort_counts.y + block] + before);
-        sort_target[place * 2] = key;
-        sort_target[place * 2 + 1] = sort_source[index * 2 + 1];
-    }
+    sort_order_keys[splat] = key;
+    sort_splats[splat] = uint(splat);
 }
 @end
 
 @cs splatsort3d_write_cs
 @include_block splatsort3d_params
-@include_block splatsort3d_pairs
 layout(local_size_x=16, local_size_y=8) in;
+
+layout(binding=0) readonly buffer splatsort3d_order {
+    uint sort_order_keys[];
+};
+
+layout(binding=1) readonly buffer splatsort3d_splats {
+    uint sort_splats[];
+};
 
 layout(binding=0, r32f) uniform writeonly image2D sort_order;
 
@@ -243,15 +78,18 @@ void main() {
         return;
     }
 
-    float splat = sort_source[place * 2] == 65535u ? -1.0 : float(sort_source[place * 2 + 1]);
+    float splat = sort_order_keys[place] == 65535u ? -1.0 : float(sort_splats[place]);
     imageStore(sort_order, texel, vec4(splat, 0.0, 0.0, 0.0));
 }
 @end
 
 @cs splatsort3d_finish_cs
 @include_block splatsort3d_params
-@include_block splatsort3d_pairs
 layout(local_size_x=1) in;
+
+layout(binding=0) readonly buffer splatsort3d_order {
+    uint sort_order_keys[];
+};
 
 layout(binding=1) buffer splatsort3d_arguments {
     uint sort_arguments[];
@@ -263,7 +101,7 @@ void main() {
     int high = sort_counts.x;
     while (low < high) {
         int middle = (low + high) / 2;
-        if (sort_source[middle * 2] == 65535u) {
+        if (sort_order_keys[middle] == 65535u) {
             high = middle;
         } else {
             low = middle + 1;
@@ -279,9 +117,5 @@ void main() {
 @end
 
 @program splatsort3d_keys splatsort3d_keys_cs
-@program splatsort3d_count splatsort3d_count_cs
-@program splatsort3d_reduce splatsort3d_reduce_cs
-@program splatsort3d_scan splatsort3d_scan_cs
-@program splatsort3d_scatter splatsort3d_scatter_cs
 @program splatsort3d_write splatsort3d_write_cs
 @program splatsort3d_finish splatsort3d_finish_cs

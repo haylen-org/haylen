@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "graphics/ComputeProgramBinding.hpp"
+#include "graphics/GpuAlgorithmsBinding.hpp"
 #include "graphics/ImageBinding.hpp"
 #include "graphics/TextureSimulationBinding.hpp"
 #include "haylen/core/Engine.hpp"
@@ -1006,6 +1007,11 @@ int GraphicsBinding::open(lua_State* L) {
         {"newComputeProgram", &lua::Binding::native<&ComputeProgramBinding::newComputeProgram>},
         {"newTextureSimulation", &lua::Binding::native<&TextureSimulationBinding::newTextureSimulation>},
         {"dispatch", &lua::Binding::native<&ComputeProgramBinding::dispatch>},
+        {"sortBuffer", &lua::Binding::native<&GpuAlgorithmsBinding::sortBuffer>},
+        {"scanBuffer", &lua::Binding::native<&GpuAlgorithmsBinding::scanBuffer>},
+        {"reduceBuffer", &lua::Binding::native<&GpuAlgorithmsBinding::reduceBuffer>},
+        {"compactBuffer", &lua::Binding::native<&GpuAlgorithmsBinding::compactBuffer>},
+        {"histogramBuffer", &lua::Binding::native<&GpuAlgorithmsBinding::histogramBuffer>},
         {"newRenderTarget", &lua::Binding::native<&newRenderTarget>},
         {"newVectorImage", &lua::Binding::native<&newVectorImage>},
         {"newImage", &lua::Binding::native<&ImageBinding::create>},

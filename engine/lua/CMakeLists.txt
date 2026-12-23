@@ -144,6 +144,7 @@ set(HAYLEN_LUA_SOURCES
   src/graphics/ExternalTextureBinding.cpp
   src/graphics/GizmoContextBinding.cpp
   src/graphics/GizmoPointHandleBinding.cpp
+  src/graphics/GpuAlgorithmsBinding.cpp
   src/graphics/GraphicsBinding.cpp
   src/graphics/ComputeProgramBinding.cpp
   src/graphics/ImageBinding.cpp
