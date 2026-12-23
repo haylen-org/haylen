@@ -381,6 +381,7 @@ set(HAYLEN_TEST_SOURCES
   math/Vec3Tests.cpp
   math/Voronoi2DTests.cpp
   math/VectorTests.cpp
+  model/ClipPreparerTests.cpp
   model/CollisionBakerTests.cpp
   model/ExrConverterTests.cpp
   model/FractureBakerTests.cpp

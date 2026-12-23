@@ -62,13 +62,115 @@ The option `--scale` gives the meters of one unit for a format without a unit, s
 
 ## Preparing a model
 
-The model tool `haylen-model` of the desktop SDK prepares the meshes of a GLB file of the content of an app for the GPU, so a file exported from a modeling tool loads smaller and draws faster. Each step is off until its option asks for it. The option `--weld` joins the vertices that hold the same values, `--optimize` orders the triangles and vertices for the caches of the GPU, `--quantize` keeps the normals, tangents, texture coordinates, colors and weights in fewer bits through `KHR_mesh_quantization`, `--compress meshopt` compresses the buffers through `KHR_meshopt_compression`, `--tangents` gives the meshes without tangents those of their normal maps and `--lightmapUvs` gives the meshes without a second set of texture coordinates the coordinates of a lightmap.
+A file exported from a modeling tool is rarely ready for a GPU. Its vertices repeat, its images take 4 bytes for each pixel, and its animations hold a key for every frame. The profiles of the section `models` of `haylen.json` name what to improve, and every build of the app prepares the models for its platform:
 
-```sh
-haylen-model prepare --app . --model models/rock.glb --weld --optimize --quantize --compress meshopt --levels 0.5,0.25
+```json
+{
+  "textures": {
+    "profiles": {
+      "surfaces": {"formats": {"ios": ["astc", "none"], "windows": ["bc", "none"]}, "maxSize": 2048}
+    }
+  },
+  "models": {
+    "profiles": {
+      "props": {"weld": true, "optimize": true, "quantize": true, "compress": "meshopt", "levels": [0.5, 0.25], "textures": "surfaces"},
+      "people": {
+        "weld": true,
+        "textures": "surfaces",
+        "animation": {
+          "clips": [{"name": "walk", "start": 0, "end": 1.2}, {"name": "wave", "start": 1.2, "end": 3}],
+          "maxError": 0.001,
+          "rootMotion": false
+        }
+      }
+    },
+    "rules": [
+      {"match": "models/raw/**"},
+      {"match": "models/people/**", "profile": "people"},
+      {"match": "models/**", "profile": "props"}
+    ]
+  }
+}
 ```
 
-The option `--levels` gives the share of the triangles of each coarser [level of detail](#levels-of-detail-of-gltf), such as `0.5,0.25`, and the tool writes each level as a mesh of its own on a node that `MSFT_lod` names, with the share of the screen below which it draws, half the side of the view of the level before it. Positions and the offsets of morph targets keep their full precision, so a mesh never moves or cracks. A mesh of `EXT_mesh_manifold`, a closed solid that booleans and physics read, stays closed: its vertices weld only where every value is the same, its manifold follows the prepared vertices with the merges that join the vertices of each position, the indices of its primitives share one buffer view as the extension asks, and its levels of detail are plain meshes. A mesh that the tool cannot keep exactly as it was, such as one that draws points or lines, holds an attribute that the meshes of Haylen do not keep or has a manifold that keeps apart vertices at one position, stays as it is, and the tool says why. Any other extension that the reader of Haylen does not know stops the tool, since it could name data that the preparation moves. The tool writes the file named by `--output`, or the model itself without it, and prints the vertices and triangles of each mesh before and after.
+A rule gives the `.glb` and `.gltf` files whose asset paths match its pattern a profile, and the first rule that matches a model decides. A rule without a profile keeps its models as they are, and so does a model that no rule matches.
+
+A prepared model keeps the path of its file, so no code changes when a profile does:
+
+```lua
+local assets = require('haylen.assets')
+local animation3d = require('haylen.animation3d')
+
+-- The build cut the one animation of the file into the clips "walk" and "wave".
+local guide = assets.load('models/people/guide.glb'):instantiate(tree)
+animation3d.animator(guide:component('animator3d')).clip = 'walk'
+```
+
+The prepared models lie in the folder `prepared/<platform>/` of the build folder of the app, and the folder of the app keeps the files of the modeling tool alone. A model is prepared again only when it, its profile or the model tool changed. The development server prepares a model again as soon as it is saved. When a part of a model stays as it was, the build says which part and why.
+
+A `.glb` file stays one file. A `.gltf` file gets one buffer beside it, named after the model, such as `ship.gltf.bin` for `ship.gltf`. The buffers that the file named before leave the package, unless another `.gltf` file of the package still reads them. So a delivery rule that names single files of a `.gltf` model names `ship.gltf.bin` too, while a pattern such as `models/**` needs no change.
+
+### Meshes
+
+Each step is off until the profile asks for it:
+
+| Key | What it does |
+| --- | --- |
+| `weld` | Joins the vertices that hold the same values. |
+| `optimize` | Orders the triangles and vertices for the caches of the GPU. |
+| `quantize` | Keeps the normals, tangents, texture coordinates, colors and weights in fewer bits, through `KHR_mesh_quantization`. |
+| `compress` | With `"meshopt"`, compresses the buffers through `KHR_meshopt_compression`. |
+| `tangents` | Gives the meshes without tangents those of their normal maps. |
+| `lightmapUvs` | Gives the meshes without a second set of texture coordinates the coordinates of a lightmap. |
+| `levels` | Adds a coarser [level of detail](#levels-of-detail-of-gltf) for each share of the triangles, such as `[0.5, 0.25]`. |
+
+Each level becomes a mesh of its own on a node that `MSFT_lod` names, with the share of the screen below which it draws, half the side of the view of the level before it. Positions and the offsets of morph targets keep their full precision, so a mesh never moves or cracks.
+
+A mesh of `EXT_mesh_manifold`, a closed solid that booleans and physics read, stays closed. Its vertices weld only where every value is the same. Its manifold follows the prepared vertices with the merges that join the vertices of each position, the indices of its primitives share one buffer view as the extension asks, and its levels of detail are plain meshes.
+
+A mesh that the tool cannot keep exactly as it was stays as it is. Such a mesh draws points or lines, holds an attribute that the meshes of Haylen do not keep or has a manifold that keeps apart vertices at one position.
+
+### Images
+
+The key `textures` names a profile of the section `textures`, which encodes the images inside the file, as [encoding textures](../graphics/rendering.md#encoding-textures) explains. The profile gives the formats of each platform, the quality and the largest size. The materials decide the rest: base colors and emissions encode as sRGB colors, normal maps keep their directions and every other map keeps plain values, each with its mip levels.
+
+An image in a file beside the model takes the profile that a rule of `textures` gives its own path. Some images inside a model stay as they are:
+
+- An image that is a KTX2 texture already.
+- The maps of the layers of a material, such as a clearcoat or a sheen, and of an image-based light, since the engine reads their pixels.
+
+The materials name the encoded images through `KHR_texture_basisu`. Haylen reads every format of a texture profile there, while other programs expect only the formats of Basis Universal, `uastc` and `etc1s`. Give a model those formats when it leaves the app for another program.
+
+### Clips
+
+The object `animation` prepares the animations of the file, in the order of this table:
+
+| Key | What it does |
+| --- | --- |
+| `clips` | Cuts the one animation of the file into named clips, each with its `start` and `end` in seconds. A file with several animations stops the build. |
+| `tracks` | Keeps only the tracks of these transforms, `"translation"`, `"rotation"` or `"scale"`. The weights of morph targets always stay. |
+| `rootMotion` | With `false`, the clips play in place: the joint that carries each skeleton keeps its height and its turns, and no longer walks across the ground. |
+| `sampleRate` | Gives every track that interpolates this number of keys in a second. |
+| `maxError` | Drops the keys that the others bring back within this error, in meters and radians. The keys of cubic splines stay unless `sampleRate` replaces them. |
+
+Turn `rootMotion` off when the code of the app moves the character, such as a character controller, and keep it on for [root motion](animation.md#root-motion), which moves the character by its clip.
+
+### Source and license
+
+A prepared model keeps where it came from and under which license, in the metadata of `KHR_xmp_json_ld`. The term `dc:source` holds the origin that the file names in `asset.extras.source`, as many exporters write it, or the path of the file in the app. The term `dc:rights` holds its license, from `asset.extras.license` or `asset.copyright`, and `dc:creator` its `asset.extras.author`. A term that the file already has stays as it is.
+
+### Trying a profile on one file
+
+The model tool `haylen-model` of the desktop SDK does the preparation, and its command `prepare` runs it on one model of an app:
+
+```sh
+haylen-model prepare --app . --model models/rock.glb --output build/rock.glb --weld --optimize --quantize --compress meshopt --levels 0.5,0.25
+haylen-model prepare --app . --model models/people/guide.glb --output build/guide.glb --clips walk:0:1.2,wave:1.2:3 --in-place --max-error 0.001
+```
+
+The option `--model` takes an asset path, and `--output` a path on the disk, or the model itself without it. The other options carry the keys of a profile: `--weld`, `--optimize`, `--quantize`, `--compress`, `--tangents`, `--lightmap-uvs` and `--levels` for the meshes, `--texture-formats`, `--texture-quality` and `--texture-max-size` for the images, and `--clips`, `--tracks`, `--in-place`, `--sample-rate` and `--max-error` for the animations. The option `--source` names the origin of a model that a conversion made. The tool prints the vertices and triangles of each mesh before and after, and what became of each image.
+
+An extension that the reader of Haylen does not know stops the tool, since it could name data that the preparation moves.
 
 ## Placing a model in a tree
 

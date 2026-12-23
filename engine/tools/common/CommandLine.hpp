@@ -30,6 +30,8 @@ class CommandLine final {
     [[nodiscard]] std::optional<double> takeOptionalDecimal(std::string_view name);
     // Reads an option of numbers apart by commas, such as `--levels 0.5,0.25`, or none without the option.
     [[nodiscard]] std::vector<double> takeDecimals(std::string_view name);
+    // Reads an option of texts apart by commas, or none without the option.
+    [[nodiscard]] std::vector<std::string> takeList(std::string_view name);
     // Reads an option of names of an enum apart by commas, such as `--formats astc,none`, or none without the option.
     template <typename Enum> [[nodiscard]] std::vector<Enum> takeNames(std::string_view name);
     [[nodiscard]] std::uint64_t takeNumber(std::string_view name);
@@ -37,6 +39,9 @@ class CommandLine final {
 
     // Reads options through the type that describes them, each from the option named after its property in dashes, such as `--max-hulls` for `maxHulls`, within the range of the property, and keeps the default of every other. A property of a whole number takes a whole number, a property of a decimal number a decimal one, an enum takes the name of a value and a property of a truth value is a flag.
     template <typename Options> [[nodiscard]] Options takeOptions();
+
+    // Reads a number of an option, with a sentence that names the option for a text that is none.
+    [[nodiscard]] static double parseDecimal(std::string_view name, const std::string& text);
 
     // Throws for the words that no part of the command took.
     void finish() const;
@@ -46,10 +51,7 @@ class CommandLine final {
 
   private:
     [[nodiscard]] static std::string toOptionName(std::string_view property);
-    // The parts of an option apart by commas, or none without the option.
-    [[nodiscard]] std::vector<std::string> takeList(std::string_view name);
     [[noreturn]] static void refuseName(std::string_view name, std::span<const std::string_view> known, std::string_view value);
-    [[nodiscard]] static double parseDecimal(std::string_view name, const std::string& text);
     // A failure of the file system in plain words, with the path it concerns and the reason of the system, without the name of the operation of the standard library.
     [[nodiscard]] static std::string describeFileSystem(const std::filesystem::filesystem_error& error);
     static void checkRange(std::string_view name, const core::TypeDescriptor::Property& property, double value);

@@ -1,0 +1,79 @@
+import functools
+import shutil
+import tempfile
+from collections.abc import Mapping
+from pathlib import Path, PurePosixPath
+
+from haylen.content.asset_task import AssetTask
+from haylen.content.gltf_references import GltfReferences
+from haylen.content.model_tool import ModelTool
+from haylen.core.frozen import Frozen
+from haylen.model.app_manifest import AppManifest
+from haylen.model.asset_profiles import AssetProfiles
+from haylen.model.package_layout import PackageLayout
+
+
+class AppModels:
+    """The glTF files of the content of an app and of its plugins that the model tool prepares. A model takes the profile of the first rule of `models.rules` of `haylen.json` that matches its asset path, and keeps its package path and its form: a GLB file stays one file, and a `.gltf` file takes one buffer beside it in place of the buffers that it named, which leave the package unless another `.gltf` file of the package still reads them. The images beside a model stay where they are and take the profiles of `textures` by their own paths, while the profile of `textures` that the model names encodes the images inside it. A model without a profile reaches the package as it is."""
+
+    MODELS = frozenset({".glb", ".gltf"})
+    # The files whose change prepares a model again: the models and the buffers beside them.
+    PARTS = frozenset({*MODELS, ".bin"})
+    BUFFER = ".bin"
+
+    def __init__(self, tool: ModelTool) -> None:
+        self.tool = tool
+
+    @staticmethod
+    def takes(path: str) -> bool:
+        """Whether a file is a part of a model that a rule may name, by its package path."""
+        return PackageLayout.asset_path(path) is not None and PurePosixPath(path).suffix in AppModels.PARTS
+
+    def tasks(self, app: AppManifest, layout: PackageLayout) -> list[AssetTask]:
+        """The models of the package that the model tool prepares for its platform."""
+        section = app.section("models")
+        files = layout.unprepared()
+        models = {path: file for path, file in files.items() if AppModels.takes(path) and file.suffix in AppModels.MODELS}
+        found = {path: AssetProfiles.of_asset(section, PackageLayout.asset_path(path)) for path in models}
+        profiles = {path: profile for path, profile in found.items() if profile is not None}
+        if not profiles:
+            return []
+
+        documents = {path: GltfReferences.read(file) for path, file in models.items()}
+        buffers = {path: GltfReferences.paths(document, path, "buffers") for path, document in documents.items()}
+        shared = {buffer for path in models if path not in profiles for buffer in buffers[path]}
+        tasks = []
+        for path, profile in profiles.items():
+            parts = {part: files[part] for part in (*buffers[path], *GltfReferences.paths(documents[path], path, "images")) if part in files}
+            options = AppModels.options(app, profile, layout.platform)
+            tasks.append(
+                AssetTask(
+                    path,
+                    models[path],
+                    path,
+                    options,
+                    functools.partial(self.prepare, path, {path: models[path], **parts}, options),
+                    parts=tuple(files[buffer] for buffer in buffers[path] if buffer in files),
+                    companions=(path + AppModels.BUFFER,) if models[path].suffix == ".gltf" else (),
+                    replaces=tuple(buffer for buffer in buffers[path] if buffer in files and buffer not in shared),
+                )
+            )
+        return tasks
+
+    @staticmethod
+    def options(app: AppManifest, profile: Mapping[str, object], platform: str | None) -> dict[str, object]:
+        """The keys of a model profile with the texture profile that it names in place of its name, in the formats of the platform."""
+        options = Frozen.thaw(profile)
+        if "textures" in profile:
+            textures = Frozen.thaw(app.section("textures")["profiles"][profile["textures"]])
+            options["textures"] = {**textures, "formats": list(AssetProfiles.formats(textures, platform))}
+        return options
+
+    def prepare(self, path: str, files: Mapping[str, Path], options: Mapping[str, object], target: Path) -> None:
+        """Prepares a model from a folder that holds it with the files that it names at their package paths, since a tool extension may have written some of them and the app the others."""
+        with tempfile.TemporaryDirectory(prefix="haylen-model-") as folder:
+            for name, file in files.items():
+                place = Path(folder) / name
+                place.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(file, place)
+            self.tool.prepare(Path(folder), PackageLayout.asset_path(path), target, options)

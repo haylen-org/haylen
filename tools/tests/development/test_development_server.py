@@ -86,9 +86,15 @@ print(json.dumps({"message": "result", "result": {"files": [source.stem + ".glb"
         monkeypatch.setattr(ShaderCompiler, "identity", staticmethod(lambda context: b"pinned"))
         monkeypatch.setattr(AppShaders, "compile", DevelopmentServerTest.compile_shader)
         monkeypatch.setattr(ModelTool, "texture", lambda tool, image, texture, formats, profile: texture.write_bytes(b"ktx2:" + image.read_bytes()))
+        monkeypatch.setattr(ModelTool, "prepare", lambda tool, folder, model, output, profile: output.write_bytes(b"prepared:" + (folder / "content" / model).read_bytes()))
         fixture = ToolingFixture(tmp_path)
         fixture.sdk()
-        app = fixture.app({"plugins": {"models": {}}, "textures": {"profiles": {"heroes": {}}, "rules": [{"match": "hero.png", "profile": "heroes"}]}})
+        manifest = {
+            "plugins": {"models": {}},
+            "textures": {"profiles": {"heroes": {}}, "rules": [{"match": "hero.png", "profile": "heroes"}]},
+            "models": {"profiles": {"props": {"weld": True}}, "rules": [{"match": "ship.glb", "profile": "props"}]},
+        }
+        app = fixture.app(manifest)
         FakeExtension.add(fixture, app, "models", {"kinds": ["importer"], "files": [".obj"]}, DevelopmentServerTest.MODEL_IMPORTER)
         product = fixture.resolve(app)
         layout = product.package
@@ -115,8 +121,10 @@ print(json.dumps({"message": "result", "result": {"files": [source.stem + ".glb"
             (app / "content" / "crate.obj").write_text("crate", encoding="utf-8")
             (app / "content" / "hero.png").write_bytes(b"hero")
             (app / "content" / "hero.png.id").write_text("hero\n", encoding="utf-8")
-            DevelopmentFixture.wait(lambda: {"content/shaders/glow.shader", "content/crate.glb", "content/hero.png", PackageLayout.ASSET_IDS} <= set(sent))
+            (app / "content" / "ship.glb").write_bytes(b"ship")
+            DevelopmentFixture.wait(lambda: {"content/shaders/glow.shader", "content/crate.glb", "content/hero.png", "content/ship.glb", PackageLayout.ASSET_IDS} <= set(sent))
             DevelopmentFixture.wait(lambda: layout.files()["content/hero.png"].read_bytes() == b"ktx2:hero")
+            DevelopmentFixture.wait(lambda: layout.files()["content/ship.glb"].read_bytes() == b"prepared:ship")
         finally:
             server.stopped.set()
             watcher.join()

@@ -14,7 +14,7 @@
 
 namespace haylen::tools::model {
 
-// Writes a glTF file again as one GLB file whose binary chunk holds only what the file still names: every accessor that its JSON keeps, written whole from the decoded document into a buffer view of its own, so the data that Draco, meshopt or a sparse part held comes out plain, every image that lies in a buffer view, and the accessors that a preparation adds. With compression, the buffer views of the accessors take `KHR_meshopt_compression` over a fallback buffer that holds no bytes, which the file then requires.
+// Writes a glTF file again with one buffer that holds only what the file still names: every accessor that its JSON keeps, written whole from the decoded document into a buffer view of its own, so the data that Draco, meshopt or a sparse part held comes out plain, every image and light profile that lies in a buffer view, and the accessors and images that a preparation adds. With compression, the buffer views of the accessors take `KHR_meshopt_compression` over a fallback buffer that holds no bytes, which the file then requires.
 class GltfRepacker final {
   public:
     // What an accessor serves, which decides how its elements lie and how its view compresses: every element of the attribute of a vertex starts on four bytes, and the indices of triangles compress as triangles.
@@ -36,6 +36,12 @@ class GltfRepacker final {
         Use use = Use::Other;
     };
 
+    // The written file: its JSON, whose first buffer names no bytes yet, and the bytes of that buffer, which are none for a file without data.
+    struct File {
+        core::Json json;
+        std::vector<std::uint8_t> binary;
+    };
+
     // Takes the document that the reader made of the file and the JSON of the file. Throws `std::invalid_argument` with a sentence that names the file for an extension that the reader does not know, whose references to accessors and buffer views the repacking cannot follow.
     GltfRepacker(const gltf::Document& document, core::Json json);
 
@@ -49,11 +55,26 @@ class GltfRepacker final {
     // Adds accessors of one component type, one type and one use that lie one after another in one buffer view, as the indices of the primitives of a manifold mesh do, and returns their indices in the written file.
     [[nodiscard]] std::vector<std::size_t> addShared(std::vector<Data> parts);
 
-    // Renames every accessor and image that the JSON names to its place in the written file, except the primitives and the manifolds of the meshes of `written`, which name the accessors that `add` returned, and returns the bytes of the GLB file. The indices of the primitives of a manifold mesh keep sharing one buffer view.
-    [[nodiscard]] std::vector<std::uint8_t> write(const std::set<std::size_t>& written, bool compress);
+    // Gives an image the bytes of another encoding, which lie in a buffer view of the written file wherever the image lay.
+    void replaceImage(std::size_t image, std::vector<std::uint8_t> bytes, std::string_view mimeType);
+
+    // Leaves images that nothing names any longer out of the written file, whose other images move up to fill their places.
+    void dropImages(const std::set<std::size_t>& images);
+
+    // Gives the file other animations, whose samplers name the accessors that `add` returned.
+    void replaceAnimations(core::Json animations);
+
+    // Renames every accessor, image and light profile that the JSON names to its place in the written file, except what a preparation replaced and the primitives and the manifolds of the meshes of `written`, which name the accessors that `add` returned, and returns the file. The indices of the primitives of a manifold mesh keep sharing one buffer view.
+    [[nodiscard]] File write(const std::set<std::size_t>& written, bool compress);
+
+    // The bytes of a GLB file, with the buffer of the file in its binary chunk.
+    [[nodiscard]] static std::vector<std::uint8_t> toGlb(const File& file);
 
     // Adds an extension to the extensions that the file uses, and to those it requires when `required` is true.
     static void markExtension(core::Json& json, std::string_view extension, bool required);
+
+    // Takes an extension out of the extensions that the file uses and requires.
+    static void unmarkExtension(core::Json& json, std::string_view extension);
 
   private:
     // The extensions whose data the document holds decoded, which the written file no longer needs.
@@ -65,17 +86,19 @@ class GltfRepacker final {
         std::uint32_t stride = 0;
         std::uint64_t count = 0;
         Use use = Use::Other;
-        bool image = false;
+        // Whether the bytes are a file of their own, such as an image, which stays as it is.
+        bool resource = false;
     };
 
     [[nodiscard]] std::size_t keep(std::size_t accessor, Use use);
-    [[nodiscard]] std::size_t keepImage(std::size_t view);
+    [[nodiscard]] std::size_t keepResource(std::size_t view);
     void renameMeshes(const std::set<std::size_t>& written);
     void renameManifold(core::Json& mesh);
     void renameSkins();
     void renameAnimations();
     void renameInstances();
     void renameImages();
+    void renameLightProfiles();
     void renameAttributes(core::Json& attributes, Use use);
     [[nodiscard]] Data readAccessor(std::size_t accessor, Use use) const;
     [[nodiscard]] static core::Json describe(const Data& data, std::size_t view, std::size_t byteOffset);
@@ -90,7 +113,6 @@ class GltfRepacker final {
     [[nodiscard]] static std::vector<std::uint8_t> encode(const View& view);
     [[nodiscard]] static bool compresses(const View& view) noexcept;
     [[nodiscard]] core::Json writeViews(bool compress, std::vector<std::uint8_t>& binary, std::uint64_t& fallback) const;
-    [[nodiscard]] std::vector<std::uint8_t> pack(const std::vector<std::uint8_t>& binary) const;
     static void pad(std::vector<std::uint8_t>& bytes, std::uint8_t value);
 
     const gltf::Document& document;
@@ -98,7 +120,10 @@ class GltfRepacker final {
     std::vector<core::Json> describedAccessors;
     std::vector<View> views;
     std::map<std::pair<std::size_t, Use>, std::size_t> kept;
-    std::map<std::size_t, std::size_t> keptImages;
+    std::map<std::size_t, std::size_t> keptResources;
+    std::set<std::size_t> replacedImages;
+    std::set<std::size_t> droppedImages;
+    bool animationsReplaced = false;
 };
 
 } // namespace haylen::tools::model

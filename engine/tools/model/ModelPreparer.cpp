@@ -9,8 +9,8 @@
 #include <limits>
 #include <map>
 #include <memory>
-#include <set>
 #include <stdexcept>
+#include <utility>
 
 #include "3d/graphics/GltfMesh3D.hpp"
 #include "haylen/3d/gltf/AccessorReader.hpp"
@@ -18,6 +18,8 @@
 #include "haylen/3d/graphics/MeshTools3D.hpp"
 #include "haylen/io/Package.hpp"
 #include "model/GltfFileWriter.hpp"
+#include "model/ModelMetadata.hpp"
+#include "model/OutputFile.hpp"
 
 namespace haylen::tools::model {
 
@@ -32,10 +34,38 @@ void ModelPreparer::Options::describe(core::TypeBuilder<Options>& type) {
     type.defaults();
 }
 
-ModelPreparer::Result ModelPreparer::prepare(const std::filesystem::path& app, std::string_view model, std::string_view output, const Options& options, std::span<const double> levels) {
-    if (std::filesystem::path(output).extension() != ".glb") {
-        throw std::invalid_argument(std::format("The output \"{}\" is no GLB file. A preparation writes GLB files, such as \"models/ship.glb\".", output));
+ModelPreparer::Result ModelPreparer::prepare(const Request& request) {
+    const std::filesystem::path extension = request.output.extension();
+    if (extension != ".glb" && extension != ".gltf") {
+        throw std::invalid_argument(std::format("The output \"{}\" is no glTF file. A preparation writes \".glb\" and \".gltf\" files, such as \"models/ship.glb\".", request.output.generic_string()));
     }
+    checkLevels(request.levels);
+
+    const std::unique_ptr<io::Package> package = io::Package::openDirectory(request.app);
+    const gltf::Document document = gltf::Reader::read(*package, request.model);
+    GltfFileWriter original(*package, request.model);
+    GltfRepacker repacker(document, original.getJson());
+    Result result{.meshes = {}, .images = {}, .animations = 0, .bytesBefore = original.getSize(), .bytes = 0};
+    for (const gltf::Buffer& buffer : document.buffers) {
+        result.bytesBefore += buffer.storage == gltf::Buffer::Storage::File ? buffer.data.size() : 0;
+    }
+
+    const std::set<std::size_t> written = changesMeshes(request) ? prepareMeshes(repacker, document, request, result) : std::set<std::size_t>{};
+    if (request.clips.changesClips()) {
+        ClipPreparer::prepare(repacker, document, request.clips);
+    }
+    if (request.images) {
+        result.images = ImagePreparer::prepare(repacker, document, *request.images);
+    }
+    ModelMetadata::write(repacker.getJson(), request.source);
+
+    GltfRepacker::File file = repacker.write(written, request.options.compress == Compression::Meshopt);
+    result.animations = file.json.contains("animations") ? file.json["animations"].size() : 0;
+    result.bytes = writeFile(std::move(file), request.output);
+    return result;
+}
+
+void ModelPreparer::checkLevels(std::span<const double> levels) {
     double previous = 1.0;
     for (const double share : levels) {
         if (!(share > 0.0 && share < previous)) {
@@ -43,16 +73,14 @@ ModelPreparer::Result ModelPreparer::prepare(const std::filesystem::path& app, s
         }
         previous = share;
     }
+}
 
-    const std::unique_ptr<io::Package> package = io::Package::openDirectory(app);
-    const gltf::Document document = gltf::Reader::read(*package, model);
-    if (document.meshes.empty()) {
-        throw std::invalid_argument(std::format("The glTF file \"{}\" has no meshes, so it has nothing to prepare.", document.file));
-    }
+bool ModelPreparer::changesMeshes(const Request& request) noexcept {
+    const Options& options = request.options;
+    return options.weld || options.optimize || options.quantize || options.tangents || options.lightmapUvs || !request.levels.empty();
+}
 
-    GltfFileWriter original(*package, model);
-    GltfRepacker repacker(document, original.getJson());
-    Result result{.meshes = {}, .bytesBefore = static_cast<std::size_t>(std::filesystem::file_size(app / "content" / std::filesystem::path(model))), .bytes = 0};
+std::set<std::size_t> ModelPreparer::prepareMeshes(GltfRepacker& repacker, const gltf::Document& document, const Request& request, Result& result) {
     std::set<std::size_t> written;
     for (std::size_t mesh = 0; mesh < document.meshes.size(); ++mesh) {
         const std::string reason = findReason(document, mesh);
@@ -62,8 +90,8 @@ ModelPreparer::Result ModelPreparer::prepare(const std::filesystem::path& app, s
         }
 
         const graphics3d::MeshData3D before = graphics3d::GltfMesh3D::read(document, mesh, findJointCount(document, mesh), {}).mesh.data;
-        const Prepared prepared{.mesh = mesh, .data = transform(before, options, levels, !hasLevels(document, mesh), document.meshes[mesh].manifold.has_value())};
-        const std::vector<std::size_t> meshes = writeMesh(repacker, document, prepared, options);
+        const Prepared prepared{.mesh = mesh, .data = transform(before, request.options, request.levels, !hasLevels(document, mesh), document.meshes[mesh].manifold.has_value())};
+        const std::vector<std::size_t> meshes = writeMesh(repacker, document, prepared, request.options);
         written.insert(meshes.begin(), meshes.end());
 
         std::size_t triangles = 0;
@@ -73,14 +101,43 @@ ModelPreparer::Result ModelPreparer::prepare(const std::filesystem::path& app, s
         result.meshes.push_back({.mesh = mesh, .verticesBefore = before.getVertexCount(), .vertices = prepared.data.getVertexCount(), .trianglesBefore = before.getIndexCount() / 3, .triangles = triangles, .levels = prepared.data.lods.size(), .kept = {}});
     }
 
-    if (options.quantize && !written.empty()) {
+    if (request.options.quantize && !written.empty()) {
         GltfRepacker::markExtension(repacker.getJson(), "KHR_mesh_quantization", true);
     }
+    return written;
+}
 
-    const std::vector<std::uint8_t> bytes = repacker.write(written, options.compress == Compression::Meshopt);
-    GltfFileWriter::replace(app, output, bytes);
-    result.bytes = bytes.size();
-    return result;
+// The buffer is whole on the disk before the file that names it.
+std::size_t ModelPreparer::writeFile(GltfRepacker::File file, const std::filesystem::path& output) {
+    if (output.extension() == ".glb") {
+        const std::vector<std::uint8_t> bytes = GltfRepacker::toGlb(file);
+        OutputFile::write(output, bytes);
+        return bytes.size();
+    }
+
+    if (!file.binary.empty()) {
+        const std::u8string name = output.filename().u8string() + u8".bin";
+        file.json["buffers"][0]["uri"] = toUri(std::string(name.begin(), name.end()));
+        OutputFile::write(output.parent_path() / name, file.binary);
+    }
+
+    const std::string text = file.json.dump(2) + "\n";
+    const std::vector<std::uint8_t> bytes(text.begin(), text.end());
+    OutputFile::write(output, bytes);
+    return bytes.size() + file.binary.size();
+}
+
+std::string ModelPreparer::toUri(std::string_view name) {
+    std::string uri;
+    for (const char character : name) {
+        const bool letter = (character >= 'a' && character <= 'z') || (character >= 'A' && character <= 'Z') || (character >= '0' && character <= '9');
+        if (letter || std::string_view("-._~").find(character) != std::string_view::npos) {
+            uri += character;
+        } else {
+            uri += std::format("%{:02X}", static_cast<unsigned char>(character));
+        }
+    }
+    return uri;
 }
 
 // A mesh stays as it is when a part of it would not survive the meshes of Haylen, which draw triangles and keep one set of joints and two sets of texture coordinates.

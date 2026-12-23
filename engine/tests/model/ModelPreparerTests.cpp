@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <filesystem>
 #include <memory>
 #include <set>
 #include <sstream>
@@ -9,12 +10,16 @@
 #include <string_view>
 #include <vector>
 
+#include "graphics/KtxTexture.hpp"
 #include "haylen/3d/gltf/AccessorReader.hpp"
 #include "haylen/3d/gltf/Reader.hpp"
+#include "haylen/core/Json.hpp"
+#include "haylen/graphics/Image.hpp"
 #include "haylen/io/Package.hpp"
 #include "model/ModelTool.hpp"
 #include "support/GltfFiles.hpp"
 #include "support/TemporaryDirectory.hpp"
+#include "support/TestFiles.hpp"
 
 namespace haylen::tools::model {
 
@@ -66,6 +71,15 @@ class ModelPreparerTest : public ::testing::Test {
         return gltf::Reader::read(*package, model);
     }
 
+    [[nodiscard]] std::string getPath(const std::string& asset) const {
+        return (app.getPath() / "content" / asset).generic_string();
+    }
+
+    // Puts one of the test files of the engine into the content of the app.
+    void take(const std::string& file, const std::string& asset) const {
+        app.write("content/" + asset, test::TestFiles::readText(test::GltfFiles::getFolder() / "content" / file));
+    }
+
     static constexpr int kCells = 8;
     static constexpr std::size_t kVertices = kCells * kCells * 4;
     static constexpr std::size_t kWelded = (kCells + 1) * (kCells + 1);
@@ -109,7 +123,7 @@ TEST_F(ModelPreparerTest, AddsLevelsOfDetailThatTheReaderReadsAsTheLevelsOfTheNo
 }
 
 TEST_F(ModelPreparerTest, CompressesTheBuffersIntoAFileThatReadsTheSamePositions) {
-    ASSERT_EQ(run({"--weld", "--output", "models/plain.glb"}), 0) << errors.str();
+    ASSERT_EQ(run({"--weld", "--output", getPath("models/plain.glb")}), 0) << errors.str();
     ASSERT_EQ(run({"--weld", "--compress", "meshopt"}), 0) << errors.str();
 
     const std::unique_ptr<io::Package> package = io::Package::openDirectory(app.getPath());
@@ -124,9 +138,7 @@ TEST_F(ModelPreparerTest, CompressesTheBuffersIntoAFileThatReadsTheSamePositions
 
 // The cube of `EXT_mesh_manifold` holds its faces in two primitives over 24 vertices, which the preparation welds, orders, quantizes and compresses, and the reader, which checks that every edge of the manifold meets one edge that runs the other way, reads a solid of eight corners again.
 TEST_F(ModelPreparerTest, KeepsTheManifoldOfAMeshClosedThroughThePreparation) {
-    const std::unique_ptr<io::Package> fixtures = io::Package::openDirectory(test::GltfFiles::getFolder());
-    const std::vector<std::uint8_t> cube = fixtures->readAsset("manifold.glb");
-    app.write("content/models/block.glb", std::string(cube.begin(), cube.end()));
+    take("manifold.glb", "models/block.glb");
     ASSERT_EQ(run({"--weld", "--optimize", "--quantize", "--compress", "meshopt", "--levels", "0.5"}, "models/block.glb"), 0) << errors.str();
 
     const gltf::Document document = read("models/block.glb");
@@ -143,9 +155,93 @@ TEST_F(ModelPreparerTest, KeepsTheManifoldOfAMeshClosedThroughThePreparation) {
     }
 }
 
-TEST_F(ModelPreparerTest, RefusesAnOutputThatIsNoGlbFileAndLevelsThatDoNotShrink) {
-    EXPECT_EQ(run({"--output", "models/grid.gltf"}), 1);
-    EXPECT_EQ(errors.str(), "Error: The output \"models/grid.gltf\" is no GLB file. A preparation writes GLB files, such as \"models/ship.glb\".\n");
+TEST_F(ModelPreparerTest, WritesAGltfFileWithItsOneBufferBesideItAndKeepsTheImageOfTheApp) {
+    take("cube/cube.gltf", "models/red cube/cube 1.gltf");
+    take("cube/cube.bin", "models/red cube/cube.bin");
+    take("textures/checker-board.png", "models/textures/checker-board.png");
+    ASSERT_EQ(run({"--weld", "--texture-formats", "none"}, "models/red cube/cube 1.gltf"), 0) << errors.str();
+
+    const core::Json json = core::Json::parse(test::TestFiles::readText(getPath("models/red cube/cube 1.gltf")));
+    EXPECT_EQ(json["buffers"].size(), 1U);
+    EXPECT_EQ(json["buffers"][0]["uri"], "cube%201.gltf.bin");
+    EXPECT_EQ(std::filesystem::file_size(getPath("models/red cube/cube 1.gltf.bin")), json["buffers"][0]["byteLength"].get<std::size_t>());
+
+    std::filesystem::remove(getPath("models/red cube/cube.bin"));
+    const gltf::Document document = read("models/red cube/cube 1.gltf");
+    EXPECT_EQ(document.images.at(0).path, "models/textures/checker-board.png");
+    EXPECT_EQ(document.images.at(0).mimeType, "image/png");
+    EXPECT_EQ(output.str().find("image"), std::string::npos) << output.str();
+}
+
+TEST_F(ModelPreparerTest, EncodesTheImagesInsideAFileByWhatItsMaterialsRead) {
+    take("textured-materials.glb", "models/crate.glb");
+    ASSERT_EQ(run({"--texture-formats", "none"}, "models/crate.glb"), 0) << errors.str();
+
+    const gltf::Document document = read("models/crate.glb");
+    EXPECT_EQ(document.extensionsRequired, (std::vector<std::string>{"KHR_texture_basisu"}));
+    ASSERT_EQ(document.images.size(), 3U);
+    const std::vector<graphics::Texture::ColorSpace> spaces{graphics::Texture::ColorSpace::Srgb, graphics::Texture::ColorSpace::Linear, graphics::Texture::ColorSpace::Linear};
+    for (std::size_t image = 0; image < document.images.size(); ++image) {
+        EXPECT_FALSE(document.textures[image].source);
+        EXPECT_EQ(document.textures[image].extensions.at("KHR_texture_basisu").at("source"), image);
+        EXPECT_EQ(document.images[image].mimeType, "image/ktx2");
+        const graphics::KtxTexture texture = graphics::KtxTexture::read(document.getImageBytes(image), graphics::Image::kMaxSide, {});
+        EXPECT_EQ(texture.colorSpace, spaces[image]) << image;
+        EXPECT_GT(texture.levels.size(), 1U);
+    }
+    EXPECT_NE(output.str().find("Encoded the image 2 of "), std::string::npos) << output.str();
+}
+
+TEST_F(ModelPreparerTest, LeavesOutTheFallbackOfAnImageThatItEncoded) {
+    take("texture-webp.glb", "models/sign.glb");
+    ASSERT_EQ(run({"--texture-formats", "none"}, "models/sign.glb"), 0) << errors.str();
+
+    const gltf::Document document = read("models/sign.glb");
+    EXPECT_EQ(document.images.size(), 1U);
+    EXPECT_FALSE(document.textures.at(0).source);
+    EXPECT_FALSE(document.textures.at(0).extensions.contains("EXT_texture_webp"));
+    EXPECT_EQ(document.textures.at(0).extensions.at("KHR_texture_basisu").at("source"), 0);
+    EXPECT_EQ(document.extensionsUsed, (std::vector<std::string>{"KHR_texture_basisu", "KHR_xmp_json_ld"}));
+}
+
+TEST_F(ModelPreparerTest, KeepsTheImagesAndTheProfilesOfLights) {
+    take("image-light.glb", "models/studio.glb");
+    take("light-profile.glb", "models/lamps.glb");
+    const gltf::Document studio = read("models/studio.glb");
+    const gltf::Document lamps = read("models/lamps.glb");
+    ASSERT_EQ(run({"--weld", "--texture-formats", "none"}, "models/studio.glb"), 0) << errors.str();
+    EXPECT_NE(output.str().find("Kept the image 0 as it is, since the engine reads its pixels for a layer of a material or a light.\n"), std::string::npos) << output.str();
+    ASSERT_EQ(run({"--compress", "meshopt"}, "models/lamps.glb"), 0) << errors.str();
+
+    const gltf::Document preparedStudio = read("models/studio.glb");
+    const gltf::Document preparedLamps = read("models/lamps.glb");
+    EXPECT_EQ(preparedStudio.imageLights.at(0).specularImages, studio.imageLights.at(0).specularImages);
+    for (std::size_t image = 0; image < studio.images.size(); ++image) {
+        EXPECT_TRUE(std::ranges::equal(preparedStudio.getImageBytes(image), studio.getImageBytes(image))) << image;
+    }
+    for (std::size_t profile = 0; profile < lamps.lightProfiles.size(); ++profile) {
+        EXPECT_TRUE(std::ranges::equal(preparedLamps.getLightProfileBytes(profile), lamps.getLightProfileBytes(profile))) << profile;
+    }
+}
+
+TEST_F(ModelPreparerTest, KeepsTheOriginAndTheLicenseOfTheFileInItsMetadata) {
+    take("cube.glb", "models/cube.glb");
+    ASSERT_EQ(run({"--source", "models/cube.fbx"}, "models/cube.glb"), 0) << errors.str();
+    const std::string first = test::TestFiles::readText(getPath("models/cube.glb"));
+    ASSERT_EQ(run({}, "models/cube.glb"), 0) << errors.str();
+
+    const gltf::Document document = read("models/cube.glb");
+    const core::Json* packet = document.findXmpPacket(document.asset.extensions);
+    ASSERT_NE(packet, nullptr);
+    EXPECT_EQ(packet->at("dc:source"), "models/cube.fbx");
+    EXPECT_EQ(packet->at("dc:rights").at("rdf:_1").at("@value"), "Made for the tests of Haylen.");
+    EXPECT_FALSE(packet->contains("dc:creator"));
+    EXPECT_EQ(test::TestFiles::readText(getPath("models/cube.glb")), first);
+}
+
+TEST_F(ModelPreparerTest, RefusesAnOutputThatIsNoGltfFileAndLevelsThatDoNotShrink) {
+    EXPECT_EQ(run({"--output", "models/grid.obj"}), 1);
+    EXPECT_EQ(errors.str(), "Error: The output \"models/grid.obj\" is no glTF file. A preparation writes \".glb\" and \".gltf\" files, such as \"models/ship.glb\".\n");
     EXPECT_EQ(run({"--levels", "0.5,0.75"}), 1);
     EXPECT_EQ(errors.str(), "Error: The share 0.75 of a level of detail must lie above 0 and below the share of the level before it, which is 0.5.\n");
 }

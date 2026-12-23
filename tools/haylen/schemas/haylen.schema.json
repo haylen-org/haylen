@@ -447,16 +447,16 @@
                 "tangents": {"type": "boolean", "description": "Whether the meshes that lack tangents gain them."},
                 "levels": {"type": "array", "uniqueItems": true, "items": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1}, "description": "The shares of the triangles of each coarser level of detail, such as [0.5, 0.25]."},
                 "lightmapUvs": {"type": "boolean", "description": "Whether the meshes gain a second set of coordinates for lightmaps."},
-                "textures": {"$ref": "#/$defs/profileName", "description": "The profile of \"textures\" that the images of the model take."},
+                "textures": {"$ref": "#/$defs/profileName", "description": "The profile of \"textures\" that the images inside the file of the model take, which gives its formats, its quality and its largest size, while what the materials read decides the color space, the normal maps and the levels. The rules of \"textures\" give the images beside the model their profiles."},
                 "animation": {
                     "type": "object",
                     "additionalProperties": false,
                     "properties": {
-                        "clips": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["name", "start", "end"], "properties": {"name": {"type": "string", "minLength": 1}, "start": {"type": "number", "minimum": 0}, "end": {"type": "number", "exclusiveMinimum": 0}}}, "description": "The named clips that a long clip splits into, by their times in seconds."},
-                        "sampleRate": {"type": "number", "exclusiveMinimum": 0, "description": "The samples in each second that the clips take."},
-                        "maxError": {"type": "number", "minimum": 0, "description": "The largest error in meters and radians that the optimization of the clips allows."},
-                        "rootMotion": {"type": "boolean", "description": "Whether the motion of the root bakes into the clips."},
-                        "tracks": {"type": "array", "uniqueItems": true, "items": {"enum": ["translation", "rotation", "scale"]}, "description": "The tracks that the clips keep."}
+                        "clips": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["name", "start", "end"], "properties": {"name": {"type": "string", "pattern": "^[^,]+$", "description": "The name of the clip, which takes no comma."}, "start": {"type": "number", "minimum": 0}, "end": {"type": "number", "exclusiveMinimum": 0}}}, "description": "The named clips that the one animation of the file splits into, by their times in seconds."},
+                        "sampleRate": {"type": "number", "exclusiveMinimum": 0, "maximum": 1000, "description": "The keys that every track that interpolates takes in a second."},
+                        "maxError": {"type": "number", "minimum": 0, "maximum": 1, "description": "The largest error in meters and radians that the keys that the build drops leave."},
+                        "rootMotion": {"type": "boolean", "description": "Whether the clips keep the walk of the root of each skeleton, as they do by default, or play in place."},
+                        "tracks": {"type": "array", "uniqueItems": true, "items": {"enum": ["translation", "rotation", "scale"]}, "description": "The transforms of nodes whose tracks the clips keep, or every one without the key. The weights of morph targets always stay."}
                     }
                 }
             }

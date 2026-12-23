@@ -27,7 +27,7 @@ GltfRepacker::GltfRepacker(const gltf::Document& source, core::Json text) : docu
 
 std::size_t GltfRepacker::add(Data data) {
     const std::uint32_t stride = getStride(data);
-    views.push_back({.bytes = spread(data, stride), .stride = stride, .count = data.count, .use = data.use, .image = false});
+    views.push_back({.bytes = spread(data, stride), .stride = stride, .count = data.count, .use = data.use, .resource = false});
     describedAccessors.push_back(describe(data, views.size() - 1, 0));
     return describedAccessors.size() - 1;
 }
@@ -39,7 +39,7 @@ std::vector<std::size_t> GltfRepacker::addShared(std::vector<Data> parts) {
 
     const Data& first = parts.front();
     const std::uint32_t stride = getStride(first);
-    View view{.bytes = {}, .stride = stride, .count = 0, .use = first.use, .image = false};
+    View view{.bytes = {}, .stride = stride, .count = 0, .use = first.use, .resource = false};
     std::vector<std::size_t> indices;
     for (const Data& part : parts) {
         if (part.componentType != first.componentType || part.type != first.type || part.use != first.use) {
@@ -57,45 +57,62 @@ std::vector<std::size_t> GltfRepacker::addShared(std::vector<Data> parts) {
     return indices;
 }
 
-// The meshes that a preparation wrote already name their new accessors, and every other reference names an accessor or an image of the document, which the written file holds once for each use.
-std::vector<std::uint8_t> GltfRepacker::write(const std::set<std::size_t>& written, bool compress) {
+void GltfRepacker::replaceImage(std::size_t image, std::vector<std::uint8_t> bytes, std::string_view mimeType) {
+    views.push_back({.bytes = std::move(bytes), .stride = 0, .count = 0, .use = Use::Other, .resource = true});
+    core::Json& replaced = json["images"][image];
+    replaced.erase("uri");
+    replaced["bufferView"] = views.size() - 1;
+    replaced["mimeType"] = mimeType;
+    replacedImages.insert(image);
+}
+
+void GltfRepacker::dropImages(const std::set<std::size_t>& images) {
+    droppedImages.insert(images.begin(), images.end());
+}
+
+void GltfRepacker::replaceAnimations(core::Json animations) {
+    json["animations"] = std::move(animations);
+    animationsReplaced = true;
+}
+
+// The meshes that a preparation wrote already name their new accessors, and every other reference names an accessor or a resource of the document, which the written file holds once for each use.
+GltfRepacker::File GltfRepacker::write(const std::set<std::size_t>& written, bool compress) {
     renameMeshes(written);
     renameSkins();
     renameAnimations();
     renameInstances();
     renameImages();
+    renameLightProfiles();
 
     // The data that the document decoded is plain now, so the extensions that compressed it go, and the buffers are those of the written file alone.
-    std::vector<std::uint8_t> binary;
+    File file;
     std::uint64_t fallback = 0;
-    json["bufferViews"] = writeViews(compress, binary, fallback);
+    json["bufferViews"] = writeViews(compress, file.binary, fallback);
     json["accessors"] = describedAccessors;
-    json["buffers"] = core::Json::array({{{"byteLength", binary.size()}}});
+    json["buffers"] = core::Json::array();
+    if (!file.binary.empty()) {
+        json["buffers"].push_back({{"byteLength", file.binary.size()}});
+    }
     if (fallback > 0) {
         json["buffers"].push_back({{"byteLength", fallback}, {"extensions", {{"KHR_meshopt_compression", {{"fallback", true}}}}}});
     }
 
-    for (const char* list : {"extensionsUsed", "extensionsRequired"}) {
-        if (!json.contains(list)) {
-            continue;
-        }
+    for (const std::string_view extension : kDecodedExtensions) {
+        unmarkExtension(json, extension);
+    }
+    if (fallback > 0) {
+        markExtension(json, "KHR_meshopt_compression", true);
+    }
 
-        core::Json names = core::Json::array();
-        for (const core::Json& name : json[list]) {
-            if (std::ranges::find(kDecodedExtensions, name.get<std::string>()) == kDecodedExtensions.end()) {
-                names.push_back(name);
-            }
-        }
-        json[list] = std::move(names);
-        if (json[list].empty()) {
+    // The format takes no empty lists of these.
+    for (const char* list : {"bufferViews", "accessors", "buffers", "images", "animations"}) {
+        if (json.contains(list) && json[list].empty()) {
             json.erase(list);
         }
     }
 
-    if (fallback > 0) {
-        markExtension(json, "KHR_meshopt_compression", true);
-    }
-    return pack(binary);
+    file.json = json;
+    return file;
 }
 
 std::size_t GltfRepacker::keep(std::size_t accessor, Use use) {
@@ -109,17 +126,17 @@ std::size_t GltfRepacker::keep(std::size_t accessor, Use use) {
     return index;
 }
 
-std::size_t GltfRepacker::keepImage(std::size_t view) {
-    const auto found = keptImages.find(view);
-    if (found != keptImages.end()) {
+std::size_t GltfRepacker::keepResource(std::size_t view) {
+    const auto found = keptResources.find(view);
+    if (found != keptResources.end()) {
         return found->second;
     }
 
     const gltf::BufferView& source = document.bufferViews.at(view);
     const std::vector<std::uint8_t>& data = document.buffers.at(source.buffer).data;
     const auto first = data.begin() + static_cast<std::ptrdiff_t>(source.byteOffset);
-    views.push_back({.bytes = {first, first + static_cast<std::ptrdiff_t>(source.byteLength)}, .stride = 0, .count = 0, .use = Use::Other, .image = true});
-    keptImages.emplace(view, views.size() - 1);
+    views.push_back({.bytes = {first, first + static_cast<std::ptrdiff_t>(source.byteLength)}, .stride = 0, .count = 0, .use = Use::Other, .resource = true});
+    keptResources.emplace(view, views.size() - 1);
     return views.size() - 1;
 }
 
@@ -199,7 +216,7 @@ void GltfRepacker::renameSkins() {
 }
 
 void GltfRepacker::renameAnimations() {
-    if (!json.contains("animations")) {
+    if (!json.contains("animations") || animationsReplaced) {
         return;
     }
 
@@ -223,14 +240,64 @@ void GltfRepacker::renameInstances() {
     }
 }
 
+// The images that a preparation leaves out move the others up, so the textures and the image-based lights name the new places.
 void GltfRepacker::renameImages() {
     if (!json.contains("images")) {
         return;
     }
 
-    for (core::Json& image : json["images"]) {
-        if (image.contains("bufferView")) {
-            image["bufferView"] = keepImage(image["bufferView"].get<std::size_t>());
+    std::vector<std::size_t> places;
+    core::Json images = core::Json::array();
+    for (std::size_t index = 0; index < json["images"].size(); ++index) {
+        places.push_back(images.size());
+        if (droppedImages.contains(index)) {
+            continue;
+        }
+
+        core::Json image = json["images"][index];
+        if (image.contains("bufferView") && !replacedImages.contains(index)) {
+            image["bufferView"] = keepResource(image["bufferView"].get<std::size_t>());
+        }
+        images.push_back(std::move(image));
+    }
+    json["images"] = std::move(images);
+    if (droppedImages.empty()) {
+        return;
+    }
+
+    for (core::Json& texture : json["textures"]) {
+        if (texture.contains("source")) {
+            texture["source"] = places[texture["source"].get<std::size_t>()];
+        }
+
+        for (const gltf::FormatNames::ImageSource& kind : gltf::FormatNames::kImageSources) {
+            const std::string extension(kind.extension);
+            if (texture.contains("extensions") && texture["extensions"].contains(extension)) {
+                core::Json& source = texture["extensions"][extension]["source"];
+                source = places[source.get<std::size_t>()];
+            }
+        }
+    }
+
+    if (!document.imageLights.empty()) {
+        for (core::Json& light : json["extensions"]["EXT_lights_image_based"]["lights"]) {
+            for (core::Json& level : light["specularImages"]) {
+                for (core::Json& image : level) {
+                    image = places[image.get<std::size_t>()];
+                }
+            }
+        }
+    }
+}
+
+void GltfRepacker::renameLightProfiles() {
+    if (document.lightProfiles.empty()) {
+        return;
+    }
+
+    for (core::Json& profile : json["extensions"]["EXT_lights_ies"]["lights"]) {
+        if (profile.contains("bufferView")) {
+            profile["bufferView"] = keepResource(profile["bufferView"].get<std::size_t>());
         }
     }
 }
@@ -349,7 +416,7 @@ std::vector<std::uint8_t> GltfRepacker::spread(const Data& data, std::uint32_t s
 
 // The codec of attributes takes strides of four bytes up to 256, and the codec of triangles takes whole triangles of indices of 16 or 32 bits.
 bool GltfRepacker::compresses(const View& view) noexcept {
-    if (view.image || view.count == 0) {
+    if (view.resource || view.count == 0) {
         return false;
     }
     if (view.use == Use::Triangles) {
@@ -409,10 +476,11 @@ core::Json GltfRepacker::writeViews(bool compress, std::vector<std::uint8_t>& bi
     return described;
 }
 
-std::vector<std::uint8_t> GltfRepacker::pack(const std::vector<std::uint8_t>& binary) const {
-    std::string text = json.dump();
+std::vector<std::uint8_t> GltfRepacker::toGlb(const File& file) {
+    std::string text = file.json.dump();
     text.append((4 - text.size() % 4) % 4, ' ');
-    const std::size_t length = gltf::GlbContainer::kHeaderSize + 2 * gltf::GlbContainer::kChunkHeaderSize + text.size() + binary.size();
+    const std::size_t chunk = file.binary.empty() ? 0 : gltf::GlbContainer::kChunkHeaderSize + file.binary.size();
+    const std::size_t length = gltf::GlbContainer::kHeaderSize + gltf::GlbContainer::kChunkHeaderSize + text.size() + chunk;
     std::vector<std::uint8_t> bytes;
     bytes.reserve(length);
     GltfFileWriter::appendWord(bytes, gltf::GlbContainer::kMagic);
@@ -421,9 +489,11 @@ std::vector<std::uint8_t> GltfRepacker::pack(const std::vector<std::uint8_t>& bi
     GltfFileWriter::appendWord(bytes, static_cast<std::uint32_t>(text.size()));
     GltfFileWriter::appendWord(bytes, gltf::GlbContainer::kJsonChunk);
     bytes.insert(bytes.end(), text.begin(), text.end());
-    GltfFileWriter::appendWord(bytes, static_cast<std::uint32_t>(binary.size()));
-    GltfFileWriter::appendWord(bytes, gltf::GlbContainer::kBinaryChunk);
-    bytes.insert(bytes.end(), binary.begin(), binary.end());
+    if (!file.binary.empty()) {
+        GltfFileWriter::appendWord(bytes, static_cast<std::uint32_t>(file.binary.size()));
+        GltfFileWriter::appendWord(bytes, gltf::GlbContainer::kBinaryChunk);
+        bytes.insert(bytes.end(), file.binary.begin(), file.binary.end());
+    }
     return bytes;
 }
 
@@ -439,6 +509,19 @@ void GltfRepacker::markExtension(core::Json& json, std::string_view extension, b
         }
         if (std::ranges::find(json[list], core::Json(name)) == json[list].end()) {
             json[list].push_back(name);
+        }
+    }
+}
+
+void GltfRepacker::unmarkExtension(core::Json& json, std::string_view extension) {
+    for (const char* list : {"extensionsUsed", "extensionsRequired"}) {
+        if (!json.contains(list)) {
+            continue;
+        }
+
+        std::erase(json[list].get_ref<core::Json::array_t&>(), core::Json(extension));
+        if (json[list].empty()) {
+            json.erase(list);
         }
     }
 }

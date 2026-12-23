@@ -10,14 +10,21 @@ from haylen.sdk.host_tools import HostTools
 
 
 class ModelTool:
-    """The model tool `haylen-model`, a host tool of the desktop SDK that prepares the models and textures of apps with the format library of the engine: it encodes images into KTX2 textures, prepares the meshes of glTF files and bakes the convex hulls of the colliders and the pieces of the breakable nodes of glTF files. The tooling finds it in an installed SDK of this machine that was built from the engine sources of this checkout, which the app commands that build build first through the engine port whose SDK carries it when no installed SDK holds it."""
+    """The model tool `haylen-model`, a host tool of the desktop SDK that prepares the models and textures of apps with the format library of the engine: it encodes images into KTX2 textures, prepares glTF files and bakes the convex hulls of the colliders and the pieces of the breakable nodes of glTF files. The tooling finds it in an installed SDK of this machine that was built from the engine sources of this checkout, which the app commands that build build first through the engine port whose SDK carries it when no installed SDK holds it."""
 
     TOOL = HostTools.Tool(name="haylen-model", title="model tool", purpose="which prepares the models and textures of apps")
     # The bound of the encoding of one image, which reads, halves and encodes an image of up to 16384 pixels on a side.
     TEXTURE_SECONDS = 1800
+    # The bound of the preparation of one model, which may encode many images.
+    MODEL_SECONDS = 7200
     # The option of the command `texture` for each key of a texture profile of `haylen.json` that takes a value, and for each one that is on or off.
     TEXTURE_VALUES: ClassVar[dict[str, str]] = {"quality": "--quality", "maxSize": "--max-size", "colorSpace": "--color-space"}
     TEXTURE_FLAGS: ClassVar[dict[str, str]] = {"mipmaps": "--mipmaps", "normalMap": "--normal-map"}
+
+    # The option of the command `prepare` for each key of a model profile, of its `animation` and of the texture profile of the images inside the model.
+    MODEL_FLAGS: ClassVar[dict[str, str]] = {"weld": "--weld", "optimize": "--optimize", "quantize": "--quantize", "tangents": "--tangents", "lightmapUvs": "--lightmap-uvs"}
+    ANIMATION_VALUES: ClassVar[dict[str, str]] = {"sampleRate": "--sample-rate", "maxError": "--max-error"}
+    IMAGE_VALUES: ClassVar[dict[str, str]] = {"quality": "--texture-quality", "maxSize": "--texture-max-size"}
 
     def __init__(self, context: ToolingContext, executable: Path) -> None:
         self.context = context
@@ -34,11 +41,45 @@ class ModelTool:
 
     def texture(self, image: Path, texture: Path, *, formats: Sequence[str], profile: Mapping[str, object]) -> None:
         """Encodes an image into a KTX2 texture in the first of the formats that holds it, with the options of a texture profile of `haylen.json`, or fails with the sentence of the tool, which names the image and what to change."""
-        options = [part for key, option in ModelTool.TEXTURE_VALUES.items() if key in profile for part in (option, str(profile[key]))]
-        options += [option for key, option in ModelTool.TEXTURE_FLAGS.items() if profile.get(key)]
-        answer = self.context.process.attempt(
-            [self.executable, "texture", "--input", image.resolve(), "--output", texture.resolve(), "--formats", ",".join(formats), *options], seconds=ModelTool.TEXTURE_SECONDS
-        )
+        arguments = ["--formats", ",".join(formats), *ModelTool.values(ModelTool.TEXTURE_VALUES, profile), *ModelTool.flags(ModelTool.TEXTURE_FLAGS, profile)]
+        self.write(["texture", "--input", image.resolve(), "--output", texture.resolve(), *arguments], image, ModelTool.TEXTURE_SECONDS)
+
+    def prepare(self, app: Path, model: str, output: Path, profile: Mapping[str, object]) -> None:
+        """Prepares a glTF file of the content of an app folder, by its asset path, with the options of a model profile of `haylen.json`, whose `textures` holds the options of the texture profile that it names, and shows what the tool kept as it was with the reason. It fails with the sentence of the tool, which names the model and what to change."""
+        animation = profile.get("animation", {})
+        textures = profile.get("textures")
+        arguments = [*ModelTool.flags(ModelTool.MODEL_FLAGS, profile), "--compress", profile.get("compress", "none")]
+        if profile.get("levels"):
+            arguments += ["--levels", ",".join(str(level) for level in profile["levels"])]
+        if animation.get("clips"):
+            arguments += ["--clips", ",".join(f"{clip['name']}:{clip['start']}:{clip['end']}" for clip in animation["clips"])]
+        if animation.get("tracks"):
+            arguments += ["--tracks", ",".join(animation["tracks"])]
+        if not animation.get("rootMotion", True):
+            arguments.append("--in-place")
+        arguments += ModelTool.values(ModelTool.ANIMATION_VALUES, animation)
+        if textures is not None:
+            arguments += ["--texture-formats", ",".join(textures["formats"]), *ModelTool.values(ModelTool.IMAGE_VALUES, textures)]
+
+        report = self.write(["prepare", "--app", app.resolve(), "--model", model, "--output", output.resolve(), *arguments], Path(model), ModelTool.MODEL_SECONDS)
+        for line in report.splitlines():
+            if line.startswith("Kept "):
+                self.context.terminal.note(f"In `{model}`: {line}")
+
+    def write(self, arguments: Sequence[object], source: Path, seconds: float) -> str:
+        """Runs a command of the tool that writes an asset and returns its report, or fails with the sentence of the tool."""
+        answer = self.context.process.attempt([self.executable, *arguments], seconds=seconds)
         if answer.code != 0:
             said = (answer.error_text or answer.text).strip().removeprefix("Error: ")
-            raise BuildError(said or f"The image `{Repository.shown(image)}` does not convert into a texture, and the model tool said nothing.")
+            raise BuildError(said or f"The asset `{Repository.shown(source)}` could not be prepared, and the model tool said nothing.")
+        return answer.text
+
+    @staticmethod
+    def values(options: Mapping[str, str], profile: Mapping[str, object]) -> list[str]:
+        """The options of the keys that a profile gives a value, each with it."""
+        return [part for key, option in options.items() if key in profile for part in (option, str(profile[key]))]
+
+    @staticmethod
+    def flags(options: Mapping[str, str], profile: Mapping[str, object]) -> list[str]:
+        """The options of the keys that a profile turns on."""
+        return [option for key, option in options.items() if profile.get(key)]

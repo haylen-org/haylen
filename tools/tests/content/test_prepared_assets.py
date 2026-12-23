@@ -6,6 +6,7 @@ import pytest
 
 from haylen.content.prepared_assets import PreparedAssets
 from haylen.core.errors.build_error import BuildError
+from haylen.model.prepared_record import PreparedRecord
 from haylen.model.product_folders import ProductFolders
 from tests.content.prepared_assets_fixture import PreparedAssetsFixture
 
@@ -23,7 +24,7 @@ class PreparedAssetsTest:
 
     def test_an_openexr_image_becomes_a_texture_beside_its_name_without_a_profile(self, tmp_path, monkeypatch):
         fixture = PreparedAssetsFixture(tmp_path, monkeypatch, {})
-        fixture.image("skies/studio.exr", b"studio")
+        fixture.file("skies/studio.exr", b"studio")
         layout = fixture.layout()
 
         assert fixture.assets.update(layout) == ["content/skies/studio.exr"]
@@ -34,7 +35,7 @@ class PreparedAssetsTest:
 
     def test_an_asset_runs_again_only_when_it_its_profile_its_result_or_the_tool_changed(self, tmp_path, monkeypatch):
         fixture = PreparedAssetsFixture(tmp_path, monkeypatch, PreparedAssetsTest.MANIFEST)
-        image = fixture.image("ui/panel.png", b"panel")
+        image = fixture.file("ui/panel.png", b"panel")
         layout = fixture.layout("ios")
         prepared = ProductFolders.prepared(fixture.app, "ios") / "content" / "ui" / "panel.png"
         assert fixture.assets.update(layout) == ["content/ui/panel.png"]
@@ -62,7 +63,7 @@ class PreparedAssetsTest:
 
     def test_an_asset_that_no_rule_names_any_more_reaches_the_package_as_it_is(self, tmp_path, monkeypatch):
         fixture = PreparedAssetsFixture(tmp_path, monkeypatch, PreparedAssetsTest.MANIFEST)
-        image = fixture.image("ui/panel.png")
+        image = fixture.file("ui/panel.png")
         fixture.assets.update(fixture.layout("ios"))
 
         manifest = json.loads((fixture.app / "haylen.json").read_text(encoding="utf-8"))
@@ -71,11 +72,11 @@ class PreparedAssetsTest:
         layout = fixture.layout("ios")
         assert fixture.assets.update(layout) == []
         assert layout.files()["content/ui/panel.png"] == image
-        assert json.loads(PreparedAssets.record_file(layout).read_text(encoding="utf-8")) == {}
+        assert json.loads(PreparedRecord.file(layout.prepared).read_text(encoding="utf-8")) == {}
 
     def test_platforms_with_the_same_formats_share_one_encoding(self, tmp_path, monkeypatch):
         fixture = PreparedAssetsFixture(tmp_path, monkeypatch, PreparedAssetsTest.MANIFEST)
-        fixture.image("ui/panel.png")
+        fixture.file("ui/panel.png")
         assert fixture.assets.update(fixture.layout("android")) == ["content/ui/panel.png"]
         assert fixture.assets.update(fixture.layout("windows")) == []
         assert fixture.assets.update(fixture.layout("ios")) == ["content/ui/panel.png"]
@@ -85,19 +86,19 @@ class PreparedAssetsTest:
 
     def test_an_image_that_the_tool_refuses_stops_the_build_and_keeps_the_assets_before_it(self, tmp_path, monkeypatch):
         fixture = PreparedAssetsFixture(tmp_path, monkeypatch, PreparedAssetsTest.MANIFEST)
-        fixture.image("ui/frame.png")
-        broken = fixture.image("ui/panel.png", b"bad")
+        fixture.file("ui/frame.png")
+        broken = fixture.file("ui/panel.png", b"bad")
         with pytest.raises(BuildError) as raised:
             fixture.assets.update(fixture.layout("ios"))
-        assert raised.value.message == f'The image "{broken.resolve()}" is damaged.'
+        assert raised.value.message == f'The file "{broken.resolve()}" is damaged.'
 
         broken.write_bytes(b"panel")
         assert fixture.assets.update(fixture.layout("ios")) == ["content/ui/panel.png"]
 
     def test_a_texture_that_would_replace_another_file_stops_the_build(self, tmp_path, monkeypatch):
         fixture = PreparedAssetsFixture(tmp_path, monkeypatch, {})
-        fixture.image("skies/studio.exr")
-        fixture.image("skies/studio.ktx2")
+        fixture.file("skies/studio.exr")
+        fixture.file("skies/studio.ktx2")
         with pytest.raises(BuildError, match=r"becomes the file `content/skies/studio\.ktx2` of the package, which .* takes too"):
             fixture.assets.update(fixture.layout())
 
@@ -105,7 +106,7 @@ class PreparedAssetsTest:
         fixture = PreparedAssetsFixture(tmp_path, monkeypatch, PreparedAssetsTest.MANIFEST)
         layout = fixture.layout("ios")
         before = PreparedAssets.source_digest(layout)
-        fixture.image("ui/panel.png")
+        fixture.file("ui/panel.png")
         changed = PreparedAssets.source_digest(layout)
         assert changed != before
         fixture.assets.update(layout)

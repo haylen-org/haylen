@@ -14,6 +14,7 @@
 #include "model/BasisEncoder.hpp"
 #include "model/BcEncoder.hpp"
 #include "model/ExrConverter.hpp"
+#include "model/OutputFile.hpp"
 
 namespace haylen::tools::model {
 
@@ -77,17 +78,7 @@ TextureEncoder::Result TextureEncoder::write(const std::filesystem::path& input,
 
     const std::vector<std::uint8_t> image{std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>()};
     Result result = encode(image, formats, options, graphics::Image::kMaxSide, name);
-
-    const std::filesystem::path temporary = output.parent_path() / (output.filename().string() + ".encoding");
-    {
-        std::ofstream file(temporary, std::ios::binary | std::ios::trunc);
-        file.write(reinterpret_cast<const char*>(result.file.data()), static_cast<std::streamsize>(result.file.size()));
-        if (!file) {
-            throw std::runtime_error(std::format("The texture \"{}\" could not be written.", output.generic_string()));
-        }
-    }
-
-    std::filesystem::rename(temporary, output);
+    OutputFile::write(output, result.file);
     return result;
 }
 

@@ -23,14 +23,16 @@ class GltfFileWriter final {
         return json;
     }
 
+    // The size of the file as it was opened, in bytes.
+    [[nodiscard]] std::size_t getSize() const noexcept {
+        return original.size();
+    }
+
     // Adds the vectors, such as points or normals, as an accessor of `VEC3` floats with their bounds in the new buffer and returns its index.
     [[nodiscard]] std::size_t addVectors(std::span<const math::Vec3> vectors);
 
     // Adds the new buffer and writes the file at `output` of the content of the app, through a temporary file that replaces it at once. Throws `std::runtime_error` when the file cannot be written.
     void write(const std::filesystem::path& app, std::string_view output);
-
-    // Writes the bytes of a glTF file at `output` of the content of the app, through a temporary file that replaces it at once. Throws `std::runtime_error` when the file cannot be written.
-    static void replace(const std::filesystem::path& app, std::string_view output, std::span<const std::uint8_t> bytes);
 
     // Appends a word of 32 bits in the little-endian order of the format.
     static void appendWord(std::vector<std::uint8_t>& bytes, std::uint32_t value);

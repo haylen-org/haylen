@@ -4,6 +4,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <optional>
+#include <set>
 #include <span>
 #include <string>
 #include <string_view>
@@ -13,11 +15,13 @@
 #include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/TypeBuilder.hpp"
+#include "model/ClipPreparer.hpp"
 #include "model/GltfRepacker.hpp"
+#include "model/ImagePreparer.hpp"
 
 namespace haylen::tools::model {
 
-// Prepares the meshes of a glTF file of an app for the devices that draw it, as the `models` profiles of `haylen.json` ask: it welds the vertices that hold the same values, gives the meshes the tangents and the coordinates of lightmaps that they lack, orders their triangles and vertices for the GPU, adds levels of detail through `MSFT_lod`, keeps the attributes in fewer bits through `KHR_mesh_quantization` and compresses the buffers through `KHR_meshopt_compression`, and writes one GLB file. A mesh of `EXT_mesh_manifold` stays a closed solid: its vertices weld only where every value is the same, its manifold follows the prepared vertices and the indices of its primitives share one buffer view, while its levels of detail are no solids. A mesh whose primitives draw points or lines, or hold attributes that the meshes of Haylen do not keep, such as a third set of texture coordinates, or whose manifold keeps apart vertices at one position, stays as it is, and the result names it with the reason. Throws `std::invalid_argument` with a sentence that names the file for a file without meshes, an output that is no GLB file and a share of a level outside 0 to 1, and the errors of the glTF reader and of `GltfRepacker` for a file it refuses.
+// Prepares the meshes of a glTF file of an app for the devices that draw it, as the `models` profiles of `haylen.json` ask: it welds the vertices that hold the same values, gives the meshes the tangents and the coordinates of lightmaps that they lack, orders their triangles and vertices for the GPU, adds levels of detail through `MSFT_lod`, keeps the attributes in fewer bits through `KHR_mesh_quantization` and compresses the buffers through `KHR_meshopt_compression`, cuts and lightens its animations through `ClipPreparer`, encodes the images inside it through `ImagePreparer`, keeps its origin and its license through `ModelMetadata` and writes it as one GLB file, or as a `.gltf` file with its one buffer beside it. A mesh of `EXT_mesh_manifold` stays a closed solid: its vertices weld only where every value is the same, its manifold follows the prepared vertices and the indices of its primitives share one buffer view, while its levels of detail are no solids. A mesh whose primitives draw points or lines, or hold attributes that the meshes of Haylen do not keep, such as a third set of texture coordinates, or whose manifold keeps apart vertices at one position, stays as it is, and the result names it with the reason. Throws `std::invalid_argument` with a sentence that names the file for an output that is no glTF file and a share of a level outside 0 to 1, and the errors of the glTF reader, of `GltfRepacker`, of `ClipPreparer` and of `ImagePreparer` for a file they refuse.
 class ModelPreparer final {
   public:
     enum class Compression : std::uint8_t {
@@ -48,8 +52,27 @@ class ModelPreparer final {
         std::string kept;
     };
 
+    struct Request {
+        // The app folder, whose content holds the model, and the path of the model in it.
+        std::filesystem::path app;
+        std::string model;
+        // The file to write, a `.glb` file or a `.gltf` file, whose buffer lies beside it under its name with `.bin` after it.
+        std::filesystem::path output;
+        // The path of the file of the app that the model comes from, which its metadata keeps, such as `models/ship.fbx` of a model that the build converted.
+        std::string source;
+        Options options;
+        // The shares of the triangles of each mesh that its coarser levels keep, in order, such as 0.5 and then 0.25.
+        std::vector<double> levels;
+        ClipPreparer::Options clips;
+        // How the images inside the file encode, or none to keep them as they are.
+        std::optional<ImagePreparer::Options> images;
+    };
+
+    // What a preparation did to each mesh, when it prepares meshes, and to each image, with the bytes of the file and of the buffers beside it before and after.
     struct Result {
         std::vector<Mesh> meshes;
+        std::vector<ImagePreparer::Image> images;
+        std::size_t animations = 0;
         std::size_t bytesBefore = 0;
         std::size_t bytes = 0;
     };
@@ -57,8 +80,8 @@ class ModelPreparer final {
     // The vertex attributes of glTF that a mesh of Haylen keeps, which a prepared mesh writes again.
     static constexpr std::array<std::string_view, 8> kAttributes{"POSITION", "NORMAL", "TANGENT", "TEXCOORD_0", "TEXCOORD_1", "COLOR_0", "JOINTS_0", "WEIGHTS_0"};
 
-    // Prepares the file at `model` of the content of the app folder and writes the GLB file at `output` of the content, which may be the same file. Each share of `levels`, such as 0.5 and then 0.25, is the share of the triangles of the mesh that a coarser level keeps, in order.
-    [[nodiscard]] static Result prepare(const std::filesystem::path& app, std::string_view model, std::string_view output, const Options& options, std::span<const double> levels);
+    // Prepares a model, whose output may be the file itself. The same request writes the same bytes.
+    [[nodiscard]] static Result prepare(const Request& request);
 
   private:
     // A mesh that the preparation writes again.
@@ -67,6 +90,14 @@ class ModelPreparer final {
         graphics3d::MeshData3D data;
     };
 
+    static void checkLevels(std::span<const double> levels);
+    [[nodiscard]] static bool changesMeshes(const Request& request) noexcept;
+    // Prepares the meshes of the document into the file of the repacker, and returns the meshes that name their new accessors.
+    [[nodiscard]] static std::set<std::size_t> prepareMeshes(GltfRepacker& repacker, const gltf::Document& document, const Request& request, Result& result);
+    // Writes the file in the form that its extension names and returns its bytes with those of its buffer.
+    static std::size_t writeFile(GltfRepacker::File file, const std::filesystem::path& output);
+    // Writes a file name as the URI of a glTF file names it, with every byte that a URI keeps for itself as `%` and its two hexadecimal digits.
+    [[nodiscard]] static std::string toUri(std::string_view name);
     [[nodiscard]] static std::string findReason(const gltf::Document& document, std::size_t mesh);
     [[nodiscard]] static bool joinsByPosition(const gltf::Document& document, const gltf::Mesh& mesh);
     [[nodiscard]] static std::size_t findJointCount(const gltf::Document& document, std::size_t mesh);

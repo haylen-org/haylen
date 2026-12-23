@@ -53,15 +53,19 @@ add_library(haylen-model-tool STATIC
   AstcEncoder.cpp
   BasisEncoder.cpp
   BcEncoder.cpp
+  ClipPreparer.cpp
   CollisionBaker.cpp
   EncoderThreads.cpp
   ExrConverter.cpp
   FractureBaker.cpp
   GltfFileWriter.cpp
   GltfRepacker.cpp
+  ImagePreparer.cpp
   KtxFileWriter.cpp
+  ModelMetadata.cpp
   ModelPreparer.cpp
   ModelTool.cpp
+  OutputFile.cpp
   TextureEncoder.cpp
   TextureLevels.cpp
 )

@@ -2,11 +2,13 @@
 
 #include <filesystem>
 #include <format>
+#include <optional>
 #include <stdexcept>
-#include <vector>
+#include <utility>
 
 #include "model/CollisionBaker.hpp"
 #include "model/FractureBaker.hpp"
+#include "model/ImagePreparer.hpp"
 #include "model/ModelPreparer.hpp"
 #include "model/TextureEncoder.hpp"
 
@@ -66,14 +68,25 @@ void ModelTool::runFracture(common::CommandLine& arguments) {
 }
 
 void ModelTool::runPrepare(common::CommandLine& arguments) {
-    const std::filesystem::path app = arguments.takeOption("app");
-    const std::string model = arguments.takeOption("model");
-    const std::string target = arguments.takeOptional("output").value_or(model);
-    const auto options = arguments.takeOptions<ModelPreparer::Options>();
-    const std::vector<double> levels = arguments.takeDecimals("levels");
+    ModelPreparer::Request request;
+    request.app = arguments.takeOption("app");
+    request.model = arguments.takeOption("model");
+    const std::optional<std::string> target = arguments.takeOptional("output");
+    request.output = target ? std::filesystem::path(*target) : request.app / "content" / std::filesystem::path(request.model);
+    request.source = arguments.takeOptional("source").value_or(request.model);
+    request.options = arguments.takeOptions<ModelPreparer::Options>();
+    request.levels = arguments.takeDecimals("levels");
+    request.clips = arguments.takeOptions<ClipPreparer::Options>();
+    request.clips.clips = takeClips(arguments);
+    request.clips.tracks = arguments.takeNames<ClipPreparer::Transform>("tracks");
+    std::vector<TextureEncoder::Format> formats = arguments.takeNames<TextureEncoder::Format>("texture-formats");
+    if (!formats.empty()) {
+        request.images = arguments.takeOptions<ImagePreparer::Options>();
+        request.images->formats = std::move(formats);
+    }
     arguments.finish();
 
-    const ModelPreparer::Result result = ModelPreparer::prepare(app, model, target, options, levels);
+    const ModelPreparer::Result result = ModelPreparer::prepare(request);
     for (const ModelPreparer::Mesh& mesh : result.meshes) {
         if (!mesh.kept.empty()) {
             output << std::format("Kept the mesh {} as it is, since {}.\n", mesh.mesh, mesh.kept);
@@ -84,7 +97,35 @@ void ModelTool::runPrepare(common::CommandLine& arguments) {
         output << std::format("Prepared the mesh {} from {} to {} vertices and from {} to {} triangles{}.\n", mesh.mesh, mesh.verticesBefore, mesh.vertices, mesh.trianglesBefore, mesh.triangles, levelsText);
     }
 
-    output << std::format("Wrote \"{}\" in {} bytes, which were {}.\n", target, result.bytes, result.bytesBefore);
+    if (request.clips.changesClips()) {
+        output << std::format("Wrote {} animations.\n", result.animations);
+    }
+
+    for (const ImagePreparer::Image& image : result.images) {
+        if (!image.kept.empty()) {
+            output << std::format("Kept the image {} as it is, since {}.\n", image.image, image.kept);
+            continue;
+        }
+
+        output << std::format("Encoded the image {} of {} by {} pixels in {}.\n", image.image, image.width, image.height, image.encoding);
+    }
+
+    output << std::format("Wrote \"{}\" in {} bytes, which were {}.\n", target.value_or(request.model), result.bytes, result.bytesBefore);
+}
+
+// A name may hold colons of its own, so the numbers are the last two parts.
+std::vector<ClipPreparer::Cut> ModelTool::takeClips(common::CommandLine& arguments) {
+    std::vector<ClipPreparer::Cut> clips;
+    for (const std::string& text : arguments.takeList("clips")) {
+        const std::size_t end = text.rfind(':');
+        const std::size_t start = end == std::string::npos || end == 0 ? std::string::npos : text.rfind(':', end - 1);
+        if (start == std::string::npos || start == 0) {
+            throw std::invalid_argument(std::format("The option \"--clips\" takes clips such as \"walk:0:1.2\", a name, a start and an end in seconds, not \"{}\".", text));
+        }
+
+        clips.push_back({.name = text.substr(0, start), .start = common::CommandLine::parseDecimal("clips", text.substr(start + 1, end - start - 1)), .end = common::CommandLine::parseDecimal("clips", text.substr(end + 1))});
+    }
+    return clips;
 }
 
 void ModelTool::runTexture(common::CommandLine& arguments) {

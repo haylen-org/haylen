@@ -9,6 +9,7 @@ from types import MappingProxyType
 
 from haylen.core.folders import Folders
 from haylen.model.app_manifest import AppManifest
+from haylen.model.prepared_record import PreparedRecord
 from haylen.model.product_folders import ProductFolders
 
 
@@ -138,10 +139,13 @@ class PackageLayout:
         return dict(sorted(found.items()))
 
     def files(self) -> dict[str, Path]:
-        """Every file of the package by its package path, in the order of the paths, which a variant leaves out of the assets it does not keep: the files with the prepared assets of the platform in place of their sources."""
-        found = {relative: path for relative, path in self.unprepared().items() if path.suffix not in PackageLayout.CONVERTED}
+        """Every file of the package by its package path, in the order of the paths, which a variant leaves out of the assets it does not keep: the files with the prepared assets of the platform in place of their sources and without the files that these replace, such as the buffer that a prepared `.gltf` file no longer reads. A variant that keeps an asset also keeps every file that the preparation of the asset wrote."""
+        record = PreparedRecord.read(PreparedRecord.file(self.prepared))
+        replaced = {path for entry in record.values() for path in entry["replaces"]}
+        found = {relative: path for relative, path in self.unprepared().items() if path.suffix not in PackageLayout.CONVERTED and relative not in replaced}
         found |= PackageLayout.files_under(self.prepared)
-        return {relative: path for relative, path in sorted(found.items()) if self.keeps(relative)}
+        kept = {output for asset, entry in record.items() if self.keeps(asset) for output in entry["outputs"]}
+        return {relative: path for relative, path in sorted(found.items()) if relative in kept or self.keeps(relative)}
 
     @staticmethod
     def files_under(folder: Path) -> dict[str, Path]:

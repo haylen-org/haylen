@@ -499,6 +499,8 @@ The formats of a profile are lists by the name of the platform. The build takes 
 
 A format of blocks holds only an image whose sides are whole blocks, multiples of 4 pixels, since a GPU takes no other size. An image of another size takes the next format of the list, and a list without `none` stops the build with a sentence that names the image. A device reads `astc` and `bc` only where its GPU has them: phones, tablets and Macs with Apple silicon read ASTC, and the GPUs of desktops read BC. The formats of Basis Universal load everywhere, so they fit the web, whose one site runs on every device.
 
+The images inside glTF models take a profile through the key `textures` of a profile of `models`, as [preparing a model](../3d/models.md#images) explains.
+
 The textures lie in the folder `prepared/<platform>/` of the build folder of the app, and the folder of the app keeps the images alone. An image encodes again only when it, its profile or the model tool changed, and platforms with the same formats share one encoding. The development server encodes an image again as soon as it is saved.
 
 The model tool `haylen-model` of the desktop SDK does the encoding, and its command `texture` tries a profile on one image. It reads PNG, JPEG, WebP, TGA, BMP and GIF images of 8 bits for each channel and OpenEXR and Radiance images of high dynamic range. Its option `--formats` takes the formats in the order that it tries them, and it writes plain values without the option.

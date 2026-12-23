@@ -34,7 +34,7 @@ class AppTexturesTest:
         (plugin / "content").mkdir()
         (plugin / "content" / "glow.webp").write_bytes(b"glow")
         for path in ("ui/panel.PNG", "ui/icons/star.png", "ui/splash.png", "ui/layout.json", "stone-normal.png", "stone.png"):
-            fixture.image(path)
+            fixture.file(path)
 
         assert fixture.assets.update(fixture.layout("ios", {"kit": plugin})) == ["content/stone-normal.png", "content/ui/panel.PNG", "plugins/kit/content/glow.webp"]
         sprites = ["--quality", "0.75", "--max-size", "2048", "--mipmaps"]

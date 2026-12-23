@@ -2,13 +2,11 @@
 
 #include <algorithm>
 #include <bit>
-#include <format>
-#include <fstream>
 #include <limits>
-#include <stdexcept>
 
 #include "3d/gltf/GlbContainer.hpp"
 #include "core/Base64.hpp"
+#include "model/OutputFile.hpp"
 
 namespace haylen::tools::model {
 
@@ -39,21 +37,7 @@ std::size_t GltfFileWriter::addVectors(std::span<const math::Vec3> vectors) {
 
 void GltfFileWriter::write(const std::filesystem::path& app, std::string_view output) {
     json["buffers"].push_back({{"byteLength", data.size()}, {"uri", "data:application/octet-stream;base64," + core::Base64::encode(data)}});
-    replace(app, output, pack());
-}
-
-void GltfFileWriter::replace(const std::filesystem::path& app, std::string_view output, std::span<const std::uint8_t> bytes) {
-    const std::filesystem::path target = app / "content" / std::filesystem::path(output);
-    const std::filesystem::path temporary = target.parent_path() / (target.filename().string() + ".writing");
-    {
-        std::ofstream file(temporary, std::ios::binary | std::ios::trunc);
-        file.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
-        if (!file) {
-            throw std::runtime_error(std::format("The glTF file \"{}\" could not be written.", output));
-        }
-    }
-
-    std::filesystem::rename(temporary, target);
+    OutputFile::write(app / "content" / std::filesystem::path(output), pack());
 }
 
 // A GLB file keeps its binary chunk after the new JSON chunk, which spaces pad to four bytes, and a `.gltf` file is the JSON alone.

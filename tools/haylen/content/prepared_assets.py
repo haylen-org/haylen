@@ -2,8 +2,10 @@ import contextlib
 import hashlib
 import json
 import shutil
+from collections.abc import Mapping
 from pathlib import Path
 
+from haylen.content.app_models import AppModels
 from haylen.content.app_textures import AppTextures
 from haylen.content.asset_task import AssetTask
 from haylen.content.model_tool import ModelTool
@@ -13,6 +15,7 @@ from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
 from haylen.model.app_manifest import AppManifest
 from haylen.model.package_layout import PackageLayout
+from haylen.model.prepared_record import PreparedRecord
 
 
 class PreparedAssets:
@@ -22,17 +25,13 @@ class PreparedAssets:
         self.context = context
         self.tool = tool
         self.textures = AppTextures(tool)
-
-    @staticmethod
-    def record_file(layout: PackageLayout) -> Path:
-        """The record of the prepared assets of a platform, beside their folder: the digest of the inputs, the path and the digest of the result of each asset by its package path."""
-        return layout.prepared.with_name(f"{layout.prepared.name}.json")
+        self.models = AppModels(tool)
 
     @staticmethod
     def source_digest(layout: PackageLayout) -> str:
         """Hashes the name, the size and the time of the last change of `haylen.json` and of every file that a profile may name, which changes when one of them is saved without reading files that may take hundreds of megabytes twice a second."""
         hashed = hashlib.sha256()
-        files = {PackageLayout.MANIFEST: layout.folder / PackageLayout.MANIFEST} | {path: source for path, source in layout.unprepared().items() if AppTextures.takes(path)}
+        files = {PackageLayout.MANIFEST: layout.folder / PackageLayout.MANIFEST} | {path: source for path, source in layout.unprepared().items() if AppTextures.takes(path) or AppModels.takes(path)}
         for name, path in files.items():
             with contextlib.suppress(FileNotFoundError):
                 status = path.stat()
@@ -48,68 +47,69 @@ class PreparedAssets:
 
     def update(self, layout: PackageLayout) -> list[str]:
         """Prepares the assets of the package whose results are out of date, removes the results of assets that are gone or that no profile names any more, and returns the package paths of the assets that ran."""
-        tasks = self.textures.tasks(AppManifest.load(layout.folder, layout.profile), layout)
+        app = AppManifest.load(layout.folder, layout.profile)
+        tasks = [*self.textures.tasks(app, layout), *self.models.tasks(app, layout)]
         PreparedAssets.check_outputs(tasks, layout)
-        records = {file: PreparedAssets.read_record(file) for file in sorted(layout.prepared.parent.glob("*.json"))}
-        own = PreparedAssets.record_file(layout)
+        records = {file: PreparedRecord.read(file) for file in sorted(layout.prepared.parent.glob("*.json"))}
+        own = PreparedRecord.file(layout.prepared)
         record = records.setdefault(own, {})
         tool = PreparedAssets.file_digest(self.tool.executable) if tasks else None
         ran = []
         for task in tasks:
-            target = layout.prepared / task.output
-            inputs = hashlib.sha256(json.dumps([tool, PreparedAssets.file_digest(task.source), task.output, task.options], sort_keys=True).encode()).hexdigest()
+            files = [PreparedAssets.file_digest(file) for file in (task.source, *task.parts)]
+            inputs = hashlib.sha256(json.dumps([tool, files, task.output, task.options], sort_keys=True).encode()).hexdigest()
             if PreparedAssets.holds(record.get(task.path), inputs, layout.prepared):
                 continue
-            target.parent.mkdir(parents=True, exist_ok=True)
+            (layout.prepared / task.output).parent.mkdir(parents=True, exist_ok=True)
             made = PreparedAssets.made_elsewhere(records, task, inputs)
             if made is not None:
-                shutil.copy2(made, target)
+                for output in made[1]:
+                    shutil.copy2(made[0] / output, layout.prepared / output)
+                outputs = made[1]
             else:
-                task.work(target)
-                self.context.terminal.success(f"Encoded `{Repository.shown(task.source)}` into `{Repository.shown(target)}`.")
+                outputs = PreparedAssets.run(task, layout.prepared)
+                self.context.terminal.success(f"Prepared `{Repository.shown(task.source)}`.")
                 ran.append(task.path)
             # The record is written after every asset, so a preparation that stops goes on where it stopped.
-            record[task.path] = {"inputs": inputs, "output": task.output, "digest": PreparedAssets.file_digest(target)}
-            PreparedAssets.write_record(own, record)
+            record[task.path] = {"inputs": inputs, "outputs": {output: PreparedAssets.file_digest(layout.prepared / output) for output in outputs}, "replaces": list(task.replaces)}
+            PreparedRecord.write(own, record)
 
-        kept = {task.path: record[task.path] for task in tasks}
-        Folders.keep_only(layout.prepared, {task.output for task in tasks})
-        if kept != record:
-            PreparedAssets.write_record(own, kept)
+        # What an asset replaces also follows the other files of the package, such as a second model that starts to read the same buffer.
+        kept = {task.path: {**record[task.path], "replaces": list(task.replaces)} for task in tasks}
+        Folders.keep_only(layout.prepared, {output for entry in kept.values() for output in entry["outputs"]})
+        if kept != PreparedRecord.read(own):
+            PreparedRecord.write(own, kept)
         return ran
+
+    @staticmethod
+    def run(task: AssetTask, folder: Path) -> list[str]:
+        """Runs the preparation of an asset into the folder of the platform and returns the package paths of the files that it wrote."""
+        for companion in task.companions:
+            (folder / companion).unlink(missing_ok=True)
+        task.work(folder / task.output)
+        return [output for output in task.outputs if (folder / output).is_file()]
 
     @staticmethod
     def check_outputs(tasks: list[AssetTask], layout: PackageLayout) -> None:
         """Stops for an asset whose result would take the package path of another file of the package, such as `sky.exr` beside a `sky.ktx2`."""
         files = layout.unprepared()
         for task in tasks:
-            if task.output != task.path and task.output in files:
-                raise BuildError(
-                    f"The asset `{Repository.shown(task.source)}` becomes the file `{task.output}` of the package, which `{Repository.shown(files[task.output])}` takes too. Rename one of them, or delete the one that the app does not need."
-                )
+            for output in task.outputs:
+                if output != task.path and output not in task.replaces and output in files:
+                    raise BuildError(
+                        f"The asset `{Repository.shown(task.source)}` becomes the file `{output}` of the package, which `{Repository.shown(files[output])}` takes too. Rename one of them, or delete the one that the app does not need."
+                    )
 
     @staticmethod
-    def holds(entry: dict[str, str] | None, inputs: str, folder: Path) -> bool:
+    def holds(entry: Mapping[str, object] | None, inputs: str, folder: Path) -> bool:
         """Whether an entry of a record describes the result of the inputs, which its folder still holds as the preparation wrote it."""
-        return entry is not None and entry["inputs"] == inputs and PreparedAssets.file_digest(folder / entry["output"]) == entry["digest"]
+        return entry is not None and entry["inputs"] == inputs and all(PreparedAssets.file_digest(folder / output) == digest for output, digest in entry["outputs"].items())
 
     @staticmethod
-    def made_elsewhere(records: dict[Path, dict[str, dict[str, str]]], task: AssetTask, inputs: str) -> Path | None:
-        """The same result in the folder of another platform, or none when no platform holds it."""
+    def made_elsewhere(records: Mapping[Path, Mapping[str, Mapping[str, object]]], task: AssetTask, inputs: str) -> tuple[Path, list[str]] | None:
+        """The folder of another platform that holds the same result, with the package paths of its files, or none when no platform holds it."""
         for file, record in records.items():
-            if PreparedAssets.holds(record.get(task.path), inputs, file.with_suffix("")):
-                return file.with_suffix("") / task.output
+            entry = record.get(task.path)
+            if PreparedAssets.holds(entry, inputs, file.with_suffix("")):
+                return file.with_suffix(""), list(entry["outputs"])
         return None
-
-    @staticmethod
-    def read_record(record_file: Path) -> dict[str, dict[str, str]]:
-        """The record of a platform, empty when nothing was prepared for it yet or the record is damaged, so every asset runs again."""
-        try:
-            return json.loads(record_file.read_text(encoding="utf-8"))
-        except FileNotFoundError, json.JSONDecodeError:
-            return {}
-
-    @staticmethod
-    def write_record(record_file: Path, record: dict[str, dict[str, str]]) -> None:
-        record_file.parent.mkdir(parents=True, exist_ok=True)
-        record_file.write_text(json.dumps(record, indent=2, sort_keys=True) + "\n", encoding="utf-8")
