@@ -72,7 +72,7 @@ class TypeInspector final : public Inspector::Provider {
     [[nodiscard]] Inspector::Provider& requireScripts(std::span<const std::string> path) const;
     void listRoots(std::span<const std::string> path, Inspector::Listing& listing);
     void listObjects(Inspector::Listing& listing) const;
-    void listProperties(const Watched& watched, Inspector::Listing& listing) const;
+    void listProperties(const Watched& watched, Inspector::Listing& listing);
     [[nodiscard]] static const core::TypeDescriptor::Property& findInspected(const Watched& watched, std::string_view name);
     static void describe(const core::TypeDescriptor::Property& property, const core::Variant& value, Inspector::Entry& entry);
     static void describeMetadata(const core::TypeDescriptor::Property& property, Inspector::Metadata& metadata);
@@ -82,7 +82,11 @@ class TypeInspector final : public Inspector::Provider {
     [[nodiscard]] static core::Variant readText(const core::TypeDescriptor::Property& property, std::string_view text);
     [[nodiscard]] static bool isEditable(const core::TypeDescriptor::Property& property) noexcept;
 
+    // The watched objects, sorted by name.
     std::vector<Watched> objects;
+
+    // The properties of the listing in progress, which keeps its storage between listings.
+    std::vector<const core::TypeDescriptor::Property*> listed;
     std::vector<std::shared_ptr<RootEntry>> roots;
     Inspector::Provider* scripts = nullptr;
 };

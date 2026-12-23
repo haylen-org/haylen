@@ -51,7 +51,8 @@ void TypeInspector::watch(std::string name, const core::TypeDescriptor& type, vo
         throw std::invalid_argument(std::format("The inspector already watches an object named \"{}\". Give each watched object a name of its own.", name));
     }
 
-    objects.push_back({.name = std::move(name), .type = &type, .object = object, .owner = std::move(owner)});
+    const auto place = std::ranges::lower_bound(objects, name, {}, &Watched::name);
+    objects.insert(place, {.name = std::move(name), .type = &type, .object = object, .owner = std::move(owner)});
 }
 
 void TypeInspector::unwatch(std::string_view name) noexcept {
@@ -245,35 +246,30 @@ void TypeInspector::listObjects(Inspector::Listing& listing) const {
         entry.expandable = true;
         entry.metadata.clear();
     }
-
-    std::ranges::sort(listing.entries, {}, &Inspector::Entry::key);
 }
 
-// The properties of the bases come with those of the type, sorted by name, and a property that the type does not mark with `inspect` stays out.
-void TypeInspector::listProperties(const Watched& watched, Inspector::Listing& listing) const {
+// The properties of the bases come with those of the type, and a property that the type does not mark with `inspect` stays out. They sort by name before they reach the entries, so each entry holds the same property in every listing and its texts keep their storage.
+void TypeInspector::listProperties(const Watched& watched, Inspector::Listing& listing) {
     if (!watched.type->isValid(watched.object)) {
         throw std::invalid_argument(std::format("The object \"{}\" is no longer usable, so the inspector lists nothing of it.", watched.name));
     }
 
-    std::size_t count = 0;
+    listed.clear();
     for (const core::TypeDescriptor* type = watched.type; type != nullptr; type = type->getBase()) {
         for (const core::TypeDescriptor::Property& property : type->getProperties()) {
-            if (!property.getFlags().inspect || count == Inspector::kMaxEntries) {
-                continue;
+            if (property.getFlags().inspect && listed.size() < Inspector::kMaxEntries) {
+                listed.push_back(&property);
             }
-
-            if (count == listing.entries.size()) {
-                listing.entries.emplace_back();
-            }
-
-            describe(property, watched.type->read(watched.object, property), listing.entries[count]);
-            listing.entries[count].key = property.getName();
-            ++count;
         }
     }
 
-    listing.entries.resize(count);
-    std::ranges::sort(listing.entries, {}, &Inspector::Entry::key);
+    std::ranges::sort(listed, {}, &core::TypeDescriptor::Property::getName);
+    listing.entries.resize(listed.size());
+    for (std::size_t index = 0; index < listed.size(); ++index) {
+        const core::TypeDescriptor::Property& property = *listed[index];
+        describe(property, watched.type->read(watched.object, property), listing.entries[index]);
+        listing.entries[index].key = property.getName();
+    }
 }
 
 const core::TypeDescriptor::Property& TypeInspector::findInspected(const Watched& watched, std::string_view name) {
