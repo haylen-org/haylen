@@ -6,6 +6,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <optional>
 #include <set>
 #include <span>
 #include <stdexcept>
@@ -47,6 +48,27 @@ class ChannelPublisherTest : public ::testing::Test {
         return publisher.publish(haylen::io::MemoryPackage("source", makeFiles(level)), tree.getPath(), {.profile = "desktop", .appBuild = 7, .channel = "stable"});
     }
 
+    // Ships a release of the app with shards of its own and publishes its content as the next generation, and returns the packs that the release names.
+    std::vector<std::filesystem::path> ship(const std::string& level, std::uint64_t build) const {
+        const std::filesystem::path folder = releases.getPath() / std::to_string(build);
+        const haylen::io::MemoryPackage package("source", makeFiles(level));
+        static_cast<void>(fixture.makeBuilder().build(package, fixture.getCompiler(), folder, std::nullopt, {.profile = "desktop", .appBuild = build}));
+        static_cast<void>(publisher.publish(package, tree.getPath(), {.profile = "desktop", .appBuild = build, .channel = "stable", .release = folder}));
+
+        const haylen::content::VerifyingKey trusted = signingKey->getVerifyingKey();
+        const haylen::content::Manifest shipped = haylen::content::Manifest::read(test::TestFiles::read(folder / haylen::content::ReleasePackage::kContentManifestFile), std::span(&trusted, 1));
+        std::vector<std::filesystem::path> packs;
+        for (const haylen::content::ShardReference& shard : shipped.getEnvelope().shards) {
+            packs.push_back(tree.getPath() / haylen::content::PublicationLayout::getPackPath(shard));
+        }
+
+        return packs;
+    }
+
+    [[nodiscard]] static bool areThere(const std::vector<std::filesystem::path>& files) {
+        return !files.empty() && std::ranges::all_of(files, [](const std::filesystem::path& file) { return std::filesystem::exists(file); });
+    }
+
     [[nodiscard]] haylen::content::ChannelDescriptor readChannel() const {
         const std::vector<std::uint8_t> bytes = test::TestFiles::read(tree.getPath() / haylen::content::PublicationLayout::kChannelsFolder / "stable.hchannel");
         const haylen::content::VerifyingKey trusted = signingKey->getVerifyingKey();
@@ -65,6 +87,7 @@ class ChannelPublisherTest : public ::testing::Test {
 
     test::ReleaseFixture fixture{std::make_shared<lua::content::BytecodeCompiler>()};
     test::TemporaryDirectory tree;
+    test::TemporaryDirectory releases;
     std::shared_ptr<const haylen::content::SigningKey> signingKey;
     tools::content::ChannelPublisher publisher;
 };
@@ -204,6 +227,37 @@ TEST_F(ChannelPublisherTest, CompactsWhatNoChannelReaches) {
 
     EXPECT_TRUE(left.contains(haylen::content::PublicationLayout::getManifestPath(last.manifest)));
     EXPECT_EQ(publish("6").generation, 4U);
+}
+
+// An app that someone installed long ago still asks for the shards of its release, which no generation of the channel names.
+TEST_F(ChannelPublisherTest, CompactsNoPackThatARecordedReleaseNames) {
+    static_cast<void>(publish("3"));
+    const std::vector<std::filesystem::path> first = ship("4", 7);
+    const std::vector<std::filesystem::path> second = ship("5", 8);
+
+    const tools::content::ChannelPublisher::Compaction compaction = publisher.compact(tree.getPath(), 1);
+    EXPECT_EQ(compaction.manifests, 2U);
+    EXPECT_EQ(compaction.packs, 1U) << "Only the pack of the second generation goes, which no release holds.";
+    EXPECT_EQ(compaction.releases, 0U);
+    EXPECT_EQ(compaction.keptReleases, 2U);
+    EXPECT_TRUE(areThere(first));
+    EXPECT_TRUE(areThere(second));
+}
+
+TEST_F(ChannelPublisherTest, CompactsTheReleasesBeforeTheOldestBuild) {
+    static_cast<void>(publish("3"));
+    const std::vector<std::filesystem::path> first = ship("4", 7);
+    const std::vector<std::filesystem::path> second = ship("5", 8);
+    static_cast<void>(publisher.compact(tree.getPath(), 1));
+
+    const tools::content::ChannelPublisher::Compaction compaction = publisher.compact(tree.getPath(), 1, 8);
+    EXPECT_EQ(compaction.manifests, 0U);
+    EXPECT_EQ(compaction.packs, first.size());
+    EXPECT_EQ(compaction.releases, 1U);
+    EXPECT_EQ(compaction.keptReleases, 1U);
+    EXPECT_FALSE(areThere(first));
+    EXPECT_TRUE(areThere(second));
+    EXPECT_EQ(publish("6").generation, 4U) << "The channel keeps every pack that its next generation builds on.";
 }
 
 TEST_F(ChannelPublisherTest, RefusesChannelNamesThatLeaveTheChannelsFolder) {

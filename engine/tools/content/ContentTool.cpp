@@ -299,11 +299,12 @@ void ContentTool::runCompact(common::CommandLine& arguments) {
     const std::filesystem::path tree = arguments.takePositional("publication tree");
     const KeyStore store = KeyStore::open(arguments.takeOption("keys"));
     const std::uint64_t keep = arguments.takeOptionalNumber("keep").value_or(kDefaultKeep);
+    const std::uint64_t oldestBuild = arguments.takeOptionalNumber("oldest-build").value_or(0);
     arguments.finish();
 
     const ChannelPublisher publisher(store.getContentKeys(), store.getActiveKeyId(), store.getSigningKey());
-    const ChannelPublisher::Compaction compaction = publisher.compact(tree, keep);
-    output << std::format("Removed {} manifests and {} packs of {} bytes that no channel reaches within its last {} generations.\n", compaction.manifests, compaction.packs, compaction.bytes, keep);
+    const ChannelPublisher::Compaction compaction = publisher.compact(tree, keep, oldestBuild);
+    output << std::format("Removed {} manifests that no channel reaches within its last {} generations, {} releases and {} packs that nothing else names, {} bytes in all. {} releases stay with every pack that they name.\n", compaction.manifests, keep, compaction.releases, compaction.packs, compaction.bytes, compaction.keptReleases);
 }
 
 // Bakes the convex hulls of the colliders of a glTF file of the app, in place or into another file of its content.

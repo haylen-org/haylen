@@ -81,6 +81,12 @@ ChannelPublisher::Publication ChannelPublisher::publish(const io::Package& app, 
         }
     }
 
+    // The tree records the release once its shards are in place, so a compaction keeps them for the installed apps of that release.
+    if (shipped) {
+        std::filesystem::copy_file(options.release / haylen::content::ReleasePackage::kContentManifestFile, staging / "release");
+        placeImmutable(staging / "release", tree / haylen::content::PublicationLayout::getReleasePath(shipped->getId()));
+    }
+
     const haylen::content::VerifyingKey trusted = signingKey->getVerifyingKey();
     const haylen::content::Manifest manifest = haylen::content::Manifest::read(built.manifest, std::span(&trusted, 1));
     publication.manifest = manifest.getId();
@@ -114,15 +120,24 @@ std::optional<haylen::content::ChannelDescriptor> ChannelPublisher::readChannel(
 }
 
 haylen::content::Manifest ChannelPublisher::readManifest(const std::filesystem::path& tree, const haylen::content::Digest& manifest) const {
-    std::ifstream stream(tree / haylen::content::PublicationLayout::getManifestPath(manifest), std::ios::binary);
-    if (!stream) {
+    const std::filesystem::path file = tree / haylen::content::PublicationLayout::getManifestPath(manifest);
+    if (!std::filesystem::exists(file)) {
         throw haylen::content::Error(haylen::content::Error::Code::MissingManifest, "The tree has no manifest \"" + manifest.toHex() + "\", which a channel names.");
+    }
+
+    return readManifestFile(file, manifest.toHex());
+}
+
+haylen::content::Manifest ChannelPublisher::readManifestFile(const std::filesystem::path& file, std::string_view id) const {
+    std::ifstream stream(file, std::ios::binary);
+    if (!stream) {
+        throw std::runtime_error("The file \"" + file.generic_string() + "\" could not be read.");
     }
 
     const haylen::content::VerifyingKey trusted = signingKey->getVerifyingKey();
     haylen::content::Manifest read = haylen::content::Manifest::read({std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>()}, std::span(&trusted, 1));
-    if (read.getId() != manifest) {
-        throw haylen::content::Error(haylen::content::Error::Code::CorruptManifest, "The file of the manifest \"" + manifest.toHex() + "\" holds another manifest.");
+    if (read.getId().toHex() != id) {
+        throw haylen::content::Error(haylen::content::Error::Code::CorruptManifest, "The file of the manifest \"" + std::string(id) + "\" holds another manifest.");
     }
 
     return read;
@@ -184,7 +199,14 @@ void ChannelPublisher::writeFile(const std::filesystem::path& file, std::span<co
     }
 }
 
-ChannelPublisher::Compaction ChannelPublisher::compact(const std::filesystem::path& tree, std::uint64_t keep) const {
+void ChannelPublisher::keepManifest(const haylen::content::Manifest& manifest, std::string file, std::set<std::filesystem::path>& kept) {
+    kept.insert(std::move(file));
+    for (const haylen::content::ShardReference& pack : manifest.getEnvelope().shards) {
+        kept.insert(haylen::content::PublicationLayout::getPackPath(pack));
+    }
+}
+
+ChannelPublisher::Compaction ChannelPublisher::compact(const std::filesystem::path& tree, std::uint64_t keep, std::uint64_t oldestBuild) const {
     if (keep == 0) {
         throw std::invalid_argument("A compaction keeps at least the current generation of every channel.");
     }
@@ -204,17 +226,28 @@ ChannelPublisher::Compaction ChannelPublisher::compact(const std::filesystem::pa
         haylen::content::Digest next = descriptor->manifest;
         for (std::uint64_t generation = 0; generation < keep && !next.isZero() && std::filesystem::exists(tree / haylen::content::PublicationLayout::getManifestPath(next)); ++generation) {
             const haylen::content::Manifest manifest = readManifest(tree, next);
-            kept.insert(haylen::content::PublicationLayout::getManifestPath(next));
-            for (const haylen::content::ShardReference& pack : manifest.getEnvelope().shards) {
-                kept.insert(haylen::content::PublicationLayout::getPackPath(pack));
-            }
-
+            keepManifest(manifest, haylen::content::PublicationLayout::getManifestPath(next), kept);
             next = manifest.getEnvelope().previousManifest;
         }
     }
 
+    // An app of a recorded release asks the server for the shards that its manifest names for as long as someone plays it, which only the developer knows, so a release leaves by the build that the developer names alone.
     Compaction compaction;
-    for (const std::string_view folder : {haylen::content::PublicationLayout::kManifestsFolder, haylen::content::PublicationLayout::kPacksFolder}) {
+    const std::filesystem::path releases = tree / haylen::content::PublicationLayout::kReleasesFolder;
+    for (const std::filesystem::directory_entry& entry : std::filesystem::is_directory(releases) ? std::filesystem::directory_iterator(releases) : std::filesystem::directory_iterator()) {
+        if (entry.path().extension() != ".hmanifest") {
+            continue;
+        }
+
+        const haylen::content::Manifest release = readManifestFile(entry.path(), entry.path().stem().generic_string());
+        if (release.getEnvelope().maximumAppBuild >= oldestBuild) {
+            keepManifest(release, haylen::content::PublicationLayout::getReleasePath(release.getId()), kept);
+            ++compaction.keptReleases;
+        }
+    }
+
+    using Folder = std::pair<std::string_view, std::uint64_t*>;
+    for (const auto& [folder, count] : {Folder{haylen::content::PublicationLayout::kManifestsFolder, &compaction.manifests}, Folder{haylen::content::PublicationLayout::kReleasesFolder, &compaction.releases}, Folder{haylen::content::PublicationLayout::kPacksFolder, &compaction.packs}}) {
         if (!std::filesystem::is_directory(tree / folder)) {
             continue;
         }
@@ -228,7 +261,7 @@ ChannelPublisher::Compaction ChannelPublisher::compact(const std::filesystem::pa
 
         for (const std::filesystem::path& file : removed) {
             compaction.bytes += std::filesystem::file_size(file);
-            ++(folder == haylen::content::PublicationLayout::kManifestsFolder ? compaction.manifests : compaction.packs);
+            ++*count;
             std::filesystem::remove(file);
         }
     }

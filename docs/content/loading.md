@@ -648,7 +648,7 @@ cp -R build/apps/my-game-1a2b3c4d/release/android ~/releases/my-game-1.0.0-andro
 haylen content build ~/apps/my-game --target android
 haylen content diff ~/apps/my-game ~/releases/my-game-1.0.0-android build/apps/my-game-1a2b3c4d/release/android
 
-# Publish the next generation of the channel into the publication tree, then remove what no channel reaches.
+# Publish the next generation of the channel into the publication tree, then remove what no channel and no release of the app reaches.
 haylen content publish ~/apps/my-game --target android --channel production --output ~/cdn/my-game
 haylen content compact ~/apps/my-game ~/cdn/my-game --keep 2
 ```

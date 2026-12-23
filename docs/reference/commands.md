@@ -645,10 +645,10 @@ Result: `tree`, `channel`, `profile` and `report`.
 ### content compact
 
 ```sh
-haylen content compact [app] <tree> [--keep <count>]
+haylen content compact [app] <tree> [--keep <count>] [--oldest-build <build>]
 ```
 
-Removes the manifests and packs of a publication tree that no channel reaches within its last generations, 2 unless `--keep` names another count.
+Removes the manifests of a publication tree that no channel reaches within its last generations, 2 unless `--keep` names another count, and the packs that neither they nor a release of the app name. The releases that `content publish` recorded in the tree stay with every pack that they name. With `--oldest-build`, the releases of app builds before that one leave too, so name the oldest `build` of `haylen.json` that people still play.
 
 Result: `tree` and `report`.
 

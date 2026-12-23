@@ -481,7 +481,7 @@ The desktop SDK of each machine carries the tool as a host tool, next to the des
 | `content inspect <app> --target <target> [--release <folder>] [--chunks]` | Lists each manifest with its generation, profile, range of app builds and shards, and each file with its delivery, size, chunks, stored bytes and shards, with the savings of deduplication. With `--chunks` it also lists every chunk with its offset and IDs. It needs the keys of the app, since the paths are encrypted. |
 | `content diff <app> <earlier> <later>` | Compares two releases domain by domain: the chunks they share, add and drop, the new shards, the files added, changed and removed, the files whose delivery changed, and the bytes that an app holding the earlier release downloads to reach the later one. |
 | `content publish <app> --target <target> --channel <channel> --output <tree>` | Publishes the content domain as the next generation of the update channel that `content.updates.channel` of `haylen.json` names in a tree of static files. |
-| `content compact <app> <tree> [--keep 2]` | Deletes the manifests and packs of a publication tree that no channel reaches within its last generations. |
+| `content compact <app> <tree> [--keep 2] [--oldest-build <build>]` | Deletes the manifests and packs of a publication tree that no channel reaches within its last generations and that no release of the app names. |
 | `content keys <app> [--rotate]` | Shows the key folder of the app with the IDs of its keys and its public key, and with `--rotate` adds a content key. |
 
 ```sh
@@ -530,16 +530,21 @@ A publication tree is a folder of static files that any web server or content de
 ```text
 channels/<channel>.hchannel    The signed pointer of a channel to its current content manifest, with its generation.
 manifests/<id>.hmanifest       Every published content manifest, named by its ID.
+releases/<id>.hmanifest        The content manifest of every release whose shards the tree serves, named by its ID.
 packs/<ab>/<id>.hpak           Every published shard, named by its ID under the first two digits of the ID.
 ```
 
-The command `content publish` builds the content domain of the app as the next generation of the channel. It reuses the packs of the current generation, or for the first generation the shards of the release that ships with the app. Every publish also puts the shards of the last release on the server where the tree lacks them, so the assets that this release left behind download from its first start. So an installed app downloads only what changed: the publish adds only the packs of new chunks and a new manifest, which names the previous one and serves the build of the app and every later build. Only the content domain is published, since the code of an app belongs to the build that ships it.
+The command `content publish` builds the content domain of the app as the next generation of the channel. It reuses the packs of the current generation, or for the first generation the shards of the release that ships with the app. Every publish also puts the shards of the last release on the server where the tree lacks them, so the assets that this release left behind download from its first start, and records the content manifest of the release in `releases/`, so a compaction keeps those packs. So an installed app downloads only what changed: the publish adds only the packs of new chunks and a new manifest, which names the previous one and serves the build of the app and every later build. Only the content domain is published, since the code of an app belongs to the build that ships it.
 
-Manifests and packs are immutable. A publish that would write other bytes under a name that exists stops there. The packs it moved into place before then stay, named by no channel, until a later publish uses them or `content compact` deletes them. A channel name has at most 64 lowercase letters, digits, dashes and dots, and any other name stops the publish before it reads or writes a file.
+Manifests, releases and packs are immutable. A publish that would write other bytes under a name that exists stops there. The packs it moved into place before then stay, named by no channel, until a later publish uses them or `content compact` deletes them. A channel name has at most 64 lowercase letters, digits, dashes and dots, and any other name stops the publish before it reads or writes a file.
 
 A publish never leaves a channel half done. New packs grow in `staging/` of the tree and move into place, and the new manifest follows. Then the whole new generation is verified against the files in the tree. Only then does the channel pointer move: it is written under another name and renamed over the old one. So a publish that fails at any point leaves every channel at its earlier generation.
 
-The command `content compact` keeps the current generation of every channel and the ones before it up to `--keep`, two by default. It deletes the manifests and packs that none of them names. It refuses a folder without `channels/`, since that is no publication tree.
+The command `content compact` keeps the current generation of every channel and the ones before it up to `--keep`, two by default. It also keeps every release in `releases/` with every pack that it names, since an app that someone installed long ago still downloads the assets that its release left behind. It deletes the manifests and packs that none of these names.
+
+A release never leaves by itself. Once nobody plays the old builds, name the oldest app build that still counts with `--oldest-build`, the `build` of `haylen.json`. The releases of earlier builds then leave with the packs that nothing else names, and an app of such a build can no longer download what it lacks. So `content compact ~/apps/my-game ~/cdn/my-game --oldest-build 7` keeps the releases of build 7 and later. The summary says how many releases left and how many stayed.
+
+The command refuses a folder without `channels/`, since that is no publication tree.
 
 ## Downloads
 

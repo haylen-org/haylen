@@ -189,9 +189,9 @@ class ReleaseTool:
         self.context.terminal.step(f'Publishing the content of `{Repository.shown(app.folder)}` to the channel "{channel}" of `{Repository.shown(tree)}`')
         return self.tool.capture([*command, "--cache", root.parent / "content-cache", *shipped])
 
-    def compact(self, app: AppManifest, tree: Path, keep: int) -> str:
-        """Removes the manifests and packs of a publication tree that no channel reaches within its last `keep` generations."""
-        return self.tool.capture(["compact", tree.resolve(), "--keys", self.keys(app), "--keep", keep])
+    def compact(self, app: AppManifest, tree: Path, keep: int, oldest_build: int | None) -> str:
+        """Removes the manifests and packs of a publication tree that no channel reaches within its last `keep` generations and that no release of the app names, where the releases of builds before `oldest_build` no longer count."""
+        return self.tool.capture(["compact", tree.resolve(), "--keys", self.keys(app), "--keep", keep, *(["--oldest-build", oldest_build] if oldest_build is not None else [])])
 
     def show_keys(self, app: AppManifest, rotate: bool) -> str:
         """Returns the key IDs and the public signing key of an app, after adding a content key for the next builds with `rotate`."""

@@ -11,6 +11,10 @@ std::string PublicationLayout::getManifestPath(const Digest& manifest) {
     return std::string(kManifestsFolder) + "/" + manifest.toHex() + ".hmanifest";
 }
 
+std::string PublicationLayout::getReleasePath(const Digest& manifest) {
+    return std::string(kReleasesFolder) + "/" + manifest.toHex() + ".hmanifest";
+}
+
 std::string PublicationLayout::getChannelPath(std::string_view channel) {
     return std::string(kChannelsFolder) + "/" + std::string(channel) + ".hchannel";
 }
