@@ -72,7 +72,7 @@ TEST_P(GpuMetalLibrariesTest, HoldsALibraryForEveryStageOfTheRenderer) {
         for (const auto& [name, info] : resource->programs) {
             ASSERT_TRUE(info.targets[language].has_value()) << "The program \"" << resource->name << "/" << name << "\" has no Metal code.";
             const graphics::ShaderResource::Target& target = *info.targets[language];
-            const graphics::ShaderResource::InterfaceInfo& interface = resource->interfaces[target.interface];
+            const graphics::ShaderResource::InterfaceInfo& interface = resource->interfaces[target.interfaceIndex];
             EXPECT_TRUE(loads(metal, *resource->package, target.vertex, interface.vertexEntry)) << "In the vertex stage of \"" << resource->name << "/" << name << "\".";
             EXPECT_TRUE(loads(metal, *resource->package, target.fragment, interface.fragmentEntry)) << "In the fragment stage of \"" << resource->name << "/" << name << "\".";
             stages += 2;
