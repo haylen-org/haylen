@@ -117,13 +117,28 @@ vec4 path_map(PathPoint point, uint map, vec4 missing) {
     return path_texel(first, path_material(point.material, kPathMapRows + map * 2u + 1u), first.w, point.coordinates, 0.0);
 }
 
+// The first node of the tree of the mesh of an instance, the first place of its materials, its flags and its layers. A program whose rays leave a surface that is no instance of the scene defines `HAYLEN_PATH_SURFACE` and `path_surface`, these numbers of the instance `kPathSurface`.
+#ifdef HAYLEN_PATH_SURFACE
+const uint kPathSurface = 0xFFFFFFFFu;
+uvec4 path_surface();
+#endif
+
+uvec4 path_instance(uint instance) {
+#ifdef HAYLEN_PATH_SURFACE
+    if (instance == kPathSurface) {
+        return path_surface();
+    }
+#endif
+    return haylen_trace_places[instance * 8u + 3u];
+}
+
 uint path_instance_flags(uint instance) {
-    return haylen_trace_places[instance * 8u + 3u].z;
+    return path_instance(instance).z;
 }
 
 // The record of the material of the triangle, from the places of the materials of its instance.
 uint path_find_material(uint instance, uint triangle) {
-    uint entry = haylen_trace_places[instance * 8u + 3u].y + haylen_trace_corners[triangle].w;
+    uint entry = path_instance(instance).y + haylen_trace_corners[triangle].w;
     return path_records[entry >> 2u][int(entry & 3u)] * kPathMaterialVectors;
 }
 

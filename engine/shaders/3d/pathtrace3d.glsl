@@ -30,53 +30,11 @@ layout(binding=0) uniform pathtrace3d_params {
 };
 
 @include_block haylen_path_sky3d
-
-// The cells along each side of the table of the sky, whose octahedral map gives every cell the same share of the sphere.
-const int kPathSkySide = 64;
-const int kPathSkyCells = 4096;
-
-// The direction of a place of the table, by the map of Clarberg from the square to the sphere, which keeps areas.
-vec3 path_sky_direction(vec2 place) {
-    vec2 folded = place * 2.0 - 1.0;
-    float inner = 1.0 - (abs(folded.x) + abs(folded.y));
-    float radius = 1.0 - abs(inner);
-    float turn = radius == 0.0 ? 0.0 : (abs(folded.y) - abs(folded.x)) / radius + 1.0;
-    float angle = turn * kPathPi * 0.25;
-    float height = (inner < 0.0 ? -1.0 : 1.0) * (1.0 - radius * radius);
-    float across = radius * sqrt(max(2.0 - radius * radius, 0.0));
-    return vec3((folded.x < 0.0 ? -1.0 : 1.0) * cos(angle) * across, height, (folded.y < 0.0 ? -1.0 : 1.0) * sin(angle) * across);
-}
-
 @end
 
 @cs pathtrace3d_sky_cs
 @include_block pathtrace3d_view
-layout(local_size_x=1) in;
-
-// The sums of the light of the cells up to each one, four to a vector.
-layout(binding=6) buffer pathtrace3d_sky_table {
-    vec4 path_sky_sums[];
-};
-
-void main() {
-    float sum = 0.0;
-    vec4 sums = vec4(0.0);
-    for (int cell = 0; cell < kPathSkyCells; ++cell) {
-        ivec2 corner = ivec2(cell % kPathSkySide, cell / kPathSkySide);
-        vec3 light = vec3(0.0);
-        for (int part = 0; part < 4; ++part) {
-            vec2 share = vec2(float(part % 2), float(part / 2)) * 0.5 + 0.25;
-            light += path_environment(path_sky_direction((vec2(corner) + share) / float(kPathSkySide)), 0.0);
-        }
-
-        // Every cell keeps a little of the paths, so light that falls between the lookups still arrives.
-        sum += max(dot(light, vec3(0.2126, 0.7152, 0.0722)) * 0.25, 0.0) + 1e-6;
-        sums[cell % 4] = sum;
-        if (cell % 4 == 3) {
-            path_sky_sums[cell / 4] = sums;
-        }
-    }
-}
+@include_block haylen_path_sky_fill3d
 @end
 
 @program pathtrace3d_sky pathtrace3d_sky_cs
@@ -112,25 +70,10 @@ vec4 haylen_ltc_lookup(int layer, vec2 place) {
 @include_block haylen_trace3d
 @include_block haylen_path_material3d
 @include_block haylen_path_lights3d
+@include_block haylen_path_sky_table3d
 
 vec3 haylen_toon_ramp(float n_dot_l, float bands, float softness) {
     return haylen_toon_steps(n_dot_l, bands, softness);
-}
-
-// The numbers of the first choices of a path, which the samples of a pixel spread evenly over.
-vec4 path_spread = vec4(0.0);
-
-void path_seed(uvec2 pixel, uint index) {
-    path_random_state = pixel.x * 1973u + pixel.y * 9277u + 1u;
-    path_step_random();
-    path_random_state ^= path_random_state >> 16u;
-    vec4 start = vec4(path_random_pair(), path_random_pair());
-
-    // The steps of the sequence are fractions of 32 bits, whose products wrap as whole numbers, so a late sample keeps every bit that an early one has.
-    uvec4 steps = index * uvec4(3679390609u, 3152041523u, 2700274806u, 2313257605u);
-    path_spread = fract(start + vec4(steps >> 8u) / 16777216.0);
-    path_random_state += index * 26699u;
-    path_step_random();
 }
 
 uint haylen_trace_root() {
@@ -141,59 +84,8 @@ uint path_seen_layers() {
     return uint(path_sample.z);
 }
 
-// The light of the ambient and hemisphere lights along a direction, each a sky of the radiance E / pi, for diffuse light in the first place and for reflections in the second.
-struct PathSky {
-    vec3 diffuse;
-    vec3 specular;
-};
-
-PathSky path_find_sky(vec3 direction, uint instance) {
-    PathSky sky;
-    vec3 environment = path_environment(direction, 0.0);
-    sky.diffuse = environment * path_sky.x;
-    sky.specular = environment * path_sky.y;
-    for (int index = 0; index < path_lights.w; ++index) {
-        if (path_light_reaches(index, instance)) {
-            vec4 color = path_light(index, 2);
-            vec3 below = path_light(index, 3).rgb;
-            vec3 seen = mix(below, color.rgb, 0.5 - 0.5 * dot(direction, path_light(index, 1).xyz)) / kPathPi;
-            sky.diffuse += seen;
-            sky.specular += seen * color.a;
-        }
-    }
-    return sky;
-}
-
 float path_sky_sum(int cell) {
     return cell < 0 ? 0.0 : path_tables[cell / 4][cell % 4];
-}
-
-// The density, over solid angle, of the directions that the table of the sky gives.
-float path_sky_density(vec3 direction) {
-    float radius = sqrt(max(1.0 - abs(direction.y), 0.0));
-    float turn = atan(abs(direction.z), abs(direction.x)) * 2.0 / kPathPi;
-    vec2 folded = vec2(radius - turn * radius, turn * radius);
-    folded = direction.y < 0.0 ? vec2(1.0) - folded.yx : folded;
-    folded *= vec2(direction.x < 0.0 ? -1.0 : 1.0, direction.z < 0.0 ? -1.0 : 1.0);
-    ivec2 corner = clamp(ivec2((folded * 0.5 + 0.5) * float(kPathSkySide)), ivec2(0), ivec2(kPathSkySide - 1));
-    int cell = corner.y * kPathSkySide + corner.x;
-    float share = (path_sky_sum(cell) - path_sky_sum(cell - 1)) / path_sky_sum(kPathSkyCells - 1);
-    return share * float(kPathSkyCells) / (4.0 * kPathPi);
-}
-
-vec3 path_pick_sky(vec2 random, float picked) {
-    float wanted = picked * path_sky_sum(kPathSkyCells - 1);
-    int low = 0;
-    int high = kPathSkyCells - 1;
-    for (int halving = 0; halving < 12; ++halving) {
-        int middle = (low + high) / 2;
-        if (path_sky_sum(middle) > wanted) {
-            high = middle;
-        } else {
-            low = min(middle + 1, high);
-        }
-    }
-    return path_sky_direction((vec2(float(high % kPathSkySide), float(high / kPathSkySide)) + random) / float(kPathSkySide));
 }
 
 // What a surface sends toward the view of the light along `l`, in the light that it scatters and the light that it reflects, each times the cosine of the light.
@@ -319,15 +211,10 @@ vec3 path_pick(HaylenLobes lobes, PathChoice choice, vec3 normal, vec3 view, flo
     return path_pick_mirrored(path_axes(lobes.clearcoat_normal), view, vec2(lobes.clearcoat_alpha), random);
 }
 
-float path_weigh(float taken, float other) {
-    float squared = taken * taken;
-    return squared / max(squared + other * other, 1e-30);
-}
-
 // The light of one of the lamps and the areas of light, picked by its guess, that the surface sends toward the view. An area shares its light with the paths that meet it by the densities of both, for which the sum of the guesses stays.
 vec3 path_light_directly(PathPoint point, PathSurface surface, PathChoice choice, vec3 view, out float total) {
     float taken;
-    int picked = path_pick_light(point.instance, point.position, surface.normal, choice.back > 0.0, taken, total);
+    int picked = path_pick_light(path_lights.y, point.instance, point.position, surface.normal, choice.back > 0.0, taken, total);
     if (picked < 0) {
         return vec3(0.0);
     }
