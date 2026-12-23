@@ -441,7 +441,7 @@ The generators have their own costs:
 | Rain | The drops times their steps, whatever the size of the grid, in one job. |
 | Slides | The heights of the grid times the passes. |
 | A scatter | The draws, which are the things for `'random'` and the area over the square of the `spacing` times the `attempts` for `'poisson'`. Each thing takes 64 bytes. |
-| Metaballs | The cells that the balls reach times the balls near each one. On the 16 threads of an Apple silicon Mac that ran other work too, 16 balls in 64000 cells took 2 milliseconds, and 64 balls in 512000 cells took 16. |
+| Metaballs | The cells that the balls reach times the balls near each one, on the GPU and on the worker threads alike, so many balls that each fill the whole box cost the most. Without compute programs, on the 16 threads of an Apple silicon Mac that ran other work too, 16 balls in 64000 cells took 2 milliseconds, and 64 balls in 512000 cells took 16. |
 | A boolean | The triangles of both meshes. Two meshes of 1000 triangles took 5 milliseconds on an Apple silicon Mac, and two of 16000 took 49. |
 | Wave Function Collapse | The cells times the tiles with their turns, and again for each start over. It also needs 25 bytes for each cell and tile. |
 

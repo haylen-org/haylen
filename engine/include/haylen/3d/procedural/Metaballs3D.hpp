@@ -42,7 +42,7 @@ class Metaballs3D final {
     static constexpr std::size_t kMaxCells = std::size_t{1} << 21;
     static constexpr float kMaxReach = 8.0F;
 
-    // Throws `std::invalid_argument` for a box without room, a spacing that is not above zero, more than `kMaxCells` cells, a reach outside 1 to `kMaxReach` or a number that is not finite.
+    // Throws `std::invalid_argument` for a box without room, a spacing that is not above zero, more than `kMaxCells` cells, a reach that is not above 1 or passes `kMaxReach` or a number that is not finite.
     explicit Metaballs3D(const Options& value);
 
     [[nodiscard]] const Options& getOptions() const noexcept {

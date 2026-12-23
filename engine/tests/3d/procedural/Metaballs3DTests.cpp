@@ -39,7 +39,7 @@ TEST_F(Metaballs3DTest, ABallAloneIsASphereOfItsRadius) {
     }
 }
 
-// The balls stand 1.7 radii apart from a gap between them, which the melt bridges, and the last one carves the first.
+// The centers of the balls stand 2.2 radii apart, so the melt bridges the gap between them, and the last one carves the first.
 TEST_F(Metaballs3DTest, NearBallsMeltAndANegativeOneCarves) {
     const float alone = test::MeshChecks3D::getVolume(build({{.position = {-0.55F, 0.0F, 0.0F}}}));
     std::vector<Metaballs3D::Ball> balls{{.position = {-0.55F, 0.0F, 0.0F}, .color = {1.0F, 0.0F, 0.0F, 1.0F}}, {.position = {0.55F, 0.0F, 0.0F}, .color = {0.0F, 0.0F, 1.0F, 1.0F}}};
