@@ -93,8 +93,9 @@ TEST_F(LanguageSegmentersTest, SplitsTextThroughASegmenterOfAPluginOfAnyLanguage
     fake.answers.segmentLines = [](std::string_view text, std::string_view language, std::span<const HaylenTextLanguageSegmenterLineBreak> found, HaylenSink breaks) {
         EXPECT_EQ(text, "é b c");
         EXPECT_EQ(language, "km");
-        EXPECT_EQ(found.size(), 3U);
+        EXPECT_EQ(found.size(), 2U);
         EXPECT_EQ(found.front().offset, 3U);
+        EXPECT_EQ(found.back().offset, 5U);
         writeBreak(breaks, 3, LanguageSegmenterClient::BreakKind::Mandatory);
         return true;
     };
@@ -117,7 +118,7 @@ TEST_F(LanguageSegmentersTest, SplitsTextThroughASegmenterOfAPluginOfAnyLanguage
     ASSERT_EQ(breaks.size(), 5U);
     EXPECT_EQ(breaks[1], Segmenter::Break::Mandatory);
     EXPECT_EQ(breaks[3], Segmenter::Break::Never);
-    EXPECT_NE(breaks[4], Segmenter::Break::Never);
+    EXPECT_EQ(breaks[4], Segmenter::Break::Never);
 
     std::vector<bool> starts;
     segmenter.findGraphemeStarts(text, starts);
