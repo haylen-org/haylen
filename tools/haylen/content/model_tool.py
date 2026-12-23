@@ -21,7 +21,7 @@ class ModelTool:
     TEXTURE_VALUES: ClassVar[dict[str, str]] = {"quality": "--quality", "maxSize": "--max-size", "colorSpace": "--color-space"}
     TEXTURE_FLAGS: ClassVar[dict[str, str]] = {"mipmaps": "--mipmaps", "normalMap": "--normal-map"}
 
-    # The option of the command `prepare` for each key of a model profile, of its `animation` and of the texture profile of the images inside the model.
+    # The option of the command `prepare` for each key of a model profile, of its `lightmapUvs`, of its `animation` and of the texture profile of the images inside the model.
     MODEL_FLAGS: ClassVar[dict[str, str]] = {
         "weld": "--weld",
         "optimize": "--optimize",
@@ -31,6 +31,7 @@ class ModelTool:
         "stream": "--stream",
         "proceduralShaders": "--procedural-shaders",
     }
+    LIGHTMAP_VALUES: ClassVar[dict[str, str]] = {"resolution": "--lightmap-resolution", "padding": "--lightmap-padding", "density": "--lightmap-density"}
     ANIMATION_VALUES: ClassVar[dict[str, str]] = {"sampleRate": "--sample-rate", "maxError": "--max-error"}
     ANIMATION_FLAGS: ClassVar[dict[str, str]] = {"quantize": "--quantize-clips"}
     IMAGE_VALUES: ClassVar[dict[str, str]] = {"quality": "--texture-quality", "maxSize": "--texture-max-size"}
@@ -57,7 +58,10 @@ class ModelTool:
         """Prepares a glTF file of the content of an app folder, by its asset path, with the options of a model profile of `haylen.json`, whose `textures` holds the options of the texture profile that it names, and shows what the tool kept as it was with the reason. It fails with the sentence of the tool, which names the model and what to change."""
         animation = profile.get("animation", {})
         textures = profile.get("textures")
-        arguments = [*ModelTool.flags(ModelTool.MODEL_FLAGS, profile), "--compress", profile.get("compress", "none")]
+        lightmaps = profile.get("lightmapUvs")
+        lightmap_values = ModelTool.values(ModelTool.LIGHTMAP_VALUES, lightmaps) if isinstance(lightmaps, Mapping) else []
+        flags = ModelTool.flags(ModelTool.MODEL_FLAGS, {**profile, "lightmapUvs": lightmaps is not None and lightmaps is not False})
+        arguments = [*flags, *lightmap_values, "--compress", profile.get("compress", "none")]
         if profile.get("levels"):
             arguments += ["--levels", ",".join(str(level) for level in profile["levels"])]
         if animation.get("clips"):

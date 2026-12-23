@@ -132,7 +132,8 @@ void ModelTool::runPrepare(common::CommandLine& arguments) {
         }
 
         const std::string levelsText = mesh.levels == 0 ? "" : std::format(", with {} levels of detail", mesh.levels);
-        output << std::format("Prepared the mesh {} from {} to {} vertices and from {} to {} triangles{}.\n", mesh.mesh, mesh.verticesBefore, mesh.vertices, mesh.trianglesBefore, mesh.triangles, levelsText);
+        const std::string lightmapText = mesh.lightmapWidth == 0 ? "" : std::format(", with a lightmap of {} by {} texels", mesh.lightmapWidth, mesh.lightmapHeight);
+        output << std::format("Prepared the mesh {} from {} to {} vertices and from {} to {} triangles{}{}.\n", mesh.mesh, mesh.verticesBefore, mesh.vertices, mesh.trianglesBefore, mesh.triangles, levelsText, lightmapText);
     }
 
     if (request.clips.changesClips()) {

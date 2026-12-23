@@ -26,7 +26,7 @@ class AppModelsTest:
                 "props": {"weld": True, "optimize": True, "quantize": False, "compress": "meshopt", "levels": [0.5, 0.25], "stream": True, "textures": "skins"},
                 "people": {
                     "tangents": True,
-                    "lightmapUvs": True,
+                    "lightmapUvs": {"resolution": 2048, "density": 16},
                     "animation": {
                         "clips": [{"name": "walk", "start": 0, "end": 1.5}, {"name": "run", "start": 1.5, "end": 2}],
                         "sampleRate": 30,
@@ -65,7 +65,8 @@ class AppModelsTest:
         assert fixture.taken() == [
             [
                 "models/people/ana.glb",
-                *("--tangents", "--lightmap-uvs", "--compress", "none", "--clips", "walk:0:1.5,run:1.5:2", "--tracks", "rotation,translation"),
+                *("--tangents", "--lightmap-uvs", "--lightmap-resolution", "2048", "--lightmap-density", "16"),
+                *("--compress", "none", "--clips", "walk:0:1.5,run:1.5:2", "--tracks", "rotation,translation"),
                 *("--in-place", "--sample-rate", "30", "--max-error", "0.001", "--quantize-clips"),
             ],
             ["models/ship.glb", *AppModelsTest.PROPS, "--texture-formats", "astc,none", "--texture-quality", "0.75", "--texture-max-size", "1024"],

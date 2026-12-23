@@ -13,6 +13,7 @@
 
 #include "haylen/3d/gltf/Document.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
+#include "haylen/3d/graphics/MeshTools3D.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "model/ClipPreparer.hpp"
@@ -38,13 +39,17 @@ class ModelPreparer final {
         Compression compress = Compression::None;
         bool tangents = false;
         bool lightmapUvs = false;
+        // The longest side of the image of a lightmap and the space between its charts in texels, and the texels that a meter of the surface takes, where 0 fills a square image of that side.
+        int lightmapResolution = 1024;
+        int lightmapPadding = 2;
+        float lightmapDensity = 0.0F;
         bool stream = false;
         bool proceduralShaders = false;
 
         static void describe(core::TypeBuilder<Options>& type);
     };
 
-    // What became of one mesh: its vertices and triangles before and after and the levels of detail it gained, or the reason it stayed as it was.
+    // What became of one mesh: its vertices and triangles before and after, the levels of detail it gained and the size in texels of the image of the lightmap whose coordinates it gained, or the reason it stayed as it was.
     struct Mesh {
         std::size_t mesh = 0;
         std::size_t verticesBefore = 0;
@@ -52,6 +57,8 @@ class ModelPreparer final {
         std::size_t trianglesBefore = 0;
         std::size_t triangles = 0;
         std::size_t levels = 0;
+        int lightmapWidth = 0;
+        int lightmapHeight = 0;
         std::string kept;
     };
 
@@ -88,7 +95,9 @@ class ModelPreparer final {
     // A mesh that the preparation writes again.
     struct Prepared {
         std::size_t mesh = 0;
-        graphics3d::MeshData3D data;
+        graphics3d::MeshData3D data{};
+        int lightmapWidth = 0;
+        int lightmapHeight = 0;
     };
 
     static void checkLevels(std::span<const double> levels);
@@ -96,9 +105,9 @@ class ModelPreparer final {
     // Prepares the meshes of the document into the file of the repacker, and returns the meshes that name their new accessors.
     [[nodiscard]] static std::set<std::size_t> prepareMeshes(GltfRepacker& repacker, const gltf::Document& document, const Request& request, Result& result);
     [[nodiscard]] static bool hasLevels(const gltf::Document& document, std::size_t mesh);
-    [[nodiscard]] static graphics3d::MeshData3D transform(graphics3d::MeshData3D data, const Options& options, std::span<const double> levels, bool levelsAllowed, bool manifold, std::string_view label);
+    [[nodiscard]] static Prepared transform(std::size_t mesh, graphics3d::MeshData3D data, const Options& options, std::span<const double> levels, bool levelsAllowed, bool manifold, std::string_view label);
     // Gives the mesh the coordinates of a lightmap, or fails with a sentence that names the mesh by its label and says what to change in the app.
-    [[nodiscard]] static graphics3d::MeshData3D unwrap(const graphics3d::MeshData3D& data, std::string_view label);
+    [[nodiscard]] static graphics3d::MeshTools3D::Unwrapped unwrap(const graphics3d::MeshData3D& data, const Options& options, std::string_view label);
     static void addLevels(graphics3d::MeshData3D& data, std::span<const double> levels);
     [[nodiscard]] static graphics3d::MeshData3D extractLevel(const graphics3d::MeshData3D& data, std::size_t level);
     [[nodiscard]] static std::vector<std::size_t> writeMesh(GltfRepacker& repacker, const gltf::Document& document, const Prepared& prepared, const Options& options);

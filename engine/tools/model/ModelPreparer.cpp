@@ -11,7 +11,6 @@
 #include "3d/gltf/Quantizer.hpp"
 #include "3d/graphics/GltfMesh3D.hpp"
 #include "haylen/3d/gltf/Reader.hpp"
-#include "haylen/3d/graphics/MeshTools3D.hpp"
 #include "haylen/io/Package.hpp"
 #include "model/GltfFileWriter.hpp"
 #include "model/MeshRepacker.hpp"
@@ -27,6 +26,9 @@ void ModelPreparer::Options::describe(core::TypeBuilder<Options>& type) {
     type.field<&Options::compress>("compress", {.flags = {.serialize = true, .inspect = true}, .hint = "Compresses the buffers of the model."});
     type.field<&Options::tangents>("tangents", {.flags = {.serialize = true, .inspect = true}, .hint = "Gives the meshes that lack tangents the tangents of their normal maps."});
     type.field<&Options::lightmapUvs>("lightmapUvs", {.flags = {.serialize = true, .inspect = true}, .hint = "Gives the meshes that lack a second set of texture coordinates the coordinates of a lightmap."});
+    type.field<&Options::lightmapResolution>("lightmapResolution", {.flags = {.serialize = true, .inspect = true}, .range = core::TypeDescriptor::Range{.min = 64.0, .max = 8192.0, .step = 1.0}, .unit = "texels", .hint = "The longest side of the image of a lightmap."});
+    type.field<&Options::lightmapPadding>("lightmapPadding", {.flags = {.serialize = true, .inspect = true}, .range = core::TypeDescriptor::Range{.min = 0.0, .max = 64.0, .step = 1.0}, .unit = "texels", .hint = "The space between the charts of a lightmap."});
+    type.field<&Options::lightmapDensity>("lightmapDensity", {.flags = {.serialize = true, .inspect = true}, .range = core::TypeDescriptor::Range{.min = 0.0, .max = 4096.0, .step = 1.0}, .hint = "The texels of a lightmap that a meter of the surface takes, or 0 to fill a square image."});
     type.field<&Options::stream>("stream", {.flags = {.serialize = true, .inspect = true}, .hint = "Gives each level of detail that the preparation adds vertices of its own, so a model that streams reads a coarse level alone."});
     type.field<&Options::proceduralShaders>("proceduralShaders", {.flags = {.serialize = true, .inspect = true}, .hint = "Turns the procedural graphs of the materials into surface shaders in place of painted textures."});
     type.defaults();
@@ -92,7 +94,7 @@ std::set<std::size_t> ModelPreparer::prepareMeshes(GltfRepacker& repacker, const
 
         const graphics3d::MeshData3D before = graphics3d::GltfMesh3D::read(document, mesh, MeshRepacker::findJointCount(document, mesh), {}).mesh.data;
         const std::string label = std::format("mesh \"{}\" of the model \"{}\"", document.meshes[mesh].name.empty() ? std::to_string(mesh) : document.meshes[mesh].name, request.source.empty() ? request.model : request.source);
-        const Prepared prepared{.mesh = mesh, .data = transform(before, request.options, request.levels, !hasLevels(document, mesh), document.meshes[mesh].manifold.has_value(), label)};
+        const Prepared prepared = transform(mesh, before, request.options, request.levels, !hasLevels(document, mesh), document.meshes[mesh].manifold.has_value(), label);
         const std::vector<std::size_t> meshes = writeMesh(repacker, document, prepared, request.options);
         written.insert(meshes.begin(), meshes.end());
 
@@ -100,7 +102,7 @@ std::set<std::size_t> ModelPreparer::prepareMeshes(GltfRepacker& repacker, const
         for (const graphics3d::MeshData3D::Submesh& submesh : prepared.data.getSubmeshes()) {
             triangles += submesh.indexCount / 3;
         }
-        result.meshes.push_back({.mesh = mesh, .verticesBefore = before.getVertexCount(), .vertices = prepared.data.getVertexCount(), .trianglesBefore = before.getIndexCount() / 3, .triangles = triangles, .levels = prepared.data.lods.size(), .kept = {}});
+        result.meshes.push_back({.mesh = mesh, .verticesBefore = before.getVertexCount(), .vertices = prepared.data.getVertexCount(), .trianglesBefore = before.getIndexCount() / 3, .triangles = triangles, .levels = prepared.data.lods.size(), .lightmapWidth = prepared.lightmapWidth, .lightmapHeight = prepared.lightmapHeight, .kept = {}});
     }
 
     if (request.options.quantize && !written.empty()) {
@@ -125,8 +127,9 @@ bool ModelPreparer::hasLevels(const gltf::Document& document, std::size_t mesh) 
 }
 
 // The vertices of a manifold mesh weld only where every value is the same, since a weld within a tolerance could close a triangle of the solid into a line.
-graphics3d::MeshData3D ModelPreparer::transform(graphics3d::MeshData3D data, const Options& options, std::span<const double> levels, bool levelsAllowed, bool manifold, std::string_view label) {
+ModelPreparer::Prepared ModelPreparer::transform(std::size_t mesh, graphics3d::MeshData3D data, const Options& options, std::span<const double> levels, bool levelsAllowed, bool manifold, std::string_view label) {
     using graphics3d::MeshTools3D;
+    Prepared prepared{.mesh = mesh};
     if (options.weld) {
         data = manifold ? MeshTools3D::reindex(data) : MeshTools3D::weld(data, {});
     }
@@ -134,7 +137,10 @@ graphics3d::MeshData3D ModelPreparer::transform(graphics3d::MeshData3D data, con
         data.generateTangents();
     }
     if (options.lightmapUvs && data.uv1.empty()) {
-        data = unwrap(data, label);
+        graphics3d::MeshTools3D::Unwrapped unwrapped = unwrap(data, options, label);
+        data = std::move(unwrapped.mesh);
+        prepared.lightmapWidth = unwrapped.width;
+        prepared.lightmapHeight = unwrapped.height;
     }
     if (options.optimize) {
         data = MeshTools3D::optimize(data);
@@ -142,14 +148,17 @@ graphics3d::MeshData3D ModelPreparer::transform(graphics3d::MeshData3D data, con
     if (!levels.empty() && levelsAllowed) {
         addLevels(data, levels);
     }
-    return data;
+
+    prepared.data = std::move(data);
+    return prepared;
 }
 
-graphics3d::MeshData3D ModelPreparer::unwrap(const graphics3d::MeshData3D& data, std::string_view label) {
+graphics3d::MeshTools3D::Unwrapped ModelPreparer::unwrap(const graphics3d::MeshData3D& data, const Options& options, std::string_view label) {
     try {
-        return graphics3d::MeshTools3D::unwrap(data, {}).mesh;
+        return graphics3d::MeshTools3D::unwrap(data, {.resolution = options.lightmapResolution, .padding = options.lightmapPadding, .density = options.lightmapDensity});
     } catch (const std::invalid_argument&) {
-        throw std::invalid_argument(std::format("The {} has too many separate parts for a lightmap of 1024 texels on a side. Set \"lightmapUvs\" to \"false\" in the profile of the model in \"haylen.json\", or split the mesh or give it a second set of texture coordinates in the program that made it.", label));
+        const std::string_view change = options.lightmapDensity > 0.0F ? "Raise \"resolution\" or lower \"density\"" : "Raise \"resolution\" or lower \"padding\"";
+        throw std::invalid_argument(std::format("The {} does not fit a lightmap of {} texels on a side. {} of \"lightmapUvs\" in the profile of the model in \"haylen.json\", or give the mesh a second set of texture coordinates in the program that made it.", label, options.lightmapResolution, change));
     }
 }
 

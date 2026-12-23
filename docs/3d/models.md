@@ -235,7 +235,7 @@ Each step is off until the profile asks for it:
 | `quantize` | Keeps the normals, tangents, texture coordinates, colors and weights in fewer bits, through `KHR_mesh_quantization`. |
 | `compress` | With `"meshopt"`, compresses the buffers through `KHR_meshopt_compression`. |
 | `tangents` | Gives the meshes without tangents those of their normal maps. |
-| `lightmapUvs` | Gives the meshes without a second set of texture coordinates the coordinates of a lightmap for a square image of 1024 texels on a side. |
+| `lightmapUvs` | Gives the meshes without a second set of texture coordinates the coordinates of a lightmap, as [lightmap coordinates](#lightmap-coordinates) explains. |
 | `levels` | Adds a coarser [level of detail](#levels-of-detail-of-gltf) for each share of the triangles, such as `[0.5, 0.25]`. |
 | `stream` | Gives each of those levels vertices of its own, so a [streamed model](#streaming-a-model) reads its coarse levels alone. The file grows by the vertices of those levels. |
 
@@ -244,6 +244,29 @@ Each level becomes a mesh of its own on a node that `MSFT_lod` names, with the s
 A mesh of `EXT_mesh_manifold`, a closed solid that booleans and physics read, stays closed. Its vertices weld only where every value is the same. Its manifold follows the prepared vertices with the merges that join the vertices of each position, the indices of its primitives share one buffer view as the extension asks, and its levels of detail are plain meshes.
 
 A mesh that the tool cannot keep exactly as it was stays as it is. Such a mesh draws points or lines, holds an attribute that the meshes of Haylen do not keep or has a manifold that keeps apart vertices at one position.
+
+### Lightmap coordinates
+
+With `"lightmapUvs": true`, the charts of each mesh fill a square image of 1024 texels on a side, with 2 texels between them. An object in place of `true` changes that:
+
+```json
+{
+  "models": {
+    "profiles": {
+      "rooms": {"lightmapUvs": {"density": 16, "padding": 4, "resolution": 2048}}
+    },
+    "rules": [{"match": "models/rooms/**", "profile": "rooms"}]
+  }
+}
+```
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `resolution` | `1024` | The longest side of the image in texels, from 64 to 8192. |
+| `padding` | `2` | The texels between the charts, from 0 to 64. A lightmap that shrinks into smaller levels needs more of them. |
+| `density` | Absent | The texels that a meter of the surface takes, up to 4096. Each mesh then gets an image as small as it needs, whose sides reach up to `resolution`. Without it, every mesh fills the whole square, whatever its size in meters. |
+
+A mesh whose charts do not fit stops the build with a sentence that names the mesh and the key to change. The model tool reports the size of the image of each mesh.
 
 ### Images
 
@@ -342,7 +365,7 @@ haylen-model prepare --app . --model models/rock.glb --output build/rock.glb --w
 haylen-model prepare --app . --model models/people/guide.glb --output build/guide.glb --clips walk:0:1.2,wave:1.2:3 --in-place --max-error 0.001 --quantize-clips
 ```
 
-The option `--model` takes an asset path, and `--output` a path on the disk, or the model itself without it. The other options carry the keys of a profile: `--weld`, `--optimize`, `--quantize`, `--compress`, `--tangents`, `--lightmap-uvs`, `--levels` and `--stream` for the meshes, `--procedural-shaders` for the materials, `--texture-formats`, `--texture-quality` and `--texture-max-size` for the images, and `--clips`, `--tracks`, `--in-place`, `--sample-rate`, `--max-error` and `--quantize-clips` for the animations. The option `--source` names the origin of a model that a conversion made. The tool prints the vertices and triangles of each mesh before and after, and what became of each image and of each material with procedural graphs. With `--procedural-shaders` it writes the material graphs beside the model, such as `rock.glb.material-0.materialgraph`, and leaves their compilation to the build of the app.
+The option `--model` takes an asset path, and `--output` a path on the disk, or the model itself without it. The other options carry the keys of a profile: `--weld`, `--optimize`, `--quantize`, `--compress`, `--tangents`, `--lightmap-uvs` with `--lightmap-resolution`, `--lightmap-padding` and `--lightmap-density`, `--levels` and `--stream` for the meshes, `--procedural-shaders` for the materials, `--texture-formats`, `--texture-quality` and `--texture-max-size` for the images, and `--clips`, `--tracks`, `--in-place`, `--sample-rate`, `--max-error` and `--quantize-clips` for the animations. The option `--source` names the origin of a model that a conversion made. The tool prints the vertices and triangles of each mesh before and after, and what became of each image and of each material with procedural graphs. With `--procedural-shaders` it writes the material graphs beside the model, such as `rock.glb.material-0.materialgraph`, and leaves their compilation to the build of the app.
 
 An extension that the reader of Haylen does not know stops the tool, since it could name data that the preparation moves.
 
