@@ -79,6 +79,7 @@ GltfRepacker::File GltfRepacker::write(const std::set<std::size_t>& written, boo
     renameAnimations();
     renameInstances();
     renameImages();
+    renameVideos();
     renameLightProfiles();
 
     // The data that the document decoded is plain now, so the extensions that compressed it go, and the buffers are those of the written file alone.
@@ -283,6 +284,18 @@ void GltfRepacker::renameImages() {
                     image = places[image.get<std::size_t>()];
                 }
             }
+        }
+    }
+}
+
+void GltfRepacker::renameVideos() {
+    if (document.videos.empty()) {
+        return;
+    }
+
+    for (core::Json& video : json["extensions"]["KHR_texture_video"]["videos"]) {
+        if (video.contains("bufferView")) {
+            video["bufferView"] = keepResource(video["bufferView"].get<std::size_t>());
         }
     }
 }

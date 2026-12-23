@@ -210,7 +210,7 @@ TEST_F(ModelPreparerTest, KeepsTheImagesAndTheProfilesOfLights) {
     const gltf::Document studio = read("models/studio.glb");
     const gltf::Document lamps = read("models/lamps.glb");
     ASSERT_EQ(run({"--weld", "--texture-formats", "none"}, "models/studio.glb"), 0) << errors.str();
-    EXPECT_NE(output.str().find("Kept the image 0 as it is, since the engine reads its pixels for a layer of a material or a light.\n"), std::string::npos) << output.str();
+    EXPECT_NE(output.str().find("Kept the image 0 as it is, since the engine reads its pixels for a layer of a material, a light or the start of a video.\n"), std::string::npos) << output.str();
     ASSERT_EQ(run({"--compress", "meshopt"}, "models/lamps.glb"), 0) << errors.str();
 
     const gltf::Document preparedStudio = read("models/studio.glb");
@@ -221,6 +221,19 @@ TEST_F(ModelPreparerTest, KeepsTheImagesAndTheProfilesOfLights) {
     }
     for (std::size_t profile = 0; profile < lamps.lightProfiles.size(); ++profile) {
         EXPECT_TRUE(std::ranges::equal(preparedLamps.getLightProfileBytes(profile), lamps.getLightProfileBytes(profile))) << profile;
+    }
+}
+
+TEST_F(ModelPreparerTest, KeepsTheVideosOfTexturesAndTheImageThatEachOneStartsFrom) {
+    take("texture-video.glb", "models/screen.glb");
+    const gltf::Document screen = read("models/screen.glb");
+    ASSERT_EQ(run({"--weld", "--texture-formats", "none"}, "models/screen.glb"), 0) << errors.str();
+    EXPECT_NE(output.str().find("Kept the image 0 as it is, "), std::string::npos) << output.str();
+
+    const gltf::Document prepared = read("models/screen.glb");
+    ASSERT_EQ(prepared.videos.size(), screen.videos.size());
+    for (std::size_t video = 0; video < screen.videos.size(); ++video) {
+        EXPECT_TRUE(std::ranges::equal(prepared.getVideoBytes(video), screen.getVideoBytes(video))) << video;
     }
 }
 

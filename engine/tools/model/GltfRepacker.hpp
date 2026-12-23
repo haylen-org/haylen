@@ -96,6 +96,7 @@ class GltfRepacker final {
     void renameAnimations();
     void renameInstances();
     void renameImages();
+    void renameVideos();
     void renameLightProfiles();
     void renameAttributes(core::Json& attributes, Use use);
     [[nodiscard]] Data readAccessor(std::size_t accessor, Use use) const;

@@ -30,7 +30,7 @@ std::vector<ImagePreparer::Image> ImagePreparer::prepare(GltfRepacker& repacker,
         }
 
         if (uses.pixels) {
-            images.push_back({.image = index, .width = 0, .height = 0, .encoding = {}, .kept = "the engine reads its pixels for a layer of a material or a light"});
+            images.push_back({.image = index, .width = 0, .height = 0, .encoding = {}, .kept = "the engine reads its pixels for a layer of a material, a light or the start of a video"});
             continue;
         }
 
@@ -54,7 +54,7 @@ std::vector<ImagePreparer::Image> ImagePreparer::prepare(GltfRepacker& repacker,
     return images;
 }
 
-// The maps of the layers of a material and of an image-based light reach the GPU packed from their pixels, and the maps of its surface as the textures they are.
+// The maps of the layers of a material and of an image-based light reach the GPU packed from their pixels, a video starts from the pixels of the image of its texture, and the other maps of a surface reach the GPU as the textures they are.
 void ImagePreparer::findUses() {
     for (const gltf::Material& material : document.materials) {
         addUse(material.baseColorTexture, &Uses::colors);
@@ -121,7 +121,7 @@ void ImagePreparer::addUse(const std::optional<gltf::Material::TextureInfo>& map
 
     const std::optional<std::size_t> image = findImage(repacker.getJson()["textures"][map->index]);
     if (image) {
-        uses[*image].*use = true;
+        uses[*image].*(document.textures[map->index].video ? &Uses::pixels : use) = true;
     }
 }
 

@@ -198,7 +198,7 @@ The key `textures` names a profile of the section `textures`, which encodes the 
 An image in a file beside the model takes the profile that a rule of `textures` gives its own path. Some images inside a model stay as they are:
 
 - An image that is a KTX2 texture already.
-- The maps of the layers of a material, such as a clearcoat or a sheen, and of an image-based light, since the engine reads their pixels.
+- The maps of the layers of a material, such as a clearcoat or a sheen, the images of an image-based light and the images of textures with a video, since the engine reads their pixels.
 
 The materials name the encoded images through `KHR_texture_basisu`. Haylen reads every format of a texture profile there, while other programs expect only the formats of Basis Universal, `uastc` and `etc1s`. Give a model those formats when it leaves the app for another program.
 
@@ -329,6 +329,28 @@ graphics3d.setMaterialVariant(right, 'Velvet')
 ```
 
 A primitive without a material draws with the default material of glTF, white, fully metallic and fully rough. The variants of the shaders that a model draws with follow the materials and meshes of the file, so an app whose `graphics3d.features` of `haylen.json` lists its features keeps `skinning` for skinned meshes, `morphTargets` for morph targets, `materialTextures` and `materialExtensions` for textures and layers of materials and `transmission` for materials that let light through, as the [features of 3D](rendering.md#features-of-3d) say.
+
+## Videos of glTF
+
+A texture of `KHR_texture_video` plays a video on the surfaces that show it, such as the screen of a television or a sign whose picture moves. The video lies inside the file or beside it, and it plays like any [video of an app](../graphics/video.md), in the material slots of the base color, the light the surface gives off, the normals, the metallic and roughness values and the occlusion. The texture shows its image until the first frame arrives.
+
+- **Copies.** The video opens when the app places the first copy of the model and closes when the last one leaves. Every copy shows the same video at the same time, so a wall of screens decodes it once.
+- **Playing.** The file says at which time the video starts, whether it plays by itself and whether it starts again at its end. The function [`graphics3d.modelVideos`](../lua-api/graphics3d.md#graphics3dmodelvideosroot) returns the videos of a copy, so the app plays, pauses and seeks them.
+- **Sound.** Videos of models start muted. Set `muted` to `false` to hear one through the bus of its `bus` option, `music`.
+- **Animations.** An animation or a [behavior graph](behaviors.md) may move the playhead. The video then follows that time. When several copies move it, the video follows the copy that moved it first, until that copy stops.
+
+```lua
+local assets = require('haylen.assets')
+local graphics3d = require('haylen.graphics3d')
+
+local television = assets.load('models/television.glb'):instantiate(tree)
+local screen = graphics3d.modelVideos(television)[1]
+screen.muted = false
+screen.volume = 0.6
+screen:play()
+```
+
+A video plays only the [formats of the platform](../graphics/video.md#formats-and-platforms). Where one does not play, the texture keeps its image and the log says why, so give every texture with a video an image too. The maps of the layers of a material, such as its clear coat, share one texture, so they show the image of the texture and the log counts them. A material of the model that the app uses without placing a copy shows the image as well.
 
 ## Visibility and metadata of a file
 
