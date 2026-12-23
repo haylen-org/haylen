@@ -265,6 +265,11 @@ int DebugDraw3DBinding::plane(lua_State* L) {
 }
 
 // Draws a label with `draw:text(position, text, color[, {size, duration}])`, centered above the point over every surface, with its size in points of the screen.
+int DebugDraw3DBinding::shiftOrigin(lua_State* L) {
+    check(L).draw->shiftOrigin(lua::Stack::read<math::DVec3>(L, 2));
+    return 0;
+}
+
 int DebugDraw3DBinding::text(lua_State* L) {
     const Target& target = check(L);
     DebugDraw3D::LabelStyle style;
@@ -423,6 +428,7 @@ void DebugDraw3DBinding::install(lua_State* L) {
     // clang-format off
     lua::ClassBuilder<Target>(L)
         .property("world", &lua::Binding::native<&getWorld>)
+        .function("shiftOrigin", &lua::Binding::native<&shiftOrigin>)
         .function("line", &lua::Binding::native<&line>)
         .function("box", &lua::Binding::native<&box>)
         .function("sphere", &lua::Binding::native<&sphere>)

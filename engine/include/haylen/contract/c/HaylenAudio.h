@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `4857f2ccb890781ac210cdba80c52f408ffd793f8b65e8b0483ed56f0baf720e`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `7a5fff01acaeb9081c2b4d4add181ec5d8611f75e2428d9230ddacfe7589959e`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -636,6 +636,8 @@ typedef struct HaylenAudioMixerTable {
     HaylenResult (*setListener)(void* self, const HaylenAudioSpatializerListener* listener, HaylenError* error);
     // Returns the listener.
     void (*getListener)(void* self, HaylenAudioSpatializerListener* result);
+    // Moves the listener and every voice and zone of the space `world` to an origin moved by the offset, so each position is smaller by it and nothing sounds different, as the world moves with the origin of a 3D node tree.
+    HaylenResult (*shiftOrigin)(void* self, HaylenDVec3 offset, HaylenError* error);
     // Sets how the positional voices of a space sound, which they follow at once.
     HaylenResult (*setSpatialization)(void* self, uint32_t space, const HaylenAudioSpatializerSpatialization* settings, HaylenError* error);
     // Returns how the positional voices of a space sound.

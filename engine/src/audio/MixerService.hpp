@@ -119,6 +119,7 @@ class MixerService final : public MixerProvider {
     void listBusEffects(HaylenHandle bus, HaylenSink effects) override;
     void setListener(const SpatializerClient::Listener& listener) override;
     [[nodiscard]] SpatializerClient::Listener getListener() noexcept override;
+    void shiftOrigin(math::DVec3 offset) override;
     void setSpatialization(SpatializerClient::Space space, const SpatializerClient::Spatialization& settings) override;
     [[nodiscard]] SpatializerClient::Spatialization getSpatialization(SpatializerClient::Space space) noexcept override;
     void setSpatializer(SpatializerClient spatializer, HaylenOwner owner) override;

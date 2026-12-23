@@ -421,6 +421,10 @@ SpatializerClient::Listener MixerService::getListener() noexcept {
     return MixerValues::fromListener(getMixer().getListener());
 }
 
+void MixerService::shiftOrigin(math::DVec3 offset) {
+    refuseInvalid([&] { getMixer().shiftOrigin(offset); });
+}
+
 void MixerService::setSpatialization(SpatializerClient::Space space, const SpatializerClient::Spatialization& settings) {
     refuseInvalid([&] { getMixer().setSpatialization(space, MixerValues::toSpatialization(settings)); });
 }

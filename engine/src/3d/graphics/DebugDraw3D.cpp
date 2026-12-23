@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstddef>
 #include <span>
+#include <stdexcept>
 #include <utility>
 
 #include "haylen/core/ContractValues.hpp"
@@ -50,6 +51,21 @@ bool DebugDraw3D::advance(float seconds) noexcept {
     }
 
     return removeEnded(shownLines, shownLabels);
+}
+
+void DebugDraw3D::shiftOrigin(const math::DVec3& offset) {
+    if (!offset.isFinite()) {
+        throw std::invalid_argument("The offset of the origin of a debug drawing of 3D must be a vector of three finite numbers.");
+    }
+
+    for (Line& line : lines) {
+        line.from = offset.rebase(line.from);
+        line.to = offset.rebase(line.to);
+    }
+
+    for (Label& label : labels) {
+        label.position = offset.rebase(label.position);
+    }
 }
 
 // The labels lie in the order of their texts, so the texts that stay move to the front in place.

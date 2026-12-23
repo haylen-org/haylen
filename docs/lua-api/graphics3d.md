@@ -5384,6 +5384,8 @@ The read-only property `draw.world` is the `RenderWorld3D` that the view shows, 
 
 A label shows only in a view on the screen, where the renderer projects its point through the camera of the view, and a label behind the camera or outside the view shows nothing. Labels always draw over every surface, so a drawer that labels only what the camera sees tests it itself, such as with `world:raycast`. A size that is not above 0 raises `The option "size" of a label of a debug drawing of 3D must be a number of points above 0.`
 
+The method `draw:shiftOrigin(offset)` moves the lines and labels to an origin moved by the `DVec3`, so what a duration keeps in `graphics3d.debugDraw` stays at its place as the origin of a [large world](../3d/world-cells.md) moves. An offset that is not finite raises `The offset of the origin of a debug drawing of 3D must be a vector of three finite numbers.`
+
 A view draws at most a million lines and a million bytes of labels in a frame, leaves the rest out and says so once in the log. A line with an end that is not a finite number draws nothing.
 
 ## TemporalAntialiasing3D
@@ -6928,6 +6930,7 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `A debug drawing of 3D views needs a name, such as "navigation3d".` | Raised by `graphics3d.addDebugDrawer`, as its section explains. |
 | `The debug drawing of a view draws only during the call of its drawer. Draw in the function that "graphics3d.addDebugDrawer" calls, or into "graphics3d.debugDraw" anywhere else.` | Raised by [DebugDraw3D](#debugdraw3d), as its section explains. |
 | `The option "duration" belongs to "graphics3d.debugDraw". A drawer draws its view again in every frame.` | Raised by [DebugDraw3D](#debugdraw3d), as its section explains. |
+| `The offset of the origin of a debug drawing of 3D must be a vector of three finite numbers.` | Raised by [DebugDraw3D](#debugdraw3d), as its section explains. |
 | `The option "thickness" of a debug drawing of 3D must be a number of points above 0.` | Raised by [DebugDraw3D](#debugdraw3d), as its section explains. |
 | `The option "size" of a label of a debug drawing of 3D must be a number of points above 0.` | Raised by [DebugDraw3D](#debugdraw3d), as its section explains. |
 | `A tone mapping of 3D views needs a name.` | Raised by `graphics3d.addToneMapping`, as its section explains. |

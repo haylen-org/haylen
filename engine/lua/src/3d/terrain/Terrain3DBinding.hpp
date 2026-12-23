@@ -92,6 +92,7 @@ class Terrain3DBinding final {
     static int size(lua_State* L);
     static int maxHeight(lua_State* L);
     static int position(lua_State* L);
+    static int setPosition(lua_State* L);
     static int spacing(lua_State* L);
     static int chunkCells(lua_State* L);
     static int layers(lua_State* L);

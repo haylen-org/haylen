@@ -45,6 +45,8 @@ class TerrainTiles3DBinding final {
     static int raycast(lua_State* L);
     static int selectChunks(lua_State* L);
     static int newChunkMesh(lua_State* L);
+    static int position(lua_State* L);
+    static int setPosition(lua_State* L);
     static int tileCount(lua_State* L);
 };
 

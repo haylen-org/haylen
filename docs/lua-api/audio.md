@@ -678,6 +678,16 @@ scene.push({
 audio.setListener({position = m.vec3(0, 1.7, 0), forward = m.vec3(1, 0, 0), velocity = m.vec3(2, 0, 0)})
 ```
 
+#### audio.shiftOrigin(offset)
+
+Moves the listener and every voice and [zone](#audiozone) of the space `'world'` to an origin moved by the `DVec3`, so each position is smaller by it and nothing sounds different. A 3D node tree whose [`listener3d`](#the-listener3d-component) component places the listener does it by itself as its origin moves. An app that places the listener with `audio.setListener` calls it as the event [`originShifted`](events.md#3d-nodes) tells it, as [large worlds](../3d/world-cells.md) explain. An offset that is not finite raises `The offset of the origin of the audio must be a vector of three finite numbers.`
+
+```lua
+events.on('originShifted', function(event)
+    audio.shiftOrigin(event.offset)
+end, {owner = self})
+```
+
 #### audio.listener()
 
 Returns the listener as a table with `position`, `forward`, `up` and `velocity`.

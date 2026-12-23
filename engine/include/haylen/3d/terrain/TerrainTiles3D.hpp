@@ -46,6 +46,9 @@ class TerrainTiles3D final {
         return options;
     }
 
+    // Moves the grid with its placed tiles so the tile at column 0 and row 0 lies at the point, such as with the origin of a large world. Throws `std::invalid_argument` for a point that is not finite.
+    void setPosition(math::Vec3 value);
+
     // Brings the tiles up to date with the viewer and returns what changed, which the next update replaces.
     const Changes& update(math::Vec3 viewer);
 
@@ -54,7 +57,7 @@ class TerrainTiles3D final {
 
     [[nodiscard]] bool isWanted(Key key) const noexcept;
 
-    // Places the terrain of a tile that the streaming waits for, which the tiles then share with the app, and returns it. Throws `std::invalid_argument` for a tile that it does not wait for, such as one it let go while it loaded, or a missing terrain or one whose options are not those of the tile.
+    // Places the terrain of a tile that the streaming waits for, which the tiles then share with the app and move to its place in the grid, and returns it. Throws `std::invalid_argument` for a tile that it does not wait for, such as one it let go while it loaded, or a missing terrain or one whose options besides the position are not those of the tile.
     Terrain3D& place(Key key, std::shared_ptr<Terrain3D> terrain);
 
     [[nodiscard]] Terrain3D* find(Key key) noexcept;

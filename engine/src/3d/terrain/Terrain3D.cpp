@@ -55,6 +55,13 @@ Terrain3D::Terrain3D(const Options& value) : options(value) {
     changed(0, 0, cells, cells);
 }
 
+void Terrain3D::setPosition(math::Vec3 value) {
+    Options moved = options;
+    moved.position = value;
+    check(moved);
+    options = moved;
+}
+
 math::Box3D Terrain3D::getBounds() const noexcept {
     const Range& root = ranges.back().front();
     return {options.position + math::Vec3{0.0F, root.minimum, 0.0F}, options.position + math::Vec3{options.size, root.maximum, options.size}};

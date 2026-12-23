@@ -142,6 +142,16 @@ int TerrainTiles3DBinding::newChunkMesh(lua_State* L) {
     return 1;
 }
 
+int TerrainTiles3DBinding::position(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<TerrainTiles3D>(L, 1).getOptions().tile.position);
+    return 1;
+}
+
+int TerrainTiles3DBinding::setPosition(lua_State* L) {
+    lua::Userdata::check<TerrainTiles3D>(L, 1).setPosition(lua::Stack::read<haylen::math::Vec3>(L, 2));
+    return 0;
+}
+
 int TerrainTiles3DBinding::tileCount(lua_State* L) {
     lua_pushinteger(L, static_cast<lua_Integer>(lua::Userdata::check<TerrainTiles3D>(L, 1).getTiles().size()));
     return 1;
@@ -156,7 +166,7 @@ void TerrainTiles3DBinding::addFunctions(lua_State* L) {
 }
 
 void TerrainTiles3DBinding::install(lua_State* L) {
-    lua::ClassBuilder<TerrainTiles3D>(L).function("update", &lua::Binding::native<&update>).function("newTile", &lua::Binding::native<&newTile>).function("place", &lua::Binding::native<&place>).function("find", &lua::Binding::native<&find>).function("isWanted", &lua::Binding::native<&isWanted>).function("heightAt", &lua::Binding::native<&heightAt>).function("normalAt", &lua::Binding::native<&normalAt>).function("raycast", &lua::Binding::native<&raycast>).function("selectChunks", &lua::Binding::native<&selectChunks>).function("newChunkMesh", &lua::Binding::native<&newChunkMesh>).property("tileCount", &lua::Binding::native<&tileCount>).install();
+    lua::ClassBuilder<TerrainTiles3D>(L).function("update", &lua::Binding::native<&update>).function("newTile", &lua::Binding::native<&newTile>).function("place", &lua::Binding::native<&place>).function("find", &lua::Binding::native<&find>).function("isWanted", &lua::Binding::native<&isWanted>).function("heightAt", &lua::Binding::native<&heightAt>).function("normalAt", &lua::Binding::native<&normalAt>).function("raycast", &lua::Binding::native<&raycast>).function("selectChunks", &lua::Binding::native<&selectChunks>).function("newChunkMesh", &lua::Binding::native<&newChunkMesh>).property("position", &lua::Binding::native<&position>, &lua::Binding::native<&setPosition>).property("tileCount", &lua::Binding::native<&tileCount>).install();
 }
 
 } // namespace haylen::lua::terrain3d

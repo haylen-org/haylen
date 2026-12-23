@@ -78,6 +78,8 @@ local audio = require('haylen.audio')
 radio.emitter = {position = {0, 1, -3}, direction = {0, 0, 1}, cone = {innerAngle = math.rad(60), outerAngle = math.rad(200), outerGain = 0.25, outerHighGain = 0.3}}
 ```
 
+In a [large world](../3d/world-cells.md#worlds-of-many-kilometers) the origin moves, and the sound moves with the tree whose `listener3d` component places the listener, so a voice at a point stays there and no Doppler effect is heard. An app that places the listener itself calls `audio.shiftOrigin(event.offset)` as the event `originShifted` tells it.
+
 ### How the volume falls
 
 The function [`audio.setSpatialization(settings)`](../lua-api/audio.md#audiosetspatializationsettings) picks the fade model and its distances for one space, the plane unless `space` names the world. Every model measures the distance `d` clamped between `minDistance` and `maxDistance`. A voice within `minDistance` plays at full volume.

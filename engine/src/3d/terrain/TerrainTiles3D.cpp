@@ -21,6 +21,17 @@ TerrainTiles3D::TerrainTiles3D(const Options& value) : options(value) {
     }
 }
 
+void TerrainTiles3D::setPosition(math::Vec3 value) {
+    Terrain3D::Options moved = options.tile;
+    moved.position = value;
+    Terrain3D::check(moved);
+
+    options.tile = moved;
+    for (const Slot& slot : slots) {
+        slot.terrain->setPosition(getTileOptions(slot.key).position);
+    }
+}
+
 Terrain3D::Options TerrainTiles3D::getTileOptions(Key key) const noexcept {
     Terrain3D::Options tile = options.tile;
     tile.position = options.tile.position + math::Vec3{static_cast<float>(key.column) * options.tile.size, 0.0F, static_cast<float>(key.row) * options.tile.size};
@@ -128,11 +139,13 @@ Terrain3D& TerrainTiles3D::place(Key key, std::shared_ptr<Terrain3D> terrain) {
 
     const Terrain3D::Options expected = getTileOptions(key);
     const Terrain3D::Options& given = terrain->getOptions();
-    const bool same = given.resolution == expected.resolution && given.size == expected.size && given.height == expected.height && given.chunkCells == expected.chunkCells && given.layers == expected.layers && given.densityMaps == expected.densityMaps && given.position == expected.position;
+    const bool same = given.resolution == expected.resolution && given.size == expected.size && given.height == expected.height && given.chunkCells == expected.chunkCells && given.layers == expected.layers && given.densityMaps == expected.densityMaps;
     if (!same) {
-        throw std::invalid_argument("The terrain of a tile takes the options that the tiles give it for its place.");
+        throw std::invalid_argument("The terrain of a tile takes the options that the tiles give it.");
     }
 
+    // The grid may have moved while the tile loaded, so the tile stands where its place is now.
+    terrain->setPosition(expected.position);
     shareEdges(key, *terrain);
     waiting.erase(wanted);
     slots.push_back(Slot{.key = key, .terrain = std::move(terrain)});

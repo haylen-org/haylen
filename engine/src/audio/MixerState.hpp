@@ -32,6 +32,7 @@
 #include "haylen/audio/Spatialization.hpp"
 #include "haylen/audio/Spatializer.hpp"
 #include "haylen/core/ProcessMode.hpp"
+#include "haylen/math/DVec3.hpp"
 #include "haylen/math/Random.hpp"
 #include "haylen/math/Vec3.hpp"
 
@@ -246,6 +247,9 @@ struct MixerState {
 
     // Places and applies every positional voice again, such as after the settings or the spatializer changed.
     void placeAll();
+
+    // Moves the listener and what plays in the world to an origin moved by the offset, with the place from which each voice measures its velocity.
+    void shiftOrigin(const math::DVec3& offset);
 
     [[nodiscard]] Spatialization& getSpatialization(Emitter::Space space) noexcept;
     [[nodiscard]] const Spatialization& getSpatialization(Emitter::Space space) const noexcept;

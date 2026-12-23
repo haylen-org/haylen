@@ -20,6 +20,7 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/io/MemoryPackage.hpp"
 #include "haylen/lua/Application.hpp"
+#include "haylen/math/DVec3.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
@@ -108,14 +109,15 @@ class Node3DBenchmark final {
         return std::make_shared<const nodes::Prefab>(nodes::Prefab::parse({{"dimension", 3}, {"name", "district"}, {"children", std::move(children)}}));
     }
 
-    // Loads the cells around a viewer in the middle of a world of as many cells as it holds, then times the update of the cells while the viewer stands, and whole frames of the engine while the viewer flies and cells load before it and leave behind it.
+    // Loads the cells around a viewer in the middle of a world of as many cells as it holds, then times the update of the cells while the viewer stands, a shift of the origin of the world with everything that moves with it, and whole frames of the engine while the viewer flies and cells load before it and leave behind it.
     static void measureCells(core::Engine& engine) {
         auto& plugin = engine.getService<nodes::NodesPlugin>();
         const std::shared_ptr<nodes::World> world = plugin.createWorld();
-        nodes3d::WorldCells3D cells(plugin, engine.getAssets(), *world->getTree<nodes3d::NodeTree3D>(), {.loadDistance = 250.0F, .unloadMargin = 50.0F});
+        const std::shared_ptr<nodes3d::NodeTree3D> tree = world->getTree<nodes3d::NodeTree3D>();
+        nodes3d::WorldCells3D cells(plugin, engine.getAssets(), *tree, {.loadDistance = 250.0F, .unloadMargin = 50.0F});
         const std::shared_ptr<const nodes::Prefab> district = makeDistrict();
         for (int cell = 0; cell < kCellsPerSide * kCellsPerSide; ++cell) {
-            const math::Vec3 corner{static_cast<float>(cell % kCellsPerSide) * kCellSize, 0.0F, static_cast<float>(cell / kCellsPerSide) * kCellSize};
+            const math::DVec3 corner{static_cast<double>(cell % kCellsPerSide) * kCellSize, 0.0, static_cast<double>(cell / kCellsPerSide) * kCellSize};
             cells.add({.name = "cell" + std::to_string(cell), .prefab = district, .position = corner, .bounds = {{}, {kCellSize, 20.0F, kCellSize}}});
         }
 
@@ -133,6 +135,15 @@ class Node3DBenchmark final {
         const std::string size = "of " + std::to_string(cells.size()) + " cells, ";
         BenchmarkTable::printValue("Cells that stand around the viewer", std::to_string(cells.count(State::Loaded)));
         BenchmarkTable::measure("Update " + size + "viewer at rest", kFrames, [&] { cells.update(viewer, static_cast<float>(kFrameSeconds)); });
+
+        // The origin goes one step away and comes back, so the cells around the viewer stay the same.
+        double step = 64.0;
+        // clang-format off
+        BenchmarkTable::measure("Shift of the origin " + size + "viewer at rest", kFrames, [&] {
+            tree->shiftOrigin({step, 0.0, 0.0});
+            step = -step;
+        });
+        // clang-format on
 
         // clang-format off
         BenchmarkTable::measure("Frame " + size + "viewer at 100 m/s", kFrames * 4, [&] {

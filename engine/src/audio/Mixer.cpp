@@ -895,6 +895,14 @@ const Listener& Mixer::getListener() const noexcept {
     return state->listener;
 }
 
+void Mixer::shiftOrigin(const math::DVec3& offset) {
+    if (!offset.isFinite()) {
+        throw std::invalid_argument("The offset of the origin of the audio must be a vector of three finite numbers.");
+    }
+
+    state->shiftOrigin(offset);
+}
+
 void Mixer::setSpatialization(Emitter::Space space, const Spatialization& value) {
     for (const float setting : {value.rolloff, value.panDistance, value.doppler, value.speedOfSound, value.airAbsorption}) {
         requireFinite(setting, "spatialization setting");

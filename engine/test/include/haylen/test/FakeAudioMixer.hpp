@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `9dc4a552de76142b439348605f481e211a13235eebde628cf473a77eece2f34c`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `14738e17492e30c4860e0b1e54e4d61edc69880009649c15e3625c23e9fadefa`.
 #pragma once
 
 #include <functional>
@@ -83,6 +83,7 @@ class FakeAudioMixer final : public haylen::audio::MixerProvider {
         std::function<void(HaylenHandle bus, HaylenSink effects)> listBusEffects;
         std::function<void(const haylen::audio::SpatializerClient::Listener& listener)> setListener;
         std::function<haylen::audio::SpatializerClient::Listener()> getListener;
+        std::function<void(haylen::math::DVec3 offset)> shiftOrigin;
         std::function<void(haylen::audio::SpatializerClient::Space space, const haylen::audio::SpatializerClient::Spatialization& settings)> setSpatialization;
         std::function<haylen::audio::SpatializerClient::Spatialization(haylen::audio::SpatializerClient::Space space)> getSpatialization;
         std::function<void(haylen::audio::SpatializerClient spatializer, HaylenOwner owner)> setSpatializer;
@@ -626,6 +627,13 @@ class FakeAudioMixer final : public haylen::audio::MixerProvider {
             return answers.getListener();
         }
         return {};
+    }
+
+    void shiftOrigin(haylen::math::DVec3 offset) override {
+        calls.emplace_back("shiftOrigin");
+        if (answers.shiftOrigin) {
+            answers.shiftOrigin(offset);
+        }
     }
 
     void setSpatialization(haylen::audio::SpatializerClient::Space space, const haylen::audio::SpatializerClient::Spatialization& settings) override {

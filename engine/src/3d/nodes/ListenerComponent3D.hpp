@@ -9,9 +9,12 @@
 #include <vector>
 
 #include "haylen/3d/nodes/Node3D.hpp"
+#include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/audio/MixerClient.hpp"
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeRegistry.hpp"
+#include "haylen/math/DVec3.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/nodes/ComponentPool.hpp"
 #include "haylen/nodes/ComponentType.hpp"
@@ -37,7 +40,7 @@ class ListenerComponent3D final : public nodes::ComponentType {
 
     class Pool final : public nodes::ComponentPool {
       public:
-        Pool(const ListenerComponent3D& listenerType, audio::MixerClient sound);
+        Pool(const ListenerComponent3D& listenerType, NodeTree3D& tree, audio::MixerClient sound);
 
         [[nodiscard]] std::size_t size() const noexcept override {
             return entries.size();
@@ -57,8 +60,14 @@ class ListenerComponent3D final : public nodes::ComponentType {
         void run(nodes::Phase phase, const Batch& batch) override;
 
       private:
+        void shiftOrigin(const math::DVec3& offset);
+
         audio::MixerClient mixer;
         std::vector<Entry> entries;
+
+        // Whether a listener of the tree placed the one of the mixer when the components last ran.
+        bool placing = false;
+        core::Connection shifted;
     };
 
     // Registers the values of a listener in the types of the engine, and places the listener of the mixer of the app.

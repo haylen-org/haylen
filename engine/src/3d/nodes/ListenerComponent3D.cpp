@@ -2,6 +2,7 @@
 
 #include <utility>
 
+#include "haylen/3d/nodes/OriginShift3D.hpp"
 #include "haylen/audio/SpatializerClient.hpp"
 #include "haylen/math/Quat.hpp"
 
@@ -15,11 +16,26 @@ void ListenerComponent3D::Settings::describe(core::TypeBuilder<Settings>& type) 
     type.field<&Settings::doppler>("doppler", {.flags = {.serialize = true, .inspect = true}});
 }
 
-std::unique_ptr<nodes::ComponentPool> ListenerComponent3D::createPool(nodes::NodeTree&) const {
-    return std::make_unique<Pool>(*this, mixer);
+std::unique_ptr<nodes::ComponentPool> ListenerComponent3D::createPool(nodes::NodeTree& tree) const {
+    return std::make_unique<Pool>(*this, static_cast<NodeTree3D&>(tree), mixer);
 }
 
-ListenerComponent3D::Pool::Pool(const ListenerComponent3D& listenerType, audio::MixerClient sound) : ComponentPool(listenerType), mixer(sound) {}
+ListenerComponent3D::Pool::Pool(const ListenerComponent3D& listenerType, NodeTree3D& tree, audio::MixerClient sound) : ComponentPool(listenerType), mixer(sound) {
+    shifted = tree.originShifted.connect([this](const OriginShift3D& shift) { shiftOrigin(shift.offset); }, {.priority = NodeTree3D::kPartPriority});
+}
+
+// The tree that places the listener is the world that the voices play in, so what plays at a point moves with it.
+void ListenerComponent3D::Pool::shiftOrigin(const math::DVec3& offset) {
+    for (Entry& entry : entries) {
+        if (entry.previous) {
+            entry.previous = offset.rebase(*entry.previous);
+        }
+    }
+
+    if (placing) {
+        mixer.shiftOrigin(offset);
+    }
+}
 
 void ListenerComponent3D::Pool::add(const nodes::Node& node) {
     entries.push_back({.node = Node3D::from(node)});
@@ -42,7 +58,7 @@ void ListenerComponent3D::Pool::copy(std::size_t index, const nodes::Node& node)
 
 // A listener that comes back on measures no velocity from where it was before.
 void ListenerComponent3D::Pool::run(nodes::Phase, const Batch& batch) {
-    bool placed = false;
+    placing = false;
     for (std::size_t index = 0; index < batch.nodes.size(); ++index) {
         Entry& entry = entries[index];
         if (batch.active[index] == 0) {
@@ -57,13 +73,13 @@ void ListenerComponent3D::Pool::run(nodes::Phase, const Batch& batch) {
         }
 
         entry.previous = position;
-        if (placed) {
+        if (placing) {
             continue;
         }
 
         const math::Quat rotation = entry.node.getWorldRotation();
         mixer.setListener({.position = position, .forward = rotation.rotate(math::Vec3::forward()), .up = rotation.rotate(math::Vec3::up()), .velocity = velocity});
-        placed = true;
+        placing = true;
     }
 }
 

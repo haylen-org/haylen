@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 276 of the contract.
+The engine follows version 277 of the contract.
 
 ## The context ai
 
@@ -888,6 +888,7 @@ In Lua: the module `haylen.audio` reaches it.
 | `listBusEffects(bus: handle<Bus>, effects: sink<EffectEntry>)` | Nothing | `frame` | `stale`, `failed` | Writes the effects of the chain of a bus into the sink in the order they process it. |
 | `setListener(listener: struct<Spatializer.Listener>)` | Nothing | `frame` | `invalid`, `unsupported` | Places the listener, which places every positional voice for it at once. |
 | `getListener()` | `struct<Spatializer.Listener>` | `frame` | None | Returns the listener. |
+| `shiftOrigin(offset: dvec3)` | Nothing | `frame` | `invalid` | Moves the listener and every voice and zone of the space `world` to an origin moved by the offset, so each position is smaller by it and nothing sounds different, as the world moves with the origin of a 3D node tree. |
 | `setSpatialization(space: enum<Spatializer.Space>, settings: struct<Spatializer.Spatialization>)` | Nothing | `frame` | `invalid`, `unsupported` | Sets how the positional voices of a space sound, which they follow at once. |
 | `getSpatialization(space: enum<Spatializer.Space>)` | `struct<Spatializer.Spatialization>` | `frame` | None | Returns how the positional voices of a space sound. |
 | `setSpatializer(spatializer: object<Spatializer>, owner: owner)` | Nothing | `frame` | `invalid`, `stale` | Places every positional voice with a spatializer, such as the spatializer of a plugin, until its owner ends and the built-in spatializer places them again. |

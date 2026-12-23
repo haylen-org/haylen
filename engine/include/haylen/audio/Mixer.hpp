@@ -27,6 +27,7 @@
 #include "haylen/core/Signal.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeDescriptor.hpp"
+#include "haylen/math/DVec3.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -396,6 +397,9 @@ class Mixer final {
     // Places the listener, which places every positional voice for it at once, so a listener that an app moves to the predicted pose of the head of XR, as the frame of the session tells it before the app updates, hears with that pose in the same frame. Throws `std::invalid_argument` for a position or a velocity that is not finite, or a forward and an up that are not finite, have no length or run along each other.
     void setListener(const Listener& value);
     [[nodiscard]] const Listener& getListener() const noexcept;
+
+    // Moves the listener and every voice and zone of the space `World` to an origin moved by the offset, so each position is smaller by it and nothing sounds different. A 3D node tree whose listener component places the listener calls it as its origin moves. Throws `std::invalid_argument` for an offset that is not finite.
+    void shiftOrigin(const math::DVec3& offset);
 
     // Sets how the positional voices of the space sound, which they follow at once. Throws `std::invalid_argument` for distances outside 0 <= minimum < maximum, a minimum of 0 with the inverse or exponential model, a negative rolloff, Doppler factor or air absorption, or a pan distance or speed of sound that is not positive.
     void setSpatialization(Emitter::Space space, const Spatialization& value);

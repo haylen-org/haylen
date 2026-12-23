@@ -174,22 +174,29 @@ self.cells:add({name = 'island', prefab = 'islands/north.prefab', position = m.d
 
 ### What the app moves itself
 
-The nodes, the cells and the physics world move with the origin. A position that the app keeps in a variable of its own does not, so the app moves it in a listener of `originShifted`, or keeps it as a place in the world:
+What belongs to the world of nodes moves with the origin: the nodes, the cells, the physics world, the render world and the sound of the tree that holds the listener. What the app keeps itself does not, so the app moves it in a listener of `originShifted`. A camera, an emitter and other objects that remember places take the offset of the event, and a plain position goes through `offset:rebase`:
 
 ```lua
 events.on('originShifted', function(event)
-    local offset = event.offset:toVec3()
-    self.camera.position = self.camera.position - offset
-    self.target = self.target - offset
+    self.camera:shiftOrigin(event.offset)
+    self.smoke:shiftOrigin(event.offset)
+    self.target = event.offset:rebase(self.target)
 end, {owner = self})
 ```
 
 | What | How it moves |
 | --- | --- |
 | Nodes, bodies, joints, characters, vehicles, ray batches and senses | With the origin. |
+| Instances, lights, decals, sprites, lines and splats of the render world, with a node or without one, and a pick or a capture that waits for its answer | With the origin. The motion vectors and the shadows of the sun see no motion. |
+| The targets and the spring bones of an [`animator3d`](../lua-api/animation3d.md) component | With the origin. A modifier of a script that keeps places of its own moves them itself. |
+| The listener, the voices and the zones of the space `'world'` | With the origin of the tree whose [`listener3d`](../lua-api/audio.md#the-listener3d-component) component places the listener. An app that calls `audio.setListener` calls [`audio.shiftOrigin`](../lua-api/audio.md#audioshiftoriginoffset). |
 | Prefabs that `tree:instantiateAsync` and the cells still build | With the origin. They stand at the place that the app asked for. |
-| A camera, a target or a waypoint that the app keeps | The app takes the offset away. |
+| A camera, a camera control and a transition of cameras | The app calls `camera:shiftOrigin`, `control:shiftOrigin`, which moves the camera of the control too, or `transition:shiftOrigin`. |
+| An emitter, a trail and the lines of `graphics3d.debugDraw` that stay for a while | The app calls their `shiftOrigin`. |
+| The waves of water and the wind | The app gives [`graphics3d.setWaves`](../lua-api/graphics3d.md#graphics3dsetwavesmaterial-waves-time-options) the `origin` of the tree and calls [`graphics3d.shiftWind`](../lua-api/graphics3d.md#graphics3dshiftwindwind-offset), so the crests and the gusts stay where they are. |
+| The `position` of a terrain, of a grid of terrain tiles, of a rig of XR and of a gizmo, and a target or a waypoint that the app keeps | The app sets it to `event.offset:rebase(position)`. |
 | A tween, a timeline or a behavior that drives the position of a root node to a fixed goal | The app starts it again with the new goal, or moves a child of a node that stands still. |
+| A material that reads places of the world, such as the [projection](materials.md#textures-along-the-world) `'world'`, a terrain surface, or the textures of the chunks of a terrain | The texture stays in place while its repeat divides the step, such as 0.5, 1, 2 or 4 meters in 64. The random shifts of stochastic tiling fall another way after a move, so give such a surface the projection `'object'` or texture coordinates of its mesh. |
 | A [navigation mesh](navigation.md) of a world | It stays where it is. The components `agent3d` and `obstacle3d` convert by themselves, and an app that asks the mesh or its crowd converts with `navigation3d.meshOrigin`. |
 | A navigation mesh, a crowd or a volume without a world and an index of `haylen.spatial3d` | They stay in a space of their own. The app keeps the place of their zero in the world and converts with `tree:toGlobal` and `tree:toLocal`. |
 | A save, a map and a message to another player | They hold places in the world, from `tree:toGlobal(position)`, which `tree:toLocal(place)` turns back. |

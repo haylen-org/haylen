@@ -3,16 +3,22 @@
 #include <cstdint>
 #include <map>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "audio/SoundData.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
+#include "haylen/assets/Manager.hpp"
 #include "haylen/audio/Audio.hpp"
+#include "haylen/audio/Emitter.hpp"
 #include "haylen/audio/Listener.hpp"
 #include "haylen/audio/Mixer.hpp"
+#include "haylen/audio/Sound.hpp"
+#include "haylen/audio/Spatializer.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Variant.hpp"
@@ -110,6 +116,27 @@ TEST_F(AudioComponents3DTest, BeginsASoundAtItsStartTime) {
     speaker.set("playing", core::Variant::fromBool(true));
     fixture.frames(1);
     EXPECT_EQ(mixer().getVoiceCount(), 1U);
+}
+
+// The listener, the sounds of nodes and the voices at a point of the world stay where they were in it, so none of them moves for the Doppler effect.
+TEST_F(AudioComponents3DTest, HearsNoMotionAsTheOriginMoves) {
+    static_cast<void>(tree->add({.position = {1000.0F, 1.0F, 0.0F}}).addComponent(findType("listener3d")));
+    static_cast<void>(tree->add({.position = {1003.0F, 1.0F, 0.0F}}).addComponent(findType("sound3d"), core::Json{{"sound", "audio/tone.wav"}, {"loop", true}}));
+    const audio::Sound tone(fixture.engine().getAssets().load<std::shared_ptr<audio::SoundData>>("sound", "audio/tone.wav"));
+    const audio::Mixer::VoiceId point = mixer().play(tone, {.loop = true, .emitter = audio::Emitter{.position = {1000.0F, 1.0F, -4.0F}}});
+    fixture.frames(3);
+
+    tree->shiftOrigin({1000.0, 0.0, 0.0});
+    test::VectorExpectations::expectNear(mixer().getListener().position, {0.0F, 1.0F, 0.0F});
+    fixture.frames(2);
+
+    test::VectorExpectations::expectNear(mixer().getListener().position, {0.0F, 1.0F, 0.0F});
+    test::VectorExpectations::expectNear(mixer().getListener().velocity, {0.0F, 0.0F, 0.0F});
+
+    const std::optional<audio::Spatializer::Mix> mix = mixer().getSpatialMix(point);
+    ASSERT_TRUE(mix.has_value());
+    EXPECT_NEAR(mix->pitch, 1.0F, 1e-4F);
+    EXPECT_NEAR(mix->distance, 4.0F, 1e-3F);
 }
 
 TEST_F(AudioComponents3DTest, RefusesSoundsThatCannotPlay) {

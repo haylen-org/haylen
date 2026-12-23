@@ -411,6 +411,25 @@ void MixerState::placeAll() {
     }
 }
 
+void MixerState::shiftOrigin(const math::DVec3& offset) {
+    listener.position = offset.rebase(listener.position);
+
+    for (const std::unique_ptr<Voice>& voice : voices) {
+        if (!voice->emitter || voice->emitter->space != Emitter::Space::World) {
+            continue;
+        }
+
+        voice->emitter->position = offset.rebase(voice->emitter->position);
+        voice->lastPosition = offset.rebase(voice->lastPosition);
+    }
+
+    for (ZoneEntry& entry : zones) {
+        if (entry.zone.space == Emitter::Space::World) {
+            entry.zone.center = offset.rebase(entry.zone.center);
+        }
+    }
+}
+
 Spatialization& MixerState::getSpatialization(Emitter::Space space) noexcept {
     return spatializations[static_cast<std::size_t>(space)];
 }

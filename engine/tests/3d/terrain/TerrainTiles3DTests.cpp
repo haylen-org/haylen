@@ -70,6 +70,22 @@ TEST_F(TerrainTiles3DTest, SharesTheEdgesOfTilesSoTheyMeet) {
     EXPECT_NEAR(hit->point.y, 1.0F, 1e-4F);
 }
 
+// The grid moves with its tiles, and a tile that loads while it moves stands at its place.
+TEST_F(TerrainTiles3DTest, MovesWithItsTilesAsItsPositionChanges) {
+    TerrainTiles3D tiles(makeOptions());
+    placeWanted(tiles, tiles.update({8.0F, 0.0F, 8.0F}));
+    const std::vector<TerrainTiles3D::Key> wanted = tiles.update({24.0F, 0.0F, 8.0F}).wanted;
+    ASSERT_FALSE(wanted.empty());
+    auto late = std::make_shared<Terrain3D>(tiles.getTileOptions(wanted.front()));
+
+    tiles.setPosition({-64.0F, 2.0F, 0.0F});
+    EXPECT_EQ(tiles.getHeight(-64.0F + 20.0F, 4.0F), 3.0F);
+    EXPECT_FALSE(tiles.getHeight(20.0F, 4.0F).has_value());
+
+    const Terrain3D& placed = tiles.place(wanted.front(), std::move(late));
+    EXPECT_EQ(placed.getOptions().position, tiles.getTileOptions(wanted.front()).position);
+}
+
 TEST_F(TerrainTiles3DTest, RefusesTilesItDoesNotWaitFor) {
     TerrainTiles3D tiles(makeOptions());
     tiles.update({8.0F, 0.0F, 8.0F});

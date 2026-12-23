@@ -267,7 +267,7 @@ print(#grass % 8) -- 0
 | `resolution` | integer | read | Samples along each side. |
 | `size` | number | read | Meters of each side. |
 | `height` | number | read | Meters of a sample of 16 bits of 65535. |
-| `position` | `Vec3` | read | The sample of the smallest x and z. |
+| `position` | `Vec3` | read and write | The sample of the smallest x and z. Writing it moves the terrain and leaves its samples and the meshes of its chunks as they are, such as with the [origin of a large world](../3d/world-cells.md#what-the-app-moves-itself). |
 | `spacing` | number | read | Meters between two samples. |
 | `chunkCells` | integer | read | Cells of the side of the smallest chunk. |
 | `layers` | integer | read | Paint layers. |
@@ -391,6 +391,7 @@ print(chunks[1].tile.column ~= nil, mesh.vertexCount) -- true 25
 
 | Property | Type | Access | Description |
 | --- | --- | --- | --- |
+| `position` | `Vec3` | read and write | The place of the tile at column 0 and row 0. Writing it moves the grid with its placed tiles, such as with the [origin of a large world](../3d/world-cells.md#what-the-app-moves-itself), and a tile that still loads takes its place as `tiles:place` gets it. |
 | `tileCount` | integer | read | The placed tiles. |
 
 ```lua
@@ -504,4 +505,4 @@ print(terrain3d.newSurface().lowWeights) -- nil
 | `The scatter placed more instances than a float buffer holds. Scatter a smaller region.` | Raised by `terrain:scatter` over a very large region with a small `spacing`. |
 | `Terrain tiles keep at most <limit> tiles around the viewer, so the "unloadRadius" of tiles of <size> meters reaches too far.` | Raised by `terrain3d.newTiles`. |
 | `The viewer of terrain tiles must be a finite point.` | Raised by `tiles:update`. |
-| `The terrain of a tile takes the options that the tiles give it for its place.` | Raised when a tile gets a terrain of another place or size than the one that `tiles:newTile` makes. |
+| `The terrain of a tile takes the options that the tiles give it.` | Raised when a tile gets a terrain of another size or resolution than the one that `tiles:newTile` makes. |

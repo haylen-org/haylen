@@ -181,6 +181,7 @@ class AudioBinding final {
     static int busStats(lua_State* L);
     static int emitters(lua_State* L);
     static int setListener(lua_State* L);
+    static int shiftOrigin(lua_State* L);
     static int listener(lua_State* L);
     static int setSpatialization(lua_State* L);
     static int spatialization(lua_State* L);

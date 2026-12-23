@@ -269,7 +269,8 @@ scene.push({name = 'title'})
 ```lua
 events.on('originShifted', function(event)
     if event.tree == self.tree.key then
-        self.camera.position = self.camera.position - event.offset:toVec3()
+        self.camera:shiftOrigin(event.offset)
+        self.goal = event.offset:rebase(self.goal)
     end
 end, {owner = self})
 ```

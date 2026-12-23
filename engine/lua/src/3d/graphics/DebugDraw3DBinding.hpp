@@ -75,6 +75,7 @@ class DebugDraw3DBinding final {
     static int polarGrid(lua_State* L);
     static int plane(lua_State* L);
     static int text(lua_State* L);
+    static int shiftOrigin(lua_State* L);
 
     static int light(lua_State* L);
     static int camera(lua_State* L);

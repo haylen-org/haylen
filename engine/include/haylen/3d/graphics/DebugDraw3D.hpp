@@ -12,6 +12,7 @@
 #include "haylen/debug/DebugDrawProvider.hpp"
 #include "haylen/math/Box3D.hpp"
 #include "haylen/math/Color.hpp"
+#include "haylen/math/DVec3.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -77,6 +78,9 @@ class DebugDraw3D final : public debug::DebugDrawProvider {
 
     // Takes the seconds from the duration of every line and label that a frame drew, forgets those whose time is over and returns whether there were any, so what the next frame draws changed.
     bool advance(float seconds) noexcept;
+
+    // Moves the lines and labels to an origin moved by the offset, so what stays for a while keeps its place in the world. Throws `std::invalid_argument` for an offset that is not finite.
+    void shiftOrigin(const math::DVec3& offset);
 
     // The world that the view shows, so a drawer draws only what lies in it, or null once the world is gone and for the drawing of every view.
     [[nodiscard]] std::shared_ptr<RenderWorld3D> getWorld() const noexcept {

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `0ba37f1fc96780bc893b458c33fa55d21d4ef3a589c2169f291a5ebe9624316b`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `1bfcf9eb617b45fff321423ac3567d9cd6bc26ab30d7b389da2cd5e2754bc6c9`.
 #pragma once
 
 #include <array>
@@ -18,6 +18,7 @@
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/ProcessMode.hpp"
+#include "haylen/math/DVec3.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/platform/AudioRouteClient.hpp"
@@ -816,6 +817,12 @@ class MixerClient final {
         HaylenAudioSpatializerListener result{};
         table->getListener(self, &result);
         return SpatializerClient::Listener::fromC(result);
+    }
+
+    void shiftOrigin(haylen::math::DVec3 offset) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->shiftOrigin(self, haylen::core::ContractValues::toC(offset), failure.getError());
+        failure.check(code, kName, "shiftOrigin");
     }
 
     void setSpatialization(SpatializerClient::Space space, const SpatializerClient::Spatialization& settings) const {
