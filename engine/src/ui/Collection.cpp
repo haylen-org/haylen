@@ -1022,12 +1022,10 @@ bool Collection::isCovered(const CollectionCell& cell) const {
 
 // Cells a place beyond the window stay bound, so a player who turns back rebinds nothing, and so do the current sticky item and the item that waits for the focus.
 void Collection::releaseOutside(const Range& window, std::optional<std::size_t> sticky) {
-    const CollectionPlacement::Range kept = placement->widen({.first = window.first, .last = window.last});
-    const std::size_t keepFirst = kept.first;
-    const std::size_t keepLast = kept.last;
+    const CollectionPlacement::Range held = placement->widen({.first = window.first, .last = window.last});
     // clang-format off
     std::erase_if(cells, [&](const std::shared_ptr<CollectionCell>& cell) {
-        const bool kept = (cell->index >= keepFirst && cell->index <= keepLast) || cell->index == sticky || cell->index == pendingFocus || (lift && cell->index == lift->index);
+        const bool kept = (cell->index >= held.first && cell->index <= held.last) || cell->index == sticky || cell->index == pendingFocus || (lift && cell->index == lift->index);
         if (!kept) {
             release(cell);
         }
