@@ -3,7 +3,6 @@ import shutil
 from pathlib import Path
 from typing import Any, ClassVar
 
-from haylen.contract.contract_boundary import ContractBoundary
 from haylen.contract.contract_description import ContractDescription
 from haylen.core.repository import Repository
 
@@ -126,8 +125,8 @@ class ContractFixture:
         }
 
     @staticmethod
-    def folder(tmp_path: Path, documents: list[dict[str, Any]], version: int = 3) -> Path:
-        """Writes a description of the documents with the version and the digest that match it."""
+    def folder(tmp_path: Path, documents: list[dict[str, Any]], version: int = 2) -> Path:
+        """Writes a description of the documents that no run of the generator recorded yet, so the first one grows the version."""
         folder = tmp_path / "engine" / "contract"
         folder.mkdir(parents=True)
         boundary = tmp_path / "engine" / "include" / "haylen" / "contract" / "HaylenContract.h"
@@ -135,12 +134,11 @@ class ContractFixture:
         shutil.copy(Repository.ENGINE / "include" / "haylen" / "contract" / "HaylenContract.h", boundary)
         for document in documents:
             (folder / f"{document['context']}.json").write_text(json.dumps(document), encoding="utf-8")
-        digest = ContractDescription.digest_of(folder, ContractBoundary.headers(tmp_path / "engine" / "include"))
-        (folder / "contract.json").write_text(json.dumps({"version": version, "digest": digest}), encoding="utf-8")
+        (folder / "contract.json").write_text(json.dumps({"version": version, "digest": "0" * 64}), encoding="utf-8")
         (tmp_path / ".clang-format").write_text((Repository.ROOT / ".clang-format").read_text(encoding="utf-8"), encoding="utf-8")
         return folder
 
     @staticmethod
     def description(tmp_path: Path, documents: list[dict[str, Any]]) -> ContractDescription:
         folder = ContractFixture.folder(tmp_path, documents)
-        return ContractDescription.load(folder, ContractBoundary.headers(folder.parent / "include"), "engine/contract")
+        return ContractDescription.load(folder, "engine/contract")

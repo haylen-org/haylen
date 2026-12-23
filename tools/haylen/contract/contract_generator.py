@@ -89,7 +89,7 @@ class ContractGenerator:
         return path.relative_to(self.paths.root).as_posix()
 
     def load(self) -> ContractDescription:
-        description = ContractDescription.load(self.paths.description, self.paths.boundary, self.shown(self.paths.description))
+        description = ContractDescription.load(self.paths.description, self.shown(self.paths.description))
         problems = ContractRules(description).problems()
         if problems:
             lines = "\n".join(f"  {problem}" for problem in problems)
@@ -97,9 +97,9 @@ class ContractGenerator:
         return description
 
     def generate(self, process: Process) -> dict[str, object]:
-        """Grows the version when the description or a header of the boundary changed, writes every generated file and removes the generated files that the description no longer names."""
+        """Grows the version when the digest of the contract changed, writes every generated file and removes the generated files that the description no longer names."""
         description = self.load()
-        digest = description.digest()
+        digest = self.digest(description)
         if digest != description.recorded:
             description.version += 1
             description.recorded = digest
@@ -120,9 +120,9 @@ class ContractGenerator:
     def check(self, process: Process) -> dict[str, object]:
         description = self.load()
         problems = []
-        if description.digest() != description.recorded:
+        if self.digest(description) != description.recorded:
             problems.append(
-                f'The description in `{self.shown(self.paths.description)}` or a hand-written header that engine parts compile in changed since version {description.version} of the contract. Run "haylen engine contract", which grows the version and generates the layers again.'
+                f'The description in `{self.shown(self.paths.description)}` or a header that engine parts compile in changed since version {description.version} of the contract. Run "haylen engine contract", which grows the version and generates the layers again.'
             )
         outputs = self.outputs(process, description)
         for path, text in outputs.items():
@@ -136,24 +136,39 @@ class ContractGenerator:
             raise OutdatedContractError(f"The plugin contract is not what its description generates:\n{lines}", origin=self.shown(self.paths.description))
         return {"version": description.version, "files": len(outputs)}
 
-    def outputs(self, process: Process, description: ContractDescription) -> dict[Path, str]:
-        """Every generated file with its content."""
+    def digest(self, description: ContractDescription) -> str:
+        """The digest of the contract, which grows its version when it changes: the files of the description, the hand-written headers of the boundary, and the generated headers that engine parts compile in, as the writers give them before their format and their first line."""
+        contents = {self.shown(path): path.read_bytes().replace(b"\r\n", b"\n") for path in [*description.files(), *self.paths.boundary]}
+        contents |= {self.shown(path): text.encode("utf-8") for path, (_, text) in self.layer_sources(description).items()}
+        digest = hashlib.sha256()
+        for name, content in contents.items():
+            digest.update(name.encode("utf-8") + b"\0" + content + b"\0")
+        return digest.hexdigest()
+
+    def layer_sources(self, description: ContractDescription) -> dict[Path, tuple[str, str]]:
+        """The C header and the C++ layer of every context, each file with the file of the description that it comes from and its text."""
         c_header = CHeaderWriter(description)
         cpp_layer = CppLayerWriter(description)
-        fakes = FakeWriter(description)
         sources: dict[Path, tuple[str, str]] = {}
-        if self.paths.version is not None:
-            version_source = f"{self.shown(self.paths.description)}/{ContractDescription.VERSION_FILE}"
-            sources[self.paths.version] = (version_source, c_header.version_header())
         for file, document in description.contexts:
             source = f"{self.shown(self.paths.description)}/{file}"
             include = self.paths.layers[document.get("layer", ContractGenerator.CORE)]
             sources[include / CHeaderWriter.FOLDER / ContractNames.c_header(document["context"])] = (source, c_header.header(document))
             for relative, text in cpp_layer.files(document).items():
                 sources[include / relative] = (source, text)
-            if self.paths.fakes is not None:
+        return sources
+
+    def outputs(self, process: Process, description: ContractDescription) -> dict[Path, str]:
+        """Every generated file with its content."""
+        sources = self.layer_sources(description)
+        if self.paths.version is not None:
+            version_source = f"{self.shown(self.paths.description)}/{ContractDescription.VERSION_FILE}"
+            sources[self.paths.version] = (version_source, CHeaderWriter(description).version_header())
+        if self.paths.fakes is not None:
+            fakes = FakeWriter(description)
+            for file, document in description.contexts:
                 for relative, text in fakes.files(document).items():
-                    sources[self.paths.fakes / relative] = (source, text)
+                    sources[self.paths.fakes / relative] = (f"{self.shown(self.paths.description)}/{file}", text)
         if self.paths.scripted is not None:
             scripted = LuaProviderWriter(description).files() | LuaClientWriter(description).files()
             for relative, text in scripted.items():

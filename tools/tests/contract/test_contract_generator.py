@@ -3,7 +3,6 @@ import json
 import pytest
 
 from haylen.contract.c_header_writer import CHeaderWriter
-from haylen.contract.contract_boundary import ContractBoundary
 from haylen.contract.contract_description import ContractDescription
 from haylen.contract.contract_generator import ContractGenerator
 from haylen.contract.contract_rules import ContractRules
@@ -110,10 +109,10 @@ class ContractGeneratorTest:
     def test_a_description_that_breaks_its_schema_names_the_file(self, tmp_path):
         folder = ContractFixture.folder(tmp_path, [{"context": "Wrong", "documentation": "A context."}])
         with pytest.raises(InvalidManifestError) as raised:
-            ContractDescription.load(folder, ContractBoundary.headers(folder.parent / "include"), "engine/contract")
+            ContractDescription.load(folder, "engine/contract")
         assert "engine/contract/Wrong.json" in raised.value.message
 
-    def test_a_description_that_changes_without_a_new_version_fails_the_check_and_the_generator_grows_it(self, tmp_path):
+    def test_a_contract_that_changes_without_a_new_version_fails_the_check_and_the_generator_grows_it(self, tmp_path, monkeypatch):
         document = ContractFixture.document()
         folder = ContractFixture.folder(tmp_path, [document])
         generator = ContractGenerator.repository(tmp_path, BuildTools.CLANG_FORMAT.require())
@@ -125,11 +124,19 @@ class ContractGeneratorTest:
         (folder / "test.json").write_text(json.dumps(document), encoding="utf-8")
         with pytest.raises(OutdatedContractError) as raised:
             generator.check(ToolingFixture(tmp_path).context.process)
-        assert "The description in `engine/contract` or a hand-written header that engine parts compile in changed since version 3 of the contract." in raised.value.message
+        assert "The description in `engine/contract` or a header that engine parts compile in changed since version 3 of the contract." in raised.value.message
 
         assert generator.generate(ToolingFixture(tmp_path).context.process)["version"] == 4
         assert generator.check(ToolingFixture(tmp_path).context.process)["version"] == 4
         assert json.loads((folder / "contract.json").read_text(encoding="utf-8"))["version"] == 4
+
+        # The code that the writers give the generated headers belongs to the contract too, since a prebuilt engine part holds it.
+        client = CppLayerWriter.client
+        monkeypatch.setattr(CppLayerWriter, "client", lambda *arguments: client(*arguments) + "\n// Another client.\n")
+        with pytest.raises(OutdatedContractError) as raised:
+            generator.check(ToolingFixture(tmp_path).context.process)
+        assert "changed since version 4 of the contract." in raised.value.message
+        assert generator.generate(ToolingFixture(tmp_path).context.process)["version"] == 5
 
     def test_a_generated_file_edited_by_hand_fails_the_check_and_is_found_without_the_generator(self, tmp_path):
         ContractFixture.folder(tmp_path, [ContractFixture.document()])

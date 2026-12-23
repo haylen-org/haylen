@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "The version of the plugin contract",
-  "description": "The version of the plugin contract and the digest of its description, which `haylen engine contract` writes and grows together.",
+  "description": "The version of the plugin contract and the digest of its description and of the headers that engine parts compile in, which `haylen engine contract` writes and grows together.",
   "type": "object",
   "additionalProperties": false,
   "required": ["version", "digest"],

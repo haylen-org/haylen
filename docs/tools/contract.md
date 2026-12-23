@@ -284,7 +284,7 @@ The folder `engine/tests/data/contract/description` holds a description of the t
 
 ## The version and the checks
 
-The file `engine/contract/contract.json` holds the version of the contract and the digest of the description, the SHA-256 of every file of the description and of the hand-written headers that every engine part compiles in: `HaylenContract.h`, the headers `haylen/core/Contract*.hpp` and what they include, such as `Variant.hpp` and the vectors of `haylen/math/`. A prebuilt part carries their inline code and their layouts, so it runs only on an engine that holds the same ones. The command `haylen engine contract` grows the version when the digest changed, writes the generated files, formats them with `clang-format` and removes the generated files that no entry names anymore.
+The file `engine/contract/contract.json` holds the version of the contract and the digest of the contract, the SHA-256 of every file of the description and of the hand-written headers that every engine part compiles in: `HaylenContract.h`, the headers `haylen/core/Contract*.hpp` and what they include, such as `Variant.hpp` and the vectors of `haylen/math/`. It also covers the C headers and the clients and providers that the generator writes, so a generator that writes other code grows the version too, while one that writes the same code does not. A prebuilt part carries their inline code and their layouts, so it runs only on an engine that holds the same ones. The command `haylen engine contract` grows the version when the digest changed, writes the generated files, formats them with `clang-format` and removes the generated files that no entry names anymore.
 
 ```sh
 haylen engine contract
