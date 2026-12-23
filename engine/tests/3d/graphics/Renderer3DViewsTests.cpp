@@ -890,6 +890,20 @@ TEST_F(Renderer3DViewsTest, CapturesASkyIntoTheFacesOfAnEnvironment) {
     }
 }
 
+// An atmosphere with clouds takes the captured faces as every environment does, and its layers of clouds leave it, since the faces hold what they showed.
+TEST_F(Renderer3DViewsTest, CapturesASkyIntoAnEnvironmentWithClouds) {
+    lighting3d::Environment3D::Options cloudy{.sky = lighting3d::Environment3D::Sky::Atmosphere};
+    cloudy.clouds[0] = lighting3d::Environment3D::CloudLayer{};
+    const lighting3d::Environment3D environment = lighting3d::Environment3D::create(cloudy);
+    std::optional<std::string> answer;
+    const core::LifetimeSource owner;
+    getRenderer().captureSky(world, group, environment, {.resolution = 8}, [&answer](const std::string& error) { answer = error; }, owner.getLifetime());
+    ASSERT_TRUE(fixture.frameUntil([&answer] { return answer.has_value(); }, std::chrono::seconds(60)));
+    EXPECT_EQ(*answer, "");
+    EXPECT_EQ(environment.getOptions().sky, lighting3d::Environment3D::Sky::Faces);
+    EXPECT_FALSE(environment.getOptions().clouds[0].has_value());
+}
+
 // A preparation compiles what the views need for every mesh and material of the world, also those that are hidden, far behind the camera or without a place in its sight, and for their shadows, while the views of the app draw on. The first view of the prepared world then waits for no pipeline.
 TEST_F(Renderer3DViewsTest, PreparesTheWholeWorldBeforeItsFirstView) {
     static_cast<void>(world->addLight({.direction = {0.0F, -1.0F, -1.0F}, .castsShadows = true}));
