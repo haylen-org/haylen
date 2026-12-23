@@ -15,11 +15,13 @@
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/text/Direction.hpp"
 #include "haylen/ui/Collection.hpp"
 #include "haylen/ui/CollectionCell.hpp"
 #include "haylen/ui/CollectionItems.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/Theme.hpp"
+#include "haylen/ui/paint/DrawListPlayer.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/UiFixture.hpp"
 
@@ -199,6 +201,18 @@ TEST_F(DataGridTest, ScrollsTheColumnsOfTheBodySidewaysWhileThePinnedOnesStay) {
     wheel(getCell(*gui, grid, 2, 300.0F), 0.0F, -5000.0F, true);
     frames(60);
     EXPECT_NEAR(cell - findDrawnText(getUi(), "B1").origin.x, 160.0F, 0.5F);
+}
+
+// The titles of a right-to-left grid continue past its left edge, so they fade there and not beside the pinned column on the right.
+TEST_F(DataGridTest, FadesTheTitlesOfARightToLeftGridAlongTheEdgeTheyContinuePast) {
+    getUi().setDirection(text::Direction::RightToLeft);
+    auto gui = mountGrid(R"({"kind": "dataGrid", "id": "grid", "width": 400, "height": 600, "columns": [{"key": "name", "text": "Name", "width": 160, "pin": "start"}, {"key": "a", "text": "Alpha", "width": 200}, {"key": "b", "text": "Beta", "width": 200}]})");
+    show(gui->getCollection("grid"), 5);
+
+    const DrawListPlayer::Drawn drawn = inspect(getUi());
+    ASSERT_EQ(drawn.fades.size(), 1U);
+    EXPECT_EQ(drawn.fades.front().edges.left, 1.0F);
+    EXPECT_EQ(drawn.fades.front().edges.right, 0.0F);
 }
 
 TEST_F(DataGridTest, ResizesAndMovesAColumnFromItsTitle) {

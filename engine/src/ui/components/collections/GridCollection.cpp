@@ -21,7 +21,6 @@
 #include "haylen/ui/layout/LayoutContext.hpp"
 #include "haylen/ui/paint/PaintContext.hpp"
 #include "haylen/ui/paint/Painter.hpp"
-#include "ui/ScrollFade.hpp"
 
 namespace haylen::ui {
 
@@ -179,25 +178,11 @@ math::Rect2D GridCollection::getTitles(Context& context, const math::Rect2D& hea
     return {header.x, header.y, header.width, std::min(header.height, GridColumns::getTitleHeight(context))};
 }
 
-// The columns that are not pinned move on the pixels of the screen with the physics of the collection, and the rows fade along the edges past which they continue, the start only where no pinned column covers what scrolls under it. The rows paint as pictures that cannot stretch sideways, so they stop at their ends where the physics stretches. A mirrored grid starts at its right end, so its offset counts from there while the wheel counts from the left.
+// The columns that are not pinned move on the pixels of the screen with the physics of the collection, and the rows fade along the edges past which they continue, the start only where no pinned column covers what scrolls under it.
 void GridCollection::followSideways(Context& context, const math::Rect2D& rows) {
-    const ScrollPhysics finger = context.getScrollPhysics(getScrollPhysics(), true);
-    sideways.setPhysics(finger, context.getScrollPhysics(getScrollPhysics(), false), false, finger != ScrollPhysics::Stretch);
     const float body = std::max(0.0F, rowSpan.width - columns.getPinnedWidth());
     sideways.setRange(columns.getScrollRange(rowSpan.width), body);
-
-    const ItemStack::Id area = context.getId("##sideways");
-    const bool underPointer = getPointerState().isOver();
-    const bool mirrored = context.isRightToLeft();
-    const double position = mirrored ? sideways.getMaximum() - sideways.getOffset() : sideways.getOffset();
-    const Context::WheelScroll wheel = context.takeWheel(area, rows, true, position, sideways.getMaximum(), underPointer);
-    sideways.follow(wheel, mirrored ? 1.0 : -1.0);
-    sidewaysFinger.follow(context, sideways, area, rows, true, underPointer, mirrored);
-    sideways.update(context.getDeltaSeconds());
-
-    if (sideways.isMoving()) {
-        context.requestFrame();
-    }
+    sideways.follow(context, context.getId("##sideways"), rows, getScrollPhysics());
 
     const double shown = std::clamp(sideways.getOffset(), 0.0, sideways.getMaximum());
     setCrossScroll(columns.getPinnedWidth() > 0.0F ? 0.0 : shown, sideways.getMaximum() - shown);
@@ -231,14 +216,11 @@ void GridCollection::revealColumn(Context& context, std::size_t column) {
         target += after;
     }
 
-    sideways.animateTo(std::clamp(target, 0.0, sideways.getMaximum()));
-    context.requestFrame();
+    sideways.moveTo(context, target);
 }
 
 void GridCollection::scrollSideways(Context& context, int step) {
-    const double target = sideways.getOffset() + static_cast<double>(step) * context.getMetric(Theme::Metric::ScrollLine);
-    sideways.animateTo(std::clamp(target, 0.0, sideways.getMaximum()));
-    context.requestFrame();
+    sideways.moveTo(context, sideways.getOffset() + static_cast<double>(step) * context.getMetric(Theme::Metric::ScrollLine));
 }
 
 // The handles at the ends of the resizable titles come after the titles, so they lie over them and a press on the edge between two columns resizes. A sortable title is a button, which screen readers read as selected while the rows are sorted by its column, and any other title reads as a heading.
@@ -438,8 +420,7 @@ void GridCollection::drawFilters(Context& context, const math::Rect2D& band) {
         std::optional<graphics2d::Renderer2D::Fade> fade;
         if (!pinned) {
             context.pushClip(body);
-            const double shown = std::clamp(sideways.getOffset(), 0.0, sideways.getMaximum());
-            fade = ScrollFade::getEdges(context, body, true, columns.getPinnedWidth() > 0.0F ? 0.0 : shown, sideways.getMaximum() - shown);
+            fade = sideways.getFade(context, body, columns.getPinnedWidth() > 0.0F);
         }
 
         if (fade) {
@@ -490,7 +471,7 @@ void GridCollection::paint(PaintContext& paintContext, Painter& painter) {
     Surfaces::drawBox(painter, context, {content.x, header.y, content.width, header.height}, getPartStyle("header"));
 
     const std::optional<Sort> sort = getSort();
-    columns.paintTitles(painter, context, getTitles(context, header), offset, sort ? std::optional<std::size_t>(sort->column) : std::nullopt, sort && sort->descending);
+    columns.paintTitles(painter, context, getTitles(context, header), sideways, sort ? std::optional<std::size_t>(sort->column) : std::nullopt, sort && sort->descending);
 
     painter.drawChildren();
     const float pinned = columns.getPinnedWidth();

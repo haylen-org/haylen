@@ -14,8 +14,7 @@
 #include "haylen/ui/InteractionState.hpp"
 #include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/layout/Constraints.hpp"
-#include "ui/ScrollFinger.hpp"
-#include "ui/Scroller.hpp"
+#include "ui/SidewaysScroll.hpp"
 #include "ui/Widgets.hpp"
 #include "ui/components/collections/GridColumns.hpp"
 #include "ui/editing/EditableText.hpp"
@@ -186,8 +185,7 @@ class GridCollection : public Collection {
     std::vector<InteractionState> pendingStates;
     std::optional<TitleDrag> titleDrag;
 
-    Scroller sideways;
-    ScrollFinger sidewaysFinger;
+    SidewaysScroll sideways;
     math::Rect2D rowSpan;
 
     // Where the titles drew last, which tells the gestures of a press before the frame draws.

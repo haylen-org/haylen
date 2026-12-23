@@ -20,8 +20,8 @@
 #include "haylen/ui/Theme.hpp"
 #include "haylen/ui/editing/TextValue.hpp"
 #include "haylen/ui/layout/Constraints.hpp"
-#include "ui/ScrollFinger.hpp"
 #include "ui/Scroller.hpp"
+#include "ui/SidewaysScroll.hpp"
 
 namespace haylen::ui {
 
@@ -205,8 +205,7 @@ class Chart final : public Component {
     double wheelZoom = 1.0;
     std::optional<float> zoomAnchor;
 
-    Scroller pan;
-    ScrollFinger panFinger;
+    SidewaysScroll pan;
     Scroller zoomWheel;
 
     // The slot, bin or point that the values show for, and whether a tap or the arrows keep it shown once the pointer leaves.

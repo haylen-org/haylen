@@ -23,6 +23,7 @@ class Context;
 class InteractionState;
 class Painter;
 class PropertyReader;
+class SidewaysScroll;
 
 // The columns of a data grid or a tree table: the value of an item that each one shows, its title and its width, the type of the rows that they generate for the collection and the header that names them above the rows. Pinned columns come first and stay in place, and the others lie in the body of the rows, which scrolls sideways while they are wider than it. Columns with a width keep it, and the others share the rest of the body from their minimum widths, in the header and in the rows alike.
 class GridColumns final {
@@ -123,7 +124,7 @@ class GridColumns final {
     [[nodiscard]] std::optional<std::size_t> findAt(Context& context, const math::Rect2D& area, float scroll, math::Vec2 point) const;
 
     // Paints the titles of the columns over a line along the bottom of their band, with the arrow of the column the rows are sorted by. The titles of the body are clipped to it and fade where they continue past it.
-    void paintTitles(Painter& painter, Context& context, const math::Rect2D& titles, float scroll, std::optional<std::size_t> sorted, bool descending) const;
+    void paintTitles(Painter& painter, Context& context, const math::Rect2D& titles, const SidewaysScroll& scroll, std::optional<std::size_t> sorted, bool descending) const;
 
     // Paints the surface of the state of each title under it.
     void paintTitleHighlight(Painter& painter, Context& context, const math::Rect2D& titles, float scroll, const std::vector<InteractionState>& states) const;

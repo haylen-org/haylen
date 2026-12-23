@@ -1290,6 +1290,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/ScrollStretch.cpp
   src/ui/Scrollbar.cpp
   src/ui/Scroller.cpp
+  src/ui/SidewaysScroll.cpp
   src/ui/SoundLibrary.cpp
   src/ui/Style.cpp
   src/ui/motion/Interpolation.cpp

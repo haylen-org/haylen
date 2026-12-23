@@ -18,8 +18,7 @@
 #include "haylen/ui/Theme.hpp"
 #include "haylen/ui/editing/TextValue.hpp"
 #include "haylen/ui/layout/Constraints.hpp"
-#include "ui/ScrollFinger.hpp"
-#include "ui/Scroller.hpp"
+#include "ui/SidewaysScroll.hpp"
 
 namespace haylen::ui {
 
@@ -217,8 +216,7 @@ class Timeline final : public Component {
     double shownZoom = 1.0;
     double zoomScale = 1.0;
 
-    Scroller pan;
-    ScrollFinger panFinger;
+    SidewaysScroll pan;
     std::optional<Target> picked;
     std::optional<Target> pressed;
     std::optional<Drag> drag;

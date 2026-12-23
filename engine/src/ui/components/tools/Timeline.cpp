@@ -29,7 +29,6 @@
 #include "haylen/ui/style/ComponentStyle.hpp"
 #include "haylen/ui/style/Corners.hpp"
 #include "haylen/ui/style/Paint.hpp"
-#include "ui/ScrollFade.hpp"
 #include "ui/Typography.hpp"
 #include "ui/Widgets.hpp"
 
@@ -477,9 +476,6 @@ void Timeline::render(Context& context, const math::Rect2D& bounds) {
 
 // The lanes move on the pixels of a trackpad and the lines of a wheel along their length, and follow a finger past the slop, with the physics of the theme. The lanes paint as one picture that cannot stretch, so they stop at their ends where the physics stretches.
 void Timeline::followPan(Context& context, const math::Rect2D& lanes, const math::Rect2D& area) {
-    const ScrollPhysics finger = context.getScrollPhysics(std::nullopt, true);
-    pan.setPhysics(finger, context.getScrollPhysics(std::nullopt, false), false, finger != ScrollPhysics::Stretch);
-
     const double content = getContentWidth(lanes);
     pan.setRange(std::max(0.0, content - static_cast<double>(lanes.width)), lanes.width);
     if (zoomScale != 1.0) {
@@ -487,20 +483,7 @@ void Timeline::followPan(Context& context, const math::Rect2D& lanes, const math
         zoomScale = 1.0;
     }
 
-    const ItemStack::Id panId = context.getId("##pan");
-    const bool underPointer = getPointerState().isOver();
-    const bool mirrored = context.isRightToLeft();
-    const double position = mirrored ? pan.getMaximum() - pan.getOffset() : pan.getOffset();
-    const Context::WheelScroll wheel = context.takeWheel(panId, area, true, position, pan.getMaximum(), underPointer);
-    pan.follow(wheel, mirrored ? 1.0 : -1.0);
-    if (!drag && !scrubbing) {
-        panFinger.follow(context, pan, panId, area, true, underPointer, mirrored);
-    }
-
-    pan.update(context.getDeltaSeconds());
-    if (pan.isMoving()) {
-        context.requestFrame();
-    }
+    pan.follow(context, context.getId("##pan"), area, std::nullopt, !drag && !scrubbing);
 }
 
 // The ruler scrubs while it is held, a clip or a key that the drag of the press won follows the pointer, and a tap picks what it lands on or moves the playhead to an empty place of the lanes.
@@ -675,11 +658,7 @@ void Timeline::reveal(Context& context, const math::Rect2D& lanes, double start,
     const double content = getContentWidth(lanes);
     const double from = start / duration * content;
     const double length = (end - start) / duration * content;
-    const double shift = Scroller::getNearestShift(from - pan.getOffset(), length, lanes.width);
-    if (shift != 0.0) {
-        pan.animateTo(pan.getOffset() + shift);
-        context.requestFrame();
-    }
+    pan.reveal(context, from, length, lanes.width);
 }
 
 // Screen readers read the timeline as a slider of the playhead, with the text of each clip and key that shows in the lanes.
@@ -717,8 +696,7 @@ void Timeline::paint(PaintContext& paintContext, Painter& painter) {
     Surfaces::drawBox(painter, context, ruler, getPartStyle("ruler"));
 
     const math::Rect2D moving{lanes.x, ruler.y, lanes.width, lanes.getBottom() - ruler.y};
-    const double offset = pan.getOffset();
-    const std::optional<graphics2d::Renderer2D::Fade> fade = ScrollFade::getEdges(context, moving, true, context.isRightToLeft() ? pan.getMaximum() - offset : offset, context.isRightToLeft() ? offset : pan.getMaximum() - offset);
+    const std::optional<graphics2d::Renderer2D::Fade> fade = pan.getFade(context, moving);
     paintTracks(painter, context, bounds, lanes);
 
     painter.pushClip(moving);

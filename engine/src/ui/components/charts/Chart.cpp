@@ -30,7 +30,6 @@
 #include "haylen/ui/style/Edges.hpp"
 #include "haylen/ui/style/Paint.hpp"
 #include "haylen/ui/style/ResolvedStyle.hpp"
-#include "ui/ScrollFade.hpp"
 #include "ui/Typography.hpp"
 #include "ui/Widgets.hpp"
 
@@ -615,17 +614,7 @@ void Chart::followPan(Context& context, const math::Rect2D& plot) {
         pan.jumpTo(offset);
     }
 
-    const ItemStack::Id panId = context.getId("##pan");
-    const bool underPointer = getPointerState().isOver();
-    const bool mirrored = context.isRightToLeft();
-    const double position = mirrored ? pan.getMaximum() - pan.getOffset() : pan.getOffset();
-    const Context::WheelScroll wheel = context.takeWheel(panId, plot, true, position, pan.getMaximum(), underPointer);
-    pan.follow(wheel, mirrored ? 1.0 : -1.0);
-    panFinger.follow(context, pan, panId, plot, true, underPointer, mirrored);
-    pan.update(context.getDeltaSeconds());
-    if (pan.isMoving()) {
-        context.requestFrame();
-    }
+    pan.follow(context, context.getId("##pan"), plot, ScrollPhysics::Clamp);
 }
 
 // The mouse shows the values under it, a finger shows them while it holds the plot without moving it, and a tap keeps the values it lands on shown once the pointer leaves, until a tap on the same place lets them go.
@@ -637,7 +626,7 @@ void Chart::followPointer(Context& context, const math::Rect2D& plot) {
         const std::optional<std::size_t> tapped = findInspected(context, plot, press->position);
         pinned = tapped && !(pinned && tapped == inspected);
         shown = pinned ? tapped : std::nullopt;
-    } else if (press && press->isHeld() && !panFinger.isDragging()) {
+    } else if (press && press->isHeld() && !pan.isDragging()) {
         if (const std::optional<std::size_t> held = findInspected(context, plot, press->position)) {
             shown = held;
         }
@@ -690,11 +679,7 @@ void Chart::inspect(std::optional<std::size_t> value) {
 // The plot moves the least that shows the value.
 void Chart::reveal(Context& context, const math::Rect2D& plot, double value) {
     const double from = (value - domain.low) / (domain.high - domain.low) * getContentWidth(plot);
-    const double shift = Scroller::getNearestShift(from - pan.getOffset(), 0.0, plot.width);
-    if (shift != 0.0) {
-        pan.animateTo(pan.getOffset() + shift);
-        context.requestFrame();
-    }
+    pan.reveal(context, from, 0.0, plot.width);
 }
 
 // A value shows at most `decimals` decimals, without the zeros that end them.
@@ -814,9 +799,7 @@ void Chart::paint(PaintContext& paintContext, Painter& painter) {
     }
 
     const math::Rect2D moving{areas.frame.x, areas.frame.y, areas.frame.width, (axes ? areas.labels.getBottom() : areas.frame.getBottom()) - areas.frame.y};
-    const double offset = pan.getOffset();
-    const bool mirrored = context.isRightToLeft();
-    const std::optional<graphics2d::Renderer2D::Fade> fade = ScrollFade::getEdges(context, moving, true, mirrored ? pan.getMaximum() - offset : offset, mirrored ? offset : pan.getMaximum() - offset);
+    const std::optional<graphics2d::Renderer2D::Fade> fade = pan.getFade(context, moving);
     painter.pushClip(moving);
     if (fade) {
         painter.pushFade(moving, *fade);
