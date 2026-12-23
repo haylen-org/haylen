@@ -292,7 +292,7 @@
         },
         "textures": {
             "type": "object",
-            "description": "The compression profiles of the textures of the app, which the tooling reads when it builds the app: each rule gives the images whose paths under \"content\" match its pattern the profile that it names, and the first rule that matches decides.",
+            "description": "The compression profiles of the textures of the app, which the tooling reads when it builds the app: each rule gives the images whose paths under \"content\" match its pattern the profile that it names, the first rule that matches decides, and an image that no rule matches reaches the package as it is.",
             "additionalProperties": false,
             "properties": {
                 "profiles": {"type": "object", "propertyNames": {"$ref": "#/$defs/profileName"}, "additionalProperties": {"$ref": "#/$defs/textureProfile"}},
@@ -417,7 +417,8 @@
         "profileRule": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["match", "profile"],
+            "required": ["match"],
+            "description": "The profile that the files of a pattern take. A rule without a profile keeps its files as they are, so a rule before a wider one leaves some of its files out.",
             "properties": {
                 "match": {"type": "string", "minLength": 1, "description": "A pattern of asset paths, relative to \"content\" or under the prefix \"@<id>/\" of the content of a plugin, such as \"ui/**\" or \"@ocean-kit/**\"."},
                 "profile": {"$ref": "#/$defs/profileName"}
@@ -427,7 +428,7 @@
             "type": "object",
             "additionalProperties": false,
             "properties": {
-                "formats": {"type": "object", "propertyNames": {"$ref": "#/$defs/nativePlatform"}, "additionalProperties": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"enum": ["uastc", "etc1s", "astc", "bc", "none"]}}, "description": "The formats of the textures on each platform, in the order the build tries them, where \"none\" keeps the image as it is."},
+                "formats": {"type": "object", "propertyNames": {"type": "string", "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"}, "additionalProperties": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"enum": ["uastc", "etc1s", "astc", "bc", "none"]}}, "description": "The formats of the textures by the name of the platform, such as \"ios\", \"android\" or \"web\". A texture takes the first format of the list that holds its image, where \"none\" writes the pixels without compression and holds every image. A platform that the profile does not name takes [\"uastc\", \"none\"]."},
                 "quality": {"type": "number", "minimum": 0, "maximum": 1, "description": "The quality of the encoding, from 0 for the smallest files to 1 for the closest images."},
                 "mipmaps": {"type": "boolean", "description": "Whether the textures carry their levels of detail."},
                 "maxSize": {"type": "integer", "minimum": 1, "maximum": 16384, "description": "The longest side of a texture in pixels, which a larger image shrinks to."},

@@ -90,10 +90,15 @@ void ModelTool::runPrepare(common::CommandLine& arguments) {
 void ModelTool::runTexture(common::CommandLine& arguments) {
     const std::filesystem::path input = arguments.takeOption("input");
     const std::filesystem::path target = arguments.takeOption("output");
+    std::vector<TextureEncoder::Format> formats = arguments.takeNames<TextureEncoder::Format>("formats");
+    if (formats.empty()) {
+        formats.assign(TextureEncoder::kPlain.begin(), TextureEncoder::kPlain.end());
+    }
+
     const auto options = arguments.takeOptions<TextureEncoder::Options>();
     arguments.finish();
 
-    const TextureEncoder::Result result = TextureEncoder::write(input, target, options);
+    const TextureEncoder::Result result = TextureEncoder::write(input, target, formats, options);
     output << std::format("Wrote the texture of {} by {} pixels in {} with {} levels into \"{}\".\n", result.width, result.height, result.encoding, result.levels, target.generic_string());
 }
 

@@ -18,8 +18,13 @@ class ProductFolders:
 
     @staticmethod
     def imported(app: Path) -> Path:
-        """The import cache of an app, which every product of the app shares: the files that the tooling compiles and converts from the sources of the package, such as the shader packages of `content/shaders` and the textures of OpenEXR images, by their package paths, which the package carries next to its other files."""
+        """The import cache of an app, which every product of the app shares: the files that the tooling compiles and converts from the sources of the package, such as the shader packages of `content/shaders`, by their package paths, which the package carries next to its other files."""
         return ProductFolders.app_folder(app) / "imported"
+
+    @staticmethod
+    def prepared(app: Path, platform: str | None) -> Path:
+        """The assets that the model tool prepared for the packages of an app on a platform, or for a package without a target, by their package paths, which every product of the platform shares."""
+        return ProductFolders.app_folder(app) / "prepared" / (platform or "any")
 
     @staticmethod
     def of(app: Path, identity: str) -> ProductFolders:

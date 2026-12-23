@@ -1,4 +1,5 @@
 import shutil
+from collections.abc import Collection
 from pathlib import Path
 
 from haylen.core.errors.build_error import BuildError
@@ -6,7 +7,7 @@ from haylen.core.repository import Repository
 
 
 class Folders:
-    """Removes the folders that a step makes again or no longer needs, such as build trees and staging folders, which may not exist yet."""
+    """Removes the folders and files that a step makes again or no longer needs, such as build trees and staging folders, which may not exist yet."""
 
     @staticmethod
     def remove(folder: Path) -> None:
@@ -21,3 +22,13 @@ class Folders:
             raise BuildError(
                 f"The folder `{Repository.shown(folder)}` could not be removed, since `{Repository.shown(staying)}` stays: {reason}. Close what uses it, such as a running app or an editor, and try again."
             ) from error
+
+    @staticmethod
+    def keep_only(folder: Path, files: Collection[str]) -> None:
+        """Deletes every file of a folder whose path inside it is not among the given ones, and the folders that hold nothing any more."""
+        for path in sorted(folder.rglob("*"), reverse=True) if folder.is_dir() else []:
+            if path.is_dir() and not path.is_symlink():
+                if not any(path.iterdir()):
+                    path.rmdir()
+            elif path.relative_to(folder).as_posix() not in files:
+                path.unlink()

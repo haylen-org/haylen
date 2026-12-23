@@ -69,13 +69,37 @@ std::vector<std::uint16_t> TextureLevels::toHalves(std::size_t level, float lowe
     return halves;
 }
 
-TextureLevels::Level TextureLevels::halve(const Level& level, bool normalMap) {
+TextureLevels::Level TextureLevels::halve(const Level& level, bool normalMap) const {
     Level smaller{.width = std::max(1, level.width / 2), .height = std::max(1, level.height / 2), .values = graphics::HdrImage::halve(level.values, level.width, level.height)};
+    if (srgb) {
+        weighColors(level, smaller);
+    }
+
     if (normalMap) {
         normalize(smaller.values);
     }
 
     return smaller;
+}
+
+// A pixel of the smaller level keeps the plain average of its colors where every pixel under it is transparent.
+void TextureLevels::weighColors(const Level& level, Level& smaller) {
+    std::vector<float> weighed = level.values;
+    for (std::size_t pixel = 0; pixel + 3 < weighed.size(); pixel += 4) {
+        weighed[pixel] *= weighed[pixel + 3];
+        weighed[pixel + 1] *= weighed[pixel + 3];
+        weighed[pixel + 2] *= weighed[pixel + 3];
+    }
+
+    const std::vector<float> halved = graphics::HdrImage::halve(weighed, level.width, level.height);
+    for (std::size_t pixel = 0; pixel + 3 < halved.size(); pixel += 4) {
+        const float alpha = halved[pixel + 3];
+        if (alpha > 0.0F) {
+            smaller.values[pixel] = halved[pixel] / alpha;
+            smaller.values[pixel + 1] = halved[pixel + 1] / alpha;
+            smaller.values[pixel + 2] = halved[pixel + 2] / alpha;
+        }
+    }
 }
 
 // A normal map keeps each direction in its red, green and blue from 0 to 1 for -1 to 1, which an average shortens, so each one takes a length of 1 again, and a direction that averaged to nothing points out of the surface.

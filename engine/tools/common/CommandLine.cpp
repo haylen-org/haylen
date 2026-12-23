@@ -87,19 +87,29 @@ std::optional<double> CommandLine::takeOptionalDecimal(std::string_view name) {
 }
 
 std::vector<double> CommandLine::takeDecimals(std::string_view name) {
-    const std::optional<std::string> text = takeOptional(name);
     std::vector<double> values;
+    for (const std::string& part : takeList(name)) {
+        values.push_back(parseDecimal(name, part));
+    }
+
+    return values;
+}
+
+std::vector<std::string> CommandLine::takeList(std::string_view name) {
+    const std::optional<std::string> text = takeOptional(name);
+    std::vector<std::string> parts;
     if (!text) {
-        return values;
+        return parts;
     }
 
     std::size_t start = 0;
     while (start <= text->size()) {
         const std::size_t end = std::min(text->find(',', start), text->size());
-        values.push_back(parseDecimal(name, text->substr(start, end - start)));
+        parts.push_back(text->substr(start, end - start));
         start = end + 1;
     }
-    return values;
+
+    return parts;
 }
 
 // The stream reads the number in the classic locale, so a decimal point is a point on every machine.
@@ -192,15 +202,19 @@ void CommandLine::checkRange(std::string_view name, const core::TypeDescriptor::
     }
 }
 
+void CommandLine::refuseName(std::string_view name, std::span<const std::string_view> known, std::string_view value) {
+    std::string names;
+    for (const std::string_view entry : known) {
+        names += names.empty() ? "" : ", ";
+        names += std::format("\"{}\"", entry);
+    }
+
+    throw std::invalid_argument(std::format("The option \"--{}\" takes one of {}, not \"{}\".", name, names, value));
+}
+
 void CommandLine::writeName(const core::TypeDescriptor& type, void* object, const core::TypeDescriptor::Property& property, std::string_view name, const std::string& value) {
     if (!property.findEnumValue(value)) {
-        std::string names;
-        for (const std::string_view known : property.getEnumNames()) {
-            names += names.empty() ? "" : ", ";
-            names += "\"" + std::string(known) + "\"";
-        }
-
-        throw std::invalid_argument(std::format("The option \"--{}\" takes one of {}, not \"{}\".", name, names, value));
+        refuseName(name, property.getEnumNames(), value);
     }
 
     type.write(object, property, core::Variant::of(value));

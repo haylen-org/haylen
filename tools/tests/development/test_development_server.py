@@ -74,20 +74,21 @@ print(json.dumps({"message": "result", "result": {"files": [source.stem + ".glb"
             raise ShaderError("The shader does not compile.", path=path, line=3, problem="The name is unknown.")
         output.write_text("shader:" + text, encoding="utf-8")
 
-    @pytest.mark.skipif(sys.platform == "win32", reason="Windows starts no script by the interpreter that its first line names, which the importer of the test is.")
     @staticmethod
     def scan_marked(scan: Callable[[], tuple], scanned: threading.Event) -> tuple:
         scanned.set()
         return scan()
 
-    def test_the_watcher_imports_a_changed_shader_model_and_id_without_a_command(self, tmp_path, monkeypatch):
+    @pytest.mark.skipif(sys.platform == "win32", reason="Windows starts no script by the interpreter that its first line names, which the importer of the test is.")
+    def test_the_watcher_imports_a_changed_shader_image_model_and_id_without_a_command(self, tmp_path, monkeypatch):
         monkeypatch.setattr(Repository, "APPS", tmp_path / "apps")
         monkeypatch.setattr(DevelopmentServer, "WATCH_SECONDS", 0.01)
         monkeypatch.setattr(ShaderCompiler, "identity", staticmethod(lambda context: b"pinned"))
         monkeypatch.setattr(AppShaders, "compile", DevelopmentServerTest.compile_shader)
+        monkeypatch.setattr(ModelTool, "texture", lambda tool, image, texture, formats, profile: texture.write_bytes(b"ktx2:" + image.read_bytes()))
         fixture = ToolingFixture(tmp_path)
         fixture.sdk()
-        app = fixture.app({"plugins": {"models": {}}})
+        app = fixture.app({"plugins": {"models": {}}, "textures": {"profiles": {"heroes": {}}, "rules": [{"match": "hero.png", "profile": "heroes"}]}})
         FakeExtension.add(fixture, app, "models", {"kinds": ["importer"], "files": [".obj"]}, DevelopmentServerTest.MODEL_IMPORTER)
         product = fixture.resolve(app)
         layout = product.package
@@ -114,7 +115,8 @@ print(json.dumps({"message": "result", "result": {"files": [source.stem + ".glb"
             (app / "content" / "crate.obj").write_text("crate", encoding="utf-8")
             (app / "content" / "hero.png").write_bytes(b"hero")
             (app / "content" / "hero.png.id").write_text("hero\n", encoding="utf-8")
-            DevelopmentFixture.wait(lambda: {"content/shaders/glow.shader", "content/crate.glb", PackageLayout.ASSET_IDS} <= set(sent))
+            DevelopmentFixture.wait(lambda: {"content/shaders/glow.shader", "content/crate.glb", "content/hero.png", PackageLayout.ASSET_IDS} <= set(sent))
+            DevelopmentFixture.wait(lambda: layout.files()["content/hero.png"].read_bytes() == b"ktx2:hero")
         finally:
             server.stopped.set()
             watcher.join()

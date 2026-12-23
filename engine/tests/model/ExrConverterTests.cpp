@@ -193,7 +193,7 @@ TEST_F(ExrConverterTest, EncodesTheLightInTheFormatsOfHighDynamicRange) {
     device.getFormat(gpu::Device::PixelFormat::Astc4x4Hdr).sample = true;
     // clang-format off
     const auto read = [&](TextureEncoder::Format format) {
-        const TextureEncoder::Result result = TextureEncoder::encode(image, {.format = format, .mipmaps = true}, 16384, "skies/sky.exr");
+        const TextureEncoder::Result result = TextureEncoder::encode(image, std::array{format}, {.mipmaps = true}, 16384, "skies/sky.exr");
         return graphics::KtxTexture::read(result.file, 16384, device, "skies/sky.ktx2");
     };
     // clang-format on
@@ -205,8 +205,8 @@ TEST_F(ExrConverterTest, EncodesTheLightInTheFormatsOfHighDynamicRange) {
     EXPECT_EQ(read(TextureEncoder::Format::Uastc).format, gpu::Device::PixelFormat::Astc4x4Hdr);
 
     test::TestFiles::write(folder.getPath() / "sky.exr", image);
-    EXPECT_EQ(run({"texture", "--input", (folder.getPath() / "sky.exr").generic_string(), "--output", (folder.getPath() / "sky.ktx2").generic_string(), "--format", "etc1s"}), 1);
-    EXPECT_EQ(errors.str(), "Error: ETC1S keeps no light of high dynamic range. Encode the image as \"uastc\", \"astc\", \"bc\" or \"none\".\n");
+    EXPECT_EQ(run({"texture", "--input", (folder.getPath() / "sky.exr").generic_string(), "--output", (folder.getPath() / "sky.ktx2").generic_string(), "--formats", "etc1s"}), 1);
+    EXPECT_NE(errors.str().find("makes a texture of 4 by 4 pixels of high dynamic range, which none of the formats \"etc1s\" holds."), std::string::npos) << errors.str();
 }
 
 // A file that is damaged, holds no color, holds a value that is not finite or is wider than the side that the caller names fails with a sentence that names it, and the tool names an input that it cannot read.

@@ -4,6 +4,7 @@ import pytest
 
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.model.app_manifest import AppManifest
+from haylen.model.asset_profiles import AssetProfiles
 from tests.support.tooling_fixture import ToolingFixture
 
 
@@ -21,7 +22,20 @@ class AssetProfilesTest:
 
         assert manifest.section("models")["profiles"]["props"]["textures"] == "ui"
 
-    def test_fails_for_a_rule_that_names_no_profile(self, tmp_path):
+    def test_a_rule_without_a_profile_keeps_its_files_out_of_the_rules_after_it(self, tmp_path):
+        rules = [{"match": "ui/cursors/*.png"}, *AssetProfilesTest.TEXTURES["rules"]]
+        section = AppManifest.load(ToolingFixture(tmp_path).app({"textures": {**AssetProfilesTest.TEXTURES, "rules": rules}})).section("textures")
+
+        assert AssetProfiles.of_asset(section, "ui/cursors/hand.png") is None
+        assert AssetProfiles.of_asset(section, "skies/dawn.png") is None
+        assert AssetProfiles.of_asset(section, "ui/shop/coin.png")["quality"] == 0.8
+
+    def test_names_the_profiles_whose_formats_differ_between_platforms(self):
+        assert AssetProfiles.differing_formats(AssetProfilesTest.TEXTURES, ("android", "ios")) == ("ui",)
+        assert AssetProfiles.differing_formats(AssetProfilesTest.TEXTURES, ("linux", "windows")) == ()
+        assert AssetProfiles.differing_formats({}, ("android", "ios")) == ()
+
+    def test_fails_for_a_rule_that_names_a_missing_profile(self, tmp_path):
         app = ToolingFixture(tmp_path).app({"textures": {"profiles": {}, "rules": [{"match": "ui/**", "profile": "ui"}]}})
 
         with pytest.raises(InvalidManifestError) as raised:

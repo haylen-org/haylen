@@ -244,6 +244,17 @@ class ProjectResolverTest:
         with pytest.raises(InvalidManifestError, match=re.escape('names "desk", for which no installed backend builds apps.')):
             fixture.resolve(prebuilt)
 
+    def test_a_texture_profile_names_only_platforms_of_the_installed_backends(self, tmp_path):
+        fixture = ToolingFixture(tmp_path)
+        fixture.sdk()
+        named = fixture.app({"textures": {"profiles": {"ui": {"formats": {"fake": ["astc"]}}}}}, "named")
+        assert fixture.resolve(named).package.platform == "fake"
+
+        misspelled = fixture.app({"textures": {"profiles": {"ui": {"formats": {"androd": ["astc"]}}}}}, "misspelled")
+        with pytest.raises(InvalidManifestError, match=re.escape('The key "textures.profiles.ui.formats"')) as raised:
+            fixture.resolve(misspelled)
+        assert 'names "androd", for which no installed backend builds apps. The platforms are "fake".' in raised.value.message
+
     def test_resolves_the_engine_parts_and_the_native_libraries_of_the_plugins(self, tmp_path):
         fixture = ToolingFixture(tmp_path)
         fixture.sdk()

@@ -1,6 +1,7 @@
 import functools
 import json
 import re
+import zipfile
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 from pathlib import Path
@@ -12,6 +13,7 @@ import pytest
 from haylen.cli.application import Application
 from haylen.cli.arguments import Arguments
 from haylen.cli.command_session import CommandSession
+from haylen.cli.commands.content_publish import ContentPublishCommand
 from haylen.cli.commands.doctor import DoctorCommand
 from haylen.content.content_tool import ContentTool
 from haylen.content.model_tool import ModelTool
@@ -26,6 +28,7 @@ from haylen.core.terminal import Terminal
 from haylen.core.tooling_context import ToolingContext
 from haylen.extensions.backend_registry import BackendRegistry
 from haylen.extensions.contract import Contract
+from haylen.model.app_manifest import AppManifest
 from haylen.model.configuration import Configuration
 from haylen.model.device import Device
 from haylen.model.device_group import DeviceGroup
@@ -40,6 +43,7 @@ from haylen.model.product_request import ProductRequest
 from haylen.model.resolved_product import ResolvedProduct
 from haylen.model.sdk_manifest import SdkManifest
 from haylen.model.sdk_request import SdkRequest
+from haylen.model.shader_features import ShaderFeatures
 from haylen.model.start_check_request import StartCheckRequest
 from haylen.model.target import Target
 from haylen.model.target_environment import TargetEnvironment
@@ -331,6 +335,33 @@ class CommandsTest:
         parser, _ = Application.parser()
         assert parser.parse_args(["content", "publish", "--target", "web", "--output", "tree"]).channel == "stable"
         assert parser.parse_args(["content", "publish", "--target", "web", "--output", "tree", "--channel", "beta"]).channel == "beta"
+
+    def test_content_publish_warns_when_the_platforms_of_a_profile_get_other_formats(self, tmp_path: Path):
+        warnings = []
+        targets = [SimpleNamespace(platform=platform, release_profile=profile) for platform, profile in (("ios", "apple"), ("tvos", "apple"), ("web", "web"))]
+        session = SimpleNamespace(registry=SimpleNamespace(targets=lambda: targets), terminal=SimpleNamespace(warning=lambda message, *notes: warnings.append(message)))
+        app = AppManifest.load(ToolingFixture(tmp_path).app({"textures": {"profiles": {"ui": {"formats": {"ios": ["astc"]}}}}}))
+        source = SimpleNamespace(app=app, package=SimpleNamespace(platform="ios"))
+
+        ContentPublishCommand.warn_formats(session, source, "web")
+        assert warnings == []
+        ContentPublishCommand.warn_formats(session, source, "apple")
+        assert warnings == ['The platforms "ios" and "tvos" download the same published content, and "ui" of "textures.profiles" gives them different formats. This content holds those of "ios".']
+
+    def test_the_zip_of_an_app_carries_its_prepared_assets(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+        fixture = ToolingFixture(tmp_path)
+        app = fixture.app({"textures": {"profiles": {"ui": {}}, "rules": [{"match": "ui/**", "profile": "ui"}]}})
+        (app / "content" / "ui").mkdir()
+        (app / "content" / "ui" / "coin.png").write_bytes(b"image")
+        session = CommandsTest.session(fixture, monkeypatch)
+        CommandsTest.shader_tool(fixture, monkeypatch)
+        monkeypatch.setattr(ContentTool, "shader_features", lambda tool, folder: ShaderFeatures(draws3d=False, left_out=()))
+        monkeypatch.setattr(ModelTool, "texture", lambda tool, image, texture, formats, profile: texture.write_bytes(b"texture"))
+
+        result = CommandsTest.run(session, ["app", "zip", str(app), "-o", str(tmp_path / "app.zip")])
+        with zipfile.ZipFile(tmp_path / "app.zip") as archive:
+            assert archive.read("content/ui/coin.png") == b"texture"
+            assert len(archive.namelist()) == result["files"]
 
     def test_the_plugin_list_names_the_plugin_folders_that_the_app_does_not_list(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         fixture = ToolingFixture(tmp_path)

@@ -1,78 +1,58 @@
-import json
 import sys
+from typing import ClassVar
 
 import pytest
 
 from haylen.content.app_textures import AppTextures
-from haylen.content.model_tool import ModelTool
-from haylen.core.errors.build_error import BuildError
-from haylen.core.repository import Repository
-from haylen.model.package_layout import PackageLayout
-from haylen.model.product_folders import ProductFolders
-from tests.support.tooling_fixture import ToolingFixture
+from haylen.model.asset_profiles import AssetProfiles
+from tests.content.prepared_assets_fixture import PreparedAssetsFixture
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="The content tool of the test is a script with a shebang.")
+@pytest.mark.skipif(sys.platform == "win32", reason="The model tool of the test is a script with a shebang.")
 class AppTexturesTest:
-    """The OpenEXR images of an app and of its plugins convert into the KTX2 textures of the import cache of the app through the content tool, again only when an image, its texture or the tool changed."""
+    """The images of a package that the model tool encodes, each with the options of the first rule of `textures` that matches it and the formats of the platform."""
 
-    # A content tool of the tests that writes the bytes of the image as its texture, and refuses an image that holds "bad" as the real tool refuses a damaged one.
-    TOOL = (
-        "import sys\n"
-        "image = sys.argv[sys.argv.index('--input') + 1]\n"
-        "data = open(image, 'rb').read()\n"
-        "if data == b'bad':\n"
-        "    sys.stderr.write(f'Error: The OpenEXR image \"{image}\" is damaged, or it is not an OpenEXR file.\\n')\n"
-        "    sys.exit(1)\n"
-        "open(sys.argv[sys.argv.index('--output') + 1], 'wb').write(b'ktx2:' + data)\n"
-    )
+    MANIFEST: ClassVar[dict[str, object]] = {
+        "splash": {"logo": "ui/splash.png"},
+        "textures": {
+            "profiles": {
+                "sprites": {"formats": {"ios": ["astc", "none"], "web": ["etc1s"]}, "quality": 0.75, "mipmaps": True, "maxSize": 2048},
+                "normals": {"normalMap": True, "mipmaps": False, "colorSpace": "linear"},
+            },
+            "rules": [
+                {"match": "ui/icons/**"},
+                {"match": "ui/**", "profile": "sprites"},
+                {"match": "**/*-normal.png", "profile": "normals"},
+                {"match": "@kit/**", "profile": "sprites"},
+            ],
+        },
+    }
 
-    @staticmethod
-    def textures(fixture: ToolingFixture, monkeypatch: pytest.MonkeyPatch) -> AppTextures:
-        monkeypatch.setattr(Repository, "APPS", fixture.folder / "apps")
-        executable = fixture.folder / "haylen-model"
-        executable.write_text(f"#!{sys.executable}\n{AppTexturesTest.TOOL}", encoding="utf-8")
-        executable.chmod(0o755)
-        return AppTextures(fixture.context, ModelTool(fixture.context, executable))
-
-    def test_images_convert_into_the_import_cache_until_their_textures_are_current(self, tmp_path, monkeypatch):
-        fixture = ToolingFixture(tmp_path)
-        textures = AppTexturesTest.textures(fixture, monkeypatch)
-        app = fixture.app({})
-        plugin = fixture.plugin(app, "kit", {})
-        (app / "content" / "skies").mkdir()
-        (app / "content" / "skies" / "studio.exr").write_bytes(b"studio")
+    def test_the_first_rule_that_matches_gives_an_image_its_profile(self, tmp_path, monkeypatch):
+        fixture = PreparedAssetsFixture(tmp_path, monkeypatch, AppTexturesTest.MANIFEST)
+        plugin = fixture.tooling.plugin(fixture.app, "kit", {})
         (plugin / "content").mkdir()
-        (plugin / "content" / "glow.exr").write_bytes(b"glow")
-        package = PackageLayout.of(app, {"kit": plugin}, True)
-        cache = ProductFolders.imported(app)
+        (plugin / "content" / "glow.webp").write_bytes(b"glow")
+        for path in ("ui/panel.PNG", "ui/icons/star.png", "ui/splash.png", "ui/layout.json", "stone-normal.png", "stone.png"):
+            fixture.image(path)
 
-        assert textures.update(package) == [app / "content" / "skies" / "studio.exr", plugin / "content" / "glow.exr"]
-        assert (cache / "content" / "skies" / "studio.ktx2").read_bytes() == b"ktx2:studio"
-        assert (cache / "plugins" / "kit" / "content" / "glow.ktx2").read_bytes() == b"ktx2:glow"
-        assert not (app / "content" / "skies" / "studio.ktx2").exists()
-        assert sorted(json.loads((ProductFolders.app_folder(app) / AppTextures.RECORD).read_text(encoding="utf-8"))) == ["@kit/glow.exr", "skies/studio.exr"]
-        assert textures.update(package) == []
+        assert fixture.assets.update(fixture.layout("ios", {"kit": plugin})) == ["content/stone-normal.png", "content/ui/panel.PNG", "plugins/kit/content/glow.webp"]
+        sprites = ["--quality", "0.75", "--max-size", "2048", "--mipmaps"]
+        assert fixture.taken() == [
+            ["stone-normal.png", "--formats", "uastc,none", "--color-space", "linear", "--normal-map"],
+            ["panel.PNG", "--formats", "astc,none", *sprites],
+            ["glow.webp", "--formats", "astc,none", *sprites],
+        ]
 
-        # A changed image and a texture that something replaced convert again, and the package carries the textures alone.
-        (app / "content" / "skies" / "studio.exr").write_bytes(b"night")
-        (cache / "plugins" / "kit" / "content" / "glow.ktx2").write_bytes(b"other")
-        assert textures.update(package) == [app / "content" / "skies" / "studio.exr", plugin / "content" / "glow.exr"]
-        assert (cache / "content" / "skies" / "studio.ktx2").read_bytes() == b"ktx2:night"
-        assert [name for name in package.files() if name.startswith(("content/skies", "plugins/kit/content"))] == ["content/skies/studio.ktx2", "plugins/kit/content/glow.ktx2"]
+    def test_a_texture_keeps_the_path_of_its_image_besides_the_suffix_of_openexr(self):
+        assert AppTextures.output("content/ui/panel.png") == "content/ui/panel.png"
+        assert AppTextures.output("content/skies/studio.exr") == "content/skies/studio.ktx2"
+        assert AppTextures.takes("content/ui/panel.PNG")
+        assert not AppTextures.takes("content/ui/layout.json")
+        assert not AppTextures.takes("source/panel.png")
 
-        # The texture of an image that went away leaves the import cache.
-        (plugin / "content" / "glow.exr").unlink()
-        assert textures.update(package) == []
-        assert not (cache / "plugins" / "kit" / "content" / "glow.ktx2").exists()
-
-    def test_an_image_that_the_tool_refuses_fails_the_build_with_its_sentence(self, tmp_path, monkeypatch):
-        fixture = ToolingFixture(tmp_path)
-        textures = AppTexturesTest.textures(fixture, monkeypatch)
-        app = fixture.app({})
-        (app / "content" / "sky.exr").write_bytes(b"bad")
-
-        with pytest.raises(BuildError) as raised:
-            textures.update(PackageLayout.of(app, {}, True))
-        assert raised.value.message == f'The OpenEXR image "{(app / "content" / "sky.exr").resolve()}" is damaged, or it is not an OpenEXR file.'
-        assert not (ProductFolders.imported(app) / "content" / "sky.ktx2").exists()
+    def test_a_platform_without_formats_takes_the_ones_that_every_device_reads(self):
+        profile = AppTexturesTest.MANIFEST["textures"]["profiles"]["sprites"]
+        assert AssetProfiles.formats(profile, "web") == ("etc1s",)
+        assert AssetProfiles.formats(profile, "android") == ("uastc", "none")
+        assert AssetProfiles.formats(profile, None) == ("uastc", "none")

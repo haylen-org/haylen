@@ -449,21 +449,65 @@ const graphics::Texture texture = device.createTexture(image, {.filter = graphic
 
 ### Encoding textures
 
-The model tool `haylen-model` of the desktop SDK encodes an image of an app into the KTX2 texture of a format, with the keys of the `textures` profiles of `haylen.json`. It reads PNG, JPEG, WebP, TGA, BMP and GIF images of 8 bits for each channel and OpenEXR and Radiance images of high dynamic range. The option `--format` picks the encoding:
+A PNG image is small on disk and takes 4 bytes of memory on the GPU for each pixel. An encoded texture stays compressed on the GPU and takes 1 byte or less. The profiles of the section `textures` of `haylen.json` name the images to encode, and every build of the app encodes them for its platform:
+
+```json
+{
+  "textures": {
+    "profiles": {
+      "backgrounds": {"formats": {"ios": ["astc", "none"], "windows": ["bc", "none"]}, "mipmaps": true, "maxSize": 2048},
+      "normals": {"normalMap": true, "mipmaps": true}
+    },
+    "rules": [
+      {"match": "backgrounds/icons/**"},
+      {"match": "backgrounds/**", "profile": "backgrounds"},
+      {"match": "**/*-normal.png", "profile": "normals"}
+    ]
+  }
+}
+```
+
+A rule gives the images whose asset paths match its pattern a profile, and the first rule that matches an image decides. A rule without a profile keeps its images as they are, such as the icons above. An image that no rule matches reaches the package as it is too.
+
+The texture keeps the path of its image, since the engine tells a texture by its first bytes. So the app loads `backgrounds/harbor.png` on every platform, in development and in a release, and no code changes when a profile does. Only an OpenEXR image changes its suffix to `.ktx2`, as the [lighting guide](../3d/lighting.md#openexr-images) explains.
+
+```lua
+local assets = require('haylen.assets')
+
+-- The package of iOS holds ASTC blocks at this path, and the one of Windows BC7.
+local harbor = assets.texture('backgrounds/harbor.png', {filter = 'linear'})
+print(harbor.format) -- astc4x4 or bc7
+```
+
+Some images stay out of the profiles:
+
+- An image that the app decodes itself, with the asset type `image` or `graphics.decodeImage`, since the pixels of a texture stay on the GPU. The load fails with a sentence that says so.
+- An image of Display P3, since a texture of blocks keeps no wider colors than sRGB.
+- The logo of the splash screen, which the tooling leaves out by itself, since the platforms show it before the engine starts.
+
+A texture brings the mip levels of its profile alone. A PNG image that loads with the filter `linear` gets its mip levels as it decodes, so give the profile of such images `mipmaps`. A load with the option `mipmaps` of a texture of blocks that holds one level fails, since a GPU makes no levels of blocks.
+
+The formats of a profile are lists by the name of the platform. The build takes the first format of the list that holds the image, and a platform that the profile does not name takes `uastc`, then `none`:
 
 | Format | Image of 8 bits for each channel | Image of high dynamic range |
 | --- | --- | --- |
 | `uastc` | UASTC of Basis Universal, which every device transcodes | UASTC HDR 4x4 of Basis Universal |
-| `etc1s` | ETC1S of Basis Universal, the smallest file | Stops the tool, since ETC1S keeps no such light |
+| `etc1s` | ETC1S of Basis Universal, the smallest file | Holds none |
 | `astc` | ASTC in blocks of 4 by 4, 6 by 6 or 8 by 8 pixels | ASTC HDR in the same blocks |
 | `bc` | BC7 | BC6H without sign, whose light below 0 keeps 0 |
-| `none` | 8 bits for each channel, the default | Half floats of linear light |
+| `none` | 8 bits for each channel | Half floats of linear light |
 
-The option `--quality`, from 0 to 1 and 0.5 by default, trades the size of the file or the time of the search for how close the texture stays to the image. For ASTC it also picks the blocks: 4 by 4 pixels from 0.5, 6 by 6 from 0.25 and 8 by 8 below, while a normal map always keeps 4 by 4. The option `--mipmaps` adds every mip level down to one pixel, and `--max-size` halves a larger image until its longest side fits. The option `--color-space` tells whether the pixels of an image of 8 bits are `srgb`, the default, or `linear`, such as a mask or a roughness map. The mip levels average the light of an image of sRGB and the values of a linear one, so a black and a white pixel average to the gray that looks half as bright. The option `--normal-map` keeps the directions of a normal map, whose values are linear, at a length of 1 in every level. Every level of a format other than Basis Universal is supercompressed with Zstandard, and Basis Universal supercompresses its own.
+A format of blocks holds only an image whose sides are whole blocks, multiples of 4 pixels, since a GPU takes no other size. An image of another size takes the next format of the list, and a list without `none` stops the build with a sentence that names the image. A device reads `astc` and `bc` only where its GPU has them: phones, tablets and Macs with Apple silicon read ASTC, and the GPUs of desktops read BC. The formats of Basis Universal load everywhere, so they fit the web, whose one site runs on every device.
+
+The textures lie in the folder `prepared/<platform>/` of the build folder of the app, and the folder of the app keeps the images alone. An image encodes again only when it, its profile or the model tool changed, and platforms with the same formats share one encoding. The development server encodes an image again as soon as it is saved.
+
+The model tool `haylen-model` of the desktop SDK does the encoding, and its command `texture` tries a profile on one image. It reads PNG, JPEG, WebP, TGA, BMP and GIF images of 8 bits for each channel and OpenEXR and Radiance images of high dynamic range. Its option `--formats` takes the formats in the order that it tries them, and it writes plain values without the option.
+
+The option `--quality`, from 0 to 1 and 0.5 by default, trades the size of the file or the time of the search for how close the texture stays to the image. For ASTC it also picks the blocks: 4 by 4 pixels from 0.5, 6 by 6 from 0.25 and 8 by 8 below, while a normal map always keeps 4 by 4. The option `--mipmaps` adds every mip level down to one pixel, whose colors weigh by their alpha, so the transparent pixels around a sprite never darken its edge, and `--max-size` halves a larger image until its longest side fits. The option `--color-space` tells whether the pixels of an image of 8 bits are `srgb`, the default, or `linear`, such as a mask or a roughness map. The mip levels average the light of an image of sRGB and the values of a linear one, so a black and a white pixel average to the gray that looks half as bright. The option `--normal-map` keeps the directions of a normal map, whose values are linear, at a length of 1 in every level. Every level of a format other than Basis Universal is supercompressed with Zstandard, and Basis Universal supercompresses its own.
 
 ```sh
-haylen-model texture --input content/stone.png --output build/stone.ktx2 --format astc --quality 0.6 --mipmaps --max-size 2048
-haylen-model texture --input content/stone-normal.png --output build/stone-normal.ktx2 --format bc --mipmaps --normal-map
+haylen-model texture --input content/stone.png --output build/stone.ktx2 --formats astc,none --quality 0.6 --mipmaps --max-size 2048
+haylen-model texture --input content/stone-normal.png --output build/stone-normal.ktx2 --formats bc --mipmaps --normal-map
 ```
 
 ## Render targets

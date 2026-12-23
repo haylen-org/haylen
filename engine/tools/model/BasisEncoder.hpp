@@ -15,7 +15,7 @@ class BasisEncoder final {
         Uastc,
     };
 
-    // Writes the KTX2 file of the levels at a quality from 0 for the smallest file to 1 for the closest image, which weighs the error that the eye sees for an image of sRGB and the error of each value for every other image. Throws `std::invalid_argument` for ETC1S of an image of high dynamic range and `std::runtime_error` when the encoder fails.
+    // Writes the KTX2 file of the levels at a quality from 0 for the smallest file to 1 for the closest image, which weighs the error that the eye sees for an image of sRGB and the error of each value for every other image. ETC1S takes no image of high dynamic range, which `TextureEncoder` gives another format. Throws `std::runtime_error` when the encoder fails.
     [[nodiscard]] static std::vector<std::uint8_t> encode(const TextureLevels& levels, Mode mode, double quality);
 
   private:

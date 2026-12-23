@@ -2,12 +2,11 @@ import json
 from pathlib import Path
 from types import MappingProxyType
 
-from haylen.content.app_textures import AppTextures
-from haylen.content.asset_ids import AssetIds
 from haylen.content.content_profile import ContentProfile
 from haylen.content.content_tool import ContentTool
 from haylen.content.key_folder import KeyFolder
 from haylen.content.model_tool import ModelTool
+from haylen.content.package_assets import PackageAssets
 from haylen.content.protected_release import ProtectedRelease
 from haylen.content.release_inspection import ReleaseInspection
 from haylen.content.release_package import ReleasePackage
@@ -19,7 +18,6 @@ from haylen.model.app_manifest import AppManifest
 from haylen.model.product_folders import ProductFolders
 from haylen.model.resolved_product import ResolvedProduct
 from haylen.resolution.language_runtimes import LanguageRuntimes
-from haylen.shaders.app_shaders import AppShaders
 
 
 class ReleaseTool:
@@ -77,9 +75,7 @@ class ReleaseTool:
         """Builds the protected release of a package for a content profile and warns when it is larger than the store of the profile accepts. The release follows the one that `previous` names, such as the release that shipped last, which continuous integration keeps, or else the last release of the build folder that the same identifier and keys signed. The release of a variant of the app lives under the name of its profile followed by the name of the variant, such as `apple-clip`."""
         app = source.app
         name = profile if source.variant is None else f"{profile}-{source.variant}"
-        AppShaders(self.context, self.tool.shader_features(app.folder)).update(source.package)
-        AppTextures(self.context, self.model_tool).update(source.package)
-        AssetIds.update(source.package)
+        PackageAssets(self.context, self.tool, self.model_tool).update(source.package)
         key_folder = self.key_folder(app)
         keys = key_folder.ensure(self.tool)
         signer = key_folder.signer()
@@ -184,9 +180,7 @@ class ReleaseTool:
     def publish(self, source: ReleasePackage, profile: str, channel: str, tree: Path) -> str:
         """Publishes the content of a package as the next generation of a channel of a publication tree. The first generation of a channel keeps the shards of the last release that ships with the app, so installed apps download only what changed."""
         app = source.app
-        AppShaders(self.context, self.tool.shader_features(app.folder)).update(source.package)
-        AppTextures(self.context, self.model_tool).update(source.package)
-        AssetIds.update(source.package)
+        PackageAssets(self.context, self.tool, self.model_tool).update(source.package)
         root = ReleaseTool.root(app)
         package = source.package.stage(root / f"{profile}.package")
         release = ReleaseTool.folder(app, profile)

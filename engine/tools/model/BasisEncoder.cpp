@@ -13,10 +13,6 @@ namespace haylen::tools::model {
 
 std::vector<std::uint8_t> BasisEncoder::encode(const TextureLevels& levels, Mode mode, double quality) {
     static_assert(sizeof(basisu::color_rgba) == 4);
-    if (mode == Mode::Etc1s && levels.isHdr()) {
-        throw std::invalid_argument("ETC1S keeps no light of high dynamic range. Encode the image as \"uastc\", \"astc\", \"bc\" or \"none\".");
-    }
-
     initialize();
     const basist::basis_tex_format format = mode == Mode::Etc1s ? basist::basis_tex_format::cETC1S : levels.isHdr() ? basist::basis_tex_format::cUASTC_HDR_4x4 : basist::basis_tex_format::cUASTC_LDR_4x4;
     const int level = 1 + static_cast<int>(std::lround(quality * 99.0));

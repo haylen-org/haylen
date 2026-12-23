@@ -2,10 +2,9 @@ import contextlib
 import functools
 from pathlib import Path
 
-from haylen.content.app_textures import AppTextures
-from haylen.content.asset_ids import AssetIds
 from haylen.content.content_tool import ContentTool
 from haylen.content.model_tool import ModelTool
+from haylen.content.package_assets import PackageAssets
 from haylen.core.errors.development_error import DevelopmentError
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
@@ -19,7 +18,6 @@ from haylen.model.app_kind import AppKind
 from haylen.model.app_manifest import AppManifest
 from haylen.model.product_folders import ProductFolders
 from haylen.resolution.app_package import AppPackage
-from haylen.shaders.app_shaders import AppShaders
 
 
 class PackageServer:
@@ -42,9 +40,7 @@ class PackageServer:
             raise DevelopmentError(f'The app `{shown}` is a C++ app, which has no package to serve. Run it with "haylen app run {shown}".')
 
         layout = AppPackage.read(self.context, app.folder, self.profile)
-        AppShaders(self.context, self.content_tool.shader_features(app.folder)).update(layout)
-        AppTextures(self.context, self.model_tool).update(layout)
-        AssetIds.update(layout)
+        PackageAssets(self.context, self.content_tool, self.model_tool).update(layout)
         archive = ProductFolders.app_folder(app.folder) / "served" / "app.zip"
         layout.zip(archive)
         development = DevelopmentServer(self.context, layout, DevelopmentServer.archive_manifest(archive), self.content_tool, self.model_tool)

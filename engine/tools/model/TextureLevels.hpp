@@ -11,7 +11,7 @@
 
 namespace haylen::tools::model {
 
-// The mip levels of a texture that the model tool encodes, from the largest, as four floats for each pixel: the linear light of an image of high dynamic range, the linear light of an image of sRGB, or the values of an image of linear values such as a normal map, so every smaller level averages what the eye sees or what the shader reads.
+// The mip levels of a texture that the model tool encodes, from the largest, as four floats for each pixel: the linear light of an image of high dynamic range, the linear light of an image of sRGB, or the values of an image of linear values such as a normal map, so every smaller level averages what the eye sees or what the shader reads. The colors of an image of sRGB weigh by their alpha as they average, so the color of a transparent pixel never reaches the edge of a shape.
 class TextureLevels final {
   public:
     // One level and its size in pixels.
@@ -49,7 +49,8 @@ class TextureLevels final {
   private:
     TextureLevels(Level largest, bool highDynamicRange, bool sRgb) : levels{std::move(largest)}, hdr(highDynamicRange), srgb(sRgb) {}
 
-    [[nodiscard]] static Level halve(const Level& level, bool normalMap);
+    [[nodiscard]] Level halve(const Level& level, bool normalMap) const;
+    static void weighColors(const Level& level, Level& smaller);
     static void normalize(std::span<float> values) noexcept;
 
     std::vector<Level> levels;

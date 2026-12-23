@@ -4,6 +4,7 @@ import json
 from pathlib import Path, PurePosixPath
 
 from haylen.core.errors.build_error import BuildError
+from haylen.core.folders import Folders
 from haylen.core.frozen import Frozen
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
@@ -82,8 +83,7 @@ class ToolAssets:
             kept[path] = {"inputs": inputs, "outputs": self.convert(extension, kind, path, source, processed)}
             ran.append(path)
 
-        outputs = {output for entry in kept.values() for output in entry["outputs"]}
-        ToolAssets.remove_stale(processed, outputs)
+        Folders.keep_only(processed, {output for entry in kept.values() for output in entry["outputs"]})
         if kept != record:
             record_file.parent.mkdir(parents=True, exist_ok=True)
             record_file.write_text(json.dumps(kept, indent=2, sort_keys=True) + "\n", encoding="utf-8")
@@ -104,14 +104,6 @@ class ToolAssets:
             raise BuildError(f"{extension.title} wrote no file {', '.join(f'"{name}"' for name in missing)} for `{Repository.shown(source)}` where it was asked to. Fix the extension.")
         self.context.terminal.success(f'Converted `{Repository.shown(source)}` with the {kind} "{extension.name}".')
         return written
-
-    @staticmethod
-    def remove_stale(processed: Path, outputs: set[str]) -> None:
-        for path in sorted(processed.rglob("*"), reverse=True) if processed.is_dir() else []:
-            if path.is_file() and path.relative_to(processed).as_posix() not in outputs:
-                path.unlink()
-            elif path.is_dir() and not any(path.iterdir()):
-                path.rmdir()
 
     @staticmethod
     def file_digest(path: Path) -> str:

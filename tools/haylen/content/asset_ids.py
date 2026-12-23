@@ -2,7 +2,7 @@ import contextlib
 import hashlib
 import json
 import re
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 
 from haylen.content.app_textures import AppTextures
 from haylen.core.errors.invalid_asset_id_error import InvalidAssetIdError
@@ -56,7 +56,7 @@ class AssetIds:
                 )
             if identifier in ids:
                 raise InvalidAssetIdError(f'The files `{Repository.shown(owners[identifier])}` and `{shown}` give two assets the id "{identifier}". Give each asset an id of its own.')
-            ids[identifier] = str(PurePosixPath(asset).with_suffix(AppTextures.TEXTURE)) if PurePosixPath(asset).suffix in PackageLayout.CONVERTED else asset
+            ids[identifier] = AppTextures.output(asset)
             owners[identifier] = path
         return dict(sorted(ids.items()))
 

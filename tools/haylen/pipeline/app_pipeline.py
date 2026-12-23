@@ -4,10 +4,9 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-from haylen.content.app_textures import AppTextures
-from haylen.content.asset_ids import AssetIds
 from haylen.content.content_tool import ContentTool
 from haylen.content.model_tool import ModelTool
+from haylen.content.package_assets import PackageAssets
 from haylen.content.release_package import ReleasePackage
 from haylen.content.shader_packages import ShaderPackages
 from haylen.core.errors.incompatible_sdk_error import IncompatibleSdkError
@@ -45,7 +44,6 @@ from haylen.sdk.host_tools import HostTools
 from haylen.sdk.sdk_builder import SdkBuilder
 from haylen.sdk.sdk_catalog import SdkCatalog
 from haylen.sdk.sdk_selector import SdkSelector
-from haylen.shaders.app_shaders import AppShaders
 
 
 @dataclass(frozen=True)
@@ -136,11 +134,8 @@ class AppPipeline:
     def prepare(self, product: ResolvedProduct) -> PreparedProject:
         backend = self.backend(product, Operation.PREPARE)
         self.check_environment(product)
-        features = self.content_tool().shader_features(product.app.folder)
-        AppShaders(self.context, features, product.primary.sdk).update(product.package)
-        AppTextures(self.context, self.model_tool()).update(product.package)
-        AssetIds.update(product.package)
         ToolAssets(self.context, product).update(product.package)
+        PackageAssets(self.context, self.content_tool(), self.model_tool(), product.primary.sdk).update(product.package)
         self.shader_packages().write(product)
         self.context.terminal.step(f'Preparing the project of "{product.app.name}" for "{product.target_name}" in the "{product.configuration.value}" configuration')
         return backend.prepare(product, ProductFolders.of(product.app.folder, product.identity))

@@ -12,10 +12,10 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import BinaryIO
 
-from haylen.content.app_textures import AppTextures
 from haylen.content.asset_ids import AssetIds
 from haylen.content.content_tool import ContentTool
 from haylen.content.model_tool import ModelTool
+from haylen.content.prepared_assets import PreparedAssets
 from haylen.core.errors.development_error import DevelopmentError
 from haylen.core.errors.haylen_error import HaylenError
 from haylen.core.errors.shader_error import ShaderError
@@ -65,7 +65,7 @@ class DevelopmentServer:
         self.assets = assets
         # The content tool of this machine, which reads the features of 3D of the app that its shaders of 3D follow.
         self.content_tool = content_tool
-        # The model tool of this machine, which converts the OpenEXR images that the developer saves into textures.
+        # The model tool of this machine, which prepares the assets that the developer saves by the profiles of `haylen.json`.
         self.model_tool = model_tool
         # The SDK of the target of the app, whose shader tool of a port the shaders that the server compiles take, or none for a player that downloads the package.
         self.sdk = sdk
@@ -211,7 +211,7 @@ class DevelopmentServer:
             return
 
         self.layout_problem = ""
-        self.layout = dataclasses.replace(layout, processed=self.layout.processed, converted=self.layout.converted)
+        self.layout = dataclasses.replace(layout, processed=self.layout.processed, converted=self.layout.converted, platform=self.layout.platform)
         if self.debugger is not None:
             self.debugger.layout = layout
 
@@ -298,9 +298,9 @@ class DevelopmentServer:
             self.debugger.app_left(client)
 
     def watch(self) -> None:
-        """Scans the package twice a second until the server closes, compiles the shaders whose sources changed, converts the OpenEXR images that changed, joins the ids of the assets again when a file of an id changed and runs the tool extensions of the plugins on the files they take that changed, which the scan then pushes as compiled packages, textures, the index of the ids and the files that the extensions wrote, and reports the errors of the shaders to the apps too."""
+        """Scans the package twice a second until the server closes, compiles the shaders whose sources changed, prepares the assets of the profiles of `haylen.json` that changed, joins the ids of the assets again when a file of an id changed and runs the tool extensions of the plugins on the files they take that changed, which the scan then pushes as compiled packages, prepared assets, the index of the ids and the files that the extensions wrote, and reports the errors of the shaders to the apps too."""
         seen = AppShaders.source_digest(self.layout)
-        seen_images = AppTextures.source_digest(self.layout)
+        seen_assets = PreparedAssets.source_digest(self.layout)
         seen_ids = AssetIds.source_digest(self.layout)
         seen_sources = self.assets.source_digest(self.layout) if self.assets is not None else ""
         while not self.stopped.wait(DevelopmentServer.WATCH_SECONDS):
@@ -314,10 +314,10 @@ class DevelopmentServer:
             if digest != seen:
                 seen = digest
                 recovered = self.compile_shaders()
-            images = AppTextures.source_digest(self.layout)
-            if images != seen_images:
-                seen_images = images
-                self.convert_images()
+            assets = PreparedAssets.source_digest(self.layout)
+            if assets != seen_assets:
+                seen_assets = assets
+                self.prepare_assets()
             ids = AssetIds.source_digest(self.layout)
             if ids != seen_ids:
                 seen_ids = ids
@@ -354,9 +354,9 @@ class DevelopmentServer:
         except HaylenError as error:
             self.terminal.error(error.message, error.details)
 
-    def convert_images(self) -> None:
+    def prepare_assets(self) -> None:
         try:
-            AppTextures(self.context, self.model_tool).update(self.layout)
+            PreparedAssets(self.context, self.model_tool).update(self.layout)
         except HaylenError as error:
             self.terminal.error(error.message, error.details)
 

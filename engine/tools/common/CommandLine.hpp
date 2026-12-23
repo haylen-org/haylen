@@ -11,6 +11,7 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/core/EnumNames.hpp"
 #include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/core/Variant.hpp"
@@ -29,6 +30,8 @@ class CommandLine final {
     [[nodiscard]] std::optional<double> takeOptionalDecimal(std::string_view name);
     // Reads an option of numbers apart by commas, such as `--levels 0.5,0.25`, or none without the option.
     [[nodiscard]] std::vector<double> takeDecimals(std::string_view name);
+    // Reads an option of names of an enum apart by commas, such as `--formats astc,none`, or none without the option.
+    template <typename Enum> [[nodiscard]] std::vector<Enum> takeNames(std::string_view name);
     [[nodiscard]] std::uint64_t takeNumber(std::string_view name);
     [[nodiscard]] bool takeFlag(std::string_view name);
 
@@ -43,6 +46,9 @@ class CommandLine final {
 
   private:
     [[nodiscard]] static std::string toOptionName(std::string_view property);
+    // The parts of an option apart by commas, or none without the option.
+    [[nodiscard]] std::vector<std::string> takeList(std::string_view name);
+    [[noreturn]] static void refuseName(std::string_view name, std::span<const std::string_view> known, std::string_view value);
     [[nodiscard]] static double parseDecimal(std::string_view name, const std::string& text);
     // A failure of the file system in plain words, with the path it concerns and the reason of the system, without the name of the operation of the standard library.
     [[nodiscard]] static std::string describeFileSystem(const std::filesystem::filesystem_error& error);
@@ -53,6 +59,25 @@ class CommandLine final {
     std::map<std::string, std::string, std::less<>> options;
     std::vector<std::string> flags;
 };
+
+template <typename Enum> std::vector<Enum> CommandLine::takeNames(std::string_view name) {
+    std::vector<Enum> values;
+    for (const std::string& part : takeList(name)) {
+        const std::optional<Enum> value = core::EnumNames<Enum>::fromName(part);
+        if (!value) {
+            std::vector<std::string_view> known;
+            for (const auto& entry : core::EnumNames<Enum>::kNames) {
+                known.push_back(entry.first);
+            }
+
+            refuseName(name, known, part);
+        }
+
+        values.push_back(*value);
+    }
+
+    return values;
+}
 
 template <typename Options> Options CommandLine::takeOptions() {
     core::TypeRegistry types;
