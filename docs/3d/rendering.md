@@ -366,11 +366,12 @@ local shape = world:add({mesh = heroMesh, materials = {ghost}, transform = place
 
 The renderer keeps these rules:
 
-- A view holds a stencil from the first frame that one of its surfaces has a `stencil`, and its depth then takes a format with one. A view without such a surface pays nothing. A camera whose `clear` keeps the image of the frame before starts that image over in the frame that brings the first stencil.
+- A view holds a stencil from the first frame that one of its surfaces has a `stencil` or a [cap](materials.md#caps) to draw, and its depth then takes a format with one. A view without such a surface pays nothing. A camera whose `clear` keeps the image of the frame before starts that image over in the frame that brings the first stencil.
 - A surface with a stencil stays out of the depth prepass, hides no other surface from occlusion culling and is never hidden by it, since its pixels depend on what drew before it. The prepass still writes the depth of the other opaque surfaces first, so leave `depthPrepass` off in a view where a mark has to come before them.
 - A blended surface with a stencil draws sorted from back to front, never through weighted transparency.
 - A contour tests the stencil as the front faces of its material do and writes nothing to it.
 - Surfaces whose stencils differ only in the `reference` share their pipelines.
+- The [caps](materials.md#caps) of clip planes count in the same stencil before any surface draws and leave it at 0.
 - The shadows, the outlines of instances and the masks of post effects read no stencil of materials, so a wall with a hole still casts its whole shadow. The shadow volumes of a light keep a stencil of their own.
 - The `stencil` of an instance is something else: the number that the [masks of the post chain](post-processing.md#masks-of-effects) compare.
 - A device that draws no depth with a stencil that a view can use draws these surfaces as if they had none, and the log says so once.
@@ -751,7 +752,7 @@ end)
 
 The faces draw from the farthest to the nearest, and a face that passes through another one is cut where they meet, so what stands nearer always covers what stands farther. An edge has a line where two faces meet at `edgeAngle` or more, along the outline of an object and along the border of an open surface. An `edgeWidth` of `0` leaves the lines out.
 
-A face takes the base color of its material, the tint of its instance, the colors of its vertices and the light that it gives off. It darkens as it turns away from a light behind the camera, above it and to its left, by the share that `shading` names, so the shape of an object reads on paper whatever lights the world holds. An unlit material keeps its color. A mesh shows with its first level of detail, in the pose of its skin and with its morph targets, and a skin that bends by dual quaternions bends by matrices. The [clip planes](materials.md#cutting-surfaces-with-planes) of the camera and of the materials cut the shapes too, so a manual shows the section of a machine.
+A face takes the base color of its material, the tint of its instance, the colors of its vertices and the light that it gives off. It darkens as it turns away from a light behind the camera, above it and to its left, by the share that `shading` names, so the shape of an object reads on paper whatever lights the world holds. An unlit material keeps its color. A mesh shows with its first level of detail, in the pose of its skin and with its morph targets, and a skin that bends by dual quaternions bends by matrices. The [clip planes](materials.md#cutting-surfaces-with-planes) of the camera and of the materials cut the shapes too, so a manual shows the section of a machine, without the [caps](materials.md#caps) of the cut.
 
 The image leaves out what flat shapes do not hold: textures, shadows, reflections, the effects of the camera, the sky, sprites, texts and clouds of splats. A material that blends shows with its alpha, and glass that lets light through shows as an opaque surface.
 

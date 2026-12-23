@@ -1,10 +1,12 @@
 #pragma once
 
 #include <array>
+#include <optional>
 #include <string_view>
 
 #include "haylen/3d/graphics/ClipGroup3D.hpp"
 #include "haylen/3d/graphics/ClipGroups3D.hpp"
+#include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
@@ -35,6 +37,9 @@ class ClipGroup3DBinding final {
     static int findClipGroup(lua_State* L);
     static int getClipGroupCount(lua_State* L);
 
+    // Gives a `clipGroup3d` component the material that closes its cuts, or none for `nil`, with `graphics3d.setClipCap(component, material)`.
+    static int setClipCap(lua_State* L);
+
     // The group of a mesh instance, as `instance.clipGroup`.
     static int getInstanceGroup(lua_State* L);
     static int setInstanceGroup(lua_State* L);
@@ -48,7 +53,10 @@ class ClipGroup3DBinding final {
     [[nodiscard]] static haylen::graphics3d::ClipGroup3D readGroup(lua_State* L, int index, int world);
 
   private:
-    static constexpr std::array<std::string_view, 4> kFields{"planes", "mode", "shadows", "parent"};
+    static constexpr std::array<std::string_view, 5> kFields{"planes", "mode", "shadows", "cap", "parent"};
+
+    // Reads the material at `index`, or none for `nil`.
+    [[nodiscard]] static std::optional<haylen::graphics3d::Material3D> readCap(lua_State* L, int index);
 
     static void pushGroup(lua_State* L, haylen::graphics3d::ClipGroup3D group, int world);
 
@@ -67,6 +75,8 @@ class ClipGroup3DBinding final {
     // The properties of a group, which read and write one field of its options in its world.
     template <auto Field> static int getField(lua_State* L);
     template <auto Field> static int setField(lua_State* L);
+    static int getCap(lua_State* L);
+    static int setCap(lua_State* L);
     static int getParent(lua_State* L);
     static int setParent(lua_State* L);
     static int getValid(lua_State* L);

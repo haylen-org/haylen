@@ -111,7 +111,7 @@ In C++, `Renderer3D::getCapabilities` returns a `graphics3d::Capabilities3D`. Th
 | `transparency` | Weighted transparency, whose surfaces draw sorted instead. | Surfaces |
 | `transmission` | Transmissive surfaces, which show no light behind them. | Surfaces |
 | `transmissionBlur` | Rough transmissive surfaces, which show the light behind them sharp. | Surfaces |
-| `stencil` | Materials with a stencil, which draw as if they had none. | Surfaces |
+| `stencil` | Materials with a stencil, which draw as if they had none, and the [caps](materials.md#caps) of clip planes, which do not draw. | Surfaces |
 | `splats` | Clouds of splats, whose colors stop at white. | Clouds |
 | `outlines` | The outlines of instances, which do not draw. | Instances |
 | `autoExposure` | The automatic exposure, which keeps the exposure of the camera. | Views |
@@ -188,7 +188,7 @@ The cost of a frame falls on three places, in [the order of the passes](renderin
 
 A view draws only the instances that its camera can see. It skips the instances whose `visible` is `false` and those whose `layers` share no bit with the `layers` of the camera. Then it skips every instance whose sphere lies outside the frustum of the camera, the space between its near and far planes inside its edges. The [statistics](../tools/developer-tools.md#statistics) count the instances that a frame drew and those that the cameras could not see.
 
-The [clip planes](materials.md#cutting-surfaces-with-planes) of the camera, of a [clip group](materials.md#clip-groups) and of a material skip work the same way. An instance whose sphere lies wholly on the cut side draws nothing, and one that lies wholly on the kept side draws through the same program as a surface without planes, with nothing more to upload. Only an instance that a plane crosses draws through a program that tests every pixel against the planes and leaves the cut ones out. The GPUs of phones cannot tell the depth of such a surface before its program ran, so it loses the early test that skips hidden pixels, as every masked surface does. A large mesh that a plane always crosses, such as a building in one piece, therefore costs less when it is split into parts, since only the parts at the cut pay.
+The [clip planes](materials.md#cutting-surfaces-with-planes) of the camera, of a [clip group](materials.md#clip-groups) and of a material skip work the same way. An instance whose sphere lies wholly on the cut side draws nothing, and one that lies wholly on the kept side draws through the same program as a surface without planes, with nothing more to upload. Only an instance that a plane crosses draws through a program that tests every pixel against the planes and leaves the cut ones out. The GPUs of phones cannot tell the depth of such a surface before its program ran, so it loses the early test that skips hidden pixels, as every masked surface does. A large mesh that a plane always crosses, such as a building in one piece, therefore costs less when it is split into parts, since only the parts at the cut pay. A [cap](materials.md#caps) adds two or three draws for each plane that crosses the instance or its batch.
 
 ## What reaches the GPU
 

@@ -129,6 +129,19 @@ class Material3D final {
         friend bool operator==(const ColorWrite&, const ColorWrite&) = default;
     };
 
+    // What closes the cut that clip planes make through a body: nothing, the material of the body itself, or another material.
+    struct ClipCap {
+        bool closes = false;
+
+        // The material of the cap, or none for the material that holds the cap.
+        std::shared_ptr<const Material3D> material{};
+
+        [[nodiscard]] static ClipCap of(const Material3D& material);
+
+        // Two caps are equal when their materials are one, whatever holds them.
+        [[nodiscard]] bool operator==(const ClipCap& other) const noexcept;
+    };
+
     // The stencil of a surface: a whole number from 0 to 255 that each pixel of a view holds beside its depth, 0 as the view begins, which surfaces compare with their reference before they draw and change as they do. The compare reads the reference on its left, so `Less` draws where the reference is less than the number of the pixel, and both sides take the read mask first. The operations say what becomes of the number where the compare fails, where it passes and the test of depth fails, and where the point draws, through the bits of the write mask. The back faces of a surface that draws both sides take a face of their own, or that of the front without one.
     struct Stencil {
         gpu::Device::StencilFace front{};
@@ -392,6 +405,9 @@ class Material3D final {
         ClipPlanes3D::Mode clipMode = ClipPlanes3D::Mode::Union;
         bool clipShadows = false;
 
+        // Whether a solid face closes the cut of every clip plane that crosses the surface, those of the camera and of its clip groups too, with this material or another one, which `checkClipCap` has to take. The cap fills the inside of the whole mesh of the instance, so the mesh has to be closed, and a mesh of several materials takes the cap of the first one that has it. Its textures repeat once for each meter along the plane.
+        ClipCap clipCap{};
+
         // Whether the surface draws in the overlay queue, after every other surface of its view, sorted from back to front and over whatever lies in front of it, as gizmos, markers and outlines that show through walls do. It still draws as its alpha mode says, and casts no shadow and takes no effect of the screen.
         bool overlay = false;
 
@@ -461,7 +477,7 @@ class Material3D final {
         setOptions(changed);
     }
 
-    // Describes the options that a person tunes, with their ranges, units, groups and hints, as the type `Material3D` of the type registry, so tools show and edit a material as they do any other object. The textures, the map texture with its maps, the transforms of the textures, the clip planes, the reflection environment and the shader are what the material holds, which the API sets.
+    // Describes the options that a person tunes, with their ranges, units, groups and hints, as the type `Material3D` of the type registry, so tools show and edit a material as they do any other object. The textures, the map texture with its maps, the transforms of the textures, the clip planes with their cap, the reflection environment and the shader are what the material holds, which the API sets.
     static void describe(core::TypeBuilder<Material3D>& type);
 
     // A number that no other material of the process takes, which sorts the draws of one material together.
@@ -469,6 +485,12 @@ class Material3D final {
 
     // Grows with every change of the options, of a value or of a texture of the surface shader.
     [[nodiscard]] std::uint32_t getVersion() const noexcept;
+
+    // Throws `std::invalid_argument` for the options of a material that cannot close a cut. A cap is a flat face among the opaque surfaces, so its material is opaque and tone mapped, writes its depth and has no transmission, overlay, stencil, shells, displacement or other material as a cap of its own.
+    static void checkClipCap(const Options& options);
+
+    // The material that closes the cuts through this one, itself or another one, or null for a material without a cap.
+    [[nodiscard]] const Material3D* findClipCap() const noexcept;
 
     // Whether the lights of the world reach a surface of the model.
     [[nodiscard]] static bool isLit(Model model) noexcept;

@@ -85,6 +85,35 @@ float ClipPlanes3D::findKept(const math::Ray3D& ray, float from) const noexcept 
     return kNever;
 }
 
+// A set that holds the capped plane alone again, such as the same plane on a camera and on a material, keeps the whole cap.
+ClipPlanes3D ClipPlanes3D::getCapPlanes(std::size_t capped) const {
+    ClipPlanes3D cut;
+    std::size_t first = 0;
+    for (std::size_t index = 0; index < count; ++index) {
+        if (((ends >> index) & 1U) == 0) {
+            continue;
+        }
+
+        const std::span<const math::Plane3D> set = getPlanes().subspan(first, index - first + 1);
+        const bool own = capped >= first && capped <= index;
+        const bool same = set.size() == 1 && set.front() == planes[capped];
+        if (!own && !same) {
+            cut.add(set, Mode::Intersection);
+        }
+
+        for (std::size_t place = first; own && place <= index; ++place) {
+            if (place != capped) {
+                const math::Plane3D behind{-planes[place].normal, -planes[place].distance};
+                cut.add(std::span(&behind, 1), Mode::Union);
+            }
+        }
+
+        first = index + 1;
+    }
+
+    return cut;
+}
+
 // The least distance from `from` on at which the ray runs in front of one plane.
 float ClipPlanes3D::findFront(const math::Plane3D& plane, const math::Ray3D& ray, float from) noexcept {
     constexpr float kNever = std::numeric_limits<float>::infinity();

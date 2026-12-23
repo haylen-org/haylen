@@ -45,7 +45,7 @@ A ray meets each thing as the person sees it:
 - A [skinned or morphed](#skinned-and-morphed-instances) instance meets it in the pose that it holds, in every copy of its batch. The mesh bends its vertices on the CPU for the first ray that meets a pose and keeps them until another pose comes, so many rays against one pose cost one bend.
 - A [sprite or a text](billboards.md#pick-a-billboard) that faces the camera meets it turned the same way. The option `camera` names the camera that the person looks through, which also gives the size of a billboard whose `screenSize` is `true`.
 - A [line or a point](lines-and-points.md#pick-a-line-or-a-point) meets it within its width, and within the options `threshold`, in meters, and `screenThreshold`, in points of the screen, past its edge, so a finger finds a thin line.
-- What [clip planes](materials.md#cutting-surfaces-with-planes) cut away lets the ray pass, so a tap into an opened engine meets the piston inside it. The planes of the clip groups and of the materials always count, and those of a camera count for a ray that names it in the option `camera`.
+- What [clip planes](materials.md#cutting-surfaces-with-planes) cut away lets the ray pass, so a tap into an opened engine meets the piston inside it, also through a [cap](materials.md#caps) that closes the cut. The planes of the clip groups and of the materials always count, and those of a camera count for a ray that names it in the option `camera`.
 - A vertex animation, a surface shader that moves its vertices, such as the leaves of a tree in the wind, and a cloud of splats move or draw on the GPU alone, so a ray meets the mesh as it was made or nothing at all. The [pick through the GPU](#picking-through-the-gpu) finds what a shader moves.
 
 ```lua

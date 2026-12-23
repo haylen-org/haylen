@@ -285,7 +285,15 @@ const Material3D::Options& Material3D::getOptions() const noexcept {
     return state->options;
 }
 
+// A material whose cap names the material itself holds no handle of itself, which would keep it alive for good.
 void Material3D::setOptions(const Options& value) {
+    if (value.clipCap.material && *value.clipCap.material == *this) {
+        Options own = value;
+        own.clipCap.material.reset();
+        setOptions(own);
+        return;
+    }
+
     check(value);
     if (state->options == value) {
         return;
@@ -358,6 +366,27 @@ std::uint64_t Material3D::readTraits(const graphics::Shader& shader) const {
     const std::uint64_t traits = version | shells | barycentrics | caster;
     state->traits.store(traits, std::memory_order_relaxed);
     return traits;
+}
+
+Material3D::ClipCap Material3D::ClipCap::of(const Material3D& material) {
+    return {.closes = true, .material = std::make_shared<const Material3D>(material)};
+}
+
+bool Material3D::ClipCap::operator==(const ClipCap& other) const noexcept {
+    if (closes != other.closes || (material == nullptr) != (other.material == nullptr)) {
+        return false;
+    }
+
+    return material == nullptr || *material == *other.material;
+}
+
+const Material3D* Material3D::findClipCap() const noexcept {
+    const ClipCap& cap = state->options.clipCap;
+    if (!cap.closes) {
+        return nullptr;
+    }
+
+    return cap.material ? cap.material.get() : this;
 }
 
 bool Material3D::hasContour() const noexcept {
@@ -693,6 +722,10 @@ void Material3D::check(const Options& options) {
     }
 
     ClipPlanes3D::check(options.clipPlanes);
+    if (options.clipCap.closes) {
+        checkClipCap(options.clipCap.material ? options.clipCap.material->getOptions() : options);
+    }
+
     checkContour(options);
     checkWireframe(options);
     checkTexture(options.baseColorTexture, "base color");
@@ -705,6 +738,22 @@ void Material3D::check(const Options& options) {
     checkData(options.normalTexture, "normal");
     checkData(options.occlusionTexture, "occlusion");
     checkExtensions(options);
+}
+
+// A material that another one closes takes no cap that has another material itself, so no two materials keep each other alive.
+void Material3D::checkClipCap(const Options& options) {
+    const bool solid = options.alphaMode == AlphaMode::Opaque && !isTransmissive(options) && options.depthWrite != DepthWrite::Never && options.toneMapped && !options.overlay;
+    if (!solid) {
+        throw std::invalid_argument("A cap closes a cut with a solid face, so its material needs the alpha mode \"opaque\", tone mapping and its depth, and no transmission and no overlay. Give the cap such a material with \"clipCap\", or set \"clipCap\" to false.");
+    }
+
+    if (options.stencil || options.shells > 1 || options.displacementMap.layer >= 0) {
+        throw std::invalid_argument("A cap is one flat face that the renderer finds with the stencil, so its material takes no stencil, no shells and no displacement map. Give the cap another material with \"clipCap\", or set \"clipCap\" to false.");
+    }
+
+    if (options.clipCap.closes && options.clipCap.material) {
+        throw std::invalid_argument("The material of a cap closes its own cuts with another material. Set \"clipCap\" of the material of the cap to true or false.");
+    }
 }
 
 // The contour draws the mesh again without the shader and the maps of its surface, so a surface that they move or cut takes none.

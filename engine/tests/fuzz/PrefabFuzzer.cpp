@@ -3,6 +3,7 @@
 #include <cstdlib>
 #include <memory>
 #include <stdexcept>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -18,6 +19,7 @@
 #include "3d/physics/VehicleWheelComponent3D.hpp"
 #include "haylen/2d/nodes/NodeTree2D.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
+#include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/audio/MixerClient.hpp"
 #include "haylen/core/Json.hpp"
@@ -61,7 +63,7 @@ class PrefabFuzzer final {
         components.add(std::make_shared<const nodes3d::ListenerComponent3D>(values, audio::MixerClient()));
         components.add(std::make_shared<const graphics3d::CameraComponent3D>(values, [] { return graphics3d::Camera3D(); }));
         components.add(std::make_shared<const graphics3d::LodGroupComponent3D>(values));
-        components.add(std::make_shared<const graphics3d::ClipGroupComponent3D>(values));
+        components.add(std::make_shared<const graphics3d::ClipGroupComponent3D>(values, [](const std::string&) { return graphics3d::Material3D::create(); }));
         const auto treeWorlds = std::make_shared<const physics3d::TreeWorlds3D>();
         const auto wheels = std::make_shared<const physics3d::VehicleWheelComponent3D>(values);
         components.add(std::make_shared<const physics3d::BodyComponent3D>(values, treeWorlds, std::make_shared<const physics3d::VehicleComponent3D>(values, treeWorlds, wheels)));

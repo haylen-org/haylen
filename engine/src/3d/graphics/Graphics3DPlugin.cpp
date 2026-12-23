@@ -200,7 +200,7 @@ void Graphics3DPlugin::start(core::Engine& engine) {
     }
 
     lodGroups = std::make_shared<LodGroupComponent3D>(engine.getTypes());
-    clipGroups = std::make_shared<ClipGroupComponent3D>(engine.getTypes());
+    clipGroups = std::make_shared<ClipGroupComponent3D>(engine.getTypes(), [&assets = engine.getAssets()](const std::string& path) { return assets.load<Material3D>("material3d", path); });
     mesh = std::make_shared<MeshComponent3D>(engine.getTypes(), lodGroups, clipGroups, animators);
     environment = std::make_shared<EnvironmentComponent3D>(engine.getTypes(), mesh);
     light = std::make_shared<LightComponent3D>(engine.getTypes(), mesh, engine.getAssets());
@@ -909,6 +909,14 @@ std::shared_ptr<const nodes::ComponentType> Graphics3DPlugin::getLodGroupType() 
 
 std::shared_ptr<const nodes::ComponentType> Graphics3DPlugin::getClipGroupType() const noexcept {
     return clipGroups;
+}
+
+void Graphics3DPlugin::setClipCap(const nodes::Component& component, const std::optional<Material3D>& material) const {
+    if (component.getType() != clipGroups) {
+        throw std::invalid_argument("The cap of a clip group needs a component of the type \"clipGroup3d\".");
+    }
+
+    ClipGroupComponent3D::setCap(component, material);
 }
 
 ClipGroup3D Graphics3DPlugin::findClipGroup(const nodes3d::Node3D& node) const {

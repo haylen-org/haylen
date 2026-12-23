@@ -202,8 +202,9 @@ class Graphics3DPlugin final : public core::Plugin {
     // The `lodGroup3d` component type, a group of levels of detail of the meshes at its node and below it, each at the level that the `lodGroupLevel` of its component names.
     [[nodiscard]] std::shared_ptr<const nodes::ComponentType> getLodGroupType() const noexcept;
 
-    // The `clipGroup3d` component type, a clip group of everything that shows at its node and below it, whose planes lie in the space of the node.
+    // The `clipGroup3d` component type, a clip group of everything that shows at its node and below it, whose planes lie in the space of the node, and the material made in code that closes the cuts of a component of it, or none, which saving the node leaves out. Throws `std::invalid_argument` for a component of another type and a material that `Material3D::checkClipCap` refuses, and as `nodes::Component` does once its node is gone.
     [[nodiscard]] std::shared_ptr<const nodes::ComponentType> getClipGroupType() const noexcept;
+    void setClipCap(const nodes::Component& component, const std::optional<Material3D>& material) const;
 
     // The clip group of the nearest `clipGroup3d` component at the node or above it, in the render world of its tree, or no valid group, such as for a part of the world that follows a node without being a component of it.
     [[nodiscard]] ClipGroup3D findClipGroup(const nodes3d::Node3D& node) const;

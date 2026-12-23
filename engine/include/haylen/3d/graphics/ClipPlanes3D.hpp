@@ -51,6 +51,9 @@ class ClipPlanes3D final {
         return ends;
     }
 
+    // The planes that cut the cap of one of these planes, the face that closes its cut. The cap shows where every other set keeps it, and in an intersection only where the point also lies behind the other planes of its set, since the body goes on in front of them.
+    [[nodiscard]] ClipPlanes3D getCapPlanes(std::size_t capped) const;
+
     [[nodiscard]] Side classify(const math::Sphere3D& sphere) const noexcept;
     [[nodiscard]] bool keeps(math::Vec3 point) const noexcept {
         return classify({point, 0.0F}) != Side::Cut;

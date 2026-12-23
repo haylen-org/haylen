@@ -40,6 +40,11 @@ ClipPlanes3D ClipOwners3D::gather() const {
     return planes;
 }
 
+const Material3D* ClipOwners3D::findCap() const noexcept {
+    const Material3D* const own = material.findClipCap();
+    return own != nullptr ? own : groups.findCap(group);
+}
+
 std::uint32_t ClipOwners3D::getNumber() const noexcept {
     return groups.countPlanes(group, shadow) != 0 ? group.slot + 2 : 1;
 }

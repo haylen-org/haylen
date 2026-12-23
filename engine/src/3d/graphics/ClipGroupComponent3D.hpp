@@ -3,8 +3,11 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
+#include <optional>
 #include <span>
+#include <string>
 #include <string_view>
 #include <unordered_map>
 #include <vector>
@@ -12,14 +15,17 @@
 #include "haylen/3d/graphics/ClipGroup3D.hpp"
 #include "haylen/3d/graphics/ClipGroups3D.hpp"
 #include "haylen/3d/graphics/ClipPlanes3D.hpp"
+#include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
+#include "haylen/core/Json.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Plane3D.hpp"
 #include "haylen/math/Vec4.hpp"
+#include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/ComponentPool.hpp"
 #include "haylen/nodes/ComponentType.hpp"
 
@@ -34,10 +40,16 @@ class ClipGroupComponent3D final : public nodes::ComponentType {
         ClipPlanes3D::Mode mode = ClipPlanes3D::Mode::Union;
         bool shadows = false;
 
+        // The package path of the `.material3d` file whose material closes the cuts. A material made in code has no path, and the component keeps it while its path stays empty.
+        std::string cap{};
+
         static void describe(core::TypeBuilder<Settings>& type);
     };
 
     class Pool;
+
+    // Loads the material of a package path.
+    using LoadMaterial = std::function<Material3D(const std::string& path)>;
 
     // The pools that live, which the type and every pool share, so a pool outlives the plugin that made its type.
     struct Pools {
@@ -63,8 +75,13 @@ class ClipGroupComponent3D final : public nodes::ComponentType {
             return &entries[index].settings;
         }
 
-        // Hands the settings to the group of the component. Throws `std::invalid_argument` for more planes than `ClipPlanes3D::kMaxPlanes` and for a plane without a normal.
+        // Hands the settings to the group of the component, after it loaded the cap of a path that changed, with the errors of the assets of the engine. Throws `std::invalid_argument` for more planes than `ClipPlanes3D::kMaxPlanes`, for a plane without a normal and for a cap that `Material3D::checkClipCap` refuses.
         void apply(std::size_t index) override;
+        void copy(std::size_t index, const nodes::Node& node) override;
+
+        // Closes the cuts of the component with the material, or shows the inside again without one.
+        void setCap(std::size_t index, const std::optional<Material3D>& material);
+
         void run(nodes::Phase phase, const Batch& batch) override;
 
         // Makes the groups of the components in the render world of the tree, which the first call after a component came or left does.
@@ -86,10 +103,12 @@ class ClipGroupComponent3D final : public nodes::ComponentType {
         }
 
       private:
-        // One component: its node, its values, its group in the render world, and what the group was last given, for the node at `transform`.
+        // One component: its node, its values, its cap with the path that it loaded from, its group in the render world, and what the group was last given, for the node at `transform`.
         struct Entry {
             nodes3d::Node3D node{};
             Settings settings{};
+            std::optional<Material3D> cap{};
+            std::string loadedCap{};
             ClipGroup3D group{};
             ClipGroups3D::Options placed{};
             math::Mat4 transform = math::Mat4::identity();
@@ -98,11 +117,15 @@ class ClipGroupComponent3D final : public nodes::ComponentType {
         void releaseAll();
         void build();
 
+        // Hands a component as it is now to its group.
+        void show(Entry& entry);
+
         // Writes the values of a component into what its group takes, with the planes in the world.
         static void place(Entry& entry);
         [[nodiscard]] static math::Plane3D readPlane(const math::Vec4& value);
 
         std::shared_ptr<Pools> pools;
+        LoadMaterial loadMaterial;
         nodes3d::NodeTree3D& tree;
         std::vector<Entry> entries;
         std::shared_ptr<RenderWorld3D> attached;
@@ -111,8 +134,11 @@ class ClipGroupComponent3D final : public nodes::ComponentType {
         bool stale = false;
     };
 
-    // Registers the values of the type in the types of the engine.
-    explicit ClipGroupComponent3D(core::TypeRegistry& types);
+    // Registers the values of the type in the types of the engine. The type loads the materials of its caps with `load`.
+    ClipGroupComponent3D(core::TypeRegistry& types, LoadMaterial load);
+
+    // Gives a component of this type the cap that `Pool::setCap` takes. Throws as `nodes::ComponentStore::locate` does.
+    static void setCap(const nodes::Component& component, const std::optional<Material3D>& material);
 
     // The groups of a tree, or null for a tree that never held one.
     [[nodiscard]] Pool* find(const nodes3d::NodeTree3D& tree) const noexcept;
@@ -130,12 +156,14 @@ class ClipGroupComponent3D final : public nodes::ComponentType {
     [[nodiscard]] std::span<const nodes::Dimension> getDimensions() const noexcept override {
         return kDimensions;
     }
+    [[nodiscard]] std::vector<Asset> getAssets(const core::Json& options) const override;
     [[nodiscard]] std::unique_ptr<nodes::ComponentPool> createPool(nodes::NodeTree& tree) const override;
 
   private:
     static constexpr std::array<nodes::Dimension, 1> kDimensions{nodes::Dimension::ThreeD};
 
     std::shared_ptr<Pools> pools;
+    LoadMaterial loadMaterial;
 };
 
 } // namespace haylen::graphics3d

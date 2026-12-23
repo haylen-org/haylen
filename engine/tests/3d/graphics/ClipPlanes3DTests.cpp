@@ -2,6 +2,7 @@
 
 #include <array>
 #include <limits>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -84,6 +85,35 @@ TEST_F(ClipPlanes3DTest, FindsWhereARayComesBackIntoWhatStays) {
         EXPECT_FLOAT_EQ(make(Mode::Union).findKept(cast.ray, cast.from), cast.joined) << cast.ray.origin.x << ", " << cast.ray.origin.y << " from " << cast.from;
         EXPECT_FLOAT_EQ(make(Mode::Intersection).findKept(cast.ray, cast.from), cast.common) << cast.ray.origin.x << ", " << cast.ray.origin.y << " from " << cast.from;
     }
+}
+
+// The cap of a plane shows in a union where the other planes keep it, and in an intersection where they cut too, since the body goes on in front of them, while another owner always cuts it by its own mode.
+TEST_F(ClipPlanes3DTest, KeepsACapWhereItClosesACut) {
+    constexpr math::Plane3D kFront{.normal = {0.0F, 0.0F, 1.0F}};
+    constexpr math::Vec3 kAbove{0.0F, 1.0F, 1.0F};
+    constexpr math::Vec3 kBelow{0.0F, -1.0F, 1.0F};
+    constexpr math::Vec3 kBehind{0.0F, 1.0F, -1.0F};
+    for (const Mode mode : {Mode::Union, Mode::Intersection}) {
+        ClipPlanes3D clip = make(mode);
+        clip.add(std::span(&kFront, 1), Mode::Union);
+
+        const ClipPlanes3D cap = clip.getCapPlanes(0);
+        EXPECT_EQ(cap.keeps(kAbove), mode == Mode::Union);
+        EXPECT_EQ(cap.keeps(kBelow), mode == Mode::Intersection);
+        EXPECT_FALSE(cap.keeps(kBehind));
+
+        const ClipPlanes3D other = clip.getCapPlanes(2);
+        EXPECT_TRUE(other.keeps({1.0F, 1.0F, 0.0F}));
+        EXPECT_EQ(other.keeps({1.0F, -1.0F, 0.0F}), mode == Mode::Intersection);
+        EXPECT_FALSE(other.keeps({-1.0F, -1.0F, 0.0F}));
+    }
+
+    // Two owners that hold the same plane keep the whole cap, not none of it.
+    ClipPlanes3D twice;
+    twice.add(std::span(&kFront, 1), Mode::Union);
+    twice.add(std::span(&kFront, 1), Mode::Union);
+    EXPECT_TRUE(twice.getCapPlanes(0).empty());
+    EXPECT_TRUE(twice.getCapPlanes(1).empty());
 }
 
 TEST_F(ClipPlanes3DTest, RefusesPlanesThatCannotCut) {

@@ -12,7 +12,7 @@ ClipGroups3D::ClipGroups3D() {
 }
 
 ClipGroup3D ClipGroups3D::add(const Options& options) {
-    ClipPlanes3D::check(options.planes);
+    check(options);
     checkMember(options.parent);
     if (freeSlots.empty()) {
         freeSlots.push_back(static_cast<std::uint32_t>(groups.size()));
@@ -59,7 +59,7 @@ void ClipGroups3D::set(ClipGroup3D group, const Options& value) {
         return;
     }
 
-    ClipPlanes3D::check(value.planes);
+    check(value);
     checkMember(value.parent);
     for (const Group* outer = find(value.parent); outer != nullptr; outer = find(outer->options.parent)) {
         if (outer == &changed) {
@@ -103,6 +103,16 @@ void ClipGroups3D::gather(ClipGroup3D group, bool forShadow, ClipPlanes3D& plane
     }
 }
 
+const Material3D* ClipGroups3D::findCap(ClipGroup3D group) const noexcept {
+    for (const Group* outer = find(group); outer != nullptr; outer = find(outer->options.parent)) {
+        if (outer->options.cap) {
+            return &*outer->options.cap;
+        }
+    }
+
+    return nullptr;
+}
+
 // Every change takes a number above all before it, so the largest of the group and the groups around it tells of each one.
 std::uint64_t ClipGroups3D::getVersion(ClipGroup3D group) const noexcept {
     std::uint64_t version = 0;
@@ -124,6 +134,13 @@ void ClipGroups3D::shiftOrigin(const math::DVec3& offset) noexcept {
         }
 
         group.version = ++lastVersion;
+    }
+}
+
+void ClipGroups3D::check(const Options& options) {
+    ClipPlanes3D::check(options.planes);
+    if (options.cap) {
+        Material3D::checkClipCap(options.cap->getOptions());
     }
 }
 

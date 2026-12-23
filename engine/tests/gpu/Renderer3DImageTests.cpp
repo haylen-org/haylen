@@ -1124,6 +1124,92 @@ TEST_P(GpuRenderer3DTest, KeepsTheQuartersOfAWallThatItsClipPlanesKeep) {
     }
 }
 
+// A red box that planes open toward the camera shows the blue cap of its cut: in a union the half that both planes keep, and in an intersection the half that lies behind both, beside the front of the box, which goes on. The cap stands at its plane, so what lies in front of the plane hides it and what lies inside the box stays hidden.
+TEST_P(GpuRenderer3DTest, ClosesTheCutsOfABodyWithItsCap) {
+    struct Case {
+        graphics3d::ClipPlanes3D::Mode mode;
+        math::Color left;
+        math::Color right;
+    };
+
+    const math::Color red = math::Color::fromHex(0xFF0000FFU);
+    const math::Color green = math::Color::fromHex(0x00FF00FFU);
+    const math::Color blue = math::Color::fromHex(0x0000FFFFU);
+    const auto unlit = [](math::Color color) { return graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = color}); };
+    const graphics3d::Mesh3D box = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), graphics3d::Primitives3D::box({.size = {2.0F, 2.0F, 2.0F}}));
+    const math::Plane3D front{.normal = {0.0F, 0.0F, -1.0F}};
+    const math::Plane3D right{.normal = {1.0F, 0.0F, 0.0F}};
+    addAt(makeWall(false), -3.0F, green);
+    for (const Case& cut : {Case{graphics3d::ClipPlanes3D::Mode::Union, green, blue}, Case{graphics3d::ClipPlanes3D::Mode::Intersection, blue, red}}) {
+        const graphics3d::Material3D body = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = red, .clipPlanes = {front, right}, .clipMode = cut.mode, .clipCap = graphics3d::Material3D::ClipCap::of(unlit(blue))});
+        const graphics3d::MeshInstance3D opened = world->add({.mesh = box, .materials = {body}});
+        for (const std::optional<int> samples : {std::optional(1), std::optional<int>()}) {
+            camera.samples = samples;
+            const graphics::Image image = readScene();
+            expectColor(image, kSize * 3 / 8, kSize / 2, cut.left);
+            expectColor(image, kSize * 5 / 8, kSize / 2, cut.right);
+            expectColor(image, 1, 1, green);
+        }
+
+        world->remove(opened);
+    }
+
+    const graphics3d::Material3D body = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = red, .clipPlanes = {front}, .clipCap = graphics3d::Material3D::ClipCap::of(unlit(blue))});
+    static_cast<void>(world->add({.mesh = box, .materials = {body}}));
+    for (const float side : {-1.0F, 1.0F}) {
+        static_cast<void>(world->add({.mesh = box, .materials = {unlit(green)}, .transform = math::Mat4::compose({side * 0.5F, 0.0F, side * 0.4F}, math::Quat::identity(), {0.2F, 0.2F, 0.05F})}));
+    }
+
+    const graphics::Image held = readScene();
+    const math::Rect2D destination{0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)};
+    const math::Vec3 inside = camera.project({-0.5F, 0.0F, -0.4F}, destination);
+    const math::Vec3 before = camera.project({0.5F, 0.0F, 0.4F}, destination);
+    expectColor(held, static_cast<int>(inside.x), static_cast<int>(inside.y), blue);
+    expectColor(held, static_cast<int>(before.x), static_cast<int>(before.y), green);
+}
+
+// One cap closes the cut of all the copies of a batch, also where two of them overlap, and leaves the view between the others open.
+TEST_P(GpuRenderer3DTest, ClosesTheCutsOfOverlappingCopies) {
+    const math::Color green = math::Color::fromHex(0x00FF00FFU);
+    const math::Color blue = math::Color::fromHex(0x0000FFFFU);
+    const graphics3d::Material3D cap = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = blue});
+    const graphics3d::Material3D body = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = math::Color::fromHex(0xFF0000FFU), .clipPlanes = {{.normal = {0.0F, 0.0F, -1.0F}}}, .clipCap = graphics3d::Material3D::ClipCap::of(cap)});
+    addAt(makeWall(false), -3.0F, green);
+    const graphics3d::MeshInstance3D boxes = world->add({.mesh = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), graphics3d::Primitives3D::box({})), .materials = {body}});
+    std::vector<math::Mat4> copies;
+    for (const float x : {-1.0F, -0.6F, 1.0F}) {
+        copies.push_back(math::Mat4::compose({x, 0.0F, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F}));
+    }
+
+    world->setBatch(boxes, copies);
+    const graphics::Image image = readScene();
+    const math::Rect2D destination{0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)};
+    for (const float x : {-1.35F, -0.8F, -0.25F, 0.2F, 1.0F}) {
+        const math::Vec3 place = camera.project({x, 0.0F, 0.0F}, destination);
+        expectColor(image, static_cast<int>(place.x), static_cast<int>(place.y), x == 0.2F ? green : blue);
+    }
+}
+
+// The cap of a body whose morph target moves its vertices stands where the body went, not where the mesh rests.
+TEST_P(GpuRenderer3DTest, ClosesTheCutWhereTheVerticesOfTheBodyMoved) {
+    const math::Color green = math::Color::fromHex(0x00FF00FFU);
+    const math::Color blue = math::Color::fromHex(0x0000FFFFU);
+    const graphics3d::Material3D cap = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = blue});
+    const graphics3d::Material3D body = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = math::Color::fromHex(0xFF0000FFU), .clipPlanes = {{.normal = {0.0F, 0.0F, -1.0F}}}, .clipCap = graphics3d::Material3D::ClipCap::of(cap)});
+    graphics3d::MeshData3D data = graphics3d::Primitives3D::box({});
+    data.morphTargets.push_back({.name = "aside", .positions = std::vector<math::Vec3>(data.positions.size(), {1.2F, 0.0F, 0.0F})});
+    addAt(makeWall(false), -3.0F, green);
+    const graphics3d::MeshInstance3D moved = world->add({.mesh = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), data), .materials = {body}});
+    world->setMorphWeights(moved, std::array{1.0F});
+
+    const graphics::Image image = readScene();
+    const math::Rect2D destination{0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)};
+    for (const float x : {-0.3F, 1.2F}) {
+        const math::Vec3 place = camera.project({x, 0.0F, 0.0F}, destination);
+        expectColor(image, static_cast<int>(place.x), static_cast<int>(place.y), x > 0.0F ? blue : green);
+    }
+}
+
 // A canvas of 2D with a higher order than a view lands over it, and one with a lower order lies under the view, which covers its area.
 TEST_P(GpuRenderer3DTest, OrdersTwoDimensionsWithThree) {
     triangle = makeTriangle();
@@ -4649,6 +4735,17 @@ TEST_P(GpuRenderer3DTest, ChangesOnlyThePixelsOfTheMaskOfAnEffect) {
     expectColor(readScene(), kSize * 3 / 4, kSize / 2, halved);
     world->setStencil(right, 2);
     expectColor(readScene(), kSize * 3 / 4, kSize / 2, plain);
+
+    // The cap of a body holds the stencil of its instance, so the effect takes the face of the cut too.
+    world->remove(right);
+    graphics3d::Material3D::Options opened = gray.getOptions();
+    opened.clipPlanes = {{.normal = {0.0F, 0.0F, -1.0F}, .distance = -1.0F}};
+    opened.clipCap.closes = true;
+    const graphics3d::Mesh3D box = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), graphics3d::Primitives3D::box({}));
+    static_cast<void>(world->add({.mesh = box, .materials = {graphics3d::Material3D::create(opened)}, .transform = math::Mat4::compose({0.0F, 0.0F, 1.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F}), .stencil = 1}));
+    const graphics::Image closed = readScene();
+    expectColor(closed, kSize / 2, kSize / 2, halved);
+    expectColor(closed, kSize / 8, kSize / 2, plain);
 }
 
 // The incoming scene of a transition of 3D comes in from its nearest surfaces: a third of the way through, a blend shows the near wall of the incoming scene on the left and still the outgoing scene where the far wall of the incoming scene lies on the right, and every kind shows the outgoing scene alone at its start and the incoming scene alone at its end.

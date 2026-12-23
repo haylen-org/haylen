@@ -7,10 +7,12 @@
 
 #include "haylen/math/Mat3.hpp"
 #include "haylen/math/Vec3.hpp"
+#include "haylen/nodes/ComponentStore.hpp"
+#include "haylen/nodes/NodeTree.hpp"
 
 namespace haylen::graphics3d {
 
-ClipGroupComponent3D::ClipGroupComponent3D(core::TypeRegistry& types) : ComponentType(types.add<Settings>()), pools(std::make_shared<Pools>()) {}
+ClipGroupComponent3D::ClipGroupComponent3D(core::TypeRegistry& types, LoadMaterial load) : ComponentType(types.add<Settings>()), pools(std::make_shared<Pools>()), loadMaterial(std::move(load)) {}
 
 void ClipGroupComponent3D::Settings::describe(core::TypeBuilder<Settings>& type) {
     const core::TypeDescriptor::Flags saved{.serialize = true, .inspect = true};
@@ -19,6 +21,19 @@ void ClipGroupComponent3D::Settings::describe(core::TypeBuilder<Settings>& type)
     type.field<&Settings::planes>("planes", {.flags = saved});
     type.field<&Settings::mode>("mode", {.flags = saved});
     type.field<&Settings::shadows>("shadows", {.flags = saved});
+    type.field<&Settings::cap>("cap", {.flags = {.serialize = true, .inspect = true, .asset = true}});
+}
+
+void ClipGroupComponent3D::setCap(const nodes::Component& component, const std::optional<Material3D>& material) {
+    const nodes::Node& node = component.getNode();
+    const nodes::ComponentStore::Place place = node.getTree().getComponents().locate(node, *component.getType());
+    static_cast<Pool&>(place.pool).setCap(place.index, material);
+}
+
+std::vector<nodes::ComponentType::Asset> ClipGroupComponent3D::getAssets(const core::Json& options) const {
+    Settings settings;
+    readOptions(&settings, options);
+    return {{.path = settings.cap, .type = "material3d"}};
 }
 
 ClipGroupComponent3D::Pool* ClipGroupComponent3D::find(const nodes3d::NodeTree3D& tree) const noexcept {
@@ -31,7 +46,7 @@ std::unique_ptr<nodes::ComponentPool> ClipGroupComponent3D::createPool(nodes::No
     return std::make_unique<Pool>(*this, static_cast<nodes3d::NodeTree3D&>(tree));
 }
 
-ClipGroupComponent3D::Pool::Pool(const ClipGroupComponent3D& groupType, nodes3d::NodeTree3D& owner) : ComponentPool(groupType), pools(groupType.pools), tree(owner) {
+ClipGroupComponent3D::Pool::Pool(const ClipGroupComponent3D& groupType, nodes3d::NodeTree3D& owner) : ComponentPool(groupType), pools(groupType.pools), loadMaterial(groupType.loadMaterial), tree(owner) {
     pools->list.push_back(this);
 }
 
@@ -64,6 +79,45 @@ void ClipGroupComponent3D::Pool::remove(std::size_t index) {
 
 void ClipGroupComponent3D::Pool::apply(std::size_t index) {
     Entry& entry = entries[index];
+    const std::string& path = entry.settings.cap;
+    if (path != entry.loadedCap) {
+        std::optional<Material3D> cap;
+        if (!path.empty()) {
+            cap = loadMaterial(path);
+            Material3D::checkClipCap(cap->getOptions());
+        }
+
+        entry.cap = std::move(cap);
+        entry.loadedCap = path;
+    }
+
+    show(entry);
+}
+
+// A clone keeps a cap made in code, which no property of the component names.
+void ClipGroupComponent3D::Pool::copy(std::size_t index, const nodes::Node& node) {
+    add(node);
+    Entry& made = entries.back();
+    const Entry& copied = entries[index];
+    made.settings = copied.settings;
+    made.cap = copied.cap;
+    made.loadedCap = copied.loadedCap;
+}
+
+// Only the property names the cap by a path, so a material made in code leaves the path empty.
+void ClipGroupComponent3D::Pool::setCap(std::size_t index, const std::optional<Material3D>& material) {
+    if (material) {
+        Material3D::checkClipCap(material->getOptions());
+    }
+
+    Entry& entry = entries[index];
+    entry.settings.cap.clear();
+    entry.loadedCap.clear();
+    entry.cap = material;
+    show(entry);
+}
+
+void ClipGroupComponent3D::Pool::show(Entry& entry) {
     place(entry);
     ClipPlanes3D::check(entry.placed.planes);
     if (attached && attached->containsClipGroup(entry.group)) {
@@ -129,6 +183,7 @@ void ClipGroupComponent3D::Pool::place(Entry& entry) {
     entry.transform = entry.node.getWorldMatrix();
     entry.placed.mode = entry.settings.mode;
     entry.placed.shadows = entry.settings.shadows;
+    entry.placed.cap = entry.cap;
     entry.placed.planes.clear();
     const bool flat = !entry.transform.isInvertible();
     const math::Mat3 normals = flat ? math::Mat3::identity() : entry.transform.getNormalMatrix();

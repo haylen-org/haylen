@@ -2,9 +2,11 @@
 
 #include <lua.hpp>
 
+#include <optional>
 #include <stdexcept>
 #include <type_traits>
 
+#include "3d/graphics/Material3DBinding.hpp"
 #include "3d/graphics/RenderWorld3DBinding.hpp"
 #include "3d/nodes/Nodes3DBinding.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
@@ -15,11 +17,14 @@
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
+#include "haylen/nodes/Component.hpp"
+#include "nodes/ComponentBinding.hpp"
 
 namespace haylen::lua::graphics3d {
 
 using haylen::graphics3d::ClipGroup3D;
 using haylen::graphics3d::ClipGroups3D;
+using haylen::graphics3d::Material3D;
 using haylen::graphics3d::MeshInstance3D;
 using haylen::graphics3d::RenderWorld3D;
 
@@ -38,6 +43,14 @@ ClipGroup3D ClipGroup3DBinding::readGroup(lua_State* L, int index, int world) {
     }
 
     return group;
+}
+
+std::optional<Material3D> ClipGroup3DBinding::readCap(lua_State* L, int index) {
+    if (lua_isnoneornil(L, index)) {
+        return std::nullopt;
+    }
+
+    return lua::Userdata::check<Material3D>(L, index);
 }
 
 void ClipGroup3DBinding::pushGroup(lua_State* L, ClipGroup3D group, int world) {
@@ -60,6 +73,11 @@ int ClipGroup3DBinding::addClipGroup(lua_State* L) {
     fields.read("planes", options.planes);
     fields.read("mode", options.mode);
     fields.read("shadows", options.shadows);
+    if (fields.push("cap")) {
+        options.cap = readCap(L, lua_gettop(L));
+        lua_pop(L, 1);
+    }
+
     if (fields.push("parent")) {
         options.parent = readGroup(L, lua_gettop(L), 1);
         lua_pop(L, 1);
@@ -96,6 +114,12 @@ int ClipGroup3DBinding::findClipGroup(lua_State* L) {
 int ClipGroup3DBinding::getClipGroupCount(lua_State* L) {
     lua_pushinteger(L, static_cast<lua_Integer>(RenderWorld3DBinding::checkWorld(L, 1).getClipGroupCount()));
     return 1;
+}
+
+int ClipGroup3DBinding::setClipCap(lua_State* L) {
+    const haylen::nodes::Component& component = lua::Userdata::check<haylen::nodes::Component>(L, 1);
+    lua::Runtime::getEngine(L).getService<haylen::graphics3d::Graphics3DPlugin>().setClipCap(component, readCap(L, 2));
+    return 0;
 }
 
 int ClipGroup3DBinding::getInstanceGroup(lua_State* L) {
@@ -162,6 +186,27 @@ template <auto Field> int ClipGroup3DBinding::setField(lua_State* L) {
     return 0;
 }
 
+int ClipGroup3DBinding::getCap(lua_State* L) {
+    const ClipGroup3D group = lua::Userdata::check<ClipGroup3D>(L, 1);
+    const ClipGroups3D::Options& options = RenderWorld3DBinding::pushWorldOf(L, 1).getClipGroup(group);
+    if (options.cap) {
+        Material3DBinding::push(L, *options.cap);
+    } else {
+        lua_pushnil(L);
+    }
+
+    return 1;
+}
+
+int ClipGroup3DBinding::setCap(lua_State* L) {
+    const ClipGroup3D group = lua::Userdata::check<ClipGroup3D>(L, 1);
+    RenderWorld3D& world = RenderWorld3DBinding::pushWorldOf(L, 1);
+    ClipGroups3D::Options options = world.getClipGroup(group);
+    options.cap = readCap(L, 3);
+    world.setClipGroup(group, options);
+    return 0;
+}
+
 int ClipGroup3DBinding::getParent(lua_State* L) {
     const ClipGroup3D group = lua::Userdata::check<ClipGroup3D>(L, 1);
     const RenderWorld3D& world = RenderWorld3DBinding::pushWorldOf(L, 1);
@@ -198,6 +243,7 @@ void ClipGroup3DBinding::install(lua_State* L) {
         .property("planes", &lua::Binding::native<&getField<&ClipGroups3D::Options::planes>>, &lua::Binding::native<&setField<&ClipGroups3D::Options::planes>>)
         .property("mode", &lua::Binding::native<&getField<&ClipGroups3D::Options::mode>>, &lua::Binding::native<&setField<&ClipGroups3D::Options::mode>>)
         .property("shadows", &lua::Binding::native<&getField<&ClipGroups3D::Options::shadows>>, &lua::Binding::native<&setField<&ClipGroups3D::Options::shadows>>)
+        .property("cap", &lua::Binding::native<&getCap>, &lua::Binding::native<&setCap>)
         .property("parent", &lua::Binding::native<&getParent>, &lua::Binding::native<&setParent>)
         .property("valid", &lua::Binding::native<&getValid>)
         .meta("__eq", &lua::Binding::native<&equal>)

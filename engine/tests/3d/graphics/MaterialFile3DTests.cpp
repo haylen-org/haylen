@@ -111,6 +111,17 @@ TEST_F(MaterialFile3DTest, StartsFromThePresetThatTheFileNames) {
     EXPECT_NE(failLoad("materials/unread.material3d").find(R"(The material file "materials/unread.material3d" makes no material. The preset "brick" takes its texture from "surface_texture" in "textures", not from "baseColorTexture".)"), std::string::npos) << failLoad("materials/unread.material3d");
 }
 
+// The key `clipCap` closes the cuts with the material of the file itself, so a surface that is not solid refuses it.
+TEST_F(MaterialFile3DTest, ClosesItsCutsWithItself) {
+    write("materials/section.material3d", R"({"clipCap": true})");
+    const Material3D material = load("materials/section.material3d");
+    ASSERT_NE(material.findClipCap(), nullptr);
+    EXPECT_TRUE(*material.findClipCap() == material);
+
+    write("materials/pane.material3d", R"({"alphaMode": "blend", "clipCap": true})");
+    EXPECT_NE(failLoad("materials/pane.material3d").find("A cap closes a cut with a solid face"), std::string::npos) << failLoad("materials/pane.material3d");
+}
+
 TEST_F(MaterialFile3DTest, NamesTheFileAndTheKeyOfAMistake) {
     write("materials/unknown.material3d", R"({"roughnes": 0.5})");
     EXPECT_NE(failLoad("materials/unknown.material3d").find(R"(has the unknown key "roughnes")"), std::string::npos);

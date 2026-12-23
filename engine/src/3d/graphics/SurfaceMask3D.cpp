@@ -5,8 +5,8 @@
 
 namespace haylen::graphics3d {
 
-void SurfaceMask3D::prepare(graphics::Device& device, int viewWidth, int viewHeight, int viewSamples, int viewLayers, gpu::Device::PixelFormat depthFormat) {
-    if (mask.isValid() && width == viewWidth && height == viewHeight && samples == viewSamples && layers == viewLayers) {
+void SurfaceMask3D::prepare(graphics::Device& device, int viewWidth, int viewHeight, int viewSamples, int viewLayers, gpu::Device::PixelFormat viewDepthFormat) {
+    if (mask.isValid() && width == viewWidth && height == viewHeight && samples == viewSamples && layers == viewLayers && depthFormat == viewDepthFormat) {
         return;
     }
 
@@ -14,6 +14,7 @@ void SurfaceMask3D::prepare(graphics::Device& device, int viewWidth, int viewHei
     height = viewHeight;
     samples = viewSamples;
     layers = viewLayers;
+    depthFormat = viewDepthFormat;
     constexpr auto kTarget = gpu::Device::ImageKind::RenderTarget;
     const gpu::Device::TextureType type = layers > 1 ? gpu::Device::TextureType::Array : gpu::Device::TextureType::Flat;
     mask = device.makeImage({.type = type, .width = width, .height = height, .layers = layers, .format = kFormat, .kind = kTarget, .label = "haylen-mask3d"});

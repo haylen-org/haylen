@@ -28,6 +28,9 @@ class ClipOwners3D final {
     // The planes of all the owners. Throws `std::invalid_argument`, whose sentence gives the count of each owner, when they pass `ClipPlanes3D::kMaxPlanes` together.
     [[nodiscard]] ClipPlanes3D gather() const;
 
+    // The material that closes the cuts through the surface, that of its own material or else of its groups, or null.
+    [[nodiscard]] const Material3D* findCap() const noexcept;
+
     // A number above 0 that is the same for two surfaces of one material and one camera only where the same groups cut them.
     [[nodiscard]] std::uint32_t getNumber() const noexcept;
 

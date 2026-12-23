@@ -2,10 +2,12 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 #include "haylen/3d/graphics/ClipGroup3D.hpp"
 #include "haylen/3d/graphics/ClipPlanes3D.hpp"
+#include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/math/DVec3.hpp"
 #include "haylen/math/Plane3D.hpp"
 
@@ -22,6 +24,9 @@ class ClipGroups3D final {
         // Whether the planes cut the shadows of the instances too. Without it an open machine casts the shadow of the whole one.
         bool shadows = false;
 
+        // The material that closes the cuts through the instances whose own materials have no cap, which `Material3D::checkClipCap` has to take, or none, which shows their inside.
+        std::optional<Material3D> cap{};
+
         // The group that this one lies in.
         ClipGroup3D parent{};
 
@@ -30,7 +35,7 @@ class ClipGroups3D final {
 
     ClipGroups3D();
 
-    // Adds a group. Throws `std::invalid_argument` for planes that `ClipPlanes3D::check` refuses and a parent that does not exist.
+    // Adds a group. Throws `std::invalid_argument` for planes that `ClipPlanes3D::check` refuses, a cap that `Material3D::checkClipCap` refuses and a parent that does not exist.
     ClipGroup3D add(const Options& options);
 
     // Removes a group, whose instances and groups then show as if they had none, and does nothing for a handle that names none.
@@ -51,6 +56,9 @@ class ClipGroups3D final {
     [[nodiscard]] std::size_t countPlanes(ClipGroup3D group, bool forShadow) const noexcept;
     void gather(ClipGroup3D group, bool forShadow, ClipPlanes3D& planes) const;
 
+    // The cap of the group, or of the nearest group around it that has one, or null.
+    [[nodiscard]] const Material3D* findCap(ClipGroup3D group) const noexcept;
+
     // A number that changes with everything that changes how the group cuts, 0 for a handle that names no group, and one that changes with every group.
     [[nodiscard]] std::uint64_t getVersion(ClipGroup3D group) const noexcept;
     [[nodiscard]] std::uint64_t getVersion() const noexcept {
@@ -61,6 +69,8 @@ class ClipGroups3D final {
     void shiftOrigin(const math::DVec3& offset) noexcept;
 
   private:
+    static void check(const Options& options);
+
     struct Group {
         Options options{};
         std::uint32_t generation = 1;

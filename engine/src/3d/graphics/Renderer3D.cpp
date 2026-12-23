@@ -28,6 +28,7 @@
 #include "3d/graphics/AirOptics3D.hpp"
 #include "3d/graphics/AirTables3D.hpp"
 #include "3d/graphics/AnchorProbes3D.hpp"
+#include "3d/graphics/ClipCap3D.hpp"
 #include "3d/graphics/ClipOwners3D.hpp"
 #include "3d/graphics/DebugLines3D.hpp"
 #include "3d/graphics/DecalAtlas3D.hpp"
@@ -189,11 +190,14 @@ struct Renderer3D::State {
         std::uint64_t turn = 0;
     };
 
-    // What a draw shows of its material: its surface, its contour, the back faces of the mesh moved out along its normals, or its wireframe, the lines along the edges of the triangles.
+    // What a draw shows of its material: its surface, its contour, the back faces of the mesh moved out along its normals, or its wireframe, the lines along the edges of the triangles. A cap draws in three steps, which come after one another: the faces of the body behind the plane count in the stencil where the body is solid at the plane, the face of the cap fills those pixels, and it draws once more without color to wipe what the other planes and the eyes that the cap does not face left of the count.
     enum class Part : std::uint8_t {
         Surface,
         Contour,
         Wireframe,
+        CapMarks,
+        CapFace,
+        CapWipe,
     };
 
     // Some of the copies of a batch that a draw covers: the first of them among the records of the batch, or among the places of the stream for copies that lie apart in the records, with their count, 0 for every copy that draws mirrored or not as the draw does.
@@ -202,6 +206,8 @@ struct Renderer3D::State {
         std::uint32_t count = 0;
         bool listed = false;
         bool mirrored = false;
+
+        [[nodiscard]] bool operator==(const CopyRange&) const noexcept = default;
     };
 
     // The records of a batch among the places of a stream: the place of the batch in its world with the first of its entries and their count.
@@ -269,6 +275,15 @@ struct Renderer3D::State {
 
         // The number of what cuts the instance as `ClipOwners3D::getNumber` gives it, which draws of one run share, where clip planes cross the instance, so the draw takes a program that cuts, and 0 for a draw that no plane crosses.
         std::uint32_t clips = 0;
+
+        // The place among the caps of the view of the one that a draw of a cap belongs to.
+        std::uint32_t cap = 0;
+    };
+
+    // A cap that a view draws, with the submesh whose material asks for it.
+    struct Cap {
+        ClipCap3D shape;
+        std::uint32_t submesh = 0;
     };
 
     // What a view does with an instance of its world: it draws the visible ones and counts the ones that its frustum, their draw distance or its occluders cull, while it never asks for a hidden one.
@@ -343,6 +358,9 @@ struct Renderer3D::State {
         std::optional<Material3D::Stencil> stencil{};
         bool stencilDepth = false;
         bool coarse = false;
+
+        // Whether the draw changes the stencil alone, through both faces, and writes no color and no depth.
+        bool marks = false;
 
         [[nodiscard]] static RenderState of(const Material3D::Options& options) noexcept {
             std::optional<Material3D::Stencil> stencil = options.stencil;
@@ -481,6 +499,14 @@ struct Renderer3D::State {
         std::size_t capacity = 0;
     };
 
+    // The records of the faces of the caps of a view, in the order of its caps, with those that the buffer holds.
+    struct CapStream {
+        std::vector<InstanceRecord3D> records{};
+        std::vector<InstanceRecord3D> writtenRecords{};
+        graphics::Buffer buffer;
+        std::size_t capacity = 0;
+    };
+
     // A stream of the records of the runs of a list of draws, one after another, gathered from the copy of the records of a world: the places whose records the runs draw, in the order of the runs, the places and the records that the stream holds, and the revision of the records of its world that it holds. A run of copies of a batch names the records of the batch instead of places of the world. The arguments of the joined draws of the meshes of pools read the places of the runs of the stream from their first instance on.
     struct Stream {
         std::vector<std::uint32_t> runPlaces{};
@@ -497,6 +523,7 @@ struct Renderer3D::State {
         std::vector<CopyRange> castRanges{};
         std::vector<std::uint32_t> chosenBlocks{};
         ShellStream shells{};
+        CapStream caps{};
         std::vector<DrawArguments> arguments{};
         std::vector<DrawArguments> writtenArguments{};
         graphics::Buffer argumentsBuffer;
@@ -1035,6 +1062,10 @@ struct Renderer3D::State {
         bool transientDepth = false;
         std::vector<Draw> draws;
         std::vector<ViewPass> passes;
+
+        // The caps that close the cuts of the clip planes through the instances of the view, and their draws, which come before those of its surfaces. Both are empty on a device without a depth that holds a stencil.
+        std::vector<Cap> caps;
+        std::vector<Draw> capDraws;
 
         // The instances at the last level of detail of their meshes that draws nothing, whose level the frame keeps as it keeps the level of every draw.
         std::vector<Draw> hiddenLevels;
@@ -1899,6 +1930,9 @@ struct Renderer3D::State {
     // The pipelines of a render state that differs from the default take keys of their own, which `getStateKey` hands out, with this bit and a count below it.
     static constexpr std::uint64_t kStateKey = 1ULL << 63U;
 
+    // The highest bit of `Draw::clips` of the draws of caps, which no number of `ClipOwners3D` reaches.
+    static constexpr std::uint32_t kCapClips = 1U << 31U;
+
     // The places of the count of samples and of the depth format in the key of a caster pipeline, past its caster bits, so a caster draws into the atlas and into the depth of a render target through pipelines of their own.
     static constexpr std::uint32_t kCasterSamplesShift = 24U;
     static constexpr std::uint32_t kCasterFormatShift = 32U;
@@ -1979,6 +2013,14 @@ struct Renderer3D::State {
 
     // The material that a draw of a view draws with: the material of its submesh, or the material of the pass that it draws for.
     [[nodiscard]] static const Material3D& getPartedMaterial(const View& view, const RenderWorld3D::Instances& instances, const Draw& draw) noexcept;
+
+    // What a draw of a cap draws with: the material of its face, or the one that marks its body, that of the body itself where its vertices move. The face and the wipe draw a quad of the size of the cap.
+    [[nodiscard]] static bool isCap(const Draw& draw) noexcept;
+    [[nodiscard]] static const Material3D& getCapMaterial(const View& view, const RenderWorld3D::Instances& instances, const Draw& draw) noexcept;
+    [[nodiscard]] static const Material3D& getMarksMaterial() noexcept;
+    [[nodiscard]] static RenderState getCapState(const Draw& draw) noexcept;
+    [[nodiscard]] static RenderState getDrawState(const Draw& draw, const Material3D& material) noexcept;
+    [[nodiscard]] const Mesh3D& getDrawMesh(const View& view, const RenderWorld3D::Instances& instances, const Draw& draw) const noexcept;
     [[nodiscard]] static bool coversMask(const View& view, const RenderWorld3D::Instances& instances, const Draw& draw) noexcept;
     [[nodiscard]] static const Material3D& getDrawMaterial(const View& view, const RenderWorld3D::Instances& instances, const Draw& draw) noexcept;
 
@@ -2051,7 +2093,16 @@ struct Renderer3D::State {
     [[nodiscard]] static std::uint32_t getOrderedBits(float distance) noexcept;
     [[nodiscard]] static const Material3D& getMaterial(const std::vector<Material3D>& materials, std::uint32_t slot) noexcept;
     [[nodiscard]] bool foldSurface(std::uint64_t& digest, const Mesh3D& mesh, const Material3D& material) const;
-    void askLevels(const View& view, const Draw& draw, const RenderWorld3D::Instances& instances, const Material3D& material) const;
+
+    // The surface that asks for the levels of its textures: the sphere around it, the largest scale of its instance and the submesh whose texture coordinates it reads, or none for a cap, whose coordinates count meters.
+    struct TexturedSurface {
+        math::Sphere3D sphere{};
+        float scale = 1.0F;
+        const Mesh3D* mesh = nullptr;
+        std::uint32_t slot = 0;
+    };
+
+    void askLevels(const View& view, const TexturedSurface& surface, const Material3D& material) const;
     void askCutoutLevels(const Material3D& material) const;
     void gatherCasters(View& view, std::size_t tile, std::span<const ShadowPlanner3D::Caster> planned, std::vector<Draw>& casters) const;
     bool foldTexture(std::uint64_t& digest, const graphics::Texture& texture) const;
@@ -2116,7 +2167,9 @@ struct Renderer3D::State {
     void drawPick(PickJob& job, graphics::FrameSource& source);
     static void followOrigin(PickJob& job);
     void collectPicked(View& view);
-    void addPicked(View& view, PickJob& job, const Draw& draw, const RenderWorld3D::Instances& instances, const math::Frustum3D& frustum);
+    // Adds the draws of one surface of an instance, one for each copy of a batch that the point may lie on, or those of a cap, which draw together for each copy. The first draw names the instance and its copies.
+    void addPicked(View& view, PickJob& job, std::span<const Draw> draws, const RenderWorld3D::Instances& instances, const math::Frustum3D& frustum);
+    void collectPickedCaps(View& view, PickJob& job, const RenderWorld3D::Instances& instances, const math::Frustum3D& frustum);
     void preparePickImages();
     void renderPick(View& view);
     void drawPickPass(const View& view, const PickJob& job, const MaskView& mask, std::span<const Draw> draws, std::size_t first, bool clears);
@@ -2211,7 +2264,13 @@ struct Renderer3D::State {
     void answerLevels(View& view);
     [[nodiscard]] std::uint64_t foldPrograms(const View& view) const;
     void listInstance(View& view, const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t level, bool shadowed, Listing listing = Listing::Shown, int step = 0, std::span<const CopyRange> ranges = {}) const;
-    void listSubmesh(View& view, const Draw& draw, const RenderWorld3D::Instances& instances, const Material3D& material, const Listed& listed) const;
+
+    // Lists the draws of a submesh, and returns whether planes cross it whose cuts its material or its clip groups close with caps.
+    bool listSubmesh(View& view, const Draw& draw, const RenderWorld3D::Instances& instances, const Material3D& material, const Listed& listed) const;
+    void listCaps(View& view, const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t level, std::uint32_t capped, std::span<const CopyRange> ranges) const;
+    static void listCapDraws(View& view, const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t level, std::span<const CopyRange> ranges, bool wipes);
+    void prepareCaps(View& view);
+    void writeCaps(View& view, const WorldBuffer& buffer);
     void listParts(View& view, Draw draw, const RenderWorld3D::Instances& instances, const Material3D& material, const Listed& listed) const;
     void listSurface(View& view, Draw draw, const RenderWorld3D::Instances& instances, const Material3D& material, Listing listing, std::span<const CopyRange> ranges) const;
     void listPrepared(View& view, const RenderWorld3D::Instances& instances, bool shadowed) const;
@@ -2355,6 +2414,7 @@ struct Renderer3D::State {
     void drawDepthSurface(const View& view, const Draw& draw, std::uint64_t passBits, bool prepass, bool adds, Applied& applied);
     void drawSurface(const View& view, const Draw& draw, const MeshState& meshState, Applied& applied);
     void drawSurface(const View& view, const Draw& draw, const Material3D& material, const MeshState& meshState, Applied& applied);
+    void drawCaps(const View& view, Applied& applied);
     [[nodiscard]] static MeshState getMeshState(const View& view, const Draw& draw, const Material3D& material, bool adds) noexcept;
     [[nodiscard]] std::uint64_t getColorBits(const View& view, const Draw& draw, const Mesh3D& mesh, const Material3D& material, bool adds = false) const;
     void collectOutlines(View& view);
@@ -2386,6 +2446,9 @@ struct Renderer3D::State {
     void drawOutlines(View& view);
     [[nodiscard]] MaskView makeMaskView(const View& view, bool jittered) const;
     [[nodiscard]] static Draw takeCopy(const Draw& draw, const RenderWorld3D::Instances& instances, std::uint32_t member, std::uint32_t place);
+    [[nodiscard]] bool masksStencil(const View& view) const noexcept;
+    [[nodiscard]] gpu::Device::PixelFormat getMaskDepthFormat(const View& view) const noexcept;
+    [[nodiscard]] RenderState getMaskState(const View& view, const Draw& draw) const noexcept;
     [[nodiscard]] gpu::Device::Pipeline getMaskPipeline(const View& view, const Draw& draw, const MaskInk& ink, int samples);
     [[nodiscard]] static std::uint64_t getMaskBits(const View& view, const Draw& draw, const Mesh3D& mesh, const Material3D& material, const MaskInk& ink) noexcept;
     void drawMaskSurface(const View& view, const MaskView& mask, const Draw& draw, const MaskInk& ink, int samples, Applied& applied);
@@ -2394,7 +2457,7 @@ struct Renderer3D::State {
     void drawPostMasks(View& view);
     void drawMaskClouds(const View& view, const PostMaskPass& pass);
     [[nodiscard]] gpu::Device::Image mixPostMask(const View& view, std::size_t index, const std::array<graphics::GpuObject<gpu::Device::Image>, 3>& images, gpu::Device::Image before, gpu::Device::Image after);
-    [[nodiscard]] gpu::Device::Pipeline getOutlinePipeline(const graphics::Shader& shader, std::uint64_t bits, const Mesh3D& mesh, int samples, MaskLayers layers);
+    [[nodiscard]] gpu::Device::Pipeline getOutlinePipeline(const graphics::Shader& shader, std::uint64_t bits, const Mesh3D& mesh, int samples, MaskLayers layers, const RenderState& render);
     [[nodiscard]] static bool isWeighted(const View& view, const RenderWorld3D::Instances& instances, const Draw& draw, const Material3D& material) noexcept;
     [[nodiscard]] static bool sharesTag(std::span<const std::string> tags, std::span<const std::string> wanted) noexcept;
     void prepareTransparency(View& view);
@@ -2475,7 +2538,8 @@ struct Renderer3D::State {
     [[nodiscard]] static std::uint64_t foldStencilFace(const gpu::Device::StencilFace& face) noexcept;
     [[nodiscard]] static RenderState getViewState(const View& view, const RenderState& render) noexcept;
     [[nodiscard]] static bool testsStencil(const View& view, const Material3D& material) noexcept;
-    void applyStencilReference(const View& view, const Material3D& material, Applied& applied);
+    void applyStencilReference(const View& view, const Draw& draw, const Material3D& material, Applied& applied);
+    void applyStencilReference(std::uint8_t reference, Applied& applied);
     [[nodiscard]] gpu::Device::DepthStencil getDepthState(const RenderState& render) const noexcept;
     [[nodiscard]] static gpu::Device::Blend getBlend(const RenderState& render) noexcept;
     [[nodiscard]] static gpu::Device::ColorMask getWriteMask(Material3D::ColorWrite write) noexcept;
@@ -2652,6 +2716,9 @@ struct Renderer3D::State {
     gpu::Device::Sampler linearSampler{};
     std::vector<View> views;
     std::size_t viewCount = 0;
+
+    // The quads that the faces of caps draw, one for each size, made as caps need them.
+    std::array<Mesh3D, ClipCap3D::kSizes> capQuads;
     std::uint32_t numberedViews = 0;
 
     // The active view of each world that the last frame showed, which leaves with the next frame.
@@ -2744,6 +2811,7 @@ Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, g
 void Renderer3D::State::forgetImages() {
     views.clear();
     viewCount = 0;
+    capQuads = {};
     buffers.clear();
     traceMeshes.reset();
     meshEdges.clear();
@@ -2813,17 +2881,80 @@ Renderer3D::State::Queue Renderer3D::State::getDrawQueue(const Draw& draw) noexc
 
 // The material of the instance or of the pass whose part a draw shows.
 const Material3D& Renderer3D::State::getPartedMaterial(const View& view, const RenderWorld3D::Instances& instances, const Draw& draw) noexcept {
+    if (isCap(draw)) {
+        return getCapMaterial(view, instances, draw);
+    }
+
     const std::uint32_t slot = instances.meshes[draw.place].getSubmeshes(draw.level)[draw.submesh].material;
     return draw.pass != 0 ? view.passes[draw.pass - 1].material : getMaterial(instances.materials[draw.place], slot);
 }
 
 const Material3D& Renderer3D::State::getDrawMaterial(const View& view, const RenderWorld3D::Instances& instances, const Draw& draw) noexcept {
     const Material3D& material = getPartedMaterial(view, instances, draw);
-    if (draw.part == Part::Surface) {
-        return material;
+    if (draw.part == Part::Contour) {
+        return material.getContour();
     }
 
-    return draw.part == Part::Contour ? material.getContour() : material.getWireframe();
+    return draw.part == Part::Wireframe ? material.getWireframe() : material;
+}
+
+bool Renderer3D::State::isCap(const Draw& draw) noexcept {
+    return draw.part >= Part::CapMarks;
+}
+
+const Material3D& Renderer3D::State::getCapMaterial(const View& view, const RenderWorld3D::Instances& instances, const Draw& draw) noexcept {
+    if (draw.part == Part::CapFace) {
+        return view.caps[draw.cap].shape.getMaterial();
+    }
+
+    if (draw.part == Part::CapWipe) {
+        return getMarksMaterial();
+    }
+
+    const std::uint32_t slot = instances.meshes[draw.place].getSubmeshes(draw.level)[draw.submesh].material;
+    const Material3D& body = getMaterial(instances.materials[draw.place], slot);
+    const bool moves = body.isDisplaced() || (body.hasShader() && body.getShells() == 0);
+    return moves && getQueue(body) <= Queue::Mask ? body : getMarksMaterial();
+}
+
+const Material3D& Renderer3D::State::getMarksMaterial() noexcept {
+    static const Material3D* const material = new Material3D(Material3D::create({.model = Material3D::Model::Unlit, .doubleSided = true}));
+    return *material;
+}
+
+// The front faces add 1 and the back faces take 1 away, whatever lies before them, so the pixels where the ray of the eye enters the body before the plane hold another value than 0. The numbers wrap, so bodies that lie in one another keep their count in any order. The face draws where the count is not 0 and sets it back to 0 even where another surface hides it.
+Renderer3D::State::RenderState Renderer3D::State::getCapState(const Draw& draw) noexcept {
+    using Compare = gpu::Device::CompareFunction;
+    using Operation = gpu::Device::StencilOperation;
+    if (draw.part == Part::CapFace) {
+        return {.stencil = Material3D::Stencil{.front = {.compare = Compare::NotEqual, .depthFail = Operation::Zero, .pass = Operation::Zero}}};
+    }
+
+    if (draw.part == Part::CapWipe) {
+        return {.depthTest = Material3D::DepthTest::Always, .stencil = Material3D::Stencil{.front = {.pass = Operation::Zero}}, .marks = true};
+    }
+
+    return {.depthTest = Material3D::DepthTest::Always, .stencil = Material3D::Stencil{.front = {.pass = Operation::IncrementWrap}, .back = gpu::Device::StencilFace{.pass = Operation::DecrementWrap}}, .marks = true};
+}
+
+Renderer3D::State::RenderState Renderer3D::State::getDrawState(const Draw& draw, const Material3D& material) noexcept {
+    if (!isCap(draw)) {
+        return RenderState::of(material.getOptions());
+    }
+
+    const RenderState cap = getCapState(draw);
+    if (cap.marks) {
+        return cap;
+    }
+
+    RenderState face = RenderState::of(material.getOptions());
+    face.stencil = cap.stencil;
+    return face;
+}
+
+const Mesh3D& Renderer3D::State::getDrawMesh(const View& view, const RenderWorld3D::Instances& instances, const Draw& draw) const noexcept {
+    const bool faces = draw.part == Part::CapFace || draw.part == Part::CapWipe;
+    return faces ? capQuads[view.caps[draw.cap].shape.getSize()] : instances.meshes[draw.place];
 }
 
 // The masks of outlines and effects take each surface of an instance once, without the passes that draw it again, its contour and the wireframe over it, while a wireframe that draws alone stands for the surface that it leaves out.
@@ -3150,6 +3281,17 @@ int Renderer3D::State::bindMesh(gpu::Device::Bindings& bindings, const Mesh3D& m
         ++records;
     }
 
+    if (draw.part == Part::CapFace || draw.part == Part::CapWipe) {
+        const bool modern = deviceSupport.getTier() == Tier3D::Modern;
+        if (modern) {
+            bindings.storageBuffers[kInstanceRecordsStorage] = stream.caps.buffer.getGpuBuffer();
+        }
+
+        bindings.vertexBuffers[records] = (modern ? instanceIndices : stream.caps.buffer).getGpuBuffer();
+        bindings.vertexOffsets[records] = static_cast<int>(draw.cap * (modern ? kInstanceIndexSize : kInstanceRecordSize));
+        return 1;
+    }
+
     if (draw.shells > 0) {
         bindShells(bindings, records, buffer, stream, draw, instances);
         return static_cast<int>(getDrawnCopies(draw, instances) * draw.shells);
@@ -3268,6 +3410,49 @@ int Renderer3D::State::bindInstanceIndices(gpu::Device::Bindings& bindings, std:
 
     bindings.vertexOffsets[slot] = static_cast<int>(getFirstCopy(draw, instances) * kInstanceIndexSize);
     return static_cast<int>(getDrawnCopies(draw, instances));
+}
+
+// The face of a cap takes the record of its instance with the matrix of its quad, whose vertices no skin bends.
+void Renderer3D::State::writeCaps(View& view, const WorldBuffer& buffer) {
+    if (view.caps.empty()) {
+        return;
+    }
+
+    CapStream& stream = view.stream.caps;
+    stream.records.resize(view.caps.size());
+    for (const Draw& draw : view.capDraws) {
+        if (draw.part != Part::CapFace) {
+            continue;
+        }
+
+        const math::Mat4& transform = view.caps[draw.cap].shape.getTransform();
+        InstanceRecord3D& record = stream.records[draw.cap];
+        record = buffer.records[draw.place];
+        record.deform = 0.0F;
+        const std::array<std::array<float, 4>*, 3> rows{&record.row0, &record.row1, &record.row2};
+        const std::array<std::array<float, 4>*, 3> previous{&record.previous0, &record.previous1, &record.previous2};
+        for (std::size_t row = 0; row < rows.size(); ++row) {
+            const math::Vec4 values = transform.getRow(row);
+            *rows[row] = {values.x, values.y, values.z, values.w};
+            *previous[row] = *rows[row];
+        }
+    }
+
+    reserveIndices(stream.records.size());
+    if (!stream.buffer.isValid() || stream.capacity < stream.records.size()) {
+        stream.capacity = std::max(stream.records.size(), stream.capacity * 2);
+        stream.buffer = device.createBuffer(stream.capacity * kInstanceRecordSize, getRecordOptions("haylen-caps3d"));
+        stream.writtenRecords.clear();
+    }
+
+    if (stream.records == stream.writtenRecords) {
+        return;
+    }
+
+    const std::span<const std::byte> written = std::as_bytes(std::span(stream.records));
+    device.writeBuffer(stream.buffer, 0, written);
+    stats.uploadedBytes += written.size_bytes();
+    stream.writtenRecords.assign(stream.records.begin(), stream.records.end());
 }
 
 // The shells of a draw read the entries of its stream on the modern tier, whose records lie in the storage buffer of its world or of its batch, and the records of the shells themselves on the portable one.
@@ -3650,7 +3835,7 @@ bool Renderer3D::State::foldSurface(std::uint64_t& digest, const Mesh3D& mesh, c
 }
 
 // Asks for the levels of the streamed textures of a surface that its draw shows, by the pixels that one repeat of each texture covers at the point of the instance nearest to the camera. A texture that the surface reads another way, such as through a shader of the app, asks for every level.
-void Renderer3D::State::askLevels(const View& view, const Draw& draw, const RenderWorld3D::Instances& instances, const Material3D& material) const {
+void Renderer3D::State::askLevels(const View& view, const TexturedSurface& surface, const Material3D& material) const {
     const Material3D::Options& options = material.getOptions();
     if (options.shader.isValid()) {
         for (const graphics::Shader::TextureSlot& slot : options.shader.getTextures()) {
@@ -3663,11 +3848,9 @@ void Renderer3D::State::askLevels(const View& view, const Draw& draw, const Rend
     device.requestLevels(options.matcapTexture);
     device.requestLevels(options.mapTexture);
 
-    const Mesh3D& mesh = instances.meshes[draw.place];
-    const std::uint32_t slot = mesh.getSubmeshes(draw.level)[draw.submesh].material;
-    const float scale = options.projection == Material3D::Projection::World ? 1.0F : getLargestScale(instances, draw.place);
+    const float scale = options.projection == Material3D::Projection::World ? 1.0F : surface.scale;
     const float images = options.imageLayout == ImageLayout3D::Mono ? 1.0F : 2.0F;
-    const float pixels = getPixelsPerMeter(view, instances.bounds[draw.place]) * scale * images;
+    const float pixels = getPixelsPerMeter(view, surface.sphere) * scale * images;
     const std::array<const graphics::Texture*, 5> textures{&options.baseColorTexture, &options.metallicRoughnessTexture, &options.normalTexture, &options.occlusionTexture, &options.emissiveTexture};
     const std::array<const Material3D::TextureTransform*, 5> transforms = Material3D::getTransforms(options);
     for (std::size_t index = 0; index < textures.size(); ++index) {
@@ -3676,7 +3859,8 @@ void Renderer3D::State::askLevels(const View& view, const Draw& draw, const Rend
         }
 
         const Material3D::TextureTransform& transform = *transforms[index];
-        const float meters = options.projection == Material3D::Projection::Uv ? mesh.getRepeatSize(slot, transform.texCoord) : 1.0F / options.projectionScale;
+        const float repeat = surface.mesh != nullptr ? surface.mesh->getRepeatSize(surface.slot, transform.texCoord) : 1.0F;
+        const float meters = options.projection == Material3D::Projection::Uv ? repeat : 1.0F / options.projectionScale;
         const float repeats = std::min(std::abs(transform.scale.x), std::abs(transform.scale.y));
         device.requestLevels(*textures[index], pixels * meters / repeats);
     }
@@ -4121,10 +4305,10 @@ void Renderer3D::State::prepareTarget(View& view) {
 
 // A view keeps the light that its blended surfaces and effects add where its camera clears only its depth, and lets its transmissive surfaces read the light behind them on a device that samples the depth images it draws into. Either one draws the surfaces of the view in more than one pass, as weighted transparency and clouds of splats do, and the images of a pair of eyes follow them.
 void Renderer3D::State::measureSurfaces(View& view) {
-    // A debug view shows what one pass over its G-buffer finds, so it takes no steps for the light of its surfaces.
+    // A debug view shows what one pass over its G-buffer finds, so it takes no steps for the light of its surfaces. Its depth holds a stencil only for caps.
     if (view.debugView != DebugView3D::None) {
-        view.stencilDepth = false;
-        view.depthFormat = deviceSupport.getDepthFormat();
+        view.stencilDepth = !view.capDraws.empty();
+        view.depthFormat = view.stencilDepth ? *deviceSupport.getStencilDepthFormat() : deviceSupport.getDepthFormat();
         view.weightedDraws = 0;
         view.softDraws = 0;
         view.untonedDraws = 0;
@@ -5181,8 +5365,9 @@ void Renderer3D::State::listDraw(View& view, const Draw& draw, const RenderWorld
 
     view.digest = fold(fold(fold(fold(fold(view.digest, draw.place), draw.submesh), draw.level), draw.pass), static_cast<std::uint8_t>(draw.fade) | (draw.clips != 0 ? 256U : 0U));
     view.digest = fold(view.digest, draw.clips != 0 ? instances.clips->getVersion(instances.clipGroups[draw.place]) : 0U);
-    if (foldSurface(view.digest, instances.meshes[draw.place], material)) {
-        askLevels(view, draw, instances, material);
+    const Mesh3D& mesh = instances.meshes[draw.place];
+    if (foldSurface(view.digest, mesh, material)) {
+        askLevels(view, {.sphere = instances.bounds[draw.place], .scale = getLargestScale(instances, draw.place), .mesh = &mesh, .slot = mesh.getSubmeshes(draw.level)[draw.submesh].material}, material);
     }
 
     view.splatDraws += isCloud(instances, draw) ? listed : 0U;
@@ -5367,6 +5552,8 @@ void Renderer3D::State::cull(View& view) const {
     const bool shadowed = view.shadows.hasTiles();
     const RenderWorld3D::Instances instances = view.world->getInstances();
     view.draws.clear();
+    view.caps.clear();
+    view.capDraws.clear();
     view.stream.clear();
     view.hiddenLevels.clear();
     view.shownLevels.clear();
@@ -5835,6 +6022,7 @@ void Renderer3D::State::listInstance(View& view, const RenderWorld3D::Instances&
     const float distance = math::Vec3::dot(sorted - sight.position, sight.getForward());
     const bool shows = listing == Listing::Shown;
     const auto fade = static_cast<std::int8_t>(shows ? step : -step);
+    std::optional<std::uint32_t> capped;
     for (std::uint32_t submesh = 0; submesh < submeshes.size(); ++submesh) {
         const Material3D& material = getMaterial(materials, submeshes[submesh].material);
         if (material.getId() == view.without) {
@@ -5842,7 +6030,14 @@ void Renderer3D::State::listInstance(View& view, const RenderWorld3D::Instances&
         }
 
         const Draw draw{.place = place, .submesh = submesh, .level = level, .order = instances.arrivals[place], .fade = fade};
-        listSubmesh(view, draw, instances, material, {.queue = getDrawQueue(material), .distance = distance, .shadowed = shadowed, .listing = listing, .ranges = ranges});
+        const bool closes = listSubmesh(view, draw, instances, material, {.queue = getDrawQueue(material), .distance = distance, .shadowed = shadowed, .listing = listing, .ranges = ranges});
+        if (closes && !capped) {
+            capped = submesh;
+        }
+    }
+
+    if (shows && capped) {
+        listCaps(view, instances, place, level, *capped, ranges);
     }
 
     // A cloud of splats draws no submesh that a pass could draw again with its material.
@@ -5871,11 +6066,11 @@ void Renderer3D::State::listInstance(View& view, const RenderWorld3D::Instances&
 }
 
 // An instance that the clip planes cut away draws nothing, and one that they keep whole draws as if it had none. A preparation draws both what the planes keep and what they cross, since a plane may reach the instance later. The splats of a cloud take no planes.
-void Renderer3D::State::listSubmesh(View& view, const Draw& draw, const RenderWorld3D::Instances& instances, const Material3D& material, const Listed& listed) const {
+bool Renderer3D::State::listSubmesh(View& view, const Draw& draw, const RenderWorld3D::Instances& instances, const Material3D& material, const Listed& listed) const {
     const ClipOwners3D owners = ClipOwners3D::ofSurface(&getSightCamera(view), instances, draw.place, material);
     if (instances.splats[draw.place] || !owners.cuts()) {
         listParts(view, draw, instances, material, listed);
-        return;
+        return false;
     }
 
     const ClipPlanes3D::Side side = getClipSide(owners.gather(), instances, draw.place);
@@ -5883,10 +6078,92 @@ void Renderer3D::State::listSubmesh(View& view, const Draw& draw, const RenderWo
         listParts(view, draw, instances, material, listed);
     }
 
-    if (side == ClipPlanes3D::Side::Crossed || view.prepares) {
-        Draw clipped = draw;
-        clipped.clips = owners.getNumber();
-        listParts(view, clipped, instances, material, listed);
+    if (side != ClipPlanes3D::Side::Crossed && !view.prepares) {
+        return false;
+    }
+
+    Draw clipped = draw;
+    clipped.clips = owners.getNumber();
+    listParts(view, clipped, instances, material, listed);
+    return owners.findCap() != nullptr;
+}
+
+// The first of the materials of an instance that asks for caps gives those of the whole instance, whose body is solid between the faces of all its submeshes. A cap shows from the cut side of its plane alone, which only the views of one eye know ahead.
+void Renderer3D::State::listCaps(View& view, const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t level, std::uint32_t capped, std::span<const CopyRange> ranges) const {
+    const Camera3D& sight = getSightCamera(view);
+    const Mesh3D& mesh = instances.meshes[place];
+    const Material3D& surface = getMaterial(instances.materials[place], mesh.getSubmeshes(level)[capped].material);
+    const ClipOwners3D owners = ClipOwners3D::ofSurface(&sight, instances, place, surface);
+    const Material3D& material = *owners.findCap();
+    Material3D::checkClipCap(material.getOptions());
+
+    const ClipPlanes3D planes = owners.gather();
+    const math::Sphere3D& body = instances.bounds[place];
+    const bool bounded = instances.culled[place] != 0 && !view.prepares;
+    const bool severalEyes = view.grouped || view.partner.has_value() || view.prepares;
+    const std::size_t listed = view.caps.size();
+    for (std::size_t index = 0; index < planes.getPlanes().size(); ++index) {
+        if (bounded && !ClipCap3D::closes(planes, index, body)) {
+            continue;
+        }
+
+        const ClipCap3D shape(material, planes, index, body);
+        const bool faces = sight.projection == Camera3D::Projection::Orthographic ? shape.facesDirection(sight.getForward()) : shape.facesPoint(sight.position);
+        if (faces || severalEyes) {
+            view.caps.push_back({.shape = shape, .submesh = capped});
+            listCapDraws(view, instances, place, level, ranges, severalEyes);
+        }
+    }
+
+    const std::size_t added = view.caps.size() - listed;
+    if (added == 0) {
+        return;
+    }
+
+    view.stencilDraws += added;
+    view.digest = fold(fold(view.digest, place), added);
+    if (foldSurface(view.digest, mesh, material)) {
+        askLevels(view, {.sphere = body}, material);
+    }
+
+    view.readsTime = view.readsTime || readsTime(material);
+    if (const std::optional<lighting3d::Environment3D>& environment = material.getOptions().reflectionEnvironment) {
+        takeReflectionEnvironment(view, *environment);
+    }
+}
+
+// The draws of the last cap of the view.
+void Renderer3D::State::listCapDraws(View& view, const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t level, std::span<const CopyRange> ranges, bool wipes) {
+    const auto cap = static_cast<std::uint32_t>(view.caps.size() - 1);
+    const std::span<const MeshData3D::Submesh> submeshes = instances.meshes[place].getSubmeshes(level);
+    for (const CopyRange& range : ranges) {
+        for (std::uint32_t submesh = 0; submesh < submeshes.size(); ++submesh) {
+            if (getMaterial(instances.materials[place], submeshes[submesh].material).getId() != view.without) {
+                view.capDraws.push_back({.key = range.mirrored ? ShadowPlanner3D::kMirroredKey : 0U, .place = place, .submesh = submesh, .level = level, .part = Part::CapMarks, .range = range, .clips = kCapClips | (cap * 2U), .cap = cap});
+            }
+        }
+    }
+
+    const bool cut = !view.caps.back().shape.getCut().empty();
+    view.capDraws.push_back({.place = place, .part = Part::CapFace, .clips = cut ? kCapClips | (cap * 2U + 1U) : 0U, .cap = cap});
+    if (cut || wipes) {
+        view.capDraws.push_back({.place = place, .part = Part::CapWipe, .cap = cap});
+    }
+}
+
+// A device without a depth that holds a stencil draws no caps, which `measureSurfaces` tells as it does for the materials with a stencil.
+void Renderer3D::State::prepareCaps(View& view) {
+    if (!deviceSupport.getStencilDepthFormat()) {
+        view.caps.clear();
+        view.capDraws.clear();
+        return;
+    }
+
+    for (const Cap& cap : view.caps) {
+        Mesh3D& quad = capQuads[cap.shape.getSize()];
+        if (!quad.isValid()) {
+            quad = Mesh3D::create(device, ClipCap3D::makeQuad(cap.shape.getSize()));
+        }
     }
 }
 
@@ -6283,6 +6560,8 @@ void Renderer3D::State::sortDraws(std::vector<Draw>& draws) {
 void Renderer3D::State::follow(View& view, const View& leader) const {
     planner.begin(view.shadows, view.camera, leader.shadows.quality);
     view.draws = leader.draws;
+    view.caps = leader.caps;
+    view.capDraws = leader.capDraws;
     view.hiddenLevels = leader.hiddenLevels;
     view.passes = leader.passes;
     view.instances = leader.instances;
@@ -6344,6 +6623,11 @@ const Camera3D& Renderer3D::State::getSightCamera(const View& view) noexcept {
 
 // The planes that cut a draw of a view, those of its sight, its clip groups and its material, or none for a draw that no plane crosses.
 ClipPlanes3D Renderer3D::State::getDrawClip(const View& view, const RenderWorld3D::Instances& instances, const Draw& draw, const Material3D& material) {
+    if (isCap(draw)) {
+        const ClipCap3D& shape = view.caps[draw.cap].shape;
+        return draw.part == Part::CapMarks ? shape.getPlane() : draw.part == Part::CapFace ? shape.getCut() : ClipPlanes3D{};
+    }
+
     return draw.clips != 0 ? ClipOwners3D::ofSurface(&getSightCamera(view), instances, draw.place, material).gather() : ClipPlanes3D{};
 }
 
@@ -8882,6 +9166,12 @@ void Renderer3D::State::drawSurfaces(View& view) {
 void Renderer3D::State::drawDepthSurfaces(const View& view, Queue last, std::uint64_t passBits, bool prepass, bool pathsOnly) {
     const RenderWorld3D::Instances instances = view.world->getInstances();
     Applied applied;
+    if (!prepass) {
+        for (const Draw& draw : view.capDraws) {
+            drawDepthSurface(view, draw, passBits, prepass, false, applied);
+        }
+    }
+
     for (const Draw& draw : view.draws) {
         const Material3D& material = getDrawMaterial(view, instances, draw);
         if (getDrawQueue(draw) > last) {
@@ -8908,7 +9198,7 @@ void Renderer3D::State::drawDepthSurface(const View& view, const Draw& draw, std
 
     gpu::Device& gpu = device.getGpu();
     const RenderWorld3D::Instances instances = view.world->getInstances();
-    const Mesh3D& mesh = instances.meshes[draw.place];
+    const Mesh3D& mesh = getDrawMesh(view, instances, draw);
     const MeshData3D::Submesh& submesh = mesh.getSubmeshes(draw.level)[draw.submesh];
     const Material3D& material = getDrawMaterial(view, instances, draw);
     const std::optional<IndexRange> range = getIndexRange(mesh, submesh);
@@ -8922,7 +9212,7 @@ void Renderer3D::State::drawDepthSurface(const View& view, const Draw& draw, std
         return;
     }
 
-    const gpu::Device::Pipeline pipeline = getSurfacePipeline(getSurfaceShader(material), bits, mesh, view, prepass, adds, RenderState::of(material.getOptions()));
+    const gpu::Device::Pipeline pipeline = getSurfacePipeline(getSurfaceShader(material), bits, mesh, view, prepass, adds, getDrawState(draw, material));
     if (pipeline != applied.pipeline) {
         if (waitsForPipeline(pipeline)) {
             return;
@@ -8952,7 +9242,7 @@ void Renderer3D::State::drawDepthSurface(const View& view, const Draw& draw, std
         applied.bindings = bindings;
     }
 
-    applyStencilReference(view, material, applied);
+    applyStencilReference(view, draw, material, applied);
 
     // A surface of the G-buffer cuts its alpha as one sample does, against its cutoff or the noise of hashed alpha.
     if (applied.material != &material || applied.version != material.getVersion() || applied.fade != draw.fade || applied.clips != draw.clips) {
@@ -8987,6 +9277,13 @@ void Renderer3D::State::collectOutlines(View& view) {
     const RenderWorld3D::Instances instances = view.world->getInstances();
     const Stream& stream = getStream(view);
     const math::Mat4 steady = view.steadyProjection * view.viewMatrix;
+    for (const Draw& draw : view.capDraws) {
+        if (const std::optional<RenderWorld3D::Outline>& outline = instances.outlines[draw.place]) {
+            view.outlineDraws.push_back(draw);
+            view.outlineStyles.push_back(view.outline.addStyle(*outline));
+        }
+    }
+
     for (const Draw& draw : view.draws) {
         if (!coversMask(view, instances, draw)) {
             continue;
@@ -9049,7 +9346,7 @@ void Renderer3D::State::prepareOutlines(View& view) {
     }
 
     const int samples = deviceSupport.drawsSamples(view.samples, SurfaceMask3D::kFormat) ? view.samples : 1;
-    view.outline.prepare(device, view.width, view.height, samples, getViews(view), deviceSupport.getDepthFormat());
+    view.outline.prepare(device, view.width, view.height, samples, getViews(view), getMaskDepthFormat(view));
 }
 
 // The mask draws through the projection of the view without the jitter of its antialiasing, so the outline holds still while the antialiasing gathers frames, and its own depth keeps the nearest outlined surface of each sample. The first eye of a pair that draws in one pass of two views draws the mask of both eyes at once.
@@ -9111,16 +9408,31 @@ std::uint64_t Renderer3D::State::getMaskBits(const View& view, const Draw& draw,
 
 gpu::Device::Pipeline Renderer3D::State::getMaskPipeline(const View& view, const Draw& draw, const MaskInk& ink, int samples) {
     const RenderWorld3D::Instances instances = view.world->getInstances();
-    const Mesh3D& mesh = instances.meshes[draw.place];
-    const Material3D& material = getMaterial(instances.materials[draw.place], mesh.getSubmeshes(draw.level)[draw.submesh].material);
-    return getOutlinePipeline(getSurfaceShader(material), getMaskBits(view, draw, mesh, material, ink), mesh, samples, ink.layers);
+    const Mesh3D& mesh = getDrawMesh(view, instances, draw);
+    const Material3D& material = getPartedMaterial(view, instances, draw);
+    return getOutlinePipeline(getSurfaceShader(material), getMaskBits(view, draw, mesh, material, ink), mesh, samples, ink.layers, getMaskState(view, draw));
+}
+
+// The masks of a view hold a stencil beside their depth for its caps, and the image of the picks holds one on every device that has the format. The surfaces of a mask test the nearest depth, whatever their materials test.
+bool Renderer3D::State::masksStencil(const View& view) const noexcept {
+    return view.picks ? deviceSupport.getStencilDepthFormat().has_value() : !view.capDraws.empty() && view.debugView == DebugView3D::None;
+}
+
+gpu::Device::PixelFormat Renderer3D::State::getMaskDepthFormat(const View& view) const noexcept {
+    return masksStencil(view) ? *deviceSupport.getStencilDepthFormat() : deviceSupport.getDepthFormat();
+}
+
+Renderer3D::State::RenderState Renderer3D::State::getMaskState(const View& view, const Draw& draw) const noexcept {
+    RenderState render = isCap(draw) ? getCapState(draw) : RenderState{};
+    render.stencilDepth = masksStencil(view);
+    return render;
 }
 
 // A surface of the overlay queue draws over everything in its view, so it stays in sight in a mask wherever it lies.
 void Renderer3D::State::drawMaskSurface(const View& view, const MaskView& mask, const Draw& draw, const MaskInk& ink, int samples, Applied& applied) {
     gpu::Device& gpu = device.getGpu();
     const RenderWorld3D::Instances instances = view.world->getInstances();
-    const Mesh3D& mesh = instances.meshes[draw.place];
+    const Mesh3D& mesh = getDrawMesh(view, instances, draw);
     const MeshData3D::Submesh& submesh = mesh.getSubmeshes(draw.level)[draw.submesh];
     const Material3D& material = getPartedMaterial(view, instances, draw);
     std::optional<IndexRange> range = getIndexRange(mesh, submesh);
@@ -9146,7 +9458,7 @@ void Renderer3D::State::drawMaskSurface(const View& view, const MaskView& mask, 
         range = IndexRange{.first = (range->first - mesh.getFirstIndex()) * 2, .count = range->count * 2};
     }
 
-    const gpu::Device::Pipeline pipeline = getOutlinePipeline(getSurfaceShader(material), bits, mesh, samples, ink.layers);
+    const gpu::Device::Pipeline pipeline = getOutlinePipeline(getSurfaceShader(material), bits, mesh, samples, ink.layers, getMaskState(view, draw));
     if (pipeline != applied.pipeline) {
         if (waitsForPipeline(pipeline)) {
             return;
@@ -9156,6 +9468,10 @@ void Renderer3D::State::drawMaskSurface(const View& view, const MaskView& mask, 
         gpu.applyUniforms(kViewBlock, mask.getBytes());
         applied = {.pipeline = pipeline};
         ++stats.pipelineChanges;
+    }
+
+    if (isCap(draw)) {
+        applyStencilReference(0, applied);
     }
 
     gpu::Device::Bindings bindings;
@@ -9199,8 +9515,8 @@ void Renderer3D::State::drawMaskSurface(const View& view, const MaskView& mask, 
 }
 
 // The pipelines of the masks live with the surface shader, one for each set of surface bits, count of samples and use of the layers, and write the share that the surface covers, the share in sight and its style. The nearest surface wins by the depth of the mask, while a sum and the edges take every surface, the edges with the highest of what the lines over a pixel write, so a line in sight covers a hidden one.
-gpu::Device::Pipeline Renderer3D::State::getOutlinePipeline(const graphics::Shader& shader, std::uint64_t bits, const Mesh3D& mesh, int samples, MaskLayers layers) {
-    const std::uint64_t key = kOutlineKey | bits | (static_cast<std::uint64_t>(samples) << 23U) | (static_cast<std::uint64_t>(layers) << kMaskLayersShift);
+gpu::Device::Pipeline Renderer3D::State::getOutlinePipeline(const graphics::Shader& shader, std::uint64_t bits, const Mesh3D& mesh, int samples, MaskLayers layers, const RenderState& render) {
+    const std::uint64_t key = getStateKey(kOutlineKey | bits | (static_cast<std::uint64_t>(samples) << 23U) | (static_cast<std::uint64_t>(layers) << kMaskLayersShift), render);
     if (const gpu::Device::Pipeline found = shader.findPipeline(key); found.isValid()) {
         return found;
     }
@@ -9209,7 +9525,9 @@ gpu::Device::Pipeline Renderer3D::State::getOutlinePipeline(const graphics::Shad
     const graphics::Shader::Program& program = shader.getProgram(device, name, (bits & kStereoBit) != 0 ? gpu::Device::kMultiviewViews : 1);
     const VertexInputs inputs = getVertexInputs(shader, name, mesh);
     gpu::Device::ColorTarget color{.format = SurfaceMask3D::kFormat};
-    gpu::Device::DepthStencil depthStencil{.format = deviceSupport.getDepthFormat(), .depthCompare = depth.reversedDepth ? gpu::Device::CompareFunction::Greater : gpu::Device::CompareFunction::Less, .depthWrite = true};
+    color.writeMask = render.marks ? gpu::Device::ColorMask::None : gpu::Device::ColorMask::All;
+    gpu::Device::DepthStencil depthStencil = getDepthState(render);
+    depthStencil.depthWrite = !render.marks;
     const bool lines = layers == MaskLayers::Edges;
     if (layers != MaskLayers::Nearest) {
         using Factor = gpu::Device::BlendFactor;
@@ -9219,7 +9537,7 @@ gpu::Device::Pipeline Renderer3D::State::getOutlinePipeline(const graphics::Shad
         depthStencil.depthWrite = false;
     }
 
-    const bool doubleSided = lines || ((bits >> 8U) & 1U) != 0;
+    const bool doubleSided = lines || render.marks || ((bits >> 8U) & 1U) != 0;
     graphics::GpuObject<gpu::Device::Pipeline> made = device.makePipeline({
         .program = program.program.get(),
         .buffers = std::span(inputs.layouts.data(), inputs.bufferCount),
@@ -9266,6 +9584,17 @@ void Renderer3D::State::collectPostMasks(View& view) {
         pass.stencil = mask->stencil;
         pass.jittered = jittered;
         pass.draws.clear();
+        // clang-format off
+        const auto matches = [&instances, &pass](std::uint32_t place) {
+            return (instances.layers[place] & pass.layers) != 0 && (!pass.stencil || instances.stencils[place] == *pass.stencil);
+        };
+        // clang-format on
+        for (const Draw& draw : view.capDraws) {
+            if (matches(draw.place)) {
+                pass.draws.push_back(draw);
+            }
+        }
+
         for (const Draw& draw : view.draws) {
             if (!coversMask(view, instances, draw)) {
                 continue;
@@ -9273,8 +9602,7 @@ void Renderer3D::State::collectPostMasks(View& view) {
 
             for (std::uint32_t member = 0; member < draw.copies; ++member) {
                 const std::uint32_t place = draw.copies > 1 ? stream.runPlaces[draw.first + member] : draw.place;
-                const bool matches = (instances.layers[place] & pass.layers) != 0 && (!pass.stencil || instances.stencils[place] == *pass.stencil);
-                if (matches) {
+                if (matches(place)) {
                     pass.draws.push_back(takeCopy(draw, instances, member, place));
                 }
             }
@@ -9290,7 +9618,7 @@ void Renderer3D::State::preparePostMasks(View& view) {
     const int samples = deviceSupport.drawsSamples(view.samples, SurfaceMask3D::kFormat) ? view.samples : 1;
     for (std::size_t index = 0; index < view.postMasks.size(); ++index) {
         if (index < view.postMaskCount && view.eyeLayer != 1) {
-            view.postMasks[index].mask.prepare(device, view.width, view.height, samples, getViews(view), deviceSupport.getDepthFormat());
+            view.postMasks[index].mask.prepare(device, view.width, view.height, samples, getViews(view), getMaskDepthFormat(view));
         } else {
             view.postMasks[index].mask.release();
         }
@@ -9437,6 +9765,13 @@ void Renderer3D::State::drawDebugValues(View& view) {
     const bool colors = view.debugView == DebugView3D::BaseColor;
     const RenderWorld3D::Instances instances = view.world->getInstances();
     Applied applied;
+    for (const Draw& draw : view.capDraws) {
+        const Material3D* const substitute = draw.part == Part::CapFace ? findSubstitute(view, draw, getDrawMesh(view, instances, draw), getDrawMaterial(view, instances, draw)) : nullptr;
+        if (substitute != nullptr) {
+            drawSurface(view, draw, *substitute, {.writesDepth = false, .depthTest = DepthTest::Exact}, applied);
+        }
+    }
+
     for (const Draw& draw : view.draws) {
         const bool covers = getDrawQueue(draw) <= Queue::Mask;
         if (!covers && !colors) {
@@ -9598,7 +9933,7 @@ void Renderer3D::State::drawMaskClouds(const View& view, const PostMaskPass& pas
     }
 
     const RenderWorld3D::Instances instances = view.world->getInstances();
-    const SplatDrawer3D::Target target{.format = SurfaceMask3D::kFormat, .depthFormat = deviceSupport.getDepthFormat(), .samples = pass.mask.getSamples(), .sceneDepth = view.surfaceDepths[view.depthIndex].get(), .tolerance = Outline3D::kDepthTolerance};
+    const SplatDrawer3D::Target target{.format = SurfaceMask3D::kFormat, .depthFormat = getMaskDepthFormat(view), .samples = pass.mask.getSamples(), .sceneDepth = view.surfaceDepths[view.depthIndex].get(), .tolerance = Outline3D::kDepthTolerance};
     for (const Draw& draw : pass.draws) {
         if (isCloud(instances, draw)) {
             drawCloud(view, draw, look, SplatDrawer3D::Part::Seen, target);
@@ -10177,6 +10512,7 @@ void Renderer3D::State::drawView(const View& view) {
         drawPaths(view, applied);
     }
 
+    drawCaps(view, applied);
     DrawPass current = DrawPass::View;
     bool addedCleared = false;
     for (std::size_t index = 0; index < overlays; ++index) {
@@ -10363,13 +10699,12 @@ bool Renderer3D::State::canMergeEyes(const View& first, const View& second) {
     }
 
     const RenderWorld3D::Instances instances = first.world->getInstances();
-    for (const Draw& draw : first.draws) {
-        if (!drawsStereo(getSurfaceShader(getDrawMaterial(first, instances, draw)))) {
-            return false;
-        }
-    }
-
-    return true;
+    // clang-format off
+    const auto draws = [this, &first, &instances](const Draw& draw) {
+        return drawsStereo(getSurfaceShader(getDrawMaterial(first, instances, draw)));
+    };
+    // clang-format on
+    return std::ranges::all_of(first.capDraws, draws) && std::ranges::all_of(first.draws, draws);
 }
 
 // A shader draws the surfaces of a pass of two views when its variants take `stereo` and none of them writes the depth of the points that its hook moves, which follows the matrix of one eye. The answer stays with the contents of the shader, so a frame that draws what the frame before drew asks no shader again.
@@ -10928,6 +11263,11 @@ void Renderer3D::State::layWeighted(const View& view) {
 // The state that a surface draws with in the pass of the view, where one that drew its depth before draws only where that depth is its own, and an overlay draws over every surface.
 Renderer3D::State::MeshState Renderer3D::State::getMeshState(const View& view, const Draw& draw, const Material3D& material, bool adds) noexcept {
     const Material3D::Options& options = material.getOptions();
+    if (isCap(draw)) {
+        const bool faces = draw.part == Part::CapFace;
+        return {.faces = faces ? Faces::Front : Faces::Both, .writesDepth = faces, .alpha = getAlphaDraw(options, view.samples, draw.clips != 0), .render = getDrawState(draw, material)};
+    }
+
     const Queue queue = getDrawQueue(draw);
     MeshState meshState{.faces = options.doubleSided ? Faces::Both : Faces::Front, .writesDepth = writesDepth(options), .alpha = getAlphaDraw(options, view.samples, draw.clips != 0 && !adds), .adds = adds, .render = RenderState::of(options)};
     if (queue == Queue::Overlay) {
@@ -10971,6 +11311,15 @@ std::uint64_t Renderer3D::State::getColorBits(const View& view, const Draw& draw
     return bits;
 }
 
+// The caps draw before every surface of the view and leave its stencil as they found it, 0, so a material with a stencil never meets their count.
+void Renderer3D::State::drawCaps(const View& view, Applied& applied) {
+    const RenderWorld3D::Instances instances = view.world->getInstances();
+    for (const Draw& draw : view.capDraws) {
+        const Material3D& material = getDrawMaterial(view, instances, draw);
+        drawSurface(view, draw, material, getMeshState(view, draw, material, false), applied);
+    }
+}
+
 // Draws a submesh of the view with the mesh program in the state, applying only what the draw before it did not.
 void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const MeshState& meshState, Applied& applied) {
     drawSurface(view, draw, getDrawMaterial(view, view.world->getInstances(), draw), meshState, applied);
@@ -10984,7 +11333,7 @@ void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Ma
 
     gpu::Device& gpu = device.getGpu();
     const RenderWorld3D::Instances instances = view.world->getInstances();
-    const Mesh3D& mesh = instances.meshes[draw.place];
+    const Mesh3D& mesh = getDrawMesh(view, instances, draw);
     const MeshData3D::Submesh& submesh = mesh.getSubmeshes(draw.level)[draw.submesh];
     const std::optional<IndexRange> range = getIndexRange(mesh, submesh);
     if (!range) {
@@ -11018,7 +11367,7 @@ void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Ma
         ++stats.pipelineChanges;
     }
 
-    applyStencilReference(view, material, applied);
+    applyStencilReference(view, draw, material, applied);
     gpu::Device::Bindings bindings;
     const int copies = bindMesh(bindings, mesh, material, buffers[view.buffer], getStream(view), draw, instances, joins);
     const ReflectionEnvironment* reflection = findReflectionEnvironment(view, material);
@@ -11248,7 +11597,7 @@ gpu::Device::Pipeline Renderer3D::State::getMeshPipeline(const graphics::Shader&
     }
 
     if (meshState.alpha != AlphaDraw::Weighted) {
-        color.writeMask = getWriteMask(render.colorWrite);
+        color.writeMask = render.marks ? gpu::Device::ColorMask::None : getWriteMask(render.colorWrite);
     }
 
     colors[1] = color;
@@ -11295,7 +11644,7 @@ std::uint64_t Renderer3D::State::getStateKey(std::uint64_t key, const RenderStat
 std::size_t Renderer3D::State::StateKeyHash::operator()(const StateKey& entry) const noexcept {
     const RenderState& render = entry.state;
     const Material3D::BlendEquation& equation = render.equation;
-    std::uint64_t digest = fold(entry.key, static_cast<std::uint64_t>(render.blend) | (static_cast<std::uint64_t>(render.depthTest) << 8U) | (static_cast<std::uint64_t>(getWriteMask(render.colorWrite)) << 16U) | (render.stencilDepth ? 1ULL << 24U : 0U) | (render.coarse ? 1ULL << 25U : 0U));
+    std::uint64_t digest = fold(entry.key, static_cast<std::uint64_t>(render.blend) | (static_cast<std::uint64_t>(render.depthTest) << 8U) | (static_cast<std::uint64_t>(getWriteMask(render.colorWrite)) << 16U) | (render.stencilDepth ? 1ULL << 24U : 0U) | (render.coarse ? 1ULL << 25U : 0U) | (render.marks ? 1ULL << 26U : 0U));
     digest = fold(digest, static_cast<std::uint64_t>(equation.colorOperation) | (static_cast<std::uint64_t>(equation.sourceColor) << 8U) | (static_cast<std::uint64_t>(equation.destinationColor) << 16U) | (static_cast<std::uint64_t>(equation.alphaOperation) << 24U) | (static_cast<std::uint64_t>(equation.sourceAlpha) << 32U) | (static_cast<std::uint64_t>(equation.destinationAlpha) << 40U));
     digest = fold(fold(digest, std::bit_cast<std::uint32_t>(render.depthBias)), std::bit_cast<std::uint32_t>(render.depthBiasSlope));
     if (render.stencil) {
@@ -11328,12 +11677,15 @@ bool Renderer3D::State::testsStencil(const View& view, const Material3D& materia
 }
 
 // The reference of a stencil goes with every pipeline, as the blocks of a draw do, and with every draw whose material names another.
-void Renderer3D::State::applyStencilReference(const View& view, const Material3D& material, Applied& applied) {
-    if (!testsStencil(view, material)) {
-        return;
+void Renderer3D::State::applyStencilReference(const View& view, const Draw& draw, const Material3D& material, Applied& applied) {
+    if (isCap(draw)) {
+        applyStencilReference(0, applied);
+    } else if (testsStencil(view, material)) {
+        applyStencilReference(material.getOptions().stencil->reference, applied);
     }
+}
 
-    const std::uint8_t reference = material.getOptions().stencil->reference;
+void Renderer3D::State::applyStencilReference(std::uint8_t reference, Applied& applied) {
     if (applied.stencilReference != reference) {
         device.getGpu().applyStencilReference(reference);
         applied.stencilReference = reference;
@@ -11419,7 +11771,7 @@ gpu::Device::ColorMask Renderer3D::State::getWriteMask(Material3D::ColorWrite wr
 // The pipelines of the G-buffer live with the surface shader, one for each set of surface bits, and draw the folded normal and the roughness with depth, one sample each, and the motion into a second image where the bits ask for it. Those of the depth prepass of a view draw depth alone into the samples and the format of the view, one for each set of surface bits, samples and format.
 gpu::Device::Pipeline Renderer3D::State::getSurfacePipeline(const graphics::Shader& shader, std::uint64_t bits, const Mesh3D& mesh, const View& view, bool prepass, bool adds, const RenderState& render) {
     // The depth passes take the test and the bias of the depth of the material and its stencil, so the depth they write is the one that its color pass tests, and none of its blending or channels. The stencil of the view changes only where the color of the surface draws, so the depth that comes first leaves it.
-    RenderState depthState = getViewState(view, {.depthTest = render.depthTest, .depthBias = render.depthBias, .depthBiasSlope = render.depthBiasSlope, .stencil = render.stencil});
+    RenderState depthState = getViewState(view, {.depthTest = render.depthTest, .depthBias = render.depthBias, .depthBiasSlope = render.depthBiasSlope, .stencil = render.stencil, .marks = render.marks});
     if (prepass && depthState.stencil) {
         depthState.stencil->writeMask = 0;
     }
@@ -11439,11 +11791,14 @@ gpu::Device::Pipeline Renderer3D::State::getSurfacePipeline(const graphics::Shad
         colors[0] = {.format = view.format, .writeMask = gpu::Device::ColorMask::None};
         colors[1] = colors[0];
         count = adds ? 2 : 1;
+    } else if (render.marks) {
+        colors[0].writeMask = gpu::Device::ColorMask::None;
+        colors[1].writeMask = gpu::Device::ColorMask::None;
     }
 
-    const bool doubleSided = ((bits >> 8U) & 1U) != 0;
+    const bool doubleSided = render.marks || ((bits >> 8U) & 1U) != 0;
     gpu::Device::DepthStencil depthStencil = getDepthState(depthState);
-    depthStencil.depthWrite = true;
+    depthStencil.depthWrite = !render.marks;
     graphics::GpuObject<gpu::Device::Pipeline> made = device.makePipeline({
         .program = program.program.get(),
         .buffers = std::span(inputs.layouts.data(), inputs.bufferCount),
@@ -13293,7 +13648,7 @@ void Renderer3D::State::preparePickImages() {
     }
 
     pickTarget = device.createRenderTarget(1, 1, {}, {.announcesLoss = false});
-    pickDepth = device.makeImage({.width = 2, .height = 1, .format = deviceSupport.getDepthFormat(), .kind = gpu::Device::ImageKind::DepthStencil, .label = "haylen-pick3d-depth"});
+    pickDepth = device.makeImage({.width = 2, .height = 1, .format = deviceSupport.getStencilDepthFormat().value_or(deviceSupport.getDepthFormat()), .kind = gpu::Device::ImageKind::DepthStencil, .label = "haylen-pick3d-depth"});
     pickScene = device.makeImage({.width = 1, .height = 1, .format = deviceSupport.getDepthFormat(), .kind = gpu::Device::ImageKind::DepthStencil, .label = "haylen-pick3d-scene"});
 }
 
@@ -13304,6 +13659,7 @@ void Renderer3D::State::collectPicked(View& view) {
     const math::Frustum3D frustum = math::Frustum3D::fromMatrix(view.viewProjection, depth.depthRange);
     view.pickDraws.clear();
     job.surfaces.clear();
+    collectPickedCaps(view, job, instances, frustum);
     for (const Draw& draw : view.draws) {
         if (!coversMask(view, instances, draw) || isCloud(instances, draw)) {
             continue;
@@ -13311,23 +13667,49 @@ void Renderer3D::State::collectPicked(View& view) {
 
         for (std::uint32_t member = 0; member < draw.copies; ++member) {
             const std::uint32_t place = draw.copies > 1 ? view.stream.runPlaces[draw.first + member] : draw.place;
-            addPicked(view, job, takeCopy(draw, instances, member, place), instances, frustum);
+            const Draw taken = takeCopy(draw, instances, member, place);
+            addPicked(view, job, std::span(&taken, 1), instances, frustum);
         }
     }
 }
 
+// The draws of a cap mark the body once for each range of its copies, then draw its face.
+void Renderer3D::State::collectPickedCaps(View& view, PickJob& job, const RenderWorld3D::Instances& instances, const math::Frustum3D& frustum) {
+    std::vector<Draw> group;
+    std::size_t begin = 0;
+    while (begin < view.capDraws.size()) {
+        const std::span<const Draw> rest = std::span<const Draw>(view.capDraws).subspan(begin);
+        const auto end = std::ranges::find_if(rest, [cap = rest.front().cap](const Draw& draw) { return draw.cap != cap; });
+        const std::span<const Draw> draws = rest.first(static_cast<std::size_t>(end - rest.begin()));
+        const auto face = std::ranges::find(draws, Part::CapFace, &Draw::part);
+        const std::span<const Draw> marks = draws.first(static_cast<std::size_t>(face - draws.begin()));
+        const std::span<const Draw> faces = draws.subspan(marks.size());
+        for (auto mark = marks.begin(); mark != marks.end();) {
+            const auto next = std::ranges::find_if(mark, marks.end(), [range = mark->range](const Draw& draw) { return draw.range != range; });
+            group.assign(mark, next);
+            group.insert(group.end(), faces.begin(), faces.end());
+            addPicked(view, job, group, instances, frustum);
+            mark = next;
+        }
+
+        begin += draws.size();
+    }
+}
+
 // Each copy of a batch whose sphere in the pose of its instance reaches the pixel draws alone, from its own record. The records leave out the hidden copies and follow the order that `assignRecords` gives them, while the pick answers with the number that the app gave the copy. A blended surface whose color is fainter than the least alpha draws nothing.
-void Renderer3D::State::addPicked(View& view, PickJob& job, const Draw& draw, const RenderWorld3D::Instances& instances, const math::Frustum3D& frustum) {
+void Renderer3D::State::addPicked(View& view, PickJob& job, std::span<const Draw> draws, const RenderWorld3D::Instances& instances, const math::Frustum3D& frustum) {
+    const Draw& draw = draws.front();
     const std::uint32_t place = draw.place;
     const RenderWorld3D::Batch& batch = instances.batches[place];
-    const Material3D& material = getMaterial(instances.materials[place], instances.meshes[place].getSubmeshes(draw.level)[draw.submesh].material);
-    const bool fades = material.getOptions().alphaMode == Material3D::AlphaMode::Blend && !material.hasShader();
+    const std::uint32_t submesh = isCap(draw) ? view.caps[draw.cap].submesh : draw.submesh;
+    const Material3D& material = getMaterial(instances.materials[place], instances.meshes[place].getSubmeshes(draw.level)[submesh].material);
+    const bool fades = !isCap(draw) && material.getOptions().alphaMode == Material3D::AlphaMode::Blend && !material.hasShader();
     const float alpha = fades ? material.getOptions().baseColor.a * instances.tints[place].a : 1.0F;
-    const PickedSurface surface{.instance = {.slot = instances.slots[place], .generation = instances.generations[instances.slots[place]]}, .submesh = draw.submesh};
+    const PickedSurface surface{.instance = {.slot = instances.slots[place], .generation = instances.generations[instances.slots[place]]}, .submesh = submesh};
     if (!batch.batched) {
         if (alpha >= job.minAlpha) {
-            view.pickDraws.push_back(draw);
-            job.surfaces.push_back(surface);
+            view.pickDraws.insert(view.pickDraws.end(), draws.begin(), draws.end());
+            job.surfaces.insert(job.surfaces.end(), draws.size(), surface);
         }
 
         return;
@@ -13354,11 +13736,12 @@ void Renderer3D::State::addPicked(View& view, PickJob& job, const Draw& draw, co
             continue;
         }
 
-        Draw single = draw;
-        single.range = {.first = record, .count = 1};
-        single.firstShell = draw.firstShell + taken * draw.shells;
-        view.pickDraws.push_back(single);
-        job.surfaces.push_back({.instance = surface.instance, .copy = copy, .submesh = surface.submesh});
+        for (Draw single : draws) {
+            single.range = {.first = record, .count = 1};
+            single.firstShell += taken * single.shells;
+            view.pickDraws.push_back(single);
+            job.surfaces.push_back({.instance = surface.instance, .copy = copy, .submesh = surface.submesh});
+        }
     }
 }
 
@@ -14263,6 +14646,7 @@ void Renderer3D::prepare(graphics::FrameComposer&) {
     for (std::size_t index = 0; index < current.viewCount; ++index) {
         if (current.views[index].leader == index) {
             current.prepareLines(current.views[index]);
+            current.prepareCaps(current.views[index]);
         }
     }
 
@@ -14410,6 +14794,10 @@ void Renderer3D::upload(graphics::FrameComposer& composer) {
         current.writeStream(view.stream, buffer);
         current.writeArguments(view.stream);
         current.writeShells(view.stream.shells, buffer, view.world->getInstances());
+        if (view.leader == index) {
+            current.writeCaps(view, buffer);
+        }
+
         current.writeCulling(view);
     }
 

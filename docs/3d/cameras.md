@@ -314,6 +314,7 @@ plan.clipPlanes = {m.plane3d(m.vec3(0, -1, 0), -2.6)}
 
 The `clipMode` of the camera, the limit of 8 planes with those of a material and what a cut costs are those of the [clip planes of a material](materials.md#cutting-surfaces-with-planes), and the planes of a material that also has some cut what the camera kept. The planes of a camera differ from them and from an oblique plane in these ways:
 
+- The [caps](materials.md#caps) of the materials and the clip groups close the cuts of a camera too, and a surface without one shows its inside.
 - They cut no shadow. A room without its ceiling stays as dark as the ceiling left it, and only the planes of a material with `clipShadows` cut a shadow.
 - They cut the surfaces, the sprites, the texts, the lines, the points, the particles and the trails of the view, and the mesh of a [sky dome](surfaces.md#particles-skies-and-fog) too, while the background of the environment and the clouds of splats stay whole.
 - An oblique plane is one plane that moves the near end of the view, so it costs nothing for each pixel, but it bends the depth, so a camera with one takes no effects of the screen and no logarithmic depth. Clip planes work with both, on every projection and for each eye of a stereo camera.

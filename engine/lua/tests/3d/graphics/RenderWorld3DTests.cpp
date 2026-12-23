@@ -53,6 +53,7 @@ TEST_F(RenderWorld3DTest, MaterialsTakeTheirOptionsAsProperties) {
     EXPECT_EQ(lua("other.alphaMode = 'hashed' other.depthWrite = 'never' return material.alphaMode .. ' ' .. material.depthWrite"), "hashed never");
     EXPECT_EQ(lua("other.shadowFaces = 'back' return material.shadowFaces .. ' ' .. graphics3d.newMaterial({shadowFaces = 'both'}).shadowFaces"), "back both");
     EXPECT_EQ(lua("local cut = graphics3d.newMaterial({clipPlanes = {m.plane3d(m.vec3(0, 1, 0), 3)}, clipMode = 'intersection', clipShadows = true}) local before = cut.clipMode .. ' ' .. tostring(cut.clipShadows) .. ' ' .. f(cut.clipPlanes[1].distance) cut.clipPlanes = {} return before .. ' ' .. #cut.clipPlanes .. ' ' .. material.clipMode .. ' ' .. tostring(material.clipShadows)"), "intersection true 3.00 0 union false");
+    EXPECT_EQ(lua("local face = graphics3d.newMaterial() local cut = graphics3d.newMaterial({clipCap = face}) local other = cut.clipCap == face cut.clipCap = true return tostring(other) .. ' ' .. tostring(cut.clipCap) .. ' ' .. tostring(face.clipCap)"), "true true false");
     EXPECT_EQ(lua("local glass = graphics3d.newMaterial({transmission = 1, ior = 1.33, thickness = 0.1, attenuationColor = {r = 0.5, g = 1, b = 1, a = 1}, attenuationDistance = 2}) glass.thickness = 0.2 return f(glass.transmission, glass.ior) .. ' ' .. f(glass.thickness, glass.attenuationDistance) .. ' ' .. f(glass.attenuationColor.r) .. ' ' .. tostring(graphics3d.newMaterial().attenuationDistance == math.huge)"), "1.00 1.33 0.20 2.00 0.50 true");
     EXPECT_EQ(lua("local glass = graphics3d.newMaterial({transmission = 1, refraction = 'sphere'}) local default = graphics3d.newMaterial().refraction glass.refraction = 'planar' return default .. ' ' .. glass.refraction"), "thin planar");
     EXPECT_EQ(lua("local lattice = graphics3d.newMaterial({transmission = 1, alphaMode = 'mask', alphaCutoff = 0.4}) local alphaMode = lattice.alphaMode lattice.alphaMode = 'hashed' return alphaMode .. ' ' .. lattice.alphaMode .. ' ' .. f(lattice.transmission)"), "mask hashed 1.00");
@@ -213,6 +214,10 @@ TEST_F(RenderWorld3DTest, ClipGroupsReadAndWriteTheirWorld) {
     EXPECT_EQ(lua("open.planes = {m.plane3d(m.vec3(-1, 0, 0), 0)} return meets(-0.2) .. ' ' .. meets(0.2)"), "true false");
 
     EXPECT_EQ(lua("local group = world:findClipGroup(node) return f(group.planes[1].distance) .. ' ' .. tostring(group.shadows) .. ' ' .. part:get('mode')"), "3.00 true union");
+    EXPECT_EQ(lua("local face = graphics3d.newMaterial() open.cap = face local given = open.cap == face open.cap = nil return tostring(given) .. ' ' .. tostring(open.cap) .. ' ' .. tostring(world:addClipGroup({cap = face}).cap == face)"), "true nil true");
+    EXPECT_EQ(lua("local face = graphics3d.newMaterial() graphics3d.setClipCap(part, face) node.y = 3 local group = world:findClipGroup(node) return tostring(group.cap == face) .. ' ' .. tostring(part:get('cap') == '')"), "true true");
+    EXPECT_NE(lua("open.cap = graphics3d.newMaterial({alphaMode = 'blend'})").find("A cap closes a cut with a solid face"), std::string::npos);
+    EXPECT_NE(lua("graphics3d.setClipCap(node:addComponent('mesh3d'), nil)").find("The cap of a clip group needs a component of the type \"clipGroup3d\"."), std::string::npos);
     EXPECT_EQ(lua("part:remove() return tostring(world:findClipGroup(node))"), "nil");
 
     EXPECT_NE(lua("room.parent = open").find("A clip group cannot lie inside itself."), std::string::npos);

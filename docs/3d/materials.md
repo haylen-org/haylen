@@ -333,7 +333,7 @@ const float roughness = paint.getOption<&Material3D::Options::roughness>();
 
 ### Material files
 
-A `.material3d` file describes a material outside the code, as a JSON object whose keys are the options of [`graphics3d.newMaterial`](../lua-api/graphics3d.md#graphics3dnewmaterialoptions) with the same names and values. Colors are texts such as `"#FF8000"`, vectors are lists of numbers, and the transforms of the textures, the maps, `blendEquation`, `colorWrite`, `stencil` and each plane of the list `clipPlanes`, such as `{"normal": [0, 1, 0], "distance": 1.5}`, are objects with the fields they take in Lua. A texture is the path of an image in the package, or an object with its `path` and the options of a [texture load](../lua-api/assets.md#asset-types), such as `filter`. The metallic and roughness, normal and occlusion textures hold values instead of colors, so they load with the color space `linear` unless the object names another. The `mapTexture` is a list of the paths of its images, one for each layer in order, and the layer of a map counts them from 1. The `shader` is the path of a surface or raw shader, and the file then takes `values`, the uniforms of the shader by name with a number, a list of numbers or a color text, and `textures`, the textures of the shader by name. The `preset` names a [ready material](#ready-materials) in place of a `shader`, whose options the file changes and whose shader takes the same `values` and `textures`. Only the reflection environment stays out of a file, since a script makes the environment it gives a material.
+A `.material3d` file describes a material outside the code, as a JSON object whose keys are the options of [`graphics3d.newMaterial`](../lua-api/graphics3d.md#graphics3dnewmaterialoptions) with the same names and values. Colors are texts such as `"#FF8000"`, vectors are lists of numbers, and the transforms of the textures, the maps, `blendEquation`, `colorWrite`, `stencil` and each plane of the list `clipPlanes`, such as `{"normal": [0, 1, 0], "distance": 1.5}`, are objects with the fields they take in Lua. A texture is the path of an image in the package, or an object with its `path` and the options of a [texture load](../lua-api/assets.md#asset-types), such as `filter`. The metallic and roughness, normal and occlusion textures hold values instead of colors, so they load with the color space `linear` unless the object names another. The `mapTexture` is a list of the paths of its images, one for each layer in order, and the layer of a map counts them from 1. The `shader` is the path of a surface or raw shader, and the file then takes `values`, the uniforms of the shader by name with a number, a list of numbers or a color text, and `textures`, the textures of the shader by name. The `preset` names a [ready material](#ready-materials) in place of a `shader`, whose options the file changes and whose shader takes the same `values` and `textures`. The `clipCap` of a file is `true` or `false`, since a cap of another material is set in code. Only the reflection environment stays out of a file, since a script makes the environment it gives a material.
 
 ```json
 {
@@ -648,7 +648,7 @@ The planes of the camera, of each clip group and of the material each cut by the
 
 - The planes stand in the world, not in the space of the mesh, so a surface moves through them. A material that many instances share cuts all of them at the same planes. To cut a model that moves in its own space, set planes that moved with it: `m.plane3dFromPoint(normal, point)` makes one from a direction and a point of the world.
 - The world of a material may move its [origin](world-cells.md#what-the-app-moves-itself). A material belongs to no world, so the app moves its planes in a listener of `originShifted`, each one through `event.offset:rebase(plane)`.
-- A cut opens the mesh. Its back faces show through the opening only on a material with `doubleSided`.
+- A cut opens the mesh. Its back faces show through the opening only on a material with `doubleSided`, and a [cap](#caps) closes it with a solid face.
 - The shadow of a surface stays whole, as the shadow of the object that the person opened, until `clipShadows` cuts it by the planes of the material too, as the [lighting guide](lighting.md#shadow-casting) explains.
 - An instance that the planes cut away draws nothing, and one that they keep whole draws as if it had no planes. Only the instances that a plane crosses pay for the cut, as [what a view skips](performance.md#what-a-view-skips) explains.
 - The [contour](#contours), the [wireframe](#wireframes) and the outline of a surface are cut with it. The material of a [pass](rendering.md#passes) that draws an instance once more takes planes of its own.
@@ -675,6 +675,7 @@ end
 ```
 
 - The `mode` of a group cuts as the `clipMode` of a material does, and `shadows` cuts the shadows of its members too, as `clipShadows` does.
+- The `cap` of a group is the material that closes the cuts through its members, as [caps](#caps) explain.
 - A group whose `parent` is another group is cut by the planes of both, such as a drawer that opens inside a cabinet that is cut open itself. The planes of all the groups around an object count toward the 8.
 - The planes stand in the world and move with its [origin](world-cells.md#what-the-app-moves-itself), so the app moves nothing.
 - An instance that draws a cloud of [splats](rendering.md#gaussian-splats) stays whole in a group, as it does under the planes of a camera. Water, lights, decals and occluders join no group.
@@ -691,4 +692,42 @@ section:set('planes', {m.vec4(-1, 0, 0, -0.2)})
 
 A component below the node of another one is cut by the planes of both. The function `world:findClipGroup(node)` returns the group that cuts a node, which an object that the app adds to the world by itself can join too.
 
-In C++, `Material3D::Options` holds `clipPlanes`, `clipMode` and `clipShadows`, `RenderWorld3D::addClipGroup` takes the `ClipGroups3D::Options` of a group and returns its `ClipGroup3D` handle, `Graphics3DPlugin::findClipGroup` returns the group of a node, and `ClipPlanes3D` holds the modes and the limit.
+### Caps
+
+A cut leaves a mesh hollow, like a shell. A cap closes the cut with a flat face on the plane, so the body reads as solid, such as the section of a cast block of metal. The `clipCap` of a material says what the face looks like:
+
+| Value | What closes the cut |
+| --- | --- |
+| `false` | Nothing, the default. The inside of the mesh shows. |
+| `true` | The material itself, such as wood that is wood inside too. |
+| A `Material3D` | Another material, such as the red face of the section of a drawing. |
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+-- The block shows its paint outside and a hatched face where the plane cuts it.
+local section = graphics3d.newMaterial({baseColorTexture = hatching, roughness = 0.9})
+local paint = graphics3d.newMaterial({baseColor = '#2F6FB0', clipCap = section})
+world:add({mesh = block, materials = {paint}, clipGroup = opened})
+```
+
+A clip group takes a material in its `cap`, which closes the cuts through every member whose own material has no `clipCap`. A member of a group without a cap takes the one of the nearest group around it. On nodes, the property `cap` of the `clipGroup3d` component is the path of a [`.material3d` file](#material-files), and `graphics3d.setClipCap(component, material)` takes a material that the app made itself:
+
+```lua
+model:addComponent('clipGroup3d', {planes = {m.vec4(-1, 0, 0, 0)}, cap = 'materials/section.material3d'})
+```
+
+Every plane that cuts the body gets its cap, whether the camera, a clip group or the material holds the plane. In a `'union'` the cap of a plane ends where another plane cuts, and in an `'intersection'` it shows only where the other planes of the list cut too, so the faces of a corner that was taken out meet at its edges.
+
+- The mesh has to be closed, with its front faces outside, as a box or a scanned bone without holes is. The renderer counts the faces that the eye passes to know where the body is solid, so a hole in the mesh lets the cap leak along the ray through the hole.
+- A mesh of several materials is one body. It takes the cap of the first of its materials that has one.
+- The textures of a cap repeat once for each meter along the plane, wherever the body stands, so the hatching of two parts that touch runs on across both. The `baseColorTransform` of the material changes the size of the pattern.
+- A cap is a flat face among the opaque surfaces, so its material is opaque and tone mapped, writes its depth, and has no transmission, `overlay`, `stencil`, `shells` or displacement map. A blended or masked material closes its cuts with another material.
+- A cap keeps the tint, the layers and the `stencil` of its instance, so an effect that is masked by them, and an outline around the instance, take the face of the cut too.
+- The cap follows the vertices that skins, morph targets, vertex animations and the surface shaders of opaque and masked materials move. A blended surface whose shader moves its vertices is closed as its mesh stands without the shader.
+- Two draws close a cut, one that marks where the body is solid and the face itself, and a third one clears the marks where other planes cut the cap. A batch of copies takes the same draws as one copy. A cap shows only from the cut side of its plane, and costs nothing from the other side.
+- The marks live in the [stencil](rendering.md#stencil) of the view, which the caps leave at 0, so the stencils of materials work beside them. A device without one draws no caps, which the kind `stencil` of [what a device draws with less](performance.md#what-a-device-draws-with-less) tells. A view whose `clear` keeps the stencil of an image starts from what the image holds.
+- A pick of [`graphics3d.pickAsync`](render-worlds.md#picking-through-the-gpu) finds the instance at its cap, while a ray of `world:raycast` passes through the cap into the body.
+- A cap casts no shadow, and the depth texture of a render target and the [vector images](rendering.md#vector-images) leave it out.
+
+In C++, `Material3D::Options` holds `clipPlanes`, `clipMode`, `clipShadows` and `clipCap`, `RenderWorld3D::addClipGroup` takes the `ClipGroups3D::Options` of a group and returns its `ClipGroup3D` handle, `Graphics3DPlugin::findClipGroup` returns the group of a node, `ClipGroups3D::Options::cap` and `Graphics3DPlugin::setClipCap` take the material of the caps, and `ClipPlanes3D` holds the modes and the limit.

@@ -527,6 +527,34 @@ TEST_F(Renderer3DTest, DrawsOnlyWhatTheClipPlanesKeep) {
     }
 }
 
+// A cap closes the cut of a whole batch with two draws, one that marks where its copies are solid and the face, whatever the count of the copies, and only for an eye on the side that the plane cut away, without allocating in a frame that repeats the one before it.
+TEST_F(Renderer3DTest, ClosesTheCutOfABatchWithTwoDraws) {
+    Material3D::Options options;
+    options.clipCap.closes = true;
+    const MeshInstance3D row = addAt({0.0F, 0.0F, 0.0F}, Material3D::create(options));
+    world->setBatch(row, std::vector{placedAt({-0.2F, 0.0F, 0.0F}), placedAt({0.0F, 0.0F, 0.0F}), placedAt({0.2F, 0.0F, 0.0F})});
+    // clang-format off
+    const auto countDraws = [this](float side) {
+        camera.clipPlanes = {{.normal = {0.0F, 0.0F, side}}};
+        fixture.frames(2);
+        return getGpu().getLastFrame().passes[0].draws;
+    };
+    // clang-format on
+    renderWorldEachFrame();
+    EXPECT_EQ(countDraws(1.0F), 1);
+    EXPECT_EQ(countDraws(-1.0F), 3);
+
+    fixture.frames(5);
+    const test::AllocationTracker closed;
+    fixture.frames(10);
+    const std::size_t drawn = closed.getTotal();
+    drawEachFrame([](core::Engine&) {});
+    fixture.frames(5);
+    const test::AllocationTracker nothing;
+    fixture.frames(10);
+    EXPECT_EQ(drawn, nothing.getTotal());
+}
+
 // The planes of a camera and of a material cut a draw together up to one limit, which the draw checks.
 TEST_F(Renderer3DTest, RefusesMoreClipPlanesThanADrawTakes) {
     const math::Plane3D distant{.normal = {1.0F, 0.0F, 0.0F}, .distance = -100.0F};

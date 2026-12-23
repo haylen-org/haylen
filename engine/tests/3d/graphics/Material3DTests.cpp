@@ -123,6 +123,29 @@ TEST_F(Material3DTest, RefusesARenderStateThatCannotDraw) {
     EXPECT_EQ(glow.getOptions().tags.front(), "water");
 }
 
+// A cap is one flat opaque face that the stencil finds, so every material that draws otherwise closes no cut, while a material that cannot close its own takes another one, and one that names itself holds no handle of itself.
+TEST_F(Material3DTest, ClosesItsCutsOnlyWithAMaterialOfAFlatOpaqueFace) {
+    using Alpha = Material3D::AlphaMode;
+    const Material3D::ClipCap own{.closes = true};
+    const Material3D flat = Material3D::create();
+    const std::array<Material3D::Options, 6> refused{{{.alphaMode = Alpha::Mask}, {.alphaMode = Alpha::Blend}, {.transmission = 1.0F}, {.depthWrite = Material3D::DepthWrite::Never}, {.overlay = true}, {.stencil = Material3D::Stencil{}}}};
+    for (Material3D::Options options : refused) {
+        EXPECT_THROW(static_cast<void>(Material3D::create({.clipCap = Material3D::ClipCap::of(Material3D::create(options))})), std::invalid_argument);
+        options.clipCap = own;
+        EXPECT_THROW(static_cast<void>(Material3D::create(options)), std::invalid_argument);
+        options.clipCap = Material3D::ClipCap::of(flat);
+        const Material3D closed = Material3D::create(options);
+        ASSERT_NE(closed.findClipCap(), nullptr);
+        EXPECT_TRUE(*closed.findClipCap() == flat);
+        EXPECT_THROW(static_cast<void>(Material3D::create({.clipCap = Material3D::ClipCap::of(closed)})), std::invalid_argument);
+    }
+
+    EXPECT_EQ(flat.findClipCap(), nullptr);
+    Material3D itself = Material3D::create();
+    itself.setOption<&Material3D::Options::clipCap>(Material3D::ClipCap::of(itself));
+    EXPECT_EQ(itself.getOptions().clipCap, own);
+}
+
 // A surface shader whose programs read a storage buffer of their own draws through no material, since no material binds one.
 TEST_F(Material3DTest, RefusesSurfaceShadersThatReadStorageBuffersOfTheirOwn) {
     test::EngineFixture fixture;

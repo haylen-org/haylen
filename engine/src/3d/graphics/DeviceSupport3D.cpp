@@ -127,7 +127,7 @@ std::string_view DeviceSupport3D::getReason(Kind kind) const noexcept {
     case Kind::TransmissionBlur:
         return "This device makes no smaller levels of the light of 3D views, which rough transmissive surfaces read, so the light behind them stays sharp.";
     case Kind::Stencil:
-        return "This device draws no depth image with a stencil that 3D views can use, so the materials with a stencil draw as if they had none.";
+        return "This device draws no depth image with a stencil that 3D views can use, so the materials with a stencil draw as if they had none and no cap closes the cuts of clip planes.";
     case Kind::Splats:
         return !holdsSplats(capabilities) ? kNoSplats : "This device draws or blends no images of half floats with the samples of the view, so clouds of splats keep their colors in 8 bits, which hold nothing brighter than white.";
     case Kind::Outlines:
