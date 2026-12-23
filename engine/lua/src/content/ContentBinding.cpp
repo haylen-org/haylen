@@ -241,7 +241,7 @@ int ContentBinding::check(lua_State* L) {
             return;
         }
 
-        promise.resolve(found ? haylen::core::Json{{"generation", found->generation}, {"downloadBytes", found->downloadBytes}} : haylen::core::Json());
+        promise.resolve(found ? haylen::core::Json{{"generation", found->generation}, {"downloadBytes", found->downloadBytes}, {"reusedBytes", found->reusedBytes}} : haylen::core::Json());
     });
     // clang-format on
     promise.tie(L, 1, "content.checkAsync");

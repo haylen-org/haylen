@@ -273,7 +273,7 @@ An app with a content server and `enabled` updates checks its channel when it st
 
 #### content.checkAsync(options)
 
-Asks the channel for newer content and returns a promise. It resolves to a table with `generation` and `downloadBytes`, or to `nil` when the app plays the newest content. It rejects with the failure, its message and the table of [`content.error`](#contenterror), such as `manifestRollbackRejected` for a server that offers an older generation, or `manifestIncompatible` for content that needs a newer build of the app.
+Asks the channel for newer content and returns a promise. It resolves to the table of [`content.update`](#contentupdate) with `generation`, `downloadBytes` and `reusedBytes`, or to `nil` when the app plays the newest content. It rejects with the failure, its message and the table of [`content.error`](#contenterror), such as `manifestRollbackRejected` for a server that offers an older generation, or `manifestIncompatible` for content that needs a newer build of the app.
 
 The table `options` is optional, and an unknown option raises `Unknown option "<key>".`. A call that its owner or its cancellation gives up rejects with the message `The call "content.checkAsync" was cancelled.`, while the check goes on, since [`content.cancel`](#contentcancel) is what stops it.
 
