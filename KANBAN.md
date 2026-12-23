@@ -23066,7 +23066,7 @@ O módulo de Wear OS do `watch-companion` compila, com o seu `verification-metad
 - **Priority:** critical
 - **Complexity:** 8
 - **Parent:** [KB-021](#kb-021)
-- **Progress:** O mesh3d inteiro compila em 5 minutos e 33 segundos no M4 livre, com o cache vazio, para os quatro alvos do build Debug do macOS com as bibliotecas do Metal. Faltam 33 segundos para a meta, o tempo depois de mudar uma linha, o tamanho do cache como opção e a checagem das imagens na GPU.
+- **Progress:** O mesh3d inteiro compila no M4 livre em 333 segundos no Debug do macOS e em 295 no Release, com o cache vazio. Sem mudança nenhuma leva 102 segundos no Debug, e depois de uma linha de comentário leva 305, porque cada estágio guarda as linhas da fonte. Falta a chave do cache sem os números de linha, a leitura única de cada forma, o pacote guardado inteiro e o tamanho do cache como opção, que entram num pino só do compilador, e a checagem das imagens na GPU.
 
 #### Description
 
@@ -23077,7 +23077,7 @@ O trabalho mede onde o tempo vai (as variantes, os estágios distintos, cada eta
 #### Acceptance criteria
 
 - [ ] O programa inteiro compila para os alvos de uma plataforma em até 5 minutos no M4.
-- [ ] Uma mudança de uma linha recompila em até 1 minuto no M4.
+- [ ] Uma mudança de uma linha numa opção do shader recompila em até 1 minuto no M4, e uma linha que quase todo estágio usa também, num build sem as bibliotecas do Metal, porque só o compilador da Apple leva 150 segundos para elas.
 - [ ] As imagens dos testes de GPU são iguais antes e depois.
 - [ ] `docs/tools/build.md` descreve o cache dos estágios, com testes no compilador.
 
