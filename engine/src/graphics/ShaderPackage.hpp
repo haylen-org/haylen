@@ -16,7 +16,7 @@
 
 namespace haylen::graphics {
 
-// A shader package of the format that the Haylen shader compiler writes, with every count, offset and size of its bytes checked: it reads its header and its index by range from the reader of its file, with each reflection and interface once, and reads and decodes its chunks of code one at a time, when a source they hold is asked for, and keeps only the ones used last within `kMaxKeptBytes`, so it never holds the whole file. Every name of its items is a view into its decompressed index, which the package owns, so a name lives as long as the package, and whatever keeps a name longer copies it. The bytes of a package are hostile until they pass these checks. Every method may run on any thread.
+// A shader package of the format that the Haylen shader compiler writes, with every count, offset and size of its bytes checked: it reads its header and its index by range from the reader of its file, with each reflection and interface once, and reads and decodes its chunks of code one at a time, when a source they hold is asked for, and keeps the ones used last within `kMaxKeptBytes` and the dictionaries they decompress with until `letGo`, so it never holds the whole file. Every name of its items is a view into its decompressed index, which the package owns, so a name lives as long as the package, and whatever keeps a name longer copies it. The bytes of a package are hostile until they pass these checks. Every method may run on any thread.
 class ShaderPackage final {
   public:
     static constexpr std::array<char, 8> kMagic{'h', 'a', 'y', 'l', 'e', 'n', 's', 'h'};
@@ -27,7 +27,7 @@ class ShaderPackage final {
     static constexpr std::size_t kTargetCount = 11;
     static constexpr std::size_t kMaxFeatures = 64;
 
-    // The bytes of the decoded chunks and dictionaries that a package keeps once nothing else holds them, room for the dictionary of a language and the chunks of a few programs, so programs made one after the other share them.
+    // The bytes of the decoded chunks that a package keeps once nothing else holds them, room for the chunks of a few programs, so programs made one after the other share them.
     static constexpr std::size_t kMaxKeptBytes = std::size_t{8} * 1024 * 1024;
 
     // The numbers of the stages and of the kinds of programs, a render program of a vertex and a fragment stage or a compute program of a compute stage.
@@ -280,8 +280,11 @@ class ShaderPackage final {
     // The number of chunks decoded so far, which counts a chunk again each time it decodes after the package let go of it.
     [[nodiscard]] std::size_t getDecodedChunkCount() const;
 
-    // Reads and decodes the dictionary that the chunk of a source compresses with the first time it is asked for, and returns it, empty for a chunk without one. Throws `ShaderPackageError` for a dictionary that does not decompress to the size it declares.
+    // Reads and decodes the dictionary that the chunk of a source compresses with the first time it is asked for, and returns it, empty for a chunk without one. The package keeps it apart from the chunks, since every chunk of its target decompresses with it. Throws `ShaderPackageError` for a dictionary that does not decompress to the size it declares.
     [[nodiscard]] std::shared_ptr<const std::vector<std::byte>> getSourceDictionary(std::size_t index) const;
+
+    // Lets go of every decoded chunk and dictionary, once the programs that need them were made, which decode again when a source asks for them.
+    void letGo() const noexcept;
 
     // The names of the features that a key holds, in the order of the features.
     [[nodiscard]] std::vector<std::string_view> getFeatureNames(std::uint64_t key) const;
@@ -321,7 +324,7 @@ class ShaderPackage final {
     static constexpr std::size_t kInterfaceSize = 7;
     static constexpr std::size_t kProgramSize = 15;
 
-    // A chunk or a dictionary that the package keeps decoded.
+    // A chunk that the package keeps decoded.
     struct Decoded {
         const Part* part = nullptr;
         std::shared_ptr<const std::vector<std::byte>> bytes;
@@ -330,8 +333,9 @@ class ShaderPackage final {
     ShaderPackage() = default;
 
     [[nodiscard]] static std::vector<std::byte> decompress(std::span<const std::uint8_t> packed, std::size_t length, std::size_t limit, std::span<const std::byte> dictionary);
-    [[nodiscard]] std::shared_ptr<const std::vector<std::byte>> findDecoded(const Part& part) const;
     [[nodiscard]] std::shared_ptr<const std::vector<std::byte>> decode(const Part& part, std::size_t limit, std::span<const std::byte> dictionary) const;
+    [[nodiscard]] std::shared_ptr<const std::vector<std::byte>> findChunk(const Part& part) const;
+    [[nodiscard]] std::shared_ptr<const std::vector<std::byte>> keepChunk(const Part& part, std::shared_ptr<const std::vector<std::byte>> bytes) const;
     [[nodiscard]] static Part readPart(Cursor& index, std::uint64_t area, std::size_t limit);
     [[nodiscard]] std::vector<std::uint8_t> readRange(std::uint64_t offset, std::size_t size) const;
     [[nodiscard]] static std::vector<Binding> readBindings(Cursor& index);
@@ -359,8 +363,9 @@ class ShaderPackage final {
     std::vector<Interface> interfaces;
     std::vector<Program> programs;
 
-    // The decoded chunks and dictionaries used last, the last one at the end, and the bytes they hold together.
+    // The decoded dictionaries by their place, empty for one that no chunk needed yet, and the decoded chunks used last, the last one at the end, with the bytes they hold together.
     mutable std::mutex decoding;
+    mutable std::vector<std::shared_ptr<const std::vector<std::byte>>> decodedDictionaries;
     mutable std::vector<Decoded> decoded;
     mutable std::size_t decodedBytes = 0;
     mutable std::size_t decodedChunks = 0;

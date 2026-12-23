@@ -499,6 +499,7 @@ void Engine::endFrame(double frameSeconds) {
 
     current.graphics->collectGarbage();
     current.graphics->followSpareMemory(frameSeconds);
+    current.graphics->followShaderCode(frameSeconds);
     current.graphics->followPipelines(frameSeconds);
 
     if (input::PlayerInput* input = findService<input::PlayerInput>()) {

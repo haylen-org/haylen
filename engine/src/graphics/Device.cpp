@@ -1099,6 +1099,34 @@ void Device::followSpareMemory(double seconds) {
     }
 }
 
+void Device::keepShaderCode(const ShaderResource& shader) {
+    state->sinceLastDecode = 0.0;
+    const bool kept = std::ranges::any_of(state->decodedPackages, [&shader](const std::weak_ptr<const ShaderPackage>& package) { return package.lock() == shader.package; });
+    if (!kept) {
+        state->decodedPackages.push_back(shader.package);
+    }
+}
+
+// A decode that still waits on the queue of preparations keeps the code of every package, which it may share.
+void Device::followShaderCode(double seconds) {
+    if (state->decodedPackages.empty() || !state->preparing.empty()) {
+        return;
+    }
+
+    state->sinceLastDecode += seconds;
+    if (state->sinceLastDecode < kCodeKeepDelay) {
+        return;
+    }
+
+    for (const std::weak_ptr<const ShaderPackage>& kept : state->decodedPackages) {
+        if (const std::shared_ptr<const ShaderPackage> package = kept.lock()) {
+            package->letGo();
+        }
+    }
+
+    state->decodedPackages.clear();
+}
+
 void Device::followPipelines(double seconds) {
     const std::uint64_t compiled = state->gpu->getPipelineCounts().compiled;
     if (compiled == state->pipelinesWritten) {

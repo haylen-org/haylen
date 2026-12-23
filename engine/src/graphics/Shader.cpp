@@ -196,7 +196,12 @@ const Shader::Program& Shader::getProgram(Device& device, std::string_view progr
         shader.graveyard = device.state->graveyard;
     }
 
+    const std::size_t before = shader.compiled.size();
     const Program& made = shader.getProgram(device.getGpu(), device.getPreparations(), program);
+    if (shader.compiled.size() != before) {
+        device.keepShaderCode(shader);
+    }
+
     if (made.views == views) {
         return made;
     }
@@ -221,6 +226,7 @@ void Shader::request(Device& device, std::string_view program) const {
     }
 
     const ShaderResource::Decode& decode = shader.request(device.getGpu(), device.getPreparations(), program);
+    device.keepShaderCode(shader);
     device.prepareDecoded(resource, std::string(program), decode.task);
 }
 

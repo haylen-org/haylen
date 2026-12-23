@@ -25,6 +25,7 @@
 
 namespace haylen::graphics {
 
+class ShaderPackage;
 class TextureResource;
 struct ShaderResource;
 
@@ -52,6 +53,10 @@ struct DeviceState {
     };
 
     std::vector<Preparation> preparing;
+
+    // The packages that decoded code since the device last let go of it, and the seconds of frames since a program last asked for code.
+    std::vector<std::weak_ptr<const ShaderPackage>> decodedPackages;
+    double sinceLastDecode = 0.0;
     std::shared_ptr<ResourceGraveyard> graveyard = std::make_shared<ResourceGraveyard>();
     SamplerCache samplers;
     TextureUploads uploads;

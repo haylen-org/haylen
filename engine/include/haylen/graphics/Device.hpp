@@ -216,6 +216,12 @@ class Device final {
     // Follows the memory that the GPU device holds for later through the seconds of a frame, and trims the device once that memory stopped growing for `kTrimDelay`, so what a burst of loads and releases left behind goes back to the system while a frame that draws what the frame before drew trims nothing.
     void followSpareMemory(double seconds);
 
+    // The seconds of frames without a new program before the shaders let go of the code that they decoded.
+    static constexpr double kCodeKeepDelay = 2.0;
+
+    // Follows the programs that the shaders make through the seconds of a frame, and lets go of the code that their packages keep decoded once `kCodeKeepDelay` passed without a new one, so the programs of a burst share that code and an app that made its programs holds none of it.
+    void followShaderCode(double seconds);
+
     // The seconds of frames without a new pipeline before the device writes the ones that it compiled, and the most seconds that a pipeline waits for the write while others keep compiling.
     static constexpr double kPipelineWriteDelay = 3.0;
     static constexpr double kPipelineWriteLimit = 30.0;
@@ -300,6 +306,9 @@ class Device final {
   private:
     // A shader makes its programs on the GPU device with the graveyard of the device.
     friend class Shader;
+
+    // Notes that the shader decodes code of its package, which `followShaderCode` lets go of later.
+    void keepShaderCode(const ShaderResource& shader);
 
     // Keeps a program whose code decodes on the queue of preparations, which `processPreparations` hands to the GPU device once it decoded.
     void prepareDecoded(const std::shared_ptr<ShaderResource>& shader, std::string program, core::TaskHandle decode);
