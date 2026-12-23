@@ -72,12 +72,19 @@ std::shared_ptr<ReadbackQueue::Copy> ReadbackQueue::open(VkDeviceSize size) {
     return copy;
 }
 
+// A device that the submission finds lost leaves a copy that failed, as a loss during the copy does, and the device tells of the loss once its next frame waits for the GPU.
 void ReadbackQueue::submit(const std::shared_ptr<Copy>& copy) {
     const VolkDeviceTable& vk = context.getFunctions();
     try {
         Context::check(vk.vkEndCommandBuffer(copy->commands), "record a readback");
         const VkSubmitInfo info{.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO, .pNext = nullptr, .waitSemaphoreCount = 0, .pWaitSemaphores = nullptr, .pWaitDstStageMask = nullptr, .commandBufferCount = 1, .pCommandBuffers = &copy->commands, .signalSemaphoreCount = 0, .pSignalSemaphores = nullptr};
-        Context::check(vk.vkQueueSubmit(context.getQueue(), 1, &info, copy->fence), "submit a readback");
+        const VkResult submitted = vk.vkQueueSubmit(context.getQueue(), 1, &info, copy->fence);
+        if (submitted == VK_ERROR_DEVICE_LOST) {
+            release(*copy);
+            return;
+        }
+
+        Context::check(submitted, "submit a readback");
     } catch (...) {
         release(*copy);
         throw;
