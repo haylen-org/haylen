@@ -191,6 +191,7 @@ struct FrameComposer::State {
     bool computePassOpen = false;
     bool submitting = false;
     bool presenting = false;
+    bool presented = false;
     bool windowShown = true;
     bool cutsWindow = false;
     Stats stats;
@@ -668,8 +669,13 @@ void FrameComposer::renderFrame() {
         }
 
         current.presenting = true;
+        current.presented = false;
         present();
         current.presenting = false;
+        if (!current.presented) {
+            throw std::logic_error("A presenter of a plugin left the frame without presenting it. Hand every frame that the presenter receives to the \"present\" of the presenter that it wraps.");
+        }
+
         current.submitting = false;
     } catch (...) {
         closeFailedFrame();
@@ -969,6 +975,7 @@ void FrameComposer::presentFrame(const PresenterClient::Frame& frame) {
     }
 
     current.device.getGpu().commit();
+    current.presented = true;
 }
 
 // An image that a presenter inserts is a frame of the GPU device of its own, whose submission takes along what the frame recorded until then, so the frame that the presenter presents next holds the passes that come after it.
