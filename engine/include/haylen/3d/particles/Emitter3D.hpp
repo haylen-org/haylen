@@ -89,6 +89,8 @@ class Emitter3D final : public graphics3d::RenderWorld3D::Part {
     // Gives the emitter and its sub-emitters the bodies of a physics world whose categories the mask holds to collide with, or the ground of a height field, and keeps them alive while it uses them.
     void setCollisionWorld(std::shared_ptr<physics3d::World> world, std::uint32_t mask = ~std::uint32_t{0});
     void setCollisionHeights(std::shared_ptr<const HeightField3D> heights);
+    [[nodiscard]] std::uint32_t getCollisionMask() const noexcept;
+    [[nodiscard]] const std::shared_ptr<const HeightField3D>& getCollisionHeights() const noexcept;
 
     // The position, scale and rotation apply to particles as they are born: the scale multiplies the spawn area, speeds, sizes, gravity and accelerations, and the rotation turns the direction and the spawn area. Particles of `localSpace` follow the position and the rotation while they live. The setters throw `std::invalid_argument` for numbers that are not finite, a scale below 0 and a rotation of length 0.
     [[nodiscard]] math::Vec3 getPosition() const noexcept;

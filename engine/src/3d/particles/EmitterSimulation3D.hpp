@@ -79,6 +79,12 @@ class EmitterSimulation3D final {
     [[nodiscard]] const EmissionClock3D& getClock() const noexcept {
         return clock;
     }
+    [[nodiscard]] std::uint32_t getCollisionMask() const noexcept {
+        return collisionMask;
+    }
+    [[nodiscard]] const std::shared_ptr<const HeightField3D>& getCollisionHeights() const noexcept {
+        return collisionHeights;
+    }
     [[nodiscard]] math::Vec3 getVelocity() const noexcept {
         return velocity;
     }

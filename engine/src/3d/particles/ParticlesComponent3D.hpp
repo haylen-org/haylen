@@ -41,6 +41,7 @@ class World;
 
 namespace haylen::particles3d {
 
+class HeightField3D;
 class ParticleKit3D;
 
 // The `particles3d` component type of 3D nodes: the particles of an effect or of one emitter in the render world of the world of its tree, born at the place of their node, turned and scaled with it, which advance after the scenes update while their node is on. Particles that collide with the world hit the bodies of the physics world of the tree.
@@ -53,7 +54,13 @@ class ParticlesComponent3D final : public nodes::ComponentType {
         static void describe(core::TypeBuilder<Settings>& type);
     };
 
-    // One set of particles: its node, its settings, the path its effect loaded from, the effect that made them, so a clone makes its own, and the system or the emitter that plays.
+    // What a script made the particles of one emitter collide with besides the physics world of the tree, which they follow by themselves.
+    struct Surfaces {
+        std::uint32_t mask = ~std::uint32_t{0};
+        std::shared_ptr<const HeightField3D> heights{};
+    };
+
+    // One set of particles: its node, its settings, the path its effect loaded from, the effect that made them, so a clone makes its own, the system or the emitter that plays, and the surfaces of each emitter that played last, which the next ones take.
     struct Entry {
         nodes3d::Node3D node{};
         Settings settings{};
@@ -61,6 +68,7 @@ class ParticlesComponent3D final : public nodes::ComponentType {
         std::shared_ptr<const Effect3D> effect{};
         std::shared_ptr<System3D> system{};
         std::shared_ptr<Emitter3D> emitter{};
+        std::vector<Surfaces> surfaces{};
     };
 
     // What the pools of the type work with, which lives as long as the plugin runs.
@@ -116,6 +124,10 @@ class ParticlesComponent3D final : public nodes::ComponentType {
         // Gives the entry what it plays from now on, in place of what it played.
         void play(Entry& entry, std::shared_ptr<System3D> system, std::shared_ptr<Emitter3D> emitter);
         [[nodiscard]] static std::shared_ptr<graphics3d::RenderWorld3D::Part> getPart(const Entry& entry);
+        template <typename Visit> static void forEachEmitter(const Entry& entry, Visit&& visit);
+
+        // Keeps the surfaces of what plays, and leaves the ones that the entry holds while nothing plays.
+        static void keepSurfaces(Entry& entry);
         void release(const Entry& entry) noexcept;
         void releaseAll() noexcept;
 

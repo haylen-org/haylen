@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <format>
 #include <limits>
 #include <memory>
 #include <optional>
@@ -110,6 +111,10 @@ void Effect::readReference(const core::JsonReader& entry, std::string_view path,
     const std::string target = io::Path::join(io::Path::directory(path), entry.at("effect").readText());
     if (std::find(context.reading.begin(), context.reading.end(), target) != context.reading.end()) {
         throw std::invalid_argument("The particle effect \"" + std::string(path) + "\" refers to itself through \"" + target + "\".");
+    }
+
+    if (++context.joined > kMaxEffects) {
+        throw std::invalid_argument(std::format("The particle effect \"{}\" joins more than {} other effects. Name fewer effects in its sub-emitters and its emitters.", context.reading.front(), kMaxEffects));
     }
 
     const std::vector<std::uint8_t> bytes = context.read(target);

@@ -102,10 +102,16 @@ struct Effect3D {
         const Reader& read;
         const ShapeReader& readShape;
         std::vector<std::string> reading;
+
+        // How many effects the file has joined, counting one each time a file names it.
+        std::size_t joined = 0;
     };
 
     // How deep the effects of sub-emitters and observers hold effects of their own.
     static constexpr std::size_t kMaxNesting = 16;
+
+    // The most effects that one file joins, since the files that name each other twice would otherwise double them at each level.
+    static constexpr std::size_t kMaxEffects = 256;
     static constexpr std::array<std::string_view, 6> kPartFields{"name", "effect", "offset", "scale", "delay", "overrides"};
     static constexpr std::array<std::string_view, 3> kPlaceFields{"name", "offset", "scale"};
 

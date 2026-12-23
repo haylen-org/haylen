@@ -100,6 +100,10 @@ void Effect3D::readReference(const core::JsonReader& entry, std::string_view pat
         throw std::invalid_argument(std::format("The particle effect \"{}\" nests effects inside effects more than {} levels deep.", path, kMaxNesting));
     }
 
+    if (++context.joined > kMaxEffects) {
+        throw std::invalid_argument(std::format("The particle effect \"{}\" joins more than {} other effects. Name fewer effects in its emitters, sub-emitters and observers.", context.reading.front(), kMaxEffects));
+    }
+
     const std::vector<std::uint8_t> bytes = context.read(target);
     const core::Json document = core::JsonReader::parse(std::string(bytes.begin(), bytes.end()), target);
     const core::JsonReader file(document, target);

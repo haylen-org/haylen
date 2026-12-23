@@ -81,11 +81,23 @@ TEST_F(Particles3DTest, PlaysTheEmittersOfAFileAndOfAComponent) {
     )"), "true 3 3 2 false");
 
     fixture.runLua(R"(
-        component = require('haylen.nodes3d').tree(nodesWorld):add({name = 'sparks'}):addComponent('particles3d')
+        node = require('haylen.nodes3d').tree(nodesWorld):add({name = 'sparks'})
+        component = node:addComponent('particles3d')
         particles3d.setEmitter(component, {rate = 0, bursts = {{time = 0, count = 4}}, lifetime = 9})
     )");
     fixture.frames(3);
     EXPECT_EQ(lua("return particles3d.emitter(component).count .. ' ' .. tostring(particles3d.system(component))"), "4 nil");
+
+    // The ground that an emitter of the component collides with stays with the component when its emitter changes and with its clones.
+    fixture.runLua(R"(
+        local landing = {rate = 0, bursts = {{time = 0, count = 4}}, lifetime = 9, collision = {type = 'heights'}}
+        particles3d.setEmitter(component, landing)
+        particles3d.emitter(component):setCollisionHeights(particles3d.newHeightField({0, 0, 0, 0, 0, 0, 0, 0, 0}, 3))
+        particles3d.setEmitter(component, landing)
+        node:clone()
+    )");
+    fixture.frames(3);
+    EXPECT_EQ(lua("return particles3d.emitter(component).count"), "4");
     // clang-format on
 }
 

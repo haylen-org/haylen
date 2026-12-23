@@ -63,6 +63,14 @@ TEST_F(Effect3DTest, RefusesAMistakeWithTheKeyThatHoldsIt) {
         SCOPED_TRACE(text);
         EXPECT_NE(refuse(text).find(key), std::string::npos) << refuse(text);
     }
+
+    // Each file may join few others and all of them together still name more than an effect may join.
+    std::string crowd = R"({"emitters": [{"effect": "smoke.particles3d"})";
+    for (int index = 0; index < 256; ++index) {
+        crowd += R"(, {"effect": "smoke.particles3d"})";
+    }
+
+    EXPECT_NE(refuse(crowd + "]}").find("joins more than 256 other effects"), std::string::npos) << refuse(crowd + "]}");
 }
 
 } // namespace haylen::particles3d

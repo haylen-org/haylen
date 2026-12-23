@@ -83,7 +83,13 @@ struct Effect {
         const Reader& read;
         const graphics::ImageDecoders& decoders;
         std::vector<std::string> reading;
+
+        // How many effects the file has joined, counting one each time a file names it.
+        std::size_t joined = 0;
     };
+
+    // The most effects that one file joins, since the files that name each other twice would otherwise double them at each level.
+    static constexpr std::size_t kMaxEffects = 256;
 
     static constexpr std::array<std::string_view, 7> kPartFields{"name", "effect", "offset", "scale", "delay", "layerOffset", "overrides"};
     static constexpr std::array<std::string_view, 8> kSubEmitterFields{"effect", "trigger", "count", "rate", "probability", "inheritVelocity", "inheritColor", "overrides"};

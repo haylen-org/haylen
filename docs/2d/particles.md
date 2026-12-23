@@ -56,7 +56,7 @@ Load a file with `assets.load`, which returns a `ParticleEffect`. Pass it to `pa
 
 A composite effect file lists several emitters that play together, each with an offset, a scale and a delay. Create it with `particles2d.newSystem`. A system places every emitter at its offset from the position of the system, turned and scaled with the system. It updates and draws them in the order of the file and restarts them together. The delay of each entry starts the parts in sequence, such as the flash, then the fireball, then the smoke of an explosion.
 
-An effect file can name other effect files, as entries of a composite file and as sub-emitters. Loading follows them. A file that names itself, directly or through other files, raises an error instead of loading forever.
+An effect file can name other effect files, as entries of a composite file and as sub-emitters. Loading follows them. A file that names itself, directly or through other files, raises an error instead of loading forever, and so does a file that joins more than 256 other effects.
 
 ```lua
 local assets = require('haylen.assets')

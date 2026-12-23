@@ -107,6 +107,14 @@ void Emitter3D::setCollisionHeights(std::shared_ptr<const HeightField3D> heights
     simulation->setCollisionHeights(heights);
 }
 
+std::uint32_t Emitter3D::getCollisionMask() const noexcept {
+    return simulation->getCollisionMask();
+}
+
+const std::shared_ptr<const HeightField3D>& Emitter3D::getCollisionHeights() const noexcept {
+    return simulation->getCollisionHeights();
+}
+
 math::Vec3 Emitter3D::getPosition() const noexcept {
     return simulation->place.position;
 }

@@ -1,10 +1,12 @@
 #include "3d/particles/ParticlesComponent3D.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <stdexcept>
 #include <utility>
 
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
+#include "haylen/3d/particles/HeightField3D.hpp"
 #include "haylen/3d/physics/Physics3DPlugin.hpp"
 #include "haylen/3d/physics/World.hpp"
 #include "haylen/assets/Manager.hpp"
@@ -93,17 +95,42 @@ void ParticlesComponent3D::Pool::releaseAll() noexcept {
     }
 }
 
+template <typename Visit> void ParticlesComponent3D::Pool::forEachEmitter(const Entry& entry, Visit&& visit) {
+    if (entry.emitter) {
+        visit(*entry.emitter);
+    }
+
+    if (entry.system) {
+        for (std::size_t index = 0; index < entry.system->getEmitterCount(); ++index) {
+            visit(*entry.system->getEmitter(index));
+        }
+    }
+}
+
+void ParticlesComponent3D::Pool::keepSurfaces(Entry& entry) {
+    if (!entry.system && !entry.emitter) {
+        return;
+    }
+
+    entry.surfaces.clear();
+    forEachEmitter(entry, [&entry](const Emitter3D& emitter) { entry.surfaces.push_back({.mask = emitter.getCollisionMask(), .heights = emitter.getCollisionHeights()}); });
+}
+
+// Each emitter takes the surfaces of the one that played in its place, and an emitter past them those of the last one.
 void ParticlesComponent3D::Pool::play(Entry& entry, std::shared_ptr<System3D> system, std::shared_ptr<Emitter3D> emitter) {
+    keepSurfaces(entry);
     release(entry);
     entry.system = std::move(system);
     entry.emitter = std::move(emitter);
-    if (entry.system) {
-        entry.system->setCollisionWorld(bodies);
-    }
 
-    if (entry.emitter) {
-        entry.emitter->setCollisionWorld(bodies);
-    }
+    std::size_t place = 0;
+    // clang-format off
+    forEachEmitter(entry, [this, &entry, &place](Emitter3D& next) {
+        const Surfaces surfaces = entry.surfaces.empty() ? Surfaces{} : entry.surfaces[std::min(place++, entry.surfaces.size() - 1)];
+        next.setCollisionWorld(bodies, surfaces.mask);
+        next.setCollisionHeights(surfaces.heights);
+    });
+    // clang-format on
 }
 
 // Particles made in code stay while the path of the effect stays empty.
@@ -129,7 +156,8 @@ void ParticlesComponent3D::Pool::apply(std::size_t index) {
 
 // A clone plays particles of its own, made from the effect or the settings of the emitter of its source.
 void ParticlesComponent3D::Pool::copy(std::size_t index, const nodes::Node& node) {
-    Entry copied{.node = nodes3d::Node3D::from(node), .settings = entries[index].settings, .loaded = entries[index].loaded, .effect = entries[index].effect};
+    keepSurfaces(entries[index]);
+    Entry copied{.node = nodes3d::Node3D::from(node), .settings = entries[index].settings, .loaded = entries[index].loaded, .effect = entries[index].effect, .surfaces = entries[index].surfaces};
     if (copied.effect) {
         play(copied, std::make_shared<System3D>(*copied.effect, made++, services.kit), nullptr);
     } else if (const std::shared_ptr<Emitter3D>& emitter = entries[index].emitter) {
@@ -169,11 +197,7 @@ void ParticlesComponent3D::Pool::follow() {
 
     bodies = std::move(found);
     for (const Entry& entry : entries) {
-        if (entry.system) {
-            entry.system->setCollisionWorld(bodies);
-        } else if (entry.emitter) {
-            entry.emitter->setCollisionWorld(bodies);
-        }
+        forEachEmitter(entry, [this](Emitter3D& emitter) { emitter.setCollisionWorld(bodies, emitter.getCollisionMask()); });
     }
 }
 

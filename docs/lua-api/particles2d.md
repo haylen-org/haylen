@@ -355,6 +355,7 @@ Loading a file can raise these errors, besides the [errors of emitter options](#
 - `The emitter "<name>" of the composite particle effect "<path>" lands on a layer outside -2147483648 to 2147483647.`, for a `layerOffset` that takes the layer of the emitter past that range.
 - `The particle effect "<path>" needs a texture.`
 - `The particle effect "<path>" refers to itself through "<path>".`, for effects that name each other in a loop.
+- `The particle effect "<path>" joins more than 256 other effects. Name fewer effects in its sub-emitters and its emitters.`, counting an effect each time a file names it, in the file itself and in the files it names.
 - `The particle effect "<path>" refers to the composite effect "<path>", where it needs an effect of one emitter.`
 
 ### Particles of nodes

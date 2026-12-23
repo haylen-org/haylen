@@ -718,6 +718,7 @@ An unknown key raises `Unknown option "<key>".`, a name that is not in its list 
 | `The particle module "<name>" left its registry while an emitter still named it. Remove a module once the emitters that name it ended.` | Raised by `emitter:update` after a plugin removed its module. |
 | `The particle effect holds several emitters, so create it with "particles3d.newSystem".` | Raised by `particles3d.newEmitter`. |
 | `The particle effect "<path>" refers to itself through "<path>".` | Raised by effect files that name each other in a loop. |
+| `The particle effect "<path>" joins more than 256 other effects. Name fewer effects in its emitters, sub-emitters and observers.` | Raised by an effect file, which counts an effect each time it or a file it names names one. |
 | `The particle effect "<path>" nests effects inside effects more than 16 levels deep.` | Raised by an effect file. |
 | `The particle effect "<path>" refers to the composite effect "<path>", where it needs an effect of one emitter.` | Raised by an effect file. |
 | `This call needs a component of the type "particles3d".` | Raised by [Particles of nodes](#particles-of-nodes). |
