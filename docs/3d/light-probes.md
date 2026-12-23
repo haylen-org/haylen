@@ -94,9 +94,34 @@ These rules hold for a live grid:
 - Particles, sprites, texts, the fog of a view and the materials that [no path sees](path-tracing.md#what-the-usual-drawing-keeps), such as those with a surface shader, throw nothing back either.
 - The rays go as far as `farPlane` and meet the instances of `captureLayers`, and `clearColor` stands behind them in a world without a sky. The options `resolution`, `probesPerFrame`, `bounces`, `updateInterval` and `nearPlane` belong to captures.
 
-The splash screen and the screens of the navigation wait until the rays went once over each grid in sight of up to 4096 probes, and those first frames send four times the rays, so an app never opens on a dark room that brightens. A larger grid shows its light when it is ready.
+The splash screen and the screens of the navigation wait until the rays went twelve times over each grid in sight of up to 8192 probes in all its levels, and those first frames send four times the rays, so an app never opens on a dark room that brightens. A larger grid shows its light when it is ready.
 
 The rays need compute programs that read eight storage buffers. On a device without them, such as WebGL2, a live grid captures its world by its `updateInterval` instead, and the [capabilities](performance.md#what-a-device-draws-with-less) and the list `degraded` name `lightProbeGridRays`. Set `probesPerFrame`, `bounces` and `updateInterval` for those devices, since they shape the light there.
+
+## A grid around the player
+
+A street, a forest or a long cave is too large for one box of close probes. Give a live grid several `levels` and put it under the [node](nodes.md) of the player. Every level is a box around the same middle with the same `counts`, and each one is twice as large as the one before it. The light is fine where the player stands and still reaches far away.
+
+```lua
+local around = self.player:add({name = 'light-around'})
+around:addComponent('lightProbeGrid3d', {
+    size = m.vec3(16, 8, 16),
+    counts = m.vec3(16, 8, 16),
+    update = 'live',
+    levels = 4,
+})
+```
+
+The first level of this grid has a probe for about every meter, and the fourth one is 128 meters wide with a probe for about every 8 meters. These rules hold for a grid of more than one level:
+
+- The grid takes the position of its node alone and keeps the axes of the world, so a player who turns around moves no probe.
+- Each level moves by whole cells, so its probes stay at their places while the player walks between them. Only the probes that enter at an edge are new. They start from the light of the next wider level, and those of the widest one from the light at its edge.
+- A player who jumps far away, such as through a portal, finds the light of the wider level there. Past the widest level the light starts from the sky and the ambient lights, so nothing is black.
+- Each level fades into the next one over its last cell on every side, and the widest one fades the same way into the ambient light. The option `blendDistance` does nothing. Make the first level large enough that the floor and the walls around the player lie inside its last cell.
+- A view counts each level as one of the 16 grids that it takes, so a grid of 4 levels leaves room for 12 rooms with grids of their own. A grid for a house gives its share before the levels when its `priority` is higher.
+- The rays of a frame go around all the levels, so 4 levels follow a change four times later than one. Raise `lightProbes.raysPerFrame` of the [quality](rendering.md) where the light must follow faster.
+
+A grid that captures the world or gives baked `probes` lights its first level alone, and so does a live grid on a device that traces no rays.
 
 ## Light around more corners
 
@@ -170,9 +195,9 @@ A grid lights the fog when its `layers` hold the first layer, so a grid for the 
 
 A capture costs six small views of the world for each probe, spread over the frames that `probesPerFrame` gives it, and nothing once it shows. A smaller `resolution` of the faces, a shorter `farPlane` and fewer `captureLayers` make it cheaper. The light is so soft that faces of 16 or 32 pixels are enough. A grid that captures by an interval keeps costing that much while a view sees it, also in an app whose `window.redraw` is `onChange`, which it keeps drawing.
 
-The light of the grids lies in the pages of the [reflection probes](reflection-probes.md#what-probes-cost), and a probe takes 56 bytes there. The [clusters of the view](lighting.md#the-lights-that-a-view-takes) list the grids, so a surface tests only those near it. A pixel inside a grid reads 14 texels, and a world without grids costs a surface one comparison. A probe of a live grid takes 800 bytes more in those pages and 496 bytes of its own, twice while the grid turns or changes its size, and a pixel inside such a grid reads 28 texels of light and 8 of distances. When the pages have no room for a grid, its surfaces take the ambient light of the world, and the list `degraded` of [`graphics3d.stats`](../lua-api/graphics3d.md#graphics3dstats) names `lightProbeGridTiles`.
+The light of the grids lies in the pages of the [reflection probes](reflection-probes.md#what-probes-cost), and a probe takes 56 bytes there. The [clusters of the view](lighting.md#the-lights-that-a-view-takes) list the grids, so a surface tests only those near it. A pixel inside a grid reads 14 texels, and a world without grids costs a surface one comparison. A probe of a live grid takes 800 bytes more in those pages and 496 bytes of its own, twice while the grid turns or changes its size, and a pixel inside such a grid reads 28 texels of light and 8 of distances. Each level costs the memory of a grid, so 4 levels of 2048 probes take about 11 MB, and a pixel or a place in a volumetric fog reads one level, or two where they fade into each other. When the pages have no room for a grid, its surfaces take the ambient light of the world, and the list `degraded` of [`graphics3d.stats`](../lua-api/graphics3d.md#graphics3dstats) names `lightProbeGridTiles`.
 
-A view takes at most 16 grids, those that cover the most of it. The [statistics](../tools/developer-tools.md#statistics) count them as `lightProbeGrids3D`, those that it left out as `lightProbeGridsCut3D` the faces that the frame captured as `lightProbeFaces3D` and the rays that it sent as `lightProbeRays3D`. A device that cannot bake an environment shows no grids, and `degraded` names `lightProbeGrids`.
+A view takes at most 16 grids, where each level of a grid counts as one, and those that cover the most of it. The [statistics](../tools/developer-tools.md#statistics) count them as `lightProbeGrids3D`, those that it left out as `lightProbeGridsCut3D` the faces that the frame captured as `lightProbeFaces3D` and the rays that it sent as `lightProbeRays3D`. A device that cannot bake an environment shows no grids, and `degraded` names `lightProbeGrids`.
 
 ## From C++
 

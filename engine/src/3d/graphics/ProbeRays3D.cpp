@@ -119,7 +119,7 @@ void ProbeRays3D::draw(gpu::Device::Pipeline pipeline, gpu::Device::Buffer state
 
     constexpr std::array<float, 4> kTurn{1.0F, 0.0F, 0.0F, 1.0F};
     const int start = (sheet.start[1] * sheet.counts[2] + sheet.start[2]) * sheet.counts[0] + sheet.start[0];
-    const PageBlock block{.corner = {sheet.x, sheet.y, sheet.rows, 0}, .counts = {sheet.counts[0], sheet.counts[1], sheet.counts[2], start}};
+    const PageBlock block{.corner = {sheet.x, sheet.y, sheet.rows, sheet.first}, .counts = {sheet.counts[0], sheet.counts[1], sheet.counts[2], start}};
     gpu.applyUniforms(1, std::as_bytes(std::span(kTurn)));
     gpu.applyUniforms(0, std::as_bytes(std::span(&block, 1)));
     gpu.draw(0, 3, 1);

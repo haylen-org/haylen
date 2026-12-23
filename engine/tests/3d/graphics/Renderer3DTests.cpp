@@ -2050,8 +2050,13 @@ TEST_F(Renderer3DTest, FollowsItsWorldWithTheRaysOfAGridUntilTheWorldHoldsStill)
     fixture.frames(1);
     EXPECT_GT(countRaysToRest(), 0U);
 
-    options.position = {2.0F, 0.0F, 0.0F};
     options.priority = 1;
+    options.levels = 2;
+    world->setLightProbeGrid(grid, options);
+    fixture.frames(1);
+    EXPECT_GT(countRaysToRest(), 0U);
+
+    options.position = {2.0F, 0.0F, 0.0F};
     world->setLightProbeGrid(grid, options);
     fixture.frames(1);
     EXPECT_GT(countRaysToRest(), 0U);

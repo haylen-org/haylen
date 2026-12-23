@@ -10,12 +10,11 @@
 @include haylen/3d/probegrid3d.glsl
 
 @block lightprobes3d_grid
-// The sky and the lights of the paths of `haylen/3d/pathlight3d.glsl`, where the third number of the sky is the mip level that the rays read, the middle of the grid with the distance in meters that a ray reaches, its three axes with the distance along the normal at which a surface reads the light, 1 over the blend distance and whether the light that the probes hold counts yet, the half of its size, its counts with the rays of a probe, the turn of the rays of the pass as a quaternion, the shares that the pass gives the light that feeds the next pass and the light that shows, and whether a jump of the light raises the second, the color behind the surfaces of a world without a sky, the first probe of the dispatch in the order of the state with their count, the root of the tree of the world and the layers that the grid sees, the number of the pass with the place in the state where each axis starts, and the light around the grid as the harmonics of its illuminance.
+// The sky and the lights of the paths of `haylen/3d/pathlight3d.glsl`, where the third number of the sky is the mip level that the rays read, the three axes of the grid with the distance along the normal at which a surface reads the light, 1 over the blend distance and whether the light that the probes hold counts yet, the half of the size of its first level, its counts with the rays of a probe, the turn of the rays of the pass as a quaternion, the shares that the pass gives the light that feeds the next pass and the light that shows, and whether a jump of the light raises the second, the color behind the surfaces of a world without a sky with the distance in meters that a ray reaches, the first probe of the dispatch in the order of its level in the state with their count, the root of the tree of the world and the layers that the grid sees, the number of the pass with the level of the dispatch and the count of the levels, the middle of each level with the place in the state where its axes start as one number, and the light around the grid as the harmonics of its illuminance.
 layout(binding=0) uniform lightprobes3d_params {
     vec4 path_sky_turn;
     vec4 path_sky;
     ivec4 path_lights;
-    vec4 grid_middle;
     vec4 grid_right;
     vec4 grid_up;
     vec4 grid_back;
@@ -26,6 +25,7 @@ layout(binding=0) uniform lightprobes3d_params {
     vec4 grid_clear;
     ivec4 grid_run;
     ivec4 grid_pass;
+    vec4 grid_levels[4];
     vec4 grid_irradiance[9];
 };
 
@@ -36,15 +36,30 @@ const int kProbeSeen = 14;
 const int kProbeInfo = 30;
 const float kProbeGrown = 64.0;
 
-// The place of a probe in the state, whose axes each go around, so a grid that moves by whole cells only starts at another place.
-int grid_slot(ivec3 probe) {
-    ivec3 turned = probe + grid_pass.yzw;
-    turned -= grid_counts.xyz * ivec3(greaterThanEqual(turned, grid_counts.xyz));
-    return (turned.y * grid_counts.z + turned.z) * grid_counts.x + turned.x;
+// The place in the state where the axes of a level start, from which its probes go around, so a grid that moves by whole cells only starts at another place.
+ivec3 grid_start(int level) {
+    int start = int(grid_levels[level].w + 0.5);
+    return ivec3(start % grid_counts.x, start / (grid_counts.x * grid_counts.z), (start / grid_counts.x) % grid_counts.z);
 }
 
-vec3 grid_cell() {
-    return 2.0 * grid_size.xyz / vec3(grid_counts.xyz - 1);
+// The first probe of a level in the state, whose levels follow each other.
+int grid_level_probe(int level) {
+    return level * grid_counts.x * grid_counts.y * grid_counts.z;
+}
+
+int grid_slot(int level, ivec3 start, ivec3 probe) {
+    ivec3 turned = probe + start;
+    turned -= grid_counts.xyz * ivec3(greaterThanEqual(turned, grid_counts.xyz));
+    return grid_level_probe(level) + (turned.y * grid_counts.z + turned.z) * grid_counts.x + turned.x;
+}
+
+// The half of the size of a level, each of which is twice as large as the one before it.
+vec3 grid_level_size(int level) {
+    return grid_size.xyz * float(1u << uint(level));
+}
+
+vec3 grid_cell(int level) {
+    return 2.0 * grid_level_size(level) / vec3(grid_counts.xyz - 1);
 }
 
 vec3 grid_to_world(vec3 inside) {
@@ -141,42 +156,47 @@ void probe_add_surroundings(uint instance, vec3 normal, float share, inout vec3 
     }
 }
 
-float probe_weigh(vec3 cell, ivec3 probe, vec3 place, vec3 normal) {
+float probe_weigh(vec3 cell, ivec3 probe, int first, vec3 place, vec3 normal) {
     vec3 near = clamp(1.0 - abs(place / cell - vec3(probe)), 0.0, 1.0);
     vec3 way = place - vec3(probe) * cell;
     ivec2 corner = min(ivec2(haylen_probe_place(way) * 8.0), ivec2(7));
     int seen = corner.y * 8 + corner.x;
-    int first = grid_slot(probe) * kProbeVectors;
     vec2 distances = unpackHalf2x16(probe_held[first + kProbeSeen + seen / 4][seen % 4]);
     return near.x * near.y * near.z * haylen_probe_sight(distances, length(way) / haylen_probe_reach(cell)) * haylen_probe_facing(way, normal);
 }
 
-// The light that the grid holds for a surface at a point, as the surfaces of the views read it, with the share of the grid.
-float probe_gather(vec3 position, vec3 surface_normal, vec3 normal, out vec3 front, out vec3 back) {
+// The light that a level of the grid holds for a surface at a point, as the surfaces of the views read it, with the share of the level. A grid of several levels fades each one over its last cells, and any other grid fades outside its box.
+float probe_gather_level(int level, vec3 position, vec3 surface_normal, vec3 normal, out vec3 front, out vec3 back) {
     front = vec3(0.0);
     back = vec3(0.0);
-    vec3 inside = grid_from_world(position - grid_middle.xyz);
-    float share = max(1.0 - distance(inside, clamp(inside, -grid_size.xyz, grid_size.xyz)) * grid_up.w, 0.0);
+    vec3 size = grid_level_size(level);
+    vec3 cell = grid_cell(level);
+    vec3 inside = grid_from_world(position - grid_levels[level].xyz);
+    float share = max(1.0 - distance(inside, clamp(inside, -size, size)) * grid_up.w, 0.0);
+    if (grid_pass.z > 1) {
+        vec3 edge = (size - abs(inside)) / cell;
+        share = clamp(min(edge.x, min(edge.y, edge.z)), 0.0, 1.0);
+    }
     if (share <= 0.0 || grid_back.w < 0.5) {
         return share;
     }
 
-    vec3 cell = grid_cell();
     vec3 facing = grid_from_world(surface_normal);
-    vec3 place = clamp(inside + facing * grid_right.w, -grid_size.xyz, grid_size.xyz) + grid_size.xyz;
-    ivec3 first = clamp(ivec3(place / cell), ivec3(0), grid_counts.xyz - 2);
+    vec3 place = clamp(inside + facing * grid_right.w, -size, size) + size;
+    ivec3 low = clamp(ivec3(place / cell), ivec3(0), grid_counts.xyz - 2);
+    ivec3 start = grid_start(level);
     vec4 held[7];
     for (int vector = 0; vector < 7; ++vector) {
         held[vector] = vec4(0.0);
     }
     for (int corner = 0; corner < 8; ++corner) {
-        ivec3 probe = first + ivec3(corner % 2, corner / 4, (corner / 2) % 2);
-        int start = grid_slot(probe) * kProbeVectors;
-        float alive = uintBitsToFloat(probe_held[start + kProbeInfo].y);
-        float weight = probe_weigh(cell, probe, place, facing) * alive;
+        ivec3 probe = low + ivec3(corner % 2, corner / 4, (corner / 2) % 2);
+        int first = grid_slot(level, start, probe) * kProbeVectors;
+        float alive = uintBitsToFloat(probe_held[first + kProbeInfo].y);
+        float weight = probe_weigh(cell, probe, first, place, facing) * alive;
         if (weight > 0.0) {
             for (int vector = 0; vector < 7; ++vector) {
-                held[vector] += uintBitsToFloat(probe_held[start + vector]) * weight;
+                held[vector] += uintBitsToFloat(probe_held[first + vector]) * weight;
             }
         }
     }
@@ -190,6 +210,22 @@ float probe_gather(vec3 position, vec3 surface_normal, vec3 normal, out vec3 fro
     return share;
 }
 
+// The light that the grid holds for a surface, with the share that it takes of the light around the surface. Each level takes its share of what the smaller ones left.
+float probe_gather(vec3 position, vec3 surface_normal, vec3 normal, out vec3 front, out vec3 back) {
+    front = vec3(0.0);
+    back = vec3(0.0);
+    float left = 1.0;
+    for (int level = 0; level < grid_pass.z && left > 0.004; ++level) {
+        vec3 level_front;
+        vec3 level_back;
+        float share = probe_gather_level(level, position, surface_normal, normal, level_front, level_back);
+        front += level_front * (share * left);
+        back += level_back * (share * left);
+        left *= 1.0 - share;
+    }
+    return 1.0 - left;
+}
+
 // The light that comes back along a ray, with the distance to the first surface that lets no light through straight.
 vec4 probe_follow(vec3 origin, vec3 direction) {
     vec3 through = vec3(1.0);
@@ -197,11 +233,11 @@ vec4 probe_follow(vec3 origin, vec3 direction) {
     for (int crossing = 0; crossing < 5; ++crossing) {
         HaylenTraceHit hit;
         path_ray = kPathSeesProbe;
-        bool found = haylen_trace(origin, direction, grid_middle.w - travelled, false, hit);
+        bool found = haylen_trace(origin, direction, grid_clear.w - travelled, false, hit);
         path_ray = kPathSees;
         if (!found) {
             vec3 behind = path_sky.w > 0.5 ? path_environment(direction, path_sky.z) * path_sky.x : grid_clear.rgb;
-            return vec4(through * behind, grid_middle.w);
+            return vec4(through * behind, grid_clear.w);
         }
 
         PathPoint point = path_find_point(hit, origin, direction, path_random());
@@ -236,8 +272,6 @@ vec4 probe_follow(vec3 origin, vec3 direction) {
         vec3 front;
         vec3 back;
         float share = probe_gather(point.position, point.face_normal, point.normal, front, back);
-        front *= share;
-        back *= share;
         if (share < 1.0) {
             probe_add_surroundings(point.instance, point.normal, 1.0 - share, front, back);
         }
@@ -253,12 +287,13 @@ void main() {
         return;
     }
 
+    int level = grid_pass.y;
     int probe = grid_run.x + index / grid_counts.w;
     int ray = index % grid_counts.w;
-    ivec3 place = ivec3(probe % grid_counts.x, probe / (grid_counts.x * grid_counts.z), (probe / grid_counts.x) % grid_counts.z) - grid_pass.yzw;
+    ivec3 place = ivec3(probe % grid_counts.x, probe / (grid_counts.x * grid_counts.z), (probe / grid_counts.x) % grid_counts.z) - grid_start(level);
     place += grid_counts.xyz * ivec3(lessThan(place, ivec3(0)));
-    vec3 origin = grid_middle.xyz + grid_to_world(vec3(place) * grid_cell() - grid_size.xyz);
-    path_random_state = uint(probe) * 1973u + uint(ray) * 9277u + uint(grid_pass.x) * 26699u + 1u;
+    vec3 origin = grid_levels[level].xyz + grid_to_world(vec3(place) * grid_cell(level) - grid_level_size(level));
+    path_random_state = uint(grid_level_probe(level) + probe) * 1973u + uint(ray) * 9277u + uint(grid_pass.x) * 26699u + 1u;
     path_step_random();
     path_random_state ^= path_random_state >> 16u;
     path_step_random();
@@ -267,7 +302,7 @@ void main() {
     // A number past the range of floats would stay in the light of the grid for good.
     uvec4 exponents = floatBitsToUint(found) & uvec4(0x7F800000u);
     if (any(equal(exponents, uvec4(0x7F800000u)))) {
-        found = vec4(0.0, 0.0, 0.0, grid_middle.w);
+        found = vec4(0.0, 0.0, 0.0, grid_clear.w);
     }
     probe_rays[index] = vec4(min(found.rgb, vec3(65504.0)), found.a);
 }
@@ -309,9 +344,9 @@ float fold_share(float grown, float share) {
 void main() {
     int index = int(gl_WorkGroupID.x);
     int part = int(gl_LocalInvocationIndex);
-    int first = (grid_run.x + index) * kProbeVectors;
+    int first = (grid_level_probe(grid_pass.y) + grid_run.x + index) * kProbeVectors;
     int rays = grid_counts.w;
-    float reach = haylen_probe_reach(grid_cell());
+    float reach = haylen_probe_reach(grid_cell(grid_pass.y));
     vec4 info = fold_read(first + kProbeInfo);
     float seen_share = fold_share(info.w, grid_shares.y);
     vec3 cells[4];
@@ -423,10 +458,10 @@ const int kMoveVectors = 31;
 const int kMoveSeen = 14;
 const int kMoveInfo = 30;
 
-int move_slot(ivec3 probe, ivec3 start, ivec3 counts) {
-    ivec3 turned = probe + start;
+int move_slot(ivec3 probe, ivec4 start, ivec3 counts) {
+    ivec3 turned = probe + start.xyz;
     turned -= counts * ivec3(greaterThanEqual(turned, counts));
-    return ((turned.y * counts.z + turned.z) * counts.x + turned.x) * kMoveVectors;
+    return (start.w + (turned.y * counts.z + turned.z) * counts.x + turned.x) * kMoveVectors;
 }
 
 uvec4 move_read(int vector) {
@@ -481,7 +516,7 @@ void move_write_light(int first, vec3 colors[9], bool around) {
     }
 }
 
-// A probe takes the light of the old box at its place. One that stands past the edge of that box takes the light around the grid until its first rays come back, so it is never black. What a probe sees belongs to its place, so one that enters sees everything until then.
+// A probe takes the light of the old box at its place. One that stands past the edge of that box takes the light around the grid until its first rays come back, so it is never black. One whose neighbors there all stand inside walls counts for nothing until then, as they do. What a probe sees belongs to its place, so one that enters sees everything until then.
 void main() {
     int index = int(gl_GlobalInvocationID.x);
     if (index >= move_counts.x * move_counts.y * move_counts.z) {
@@ -506,7 +541,8 @@ void main() {
 
     // The weights of a move by whole cells are 0 or 1 but for the rounding, which must not reach a probe that this move writes.
     int nearest = 0;
-    if (max(past.x, max(past.y, past.z)) <= move_way.w) {
+    bool reaches = max(past.x, max(past.y, past.z)) <= move_way.w;
+    if (reaches) {
         vec3 inside = (clamp(place, -move_old_size.xyz, move_old_size.xyz) + move_old_size.xyz) / old_cell;
         ivec3 low = clamp(ivec3(inside), ivec3(0), move_old_counts.xyz - 2);
         float most = 0.0;
@@ -515,7 +551,7 @@ void main() {
             vec3 near = clamp(1.0 - abs(inside - vec3(other)), 0.0, 1.0);
             float weight = near.x * near.y * near.z;
             if (weight > 1e-3) {
-                int start = move_slot(other, move_old_start.xyz, move_old_counts.xyz);
+                int start = move_slot(other, move_old_start, move_old_counts.xyz);
                 nearest = weight > most ? start : nearest;
                 most = max(most, weight);
                 weight *= uintBitsToFloat(move_read(start + kMoveInfo).y);
@@ -526,7 +562,7 @@ void main() {
         }
     }
 
-    int first = move_slot(probe, move_start.xyz, move_counts.xyz);
+    int first = move_slot(probe, move_start, move_counts.xyz);
     bool found = held[6].a > 1e-3;
     for (int part = 0; part < 14; part += 7) {
         vec3 colors[9];
@@ -546,7 +582,7 @@ void main() {
     // The light of the old box counts as a few passes, which the next ones soon outweigh.
     bool sees = found && !enters;
     vec4 before = uintBitsToFloat(move_read(nearest + kMoveInfo));
-    vec4 info = vec4(0.0, 1.0, found ? 2.0 : 0.0, 0.0);
+    vec4 info = vec4(0.0, reaches && !found ? 0.0 : 1.0, found ? 2.0 : 0.0, 0.0);
     if (sees) {
         info = vec4(before.x, 1.0, min(before.z, 8.0), min(before.w, 2.0));
     }
@@ -571,7 +607,7 @@ void main() {
 @program lightprobes3d_move lightprobes3d_move_cs
 
 @block lightprobes3d_page
-// The corner of the block in its page, the heights in a column of the light or the maps of a row, and the counts of the probes with the place in the state where the grid starts.
+// The corner of the block in its page, the heights in a column of the light or the maps of a row, the first probe of the level in the state, and the counts of the probes with the place there where the level starts.
 layout(binding=0) uniform lightprobes3d_page_params {
     ivec4 page_corner;
     ivec4 page_counts;
@@ -596,7 +632,7 @@ uvec4 page_read(int probe, int vector) {
 int page_slot(ivec3 probe) {
     ivec3 start = ivec3(page_counts.w % page_counts.x, page_counts.w / (page_counts.x * page_counts.z), (page_counts.w / page_counts.x) % page_counts.z);
     ivec3 turned = (probe + start) % page_counts.xyz;
-    return (turned.y * page_counts.z + turned.z) * page_counts.x + turned.x;
+    return page_corner.w + (turned.y * page_counts.z + turned.z) * page_counts.x + turned.x;
 }
 
 out vec4 frag_light;

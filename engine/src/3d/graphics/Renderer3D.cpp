@@ -196,6 +196,7 @@ struct Renderer3D::State {
     // The box of a reflection probe or of a grid of light probes that a view can take: its place in the world, how much of the view it covers, and its priority, its volume and its turn, which order the boxes of a view.
     struct BoxCandidate {
         std::uint32_t place = 0;
+        int level = 0;
         float cover = 0.0F;
         int priority = 0;
         float volume = 0.0F;
@@ -2542,6 +2543,11 @@ struct Renderer3D::State {
     void chooseDecals(View& view) const;
     static void writeDecal(const RenderWorld3D::DecalOptions& decal, float share, std::span<LightRecord, kDecalRecords> records) noexcept;
     void requestDecalLayers(View& view);
+    // The boxes that a probe or a grid lights, each larger than the one before it, and how far each one reaches from its position.
+    [[nodiscard]] int getBoxLevels(const lighting3d::LightProbeGrid3D& grid) const noexcept;
+    [[nodiscard]] int getBoxLevels(const lighting3d::ReflectionProbe3D& probe) const noexcept;
+    [[nodiscard]] static float getBoxReach(const lighting3d::LightProbeGrid3D& grid, int level) noexcept;
+    [[nodiscard]] static float getBoxReach(const lighting3d::ReflectionProbe3D& probe, int level) noexcept;
     template <typename Held, typename Options> [[nodiscard]] std::size_t chooseBoxes(View& view, std::span<const Held> held, Options Held::* options, std::size_t most, std::vector<BoxCandidate>& chosen) const;
     void chooseProbes(View& view) const;
     void chooseFogVolumes(View& view) const;
@@ -7551,6 +7557,22 @@ void Renderer3D::State::chooseDecals(View& view) const {
 }
 
 // A view takes the boxes of one kind that it can see, at most `most`: those that cover the most of it, in the order they give their light. Returns the count of the others.
+int Renderer3D::State::getBoxLevels(const lighting3d::LightProbeGrid3D& grid) const noexcept {
+    return LightProbeGrids3D::getLevelCount(grid, device.getGpu().getCapabilities());
+}
+
+int Renderer3D::State::getBoxLevels(const lighting3d::ReflectionProbe3D&) const noexcept {
+    return 1;
+}
+
+float Renderer3D::State::getBoxReach(const lighting3d::LightProbeGrid3D& grid, int level) noexcept {
+    return grid.getReach(level);
+}
+
+float Renderer3D::State::getBoxReach(const lighting3d::ReflectionProbe3D& probe, int) noexcept {
+    return probe.getReach();
+}
+
 template <typename Held, typename Options> std::size_t Renderer3D::State::chooseBoxes(View& view, std::span<const Held> held, Options Held::* options, std::size_t most, std::vector<BoxCandidate>& chosen) const {
     chosen.clear();
     if (held.empty() || view.picks || view.prepares) {
@@ -7561,13 +7583,21 @@ template <typename Held, typename Options> std::size_t Renderer3D::State::choose
     const math::Vec3 eye = getSightCamera(view).position;
     for (std::uint32_t place = 0; place < held.size(); ++place) {
         const Options& box = held[place].*options;
-        const float radius = box.getReach();
-        if (!box.visible || box.layers == 0 || frustum.classify(math::Sphere3D{.center = box.position, .radius = radius}) == math::Frustum3D::Containment::Outside) {
+        if (!box.visible || box.layers == 0) {
             continue;
         }
 
         const float distance = math::Vec3::distance(box.position, eye);
-        chosen.push_back({.place = place, .cover = radius / std::max(distance, radius), .priority = box.priority, .volume = box.size.x * box.size.y * box.size.z, .turn = held[place].turn});
+        const int levels = getBoxLevels(box);
+        for (int level = 0; level < levels; ++level) {
+            const float radius = getBoxReach(box, level);
+            if (frustum.classify(math::Sphere3D{.center = box.position, .radius = radius}) == math::Frustum3D::Containment::Outside) {
+                continue;
+            }
+
+            const auto growth = static_cast<float>(1U << (3 * level));
+            chosen.push_back({.place = place, .level = level, .cover = radius / std::max(distance, radius), .priority = box.priority, .volume = box.size.x * box.size.y * box.size.z * growth, .turn = held[place].turn});
+        }
     }
 
     // clang-format off
@@ -7669,12 +7699,12 @@ void Renderer3D::State::writeReflectionProbe(const lighting3d::ReflectionProbe3D
     records[1].color = {static_cast<float>(light.levels - 1), probe.boxProjection ? 1.0F : 0.0F, static_cast<float>(probe.layers & 0xFFFFU), static_cast<float>(probe.layers >> 16U)};
 }
 
-// The records of a grid of light probes as `haylen_read_grid` of the shader library reads them: its box, the place of its light with the heights that stand over each other there, the counts of its probes, which are 0 for a grid that is dark, with its normal bias, its intensity and its layers, and the place of the maps of what its probes see, whose count in a row is 0 for a grid without them.
+// The records of a grid of light probes as `haylen_read_grid` of the shader library reads them: its box, the place of its light with the heights that stand over each other there, the counts of its probes, which are 0 for a grid that is dark, with its normal bias, its intensity, whether it fades over its last cells and its layers, and the place of the maps of what its probes see, whose count in a row is 0 for a grid without them.
 void Renderer3D::State::writeLightProbeGrid(const lighting3d::LightProbeGrid3D& grid, const LightProbeGrids3D::Light& light, std::span<LightRecord, kLightProbeGridRecords> records) noexcept {
-    records[0] = makeBoxRecord(grid.position, grid.rotation, grid.size, grid.blendDistance);
+    records[0] = makeBoxRecord(light.position, light.rotation, light.size, grid.blendDistance);
     records[1].position = {static_cast<float>(light.x), static_cast<float>(light.y), static_cast<float>(light.rows), static_cast<float>(light.layer)};
     records[1].direction = {static_cast<float>(light.counts[0]), static_cast<float>(light.counts[1]), static_cast<float>(light.counts[2]), grid.normalBias};
-    records[1].color = {grid.intensity, 0.0F, static_cast<float>(grid.layers & 0xFFFFU), static_cast<float>(grid.layers >> 16U)};
+    records[1].color = {grid.intensity, light.fadesInside ? 1.0F : 0.0F, static_cast<float>(grid.layers & 0xFFFFU), static_cast<float>(grid.layers >> 16U)};
     records[1].extra = {static_cast<float>(light.maps[0]), static_cast<float>(light.maps[1]), static_cast<float>(light.maps[2]), static_cast<float>(light.maps[3])};
 }
 
@@ -7694,14 +7724,14 @@ void Renderer3D::State::requestProbes(View& view) {
     std::size_t captured = 0;
     for (const BoxCandidate& candidate : view.lightProbeGrids) {
         const RenderWorld3D::LightProbeGrid& held = view.world->getLightProbeGrids()[candidate.place];
-        if (const std::optional<LightProbeGrids3D::Light> light = lightProbeGrids.request(view.world, held, view.probeFace.has_value())) {
+        if (const std::optional<LightProbeGrids3D::Light> light = lightProbeGrids.request(view.world, held, candidate.level, view.probeFace.has_value())) {
             writeLightProbeGrid(held.grid, *light, std::span(view.lightRecords).subspan(record).first<kLightProbeGridRecords>());
             view.digest = fold(view.digest, light->revision);
         }
 
         const bool asksForRays = held.grid.update == lighting3d::LightProbeGrid3D::Update::Live && !held.grid.probes;
         view.seesLiveProbes = view.seesLiveProbes || (!view.probeFace && lightProbeGrids.isFollowing(*view.world, held));
-        captured += asksForRays && !view.probeFace ? 1U : 0U;
+        captured += asksForRays && !view.probeFace && candidate.level == 0 ? 1U : 0U;
         record += kLightProbeGridRecords;
     }
 
@@ -8341,7 +8371,7 @@ void Renderer3D::State::buildClusters(View& view, std::size_t globals, std::size
 
     for (std::size_t index = 0; index < view.lightProbeGrids.size(); ++index) {
         const lighting3d::LightProbeGrid3D& grid = view.world->getLightProbeGrids()[view.lightProbeGrids[index].place].grid;
-        view.clusterLights.push_back({.position = grid.position, .range = grid.getReach(), .index = static_cast<std::uint16_t>(taken + view.decals.size() + view.reflectionProbes.size() + index)});
+        view.clusterLights.push_back({.position = grid.position, .range = grid.getReach(view.lightProbeGrids[index].level), .index = static_cast<std::uint16_t>(taken + view.decals.size() + view.reflectionProbes.size() + index)});
     }
 
     // The first eye of a pair that draws both eyes in one pass lists its lights in the clusters of the group camera, which both eyes read at the pixel of its image where a point lands, by the depth along it.

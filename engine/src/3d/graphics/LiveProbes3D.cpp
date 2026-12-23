@@ -13,12 +13,12 @@
 
 namespace haylen::graphics3d {
 
-LiveProbes3D::LiveProbes3D(graphics::Device& graphics, const std::array<int, 3>& gridCounts) : device(graphics), counts(gridCounts) {
+LiveProbes3D::LiveProbes3D(graphics::Device& graphics, const std::array<int, 3>& gridCounts, int levelCount) : device(graphics), counts(gridCounts), levels(static_cast<std::size_t>(levelCount)) {
     state = createState();
 }
 
 graphics::Buffer LiveProbes3D::createState() const {
-    return device.createBuffer(static_cast<std::size_t>(getTotal()) * ProbeRays3D::kProbeBytes, {.usage = {.storage = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-live-probes3d", .announcesLoss = false});
+    return device.createBuffer(static_cast<std::size_t>(getTotal()) * levels.size() * ProbeRays3D::kProbeBytes, {.usage = {.storage = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-live-probes3d", .announcesLoss = false});
 }
 
 // A hemisphere light is the mean of its two colors with half of their difference along its direction, as the harmonics of the first two bands hold them.
@@ -58,14 +58,26 @@ math::Vec3 LiveProbes3D::getCell(math::Vec3 size) const noexcept {
     return {size.x / static_cast<float>(counts[0] - 1), size.y / static_cast<float>(counts[1] - 1), size.z / static_cast<float>(counts[2] - 1)};
 }
 
-void LiveProbes3D::follow(const lighting3d::LightProbeGrid3D& grid, const math::DVec3& place, std::uint64_t refreshes, const World& world) {
+// A place moves by less than a millimeter when the origin of its world does, so only a longer way counts as a move.
+void LiveProbes3D::place(const lighting3d::LightProbeGrid3D& grid, std::span<const math::DVec3> middles) noexcept {
+    constexpr double kLeastMove = 1e-3;
+    stance = {.rotation = levels.size() > 1 ? math::Quat::identity() : grid.rotation, .size = grid.size};
+    for (std::size_t level = 0; level < levels.size(); ++level) {
+        if (math::DVec3::distance(levels[level].place, middles[level]) > kLeastMove) {
+            levels[level].place = middles[level];
+            moved = true;
+        }
+    }
+}
+
+void LiveProbes3D::follow(const lighting3d::LightProbeGrid3D& grid, std::uint64_t refreshes, const World& world) {
     scene = world.scene;
     surroundings = world.surroundings;
     const TraceScene3D::Lights& lights = scene->getLights(world.lightList);
     settings.lights = {static_cast<std::int32_t>(lights.first), static_cast<std::int32_t>(lights.count), 0, static_cast<std::int32_t>(lights.surrounding)};
     const Subject found{
-        .rotation = grid.rotation,
-        .size = grid.size,
+        .rotation = stance.rotation,
+        .size = stance.size,
         .normalBias = grid.normalBias,
         .blendDistance = grid.blendDistance,
         .farPlane = grid.farPlane,
@@ -81,9 +93,7 @@ void LiveProbes3D::follow(const lighting3d::LightProbeGrid3D& grid, const math::
         .irradiance = world.irradiance,
     };
 
-    // A place moves by less than a millimeter when the origin of its world does, so only a longer way counts as a move.
-    constexpr double kLeastMove = 1e-3;
-    if (subject == found && math::DVec3::distance(origin, place) <= kLeastMove) {
+    if (subject == found && !moved) {
         return;
     }
 
@@ -92,7 +102,7 @@ void LiveProbes3D::follow(const lighting3d::LightProbeGrid3D& grid, const math::
         sequence = 0;
     }
 
-    origin = place;
+    moved = false;
     subject = found;
     spreading = std::clamp(static_cast<int>(std::ceil(6.0F / (1.0F - grid.hysteresis))), kLeastSpreading, kMostSpreading);
     averaged = 0;
@@ -100,13 +110,12 @@ void LiveProbes3D::follow(const lighting3d::LightProbeGrid3D& grid, const math::
     // The blend distance has the least length that the surfaces read it with.
     constexpr float kLeastBlend = 1e-3F;
     const math::Color clear = grid.clearColor.getLinear();
-    settings.middle = pack((place - scene->getOrigin()).toVec3(), grid.farPlane);
-    settings.right = pack(grid.rotation.rotate({1.0F, 0.0F, 0.0F}), grid.normalBias);
-    settings.up = pack(grid.rotation.rotate({0.0F, 1.0F, 0.0F}), 1.0F / std::max(grid.blendDistance, kLeastBlend));
-    settings.back = pack(grid.rotation.rotate({0.0F, 0.0F, 1.0F}), passes > 0 ? 1.0F : 0.0F);
-    settings.size = pack(grid.size * 0.5F, 0.0F);
+    settings.right = pack(stance.rotation.rotate({1.0F, 0.0F, 0.0F}), grid.normalBias);
+    settings.up = pack(stance.rotation.rotate({0.0F, 1.0F, 0.0F}), 1.0F / std::max(grid.blendDistance, kLeastBlend));
+    settings.back = pack(stance.rotation.rotate({0.0F, 0.0F, 1.0F}), passes > 0 ? 1.0F : 0.0F);
+    settings.size = pack(stance.size * 0.5F, 0.0F);
     settings.counts = {counts[0], counts[1], counts[2], grid.raysPerProbe};
-    settings.clear = {clear.r, clear.g, clear.b, 0.0F};
+    settings.clear = {clear.r, clear.g, clear.b, grid.farPlane};
     settings.irradiance = world.irradiance;
     settings.run[3] = std::bit_cast<std::int32_t>(grid.captureLayers);
     settings.sky = {};
@@ -114,6 +123,10 @@ void LiveProbes3D::follow(const lighting3d::LightProbeGrid3D& grid, const math::
         settings.skyTurn = world.sky->turn;
         settings.sky = {world.sky->light, 0.0F, world.sky->level, 1.0F};
     }
+}
+
+LiveProbes3D::Box LiveProbes3D::getBox(const Stance& stands, const math::DVec3& middle, std::size_t level) const noexcept {
+    return {.middle = middle, .rotation = stands.rotation, .size = stands.size * static_cast<float>(1U << level)};
 }
 
 bool LiveProbes3D::isFar(const Box& from, const Box& to) const noexcept {
@@ -124,77 +137,84 @@ bool LiveProbes3D::isFar(const Box& from, const Box& to) const noexcept {
     return angle > kMostTurn || farthest > std::min({cell.x, cell.y, cell.z}) * 0.5F;
 }
 
-ProbeRays3D::Move LiveProbes3D::makeMove(const Box& from, const Box& to) const {
-    ProbeRays3D::Move move{
+ProbeRays3D::Move LiveProbes3D::makeMove(const Box& from, std::size_t source, const Box& to, std::size_t level) const {
+    const std::array<int, 3>& start = levels[level].start;
+    const std::array<int, 3>& oldStart = levels[source].start;
+    return {
         .right = pack(to.rotation.rotate({1.0F, 0.0F, 0.0F}), 0.0F),
         .up = pack(to.rotation.rotate({0.0F, 1.0F, 0.0F}), 0.0F),
         .back = pack(to.rotation.rotate({0.0F, 0.0F, 1.0F}), 0.0F),
         .size = pack(to.size * 0.5F, 0.0F),
         .counts = {counts[0], counts[1], counts[2], 0},
-        .start = {start[0], start[1], start[2], 0},
+        .start = {start[0], start[1], start[2], getFirst(static_cast<int>(level))},
         .oldRight = pack(from.rotation.rotate({1.0F, 0.0F, 0.0F}), 0.0F),
         .oldUp = pack(from.rotation.rotate({0.0F, 1.0F, 0.0F}), 0.0F),
         .oldBack = pack(from.rotation.rotate({0.0F, 0.0F, 1.0F}), 0.0F),
         .oldSize = pack(from.size * 0.5F, 0.0F),
         .oldCounts = {counts[0], counts[1], counts[2], 0},
-        .oldStart = {start[0], start[1], start[2], 0},
+        .oldStart = {oldStart[0], oldStart[1], oldStart[2], getFirst(static_cast<int>(source))},
         .way = pack((to.middle - from.middle).toVec3(), kEdgeCells),
         .around = surroundings,
     };
-    return move;
 }
 
+// The widest level moves first, since the probes that enter a smaller one take the light of the next wider one.
 void LiveProbes3D::moveLight(ProbeRays3D& rays) {
-    const Box now{.middle = origin, .rotation = subject->rotation, .size = subject->size};
-    if (!held || held->rotation != now.rotation || held->size != now.size) {
-        if ((!held || isFar(*held, now)) && rays.hasRoom()) {
-            turn(rays, now);
+    if (!held || held->rotation != stance.rotation || held->size != stance.size) {
+        const bool turns = !held || isFar(getBox(*held, levels.front().middle, 0), getBox(stance, levels.front().place, 0));
+        waits = turns && !rays.hasRoom(levels.size());
+        if (turns && !waits) {
+            turn(rays);
         }
 
         return;
     }
 
-    const math::Vec3 way = held->rotation.getInverse().rotate((now.middle - held->middle).toVec3());
-    const math::Vec3 cell = getCell(held->size);
-    const std::array<float, 3> cells{way.x / cell.x, way.y / cell.y, way.z / cell.z};
-    std::array<int, 3> moved{};
-    for (std::size_t axis = 0; axis < cells.size(); ++axis) {
-        const auto count = static_cast<float>(counts[axis]);
-        moved[axis] = std::abs(cells[axis]) >= kLeastShift ? static_cast<int>(std::round(std::clamp(cells[axis], -count, count))) : 0;
-    }
-
-    if (moved != std::array<int, 3>{} && rays.hasRoom()) {
-        shift(rays, moved);
+    waits = false;
+    for (std::size_t level = levels.size(); level > 0; --level) {
+        shift(rays, level - 1);
     }
 }
 
-// A jump farther than the grid leaves no light of the old place to start from.
-void LiveProbes3D::shift(ProbeRays3D& rays, const std::array<int, 3>& cells) {
-    const bool jumps = std::abs(cells[0]) >= counts[0] || std::abs(cells[1]) >= counts[1] || std::abs(cells[2]) >= counts[2];
-    const Box from = *held;
-    if (jumps) {
-        held->middle = origin;
-    } else {
-        const math::Vec3 cell = getCell(from.size);
-        const math::Vec3 way{static_cast<float>(cells[0]) * cell.x, static_cast<float>(cells[1]) * cell.y, static_cast<float>(cells[2]) * cell.z};
-        held->middle = from.middle + math::DVec3::fromVec3(from.rotation.rotate(way));
+// A probe that enters the widest level takes the light of its edge, unless the level jumped farther than its size and leaves no light of the old place to start from.
+void LiveProbes3D::shift(ProbeRays3D& rays, std::size_t index) {
+    Level& level = levels[index];
+    const Box from = getBox(*held, level.middle, index);
+    const math::Vec3 way = from.rotation.getInverse().rotate((level.place - level.middle).toVec3());
+    const math::Vec3 cell = getCell(from.size);
+    const std::array<float, 3> ways{way.x / cell.x, way.y / cell.y, way.z / cell.z};
+    std::array<int, 3> cells{};
+    bool jumps = false;
+    for (std::size_t axis = 0; axis < ways.size(); ++axis) {
+        const auto count = static_cast<float>(counts[axis]);
+        cells[axis] = std::abs(ways[axis]) >= kLeastShift ? static_cast<int>(std::round(std::clamp(ways[axis], -count, count))) : 0;
+        jumps = jumps || std::abs(cells[axis]) >= counts[axis];
     }
 
-    ProbeRays3D::Move move = makeMove(from, *held);
+    if (cells == std::array<int, 3>{} || !rays.hasRoom()) {
+        return;
+    }
+
+    const math::Vec3 whole{static_cast<float>(cells[0]) * cell.x, static_cast<float>(cells[1]) * cell.y, static_cast<float>(cells[2]) * cell.z};
+    level.middle = jumps ? level.place : level.middle + math::DVec3::fromVec3(from.rotation.rotate(whole));
+
+    const Box to = getBox(*held, level.middle, index);
+    const bool widest = index + 1 == levels.size();
+    ProbeRays3D::Move move = widest ? makeMove(from, index, to, index) : makeMove(getBox(*held, levels[index + 1].middle, index + 1), index + 1, to, index);
     move.oldCounts[3] = 1;
     move.cells = {cells[0], cells[1], cells[2], 1};
-    move.way[3] = jumps ? -std::numeric_limits<float>::max() : kEdgeCells;
-    for (std::size_t axis = 0; axis < start.size(); ++axis) {
-        start[axis] = (start[axis] + cells[axis] + counts[axis]) % counts[axis];
-        move.start[axis] = start[axis];
+    move.way[3] = widest && jumps ? -std::numeric_limits<float>::max() : kEdgeCells;
+    for (std::size_t axis = 0; axis < cells.size(); ++axis) {
+        level.start[axis] = (level.start[axis] + cells[axis] + counts[axis]) % counts[axis];
+        move.start[axis] = level.start[axis];
     }
 
     rays.add(move, {}, getState());
-    touch();
+    level.changed = {.first = 0, .end = getTotal()};
 }
 
-// The first light of a grid takes nothing from a state that holds none.
-void LiveProbes3D::turn(ProbeRays3D& rays, const Box& now) {
+// Each level takes the light of the smallest level before that is as large, or of the widest one. The first light of a grid takes nothing from a state that holds none.
+void LiveProbes3D::turn(ProbeRays3D& rays) {
     if (held) {
         std::swap(state, before);
         if (!state.isValid()) {
@@ -202,37 +222,58 @@ void LiveProbes3D::turn(ProbeRays3D& rays, const Box& now) {
         }
     }
 
-    ProbeRays3D::Move move = makeMove(held.value_or(now), now);
-    move.way[3] = held ? kEdgeCells : -std::numeric_limits<float>::max();
-    move.start = {};
-    start = {};
-    rays.add(move, held ? before.getGpuBuffer() : gpu::Device::Buffer{}, getState());
-    held = now;
+    const Stance old = held.value_or(stance);
+    const float growth = std::max({stance.size.x / old.size.x, stance.size.y / old.size.y, stance.size.z / old.size.z});
+    for (std::size_t level = 0; level < levels.size(); ++level) {
+        std::size_t source = level;
+        while (source + 1 < levels.size() && static_cast<float>(1U << (source - level)) < growth) {
+            ++source;
+        }
+
+        ProbeRays3D::Move move = makeMove(getBox(old, levels[source].middle, source), source, getBox(stance, levels[level].place, level), level);
+        move.way[3] = held ? kEdgeCells : -std::numeric_limits<float>::max();
+        move.start = {0, 0, 0, getFirst(static_cast<int>(level))};
+        rays.add(move, held ? before.getGpuBuffer() : gpu::Device::Buffer{}, getState());
+    }
+
+    for (Level& level : levels) {
+        level.middle = level.place;
+        level.start = {};
+    }
+
+    held = stance;
     touch();
 }
 
-void LiveProbes3D::addChanged(int first, int count) noexcept {
+void LiveProbes3D::addChanged(Level& level, int first, int count) const noexcept {
     Changed added{.first = first, .end = first + count};
-    if (start != std::array<int, 3>{}) {
+    if (level.start != std::array<int, 3>{}) {
         const int layer = counts[0] * counts[2];
-        const int lowest = (first / layer - start[1] + counts[1]) % counts[1];
+        const int lowest = (first / layer - level.start[1] + counts[1]) % counts[1];
         const int heights = (first + count - 1) / layer - first / layer + 1;
         const bool around = lowest + heights > counts[1];
         added = around ? Changed{.first = 0, .end = getTotal()} : Changed{.first = lowest * layer, .end = (lowest + heights) * layer};
     }
 
-    changed = changed.isEmpty() ? added : Changed{.first = std::min(changed.first, added.first), .end = std::max(changed.end, added.end)};
+    const Changed& changed = level.changed;
+    level.changed = changed.isEmpty() ? added : Changed{.first = std::min(changed.first, added.first), .end = std::max(changed.end, added.end)};
 }
 
 int LiveProbes3D::plan(ProbeRays3D& rays, int most, bool repeats) {
-    moveLight(rays);
-    if (!held) {
+    if (!held || waits) {
         return 0;
     }
 
     if (isResting()) {
         before = {};
     }
+
+    for (std::size_t level = 0; level < levels.size(); ++level) {
+        const std::array<int, 3>& start = levels[level].start;
+        settings.levels[level] = pack((levels[level].place - scene->getOrigin()).toVec3(), static_cast<float>((start[1] * counts[2] + start[2]) * counts[0] + start[0]));
+    }
+
+    const int total = getTotal() * getLevelCount();
 
     const int perProbe = subject->raysPerProbe;
     int sent = 0;
@@ -241,16 +282,18 @@ int LiveProbes3D::plan(ProbeRays3D& rays, int most, bool repeats) {
             startPass();
         }
 
-        const int probes = std::min({getTotal() - cursor, (most - sent) / perProbe, ProbeRays3D::kMostRunRays / perProbe});
-        settings.pass = {settings.pass[0], start[0], start[1], start[2]};
-        settings.run[0] = cursor;
+        const int index = cursor / getTotal();
+        const int first = cursor % getTotal();
+        const int probes = std::min({getTotal() - first, (most - sent) / perProbe, ProbeRays3D::kMostRunRays / perProbe});
+        settings.pass = {settings.pass[0], index, getLevelCount(), 0};
+        settings.run[0] = first;
         settings.run[1] = probes;
         settings.run[2] = static_cast<std::int32_t>(scene->getRoot());
         rays.add(settings, *scene, subject->sky ? subject->sky->cube : gpu::Device::Image{}, getState());
-        addChanged(cursor, probes);
+        addChanged(levels[static_cast<std::size_t>(index)], first, probes);
         cursor += probes;
         sent += probes * perProbe;
-        if (cursor < getTotal()) {
+        if (cursor < total) {
             continue;
         }
 
@@ -286,13 +329,17 @@ void LiveProbes3D::finishPass() noexcept {
 }
 
 void LiveProbes3D::touch() noexcept {
-    changed = {.first = 0, .end = getTotal()};
+    for (Level& level : levels) {
+        level.changed = {.first = 0, .end = getTotal()};
+    }
 }
 
-LiveProbes3D::Changed LiveProbes3D::takeChanged() noexcept {
-    const Changed taken = changed;
-    changed = {};
-    return taken;
+bool LiveProbes3D::hasChanged() const noexcept {
+    return std::ranges::any_of(levels, [](const Level& level) { return !level.changed.isEmpty(); });
+}
+
+LiveProbes3D::Changed LiveProbes3D::takeChanged(int level) noexcept {
+    return std::exchange(levels[static_cast<std::size_t>(level)].changed, {});
 }
 
 // The three numbers of a turn step by the powers of the inverse of the root of `x^4 = x + 1`, which spread points over a cube evenly at any count.

@@ -222,6 +222,39 @@ TEST_P(GpuLightProbeGrid3DTest, KeepsTheLightOfEachPlaceWhenItsGridMoves) {
     }
 }
 
+// A grid of two levels walks along a wall that a panel lights from the side, so the small level leaves one end of the view, where the wide one lights the wall, and comes to the other. The wall keeps its light the whole way, and at the end it holds the light that the grid settles at there.
+TEST_P(GpuLightProbeGrid3DTest, KeepsTheLightOfAWallWhileItsLevelsPassOverIt) {
+    addBox(*world, {8.0F, 4.0F, 4.0F}, {1.4F, 0.0F, 0.0F}, makeMatte({0.5F, 0.5F, 0.5F, 1.0F}), true);
+    addBox(*world, {0.1F, 3.9F, 3.9F}, {-2.55F, 0.0F, 0.0F}, makeMatte({0.5F, 0.5F, 0.5F, 1.0F}, {4.0F, 2.0F, 1.0F, 1.0F}));
+    lighting3d::LightProbeGrid3D grid{.position = {-1.1F, 0.0F, -0.8F}, .size = {4.0F, 4.0F, 4.0F}, .counts = {8, 8, 8}, .levels = 2, .update = lighting3d::LightProbeGrid3D::Update::Live};
+    const LightProbeGridInstance3D held = world->addLightProbeGrid(grid);
+    views = {{.world = world, .camera = camera, .target = target}};
+    rest();
+    const graphics::Device::TargetLight before = readTargetLight();
+    ASSERT_GT(getMean(before, 0, 1).x, getMean(before, 3, 1).x * 1.5F);
+
+    constexpr int kSteps = 14;
+    for (int step = 0; step < kSteps; ++step) {
+        SCOPED_TRACE(step);
+        grid.position.x += 0.2F;
+        world->setLightProbeGrid(held, grid);
+        fixture->frames(2);
+        const graphics::Device::TargetLight walking = readTargetLight();
+        for (int block = 0; block < 16; ++block) {
+            SCOPED_TRACE(block);
+            expectNear(getMean(walking, block % 4, block / 4), getMean(before, block % 4, block / 4), 0.2F);
+        }
+    }
+
+    const graphics::Device::TargetLight arrived = readTargetLight();
+    rest();
+    const graphics::Device::TargetLight settled = readTargetLight();
+    for (int block = 0; block < 16; ++block) {
+        SCOPED_TRACE(block);
+        expectNear(getMean(arrived, block % 4, block / 4), getMean(settled, block % 4, block / 4), 0.1F);
+    }
+}
+
 // Two worlds light their own views in one frame. The room of the second one is the first one seen in a mirror, with a grid that lies turned in it, so its view is the mirror image of the other, and a world whose origin moves keeps its light where it was.
 TEST_P(GpuLightProbeGrid3DTest, LightsWorldsOfTheirOwnWhereverTheirOriginsAndGridsStand) {
     const Material3D wall = makeMatte({0.5F, 0.5F, 0.5F, 1.0F});

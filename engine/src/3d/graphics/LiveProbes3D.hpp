@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <vector>
 
 #include "3d/graphics/ProbeRays3D.hpp"
 #include "haylen/3d/lighting/Light3D.hpp"
@@ -25,7 +26,7 @@ namespace haylen::graphics3d {
 class RenderWorld3D;
 class TraceScene3D;
 
-// The light of one grid of light probes that follows its world. The rays go over the grid pass by pass, each of which adds one more corner that the light comes around. Every probe keeps the light of its place when the grid moves. After a change the passes spread the light until it settles, then they average it, and then the grid rests, sends no ray and allocates nothing until something changes again.
+// The light of one grid of light probes that follows its world, with the levels of the grid one after another in one state. The rays go over the grid pass by pass, each of which adds one more corner that the light comes around. Every probe keeps the light of its place when the grid moves. After a change the passes spread the light until it settles, then they average it, and then the grid rests, sends no ray and allocates nothing until something changes again.
 class LiveProbes3D final {
   public:
     // The light of the environment behind the surfaces: its cube, whose rays read a blurred mip level, with its turn, how much of it lights diffusely and its revision.
@@ -50,7 +51,7 @@ class LiveProbes3D final {
         std::array<std::array<float, 4>, 9> surroundings{};
     };
 
-    // The probes whose light a frame changed, from the first one to the one after the last.
+    // The probes of a level whose light a frame changed, from the first one to the one after the last.
     struct Changed {
         int first = 0;
         int end = 0;
@@ -60,19 +61,29 @@ class LiveProbes3D final {
         }
     };
 
-    LiveProbes3D(graphics::Device& graphics, const std::array<int, 3>& gridCounts);
+    LiveProbes3D(graphics::Device& graphics, const std::array<int, 3>& gridCounts, int levelCount);
 
     // Adds the lights of a world that light every point from every side to the harmonics of the illuminance around its grids.
     [[nodiscard]] static std::array<std::array<float, 4>, 9> addSurroundings(std::array<std::array<float, 4>, 9> irradiance, std::span<const lighting3d::Light3D> lights) noexcept;
 
-    // Takes the grid at its place in the world with the refreshes that the app asked for, and what its rays find there. A change starts the passes again from the light that the grid holds at the places of its probes.
-    void follow(const lighting3d::LightProbeGrid3D& grid, const math::DVec3& place, std::uint64_t refreshes, const World& world);
+    // Puts the grid with the middle of each of its levels at its place in the world.
+    void place(const lighting3d::LightProbeGrid3D& grid, std::span<const math::DVec3> middles) noexcept;
 
-    // Brings the light along with a grid that moved, then plans runs of at most so many rays, one pass over the grid at most unless the frame repeats them, and returns the rays that they send.
+    // Takes the options of the grid with the refreshes that the app asked for, and what its rays find at its place. A change starts the passes again from the light that the grid holds at the places of its probes.
+    void follow(const lighting3d::LightProbeGrid3D& grid, std::uint64_t refreshes, const World& world);
+
+    // Brings the light to the place of the grid. A level that moved keeps its light in the state and starts at another place of it, so only the probes that enter change, and a grid that turned or changed its size takes its light anew from the state before. The light of a single level follows once a probe stands `kLeastShift` of a cell from it, so a slow move never blurs it and a grid that trembles never loses any. Without room in the frame the light waits, and no ray leaves for a place that it has yet to reach.
+    void moveLight(ProbeRays3D& rays);
+
+    // Plans runs of at most so many rays, one pass over the grid at most unless the frame repeats them, and returns the rays that they send.
     [[nodiscard]] int plan(ProbeRays3D& rays, int most, bool repeats);
 
     [[nodiscard]] const std::array<int, 3>& getCounts() const noexcept {
         return counts;
+    }
+
+    [[nodiscard]] int getLevelCount() const noexcept {
+        return static_cast<int>(levels.size());
     }
 
     // Whether enough passes went over the grid for its light to show.
@@ -89,27 +100,42 @@ class LiveProbes3D final {
         return state.getGpuBuffer();
     }
 
-    // The place in the state where each axis of the grid starts, from which the probes go around.
-    [[nodiscard]] const std::array<int, 3>& getStart() const noexcept {
-        return start;
+    // The first probe of a level in the state, and the place from there where each of its axes starts, from which its probes go around.
+    [[nodiscard]] int getFirst(int level) const noexcept {
+        return level * getTotal();
+    }
+    [[nodiscard]] const std::array<int, 3>& getStart(int level) const noexcept {
+        return levels[static_cast<std::size_t>(level)].start;
     }
 
     // Marks the light of every probe as one that has yet to reach the pages.
     void touch() noexcept;
 
-    [[nodiscard]] bool hasChanged() const noexcept {
-        return !changed.isEmpty();
-    }
+    [[nodiscard]] bool hasChanged() const noexcept;
 
-    // Hands over the probes whose light changed since the last call.
-    [[nodiscard]] Changed takeChanged() noexcept;
+    // Hands over the probes of a level whose light changed since the last call.
+    [[nodiscard]] Changed takeChanged(int level) noexcept;
 
   private:
-    // The box of the grid in the world.
+    // The box of a level in the world.
     struct Box {
         math::DVec3 middle{};
         math::Quat rotation = math::Quat::identity();
         math::Vec3 size{};
+    };
+
+    // The rotation of a grid with the size of its first level.
+    struct Stance {
+        math::Quat rotation = math::Quat::identity();
+        math::Vec3 size{};
+    };
+
+    // A level of the grid: where its middle is, where the light of the state stands with the place where it starts, and what of it has yet to reach the pages.
+    struct Level {
+        math::DVec3 place{};
+        math::DVec3 middle{};
+        std::array<int, 3> start{};
+        Changed changed{};
     };
 
     // Everything that the light depends on besides the place of the grid and the passes.
@@ -142,7 +168,7 @@ class LiveProbes3D final {
     // The share that a pass gives the light which feeds the next one, whose noise the light that shows averages out.
     static constexpr float kFastShare = 0.6F;
 
-    // The cells past the edge of the box of its light that a grid may move by and still light the probes that enter from that edge.
+    // The cells past the edge of a box of light that a probe may stand and still take the light of that edge.
     static constexpr float kEdgeCells = 2.0F;
 
     // The share of a cell that a grid moves along one of its axes before its light starts at another place.
@@ -151,6 +177,7 @@ class LiveProbes3D final {
     // The angle in radians by which a grid turns before its light turns with it.
     static constexpr float kMostTurn = 0.1F;
 
+    // The probes of a level.
     [[nodiscard]] int getTotal() const noexcept {
         return counts[0] * counts[1] * counts[2];
     }
@@ -158,18 +185,17 @@ class LiveProbes3D final {
     [[nodiscard]] graphics::Buffer createState() const;
     [[nodiscard]] math::Vec3 getCell(math::Vec3 size) const noexcept;
 
-    // Brings the light to the places of the probes. A grid that moved keeps its light in the state and starts at another place of it, so only the probes that enter change, and one that turned or changed its size takes its light anew from the state before. The light follows once a probe stands `kLeastShift` of a cell from it, so a slow move never blurs the light and a grid that trembles never loses any. Without room in the frame the light waits.
-    void moveLight(ProbeRays3D& rays);
-    void shift(ProbeRays3D& rays, const std::array<int, 3>& cells);
-    void turn(ProbeRays3D& rays, const Box& now);
+    [[nodiscard]] Box getBox(const Stance& stance, const math::DVec3& middle, std::size_t level) const noexcept;
+    void shift(ProbeRays3D& rays, std::size_t level);
+    void turn(ProbeRays3D& rays);
 
     // Whether a probe of a box may stand farther from its place in another one than half a cell.
     [[nodiscard]] bool isFar(const Box& from, const Box& to) const noexcept;
-    [[nodiscard]] ProbeRays3D::Move makeMove(const Box& from, const Box& to) const;
+    [[nodiscard]] ProbeRays3D::Move makeMove(const Box& from, std::size_t source, const Box& to, std::size_t level) const;
     [[nodiscard]] static std::array<float, 4> pack(math::Vec3 value, float last) noexcept;
 
-    // Marks the heights of the probes that lie in a range of the state.
-    void addChanged(int first, int count) noexcept;
+    // Marks the heights of the probes of a level that lie in a range of its state.
+    void addChanged(Level& level, int first, int count) const noexcept;
 
     void startPass() noexcept;
     void finishPass() noexcept;
@@ -183,12 +209,16 @@ class LiveProbes3D final {
     // The state that a grid which turns took its light from last, which it hands the light back to at the next turn.
     graphics::Buffer before;
     std::array<int, 3> counts{};
-    std::array<int, 3> start{};
+    std::vector<Level> levels;
 
-    // The box where the light of the state stands, once the state holds any.
-    std::optional<Box> held;
+    // How the grid stands, and how the light of the state does once the state holds any.
+    Stance stance;
+    std::optional<Stance> held;
+
+    // Whether a level moved since the rays took its place, and whether the light waits for room in a frame to come along.
+    bool moved = false;
+    bool waits = false;
     std::array<std::array<float, 4>, 9> surroundings{};
-    math::DVec3 origin{};
     std::optional<Subject> subject;
     ProbeRays3D::Settings settings;
     TraceScene3D* scene = nullptr;
@@ -199,7 +229,6 @@ class LiveProbes3D final {
     int spreading = 0;
     int averaged = 0;
     std::uint32_t sequence = 0;
-    Changed changed;
 };
 
 } // namespace haylen::graphics3d

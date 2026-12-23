@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -7,6 +8,7 @@
 #include <vector>
 
 #include "haylen/3d/graphics/Shaders3D.hpp"
+#include "haylen/3d/lighting/LightProbeGrid3D.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/Buffer.hpp"
 #include "haylen/graphics/ComputeProgram.hpp"
@@ -29,7 +31,6 @@ class ProbeRays3D final {
         std::array<float, 4> skyTurn{0.0F, 0.0F, 0.0F, 1.0F};
         std::array<float, 4> sky{};
         std::array<std::int32_t, 4> lights{};
-        std::array<float, 4> middle{};
         std::array<float, 4> right{};
         std::array<float, 4> up{};
         std::array<float, 4> back{};
@@ -40,6 +41,7 @@ class ProbeRays3D final {
         std::array<float, 4> clear{};
         std::array<std::int32_t, 4> run{};
         std::array<std::int32_t, 4> pass{};
+        std::array<std::array<float, 4>, lighting3d::LightProbeGrid3D::kMaxLevels> levels{};
         std::array<std::array<float, 4>, 9> irradiance{};
     };
 
@@ -62,7 +64,7 @@ class ProbeRays3D final {
         std::array<std::array<float, 4>, 9> around{};
     };
 
-    // The place of the state of a grid in a page: the corner and the size of its block, the heights in a column of its light or the maps of a row of what its probes see, the counts of its probes and the place in the state where they start.
+    // The place of a level of a grid in a page: the corner and the size of its block, the heights in a column of its light or the maps of a row of what its probes see, the counts of its probes, its first probe in the state and the place there where its axes start.
     struct Sheet {
         int x = 0;
         int y = 0;
@@ -70,6 +72,7 @@ class ProbeRays3D final {
         int height = 0;
         int rows = 0;
         std::array<int, 3> counts{};
+        int first = 0;
         std::array<int, 3> start{};
     };
 
@@ -91,14 +94,15 @@ class ProbeRays3D final {
         moves.clear();
     }
 
-    // Whether no run or move waits to be sent.
-    [[nodiscard]] bool isEmpty() const noexcept {
-        return runs.empty() && moves.empty();
+    // Whether a run or a move that waits to be sent changes the light of a state.
+    [[nodiscard]] bool changes(gpu::Device::Buffer state) const noexcept {
+        const auto writes = [state](const auto& waiting) { return waiting.state == state; };
+        return std::ranges::any_of(runs, writes) || std::ranges::any_of(moves, writes);
     }
 
-    // Whether the frame has room for one more run or move.
-    [[nodiscard]] bool hasRoom() const noexcept {
-        return runs.size() + moves.size() < kMostRuns;
+    // Whether the frame has room for so many more runs and moves.
+    [[nodiscard]] bool hasRoom(std::size_t count = 1) const noexcept {
+        return runs.size() + moves.size() + count <= kMostRuns;
     }
 
     // Adds a move, which brings the light into a state before any run of the frame, from the state that held it before or, for an invalid one, from the state itself.

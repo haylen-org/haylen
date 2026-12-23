@@ -36,6 +36,10 @@ struct LightProbeGrid3D {
     static constexpr int kMaxRaysPerProbe = 256;
     static constexpr float kMaxHysteresis = 0.99F;
 
+    // The most levels of a live grid, and the share of a cell that such a grid moves before a level goes along by whole cells.
+    static constexpr int kMaxLevels = 4;
+    static constexpr float kLevelSlack = 0.75F;
+
     // The middle of the box in the world, its rotation, and its size in meters along its own axes. The outer probes lie on the faces of the box.
     math::Vec3 position{};
     math::Quat rotation = math::Quat::identity();
@@ -43,6 +47,9 @@ struct LightProbeGrid3D {
 
     // The probes along the x, y and z axis of the box, which baked probes replace by their own counts.
     std::array<int, 3> counts{6, 3, 6};
+
+    // The boxes of a live grid around one middle, each with the counts of the grid and twice the size of the one before it, so the light is fine around the middle and reaches far. A grid of more than one level goes along with its position alone, keeps the axes of the world, and fades each level over its last cells instead of the blend distance. A view counts every level as a grid.
+    int levels = 1;
 
     // The distance in meters outside the faces of the box over which the share of the grid shrinks to nothing. At 0 the grid ends at its faces.
     float blendDistance = 1.0F;
@@ -103,10 +110,17 @@ struct LightProbeGrid3D {
     // Where a probe stands in the world.
     [[nodiscard]] math::Vec3 getProbePosition(std::size_t index) const noexcept;
 
-    // The distance in meters from the middle of the box past which the grid gives no light.
-    [[nodiscard]] float getReach() const noexcept {
-        return size.getLength() * 0.5F + blendDistance;
+    // The levels that hold light, which is one for a grid that captures the world or gives baked probes.
+    [[nodiscard]] int getLevelCount() const noexcept {
+        return update == Update::Live && !probes ? levels : 1;
     }
+
+    // The size in meters of the box of a level, and of one of its cells.
+    [[nodiscard]] math::Vec3 getLevelSize(int level) const noexcept;
+    [[nodiscard]] math::Vec3 getLevelCell(int level) const noexcept;
+
+    // The distance in meters from the position past which a level of the grid gives no light.
+    [[nodiscard]] float getReach(int level = 0) const noexcept;
 };
 
 } // namespace haylen::lighting3d
