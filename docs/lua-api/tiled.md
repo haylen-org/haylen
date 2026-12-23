@@ -929,7 +929,7 @@ Loading a map raises these errors, and the builders raise `The option "<option>"
 | `A class of the Tiled project has no name.` | A class of the project has no name. |
 | `A member of the class "<name>" of the Tiled project has no name.` | A member of a class of the project has no name. |
 | `Unknown option "<key>".` | The options of a map or a world have a key that they do not take. |
-| `The texture filter must be "nearest" or "linear", not <value>.` | The option `filter` has another value. |
+| `The texture option "filter" must be "nearest" or "linear", not <value>.` | The option `filter` has another value. |
 | `The texture option "wrap" must be "clamp", "repeat", "mirror" or "border", not <value>.` | The option `wrap` has another value. |
 | `The texture option "mipmaps" must be true or false, not <value>.` | The option `mipmaps` is not a boolean. |
 

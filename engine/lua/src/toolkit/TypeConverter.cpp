@@ -703,6 +703,10 @@ haylen::graphics::Texture::Options TypeConverter::readTextureOptions(lua_State* 
     Table::readFields(L, index, kTextureOptionFields, extraFields, [L, &options, &wraps](std::string_view key) {
         if (key == "filter") {
             Table::readValue(L, key, options.filter);
+        } else if (key == "minFilter") {
+            Table::readValue(L, key, options.minFilter.emplace());
+        } else if (key == "mipFilter") {
+            Table::readValue(L, key, options.mipFilter.emplace());
         } else if (key == "wrap") {
             Table::readValue(L, key, wraps[0].emplace());
         } else if (key == "wrapU") {

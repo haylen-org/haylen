@@ -26,7 +26,7 @@ TextureImage TextureImage::decode(std::span<const std::uint8_t> encoded, Texture
         return prepareLight(decoded.width, decoded.height, std::move(decoded.light), options, "A texture of an image of high dynamic range");
     }
 
-    if (options.filter == Texture::Filter::Linear) {
+    if (options.blendsPixels()) {
         decoded.image.bleed();
     }
 

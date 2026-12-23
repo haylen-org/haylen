@@ -356,7 +356,7 @@ TEST_F(AssetsTest, SettlesPreloadsOfAGroupThatUnloads) {
 }
 
 TEST_F(AssetsTest, ExplainsInvalidOptionsAndGroups) {
-    EXPECT_NE(lua("return assets.texture('images/hero.png', {filter = 3})").find("The texture filter must be \"nearest\" or \"linear\", not 3."), std::string::npos);
+    EXPECT_NE(lua("return assets.texture('images/hero.png', {filter = 3})").find("The texture option \"filter\" must be \"nearest\" or \"linear\", not 3."), std::string::npos);
     EXPECT_NE(lua("return assets.texture('images/hero.png', {wrap = 'diagonal'})").find("The texture option \"wrap\" must be \"clamp\", \"repeat\", \"mirror\" or \"border\", not \"diagonal\"."), std::string::npos);
     EXPECT_NE(lua("return assets.font('fonts/ui.ttf', {bakeSize = 'large'})").find("The key \"bakeSize\" of the options of a font needs a number, not \"large\"."), std::string::npos);
     EXPECT_NE(lua("return assets.font('fonts/ui.ttf', {atlasSize = 3000000000})").find("The key \"atlasSize\" of the options of a font needs a whole number from -2147483648 to 2147483647, not 3000000000."), std::string::npos);

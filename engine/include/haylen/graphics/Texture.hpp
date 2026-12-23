@@ -46,14 +46,18 @@ class Texture final {
 
     struct Options {
         Filter filter = Filter::Nearest;
+
+        // The filter of a texture drawn smaller than its size and the blend between its mipmaps. Unset, both follow `filter`, which then stays the filter of a texture drawn larger alone, such as pixel art with hard pixels up close that shrinks smoothly far away.
+        std::optional<Filter> minFilter{};
+        std::optional<Filter> mipFilter{};
         Wrap wrapU = Wrap::Clamp;
         Wrap wrapV = Wrap::Clamp;
         Wrap wrapW = Wrap::Clamp;
 
-        // Keeps smaller copies of the image down to one pixel, which a texture drawn smaller than its size samples, with linear blending between them when the filter is linear. Unset, a texture made from an image keeps them when its filter is linear, so art drawn far below its size stays smooth, while pixel art with the nearest filter keeps its hard pixels. Render targets and textures that change in place never have them.
+        // Keeps smaller copies of the image down to one pixel, which a texture drawn smaller than its size samples, blended by `mipFilter`. Unset, a texture made from an image keeps them when the filter that draws it smaller is linear, so art drawn far below its size stays smooth, while pixel art with the nearest filter keeps its hard pixels. Render targets and textures that change in place never have them.
         std::optional<bool> mipmaps{};
 
-        // The most samples of anisotropic filtering, which a texture drawn much smaller along one side than the other takes along its longer side. Unset, a texture with the linear filter and mipmaps takes the most that the device has, and the others take one.
+        // The most samples of anisotropic filtering, which a texture drawn much smaller along one side than the other takes along its longer side. Unset, a texture whose filters are all linear and that has mipmaps takes the most that the device has, and the others take one.
         std::optional<int> anisotropy{};
 
         // The bias that the sampler adds to the level of detail of each lookup, which a negative value sharpens, on a device whose capabilities take one, and the levels of detail that lookups stay within.
@@ -66,9 +70,22 @@ class Texture final {
         // The color space of the pixels the texture is made from. Unset, a texture in the format `Rgba8` or `Bgra8`, such as one made from an image, holds `Srgb` values, a format of sRGB, such as `Rgba8Srgb` or `Bc7Srgb`, also holds them and decodes them as it samples, and every other format holds `Linear` values. Only a texture made from an image takes `DisplayP3`, and a format of sRGB takes only `Srgb`.
         std::optional<ColorSpace> colorSpace{};
 
+        [[nodiscard]] constexpr Filter getMinFilter() const noexcept {
+            return minFilter.value_or(filter);
+        }
+
+        [[nodiscard]] constexpr Filter getMipFilter() const noexcept {
+            return mipFilter.value_or(filter);
+        }
+
+        // Tells whether a lookup blends the pixels of a level at any size.
+        [[nodiscard]] constexpr bool blendsPixels() const noexcept {
+            return filter == Filter::Linear || getMinFilter() == Filter::Linear;
+        }
+
         // Tells whether a texture made from an image with these options keeps mipmaps.
         [[nodiscard]] constexpr bool hasMipmaps() const noexcept {
-            return mipmaps.value_or(filter == Filter::Linear);
+            return mipmaps.value_or(getMinFilter() == Filter::Linear);
         }
 
         // Sets the wrap of every axis.

@@ -620,6 +620,16 @@ int GraphicsBinding::textureFilter(lua_State* L) {
     return 1;
 }
 
+int GraphicsBinding::textureMinFilter(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<haylen::graphics::Texture>(L, 1).getOptions().getMinFilter());
+    return 1;
+}
+
+int GraphicsBinding::textureMipFilter(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<haylen::graphics::Texture>(L, 1).getOptions().getMipFilter());
+    return 1;
+}
+
 int GraphicsBinding::textureFormat(lua_State* L) {
     lua::Stack::push(L, lua::Userdata::check<haylen::graphics::Texture>(L, 1).getFormat());
     return 1;
@@ -1032,6 +1042,8 @@ void GraphicsBinding::install(lua_State* L) {
         .property("width", &textureWidth)
         .property("height", &textureHeight)
         .property("filter", &textureFilter)
+        .property("minFilter", &textureMinFilter)
+        .property("mipFilter", &textureMipFilter)
         .property("wrapU", &textureWrapU)
         .property("wrapV", &textureWrapV)
         .property("wrapW", &textureWrapW)

@@ -126,7 +126,10 @@ TEST(GraphicsTest, SamplesTexturesAsTheirOptionsSay) {
     EXPECT_EQ(fixture.lua("local t = graphics.newTexture(4, 4) return t.anisotropy .. ' ' .. t.lodBias .. ' ' .. t.minLod .. ' ' .. t.maxLod"), "1 0.0 0.0 1000.0");
     EXPECT_EQ(fixture.lua("local t = graphics.newTexture(4, 4, {filter = 'linear', lodBias = -1, minLod = 1, maxLod = 2}) return t.lodBias .. ' ' .. t.minLod .. ' ' .. t.maxLod"), "-1.0 1.0 2.0");
     EXPECT_NE(fixture.lua("return graphics.newTexture(4, 4, {filter = 'linear', anisotropy = 32})").find("The texture option \"anisotropy\" takes from 1 to 16 samples on this device, not 32."), std::string::npos);
-    EXPECT_NE(fixture.lua("return graphics.newTexture(4, 4, {anisotropy = 4})").find("Anisotropic filtering takes the filter \"linear\" and mipmaps."), std::string::npos);
+    EXPECT_NE(fixture.lua("return graphics.newTexture(4, 4, {anisotropy = 4})").find("Anisotropic filtering takes the filter \"linear\", also for \"minFilter\" and \"mipFilter\", and mipmaps."), std::string::npos);
+    EXPECT_EQ(fixture.lua("local t = graphics.newTexture(4, 4, {filter = 'linear'}) return t.minFilter .. ' ' .. t.mipFilter .. ' ' .. t.mipLevels"), "linear linear 3");
+    EXPECT_EQ(fixture.lua("local t = graphics.newTexture(4, 4, {minFilter = 'linear'}) return t.filter .. ' ' .. t.minFilter .. ' ' .. t.mipLevels .. ' ' .. t.anisotropy"), "nearest linear 3 1");
+    EXPECT_EQ(fixture.lua("local t = graphics.newTexture(4, 4, {filter = 'linear', mipFilter = 'nearest'}) return t.minFilter .. ' ' .. t.mipFilter .. ' ' .. t.anisotropy"), "linear nearest 1");
     EXPECT_NE(fixture.lua("return graphics.newTexture(4, 4, {minLod = 3, maxLod = 2})").find("The levels of detail of a texture run from \"minLod\" up to \"maxLod\", from 0 on."), std::string::npos);
     EXPECT_NE(fixture.lua("return graphics.newTexture(4, 4, {lodBias = 20})").find("The bias of the level of detail of a texture lies within 16"), std::string::npos);
     EXPECT_NE(fixture.lua("return graphics.newTexture(4, 4, {borderColor = 'gray'})").find("gray"), std::string::npos);

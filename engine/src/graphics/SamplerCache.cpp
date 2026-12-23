@@ -17,6 +17,8 @@ SamplerCache::~SamplerCache() {
 // A sampler asked for without mipmaps, such as the one of a render target, reads only the image itself, since the textures that keep mipmaps settle them when they are made. The options reach here checked against the device, with their anisotropy settled. The color space tells what the values mean, not how they are read, so textures of every color space share their samplers.
 gpu::Device::Sampler SamplerCache::get(Texture::Options options) {
     options.mipmaps = options.mipmaps.value_or(false);
+    options.minFilter = options.getMinFilter();
+    options.mipFilter = *options.mipmaps ? options.getMipFilter() : Texture::Filter::Nearest;
     options.anisotropy = options.anisotropy.value_or(1);
     options.colorSpace.reset();
     const auto found = std::ranges::find(samplers, options, &std::pair<Texture::Options, gpu::Device::Sampler>::first);
@@ -24,12 +26,10 @@ gpu::Device::Sampler SamplerCache::get(Texture::Options options) {
         return found->second;
     }
 
-    const gpu::Device::Filter filter = options.filter == Texture::Filter::Nearest ? gpu::Device::Filter::Nearest : gpu::Device::Filter::Linear;
-    const bool mipmaps = *options.mipmaps;
     const gpu::Device::Sampler sampler = gpu.makeSampler({
-        .minification = filter,
-        .magnification = filter,
-        .mipmap = mipmaps ? filter : gpu::Device::Filter::Nearest,
+        .minification = toFilter(*options.minFilter),
+        .magnification = toFilter(options.filter),
+        .mipmap = toFilter(*options.mipFilter),
         .wrapU = toWrap(options.wrapU),
         .wrapV = toWrap(options.wrapV),
         .wrapW = toWrap(options.wrapW),
@@ -47,7 +47,7 @@ Texture::Options SamplerCache::settle(Texture::Options options) const {
     const gpu::Device::Capabilities& capabilities = gpu.getCapabilities();
     const std::string_view api = core::EnumNames<gpu::Api>::name(gpu.getApi());
     const bool mipmaps = options.mipmaps.value_or(false);
-    const bool linear = options.filter == Texture::Filter::Linear;
+    const bool linear = options.filter == Texture::Filter::Linear && options.getMinFilter() == Texture::Filter::Linear && options.getMipFilter() == Texture::Filter::Linear;
     options.anisotropy = options.anisotropy.value_or(linear && mipmaps ? capabilities.maxAnisotropy : 1);
 
     const int anisotropy = *options.anisotropy;
@@ -56,7 +56,7 @@ Texture::Options SamplerCache::settle(Texture::Options options) const {
     }
 
     if (anisotropy > 1 && !(linear && mipmaps)) {
-        throw std::invalid_argument("Anisotropic filtering takes the filter \"linear\" and mipmaps.");
+        throw std::invalid_argument("Anisotropic filtering takes the filter \"linear\", also for \"minFilter\" and \"mipFilter\", and mipmaps.");
     }
 
     if (!(options.minLod >= 0.0F) || !(options.minLod <= options.maxLod)) {
@@ -77,6 +77,10 @@ Texture::Options SamplerCache::settle(Texture::Options options) const {
     }
 
     return options;
+}
+
+gpu::Device::Filter SamplerCache::toFilter(Texture::Filter filter) noexcept {
+    return filter == Texture::Filter::Nearest ? gpu::Device::Filter::Nearest : gpu::Device::Filter::Linear;
 }
 
 gpu::Device::BorderColor SamplerCache::toBorderColor(Texture::BorderColor color) noexcept {

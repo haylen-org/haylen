@@ -220,7 +220,7 @@ AtlasBuilder::Packed AtlasBuilder::pack(const Options& options) const {
         best[cell].area = placed;
     }
 
-    if (options.texture.filter == graphics::Texture::Filter::Linear) {
+    if (options.texture.blendsPixels()) {
         packed.image.bleed();
     }
 

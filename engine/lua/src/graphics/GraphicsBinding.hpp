@@ -81,6 +81,8 @@ class GraphicsBinding final {
     static int textureWidth(lua_State* L);
     static int textureHeight(lua_State* L);
     static int textureFilter(lua_State* L);
+    static int textureMinFilter(lua_State* L);
+    static int textureMipFilter(lua_State* L);
     static int textureWrapU(lua_State* L);
     static int textureWrapV(lua_State* L);
     static int textureWrapW(lua_State* L);

@@ -89,7 +89,7 @@ void TiledPlugin::decodeKeyedImages(const Map2D& map, const io::Package& package
 
         graphics::Image pixels = decoders.decode(package.readAsset(entry.path), graphics::Image::kMaxSide, entry.path);
         applyColorKey(pixels, *entry.transparentColor);
-        if (options.filter == graphics::Texture::Filter::Linear) {
+        if (options.blendsPixels()) {
             pixels.bleed();
         }
 

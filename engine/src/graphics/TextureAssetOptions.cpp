@@ -23,15 +23,9 @@ Texture::Options TextureAssetOptions::read(const core::Json& options) {
     }
 
     Texture::Options result;
-    if (options.contains("filter")) {
-        const core::Json& value = options.at("filter");
-        const std::optional<Texture::Filter> filter = value.is_string() ? core::EnumNames<Texture::Filter>::fromName(value.get<std::string>()) : std::nullopt;
-        if (!filter) {
-            throw std::invalid_argument("The texture filter must be \"nearest\" or \"linear\", not " + core::JsonValidator::quote(value) + ".");
-        }
-
-        result.filter = *filter;
-    }
+    result.filter = readFilter(options, "filter").value_or(result.filter);
+    result.minFilter = readFilter(options, "minFilter");
+    result.mipFilter = readFilter(options, "mipFilter");
 
     if (options.contains("wrap")) {
         result.setWrap(readWrap(options.at("wrap"), "wrap"));
@@ -98,6 +92,14 @@ core::Json TextureAssetOptions::write(Texture::Options options) {
     core::Json json = {
         {"filter", core::EnumNames<Texture::Filter>::name(options.filter)}, {"wrapU", core::EnumNames<Texture::Wrap>::name(options.wrapU)}, {"wrapV", core::EnumNames<Texture::Wrap>::name(options.wrapV)}, {"wrapW", core::EnumNames<Texture::Wrap>::name(options.wrapW)}, {"mipmaps", options.hasMipmaps()}, {"lodBias", core::JsonNumber::fromFloat(options.lodBias)}, {"minLod", core::JsonNumber::fromFloat(options.minLod)}, {"maxLod", core::JsonNumber::fromFloat(options.maxLod)}, {"borderColor", core::EnumNames<Texture::BorderColor>::name(options.borderColor)},
     };
+    if (options.minFilter) {
+        json["minFilter"] = core::EnumNames<Texture::Filter>::name(*options.minFilter);
+    }
+
+    if (options.mipFilter) {
+        json["mipFilter"] = core::EnumNames<Texture::Filter>::name(*options.mipFilter);
+    }
+
     if (options.anisotropy) {
         json["anisotropy"] = *options.anisotropy;
     }
@@ -118,6 +120,20 @@ core::Json TextureAssetOptions::pick(const core::Json& options) {
     }
 
     return picked;
+}
+
+std::optional<Texture::Filter> TextureAssetOptions::readFilter(const core::Json& options, const char* key) {
+    if (!options.contains(key)) {
+        return std::nullopt;
+    }
+
+    const core::Json& value = options.at(key);
+    const std::optional<Texture::Filter> filter = value.is_string() ? core::EnumNames<Texture::Filter>::fromName(value.get<std::string>()) : std::nullopt;
+    if (!filter) {
+        throw std::invalid_argument(std::string("The texture option \"") + key + "\" must be \"nearest\" or \"linear\", not " + core::JsonValidator::quote(value) + ".");
+    }
+
+    return filter;
 }
 
 Texture::Wrap TextureAssetOptions::readWrap(const core::Json& value, const char* key) {

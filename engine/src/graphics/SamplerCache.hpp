@@ -20,10 +20,11 @@ class SamplerCache final {
     // Returns the sampler of the options, making it on first use. Options without mipmaps read only the image itself.
     [[nodiscard]] gpu::Device::Sampler get(Texture::Options options);
 
-    // Checks the sampling of the options against the device, with their mipmaps settled, and gives a texture with the linear filter and mipmaps the most anisotropy of the device unless the options name one. Throws `std::invalid_argument` with a sentence for options that the device cannot sample with.
+    // Checks the sampling of the options against the device, with their mipmaps settled, and gives a texture whose filters are all linear and that has mipmaps the most anisotropy of the device unless the options name one. Throws `std::invalid_argument` with a sentence for options that the device cannot sample with.
     [[nodiscard]] Texture::Options settle(Texture::Options options) const;
 
   private:
+    [[nodiscard]] static gpu::Device::Filter toFilter(Texture::Filter filter) noexcept;
     [[nodiscard]] static gpu::Device::BorderColor toBorderColor(Texture::BorderColor color) noexcept;
     [[nodiscard]] static gpu::Device::Wrap toWrap(Texture::Wrap wrap) noexcept;
 
