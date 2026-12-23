@@ -164,7 +164,7 @@ bool PropertyEditors::accepts(const Entry& entry, const Field& field, const core
 }
 
 std::string_view PropertyEditors::getType(const core::TypeDescriptor::Property& property) noexcept {
-    return property.isEnum() ? kChoice : core::EnumNames<core::Variant::Kind>::name(property.getKind());
+    return property.isEnum() || !property.getChoices().empty() ? kChoice : core::EnumNames<core::Variant::Kind>::name(property.getKind());
 }
 
 std::uint64_t PropertyEditors::getRevision() const noexcept {

@@ -168,6 +168,11 @@ void PropertyInspector::describeMetadata(const core::TypeDescriptor::Property& p
     metadata.hint.assign(property.getHint());
     metadata.range = property.getRange();
     metadata.unit.assign(property.getUnit());
+    if (!property.getChoices().empty()) {
+        metadata.options = property.getChoices();
+        return;
+    }
+
     std::size_t count = 0;
     for (std::string_view name = property.getEnumNameAt(0); !name.empty(); name = property.getEnumNameAt(++count)) {
         if (count == metadata.options.size()) {

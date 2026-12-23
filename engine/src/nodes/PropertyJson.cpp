@@ -48,7 +48,7 @@ core::Variant PropertyJson::readKind(const Subject& subject, core::Variant::Kind
         }
         break;
     case Kind::String:
-        if (value.is_string()) {
+        if (value.is_string() && property.isChoice(value.get_ref<const std::string&>())) {
             return core::Variant::fromString(value.get<std::string>());
         }
         break;
@@ -153,7 +153,7 @@ void PropertyJson::refuse(const Subject& subject, core::Variant::Kind kind) {
         expected = "a number";
         break;
     case Kind::String:
-        expected = "a text";
+        expected = subject.property.getChoices().empty() ? "a text" : "one of its options";
         break;
     case Kind::Vec2:
         expected = "an array of 2 numbers";

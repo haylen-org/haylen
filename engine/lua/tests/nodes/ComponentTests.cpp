@@ -83,4 +83,27 @@ TEST(NodeComponentTest, RunsComponentTypesOfLuaOncePerPhase) {
     EXPECT_NE(fixture.lua("nodes.addComponentType({name = 'still', properties = {list = {}}, run = wobble})").find("takes a boolean, a number, a string, a vector, a quaternion or a color"), std::string::npos);
 }
 
+// A property of a type of Lua tells tools its range, its unit and the texts it takes, and refuses any other text everywhere.
+TEST(NodeComponentTest, DescribesThePropertiesOfTypesOfLua) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        nodes = require('haylen.nodes')
+        properties = {
+            speed = {default = 2, range = {min = 0, max = 10, step = 0.5}, unit = 'meters per second', group = 'Motion', hint = 'How fast it walks.'},
+            mood = {default = 'calm', options = {'calm', 'angry'}},
+        }
+        nodes.addComponentType({name = 'guard', properties = properties, run = function() end})
+        node = require('haylen.nodes3d').tree(nodes.newWorld()):add({})
+        component = node:addComponent('guard', {speed = 3})
+        mood, speed = table.unpack(require('haylen.types').describe('GuardComponent').properties)
+    )");
+    // clang-format on
+    EXPECT_EQ(fixture.lua("return table.concat({speed.range.min, speed.range.max, speed.range.step, speed.unit, speed.group, speed.hint, table.concat(mood.options, '/')}, ' ')"), "0.0 10.0 0.5 meters per second Motion How fast it walks. calm/angry");
+    EXPECT_EQ(fixture.lua("component:set('mood', 'angry') return component:get('mood') .. ' ' .. component:get('speed')"), "angry 3.0");
+    EXPECT_NE(fixture.lua("component:set('mood', 'sleepy')").find("The property \"mood\" of the \"guard\" component takes one of its options."), std::string::npos);
+    EXPECT_NE(fixture.lua("nodes.addComponentType({name = 'other', properties = {speed = {default = 20, range = {min = 0, max = 10}}}, run = print})").find("goes from \"min\" to \"max\" around a default value"), std::string::npos);
+    EXPECT_NE(fixture.lua("nodes.addComponentType({name = 'other', properties = {speed = {default = 20, options = {'fast'}}}, run = print})").find("only a text takes \"options\""), std::string::npos);
+}
+
 } // namespace haylen::lua::nodes

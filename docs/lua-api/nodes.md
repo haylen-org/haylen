@@ -342,14 +342,14 @@ A `Component` is a handle to the component of one type that a node of either dim
 
 ### nodes.addComponentType(type, options)
 
-Adds a component type of Lua that the table `type` describes and returns a [`Connection`](signal.md#connection) that removes it. The values of its components live in C++ like those of every type, so `component:get`, `component:set`, saves, tweens of numbers and the inspector reach them, and its function `run` is called once for each phase it names, after the types added before it ran the phase in every tree, with the list of the nodes of its components that are on, the seconds of the phase and the name of the phase. The type leaves when its connection disconnects or its owner ends, which takes its components off every node. The table `options` takes `owner`, which is the [default owner](events.md#owners) when it is left out, so a module that reloads adds its type again. A type added again under the name of an earlier one takes properties of the same names and kinds, with any defaults, since the type registry keeps the type of its values for the whole run of the app.
+Adds a component type of Lua that the table `type` describes and returns a [`Connection`](signal.md#connection) that removes it. The values of its components live in C++ like those of every type, so `component:get`, `component:set`, saves, tweens of numbers and the inspector reach them, and its function `run` is called once for each phase it names, after the types added before it ran the phase in every tree, with the list of the nodes of its components that are on, the seconds of the phase and the name of the phase. The type leaves when its connection disconnects or its owner ends, which takes its components off every node. The table `options` takes `owner`, which is the [default owner](events.md#owners) when it is left out, so a module that reloads adds its type again. A type added again under the name of an earlier one takes properties of the same names, kinds and `options`, with any defaults, since the type registry keeps the type of its values for the whole run of the app.
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `name` | string | none | The name that `node:addComponent` takes, of letters and digits that start with a lowercase letter, such as `'spinner'`. |
 | `dimensions` | list of integers | `{2, 3}` | The dimensions whose nodes take the type, `2`, `3` or both. |
 | `phases` | list of strings | `{'update'}` | The [phases](../3d/nodes.md#phases-of-components) that call `run`: `'fixedUpdate'`, `'update'`, `'lateUpdate'` and `'afterTransforms'`. |
-| `properties` | table | none | The default value of each property by its name: a boolean, a number, a string, a vector, a quaternion or a color, whose kind is the kind of the property. |
+| `properties` | table | none | Each [property](#properties-of-a-type) by its name: its default value or a table that describes it. |
 | `run` | `function(nodes, seconds, phase)` | none | Called once for each phase with the nodes of the components of the type that are on, in no fixed order. |
 
 - A name that is not of letters and digits that start with a lowercase letter raises `A component type of Lua needs a "name" of letters and digits that starts with a lowercase letter, such as "spinner".`.
@@ -373,6 +373,32 @@ nodes.addComponentType({
     end,
 }, {owner = self})
 ```
+
+#### Properties of a type
+
+A property is its default value alone, whose kind is the kind of the property, or a table that also tells tools how to edit it:
+
+| Key | Type | Meaning |
+| --- | --- | --- |
+| `default` | boolean, number, string, vector, quaternion or color | The value that a new component starts with, which every property has. |
+| `range` | table | The values that tools offer for a number, `{min, max, step}`, such as the ends of a slider, where a `step` of `0` or no `step` takes any value between the ends. A script still sets any number. |
+| `options` | list of strings | The only texts that the property takes, which tools offer as a list. Another text raises an error, in a script as in a file. |
+| `asset` | boolean | Whether the text names an asset of the package, so saves keep the asset by its [id](../content/loading.md#asset-ids). |
+| `unit` | string | The unit that people read next to the value, such as `'meters'`. |
+| `group` | string | The group of properties that tools show it in, such as `'Motion'`. |
+| `hint` | string | The sentence that tools show next to it. |
+
+```lua
+local properties = {
+    speed = {default = 2, range = {min = 0, max = 10, step = 0.5}, unit = 'meters per second', group = 'Motion'},
+    mood = {default = 'calm', options = {'calm', 'angry'}, hint = 'How the guard starts the scene.'},
+    alert = false,
+}
+```
+
+- A `range` of a property that holds no number, or one that its default lies outside of, raises `The "range" of the property "<property>" of the component type "<name>" goes from "min" to "max" around a default value that is a number.`.
+- The keys `options` and `asset` of a property that holds no text raise `The property "<property>" of the component type "<name>" holds no text, and only a text takes "options" and "asset".`.
+- A default that the `options` lack raises `The default value "<value>" of the property "<property>" of the component type "<name>" is none of its "options".`.
 
 ### nodes.componentTypes()
 
@@ -467,6 +493,9 @@ Takes the component off its node.
 | `A component type of Lua needs a "name" of letters and digits that starts with a lowercase letter, such as "spinner".` | Raised by `nodes.addComponentType`, as its section explains. |
 | `The component type "<name>" needs the function "run", which receives the nodes of its components once for each phase.` | Raised by `nodes.addComponentType`, as its section explains. |
 | `The property "<property>" of the component type "<name>" takes a boolean, a number, a string, a vector, a quaternion or a color as its default value.` | Raised by `nodes.addComponentType`, as its section explains. |
+| `The "range" of the property "<property>" of the component type "<name>" goes from "min" to "max" around a default value that is a number.` | Raised by [Properties of a type](#properties-of-a-type), as its section explains. |
+| `The property "<property>" of the component type "<name>" holds no text, and only a text takes "options" and "asset".` | Raised by [Properties of a type](#properties-of-a-type), as its section explains. |
+| `The default value "<value>" of the property "<property>" of the component type "<name>" is none of its "options".` | Raised by [Properties of a type](#properties-of-a-type), as its section explains. |
 | `The component type "<name>" holds other properties than the type of the name that the app added before, or its name belongs to a type of the engine. Restart the app to change the properties of a component type.` | Raised by `nodes.addComponentType`, as its section explains. |
 | `A component type named "<name>" is registered already.` | Raised by `nodes.addComponentType`, as its section explains. |
 | `Unknown option "<key>".` | Raised by `nodes.addComponentType`, as its section explains. |

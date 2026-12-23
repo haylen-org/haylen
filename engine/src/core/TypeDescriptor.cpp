@@ -26,6 +26,10 @@ TypeDescriptor::Property::Property(std::string propertyName, Access propertyAcce
         throw std::invalid_argument(std::format("The property \"{}\" cannot be marked to animate. Only a property with a setter that always holds a number, an integer that is not an enum, a vector, a rotation, a color or a text animates.", name));
     }
 
+    if (!options.choices.empty() && access.kind != Variant::Kind::String) {
+        throw std::invalid_argument(std::format("The property \"{}\" cannot have choices. Only a property that holds a text has them.", name));
+    }
+
     if (options.defaultValue) {
         options.defaultValue = checkDefault(*options.defaultValue);
     }
@@ -56,6 +60,10 @@ Variant TypeDescriptor::Property::checkDefault(const Variant& value) const {
         throw std::invalid_argument(std::format("The default value {} of the property \"{}\" is no value of its enum.", value.getInteger(), name));
     }
 
+    if (given == Variant::Kind::String && !isChoice(value.getString())) {
+        throw std::invalid_argument(std::format("The default value \"{}\" of the property \"{}\" is none of its choices.", value.getString(), name));
+    }
+
     const Variant held = number ? Variant::fromNumber(static_cast<double>(value.getInteger())) : value;
     const bool ranged = options.range && (access.kind == Variant::Kind::Number || access.kind == Variant::Kind::Integer);
     const double amount = !ranged ? 0.0 : (access.kind == Variant::Kind::Number ? held.getNumber() : static_cast<double>(held.getInteger()));
@@ -72,6 +80,10 @@ std::string_view TypeDescriptor::Property::getEnumName(std::int64_t value) const
 
 std::optional<std::int64_t> TypeDescriptor::Property::findEnumValue(std::string_view value) const {
     return access.enumValue != nullptr ? access.enumValue(value) : std::nullopt;
+}
+
+bool TypeDescriptor::Property::isChoice(std::string_view text) const noexcept {
+    return options.choices.empty() || std::ranges::find(options.choices, text) != options.choices.end();
 }
 
 void TypeDescriptor::Property::setDefaultValue(const Variant& value) {
@@ -134,6 +146,10 @@ Variant TypeDescriptor::Property::convert(const Variant& value) const {
 
     if (given != access.kind) {
         throw std::invalid_argument(std::format("The property \"{}\" of \"{}\" takes a value of the kind \"{}\", not \"{}\".", name, owner->getName(), core::EnumNames<Variant::Kind>::name(access.kind), core::EnumNames<Variant::Kind>::name(given)));
+    }
+
+    if (given == Variant::Kind::String && !isChoice(value.getString())) {
+        throw std::invalid_argument(std::format("The property \"{}\" of \"{}\" has no option \"{}\".", name, owner->getName(), value.getString()));
     }
 
     if (given == Variant::Kind::Object && (value.getObject().type == nullptr || *value.getObject().type != *access.objectType)) {

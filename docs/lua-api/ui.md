@@ -4815,7 +4815,7 @@ The name of a kind is letters and digits that start with a lowercase letter, suc
 
 | Key | Type | Meaning |
 | --- | --- | --- |
-| `properties` | table | Optional. Maps the name of each property to its default value, a boolean, a number, a string, a vector, a quaternion or a color, with at most 64 properties. |
+| `properties` | table | Optional. Maps the name of each property to its default value, a boolean, a number, a string, a vector, a quaternion or a color, or to a table that describes the property, as the [properties of a component type](nodes.md#properties-of-a-type) do, with at most 64 properties. |
 | `build` | function | Optional when the kind has `paint`. Called as `build(properties)` with the table of the values of the properties of a node, and returns the node table of its tree, one node with its children. The tree takes no handlers, so the app hears the events of its nodes with [`ui.on`](#uionname-listener-options). |
 | `paint` | function | Optional when the kind has `build`. Called as `paint(properties, bounds, list, style)` with the table of the values of the properties of a node, its content as `{x = 0, y = 0, width, height}`, an empty list, which it fills with the [drawings of a kind](#drawings-of-a-kind), and the values of the style properties of the kind as the node resolves them in its states: each value of the node by its name, and a table of the values of each part under the name of the part. The node draws the list under its tree, in the place, the order and the clips of the node. |
 | `parts` | list of strings | Optional. The parts that the [styles](#styles) of the kind name. |

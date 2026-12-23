@@ -7,6 +7,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/ValueCheck.hpp"
 #include "haylen/lua/VariantConverter.hpp"
 
@@ -38,7 +39,6 @@ bool PropertySlots::isAnimated(Variant::Kind kind) noexcept {
     return kind == Variant::Kind::Number || kind == Variant::Kind::Vec2 || kind == Variant::Kind::Vec3 || kind == Variant::Kind::Vec4 || kind == Variant::Kind::Quat || kind == Variant::Kind::Color;
 }
 
-// A whole number is a number of Lua, so its property takes any number.
 std::vector<PropertySlots::Property> PropertySlots::read(lua_State* L, int index, const Owner& owner) {
     lua::ValueCheck::requireType(L, index, LUA_TTABLE);
     std::vector<Property> properties;
@@ -48,17 +48,7 @@ std::vector<PropertySlots::Property> PropertySlots::read(lua_State* L, int index
             throw std::invalid_argument(std::format("The \"properties\" of the {} \"{}\" map the names of the properties to their default values.", owner.noun, owner.name));
         }
 
-        Variant value = lua::VariantConverter::read(L, -1);
-        if (value.getKind() == Variant::Kind::Integer) {
-            value = Variant::fromNumber(static_cast<double>(value.getInteger()));
-        }
-
-        const Variant::Kind kind = value.getKind();
-        if (kind == Variant::Kind::Null || kind == Variant::Kind::Object || kind == Variant::Kind::List || kind == Variant::Kind::Map) {
-            throw std::invalid_argument(std::format("The property \"{}\" of the {} \"{}\" takes a boolean, a number, a string, a vector, a quaternion or a color as its default value.", lua_tostring(L, -2), owner.noun, owner.name));
-        }
-
-        properties.push_back({.name = lua_tostring(L, -2), .defaultValue = std::move(value)});
+        properties.push_back(readProperty(L, lua_tostring(L, -2), owner));
         lua_pop(L, 1);
     }
 
@@ -70,12 +60,72 @@ std::vector<PropertySlots::Property> PropertySlots::read(lua_State* L, int index
     return properties;
 }
 
+PropertySlots::Property PropertySlots::readProperty(lua_State* L, std::string_view name, const Owner& owner) {
+    const int value = lua_gettop(L);
+    if (!lua_istable(L, value)) {
+        return {.name = std::string(name), .defaultValue = readDefault(L, name, owner)};
+    }
+
+    const lua::Options fields(L, value, {kPropertyFields});
+    lua_getfield(L, value, "default");
+    Property property{.name = std::string(name), .defaultValue = readDefault(L, name, owner)};
+    const Variant::Kind kind = property.defaultValue.getKind();
+    fields.read("unit", property.options.unit);
+    fields.read("group", property.options.group);
+    fields.read("hint", property.options.hint);
+    fields.read("asset", property.options.flags.asset);
+    fields.read("options", property.options.choices);
+    if (kind != Variant::Kind::String && (property.options.flags.asset || !property.options.choices.empty())) {
+        throw std::invalid_argument(std::format("The property \"{}\" of the {} \"{}\" holds no text, and only a text takes \"options\" and \"asset\".", name, owner.noun, owner.name));
+    }
+
+    if (!property.options.choices.empty() && std::ranges::find(property.options.choices, property.defaultValue.getString()) == property.options.choices.end()) {
+        throw std::invalid_argument(std::format("The default value \"{}\" of the property \"{}\" of the {} \"{}\" is none of its \"options\".", property.defaultValue.getString(), name, owner.noun, owner.name));
+    }
+
+    if (lua_getfield(L, value, "range") != LUA_TNIL) {
+        property.options.range = readRange(L, lua_gettop(L));
+        const TypeDescriptor::Range& range = *property.options.range;
+        if (kind != Variant::Kind::Number || property.defaultValue.getNumber() < range.min || property.defaultValue.getNumber() > range.max) {
+            throw std::invalid_argument(std::format("The \"range\" of the property \"{}\" of the {} \"{}\" goes from \"min\" to \"max\" around a default value that is a number.", name, owner.noun, owner.name));
+        }
+    }
+
+    lua_settop(L, value);
+    return property;
+}
+
+// A whole number is a number of Lua, so its property takes any number.
+Variant PropertySlots::readDefault(lua_State* L, std::string_view name, const Owner& owner) {
+    Variant value = lua::VariantConverter::read(L, -1);
+    if (value.getKind() == Variant::Kind::Integer) {
+        value = Variant::fromNumber(static_cast<double>(value.getInteger()));
+    }
+
+    const Variant::Kind kind = value.getKind();
+    if (kind == Variant::Kind::Null || kind == Variant::Kind::Object || kind == Variant::Kind::List || kind == Variant::Kind::Map) {
+        throw std::invalid_argument(std::format("The property \"{}\" of the {} \"{}\" takes a boolean, a number, a string, a vector, a quaternion or a color as its default value.", name, owner.noun, owner.name));
+    }
+
+    return value;
+}
+
+TypeDescriptor::Range PropertySlots::readRange(lua_State* L, int index) {
+    lua::ValueCheck::requireType(L, index, LUA_TTABLE);
+    const lua::Options fields(L, index, {kRangeFields});
+    TypeDescriptor::Range range;
+    fields.read("min", range.min);
+    fields.read("max", range.max);
+    fields.read("step", range.step);
+    return range;
+}
+
 const TypeDescriptor& PropertySlots::describe(haylen::core::TypeRegistry& registry, std::string name, std::span<const Property> properties, const Owner& owner) {
     if (const TypeDescriptor* known = registry.find(name)) {
         const std::span<const TypeDescriptor::Property> held = known->getProperties();
         bool same = known->getOrigin() == TypeDescriptor::Origin::Script && held.size() == properties.size();
         for (std::size_t index = 0; same && index < held.size(); ++index) {
-            same = held[index].getName() == properties[index].name && held[index].getKind() == properties[index].defaultValue.getKind();
+            same = held[index].getName() == properties[index].name && held[index].getKind() == properties[index].defaultValue.getKind() && held[index].getChoices() == properties[index].options.choices;
         }
 
         if (!same) {
@@ -89,8 +139,11 @@ const TypeDescriptor& PropertySlots::describe(haylen::core::TypeRegistry& regist
     for (std::size_t slot = 0; slot < properties.size(); ++slot) {
         const Variant::Kind kind = properties[slot].defaultValue.getKind();
         const TypeDescriptor::Property::Access access{.kind = kind, .reader = &readSlot, .writer = &writeSlot, .context = &kSlots[slot]};
-        const TypeDescriptor::PropertyOptions options{.flags = {.serialize = true, .animate = isAnimated(kind), .inspect = true}};
-        values.properties.emplace_back(properties[slot].name, access, options);
+        TypeDescriptor::PropertyOptions options = properties[slot].options;
+        options.flags.serialize = true;
+        options.flags.animate = isAnimated(kind);
+        options.flags.inspect = true;
+        values.properties.emplace_back(properties[slot].name, access, std::move(options));
     }
 
     return registry.add(std::move(values));

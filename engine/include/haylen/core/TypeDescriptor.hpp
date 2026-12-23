@@ -65,6 +65,9 @@ class TypeDescriptor final {
         // The group of properties that a tool shows the property in, such as `Physics`, and the sentence it shows next to the property, such as a tooltip.
         std::string group{};
         std::string hint{};
+
+        // The texts that a string property takes, which an editor offers as a list, or none for a property that takes any text.
+        std::vector<std::string> choices{};
     };
 
     class Property final {
@@ -127,6 +130,12 @@ class TypeDescriptor final {
         [[nodiscard]] const std::string& getHint() const noexcept {
             return options.hint;
         }
+        [[nodiscard]] const std::vector<std::string>& getChoices() const noexcept {
+            return options.choices;
+        }
+
+        // Tells whether the property takes the text, which one without choices always does.
+        [[nodiscard]] bool isChoice(std::string_view text) const noexcept;
         [[nodiscard]] bool isReadOnly() const noexcept {
             return access.writer == nullptr;
         }
@@ -150,7 +159,7 @@ class TypeDescriptor final {
         [[nodiscard]] std::vector<std::string_view> getEnumNames() const;
         [[nodiscard]] std::string_view getEnumNameAt(std::size_t index) const;
 
-        // Reads and writes the property of an object of its owner type. A write takes a value of the kind of the property, null for a nullable property, the name of a value of an enum and a number for an integer when the number has no fraction. Both throw `std::invalid_argument` for a value it cannot take, and a write throws `std::logic_error` for a read-only property.
+        // Reads and writes the property of an object of its owner type. A write takes a value of the kind of the property, one of its choices for a text that has them, null for a nullable property, the name of a value of an enum and a number for an integer when the number has no fraction. Both throw `std::invalid_argument` for a value it cannot take, and a write throws `std::logic_error` for a read-only property.
         [[nodiscard]] Variant read(const void* object) const;
         void write(void* object, const Variant& value) const;
 

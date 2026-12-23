@@ -72,13 +72,10 @@ void TypesBinding::pushProperty(lua_State* L, const haylen::core::TypeDescriptor
     }
 
     if (property.isEnum()) {
-        const std::vector<std::string_view> names = property.getEnumNames();
-        lua_createtable(L, static_cast<int>(names.size()), 0);
-        for (std::size_t index = 0; index < names.size(); ++index) {
-            lua::Stack::push(L, names[index]);
-            lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
-        }
-
+        lua::Stack::push(L, property.getEnumNames());
+        lua_setfield(L, -2, "options");
+    } else if (!property.getChoices().empty()) {
+        lua::Stack::push(L, property.getChoices());
         lua_setfield(L, -2, "options");
     }
 }

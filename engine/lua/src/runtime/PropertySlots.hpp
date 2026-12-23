@@ -24,6 +24,9 @@ class PropertySlots final {
     struct Property {
         std::string name;
         haylen::core::Variant defaultValue;
+
+        // What tools show of the property and the choices of a text, without its marks and its default value.
+        haylen::core::TypeDescriptor::PropertyOptions options{};
     };
 
     // What the properties belong to in the messages, such as the `component type` named `spinner`.
@@ -32,13 +35,21 @@ class PropertySlots final {
         std::string_view name;
     };
 
-    // Reads a table that maps the names of the properties to their default values, in the order of their names, so the type is the same however Lua orders the table.
+    // Reads a table that maps the names of the properties to their default values, or to tables with the `default` and the description of a property, `{default, range = {min, max, step}, options, unit, group, hint, asset}`, in the order of their names, so the type is the same however Lua orders the table.
     [[nodiscard]] static std::vector<Property> read(lua_State* L, int index, const Owner& owner);
 
-    // Returns the type named `name` with a slot for each property, which a type of the same name and properties that a script added before, such as by a module that reloads, already registered. Throws `std::invalid_argument` for a name of a type of the engine and for a type of the name that holds other properties.
+    // Returns the type named `name` with a slot for each property, which a type of the same name and properties that a script added before, such as by a module that reloads, already registered. Throws `std::invalid_argument` for a name of a type of the engine and for a type of the name that holds other properties or other choices of a text.
     [[nodiscard]] static const haylen::core::TypeDescriptor& describe(haylen::core::TypeRegistry& registry, std::string name, std::span<const Property> properties, const Owner& owner);
 
   private:
+    static constexpr std::array<std::string_view, 7> kPropertyFields{"default", "range", "options", "unit", "group", "hint", "asset"};
+    static constexpr std::array<std::string_view, 3> kRangeFields{"min", "max", "step"};
+
+    // Reads the property at the top of the stack, a default value or a table that describes the property.
+    [[nodiscard]] static Property readProperty(lua_State* L, std::string_view name, const Owner& owner);
+    [[nodiscard]] static haylen::core::Variant readDefault(lua_State* L, std::string_view name, const Owner& owner);
+    [[nodiscard]] static haylen::core::TypeDescriptor::Range readRange(lua_State* L, int index);
+
     [[nodiscard]] static std::array<std::size_t, kMaxProperties> makeSlots() noexcept;
     [[nodiscard]] static haylen::core::Variant readSlot(const void* context, const void* object);
     static void writeSlot(const void* context, void* object, const haylen::core::Variant& value);

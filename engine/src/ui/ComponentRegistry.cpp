@@ -181,6 +181,10 @@ core::Variant ComponentRegistry::readValue(const core::TypeDescriptor::Property&
         return size == 3 ? core::Variant::fromVec3({at(0), at(1), at(2)}) : core::Variant::fromVec4({at(0), at(1), at(2), at(3)});
     }
 
+    if (value.is_string() && !typed.isChoice(value.get_ref<const std::string&>())) {
+        reader.fail(name, "takes one of its options");
+    }
+
     return core::VariantJson::fromJson(value);
 }
 

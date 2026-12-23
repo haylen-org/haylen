@@ -63,7 +63,7 @@ end
 | `range` | table or nil | The values that a number takes, `{min, max, step}`, where a `step` of `0` takes any value between the ends. |
 | `unit` | string or nil | The unit that people read next to the value, such as `'meters'`. |
 | `defaultValue` | any | The value that a new object of the type starts with, such as `1` or `'linear'`, or `nil` for a property without one. |
-| `options` | table or nil | For an enum, the names of its values in order, such as `{'nearest', 'linear'}`. |
+| `options` | table or nil | For an enum, the names of its values in order, such as `{'nearest', 'linear'}`, and for a text that takes only some values, those values. |
 | `group` | string or nil | The group of properties that tools show it in, such as `'Physics'`. |
 | `hint` | string or nil | The sentence that tools show next to it, such as a tooltip. |
 
