@@ -121,7 +121,7 @@ void Video::reopen(Opener opener) {
     error.clear();
     unsupported = false;
     atEnd = false;
-    jumping = false;
+    seeking = false;
     waiting.reset();
     controlledPlaying = false;
     controlledRate = 0.0F;
@@ -205,7 +205,6 @@ void Video::seek(double seconds) {
         throw std::invalid_argument("A video seeks to a finite number of seconds.");
     }
 
-    jumping = false;
     waiting.reset();
     followed.reset();
     jump(seconds);
@@ -221,6 +220,7 @@ void Video::jump(double seconds) {
 
     shownTime = time;
     atEnd = false;
+    seeking = true;
 
     if (state == State::Ready && shared->info.clocked) {
         shared->decoder.seek(time);
@@ -270,10 +270,9 @@ void Video::chase(double target) {
         return;
     }
 
-    if (jumping) {
+    if (seeking) {
         waiting = target;
     } else if (!reaches(target)) {
-        jumping = true;
         jump(target);
         return;
     }
@@ -298,7 +297,7 @@ bool Video::reaches(double seconds) const {
 }
 
 void Video::finishJump() {
-    jumping = false;
+    seeking = false;
     if (const std::optional<double> next = std::exchange(waiting, std::nullopt)) {
         chase(*next);
     }
@@ -418,7 +417,7 @@ void Video::update(double seconds, bool running) {
     bool exhausted = false;
     {
         const std::scoped_lock lock(shared->mutex);
-        std::size_t passed = jumping && !shared->queued.empty() ? 1 : 0;
+        std::size_t passed = seeking && !shared->queued.empty() ? 1 : 0;
         while (passed < shared->queued.size() && shared->queued[passed].timestamp <= time) {
             ++passed;
         }
@@ -490,6 +489,8 @@ void Video::finishOpening(std::string failure) {
 
     state = State::Ready;
 
+    // The first picture arrives as the picture of a jump does, so a paused video shows it too.
+    seeking = true;
     if (time > 0.0) {
         jump(time);
     }

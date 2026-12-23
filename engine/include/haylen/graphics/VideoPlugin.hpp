@@ -57,7 +57,7 @@ class VideoPlugin final : public core::Plugin {
     // Opens the reader of a file of the package, or of the bytes of a file from memory, through the decoders on a worker.
     [[nodiscard]] Video::Opener makeOpener(core::Engine& engine, const VideoFile& file) const;
 
-    // Whether a video loads or plays in a frame that its process mode runs, so its picture changes.
+    // Whether a video loads, waits for the picture of its time or plays in a frame that its process mode runs, so its picture changes.
     [[nodiscard]] bool isMoving() const;
 
     void reopen(core::Engine& engine, const std::string& path);
@@ -71,7 +71,7 @@ class VideoPlugin final : public core::Plugin {
     std::vector<Loading> loading;
     core::ScopedConnection reloads;
 
-    // The videos the frame updates, kept between frames so they allocate nothing, and whether one of them loaded or played in the last frame.
+    // The videos the frame updates, kept between frames so they allocate nothing, and whether one of them moved in the last frame.
     std::vector<std::shared_ptr<Video>> updating;
     bool animating = false;
 };

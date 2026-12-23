@@ -212,6 +212,11 @@ int VideoBinding::isPlaying(lua_State* L) {
     return 1;
 }
 
+int VideoBinding::isSeeking(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<haylen::graphics::Video>(L, 1).isSeeking());
+    return 1;
+}
+
 int VideoBinding::isCompleted(lua_State* L) {
     lua::Stack::push(L, lua::Userdata::check<haylen::graphics::Video>(L, 1).isEnded());
     return 1;
@@ -324,6 +329,7 @@ void VideoBinding::install(lua_State* L) {
         .property("duration", &lua::Binding::native<&getDuration>)
         .property("time", &lua::Binding::native<&getTime>, &lua::Binding::native<&setTime>)
         .property("playing", &lua::Binding::native<&isPlaying>)
+        .property("seeking", &lua::Binding::native<&isSeeking>)
         .property("completed", &lua::Binding::native<&isCompleted>)
         .property("state", &lua::Binding::native<&getState>)
         .property("error", &lua::Binding::native<&getError>)

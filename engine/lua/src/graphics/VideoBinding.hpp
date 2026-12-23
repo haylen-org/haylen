@@ -78,6 +78,7 @@ class VideoBinding final {
     static int getTime(lua_State* L);
     static int setTime(lua_State* L);
     static int isPlaying(lua_State* L);
+    static int isSeeking(lua_State* L);
     static int isCompleted(lua_State* L);
     static int getState(lua_State* L);
     static int getError(lua_State* L);

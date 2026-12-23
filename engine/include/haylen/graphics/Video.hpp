@@ -133,6 +133,10 @@ class Video final {
     [[nodiscard]] bool isPlaying() const noexcept {
         return playing;
     }
+    // Whether the picture of the time that the video opened at or moved to is still to come, which a paused video waits for too.
+    [[nodiscard]] bool isSeeking() const noexcept {
+        return seeking;
+    }
     [[nodiscard]] bool isClosed() const noexcept {
         return closed;
     }
@@ -233,8 +237,8 @@ class Video final {
     // The time of the frame that shows.
     double shownTime = 0.0;
 
-    // Whether a jump of a followed time waits for its picture, the time that waits for that jump, and the time followed last, with whether a decoder with a clock of its own runs to follow it in this frame, which a frame without a followed time lacks.
-    bool jumping = false;
+    // Whether a jump waits for its picture, the followed time that waits for that jump, and the time followed last, with whether a decoder with a clock of its own runs to follow it in this frame, which a frame without a followed time lacks.
+    bool seeking = false;
     std::optional<double> waiting;
     std::optional<double> followed;
     std::optional<bool> followedRuns;

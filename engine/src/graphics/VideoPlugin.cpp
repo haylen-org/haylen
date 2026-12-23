@@ -65,7 +65,7 @@ void VideoPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageCont
         const core::ProcessMode mode = video->getProcessMode() == core::ProcessMode::Inherit ? core::ProcessMode::Pausable : video->getProcessMode();
         const bool running = clock.canProcess(mode);
         video->update(clock.getUnscaledDelta(), running);
-        animating = animating || video->getState() == Video::State::Loading || (video->isPlaying() && running);
+        animating = animating || video->getState() == Video::State::Loading || (video->getState() == Video::State::Ready && video->isSeeking()) || (video->isPlaying() && running);
     }
 
     updating.clear();
