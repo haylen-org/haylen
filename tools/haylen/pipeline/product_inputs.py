@@ -9,7 +9,7 @@ from haylen.model.resolved_product import ResolvedProduct
 
 
 class ProductInputs:
-    """Hashes everything a preparation reads from the app and its plugins: the resolved product, the secret parameters that reach the engine parts of the plugins, which the description of the product leaves out, the files of the package, the folders of the plugins, the C++ sources of the app and the files and the `afterPrepare` scripts that the sections of `platforms` name. Two preparations with the same digest, the same tooling, backend, template and SDK write the same project."""
+    """Hashes everything a preparation reads from the app and its plugins: the resolved product, the secret parameters that reach the engine parts of the plugins, which the description of the product leaves out, the files of the app that the parameters of the plugins name, the files of the package, the folders of the plugins, the C++ sources of the app and the files and the `afterPrepare` scripts that the sections of `platforms` name. Two preparations with the same digest, the same tooling, backend, template and SDK write the same project."""
 
     IGNORED = frozenset({".DS_Store", ".git", "build", ".gradle", ".cxx", ".kotlin"})
     # The folders of a plugin that a development run reloads or runs itself: its Lua API, its content and its tool extensions.
@@ -37,11 +37,14 @@ class ProductInputs:
 
     @staticmethod
     def native(product: ResolvedProduct) -> dict[str, Path]:
-        """The files that a build compiles or packs into the native parts of an app: every file of the folders of its plugins besides their Lua API, their content and their tool extensions, the C++ sources of the app and the projects of its native libraries."""
+        """The files that a build compiles or packs into the native parts of an app: every file of the folders of its plugins besides their Lua API, their content and their tool extensions, the files of the app that their parameters name, the C++ sources of the app and the projects of its native libraries."""
         files = {}
         for plugin in product.plugins:
             found = ProductInputs.folder(f"plugin:{plugin.id}", plugin.folder)
             files |= {name: path for name, path in found.items() if path.relative_to(plugin.folder).parts[0] not in ProductInputs.DEVELOPED}
+            for name, parameter in plugin.manifest.parameters.items():
+                if parameter.type == "file" and name in plugin.parameters:
+                    files[f"parameter:{plugin.id}:{name}"] = product.app.folder / str(plugin.parameters[name])
         if product.app.cpp is not None:
             files |= {f"cpp:{path}": path for path in (*product.app.cpp.files(), *product.app.cpp.headers())}
         for library in product.primary.native_libraries:

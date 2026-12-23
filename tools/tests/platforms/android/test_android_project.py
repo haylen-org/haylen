@@ -365,6 +365,9 @@ class AndroidProjectTest:
         project = fixture.prepare(fixture.resolve(app)).project
 
         assert (project / "app" / "services.json").read_text(encoding="utf-8") == "{}"
+        (app / "config" / "services.json").write_text('{"project": 2}', encoding="utf-8")
+        fixture.prepare(fixture.resolve(app))
+        assert (project / "app" / "services.json").read_text(encoding="utf-8") == '{"project": 2}'
         assert (project / "app" / "cloud-rules.txt").read_text(encoding="utf-8") == "-keep class cloud.**"
         assert (project / "app" / "src" / "main" / "res" / "drawable" / "banner.xml").read_text(encoding="utf-8") == "<vector />"
 
