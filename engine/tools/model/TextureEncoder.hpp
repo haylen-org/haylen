@@ -63,6 +63,9 @@ class TextureEncoder final {
     static Result write(const std::filesystem::path& input, const std::filesystem::path& output, std::span<const Format> formats, const Options& options);
 
   private:
+    // The level of Zstandard of the textures that a build prepares once and every device reads.
+    static constexpr int kCompression = 12;
+
     [[nodiscard]] static TextureLevels read(std::span<const std::uint8_t> image, const Options& options, int maxSide, std::string_view file);
     [[nodiscard]] static Format choose(const TextureLevels& levels, std::span<const Format> formats, const Options& options, std::string_view file);
     [[nodiscard]] static bool holdsBlocks(const TextureLevels& levels, int side);

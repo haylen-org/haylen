@@ -97,6 +97,11 @@ class TextureResource final {
     [[nodiscard]] bool isTarget() const noexcept {
         return viewed != nullptr ? viewed->target : target;
     }
+
+    // Whether the colors of the texture are multiplied by their alpha, as canvases leave them in the image of a render target, while any other texture holds its colors as they are.
+    [[nodiscard]] bool isPremultiplied() const noexcept {
+        return isTarget() && !isStorage();
+    }
     [[nodiscard]] std::string_view getLabel() const noexcept {
         return label;
     }

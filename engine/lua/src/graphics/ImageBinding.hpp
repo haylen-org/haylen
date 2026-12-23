@@ -15,6 +15,7 @@
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/ImageComparison.hpp"
 #include "haylen/graphics/ImageFilters.hpp"
+#include "haylen/graphics/TextureWriter.hpp"
 #include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Type.hpp"
 
@@ -73,12 +74,18 @@ class ImageBinding final {
     static int readTexture(lua_State* L);
     static int readTextureLight(lua_State* L);
 
+    // Makes the image file of a texture with `texture:encodeAsync(format, {mipLevel, layer, compression})`, which returns a promise of its bytes, and writes it into the user storage with `texture:writeAsync(path, {format, mipLevel, layer, compression})`, whose format is the one that the extension of the path names without the option.
+    static int encodeTexture(lua_State* L);
+    static int writeTexture(lua_State* L);
+
     // Reads the gradient table at the index, `{kind, stops, colors, angle, center, radius, dither}`, which `Image:fillGradient` and the boxes of `haylen.graphics2d` take.
     [[nodiscard]] static haylen::graphics::Gradient readGradient(lua_State* L, int index);
 
   private:
     static constexpr std::array<std::string_view, 2> kBlitFields{"source", "blend"};
     static constexpr std::array<std::string_view, 2> kLayerFields{"mipLevel", "layer"};
+    static constexpr std::array<std::string_view, 1> kCompressionFields{"compression"};
+    static constexpr std::array<std::string_view, 2> kWriteFields{"format", "compression"};
 
     // The farthest that the corner or the size of an area of an image reaches, so their sums stay whole numbers.
     static constexpr float kMaxAreaPixels = 1073741824.0F;
@@ -104,6 +111,9 @@ class ImageBinding final {
 
     // Reads the mip level and the layer that the options at the index of a read name, the first ones without them.
     [[nodiscard]] static haylen::graphics::Device::TextureLayer readLayer(lua_State* L, int index);
+
+    // Reads the options of the file of a texture at the index, which may also hold the keys of `fileFields`.
+    [[nodiscard]] static haylen::graphics::TextureWriter::Options readFileOptions(lua_State* L, int index, std::span<const std::string_view> fileFields);
 
     // Refuses a read of light that holds more floats than a float buffer takes, of the pixels of the subject, such as `render target`.
     static void checkLight(std::string_view subject, int width, int height);

@@ -55,8 +55,6 @@ class TextureReads final {
     static constexpr int kTurnBlock = 1;
     static constexpr std::size_t kChannels = 4;
 
-    // Whether 8 bits for each channel hold what the format does.
-    [[nodiscard]] static bool fitsBytes(gpu::Device::PixelFormat format) noexcept;
     [[nodiscard]] static std::string_view getProgramName(gpu::Device::TextureType type, bool floats) noexcept;
     [[nodiscard]] RenderTarget drawLayer(Device& device, const Texture& texture, Device::TextureLayer place, bool floats);
     [[nodiscard]] gpu::Device::Pipeline getPipeline(Device& device, gpu::Device::TextureType type, bool floats);

@@ -232,6 +232,31 @@ class ImageInfo final {
         return core::EnumNames<Device::PixelFormat>::name(format).ends_with(kSrgb);
     }
 
+    // Whether 8 bits for each channel, from 0 to 1, hold every value of a color format.
+    [[nodiscard]] static constexpr bool fitsBytes(Device::PixelFormat format) noexcept {
+        switch (format) {
+        case Device::PixelFormat::Rgb10A2:
+        case Device::PixelFormat::Rg11B10Float:
+        case Device::PixelFormat::R16Float:
+        case Device::PixelFormat::Rg16Float:
+        case Device::PixelFormat::Rgba16Float:
+        case Device::PixelFormat::R32Float:
+        case Device::PixelFormat::Rg32Float:
+        case Device::PixelFormat::Rgba32Float:
+        case Device::PixelFormat::Bc4Snorm:
+        case Device::PixelFormat::Bc5Snorm:
+        case Device::PixelFormat::Bc6hUfloat:
+        case Device::PixelFormat::Bc6hFloat:
+        case Device::PixelFormat::EacR11:
+        case Device::PixelFormat::EacR11Snorm:
+        case Device::PixelFormat::EacRg11:
+        case Device::PixelFormat::EacRg11Snorm:
+            return false;
+        default:
+            return getCompression(format) != Compression::AstcHdr;
+        }
+    }
+
     // The format of the same pixels whose samples stay encoded with the curve of sRGB, such as `Bc7` for `Bc7Srgb`, which is any other format itself.
     [[nodiscard]] static constexpr Device::PixelFormat getEncoded(Device::PixelFormat format) noexcept {
         std::string_view name = core::EnumNames<Device::PixelFormat>::name(format);

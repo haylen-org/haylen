@@ -36,6 +36,7 @@
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "haylen/storage/UserStorage.hpp"
 
 namespace haylen::lua::graphics {
 
@@ -437,6 +438,82 @@ int ImageBinding::readTextureLight(lua_State* L) {
     promise.tie(L, 2, "texture:readLightAsync", [cancellation] { cancellation->end(); });
     promise.push(L);
     return 1;
+}
+
+int ImageBinding::encodeTexture(lua_State* L) {
+    const haylen::graphics::Texture texture = lua::Userdata::check<haylen::graphics::Texture>(L, 1);
+    const auto format = lua::Stack::read<haylen::graphics::TextureWriter::Format>(L, 2);
+    const haylen::graphics::TextureWriter::Options options = readFileOptions(L, 3, kCompressionFields);
+
+    haylen::core::Engine& engine = lua::Runtime::getEngine(L);
+    const lua::Promise promise(engine);
+    const auto cancellation = std::make_shared<haylen::core::LifetimeSource>();
+    // clang-format off
+    haylen::graphics::TextureWriter::encode(engine.getGraphics(), engine.getJobs(), texture, format, options, [promise](std::optional<std::vector<std::uint8_t>> file, const std::string& error) {
+        if (!file) {
+            promise.reject(error);
+            return;
+        }
+
+        auto bytes = std::make_shared<std::vector<std::uint8_t>>(std::move(*file));
+        promise.resolveWith([bytes](lua_State* state) { lua_pushlstring(state, reinterpret_cast<const char*>(bytes->data()), bytes->size()); });
+    }, cancellation->getLifetime());
+    // clang-format on
+    promise.tie(L, 3, "texture:encodeAsync", [cancellation] { cancellation->end(); });
+    promise.push(L);
+    return 1;
+}
+
+int ImageBinding::writeTexture(lua_State* L) {
+    const haylen::graphics::Texture texture = lua::Userdata::check<haylen::graphics::Texture>(L, 1);
+    std::string path = lua::Stack::read<std::string>(L, 2);
+    const haylen::graphics::TextureWriter::Options options = readFileOptions(L, 3, kWriteFields);
+    std::optional<haylen::graphics::TextureWriter::Format> format = haylen::graphics::TextureWriter::findFormat(path);
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, 3, {kWriteFields, kLayerFields, lua::Promise::kTieOptions})) {
+        fields->read("format", format);
+    }
+
+    if (!format) {
+        throw std::invalid_argument(std::format("The path \"{}\" does not end with \".png\", \".exr\" or \".ktx2\". Name the format of the file with the option \"format\".", path));
+    }
+
+    haylen::core::Engine& engine = lua::Runtime::getEngine(L);
+    const lua::Promise promise(engine);
+    const auto cancellation = std::make_shared<haylen::core::LifetimeSource>();
+    const haylen::core::Lifetime lifetime = cancellation->getLifetime();
+    // clang-format off
+    const auto finish = [promise](haylen::core::JobSystem::Result<std::monostate> result) {
+        if (!result.isOk()) {
+            promise.reject(std::move(result.error));
+            return;
+        }
+
+        promise.resolve(true);
+    };
+    haylen::graphics::TextureWriter::encode(engine.getGraphics(), engine.getJobs(), texture, *format, options, [&files = engine.getStorage(), path = std::move(path), promise, finish, lifetime](std::optional<std::vector<std::uint8_t>> file, const std::string& error) {
+        if (!file) {
+            promise.reject(error);
+            return;
+        }
+
+        static_cast<void>(files.writeAsync(path, std::move(*file), finish, lifetime));
+    }, lifetime);
+    // clang-format on
+    promise.tie(L, 3, "texture:writeAsync", [cancellation] { cancellation->end(); });
+    promise.push(L);
+    return 1;
+}
+
+haylen::graphics::TextureWriter::Options ImageBinding::readFileOptions(lua_State* L, int index, std::span<const std::string_view> fileFields) {
+    haylen::graphics::TextureWriter::Options options;
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, index, {fileFields, kLayerFields, lua::Promise::kTieOptions})) {
+        fields->read("mipLevel", options.place.mipLevel);
+        fields->read("layer", options.place.layer);
+        fields->read("compression", options.compression);
+        lua::Cancellation::check(L, index);
+    }
+
+    return options;
 }
 
 haylen::graphics::Device::TextureLayer ImageBinding::readLayer(lua_State* L, int index) {

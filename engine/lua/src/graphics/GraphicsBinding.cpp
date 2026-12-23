@@ -1058,6 +1058,8 @@ void GraphicsBinding::install(lua_State* L) {
         .function("view", &lua::Binding::native<&viewTexture>)
         .function("readAsync", &lua::Binding::native<&ImageBinding::readTexture>)
         .function("readLightAsync", &lua::Binding::native<&ImageBinding::readTextureLight>)
+        .function("encodeAsync", &lua::Binding::native<&ImageBinding::encodeTexture>)
+        .function("writeAsync", &lua::Binding::native<&ImageBinding::writeTexture>)
         .property("width", &lua::Binding::native<&textureWidth>)
         .property("height", &lua::Binding::native<&textureHeight>)
         .property("filter", &lua::Binding::native<&textureFilter>)

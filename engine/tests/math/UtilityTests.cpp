@@ -33,6 +33,15 @@ TEST(HalfFloatTest, KeepsTheSignOfNegativeValues) {
     EXPECT_EQ(HalfFloat::fromFloat(-2.0F), HalfFloat::fromFloat(2.0F) | HalfFloat::kSign);
 }
 
+// A file of light keeps what is infinite or not a number, which a texture clamps.
+TEST(HalfFloatTest, KeepsWhatIsNotFiniteOnlyWhenAsked) {
+    EXPECT_EQ(HalfFloat::fromAnyFloat(std::numeric_limits<float>::infinity()), HalfFloat::kInfinite);
+    EXPECT_EQ(HalfFloat::fromAnyFloat(-std::numeric_limits<float>::infinity()), HalfFloat::kInfinite | HalfFloat::kSign);
+    EXPECT_EQ(HalfFloat::fromAnyFloat(std::numeric_limits<float>::quiet_NaN()), HalfFloat::kNotANumber);
+    EXPECT_EQ(HalfFloat::fromAnyFloat(-1.5F), HalfFloat::fromFloat(-1.5F));
+    EXPECT_EQ(HalfFloat::fromFloat(std::numeric_limits<float>::infinity()), HalfFloat::fromFloat(HalfFloat::kLargest));
+}
+
 TEST(SpringTest, ReachesTheTargetWithoutOvershooting) {
     Spring spring(0.0F, 0.25F);
     float previous = 0.0F;

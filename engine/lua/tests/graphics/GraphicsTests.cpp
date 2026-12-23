@@ -13,6 +13,7 @@
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/RenderGraph.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
+#include "support/GiveUpCheck.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/TestFiles.hpp"
 #include "support/TestPaths.hpp"
@@ -481,6 +482,47 @@ TEST(GraphicsTest, ReadsTheLayersOfTextures) {
     EXPECT_NE(fixture.lua("cube:readAsync({mipLevel = 4})").find("The texture has 4 mip levels, counted from 0, so a read of the level 4 finds none."), std::string::npos);
     EXPECT_NE(fixture.lua("cube:readLightAsync({layer = 6})").find("The mip level 0 of the texture has 6 layers, counted from 0, so a read of the layer 6 finds none."), std::string::npos);
     EXPECT_NE(fixture.lua("cube:readAsync({level = 1})").find("Unknown option \"level\"."), std::string::npos);
+}
+
+// The file of a texture reaches Lua as its bytes and the user storage under a path, whose extension names the format unless the option does, and a call that its owner gives up writes nothing.
+TEST(GraphicsTest, WritesTheFilesOfTextures) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        graphics, storage = require('haylen.graphics'), require('haylen.storage')
+        cube = graphics.newTexture(8, 8, {kind = 'cube', mipmaps = true})
+        require('async').spawn(function()
+            local image = graphics.decodeImage(cube:encodeAsync('png', {mipLevel = 1, layer = 5}):await())
+            cube:writeAsync('shots/cube.ktx2', {compression = 1}):await()
+            cube:writeAsync('shots/face', {format = 'exr', layer = 2}):await()
+            local ktx2, exr = storage.readText('shots/cube.ktx2'), storage.readText('shots/face')
+            done = image.width .. 'x' .. image.height .. ' ' .. ktx2:sub(2, 7) .. ' ' .. exr:byte(1)
+        end)
+    )");
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return done") != "nil" || fixture.engine().getError() != nullptr; }));
+    ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
+    EXPECT_EQ(fixture.lua("return done"), "4x4 KTX 20 118");
+    EXPECT_NE(fixture.lua("cube:writeAsync('shots/cube.jpg')").find("The path \"shots/cube.jpg\" does not end with \".png\", \".exr\" or \".ktx2\". Name the format of the file with the option \"format\"."), std::string::npos);
+    EXPECT_NE(fixture.lua("cube:encodeAsync('ktx2', {layer = 1})").find("A KTX2 file holds every mip level and every layer of its texture, so it takes no mip level and no layer."), std::string::npos);
+    EXPECT_NE(fixture.lua("cube:encodeAsync('ktx2', {compression = 20})").find("The compression of a KTX2 file goes from 1 to 19, and 20 is outside it."), std::string::npos);
+    EXPECT_NE(fixture.lua("cube:encodeAsync('png', {format = 'exr'})").find("Unknown option \"format\"."), std::string::npos);
+
+    test::GiveUpCheck check(fixture);
+    // clang-format off
+    fixture.runLua(R"(
+        giveUp('texture:encodeAsync', 'owner', cube:encodeAsync('png', {owner = owner}))
+        giveUp('texture:encodeAsync', 'cancel', cube:encodeAsync('ktx2', {cancel = cancellation}))
+        giveUp('texture:writeAsync', 'owner', cube:writeAsync('shots/owned.png', {owner = owner}))
+        giveUp('texture:writeAsync', 'cancel', cube:writeAsync('shots/cancelled.exr', {cancel = cancellation}))
+        owner = nil
+        collectgarbage()
+        cancellation:cancel()
+    )");
+    // clang-format on
+    EXPECT_EQ(check.settle(), "");
+    fixture.frames(5);
+    EXPECT_EQ(fixture.lua("return storage.exists('shots/owned.png') or storage.exists('shots/cancelled.exr')"), "false");
 }
 
 // Buffers take their usages and update by name, refuse what no device allows with a sentence, take writes and copies, and read their bytes back in a later frame, which the headless device hands over as zeros.

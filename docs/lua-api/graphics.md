@@ -569,6 +569,57 @@ async.spawn(function()
 end)
 ```
 
+### texture:encodeAsync(format, options)
+
+Returns a promise of a string with the bytes of an image file of the texture, in the format `'png'`, `'exr'` or `'ktx2'`. It writes a texture of every kind and every color format, and the picture of a render target through its `texture`. The GPU copies the pixels without holding the frames up and the task pool encodes the file.
+
+| Format | What the file holds |
+| --- | --- |
+| `'png'` | One layer of one mip level in 8 bits a channel, with straight colors. The values of the texture clamp from 0 to 1. |
+| `'exr'` | One layer of one mip level as linear light, which goes above 1 and below 0. The colors are multiplied by their alpha, as OpenEXR keeps them, in half floats, or in 32-bit floats for the formats `'r32Float'`, `'rg32Float'` and `'rgba32Float'`. |
+| `'ktx2'` | The whole texture, every mip level of every layer, face and slice, with straight colors. A format that fits 8 bits a channel keeps them with its color space, and any other format becomes linear light in half floats or 32-bit floats. [`assets.load`](assets.md#assetsloadpath-type-options) reads such a file as a texture. |
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `mipLevel` | integer | `0` | The mip level of a `'png'` or an `'exr'` file, counted from the largest. |
+| `layer` | integer | `0` | The layer, face or slice of a `'png'` or an `'exr'` file, counted from 0. |
+| `compression` | integer | `3` | How hard Zstandard compresses a `'ktx2'` file, from 1, the fastest, to 19, the smallest file. |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
+
+It raises the errors of [`texture:readAsync`](#texturereadasyncoptions). A `'ktx2'` file with a mip level or a layer raises `A KTX2 file holds every mip level and every layer of its texture, so it takes no mip level and no layer.`, and a compression out of its range raises `The compression of a KTX2 file goes from 1 to 19, and <n> is outside it.`. A large `'ktx2'` file reads its layers over several frames, and a texture that takes another size meanwhile rejects the promise with `The texture took another size while its KTX2 file was written. Write it again.`. A call that its owner or its cancellation gives up rejects with the message `The call "texture:encodeAsync" was cancelled.`.
+
+```lua
+local async = require('async')
+local graphics = require('haylen.graphics')
+
+local canvas = graphics.newRenderTarget(256, 256)
+
+async.spawn(function()
+    local file = canvas.texture:encodeAsync('png'):await()
+    print('The picture takes ' .. #file .. ' bytes.')
+end)
+```
+
+### texture:writeAsync(path, options)
+
+Writes an image file of the texture into the [user storage](storage.md) and returns a promise of `true` once the file is whole. The extension of the path names the format, `.png`, `.exr` or `.ktx2`. The options are those of [`texture:encodeAsync`](#textureencodeasyncformat-options), and the option `format` names the format of a path with another extension.
+
+It raises the same errors, and a path without one of these extensions and without `format` raises `The path "<path>" does not end with ".png", ".exr" or ".ktx2". Name the format of the file with the option "format".`. A path that leaves the storage or a full disk rejects the promise, as [`storage.writeTextAsync`](storage.md#storagewritetextasyncpath-text-options) fails. A call that its owner or its cancellation gives up rejects with the message `The call "texture:writeAsync" was cancelled.`.
+
+```lua
+local async = require('async')
+local graphics = require('haylen.graphics')
+
+local light = graphics.newRenderTarget(256, 256, {colors = {'rgba16Float'}})
+
+async.spawn(function()
+    light.texture:writeAsync('shots/light.exr'):await()
+    light.texture:writeAsync('shots/light.ktx2', {compression = 9}):await()
+    print('Both files are in the storage of the app.')
+end)
+```
+
 ## ExternalTexture
 
 An `ExternalTexture`, named `haylen.ExternalTexture` in messages, shows the frames that something outside the app produces, such as the camera or the video decoder of a plugin, whose native part pushes them from any thread. The function [`handle:videoStream(name)`](platform.md#handlevideostreamname) returns the external texture of a video stream of a plugin. The engine keeps only the newest frame, and the graphics plugin uploads it into the texture at the start of a frame when it is new. So the texture changes at most once per frame, however fast the frames come. A frame of another size resizes the texture in place, so a sprite or a material that holds the texture keeps showing the current frame. The texture samples linearly. Two values of the same external texture are equal with `==`.

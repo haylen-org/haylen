@@ -26,13 +26,11 @@ void TextureReads::draw(Device& device, Readbacks& readbacks) {
     std::vector<Waiting> drawn = std::exchange(waiting, {});
     for (Waiting& entry : drawn) {
         const bool light = std::holds_alternative<Device::LightReadCallback>(entry.done);
-        const bool floats = light && !fitsBytes(entry.texture.getFormat());
+        const bool floats = light && !gpu::ImageInfo::fitsBytes(entry.texture.getFormat());
         try {
             const RenderTarget target = drawLayer(device, entry.texture, entry.place, floats);
 
-            // Canvases leave colors multiplied by their alpha in the image of a render target, and any other texture holds its colors as they are.
-            const TextureResource& resource = *entry.texture.getResource();
-            const Readbacks::Pixels bytes = resource.isTarget() && !resource.isStorage() ? Readbacks::Pixels::Rendered : Readbacks::Pixels::Straight;
+            const Readbacks::Pixels bytes = entry.texture.getResource()->isPremultiplied() ? Readbacks::Pixels::Rendered : Readbacks::Pixels::Straight;
             readbacks.readTarget(target, std::move(entry.done), floats ? Readbacks::Pixels::FloatBits : bytes);
         } catch (const std::exception& error) {
             Readbacks::fail(entry.done, error.what());
@@ -47,30 +45,6 @@ void TextureReads::cancel() noexcept {
 void TextureReads::clear() noexcept {
     waiting.clear();
     shader.reset();
-}
-
-bool TextureReads::fitsBytes(gpu::Device::PixelFormat format) noexcept {
-    switch (format) {
-    case gpu::Device::PixelFormat::Rgb10A2:
-    case gpu::Device::PixelFormat::Rg11B10Float:
-    case gpu::Device::PixelFormat::R16Float:
-    case gpu::Device::PixelFormat::Rg16Float:
-    case gpu::Device::PixelFormat::Rgba16Float:
-    case gpu::Device::PixelFormat::R32Float:
-    case gpu::Device::PixelFormat::Rg32Float:
-    case gpu::Device::PixelFormat::Rgba32Float:
-    case gpu::Device::PixelFormat::Bc4Snorm:
-    case gpu::Device::PixelFormat::Bc5Snorm:
-    case gpu::Device::PixelFormat::Bc6hUfloat:
-    case gpu::Device::PixelFormat::Bc6hFloat:
-    case gpu::Device::PixelFormat::EacR11:
-    case gpu::Device::PixelFormat::EacR11Snorm:
-    case gpu::Device::PixelFormat::EacRg11:
-    case gpu::Device::PixelFormat::EacRg11Snorm:
-        return false;
-    default:
-        return gpu::ImageInfo::getCompression(format) != gpu::ImageInfo::Compression::AstcHdr;
-    }
 }
 
 std::string_view TextureReads::getProgramName(gpu::Device::TextureType type, bool floats) noexcept {

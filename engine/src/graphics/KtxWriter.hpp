@@ -6,15 +6,18 @@
 #include <span>
 #include <vector>
 
+#include "haylen/gpu/Device.hpp"
+
 namespace haylen::graphics {
 
-// Writes the KTX2 file of a flat texture in a format of the GPU, whose mip levels are each supercompressed with Zstandard, which the textures of the engine read on every device: 8 bits for each channel, half floats of linear light, BC6H, BC7 or a block size of ASTC, each with the data format descriptor of its format.
+// Writes the KTX2 file of a texture of any kind in a format of the GPU, whose mip levels are each supercompressed with Zstandard, which the textures of the engine read on every device: 8 bits for each channel, half floats or floats of linear light, BC6H, BC7 or a block size of ASTC, each with the data format descriptor of its format.
 class KtxWriter final {
   public:
     // How the values of a format hold their color, which its data format descriptor tells.
     enum class Kind : std::uint8_t {
         Rgba8,
         Rgba16Float,
+        Rgba32Float,
         Bc6h,
         Bc7,
         Astc,
@@ -32,26 +35,39 @@ class KtxWriter final {
 
         [[nodiscard]] static Format rgba8(bool srgb) noexcept;
         [[nodiscard]] static Format rgba16Float() noexcept;
+        [[nodiscard]] static Format rgba32Float() noexcept;
         [[nodiscard]] static Format bc6h() noexcept;
         [[nodiscard]] static Format bc7(bool srgb) noexcept;
         // Throws `std::invalid_argument` for a block size that ASTC does not have.
         [[nodiscard]] static Format astc(int width, int height, bool srgb, bool hdr);
     };
 
-    // The levels hold the blocks of the format from the largest level, whose size is the width and the height, down to the smallest, each level half the size of the one before it, with the blocks of each level covering it in rows from the top. Throws `std::invalid_argument` for levels that do not hold those blocks.
-    [[nodiscard]] static std::vector<std::uint8_t> write(const Format& format, int width, int height, std::span<const std::vector<std::uint8_t>> levels);
+    // The kind and the size of a texture, whose layers count the faces of cubes and whose depth counts the slices of a volume.
+    struct Shape {
+        gpu::Device::TextureType type = gpu::Device::TextureType::Flat;
+        int width = 0;
+        int height = 0;
+        int layers = 1;
+        int depth = 1;
+    };
 
-    // The bytes of the blocks that cover one level.
+    // The levels of Zstandard that a caller picks from.
+    static constexpr int kFastestCompression = 1;
+    static constexpr int kSmallestCompression = 19;
+
+    // The levels hold the blocks of the format from the largest level, of the size of the shape, down to the smallest, each level half the size of the one before it, with the blocks of each of its layers, faces or slices covering it in rows from the top, the first layer first. Throws `std::invalid_argument` for levels that do not hold those blocks.
+    [[nodiscard]] static std::vector<std::uint8_t> write(const Format& format, const Shape& shape, std::span<const std::vector<std::uint8_t>> levels, int compression);
+
+    // The bytes of the blocks that cover one layer of a level.
     [[nodiscard]] static std::size_t getLevelBytes(const Format& format, int width, int height) noexcept;
 
   private:
     // The block sizes of ASTC in the order of their Vulkan formats.
     static constexpr std::array<std::array<int, 2>, 14> kAstcBlocks{{{4, 4}, {5, 4}, {5, 5}, {6, 5}, {6, 6}, {8, 5}, {8, 6}, {8, 8}, {10, 5}, {10, 6}, {10, 8}, {10, 10}, {12, 10}, {12, 12}}};
 
-    static constexpr int kZstandardLevel = 12;
-
+    [[nodiscard]] static std::uint32_t getTypeSize(Kind kind) noexcept;
     [[nodiscard]] static std::vector<std::uint8_t> describeFormat(const Format& format);
-    [[nodiscard]] static std::vector<std::uint8_t> compress(std::span<const std::uint8_t> plain);
+    [[nodiscard]] static std::vector<std::uint8_t> compress(std::span<const std::uint8_t> plain, int compression);
     static void appendSample(std::vector<std::uint8_t>& bytes, std::uint32_t bitOffset, std::uint32_t bitLength, std::uint32_t channel, std::uint32_t lower, std::uint32_t upper);
     static void appendWord(std::vector<std::uint8_t>& bytes, std::uint32_t value);
     static void appendLong(std::vector<std::uint8_t>& bytes, std::uint64_t value);

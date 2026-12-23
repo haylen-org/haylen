@@ -565,6 +565,25 @@ The function `graphics.readTargetLightAsync`, `graphics::Device::readTargetLight
 
 A texture that is no render target reads back through `texture:readAsync` and `texture:readLightAsync`, `graphics::Device::readTexture` and `graphics::Device::readTextureLight` in C++, which take the mip level and the layer to read. The graphics APIs copy render targets alone the same way everywhere, and the bytes of a compressed texture are blocks and no pixels. So at the end of the frame the engine draws the layer into a render target of 8 bits a channel, pixel for pixel, and reads that target back. The light of a format that holds more than 8 bits draws into four such targets, one for the four bytes of the float of each channel. So the floats arrive exactly on every graphics API, WebGL2 included. The colors of a format of sRGB, which the GPU decodes as it samples them, go back to their curve. The programs of these draws compile the first time an app reads a texture, so an app that reads none pays nothing for them.
 
+The files of textures build on these reads. The method [`texture:writeAsync`](../lua-api/graphics.md#texturewriteasyncpath-options) writes a PNG, an OpenEXR or a KTX2 file into the user storage, and `texture:encodeAsync` returns its bytes. In C++, `graphics::TextureWriter::encode` hands the bytes to a callback. PNG suits a picture that people look at, OpenEXR the light of a 3D view that another program edits, and KTX2 a texture that the engine loads again, such as a cube that the app drew once. The task pool encodes the file. The reads of a KTX2 file hold a bounded number of bytes at once, so the layers of a large texture follow over several frames.
+
+```cpp
+const auto written = [](core::JobSystem::Result<std::monostate> result) {
+    if (!result.isOk()) {
+        core::Log::write(core::Log::Level::Error, result.error);
+    }
+};
+
+graphics::TextureWriter::encode(engine.getGraphics(), engine.getJobs(), target.getTexture(), graphics::TextureWriter::Format::Exr, {}, [&engine, written](std::optional<std::vector<std::uint8_t>> file, const std::string& error) {
+    if (!file) {
+        core::Log::write(core::Log::Level::Error, error);
+        return;
+    }
+
+    engine.getStorage().writeAsync("shots/light.exr", std::move(*file), written);
+}, getLifetime());
+```
+
 The function `graphics.captureScreenAsync`, `core::Engine::captureScreen` in C++, renders the next frame into an image with the pixel size of the viewport. It draws that image over the screen and reads it back the same way. So a capture holds everything the screen shows.
 
 ```lua

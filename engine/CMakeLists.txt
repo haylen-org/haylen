@@ -515,6 +515,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/graphics/ContractImageDecoder.cpp
   src/graphics/DeviceService.cpp
   src/graphics/EngineImageDecoder.cpp
+  src/graphics/ExrWriter.cpp
   src/graphics/ExternalTexture.cpp
   src/graphics/ExternalTextures.cpp
   src/graphics/FrameComposer.cpp
@@ -564,6 +565,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/graphics/TextureImage.cpp
   src/graphics/TextureResource.cpp
   src/graphics/TextureReads.cpp
+  src/graphics/TextureWriter.cpp
   src/graphics/TextureUploads.cpp
   src/graphics/VectorImage.cpp
   src/graphics/VectorImageResource.cpp

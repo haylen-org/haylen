@@ -505,7 +505,9 @@ TEST(DeviceTest, ReadsTheLayersOfTexturesInLaterFrames) {
     test::EngineFixture fixture;
     graphics::Device& device = fixture.engine().getGraphics();
     const graphics::Texture cube = device.createTexture(graphics::Device::TextureData{.type = gpu::Device::TextureType::Cube, .width = 8, .height = 8, .layers = 6}, math::Color::white(), {.mipmaps = true});
-    const graphics::Texture volume = device.createTexture(graphics::Device::TextureData{.type = gpu::Device::TextureType::Volume, .width = 4, .height = 2, .depth = 4, .format = gpu::Device::PixelFormat::Rgba16Float}, math::Color::white());
+    const std::vector<std::byte> halves(std::size_t{4} * 2U * 4U * 8U);
+    const std::array<std::span<const std::byte>, 1> slices{halves};
+    const graphics::Texture volume = device.createTexture(graphics::Device::TextureData{.type = gpu::Device::TextureType::Volume, .width = 4, .height = 2, .depth = 4, .format = gpu::Device::PixelFormat::Rgba16Float, .levels = slices});
     std::optional<graphics::Image> face;
     std::optional<graphics::Device::TargetLight> slice;
     device.readTexture(cube, {.mipLevel = 1, .layer = 5}, [&face](std::optional<graphics::Image> image, const std::string&) { face = std::move(image); });

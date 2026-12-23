@@ -65,7 +65,7 @@ TextureEncoder::Result TextureEncoder::encode(std::span<const std::uint8_t> imag
         break;
     }
 
-    result.file = graphics::KtxWriter::write(format, result.width, result.height, blocks);
+    result.file = graphics::KtxWriter::write(format, {.width = result.width, .height = result.height}, blocks, kCompression);
     return result;
 }
 

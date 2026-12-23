@@ -12,6 +12,8 @@
 #include <string>
 #include <vector>
 
+#include "graphics/ExrWriter.hpp"
+#include "graphics/HdrImage.hpp"
 #include "graphics/KtxTexture.hpp"
 #include "haylen/graphics/ImageDecoders.hpp"
 #include "haylen/graphics/TextureImage.hpp"
@@ -174,6 +176,35 @@ TEST_F(ExrConverterTest, ConvertsTheLightOfAnImageIntoTheHalfFloatsOfATexture) {
     EXPECT_NEAR(levels[1][1], 1.0F / 0.875F, 0.001F);
     EXPECT_NEAR(levels[1][2], 2.0F / 0.875F, 0.002F);
     EXPECT_EQ(levels[1][3], 0.875F);
+}
+
+// The files that apps write read back value for value in half floats and in whole floats, in blocks of rows that shrink and in one that does not, with colors divided by the alpha that the file multiplies them by.
+TEST_F(ExrConverterTest, ReadsTheImagesThatAppsWrite) {
+    static constexpr int kWidth = 5;
+    static constexpr int kHeight = 35;
+    std::vector<float> light;
+    for (int pixel = 0; pixel < kWidth * kHeight; ++pixel) {
+        const float value = static_cast<float>(pixel % 7) * 0.25F;
+        light.insert(light.end(), {value, -value, 100.0F, pixel % 2 == 0 ? 1.0F : 0.5F});
+    }
+
+    for (const graphics::ExrWriter::Precision precision : {graphics::ExrWriter::Precision::Half, graphics::ExrWriter::Precision::Float}) {
+        const std::vector<std::uint8_t> file = graphics::ExrWriter::write(kWidth, kHeight, light, precision);
+        EXPECT_LT(file.size(), light.size() * 2U) << "The blocks of the image did not shrink.";
+        graphics::HdrImage read = ExrConverter::decode(file, 64, "shot.exr");
+        ASSERT_EQ(read.getWidth(), kWidth);
+        ASSERT_EQ(read.getHeight(), kHeight);
+        const std::vector<float> values = std::move(read).takeLight();
+        ASSERT_EQ(values.size(), light.size());
+        for (std::size_t index = 0; index < light.size(); ++index) {
+            const float alpha = light[index / 4 * 4 + 3];
+            EXPECT_EQ(values[index], index % 4 == 3 ? alpha : light[index] / alpha) << "Value " << index;
+        }
+    }
+
+    const std::vector<float> pixel{1.0F / 3.0F, 1234.5678F, 3.0e-7F, 1.0F};
+    EXPECT_EQ(ExrConverter::decode(graphics::ExrWriter::write(1, 1, pixel, graphics::ExrWriter::Precision::Float), 64, "pixel.exr").takeLight(), pixel);
+    EXPECT_THROW(static_cast<void>(graphics::ExrWriter::write(2, 1, pixel, graphics::ExrWriter::Precision::Half)), std::invalid_argument);
 }
 
 // An image of luminance alone is gray with an alpha of 1, and an image that declares the primaries of Display P3 reaches the primaries of sRGB, where a color that sRGB cannot show takes a channel below 0.
