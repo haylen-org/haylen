@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <exception>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -11,6 +12,7 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/AppPlugins.hpp"
 #include "haylen/core/EventBus.hpp"
+#include "haylen/core/FunctionRef.hpp"
 
 namespace haylen::core {
 
@@ -87,8 +89,8 @@ class Kernel final {
         post([value = std::move(value)](EventBus& events) { events.emit(value); });
     }
 
-    // Delivers the events that the plugins of the process published since the last call, on the frame thread of the engine of the window that runs, and returns whether there were any.
-    bool deliver(EventBus& events);
+    // Delivers the events that the plugins of the process published since the last call, on the frame thread of the engine of the window that runs, and returns whether there were any. Every event reaches its listeners, also after one whose listener failed, whose exception goes to the report.
+    bool deliver(EventBus& events, FunctionRef<void(const std::exception&)> report);
 
     [[nodiscard]] const HaylenKernel& getInterface() const noexcept;
     [[nodiscard]] bool provides(std::string_view service) const;

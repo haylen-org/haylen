@@ -33,7 +33,7 @@ void FrameRunner::runPlatformStage(double delta) {
     platform::EnginePlatform& platform = *state.platform;
     platform.publishWindowChanges();
     // The events that plugins of the process publish belong to the app of the window, so an embedded app never takes them.
-    if (!state.embedded && state.kernel.deliver(state.events)) {
+    if (!state.embedded && state.kernel.deliver(state.events, [this](const std::exception& exception) { engine.reportError(exception); })) {
         requestRedraw();
     }
 

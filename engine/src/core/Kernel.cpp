@@ -219,7 +219,7 @@ void Kernel::post(std::function<void(EventBus&)> delivery) {
 }
 
 // The events of one delivery move out under the lock and reach the bus outside of it, so a listener that publishes again queues for the next frame.
-bool Kernel::deliver(EventBus& events) {
+bool Kernel::deliver(EventBus& events, FunctionRef<void(const std::exception&)> report) {
     std::vector<std::function<void(EventBus&)>> delivering;
     {
         const std::scoped_lock lock(state->mutex);
@@ -227,7 +227,11 @@ bool Kernel::deliver(EventBus& events) {
     }
 
     for (const std::function<void(EventBus&)>& delivery : delivering) {
-        delivery(events);
+        try {
+            delivery(events);
+        } catch (const std::exception& exception) {
+            report(exception);
+        }
     }
 
     return !delivering.empty();
