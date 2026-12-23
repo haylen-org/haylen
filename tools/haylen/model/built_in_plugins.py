@@ -65,10 +65,7 @@ class BuiltInPlugins:
             "haylen::graphics3d::Graphics3DPlugin",
             "haylen/3d/graphics/Graphics3DPlugin.hpp",
             ("haylen.gltf", "haylen.animation3d"),
-            (
-                Module("haylen.graphics3d", "haylen::lua::modules::Graphics3DModule", "haylen/lua/modules/Graphics3DModule.hpp"),
-                Module("haylen.particles3d", "haylen::lua::modules::Particles3DModule", "haylen/lua/modules/Particles3DModule.hpp"),
-            ),
+            (Module("haylen.graphics3d", "haylen::lua::modules::Graphics3DModule", "haylen/lua/modules/Graphics3DModule.hpp"),),
         ),
         Plugin(
             "haylen.procedural3d",
@@ -85,6 +82,13 @@ class BuiltInPlugins:
             (Module("haylen.physics3d", "haylen::lua::modules::Physics3DModule", "haylen/lua/modules/Physics3DModule.hpp"),),
         ),
         Plugin("haylen.physics3d.jolt", "haylen::physics3d::jolt::Jolt3DPlugin", "haylen/3d/physics/jolt/Jolt3DPlugin.hpp", ("haylen.physics3d",), ()),
+        Plugin(
+            "haylen.particles3d",
+            "haylen::particles3d::Particles3DPlugin",
+            "haylen/3d/particles/Particles3DPlugin.hpp",
+            ("haylen.graphics3d", "haylen.physics3d"),
+            (Module("haylen.particles3d", "haylen::lua::modules::Particles3DModule", "haylen/lua/modules/Particles3DModule.hpp"),),
+        ),
         Plugin(
             "haylen.navigation3d",
             "haylen::navigation3d::Navigation3DPlugin",

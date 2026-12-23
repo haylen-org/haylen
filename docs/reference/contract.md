@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 272 of the contract.
+The engine follows version 273 of the contract.
 
 ## The context ai
 
@@ -6398,6 +6398,48 @@ The particles of one emitter in one update, as views of the arrays of the emitte
 A registry service. The modules of particles that plugins add by name, which emitters name in the `modules` of their options and of the `.particles` files of their effects. The C++ layer calls it through `particles2d::ModulesClient` and implements it through `particles2d::ModulesProvider`.
 
 In Lua: the module `haylen.particles2d` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(name: string, module: object<Module>, owner: owner)` | `handle<Module>` | `frame` | `invalid`, `stale` | Adds a module under a name until its owner ends or it is removed. |
+| `remove(module: handle<Module>)` | Nothing | `frame` | `stale` | Removes a module, and an emitter that still names it fails at its next update with a sentence that names the module. |
+| `find(name: string)` | `object<Module>` | `frame` | `notFound` | Finds a module by its name. |
+
+## The context particles3d
+
+The particles of 3D, which the built-in plugin `haylen.particles3d` provides, with the modules that plugins add by name: each one changes the particles of the emitters that name it in every update, such as a wind, a vortex or a swarm that the options of an emitter cannot express.
+
+The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: `haylen.particles3d`.
+
+### `haylen.particles3d.Module`
+
+An interface. A module of particles that a plugin adds by name, which the emitters that name it in their `modules` run in every update, in the order they name them, after they moved their particles and before they remove the particles whose lives ended, so a module that moves the age of a particle to its lifetime ends it, and its sub-emitters of deaths fire. The C++ layer calls it through `particles3d::ModuleClient` and implements it through `particles3d::ModuleProvider`.
+
+In Lua: An emitter runs its modules in every update over the arrays of its particles, which a call across the Lua boundary would make the hottest path of the particles, so scripts name the modules of plugins in the `modules` of an emitter through `haylen.particles3d`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `update(step: struct<Step>)` | Nothing | `frame` | `failed`, `unsupported` | Changes the particles of an emitter for one update. |
+
+#### The struct `Module.Step` of particles3d
+
+The particles of one emitter in one update, as views of the arrays of the emitter, which hold the live particles from the first item on, in the order they were born, and which stay valid for the call alone. Positions are in meters in the world, or relative to the emitter for an emitter in local space.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `deltaSeconds` | `f32` | The seconds of the update. |
+| `count` | `u32` | How many particles live, which is how many items of each view the module reads and writes. |
+| `center` | `vec3` | The position of the emitter in the space of its particles, which is the origin for an emitter in local space. |
+| `positions` | `view` | The positions of the particles in meters, three 32-bit floats each, which the module may change. |
+| `velocities` | `view` | The velocities of the particles in meters per second, three 32-bit floats each, which the module may change. |
+| `ages` | `view` | The seconds that each particle has lived, a 32-bit float each, which the module may change. |
+| `lifetimes` | `view` | The seconds that each particle lives, a 32-bit float each, which the module reads. |
+
+### `haylen.particles3d.Modules`
+
+A registry service. The modules of particles that plugins add by name, which emitters name in the `modules` of their options and of the `.particles3d` files of their effects. The C++ layer calls it through `particles3d::ModulesClient` and implements it through `particles3d::ModulesProvider`.
+
+In Lua: the module `haylen.particles3d` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |

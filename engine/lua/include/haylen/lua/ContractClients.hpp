@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `86d598e8898dab5d55677da2b82ce52017a985da22800472c3312040e77d10ae`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `b1c55df33b8883a099b25419370eb79657b40b8865b03fb5469ec36819667523`.
 #pragma once
 
 #include <array>
@@ -16,6 +16,7 @@
 #include "haylen/lua/3d/graphics/BehaviorOperation3DClientBinding.hpp"
 #include "haylen/lua/3d/graphics/BehaviorOperations3DClientBinding.hpp"
 #include "haylen/lua/3d/graphics/CameraControls3DClientBinding.hpp"
+#include "haylen/lua/3d/particles/ModulesClientBinding.hpp"
 #include "haylen/lua/3d/spatial/Indexes3DClientBinding.hpp"
 #include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/ServiceClientBinding.hpp"
@@ -301,6 +302,7 @@ class ContractClients final {
         ContractValues::installObject(L, haylen::lua::net::HttpInterceptorClientBinding::kMetatable, haylen::lua::net::HttpInterceptorClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::nodes::ComponentTypesClientBinding::kMetatable, haylen::lua::nodes::ComponentTypesClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::particles2d::ModulesClientBinding::kMetatable, haylen::lua::particles2d::ModulesClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::particles3d::ModulesClientBinding::kMetatable, haylen::lua::particles3d::ModulesClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::AccessibilityClientBinding::kMetatable, haylen::lua::platform::AccessibilityClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::BackgroundAudioClientBinding::kMetatable, haylen::lua::platform::BackgroundAudioClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::NetworkClientBinding::kMetatable, haylen::lua::platform::NetworkClientBinding::getMethods());

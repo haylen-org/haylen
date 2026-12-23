@@ -247,6 +247,100 @@ math::Vec3 JsonReader::readVec3() const {
     return {item(0).readFloat(), item(1).readFloat(), item(2).readFloat()};
 }
 
+math::Quat JsonReader::readQuat() const {
+    if (!value->is_array() || value->size() != 4) {
+        fail("a list of the four numbers x, y, z and w of a rotation");
+    }
+
+    const math::Quat rotation{item(0).readFloat(), item(1).readFloat(), item(2).readFloat(), item(3).readFloat()};
+    const float length = rotation.getLengthSquared();
+    if (!(length > 0.0F && std::isfinite(length))) {
+        fail("the four numbers of a rotation, which are not all 0");
+    }
+
+    return rotation.getNormalized();
+}
+
+std::size_t JsonReader::readCount() const {
+    const std::int64_t count = readInteger();
+    if (count < 0 || !std::in_range<std::size_t>(count)) {
+        fail("a whole number of at least 0");
+    }
+
+    return static_cast<std::size_t>(count);
+}
+
+math::FloatRange JsonReader::readRange() const {
+    if (!isList()) {
+        const float number = readFloat();
+        return {number, number};
+    }
+
+    if (size() != 2) {
+        fail("a number or a list of a least and a most number");
+    }
+
+    return {item(0).readFloat(), item(1).readFloat()};
+}
+
+std::pair<std::size_t, std::size_t> JsonReader::readCountRange() const {
+    if (!isList()) {
+        const std::size_t count = readCount();
+        return {count, count};
+    }
+
+    if (size() != 2) {
+        fail("a whole number or a list of a least and a most whole number");
+    }
+
+    return {item(0).readCount(), item(1).readCount()};
+}
+
+math::EasingCurve JsonReader::readCurve() const {
+    if (!isObject()) {
+        return math::EasingCurve(readName<math::Easing::Type>());
+    }
+
+    requireObject({"curve", "overshoot", "amplitude", "period", "steps", "position", "cubicBezier", "points"});
+    if (const std::optional<JsonReader> steps = find("steps")) {
+        math::Easing::StepPosition position = math::Easing::StepPosition::End;
+        readInto("position", position);
+        return math::EasingCurve::steps(steps->readWhole<int>(), position);
+    }
+
+    if (const std::optional<JsonReader> handles = find("cubicBezier")) {
+        if (!handles->isList() || handles->size() != 4) {
+            handles->fail("the four numbers x1, y1, x2 and y2");
+        }
+
+        return math::EasingCurve::cubicBezier(handles->item(0).readFloat(), handles->item(1).readFloat(), handles->item(2).readFloat(), handles->item(3).readFloat());
+    }
+
+    if (const std::optional<JsonReader> list = find("points")) {
+        list->requireList();
+        std::vector<math::Vec2> points;
+        for (std::size_t index = 0; index < list->size(); ++index) {
+            const JsonReader point = list->item(index);
+            const float x = list->size() > 1 ? static_cast<float>(index) / static_cast<float>(list->size() - 1) : 0.0F;
+            points.push_back(point.isList() ? point.readVec2() : math::Vec2{x, point.readFloat()});
+        }
+
+        return math::EasingCurve::points(std::move(points));
+    }
+
+    math::Easing::Type type = math::Easing::Type::Linear;
+    readInto("curve", type);
+    if (find("overshoot")) {
+        return math::EasingCurve::back(type, at("overshoot").readFloat());
+    }
+
+    if (find("amplitude") || find("period")) {
+        return math::EasingCurve::elastic(type, readFloat("amplitude", math::Easing::kElasticAmplitude), readFloat("period", math::Easing::kElasticPeriod));
+    }
+
+    return math::EasingCurve(type);
+}
+
 void JsonReader::fail(std::string_view needs) const {
     throw std::invalid_argument(describeSubject() + " needs " + std::string(needs) + ", not " + JsonValidator::quote(*value) + ".");
 }

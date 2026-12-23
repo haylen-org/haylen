@@ -1,18 +1,20 @@
--- The look that the particles of the category share: a round soft dot whose light adds to what lies behind it, drawn as the copies of one batch of the quad of the particles.
-local graphics3d = require('haylen.graphics3d')
-local particles3d = require('haylen.particles3d')
+-- The look that the particles of the category share: a round soft dot whose light, brighter than white, adds to what lies behind it.
+local m = require('haylen.math')
 
 local Particles = require('categories.graphics-3d.particles')
 
 local glow = {}
 
--- Adds the instance that draws the particles of an emitter to the world, with a material of the particle surface shader that brightens its texture by the strength and adds all of its light.
-function glow.add(world, strength)
-    local material = graphics3d.newMaterial({shader = graphics3d.surfaceShader('particle'), alphaMode = 'blend'})
-    material:set('particle_color', {strength, strength, strength, 1})
-    material:set('particle_texture', Particles.blob(32, 0))
-    material:set('particle_settings', {1, 0, 0, 0})
-    return world:add({mesh = particles3d.newQuadMesh(), materials = {material}})
+-- Makes the soft dot that an emitter takes as its texture.
+function glow.dot()
+    return Particles.blob(32, 0)
+end
+
+-- Returns the color with the strength times its light, for the colors of an emitter that glows.
+function glow.brighten(color, strength)
+    local light = color:linear() * strength
+    local encode = m.colorSpace.encodeSrgb
+    return m.color(encode(light.r), encode(light.g), encode(light.b), color.a)
 end
 
 return glow

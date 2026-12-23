@@ -98,6 +98,8 @@
 #include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/3d/particles/Emitter3D.hpp"
+#include "haylen/3d/particles/EmitterConfig3D.hpp"
+#include "haylen/3d/particles/Particles3DPlugin.hpp"
 #include "haylen/3d/particles/Trail3D.hpp"
 #include "haylen/3d/terrain/Terrain3D.hpp"
 #include "haylen/3d/terrain/TerrainLod3D.hpp"
@@ -279,6 +281,21 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Api> {
         }
 
         return graphics3d::Mesh3D::create(fixture->engine().getGraphics(), data);
+    }
+
+    // Adds an emitter with one particle at the origin to the world, which moved for a moment.
+    [[nodiscard]] std::shared_ptr<particles3d::Emitter3D> addSpark(particles3d::EmitterConfig3D config) {
+        config.rate = 0.0F;
+        config.bursts = {{.count = {1, 1}}};
+        const std::shared_ptr<particles3d::Emitter3D> spark = fixture->engine().getService<particles3d::Particles3DPlugin>().makeEmitter(std::move(config));
+        spark->update(0.001F);
+        world->addPart(spark);
+        return spark;
+    }
+
+    // Particles of 2 meters in half of the red light, with the blend.
+    [[nodiscard]] static particles3d::EmitterConfig3D makeGlow(graphics3d::Material3D::Blend blend) {
+        return {.startSize = {2.0F, 2.0F}, .endSize = {2.0F, 2.0F}, .colors = {math::Color::fromLinear({0.5F, 0.0F, 0.0F, 1.0F})}, .blend = blend};
     }
 
     // The surface shader and the raw shader that draw a sphere inside their mesh, by the name of each.
@@ -4963,44 +4980,49 @@ TEST_P(GpuRenderer3DTest, DrawsAHundredThousandCopiesInTwoBatchesWithoutADrawFor
     EXPECT_LE(readStats().drawCalls, 8U);
 }
 
-// A particle of the surface shader of the engine faces the camera at the place of its copy, and its additive share adds its light to the wall behind it, while a particle without it covers the wall.
+// A particle faces the camera at its place, and an additive one adds its light to the wall behind it, while one of the normal blend covers the wall.
 TEST_P(GpuRenderer3DTest, AddsTheLightOfAnAdditiveParticleToTheWallBehindIt) {
     addAt(makeWall(false), -1.0F, {0.0F, 1.0F, 0.0F, 1.0F});
-    graphics3d::Material3D::Options options{.model = graphics3d::Material3D::Model::Unlit, .alphaMode = graphics3d::Material3D::AlphaMode::Blend};
-    options.shader = fixture->engine().getService<haylen::graphics3d::Graphics3DPlugin>().getShaders().getSurface("particle");
-    graphics3d::Material3D glow = graphics3d::Material3D::create(options);
-    const std::array color{0.5F, 0.0F, 0.0F, 1.0F};
-    glow.set("particle_color", color);
-    const graphics3d::Mesh3D quad = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), particles3d::Emitter3D::makeQuad());
-    const graphics3d::MeshInstance3D spark = world->add({.mesh = quad, .materials = {glow}});
-    const std::array copies{math::Mat4::compose({}, math::Quat::identity(), {2.0F, 2.0F, 2.0F})};
-    world->setBatch(spark, copies);
-
-    for (const auto& [additive, green] : {std::pair{1.0F, 1.0F}, std::pair{0.0F, 0.0F}}) {
-        const std::array settings{additive, 0.0F, 0.0F, 0.0F};
-        glow.set("particle_settings", settings);
+    for (const auto& [blend, green] : {std::pair{graphics3d::Material3D::Blend::Additive, 1.0F}, std::pair{graphics3d::Material3D::Blend::Normal, 0.0F}}) {
+        const std::shared_ptr<particles3d::Emitter3D> spark = addSpark(makeGlow(blend));
         const math::Color seen = readScene().getPixel(kSize / 2, kSize / 2).getLinear();
-        EXPECT_NEAR(seen.r, 0.5F, kLightTolerance) << "with an additive share of " << additive;
-        EXPECT_NEAR(seen.g, green, kLightTolerance) << "with an additive share of " << additive;
+        EXPECT_NEAR(seen.r, 0.5F, kLightTolerance) << "with a green of " << green;
+        EXPECT_NEAR(seen.g, green, kLightTolerance) << "with a green of " << green;
+        world->removePart(*spark);
     }
 }
 
-// A view whose camera clears only its depth lays its surfaces over the 2D under it, which shows where they do not cover it, and adds to that 2D the light that an additive particle adds, while the same particle without its additive share covers the 2D with its color.
+// The quad of a particle stands to the camera, stretches along its velocity, lies flat on the ground or stands upright, and a mesh takes its place with the material of its own.
+TEST_P(GpuRenderer3DTest, TurnsParticlesByTheirFacing) {
+    using Facing = particles3d::EmitterConfig3D::Facing;
+    struct Look {
+        particles3d::EmitterConfig3D config;
+        bool above;
+        bool beside;
+    };
+
+    const math::FloatRange size{1.0F, 1.0F};
+    const std::array looks{
+        Look{{.startSize = size, .endSize = size}, true, false}, Look{{.speed = {1.0F, 1.0F}, .direction = {1.0F, 0.0F, 0.0F}, .spread = 0.0F, .startSize = {0.2F, 0.2F}, .endSize = {0.2F, 0.2F}, .stretch = 2.5F, .facing = Facing::Velocity}, false, true}, Look{{.startSize = size, .endSize = size, .facing = Facing::Horizontal}, false, false}, Look{{.startSize = size, .endSize = size, .facing = Facing::Vertical}, true, false}, Look{{.startSize = {0.5F, 0.5F}, .endSize = {0.5F, 0.5F}, .mesh = makeWall(false), .materials = {graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit})}}, true, true},
+    };
+    const math::Rect2D destination{0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)};
+    for (std::size_t index = 0; index < looks.size(); ++index) {
+        const std::shared_ptr<particles3d::Emitter3D> spark = addSpark(looks[index].config);
+        const graphics::Image image = readScene();
+        const math::Vec3 above = camera.project({0.0F, 0.4F, 0.0F}, destination);
+        const math::Vec3 beside = camera.project({0.8F, 0.0F, 0.0F}, destination);
+        EXPECT_EQ(readLight(image, static_cast<int>(above.x), static_cast<int>(above.y)) > 0.5F, looks[index].above) << "for the look " << index;
+        EXPECT_EQ(readLight(image, static_cast<int>(beside.x), static_cast<int>(beside.y)) > 0.5F, looks[index].beside) << "for the look " << index;
+        world->removePart(*spark);
+    }
+}
+
+// A view whose camera clears only its depth lays its surfaces over the 2D under it, which shows where they do not cover it, and adds to that 2D the light that an additive particle adds, while the same particle of the normal blend covers the 2D with its color.
 TEST_P(GpuRenderer3DTest, AddsTheLightOfAnAdditiveParticleToThe2DUnderAViewThatClearsOnlyItsDepth) {
-    graphics3d::Material3D::Options options{.model = graphics3d::Material3D::Model::Unlit, .alphaMode = graphics3d::Material3D::AlphaMode::Blend};
-    options.shader = fixture->engine().getService<haylen::graphics3d::Graphics3DPlugin>().getShaders().getSurface("particle");
-    graphics3d::Material3D glow = graphics3d::Material3D::create(options);
-    const std::array color{0.5F, 0.0F, 0.0F, 1.0F};
-    glow.set("particle_color", color);
-    const graphics3d::Mesh3D quad = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), particles3d::Emitter3D::makeQuad());
-    const graphics3d::MeshInstance3D spark = world->add({.mesh = quad, .materials = {glow}});
-    const std::array copies{math::Mat4::compose({}, math::Quat::identity(), {2.0F, 2.0F, 2.0F})};
-    world->setBatch(spark, copies);
     camera.clear = graphics3d::Camera3D::Clear::Depth;
 
-    for (const auto& [additive, blue] : {std::pair{1.0F, 1.0F}, std::pair{0.0F, 0.0F}}) {
-        const std::array settings{additive, 0.0F, 0.0F, 0.0F};
-        glow.set("particle_settings", settings);
+    for (const auto& [blend, blue] : {std::pair{graphics3d::Material3D::Blend::Additive, 1.0F}, std::pair{graphics3d::Material3D::Blend::Normal, 0.0F}}) {
+        const std::shared_ptr<particles3d::Emitter3D> spark = addSpark(makeGlow(blend));
         // clang-format off
         const graphics::Image image = readScene([](graphics2d::Renderer2D& renderer) {
             renderer.beginScreen({.order = -1});
@@ -5008,9 +5030,10 @@ TEST_P(GpuRenderer3DTest, AddsTheLightOfAnAdditiveParticleToThe2DUnderAViewThatC
         });
         // clang-format on
         const math::Color seen = image.getPixel(kSize / 2, kSize / 2).getLinear();
-        EXPECT_NEAR(seen.r, 0.5F, kLightTolerance) << "with an additive share of " << additive;
-        EXPECT_NEAR(seen.b, blue, kLightTolerance) << "with an additive share of " << additive;
+        EXPECT_NEAR(seen.r, 0.5F, kLightTolerance) << "with a blue of " << blue;
+        EXPECT_NEAR(seen.b, blue, kLightTolerance) << "with a blue of " << blue;
         expectColor(image, 1, 1, math::Color{.r = 0.0F, .g = 0.0F, .b = 1.0F, .a = 1.0F});
+        world->removePart(*spark);
     }
 }
 
@@ -5024,17 +5047,7 @@ TEST_P(GpuRenderer3DTest, RunsThePostMaterialsOfTheDisplayAndTheOutputOnTheLight
     const core::Connection displayConnection = renderer.addPostEffect("display", display);
     const core::Connection outputConnection = renderer.addPostEffect("output", output);
 
-    graphics3d::Material3D::Options options{.model = graphics3d::Material3D::Model::Unlit, .alphaMode = graphics3d::Material3D::AlphaMode::Blend};
-    options.shader = fixture->engine().getService<haylen::graphics3d::Graphics3DPlugin>().getShaders().getSurface("particle");
-    graphics3d::Material3D glow = graphics3d::Material3D::create(options);
-    const std::array color{0.5F, 0.0F, 0.0F, 1.0F};
-    const std::array settings{1.0F, 0.0F, 0.0F, 0.0F};
-    glow.set("particle_color", color);
-    glow.set("particle_settings", settings);
-    const graphics3d::Mesh3D quad = graphics3d::Mesh3D::create(graphics, particles3d::Emitter3D::makeQuad());
-    const graphics3d::MeshInstance3D spark = world->add({.mesh = quad, .materials = {glow}});
-    const std::array copies{math::Mat4::compose({}, math::Quat::identity(), {2.0F, 2.0F, 2.0F})};
-    world->setBatch(spark, copies);
+    static_cast<void>(addSpark(makeGlow(graphics3d::Material3D::Blend::Additive)));
     camera.clear = graphics3d::Camera3D::Clear::Depth;
     camera.post.toneMapping = "none";
 
@@ -5804,21 +5817,13 @@ TEST_P(GpuRenderer3DTest, DrawsTheImpostorOfAModelFileLikeTheModel) {
 
 // A trail of the trail surface of the engine draws a strip of its width through the points its head dropped, turned toward the camera.
 TEST_P(GpuRenderer3DTest, DrawsATrailThroughThePointsItsHeadDropped) {
-    graphics::Device& graphics = fixture->engine().getGraphics();
-    particles3d::Trail3D trail(graphics, {.lifetime = 10.0F, .startWidth = 0.4F, .endWidth = 0.4F, .endColor = math::Color::white()});
+    const std::shared_ptr<particles3d::Trail3D> trail = fixture->engine().getService<particles3d::Particles3DPlugin>().makeTrail({.lifetime = 10.0F, .widthStart = 0.4F, .widthEnd = 0.4F, .colors = {math::Color::white()}});
     for (int step = 0; step <= 20; ++step) {
-        trail.update(0.01F, {-1.5F + static_cast<float>(step) * 0.15F, 0.0F, 0.0F});
+        trail->setPosition({-1.5F + static_cast<float>(step) * 0.15F, 0.0F, 0.0F});
+        trail->update(0.01F);
     }
 
-    trail.upload(graphics);
-    graphics3d::Material3D::Options options{.model = graphics3d::Material3D::Model::Unlit, .alphaMode = graphics3d::Material3D::AlphaMode::Blend, .doubleSided = true};
-    options.shader = fixture->engine().getService<haylen::graphics3d::Graphics3DPlugin>().getShaders().getSurface("trail");
-    graphics3d::Material3D streak = graphics3d::Material3D::create(options);
-    const std::array white{1.0F, 1.0F, 1.0F, 1.0F};
-    const std::array settings{0.0F, 0.0F, 1.0F, 0.0F};
-    streak.set("trail_color", white);
-    streak.set("trail_settings", settings);
-    static_cast<void>(world->add({.mesh = trail.getMesh(), .materials = {streak}}));
+    world->addPart(trail);
     const graphics::Image image = readScene();
 
     const math::Rect2D destination{0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)};
@@ -5832,23 +5837,15 @@ TEST_P(GpuRenderer3DTest, DrawsATrailThroughThePointsItsHeadDropped) {
 
 // A lit trail that adds its light turns toward a camera that looks down at it as its head circles under a sun, and brightens the points its head passed while it leaves the middle of its circle dark.
 TEST_P(GpuRenderer3DTest, DrawsALitTrailThatAddsItsLightAlongTheCircleOfItsHead) {
-    graphics::Device& graphics = fixture->engine().getGraphics();
-    particles3d::Trail3D trail(graphics, {.maxPoints = 64, .lifetime = 1.2F, .minDistance = 0.05F, .startWidth = 0.4F, .endWidth = 0.0F, .startColor = {0.5F, 0.8F, 1.0F, 1.0F}, .endColor = {0.2F, 0.3F, 1.0F, 0.0F}});
+    const std::shared_ptr<particles3d::Trail3D> trail = fixture->engine().getService<particles3d::Particles3DPlugin>().makeTrail({.lifetime = 1.2F, .widthStart = 0.4F, .colors = {{4.0F, 4.0F, 4.0F, 1.0F}, {1.0F, 1.0F, 4.0F, 0.0F}}, .blend = graphics3d::Material3D::Blend::Additive, .lit = true});
     constexpr float kRadius = 1.5F;
     for (int step = 0; step <= 40; ++step) {
         const float angle = static_cast<float>(step) * 0.04F;
-        trail.update(1.0F / 60.0F, {std::cos(angle) * kRadius, 0.0F, std::sin(angle) * kRadius});
+        trail->setPosition({std::cos(angle) * kRadius, 0.0F, std::sin(angle) * kRadius});
+        trail->update(1.0F / 60.0F);
     }
 
-    trail.upload(graphics);
-    graphics3d::Material3D::Options options{.alphaMode = graphics3d::Material3D::AlphaMode::Blend, .doubleSided = true};
-    options.shader = fixture->engine().getService<haylen::graphics3d::Graphics3DPlugin>().getShaders().getSurface("trail");
-    graphics3d::Material3D streak = graphics3d::Material3D::create(options);
-    const std::array bright{9.0F, 9.0F, 9.0F, 1.0F};
-    const std::array settings{1.0F, 0.0F, 1.0F, 0.0F};
-    streak.set("trail_color", bright);
-    streak.set("trail_settings", settings);
-    static_cast<void>(world->add({.mesh = trail.getMesh(), .materials = {streak}}));
+    world->addPart(trail);
     static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = math::Vec3{0.4F, -1.0F, -0.5F}.getNormalized()}));
     camera.position = {0.0F, 3.0F, 4.0F};
     camera.lookAt({0.0F, 0.0F, 0.6F});

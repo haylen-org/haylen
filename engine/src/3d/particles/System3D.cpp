@@ -1,0 +1,168 @@
+#include "haylen/3d/particles/System3D.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <stdexcept>
+#include <utility>
+
+#include "haylen/core/JobSystem.hpp"
+
+namespace haylen::particles3d {
+
+System3D::System3D(const Effect3D& effect, std::uint64_t seed, const std::shared_ptr<ParticleKit3D>& kit) {
+    if (!effect.isComposite()) {
+        emitters.push_back({.emitter = std::make_shared<Emitter3D>(effect.config, seed, kit)});
+        return;
+    }
+
+    for (std::size_t index = 0; index < effect.parts.size(); ++index) {
+        const Effect3D::Part& part = effect.parts[index];
+        if (!part.offset.isFinite()) {
+            throw std::invalid_argument("The offset of an emitter of a composite particle effect must be finite.");
+        }
+
+        auto emitter = std::make_shared<Emitter3D>(part.config, seed + index * 977U, kit);
+        emitter->setScale(part.scale);
+        emitters.push_back({.name = part.name, .offset = part.offset, .scale = part.scale, .emitter = std::move(emitter)});
+    }
+}
+
+void System3D::place() {
+    for (const Placed& placed : emitters) {
+        placed.emitter->setPosition(position + rotation.rotate(placed.offset) * scale);
+        placed.emitter->setRotation(rotation);
+        placed.emitter->setScale(scale * placed.scale);
+    }
+}
+
+void System3D::setPosition(math::Vec3 value) {
+    if (!value.isFinite()) {
+        throw std::invalid_argument("The position of a particle system must be finite.");
+    }
+
+    position = value;
+}
+
+void System3D::setRotation(const math::Quat& value) {
+    const float length = value.getLengthSquared();
+    if (!(length > 0.0F && std::isfinite(length))) {
+        throw std::invalid_argument("The rotation of a particle system must be a finite rotation with a length above 0.");
+    }
+
+    rotation = value.getNormalized();
+}
+
+void System3D::setScale(float value) {
+    if (!(value >= 0.0F && std::isfinite(value))) {
+        throw std::invalid_argument("The scale of a particle system must be a finite number of 0 or more.");
+    }
+
+    scale = value;
+}
+
+void System3D::update(float deltaSeconds) {
+    place();
+    for (const Placed& placed : emitters) {
+        placed.emitter->update(deltaSeconds);
+    }
+}
+
+void System3D::update(float deltaSeconds, core::JobSystem& jobs) {
+    place();
+    for (const Placed& placed : emitters) {
+        placed.emitter->update(deltaSeconds, jobs);
+    }
+}
+
+void System3D::restart() {
+    place();
+    for (const Placed& placed : emitters) {
+        placed.emitter->restart();
+    }
+}
+
+void System3D::clear() noexcept {
+    for (const Placed& placed : emitters) {
+        placed.emitter->clear();
+    }
+}
+
+std::size_t System3D::getCount() const noexcept {
+    std::size_t count = 0;
+    for (const Placed& placed : emitters) {
+        count += placed.emitter->getCount();
+    }
+
+    return count;
+}
+
+bool System3D::isAlive() const noexcept {
+    return std::ranges::any_of(emitters, [](const Placed& placed) { return placed.emitter->isAlive(); });
+}
+
+bool System3D::isEmitting() const noexcept {
+    return std::ranges::any_of(emitters, [](const Placed& placed) { return placed.emitter->isEmitting(); });
+}
+
+void System3D::setEmitting(bool value) noexcept {
+    for (const Placed& placed : emitters) {
+        placed.emitter->setEmitting(value);
+    }
+}
+
+void System3D::setCollisionWorld(const std::shared_ptr<physics3d::World>& world, std::uint32_t mask) {
+    for (const Placed& placed : emitters) {
+        placed.emitter->setCollisionWorld(world, mask);
+    }
+}
+
+void System3D::setCollisionHeights(const std::shared_ptr<const HeightField3D>& heights) {
+    for (const Placed& placed : emitters) {
+        placed.emitter->setCollisionHeights(heights);
+    }
+}
+
+const System3D::Placed& System3D::at(std::size_t index) const {
+    if (index >= emitters.size()) {
+        throw std::out_of_range("The particle system has no emitter at that index.");
+    }
+
+    return emitters[index];
+}
+
+const std::shared_ptr<Emitter3D>& System3D::getEmitter(std::size_t index) const {
+    return at(index).emitter;
+}
+
+const std::string& System3D::getName(std::size_t index) const {
+    return at(index).name;
+}
+
+std::shared_ptr<Emitter3D> System3D::findEmitter(std::string_view name) const {
+    const auto found = std::ranges::find_if(emitters, [name](const Placed& placed) { return placed.name == name; });
+    return found != emitters.end() ? found->emitter : nullptr;
+}
+
+void System3D::prepare(graphics3d::RenderWorld3D& world) {
+    for (const Placed& placed : emitters) {
+        placed.emitter->prepare(world);
+    }
+}
+
+void System3D::see(const graphics3d::RenderWorld3D::View& seen) {
+    for (const Placed& placed : emitters) {
+        placed.emitter->see(seen);
+    }
+}
+
+bool System3D::owns(graphics3d::MeshInstance3D instance) const noexcept {
+    return std::ranges::any_of(emitters, [instance](const Placed& placed) { return placed.emitter->owns(instance); });
+}
+
+void System3D::leave(graphics3d::RenderWorld3D& world) noexcept {
+    for (const Placed& placed : emitters) {
+        placed.emitter->leave(world);
+    }
+}
+
+} // namespace haylen::particles3d

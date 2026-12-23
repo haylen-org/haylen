@@ -70,7 +70,7 @@ The benchmarks of 3D are suites of their own, named after the subject with `3d` 
 | `animation3d` | Clips, poses, a crowd of 500 characters of 64 joints and skinning on the CPU. |
 | `physics3d` | Piles of up to 10 thousand boxes, a chain, 100 ragdolls, 100 cars, queries, senses, events and the hand-over of bodies to meshes from Lua. |
 | `navigation3d` | The bake of a navigation mesh and of a volume for flying agents, their paths, and the steps of a crowd of 2000 agents. |
-| `particles3d` | One emitter of about 50 thousand particles, its sorted batch, and 500 small emitters. |
+| `particles3d` | One emitter of about 50 thousand particles on one thread and on the job system, its sorted batch, and 500 small emitters. |
 | `models` | The steps of reading a large glTF file, its load as an asset, cold, warm and in the background, and the mesh tools. |
 | `terrain` | The chunks, brushes, queries and scattering of a large terrain. |
 

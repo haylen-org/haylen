@@ -459,7 +459,7 @@ function Cove:show(dt)
     local eye = self.view.camera.position
     self.island:update(eye, {{center = self.player.position + m.vec3(0, 0.3, 0), radius = 0.8}})
     self.sea:update(eye)
-    self.effects:update(dt, eye, m.lerp(1, 0.32, darkness))
+    self.effects:update(dt, m.lerp(1, 0.32, darkness))
     self.view.camera.clearColor = m.fromLinear(self.sky.horizon)
 end
 

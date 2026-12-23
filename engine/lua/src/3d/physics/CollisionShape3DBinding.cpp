@@ -244,33 +244,36 @@ std::vector<std::uint32_t> CollisionShape3DBinding::readHoles(lua_State* L, int 
     return holes;
 }
 
-CollisionShape3D::Settings CollisionShape3DBinding::readHeightField(lua_State* L, std::span<const std::string_view> extra) {
+CollisionShape3D::HeightField CollisionShape3DBinding::readHeightField(lua_State* L, std::initializer_list<lua::Table::FieldNames> extra) {
     CollisionShape3D::HeightField field;
     field.heights = readHeights(L, 1);
     field.sampleCount = lua::Stack::read<int>(L, 2);
-    if (!lua_isnoneornil(L, 3)) {
-        luaL_checktype(L, 3, LUA_TTABLE);
-        const lua::Options fields(L, 3, {kHeightFieldFields, Physics3DBinding::kBackendFields, extra});
-        fields.read("scale", field.scale);
-        fields.read("offset", field.offset);
-        if (lua_getfield(L, 3, "holes") != LUA_TNIL) {
-            field.holes = readHoles(L, lua_gettop(L), field.heights.size());
-        }
-
-        lua_pop(L, 1);
+    if (lua_isnoneornil(L, 3)) {
+        return field;
     }
 
-    return {.geometry = std::move(field)};
+    luaL_checktype(L, 3, LUA_TTABLE);
+    std::vector<lua::Table::FieldNames> accepted(extra);
+    accepted.emplace_back(kHeightFieldFields);
+    const lua::Options fields(L, 3, accepted);
+    fields.read("scale", field.scale);
+    fields.read("offset", field.offset);
+    if (lua_getfield(L, 3, "holes") != LUA_TNIL) {
+        field.holes = readHoles(L, lua_gettop(L), field.heights.size());
+    }
+
+    lua_pop(L, 1);
+    return field;
 }
 
 // Makes a terrain with `newHeightField(heights, sampleCount[, {scale, offset, holes, backend}])`, whose heights fill `sampleCount` rows of `sampleCount` samples along `x`, from a float buffer or a list of numbers, and whose holes list the samples without collision.
 int CollisionShape3DBinding::newHeightField(lua_State* L) {
-    const CollisionShape3D::Settings settings = readHeightField(L, {});
+    const CollisionShape3D::Settings settings{.geometry = readHeightField(L, {Physics3DBinding::kBackendFields})};
     return make(L, settings, Physics3DBinding::readBackend(L, 3));
 }
 
 int CollisionShape3DBinding::newHeightFieldAsync(lua_State* L) {
-    return makeAsync(L, readHeightField(L, lua::Promise::kTieOptions), 3, "physics3d.newHeightFieldAsync");
+    return makeAsync(L, {.geometry = readHeightField(L, {Physics3DBinding::kBackendFields, lua::Promise::kTieOptions})}, 3, "physics3d.newHeightFieldAsync");
 }
 
 // Makes the half space under a plane with `newPlane(normal, distance[, {halfExtent, backend}])`, where `distance` is how far the plane lies from the origin along its normal.

@@ -1,4 +1,4 @@
-// The surface of particles on the particle contract of `haylen/3d/particles3d.glsl`, which turns each particle to face the camera and declares the variants of particles. Its color is its texture times its tint, part of its light adds to what lies behind it, and a soft material fades it where it meets the ground.
+// The surface of particles on the particle contract of `haylen/3d/particles3d.glsl`, which turns each particle by its facing and declares the variants of particles. Its color is its texture times its tint, part of its light adds to what lies behind it, and a soft material fades it where it meets the ground.
 @include haylen/3d/particles3d.glsl
 
 @block surface_vertex

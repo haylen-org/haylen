@@ -8,6 +8,7 @@
 #include "3d/graphics/Camera3DBinding.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/lua/3d/RenderParts3D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Options.hpp"
@@ -132,6 +133,7 @@ void GuiPanel3DBinding::install(lua_State* L) {
         .meta("__eq", &lua::Binding::native<&lua::Userdata::equal<GuiPanel3D>>)
         .install();
     // clang-format on
+    lua::RenderParts3D::add<GuiPanel3D>(L);
 }
 
 } // namespace haylen::lua::graphics3d

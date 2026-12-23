@@ -1897,8 +1897,6 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/XrControllers3D.cpp
     src/3d/graphics/XrHands3D.cpp
     src/3d/graphics/XrRuntimeModels3D.cpp
-    src/3d/particles/Emitter3D.cpp
-    src/3d/particles/Trail3D.cpp
 )
 haylen_add_plugin(haylen.procedural3d CLASS haylen::procedural3d::Procedural3DPlugin HEADER haylen/3d/procedural/Procedural3DPlugin.hpp NEEDS haylen.graphics3d SOURCES
     src/3d/procedural/DistanceField3D.cpp
@@ -2026,6 +2024,25 @@ haylen_add_plugin(haylen.physics3d.jolt CLASS haylen::physics3d::jolt::Jolt3DPlu
     src/3d/physics/jolt/VirtualCharacter3D.cpp
     src/3d/physics/jolt/WheeledConstraint3D.cpp
 )
+haylen_add_plugin(haylen.particles3d CLASS haylen::particles3d::Particles3DPlugin HEADER haylen/3d/particles/Particles3DPlugin.hpp NEEDS haylen.graphics3d haylen.physics3d SOURCES
+    src/3d/particles/Effect3D.cpp
+    src/3d/particles/EmissionClock3D.cpp
+    src/3d/particles/Emitter3D.cpp
+    src/3d/particles/EmitterCheck3D.cpp
+    src/3d/particles/EmitterSimulation3D.cpp
+    src/3d/particles/EmitterView3D.cpp
+    src/3d/particles/HeightField3D.cpp
+    src/3d/particles/MeshShape3D.cpp
+    src/3d/particles/ParticleKit3D.cpp
+    src/3d/particles/ParticleLook3D.cpp
+    src/3d/particles/ParticleMotion3D.cpp
+    src/3d/particles/ParticleStore3D.cpp
+    src/3d/particles/Particles3DPlugin.cpp
+    src/3d/particles/ParticlesComponent3D.cpp
+    src/3d/particles/RibbonMesh3D.cpp
+    src/3d/particles/SpawnShape3D.cpp
+    src/3d/particles/System3D.cpp
+    src/3d/particles/Trail3D.cpp)
 # The navigation of 3D also holds the terrains, which bake navigation meshes and colliders and draw through the 3D renderer.
 haylen_add_plugin(haylen.navigation3d CLASS haylen::navigation3d::Navigation3DPlugin HEADER haylen/3d/navigation/Navigation3DPlugin.hpp NEEDS haylen.graphics3d haylen.physics3d SOURCES
     src/3d/navigation/Agent3D.cpp

@@ -4,7 +4,6 @@
 
 #include <array>
 #include <memory>
-#include <stdexcept>
 #include <string_view>
 #include <type_traits>
 #include <utility>
@@ -23,7 +22,7 @@
 
 namespace haylen::lua::graphics3d {
 
-// What the bindings of the parts of a render world share, `Part` being the class of the part, such as `Sprite3D`: the properties of their options, the options of the `Billboard3D` of a sprite and a text, and how a part joins and leaves its world.
+// What the bindings of the parts of a render world share, `Part` being the class of the part, such as `Sprite3D`: the properties of their options, the options of the `Billboard3D` of a sprite and a text, and how a part joins its world.
 class Billboard3DBinding final {
   public:
     static constexpr std::array<std::string_view, 11> kFields{"billboard", "screenSize", "pixelsPerMeter", "depthTest", "lit", "toneMapped", "renderOrder", "layers", "castsShadows", "visible", "pickable"};
@@ -46,12 +45,6 @@ class Billboard3DBinding final {
 
     // Hands the part to the world at index 1 and leaves its userdata, which keeps the world alive, on the stack.
     template <typename Part> static int add(lua_State* L, std::shared_ptr<Part> part);
-
-    // Takes the part at index 2 out of the world at index 1 and returns whether the value there is such a part. Throws `std::invalid_argument` for a part of another world.
-    template <typename Part> [[nodiscard]] static bool remove(lua_State* L);
-
-    // Whether the value at index 2 is such a part that the world at index 1 holds.
-    template <typename Part> [[nodiscard]] static bool contains(lua_State* L);
 
   private:
     template <typename Part, auto Field> static int getOption(lua_State* L);
@@ -166,32 +159,6 @@ template <typename Part> int Billboard3DBinding::add(lua_State* L, std::shared_p
     lua::Userdata::emplace<Part>(L, std::move(part));
     lua::Userdata::setField(L, -1, "world", 1);
     return 1;
-}
-
-template <typename Part> bool Billboard3DBinding::contains(lua_State* L) {
-    const Part* part = lua::Userdata::test<Part>(L, 2);
-    if (part == nullptr) {
-        return false;
-    }
-
-    lua::Userdata::pushField(L, 2, "world");
-    const bool own = lua_rawequal(L, -1, 1) != 0;
-    lua_pop(L, 1);
-    return own && part->isInWorld();
-}
-
-template <typename Part> bool Billboard3DBinding::remove(lua_State* L) {
-    const Part* part = lua::Userdata::test<Part>(L, 2);
-    if (part == nullptr) {
-        return false;
-    }
-
-    if (part->isInWorld() && !contains<Part>(L)) {
-        throw std::invalid_argument("This part belongs to another render world. Remove it from the world that you added it to.");
-    }
-
-    lua::Userdata::check<haylen::graphics3d::RenderWorld3D>(L, 1).removePart(*part);
-    return true;
 }
 
 } // namespace haylen::lua::graphics3d

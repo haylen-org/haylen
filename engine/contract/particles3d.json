@@ -1,0 +1,79 @@
+{
+  "context": "particles3d",
+  "documentation": "The particles of 3D, which the built-in plugin `haylen.particles3d` provides, with the modules that plugins add by name: each one changes the particles of the emitters that name it in every update, such as a wind, a vortex or a swarm that the options of an emitter cannot express.",
+  "luaModules": ["haylen.particles3d"],
+  "interfaces": [
+    {
+      "name": "Module",
+      "documentation": "A module of particles that a plugin adds by name, which the emitters that name it in their `modules` run in every update, in the order they name them, after they moved their particles and before they remove the particles whose lives ended, so a module that moves the age of a particle to its lifetime ends it, and its sub-emitters of deaths fire.",
+      "lua": {"reason": "An emitter runs its modules in every update over the arrays of its particles, which a call across the Lua boundary would make the hottest path of the particles, so scripts name the modules of plugins in the `modules` of an emitter through `haylen.particles3d`."},
+      "structs": [
+        {
+          "name": "Step",
+          "documentation": "The particles of one emitter in one update, as views of the arrays of the emitter, which hold the live particles from the first item on, in the order they were born, and which stay valid for the call alone. Positions are in meters in the world, or relative to the emitter for an emitter in local space.",
+          "fields": [
+            {"name": "deltaSeconds", "type": "f32", "documentation": "The seconds of the update."},
+            {"name": "count", "type": "u32", "documentation": "How many particles live, which is how many items of each view the module reads and writes."},
+            {"name": "center", "type": "vec3", "documentation": "The position of the emitter in the space of its particles, which is the origin for an emitter in local space."},
+            {"name": "positions", "type": "view", "documentation": "The positions of the particles in meters, three 32-bit floats each, which the module may change."},
+            {"name": "velocities", "type": "view", "documentation": "The velocities of the particles in meters per second, three 32-bit floats each, which the module may change."},
+            {"name": "ages", "type": "view", "documentation": "The seconds that each particle has lived, a 32-bit float each, which the module may change."},
+            {"name": "lifetimes", "type": "view", "documentation": "The seconds that each particle lives, a 32-bit float each, which the module reads."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "update",
+          "documentation": "Changes the particles of an emitter for one update.",
+          "thread": "frame",
+          "errors": ["failed", "unsupported"],
+          "parameters": [
+            {"name": "step", "type": "struct<Step>", "documentation": "The particles and the time of the update."}
+          ]
+        }
+      ]
+    }
+  ],
+  "services": [
+    {
+      "name": "Modules",
+      "kind": "registry",
+      "documentation": "The modules of particles that plugins add by name, which emitters name in the `modules` of their options and of the `.particles3d` files of their effects.",
+      "lua": {"module": "haylen.particles3d"},
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds a module under a name until its owner ends or it is removed.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "name", "type": "string", "documentation": "The name of the module, which starts with the id of the plugin and a dot, such as `weather.wind`, and which no other module holds."},
+            {"name": "module", "type": "object<Module>", "documentation": "The module, which stays valid while it is added."},
+            {"name": "owner", "type": "owner", "documentation": "The owner of the module, or 0 for a module that stays until it is removed."}
+          ],
+          "returns": {"type": "handle<Module>", "documentation": "The handle of the module, which `remove` takes."}
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a module, and an emitter that still names it fails at its next update with a sentence that names the module.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "module", "type": "handle<Module>", "documentation": "The handle of the module."}
+          ]
+        },
+        {
+          "name": "find",
+          "documentation": "Finds a module by its name.",
+          "thread": "frame",
+          "errors": ["notFound"],
+          "parameters": [
+            {"name": "name", "type": "string", "documentation": "The name of the module."}
+          ],
+          "returns": {"type": "object<Module>", "documentation": "The module."}
+        }
+      ]
+    }
+  ]
+}

@@ -15,7 +15,6 @@
 
 #include "3d/animation/Skeleton3DBinding.hpp"
 #include "3d/animation/Skin3DBinding.hpp"
-#include "3d/graphics/Billboard3DBinding.hpp"
 #include "3d/graphics/Camera3DBinding.hpp"
 #include "3d/graphics/Captions3DBinding.hpp"
 #include "3d/graphics/Decal3DBinding.hpp"
@@ -33,15 +32,12 @@
 #include "3d/lighting/LightProfile3DBinding.hpp"
 #include "core/FloatBufferBinding.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
-#include "haylen/3d/graphics/Captions3D.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
-#include "haylen/3d/graphics/GuiPanel3D.hpp"
-#include "haylen/3d/graphics/Sprite3D.hpp"
-#include "haylen/3d/graphics/Text3D.hpp"
 #include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/FloatBuffer.hpp"
 #include "haylen/graphics/Viewport.hpp"
+#include "haylen/lua/3d/RenderParts3D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Options.hpp"
@@ -125,9 +121,16 @@ std::vector<Material3D> RenderWorld3DBinding::readMaterials(lua_State* L, int in
     return materials;
 }
 
-// Adds an instance with `world:add(options)`, whose options are the properties of an instance, with `mesh` and `materials` required.
+// Adds an instance with `world:add(options)`, whose options are the properties of an instance, with `mesh` and `materials` required, or a part that a module made, such as an emitter of particles, with `world:add(part)`, which returns the part.
 int RenderWorld3DBinding::add(lua_State* L) {
     RenderWorld3D& world = checkWorld(L, 1);
+    if (const std::shared_ptr<RenderWorld3D::Part> part = lua::RenderParts3D::test(L, 2)) {
+        world.addPart(part);
+        lua::Userdata::setField(L, 2, "world", 1);
+        lua_pushvalue(L, 2);
+        return 1;
+    }
+
     luaL_checktype(L, 2, LUA_TTABLE);
     const lua::Options fields(L, 2, {kInstanceFields});
 
@@ -168,11 +171,15 @@ int RenderWorld3DBinding::add(lua_State* L) {
     return 1;
 }
 
-// Takes a mesh instance, a sprite, a text, a panel, captions, lines or points out of the world with `world:remove(thing)`.
+// Takes a mesh instance or a part, such as a sprite or an emitter of particles, out of the world with `world:remove(thing)`.
 int RenderWorld3DBinding::remove(lua_State* L) {
     RenderWorld3D& world = checkWorld(L, 1);
-    const bool isPart = Billboard3DBinding::remove<haylen::graphics3d::Sprite3D>(L) || Billboard3DBinding::remove<haylen::graphics3d::Text3D>(L) || Billboard3DBinding::remove<haylen::graphics3d::GuiPanel3D>(L) || Billboard3DBinding::remove<haylen::graphics3d::Captions3D>(L) || Billboard3DBinding::remove<haylen::graphics3d::Lines3D>(L) || Billboard3DBinding::remove<haylen::graphics3d::Points3D>(L);
-    if (isPart) {
+    if (const std::shared_ptr<RenderWorld3D::Part> part = lua::RenderParts3D::test(L, 2)) {
+        if (part->isInWorld() && !part->isInWorld(world)) {
+            throw std::invalid_argument("This part belongs to another render world. Remove it from the world that you added it to.");
+        }
+
+        world.removePart(*part);
         return 0;
     }
 
@@ -322,23 +329,13 @@ void RenderWorld3DBinding::setPlace(lua_State* L, std::uint32_t copy, std::uint3
     lua_setfield(L, -2, "distance");
 }
 
-template <typename Part> bool RenderWorld3DBinding::pushPartOf(lua_State* L, const std::shared_ptr<RenderWorld3D::Part>& part) {
-    std::shared_ptr<Part> shown = std::dynamic_pointer_cast<Part>(part);
-    if (!shown) {
+bool RenderWorld3DBinding::pushPart(lua_State* L, const std::shared_ptr<RenderWorld3D::Part>& part, int world) {
+    if (!lua::RenderParts3D::push(L, part)) {
         return false;
     }
 
-    lua::Userdata::emplace<Part>(L, std::move(shown));
+    lua::Userdata::setField(L, -1, "world", world);
     return true;
-}
-
-bool RenderWorld3DBinding::pushPart(lua_State* L, const std::shared_ptr<RenderWorld3D::Part>& part, int world) {
-    const bool pushed = pushPartOf<haylen::graphics3d::Sprite3D>(L, part) || pushPartOf<haylen::graphics3d::Text3D>(L, part) || pushPartOf<haylen::graphics3d::GuiPanel3D>(L, part) || pushPartOf<haylen::graphics3d::Captions3D>(L, part) || pushPartOf<haylen::graphics3d::Lines3D>(L, part) || pushPartOf<haylen::graphics3d::Points3D>(L, part);
-    if (pushed) {
-        lua::Userdata::setField(L, -1, "world", world);
-    }
-
-    return pushed;
 }
 
 std::optional<RenderWorld3D::Outline> RenderWorld3DBinding::readOutline(lua_State* L) {
@@ -460,35 +457,11 @@ template <typename Handle, auto Contains> int RenderWorld3DBinding::contains(lua
     return 1;
 }
 
-// Whether the world holds a mesh instance, a sprite, a text, a panel, captions, lines or points with `world:contains(thing)`.
+// Whether the world holds a mesh instance or a part with `world:contains(thing)`.
 int RenderWorld3DBinding::containsThing(lua_State* L) {
-    if (lua::Userdata::test<haylen::graphics3d::Sprite3D>(L, 2) != nullptr) {
-        lua::Stack::push(L, Billboard3DBinding::contains<haylen::graphics3d::Sprite3D>(L));
-        return 1;
-    }
-
-    if (lua::Userdata::test<haylen::graphics3d::Text3D>(L, 2) != nullptr) {
-        lua::Stack::push(L, Billboard3DBinding::contains<haylen::graphics3d::Text3D>(L));
-        return 1;
-    }
-
-    if (lua::Userdata::test<haylen::graphics3d::GuiPanel3D>(L, 2) != nullptr) {
-        lua::Stack::push(L, Billboard3DBinding::contains<haylen::graphics3d::GuiPanel3D>(L));
-        return 1;
-    }
-
-    if (lua::Userdata::test<haylen::graphics3d::Captions3D>(L, 2) != nullptr) {
-        lua::Stack::push(L, Billboard3DBinding::contains<haylen::graphics3d::Captions3D>(L));
-        return 1;
-    }
-
-    if (lua::Userdata::test<haylen::graphics3d::Lines3D>(L, 2) != nullptr) {
-        lua::Stack::push(L, Billboard3DBinding::contains<haylen::graphics3d::Lines3D>(L));
-        return 1;
-    }
-
-    if (lua::Userdata::test<haylen::graphics3d::Points3D>(L, 2) != nullptr) {
-        lua::Stack::push(L, Billboard3DBinding::contains<haylen::graphics3d::Points3D>(L));
+    const RenderWorld3D& world = checkWorld(L, 1);
+    if (const std::shared_ptr<RenderWorld3D::Part> part = lua::RenderParts3D::test(L, 2)) {
+        lua::Stack::push(L, part->isInWorld(world));
         return 1;
     }
 

@@ -8,6 +8,7 @@
 #include "3d/graphics/Billboard3DBinding.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/lua/3d/RenderParts3D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/JsonConverter.hpp"
@@ -95,6 +96,7 @@ void Captions3DBinding::install(lua_State* L) {
         .meta("__eq", &lua::Binding::native<&lua::Userdata::equal<Captions3D>>)
         .install();
     // clang-format on
+    lua::RenderParts3D::add<Captions3D>(L);
 }
 
 } // namespace haylen::lua::graphics3d

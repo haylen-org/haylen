@@ -8,6 +8,7 @@
 
 #include "haylen/2d/particles/EmitterConfig.hpp"
 #include "haylen/2d/particles/Trail.hpp"
+#include "haylen/lua/OpenTable.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/Type.hpp"
 
@@ -50,12 +51,6 @@ class Particles2DBinding final {
     static void pushImageShape(lua_State* L, std::shared_ptr<haylen::particles2d::ImageShape> shape);
 
   private:
-    // An options table that is being read, with the table that holds it, so a table that holds itself as the effect of a sub-emitter fails instead of being read forever.
-    struct OpenTable {
-        const void* table = nullptr;
-        const OpenTable* outer = nullptr;
-    };
-
     static constexpr std::array<std::string_view, 73> kConfigFields{
         "texture", "frames", "frameGrid", "frameMode", "frameRate", "rate", "rateOverDistance", "bursts", "delay", "cycle", "duration", "prewarm", "maxParticles", "simulation", "lifetime", "speed", "speedCurve", "direction", "directionMode", "spread", "inheritVelocity", "gravity", "radialAcceleration", "tangentialAcceleration", "damping", "turbulence", "attractors", "collision", "bounds", "boundsMode", "startSize", "endSize", "endSizeScale", "sizeCurve", "aspect", "stretch", "rotation", "rotationStep", "tilt", "alignToVelocity", "spin", "spinCurve", "colors", "colorTimes", "colorBlend", "tints", "tintMode", "shape", "shapeSize", "shapeAngle", "shapeArc", "shapePoints", "shapeThickness", "shapeImage", "colorFromImage", "localSpace", "pixelSnap", "particleOrder", "subEmitters", "modules", "trail", "light", "particleLights", "layer", "depth", "sortOffset", "visibility", "blend", "material", "emission", "unshaded", "lightMask", "distortion",
     };
@@ -74,18 +69,17 @@ class Particles2DBinding final {
     static constexpr std::array<std::string_view, 7> kTrailOptionFields{"lifetime", "minDistance", "maxPoints", "widthStart", "widthEnd", "colors", "texture"};
     static constexpr std::array<std::string_view, 9> kTrailOrderFields{"layer", "depth", "sortOffset", "visibility", "blend", "material", "emission", "unshaded", "lightMask"};
 
-    [[nodiscard]] static haylen::particles2d::EmitterConfig readConfig(lua_State* L, int index, haylen::particles2d::EmitterConfig config, lua::Table::FieldNames extraFields, const OpenTable* outer = nullptr);
-    static void readKey(lua_State* L, std::string_view key, haylen::particles2d::EmitterConfig& config, const OpenTable& open);
+    [[nodiscard]] static haylen::particles2d::EmitterConfig readConfig(lua_State* L, int index, haylen::particles2d::EmitterConfig config, lua::Table::FieldNames extraFields, const lua::OpenTable* outer = nullptr);
+    static void readKey(lua_State* L, std::string_view key, haylen::particles2d::EmitterConfig& config, const lua::OpenTable& open);
     static void readSimulation(lua_State* L, std::string_view key, haylen::particles2d::EmitterConfig& config);
     static void readLook(lua_State* L, std::string_view key, haylen::particles2d::EmitterConfig& config);
     static void readBursts(lua_State* L, std::vector<haylen::particles2d::EmitterConfig::Burst>& bursts);
     static void readAttractors(lua_State* L, std::vector<haylen::particles2d::EmitterConfig::Attractor>& attractors);
     static void readCollision(lua_State* L, haylen::particles2d::EmitterConfig::Collision& collision);
-    static void readSubEmitters(lua_State* L, std::vector<haylen::particles2d::EmitterConfig::SubEmitter>& subEmitters, const OpenTable& open);
+    static void readSubEmitters(lua_State* L, std::vector<haylen::particles2d::EmitterConfig::SubEmitter>& subEmitters, const lua::OpenTable& open);
 
     // Reads the names of the modules of plugins and finds each one in the registry of the engine.
     static void readModules(lua_State* L, std::vector<haylen::particles2d::EmitterConfig::Module>& modules);
-    [[nodiscard]] static bool isOpen(lua_State* L, int index, const OpenTable& open);
     static void readLight(lua_State* L, haylen::particles2d::EmitterConfig& config);
     static void readParticleLights(lua_State* L, haylen::particles2d::EmitterConfig& config);
     static void readTrail(lua_State* L, haylen::particles2d::EmitterConfig::ParticleTrail& trail);

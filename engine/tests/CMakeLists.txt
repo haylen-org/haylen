@@ -246,6 +246,7 @@ set(HAYLEN_TEST_SOURCES
   3d/spatial/KdTreeTests.cpp
   3d/spatial/MeshBvhTests.cpp
   3d/spatial/Spatial3DTests.cpp
+  3d/particles/Effect3DTests.cpp
   3d/particles/Emitter3DTests.cpp
   3d/particles/Trail3DTests.cpp
   3d/terrain/Terrain3DTests.cpp
@@ -952,7 +953,7 @@ gtest_discover_tests(haylen-tests
   PROPERTIES TIMEOUT 120
 )
 
-# The fuzzers of the content formats, of input recordings, of MessagePack, of the messages of peers, of the packets of UDP sessions, of the messages of lobby servers, of the state packets of a match, of the recordings of a match, of highlight rules, of state graphs, of prefabs, of image placeholders, of image files, of the OpenEXR images that the content tool converts, of SVG documents, of navigation meshes, of Ogg pages, of TrueType fonts, of glTF files, of compressed splats, of vertex animations, of BMFont files, of the data of 3D physics shapes and of 3D physics queries run their parsers on the inputs libFuzzer generates.
+# The fuzzers of the content formats, of input recordings, of MessagePack, of the messages of peers, of the packets of UDP sessions, of the messages of lobby servers, of the state packets of a match, of the recordings of a match, of highlight rules, of state graphs, of prefabs, of particle effects of 3D, of image placeholders, of image files, of the OpenEXR images that the content tool converts, of SVG documents, of navigation meshes, of Ogg pages, of TrueType fonts, of glTF files, of compressed splats, of vertex animations, of BMFont files, of the data of 3D physics shapes and of 3D physics queries run their parsers on the inputs libFuzzer generates.
 if(HAYLEN_BUILD_FUZZERS)
   add_executable(haylen-content-fuzzer fuzz/ContentFuzzer.cpp support/ContentParsers.cpp support/ReleaseFixture.cpp support/TemporaryDirectory.cpp support/TestFiles.cpp)
   set_target_properties(haylen-content-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
@@ -1044,6 +1045,12 @@ if(HAYLEN_BUILD_FUZZERS)
   target_link_libraries(haylen-prefab-fuzzer PRIVATE haylen::engine haylen-plugins)
   target_link_options(haylen-prefab-fuzzer PRIVATE -fsanitize=fuzzer)
   haylen_enable_warnings(haylen-prefab-fuzzer)
+
+  add_executable(haylen-particles3d-fuzzer fuzz/Particles3DFuzzer.cpp)
+  set_target_properties(haylen-particles3d-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
+  target_link_libraries(haylen-particles3d-fuzzer PRIVATE haylen::engine haylen-plugins)
+  target_link_options(haylen-particles3d-fuzzer PRIVATE -fsanitize=fuzzer)
+  haylen_enable_warnings(haylen-particles3d-fuzzer)
 
   add_executable(haylen-timeline-fuzzer fuzz/TimelineFuzzer.cpp)
   set_target_properties(haylen-timeline-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")

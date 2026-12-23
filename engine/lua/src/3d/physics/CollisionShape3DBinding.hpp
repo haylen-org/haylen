@@ -3,6 +3,7 @@
 #include <lua.hpp>
 
 #include <array>
+#include <initializer_list>
 #include <memory>
 #include <span>
 #include <string_view>
@@ -28,6 +29,9 @@ class CollisionShape3DBinding final {
     // Returns the shape of the `CollisionShape3D` at the stack index.
     [[nodiscard]] static const std::shared_ptr<const haylen::physics3d::CollisionShape3D>& check(lua_State* L, int index);
 
+    // Reads the heights, the count of samples and the options of `newHeightField` from the first index on, where `extra` names the other keys the options may hold.
+    [[nodiscard]] static haylen::physics3d::CollisionShape3D::HeightField readHeightField(lua_State* L, std::initializer_list<lua::Table::FieldNames> extra);
+
   private:
     static constexpr std::array<std::string_view, 1> kDensityFields{"density"};
     static constexpr std::array<std::string_view, 2> kRoundedFields{"density", "convexRadius"};
@@ -43,7 +47,6 @@ class CollisionShape3DBinding final {
     [[nodiscard]] static std::size_t readGltfNode(lua_State* L, int index);
     [[nodiscard]] static haylen::physics3d::CollisionShape3D::Settings readHull(lua_State* L, std::span<const std::string_view> extra);
     [[nodiscard]] static haylen::physics3d::CollisionShape3D::Settings readMesh(lua_State* L, std::span<const std::string_view> extra);
-    [[nodiscard]] static haylen::physics3d::CollisionShape3D::Settings readHeightField(lua_State* L, std::span<const std::string_view> extra);
 
     // Returns the stack index of the options of a hull or a mesh, which follow the arguments of its form.
     [[nodiscard]] static int findHullOptions(lua_State* L);

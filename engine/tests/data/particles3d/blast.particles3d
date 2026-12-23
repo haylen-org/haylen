@@ -1,0 +1,45 @@
+{
+  "emitters": [
+    {
+      "name": "sparks",
+      "cycle": "once",
+      "duration": 0.5,
+      "rate": 0,
+      "bursts": [{"time": 0, "count": [20, 40]}, {"time": 0.1, "count": 5, "cycles": 3, "interval": 0.1, "probability": 0.8}],
+      "shape": "mesh",
+      "shapeMesh": {"path": "box.glb", "volumeSegments": 64},
+      "directionMode": "outward",
+      "facing": "velocity",
+      "stretch": 0.05,
+      "speedCurve": {"cubicBezier": [0.2, 0.8, 0.4, 1]},
+      "trail": {"length": 6, "lifetime": 0.2, "widthStart": 0.04},
+      "bounds": {"min": [-4, -4, -4], "max": [4, 4, 4]},
+      "boundsMode": "wrap",
+      "light": {"radius": 6, "color": "#FFFFC080", "flicker": {"speed": 8, "amount": 0.3}, "fade": "cycle"},
+      "particleLights": {"radius": 0.5, "max": 4}
+    },
+    {
+      "name": "smoke",
+      "offset": [0, 0.5, 0],
+      "scale": 1.5,
+      "delay": 0.1,
+      "effect": "smoke.particles3d",
+      "overrides": {
+        "rate": 30,
+        "prewarm": 0.5,
+        "localSpace": true,
+        "shape": "ring",
+        "shapeSize": [1, 0, 0],
+        "shapeThickness": 0.2,
+        "shapeRotation": [0, 0, 0.7071068, 0.7071068],
+        "turbulence": {"strength": 2, "frequency": 0.8, "speed": 0.5},
+        "attractors": [{"position": [0, 1, 0], "strength": 4, "radius": 3, "killRadius": 0.1}],
+        "radialAcceleration": [-1, 1],
+        "tangentialAcceleration": 2,
+        "spin": [-1, 1],
+        "spinCurve": {"points": [1, 0.5, 0]},
+        "softDistance": 0.3
+      }
+    }
+  ]
+}

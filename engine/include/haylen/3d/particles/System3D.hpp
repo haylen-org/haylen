@@ -1,0 +1,95 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "haylen/3d/graphics/RenderWorld3D.hpp"
+#include "haylen/3d/particles/Effect3D.hpp"
+#include "haylen/3d/particles/Emitter3D.hpp"
+#include "haylen/math/Quat.hpp"
+#include "haylen/math/Vec3.hpp"
+
+namespace haylen::core {
+class JobSystem;
+}
+
+namespace haylen::physics3d {
+class World;
+}
+
+namespace haylen::particles3d {
+
+class HeightField3D;
+class ParticleKit3D;
+
+// The emitters of an effect, which update, draw, move, scale, turn and restart together, such as the flash, fireball, smoke and debris of an explosion. Every emitter sits at its offset from the position of the system, and the system draws all of them as one part of a render world.
+class System3D final : public graphics3d::RenderWorld3D::Part {
+  public:
+    // Throws what `Emitter3D` throws for the configuration of each emitter.
+    explicit System3D(const Effect3D& effect, std::uint64_t seed = 0, const std::shared_ptr<ParticleKit3D>& kit = {});
+
+    void update(float deltaSeconds);
+    void update(float deltaSeconds, core::JobSystem& jobs);
+    void restart();
+    void clear() noexcept;
+
+    [[nodiscard]] std::size_t getCount() const noexcept;
+    [[nodiscard]] bool isAlive() const noexcept;
+    [[nodiscard]] bool isEmitting() const noexcept;
+    void setEmitting(bool value) noexcept;
+
+    // Gives every emitter what its particles collide with, as `Emitter3D` takes it.
+    void setCollisionWorld(const std::shared_ptr<physics3d::World>& world, std::uint32_t mask = ~std::uint32_t{0});
+    void setCollisionHeights(const std::shared_ptr<const HeightField3D>& heights);
+
+    // The place of the system, whose setters throw as those of `Emitter3D` do.
+    [[nodiscard]] math::Vec3 getPosition() const noexcept {
+        return position;
+    }
+    void setPosition(math::Vec3 value);
+    [[nodiscard]] math::Quat getRotation() const noexcept {
+        return rotation;
+    }
+    void setRotation(const math::Quat& value);
+    [[nodiscard]] float getScale() const noexcept {
+        return scale;
+    }
+    void setScale(float value);
+
+    [[nodiscard]] std::size_t getEmitterCount() const noexcept {
+        return emitters.size();
+    }
+    [[nodiscard]] const std::shared_ptr<Emitter3D>& getEmitter(std::size_t index) const;
+    [[nodiscard]] const std::string& getName(std::size_t index) const;
+
+    // Returns the emitter with the name, or nothing when no emitter has it.
+    [[nodiscard]] std::shared_ptr<Emitter3D> findEmitter(std::string_view name) const;
+
+    void prepare(graphics3d::RenderWorld3D& world) override;
+    void see(const graphics3d::RenderWorld3D::View& seen) override;
+    [[nodiscard]] bool owns(graphics3d::MeshInstance3D instance) const noexcept override;
+    void leave(graphics3d::RenderWorld3D& world) noexcept override;
+
+  private:
+    struct Placed {
+        std::string name{};
+        math::Vec3 offset{};
+        float scale = 1.0F;
+        std::shared_ptr<Emitter3D> emitter;
+    };
+
+    // Places every emitter at its offset, turned and scaled with the system.
+    void place();
+    [[nodiscard]] const Placed& at(std::size_t index) const;
+
+    math::Vec3 position{};
+    math::Quat rotation = math::Quat::identity();
+    float scale = 1.0F;
+    std::vector<Placed> emitters;
+};
+
+} // namespace haylen::particles3d

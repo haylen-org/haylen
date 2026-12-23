@@ -274,13 +274,14 @@ Some built-in plugins carry code and libraries that many apps never use, so each
 | `haylen.audio.vorbis` | The decoder of Ogg Vorbis files. | Nothing |
 | `haylen.gltf` | The reader of glTF files. | Nothing |
 | `haylen.gltf.draco` | The encoder of Draco for the [exported 3D models](../3d/models.md#writing-nodes-into-a-glb-file). It is off by default. | `haylen.gltf` |
-| `haylen.graphics3d` | The 3D renderer with the particles, trails and ribbons of 3D. | `haylen.gltf` and `haylen.animation3d` |
+| `haylen.graphics3d` | The 3D renderer. | `haylen.gltf` and `haylen.animation3d` |
 | `haylen.navigation2d` | The navigation meshes, paths and agents of 2D with the registry of the backends of navigation meshes. | Nothing |
 | `haylen.navigation2d.delaunay` | The backend `delaunay` of 2D navigation, with its constrained Delaunay triangulation. | `haylen.navigation2d` |
 | `haylen.navigation3d` | The navigation of 3D with its registry of backends, and the terrains of 3D. | `haylen.graphics3d` and `haylen.physics3d` |
 | `haylen.navigation3d.recast` | The backend `recast` of 3D navigation, with Recast and Detour. | `haylen.navigation3d` |
 | `haylen.net.webrtc` | The WebRTC connections of the [WebRTC sessions](../network/architecture.md#webrtc) of `haylen.net` on every platform but the web, whose browser brings its own, with the library of data channels. | Nothing |
 | `haylen.particles2d` | The particles of 2D. | `haylen.physics2d` |
+| `haylen.particles3d` | The particles and the trails of 3D. | `haylen.graphics3d` and `haylen.physics3d` |
 | `haylen.physics2d` | The 2D physics worlds and their registry of backends. | Nothing |
 | `haylen.physics2d.box2d` | The backend `box2d` of 2D physics, with Box2D. | `haylen.physics2d` |
 | `haylen.physics3d` | The 3D physics worlds and their registry of backends. | `haylen.gltf` and `haylen.animation3d` |
@@ -331,7 +332,7 @@ An app that replaces a backend removes the built-in plugin that brings it and li
 }
 ```
 
-The removal takes along every optional plugin that builds on the removed one, so removing `haylen.physics2d` removes `haylen.physics2d.box2d` and `haylen.particles2d` too. A plugin that the set keeps and that requires a service of a removed plugin stops the start of the app with a sentence that names both plugins and the service, such as `The plugin "acme-water" requires the service "haylen.physics2d.Physics2D", which the plugin "haylen.physics2d" provides, and the app removes "haylen.physics2d".`. A choice in `engine.choose` only picks which plugin provides a service, so the plugin that the app does not choose still links and keeps its other services, and only `engine.remove` takes the code of a plugin out of the app.
+The removal takes along every optional plugin that builds on the removed one, so removing `haylen.physics2d` removes `haylen.physics2d.box2d` and `haylen.particles2d` too, and removing `haylen.physics3d` removes `haylen.particles3d` with its other plugins. A plugin that the set keeps and that requires a service of a removed plugin stops the start of the app with a sentence that names both plugins and the service, such as `The plugin "acme-water" requires the service "haylen.physics2d.Physics2D", which the plugin "haylen.physics2d" provides, and the app removes "haylen.physics2d".`. A choice in `engine.choose` only picks which plugin provides a service, so the plugin that the app does not choose still links and keeps its other services, and only `engine.remove` takes the code of a plugin out of the app.
 
 Each optional plugin builds while its CMake option `HAYLEN_PLUGIN_<ID>` is on, which it is by default, such as `HAYLEN_PLUGIN_PHYSICS3D_JOLT` for `haylen.physics3d.jolt`, as the [build guide](../tools/build.md) lists, and every SDK that `haylen sdk build` makes holds them all.
 
@@ -463,6 +464,7 @@ The built-in plugins provide these services to the plugins of the engine:
 | `haylen.navigation3d.Backends3D` | `haylen.navigation3d` | Adds the backends of 3D navigation of plugins by name under an owner, which the key `navigation3d.backend` of `haylen.json` picks for new meshes, finds a backend by its name, the built-in `recast` among them, and removes a backend, whose meshes keep working, as [backends](../3d/navigation.md#backends) describes. |
 | `haylen.nodes.ComponentTypes` | `haylen.nodes` | Adds component types of nodes of both dimensions by name under an owner, whose objects make the values of each component, run the components of each tree once for each phase with their nodes as objects of the registered types `Node2D` and `Node3D`, and tell whether one moves by itself, and removes them by their handles, as [component types of plugins](../2d/nodes.md#component-types-of-plugins) describes. |
 | `haylen.particles2d.Modules` | `haylen.particles2d` | Adds the modules of 2D particles by name under an owner, which change the particles of the emitters that name them in every update through views of their arrays, and removes them by their handles, as [modules of plugins](../2d/particles.md#modules-of-plugins) describes. |
+| `haylen.particles3d.Modules` | `haylen.particles3d` | Adds the modules of 3D particles by name under an owner, which change the particles of the emitters that name them in every update through views of their arrays, and removes them by their handles, as [modules of plugins](../3d/particles.md#modules-of-plugins) describes. |
 | `haylen.physics2d.Backends2D` | `haylen.physics2d` | Adds the backends of 2D physics of plugins by name under an owner, which the key `physics2d.backend` of `haylen.json` picks for new worlds, finds a backend by its name, the built-in `box2d` among them, and removes a backend with the worlds that it simulates, as [backends of the plugin contract](../2d/physics.md#backends-of-the-plugin-contract) describes. |
 | `haylen.physics2d.Shapes2D` | `haylen.physics2d` | Reads the geometry of the shapes that the worlds lend the backends of plugins as handles: the kind and size of a shape, the points of a polygon or a chain, the pieces of a compound and its children with their materials, filters and sensor flags. |
 | `haylen.physics2d.Worlds2D` | `haylen.physics2d` | Lists the 2D physics worlds of the app with their backends and adds to a world the step hooks and the helpers of plugins under an owner, whose states join the snapshots of the world, and removes them by their handles. |

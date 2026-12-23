@@ -43,6 +43,7 @@ class Fuzzers:
         "haylen-code-store-fuzzer",
         "haylen-state-graph-fuzzer",
         "haylen-prefab-fuzzer",
+        "haylen-particles3d-fuzzer",
         "haylen-timeline-fuzzer",
         "haylen-vertex-animation-fuzzer",
     )
@@ -52,6 +53,7 @@ class Fuzzers:
         "haylen-gltf-fuzzer": ("engine", "tests", "data", "gltf", "content"),
         "haylen-highlight-rules-fuzzer": ("engine", "data", "highlight"),
         "haylen-image-fuzzer": ("engine", "tests", "data", "images"),
+        "haylen-particles3d-fuzzer": ("engine", "tests", "data", "particles3d"),
         "haylen-prefab-fuzzer": ("engine", "tests", "data", "prefabs"),
     }
     MAXIMUM_LENGTH = 65536

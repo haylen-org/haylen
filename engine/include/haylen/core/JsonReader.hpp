@@ -11,10 +11,14 @@
 #include <string_view>
 #include <type_traits>
 #include <utility>
+#include <vector>
 
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/math/Color.hpp"
+#include "haylen/math/EasingCurve.hpp"
+#include "haylen/math/FloatRange.hpp"
+#include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
 
@@ -104,6 +108,31 @@ class JsonReader final {
     [[nodiscard]] math::Vec2 readVec2() const;
     [[nodiscard]] math::Vec3 readVec3() const;
 
+    // A rotation as a list of the four numbers of its quaternion, `x`, `y`, `z` and `w`, which need no length of 1.
+    [[nodiscard]] math::Quat readQuat() const;
+
+    // A whole number of at least 0.
+    [[nodiscard]] std::size_t readCount() const;
+
+    // A least and a most value, from a list of both or from one number that is both.
+    [[nodiscard]] math::FloatRange readRange() const;
+    [[nodiscard]] std::pair<std::size_t, std::size_t> readCountRange() const;
+
+    // A curve in the forms that the easing of tweens takes, without functions: a name, `{"curve", "overshoot"}`, `{"curve", "amplitude", "period"}`, `{"steps", "position"}`, `{"cubicBezier"}` or `{"points"}`.
+    [[nodiscard]] math::EasingCurve readCurve() const;
+
+    // Reads every item of a list with the reader of one item.
+    template <typename Item, typename Read> [[nodiscard]] std::vector<Item> readList(Read readItem) const {
+        requireList();
+        std::vector<Item> items;
+        items.reserve(size());
+        for (std::size_t index = 0; index < size(); ++index) {
+            items.push_back(readItem(item(index)));
+        }
+
+        return items;
+    }
+
     // A whole number that the type holds, so no number truncates or wraps.
     template <std::integral Whole> [[nodiscard]] Whole readWhole() const {
         const std::int64_t number = readInteger();
@@ -120,7 +149,7 @@ class JsonReader final {
         return found ? found->readWhole<Whole>() : fallback;
     }
 
-    // Reads a key that the object may lack into the target, which keeps its value without the key, by the type of the target: a whole number that the type holds, a number, true or false, a text, a color, a list of two or three numbers or a name of an enum.
+    // Reads a key that the object may lack into the target, which keeps its value without the key, by the type of the target: a whole number that the type holds, a number, true or false, a text, a color, a list of two or three numbers, a rotation, a range, a curve or a name of an enum, which an optional target holds then.
     template <typename Value> void readInto(std::string_view key, Value& target) const {
         const std::optional<JsonReader> found = find(key);
         if (found) {
@@ -130,7 +159,9 @@ class JsonReader final {
 
     // Reads the value as the type, with the readers that `readInto` names.
     template <typename Value> [[nodiscard]] Value read() const {
-        if constexpr (std::is_same_v<Value, bool>) {
+        if constexpr (IsOptional<Value>::value) {
+            return read<typename Value::value_type>();
+        } else if constexpr (std::is_same_v<Value, bool>) {
             return readBool();
         } else if constexpr (std::is_integral_v<Value>) {
             return readWhole<Value>();
@@ -146,8 +177,14 @@ class JsonReader final {
             return readVec2();
         } else if constexpr (std::is_same_v<Value, math::Vec3>) {
             return readVec3();
+        } else if constexpr (std::is_same_v<Value, math::Quat>) {
+            return readQuat();
+        } else if constexpr (std::is_same_v<Value, math::FloatRange>) {
+            return readRange();
+        } else if constexpr (std::is_same_v<Value, math::EasingCurve>) {
+            return readCurve();
         } else {
-            static_assert(NamedEnum<Value>, "A reader of JSON reads whole numbers, numbers, booleans, texts, colors, vectors and named enums.");
+            static_assert(NamedEnum<Value>, "A reader of JSON reads whole numbers, numbers, booleans, texts, colors, vectors, rotations, ranges, curves and named enums.");
             return readName<Value>();
         }
     }
@@ -180,6 +217,9 @@ class JsonReader final {
   private:
     // The most keys that the sentence of an unknown key lists, beyond which a list would hide the key that was wrong.
     static constexpr std::size_t kListedKeys = 8;
+
+    template <typename Value> struct IsOptional : std::false_type {};
+    template <typename Value> struct IsOptional<std::optional<Value>> : std::true_type {};
 
     JsonReader(const Json& item, std::string documentName, std::string itemPath, bool fromFile);
 

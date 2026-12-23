@@ -1,0 +1,211 @@
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <span>
+#include <vector>
+
+#include "3d/particles/EmissionClock3D.hpp"
+#include "3d/particles/EmitterPlace3D.hpp"
+#include "3d/particles/ParticleMotion3D.hpp"
+#include "3d/particles/ParticleStore3D.hpp"
+#include "haylen/3d/particles/Emitter3D.hpp"
+#include "haylen/3d/particles/EmitterConfig3D.hpp"
+#include "haylen/debug/ObjectCounter.hpp"
+#include "haylen/debug/TrackedCount.hpp"
+#include "haylen/debug/TrackedObject.hpp"
+#include "haylen/math/Color.hpp"
+#include "haylen/math/FloatRange.hpp"
+#include "haylen/math/Noise3D.hpp"
+#include "haylen/math/Random.hpp"
+#include "haylen/math/Vec3.hpp"
+#include "haylen/math/Vec4.hpp"
+#include "varn/dataview/DataView.h"
+
+namespace haylen::audio {
+class Mixer;
+}
+
+namespace haylen::core {
+class JobSystem;
+}
+
+namespace haylen::particles3d {
+
+// The particles of one emitter with the emitters of its sub-emitters and observers, which step with it. `Emitter3D` owns the one of the whole tree and `EmitterView3D` draws it.
+class EmitterSimulation3D final {
+  public:
+    // What the observers of a step play and tell. The prewarm steps have none, so an effect that starts in the middle of its life makes no noise.
+    struct Sink {
+        audio::Mixer* mixer = nullptr;
+        std::vector<Emitter3D::Observation>* observations = nullptr;
+        std::size_t used = 0;
+    };
+
+    EmitterSimulation3D(EmitterConfig3D settings, std::uint64_t seedValue);
+    EmitterSimulation3D(const EmitterSimulation3D&) = delete;
+    EmitterSimulation3D& operator=(const EmitterSimulation3D&) = delete;
+
+    // Whether an observer of the configuration, or of an effect inside it, plays a sound.
+    [[nodiscard]] static bool playsSounds(const EmitterConfig3D& settings);
+
+    void setConfig(EmitterConfig3D value);
+    void setAttractor(std::size_t index, math::Vec3 value);
+    void setCollisionWorld(const std::shared_ptr<physics3d::World>& world, std::uint32_t mask);
+    void setCollisionHeights(const std::shared_ptr<const HeightField3D>& heights);
+
+    // Runs the prewarm time that is still due and then the step.
+    void update(float deltaSeconds, core::JobSystem* jobs, Sink& sink);
+    void burst(std::size_t count);
+    void clear() noexcept;
+    void restart();
+
+    [[nodiscard]] bool isAlive() const noexcept;
+
+    // A particle as it moves and draws now, in the world.
+    [[nodiscard]] Emitter3D::Particle describe(std::size_t index) const noexcept;
+
+    // The share of the full light of the emitter at this moment, from its flicker and its fade.
+    [[nodiscard]] float getLightStrength() const;
+
+    [[nodiscard]] const EmitterConfig3D& getConfig() const noexcept {
+        return config;
+    }
+    [[nodiscard]] const ParticleStore3D& getStore() const noexcept {
+        return store;
+    }
+    [[nodiscard]] const EmissionClock3D& getClock() const noexcept {
+        return clock;
+    }
+    [[nodiscard]] math::Vec3 getVelocity() const noexcept {
+        return velocity;
+    }
+    [[nodiscard]] std::span<const math::Vec4> getFrames() const noexcept {
+        return frames;
+    }
+
+    // Counts the changes of the particles, and those of the configuration that a view builds its surfaces by.
+    [[nodiscard]] std::uint64_t getRevision() const noexcept {
+        return revision;
+    }
+    [[nodiscard]] std::uint64_t getLookRevision() const noexcept {
+        return lookRevision;
+    }
+
+    // The emitters of the sub-emitters and then those of the observers that emit.
+    [[nodiscard]] std::span<const std::shared_ptr<EmitterSimulation3D>> getChildren() const noexcept {
+        return children;
+    }
+
+    EmitterPlace3D place;
+    bool emitting = true;
+
+  private:
+    // Where and how a group of particles is born: along the way from one point of the world to another, with a velocity of the world that they inherit and a tint over their colors, over the last `span` seconds before the final `rest` seconds of a step.
+    struct Birth {
+        math::Vec3 from{};
+        math::Vec3 to{};
+        math::Vec3 inherited{};
+        math::Color tint = math::Color::white();
+        float span = 0.0F;
+        float rest = 0.0F;
+    };
+
+    // Which effect a child plays, so a configuration that keeps the effect keeps the live particles of the child.
+    struct ChildSource {
+        std::shared_ptr<EmitterConfig3D> config{};
+        bool inheritsColor = false;
+
+        friend bool operator==(const ChildSource&, const ChildSource&) = default;
+    };
+
+    static constexpr float kPrewarmStep = 1.0F / 30.0F;
+    static constexpr std::size_t kParallelGrain = 4096;
+    static debug::ObjectCounter& emitterCounter;
+    static debug::ObjectCounter& particleCounter;
+
+    // Derives what the configuration implies: the frames, the firings of the bursts, the arrays of optional features and the emitters of the sub-emitters.
+    void prepare();
+    void prepareChildren();
+    void prepareModuleViews();
+    void resetForces() noexcept;
+
+    // Gives the children the place of this emitter, so their forces and their directions turn and scale with it.
+    void placeChildren();
+
+    void step(float deltaSeconds, core::JobSystem* jobs, Sink* sink);
+    void prewarm();
+    void emit(float deltaSeconds);
+
+    // Spawns up to `count` particles, as many as `maxParticles` leaves room for. Each one moves for the time it lived since its birth, so the particles of a long step leave as a stream instead of a clump, and fires the sub-emitters of births where it started.
+    void spawn(std::size_t count, const Birth& birth);
+
+    // Spawns one particle, or none and returns `false` when its position or its velocity is past the range of floats.
+    [[nodiscard]] bool spawnParticle(math::Vec3 origin, const Birth& birth);
+    [[nodiscard]] math::Color pickTint();
+    [[nodiscard]] float pick(math::FloatRange range);
+
+    // Runs the modules of the configuration in order over the live particles. Throws `std::logic_error` for a module that left its registry.
+    void runModules(float deltaSeconds);
+    void runHitTriggers(std::size_t begin);
+    void runAliveTriggers(float deltaSeconds);
+    void runDeathTriggers();
+    void trigger(std::size_t subEmitter, std::size_t index, float lived);
+    void sampleTrails(float deltaSeconds);
+
+    // Runs the observers of particles over the ones from `begin` on, and the observers of the emitter.
+    void observeParticles(std::size_t begin, Sink* sink);
+    void observeEmitter(Sink* sink);
+    [[nodiscard]] float getObserved(EmitterConfig3D::Observer::Condition condition, std::size_t index) const noexcept;
+    [[nodiscard]] static bool isPast(const EmitterConfig3D::Observer& observer, float value) noexcept;
+    void act(std::size_t observer, const Emitter3D::Particle& seen, Sink* sink);
+    void playSound(std::size_t observer, const Emitter3D::Particle& seen, Sink& sink);
+    static void tell(const std::string& name, const Emitter3D::Particle& seen, Sink& sink);
+
+    EmitterConfig3D config;
+    std::uint64_t seed = 0;
+    math::Random random;
+    ParticleStore3D store;
+    math::Noise3D noise;
+    ParticleMotion3D motion{config, place, store, noise};
+    EmissionClock3D clock;
+    std::vector<math::Vec4> frames;
+    std::vector<std::shared_ptr<EmitterSimulation3D>> children;
+    std::vector<ChildSource> childSources;
+
+    // The child of each observer that emits, among `children`.
+    std::vector<std::size_t> observerChildren;
+
+    // What the emitter emits and pushes with now, which starts as the configuration says and which observers change.
+    ParticleMotion3D::Forces forces;
+    float rate = 0.0F;
+
+    // One bit for each observer whose condition of the emitter holds, and the sounds that each observer played in the step.
+    std::uint32_t heldByEmitter = 0;
+    std::vector<std::size_t> soundsPlayed;
+
+    // The views of the positions, the velocities, the ages and the lifetimes, which the modules receive, empty without modules.
+    std::array<varn::dataview::DataView, 4> moduleViews{};
+
+    std::shared_ptr<physics3d::World> collisionWorld;
+    std::uint32_t collisionMask = ~std::uint32_t{0};
+    std::shared_ptr<const HeightField3D> collisionHeights;
+
+    // The emitter of a sub-emitter that inherits the color of its parent tints every particle it spawns.
+    bool inheritsColor = false;
+    bool prewarmed = false;
+    float seconds = 0.0F;
+    float trailClock = 0.0F;
+    std::size_t spawned = 0;
+    std::size_t peakCount = 0;
+    math::Vec3 previousPosition{};
+    math::Vec3 velocity{};
+    std::uint64_t revision = 0;
+    std::uint64_t lookRevision = 0;
+    debug::TrackedObject tracked{emitterCounter};
+    debug::TrackedCount liveParticles{particleCounter};
+};
+
+} // namespace haylen::particles3d

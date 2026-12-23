@@ -8,6 +8,7 @@
 #include "3d/graphics/Billboard3DBinding.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/lua/3d/RenderParts3D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Options.hpp"
@@ -111,6 +112,7 @@ void Sprite3DBinding::install(lua_State* L) {
     Billboard3DBinding::addOption<Sprite3D, &Options::alphaCutoff>(builder, "alphaCutoff");
     Billboard3DBinding::addProperties(builder);
     builder.meta("__eq", &lua::Binding::native<&lua::Userdata::equal<Sprite3D>>).install();
+    lua::RenderParts3D::add<Sprite3D>(L);
 }
 
 } // namespace haylen::lua::graphics3d

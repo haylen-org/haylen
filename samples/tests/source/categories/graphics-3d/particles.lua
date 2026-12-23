@@ -27,12 +27,14 @@ Particles.yaw = math.rad(-15)
 Particles.pitch = math.rad(24)
 
 Particles.code = [[
-local sparks = particles3d.newEmitter({rate = 160, shape = 'cone', angle = 0.3,
+local sparks = particles3d.newEmitter({rate = 160, shape = 'cone', spread = 0.6, blend = 'additive',
     speed = {4, 6}, gravity = m.vec3(0, -9.81, 0), lifetime = {0.9, 1.4}})
+local trail = particles3d.newTrail({lifetime = 1.2, widthStart = 0.4, blend = 'additive'})
+world:add(sparks)
+world:add(trail)
+trail.position = comet
 sparks:update(dt)
-sparks:writeTo(fountain, eye.position)
-local trail = particles3d.newTrail({lifetime = 1.2, startWidth = 0.4})
-trail:update(dt, comet.position)]]
+trail:update(dt)]]
 
 function Particles:enter()
     self.time = 0
@@ -48,7 +50,7 @@ function Particles:enter()
     self:frame({
         hint = 'The sparks brighten what lies behind them and fall back, the smoke meets the plinth without a hard line while soft and cuts into it when hard, the trail of the comet faces the camera as it circles, and the tire marks lie flat and fade behind the kart.',
         controls = {
-            ui.formField{label = 'Smoke', ui.stepper{id = 'smoke', items = Particles.softness, selected = '0.6', onChange = function(event) self.puff.softDistance = tonumber(event.value) end}},
+            ui.formField{label = 'Smoke', ui.stepper{id = 'smoke', items = Particles.softness, selected = '0.6', onChange = function(event) self.fumes:configure({softDistance = tonumber(event.value)}) end}},
             ui.formField{label = 'Sparks', ui.stepper{id = 'sparks', items = Particles.modes, selected = 'stream', onChange = function(event) self:fire(event.value) end}},
         },
     })
@@ -58,13 +60,9 @@ end
 function Particles:sparks()
     local nozzle = graphics3d.primitives.cylinder({topRadius = 0.07, bottomRadius = 0.16, height = Particles.fountainAt.y, radialSegments = 32})
     self.world:add({mesh = graphics3d.newMesh(nozzle), materials = {self:material('metal')}, transform = m.compose(Particles.fountainAt - m.vec3(0, Particles.fountainAt.y / 2, 0))})
-    self.spray = particles3d.newEmitter({maxParticles = 2000, rate = 160, shape = 'cone', angle = 0.3, radius = 0.05, speed = {4, 6}, gravity = m.vec3(0, -9.81, 0), lifetime = {0.9, 1.4}, startSize = {0.1, 0.16}, endSize = 0.03, startColor = {r = 1, g = 0.8, b = 0.4, a = 1}, endColor = {r = 1, g = 0.3, b = 0.05, a = 0}}, 1)
+    self.spray = particles3d.newEmitter({seed = 1, maxParticles = 2000, rate = 160, shape = 'cone', shapeSize = {0.05, 0, 0}, spread = 0.6, speed = {4, 6}, gravity = m.vec3(0, -9.81, 0), lifetime = {0.9, 1.4}, startSize = {0.1, 0.16}, endSize = 0.03, texture = Particles.blob(32, 0), blend = 'additive', colors = {{r = 2.9, g = 2.37, b = 1.23, a = 1}, {r = 2.9, g = 0.96, b = 0.23, a = 0}}})
     self.spray.position = Particles.fountainAt
-    local glow = graphics3d.newMaterial({shader = graphics3d.surfaceShader('particle'), alphaMode = 'blend'})
-    glow:set('particle_color', {12, 12, 12, 1})
-    glow:set('particle_texture', Particles.blob(32, 0))
-    glow:set('particle_settings', {1, 0, 0, 0})
-    self.fountain = self.world:add({mesh = particles3d.newQuadMesh(), materials = {glow}})
+    self.world:add(self.spray)
 end
 
 -- A white texture of the size whose alpha fades from its middle to a round edge, broken into billows by noise of the strength from 0 to 1.
@@ -85,30 +83,24 @@ end
 -- Switches the fountain between a steady stream and bursts of sparks every half second.
 function Particles:fire(mode)
     if mode == 'bursts' then
-        self.spray:setOptions({rate = 0, cycle = 'loop', duration = 0.5, bursts = {{time = 0, count = 80}}})
+        self.spray:configure({rate = 0, cycle = 'loop', duration = 0.5, bursts = {{time = 0, count = 80}}})
     else
-        self.spray:setOptions({rate = 160, cycle = 'endless', bursts = {}})
+        self.spray:configure({rate = 160, cycle = 'endless', bursts = {}})
     end
     self.spray:restart()
 end
 
 -- A column of smoke in the middle that rises, grows and fades, and fades softly where it meets the ground.
 function Particles:smoke()
-    self.fumes = particles3d.newEmitter({maxParticles = 300, rate = 12, shape = 'sphere', radius = 0.3, speed = {0.2, 0.5}, lifetime = {3, 5}, gravity = m.vec3(0, 0.4, 0), drag = 0.4, startSize = {0.6, 0.9}, endSize = {1.8, 2.4}, spin = {-0.4, 0.4}, startColor = {r = 0.55, g = 0.55, b = 0.58, a = 0.5}, endColor = {r = 0.4, g = 0.4, b = 0.42, a = 0}}, 2)
+    self.fumes = particles3d.newEmitter({seed = 2, maxParticles = 300, rate = 12, shape = 'sphere', shapeSize = {0.3, 0, 0}, directionMode = 'outward', spread = 0, speed = {0.2, 0.5}, lifetime = {3, 5}, gravity = m.vec3(0, 0.4, 0), damping = 0.4, startSize = {0.6, 0.9}, endSize = {1.8, 2.4}, spin = {-0.4, 0.4}, texture = Particles.blob(64, 0.6), softDistance = 0.6, colors = {{r = 0.84, g = 0.84, b = 0.88, a = 0.5}, {r = 0.62, g = 0.62, b = 0.65, a = 0}}})
     self.fumes.position = Particles.smokeAt
-    self.puff = graphics3d.newMaterial({shader = graphics3d.surfaceShader('particle'), alphaMode = 'blend', softDistance = 0.6})
-    self.puff:set('particle_color', {2.6, 2.6, 2.6, 1})
-    self.puff:set('particle_texture', Particles.blob(64, 0.6))
-    self.cloud = self.world:add({mesh = particles3d.newQuadMesh(), materials = {self.puff}})
+    self.world:add(self.fumes)
 end
 
 -- A glowing ball that circles over the scene with a trail that faces the camera.
 function Particles:comet()
-    self.tail = particles3d.newTrail({maxPoints = 64, lifetime = 1.2, minDistance = 0.05, startWidth = 0.4, endWidth = 0, startColor = {r = 0.5, g = 0.8, b = 1, a = 1}, endColor = {r = 0.2, g = 0.3, b = 1, a = 0}})
-    local streak = graphics3d.newMaterial({shader = graphics3d.surfaceShader('trail'), alphaMode = 'blend', doubleSided = true})
-    streak:set('trail_color', {9, 9, 9, 1})
-    streak:set('trail_settings', {1, 0, 1, 0})
-    self.world:add({mesh = self.tail.mesh, materials = {streak}})
+    self.tail = particles3d.newTrail({maxPoints = 64, lifetime = 1.2, minDistance = 0.05, widthStart = 0.4, widthEnd = 0, blend = 'additive', colors = {{r = 1.33, g = 2.08, b = 2.58, a = 1}, {r = 0.58, g = 0.83, b = 2.58, a = 0}}})
+    self.world:add(self.tail)
     local head = graphics3d.newMesh(graphics3d.primitives.sphere({radius = 0.16}))
     self.ball = self.world:add({mesh = head, materials = {self:material('body', {emissive = 12})}})
 end
@@ -125,13 +117,10 @@ function Particles:kart()
     for index = 1, 4 do
         self.wheels[index] = self.world:add({mesh = wheel, materials = {self:material('rubber')}})
     end
-    local rubber = graphics3d.newMaterial({shader = graphics3d.surfaceShader('trail'), alphaMode = 'blend', doubleSided = true})
-    rubber:set('trail_color', {0.02, 0.02, 0.02, 0.95})
-    rubber:set('trail_settings', {0, 0, 1, 0})
     self.marks = {}
     for side = 1, 2 do
-        local mark = particles3d.newTrail({maxPoints = 128, lifetime = 4, minDistance = 0.08, startWidth = 0.1, endWidth = 0.1, startColor = {r = 1, g = 1, b = 1, a = 1}, endColor = {r = 1, g = 1, b = 1, a = 0}, facing = 'aligned', alignment = m.vec3(0, 1, 0)})
-        self.world:add({mesh = mark.mesh, materials = {rubber}})
+        local mark = particles3d.newTrail({maxPoints = 128, lifetime = 4, minDistance = 0.08, widthStart = 0.1, widthEnd = 0.1, colors = {{r = 0.15, g = 0.15, b = 0.15, a = 0.95}, {r = 0.15, g = 0.15, b = 0.15, a = 0}}, facing = 'aligned', alignment = m.vec3(0, 1, 0)})
+        self.world:add(mark)
         self.marks[side] = mark
     end
 end
@@ -139,16 +128,14 @@ end
 function Particles:update(dt)
     Particles.super.update(self, dt)
     self.time = self.time + dt
-    local eye = self:eye().position
     self.spray:update(dt)
-    self.spray:writeTo(self.fountain, eye)
     self.fumes:update(dt)
-    self.fumes:writeTo(self.cloud, eye)
     local comet = m.vec3(math.cos(self.time * 1.5) * 1.6, 2 + math.sin(self.time * 3) * 0.25, math.sin(self.time * 1.5) * 1.1)
     self.ball.transform = m.compose(comet)
-    self.tail:update(dt, comet)
+    self.tail.position = comet
+    self.tail:update(dt)
     self:driveKart(dt)
-    self:status(string.format('Sparks %d, smoke %d, trail points %d', self.spray.count, self.fumes.count, self.tail.pointCount))
+    self:status(string.format('Sparks %d, smoke %d, trail points %d', self.spray.count, self.fumes.count, self.tail.count))
 end
 
 -- Drives the kart around its loop, turns it along its path and leaves the marks of its back wheels.
@@ -168,8 +155,8 @@ function Particles:driveKart(dt)
     end
     for side = 1, 2 do
         local place = Particles.wheelPlaces[side + 2]
-        local wheel = placement:apply(m.vec3(place[1], 0.01, place[2]))
-        self.marks[side]:update(dt, wheel)
+        self.marks[side].position = placement:apply(m.vec3(place[1], 0.01, place[2]))
+        self.marks[side]:update(dt)
     end
 end
 

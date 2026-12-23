@@ -38,9 +38,9 @@ class AppModules final {
         {.name = "haylen.gltf", .plugin = "haylen.gltf"},
         {.name = "haylen.animation3d", .plugin = "haylen.animation3d"},
         {.name = "haylen.graphics3d", .plugin = "haylen.graphics3d"},
-        {.name = "haylen.particles3d", .plugin = "haylen.graphics3d"},
         {.name = "haylen.procedural3d", .plugin = "haylen.procedural3d"},
         {.name = "haylen.physics3d", .plugin = "haylen.physics3d"},
+        {.name = "haylen.particles3d", .plugin = "haylen.particles3d"},
         {.name = "haylen.navigation3d", .plugin = "haylen.navigation3d"},
         {.name = "haylen.terrain3d", .plugin = "haylen.navigation3d"},
     }};

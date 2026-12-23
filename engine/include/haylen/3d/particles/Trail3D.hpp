@@ -1,106 +1,134 @@
 #pragma once
 
-#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <optional>
-#include <string_view>
-#include <utility>
+#include <memory>
 #include <vector>
 
-#include "haylen/3d/graphics/Mesh3D.hpp"
-#include "haylen/3d/graphics/MeshData3D.hpp"
+#include "haylen/3d/graphics/Material3D.hpp"
+#include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/core/EnumTable.hpp"
+#include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
+#include "haylen/math/EasingCurve.hpp"
 #include "haylen/math/Vec3.hpp"
-
-namespace haylen::graphics {
-class Device;
-}
 
 namespace haylen::particles3d {
 
-// A trail or ribbon that a moving point leaves behind, such as the streak of a sword, a comet or the wake of a car: the point drops a new point each time it moves past the minimum distance, each point fades over its lifetime, and the strip through the points narrows from its start width at the head to its end width at its tail and goes from its start color to its end color. The strip is a dynamic mesh that the trail surface shader of the engine turns toward the camera, or that lies across the alignment for a ribbon that keeps its plane, such as the marks of tires. The texture stretches once along the whole trail or tiles along its length. Its material is double sided, since its faces turn with the camera.
-class Trail3D final {
+class ParticleKit3D;
+class RibbonMesh3D;
+
+// A ribbon that follows a moving point, such as the streak of a sword, a comet or the marks of tires, and draws as a part of a render world. It adds a point whenever its position moves `minDistance` away from the last one and drops the points older than its lifetime, and its width and colors go over the life of each point, from the head to the tail. A trail that stops emitting keeps fading until its last point expires. The trails that `Particles3DPlugin::makeTrail` makes draw, and one made without the plugin only moves.
+class Trail3D final : public graphics3d::RenderWorld3D::Part {
   public:
-    // Whether the strip faces the camera or lies across `alignment`.
+    // Whether the ribbon turns toward the camera or keeps the plane that lies across `alignment`.
     enum class Facing : std::uint8_t {
         Camera,
         Aligned,
     };
 
-    // Whether the texture stretches once along the trail or repeats every `tileLength` meters.
+    // Whether the texture stretches once along the ribbon or repeats every `tileLength` meters of its way. A tiled texture stays where the ribbon was drawn, as the marks of tires do, while the head moves on.
     enum class TextureMode : std::uint8_t {
         Stretch,
         Tile,
     };
 
     struct Options {
+        float lifetime = 0.4F;
+        float minDistance = 0.05F;
         std::size_t maxPoints = 64;
-        float lifetime = 1.0F;
-        float minDistance = 0.1F;
-        float startWidth = 0.2F;
-        float endWidth = 0.0F;
-        math::Color startColor{1.0F, 1.0F, 1.0F, 1.0F};
-        math::Color endColor{1.0F, 1.0F, 1.0F, 0.0F};
+
+        // The width in meters at the head and at the end of the life, which the curve eases between.
+        float widthStart = 0.2F;
+        float widthEnd = 0.0F;
+        math::EasingCurve widthCurve{};
+        std::vector<math::Color> colors{math::Color::white(), math::Color::transparent()};
+        graphics::Texture texture{};
         TextureMode textureMode = TextureMode::Stretch;
         float tileLength = 1.0F;
         Facing facing = Facing::Camera;
         math::Vec3 alignment{0.0F, 1.0F, 0.0F};
+        graphics3d::Material3D::Blend blend = graphics3d::Material3D::Blend::Normal;
+        bool lit = false;
+        float softDistance = 0.0F;
+        int renderOrder = 0;
+        std::uint32_t layers = 0xFFFFFFFFU;
     };
 
     // The most points of one trail.
     static constexpr std::size_t kMaxPoints = 16384;
 
-    // Makes the dynamic mesh of the strip on the device. Throws as `setOptions` does.
-    Trail3D(graphics::Device& device, Options value);
+    // Throws `std::invalid_argument` for options out of their ranges, which the sentence names.
+    explicit Trail3D(Options settings, std::shared_ptr<ParticleKit3D> sharedKit = {});
+    ~Trail3D() override;
 
+    // Ages the points and moves the head to the position. Throws `std::invalid_argument` for a time that is negative or not finite.
+    void update(float deltaSeconds);
+    void clear() noexcept;
+
+    [[nodiscard]] std::size_t getCount() const noexcept {
+        return count;
+    }
+
+    // The points from the head at 0 to the tail. Throws `std::out_of_range` for an index past the count.
+    [[nodiscard]] math::Vec3 getPoint(std::size_t index) const;
+    [[nodiscard]] bool isAlive() const noexcept {
+        return emitting || count > 0;
+    }
     [[nodiscard]] const Options& getOptions() const noexcept {
         return options;
     }
 
-    // Throws `std::invalid_argument` for fewer than 2 points or more than `kMaxPoints`, a count of points that differs from the one the trail was made with, numbers that are not finite, a lifetime or a tile length that is not above 0, a minimum distance or a width below 0 and an alignment without a direction.
+    // Takes other options and keeps the newest points, up to the new `maxPoints`. Throws as the constructor does and keeps the old ones then.
     void setOptions(Options value);
 
-    // Ages every point, removes the points whose life ended and moves the head of the trail to the point, which drops a new point once it moved past the minimum distance from the last one, as long as the trail emits. Throws `std::invalid_argument` for a time that is negative or not finite and a point that is not finite.
-    void update(float deltaSeconds, math::Vec3 head);
-
-    void clear() noexcept;
-
-    // Writes the strip of the points into the mesh before the passes of the frame. Allocates nothing.
-    void upload(graphics::Device& device);
-
-    [[nodiscard]] const graphics3d::Mesh3D& getMesh() const noexcept {
-        return mesh;
+    [[nodiscard]] math::Vec3 getPosition() const noexcept {
+        return position;
     }
 
-    // The points from the head to the tail.
-    [[nodiscard]] std::size_t getPointCount() const noexcept {
-        return count;
-    }
+    // Throws `std::invalid_argument` for a position that is not finite.
+    void setPosition(math::Vec3 value);
 
-    // Whether the head drops new points, while the points it dropped keep fading.
+    // Whether the head leaves new points, while the points it left keep fading.
     bool emitting = true;
 
+    void prepare(graphics3d::RenderWorld3D& world) override;
+    [[nodiscard]] bool owns(graphics3d::MeshInstance3D shown) const noexcept override;
+    void leave(graphics3d::RenderWorld3D& world) noexcept override;
+
   private:
+    // A point with its age in seconds and its way from the first point that the trail ever left, in meters.
     struct Point {
         math::Vec3 position{};
         float age = 0.0F;
+        float way = 0.0F;
     };
 
-    static void validate(const Options& value);
-    [[nodiscard]] static graphics3d::MeshData3D makeStrip(std::size_t points);
-    [[nodiscard]] const Point& pointAt(std::size_t index) const noexcept;
+    static void check(const Options& settings);
 
+    // The point at a place from the head at 0 to the tail.
+    [[nodiscard]] const Point& at(std::size_t index) const noexcept;
+    void lead();
+    void extend(Point head) noexcept;
+    void show(graphics3d::RenderWorld3D& world);
+    void write();
+
+    std::shared_ptr<ParticleKit3D> kit;
     Options options;
-    graphics3d::Mesh3D mesh;
-    graphics3d::MeshData3D vertices;
+    math::Vec3 position{};
 
     // The points in a ring from the newest, which the head moves, to the oldest.
     std::vector<Point> points;
     std::size_t newest = 0;
     std::size_t count = 0;
+
+    std::unique_ptr<RibbonMesh3D> ribbon;
+    std::shared_ptr<const graphics3d::Material3D> material;
+    graphics3d::MeshInstance3D instance{};
+
+    // Whether the points moved since the world last showed them.
+    bool stale = true;
 };
 
 } // namespace haylen::particles3d

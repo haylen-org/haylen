@@ -1,187 +1,126 @@
 #pragma once
 
-#include <algorithm>
-#include <array>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <span>
-#include <string_view>
-#include <utility>
+#include <string>
 #include <vector>
 
-#include "haylen/3d/graphics/MeshData3D.hpp"
-#include "haylen/3d/graphics/MeshInstance3D.hpp"
-#include "haylen/core/EnumTable.hpp"
+#include "haylen/3d/graphics/RenderWorld3D.hpp"
+#include "haylen/3d/particles/EmitterConfig3D.hpp"
+#include "haylen/core/Signal.hpp"
 #include "haylen/math/Color.hpp"
-#include "haylen/math/FloatRange.hpp"
 #include "haylen/math/Quat.hpp"
-#include "haylen/math/Random.hpp"
+#include "haylen/math/Ray3D.hpp"
+#include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
 
-namespace haylen::graphics3d {
-class RenderWorld3D;
+namespace haylen::core {
+class JobSystem;
+}
+
+namespace haylen::physics3d {
+class World;
 }
 
 namespace haylen::particles3d {
 
-// Simulates 3D particles on the CPU and draws them as the copies of one batch of a mesh instance, in one draw call, with the particle surface shader of the engine, which turns each copy into a quad that faces the camera, lit or unlit and soft where it meets the ground. Particles live in parallel arrays with room for the most particles of the options, so updates and writes allocate nothing. Positions are in meters and speeds in meters per second.
-class Emitter3D final {
+class EmitterSimulation3D;
+class EmitterView3D;
+class HeightField3D;
+class ParticleKit3D;
+
+// Simulates particles of 3D on the frame thread and draws them as a part of a render world: their quads or meshes as copies of one batch, their trails as one mesh and their lights as lights of the world. Particles live in parallel arrays, so large emitters update in parallel chunks when given the job system, and the features a configuration leaves out cost nothing. The emitters of the sub-emitters and of the observers update and draw with their parent. The emitters that `Particles3DPlugin::makeEmitter` makes share the materials they draw with and play through the mixer of the app, and one made without the plugin simulates alone.
+class Emitter3D final : public graphics3d::RenderWorld3D::Part {
   public:
-    // The shape that new particles start in, around the position of the emitter and turned by its rotation: a point, the volume of a sphere or of its upper half of `radius`, a box of `size`, a cone around `+y` of `angle` from its axis whose base has `radius`, or a ring of `radius` on the plane `x`, `z`. Particles leave along `+y` from a point, a box and a ring, along the cone in a cone, and away from the center in a sphere.
-    enum class Shape : std::uint8_t {
-        Point,
-        Sphere,
-        Hemisphere,
-        Box,
-        Cone,
-        Ring,
+    // A live particle as it moves and draws now, in the world: its width and height in meters, and its turn in radians.
+    struct Particle {
+        math::Vec3 position{};
+        math::Vec3 velocity{};
+        float age = 0.0F;
+        float lifetime = 0.0F;
+        math::Vec2 size{};
+        float rotation = 0.0F;
+        math::Color color{};
     };
 
-    // Whether particles stay where they were born as the emitter moves, `world`, or move with the emitter, `local`.
-    enum class Space : std::uint8_t {
-        World,
-        Local,
+    // What an observer of the action `Event` saw: its name, and the place, the velocity and the age of the particle, or the emitter with its velocity and the time of its cycle for a condition of the emitter.
+    struct Observation {
+        std::string name;
+        math::Vec3 position{};
+        math::Vec3 velocity{};
+        float age = 0.0F;
     };
 
-    // How long the emitter emits: an endless emitter emits until it stops emitting and fires each burst once, and an emitter that plays once or loops emits for its duration, firing its bursts at their times, and then stops or starts the cycle again.
-    enum class Cycle : std::uint8_t {
-        Endless,
-        Once,
-        Loop,
-    };
+    // Throws `std::invalid_argument` for a configuration that does not simulate, and for an observer that plays a sound in an emitter without the kit of the plugin, which holds the mixer.
+    explicit Emitter3D(EmitterConfig3D config, std::uint64_t seed = 0, std::shared_ptr<ParticleKit3D> sharedKit = {});
+    ~Emitter3D() override;
 
-    // A burst of `count` particles `time` seconds into the cycle, which repeats `cycles` times every `interval` seconds.
-    struct Burst {
-        float time = 0.0F;
-        std::size_t count = 10;
-        int cycles = 1;
-        float interval = 0.0F;
-    };
-
-    // How the emitter emits and how its particles move and look. The cycle of an emitter that plays once or loops lasts `duration` seconds, `rate` particles leave each second while it emits, and its bursts fire in each cycle. Each particle lives for a lifetime picked in its range, leaves at a speed picked in its range, falls by `gravity`, slows by the share `drag` of its speed each second and takes the share `inheritVelocity` of the velocity of the emitter. Its size in meters goes from its start size to its end size and its color in sRGB from the start color to the end color over its life, and it turns from its rotation by its spin in radians per second around the line of sight.
-    struct Options {
-        std::size_t maxParticles = 1000;
-        Cycle cycle = Cycle::Endless;
-        float duration = 1.0F;
-        float rate = 10.0F;
-        std::vector<Burst> bursts{};
-        Shape shape = Shape::Point;
-        float radius = 0.5F;
-        math::Vec3 size{1.0F, 1.0F, 1.0F};
-        float angle = 0.4F;
-        Space space = Space::World;
-        math::FloatRange lifetime{1.0F, 1.0F};
-        math::FloatRange speed{1.0F, 1.0F};
-        math::Vec3 gravity{};
-        float drag = 0.0F;
-        float inheritVelocity = 0.0F;
-        math::FloatRange startSize{0.1F, 0.1F};
-        math::FloatRange endSize{0.1F, 0.1F};
-        math::FloatRange rotation{0.0F, 0.0F};
-        math::FloatRange spin{0.0F, 0.0F};
-        math::Color startColor{1.0F, 1.0F, 1.0F, 1.0F};
-        math::Color endColor{1.0F, 1.0F, 1.0F, 0.0F};
-    };
-
-    // The most particles of one emitter, which a batch draws in one call.
-    static constexpr std::size_t kMaxParticles = 65536;
-
-    // The shortest cycle of an emitter that plays once or loops, in seconds.
-    static constexpr float kMinimumCycle = 0.001F;
-
-    // Throws `std::invalid_argument` as `setOptions` does. The seed picks every random choice, so two emitters of one seed and the same updates move the same.
-    explicit Emitter3D(Options value, std::uint64_t seed = 0);
-
-    [[nodiscard]] const Options& getOptions() const noexcept {
-        return options;
-    }
-
-    // Throws `std::invalid_argument` for more than `kMaxParticles` or no particles, numbers that are not finite, a duration below 0, a cycle that plays once or loops shorter than `kMinimumCycle` or with a burst past its end, a rate, radius, size, angle, drag, speed, lifetime, size or burst time below 0, a lifetime that is not above 0, an angle past a right angle, a range whose minimum lies above its maximum, a burst of fewer than 1 cycle, more than one cycle without an interval above 0 and colors that are not finite. Particles alive keep what they picked.
-    void setOptions(Options value);
-
-    // Spawns particles at once, as many as `maxParticles` leaves room for.
-    void burst(std::size_t count);
-
-    // Moves the cycle by the seconds, emits, moves every particle and removes the particles whose life ended. Throws `std::invalid_argument` for a time that is negative or not finite.
+    // Moves the particles and emits the new ones. Throws `std::invalid_argument` for a time that is negative or not finite, and `std::logic_error` for particles that collide with a world or with heights that the emitter was not given.
     void update(float deltaSeconds);
-
+    void update(float deltaSeconds, core::JobSystem& jobs);
+    void burst(std::size_t count);
     void clear() noexcept;
 
-    // Clears every particle and starts the cycle again.
-    void restart() noexcept;
+    // Clears every particle, takes back what the observers changed and starts the emission cycle again after its delay. The prewarm time runs on the next update, from the emitter position at that moment.
+    void restart();
 
-    [[nodiscard]] std::size_t getCount() const noexcept {
-        return positions.size();
-    }
+    [[nodiscard]] std::size_t getCount() const noexcept;
 
-    // Whether the emitter emits, still has bursts to fire in its cycle or has particles.
+    // The positions of the live particles in the world, or in the space of the emitter for an emitter of `localSpace`.
+    [[nodiscard]] std::span<const math::Vec3> getPositions() const noexcept;
+
+    // The live particle at an index from 0 to the count, in the order particles were born. Throws `std::out_of_range` for an index past the count.
+    [[nodiscard]] Particle getParticle(std::size_t index) const;
+
+    // An emitter is alive while it emits, while it waits for its delay, or while it or its sub-emitters have particles.
     [[nodiscard]] bool isAlive() const noexcept;
+    [[nodiscard]] float getCycleTime() const noexcept;
+    [[nodiscard]] const EmitterConfig3D& getConfig() const noexcept;
 
-    [[nodiscard]] float getCycleTime() const noexcept {
-        return time;
-    }
+    // Takes another configuration and keeps the live particles, up to the new `maxParticles`. Throws as the constructor does and keeps the old one then.
+    void setConfig(EmitterConfig3D value);
 
-    // The live particle positions, in the world or relative to the emitter by its space, in the order the particles were born.
-    [[nodiscard]] std::span<const math::Vec3> getPositions() const noexcept {
-        return positions;
-    }
+    // Moves an attractor of the configuration, in the space it was given in. Throws `std::out_of_range` for an index past the attractors.
+    void setAttractor(std::size_t index, math::Vec3 value);
 
-    // Makes the particles the copies of the batch of the instance, each a matrix that places, sizes and turns a quad of the particle surface shader and a tint of its color, and sets the transform of the instance to the place of the emitter for a local space and to the identity for the world. With the eye of the camera, the copies sort from the farthest to the nearest, so blended particles cover each other in order. Throws as `RenderWorld3D::setBatch` does.
-    void writeTo(graphics3d::RenderWorld3D& world, graphics3d::MeshInstance3D instance, std::optional<math::Vec3> eye = {});
+    // Gives the emitter and its sub-emitters the bodies of a physics world whose categories the mask holds to collide with, or the ground of a height field, and keeps them alive while it uses them.
+    void setCollisionWorld(std::shared_ptr<physics3d::World> world, std::uint32_t mask = ~std::uint32_t{0});
+    void setCollisionHeights(std::shared_ptr<const HeightField3D> heights);
 
-    // The quad that the particle surface shader draws each particle as: one meter wide from `-0.5` to `0.5` along `x` and `y`, facing `+z`, with normals and texture coordinates.
-    [[nodiscard]] static graphics3d::MeshData3D makeQuad();
+    // The position, scale and rotation apply to particles as they are born: the scale multiplies the spawn area, speeds, sizes, gravity and accelerations, and the rotation turns the direction and the spawn area. Particles of `localSpace` follow the position and the rotation while they live. The setters throw `std::invalid_argument` for numbers that are not finite, a scale below 0 and a rotation of length 0.
+    [[nodiscard]] math::Vec3 getPosition() const noexcept;
+    void setPosition(math::Vec3 value);
+    [[nodiscard]] math::Quat getRotation() const noexcept;
+    void setRotation(const math::Quat& value);
+    [[nodiscard]] float getScale() const noexcept;
+    void setScale(float value);
 
-    // The place and turn of the emitter in the world, which particles take as they are born, and whether it emits.
-    math::Vec3 position{};
-    math::Quat rotation = math::Quat::identity();
-    bool emitting = true;
+    // Whether the emitter spawns particles, while the ones it has live on.
+    [[nodiscard]] bool isEmitting() const noexcept;
+    void setEmitting(bool value) noexcept;
+
+    // Tells what the observers of the action `Event` saw in an update, all of it in one call at the end of the update. The list belongs to the emitter, so a slot copies what it keeps.
+    core::Signal<std::span<const Observation>> observed;
+
+    void prepare(graphics3d::RenderWorld3D& world) override;
+    void see(const graphics3d::RenderWorld3D::View& seen) override;
+    [[nodiscard]] bool owns(graphics3d::MeshInstance3D instance) const noexcept override;
+    void leave(graphics3d::RenderWorld3D& world) noexcept override;
 
   private:
-    void validate(const Options& value) const;
-    void spawn(std::size_t count, math::Vec3 inherited);
-    [[nodiscard]] std::pair<math::Vec3, math::Vec3> pickSpawn();
-    [[nodiscard]] float pick(math::FloatRange range);
-    [[nodiscard]] std::size_t takeBursts(float from, float to) const;
-    [[nodiscard]] std::size_t advanceCycle(float deltaSeconds);
-    void removeExpired();
+    // Throws `std::invalid_argument` for a configuration that plays sounds in an emitter without a mixer.
+    void requireSounds(const EmitterConfig3D& config) const;
+    void step(float deltaSeconds, core::JobSystem* jobs);
 
-    Options options;
-    math::Random random;
-    float time = 0.0F;
-    float rateCarry = 0.0F;
-    std::optional<math::Vec3> lastPosition{};
+    std::shared_ptr<ParticleKit3D> kit;
+    std::unique_ptr<EmitterSimulation3D> simulation;
+    std::unique_ptr<EmitterView3D> view;
 
-    std::vector<math::Vec3> positions;
-    std::vector<math::Vec3> velocities;
-    std::vector<float> ages;
-    std::vector<float> lifetimes;
-    std::vector<float> startSizes;
-    std::vector<float> endSizes;
-    std::vector<float> rotations;
-    std::vector<float> spins;
-
-    // What the batch takes, kept between writes.
-    std::vector<float> matrices;
-    std::vector<float> tints;
-    std::vector<std::pair<float, std::uint32_t>> order;
+    // The rows of the last batch of observations, which the next one reuses.
+    std::vector<Observation> observations;
 };
 
 } // namespace haylen::particles3d
-
-namespace haylen::core {
-
-template <> struct EnumNames<haylen::particles3d::Emitter3D::Shape> : EnumTable<haylen::particles3d::Emitter3D::Shape> {
-    static constexpr std::array<Entry, 6> kNames{{{"point", Value::Point}, {"sphere", Value::Sphere}, {"hemisphere", Value::Hemisphere}, {"box", Value::Box}, {"cone", Value::Cone}, {"ring", Value::Ring}}};
-};
-
-template <> struct EnumNames<haylen::particles3d::Emitter3D::Space> : EnumTable<haylen::particles3d::Emitter3D::Space> {
-    static constexpr std::array<Entry, 2> kNames{{{"world", Value::World}, {"local", Value::Local}}};
-};
-
-template <> struct EnumNames<haylen::particles3d::Emitter3D::Cycle> : EnumTable<haylen::particles3d::Emitter3D::Cycle> {
-    static constexpr std::array<Entry, 3> kNames{{{"endless", Value::Endless}, {"once", Value::Once}, {"loop", Value::Loop}}};
-};
-
-} // namespace haylen::core

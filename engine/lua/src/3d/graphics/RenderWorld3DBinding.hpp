@@ -119,7 +119,6 @@ class RenderWorld3DBinding final {
 
     // Pushes the userdata of a part of a kind that Lua has, which names the world at `world`, and returns whether it did.
     static bool pushPart(lua_State* L, const std::shared_ptr<haylen::graphics3d::RenderWorld3D::Part>& part, int world);
-    template <typename Part> static bool pushPartOf(lua_State* L, const std::shared_ptr<haylen::graphics3d::RenderWorld3D::Part>& part);
     static int getMinDistance(lua_State* L);
     static int setMinDistance(lua_State* L);
     static int getMaxDistance(lua_State* L);

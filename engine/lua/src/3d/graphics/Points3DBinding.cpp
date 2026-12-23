@@ -10,6 +10,7 @@
 #include "3d/graphics/Strokes3DBinding.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/lua/3d/RenderParts3D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Runtime.hpp"
@@ -82,6 +83,7 @@ void Points3DBinding::install(lua_State* L) {
     Billboard3DBinding::addOption<Points3D, &Options::rotation>(builder, "rotation");
     Strokes3DBinding::addProperties(builder);
     builder.meta("__eq", &lua::Binding::native<&lua::Userdata::equal<Points3D>>).install();
+    lua::RenderParts3D::add<Points3D>(L);
 }
 
 } // namespace haylen::lua::graphics3d

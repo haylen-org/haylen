@@ -10,6 +10,7 @@
 #include "3d/graphics/TextPath3DBinding.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/lua/3d/RenderParts3D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Options.hpp"
@@ -167,6 +168,7 @@ void Text3DBinding::install(lua_State* L) {
     builder.function("setStyle", &lua::Binding::native<&setStyle>);
     Billboard3DBinding::addProperties(builder);
     builder.meta("__eq", &lua::Binding::native<&lua::Userdata::equal<Text3D>>).install();
+    lua::RenderParts3D::add<Text3D>(L);
 }
 
 } // namespace haylen::lua::graphics3d

@@ -1,168 +1,270 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cmath>
+#include <functional>
+#include <memory>
+#include <span>
 #include <stdexcept>
+#include <string>
 #include <vector>
 
-#include "haylen/3d/graphics/Material3D.hpp"
-#include "haylen/3d/graphics/Mesh3D.hpp"
+#include "haylen/3d/graphics/Camera3D.hpp"
+#include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/particles/Emitter3D.hpp"
+#include "haylen/3d/particles/EmitterConfig3D.hpp"
+#include "haylen/3d/particles/HeightField3D.hpp"
+#include "haylen/3d/particles/MeshShape3D.hpp"
+#include "haylen/3d/particles/ModuleProvider.hpp"
+#include "haylen/3d/particles/ModulesClient.hpp"
+#include "haylen/3d/particles/Particles3DPlugin.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/LifetimesClient.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/EngineFixture.hpp"
+#include "varn/dataview/DataView.h"
 
 namespace haylen::particles3d {
 
-// The emitters of 3D particles: what they emit and when, how particles move and end, and the copies of the batch they draw as.
+// The emitters of 3D particles: where they spawn, how what moves them moves them, what their observers do and what a frame of them costs.
 class Emitter3DTest : public ::testing::Test {
   protected:
-    [[nodiscard]] graphics3d::MeshInstance3D addParticles() {
-        const graphics3d::Mesh3D quad = graphics3d::Mesh3D::create(fixture.engine().getGraphics(), Emitter3D::makeQuad());
-        return world.add({.mesh = quad, .materials = {graphics3d::Material3D::create()}});
+    using Shape = EmitterConfig3D::Shape;
+    using Observer = EmitterConfig3D::Observer;
+
+    static constexpr float kStep = 1.0F / 32.0F;
+    static constexpr float kNear = 1e-3F;
+
+    // An emitter with what each of its particles holds after every step.
+    struct Case {
+        std::string name;
+        EmitterConfig3D config;
+        std::function<bool(const Emitter3D::Particle&)> holds;
+    };
+
+    // A module of a plugin that pushes every particle along `x`.
+    class Wind final : public ModuleProvider {
+      public:
+        void update(const ModuleClient::Step& step) override {
+            const varn::dataview::DataView velocities = varn::dataview::DataView::share(step.velocities);
+            for (math::Vec3& velocity : std::span<math::Vec3>(reinterpret_cast<math::Vec3*>(velocities.data()), step.count)) {
+                velocity.x = 50.0F;
+            }
+        }
+    };
+
+    // The surface, the inside and the edges of a box of 2 meters.
+    [[nodiscard]] static std::shared_ptr<MeshShape3D> makeBox() {
+        graphics3d::MeshData3D box;
+        for (int corner = 0; corner < 8; ++corner) {
+            box.positions.push_back({(corner & 1) != 0 ? 1.0F : -1.0F, (corner & 2) != 0 ? 1.0F : -1.0F, (corner & 4) != 0 ? 1.0F : -1.0F});
+        }
+
+        box.indices = {0, 2, 3, 0, 3, 1, 4, 5, 7, 4, 7, 6, 0, 1, 5, 0, 5, 4, 2, 6, 7, 2, 7, 3, 0, 4, 6, 0, 6, 2, 1, 3, 7, 1, 7, 5};
+        return std::make_shared<MeshShape3D>(box, MeshShape3D::Options{});
+    }
+
+    // How many coordinates of the place lie on a side of the box, and whether none lies past one.
+    [[nodiscard]] static int countSides(math::Vec3 place) {
+        int sides = 0;
+        for (const float value : {place.x, place.y, place.z}) {
+            if (std::fabs(value) > 1.0F + kNear) {
+                return -1;
+            }
+
+            sides += std::fabs(std::fabs(value) - 1.0F) < kNear ? 1 : 0;
+        }
+
+        return sides;
+    }
+
+    [[nodiscard]] static std::vector<Case> makeCases() {
+        const std::shared_ptr<MeshShape3D> box = makeBox();
+        const math::FloatRange still{0.0F, 0.0F};
+        const auto anywhere = [](const Emitter3D::Particle&) { return true; };
+        // clang-format off
+        return {
+            {"sphere", {.speed = still, .shape = Shape::Sphere, .shapeSize = {2.0F, 0.0F, 0.0F}, .shapeSurface = true}, [](const Emitter3D::Particle& particle) {
+                return std::fabs(particle.position.getLength() - 2.0F) < kNear;
+            }},
+            {"hemisphere", {.speed = still, .shape = Shape::Hemisphere, .shapeSize = {2.0F, 0.0F, 0.0F}}, [](const Emitter3D::Particle& particle) {
+                return particle.position.y >= 0.0F && particle.position.getLength() <= 2.0F + kNear;
+            }},
+            {"box", {.speed = still, .shape = Shape::Box, .shapeSize = {1.0F, 1.0F, 1.0F}, .shapeSurface = true}, [](const Emitter3D::Particle& particle) {
+                return countSides(particle.position) >= 1;
+            }},
+            {"cone", {.speed = still, .spread = 1.0F, .shape = Shape::Cone, .shapeSize = {1.0F, 2.0F, 0.0F}}, [](const Emitter3D::Particle& particle) {
+                const float height = particle.position.y;
+                return height >= 0.0F && height <= 2.0F && std::hypot(particle.position.x, particle.position.z) <= 1.0F + height * std::tan(0.5F) + kNear;
+            }},
+            {"ring", {.speed = still, .shape = Shape::Ring, .shapeSize = {2.0F, 0.0F, 0.0F}, .shapeThickness = 0.5F}, [](const Emitter3D::Particle& particle) {
+                return std::hypot(std::hypot(particle.position.x, particle.position.z) - 2.0F, particle.position.y) <= 0.25F + kNear;
+            }},
+            {"mesh", {.speed = still, .shape = Shape::Mesh, .shapeMesh = box}, [](const Emitter3D::Particle& particle) {
+                return countSides(particle.position) >= 1;
+            }},
+            {"meshVolume", {.speed = still, .shape = Shape::MeshVolume, .shapeMesh = box}, [](const Emitter3D::Particle& particle) {
+                return countSides(particle.position) >= 0;
+            }},
+            {"meshEdge", {.speed = still, .shape = Shape::MeshEdge, .shapeMesh = box}, [](const Emitter3D::Particle& particle) {
+                return countSides(particle.position) >= 2;
+            }},
+            {"outward", {.speed = {1.0F, 2.0F}, .directionMode = EmitterConfig3D::DirectionMode::Outward, .spread = 0.0F, .shape = Shape::Sphere, .shapeSize = {1.0F, 0.0F, 0.0F}}, [](const Emitter3D::Particle& particle) {
+                return math::Vec3::dot(particle.position.getNormalized(), particle.velocity.getNormalized()) > 0.999F;
+            }},
+            {"floor", {.speed = {2.0F, 4.0F}, .gravity = {0.0F, -9.81F, 0.0F}, .collision = {.type = EmitterConfig3D::Collision::Type::Floor, .y = -1.0F}, .startSize = still, .endSize = still}, [](const Emitter3D::Particle& particle) {
+                return particle.position.y >= -1.0F - kNear;
+            }},
+            {"heights", {.speed = {2.0F, 4.0F}, .spread = 1.0F, .gravity = {0.0F, -9.81F, 0.0F}, .collision = {.type = EmitterConfig3D::Collision::Type::Heights}, .startSize = still, .endSize = still}, [](const Emitter3D::Particle& particle) {
+                return particle.position.y >= particle.position.x * 0.1F - 0.5F - kNear;
+            }},
+            {"walls", {.speed = {4.0F, 8.0F}, .spread = 6.0F, .collision = {.type = EmitterConfig3D::Collision::Type::Bounds, .area = {{-1.0F, -1.0F, -1.0F}, {1.0F, 1.0F, 1.0F}}}, .startSize = still, .endSize = still}, [](const Emitter3D::Particle& particle) {
+                return countSides(particle.position) >= 0;
+            }},
+            {"wrap", {.speed = {4.0F, 8.0F}, .spread = 6.0F, .bounds = math::Box3D{{-1.0F, -1.0F, -1.0F}, {1.0F, 1.0F, 1.0F}}, .boundsMode = EmitterConfig3D::BoundsMode::Wrap}, [](const Emitter3D::Particle& particle) {
+                return countSides(particle.position) >= 0;
+            }},
+            {"forces", {.prewarm = 0.5F, .speed = {0.0F, 1.0F}, .speedCurve = math::EasingCurve(math::Easing::Type::QuadOut), .radialAcceleration = {-2.0F, 2.0F}, .tangentialAcceleration = {1.0F, 3.0F}, .damping = 0.5F, .turbulence = {.strength = 4.0F}, .attractors = {{.position = {0.0F, 1.0F, 0.0F}, .strength = 5.0F}}, .spin = {-2.0F, 2.0F}, .trail = {.length = 4}}, anywhere},
+            {"overflow", {.speed = {1e38F, 3e38F}, .radialAcceleration = {3e38F, 3e38F}, .shape = Shape::Ring, .shapeSize = {3e38F, 0.0F, 0.0F}, .shapeThickness = 3e38F}, anywhere},
+        };
+        // clang-format on
     }
 
     test::EngineFixture fixture;
-    graphics3d::RenderWorld3D world;
 };
 
-// The rate carries what each update leaves over, so 10 particles a second over 32 steps of a 32nd of a second, which floats hold exactly, emit exactly 10.
-TEST_F(Emitter3DTest, EmitsItsRateOverTimeWhateverTheSteps) {
-    Emitter3D emitter({.rate = 10.0F, .lifetime = {5.0F, 5.0F}});
-    for (int step = 0; step < 32; ++step) {
-        emitter.update(1.0F / 32.0F);
+// The same seed plays the same particles to the bit, on one thread or on every worker, and no particle ever stands where its shape, its walls or its ground does not allow, or nowhere at all.
+TEST_F(Emitter3DTest, PlaysTheSameParticlesForASeedAndKeepsThemWhereTheyBelong) {
+    std::vector<float> slope;
+    for (int sample = 0; sample < 9; ++sample) {
+        slope.push_back(static_cast<float>(sample % 3) * 10.0F * 0.1F - 1.5F);
     }
 
-    EXPECT_EQ(emitter.getCount(), 10U);
+    const auto ground = std::make_shared<HeightField3D>(physics3d::CollisionShape3D::HeightField{.heights = slope, .sampleCount = 3, .scale = {10.0F, 1.0F, 10.0F}, .offset = {-10.0F, 0.0F, -10.0F}});
+    for (Case& played : makeCases()) {
+        SCOPED_TRACE(played.name);
+        played.config.maxParticles = 6000;
+        played.config.rate = 4000.0F;
+        played.config.bursts = {{.count = {4500, 5000}}};
+        Emitter3D emitter(played.config, 7);
+        Emitter3D twin(played.config, 7);
+        emitter.setCollisionHeights(ground);
+        twin.setCollisionHeights(ground);
+        for (int step = 0; step < 24; ++step) {
+            emitter.update(kStep);
+            twin.update(kStep, fixture.engine().getJobs());
+            ASSERT_TRUE(std::ranges::equal(emitter.getPositions(), twin.getPositions()));
+            for (std::size_t index = 0; index < emitter.getCount(); ++index) {
+                const Emitter3D::Particle particle = emitter.getParticle(index);
+                ASSERT_TRUE(particle.position.isFinite() && particle.velocity.isFinite());
+                ASSERT_TRUE(played.holds(particle)) << particle.position.x << ", " << particle.position.y << ", " << particle.position.z;
+            }
+        }
+
+        EXPECT_TRUE(played.name == "overflow" || emitter.getCount() > 0);
+    }
 }
 
-// Bursts fire at their times in each cycle, every cycle of a burst that repeats, and again when the cycle loops.
-TEST_F(Emitter3DTest, FiresItsBurstsInEveryCycle) {
-    Emitter3D emitter({.cycle = Emitter3D::Cycle::Loop, .duration = 1.0F, .rate = 0.0F, .bursts = {{.time = 0.25F, .count = 4, .cycles = 2, .interval = 0.5F}}, .lifetime = {10.0F, 10.0F}});
-    emitter.update(0.3F);
-    EXPECT_EQ(emitter.getCount(), 4U);
-    emitter.update(0.5F);
-    EXPECT_EQ(emitter.getCount(), 8U);
-    emitter.update(0.5F);
-    EXPECT_EQ(emitter.getCount(), 12U);
+TEST_F(Emitter3DTest, ObserversActOnceTheirConditionComesTrue) {
+    const EmitterConfig3D config{
+        .rate = 0.0F,
+        .bursts = {{.count = {1, 1}}},
+        .lifetime = {5.0F, 5.0F},
+        .speed = {0.0F, 0.0F},
+        .gravity = {0.0F, -10.0F, 0.0F},
+        .collision = {.type = EmitterConfig3D::Collision::Type::Floor, .y = -1.0F, .result = EmitterConfig3D::Collision::Result::Stick},
+        .observers =
+            {
+                {.name = "landed", .condition = Observer::Condition::Collision, .action = Observer::Action::Event},
+                {.condition = Observer::Condition::Collision, .action = Observer::Action::Change, .change = {.rate = 32.0F}},
+                {.name = "crowd", .condition = Observer::Condition::Count, .above = 3.0F, .action = Observer::Action::Event},
+            },
+    };
+    Emitter3D emitter(config);
+    std::vector<Emitter3D::Observation> seen;
+    int updates = 0;
+    // clang-format off
+    const core::Connection connection = emitter.observed.connect([&](std::span<const Emitter3D::Observation> batch) {
+        seen.insert(seen.end(), batch.begin(), batch.end());
+        ++updates;
+    });
+    // clang-format on
+    for (int step = 0; step < 12; ++step) {
+        emitter.update(kStep);
+    }
+
+    ASSERT_TRUE(seen.empty());
+    EXPECT_EQ(emitter.getCount(), 1U);
+    for (int step = 0; step < 12; ++step) {
+        emitter.update(kStep);
+    }
+
+    ASSERT_EQ(seen.size(), 2U);
+    EXPECT_EQ(updates, 2);
+    EXPECT_EQ(seen[0].name, "landed");
+    EXPECT_NEAR(seen[0].position.y, -0.95F, kNear);
+    EXPECT_EQ(seen[1].name, "crowd");
+
+    // A restart takes back the rate that the observer changed.
+    emitter.restart();
+    emitter.update(kStep);
+    EXPECT_EQ(emitter.getCount(), 1U);
+    emitter.update(kStep);
+    EXPECT_EQ(emitter.getCount(), 1U);
+
+    EmitterConfig3D wrong = config;
+    wrong.observers[0].below = 1.0F;
+    EXPECT_THROW(emitter.setConfig(wrong), std::invalid_argument);
+    wrong = config;
+    wrong.observers[2].above.reset();
+    EXPECT_THROW(emitter.setConfig(wrong), std::invalid_argument);
+    EXPECT_EQ(emitter.getCount(), 1U);
 }
 
-TEST_F(Emitter3DTest, StopsAfterItsDurationOnceAndEndsWhenItsParticlesEnd) {
-    Emitter3D emitter({.cycle = Emitter3D::Cycle::Once, .duration = 0.5F, .rate = 20.0F, .lifetime = {0.25F, 0.25F}});
-    emitter.update(0.5F);
-    EXPECT_TRUE(emitter.isAlive());
-    emitter.update(0.5F);
-    EXPECT_EQ(emitter.getCount(), 0U);
-    EXPECT_FALSE(emitter.isAlive());
-}
-
-TEST_F(Emitter3DTest, NeverHoldsMoreThanItsMostParticles) {
-    Emitter3D emitter({.maxParticles = 5, .rate = 0.0F, .lifetime = {10.0F, 10.0F}});
-    emitter.burst(20);
-    EXPECT_EQ(emitter.getCount(), 5U);
-}
-
-// Gravity pulls and drag slows each particle by its share of the speed each second.
-TEST_F(Emitter3DTest, MovesItsParticlesByGravityAndDrag) {
-    Emitter3D emitter({.rate = 0.0F, .lifetime = {10.0F, 10.0F}, .speed = {2.0F, 2.0F}, .gravity = {0.0F, -10.0F, 0.0F}, .drag = 0.5F});
-    emitter.burst(1);
+TEST_F(Emitter3DTest, RunsTheModulesOfPluginsThatItNames) {
+    const core::LifetimesClient lifetimes = fixture.engine().getClient<core::LifetimesClient>();
+    const Particles3DPlugin& plugin = fixture.engine().getService<Particles3DPlugin>();
+    Wind wind;
+    const HaylenOwner owner = lifetimes.create({.parent = 0, .next = nullptr});
+    static_cast<void>(fixture.engine().getClient<ModulesClient>().add("test.wind", wind.getClient(), owner));
+    Emitter3D emitter({.rate = 0.0F, .bursts = {{.count = {4, 4}}}, .speed = {0.0F, 0.0F}, .modules = {plugin.findModule("test.wind")}});
     emitter.update(0.1F);
+    emitter.update(0.1F);
+    ASSERT_EQ(emitter.getCount(), 4U);
+    EXPECT_FLOAT_EQ(emitter.getParticle(3).velocity.x, 50.0F);
 
-    const float slowing = std::exp(-0.5F * 0.1F);
-    const float velocity = (2.0F - 10.0F * 0.1F) * slowing;
-    EXPECT_NEAR(emitter.getPositions()[0].y, velocity * 0.1F, 1e-5F);
+    lifetimes.end(owner);
+    EXPECT_THROW(emitter.update(0.1F), std::logic_error);
 }
 
-// Two emitters of one seed spawn and move their particles alike, so a replay shows the same effect.
-TEST_F(Emitter3DTest, MovesAlikeForTheSameSeed) {
-    const Emitter3D::Options options{.rate = 50.0F, .shape = Emitter3D::Shape::Cone, .radius = 1.0F, .lifetime = {1.0F, 2.0F}, .speed = {1.0F, 3.0F}};
-    Emitter3D first(options, 7);
-    Emitter3D second(options, 7);
-    for (int step = 0; step < 10; ++step) {
-        first.update(0.05F);
-        second.update(0.05F);
+// The arrays of an emitter hold room for its most particles, so its updates, the sort for the camera, its copies and its trails allocate nothing once the world drew it.
+TEST_F(Emitter3DTest, AllocatesNothingAsItMovesAndDraws) {
+    Particles3DPlugin& plugin = fixture.engine().getService<Particles3DPlugin>();
+    const auto world = std::make_shared<graphics3d::RenderWorld3D>();
+    const std::shared_ptr<Emitter3D> emitter = plugin.makeEmitter({.rate = 200.0F, .lifetime = {0.5F, 0.5F}, .trail = {.length = 4}});
+    const std::shared_ptr<Trail3D> trail = plugin.makeTrail({.lifetime = 0.3F});
+    world->addPart(emitter);
+    world->addPart(trail);
+    const graphics3d::Camera3D camera;
+    for (int step = 0; step < 90; ++step) {
+        const auto along = static_cast<float>(step);
+        {
+            const test::AllocationTracker tracker;
+            trail->setPosition({along * 0.1F, 0.0F, 0.0F});
+            trail->update(kStep);
+            emitter->update(kStep);
+            world->seeParts({.world = world, .camera = camera, .viewer = {0.0F, 0.0F, 5.0F + along}});
+            world->prepareParts();
+            if (step >= 60) {
+                EXPECT_EQ(tracker.getTotal(), 0U);
+            }
+        }
+
+        fixture.frames(1);
     }
 
-    ASSERT_EQ(first.getCount(), second.getCount());
-    for (std::size_t index = 0; index < first.getCount(); ++index) {
-        EXPECT_EQ(first.getPositions()[index], second.getPositions()[index]);
-    }
-}
-
-// Each copy places, sizes and turns the quad of its particle, and its tint follows the life of the particle.
-TEST_F(Emitter3DTest, WritesEachParticleAsACopyOfTheBatch) {
-    const graphics3d::MeshInstance3D instance = addParticles();
-    Emitter3D emitter({.rate = 0.0F, .lifetime = {2.0F, 2.0F}, .speed = {0.0F, 0.0F}, .startSize = {1.0F, 1.0F}, .endSize = {3.0F, 3.0F}, .rotation = {0.5F, 0.5F}, .startColor = {1.0F, 0.0F, 0.0F, 1.0F}, .endColor = {0.0F, 0.0F, 1.0F, 0.0F}});
-    emitter.position = {1.0F, 2.0F, 3.0F};
-    emitter.burst(1);
-    emitter.update(1.0F);
-    emitter.writeTo(world, instance);
-
-    const graphics3d::Copies3D& batch = world.getBatch(instance).copies;
-    ASSERT_EQ(batch.transforms.size(), 1U);
-    const math::Mat4& copy = batch.transforms[0];
-    EXPECT_NEAR(copy.get(0, 0), std::cos(0.5F) * 2.0F, 1e-5F);
-    EXPECT_NEAR(copy.get(1, 0), std::sin(0.5F) * 2.0F, 1e-5F);
-    EXPECT_EQ(copy.getTranslation(), (math::Vec3{1.0F, 2.0F, 3.0F}));
-    ASSERT_EQ(batch.tints.size(), 1U);
-    EXPECT_NEAR(batch.tints[0].r, 0.5F, 1e-5F);
-    EXPECT_NEAR(batch.tints[0].a, 0.5F, 1e-5F);
-}
-
-// With the eye of the camera, the copies run from the farthest to the nearest, so blended particles cover each other in order.
-TEST_F(Emitter3DTest, SortsTheCopiesFromTheFarthestWhenGivenTheEye) {
-    const graphics3d::MeshInstance3D instance = addParticles();
-    Emitter3D emitter({.rate = 0.0F, .shape = Emitter3D::Shape::Box, .size = {10.0F, 10.0F, 10.0F}, .lifetime = {5.0F, 5.0F}, .speed = {0.0F, 0.0F}});
-    emitter.burst(50);
-    const math::Vec3 eye{0.0F, 0.0F, 20.0F};
-    emitter.writeTo(world, instance, eye);
-
-    const std::vector<math::Mat4>& copies = world.getBatch(instance).copies.transforms;
-    for (std::size_t index = 1; index < copies.size(); ++index) {
-        EXPECT_GE((copies[index - 1].getTranslation() - eye).getLength(), (copies[index].getTranslation() - eye).getLength() - 1e-4F);
-    }
-}
-
-// A local emitter keeps its particles relative to itself and moves the instance with it.
-TEST_F(Emitter3DTest, MovesTheInstanceWithItInLocalSpace) {
-    const graphics3d::MeshInstance3D instance = addParticles();
-    Emitter3D emitter({.rate = 0.0F, .space = Emitter3D::Space::Local, .lifetime = {5.0F, 5.0F}, .speed = {0.0F, 0.0F}});
-    emitter.burst(1);
-    emitter.position = {4.0F, 0.0F, 0.0F};
-    emitter.writeTo(world, instance);
-    EXPECT_EQ(world.getTransform(instance).getTranslation(), (math::Vec3{4.0F, 0.0F, 0.0F}));
-    EXPECT_EQ(world.getBatch(instance).copies.transforms[0].getTranslation(), (math::Vec3{0.0F, 0.0F, 0.0F}));
-}
-
-// The arrays of an emitter hold room for its most particles, so its updates and writes allocate nothing once its batch took its first copies.
-TEST_F(Emitter3DTest, AllocatesNothingAsItUpdatesAndWrites) {
-    const graphics3d::MeshInstance3D instance = addParticles();
-    Emitter3D emitter({.rate = 200.0F, .lifetime = {0.5F, 0.5F}});
-    for (int step = 0; step < 60; ++step) {
-        emitter.update(1.0F / 60.0F);
-        emitter.writeTo(world, instance, math::Vec3{0.0F, 0.0F, 5.0F});
-    }
-
-    const test::AllocationTracker tracker;
-    for (int step = 0; step < 30; ++step) {
-        emitter.update(1.0F / 60.0F);
-        emitter.writeTo(world, instance, math::Vec3{0.0F, 0.0F, 5.0F});
-    }
-
-    EXPECT_EQ(tracker.getTotal(), 0U);
-}
-
-TEST_F(Emitter3DTest, RefusesOptionsOutOfTheirRanges) {
-    EXPECT_THROW(Emitter3D({.maxParticles = 0}), std::invalid_argument);
-    EXPECT_THROW(Emitter3D({.lifetime = {0.0F, 1.0F}}), std::invalid_argument);
-    EXPECT_THROW(Emitter3D({.speed = {2.0F, 1.0F}}), std::invalid_argument);
-    EXPECT_THROW(Emitter3D({.angle = 2.0F}), std::invalid_argument);
-    EXPECT_THROW(Emitter3D({.bursts = {{.cycles = 2, .interval = 0.0F}}}), std::invalid_argument);
-    EXPECT_THROW(Emitter3D({.cycle = Emitter3D::Cycle::Loop, .duration = 0.0F}), std::invalid_argument);
-    EXPECT_THROW(Emitter3D({.cycle = Emitter3D::Cycle::Once, .bursts = {{.time = 2.0F}}}), std::invalid_argument);
-
-    Emitter3D emitter({});
-    EXPECT_THROW(emitter.update(-1.0F), std::invalid_argument);
+    EXPECT_GT(trail->getCount(), 2U);
 }
 
 } // namespace haylen::particles3d

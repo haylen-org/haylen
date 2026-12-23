@@ -15,19 +15,6 @@
 
 namespace haylen::particles2d {
 
-math::FloatRange Effect::readRange(const core::JsonReader& value) {
-    if (!value.isList()) {
-        const float number = value.readFloat();
-        return {number, number};
-    }
-
-    if (value.size() != 2) {
-        value.fail("a number or a list of a least and a most number");
-    }
-
-    return {value.item(0).readFloat(), value.item(1).readFloat()};
-}
-
 math::Rect2D Effect::readRect(const core::JsonReader& value) {
     if (!value.isList() || value.size() != 4) {
         value.fail("a list of the x, the y, the width and the height of a rectangle");
@@ -36,84 +23,13 @@ math::Rect2D Effect::readRect(const core::JsonReader& value) {
     return {value.item(0).readFloat(), value.item(1).readFloat(), value.item(2).readFloat(), value.item(3).readFloat()};
 }
 
-std::size_t Effect::readCount(const core::JsonReader& value) {
-    const std::int64_t count = value.readInteger();
-    if (count < 0) {
-        value.fail("a whole number of at least 0");
-    }
-
-    return static_cast<std::size_t>(count);
-}
-
-// A whole number that a field of the type `int` holds, such as a layer, so no number wraps.
-int Effect::readInt(const core::JsonReader& value) {
-    const std::int64_t number = value.readInteger();
-    if (!std::in_range<int>(number)) {
-        value.fail("a whole number from -2147483648 to 2147483647");
-    }
-
-    return static_cast<int>(number);
-}
-
 EmitterConfig::CountRange Effect::readCountRange(const core::JsonReader& value) {
-    if (value.isList()) {
-        if (value.size() != 2) {
-            value.fail("a whole number or a list of a least and a most whole number");
-        }
-
-        return {readCount(value.item(0)), readCount(value.item(1))};
-    }
-
-    const std::size_t count = readCount(value);
-    return {count, count};
+    const auto [least, most] = value.readCountRange();
+    return {least, most};
 }
 
 std::vector<math::Color> Effect::readColors(const core::JsonReader& value) {
-    return readList<math::Color>(value, [](const core::JsonReader& item) { return item.readColor(); });
-}
-
-// Curves take the forms the easing of tweens takes, without functions: a name, `{"curve", "overshoot"}`, `{"curve", "amplitude", "period"}`, `{"steps", "position"}`, `{"cubicBezier"}` or `{"points"}`.
-math::EasingCurve Effect::readCurve(const core::JsonReader& value) {
-    if (!value.isObject()) {
-        return math::EasingCurve(value.readName<math::Easing::Type>());
-    }
-
-    value.requireObject({"curve", "overshoot", "amplitude", "period", "steps", "position", "cubicBezier", "points"});
-    if (const std::optional<core::JsonReader> steps = value.find("steps")) {
-        const math::Easing::StepPosition position = value.find("position") ? value.at("position").readName<math::Easing::StepPosition>() : math::Easing::StepPosition::End;
-        return math::EasingCurve::steps(readInt(*steps), position);
-    }
-
-    if (const std::optional<core::JsonReader> handles = value.find("cubicBezier")) {
-        if (!handles->isList() || handles->size() != 4) {
-            handles->fail("the four numbers x1, y1, x2 and y2");
-        }
-
-        return math::EasingCurve::cubicBezier(handles->item(0).readFloat(), handles->item(1).readFloat(), handles->item(2).readFloat(), handles->item(3).readFloat());
-    }
-
-    if (const std::optional<core::JsonReader> list = value.find("points")) {
-        list->requireList();
-        std::vector<math::Vec2> points;
-        for (std::size_t index = 0; index < list->size(); ++index) {
-            const core::JsonReader point = list->item(index);
-            const float x = list->size() > 1 ? static_cast<float>(index) / static_cast<float>(list->size() - 1) : 0.0F;
-            points.push_back(point.isList() ? point.readVec2() : math::Vec2{x, point.readFloat()});
-        }
-
-        return math::EasingCurve::points(std::move(points));
-    }
-
-    const math::Easing::Type type = value.find("curve") ? value.at("curve").readName<math::Easing::Type>() : math::Easing::Type::Linear;
-    if (value.find("overshoot")) {
-        return math::EasingCurve::back(type, value.at("overshoot").readFloat());
-    }
-
-    if (value.find("amplitude") || value.find("period")) {
-        return math::EasingCurve::elastic(type, value.readFloat("amplitude", math::Easing::kElasticAmplitude), value.readFloat("period", math::Easing::kElasticPeriod));
-    }
-
-    return math::EasingCurve(type);
+    return value.readList<math::Color>([](const core::JsonReader& item) { return item.readColor(); });
 }
 
 bool Effect::isEmitterKey(std::string_view key) noexcept {
@@ -179,7 +95,7 @@ Effect::Part Effect::readPart(const core::JsonReader& entry, std::string_view pa
     part.config.delay += entry.readFloat("delay", 0.0F);
 
     if (const std::optional<core::JsonReader> offset = entry.find("layerOffset")) {
-        const std::int64_t layer = std::int64_t{part.config.order.layer} + readInt(*offset);
+        const std::int64_t layer = std::int64_t{part.config.order.layer} + offset->readWhole<int>();
         if (!std::in_range<int>(layer)) {
             throw std::invalid_argument("The emitter \"" + part.name + "\" of the composite particle effect \"" + std::string(path) + "\" lands on a layer outside -2147483648 to 2147483647.");
         }
@@ -263,7 +179,7 @@ void Effect::readKey(const std::string& key, const core::JsonReader& value, std:
     } else if (key == "wrap") {
         files.textureOptions["wrap"] = core::EnumNames<graphics::Texture::Wrap>::name(value.readName<graphics::Texture::Wrap>());
     } else if (key == "modules") {
-        config.modules = readList<EmitterConfig::Module>(value, [](const core::JsonReader& item) { return EmitterConfig::Module{.name = item.readText()}; });
+        config.modules = value.readList<EmitterConfig::Module>([](const core::JsonReader& item) { return EmitterConfig::Module{.name = item.readText()}; });
     } else if (key == "subEmitters") {
         value.requireList();
         config.subEmitters.clear();
@@ -276,7 +192,7 @@ void Effect::readKey(const std::string& key, const core::JsonReader& value, std:
     } else if (key == "trail") {
         value.requireObject({"length", "lifetime", "widthStart", "widthEnd", "colors", "texture"});
         if (const std::optional<core::JsonReader> length = value.find("length")) {
-            config.trail.length = readCount(*length);
+            config.trail.length = length->readCount();
         }
 
         config.trail.lifetime = value.readFloat("lifetime", config.trail.lifetime);
@@ -305,12 +221,12 @@ void Effect::readMotion(const std::string& key, const core::JsonReader& value, E
         config.rateOverDistance = value.readFloat();
     } else if (key == "bursts") {
         // clang-format off
-        config.bursts = readList<EmitterConfig::Burst>(value, [](const core::JsonReader& burst) {
+        config.bursts = value.readList<EmitterConfig::Burst>([](const core::JsonReader& burst) {
             burst.requireObject({"time", "count", "cycles", "interval", "probability"});
             EmitterConfig::Burst planned;
             planned.time = burst.readFloat("time", 0.0F);
             planned.count = burst.find("count") ? readCountRange(burst.at("count")) : EmitterConfig::CountRange{};
-            planned.cycles = burst.find("cycles") ? static_cast<int>(std::min<std::size_t>(readCount(burst.at("cycles")), std::numeric_limits<int>::max())) : 1;
+            planned.cycles = burst.find("cycles") ? static_cast<int>(std::min<std::size_t>(burst.at("cycles").readCount(), std::numeric_limits<int>::max())) : 1;
             planned.interval = burst.readFloat("interval", 0.0F);
             planned.probability = burst.readFloat("probability", 1.0F);
             return planned;
@@ -325,13 +241,13 @@ void Effect::readMotion(const std::string& key, const core::JsonReader& value, E
     } else if (key == "prewarm") {
         config.prewarm = value.readFloat();
     } else if (key == "maxParticles") {
-        config.maxParticles = readCount(value);
+        config.maxParticles = value.readCount();
     } else if (key == "lifetime") {
-        config.lifetime = readRange(value);
+        config.lifetime = value.readRange();
     } else if (key == "speed") {
-        config.speed = readRange(value);
+        config.speed = value.readRange();
     } else if (key == "speedCurve") {
-        config.speedCurve = readCurve(value);
+        config.speedCurve = value.readCurve();
     } else if (key == "direction") {
         config.direction = value.readFloat();
     } else if (key == "directionMode") {
@@ -343,9 +259,9 @@ void Effect::readMotion(const std::string& key, const core::JsonReader& value, E
     } else if (key == "gravity") {
         config.gravity = value.readVec2();
     } else if (key == "radialAcceleration") {
-        config.radialAcceleration = readRange(value);
+        config.radialAcceleration = value.readRange();
     } else if (key == "tangentialAcceleration") {
-        config.tangentialAcceleration = readRange(value);
+        config.tangentialAcceleration = value.readRange();
     } else if (key == "damping") {
         config.damping = value.readFloat();
     } else if (key == "turbulence") {
@@ -355,7 +271,7 @@ void Effect::readMotion(const std::string& key, const core::JsonReader& value, E
         config.turbulence.speed = value.readFloat("speed", 0.5F);
     } else if (key == "attractors") {
         // clang-format off
-        config.attractors = readList<EmitterConfig::Attractor>(value, [](const core::JsonReader& attractor) {
+        config.attractors = value.readList<EmitterConfig::Attractor>([](const core::JsonReader& attractor) {
             attractor.requireObject({"x", "y", "strength", "radius", "killRadius", "space"});
             EmitterConfig::Attractor made;
             made.position = {attractor.readFloat("x", 0.0F), attractor.readFloat("y", 0.0F)};
@@ -408,30 +324,30 @@ void Effect::readMotion(const std::string& key, const core::JsonReader& value, E
 
 void Effect::readLook(const std::string& key, const core::JsonReader& value, EmitterConfig& config) {
     if (key == "frames") {
-        config.frames = readList<math::Rect2D>(value, [](const core::JsonReader& frame) { return readRect(frame); });
+        config.frames = value.readList<math::Rect2D>([](const core::JsonReader& frame) { return readRect(frame); });
     } else if (key == "frameGrid") {
         value.requireObject({"columns", "rows", "count"});
-        config.frameGrid.columns = value.find("columns") ? static_cast<int>(readCount(value.at("columns"))) : 1;
-        config.frameGrid.rows = value.find("rows") ? static_cast<int>(readCount(value.at("rows"))) : 1;
-        config.frameGrid.count = value.find("count") ? static_cast<int>(readCount(value.at("count"))) : 0;
+        config.frameGrid.columns = value.find("columns") ? static_cast<int>(value.at("columns").readCount()) : 1;
+        config.frameGrid.rows = value.find("rows") ? static_cast<int>(value.at("rows").readCount()) : 1;
+        config.frameGrid.count = value.find("count") ? static_cast<int>(value.at("count").readCount()) : 0;
     } else if (key == "frameMode") {
         config.frameMode = value.readName<EmitterConfig::FrameMode>();
     } else if (key == "frameRate") {
         config.frameRate = value.readFloat();
     } else if (key == "startSize") {
-        config.startSize = readRange(value);
+        config.startSize = value.readRange();
     } else if (key == "endSize") {
-        config.endSize = readRange(value);
+        config.endSize = value.readRange();
     } else if (key == "endSizeScale") {
-        config.endSizeScale = readRange(value);
+        config.endSizeScale = value.readRange();
     } else if (key == "sizeCurve") {
-        config.sizeCurve = readCurve(value);
+        config.sizeCurve = value.readCurve();
     } else if (key == "aspect") {
-        config.aspect = readRange(value);
+        config.aspect = value.readRange();
     } else if (key == "stretch") {
         config.stretch = value.readFloat();
     } else if (key == "rotation") {
-        config.rotation = readRange(value);
+        config.rotation = value.readRange();
     } else if (key == "rotationStep") {
         config.rotationStep = value.readFloat();
     } else if (key == "tilt") {
@@ -439,13 +355,13 @@ void Effect::readLook(const std::string& key, const core::JsonReader& value, Emi
     } else if (key == "alignToVelocity") {
         config.alignToVelocity = value.readBool();
     } else if (key == "spin") {
-        config.spin = readRange(value);
+        config.spin = value.readRange();
     } else if (key == "spinCurve") {
-        config.spinCurve = readCurve(value);
+        config.spinCurve = value.readCurve();
     } else if (key == "colors") {
         config.colors = readColors(value);
     } else if (key == "colorTimes") {
-        config.colorTimes = readList<float>(value, [](const core::JsonReader& time) { return time.readFloat(); });
+        config.colorTimes = value.readList<float>([](const core::JsonReader& time) { return time.readFloat(); });
     } else if (key == "colorBlend") {
         config.colorBlend = value.readName<EmitterConfig::ColorBlend>();
     } else if (key == "tints") {
@@ -486,7 +402,7 @@ void Effect::readLook(const std::string& key, const core::JsonReader& value, Emi
         made.radius = value.readFloat("radius", made.radius);
         made.intensity = value.readFloat("intensity", made.intensity);
         if (const std::optional<core::JsonReader> most = value.find("max")) {
-            made.max = readCount(*most);
+            made.max = most->readCount();
         }
 
         config.particleLights = made;
@@ -501,11 +417,11 @@ void Effect::readShape(const std::string& key, const core::JsonReader& value, st
     } else if (key == "shapeAngle") {
         config.shapeAngle = value.readFloat();
     } else if (key == "shapeArc") {
-        config.shapeArc = readRange(value);
+        config.shapeArc = value.readRange();
     } else if (key == "shapeThickness") {
         config.shapeThickness = value.readFloat();
     } else if (key == "shapePoints") {
-        config.shapePoints = readList<math::Vec2>(value, [](const core::JsonReader& point) { return point.readVec2(); });
+        config.shapePoints = value.readList<math::Vec2>([](const core::JsonReader& point) { return point.readVec2(); });
     } else if (key == "colorFromImage") {
         config.colorFromImage = value.readBool();
     } else {
@@ -533,13 +449,13 @@ void Effect::readShape(const std::string& key, const core::JsonReader& value, st
 void Effect::readOrder(const std::string& key, const core::JsonReader& value, EmitterConfig& config) {
     graphics2d::DrawOrder& order = config.order;
     if (key == "layer") {
-        order.layer = readInt(value);
+        order.layer = value.readWhole<int>();
     } else if (key == "depth") {
         order.depth = value.readFloat();
     } else if (key == "sortOffset") {
         order.sortOffset = value.readFloat();
     } else if (key == "visibility") {
-        const std::size_t visibility = readCount(value);
+        const std::size_t visibility = value.readCount();
         if (visibility > std::numeric_limits<std::uint32_t>::max()) {
             value.fail("a whole number from 0 to 4294967295");
         }
@@ -552,7 +468,7 @@ void Effect::readOrder(const std::string& key, const core::JsonReader& value, Em
     } else if (key == "distortion") {
         order.distortion = value.readFloat();
     } else if (key == "lightMask") {
-        const std::size_t mask = readCount(value);
+        const std::size_t mask = value.readCount();
         if (mask > 255) {
             value.fail("a whole number from 0 to 255");
         }

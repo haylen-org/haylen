@@ -1,0 +1,661 @@
+#include "3d/particles/EmitterSimulation3D.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <format>
+#include <optional>
+#include <stdexcept>
+#include <utility>
+
+#include "3d/particles/EmitterCheck3D.hpp"
+#include "3d/particles/ParticleLook3D.hpp"
+#include "3d/particles/SpawnShape3D.hpp"
+#include "haylen/audio/Emitter.hpp"
+#include "haylen/audio/Mixer.hpp"
+#include "haylen/core/JobSystem.hpp"
+
+namespace haylen::particles3d {
+
+debug::ObjectCounter& EmitterSimulation3D::emitterCounter = *new debug::ObjectCounter("ParticleEmitter3D", debug::ObjectCounter::Kind::Native);
+debug::ObjectCounter& EmitterSimulation3D::particleCounter = *new debug::ObjectCounter("Particle3D", debug::ObjectCounter::Kind::Native);
+
+EmitterSimulation3D::EmitterSimulation3D(EmitterConfig3D settings, std::uint64_t seedValue) : config(std::move(settings)), seed(seedValue), random(seedValue), noise(seedValue) {
+    EmitterCheck3D::check(config);
+    prepare();
+    restart();
+}
+
+bool EmitterSimulation3D::playsSounds(const EmitterConfig3D& settings) {
+    using Action = EmitterConfig3D::Observer::Action;
+    // clang-format off
+    const bool observes = std::ranges::any_of(settings.observers, [](const EmitterConfig3D::Observer& observer) {
+        return observer.action == Action::Sound || (observer.action == Action::Emit && observer.emission.config && playsSounds(*observer.emission.config));
+    });
+    // clang-format on
+    return observes || std::ranges::any_of(settings.subEmitters, [](const EmitterConfig3D::SubEmitter& sub) { return sub.config && playsSounds(*sub.config); });
+}
+
+void EmitterSimulation3D::setConfig(EmitterConfig3D value) {
+    EmitterCheck3D::check(value);
+    config = std::move(value);
+    prepare();
+    resetForces();
+}
+
+void EmitterSimulation3D::prepare() {
+    using Mode = EmitterConfig3D::FrameMode;
+    using Condition = EmitterConfig3D::Observer::Condition;
+    ParticleLook3D::cutFrames(config, frames);
+    clock.configure(config);
+    prepareChildren();
+
+    // clang-format off
+    const bool holds = std::ranges::any_of(config.observers, [](const EmitterConfig3D::Observer& observer) {
+        return observer.condition == Condition::Age || observer.condition == Condition::Speed || observer.condition == Condition::Distance;
+    });
+    // clang-format on
+    const ParticleStore3D::Features features{
+        .tints = !config.tints.empty() || inheritsColor,
+        .aspects = config.aspect.min != 1.0F || config.aspect.max != 1.0F,
+        .frames = config.frameMode == Mode::LoopRandomStart || config.frameMode == Mode::Random,
+        .flags = config.collision.type != EmitterConfig3D::Collision::Type::None,
+        .axes = config.mesh.isValid() && config.facing != EmitterConfig3D::Facing::Velocity,
+        .held = holds,
+        .trailLength = config.trail.length,
+    };
+    store.configure(features, config.maxParticles);
+    soundsPlayed.assign(config.observers.size(), 0);
+    place.local = config.localSpace;
+    prepareModuleViews();
+    ++lookRevision;
+    ++revision;
+}
+
+void EmitterSimulation3D::resetForces() noexcept {
+    rate = config.rate;
+    forces = {.gravity = config.gravity, .damping = config.damping, .turbulence = config.turbulence};
+}
+
+// The children that keep their effect keep their live particles.
+void EmitterSimulation3D::prepareChildren() {
+    std::vector<ChildSource> sources;
+    for (const EmitterConfig3D::SubEmitter& sub : config.subEmitters) {
+        sources.push_back({.config = sub.config, .inheritsColor = sub.inheritColor});
+    }
+
+    observerChildren.assign(config.observers.size(), 0);
+    for (std::size_t index = 0; index < config.observers.size(); ++index) {
+        const EmitterConfig3D::Observer& observer = config.observers[index];
+        if (observer.action == EmitterConfig3D::Observer::Action::Emit) {
+            observerChildren[index] = sources.size();
+            sources.push_back({.config = observer.emission.config, .inheritsColor = observer.emission.inheritColor});
+        }
+    }
+
+    std::vector<std::shared_ptr<EmitterSimulation3D>> kept(sources.size());
+    for (std::size_t index = 0; index < sources.size(); ++index) {
+        if (index < childSources.size() && childSources[index] == sources[index]) {
+            kept[index] = std::move(children[index]);
+            continue;
+        }
+
+        // A child spawns only where its parent tells it to, in the world.
+        EmitterConfig3D child = *sources[index].config;
+        child.localSpace = false;
+        child.prewarm = 0.0F;
+        child.delay = 0.0F;
+        child.light.reset();
+        auto made = std::make_shared<EmitterSimulation3D>(std::move(child), seed * 31U + index + 1U);
+        made->emitting = false;
+        made->inheritsColor = sources[index].inheritsColor;
+        made->prepare();
+        made->setCollisionWorld(collisionWorld, collisionMask);
+        made->setCollisionHeights(collisionHeights);
+        kept[index] = std::move(made);
+    }
+
+    children = std::move(kept);
+    childSources = std::move(sources);
+}
+
+void EmitterSimulation3D::placeChildren() {
+    for (const std::shared_ptr<EmitterSimulation3D>& child : children) {
+        child->place = place;
+        child->place.local = false;
+        child->placeChildren();
+    }
+}
+
+// The arrays reserve their memory for `maxParticles` and never grow past it, so the views stay over their memory until the next configuration.
+void EmitterSimulation3D::prepareModuleViews() {
+    if (config.modules.empty()) {
+        moduleViews = {};
+        return;
+    }
+
+    const std::size_t capacity = config.maxParticles;
+    moduleViews[0] = varn::dataview::DataView::wrap(store.positions.data(), capacity * sizeof(math::Vec3), {});
+    moduleViews[1] = varn::dataview::DataView::wrap(store.velocities.data(), capacity * sizeof(math::Vec3), {});
+    moduleViews[2] = varn::dataview::DataView::wrap(store.ages.data(), capacity * sizeof(float), {});
+    moduleViews[3] = varn::dataview::DataView::wrap(store.lifetimes.data(), capacity * sizeof(float), {});
+}
+
+void EmitterSimulation3D::setAttractor(std::size_t index, math::Vec3 value) {
+    if (index >= config.attractors.size()) {
+        throw std::out_of_range("The particle emitter has no attractor at that index.");
+    }
+
+    if (!value.isFinite()) {
+        throw std::invalid_argument("The position of a particle attractor must be finite.");
+    }
+
+    config.attractors[index].position = value;
+}
+
+void EmitterSimulation3D::setCollisionWorld(const std::shared_ptr<physics3d::World>& world, std::uint32_t mask) {
+    collisionWorld = world;
+    collisionMask = mask;
+    motion.setCollisionWorld(world, mask);
+    for (const std::shared_ptr<EmitterSimulation3D>& child : children) {
+        child->setCollisionWorld(world, mask);
+    }
+}
+
+void EmitterSimulation3D::setCollisionHeights(const std::shared_ptr<const HeightField3D>& heights) {
+    collisionHeights = heights;
+    motion.setCollisionHeights(heights);
+    for (const std::shared_ptr<EmitterSimulation3D>& child : children) {
+        child->setCollisionHeights(heights);
+    }
+}
+
+void EmitterSimulation3D::clear() noexcept {
+    store.clear();
+    clock.clearDebts();
+    for (const std::shared_ptr<EmitterSimulation3D>& child : children) {
+        child->clear();
+    }
+
+    liveParticles.set(0);
+    ++revision;
+}
+
+void EmitterSimulation3D::restart() {
+    clear();
+    clock.restart(config);
+    resetForces();
+    heldByEmitter = 0;
+    seconds = 0.0F;
+    trailClock = 0.0F;
+    spawned = 0;
+    peakCount = 0;
+    prewarmed = false;
+    emitting = true;
+}
+
+bool EmitterSimulation3D::isAlive() const noexcept {
+    return emitting || store.size() > 0 || std::ranges::any_of(children, [](const std::shared_ptr<EmitterSimulation3D>& child) { return child->isAlive(); });
+}
+
+float EmitterSimulation3D::getLightStrength() const {
+    using Fade = EmitterConfig3D::Light::Fade;
+    const EmitterConfig3D::Light& light = *config.light;
+    float strength = 1.0F;
+    if (light.flicker.amount > 0.0F) {
+        // Layered noise wavers like a flame, and the seed gives each emitter a flame of its own.
+        static constexpr math::Noise3D::FractalOptions kFlame{.octaves = 3};
+        const float wave = noise.fractal(math::Vec3{seconds * light.flicker.speed, 0.0F, 0.0F}, kFlame);
+        strength = 1.0F - light.flicker.amount * std::clamp(0.5F + 0.5F * wave, 0.0F, 1.0F);
+    }
+
+    if (light.fade == Fade::Cycle && !emitting) {
+        return 0.0F;
+    }
+
+    if (light.fade == Fade::Count) {
+        strength *= peakCount > 0 ? static_cast<float>(store.size()) / static_cast<float>(peakCount) : 0.0F;
+    }
+
+    return strength;
+}
+
+void EmitterSimulation3D::update(float deltaSeconds, core::JobSystem* jobs, Sink& sink) {
+    motion.requireSurfaces();
+    placeChildren();
+    prewarm();
+    step(deltaSeconds, jobs, &sink);
+}
+
+void EmitterSimulation3D::prewarm() {
+    for (const std::shared_ptr<EmitterSimulation3D>& child : children) {
+        child->prewarm();
+    }
+
+    if (prewarmed) {
+        return;
+    }
+
+    prewarmed = true;
+    previousPosition = place.position;
+    for (float elapsed = 0.0F; elapsed < config.prewarm; elapsed += kPrewarmStep) {
+        step(std::min(kPrewarmStep, config.prewarm - elapsed), nullptr, nullptr);
+    }
+}
+
+void EmitterSimulation3D::step(float deltaSeconds, core::JobSystem* jobs, Sink* sink) {
+    // The children move first, so the particles that this step spawns in them start at the moment of the step that spawned them.
+    for (const std::shared_ptr<EmitterSimulation3D>& child : children) {
+        child->step(deltaSeconds, jobs, sink);
+    }
+
+    velocity = deltaSeconds > 0.0F ? (place.position - previousPosition) / deltaSeconds : math::Vec3{};
+    seconds += deltaSeconds;
+    std::ranges::fill(soundsPlayed, std::size_t{0});
+    motion.requireSurfaces();
+    motion.prepare(forces, seconds);
+    const bool casts = motion.castsRays();
+    if (casts) {
+        motion.noteStarts();
+    }
+
+    if (jobs == nullptr) {
+        motion.move(deltaSeconds, 0, store.size());
+    } else {
+        // clang-format off
+        jobs->parallelFor(0, store.size(), kParallelGrain, [this, deltaSeconds](std::size_t begin, std::size_t end) {
+            motion.move(deltaSeconds, begin, end);
+        });
+        // clang-format on
+    }
+
+    if (casts) {
+        motion.collideWithWorld(0);
+    }
+
+    runModules(deltaSeconds);
+    runHitTriggers(0);
+    runAliveTriggers(deltaSeconds);
+    observeParticles(0, sink);
+    runDeathTriggers();
+    store.removeExpired();
+
+    // The particles born in this step cast the part of the step they lived from where they were born.
+    const std::size_t firstBorn = store.size();
+    motion.clearStarts();
+    emit(deltaSeconds);
+    if (casts) {
+        motion.collideWithWorld(firstBorn);
+    }
+
+    runHitTriggers(firstBorn);
+    observeParticles(firstBorn, sink);
+    sampleTrails(deltaSeconds);
+    previousPosition = place.position;
+    peakCount = std::max(peakCount, store.size());
+    observeEmitter(sink);
+    liveParticles.set(store.size());
+    ++revision;
+}
+
+void EmitterSimulation3D::runModules(float deltaSeconds) {
+    if (config.modules.empty()) {
+        return;
+    }
+
+    const ModuleClient::Step moduleStep{
+        .deltaSeconds = deltaSeconds,
+        .count = static_cast<std::uint32_t>(store.size()),
+        .center = place.getCenter(),
+        .positions = moduleViews[0].handle(),
+        .velocities = moduleViews[1].handle(),
+        .ages = moduleViews[2].handle(),
+        .lifetimes = moduleViews[3].handle(),
+    };
+    for (const EmitterConfig3D::Module& module : config.modules) {
+        if (module.lifetime.isEnded()) {
+            throw std::logic_error(std::format("The particle module \"{}\" left its registry while an emitter still named it. Remove a module once the emitters that name it ended.", module.name));
+        }
+
+        module.client.update(moduleStep);
+    }
+}
+
+float EmitterSimulation3D::pick(math::FloatRange range) {
+    return range.min == range.max ? range.min : random.range(range.min, range.max);
+}
+
+math::Color EmitterSimulation3D::pickTint() {
+    const std::vector<math::Color>& tints = config.tints;
+    if (tints.empty()) {
+        return math::Color::white();
+    }
+
+    switch (config.tintMode) {
+    case EmitterConfig3D::TintMode::Random:
+        return tints[static_cast<std::size_t>(random.nextU64() % tints.size())];
+    case EmitterConfig3D::TintMode::Cycle:
+        return tints[spawned % tints.size()];
+    case EmitterConfig3D::TintMode::CycleTime:
+        break;
+    }
+
+    const float share = clock.getProgress(config) * static_cast<float>(tints.size());
+    return tints[std::min(static_cast<std::size_t>(share), tints.size() - 1)];
+}
+
+bool EmitterSimulation3D::spawnParticle(math::Vec3 origin, const Birth& birth) {
+    const SpawnShape3D::Place born = SpawnShape3D::pick(config, random);
+    const float scale = place.scale;
+    const math::Vec3 offset = born.offset * scale;
+    const math::Vec3 position = place.local ? offset : origin + place.getRotation().rotate(offset);
+    const math::Vec3 leaving = place.fromEmitterDirection(born.direction) * (pick(config.speed) * scale) + place.fromWorldDirection(birth.inherited);
+    if (!position.isFinite() || !leaving.isFinite()) {
+        return false;
+    }
+
+    const float startSize = pick(config.startSize) * scale;
+    store.positions.push_back(position);
+    store.velocities.push_back(leaving);
+    store.ages.push_back(0.0F);
+    store.lifetimes.push_back(pick(config.lifetime));
+    store.startSizes.push_back(startSize);
+    store.endSizes.push_back(config.endSizeScale ? startSize * pick(*config.endSizeScale) : pick(config.endSize) * scale);
+    store.rotations.push_back(pick(config.rotation));
+    store.spins.push_back(pick(config.spin));
+    store.radial.push_back(pick(config.radialAcceleration) * scale);
+    store.tangential.push_back(pick(config.tangentialAcceleration) * scale);
+    const ParticleStore3D::Features& features = store.features;
+    if (features.tints) {
+        store.tints.push_back(pickTint() * birth.tint);
+    }
+
+    if (features.aspects) {
+        store.aspects.push_back(pick(config.aspect));
+    }
+
+    if (features.frames) {
+        store.frames.push_back(frames.empty() ? 0U : static_cast<std::uint32_t>(random.nextU64() % frames.size()));
+    }
+
+    if (features.flags) {
+        store.flags.push_back(0);
+    }
+
+    if (features.axes) {
+        store.axes.push_back(config.rotationAxis ? place.fromEmitterDirection(config.rotationAxis->getNormalized()) : random.onSphere());
+    }
+
+    if (features.held) {
+        store.held.push_back(0);
+    }
+
+    if (features.trailLength > 0) {
+        store.trailCounts.push_back(0);
+        store.trails.resize(store.trails.size() + features.trailLength);
+    }
+
+    ++spawned;
+    return true;
+}
+
+// World collision casts each new particle from where it was born, so the rays of its step start there.
+void EmitterSimulation3D::spawn(std::size_t count, const Birth& birth) {
+    const std::size_t room = config.maxParticles - std::min(store.size(), config.maxParticles);
+    const std::size_t made = std::min(count, room);
+    const bool casts = motion.castsRays();
+    for (std::size_t index = 0; index < made; ++index) {
+        const float share = static_cast<float>(index + 1) / static_cast<float>(made);
+        if (!spawnParticle(math::Vec3::lerp(birth.from, birth.to, share), birth)) {
+            continue;
+        }
+
+        const std::size_t born = store.size() - 1;
+        if (casts) {
+            motion.noteStart(store.positions[born]);
+        }
+
+        const float lived = birth.rest + birth.span * (1.0F - share);
+        if (lived > 0.0F) {
+            motion.move(lived, born, born + 1);
+        }
+
+        for (std::size_t sub = 0; sub < config.subEmitters.size(); ++sub) {
+            if (config.subEmitters[sub].trigger == EmitterConfig3D::SubEmitter::Trigger::Birth) {
+                trigger(sub, born, lived);
+            }
+        }
+    }
+}
+
+void EmitterSimulation3D::burst(std::size_t count) {
+    placeChildren();
+    motion.clearStarts();
+    spawn(count, {.from = place.position, .to = place.position, .inherited = velocity * config.inheritVelocity});
+    liveParticles.set(store.size());
+    ++revision;
+}
+
+// Spawns the bursts at the position, then the particles of the rate and of the distance along the way the emitter moved.
+void EmitterSimulation3D::emit(float deltaSeconds) {
+    const float distance = math::Vec3::distance(previousPosition, place.position);
+    const EmissionClock3D::Emission emission = clock.plan(config, deltaSeconds, distance, rate, emitting, random);
+    const math::Vec3 inherited = velocity * config.inheritVelocity;
+    spawn(emission.bursts, {.from = place.position, .to = place.position, .inherited = inherited});
+    spawn(emission.spread, {.from = previousPosition, .to = place.position, .inherited = inherited, .span = emission.span, .rest = emission.rest});
+}
+
+Emitter3D::Particle EmitterSimulation3D::describe(std::size_t index) const noexcept {
+    return {
+        .position = place.toWorld(store.positions[index]),
+        .velocity = place.toWorldDirection(ParticleLook3D::getVelocity(config, store, index)),
+        .age = store.ages[index],
+        .lifetime = store.lifetimes[index],
+        .size = ParticleLook3D::getExtent(config, store, index),
+        .rotation = ParticleLook3D::getRotation(config, store, index),
+        .color = ParticleLook3D::getColor(config, store, index),
+    };
+}
+
+// Spawns the particles of a sub-emitter where a particle of this emitter was `lived` seconds ago, with the velocity and the color it passes on, and they move for that time.
+void EmitterSimulation3D::trigger(std::size_t subEmitter, std::size_t index, float lived) {
+    const EmitterConfig3D::SubEmitter& sub = config.subEmitters[subEmitter];
+    if (sub.probability < 1.0F && !random.chance(sub.probability)) {
+        return;
+    }
+
+    const std::size_t count = EmissionClock3D::pick(sub.count, random);
+    const Emitter3D::Particle source = describe(index);
+    const math::Vec3 at = source.position - source.velocity * lived;
+    children[subEmitter]->spawn(count, {.from = at, .to = at, .inherited = source.velocity * sub.inheritVelocity, .tint = sub.inheritColor ? source.color : math::Color::white(), .rest = lived});
+}
+
+void EmitterSimulation3D::runHitTriggers(std::size_t begin) {
+    if (store.flags.empty()) {
+        return;
+    }
+
+    for (std::size_t sub = 0; sub < config.subEmitters.size(); ++sub) {
+        if (config.subEmitters[sub].trigger != EmitterConfig3D::SubEmitter::Trigger::Collision) {
+            continue;
+        }
+
+        for (std::size_t index = begin; index < store.size(); ++index) {
+            if ((store.flags[index] & ParticleStore3D::kHit) != 0) {
+                trigger(sub, index, 0.0F);
+            }
+        }
+    }
+}
+
+// The firings of a step spread over it along the way each particle went, so a fast particle leaves a stream instead of a clump every frame. A child holds at most its own particles, so the firings of a step never go beyond them.
+void EmitterSimulation3D::runAliveTriggers(float deltaSeconds) {
+    for (std::size_t sub = 0; sub < config.subEmitters.size(); ++sub) {
+        const EmitterConfig3D::SubEmitter& entry = config.subEmitters[sub];
+        if (entry.trigger != EmitterConfig3D::SubEmitter::Trigger::Alive) {
+            continue;
+        }
+
+        const std::size_t capacity = children[sub]->config.maxParticles;
+        for (std::size_t index = 0; index < store.size(); ++index) {
+            const double due = static_cast<double>(entry.rate) * deltaSeconds + random.nextFloat();
+            const std::size_t times = due < static_cast<double>(capacity) ? static_cast<std::size_t>(due) : capacity;
+            for (std::size_t repeat = 0; repeat < times; ++repeat) {
+                trigger(sub, index, deltaSeconds * static_cast<float>(times - 1 - repeat) / static_cast<float>(times));
+            }
+        }
+    }
+}
+
+void EmitterSimulation3D::runDeathTriggers() {
+    for (std::size_t sub = 0; sub < config.subEmitters.size(); ++sub) {
+        if (config.subEmitters[sub].trigger != EmitterConfig3D::SubEmitter::Trigger::Death) {
+            continue;
+        }
+
+        for (std::size_t index = 0; index < store.size(); ++index) {
+            if (store.isExpired(index)) {
+                trigger(sub, index, 0.0F);
+            }
+        }
+    }
+}
+
+// Every particle records its position at the same moments, so each point of a trail is as old as the same point of every other trail.
+void EmitterSimulation3D::sampleTrails(float deltaSeconds) {
+    const std::size_t length = store.features.trailLength;
+    if (length == 0) {
+        return;
+    }
+
+    const float interval = config.trail.lifetime / static_cast<float>(length);
+    trailClock += deltaSeconds;
+    if (trailClock >= interval) {
+        trailClock = std::fmod(trailClock, interval);
+        store.sampleTrails();
+    }
+}
+
+float EmitterSimulation3D::getObserved(EmitterConfig3D::Observer::Condition condition, std::size_t index) const noexcept {
+    using Condition = EmitterConfig3D::Observer::Condition;
+    if (condition == Condition::Age) {
+        return store.ages[index];
+    }
+
+    if (condition == Condition::Speed) {
+        return ParticleLook3D::getVelocity(config, store, index).getLength();
+    }
+
+    return math::Vec3::distance(store.positions[index], place.getCenter());
+}
+
+bool EmitterSimulation3D::isPast(const EmitterConfig3D::Observer& observer, float value) noexcept {
+    return observer.above ? value > *observer.above : value < *observer.below;
+}
+
+// An observer acts as its condition becomes true and waits for it to become false before it acts again.
+void EmitterSimulation3D::observeParticles(std::size_t begin, Sink* sink) {
+    using Condition = EmitterConfig3D::Observer::Condition;
+    for (std::size_t watching = 0; watching < config.observers.size(); ++watching) {
+        const EmitterConfig3D::Observer& observer = config.observers[watching];
+        if (observer.condition == Condition::Count || observer.condition == Condition::Time) {
+            continue;
+        }
+
+        const std::uint32_t bit = 1U << watching;
+        for (std::size_t index = begin; index < store.size(); ++index) {
+            if (observer.condition == Condition::Collision) {
+                if (!store.flags.empty() && (store.flags[index] & ParticleStore3D::kHit) != 0) {
+                    act(watching, describe(index), sink);
+                }
+
+                continue;
+            }
+
+            const bool held = (store.held[index] & bit) != 0;
+            const bool holds = isPast(observer, getObserved(observer.condition, index));
+            store.held[index] = holds ? store.held[index] | bit : store.held[index] & ~bit;
+            if (holds && !held) {
+                act(watching, describe(index), sink);
+            }
+        }
+    }
+}
+
+void EmitterSimulation3D::observeEmitter(Sink* sink) {
+    using Condition = EmitterConfig3D::Observer::Condition;
+    for (std::size_t watching = 0; watching < config.observers.size(); ++watching) {
+        const EmitterConfig3D::Observer& observer = config.observers[watching];
+        if (observer.condition != Condition::Count && observer.condition != Condition::Time) {
+            continue;
+        }
+
+        const std::uint32_t bit = 1U << watching;
+        const bool held = (heldByEmitter & bit) != 0;
+        const bool holds = isPast(observer, observer.condition == Condition::Count ? static_cast<float>(store.size()) : clock.getTime());
+        heldByEmitter = holds ? heldByEmitter | bit : heldByEmitter & ~bit;
+        if (holds && !held) {
+            act(watching, {.position = place.position, .velocity = velocity, .age = clock.getTime(), .color = math::Color::white()}, sink);
+        }
+    }
+}
+
+void EmitterSimulation3D::act(std::size_t observer, const Emitter3D::Particle& seen, Sink* sink) {
+    using Action = EmitterConfig3D::Observer::Action;
+    const EmitterConfig3D::Observer& entry = config.observers[observer];
+    if (entry.action == Action::Emit) {
+        const EmitterConfig3D::Observer::Emission& emission = entry.emission;
+        const Birth birth{.from = seen.position, .to = seen.position, .inherited = seen.velocity * emission.inheritVelocity, .tint = emission.inheritColor ? seen.color : math::Color::white()};
+        children[observerChildren[observer]]->spawn(EmissionClock3D::pick(emission.count, random), birth);
+        return;
+    }
+
+    if (entry.action == Action::Change) {
+        const EmitterConfig3D::Observer::Change& change = entry.change;
+        rate = change.rate.value_or(rate);
+        forces.gravity = change.gravity.value_or(forces.gravity);
+        forces.damping = change.damping.value_or(forces.damping);
+        forces.turbulence = change.turbulence.value_or(forces.turbulence);
+        emitting = change.emitting.value_or(emitting);
+        return;
+    }
+
+    if (sink == nullptr) {
+        return;
+    }
+
+    if (entry.action == Action::Sound) {
+        playSound(observer, seen, *sink);
+    } else {
+        tell(entry.name, seen, *sink);
+    }
+}
+
+void EmitterSimulation3D::playSound(std::size_t observer, const Emitter3D::Particle& seen, Sink& sink) {
+    const EmitterConfig3D::Observer::Sound& sound = config.observers[observer].sound;
+    if (sink.mixer == nullptr || soundsPlayed[observer] >= sound.voices) {
+        return;
+    }
+
+    const std::optional<audio::Mixer::BusId> bus = sink.mixer->findBus(sound.bus);
+    if (!bus) {
+        throw std::invalid_argument(std::format("The observer of a particle emitter plays on the audio bus \"{}\", which does not exist. Add the bus before the emitter updates.", sound.bus));
+    }
+
+    ++soundsPlayed[observer];
+    sink.mixer->play(sound.sound, {.bus = *bus, .volume = sound.volume, .pitch = sound.pitch, .pitchVariation = sound.pitchVariation, .emitter = audio::Emitter{.position = seen.position, .velocity = seen.velocity}});
+}
+
+// The rows keep their storage between updates, the text of their names included.
+void EmitterSimulation3D::tell(const std::string& name, const Emitter3D::Particle& seen, Sink& sink) {
+    if (sink.used == sink.observations->size()) {
+        sink.observations->emplace_back();
+    }
+
+    Emitter3D::Observation& row = (*sink.observations)[sink.used++];
+    row.name = name;
+    row.position = seen.position;
+    row.velocity = seen.velocity;
+    row.age = seen.age;
+}
+
+} // namespace haylen::particles3d

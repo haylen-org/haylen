@@ -202,6 +202,9 @@ class CollisionShape3D {
     // The geometry of the shape as the physics holds it, in the space of the shape, such as for a drawing that matches what collides. Every size is the one the shape took, the convex radius of a box, a cylinder or a hull is the one it resolved to, a hull lists the corners of its solid, and a mesh lists its triangles in turn without indices. A heightfield gives the grid it was made from, with its side, heights, scale, offset and holes, and a compound, a scaled shape and a moved center of mass give the children and the shapes they were made from, the same objects with the same places.
     [[nodiscard]] virtual Geometry getGeometry() const = 0;
 
+    // Throws `std::invalid_argument` for a heightfield that no backend takes, which every shape of one and the ground of the particles check it with.
+    static void checkHeightField(const HeightField& field);
+
   private:
     // A compound holds up to this many children, and a rotation may be off a length of one by this much.
     static constexpr std::size_t kMaxChildren = 1 << 16;
@@ -218,7 +221,6 @@ class CollisionShape3D {
     static void checkHull(const ConvexHull& hull);
     [[nodiscard]] static bool spreadsAlongEveryAxis(const std::vector<math::Vec3>& points);
     static void checkMesh(const Mesh& mesh);
-    static void checkHeightField(const HeightField& field);
     static void checkChildren(std::string_view kind, const std::vector<Child>& children, std::string_view backend, bool mayBeEmpty);
 
     Kind kind;

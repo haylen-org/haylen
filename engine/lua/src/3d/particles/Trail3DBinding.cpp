@@ -1,16 +1,13 @@
 #include "3d/particles/Trail3DBinding.hpp"
 
-#include <lua.hpp>
+#include <cstddef>
 
-#include <array>
-
-#include "3d/graphics/Mesh3DBinding.hpp"
-#include "haylen/core/Engine.hpp"
+#include "3d/particles/ParticleMethods3D.hpp"
+#include "3d/particles/ParticleOptions3D.hpp"
+#include "haylen/lua/3d/RenderParts3D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
-#include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 
@@ -18,102 +15,38 @@ namespace haylen::lua::particles3d {
 
 using haylen::particles3d::Trail3D;
 
-void Trail3DBinding::readOption(lua_State* L, std::string_view key, Trail3D::Options& options) {
-    if (key == "maxPoints") {
-        lua::Table::readValue(L, key, options.maxPoints);
-    } else if (key == "lifetime") {
-        lua::Table::readValue(L, key, options.lifetime);
-    } else if (key == "minDistance") {
-        lua::Table::readValue(L, key, options.minDistance);
-    } else if (key == "startWidth") {
-        lua::Table::readValue(L, key, options.startWidth);
-    } else if (key == "endWidth") {
-        lua::Table::readValue(L, key, options.endWidth);
-    } else if (key == "startColor") {
-        lua::Table::readValue(L, key, options.startColor);
-    } else if (key == "endColor") {
-        lua::Table::readValue(L, key, options.endColor);
-    } else if (key == "textureMode") {
-        lua::Table::readValue(L, key, options.textureMode);
-    } else if (key == "tileLength") {
-        lua::Table::readValue(L, key, options.tileLength);
-    } else if (key == "facing") {
-        lua::Table::readValue(L, key, options.facing);
-    } else {
-        lua::Table::readValue(L, key, options.alignment);
-    }
-}
-
-// The options start from the ones given, so a change keeps every option it leaves out.
-Trail3D::Options Trail3DBinding::readOptions(lua_State* L, int index, Trail3D::Options options) {
-    if (lua_isnoneornil(L, index)) {
-        return options;
-    }
-
-    luaL_checktype(L, index, LUA_TTABLE);
-    // clang-format off
-    lua::Table::readFields(L, index, kFields, {}, [L, &options](std::string_view key) {
-        readOption(L, key, options);
-    });
-    // clang-format on
-    return options;
-}
-
-int Trail3DBinding::newTrail(lua_State* L) {
-    lua::Userdata::emplace<Trail3D>(L, lua::Runtime::getEngine(L).getGraphics(), readOptions(L, 1, {}));
-    return 1;
-}
-
-int Trail3DBinding::update(lua_State* L) {
+int Trail3DBinding::configure(lua_State* L) {
     Trail3D& trail = lua::Userdata::check<Trail3D>(L, 1);
-    trail.update(lua::Stack::read<float>(L, 2), lua::Stack::read<haylen::math::Vec3>(L, 3));
-    trail.upload(lua::Runtime::getEngine(L).getGraphics());
+    trail.setOptions(ParticleOptions3D::readTrail(L, 2, trail.getOptions()));
     return 0;
 }
 
-int Trail3DBinding::clear(lua_State* L) {
-    Trail3D& trail = lua::Userdata::check<Trail3D>(L, 1);
-    trail.clear();
-    trail.upload(lua::Runtime::getEngine(L).getGraphics());
-    return 0;
-}
-
-int Trail3DBinding::setOptions(lua_State* L) {
-    Trail3D& trail = lua::Userdata::check<Trail3D>(L, 1);
-    trail.setOptions(readOptions(L, 2, trail.getOptions()));
-    return 0;
-}
-
-int Trail3DBinding::mesh(lua_State* L) {
-    lua::Userdata::emplace<haylen::graphics3d::Mesh3D>(L, lua::Userdata::check<Trail3D>(L, 1).getMesh());
+int Trail3DBinding::getConfig(lua_State* L) {
+    ParticleOptions3D::pushTrail(L, lua::Userdata::check<Trail3D>(L, 1).getOptions());
     return 1;
 }
 
-int Trail3DBinding::pointCount(lua_State* L) {
-    lua_pushinteger(L, static_cast<lua_Integer>(lua::Userdata::check<Trail3D>(L, 1).getPointCount()));
+int Trail3DBinding::point(lua_State* L) {
+    const Trail3D& trail = lua::Userdata::check<Trail3D>(L, 1);
+    const lua_Integer index = luaL_checkinteger(L, 2);
+    luaL_argcheck(L, index >= 1 && static_cast<std::size_t>(index) <= trail.getCount(), 2, "the trail has no point at this index");
+    lua::Stack::push(L, trail.getPoint(static_cast<std::size_t>(index - 1)));
     return 1;
-}
-
-int Trail3DBinding::getEmitting(lua_State* L) {
-    lua_pushboolean(L, lua::Userdata::check<Trail3D>(L, 1).emitting ? 1 : 0);
-    return 1;
-}
-
-int Trail3DBinding::setEmitting(lua_State* L) {
-    lua::Userdata::check<Trail3D>(L, 1).emitting = lua_toboolean(L, 3) != 0;
-    return 0;
-}
-
-void Trail3DBinding::addFunctions(lua_State* L) {
-    const auto functions = std::to_array<luaL_Reg>({
-        {"newTrail", &lua::Binding::native<&newTrail>},
-        {nullptr, nullptr},
-    });
-    luaL_setfuncs(L, functions.data(), 0);
 }
 
 void Trail3DBinding::install(lua_State* L) {
-    lua::ClassBuilder<Trail3D>(L).function("update", &lua::Binding::native<&update>).function("clear", &lua::Binding::native<&clear>).function("setOptions", &lua::Binding::native<&setOptions>).property("mesh", &lua::Binding::native<&mesh>).property("pointCount", &lua::Binding::native<&pointCount>).property("emitting", &lua::Binding::native<&getEmitting>, &lua::Binding::native<&setEmitting>).install();
+    lua::ClassBuilder<Trail3D> builder(L);
+    ParticleMethods3D<Trail3D>::addPlace(builder);
+    // clang-format off
+    builder.method<&Trail3D::update>("update")
+        .function("configure", &lua::Binding::native<&configure>)
+        .function("point", &lua::Binding::native<&point>)
+        .field<&Trail3D::emitting>("emitting")
+        .property("config", &lua::Binding::native<&getConfig>)
+        .meta("__eq", &lua::Binding::native<&lua::Userdata::equal<Trail3D>>)
+        .install();
+    // clang-format on
+    lua::RenderParts3D::add<Trail3D>(L);
 }
 
 } // namespace haylen::lua::particles3d

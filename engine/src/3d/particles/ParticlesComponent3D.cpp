@@ -1,0 +1,239 @@
+#include "3d/particles/ParticlesComponent3D.hpp"
+
+#include <cmath>
+#include <stdexcept>
+#include <utility>
+
+#include "haylen/3d/graphics/Graphics3DPlugin.hpp"
+#include "haylen/3d/physics/Physics3DPlugin.hpp"
+#include "haylen/3d/physics/World.hpp"
+#include "haylen/assets/Manager.hpp"
+#include "haylen/core/JobSystem.hpp"
+#include "haylen/nodes/ComponentStore.hpp"
+
+namespace haylen::particles3d {
+
+ParticlesComponent3D::ParticlesComponent3D(core::TypeRegistry& types, Services shared) : ComponentType(types.add<Settings>()), services(std::move(shared)) {}
+
+void ParticlesComponent3D::Settings::describe(core::TypeBuilder<Settings>& type) {
+    type.name("ParticlesComponent3D");
+    type.defaults();
+    type.field<&Settings::effect>("effect", {.flags = {.serialize = true, .inspect = true, .asset = true}});
+}
+
+ParticlesComponent3D::Pool& ParticlesComponent3D::poolOf(const nodes::Component& component, std::size_t& index) {
+    const nodes::Node& node = component.getNode();
+    const nodes::ComponentStore::Place place = node.getTree().getComponents().locate(node, *component.getType());
+    index = place.index;
+    return static_cast<Pool&>(place.pool);
+}
+
+void ParticlesComponent3D::setEffect(const nodes::Component& component, std::shared_ptr<const Effect3D> value) {
+    if (!value) {
+        throw std::invalid_argument("A particles component needs an effect.");
+    }
+
+    std::size_t index = 0;
+    poolOf(component, index).setEffect(index, std::move(value));
+}
+
+void ParticlesComponent3D::setEmitter(const nodes::Component& component, const EmitterConfig3D& value) {
+    std::size_t index = 0;
+    poolOf(component, index).setEmitter(index, value);
+}
+
+const ParticlesComponent3D::Entry& ParticlesComponent3D::getEntry(const nodes::Component& component) {
+    std::size_t index = 0;
+    return poolOf(component, index).at(index);
+}
+
+// The store makes pools only for the trees of the dimensions that the type supports, which is 3D alone.
+std::unique_ptr<nodes::ComponentPool> ParticlesComponent3D::createPool(nodes::NodeTree& tree) const {
+    return std::make_unique<Pool>(*this, static_cast<nodes3d::NodeTree3D&>(tree));
+}
+
+ParticlesComponent3D::Pool::Pool(const ParticlesComponent3D& particlesType, nodes3d::NodeTree3D& owner) : ComponentPool(particlesType), services(particlesType.services), tree(owner) {}
+
+ParticlesComponent3D::Pool::~Pool() {
+    releaseAll();
+}
+
+void ParticlesComponent3D::Pool::add(const nodes::Node& node) {
+    entries.push_back({.node = nodes3d::Node3D::from(node)});
+}
+
+// The store runs no phase for a type without components, so particles that go take themselves out of the world.
+void ParticlesComponent3D::Pool::remove(std::size_t index) {
+    release(entries[index]);
+    if (index != entries.size() - 1) {
+        entries[index] = std::move(entries.back());
+    }
+
+    entries.pop_back();
+}
+
+std::shared_ptr<graphics3d::RenderWorld3D::Part> ParticlesComponent3D::Pool::getPart(const Entry& entry) {
+    if (entry.system) {
+        return entry.system;
+    }
+
+    return entry.emitter;
+}
+
+void ParticlesComponent3D::Pool::release(const Entry& entry) noexcept {
+    const std::shared_ptr<graphics3d::RenderWorld3D::Part> part = getPart(entry);
+    if (part && attached && part->isInWorld(*attached)) {
+        attached->removePart(*part);
+    }
+}
+
+void ParticlesComponent3D::Pool::releaseAll() noexcept {
+    for (const Entry& entry : entries) {
+        release(entry);
+    }
+}
+
+void ParticlesComponent3D::Pool::play(Entry& entry, std::shared_ptr<System3D> system, std::shared_ptr<Emitter3D> emitter) {
+    release(entry);
+    entry.system = std::move(system);
+    entry.emitter = std::move(emitter);
+    if (entry.system) {
+        entry.system->setCollisionWorld(bodies);
+    }
+
+    if (entry.emitter) {
+        entry.emitter->setCollisionWorld(bodies);
+    }
+}
+
+// Particles made in code stay while the path of the effect stays empty.
+void ParticlesComponent3D::Pool::apply(std::size_t index) {
+    Entry& entry = entries[index];
+    const std::string& path = entry.settings.effect;
+    if (path == entry.loaded) {
+        return;
+    }
+
+    if (path.empty()) {
+        play(entry, nullptr, nullptr);
+        entry.effect.reset();
+        entry.loaded.clear();
+        return;
+    }
+
+    std::shared_ptr<const Effect3D> effect = services.assets.load<std::shared_ptr<Effect3D>>("particles3d", path);
+    play(entry, std::make_shared<System3D>(*effect, made++, services.kit), nullptr);
+    entry.effect = std::move(effect);
+    entry.loaded = path;
+}
+
+// A clone plays particles of its own, made from the effect or the settings of the emitter of its source.
+void ParticlesComponent3D::Pool::copy(std::size_t index, const nodes::Node& node) {
+    Entry copied{.node = nodes3d::Node3D::from(node), .settings = entries[index].settings, .loaded = entries[index].loaded, .effect = entries[index].effect};
+    if (copied.effect) {
+        play(copied, std::make_shared<System3D>(*copied.effect, made++, services.kit), nullptr);
+    } else if (const std::shared_ptr<Emitter3D>& emitter = entries[index].emitter) {
+        play(copied, nullptr, std::make_shared<Emitter3D>(emitter->getConfig(), made++, services.kit));
+    }
+
+    entries.push_back(std::move(copied));
+}
+
+void ParticlesComponent3D::Pool::setEffect(std::size_t index, std::shared_ptr<const Effect3D> value) {
+    Entry& entry = entries[index];
+    play(entry, std::make_shared<System3D>(*value, made++, services.kit), nullptr);
+    entry.effect = std::move(value);
+    entry.settings.effect.clear();
+    entry.loaded.clear();
+}
+
+void ParticlesComponent3D::Pool::setEmitter(std::size_t index, const EmitterConfig3D& value) {
+    Entry& entry = entries[index];
+    play(entry, nullptr, std::make_shared<Emitter3D>(value, made++, services.kit));
+    entry.effect.reset();
+    entry.settings.effect.clear();
+    entry.loaded.clear();
+}
+
+void ParticlesComponent3D::Pool::follow() {
+    std::shared_ptr<graphics3d::RenderWorld3D> world = services.graphics.findTreeWorld(tree);
+    if (world != attached) {
+        releaseAll();
+        attached = std::move(world);
+    }
+
+    std::shared_ptr<physics3d::World> found = services.physics.findTreeWorld(tree);
+    if (found == bodies) {
+        return;
+    }
+
+    bodies = std::move(found);
+    for (const Entry& entry : entries) {
+        if (entry.system) {
+            entry.system->setCollisionWorld(bodies);
+        } else if (entry.emitter) {
+            entry.emitter->setCollisionWorld(bodies);
+        }
+    }
+}
+
+// Particles have one scale, so a node with a scale of its own on each axis gives them the one that keeps its volume.
+template <typename Particles> void ParticlesComponent3D::Pool::place(Particles& particles, const nodes3d::Node3D& node) {
+    const math::Vec3 scale = node.getWorldScale();
+    particles.setPosition(node.getWorldPosition());
+    particles.setRotation(node.getWorldRotation());
+    particles.setScale(std::cbrt(std::fabs(scale.x * scale.y * scale.z)));
+}
+
+// The tree placed its nodes before this phase, so particles are born where their nodes moved this frame. A listener of an observer may change the components of the tree, so every set of particles has its place before the first one advances, and they advance from a list of their own.
+void ParticlesComponent3D::Pool::run(nodes::Phase, const Batch& batch) {
+    follow();
+    playing.clear();
+    for (std::size_t index = 0; index < entries.size(); ++index) {
+        const Entry& entry = entries[index];
+        const std::shared_ptr<graphics3d::RenderWorld3D::Part> part = getPart(entry);
+        if (!part) {
+            continue;
+        }
+
+        if (batch.active[index] == 0) {
+            release(entry);
+            continue;
+        }
+
+        if (attached && !part->isInWorld()) {
+            attached->addPart(part);
+        }
+
+        if (entry.system) {
+            place(*entry.system, entry.node);
+        } else {
+            place(*entry.emitter, entry.node);
+        }
+
+        playing.push_back({.system = entry.system, .emitter = entry.emitter});
+    }
+
+    for (const Playing& particles : playing) {
+        if (particles.system) {
+            particles.system->update(batch.deltaSeconds, services.jobs);
+        } else {
+            particles.emitter->update(batch.deltaSeconds, services.jobs);
+        }
+    }
+
+    playing.clear();
+}
+
+bool ParticlesComponent3D::Pool::isAnimating(std::span<const std::uint8_t> active) const {
+    for (std::size_t index = 0; index < entries.size(); ++index) {
+        const Entry& entry = entries[index];
+        if (active[index] != 0 && ((entry.system && entry.system->isAlive()) || (entry.emitter && entry.emitter->isAlive()))) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+} // namespace haylen::particles3d

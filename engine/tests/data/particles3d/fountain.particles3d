@@ -1,0 +1,24 @@
+{
+  "rate": 120,
+  "maxParticles": 256,
+  "lifetime": [0.6, 1.2],
+  "speed": [3, 5],
+  "spread": 0.6,
+  "gravity": [0, -9.81, 0],
+  "damping": 0.2,
+  "shape": "cone",
+  "shapeSize": [0.2, 0.1, 0],
+  "collision": {"type": "heights", "bounce": 0.4, "friction": 0.2, "lifeLoss": 0.1},
+  "startSize": [0.05, 0.1],
+  "endSize": 0.02,
+  "sizeCurve": "outQuad",
+  "colors": ["#FFFFFFFF", "#8080C0FF", "#00000000"],
+  "colorTimes": [0, 0.4, 1],
+  "subEmitters": [
+    {"trigger": "collision", "count": [1, 3], "probability": 0.5, "inheritVelocity": 0.3, "effect": "drop.particles3d", "overrides": {"lifetime": 0.2, "shape": "hemisphere"}}
+  ],
+  "observers": [
+    {"name": "splash", "condition": "collision", "action": "event"},
+    {"condition": "age", "above": 0.5, "action": "emit", "count": 1, "effect": "drop.particles3d"}
+  ]
+}

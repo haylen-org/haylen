@@ -1,6 +1,6 @@
 # 📖 `haylen.particles3d`
 
-The module `haylen.particles3d` makes emitters of 3D particles, which simulate on the CPU and draw as the copies of one batch of a mesh instance, and trails and ribbons that moving points leave behind. The [particles guide](../3d/particles.md) explains how they move, look and draw.
+The module `haylen.particles3d` simulates and draws particle effects in the world: emitters, systems of several emitters, trails and `.particles3d` effect files. The [particles guide](../3d/particles.md) explains how particles are born, move and look, how effects fit together and what particles cost.
 
 ```lua
 local particles3d = require('haylen.particles3d')
@@ -12,167 +12,725 @@ The module has these functions. Each one is described in the section of what it 
 
 | Function | Returns | Section |
 | --- | --- | --- |
-| [`particles3d.newEmitter(options, seed)`](#particles3dnewemitteroptions-seed) | A new emitter | [Emitter3D](#emitter3d) |
-| [`particles3d.newQuadMesh()`](#particles3dnewquadmesh) | A new `Mesh3D` | [Emitter3D](#emitter3d) |
-| [`particles3d.newTrail(options)`](#particles3dnewtrailoptions) | A new trail | [Trail3D](#trail3d) |
+| [`particles3d.newEmitter(options)`](#particles3dnewemitteroptions) | An emitter of emitter options | [ParticleEmitter3D](#particleemitter3d) |
+| [`particles3d.newEmitter(effect, overrides)`](#particles3dnewemittereffect-overrides) | An emitter of an effect of one emitter | [ParticleEmitter3D](#particleemitter3d) |
+| [`particles3d.newSystem(effect, options)`](#particles3dnewsystemeffect-options) | A system of the emitters of an effect | [ParticleSystem3D](#particlesystem3d) |
+| [`particles3d.newTrail(options)`](#particles3dnewtrailoptions) | A ribbon that follows a point | [Trail3D](#trail3d) |
+| [`particles3d.newMeshShape(data, options)`](#particles3dnewmeshshapedata-options) | A mesh to emit from | [MeshShape3D](#meshshape3d) |
+| [`particles3d.newHeightField(heights, sampleCount, options)`](#particles3dnewheightfieldheights-samplecount-options) | A ground to fall on | [HeightField3D](#heightfield3d) |
+| [`particles3d.setEffect(component, effect)`](#particles3dseteffectcomponent-effect) | Nothing | [Particles of nodes](#particles-of-nodes) |
+| [`particles3d.setEmitter(component, options)`](#particles3dsetemittercomponent-options) | Nothing | [Particles of nodes](#particles-of-nodes) |
+| [`particles3d.system(component)`](#particles3dsystemcomponent) | The system that a node plays, or `nil` | [Particles of nodes](#particles-of-nodes) |
+| [`particles3d.emitter(component)`](#particles3demittercomponent) | The emitter that a node plays, or `nil` | [Particles of nodes](#particles-of-nodes) |
 
-## Emitter3D
+### Emitter options
 
-An `Emitter3D` emits particles from a shape, moves them and draws them as the copies of the batch of a mesh instance whose material has the particle surface shader of [`graphics3d.surfaceShader('particle')`](graphics3d.md#graphics3dsurfaceshadername).
+An options table describes how particles are born, move, look and die. Every key is optional. A key that needs a range takes a number, or a pair `{min, max}` from which each particle picks its own value. Sizes and distances are in meters, speeds in meters per second and angles in radians.
 
-### particles3d.newEmitter(options, seed)
+#### Emission
 
-Returns a new emitter. The table `options` is optional and takes these keys, where a range is a number or a list `{min, max}` that each particle picks in:
-
-| Option | Type | Default | Description |
+| Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `maxParticles` | integer | `1000` | The most particles alive at once, from 1 to 65536. |
-| `cycle` | string | `'endless'` | How long the emitter emits: `'endless'` until it stops emitting, with each burst fired once, `'once'` for one cycle of `duration`, and `'loop'` in cycles of `duration` that start again at their end. |
-| `duration` | number | `1` | The seconds of one cycle of `'once'` and `'loop'`, at least 0.001 for them. An endless emitter has no cycle. |
-| `rate` | number | `10` | The particles that leave each second while the emitter emits. |
-| `bursts` | list | none | Bursts of the cycle, which fire inside the cycle of `'once'` and `'loop'`, tables `{time, count, cycles, interval}`: `count` particles, `10` by default, `time` seconds into the cycle, `0` by default, repeated `cycles` times, `1` by default, every `interval` seconds. |
-| `shape` | string | `'point'` | Where particles start: `'point'`, `'sphere'`, `'hemisphere'`, `'box'`, `'cone'` or `'ring'`, as the [guide](../3d/particles.md#shapes) shows. |
-| `radius` | number | `0.5` | The radius in meters of a sphere, a hemisphere, the base of a cone or a ring. |
-| `size` | `Vec3` | `{1, 1, 1}` | The size in meters of a box. |
-| `angle` | number | `0.4` | The angle in radians of a cone from its axis, up to a right angle. |
-| `space` | string | `'world'` | `'world'` keeps particles where they were born, and `'local'` moves them with the emitter. |
-| `lifetime` | range | `1` | The seconds each particle lives, above 0. |
-| `speed` | range | `1` | The meters per second each particle leaves at. |
-| `gravity` | `Vec3` | `{0, 0, 0}` | The acceleration of every particle in meters per second squared. |
-| `drag` | number | `0` | The share of its speed that a particle loses each second. |
-| `inheritVelocity` | number | `0` | The share of the velocity of the emitter that a particle takes as it is born. |
-| `startSize`, `endSize` | range | `0.1` | The size in meters at the birth and at the end of a particle. |
-| `rotation` | range | `0` | The turn in radians of a particle around the line of sight as it is born. |
-| `spin` | range | `0` | The turn of a particle in radians per second. |
-| `startColor`, `endColor` | `Color` | white, and white with alpha 0 | The color in sRGB at the birth and at the end of a particle, which tints its copy. |
+| `rate` | number | `20` | Particles spawned per second while emitting. Fractions carry over between updates. |
+| `rateOverDistance` | number | `0` | Particles spawned per meter the emitter moves, added to the rate, so fast emitters leave no gaps. The particles spread along the path the emitter moved in the update. |
+| `bursts` | table | none | A list of `{time = seconds, count = n or {min, max}, cycles = 1, interval = 0, probability = 1}`. A burst fires when the emission cycle reaches its time and repeats `cycles` times, `interval` seconds apart. Each time it picks a count in its range and fires with its probability. |
+| `delay` | number | `0` | Seconds before the emission cycle starts. |
+| `cycle` | string | `'endless'` | With `'endless'` the emitter emits until the app stops it, and each burst fires once. With `'once'` it emits for one cycle of `duration` and stops, and with `'loop'` it starts the cycle again when it ends. |
+| `duration` | number | `1` | The length of the cycle of `'once'` and `'loop'` in seconds, at least 0.001 for them. |
+| `prewarm` | number | `0` | Seconds simulated on the first update, from 0 to 60, so effects such as smoke start fully grown. |
+| `maxParticles` | integer | `256` | The most live particles, from 1 to 65536. New particles are skipped while the emitter is full. |
+| `seed` | integer | `0` | The seed of the random numbers of the emitter. The same seed, options and updates always give the same particles. Only `particles3d.newEmitter` takes it. |
 
-The integer `seed`, `0` by default, picks every random choice, so two emitters of one seed and the same updates move the same. An unknown option raises `Unknown option "<key>".`, an unknown shape or space raises an error that names it, and values out of their ranges raise sentences such as `An emitter of 3D holds from 1 to 65536 particles.`, `The options of an emitter of 3D need finite numbers and ranges whose minimum is at most their maximum.`, `An emitter of 3D needs lifetimes above 0, and a duration, a rate, a radius, a size, a drag, speeds and particle sizes of 0 or more.`, `An emitter of 3D that plays once or loops needs a duration of at least 0.001 seconds.`, `The angle of the cone of an emitter of 3D lies from 0 to a right angle in radians.`, `A burst of an emitter of 3D needs a time of 0 or more, at least 1 cycle and an interval above 0 for more than one cycle.` and `The bursts of an emitter of 3D that plays once or loops fire inside its cycle.`
+#### Spawn area
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `shape` | string | `'point'` | The spawn area: `'point'`, `'sphere'`, `'hemisphere'`, `'box'`, `'cone'`, `'ring'`, `'mesh'`, `'meshVolume'` or `'meshEdge'`, as the [guide](../3d/particles.md#shapes) shows. |
+| `shapeSize` | Vec3 | `{0, 0, 0}` | The size of the spawn area: the radius in `x` of a sphere, a hemisphere, the base of a cone and a ring, the length of a cone in `y`, and half the width, height and depth of a box. |
+| `shapeRotation` | Quat | no turn | Turns the spawn area within the emitter. |
+| `shapeThickness` | number | `0` | The width of the tube of a ring that particles spawn in. |
+| `shapeSurface` | boolean | `false` | Spawns on the surface of a sphere, a hemisphere and a box alone. |
+| `shapeMesh` | MeshShape3D | none | The mesh of the shapes `'mesh'`, `'meshVolume'` and `'meshEdge'`, from [`particles3d.newMeshShape`](#particles3dnewmeshshapedata-options). |
+| `localSpace` | boolean | `false` | Keeps live particles relative to the emitter, so they move and turn with it. |
+
+#### Motion
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `lifetime` | range | `1` | Seconds each particle lives. |
+| `speed` | range | `1` | The starting speed. |
+| `speedCurve` | curve | none | Eases the speed from its full value at birth to 0 at the end of the life. The value `false` removes the curve. |
+| `direction` | Vec3 | `{0, 1, 0}` | The way particles leave along, turned with the emitter. |
+| `directionMode` | string | `'fixed'` | The value `'fixed'` uses `direction`, `'outward'` sends particles away from the center of the spawn area, or out of the surface of a mesh, `'inward'` the other way, and `'tangent'` around the `y` axis of the emitter. |
+| `spread` | number | `0.5` | The whole angle of the cone around that way that particles leave in, up to `6.2832` for every direction. The shape `'cone'` opens by this angle. |
+| `inheritVelocity` | number | `0` | The share of the velocity of the moving emitter that new particles take. |
+| `gravity` | Vec3 | `{0, 0, 0}` | A constant acceleration in the world, such as `{0, -9.81, 0}`. |
+| `radialAcceleration` | range | `0` | An acceleration away from the emitter, or toward it when negative. |
+| `tangentialAcceleration` | range | `0` | An acceleration around the `y` axis of the emitter. |
+| `damping` | number | `0` | The loss of velocity. Each second the velocity is multiplied by `e` raised to `-damping`. |
+| `turbulence` | table | `{strength = 0, frequency = 0.5, speed = 0.5}` | Noise that pushes particles around: `strength` in meters per second squared, `frequency`, the scale of the noise in the world, and `speed`, how fast it changes. |
+| `attractors` | table | none | A list of `{position, strength, radius = 5, killRadius = 0, space = 'emitter'}`. Each pulls the particles inside its radius toward its position, harder the closer they get, and removes those within the kill radius. The position is relative to the emitter, or a point of the world with `space = 'world'`. |
+| `collision` | table | `{type = 'none'}` | Makes particles hit something, as [collision](#collision) describes. |
+| `bounds` | Box3D | none | A box around the emitter that particles stay in. The value `false` removes it. |
+| `boundsMode` | string | `'kill'` | Particles that leave the bounds die with `'kill'` and come back on the other side with `'wrap'`. |
+
+#### Look
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `texture` | Texture | white | The picture of the quads. |
+| `frames` | table | none | The source `Rect2D` values of the frames in the texture. |
+| `frameGrid` | table | none | `{columns, rows, count = 0}` cuts the texture into equal frames, row by row, of which the first `count` play, all of them when it is 0. An emitter takes frames or a frame grid, not both. |
+| `frameMode` | string | `'overLife'` | The frames play once across the life with `'overLife'`, loop at the frame rate with `'loop'`, loop from a random frame with `'loopRandomStart'`, or stay on one random frame with `'random'`. |
+| `frameRate` | number | `10` | Frames per second of the looping modes. |
+| `startSize`, `endSize` | range | `0.1` | The height when a particle is born and when it dies. |
+| `endSizeScale` | range | none | Picks the end size of each particle as a multiple of its own start size instead of `endSize`. The value `false` removes it. |
+| `sizeCurve` | curve | `'linear'` | How the size moves from the start size to the end size. |
+| `aspect` | range | `1` | The width divided by the height of each particle. |
+| `facing` | string | `'camera'` | Quads face the camera with `'camera'`, stretch along their velocity with `'velocity'`, lie flat on the ground with `'horizontal'`, and stand upright and turn around `y` toward the camera with `'vertical'`. A mesh turns around its axis with `'camera'` and heads along its velocity with `'velocity'`, and takes no other facing. |
+| `stretch` | number | `0` | The seconds of its motion that a particle of the facing `'velocity'` is longer by. |
+| `rotation`, `spin` | range | `0` | The turn at birth and the turn per second. |
+| `rotationStep` | number | `0` | Snaps every drawn turn to multiples of this angle. |
+| `spinCurve` | curve | none | Eases the spin from its full value at birth to 0 at the end of the life. The value `false` removes it. |
+| `rotationAxis` | Vec3 | none | The axis that the meshes of particles turn around. Without one, each particle picks its own. |
+| `colors` | table | `{'#FFFFFFFF'}` | Colors over the lifetime, spread evenly or at `colorTimes`, multiplied with the texture. A color with channels above 1, such as `{r = 3, g = 2, b = 1}`, shines brighter than white, which the bloom of the camera spreads. |
+| `colorTimes` | table | none | One time from 0 to 1 for each color, in growing order. |
+| `colorBlend` | string | `'smooth'` | The colors blend into each other with `'smooth'` and hold until the next one with `'steps'`. |
+| `tints` | table | none | Colors that new particles pick from to multiply their colors. |
+| `tintMode` | string | `'random'` | New particles pick a tint at random with `'random'`, in order with `'cycle'`, or by their moment in the emission cycle with `'cycleTime'`. |
+
+A curve takes the forms of the `ease` option of [`haylen.tween`](tween.md), except functions, because a curve runs for every particle on worker threads.
+
+#### Draw options
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `mesh` | Mesh3D | none | Draws a copy of this mesh for each particle instead of a quad. The value `false` removes it. |
+| `materials` | table | none | The [`Material3D`](graphics3d.md#material3d) of each submesh of the mesh, which a mesh needs. For quads, one material of a [particle surface shader](../3d/surfaces.md) that replaces the one that the emitter makes of the options below. |
+| `blend` | string | `'normal'` | How particles blend with what lies behind: `'normal'`, `'additive'`, `'subtractive'`, `'multiply'` or `'premultiplied'`. |
+| `lit` | boolean | `false` | Lights the quads by the lights and the environment of the world. |
+| `softDistance` | number | `0` | The meters over which quads fade where they meet the surfaces behind them. |
+| `particleOrder` | string | `'farthestFirst'` | With `'farthestFirst'` the nearer particles draw over the farther ones, which sorts only the particles whose blending depends on the order. New particles draw on top with `'oldestFirst'` and below the older ones with `'newestFirst'`, which sort nothing. |
+| `renderOrder` | integer | `0` | Draws the particles before or after the other blended surfaces, from -128 to 127. |
+| `layers` | integer | every layer | The bits of the layers that cameras see the particles on. |
+| `castsShadows` | boolean | `false` | Whether the particles cast shadows. |
+
+#### Collision
+
+The `collision` table takes these keys:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `type` | string | `'none'` | The value `'floor'` stops particles at the height `y` over the emitter, `'bounds'` keeps them inside `area`, `'world'` casts their moves against the bodies of the physics world that `emitter:setCollisionWorld` gives the emitter, and `'heights'` keeps them over the ground that `emitter:setCollisionHeights` gives the emitter. |
+| `y` | number | `0` | The height of the floor over the emitter. |
+| `area` | Box3D | empty | A box around the emitter whose walls the `'bounds'` type uses. |
+| `bounce` | number | `0.5` | The share of the speed into the surface that a bouncing particle keeps. |
+| `friction` | number | `0` | The share of the speed along the surface that a hit takes, from 0 to 1. |
+| `result` | string | `'bounce'` | Particles that hit bounce with `'bounce'`, stop where they hit with `'stick'`, or die with `'die'`. |
+| `lifeLoss` | number | `0` | The share of the lifetime each hit takes, from 0 to 1. |
+| `sizeScale` | number | `1` | A particle stops at half its size times this scale from what it hits, so `1` rests it on its edge and `0` collides at its center. |
+
+#### Sub-emitters
+
+The `subEmitters` key takes a list of sub-emitters. Each spawns the particles of another effect where the particles of this emitter are born, die, hit something or, at a rate, while they live. Every sub-emitter keeps one emitter for all its particles, which updates and draws with its parent. It ignores the rate, bursts, delay, prewarm, light and local space of its effect.
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `effect` | ParticleEffect3D or table | required | The effect of the spawned particles: a loaded effect of one emitter or an options table. |
+| `overrides` | table | none | Options applied on top of the effect. |
+| `trigger` | string | `'death'` | The moment that spawns: `'birth'`, `'death'`, `'collision'` or `'alive'`. |
+| `count` | integer or range | `1` | The particles spawned each time. |
+| `rate` | number | `10` | Particles per second for each living particle of the `'alive'` trigger. |
+| `probability` | number | `1` | The chance of each spawn, from 0 to 1. |
+| `inheritVelocity` | number | `0` | The share of the velocity of the particle that the spawned particles take. |
+| `inheritColor` | boolean | `false` | Tints the spawned particles with the color the particle had. |
+
+#### Observers
+
+The `observers` key takes a list of at most 32 observers. Each watches a condition and acts once every time the condition becomes true.
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `condition` | string | required | What the observer watches. The `'age'` in seconds, the `'speed'` in meters per second, the `'distance'` to the emitter in meters and a `'collision'` belong to each particle. The `'count'` of live particles and the `'time'` of the emission cycle in seconds belong to the emitter. |
+| `above`, `below` | number | none | The bound that makes the condition true. Every condition needs one of the two, except `'collision'`, which takes none. |
+| `action` | string | required | What the observer does: `'emit'`, `'change'`, `'sound'` or `'event'`. |
+| `name` | string | `''` | The name that the events of the action `'event'` carry, which needs one. |
+
+Each action takes keys of its own:
+
+| Action | Keys | Meaning |
+| --- | --- | --- |
+| `'emit'` | `effect`, `overrides`, `count = 1`, `inheritVelocity = 0`, `inheritColor = false` | Spawns particles of another effect where the condition became true, with the keys of a sub-emitter. |
+| `'change'` | `change` | Replaces values of the emitter with those of the table `change`: `rate`, `gravity`, `damping`, `turbulence` and `emitting`. They hold until another observer replaces them, or until `restart` or `configure` takes them back. |
+| `'sound'` | `sound`, `bus = 'sfx'`, `volume = 1`, `pitch = 1`, `pitchVariation = 0`, `voices = 4` | Plays a [`Sound`](audio.md) at the place, at most `voices` times in one update. |
+| `'event'` | none | Tells the listeners of [`observed`](#observed). |
+
+#### Modules
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `modules` | table | none | A list of the names of the modules of particles that plugins added, such as `{'weather.wind'}`, which the emitter runs in that order in every update, after its particles moved and before the expired ones leave. The [particles guide](../3d/particles.md#modules-of-plugins) explains how a plugin adds one. |
+
+#### Trails and lights
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `trail` | table | `{length = 0}` | A ribbon behind every particle, turned toward the camera: `length`, the points it keeps, at most 64, `lifetime = 0.25`, the seconds it spans, `widthStart = 0.05` and `widthEnd = 0`, `colors = {'#FFFFFFFF', '#00FFFFFF'}` from the particle to the end, multiplied by the color of the particle, and `texture`. A length of 0 draws no trail. |
+| `light` | table | none | A point light at the emitter: `offset`, `radius = 5`, `color`, `intensity = 100` in candela, `flicker = {speed, amount}`, which wavers like a flame, and `fade`, which is `'none'`, `'cycle'` to go out when the emitter stops emitting, or `'count'` to scale with the live particles over their peak. The value `false` removes it. |
+| `particleLights` | table | none | `{radius = 1, intensity = 5, max = 8}` puts a small point light in the color of up to `max` particles, spread over them and scaled by their alpha. The value `false` removes them. |
+
+### Effect files
+
+A `.particles3d` file is a JSON object with the [emitter options](#emitter-options), except `seed` and `materials`, and with `filter` and `wrap`, the options of its textures. Load it with [`haylen.assets`](assets.md), which maps the extension to the asset type `particles3d` and returns a [`ParticleEffect3D`](#particleeffect3d). Every path is relative to the effect file, and the textures, models and sounds that it names load with it.
+
+| Key | JSON value |
+| --- | --- |
+| `texture`, the `texture` of `trail`, the `sound` of an observer | A path. |
+| `filter`, `wrap` | The names of the texture options, as in [`assets.texture`](assets.md). |
+| `mesh` | The path of a glTF model, whose mesh draws with its own materials, or `{"path", "mesh"}` with the place of the mesh in the file, counted from 0. |
+| `shapeMesh` | The path of a glTF model, or `{"path", "mesh", "volumeSegments", "edgeAngle"}` with the options of [`newMeshShape`](#particles3dnewmeshshapedata-options). |
+| A range | A number, or a `[min, max]` pair. |
+| A vector, a rotation | A list of three numbers, and of the four numbers `[x, y, z, w]`. |
+| `bounds` and the `area` of `collision` | `{"min": [x, y, z], "max": [x, y, z]}`. |
+| `frames` | A list of `[x, y, width, height]` rectangles. |
+| A color | A `"#AARRGGBB"` or `"#RRGGBB"` string. |
+| `sizeCurve`, `speedCurve`, `spinCurve` | A curve name such as `"quadOut"`, or an object such as `{"points": [0, 1.2, 1]}`, as in the [files of 2D](particles2d.md#effect-file-format). |
+| The `effect` of a sub-emitter or an observer | The path of another effect file, with `overrides`, an object of emitter keys applied on top of it. An object inside the overrides, such as `turbulence` or `light`, keeps the values it leaves out. |
+
+```json
+{
+    "texture": "../images/spark.png",
+    "filter": "linear",
+    "blend": "additive",
+    "rate": 0,
+    "bursts": [{"time": 0, "count": [40, 60]}],
+    "cycle": "once",
+    "duration": 0.05,
+    "lifetime": [0.6, 1.2],
+    "speed": [3, 6],
+    "spread": 6.2832,
+    "gravity": [0, -9.81, 0],
+    "facing": "velocity",
+    "stretch": 0.03,
+    "startSize": [0.03, 0.05],
+    "endSize": 0,
+    "colors": ["#FFFFF0A0", "#FFFF8020", "#00FF2000"],
+    "collision": {"type": "floor", "y": -1, "bounce": 0.3},
+    "subEmitters": [{"effect": "puff.particles3d", "trigger": "collision", "probability": 0.3}],
+    "light": {"radius": 6, "color": "#FFFFC060", "fade": "count"}
+}
+```
+
+A file whose only key is `emitters` describes a composite effect: a list of emitters that `particles3d.newSystem` creates together. Each entry is another effect file, with `"effect": "path"` and optional `overrides`, or the emitter options themselves, next to these keys:
+
+| Key | JSON value | Meaning |
+| --- | --- | --- |
+| `name` | String | The name that `system:emitter(name)` finds the emitter by. |
+| `offset` | `[x, y, z]` | The position relative to the system, turned and scaled with it. |
+| `scale` | Number | The scale of the emitter relative to the system, `1` by default. |
+| `delay` | Number | Seconds added to the delay of the emitter, so parts start in sequence. |
+
+```json
+{
+    "emitters": [
+        {"name": "smoke", "effect": "smoke.particles3d", "offset": [0, 0.5, 0], "delay": 0.05},
+        {"name": "sparks", "effect": "sparks.particles3d", "overrides": {"rate": 0}}
+    ]
+}
+```
+
+### Particles of nodes
+
+The `particles3d` component of [3D nodes](nodes3d.md) plays the particles of the `.particles3d` file that its property `effect` names, a package path, at the place of its node, turned and scaled with it. The engine advances them after the scenes update while their node is on, and a clone of the node plays particles of its own. These functions hand it an effect or one emitter that code made, which a saved description leaves out, and give the system or the emitter that plays. The components of a tree take their seeds in the order they were added, so two torches of one effect never burn alike. A component of another type raises `This call needs a component of the type "particles3d".`
 
 ```lua
-local m = require('haylen.math')
+local nodes3d = require('haylen.nodes3d')
+local particles3d = require('haylen.particles3d')
+local scene = require('haylen.scene')
+
+scene.push({
+    enter = function(self)
+        local tree = nodes3d.tree(scene.world(self))
+        tree:add({name = 'torch', position = {2, 1.5, 0}, components = {particles3d = {effect = 'effects/torch.particles3d'}}})
+        local fountain = tree:add({name = 'fountain'}):addComponent('particles3d')
+        particles3d.setEmitter(fountain, {rate = 200, maxParticles = 600, lifetime = 2, speed = {4, 5}, spread = 0.3, gravity = {0, -9.81, 0}})
+    end,
+})
+```
+
+#### particles3d.setEffect(component, effect)
+
+Plays the emitters of a [`ParticleEffect3D`](#particleeffect3d) in the component.
+
+#### particles3d.setEmitter(component, options)
+
+Plays one emitter of the [emitter options](#emitter-options) in the component.
+
+#### particles3d.system(component)
+
+Returns the [`ParticleSystem3D`](#particlesystem3d) that the component plays for an effect, or `nil` while it plays none.
+
+#### particles3d.emitter(component)
+
+Returns the [`ParticleEmitter3D`](#particleemitter3d) that the component plays for the options of `setEmitter`, or `nil` while it plays none.
+
+## ParticleEmitter3D
+
+A `ParticleEmitter3D` spawns, moves and draws particles. It is a part of a render world: [`world:add(emitter)`](graphics3d.md#worldaddoptions) shows it until `world:remove(emitter)` takes it out, and the app updates it.
+
+### particles3d.newEmitter(options)
+
+Creates an emitter from the [emitter options](#emitter-options). A mistake raises one of the [errors](#errors).
+
+```lua
+local assets = require('haylen.assets')
+local graphics3d = require('haylen.graphics3d')
+local particles3d = require('haylen.particles3d')
+local scene = require('haylen.scene')
+
+local smoke = particles3d.newEmitter({
+    texture = assets.texture('effects/smoke.png', {filter = 'linear'}),
+    rate = 12,
+    prewarm = 4,
+    lifetime = {3, 5},
+    speed = {0.4, 0.8},
+    turbulence = {strength = 0.6, frequency = 0.4},
+    startSize = {0.3, 0.5},
+    endSize = {1.2, 1.8},
+    rotation = {0, 6.2832},
+    spin = {-0.4, 0.4},
+    colors = {'#00808080', '#A0808080', '#00808080'},
+    softDistance = 0.4,
+    lit = true,
+})
+
+scene.push({
+    enter = function(self)
+        graphics3d.renderWorld(scene.world(self)):add(smoke)
+    end,
+    update = function(self, dt)
+        smoke:update(dt)
+    end,
+})
+```
+
+### particles3d.newEmitter(effect, overrides)
+
+Creates an emitter from a [`ParticleEffect3D`](#particleeffect3d) of one emitter. The optional table `overrides` takes the emitter options that differ from the effect and `seed`. A composite effect raises `The particle effect holds several emitters, so create it with "particles3d.newSystem".`
+
+```lua
+local assets = require('haylen.assets')
 local particles3d = require('haylen.particles3d')
 
-local smoke = particles3d.newEmitter({rate = 8, shape = 'sphere', radius = 0.2, speed = {0.3, 0.6}, lifetime = {3, 5}, gravity = m.vec3(0, 0.4, 0), drag = 0.5, startSize = 0.3, endSize = 1.2, spin = {-0.5, 0.5}, startColor = {r = 0.5, g = 0.5, b = 0.5, a = 0.6}, endColor = {r = 0.3, g = 0.3, b = 0.3, a = 0}})
+local sparks = particles3d.newEmitter(assets.load('effects/sparks.particles3d'), {seed = 7, startSize = 0.02})
 ```
 
-### particles3d.newQuadMesh()
+### Properties
 
-Returns the quad that the particle surface shader draws each particle as, a [`Mesh3D`](graphics3d.md#mesh3d) one meter wide from `-0.5` to `0.5` along `x` and `y`, facing `+z`, with normals and texture coordinates.
-
-```lua
-local sparks = world:add({mesh = particles3d.newQuadMesh(), materials = {graphics3d.newMaterial({shader = graphics3d.surfaceShader('particle'), alphaMode = 'blend'})}})
-```
-
-### emitter:update(deltaSeconds)
-
-Moves the cycle by the seconds, emits, moves every particle and removes the particles whose life ended. A time that is negative or not finite raises `The time of an update of an emitter of 3D must be a finite number of seconds of 0 or more.`
-
-```lua
-function scene:update(dt)
-    smoke:update(dt)
-end
-```
-
-### emitter:writeTo(instance, eye)
-
-Makes the particles the copies of the batch of the [`MeshInstance3D`](graphics3d.md#meshinstance3d), each a matrix that places, sizes and turns the quad and a tint of its color, and sets the transform of the instance to the place of the emitter for the `'local'` space and to the identity for the `'world'` space. With the `Vec3` of the eye of the camera, the copies sort from the farthest to the nearest, so blended particles cover each other in order.
-
-```lua
-smoke:writeTo(puffs, camera.position)
-```
-
-### emitter:burst(count), emitter:clear() and emitter:restart()
-
-The method `burst` spawns `count` particles at once, as many as `maxParticles` leaves room for, `clear` removes every particle and `restart` removes every particle and starts the cycle again. A count below 0 raises a bad argument error. While [`haylen.snapshots`](snapshots.md) plays steps again after a restore, `burst` spawns nothing, since the burst already showed when the step first ran, as the sounds that start in those steps stay silent.
-
-```lua
-explosion:burst(200)
-```
-
-### emitter:setOptions(options)
-
-Changes the options that the table names and keeps the others, with the checks of `newEmitter`. Particles alive keep what they picked.
-
-```lua
-smoke:setOptions({rate = 20})
-```
-
-### Emitter3D properties
-
-| Property | Type | Access | Description |
+| Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
-| `position` | `Vec3` | read and write | The place of the emitter in the world. |
-| `rotation` | `Quat` | read and write | The turn of the emitter, which turns its shape. |
-| `emitting` | boolean | read and write | Whether the rate and the bursts emit, while the particles alive finish their lives. |
-| `count` | integer | read | The particles alive. |
-| `alive` | boolean | read | Whether the emitter emits, still has bursts to fire in its cycle or has particles. |
-| `cycleTime` | number | read | The seconds into the current cycle. |
+| `x`, `y`, `z` | number | read and write | The position in the world. |
+| `position` | Vec3 | read and write | The same position as a vector. |
+| `rotation` | Quat | read and write | The turn of the direction and of the spawn area of new particles, and of every particle of `localSpace`. |
+| `scale` | number | read and write | Multiplies the spawn area, the speeds, the sizes, the gravity and the accelerations of new particles, `1` by default and at least 0. |
+| `emitting` | boolean | read and write | Whether the emitter spawns particles, while the ones it has live on. |
+| `count` | integer | read | The live particles, without those of the sub-emitters. |
+| `alive` | boolean | read | The value is `true` while the emitter emits, waits for its delay, or while it or its sub-emitters have particles. |
+| `cycleTime` | number | read | The seconds into the emission cycle. |
+| `config` | table | read | The options of the emitter as a table that `particles3d.newEmitter` takes. |
+| `world` | RenderWorld3D or nil | read | The render world that shows the emitter. |
+
+### emitter:update(dt)
+
+Moves the particles by `dt` seconds and emits new ones, on the worker threads for many particles.
+
+### emitter:burst(count)
+
+Spawns `count` particles at once, up to `maxParticles`. It spawns nothing while [`haylen.snapshots`](snapshots.md) replays steps after a restore, because the burst showed when the step first ran.
+
+```lua
+local particles3d = require('haylen.particles3d')
+
+local hit = particles3d.newEmitter({rate = 0, spread = 6.2832, lifetime = 0.3, startSize = 0.04, endSize = 0, blend = 'additive'})
+hit.position = {2, 1, 0}
+hit:burst(16)
+```
+
+### emitter:configure(options)
+
+Changes the configuration. Only the keys present in `options` change, with the same keys, checks and errors as `particles3d.newEmitter`, except `seed`. Live particles stay. What the observers of the action `'change'` replaced goes back to the values of the configuration.
+
+```lua
+local particles3d = require('haylen.particles3d')
+
+local rain = particles3d.newEmitter({rate = 50, direction = {0, -1, 0}, spread = 0.05, speed = 8, shape = 'box', shapeSize = {10, 0, 10}})
+rain:configure({rate = 200, colors = {'#C0A0C0FF'}})
+```
+
+### emitter:setAttractor(index, position)
+
+Moves the attractor at `index`, from 1 to the number of attractors, in the space it was given in.
+
+```lua
+local particles3d = require('haylen.particles3d')
+
+local souls = particles3d.newEmitter({rate = 0, lifetime = 3, damping = 1, attractors = {{strength = 20, radius = 50, killRadius = 0.3, space = 'world'}}})
+souls:setAttractor(1, {0, 1.6, 0})
+souls:burst(10)
+```
+
+### emitter:setCollisionWorld(world, filter)
+
+Gives the collision type `'world'` the bodies of a physics world of [`haylen.physics3d`](physics3d.md), or takes it away with `nil`. The optional table `filter` takes `mask`, the categories of the bodies that particles hit, every category by default. An update without a world raises an error that names this method.
+
+```lua
+local particles3d = require('haylen.particles3d')
+local physics3d = require('haylen.physics3d')
+local scene = require('haylen.scene')
+
+scene.push({
+    enter = function(self)
+        local world = physics3d.world(scene.world(self))
+        self.embers = particles3d.newEmitter({gravity = {0, -9.81, 0}, collision = {type = 'world', bounce = 0.3}})
+        self.embers:setCollisionWorld(world, {mask = 1})
+    end,
+    update = function(self, dt)
+        self.embers:update(dt)
+    end,
+})
+```
+
+### emitter:setCollisionHeights(field)
+
+Gives the collision type `'heights'` a [`HeightField3D`](#heightfield3d), or takes it away with `nil`.
+
+### emitter:particle(index)
+
+Returns the live particle at `index`, from 1 to `count` in the order the particles were born, as a table of its `position` and `velocity` in the world, its `age` and `lifetime` in seconds and its `width`, `height`, `rotation` and `color` as it draws now.
+
+### emitter:positions()
+
+Returns a list with the position of every live particle as a `Vec3`, in the world, or in the space of the emitter for `localSpace`.
+
+### emitter:readPositions(buffer, first)
+
+Copies the `x`, `y` and `z` of every live particle into a [float buffer](collections.md#float-buffers), three values for each particle from the value at `first`, which defaults to 1, and returns how many particles fit. It creates no vector for each particle, so it suits large emitters read in every frame.
+
+```lua
+local collections = require('haylen.collections')
+local particles3d = require('haylen.particles3d')
+
+local swarm = particles3d.newEmitter({rate = 0, maxParticles = 1000})
+swarm:burst(400)
+local positions = collections.newFloatBuffer(3 * 1000)
+print(swarm:readPositions(positions)) -- 400
+```
+
+### emitter:clear()
+
+Removes every live particle, also those of the sub-emitters. Emission goes on.
+
+### emitter:restart()
+
+Removes every live particle, takes back what the observers changed, rewinds the emission cycle, arms the delay, the bursts and the prewarm again and turns `emitting` back on.
+
+### emitter:on(event, listener, options)
+
+Calls the function `listener` for the [event](#events) and returns a [`Connection`](events.md). The table `options` takes the `owner` that ends it.
+
+## ParticleEffect3D
+
+A `ParticleEffect3D` is a loaded `.particles3d` file, the template of new emitters and systems.
+
+### Properties
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `composite` | boolean | read | The value is `true` for a file of several emitters. |
+| `texturePath` | string or nil | read | The package path of the texture of the effect, or `nil` without one and for a composite effect. |
+| `config` | table or nil | read | The effect as an emitter options table, or `nil` for a composite effect. |
+| `parts` | table | read | The emitters of a composite effect as `{name, offset, scale, texturePath, config}`, empty for an effect of one emitter. |
+
+## ParticleSystem3D
+
+A `ParticleSystem3D` holds the emitters of an effect, which update, draw, move, scale, turn and restart together. It is a part of a render world, as an emitter is.
+
+### particles3d.newSystem(effect, options)
+
+Creates a system from a loaded [`ParticleEffect3D`](#particleeffect3d), with one emitter for each entry of a composite effect, or one for an effect of one emitter. The optional table `options` takes `seed`, the seed of the first emitter, from which the seeds of the others count up.
+
+```lua
+local assets = require('haylen.assets')
+local graphics3d = require('haylen.graphics3d')
+local particles3d = require('haylen.particles3d')
+local scene = require('haylen.scene')
+
+scene.push({
+    enter = function(self)
+        self.explosion = particles3d.newSystem(assets.load('effects/explosion.particles3d'), {seed = 2})
+        self.explosion.position = {0, 1, -4}
+        graphics3d.renderWorld(scene.world(self)):add(self.explosion)
+    end,
+    update = function(self, dt)
+        self.explosion:update(dt)
+        if not self.explosion.alive then
+            self.explosion:restart()
+        end
+    end,
+})
+```
+
+### System properties
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `x`, `y`, `z`, `position` | number, Vec3 | read and write | The position of the system in the world. |
+| `rotation`, `scale` | Quat, number | read and write | The turn and the scale that every emitter takes, on top of its own offset and scale. |
+| `emitting` | boolean | read and write | Whether any emitter emits. Setting it starts or stops them all. |
+| `count` | integer | read | The live particles of every emitter. |
+| `alive` | boolean | read | The value is `true` while any emitter is alive. |
+| `world` | RenderWorld3D or nil | read | The render world that shows the system. |
+
+### system:emitter(name)
+
+Returns the `ParticleEmitter3D` with the `name` of its entry in the composite file, or `nil`.
+
+### system:emitters()
+
+Returns the list of every emitter, in the order of the effect.
+
+### Methods of the emitters
+
+The methods `system:update(dt)`, `system:restart()`, `system:clear()`, `system:setCollisionWorld(world, filter)` and `system:setCollisionHeights(field)` do for every emitter what the methods of a [`ParticleEmitter3D`](#particleemitter3d) do.
 
 ## Trail3D
 
-A `Trail3D` is a trail or ribbon that a moving point leaves behind, a strip in a dynamic mesh that the trail surface shader of [`graphics3d.surfaceShader('trail')`](graphics3d.md#graphics3dsurfaceshadername) draws, with a material that is double sided, since its faces turn with the camera. The trail surface has no variant of the shadow maps, so a trail draws with a blended material, or with `castsShadows = false` on its instance when its material is opaque.
+A `Trail3D` is a ribbon that follows its position, such as the streak of a sword, a comet or the marks of tires. It adds a point whenever its position moves `minDistance` away from the last point and drops the points older than its lifetime. It is a part of a render world, as an emitter is.
 
 ### particles3d.newTrail(options)
 
-Returns a new trail with its mesh. The table `options` is optional and takes these keys:
+Creates a trail. The optional table `options` takes these keys:
 
-| Option | Type | Default | Description |
+| Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `maxPoints` | integer | `64` | The most points of the trail, from 2 to 16384. |
-| `lifetime` | number | `1` | The seconds each point lives, above 0. |
-| `minDistance` | number | `0.1` | The meters the head moves before it drops a new point. |
-| `startWidth`, `endWidth` | number | `0.2`, `0` | The width in meters at the head and at the tail. |
-| `startColor`, `endColor` | `Color` | white, and white with alpha 0 | The color in sRGB at the head and at the tail. |
-| `textureMode` | string | `'stretch'` | `'stretch'` stretches the texture once along the trail, and `'tile'` repeats it every `tileLength` meters. |
-| `tileLength` | number | `1` | The meters of one repeat of the texture, above 0. |
-| `facing` | string | `'camera'` | `'camera'` turns the strip toward the camera, and `'aligned'` lays it across `alignment`. |
-| `alignment` | `Vec3` | `{0, 1, 0}` | The direction that an aligned strip lies across, such as up for tire marks on flat ground. |
+| `lifetime` | number | `0.4` | The seconds each point of the ribbon lives. |
+| `minDistance` | number | `0.05` | The distance the position moves before the trail adds a point. |
+| `maxPoints` | integer | `64` | The most points the trail keeps, from 2 to 16384. The oldest goes when a new one needs room. |
+| `widthStart`, `widthEnd` | number | `0.2`, `0` | The width at the head and at the end of the life of a point. |
+| `widthCurve` | curve | `'linear'` | How the width goes from the one to the other. |
+| `colors` | table | `{'#FFFFFFFF', '#00FFFFFF'}` | Colors spread evenly over the life of a point. |
+| `texture` | Texture | white | The picture of the ribbon, along its way and across its width. |
+| `textureMode` | string | `'stretch'` | The texture stretches once along the ribbon with `'stretch'`, or repeats every `tileLength` meters with `'tile'`, where it stays in place as the head moves on. |
+| `tileLength` | number | `1` | The meters of one repeat of the texture. |
+| `facing` | string | `'camera'` | The ribbon turns toward the camera with `'camera'`, or lies across `alignment` with `'aligned'`. |
+| `alignment` | Vec3 | `{0, 1, 0}` | The direction that an aligned ribbon faces, such as up for tire marks on flat ground. |
+| `blend`, `lit`, `softDistance`, `renderOrder`, `layers` | | `'normal'`, `false`, `0`, `0`, every layer | As in the [draw options](#draw-options) of an emitter. |
 
-An unknown option raises `Unknown option "<key>".`, a count of points out of its range raises `A trail of 3D holds from 2 to 16384 points.`, and other values out of their ranges raise `A trail of 3D needs finite numbers and colors, a lifetime and a tile length above 0, a minimum distance and widths of 0 or more and an alignment with a direction.`
+```lua
+local graphics3d = require('haylen.graphics3d')
+local particles3d = require('haylen.particles3d')
+local scene = require('haylen.scene')
+
+local comet = particles3d.newTrail({lifetime = 0.8, widthStart = 0.3, colors = {'#FFFFF0C0', '#80FF9030', '#00FF2000'}, blend = 'additive'})
+local time = 0
+
+scene.push({
+    enter = function(self)
+        graphics3d.renderWorld(scene.world(self)):add(comet)
+    end,
+    update = function(self, dt)
+        time = time + dt
+        comet.position = {math.cos(time) * 3, 1, math.sin(time) * 3}
+        comet:update(dt)
+    end,
+})
+```
+
+### Trail properties
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `x`, `y`, `z`, `position` | number, Vec3 | read and write | The point the trail follows. |
+| `emitting` | boolean | read and write | Whether the head leaves new points. A trail that stops keeps fading until its last point expires. |
+| `count` | integer | read | The points the trail keeps. |
+| `alive` | boolean | read | The value is `true` while the trail emits or keeps points. |
+| `config` | table | read | The options of the trail as a table that `particles3d.newTrail` takes. |
+| `world` | RenderWorld3D or nil | read | The render world that shows the trail. |
+
+### trail:update(dt)
+
+Ages the points by `dt` seconds and moves the head to the position.
+
+### trail:point(index)
+
+Returns the point at `index` as a `Vec3`, from 1 at the head to `count` at the tail.
+
+### trail:clear()
+
+Drops every point.
+
+### trail:configure(options)
+
+Changes only the options that `options` names and keeps the newest points, with the keys, checks and errors of `particles3d.newTrail`.
+
+## MeshShape3D
+
+A `MeshShape3D` is a mesh prepared for the shapes `'mesh'`, `'meshVolume'` and `'meshEdge'`, which pick even places on its surface, inside it and along its sharp edges. Several emitters share one.
+
+### particles3d.newMeshShape(data, options)
+
+Prepares the [`MeshData3D`](graphics3d.md#meshdata3d) `data`. The optional table `options` takes these keys:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `volumeSegments` | integer | `4096` | The straight ways through the inside of a closed mesh that the particles of `'meshVolume'` are born on, from 1 to 65536. More of them fill the inside more evenly. |
+| `edgeAngle` | number | `0.5` | The angle between two faces, in radians from 0 to pi, past which the edge that they share is one to emit from. An open edge always is. |
+| `skinWeights` | [SkinWeights3D](animation3d.md) | the joints and weights of the mesh | The weights of a mesh whose vertices follow more joints than its own data holds. |
 
 ```lua
 local graphics3d = require('haylen.graphics3d')
 local particles3d = require('haylen.particles3d')
 
-local trail = particles3d.newTrail({maxPoints = 32, lifetime = 0.5, startWidth = 0.25, textureMode = 'tile', tileLength = 0.5})
-local streak = world:add({mesh = trail.mesh, materials = {graphics3d.newMaterial({shader = graphics3d.surfaceShader('trail'), alphaMode = 'blend', doubleSided = true})}})
+local crystal = particles3d.newMeshShape(graphics3d.primitives.sphere({radius = 0.5}))
+local frost = particles3d.newEmitter({shape = 'mesh', shapeMesh = crystal, directionMode = 'outward', spread = 0, speed = 0.1})
 ```
 
-### trail:update(deltaSeconds, head)
+### shape:setPose(skin, pose)
 
-Ages every point, removes the points whose life ended, moves the head of the trail to the `Vec3`, which drops a new point once it moved past `minDistance` from the last one while the trail emits, and writes the strip into the mesh. A time that is negative or not finite raises `The time of an update of a trail of 3D must be a finite number of seconds of 0 or more.`, and a head that is not finite raises `The head of a trail of 3D must be a finite point.`
+Moves the shape of a skinned mesh to the pose of its [`Skin3D`](animation3d.md), so particles leave a character where it is now. It takes the matrices of the joints as the pose last computed them.
 
-```lua
-function scene:update(dt)
-    trail:update(dt, comet.position)
-end
-```
+### Mesh shape properties
 
-### trail:clear() and trail:setOptions(options)
-
-The method `clear` removes every point. The method `setOptions` changes the options that the table names and keeps the others, with the checks of `newTrail`, and a `maxPoints` other than the one of the trail raises `A trail keeps the <count> points it was made with.`
-
-```lua
-trail.emitting = false
-trail:setOptions({lifetime = 2})
-```
-
-### Trail3D properties
-
-| Property | Type | Access | Description |
+| Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
-| `mesh` | `Mesh3D` | read | The dynamic mesh of the strip, which an instance draws. |
-| `pointCount` | integer | read | The points from the head to the tail. |
-| `emitting` | boolean | read and write | Whether the head drops new points, while the points it dropped keep fading. |
+| `skinned` | boolean | read | Whether the shape has the weights of a skin. |
+| `hasVolume` | boolean | read | Whether the mesh is closed, so `'meshVolume'` takes it. |
+| `hasEdges` | boolean | read | Whether the mesh has an edge for `'meshEdge'`. |
+
+## HeightField3D
+
+A `HeightField3D` is a ground of heights that the particles of the collision type `'heights'` fall on.
+
+### particles3d.newHeightField(heights, sampleCount, options)
+
+Makes a ground of `sampleCount` rows of `sampleCount` heights with the parameters and the options `scale`, `offset` and `holes` of [`physics3d.newHeightField`](physics3d.md#physics3dnewheightfieldheights-samplecount-options), whose surface is the same. Use it when the app has the heights and no physics world, or for many particles, since it costs one lookup for each particle, while `collision.type = 'world'` already hits a terrain that is a body.
+
+```lua
+local particles3d = require('haylen.particles3d')
+
+local dunes = particles3d.newHeightField({0, 0, 0, 0, 1, 0, 0, 0, 0}, 3, {scale = {5, 1, 5}, offset = {-5, 0, -5}})
+local sand = particles3d.newEmitter({gravity = {0, -9.81, 0}, collision = {type = 'heights', friction = 0.6, bounce = 0.1}})
+sand:setCollisionHeights(dunes)
+print(dunes:ground(0, 0)) -- 1.0 and the normal
+```
+
+### field:ground(x, z)
+
+Returns the height of the ground at the place and its normal as a `Vec3`, or nothing over a hole and past the edge.
+
+## Events
+
+### observed
+
+An emitter tells what its observers of the action `'event'` saw. The listener takes one list of every event of the update, once at the end of that update, whose items are tables `{name, position, velocity, age}`: the name of the observer and the particle, or the emitter with the time of its cycle in `age` for the conditions `'count'` and `'time'`.
+
+```lua
+local particles3d = require('haylen.particles3d')
+
+local drops = particles3d.newEmitter({
+    direction = {0, -1, 0}, speed = 6, collision = {type = 'floor', y = -4, result = 'die'},
+    observers = {{name = 'splash', condition = 'collision', action = 'event'}},
+})
+drops:on('observed', function(events)
+    for _, seen in ipairs(events) do
+        print(seen.name, seen.position.x, seen.position.z)
+    end
+end)
+```
 
 ## Errors
 
+An unknown key raises `Unknown option "<key>".`, a name that is not in its list raises an error that contains `unknown value '<name>'`, and an index outside what it counts raises an argument error that says so. A mistake of an effect file names the file and the key, as [the files of 2D](particles2d.md#errors-of-effect-files) do. These are the other errors:
+
 | Message | Cause |
 | --- | --- |
-| `Unknown option "<key>".` | Raised by `particles3d.newEmitter`, as its section explains. |
-| `The time of an update of an emitter of 3D must be a finite number of seconds of 0 or more.` | Raised by `emitter:update`, as its section explains. |
-| `A trail of 3D holds from 2 to 16384 points.` | Raised by `particles3d.newTrail`, as its section explains. |
-| `A trail of 3D needs finite numbers and colors, a lifetime and a tile length above 0, a minimum distance and widths of 0 or more and an alignment with a direction.` | Raised by `particles3d.newTrail`, as its section explains. |
-| `The time of an update of a trail of 3D must be a finite number of seconds of 0 or more.` | Raised by `trail:update`, as its section explains. |
-| `The head of a trail of 3D must be a finite point.` | Raised by `trail:update`, as its section explains. |
-| `A trail keeps the <count> points it was made with.` | Raised by `trail:clear`, as its section explains. |
+| `A particle emitter takes at most 32 observers.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
+| `The <name> of a particle emitter needs finite numbers, with the minimum of a range at most its maximum.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
+| `The <name> of a particle emitter must be at least 0.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
+| `A particle emitter of 3D holds from 1 to 65536 particles.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
+| `Particles need a finite, non-negative rate and a positive lifetime range.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
+| `Particle durations must be finite and not negative, and prewarm times must be from 0 to 60 seconds.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
+| `A particle emitter that plays once or loops needs a duration of at least 0.001 seconds.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
+| `A particle delay and a rate over distance must be finite and not negative.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
+| `A particle burst needs at least one cycle, an interval of at least 0, a count range whose minimum is at most its maximum and a probability from 0 to 1.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
+| `Particle bursts need a time inside the emission cycle.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
+| `The bursts of a particle emitter fire at most 65536 times together.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
+| `The direction of a particle emitter must be a finite vector with a length above 0.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
+| `The spread of a particle emitter must be from 0 to a full turn in radians.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
+| `The inherited velocity, the gravity and the damping of a particle emitter must be finite.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
+| `The rotation axis of a particle emitter must be a finite vector with a length above 0.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
+| `Particle turbulence needs a finite strength and speed and a positive frequency.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
+| `A particle attractor needs a finite position and strength and a radius and a kill radius of at least 0.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
+| `Particle bounds need a finite box with a size above 0 along every axis.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
+| `Particle collision needs a finite height, a bounce of at least 0, and a friction and a life loss from 0 to 1.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
+| `Particle collision needs a finite size scale of at least 0.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
+| `Particle collision with bounds needs a finite area with a size above 0 along every axis.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
+| `A particle stretch and rotation step must be at least 0, and an aspect must be positive.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
+| `A particle emitter takes either frames or a frame grid, not both.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
+| `A particle frame grid needs at least one column and one row, at most 65536 cells and a count of at most its cells.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
+| `The frames of a particle emitter must lie inside its texture and have a size above 0.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
+| `A particle frame rate must be positive and finite.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
+| `A particle emitter needs at least one color, and colors and tints of finite numbers.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
+| `Particle color times need one time from 0 to 1 for each color, in growing order.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
+| `A particle trail holds at most 64 points, 131072 points with the particles themselves across the whole emitter, and needs a positive lifetime, widths of at least 0 and at least one color.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
+| `A particle light needs a positive radius, an intensity and a flicker speed of at least 0 and a flicker amount from 0 to 1.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
+| `Particle lights need a positive radius, an intensity of at least 0 and at most 256 lights.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
+| `A particle emitter that draws a mesh needs at least one material for it.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
+| `The meshes of a particle emitter turn around their axis with the facing "camera" or along their velocity with "velocity", while "horizontal" and "vertical" belong to its quads.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
+| `The materials of a particle emitter must be valid.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
+| `A particle emitter needs a flat texture.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
+| `The blend "custom" of particles needs the equation of a material. Give the emitter its material in "materials".` | Raised by the [emitter options](#emitter-options), which the sentence names. |
+| `The soft distance of a particle emitter must be a finite number of meters of at least 0.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
+| `The render order of a particle emitter must be from -128 to 127.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
+| `The shape size and the shape thickness of a particle emitter must be finite and at least 0.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
+| `The shape rotation of a particle emitter must be a rotation.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
+| `The shapes "mesh", "meshVolume" and "meshEdge" of a particle emitter need a shape mesh.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
+| `The shape "meshVolume" of a particle emitter needs a closed mesh, whose surface leaves no gap.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
+| `The shape "meshEdge" of a particle emitter needs a mesh with an edge as sharp as the edge angle of its shape mesh.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
+| `A particle emitter names the module "<name>", which no plugin added.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
+| `A particle emitter names the module "<name>", which left its registry.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
+| `A particle sub-emitter needs an effect, a count range whose minimum is at most its maximum, a finite rate of at least 0 and a probability from 0 to 1.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
+| `A particle observer of the condition "collision" takes neither "above" nor "below", since a particle hits something or it does not.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
+| `A particle observer of the condition "<name>" needs either "above" or "below".` | Raised by the [emitter options](#emitter-options), which the sentence names. |
+| `The bound of a particle observer of the condition "<name>" must be a finite number.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
+| `A particle observer of the action "emit" needs an effect, a count range whose minimum is at most its maximum and a finite inherited velocity.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
+| `A particle observer of the action "change" needs a rate, a gravity, a damping, a turbulence or whether the emitter emits.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
+| `The change of a particle observer needs a finite rate of at least 0, a finite gravity and damping, and a turbulence with a finite strength and speed and a positive frequency.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
+| `A particle observer of the action "sound" needs a sound, a volume of at least 0, a positive pitch, a pitch variation from 0 to 1 and at least one voice.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
+| `A particle observer of the action "event" needs a name, which its events carry.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
+| `The curve "<name>" takes a curve name or a table, not a function, because it runs for every particle.` | Raised by the [emitter options](#emitter-options) and by the `widthCurve` of a trail. |
+| `A sub-emitter needs an effect of one emitter, not a composite effect.` | Raised by the `effect` of a sub-emitter and, as `An observer that emits`, of an observer. |
+| `A sub-emitter needs a "ParticleEffect3D" or an options table in "effect".` | Raised for any other value there. |
+| `A sub-emitter cannot take as its effect an options table that holds it.` | Raised for an options table that holds itself, at any depth, and with `overrides` for its overrides. |
+| `An observer that changes the emitter needs a table of its new values in "change".` | Raised by an observer of the action `'change'`. |
+| `The observer of a particle emitter plays on the audio bus "<name>", which does not exist. Add the bus before the emitter updates.` | Raised by `emitter:update`. |
+| `The particles of an emitter whose collision has the type "world" need a physics world. Give the emitter one with "setCollisionWorld" before it updates.` | Raised by `emitter:update`, and with `"heights"` for a missing height field. |
+| `The particle module "<name>" left its registry while an emitter still named it. Remove a module once the emitters that name it ended.` | Raised by `emitter:update` after a plugin removed its module. |
+| `The particle effect holds several emitters, so create it with "particles3d.newSystem".` | Raised by `particles3d.newEmitter`. |
+| `The particle effect "<path>" refers to itself through "<path>".` | Raised by effect files that name each other in a loop. |
+| `The particle effect "<path>" nests effects inside effects more than 16 levels deep.` | Raised by an effect file. |
+| `The particle effect "<path>" refers to the composite effect "<path>", where it needs an effect of one emitter.` | Raised by an effect file. |
+| `This call needs a component of the type "particles3d".` | Raised by [Particles of nodes](#particles-of-nodes). |
+| `A trail of 3D holds from 2 to 16384 points.` | Raised by the options, the time or the position of a [`Trail3D`](#trail3d). |
+| `A trail of 3D needs a positive lifetime, a minimum distance and widths of at least 0 and at least one color of finite numbers.` | Raised by the options, the time or the position of a [`Trail3D`](#trail3d). |
+| `A trail of 3D needs a positive tile length and an alignment that is a finite vector with a length above 0.` | Raised by the options, the time or the position of a [`Trail3D`](#trail3d). |
+| `A trail of 3D needs a soft distance of at least 0 meters and one of the blends "normal", "additive", "subtractive", "multiply" and "premultiplied".` | Raised by the options, the time or the position of a [`Trail3D`](#trail3d). |
+| `The render order of a trail of 3D must be from -128 to 127.` | Raised by the options, the time or the position of a [`Trail3D`](#trail3d). |
+| `A trail of 3D needs a flat texture.` | Raised by the options, the time or the position of a [`Trail3D`](#trail3d). |
+| `The position of a trail must be finite.` | Raised by the options, the time or the position of a [`Trail3D`](#trail3d). |
+| `The time of an update of a trail must be a finite number of seconds of 0 or more.` | Raised by the options, the time or the position of a [`Trail3D`](#trail3d). |
+| `The shape of a mesh needs from 1 to 65536 volume segments and an edge angle from 0 to pi radians.` | Raised by [`MeshShape3D`](#meshshape3d). |
+| `The skin of the shape of a mesh needs weights for each vertex of the mesh.` | Raised by [`MeshShape3D`](#meshshape3d). |
+| `The shape of a mesh needs at least one triangle with an area.` | Raised by [`MeshShape3D`](#meshshape3d). |
+| `The shape of a mesh without a skin takes no pose.` | Raised by [`MeshShape3D`](#meshshape3d). |
+| `The mesh of the shape names <count> joints, and the skin has <count>.` | Raised by [`MeshShape3D`](#meshshape3d). |

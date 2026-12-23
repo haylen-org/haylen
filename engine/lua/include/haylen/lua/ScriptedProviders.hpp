@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e1a37a28ef887d52e10dbaa402a3c7723c3cc5849bad3786f25584c4bb12b8cf`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f6309c699bc2d25b59e2d0116b4ee4f9eedeb063718f50954a8770385e2f2bfb`.
 #pragma once
 
 #include <array>
@@ -12,6 +12,7 @@
 #include "haylen/lua/2d/tiled/ScriptedMaps2DProvider.hpp"
 #include "haylen/lua/3d/graphics/ScriptedBehaviorOperations3DProvider.hpp"
 #include "haylen/lua/3d/graphics/ScriptedCameraControls3DProvider.hpp"
+#include "haylen/lua/3d/particles/ScriptedModulesProvider.hpp"
 #include "haylen/lua/3d/spatial/ScriptedIndexes3DProvider.hpp"
 #include "haylen/lua/ScriptedProvider.hpp"
 #include "haylen/lua/ScriptedServicesProvider.hpp"
@@ -260,6 +261,9 @@ class ScriptedProviders final {
         }
         if (service == "haylen.particles2d.Modules") {
             return std::make_unique<haylen::lua::particles2d::ScriptedModulesProvider>();
+        }
+        if (service == "haylen.particles3d.Modules") {
+            return std::make_unique<haylen::lua::particles3d::ScriptedModulesProvider>();
         }
         if (service == "haylen.platform.Accessibility") {
             return std::make_unique<haylen::lua::platform::ScriptedAccessibilityProvider>();

@@ -1,0 +1,70 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+
+#include "haylen/3d/graphics/Mesh3D.hpp"
+#include "haylen/3d/graphics/MeshData3D.hpp"
+#include "haylen/math/Box3D.hpp"
+#include "haylen/math/Color.hpp"
+#include "haylen/math/Vec3.hpp"
+
+namespace haylen::graphics {
+class Device;
+}
+
+namespace haylen::particles3d {
+
+// Ribbons through lines of points in one dynamic mesh for the surface shader `trail3d`, which turns each point across its line toward the camera, unless the ribbon lies across an alignment. The mesh holds room for its ribbons from the start and every write reuses it, so ribbons that change in every frame allocate nothing.
+class RibbonMesh3D final {
+  public:
+    // A point of a ribbon with its width in meters, its color in sRGB and its place along the texture.
+    struct Point {
+        math::Vec3 position{};
+        float width = 0.0F;
+        math::Color color{};
+        float along = 0.0F;
+    };
+
+    // Makes room for ribbons of up to as many points each, which must be at least two.
+    void reserve(graphics::Device& device, std::size_t ribbons, std::size_t points);
+
+    // Starts to write the ribbons again, each one as its points between `start` and the next `start` or `upload`.
+    void clear() noexcept;
+    void start(std::optional<math::Vec3> alignment = {}) noexcept;
+    void add(const Point& point);
+    void upload(graphics::Device& device);
+
+    [[nodiscard]] const graphics3d::Mesh3D& getMesh() const noexcept {
+        return mesh;
+    }
+
+    // Whether the last upload shows any ribbon.
+    [[nodiscard]] bool isEmpty() const noexcept {
+        return empty;
+    }
+
+  private:
+    // Turns the points of the last ribbon along its line, or drops a ribbon of a single point.
+    void finish();
+
+    // Repeats the last point of the last ribbon up to the points of a ribbon, so its segments past the end have no area.
+    void fill();
+    [[nodiscard]] math::Vec3 getDirection(std::size_t point) const noexcept;
+    void resize(std::size_t vertices);
+
+    graphics3d::Mesh3D mesh;
+    graphics3d::MeshData3D data;
+    math::Box3D box{};
+    std::optional<math::Vec3> across;
+    std::size_t ribbonCount = 0;
+    std::size_t pointCount = 0;
+
+    // The first point of the ribbon that is being written and the points written so far.
+    std::size_t first = 0;
+    std::size_t written = 0;
+    bool empty = true;
+};
+
+} // namespace haylen::particles3d

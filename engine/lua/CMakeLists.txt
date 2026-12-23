@@ -475,6 +475,7 @@ haylen_add_plugin_module(haylen.graphics3d PLUGIN haylen.graphics3d CLASS haylen
   src/3d/graphics/PostEffects3D.cpp
   src/3d/graphics/PostMaterial3DBinding.cpp
   src/3d/graphics/Primitives3DBinding.cpp
+  src/3d/graphics/RenderParts3D.cpp
   src/3d/graphics/RenderWorld3DBinding.cpp
   src/3d/graphics/ScreenGlobalIllumination3DBinding.cpp
   src/3d/graphics/ScreenReflections3DBinding.cpp
@@ -494,11 +495,6 @@ haylen_add_plugin_module(haylen.graphics3d PLUGIN haylen.graphics3d CLASS haylen
   src/3d/graphics/XrControllers3DBinding.cpp
   src/3d/graphics/XrHands3DBinding.cpp
   src/modules/Graphics3DModule.cpp
-)
-haylen_add_plugin_module(haylen.particles3d PLUGIN haylen.graphics3d CLASS haylen::lua::modules::Particles3DModule HEADER haylen/lua/modules/Particles3DModule.hpp SOURCES
-  src/3d/particles/Emitter3DBinding.cpp
-  src/3d/particles/Trail3DBinding.cpp
-  src/modules/Particles3DModule.cpp
 )
 haylen_add_plugin_module(haylen.procedural3d PLUGIN haylen.procedural3d CLASS haylen::lua::modules::Procedural3DModule HEADER haylen/lua/modules/Procedural3DModule.hpp SOURCES
   src/3d/procedural/DistanceField3DBinding.cpp
@@ -534,6 +530,17 @@ haylen_add_plugin_module(haylen.physics3d PLUGIN haylen.physics3d CLASS haylen::
   src/3d/physics/World3DQueryBinding.cpp
   src/3d/physics/WorldBinding.cpp
   src/modules/Physics3DModule.cpp
+)
+haylen_add_plugin_module(haylen.particles3d PLUGIN haylen.particles3d CLASS haylen::lua::modules::Particles3DModule HEADER haylen/lua/modules/Particles3DModule.hpp SOURCES
+  src/3d/particles/Effect3DBinding.cpp
+  src/3d/particles/Emitter3DBinding.cpp
+  src/3d/particles/HeightField3DBinding.cpp
+  src/3d/particles/MeshShape3DBinding.cpp
+  src/3d/particles/ParticleOptions3D.cpp
+  src/3d/particles/Particles3DBinding.cpp
+  src/3d/particles/System3DBinding.cpp
+  src/3d/particles/Trail3DBinding.cpp
+  src/modules/Particles3DModule.cpp
 )
 haylen_add_plugin_module(haylen.navigation3d PLUGIN haylen.navigation3d CLASS haylen::lua::modules::Navigation3DModule HEADER haylen/lua/modules/Navigation3DModule.hpp SOURCES
   src/3d/navigation/Agent3DBinding.cpp

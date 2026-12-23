@@ -51,7 +51,7 @@
 
 namespace haylen::plugins {
 
-const std::array<BuiltInPlugins::Optional, 17> BuiltInPlugins::kOptional{{
+const std::array<BuiltInPlugins::Optional, 18> BuiltInPlugins::kOptional{{
     {.id = "haylen.physics2d"},
     {.id = "haylen.physics2d.box2d", .needs = {"haylen.physics2d"}},
     {.id = "haylen.particles2d", .needs = {"haylen.physics2d"}},
@@ -64,6 +64,7 @@ const std::array<BuiltInPlugins::Optional, 17> BuiltInPlugins::kOptional{{
     {.id = "haylen.procedural3d", .needs = {"haylen.graphics3d"}},
     {.id = "haylen.physics3d", .needs = {"haylen.gltf", "haylen.animation3d"}},
     {.id = "haylen.physics3d.jolt", .needs = {"haylen.physics3d"}},
+    {.id = "haylen.particles3d", .needs = {"haylen.graphics3d", "haylen.physics3d"}},
     {.id = "haylen.navigation3d", .needs = {"haylen.graphics3d", "haylen.physics3d"}},
     {.id = "haylen.navigation3d.recast", .needs = {"haylen.navigation3d"}},
     {.id = "haylen.audio.miniaudio"},
@@ -122,6 +123,7 @@ void BuiltInPlugins::addAll(core::PluginSet& set, const core::Engine::Setup& set
     addLinked(set, linked, "haylen.physics3d.jolt");
     set.addBuiltIn(std::make_unique<ui::UiPlugin>());
     addLinked(set, linked, "haylen.graphics3d");
+    addLinked(set, linked, "haylen.particles3d");
     addLinked(set, linked, "haylen.procedural3d");
     set.addBuiltIn(std::make_unique<xr::XrPlugin>());
     set.addBuiltIn(std::make_unique<platform::ReturnHoldPlugin>(setup.launches));

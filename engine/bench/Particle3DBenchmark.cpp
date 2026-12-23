@@ -8,13 +8,13 @@
 #include <utility>
 #include <vector>
 
-#include "haylen/3d/graphics/Mesh3D.hpp"
-#include "haylen/3d/graphics/MeshInstance3D.hpp"
+#include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/particles/Emitter3D.hpp"
+#include "haylen/3d/particles/EmitterConfig3D.hpp"
+#include "haylen/3d/particles/Particles3DPlugin.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JobSystem.hpp"
-#include "haylen/graphics/Device.hpp"
 #include "haylen/io/MemoryPackage.hpp"
 #include "haylen/lua/Application.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -24,7 +24,7 @@
 
 namespace haylen::bench {
 
-// Times the particle emitters of 3D on the CPU: the update of one large emitter and of many small ones, and the particles of the large one sorted from the farthest to the nearest into the batch of a mesh instance.
+// Times the particle emitters of 3D on the CPU: the update of one large emitter on one thread and on the workers of the job system, the update of many small ones, and the particles of the large one sorted from the farthest to the nearest into the copies that a render world draws.
 class Particle3DBenchmark final {
   public:
     static int run() {
@@ -51,32 +51,40 @@ class Particle3DBenchmark final {
         return {text.begin(), text.end()};
     }
 
-    // An emitter of 3D that keeps about 50 thousand particles alive in a fountain, updated on the CPU and written into the batch of a mesh instance, sorted from the farthest to the nearest for an eye as blended particles draw.
+    // An emitter of 3D that keeps about 50 thousand particles alive in a fountain, updated on the CPU and written into the copies of its batch, sorted from the farthest to the nearest for an eye as blended particles draw.
     static void measureEmitter3D(core::Engine& engine) {
-        particles3d::Emitter3D fountain({.maxParticles = 60000, .rate = 25000.0F, .shape = particles3d::Emitter3D::Shape::Cone, .lifetime = {1.5F, 2.5F}, .speed = {2.0F, 5.0F}, .gravity = {0.0F, -9.81F, 0.0F}, .drag = 0.2F, .startSize = {0.05F, 0.1F}, .endSize = {0.01F, 0.02F}, .spin = {-1.0F, 1.0F}});
+        const std::shared_ptr<particles3d::Emitter3D> fountain = engine.getService<particles3d::Particles3DPlugin>().makeEmitter({.rate = 25000.0F, .maxParticles = 60000, .lifetime = {1.5F, 2.5F}, .speed = {2.0F, 5.0F}, .spread = 1.0F, .gravity = {0.0F, -9.81F, 0.0F}, .damping = 0.2F, .startSize = {0.05F, 0.1F}, .endSize = {0.01F, 0.02F}, .spin = {-1.0F, 1.0F}, .shape = particles3d::EmitterConfig3D::Shape::Cone, .shapeSize = {0.2F, 0.0F, 0.0F}});
         for (int frame = 0; frame < 180; ++frame) {
-            fountain.update(kStep);
+            fountain->update(kStep);
         }
 
-        BenchmarkTable::measureCold("3D emitter of " + std::to_string(fountain.getCount()) + " particles, update", kFrames, [&fountain] { fountain.update(kStep); });
+        const std::string subject = "3D emitter of " + std::to_string(fountain->getCount()) + " particles, ";
+        BenchmarkTable::measureCold(subject + "update", kFrames, [&fountain] { fountain->update(kStep); });
+        BenchmarkTable::measureCold(subject + "update on the workers", kFrames, [&fountain, &engine] { fountain->update(kStep, engine.getJobs()); });
 
-        graphics3d::RenderWorld3D world;
-        const graphics3d::Mesh3D quad = graphics3d::Mesh3D::create(engine.getGraphics(), particles3d::Emitter3D::makeQuad());
-        const graphics3d::MeshInstance3D sparks = world.add({.mesh = quad});
-        BenchmarkTable::measureCold("3D emitter of " + std::to_string(fountain.getCount()) + " particles, sorted into a batch", kFrames, [&fountain, &world, &sparks] { fountain.writeTo(world, sparks, math::Vec3{0.0F, 2.0F, 10.0F}); });
+        const auto world = std::make_shared<graphics3d::RenderWorld3D>();
+        world->addPart(fountain);
+        const graphics3d::Camera3D camera;
+        // clang-format off
+        const auto write = [&world, &camera] {
+            world->seeParts({.world = world, .camera = camera, .viewer = {0.0F, 2.0F, 10.0F}});
+            world->prepareParts();
+        };
+        // clang-format on
+        BenchmarkTable::measureCold(subject + "sorted into a batch", kFrames, write);
     }
 
     // Five hundred small fountains, as a scene full of sparks and smoke holds, each updated by a call of its own.
     static void measureEmitters3D() {
-        std::vector<particles3d::Emitter3D> emitters;
+        std::vector<std::unique_ptr<particles3d::Emitter3D>> emitters;
         for (int index = 0; index < 500; ++index) {
-            emitters.emplace_back(particles3d::Emitter3D::Options{.maxParticles = 128, .rate = 60.0F, .shape = particles3d::Emitter3D::Shape::Sphere, .lifetime = {1.0F, 2.0F}, .speed = {0.5F, 1.5F}, .startSize = {0.05F, 0.1F}, .endSize = {0.0F, 0.0F}});
+            emitters.push_back(std::make_unique<particles3d::Emitter3D>(particles3d::EmitterConfig3D{.rate = 60.0F, .maxParticles = 128, .lifetime = {1.0F, 2.0F}, .speed = {0.5F, 1.5F}, .startSize = {0.05F, 0.1F}, .endSize = {0.0F, 0.0F}, .shape = particles3d::EmitterConfig3D::Shape::Sphere}));
         }
 
         // clang-format off
         const auto update = [&emitters] {
-            for (particles3d::Emitter3D& emitter : emitters) {
-                emitter.update(kStep);
+            for (const std::unique_ptr<particles3d::Emitter3D>& emitter : emitters) {
+                emitter->update(kStep);
             }
         };
         // clang-format on

@@ -12,6 +12,7 @@
 #include "3d/graphics/Strokes3DBinding.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/lua/3d/RenderParts3D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Runtime.hpp"
@@ -110,6 +111,7 @@ void Lines3DBinding::install(lua_State* L) {
     Billboard3DBinding::addOption<Lines3D, &Options::dashes>(builder, "dashes");
     Strokes3DBinding::addProperties(builder);
     builder.meta("__eq", &lua::Binding::native<&lua::Userdata::equal<Lines3D>>).install();
+    lua::RenderParts3D::add<Lines3D>(L);
 }
 
 } // namespace haylen::lua::graphics3d

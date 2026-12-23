@@ -16,8 +16,6 @@
 #include "haylen/graphics/ImageDecoders.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
-#include "haylen/math/EasingCurve.hpp"
-#include "haylen/math/FloatRange.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
@@ -103,25 +101,9 @@ struct Effect {
     static EmitterConfig::SubEmitter readSubEmitter(const core::JsonReader& entry, std::string_view path, Files& files, Context& context);
     static Part readPart(const core::JsonReader& entry, std::string_view path, Context& context);
 
-    [[nodiscard]] static math::FloatRange readRange(const core::JsonReader& value);
     [[nodiscard]] static math::Rect2D readRect(const core::JsonReader& value);
-    [[nodiscard]] static std::size_t readCount(const core::JsonReader& value);
-    [[nodiscard]] static int readInt(const core::JsonReader& value);
     [[nodiscard]] static EmitterConfig::CountRange readCountRange(const core::JsonReader& value);
     [[nodiscard]] static std::vector<math::Color> readColors(const core::JsonReader& value);
-    [[nodiscard]] static math::EasingCurve readCurve(const core::JsonReader& value);
-
-    // Reads every item of a list with the reader of one item.
-    template <typename Item, typename Read> [[nodiscard]] static std::vector<Item> readList(const core::JsonReader& value, Read read) {
-        value.requireList();
-        std::vector<Item> items;
-        items.reserve(value.size());
-        for (std::size_t index = 0; index < value.size(); ++index) {
-            items.push_back(read(value.item(index)));
-        }
-
-        return items;
-    }
 
     static void resolveModules(EmitterConfig& config, const ModuleFinder& find);
     static void applyTextures(EmitterConfig& config, const Files& files, const TextureMaker& make);

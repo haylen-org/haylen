@@ -82,14 +82,14 @@ template <> struct Converter<haylen::particles2d::EmitterConfig::CountRange> {
 namespace haylen::lua::particles2d {
 
 // Applies the keys present in the table on top of the given configuration, in one pass over the table.
-haylen::particles2d::EmitterConfig Particles2DBinding::readConfig(lua_State* L, int index, haylen::particles2d::EmitterConfig config, lua::Table::FieldNames extraFields, const OpenTable* outer) {
+haylen::particles2d::EmitterConfig Particles2DBinding::readConfig(lua_State* L, int index, haylen::particles2d::EmitterConfig config, lua::Table::FieldNames extraFields, const lua::OpenTable* outer) {
     luaL_checktype(L, index, LUA_TTABLE);
-    const OpenTable open{.table = lua_topointer(L, index), .outer = outer};
+    const lua::OpenTable open{.table = lua_topointer(L, index), .outer = outer};
     lua::Table::readFields(L, index, kConfigFields, {extraFields}, [L, &config, &open](std::string_view key) { readKey(L, key, config, open); });
     return config;
 }
 
-void Particles2DBinding::readKey(lua_State* L, std::string_view key, haylen::particles2d::EmitterConfig& config, const OpenTable& open) {
+void Particles2DBinding::readKey(lua_State* L, std::string_view key, haylen::particles2d::EmitterConfig& config, const lua::OpenTable& open) {
     haylen::graphics2d::DrawOrder& order = config.order;
     if (key == "layer") {
         lua::Table::readValue(L, key, order.layer);
@@ -358,7 +358,7 @@ void Particles2DBinding::readModules(lua_State* L, std::vector<haylen::particles
 }
 
 // Each sub-emitter takes a `ParticleEffect` or an options table as its effect, with overrides on top of an effect.
-void Particles2DBinding::readSubEmitters(lua_State* L, std::vector<haylen::particles2d::EmitterConfig::SubEmitter>& subEmitters, const OpenTable& open) {
+void Particles2DBinding::readSubEmitters(lua_State* L, std::vector<haylen::particles2d::EmitterConfig::SubEmitter>& subEmitters, const lua::OpenTable& open) {
     lua::Table::requireType(L, "subEmitters", LUA_TTABLE);
     const int list = lua_gettop(L);
     subEmitters.clear();
@@ -376,7 +376,7 @@ void Particles2DBinding::readSubEmitters(lua_State* L, std::vector<haylen::parti
 
             sub.config = std::make_shared<haylen::particles2d::EmitterConfig>((*effect).config);
         } else if (lua_istable(L, -1)) {
-            if (isOpen(L, -1, open)) {
+            if (open.holds(L, -1)) {
                 throw std::runtime_error("A sub-emitter cannot take as its effect an options table that holds it.");
             }
 
@@ -388,7 +388,7 @@ void Particles2DBinding::readSubEmitters(lua_State* L, std::vector<haylen::parti
         lua_pop(L, 1);
         lua_getfield(L, table, "overrides");
         if (!lua_isnil(L, -1)) {
-            if (isOpen(L, -1, open)) {
+            if (open.holds(L, -1)) {
                 throw std::runtime_error("A sub-emitter cannot take as its overrides an options table that holds it.");
             }
 
@@ -405,17 +405,6 @@ void Particles2DBinding::readSubEmitters(lua_State* L, std::vector<haylen::parti
         subEmitters.push_back(std::move(sub));
         lua_pop(L, 1);
     }
-}
-
-bool Particles2DBinding::isOpen(lua_State* L, int index, const OpenTable& open) {
-    const void* table = lua_topointer(L, index);
-    for (const OpenTable* reading = &open; reading != nullptr; reading = reading->outer) {
-        if (reading->table == table) {
-            return true;
-        }
-    }
-
-    return false;
 }
 
 // The value `false` removes the light.

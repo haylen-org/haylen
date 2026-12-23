@@ -1,0 +1,107 @@
+#pragma once
+
+#include <lua.hpp>
+
+#include <array>
+#include <cstdint>
+#include <optional>
+#include <string_view>
+
+#include "3d/particles/HeightField3DBinding.hpp"
+#include "3d/physics/BodyBinding.hpp"
+#include "3d/physics/Physics3DBinding.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/lua/Binding.hpp"
+#include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
+#include "haylen/lua/Runtime.hpp"
+#include "haylen/lua/Stack.hpp"
+#include "haylen/lua/TypeConverter.hpp"
+#include "haylen/lua/Userdata.hpp"
+#include "haylen/math/Vec3.hpp"
+
+namespace haylen::lua::particles3d {
+
+// The methods and the properties that the emitters, the systems and the trails of 3D share in Lua.
+template <typename T> class ParticleMethods3D final {
+  public:
+    // Adds what everything that moves and dies has: its place, `clear`, `count` and `alive`.
+    static void addPlace(lua::ClassBuilder<T>& builder) {
+        // clang-format off
+        builder.template method<&T::clear>("clear")
+            .template accessor<&T::getPosition, &T::setPosition>("position")
+            .property("x", &lua::Binding::native<&getAxis<&haylen::math::Vec3::x>>, &lua::Binding::native<&setAxis<&haylen::math::Vec3::x>>)
+            .property("y", &lua::Binding::native<&getAxis<&haylen::math::Vec3::y>>, &lua::Binding::native<&setAxis<&haylen::math::Vec3::y>>)
+            .property("z", &lua::Binding::native<&getAxis<&haylen::math::Vec3::z>>, &lua::Binding::native<&setAxis<&haylen::math::Vec3::z>>)
+            .property("count", &lua::Binding::method<&T::getCount>)
+            .property("alive", &lua::Binding::method<&T::isAlive>);
+        // clang-format on
+    }
+
+    // Adds what one emitter and a system of emitters do.
+    static void addEmission(lua::ClassBuilder<T>& builder) {
+        // clang-format off
+        builder.function("update", &lua::Binding::native<&update>)
+            .template method<&T::restart>("restart")
+            .function("setCollisionWorld", &lua::Binding::native<&setCollisionWorld>)
+            .function("setCollisionHeights", &lua::Binding::native<&setCollisionHeights>)
+            .template accessor<&T::getRotation, &T::setRotation>("rotation")
+            .template accessor<&T::getScale, &T::setScale>("scale")
+            .template accessor<&T::isEmitting, &T::setEmitting>("emitting");
+        // clang-format on
+    }
+
+  private:
+    static constexpr std::array<std::string_view, 1> kFilterFields{"mask"};
+
+    template <auto Axis> static int getAxis(lua_State* L) {
+        lua::Stack::push(L, lua::Userdata::check<T>(L, 1).getPosition().*Axis);
+        return 1;
+    }
+
+    // The value of a property set arrives after the object and the name.
+    template <auto Axis> static int setAxis(lua_State* L) {
+        T& particles = lua::Userdata::check<T>(L, 1);
+        haylen::math::Vec3 position = particles.getPosition();
+        position.*Axis = lua::Stack::read<float>(L, 3);
+        particles.setPosition(position);
+        return 0;
+    }
+
+    static int update(lua_State* L) {
+        lua::Userdata::check<T>(L, 1).update(lua::Stack::read<float>(L, 2), lua::Runtime::getEngine(L).getJobs());
+        return 0;
+    }
+
+    // Collides the particles with the bodies of a physics world with `setCollisionWorld(world[, {mask}])`, or with none with `nil`.
+    static int setCollisionWorld(lua_State* L) {
+        T& particles = lua::Userdata::check<T>(L, 1);
+        if (lua_isnoneornil(L, 2)) {
+            particles.setCollisionWorld(nullptr);
+            return 0;
+        }
+
+        std::uint32_t mask = ~std::uint32_t{0};
+        const std::optional<lua::Options> fields = lua::Options::find(L, 3, {kFilterFields});
+        if (fields && fields->push("mask")) {
+            mask = lua::physics3d::BodyBinding::readCategories(L, -1, "the world collision of particles", "mask");
+            lua_pop(L, 1);
+        }
+
+        particles.setCollisionWorld(lua::Userdata::checkShared<haylen::physics3d::World>(L, 2), mask);
+        return 0;
+    }
+
+    static int setCollisionHeights(lua_State* L) {
+        T& particles = lua::Userdata::check<T>(L, 1);
+        if (lua_isnoneornil(L, 2)) {
+            particles.setCollisionHeights(nullptr);
+            return 0;
+        }
+
+        particles.setCollisionHeights(lua::Userdata::checkShared<haylen::particles3d::HeightField3D>(L, 2));
+        return 0;
+    }
+};
+
+} // namespace haylen::lua::particles3d

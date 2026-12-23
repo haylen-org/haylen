@@ -1,0 +1,199 @@
+#include "haylen/3d/particles/Particles3DPlugin.hpp"
+
+#include <format>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "3d/particles/ParticleKit3D.hpp"
+#include "3d/particles/ParticlesComponent3D.hpp"
+#include "haylen/3d/gltf/Reader.hpp"
+#include "haylen/3d/graphics/Graphics3DPlugin.hpp"
+#include "haylen/3d/graphics/Model3D.hpp"
+#include "haylen/3d/graphics/ModelData3D.hpp"
+#include "haylen/3d/particles/ModulesClient.hpp"
+#include "haylen/3d/physics/Physics3DPlugin.hpp"
+#include "haylen/assets/Manager.hpp"
+#include "haylen/audio/Audio.hpp"
+#include "haylen/audio/Sound.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/core/Frames.hpp"
+#include "haylen/core/LifetimesClient.hpp"
+#include "haylen/core/NamedRegistry.hpp"
+#include "haylen/core/Stages.hpp"
+#include "haylen/graphics/Texture.hpp"
+#include "haylen/graphics/TextureAssetOptions.hpp"
+#include "haylen/io/Package.hpp"
+#include "haylen/nodes/ComponentTypes.hpp"
+#include "haylen/nodes/NodesPlugin.hpp"
+
+namespace haylen::particles3d {
+
+Particles3DPlugin::Particles3DPlugin() : modules(std::make_unique<core::NamedRegistry<ModulesProvider, ModuleClient>>("particle module", "weather.wind", ModulesClient::kName)) {}
+
+Particles3DPlugin::~Particles3DPlugin() = default;
+
+void Particles3DPlugin::define(core::PluginDefinition& definition) {
+    definition.setId("haylen.particles3d");
+    definition.setName("3D particles");
+    definition.provide(*this);
+    definition.provide(ModulesClient::kName, modules->getObject());
+    definition.require(core::LifetimesClient::kName, lifetimesObject);
+    definition.require(graphics3d::Graphics3DPlugin::kService, graphicsObject);
+    definition.require(physics3d::Physics3DPlugin::kService, physicsObject);
+    definition.require(audio::Audio::kService, audioObject, core::PluginDefinition::Need::Optional);
+    definition.require(nodes::NodesPlugin::kService, nodesObject, core::PluginDefinition::Need::Optional);
+    definition.hook<&Particles3DPlugin::requestFrames>(core::Stages::kPlatform);
+}
+
+void Particles3DPlugin::start(core::Engine& engine) {
+    modules->start(core::LifetimesClient(lifetimesObject));
+    const graphics3d::Graphics3DPlugin& graphics = engine.getService<graphics3d::Graphics3DPlugin>();
+    kit = std::make_shared<ParticleKit3D>(engine.getGraphics(), graphics.getShaders(), engine.findService<audio::Audio>());
+    addEffectType(engine);
+
+    // An app that leaves out the nodes has no trees, so the type joins no registry of component types.
+    particles = std::make_shared<ParticlesComponent3D>(engine.getTypes(), ParticlesComponent3D::Services{.assets = engine.getAssets(), .jobs = engine.getJobs(), .graphics = graphics, .physics = engine.getService<physics3d::Physics3DPlugin>(), .kit = kit});
+    if (nodes::NodesPlugin* plugin = engine.findService<nodes::NodesPlugin>()) {
+        plugin->getComponentTypes().add(particles);
+    }
+}
+
+void Particles3DPlugin::stop(core::Engine&) {
+    emitters.clear();
+    systems.clear();
+    trails.clear();
+    kit->stop();
+    kit.reset();
+    modules->stop();
+}
+
+void Particles3DPlugin::addEffectType(core::Engine& engine) {
+    // clang-format off
+    engine.getAssets().addType<std::shared_ptr<Effect3D>, std::shared_ptr<Effect3D>, Effect3D>({
+        .name = std::string(kType),
+        .extensions = {".particles3d"},
+        .options = {graphics::TextureAssetOptions::kKeys.begin(), graphics::TextureAssetOptions::kKeys.end()},
+        .normalize = [](const core::Json& options) {
+            static_cast<void>(graphics::TextureAssetOptions::read(options));
+            return options;
+        },
+        .decode = [](assets::Manager::Request& request) {
+            const io::Package& package = *request.package;
+            const std::string text(request.bytes.begin(), request.bytes.end());
+            const Effect3D::Reader read = [&package](const std::string& path) { return package.readAsset(path); };
+            const Effect3D::ShapeReader readShapes = [&package](const Effect3D::MeshFile& file, const MeshShape3D::Options& options) { return readShape(package, file, options); };
+            return std::make_shared<Effect3D>(Effect3D::parse(text, request.path, read, readShapes));
+        },
+        .finalize = [this, &manager = engine.getAssets()](std::shared_ptr<Effect3D> effect, const assets::Manager::Request& request) {
+            effect->resolveModules([this](std::string_view name) { return findModule(name); });
+            effect->applyAssets({
+                .texture = [&](const std::string& path, const core::Json& options) {
+                    return manager.load<graphics::Texture>("texture", path, assetOptions({.type = "texture", .path = path, .options = options}, request.options));
+                },
+                .model = [&](const std::string& path) { return manager.load<graphics3d::Model3D>("model3d", path); },
+                .sound = [&](const std::string& path) { return manager.load<audio::Sound>("sound", path); },
+            });
+            return effect;
+        },
+        .dependencies = [](const std::shared_ptr<Effect3D>& effect, const assets::Manager::Request& request) {
+            std::vector<assets::Manager::Dependency> needed;
+            for (const Effect3D::AssetFile& file : effect->getAssetFiles()) {
+                needed.push_back({.type = file.type, .path = file.path, .options = assetOptions(file, request.options)});
+            }
+
+            return needed;
+        },
+    }, getLifetime());
+    // clang-format on
+}
+
+std::shared_ptr<MeshShape3D> Particles3DPlugin::readShape(const io::Package& package, const Effect3D::MeshFile& file, const MeshShape3D::Options& options) {
+    const std::vector<std::uint8_t> bytes = package.readAsset(file.path);
+    const graphics3d::ModelData3D model = graphics3d::ModelData3D::fromGltfWithoutImages(gltf::Reader::read(package, file.path, bytes));
+    if (file.mesh >= model.meshes.size()) {
+        throw std::invalid_argument(std::format("The model \"{}\" has no mesh {}, because its meshes number {} and count from 0.", file.path, file.mesh, model.meshes.size()));
+    }
+
+    const graphics3d::ModelData3D::Mesh& mesh = model.meshes[file.mesh];
+    return std::make_shared<MeshShape3D>(mesh.data, options, mesh.skinWeights ? &*mesh.skinWeights : nullptr);
+}
+
+core::Json Particles3DPlugin::assetOptions(const Effect3D::AssetFile& file, const core::Json& loadOptions) {
+    core::Json options = file.options;
+    if (file.type == "texture") {
+        options.update(loadOptions);
+    }
+
+    return options;
+}
+
+EmitterConfig3D::Module Particles3DPlugin::findModule(std::string_view name) const {
+    const auto entry = modules->resolve(name);
+    return {.name = std::string(name), .client = entry.client, .lifetime = entry.lifetime};
+}
+
+void Particles3DPlugin::requestFrames(core::Engine& engine, const core::Plugin::StageContext&) {
+    if (isMoving()) {
+        engine.getFrames().requestFrame(getLifetime());
+    }
+}
+
+bool Particles3DPlugin::isMoving() const {
+    return emitters.any([](const Emitter3D& emitter) { return emitter.isAlive(); }) || systems.any([](const System3D& system) { return system.isAlive(); }) || trails.any([](const Trail3D& trail) { return trail.isAlive(); });
+}
+
+std::shared_ptr<Emitter3D> Particles3DPlugin::makeEmitter(EmitterConfig3D config, std::uint64_t seed) {
+    auto emitter = std::make_shared<Emitter3D>(std::move(config), seed, requireKit());
+    emitters.add(emitter);
+    return emitter;
+}
+
+std::shared_ptr<System3D> Particles3DPlugin::makeSystem(const Effect3D& effect, std::uint64_t seed) {
+    auto system = std::make_shared<System3D>(effect, seed, requireKit());
+    systems.add(system);
+    return system;
+}
+
+std::shared_ptr<Trail3D> Particles3DPlugin::makeTrail(Trail3D::Options options) {
+    auto trail = std::make_shared<Trail3D>(std::move(options), requireKit());
+    trails.add(trail);
+    return trail;
+}
+
+void Particles3DPlugin::setEffect(const nodes::Component& component, std::shared_ptr<const Effect3D> effect) const {
+    requireType(component);
+    ParticlesComponent3D::setEffect(component, std::move(effect));
+}
+
+void Particles3DPlugin::setEmitter(const nodes::Component& component, const EmitterConfig3D& config) const {
+    requireType(component);
+    ParticlesComponent3D::setEmitter(component, config);
+}
+
+std::shared_ptr<System3D> Particles3DPlugin::getSystem(const nodes::Component& component) const {
+    requireType(component);
+    return ParticlesComponent3D::getEntry(component).system;
+}
+
+std::shared_ptr<Emitter3D> Particles3DPlugin::getEmitter(const nodes::Component& component) const {
+    requireType(component);
+    return ParticlesComponent3D::getEntry(component).emitter;
+}
+
+void Particles3DPlugin::requireType(const nodes::Component& component) const {
+    if (component.getType() != particles) {
+        throw std::invalid_argument("This call needs a component of the type \"particles3d\".");
+    }
+}
+
+const std::shared_ptr<ParticleKit3D>& Particles3DPlugin::requireKit() const {
+    if (!kit) {
+        throw std::logic_error("The 3D particles do not run yet.");
+    }
+
+    return kit;
+}
+
+} // namespace haylen::particles3d
