@@ -35,6 +35,9 @@ class WaylandFramePacer final : public FramePacer {
     // A Wayland surface takes its frame callbacks from any output that shows it.
     void followScreen() override;
 
+    // The callback that a surface still owes goes with it, and the next frame asks the new surface for its own.
+    void followWindow(SDL_Window* window) override;
+
     // Takes a wake event, which a tick of the timer sends with its own code.
     [[nodiscard]] bool receiveWake(const SDL_Event& event) override;
 
@@ -68,6 +71,7 @@ class WaylandFramePacer final : public FramePacer {
 
     // Makes the pacer of the window, or nothing outside a Wayland session.
     [[nodiscard]] static std::unique_ptr<WaylandFramePacer> create(SDL_Window* window);
+    [[nodiscard]] static wl_proxy* findSurface(SDL_Window* window) noexcept;
     static void receiveCallback(void* data, wl_callback* callback, std::uint32_t time);
     [[nodiscard]] static double getSeconds() noexcept;
     static std::uint64_t tickTimer(void* data, SDL_TimerID timer, std::uint64_t interval);

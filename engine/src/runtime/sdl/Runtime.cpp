@@ -365,6 +365,49 @@ bool Runtime::openWindow() {
     return Player::openGpuDevice();
 }
 
+// A window that opens again under a running app, whose graphics API started no more, takes the place of the one that the person saw. The pacer and the platform follow it as they followed the first one, and it shows at once.
+void Runtime::openFor(gpu::Api api) {
+    const core::AppConfig& config = Player::getOpeningConfig();
+    const DesktopClient desktop = RuntimeServices::find<DesktopClient>(Player::getKernel());
+    window.open(config.window, api);
+    if (const std::optional<math::Rect2D> frame = Player::getOpeningFrame()) {
+        desktop.setWindowFrame(*frame);
+    }
+
+    if (!started) {
+        return;
+    }
+
+    if (pacer != nullptr) {
+        pacer->followWindow(window.get());
+    }
+
+    if (desktop.isPresent()) {
+        desktop.watchWindow();
+    }
+
+    if (desktop.isPresent() && !config.window.transparent) {
+        desktop.setWindowBackground(config.splash.background);
+    }
+
+    window.show();
+}
+
+void Runtime::closeWindow() noexcept {
+    if (pacer != nullptr) {
+        pacer->followWindow(nullptr);
+    }
+
+    window.close();
+}
+
+void Runtime::renewGlContext() {
+    window.renewGlContext();
+    if (const GlContext* context = window.getGlContext()) {
+        outputs.renewGlContexts(*context);
+    }
+}
+
 // A runtime that closes never starts again, such as one that the system stopped at once from outside the frames, which AppKit does as it handles the quit of the Dock and of logging out.
 SDL_AppResult Runtime::iterate() {
     if (closing) {

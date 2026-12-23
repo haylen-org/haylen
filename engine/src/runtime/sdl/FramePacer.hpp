@@ -1,6 +1,7 @@
 #pragma once
 
 #include <SDL3/SDL_events.h>
+#include <SDL3/SDL_video.h>
 
 namespace haylen::platform::sdl {
 
@@ -19,6 +20,9 @@ class FramePacer {
 
     // Follows the window onto the screen that shows it now.
     virtual void followScreen() = 0;
+
+    // Follows the window that the runtime opened again for another graphics API, or lets go of the one that closes with null.
+    virtual void followWindow(SDL_Window* window) = 0;
 
     // Takes an event that wakes the main callbacks for a frame of the pacer, and returns whether the event was one.
     [[nodiscard]] virtual bool receiveWake(const SDL_Event& event) = 0;

@@ -116,6 +116,19 @@ OutputReport OutputWindows::getReport(std::uint32_t number) const {
     return found != entries.end() ? found->report : OutputReport{.ending = Output::Ending::App};
 }
 
+void OutputWindows::renewGlContexts(const GlContext& context) {
+    for (Entry& entry : entries) {
+        if (entry.gl == nullptr) {
+            continue;
+        }
+
+        entry.gl = std::make_unique<GlContext>(entry.window, context);
+        if (entry.report.surface) {
+            entry.report.surface->gl = entry.gl.get();
+        }
+    }
+}
+
 bool OutputWindows::holdsFocus() const noexcept {
     SDL_Window* focused = SDL_GetKeyboardFocus();
     return focused != nullptr && std::ranges::any_of(entries, [focused](const Entry& entry) { return entry.window == focused; });

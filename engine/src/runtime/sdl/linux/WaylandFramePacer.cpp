@@ -29,7 +29,7 @@ std::unique_ptr<WaylandFramePacer> WaylandFramePacer::create(SDL_Window* window)
     }
 
     void* handle = dlopen("libwayland-client.so.0", RTLD_NOW | RTLD_NOLOAD);
-    auto* surface = static_cast<wl_proxy*>(SDL_GetPointerProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_WAYLAND_SURFACE_POINTER, nullptr));
+    wl_proxy* surface = findSurface(window);
     if (handle == nullptr || surface == nullptr) {
         return nullptr;
     }
@@ -85,6 +85,23 @@ void WaylandFramePacer::pace(int, int hiddenRate, bool hidden) {
 
 void WaylandFramePacer::followScreen() {}
 
+void WaylandFramePacer::followWindow(SDL_Window* window) {
+    if (pending != nullptr) {
+        library.destroy(std::exchange(pending, nullptr));
+        gate.receiveCallback();
+    }
+
+    surface = findSurface(window);
+}
+
+wl_proxy* WaylandFramePacer::findSurface(SDL_Window* window) noexcept {
+    if (window == nullptr) {
+        return nullptr;
+    }
+
+    return static_cast<wl_proxy*>(SDL_GetPointerProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_WAYLAND_SURFACE_POINTER, nullptr));
+}
+
 // The callbacks of the compositor wake the main callbacks too, and their frames are due already.
 bool WaylandFramePacer::receiveWake(const SDL_Event& event) {
     if (event.type != wakeType) {
@@ -109,7 +126,7 @@ bool WaylandFramePacer::takeFrame() {
 
 // The callback goes with the next commit of the surface, the one that presents the frame.
 bool WaylandFramePacer::beginFrame() {
-    if (!gate.takePresent(getSeconds())) {
+    if (surface == nullptr || !gate.takePresent(getSeconds())) {
         return false;
     }
 
@@ -119,8 +136,9 @@ bool WaylandFramePacer::beginFrame() {
     return true;
 }
 
+// A frame whose window opened again while it played owes its callback to no surface.
 void WaylandFramePacer::endFrame(bool presented) {
-    if (!presented) {
+    if (!presented && pending != nullptr) {
         library.marshal(surface, WL_SURFACE_COMMIT, nullptr, library.getVersion(surface), 0);
     }
 }

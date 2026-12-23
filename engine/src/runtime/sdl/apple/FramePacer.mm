@@ -14,6 +14,8 @@ void FramePacer::followScreen() {
     [pacer followScreen];
 }
 
+void FramePacer::followWindow(SDL_Window*) {}
+
 bool FramePacer::receiveWake(const SDL_Event& event) {
     if (event.type != wakeType) {
         return false;

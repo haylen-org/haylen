@@ -21,6 +21,9 @@ class FramePacer final : public sdl::FramePacer {
     // Moves the display link onto the screen that the window shows on now, and on UIKit follows whether the window lies in a scene.
     void followScreen() override;
 
+    // The display link follows the screen, and Metal is the one graphics API of its window, which never opens again.
+    void followWindow(SDL_Window* window) override;
+
     [[nodiscard]] bool receiveWake(const SDL_Event& event) override;
     [[nodiscard]] bool takeFrame() override;
     [[nodiscard]] bool beginFrame() override;

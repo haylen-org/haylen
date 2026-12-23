@@ -411,7 +411,9 @@ void X11Desktop::startDrag() {
 }
 
 // The event loop of SDL drops events it does not handle, so a connection of its own hears the configure events of the window, the work area and RandR.
+// The watch of a window that closed ends before the one of the window that took its place.
 void X11Desktop::watch() {
+    release();
     if (getDisplay() == nullptr) {
         return;
     }

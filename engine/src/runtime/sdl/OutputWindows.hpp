@@ -48,6 +48,9 @@ class OutputWindows final {
     void closeAll() noexcept;
     [[nodiscard]] OutputReport getReport(std::uint32_t number) const;
 
+    // Draws into the windows through the context that took the place of the lost one of the window of the app.
+    void renewGlContexts(const GlContext& context);
+
     // Whether a window of an output holds the keyboard, which the window of the app then does not lose to another app.
     [[nodiscard]] bool holdsFocus() const noexcept;
 

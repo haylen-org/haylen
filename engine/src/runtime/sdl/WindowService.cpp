@@ -15,7 +15,6 @@
 #include "haylen/core/Log.hpp"
 #include "haylen/core/Utf8.hpp"
 #include "haylen/math/Rect2D.hpp"
-#include "haylen/platform/DesktopClient.hpp"
 #include "haylen/platform/SystemDisplaysClient.hpp"
 #include "platform/ContractAnswers.hpp"
 #include "platform/ContractDisplays.hpp"
@@ -37,12 +36,8 @@ void WindowService::setStyle(const WindowStyle& value) {
     }
 }
 
-// The window opens where `haylen.json` places it on the desktop.
 void WindowService::openFor(gpu::Api api) {
-    Runtime::find()->getWindow().open(Player::getOpeningConfig().window, api);
-    if (const std::optional<math::Rect2D> frame = Player::getOpeningFrame()) {
-        RuntimeServices::find<DesktopClient>(Player::getKernel()).setWindowFrame(*frame);
-    }
+    Runtime::find()->openFor(api);
 }
 
 gpu::Api WindowService::getApi() noexcept {
@@ -65,11 +60,11 @@ bool WindowService::isContextLost() noexcept {
 }
 
 void WindowService::renewContext() {
-    Runtime::find()->getWindow().renewGlContext();
+    Runtime::find()->renewGlContext();
 }
 
 void WindowService::closeSurface() noexcept {
-    Runtime::find()->getWindow().close();
+    Runtime::find()->closeWindow();
 }
 
 math::Vec2 WindowService::getFramebufferSize() noexcept {

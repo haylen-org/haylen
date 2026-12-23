@@ -181,6 +181,15 @@ class Runtime final {
     // Follows the window onto the screen that shows it now.
     void followScreen();
 
+    // Opens the window for a graphics API where `haylen.json` places it on the desktop.
+    void openFor(gpu::Api api);
+
+    // Closes the window, which opens again for the next graphics API.
+    void closeWindow() noexcept;
+
+    // Readies the contexts of OpenGL of the window and of the windows of the outputs, which share it, for the device that replaces a lost one.
+    void renewGlContext();
+
     // Follows whether the window shows anything, which changes the pace of its frames.
     void followVisibility();
 
