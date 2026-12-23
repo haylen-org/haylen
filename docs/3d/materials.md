@@ -711,7 +711,7 @@ local paint = graphics3d.newMaterial({baseColor = '#2F6FB0', clipCap = section})
 world:add({mesh = block, materials = {paint}, clipGroup = opened})
 ```
 
-A clip group takes a material in its `cap`, which closes the cuts through every member whose own material has no `clipCap`. A member of a group without a cap takes the one of the nearest group around it. On nodes, the property `cap` of the `clipGroup3d` component is the path of a [`.material3d` file](#material-files), and `graphics3d.setClipCap(component, material)` takes a material that the app made itself:
+A clip group takes a material in its `cap`, which closes the cuts through every member whose own material has no `clipCap`. A member whose material has a `depthWrite` of `'never'`, such as a glow or a [volume](volumes.md), is no solid body and stays open. A member of a group without a cap takes the one of the nearest group around it. On nodes, the property `cap` of the `clipGroup3d` component is the path of a [`.material3d` file](#material-files), and `graphics3d.setClipCap(component, material)` takes a material that the app made itself:
 
 ```lua
 model:addComponent('clipGroup3d', {planes = {m.vec4(-1, 0, 0, 0)}, cap = 'materials/section.material3d'})

@@ -41,8 +41,12 @@ ClipPlanes3D ClipOwners3D::gather() const {
 }
 
 const Material3D* ClipOwners3D::findCap() const noexcept {
-    const Material3D* const own = material.findClipCap();
-    return own != nullptr ? own : groups.findCap(group);
+    if (const Material3D* const own = material.findClipCap()) {
+        return own;
+    }
+
+    // A surface that never writes its depth, such as a glow or the box of a volume, is no solid body that a group could close.
+    return material.getOptions().depthWrite != Material3D::DepthWrite::Never ? groups.findCap(group) : nullptr;
 }
 
 std::uint32_t ClipOwners3D::getNumber() const noexcept {

@@ -89,7 +89,7 @@ local cuts = world:addClipGroup({planes = {m.plane3d(m.vec3(0.7, 0, 0.7), 0)}})
 volume.clipGroup = cuts
 ```
 
-A cut through solid values takes the light as a flat face, so it reads like a sliced apple.
+A cut through solid values takes the light as a flat face, so it reads like a sliced apple. The `cap` of a group closes the meshes alone, since the values of a volume fill its cut themselves.
 
 ## Light
 

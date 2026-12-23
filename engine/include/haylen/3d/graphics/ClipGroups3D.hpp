@@ -24,7 +24,7 @@ class ClipGroups3D final {
         // Whether the planes cut the shadows of the instances too. Without it an open machine casts the shadow of the whole one.
         bool shadows = false;
 
-        // The material that closes the cuts through the instances whose own materials have no cap, which `Material3D::checkClipCap` has to take, or none, which shows their inside.
+        // The material that closes the cuts through the instances whose own materials have no cap and do not keep from writing their depth, which `Material3D::checkClipCap` has to take, or none, which shows their inside.
         std::optional<Material3D> cap{};
 
         // The group that this one lies in.

@@ -555,6 +555,20 @@ TEST_F(Renderer3DTest, ClosesTheCutOfABatchWithTwoDraws) {
     EXPECT_EQ(drawn, nothing.getTotal());
 }
 
+// The cap of a clip group closes the solid members and leaves a glow open, which would otherwise wear a flat plate over its cut.
+TEST_F(Renderer3DTest, ClosesOnlyTheSolidMembersOfAClipGroup) {
+    const ClipGroup3D group = world->addClipGroup({.planes = {{.normal = {0.0F, 0.0F, -1.0F}}}, .cap = Material3D::create({})});
+    const MeshInstance3D member = addAt({0.0F, 0.0F, 0.0F}, Material3D::create({}));
+    world->joinClipGroup(member, group);
+    renderWorldEachFrame();
+    fixture.frames(2);
+    EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 3);
+
+    world->setMaterials(member, {Material3D::create({.alphaMode = Material3D::AlphaMode::Blend, .depthWrite = Material3D::DepthWrite::Never})});
+    fixture.frames(2);
+    EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 1);
+}
+
 // The planes of a camera and of a material cut a draw together up to one limit, which the draw checks.
 TEST_F(Renderer3DTest, RefusesMoreClipPlanesThanADrawTakes) {
     const math::Plane3D distant{.normal = {1.0F, 0.0F, 0.0F}, .distance = -100.0F};
