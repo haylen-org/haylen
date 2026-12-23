@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <map>
 #include <optional>
@@ -122,8 +123,8 @@ class CommandPalette final : public Component {
     bool stale = true;
     std::size_t highlighted = 0;
 
-    // The language that the texts of the commands read in when the list ranked, since a query matches their translations.
-    std::string rankedLanguage;
+    // The revision of the translations when the list ranked, since a query matches the translated texts of the commands.
+    std::uint64_t rankedTexts = 0;
     bool revealing = false;
 
     EditableText editor;

@@ -452,6 +452,16 @@ TEST_F(UiTest, SetsTheDirectionOfTheUiAndOfNodes) {
     EXPECT_NE(fixture.lua("ui.setDirection('up')").find("up"), std::string::npos);
 }
 
+// The texts of a language may change while the language stays, such as with the texts that a server delivers, so the nodes that show them take their new room.
+TEST_F(UiTest, LaysOutTheTextsThatChangeInTheSameLanguage) {
+    fixture.runLua("ui = require('haylen.ui') localization = require('haylen.localization') localization.add('en', {offer = 'Sale'})");
+    fixture.runLua("doc = ui.mount(ui.row{ui.label{id = 'offer', text = {key = 'offer'}, wrap = false}})");
+    fixture.frames(2);
+    fixture.runLua("before = doc:bounds('offer').width localization.add('en', {offer = 'Everything at half its price'})");
+    fixture.frames(1);
+    EXPECT_EQ(fixture.lua("return tostring(doc:bounds('offer').width > before * 2)"), "true");
+}
+
 TEST_F(UiTest, SwitchesThemesAndReadsInputCapture) {
     fixture.runLua("ui = require('haylen.ui')");
     EXPECT_EQ(fixture.lua("return ui.theme() .. ' ' .. table.concat(ui.themes(), ',')"), "dark dark,darkHighContrast,debug,light,lightHighContrast");

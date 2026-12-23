@@ -396,6 +396,11 @@ class Context final {
     // Returns the text a value shows: its literal, or its key translated into the current language, which the context keeps until the next frame begins.
     [[nodiscard]] std::string_view getText(const TextValue& value);
 
+    // Returns a number that changes whenever a translated text may read another way, such as with the language or with texts that a source delivers, which code that keeps a translation compares.
+    [[nodiscard]] std::uint64_t getTextRevision() const noexcept {
+        return catalogs.isPresent() ? catalogs.getRevision() : 1U;
+    }
+
     // Returns empty storage for a text that stays valid until the next frame begins, such as a translation, the bullets of a password or a shortened line, from slots that frames reuse.
     [[nodiscard]] std::string& getFrameText();
 

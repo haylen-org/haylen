@@ -192,7 +192,7 @@ void CommandPalette::render(Context& context, const math::Rect2D& bounds) {
     drawnList = list;
 
     const EditableText::Result typed = drawField(context, getField(context, bounds));
-    if (!query.empty() && context.getLanguage() != rankedLanguage) {
+    if (!query.empty() && context.getTextRevision() != rankedTexts) {
         stale = true;
     }
 
@@ -275,7 +275,7 @@ void CommandPalette::followKeys(Context& context) {
 // An empty query shows the recent commands first, the newest at the top, and then the others in their order. A query shows the commands whose text holds its characters in order, the best match first, and keeps the order of the commands between matches of one score.
 void CommandPalette::rank(Context& context) {
     stale = false;
-    rankedLanguage.assign(context.getLanguage());
+    rankedTexts = context.getTextRevision();
     shown.clear();
     scores.assign(commands.size(), 0);
 

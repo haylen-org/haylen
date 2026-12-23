@@ -359,9 +359,9 @@ std::string_view Context::getText(const TextValue& value) {
     }
 
     // A text keeps its translation until the catalog changes, so a text that the frame before drew reaches no catalog and allocates nothing.
-    const std::uint64_t revision = catalogs.getRevision();
+    const std::uint64_t revision = getTextRevision();
     if (value.translation.revision != revision) {
-        value.translation.text.assign(catalogs.getText(value.key, value.arguments));
+        value.translation.text.assign(catalogs.isPresent() ? catalogs.getText(value.key, value.arguments) : std::string_view(value.key));
         value.translation.revision = revision;
     }
 

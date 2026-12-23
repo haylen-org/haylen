@@ -447,7 +447,7 @@ void Ui::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
 
     // Text reads in the current language, and an automatic direction takes the one that language declares.
     const localization::CatalogsClient catalogs = engine.findClient<localization::CatalogsClient>();
-    const std::string_view language = catalogs.getLanguage();
+    const std::string_view language = catalogs.isPresent() ? catalogs.getLanguage() : std::string_view{};
     const bool rightToLeft = !language.empty() && catalogs.isRightToLeft(language);
     const text::Direction resolved = direction == text::Direction::Auto ? (rightToLeft ? text::Direction::RightToLeft : text::Direction::LeftToRight) : direction;
     context->setBaseWriting(resolved, std::string(language));
@@ -468,8 +468,8 @@ void Ui::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
     }
 
     // The groups of the mirror of the outputs take their label from the texts of the app, as the language changes.
-    const std::uint64_t texts = catalogs.getRevision();
-    if (mirrorTexts != texts) {
+    const std::uint64_t texts = context->getTextRevision();
+    if (catalogs.isPresent() && mirrorTexts != texts) {
         mirrorTexts = texts;
         accessibility.setOutputMirrorLabel(catalogs.has(kOutputMirrorKey) ? catalogs.getText(kOutputMirrorKey, core::Variant{}) : platform::Accessibility::kOutputMirrorLabel);
     }
@@ -1168,7 +1168,7 @@ void Ui::setTheme(std::string_view name, const ThemeTransition& transition) {
 }
 
 void Ui::noticeLayoutSources() {
-    std::uint64_t sources = images->getRevision() + images->getArrivals() + libraryRevision.value_or(0);
+    std::uint64_t sources = images->getRevision() + images->getArrivals() + libraryRevision.value_or(0) + context->getTextRevision();
     for (const auto& [name, shown] : shownFamilies) {
         sources += shown.revision;
     }
