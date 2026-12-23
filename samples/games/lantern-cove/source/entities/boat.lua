@@ -48,10 +48,14 @@ function Boat:launch(field)
     self:restart()
 end
 
--- Ties the boat up at the dock, empty.
 function Boat:restart()
-    local mooring = config.mooring
     self.cargo = {}
+    self:moor()
+end
+
+-- Ties the boat up at the dock with what lies in its hold.
+function Boat:moor()
+    local mooring = config.mooring
     self.body:setTransform(m.vec3(mooring.x, 0, mooring.z), m.fromAxisAngle(m.up(), mooring.turn))
     self.body.linearVelocity = m.vec3(0, 0, 0)
     self.body.angularVelocity = m.vec3(0, 0, 0)

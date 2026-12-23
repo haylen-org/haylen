@@ -31,7 +31,7 @@ function Settings.toggle(key)
     return Settings.row(key, ui.toggle{id = key, checked = preferences.get(key), onChange = function(event) preferences.set(key, event.checked) end})
 end
 
-function Settings.rows()
+function Settings:rows()
     local details = {{id = 'plain', text = widgets.text('settings.plain')}, {id = 'rich', text = widgets.text('settings.rich')}}
     local rows = {
         Settings.slider('music', 0, 1),
@@ -43,9 +43,18 @@ function Settings.rows()
         Settings.toggle('touch'),
     }
     if preferences.isDesktop() then
-        rows[#rows + 1] = Settings.toggle('fullscreen')
+        rows[#rows + 1] = Settings.row('fullscreen', ui.toggle{id = 'fullscreen', checked = window.fullscreen(), onChange = function(event) self:changeFullscreen(event.checked) end})
     end
     return rows
+end
+
+-- Asks for the other mode of the window, and shows the mode it has when the system refuses.
+function Settings:changeFullscreen(enabled)
+    preferences.askFullscreen(enabled, function()
+        if not self.closing then
+            self.gui:set('fullscreen', {checked = window.fullscreen()})
+        end
+    end)
 end
 
 function Settings:enter()
@@ -62,7 +71,7 @@ function Settings:enter()
             align = 'center',
             gap = 18,
             ui.label{text = widgets.text('settings.title'), font = 'title', textAlign = 'center', align = 'center'},
-            ui.scroll{maxHeight = 660, ui.settingsForm{children = Settings.rows()}},
+            ui.scroll{maxHeight = 660, ui.settingsForm{children = self:rows()}},
             ui.column{width = 420, align = 'center', widgets.button('back', 'settings.back', function() self:close() end, {sound = 'back'})},
         },
     }, {owner = self})

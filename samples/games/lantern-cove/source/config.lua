@@ -44,7 +44,7 @@ return {
     -- The seconds of each phase of a day, which starts with the day already bright.
     day = {dawn = 20, day = 150, dusk = 22, night = 95, start = 24},
 
-    player = {speed = 5.4, carrySpeed = 3.9, swimSpeed = 2.3, jump = 5.2, hearts = 5, mercy = 1.4, rest = 14, strikeReach = 2.1, strikeTime = 0.5, strikeHit = 0.24, reach = 2.2, swimDepth = 0.9},
+    player = {speed = 5.4, carrySpeed = 3.9, swimSpeed = 2.3, jump = 5.2, slope = 52, hearts = 5, mercy = 1.4, rest = 14, strikeReach = 2.1, strikeTime = 0.5, strikeHit = 0.24, reach = 2.2, swimDepth = 0.9},
     boat = {thrust = 7800, boarding = 3.4, landing = 5, limit = 86},
     beacon = {reach = 2.9, light = 15},
     crabs = {most = 8, perIsland = {5, 4, 5, 4}, interval = 6, speed = 3.1, chase = 17, reach = 1.35, windUp = 0.45, recover = 0.9, health = 2, damage = 1},

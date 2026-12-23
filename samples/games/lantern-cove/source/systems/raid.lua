@@ -13,6 +13,13 @@ local Raid = haylen.class('Raid')
 Raid.nearest = 9
 Raid.around = 19
 
+-- How much the ground may rise over two cells of the bake, which are 0.8 meters, so the crabs walk every slope that the player walks.
+Raid.rise = 1.2
+
+-- How far over the ground the player stands on something, and where the mesh is searched for the ground beside it.
+Raid.step = 0.2
+Raid.beside = {searchExtents = {3, 4, 3}}
+
 function Raid:init(cove)
     self.cove = cove
     self.random = m.random(73)
@@ -32,7 +39,7 @@ function Raid:buildAsync(owner)
     for _, beacon in ipairs(cove.beacons) do
         beacon:addTo(geometry)
     end
-    self.mesh = navigation3d.buildNavMeshAsync(geometry, {cellSize = 0.4, cellHeight = 0.2, agentRadius = 0.6, agentHeight = 1, agentMaxClimb = 0.5, owner = owner}):await()
+    self.mesh = navigation3d.buildNavMeshAsync(geometry, {cellSize = 0.4, cellHeight = 0.2, agentRadius = 0.6, agentHeight = 1, agentMaxClimb = Raid.rise, agentMaxSlope = math.rad(config.player.slope), owner = owner}):await()
     self.crowd = navigation3d.newCrowd(self.mesh, {maxAgents = config.crabs.most, maxAgentRadius = 0.6})
 end
 
@@ -78,7 +85,7 @@ end
 function Raid:summon()
     local player = self.cove.player.position
     local crab = self:hidden()
-    local place = crab and self.mesh:findRandomPointAround(player, Raid.around, {random = self.random})
+    local place = crab and self.mesh:findRandomPointAround(self.goal, Raid.around, {random = self.random})
     if not place then
         return false
     end
@@ -114,19 +121,31 @@ function Raid:guide(crab)
     elseif crab.position:distance(player) > 34 then
         crab:dig()
     elseif self:isPlayerInReach() and crab.position:distance(player) < config.crabs.chase * 1.4 then
-        self.crowd:setTarget(crab.agent, player)
+        self.crowd:setTarget(crab.agent, self.goal)
     else
         self.crowd:clearTarget(crab.agent)
     end
 end
 
+-- Finds what the crabs go for: the player, or the ground beside a boulder that the player stands on, which they cannot climb and which is no safe place.
+function Raid:mark()
+    local position = self.cove.player.position
+    local raised = self.cove.player.character.onGround and position.y > self.cove.island:heightAt(position.x, position.z) + Raid.step
+    local spot = raised and self.mesh:findNearest(position, Raid.beside)
+    self.goal = spot and spot.position or position
+end
+
+function Raid:isInClaws(crab, reach)
+    return self:isPlayerInReach() and crab.position:distance(self.goal) < reach
+end
+
 function Raid:canStrike(crab)
-    return self:isPlayerInReach() and crab.position:distance(self.cove.player.position) < config.crabs.reach
+    return self:isInClaws(crab, config.crabs.reach)
 end
 
 -- The claws close on the player who is still before the crab.
 function Raid:strike(crab)
-    if self:isPlayerInReach() and crab.position:distance(self.cove.player.position) < config.crabs.reach + 0.35 then
+    if self:isInClaws(crab, config.crabs.reach + 0.35) then
         self.cove:hurtPlayer(crab.position)
     end
 end
@@ -158,6 +177,7 @@ function Raid:takeStrike(from, facing)
 end
 
 function Raid:update(dt)
+    self:mark()
     local over = self.cove.won or self.cove.cycle.phase == 'dawn'
     if self.cove.cycle:isNight() and not over then
         self:bring(dt)

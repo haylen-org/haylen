@@ -36,7 +36,7 @@ function Lamplighter:init(cove)
         shape = physics3d.newCompound({{shape = capsule, position = {0, Lamplighter.height / 2, 0}}}),
         position = {0, 10, 0},
         stepHeight = 0.45,
-        maxSlopeAngle = math.rad(52),
+        maxSlopeAngle = math.rad(config.player.slope),
         strength = 260,
         category = 'player',
     })

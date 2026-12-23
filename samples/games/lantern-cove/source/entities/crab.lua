@@ -98,6 +98,11 @@ end
 function Crab:update(dt)
     self.time = self.time + dt
     self.lift = 0
+
+    -- The crowd moves its agent in every state, such as while a crab slows down to strike or a neighbor pushes it.
+    if self.agent then
+        self.position = self.cove.raid.crowd:position(self.agent)
+    end
     self[self.state](self, dt)
     if self.alive then
         self:place(dt)
@@ -130,7 +135,6 @@ end
 -- Runs after the player over the ground of the navigation mesh, away from the light of a burning beacon.
 function Crab:chasing(dt)
     local raid = self.cove.raid
-    self.position = raid.crowd:position(self.agent)
     self.stunned = math.max(0, (self.stunned or 0) - dt)
     self.think = self.think - dt
     if self.think <= 0 then

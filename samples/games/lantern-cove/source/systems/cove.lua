@@ -347,7 +347,7 @@ function Cove:veil()
     return self.faint < carry and m.smoothstep(0.3, carry - 0.1, self.faint) or 1 - m.smoothstep(carry + 0.2, Cove.faintTime, self.faint)
 end
 
--- Carries a player who fainted back to the camp, where the next morning begins.
+-- Carries a player who fainted back to the camp and the boat to the dock, where the next morning begins.
 function Cove:updateFaint(dt)
     if not self.faint then
         return
@@ -357,6 +357,7 @@ function Cove:updateFaint(dt)
     if before < Cove.carryTime and self.faint >= Cove.carryTime then
         self.raid:restart()
         self.player:restart()
+        self.boat:moor()
         if self.cycle.phase == 'night' or self.cycle.phase == 'dusk' then
             self.cycle:skipToDawn()
         end
