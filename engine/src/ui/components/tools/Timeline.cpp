@@ -55,7 +55,7 @@ void Timeline::describe(KindBuilder<Timeline>& builder) {
 void Timeline::completeProperties(const PropertyReader& reader) {
     for (const Track& track : tracks) {
         for (const Clip& clip : track.clips) {
-            if (clip.start + clip.length > duration) {
+            if (clip.start + clip.length > duration * (1.0 + kRounding)) {
                 reader.fail(reader.has("tracks") ? "tracks" : "duration", "leaves the clip \"" + clip.id + "\" past the end of \"duration\"");
             }
         }
@@ -71,12 +71,10 @@ void Timeline::completeProperties(const PropertyReader& reader) {
     zoomScale *= zoom / shownZoom;
     shownZoom = zoom;
 
-    if (picked && picked->track >= tracks.size()) {
-        picked.reset();
+    // A drag in progress starts again from its press over the new tracks or duration, while a change of anything else, such as the time of a playhead that plays, leaves it alone.
+    if (reader.has("tracks") || reader.has("duration")) {
+        drag.reset();
     }
-
-    drag.reset();
-    pressed.reset();
 }
 
 void Timeline::readTracks(PropertyReader& reader, std::string_view name, Invalidation what) {
@@ -134,7 +132,39 @@ void Timeline::readTracks(PropertyReader& reader, std::string_view name, Invalid
         parsed.push_back(std::move(track));
     }
 
+    // What the person picked and holds stays the same clip or key, wherever the new tracks place it.
+    const std::string pickedId = picked ? getItemId(*picked) : std::string();
+    const std::string pressedId = pressed ? getItemId(*pressed) : std::string();
     tracks = std::move(parsed);
+
+    if (picked) {
+        picked = findItem(picked->grip, pickedId);
+    }
+
+    if (pressed) {
+        pressed = findItem(pressed->grip, pressedId);
+    }
+}
+
+const std::string& Timeline::getItemId(const Target& target) const noexcept {
+    const Track& track = tracks[target.track];
+    return target.grip == Grip::Key ? track.keys[target.index].id : track.clips[target.index].id;
+}
+
+std::optional<Timeline::Target> Timeline::findItem(Grip grip, std::string_view itemId) const {
+    for (std::size_t track = 0; track < tracks.size(); ++track) {
+        const std::size_t count = grip == Grip::Key ? tracks[track].keys.size() : tracks[track].clips.size();
+
+        for (std::size_t index = 0; index < count; ++index) {
+            const Target target{.grip = grip, .track = track, .index = index};
+
+            if (getItemId(target) == itemId) {
+                return target;
+            }
+        }
+    }
+
+    return std::nullopt;
 }
 
 void Timeline::readClips(const PropertyReader& reader, std::string_view name, const core::Json& entry, Track& track) const {
@@ -527,7 +557,9 @@ void Timeline::followDrag(Context& context, const math::Rect2D& lanes, math::Vec
     const double moved = at - drag->grabbed;
     const double start = target.grip == Grip::Key ? tracks[target.track].keys[target.index].time : tracks[target.track].clips[target.index].start;
     const double length = target.grip == Grip::Key ? 0.0 : tracks[target.track].clips[target.index].length;
-    const double minimum = snap > 0.0 ? snap : duration / 1000.0;
+
+    // A clip shorter than a step keeps its length as the least that it can take.
+    const double minimum = std::min(length, snap > 0.0 ? snap : duration / 1000.0);
     if (target.grip == Grip::Clip) {
         const float row = getRowHeight(context);
         const float down = std::clamp((position.y - lanes.y) / row, 0.0F, static_cast<float>(tracks.size() - 1));

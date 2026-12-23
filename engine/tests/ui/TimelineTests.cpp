@@ -14,6 +14,7 @@
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/platform/Event.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/Theme.hpp"
 #include "support/UiFixture.hpp"
@@ -147,6 +148,47 @@ TEST_F(TimelineKindTest, ResizesAClipFromEitherEndAndMovesAKey) {
     frames();
     EXPECT_EQ(findLastEvent("moveKey").value, (core::Json{{"key", "flash"}, {"track", "b"}, {"time", 8.0}}));
     EXPECT_EQ(countEvents("timeline:moveClip"), 0U);
+}
+
+// An app that plays sets the time in every frame, and one that saves sets the tracks again, while the person drags a clip.
+TEST_F(TimelineKindTest, KeepsAClipInTheHandWhileTheAppChangesTheTimeAndTheTracks) {
+    auto gui = mountTimeline();
+    pointer(platform::Event::Type::MouseMove, at(*gui, 3.5, 0));
+    frames();
+    pointer(platform::Event::Type::MouseDown, at(*gui, 3.5, 0));
+    frames();
+    pointer(platform::Event::Type::MouseMove, at(*gui, 4.5, 0));
+    frames();
+    gui->set("timeline", {{"time", 1.0}});
+    pointer(platform::Event::Type::MouseMove, at(*gui, 5.0, 0));
+    frames();
+    gui->set("timeline", {{"tracks", {{{"id", "b"}}, {{"id", "a"}, {"clips", {{{"id", "intro"}, {"start", 2.0}, {"length", 3.0}}}}}}}});
+    pointer(platform::Event::Type::MouseMove, at(*gui, 5.5, 1));
+    frames();
+    pointer(platform::Event::Type::MouseUp, at(*gui, 5.5, 1));
+    frames(2);
+    EXPECT_EQ(findLastEvent("moveClip").value, (core::Json{{"clip", "intro"}, {"track", "a"}, {"start", 4.0}}));
+
+    // The clip that the drag picked leaves with new tracks, so the arrows move the playhead again.
+    gui->set("timeline", {{"tracks", core::Json::array({{{"id", "a"}}, {{"id", "b"}}})}});
+    gui->command(getUi().getContext(), "timeline", "focus", core::Json::object());
+    frames(3);
+    key(input::Key::Right);
+    key(input::Key::Right);
+    EXPECT_EQ(countEvents("timeline:moveClip"), 1U);
+    EXPECT_GE(countEvents("timeline:seek"), 1U);
+}
+
+// A clip shorter than a step of the snap keeps its start and its length when the person pulls an end over the other.
+TEST_F(TimelineKindTest, KeepsAClipShorterThanAStepWithinTheDuration) {
+    auto gui = mountTimeline(R"({"kind": "timeline", "id": "timeline", "width": 520, "duration": 10, "snap": 2, "labelWidth": 120, "tracks": [{"id": "a", "clips": [{"id": "hit", "start": 0, "length": 1}]}]})");
+    const math::Vec2 start = at(*gui, 0.0, 0) + math::Vec2{2.0F, 0.0F};
+    drag(start, start + math::Vec2{80.0F, 0.0F});
+    frames();
+
+    const core::Json clip = getTracks(*gui).at(0).at("clips").at(0);
+    EXPECT_EQ(clip.at("start"), 0.0);
+    EXPECT_EQ(clip.at("length"), 1.0);
 }
 
 TEST_F(TimelineKindTest, PicksAndMovesWithTheArrowsOnceFocused) {

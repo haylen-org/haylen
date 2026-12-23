@@ -158,6 +158,9 @@ class Timeline final : public Component {
     static constexpr float kGripWidth = 8.0F;
     static constexpr std::size_t kFocusSteps = 100;
 
+    // The share of the duration by which a clip may pass its end, which the rounding of its start and its length takes.
+    static constexpr double kRounding = 1.0e-9;
+
     void readTracks(PropertyReader& reader, std::string_view name, Invalidation what);
     [[nodiscard]] core::Json writeTracks(std::string_view name) const;
     void readClips(const PropertyReader& reader, std::string_view name, const core::Json& entry, Track& track) const;
@@ -174,6 +177,8 @@ class Timeline final : public Component {
     [[nodiscard]] double getStep() const noexcept;
 
     // The start and length of a clip, or the time of a key, as it shows, which a drag changes until it ends.
+    [[nodiscard]] const std::string& getItemId(const Target& target) const noexcept;
+    [[nodiscard]] std::optional<Target> findItem(Grip grip, std::string_view itemId) const;
     [[nodiscard]] static Target toPicked(const Target& target) noexcept;
     [[nodiscard]] bool isDragged(const Target& target) const noexcept;
     [[nodiscard]] std::size_t getShownTrack(const Target& target) const noexcept;
