@@ -47,6 +47,7 @@
 #include "haylen/3d/graphics/PostEffect3D.hpp"
 #include "haylen/3d/graphics/PostSettings3D.hpp"
 #include "haylen/3d/graphics/Primitives3D.hpp"
+#include "haylen/3d/graphics/Quality3D.hpp"
 #include "haylen/3d/graphics/ReflectionProbeInstance3D.hpp"
 #include "haylen/3d/graphics/RenderSettings3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
@@ -1482,6 +1483,12 @@ TEST_F(Renderer3DTest, TakesTheLightsThatReachTheViewUpToItsLimit) {
     fixture.engine().getFrameComposer().reportStats(counters);
     EXPECT_EQ(counters.get("lights3D"), getRenderer().getLightBudget());
     EXPECT_EQ(counters.get("lightsCut3D"), 13U);
+
+    Quality3D quality = getRenderer().getQuality();
+    quality.lights = 16;
+    getRenderer().setQuality(quality);
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().lights, 16U);
 }
 
 // A view draws the decals that it sees, those that cover the most of it once there are more than it holds, and counts the ones it leaves out, while a decal that is hidden, sees no layer, covers nothing, lies out of sight or past its distance is no decal of the view.
@@ -2220,6 +2227,50 @@ TEST_F(Renderer3DTest, DrawsSoftShadowsThroughProgramsOfTheirOwn) {
     EXPECT_EQ(getRenderer().getStats().shadowTiles, 4U);
     EXPECT_EQ(getRenderer().getStats().shadowTilesCached, 7U);
     EXPECT_EQ(getGpu().getLastFrame().passes.size(), passes - 21 - 1 + 12);
+}
+
+// A light that names no cascades takes those of the quality, in the frame after the change, and one that names them keeps them. A quality of another filter waits for the programs of the views, a later change takes its place, and one whose owner ends first changes nothing.
+TEST_F(Renderer3DTest, ChangesTheQualityWhileItsViewsDrawOn) {
+    static_cast<void>(addAt({}, Material3D::create()));
+    const LightInstance3D sun = world->addLight({.direction = {0.0F, -1.0F, -1.0F}, .castsShadows = true});
+    renderWorldEachFrame();
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().shadowTiles, 4U);
+
+    std::vector<bool> answers;
+    // clang-format off
+    const auto answer = [&answers](bool applied) {
+        answers.push_back(applied);
+    };
+    // clang-format on
+    getRenderer().setQuality(Quality3D::getPreset(Quality3D::Preset::Medium), answer);
+    fixture.frames(1);
+    EXPECT_EQ(answers, std::vector<bool>{true});
+    EXPECT_EQ(getRenderer().getStats().shadowTiles, 3U);
+    lighting3d::Light3D options = world->getLight(sun);
+    options.shadowCascades = 2;
+    world->setLight(sun, options);
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().shadowTiles, 2U);
+
+    Quality3D soft = getRenderer().getQuality();
+    soft.shadows.filter = lighting3d::Light3D::ShadowFilter::Vsm;
+    getRenderer().setQuality(soft, answer);
+    soft.shadows.filter = lighting3d::Light3D::ShadowFilter::Pcss;
+    getRenderer().setQuality(soft, answer);
+    EXPECT_EQ(answers, (std::vector<bool>{true, false}));
+    ASSERT_TRUE(fixture.frameUntil([this] { return !getRenderer().isChangingQuality(); }));
+    EXPECT_EQ(answers, (std::vector<bool>{true, false, true}));
+    EXPECT_EQ(getRenderer().getQuality(), soft);
+    ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
+
+    core::LifetimeSource owner;
+    getRenderer().setQuality(Quality3D::getPreset(Quality3D::Preset::Low), answer, owner.getLifetime());
+    owner.end();
+    fixture.frames(1);
+    EXPECT_FALSE(getRenderer().isChangingQuality());
+    EXPECT_EQ(getRenderer().getQuality(), soft);
+    EXPECT_EQ(answers.size(), 3U);
 }
 
 // A device that samples no depth image, or whose draws break their comparisons when they also read depths, draws the lights of 3D without shadows and says why in the log once.

@@ -151,25 +151,26 @@ The lights, decals and reflection probes past their limits and the draws that wa
 | Blended surfaces over each other | The alpha mode `mask` or `hashed`, which hide what lies behind them. |
 | The time of the first draws | The [features](rendering.md#features-of-3d) that the app lists, which leave out the variants that it never draws, the [pipelines that compile in the background](#pipelines-that-compile-in-the-background), and a [world that is ready before it shows](#a-world-that-is-ready-before-it-shows). |
 
-The key `quality` of the `graphics3d` section of `haylen.json` picks a start for a whole app, as [the camera of the app](rendering.md#the-camera-of-the-app) explains, and an app that offers a choice to the person changes its cameras while it runs:
+The [quality](rendering.md#quality) of the renderer holds what a whole app spends on shadows, lights and reflection probes and what its cameras start from. An app that offers a choice to the person changes it while it runs, together with the effects of its cameras:
 
 ```lua
 local graphics3d = require('haylen.graphics3d')
 
 local Quality = {}
 
-Quality.levels = {
-    low = {resolutionScale = 0.75, antialiasing = nil, effects = {}},
-    medium = {resolutionScale = 1, antialiasing = 'fxaa', effects = {'ambientOcclusion'}},
-    high = {resolutionScale = 1, antialiasing = 'temporal', effects = {'ambientOcclusion', 'contactShadows', 'screenReflections'}},
+Quality.effects = {
+    low = {},
+    medium = {'ambientOcclusion'},
+    high = {'ambientOcclusion', 'contactShadows', 'screenReflections'},
 }
 
--- Gives the camera the settings of one of the levels.
+-- Changes the quality of the renderer and gives a camera what the new cameras of that quality start with.
 function Quality.apply(camera, name)
-    local level = Quality.levels[name]
-    camera.resolutionScale = level.resolutionScale
-    camera.antialiasing = level.antialiasing
-    camera.effects = level.effects
+    graphics3d.setQualityAsync(name)
+    local preset = graphics3d.qualityPreset(name)
+    camera.resolutionScale = preset.resolutionScale
+    camera.antialiasing = preset.antialiasing ~= '' and preset.antialiasing or nil
+    camera.effects = Quality.effects[name]
 end
 
 Quality.apply(graphics3d.newCamera(), 'medium')

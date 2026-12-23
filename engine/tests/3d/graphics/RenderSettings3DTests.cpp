@@ -1,11 +1,14 @@
 #include <gtest/gtest.h>
 
+#include <cstdint>
 #include <optional>
 #include <stdexcept>
 #include <string>
 
 #include "haylen/3d/graphics/Camera3D.hpp"
+#include "haylen/3d/graphics/Quality3D.hpp"
 #include "haylen/3d/graphics/RenderSettings3D.hpp"
+#include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/JsonReader.hpp"
 
@@ -49,13 +52,30 @@ TEST_F(RenderSettings3DTest, StartsTheCameraFromTheQualityAndThenFromEachKey) {
     EXPECT_FLOAT_EQ(high.camera.resolutionScale, 2.0F);
     EXPECT_EQ(high.camera.upscaling, Camera3D::Upscaling::Sharp);
     EXPECT_FLOAT_EQ(high.camera.sharpness, 0.25F);
-    EXPECT_EQ(RenderSettings3D::getQualityCamera(RenderSettings3D::Quality::High).antialiasing, "temporal");
     EXPECT_TRUE(read("{}").camera == Camera3D{});
+}
+
+// A quality starts from its preset and changes the values that it names, one without a preset starts from what the engine starts with, and the keys of the section for the camera change it last. A light and its shadows keep the values that they name.
+TEST_F(RenderSettings3DTest, ReadsAQualityFromItsPresetAndItsValues) {
+    const Quality3D quality = read(R"({"antialiasing": "smaa", "quality": {"preset": "low", "shadows": {"distance": 30, "filter": "pcss"}, "lights": 32, "reflectionProbes": {"facesPerFrame": 2}, "resolutionScale": 0.5}})").quality;
+    EXPECT_EQ(quality.shadows, (Quality3D::Shadows{.cascades = 2, .distance = 30.0F, .filter = lighting3d::Light3D::ShadowFilter::Pcss}));
+    EXPECT_EQ(quality.lights, std::optional<std::uint32_t>(32));
+    EXPECT_EQ(quality.reflectionProbes.facesPerFrame, 2);
+    EXPECT_EQ(quality.antialiasing, "smaa");
+    EXPECT_EQ(quality.samples, 1);
+    EXPECT_FLOAT_EQ(quality.resolutionScale, 0.5F);
+    EXPECT_EQ(read(R"({"quality": {}})").quality, Quality3D{});
+
+    const Quality3D::Shadows resolved = quality.shadows.resolve({.shadowDistance = 80.0F, .shadowFilter = lighting3d::Light3D::ShadowFilter::Pcf});
+    EXPECT_EQ(resolved, (Quality3D::Shadows{.cascades = 2, .distance = 80.0F, .filter = lighting3d::Light3D::ShadowFilter::Pcf}));
 }
 
 TEST_F(RenderSettings3DTest, RefusesAnUnknownKeyAndAWrongValueWithTheKey) {
     EXPECT_EQ(refusal(R"({"variants": []})"), "The key \"graphics3d\" of \"haylen.json\" has the unknown key \"variants\". It takes \"features\", \"lights\", \"decalTextureSize\", \"quality\", \"antialiasing\", \"samples\", \"toneMapping\", \"resolutionScale\", \"upscaling\" or \"sharpness\".");
     EXPECT_EQ(refusal(R"({"quality": "ultra"})"), "The key \"graphics3d.quality\" of \"haylen.json\" needs \"low\", \"medium\" or \"high\", not \"ultra\".");
+    EXPECT_EQ(refusal(R"({"quality": {"shadows": {"cascades": 5}}})"), "The key \"graphics3d.quality.shadows.cascades\" of \"haylen.json\" needs a whole number from 1 to 4, not 5.");
+    EXPECT_EQ(refusal(R"({"lights": 64, "quality": {"lights": 65}})"), "The key \"graphics3d.quality.lights\" of \"haylen.json\" needs a whole number from 1 to 64, the lights that \"graphics3d.lights\" of \"haylen.json\" makes room for, not 65.");
+    EXPECT_NE(refusal(R"({"features": ["shadows"], "quality": {"shadows": {"filter": "vsm"}}})").find("Add \"softShadows\" to \"graphics3d.features\""), std::string::npos);
     EXPECT_EQ(refusal(R"({"lights": 0})"), "The key \"graphics3d.lights\" of \"haylen.json\" needs a whole number from 1 to 2048, not 0.");
     EXPECT_EQ(refusal(R"({"decalTextureSize": 500})"), "The key \"graphics3d.decalTextureSize\" of \"haylen.json\" needs a power of 2 from 64 to 2048, not 500.");
     EXPECT_EQ(refusal(R"({"samples": 3})"), "The key \"graphics3d.samples\" of \"haylen.json\" needs 1, 2, 4 or 8, not 3.");

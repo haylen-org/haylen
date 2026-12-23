@@ -28,33 +28,15 @@ RenderSettings3D RenderSettings3D::readSection(const core::JsonReader& section) 
         }
     }
 
-    readCamera(section, settings.camera);
+    settings.readQuality(section);
+    settings.readCamera(section);
     return settings;
 }
 
-Camera3D RenderSettings3D::getQualityCamera(Quality quality) {
-    Camera3D camera;
-    switch (quality) {
-    case Quality::Low:
-        camera.samples = 1;
-        camera.resolutionScale = 0.75F;
-        break;
-    case Quality::Medium:
-        camera.samples = 1;
-        camera.antialiasing = "fxaa";
-        break;
-    case Quality::High:
-        camera.antialiasing = "temporal";
-        break;
-    }
-
-    return camera;
-}
-
-// The quality gives the camera its start, and each key of the section then changes one setting of it.
-void RenderSettings3D::readCamera(const core::JsonReader& section, Camera3D& camera) {
-    if (const std::optional<core::JsonReader> quality = section.find("quality")) {
-        camera = getQualityCamera(quality->readName<Quality>());
+// The quality gives the values of a new camera, and each key of the section then changes one of them.
+void RenderSettings3D::readQuality(const core::JsonReader& section) {
+    if (const std::optional<core::JsonReader> chosen = section.find("quality")) {
+        quality = Quality3D::read(*chosen, quality, lights);
     }
 
     if (const std::optional<core::JsonReader> antialiasing = section.find("antialiasing")) {
@@ -63,18 +45,22 @@ void RenderSettings3D::readCamera(const core::JsonReader& section, Camera3D& cam
             antialiasing->fail("the name of an antialiasing, such as \"temporal\", \"fxaa\" or \"smaa\", or null for none");
         }
 
-        camera.antialiasing = named ? antialiasing->readText() : std::string{};
+        quality.antialiasing = named ? antialiasing->readText() : std::string{};
     }
 
     if (const std::optional<core::JsonReader> samples = section.find("samples")) {
-        const int count = samples->readWhole<int>();
-        if (count != 1 && count != 2 && count != 4 && count != 8) {
-            samples->fail("1, 2, 4 or 8");
-        }
-
-        camera.samples = count;
+        quality.samples = Quality3D::readSamples(*samples);
     }
 
+    if (const std::optional<core::JsonReader> scale = section.find("resolutionScale")) {
+        quality.resolutionScale = Quality3D::readResolutionScale(*scale);
+    }
+
+    quality.check(features, lights);
+}
+
+void RenderSettings3D::readCamera(const core::JsonReader& section) {
+    quality.applyTo(camera);
     if (const std::optional<core::JsonReader> toneMapping = section.find("toneMapping")) {
         const std::string name = toneMapping->readText();
         if (name.empty()) {
@@ -82,10 +68,6 @@ void RenderSettings3D::readCamera(const core::JsonReader& section, Camera3D& cam
         }
 
         camera.post.toneMapping = name;
-    }
-
-    if (const std::optional<core::JsonReader> scale = section.find("resolutionScale")) {
-        camera.resolutionScale = scale->readFloat(0.25F, 4.0F);
     }
 
     if (const std::optional<core::JsonReader> upscaling = section.find("upscaling")) {

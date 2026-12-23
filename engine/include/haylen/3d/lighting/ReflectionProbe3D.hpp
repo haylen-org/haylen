@@ -25,6 +25,9 @@ struct ReflectionProbe3D {
     static constexpr int kMinResolution = 16;
     static constexpr int kMaxResolution = 512;
 
+    // The most faces of a capture that a frame draws, which are all the faces of a cube.
+    static constexpr int kMaxFacesPerFrame = 6;
+
     // The middle of the box in the world, its rotation, and its size in meters along its own axes.
     math::Vec3 position{};
     math::Quat rotation = math::Quat::identity();
@@ -53,8 +56,8 @@ struct ReflectionProbe3D {
     // The seconds from the start of a capture to the next one for a probe that updates by an interval, where 0 starts the next one as soon as the last one shows.
     float updateInterval = 0.0F;
 
-    // The faces of a capture that the renderer draws in one frame, from 1 to 6, so the cost of a capture spreads over frames. Until the app shows its first complete frame, a frame draws all six.
-    int facesPerFrame = 1;
+    // The faces of a capture that the renderer draws in one frame, from 1 to `kMaxFacesPerFrame`, so the cost of a capture spreads over frames, or none for the faces that the quality of the renderer gives. Until the app shows its first complete frame, a frame draws all six.
+    std::optional<int> facesPerFrame{};
 
     // The instances that take the light of the probe, those whose layers share a bit with its own, and the instances that its captures draw.
     std::uint32_t layers = 0xFFFFFFFFU;

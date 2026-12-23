@@ -11,6 +11,7 @@
 #include "haylen/3d/graphics/DepthConvention3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
+#include "haylen/3d/graphics/Quality3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/math/DVec3.hpp"
@@ -143,8 +144,9 @@ class ShadowPlanner3D final {
         float farthest = 0.0F;
     };
 
-    // The shadows of one view: its cascades, which keep their lists of casters, the footprints of what it holds, its requests for tiles of spot and point lights, whether its lights filter their shadows with percentage-closer soft shadows or with moments, which pick the variants of its surfaces, and whether a light asked for the moments on a device without them.
+    // The shadows of one view: what the quality gives the lights that leave their values to it, its cascades, which keep their lists of casters, the footprints of what it holds, its requests for tiles of spot and point lights, whether its lights filter their shadows with percentage-closer soft shadows or with moments, which pick the variants of its surfaces, and whether a light asked for the moments on a device without them.
     struct Plan {
+        Quality3D::Shadows quality;
         std::array<Tile, kCascades> cascades;
         std::vector<Footprint> footprints;
         std::vector<Request> requests;
@@ -197,11 +199,11 @@ class ShadowPlanner3D final {
         return transmittanceDrawn;
     }
 
-    // The filter that the shadows of a light take on the device: its own, or the percentage-closer filter for a variance filter on a device without the moments.
-    [[nodiscard]] lighting3d::Light3D::ShadowFilter getFilter(const lighting3d::Light3D& light) const noexcept;
+    // The filter that the shadows take on the device: the one asked for, or the percentage-closer filter for a variance filter on a device without the moments.
+    [[nodiscard]] lighting3d::Light3D::ShadowFilter getFilter(lighting3d::Light3D::ShadowFilter asked) const noexcept;
 
-    // Starts the plan of a view, which then holds no tile.
-    void begin(Plan& plan, const Camera3D& camera) const noexcept;
+    // Starts the plan of a view, which then holds no tile, with what the quality gives the lights that leave their values to it.
+    void begin(Plan& plan, const Camera3D& camera, const Quality3D::Shadows& quality) const noexcept;
 
     // Plans the cascades of a directional light for a camera with its projection and its view matrix, and returns its first tile plus 1, which the lights block of the view keeps, or 0 when the plan holds a directional light already or the view lies past its shadows. The projection takes no jitter, whose steps would change the size of the texels in every frame.
     [[nodiscard]] float addSun(Plan& plan, const RenderWorld3D& world, const Camera3D& camera, const math::Mat4& projection, const math::Mat4& viewMatrix, const lighting3d::Light3D& light) const;
@@ -211,7 +213,7 @@ class ShadowPlanner3D final {
     [[nodiscard]] float addPoint(Plan& plan, std::uint32_t place, std::size_t index, const lighting3d::Light3D& light, const math::Mat4& viewProjection, math::Vec3 up, float height) const;
 
     // Prepares the tile of a spot light, or of a face of a point light, at its pixels: its projection, its casters and what the block holds for it. Returns the digest of what it shows, which changes whenever the light or one of its casters changes what the tile holds.
-    [[nodiscard]] std::uint64_t prepareLocal(Tile& tile, Slot& slot, const RenderWorld3D& world, const lighting3d::Light3D& light, std::uint32_t face, const math::Rect2D& pixels) const;
+    [[nodiscard]] std::uint64_t prepareLocal(Tile& tile, Slot& slot, const RenderWorld3D& world, const lighting3d::Light3D& light, const Quality3D::Shadows& quality, std::uint32_t face, const math::Rect2D& pixels) const;
 
     // Puts what the block holds for a tile at its place.
     static void setSlot(Block& block, std::size_t index, const Slot& slot) noexcept;
@@ -264,8 +266,8 @@ class ShadowPlanner3D final {
     [[nodiscard]] math::Rect2D getCascadePixels(std::size_t cascade) const noexcept;
     [[nodiscard]] math::Mat4 makeLookup(const math::Mat4& viewProjection, const math::Rect2D& pixels) const noexcept;
     [[nodiscard]] std::array<float, 4> makeRect(const math::Rect2D& pixels) const noexcept;
-    [[nodiscard]] std::array<float, 4> makeFilter(const lighting3d::Light3D& light, const math::Mat4& projection, bool perspective) const noexcept;
-    void fillTile(Tile& tile, Slot& slot, const lighting3d::Light3D& light, const math::Mat4& projection, const math::Mat4& lightView, const math::Rect2D& pixels, const std::array<float, 4>& info, bool perspective) const;
+    [[nodiscard]] std::array<float, 4> makeFilter(const lighting3d::Light3D& light, lighting3d::Light3D::ShadowFilter filter, const math::Mat4& projection, bool perspective) const noexcept;
+    void fillTile(Tile& tile, Slot& slot, const lighting3d::Light3D& light, lighting3d::Light3D::ShadowFilter filter, const math::Mat4& projection, const math::Mat4& lightView, const math::Rect2D& pixels, const std::array<float, 4>& info, bool perspective) const;
     void addRequest(Plan& plan, std::uint32_t place, std::size_t index, const lighting3d::Light3D& light, std::uint32_t face, float texels) const;
     [[nodiscard]] std::uint64_t collectCasters(Tile& tile, const RenderWorld3D& world, const math::Frustum3D& frustum) const;
     [[nodiscard]] std::uint64_t addCasters(Tile& tile, const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t level, std::uint64_t shapes) const;

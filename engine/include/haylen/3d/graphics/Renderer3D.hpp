@@ -25,6 +25,7 @@
 #include "haylen/3d/graphics/Parameters3D.hpp"
 #include "haylen/3d/graphics/PathTracing3D.hpp"
 #include "haylen/3d/graphics/PostEffect3D.hpp"
+#include "haylen/3d/graphics/Quality3D.hpp"
 #include "haylen/3d/graphics/RenderSettings3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/SceneTransition3D.hpp"
@@ -140,9 +141,9 @@ class Renderer3D final : public graphics::FrameSource {
     Renderer3D(const Renderer3D&) = delete;
     Renderer3D& operator=(const Renderer3D&) = delete;
 
-    // Makes the GPU objects and the built-in effects of the renderer on the device, and drops them again, which its plugin does as it starts and stops. A renderer draws only while it runs, so the calls that draw, capture or add to it throw `std::logic_error` before it starts and after it stops. Throws `std::logic_error` when the renderer already runs, and `std::invalid_argument` for a light budget or a size of the decal textures outside its range.
-    // The light budget is the most lights that light the surfaces of one view, from 1 to `RenderSettings3D::kMaxLights`, of which a surface reads every light without a position and only the lights with one whose spheres reach the cluster of the view it lies in. The clusters list each light in 16 bits, and a view whose lights each reach every cluster still lists them in the 2048 rows of a data image that every device holds. The textures of the decals of a view lie in one texture array whose layers are `decalTextureSize` pixels on a side, a power of 2.
-    void start(graphics::Device& device, core::JobSystem& jobs, graphics::FrameComposer& composer, const Shaders3D& shaders, std::uint32_t lightBudget, int decalTextureSize);
+    // Makes the GPU objects and the built-in effects of the renderer on the device, and drops them again, which its plugin does as it starts and stops. A renderer draws only while it runs, so the calls that draw, capture or add to it throw `std::logic_error` before it starts and after it stops. Throws `std::logic_error` when the renderer already runs, and `std::invalid_argument` for a light budget or a size of the decal textures outside its range and for a quality that `Quality3D::check` refuses.
+    // The light budget is the most lights that light the surfaces of one view, from 1 to `RenderSettings3D::kMaxLights`, of which a surface reads every light without a position and only the lights with one whose spheres reach the cluster of the view it lies in. The clusters list each light in 16 bits, and a view whose lights each reach every cluster still lists them in the 2048 rows of a data image that every device holds. The textures of the decals of a view lie in one texture array whose layers are `RenderSettings3D::decalTextureSize` pixels on a side, a power of 2.
+    void start(graphics::Device& device, core::JobSystem& jobs, graphics::FrameComposer& composer, const Shaders3D& shaders, const RenderSettings3D& settings);
     void stop() noexcept;
     [[nodiscard]] bool isRunning() const noexcept;
 
@@ -379,6 +380,15 @@ class Renderer3D final : public graphics::FrameSource {
     void setScreenColorSpace(graphics::Texture::ColorSpace value);
 
     [[nodiscard]] std::uint32_t getLightBudget() const noexcept;
+
+    using QualityCallback = std::function<void(bool applied)>;
+
+    // Changes what the renderer spends on light and shadow while the app runs, and calls `done` on the frame thread with true once the views draw with it. A quality of another shadow filter first compiles what the views of the app need with it, over the next frames, while they draw on with the quality they have, so no surface leaves the screen, and any other takes effect in the frame that the app draws next. Another change before that takes its place, whose `done` is called with false, as it is when the renderer stops, and a change whose owner ends leaves the quality as it is without a word. Throws `std::invalid_argument` as `Quality3D::check` does.
+    void setQuality(const Quality3D& value, QualityCallback done = {}, core::Lifetime owner = {});
+
+    // The quality that the views draw with, and whether a change of it waits, which keeps an app that redraws on change drawing.
+    [[nodiscard]] const Quality3D& getQuality() const;
+    [[nodiscard]] bool isChangingQuality() const noexcept;
 
     // Places the mesh instances of render worlds that something else moves for the pick of the debug tools, such as the mesh component of 3D nodes, whose instances the app moves through their node.
     class PickSource {

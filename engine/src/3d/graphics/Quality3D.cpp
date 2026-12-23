@@ -1,0 +1,161 @@
+#include "haylen/3d/graphics/Quality3D.hpp"
+
+#include <array>
+#include <cmath>
+#include <cstdint>
+#include <format>
+#include <optional>
+#include <stdexcept>
+#include <string_view>
+
+namespace haylen::graphics3d {
+
+Quality3D::Shadows Quality3D::Shadows::resolve(const lighting3d::Light3D& light) const noexcept {
+    return {.cascades = light.shadowCascades.value_or(cascades), .distance = light.shadowDistance.value_or(distance), .filter = light.shadowFilter.value_or(filter)};
+}
+
+Quality3D Quality3D::getPreset(Preset preset) {
+    Quality3D quality;
+    switch (preset) {
+    case Preset::Low:
+        quality.shadows.cascades = 2;
+        quality.samples = 1;
+        quality.resolutionScale = 0.75F;
+        break;
+    case Preset::Medium:
+        quality.shadows.cascades = 3;
+        quality.antialiasing = "fxaa";
+        quality.samples = 1;
+        break;
+    case Preset::High:
+        quality.antialiasing = "temporal";
+        break;
+    }
+
+    return quality;
+}
+
+Quality3D Quality3D::read(const core::JsonReader& reader, const Quality3D& start, std::uint32_t budget) {
+    if (reader.getValue().is_string()) {
+        return getPreset(reader.readName<Preset>());
+    }
+
+    if (!reader.getValue().is_object()) {
+        reader.fail("the name of a preset, \"low\", \"medium\" or \"high\", or an object with the values of a quality");
+    }
+
+    reader.requireObject(kKeys);
+    const std::optional<core::JsonReader> preset = reader.find("preset");
+    Quality3D quality = preset ? getPreset(preset->readName<Preset>()) : start;
+    if (const std::optional<core::JsonReader> values = reader.find("shadows")) {
+        quality.readShadows(*values);
+    }
+
+    if (const std::optional<core::JsonReader> count = reader.find("lights")) {
+        const std::int64_t taken = count->readInteger();
+        if (taken < 1 || taken > budget) {
+            count->fail(std::format("a whole number from 1 to {}, the lights that \"graphics3d.lights\" of \"haylen.json\" makes room for", budget));
+        }
+
+        quality.lights = static_cast<std::uint32_t>(taken);
+    }
+
+    if (const std::optional<core::JsonReader> probes = reader.find("reflectionProbes")) {
+        probes->requireObject(ReflectionProbes::kKeys);
+        if (const std::optional<core::JsonReader> faces = probes->find("facesPerFrame")) {
+            quality.reflectionProbes.facesPerFrame = faces->readWhole<int>();
+            if (quality.reflectionProbes.facesPerFrame < 1 || quality.reflectionProbes.facesPerFrame > lighting3d::ReflectionProbe3D::kMaxFacesPerFrame) {
+                faces->fail(std::format("a whole number from 1 to {}", lighting3d::ReflectionProbe3D::kMaxFacesPerFrame));
+            }
+        }
+    }
+
+    if (const std::optional<core::JsonReader> name = reader.find("antialiasing")) {
+        quality.antialiasing = name->getValue().is_null() ? std::string{} : name->readText();
+    }
+
+    if (const std::optional<core::JsonReader> count = reader.find("samples")) {
+        quality.samples = count->readWhole<int>() == 0 ? 0 : readSamples(*count);
+    }
+
+    if (const std::optional<core::JsonReader> scale = reader.find("resolutionScale")) {
+        quality.resolutionScale = readResolutionScale(*scale);
+    }
+
+    return quality;
+}
+
+void Quality3D::readShadows(const core::JsonReader& reader) {
+    reader.requireObject(Shadows::kKeys);
+    if (const std::optional<core::JsonReader> count = reader.find("cascades")) {
+        shadows.cascades = count->readWhole<int>();
+        if (shadows.cascades < 1 || shadows.cascades > lighting3d::Light3D::kMaxShadowCascades) {
+            count->fail(std::format("a whole number from 1 to {}", lighting3d::Light3D::kMaxShadowCascades));
+        }
+    }
+
+    if (const std::optional<core::JsonReader> reach = reader.find("distance")) {
+        shadows.distance = reach->readFloat();
+        if (shadows.distance <= 0.0F) {
+            reach->fail("a number of meters above 0");
+        }
+    }
+
+    if (const std::optional<core::JsonReader> name = reader.find("filter")) {
+        shadows.filter = name->readName<lighting3d::Light3D::ShadowFilter>();
+    }
+}
+
+int Quality3D::readSamples(const core::JsonReader& reader) {
+    const int count = reader.readWhole<int>();
+    if (count != 1 && count != 2 && count != 4 && count != 8) {
+        reader.fail("1, 2, 4 or 8");
+    }
+
+    return count;
+}
+
+float Quality3D::readResolutionScale(const core::JsonReader& reader) {
+    return reader.readFloat(0.25F, 4.0F);
+}
+
+void Quality3D::check(const Features3D& features, std::uint32_t budget) const {
+    if (shadows.cascades < 1 || shadows.cascades > lighting3d::Light3D::kMaxShadowCascades) {
+        throw std::invalid_argument(std::format("The shadows of a quality of 3D take from 1 to {} cascades, not {}.", lighting3d::Light3D::kMaxShadowCascades, shadows.cascades));
+    }
+
+    if (!(std::isfinite(shadows.distance) && shadows.distance > 0.0F)) {
+        throw std::invalid_argument("The shadow distance of a quality of 3D must be a finite number of meters above 0.");
+    }
+
+    if (lights && (*lights < 1 || *lights > budget)) {
+        throw std::invalid_argument(std::format("The lights of a quality of 3D must be from 1 to {}, the lights that \"graphics3d.lights\" of \"haylen.json\" makes room for, not {}.", budget, *lights));
+    }
+
+    if (reflectionProbes.facesPerFrame < 1 || reflectionProbes.facesPerFrame > lighting3d::ReflectionProbe3D::kMaxFacesPerFrame) {
+        throw std::invalid_argument(std::format("The reflection probes of a quality of 3D draw from 1 to {} faces in a frame, not {}.", lighting3d::ReflectionProbe3D::kMaxFacesPerFrame, reflectionProbes.facesPerFrame));
+    }
+
+    if (samples != 0 && samples != 1 && samples != 2 && samples != 4 && samples != 8) {
+        throw std::invalid_argument(std::format("The samples of a quality of 3D must be 1, 2, 4 or 8, or 0 for the count that suits the device, not {}.", samples));
+    }
+
+    Camera3D::checkResolutionScale(resolutionScale);
+    if (shadows.filter == lighting3d::Light3D::ShadowFilter::Pcf) {
+        return;
+    }
+
+    const std::array<std::string_view, 1> needed{shadows.filter == lighting3d::Light3D::ShadowFilter::Pcss ? "pcss" : "moments"};
+    if (const std::optional<std::string_view> missing = features.findMissing(needed); missing && !missing->empty()) {
+        const std::string_view name = core::EnumNames<lighting3d::Light3D::ShadowFilter>::name(shadows.filter);
+        throw std::invalid_argument(std::format("The shadow filter \"{}\" of the quality needs the feature of 3D \"{}\", which \"graphics3d.features\" in \"haylen.json\" does not list, so the app holds no shaders for it. Add \"{}\" to \"graphics3d.features\", or pick the filter \"pcf\".", name, *missing, *missing));
+    }
+}
+
+void Quality3D::applyTo(Camera3D& camera) const {
+    camera.antialiasing = antialiasing;
+    camera.samples = samples == 0 ? std::nullopt : std::optional(samples);
+    camera.resolutionScale = resolutionScale;
+}
+
+} // namespace haylen::graphics3d

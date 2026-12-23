@@ -110,7 +110,7 @@ ReflectionProbes3D::Studio& ReflectionProbes3D::getStudio(int resolution) {
 }
 
 // The options of the probe that change nothing of its capture, such as the faces of a frame, count as they are now.
-std::vector<ReflectionProbes3D::Face> ReflectionProbes3D::takeFaces(bool whole) {
+std::vector<ReflectionProbes3D::Face> ReflectionProbes3D::takeFaces(bool whole, int facesPerFrame) {
     std::vector<Face> faces;
     if (!isCapturing()) {
         return faces;
@@ -127,7 +127,7 @@ std::vector<ReflectionProbes3D::Face> ReflectionProbes3D::takeFaces(bool whole) 
     }
 
     const Studio& studio = getStudio(job->subject.resolution);
-    const std::size_t most = whole ? kFaces : static_cast<std::size_t>(entry->probe.facesPerFrame);
+    const std::size_t most = whole ? kFaces : static_cast<std::size_t>(entry->probe.facesPerFrame.value_or(facesPerFrame));
     for (std::size_t index = 0; index < kFaces && faces.size() < most; ++index) {
         if (!job->drawn[index]) {
             faces.push_back({.world = world, .probe = entry->probe, .place = job->subject.place, .index = index, .target = studio.faces[index]});

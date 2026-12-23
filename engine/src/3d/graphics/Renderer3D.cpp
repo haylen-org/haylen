@@ -644,7 +644,7 @@ struct Renderer3D::State {
         core::Lifetime owner{};
     };
 
-    // A preparation that waits or draws: the world and the camera whose pipelines compile, the target of its views, the number that stands for them as the tile of a capture does, the frames in a row that drew without waiting, the callback and its owner.
+    // A preparation that waits or draws: the world and the camera whose pipelines compile, the target of its views, the number that stands for them as the tile of a capture does, the frames in a row that drew without waiting, the callback and its owner. A preparation for a change of the quality draws a view of the app again, through the sight of its group, and as the two eyes of a pair where it is one.
     struct PreparationJob {
         std::shared_ptr<RenderWorld3D> world{};
         Camera3D camera{};
@@ -654,6 +654,19 @@ struct Renderer3D::State {
         int ready = 0;
         PrepareCallback done{};
         core::Lifetime owner{};
+        std::optional<Camera3D> group{};
+        math::Mat4 groupProjection{};
+        bool paired = false;
+        bool forQuality = false;
+    };
+
+    // A change of the quality that waits: the quality, the callback and its owner, whether a frame named the views of the app since, and the programs of those that prepare or prepared for it.
+    struct QualityChange {
+        Quality3D value{};
+        QualityCallback done{};
+        core::Lifetime owner{};
+        bool collected = false;
+        std::vector<std::uint64_t> programs{};
     };
 
     // A surface that a pick draws: its instance, the place of the copy in its batch and its submesh.
@@ -1913,7 +1926,7 @@ struct Renderer3D::State {
 
     static constexpr gpu::SurfaceTurn::Matrix kIdentity{1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F};
 
-    State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, std::uint32_t budget, int decalTextureSize);
+    State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, const RenderSettings3D& settings);
 
     [[nodiscard]] static Queue getQueue(const Material3D& material) noexcept;
     [[nodiscard]] static Queue getDrawQueue(const Material3D& material) noexcept;
@@ -2045,6 +2058,11 @@ struct Renderer3D::State {
     void readCapture(CaptureJob& job);
     void finishCaptureFrame(View& view);
     void finishPreparedFrame(const View& view);
+
+    // The quality that the shadows of a view are planned with, which is the one that waits for a view that prepares.
+    [[nodiscard]] const Quality3D& getPlannedQuality(const View& view) const noexcept;
+    void prepareQuality();
+    void finishQualityChange();
     void drawSky(SkyJob& job, graphics::FrameSource& source);
     void drawPreparation(PreparationJob& job, graphics::FrameSource& source);
     void drawPreparations(graphics::FrameSource& source);
@@ -2385,6 +2403,7 @@ struct Renderer3D::State {
     void drawView(const View& view);
     void drawUntoned(View& view);
     [[nodiscard]] static bool isUntoned(const Material3D& material) noexcept;
+    void pairEyes(std::size_t first, std::size_t second);
     void mergeEyes();
     [[nodiscard]] bool canMergeEyes(const View& first, const View& second);
     [[nodiscard]] bool drawsStereo(const graphics::Shader& shader);
@@ -2441,6 +2460,11 @@ struct Renderer3D::State {
     graphics::FrameComposer& composer;
     const Shaders3D& shaders;
     const std::uint32_t lightBudget;
+
+    // The quality of the views, how often it changed, and the change that waits.
+    Quality3D quality;
+    std::uint64_t qualityVersion = 0;
+    std::optional<QualityChange> qualityChange;
     DepthConvention3D depth;
 
     // What the device lets the views do, which they draw by and the capabilities answer with.
@@ -2646,7 +2670,7 @@ struct Renderer3D::State {
     ReflectionProbes3D reflectionProbes;
 };
 
-Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, std::uint32_t budget, int decalTextureSize) : device(graphics), jobs(workers), composer(frames), shaders(packages), lightBudget(budget), deviceSupport(graphics.getGpu().getCapabilities()), planner(DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, deviceSupport.drawsMoments(), deviceSupport.drawsTransmittance()), shadowCache(planner), anchors(graphics, deviceSupport, degradations), sceneDepths(graphics), environments(graphics, frames, packages), decalAtlas(graphics, frames, packages, decalTextureSize), lightLayers(graphics, frames, packages, planner.getAtlasWidth() / 2, planner.getAtlasHeight() / 2), reflectionProbes(graphics, frames, packages, environments, lightLayers) {
+Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, const RenderSettings3D& settings) : device(graphics), jobs(workers), composer(frames), shaders(packages), lightBudget(settings.lights), quality(settings.quality), deviceSupport(graphics.getGpu().getCapabilities()), planner(DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, deviceSupport.drawsMoments(), deviceSupport.drawsTransmittance()), shadowCache(planner), anchors(graphics, deviceSupport, degradations), sceneDepths(graphics), environments(graphics, frames, packages), decalAtlas(graphics, frames, packages, settings.decalTextureSize), lightLayers(graphics, frames, packages, planner.getAtlasWidth() / 2, planner.getAtlasHeight() / 2), reflectionProbes(graphics, frames, packages, environments, lightLayers) {
     device.follow({.released = [this](gpu::Device&) { forgetImages(); }, .refill = [this] { environments.refill(); }}, reading.getLifetime());
     const gpu::Device::Capabilities& capabilities = device.getGpu().getCapabilities();
     depth = DepthConvention3D::of(capabilities);
@@ -2688,6 +2712,13 @@ void Renderer3D::State::forgetImages() {
 
     for (PreparationJob& job : preparations) {
         job.ready = 0;
+    }
+
+    // The programs that a change of the quality prepared went with the device, so its views prepare again.
+    if (qualityChange) {
+        std::erase_if(preparations, [](const PreparationJob& job) { return job.forQuality; });
+        qualityChange->collected = false;
+        qualityChange->programs.clear();
     }
 }
 
@@ -5220,7 +5251,7 @@ void Renderer3D::State::cull(View& view) const {
     view.splatDraws = 0;
     view.readsTime = false;
     view.previousDigest = view.digest;
-    view.digest = fold(0, view.world->getLightsVersion());
+    view.digest = fold(fold(0, view.world->getLightsVersion()), qualityVersion);
     view.digest = fold(view.digest, std::bit_cast<std::uint32_t>(getViewPixelsPerPoint(view)));
     foldCamera(view);
     for (const DecalCandidate& candidate : view.decals) {
@@ -6094,7 +6125,7 @@ void Renderer3D::State::sortDraws(std::vector<Draw>& draws) {
 
 // A view of a group camera takes what the view that leads the group culled, chose and planned through the sight of the group: its draws in their order with the runs of its stream, its lights with their tiles of the shadow atlas, whose shadows the leader draws, and its counts. Its own camera gives the eye of its lights, its clusters and its contact shadows.
 void Renderer3D::State::follow(View& view, const View& leader) const {
-    planner.begin(view.shadows, view.camera);
+    planner.begin(view.shadows, view.camera, leader.shadows.quality);
     view.draws = leader.draws;
     view.hiddenLevels = leader.hiddenLevels;
     view.passes = leader.passes;
@@ -6723,7 +6754,7 @@ std::optional<Renderer3D::State::LightRecord> Renderer3D::State::getLightDetails
     return details;
 }
 
-// A view takes the lights that can reach what it sees, at most the light budget: the lights without a position first, then those that shine strongest at the camera, by their intensity over the square of their distance from it, and counts the others as cut. Every tile of a capture takes the lights that reach its whole image, so all of them cut the same lights.
+// A view takes the lights that can reach what it sees, at most the light budget and the lights of the quality: the lights without a position first, then those that shine strongest at the camera, by their intensity over the square of their distance from it, and counts the others as cut. Every tile of a capture takes the lights that reach its whole image, so all of them cut the same lights.
 void Renderer3D::State::chooseLights(View& view) const {
     const std::span<const lighting3d::Light3D> lights = view.picks ? std::span<const lighting3d::Light3D>{} : getLights(view);
     const math::Frustum3D frustum = math::Frustum3D::fromMatrix(view.planningViewProjection, depth.depthRange);
@@ -6754,7 +6785,7 @@ void Renderer3D::State::chooseLights(View& view) const {
         view.lightCandidates.push_back({.positional = positional, .strength = strength, .share = share, .place = place});
     }
 
-    const std::size_t taken = std::min<std::size_t>(view.lightCandidates.size(), lightBudget);
+    const std::size_t taken = std::min<std::size_t>(view.lightCandidates.size(), quality.lights.value_or(lightBudget));
     view.lightsCut = view.lightCandidates.size() - taken;
 
     // clang-format off
@@ -7150,7 +7181,7 @@ int Renderer3D::State::writeClusterHalves(View& view, int rows) {
 void Renderer3D::State::planShadows(View& view, std::size_t taken) const {
     const std::span<const lighting3d::Light3D> lights = getLights(view);
     const Camera3D& sight = getSightCamera(view);
-    planner.begin(view.shadows, sight);
+    planner.begin(view.shadows, sight, getPlannedQuality(view).shadows);
     view.shadowLights = 0;
     view.shadowsCut = 0;
     for (std::size_t index = 0; index < taken; ++index) {
@@ -7191,7 +7222,7 @@ void Renderer3D::State::planShadows(View& view, std::size_t taken) const {
 
 // The tiles of spot and point lights that the views asked for take their places in the cache, which prepares each of them on the job system, and the shadows block of each view takes what the cache holds for its tiles. A light whose tiles found no room lights its view without shadows.
 void Renderer3D::State::cacheShadows() {
-    shadowCache.begin();
+    shadowCache.begin(quality.shadows);
     for (std::size_t index = 0; index < viewCount; ++index) {
         View& view = views[index];
         const std::span<const lighting3d::Light3D> lights = getLights(view);
@@ -8334,9 +8365,7 @@ void Renderer3D::State::prepareCasters(const View& view) {
     }
 
     for (const ShadowPlanner3D::Request& request : view.shadows.requests) {
-        if (request.entry) {
-            take(shadowCache.getEntries()[shadowCache.getPlaced(*request.entry)].tile.filter);
-        }
+        take(planner.getFilter(view.shadows.quality.resolve(view.world->getLights()[request.light]).filter));
     }
 
     const bool hides = !cullingPrograms.empty() && hidesCopies(view);
@@ -9614,7 +9643,7 @@ void Renderer3D::State::drawShadowVolumes(const View& view, const lighting3d::Li
         .light = {source.x, source.y, source.z, positional ? 1.0F : 0.0F},
         .depthRow = view.block.depthRow,
         .clipDepth = view.block.clipDepth,
-        .settings = {positional ? light.range : light.shadowDistance, depth.reversedDepth ? 1.0F : 0.0F, view.camera.farPlane, 0.0F},
+        .settings = {positional ? light.range : view.shadows.quality.resolve(light).distance, depth.reversedDepth ? 1.0F : 0.0F, view.camera.farPlane, 0.0F},
     };
     ScreenShadows3D::StereoVolumeBlock eyes{.light = block.light, .depthRow = view.stereoBlock.depthRow, .clipDepth = block.clipDepth, .settings = block.settings};
     eyes.viewProjection = view.stereoBlock.viewProjection;
@@ -12219,20 +12248,22 @@ Renderer3D::~Renderer3D() {
     stop();
 }
 
-void Renderer3D::start(graphics::Device& device, core::JobSystem& jobs, graphics::FrameComposer& composer, const Shaders3D& shaders, std::uint32_t lightBudget, int decalTextureSize) {
+void Renderer3D::start(graphics::Device& device, core::JobSystem& jobs, graphics::FrameComposer& composer, const Shaders3D& shaders, const RenderSettings3D& settings) {
     if (state) {
         throw std::logic_error("The 3D renderer already runs.");
     }
 
-    if (lightBudget < 1 || lightBudget > RenderSettings3D::kMaxLights) {
-        throw std::invalid_argument(std::format("The light budget of the 3D renderer must be a whole number from 1 to {}, not {}.", RenderSettings3D::kMaxLights, lightBudget));
+    if (settings.lights < 1 || settings.lights > RenderSettings3D::kMaxLights) {
+        throw std::invalid_argument(std::format("The light budget of the 3D renderer must be a whole number from 1 to {}, not {}.", RenderSettings3D::kMaxLights, settings.lights));
     }
 
-    if (!RenderSettings3D::isDecalTextureSize(decalTextureSize)) {
-        throw std::invalid_argument(std::format("The size of the decal textures of the 3D renderer must be a power of 2 from {} to {}, not {}.", RenderSettings3D::kMinDecalTextureSize, RenderSettings3D::kMaxDecalTextureSize, decalTextureSize));
+    if (!RenderSettings3D::isDecalTextureSize(settings.decalTextureSize)) {
+        throw std::invalid_argument(std::format("The size of the decal textures of the 3D renderer must be a power of 2 from {} to {}, not {}.", RenderSettings3D::kMinDecalTextureSize, RenderSettings3D::kMaxDecalTextureSize, settings.decalTextureSize));
     }
 
-    state = std::make_unique<State>(device, jobs, composer, shaders, lightBudget, decalTextureSize);
+    settings.quality.check(shaders.getFeatures(), settings.lights);
+
+    state = std::make_unique<State>(device, jobs, composer, shaders, settings);
 
     static_cast<void>(addEffect("ambientOcclusion", std::make_shared<AmbientOcclusion3D>(device)));
     static_cast<void>(addEffect("contactShadows", std::make_shared<ContactShadows3D>(device)));
@@ -12274,8 +12305,12 @@ void Renderer3D::stop() noexcept {
         return;
     }
 
+    const std::optional<State::QualityChange> change = std::exchange(state->qualityChange, std::nullopt);
     state->removeDebugDrawers();
     state.reset();
+    if (change && change->done) {
+        change->done(false);
+    }
 }
 
 bool Renderer3D::isRunning() const noexcept {
@@ -12496,11 +12531,82 @@ void Renderer3D::State::finishCaptureFrame(View& view) {
     }
 }
 
-// After a frame, a preparation whose view waited for a pipeline counts its frames again. The view belongs to the preparation in front, or to one that a callback of the frame ended.
+// After a frame, a preparation whose view waited for a pipeline counts its frames again, and the second eye of a pair, which comes after the first, only starts the count over. The view belongs to the preparation in front, or to one that a callback of the frame ended.
 void Renderer3D::State::finishPreparedFrame(const View& view) {
-    if (!preparations.empty() && preparations.front().number == view.capture) {
-        PreparationJob& job = preparations.front();
-        job.ready = view.waiting ? 0 : job.ready + 1;
+    if (preparations.empty() || preparations.front().number != view.capture) {
+        return;
+    }
+
+    PreparationJob& job = preparations.front();
+    const bool second = view.partner && view.leader == *view.partner;
+    if (view.waiting) {
+        job.ready = 0;
+    } else if (!second) {
+        ++job.ready;
+    }
+}
+
+const Quality3D& Renderer3D::State::getPlannedQuality(const View& view) const noexcept {
+    return view.prepares && qualityChange ? qualityChange->value : quality;
+}
+
+// Another filter of the shadows takes other variants of the surfaces and the casters, so each view that the app draws with shadows while the change waits prepares once for every set of programs, and a view of the app that comes later joins them. The captures, the picks, the faces of the probes and the cells wait for their pipelines on their own.
+void Renderer3D::State::prepareQuality() {
+    if (!qualityChange || qualityChange->value.shadows.filter == quality.shadows.filter) {
+        return;
+    }
+
+    qualityChange->collected = true;
+    for (std::size_t index = 0; index < viewCount; ++index) {
+        const View& view = views[index];
+        const bool second = view.partner && view.leader == *view.partner;
+        if (view.capture != 0 || view.probeFace || view.cells || second || !views[view.leader].shadows.hasTiles()) {
+            continue;
+        }
+
+        const std::uint64_t sight = fold(getSightCamera(view).layers, view.eyeLayer == 0 ? 1U : 0U);
+        const std::uint64_t programs = fold(fold(foldPrograms(view), sight), std::hash<const RenderWorld3D*>{}(view.world.get()));
+        if (std::ranges::find(qualityChange->programs, programs) != qualityChange->programs.end()) {
+            continue;
+        }
+
+        qualityChange->programs.push_back(programs);
+        PreparationJob job{.world = view.world, .camera = view.givenCamera, .origin = view.origin, .number = ++captureNumber, .done = [](const std::string&) {}, .forQuality = true};
+        job.camera.viewport = {0.0F, 0.0F, 1.0F, 1.0F};
+        job.camera.scissor.reset();
+        job.camera.stereo.reset();
+        job.paired = view.partner.has_value();
+        if (view.grouped) {
+            job.group = view.group;
+            job.groupProjection = view.groupProjection;
+        }
+
+        preparations.push_back(std::move(job));
+    }
+}
+
+// A change takes effect before the frame plans its views, once a frame named the views that it prepares and none of them is left. The state holds no change while the callback runs, which may ask for another one.
+void Renderer3D::State::finishQualityChange() {
+    if (!qualityChange) {
+        return;
+    }
+
+    const bool ended = qualityChange->owner.isEnded();
+    const bool prepared = qualityChange->collected && std::ranges::none_of(preparations, &PreparationJob::forQuality);
+    if (!ended && !prepared && qualityChange->value.shadows.filter != quality.shadows.filter) {
+        return;
+    }
+
+    const QualityChange change = *std::exchange(qualityChange, std::nullopt);
+    std::erase_if(preparations, [](const PreparationJob& job) { return job.forQuality; });
+    if (ended) {
+        return;
+    }
+
+    quality = change.value;
+    ++qualityVersion;
+    if (change.done) {
+        change.done(true);
     }
 }
 
@@ -12528,7 +12634,7 @@ void Renderer3D::State::drawSky(SkyJob& job, graphics::FrameSource& source) {
 // A reflection probe that cannot draw ends with the sentence that says why, and the others go on.
 void Renderer3D::State::drawReflectionProbes(graphics::FrameSource& source, bool whole) {
     try {
-        for (const ReflectionProbes3D::Face& face : reflectionProbes.takeFaces(whole)) {
+        for (const ReflectionProbes3D::Face& face : reflectionProbes.takeFaces(whole, quality.reflectionProbes.facesPerFrame)) {
             drawReflectionProbe(face, source);
         }
     } catch (const std::invalid_argument& error) {
@@ -12556,16 +12662,20 @@ void Renderer3D::State::drawReflectionProbe(const ReflectionProbes3D::Face& face
     ++stats.reflectionProbeFaces;
 }
 
-// A preparation draws the world as a view of a capture does, away from the views of the app, into a small target that nobody reads.
+// A preparation draws the world as a view of a capture does, away from the views of the app, into a small target that nobody reads, and the two eyes of a pair both draw there, since only what they compile counts.
 void Renderer3D::State::drawPreparation(PreparationJob& job, graphics::FrameSource& source) {
     if (!job.target.isValid()) {
         job.target = device.createRenderTarget(kPreparedSide, kPreparedSide, {}, {.announcesLoss = false});
     }
 
-    static_cast<void>(followOrigin(*job.world, job.origin, job.camera));
+    const math::DVec3 moved = followOrigin(*job.world, job.origin, job.camera);
+    if (job.group && moved != math::DVec3{}) {
+        job.group->shiftOrigin(moved);
+    }
+
     constexpr auto kSide = static_cast<float>(kPreparedSide);
     const auto [format, samples] = checkCamera(job.camera);
-    const Sight sight{
+    Sight sight{
         .camera = &job.camera,
         .position = job.camera.position,
         .width = kPreparedSide,
@@ -12576,9 +12686,19 @@ void Renderer3D::State::drawPreparation(PreparationJob& job, graphics::FrameSour
         .tile = {.width = kPreparedSide, .height = kPreparedSide, .capture = job.number},
         .capture = job.number,
         .prepares = true,
+        .group = job.group ? &*job.group : nullptr,
+        .groupProjection = job.groupProjection,
     };
     composer.beginCapture(job.target, math::Color::transparent());
-    composer.addEntry(source, addView(job.world, sight, sight.area, samples, format), 0);
+    const std::size_t first = addView(job.world, sight, sight.area, samples, format);
+    composer.addEntry(source, first, 0);
+    if (job.paired) {
+        sight.leader = first;
+        const std::size_t second = addView(job.world, sight, sight.area, samples, format);
+        composer.addEntry(source, second, 0);
+        pairEyes(first, second);
+    }
+
     composer.endCapture();
 }
 
@@ -13062,6 +13182,7 @@ void Renderer3D::drawCaptures(bool appShown) {
     std::erase_if(current.skies, [](const State::SkyJob& job) { return job.owner.isEnded(); });
     std::erase_if(current.preparations, [](const State::PreparationJob& job) { return job.owner.isEnded(); });
     std::erase_if(current.picks, [](const State::PickJob& job) { return job.owner.isEnded(); });
+    current.finishQualityChange();
     const bool captures = isCapturing() || current.reflectionProbes.isCapturing();
     if (!captures || current.waitsForShaders()) {
         return;
@@ -13230,7 +13351,7 @@ void Renderer3D::render(std::shared_ptr<RenderWorld3D> world, const Camera3D& ca
 void Renderer3D::findChangedCells(const RenderWorld3D& world, ViewCells3D& cells) {
     requireRunning();
     State& current = *state;
-    std::uint64_t light = State::fold(world.getLightsVersion(), std::bit_cast<std::uint32_t>(current.pixelsPerPoint));
+    std::uint64_t light = State::fold(State::fold(world.getLightsVersion(), current.qualityVersion), std::bit_cast<std::uint32_t>(current.pixelsPerPoint));
     bool moves = false;
     if (const std::optional<lighting3d::Environment3D>& environment = world.getEnvironment()) {
         const std::optional<EnvironmentBaker3D::Bake> bake = current.environments.request(*environment, SkySight3D::find(world, environment->getOptions().atmosphere, {}), current.frame);
@@ -13433,12 +13554,15 @@ std::optional<std::size_t> Renderer3D::addGroup(const std::shared_ptr<RenderWorl
 }
 
 // The second eye follows what the first eye culled, the lights it chose and the shadows planned for it, as a view of its group, while its own camera lights its surfaces from its eye.
+void Renderer3D::State::pairEyes(std::size_t first, std::size_t second) {
+    views[first].partner = second;
+    views[second].partner = first;
+    views[second].leader = first;
+    eyePairs.emplace_back(first, second);
+}
+
 void Renderer3D::pairEyes(std::size_t first, std::size_t second) {
-    State& current = *state;
-    current.views[first].partner = second;
-    current.views[second].partner = first;
-    current.views[second].leader = first;
-    current.eyePairs.emplace_back(first, second);
+    state->pairEyes(first, second);
 }
 
 void Renderer3D::renderGroup(std::shared_ptr<RenderWorld3D> world, const Camera3D& group, std::span<const Camera3D* const> subcameras) {
@@ -14284,6 +14408,28 @@ std::uint32_t Renderer3D::getLightBudget() const noexcept {
     return state->lightBudget;
 }
 
+// The change that waited hears that another one took its place only once the new one waits, so its callback finds the renderer as it stays.
+void Renderer3D::setQuality(const Quality3D& value, QualityCallback done, core::Lifetime owner) {
+    requireRunning();
+    State& current = *state;
+    value.check(current.shaders.getFeatures(), current.lightBudget);
+    const QualityCallback guarded = done ? owner.guard(std::move(done)) : QualityCallback();
+    const std::optional<State::QualityChange> replaced = std::exchange(current.qualityChange, State::QualityChange{.value = value, .done = guarded, .owner = std::move(owner)});
+    std::erase_if(current.preparations, [](const State::PreparationJob& job) { return job.forQuality; });
+    if (replaced && replaced->done) {
+        replaced->done(false);
+    }
+}
+
+const Quality3D& Renderer3D::getQuality() const {
+    requireRunning();
+    return state->quality;
+}
+
+bool Renderer3D::isChangingQuality() const noexcept {
+    return state->qualityChange.has_value();
+}
+
 void Renderer3D::setScreenHeadroom(float value) {
     if (!std::isfinite(value) || value < 1.0F) {
         throw std::invalid_argument("The headroom of the screen that the 3D renderer maps the light of its views to must be a number of 1 or more.");
@@ -14763,6 +14909,7 @@ void Renderer3D::endFrame() noexcept {
     current.transitions.clear();
     current.lensImages.resize(current.lenses.size());
     current.lenses.clear();
+    current.prepareQuality();
     current.settling = false;
     const bool skyFollows = current.environments.isFollowing(current.frame);
     for (std::size_t index = 0; index < current.viewCount; ++index) {

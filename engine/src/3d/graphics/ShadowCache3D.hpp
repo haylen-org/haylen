@@ -51,8 +51,8 @@ class ShadowCache3D final {
 
     explicit ShadowCache3D(const ShadowPlanner3D& planner);
 
-    // Starts a frame, in which no view asked for a tile yet.
-    void begin() noexcept;
+    // Starts a frame, in which no view asked for a tile yet, with what the quality gives the lights that leave their values to it.
+    void begin(const Quality3D::Shadows& value) noexcept;
 
     // Asks for the tile of a face of a light that wants the texels on its side, and returns its entry, which holds the most that any view of the frame wants and which `getPlaced` finds once `place` moved the entries, or nothing once the frame asked for as many tiles as the region holds at the smallest side.
     [[nodiscard]] std::optional<std::size_t> request(const Key& key, const lighting3d::Light3D& light, std::size_t buffer, float texels);
@@ -94,6 +94,7 @@ class ShadowCache3D final {
     [[nodiscard]] bool allocate(Entry& entry);
 
     const ShadowPlanner3D& planner;
+    Quality3D::Shadows quality;
     ShadowAtlas3D atlas;
     std::vector<Entry> entries;
     std::vector<std::uint32_t> order;

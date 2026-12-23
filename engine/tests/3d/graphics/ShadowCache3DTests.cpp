@@ -6,6 +6,7 @@
 #include "3d/graphics/ShadowCache3D.hpp"
 #include "3d/graphics/ShadowPlanner3D.hpp"
 #include "haylen/3d/graphics/DepthConvention3D.hpp"
+#include "haylen/3d/graphics/Quality3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/lighting/Light3D.hpp"
 
@@ -34,7 +35,7 @@ class ShadowCache3DTest : public ::testing::Test {
 
 // A tile takes the power of 2 that holds the texels the views want, between the smallest side and the largest of its kind, and two views that ask for one tile share it at the larger of their wishes.
 TEST_F(ShadowCache3DTest, GivesEachTileThePowerOf2ThatHoldsWhatTheViewsWant) {
-    cache.begin();
+    cache.begin(Quality3D::Shadows{});
     const std::size_t small = ask(0, 10.0F);
     const std::size_t middle = ask(1, 300.0F);
     const std::size_t shared = ask(2, 100.0F);
@@ -57,20 +58,20 @@ TEST_F(ShadowCache3DTest, GivesEachTileThePowerOf2ThatHoldsWhatTheViewsWant) {
 
 // A tile keeps its side and its place while the texels a view wants stay within 15 percent above it or half of it, and takes another side past that.
 TEST_F(ShadowCache3DTest, KeepsTheSideOfATileWhileWhatTheViewsWantStaysNearIt) {
-    cache.begin();
+    cache.begin(Quality3D::Shadows{});
     static_cast<void>(ask(0, 256.0F));
     cache.place();
     const math::Rect2D first = *cache.getEntries()[0].pixels;
 
     for (const float texels : {290.0F, 120.0F, 256.0F}) {
-        cache.begin();
+        cache.begin(Quality3D::Shadows{});
         const std::size_t entry = ask(0, texels);
         cache.place();
         EXPECT_EQ(placed(entry).size, 256) << texels << " texels";
         EXPECT_EQ(*placed(entry).pixels, first) << texels << " texels";
     }
 
-    cache.begin();
+    cache.begin(Quality3D::Shadows{});
     const std::size_t grown = ask(0, 300.0F);
     cache.place();
     EXPECT_EQ(placed(grown).size, 512);
@@ -78,14 +79,14 @@ TEST_F(ShadowCache3DTest, KeepsTheSideOfATileWhileWhatTheViewsWantStaysNearIt) {
 
 // The tiles that no view asks for leave the atlas, and the entries that stay keep their tiles where `getPlaced` finds them.
 TEST_F(ShadowCache3DTest, LetsGoOfTheTilesThatNoViewAsksFor) {
-    cache.begin();
+    cache.begin(Quality3D::Shadows{});
     static_cast<void>(ask(0, 256.0F));
     static_cast<void>(ask(1, 256.0F));
     static_cast<void>(ask(2, 256.0F));
     cache.place();
     const math::Rect2D third = *cache.getEntries()[2].pixels;
 
-    cache.begin();
+    cache.begin(Quality3D::Shadows{});
     const std::size_t kept = ask(2, 256.0F);
     cache.place();
     ASSERT_EQ(cache.getEntries().size(), 1U);
@@ -95,7 +96,7 @@ TEST_F(ShadowCache3DTest, LetsGoOfTheTilesThatNoViewAsksFor) {
 
 // While the tiles cover more than the region, the largest halve, and a frame asks for no more tiles than the region holds at the smallest side.
 TEST_F(ShadowCache3DTest, HalvesTheLargestTilesWhileTheyDoNotFit) {
-    cache.begin();
+    cache.begin(Quality3D::Shadows{});
     for (std::uint32_t light = 0; light < 8; ++light) {
         static_cast<void>(ask(light, 5000.0F));
     }
@@ -110,7 +111,7 @@ TEST_F(ShadowCache3DTest, HalvesTheLargestTilesWhileTheyDoNotFit) {
     const auto side = static_cast<int>(planner.getLocalRegion().width);
     EXPECT_LE(area, side * side);
 
-    cache.begin();
+    cache.begin(Quality3D::Shadows{});
     const int across = side / planner.getMinTileSize();
     for (int light = 0; light < across * across; ++light) {
         static_cast<void>(ask(static_cast<std::uint32_t>(light), 1.0F));

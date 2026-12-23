@@ -159,7 +159,7 @@ void Graphics3DPlugin::start(core::Engine& engine) {
     engine.getTypes().add<Material3D>();
     shaders = std::make_unique<Shaders3D>(settings.features, engine.getPackage(), engine.getJobs());
     graphics::FrameComposer& composer = engine.getFrameComposer();
-    renderer.start(engine.getGraphics(), engine.getJobs(), composer, *shaders, settings.lights, settings.decalTextureSize);
+    renderer.start(engine.getGraphics(), engine.getJobs(), composer, *shaders, settings);
     composer.addSource(renderer);
     materialsService->start(engine);
     passesService->start(engine);
@@ -202,7 +202,7 @@ void Graphics3DPlugin::start(core::Engine& engine) {
     light = std::make_shared<LightComponent3D>(engine.getTypes(), mesh, engine.getAssets());
     decal = std::make_shared<DecalComponent3D>(engine.getTypes(), mesh, engine.getAssets());
     reflectionProbe = std::make_shared<ReflectionProbeComponent3D>(engine.getTypes(), mesh);
-    camera = std::make_shared<CameraComponent3D>(engine.getTypes(), settings.camera);
+    camera = std::make_shared<CameraComponent3D>(engine.getTypes(), *this);
     behavior = std::make_shared<BehaviorComponent3D>(engine.getTypes(), renderer, behaviorOperations);
     billboards = std::make_shared<BillboardKit3D>(engine.getGraphics(), *shaders);
     sprites = std::make_shared<SpriteComponent3D>(engine.getTypes(), mesh, billboards, engine.getAssets());
@@ -765,7 +765,16 @@ bool Graphics3DPlugin::isMoving() const {
         return atlas && atlas->isDrawing();
     });
     // clang-format on
-    return draws || (renderer.isRunning() && (renderer.isSettling() || renderer.isCapturing() || renderer.isReadingShaders() || renderer.isCompilingPipelines() || renderer.isBakingEnvironments() || renderer.isCapturingReflectionProbes() || waters->isWaiting()));
+    return draws || (renderer.isRunning() && (renderer.isSettling() || renderer.isCapturing() || renderer.isChangingQuality() || renderer.isReadingShaders() || renderer.isCompilingPipelines() || renderer.isBakingEnvironments() || renderer.isCapturingReflectionProbes() || waters->isWaiting()));
+}
+
+Camera3D Graphics3DPlugin::makeCamera() const {
+    Camera3D made = settings.camera;
+    if (renderer.isRunning()) {
+        renderer.getQuality().applyTo(made);
+    }
+
+    return made;
 }
 
 const Shaders3D& Graphics3DPlugin::getShaders() const {

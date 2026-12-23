@@ -218,7 +218,41 @@
                     "uniqueItems": true,
                     "items": {"enum": ["alphaMask", "contours", "displayModels", "logarithmicDepth", "materialDisplacement", "materialExtensions", "materialTextures", "morphTargets", "outlines", "pathTracing", "readyMaterials", "screenEffects", "shadows", "simpleModels", "skinning", "softShadows", "stereoViews", "transmission", "transparentViews", "vertexColors", "weightedTransparency", "wireframes"]}
                 },
-                "quality": {"enum": ["low", "medium", "high"], "description": "The quality that every camera starts from: \"low\" draws three quarters of the pixels without antialiasing, \"medium\" smooths the edges of each frame with \"fxaa\", and \"high\" gathers samples over the frames with \"temporal\"."},
+                "quality": {
+                    "description": "What the renderer spends on light and shadow and what every camera starts from: the preset \"low\", \"medium\" or \"high\", or an object with a \"preset\" and the values that it changes.",
+                    "anyOf": [
+                        {"enum": ["low", "medium", "high"]},
+                        {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                                "preset": {"enum": ["low", "medium", "high"], "description": "The preset that the other values change."},
+                                "shadows": {
+                                    "type": "object",
+                                    "description": "The shadows of the lights that name no values of their own.",
+                                    "additionalProperties": false,
+                                    "properties": {
+                                        "cascades": {"type": "integer", "minimum": 1, "maximum": 4, "description": "The cascades of the shadows of a directional light."},
+                                        "distance": {"type": "number", "exclusiveMinimum": 0, "description": "The distance from the camera in meters where the shadows of a directional light end."},
+                                        "filter": {"enum": ["pcf", "pcss", "vsm", "evsm"], "description": "The filter of the edges of the shadows. Every filter but \"pcf\" needs the feature \"softShadows\"."}
+                                    }
+                                },
+                                "lights": {"type": "integer", "minimum": 1, "maximum": 2048, "description": "The most lights that one view takes, nearest first, up to \"graphics3d.lights\"."},
+                                "reflectionProbes": {
+                                    "type": "object",
+                                    "description": "The captures of the reflection probes that name no values of their own.",
+                                    "additionalProperties": false,
+                                    "properties": {
+                                        "facesPerFrame": {"type": "integer", "minimum": 1, "maximum": 6, "description": "The faces of a capture that one frame draws."}
+                                    }
+                                },
+                                "antialiasing": {"type": ["string", "null"], "description": "The antialiasing that every camera starts with, or null for none."},
+                                "samples": {"enum": [0, 1, 2, 4, 8], "description": "The samples of each pixel that every camera starts with, or 0 for the count that suits the device."},
+                                "resolutionScale": {"type": "number", "minimum": 0.25, "maximum": 4, "description": "The size of the views of every camera against their areas in pixels."}
+                            }
+                        }
+                    ]
+                },
                 "antialiasing": {"type": ["string", "null"], "minLength": 1, "description": "The antialiasing that every camera starts with, such as \"temporal\", \"fxaa\", \"smaa\" or the name that a plugin adds, or null for none."},
                 "samples": {"enum": [1, 2, 4, 8], "description": "The samples of each pixel that every camera starts with."},
                 "toneMapping": {"type": "string", "minLength": 1, "description": "The tone mapping that every camera starts with, such as \"agx\", \"aces\", \"reinhard\", \"cineon\", \"neutral\", \"none\" or the name that a plugin adds."},

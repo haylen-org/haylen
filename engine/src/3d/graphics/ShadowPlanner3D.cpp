@@ -117,13 +117,14 @@ ShadowPlanner3D::Cast ShadowPlanner3D::getCast(const Material3D& material) const
     return blends ? Cast::None : Cast::Depth;
 }
 
-lighting3d::Light3D::ShadowFilter ShadowPlanner3D::getFilter(const lighting3d::Light3D& light) const noexcept {
-    const bool moments = light.shadowFilter == lighting3d::Light3D::ShadowFilter::Vsm || light.shadowFilter == lighting3d::Light3D::ShadowFilter::Evsm;
-    return moments && !momentsDrawn ? lighting3d::Light3D::ShadowFilter::Pcf : light.shadowFilter;
+lighting3d::Light3D::ShadowFilter ShadowPlanner3D::getFilter(lighting3d::Light3D::ShadowFilter asked) const noexcept {
+    const bool moments = asked == lighting3d::Light3D::ShadowFilter::Vsm || asked == lighting3d::Light3D::ShadowFilter::Evsm;
+    return moments && !momentsDrawn ? lighting3d::Light3D::ShadowFilter::Pcf : asked;
 }
 
-void ShadowPlanner3D::begin(Plan& plan, const Camera3D& camera) const noexcept {
+void ShadowPlanner3D::begin(Plan& plan, const Camera3D& camera, const Quality3D::Shadows& quality) const noexcept {
     const math::Vec3 forward = camera.getForward();
+    plan.quality = quality;
     plan.cascadeCount = 0;
     plan.localCount = 0;
     plan.requests.clear();
@@ -137,13 +138,15 @@ void ShadowPlanner3D::begin(Plan& plan, const Camera3D& camera) const noexcept {
 
 // The cascades split the view from its near plane to the shadow distance, or to its far plane when that comes first, and a view whose near plane lies past the shadow distance takes no cascade. Each cascade covers its part of the view where what the view holds lies, inside the square of the sphere around that part, whose size stays the same as the camera turns: each side shrinks by whole steps to the rectangle where the part of the view and the footprints of what lies in it meet, and the rectangle moves by whole texels, so the edges of the shadows hold still. Its depth reaches back to the nearest caster in front of it, so what lies between the light and the view still casts, wherever it stands, while a caster without bounds casts from the depth that the others give the cascade.
 float ShadowPlanner3D::addSun(Plan& plan, const RenderWorld3D& world, const Camera3D& camera, const math::Mat4& projection, const math::Mat4& viewMatrix, const lighting3d::Light3D& light) const {
+    const Quality3D::Shadows shadows = plan.quality.resolve(light);
+    const lighting3d::Light3D::ShadowFilter filter = getFilter(shadows.filter);
     const float nearDistance = camera.nearPlane;
-    const float farDistance = std::min(camera.farPlane, light.shadowDistance);
+    const float farDistance = std::min(camera.farPlane, shadows.distance);
     if (plan.sun || farDistance <= nearDistance) {
         return 0.0F;
     }
 
-    const auto cascades = static_cast<std::size_t>(light.shadowCascades);
+    const auto cascades = static_cast<std::size_t>(shadows.cascades);
     const math::Mat4 lightView = lookFrom({}, light.direction);
     measureFootprints(plan, world, camera, projection * viewMatrix, lightView);
 
@@ -237,7 +240,7 @@ float ShadowPlanner3D::addSun(Plan& plan, const RenderWorld3D& world, const Came
         const math::Mat4 lens = math::Mat4::orthographic({.left = left, .right = left + width, .bottom = bottom, .top = bottom + height, .nearPlane = -nearest, .farPlane = radius - placed.z, .depthRange = depth.depthRange, .reversedDepth = depth.reversedDepth});
         Tile& tile = plan.cascades[cascade];
         Slot slot;
-        fillTile(tile, slot, light, lens, lightView, getCascadePixels(cascade), {texel, 0.0F, light.shadowBias, light.shadowNormalBias}, false);
+        fillTile(tile, slot, light, filter, lens, lightView, getCascadePixels(cascade), {texel, 0.0F, light.shadowBias, light.shadowNormalBias}, false);
         static_cast<void>(collectCasters(tile, world, math::Frustum3D::fromMatrix(tile.viewProjection, depth.depthRange)));
         markTransmittance(tile, slot);
         setSlot(plan.block, cascade, slot);
@@ -246,12 +249,11 @@ float ShadowPlanner3D::addSun(Plan& plan, const RenderWorld3D& world, const Came
         start = end;
     }
 
-    const lighting3d::Light3D::ShadowFilter filter = getFilter(light);
     plan.cascadeCount = cascades;
     plan.sun = true;
     plan.pcss = plan.pcss || filter == lighting3d::Light3D::ShadowFilter::Pcss;
     plan.moments = plan.moments || filter == lighting3d::Light3D::ShadowFilter::Vsm || filter == lighting3d::Light3D::ShadowFilter::Evsm;
-    plan.momentsRefused += filter != light.shadowFilter ? 1 : 0;
+    plan.momentsRefused += filter != shadows.filter ? 1 : 0;
     plan.block.forward[3] = static_cast<float>(cascades);
     plan.block.fade = {farDistance, 1.0F / (farDistance * std::max(light.shadowDistanceFade, kLeastShare)), 1.0F / std::max(light.shadowCascadeBlend, kLeastShare), 0.0F};
     return 1.0F;
@@ -334,12 +336,13 @@ float ShadowPlanner3D::addPoint(Plan& plan, std::uint32_t place, std::size_t ind
 }
 
 void ShadowPlanner3D::addRequest(Plan& plan, std::uint32_t place, std::size_t index, const lighting3d::Light3D& light, std::uint32_t face, float texels) const {
-    const lighting3d::Light3D::ShadowFilter filter = getFilter(light);
+    const lighting3d::Light3D::ShadowFilter asked = plan.quality.resolve(light).filter;
+    const lighting3d::Light3D::ShadowFilter filter = getFilter(asked);
     plan.requests.push_back({.light = place, .index = index, .face = face, .texels = texels, .slot = kCascades + plan.localCount, .entry = std::nullopt});
     ++plan.localCount;
     plan.pcss = plan.pcss || filter == lighting3d::Light3D::ShadowFilter::Pcss;
     plan.moments = plan.moments || filter == lighting3d::Light3D::ShadowFilter::Vsm || filter == lighting3d::Light3D::ShadowFilter::Evsm;
-    plan.momentsRefused += face == 0 && filter != light.shadowFilter ? 1 : 0;
+    plan.momentsRefused += face == 0 && filter != asked ? 1 : 0;
 }
 
 // The reach of a spot light is the sphere around its cone, from the light to its range, whose middle lies halfway along its direction: it holds the light, the point of the cone at its range and the rim of the cone.
@@ -361,14 +364,14 @@ float ShadowPlanner3D::measureTexels(const math::Sphere3D& reach, const math::Ma
 }
 
 // Each tile looks from the light along the direction of a spot light or of a face of a point light, through a square perspective of the field of view, from a near plane at a small share of the range of the light to its range. Its digest holds its casters, its filter, its pixels and its projection, which follows the place, the direction, the range and the cone of the light.
-std::uint64_t ShadowPlanner3D::prepareLocal(Tile& tile, Slot& slot, const RenderWorld3D& world, const lighting3d::Light3D& light, std::uint32_t face, const math::Rect2D& pixels) const {
+std::uint64_t ShadowPlanner3D::prepareLocal(Tile& tile, Slot& slot, const RenderWorld3D& world, const lighting3d::Light3D& light, const Quality3D::Shadows& quality, std::uint32_t face, const math::Rect2D& pixels) const {
     const bool spot = light.type == lighting3d::Light3D::Type::Spot;
     const math::Vec3 direction = spot ? light.direction : kCubeFaces[face];
     const float fieldOfView = spot ? light.outerConeAngle * 2.0F : math::Math::kHalfPi;
     const math::Mat4 lightView = lookFrom(light.position, direction);
     const math::Mat4 projection = math::Mat4::perspective({.fieldOfView = fieldOfView, .aspect = 1.0F, .nearPlane = light.range * kSpotNear, .farPlane = light.range, .depthRange = depth.depthRange, .reversedDepth = depth.reversedDepth});
     const float texel = 2.0F * std::tan(fieldOfView * 0.5F) / pixels.width;
-    fillTile(tile, slot, light, projection, lightView, pixels, {texel, 1.0F / light.range, light.shadowBias, light.shadowNormalBias}, true);
+    fillTile(tile, slot, light, getFilter(quality.resolve(light).filter), projection, lightView, pixels, {texel, 1.0F / light.range, light.shadowBias, light.shadowNormalBias}, true);
     std::uint64_t digest = collectCasters(tile, world, math::Frustum3D::fromMatrix(tile.viewProjection, depth.depthRange));
     markTransmittance(tile, slot);
     digest = mix(digest ^ (static_cast<std::uint64_t>(tile.filter) << 32U | face));
@@ -384,20 +387,20 @@ std::uint64_t ShadowPlanner3D::prepareLocal(Tile& tile, Slot& slot, const Render
     return digest;
 }
 
-void ShadowPlanner3D::fillTile(Tile& tile, Slot& slot, const lighting3d::Light3D& light, const math::Mat4& projection, const math::Mat4& lightView, const math::Rect2D& pixels, const std::array<float, 4>& info, bool perspective) const {
+void ShadowPlanner3D::fillTile(Tile& tile, Slot& slot, const lighting3d::Light3D& light, lighting3d::Light3D::ShadowFilter filter, const math::Mat4& projection, const math::Mat4& lightView, const math::Rect2D& pixels, const std::array<float, 4>& info, bool perspective) const {
     tile.viewProjection = projection * lightView;
     tile.pixels = pixels;
-    tile.filter = getFilter(light);
+    tile.filter = filter;
     tile.blur = light.shadowBlur;
     tile.momentsLight = perspective ? std::array<float, 4>{light.position.x, light.position.y, light.position.z, 1.0F / light.range} : std::array<float, 4>{};
     slot.matrix = makeLookup(tile.viewProjection, pixels).values;
     slot.info = info;
     slot.rect = makeRect(pixels);
-    slot.filter = makeFilter(light, projection, perspective);
+    slot.filter = makeFilter(light, filter, projection, perspective);
 }
 
 // Every filter turns a depth of the tile into a distance from the light, which the percentage-closer filters measure the penumbra with and scattering surfaces the thickness that the light crosses: for a perspective, whose depth runs as `a + b / distance`, the distance is `b / (depth - a)`, and for a cascade, whose depth runs evenly from its near plane, the distance from that plane is `(depth - a) / b`. Depths count from 0 to 1 as the lookups of the tile do, so the numbers take the range of depth of the device and its direction from the projection. The percentage-closer filters, with or without the soft shadows, also take the size of the source of the light, and the variance filters 1 over the range of a spot or point light.
-std::array<float, 4> ShadowPlanner3D::makeFilter(const lighting3d::Light3D& light, const math::Mat4& projection, bool perspective) const noexcept {
+std::array<float, 4> ShadowPlanner3D::makeFilter(const lighting3d::Light3D& light, lighting3d::Light3D::ShadowFilter filter, const math::Mat4& projection, bool perspective) const noexcept {
     const bool half = depth.depthRange == math::Mat4::DepthRange::NegativeOneToOne;
     const float scale = half ? 0.5F : 1.0F;
     const float offset = half ? 0.5F : 0.0F;
@@ -406,7 +409,6 @@ std::array<float, 4> ShadowPlanner3D::makeFilter(const lighting3d::Light3D& ligh
     const float a = perspective ? offset - scale * depthScale : (depth.reversedDepth ? 1.0F : 0.0F);
     const float b = perspective ? scale * depthOffset : -scale * depthScale;
 
-    const lighting3d::Light3D::ShadowFilter filter = getFilter(light);
     if (filter == lighting3d::Light3D::ShadowFilter::Vsm || filter == lighting3d::Light3D::ShadowFilter::Evsm) {
         const bool exponential = filter == lighting3d::Light3D::ShadowFilter::Evsm;
         return {exponential ? kEvsmMode : kVsmMode, light.shadowLeakReduction * (exponential ? kExponentialLeak : kVarianceLeak), a, b};

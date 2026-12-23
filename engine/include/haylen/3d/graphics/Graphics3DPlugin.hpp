@@ -159,10 +159,13 @@ class Graphics3DPlugin final : public core::Plugin {
     // Throws `std::logic_error` before the plugin starts and after it stops.
     [[nodiscard]] const Shaders3D& getShaders() const;
 
-    // The settings of the `graphics3d` section of `haylen.json`, whose camera every camera that `graphics3d.newCamera` makes starts from.
+    // The settings of the `graphics3d` section of `haylen.json`, which the app started with.
     [[nodiscard]] const RenderSettings3D& getSettings() const noexcept {
         return settings;
     }
+
+    // The camera that every camera of `graphics3d.newCamera` starts from: the one of the settings, with the antialiasing, the samples and the resolution scale of the quality that the renderer has now.
+    [[nodiscard]] Camera3D makeCamera() const;
 
     // The most lights that one view takes, from the key `lights` of the `graphics3d` section of `haylen.json`.
     [[nodiscard]] std::uint32_t getLightBudget() const noexcept {
@@ -237,7 +240,7 @@ class Graphics3DPlugin final : public core::Plugin {
     [[nodiscard]] lighting3d::ReflectionProbe3D getReflectionProbe(const nodes::Component& component) const;
     void refreshReflectionProbe(const nodes::Component& component) const;
 
-    // The `camera3d` component type, and the camera of a component of it, at the world position and rotation of its node, which a view draws with. A new component starts from the camera of the settings of the app. Throws `std::invalid_argument` for a component of another type, and as `nodes::Component` does once its node is gone.
+    // The `camera3d` component type, and the camera of a component of it, at the world position and rotation of its node, which a view draws with. A new component starts from the camera of `makeCamera`. Throws `std::invalid_argument` for a component of another type, and as `nodes::Component` does once its node is gone.
     [[nodiscard]] std::shared_ptr<const nodes::ComponentType> getCameraType() const noexcept;
     void setCamera(const nodes::Component& component, Camera3D camera) const;
     [[nodiscard]] Camera3D getCamera(const nodes::Component& component) const;

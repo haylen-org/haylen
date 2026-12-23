@@ -152,7 +152,7 @@ void ModelAtlas3D::ModelOptions::check() const {
 
 ModelAtlas3D::ModelAtlas3D(core::Engine& running, Graphics3DPlugin& plugin, Options value, const core::Lifetime& owner) : engine(running), graphics(plugin), options(std::move(value)) {
     options.check();
-    const Camera3D& start = graphics.getSettings().camera;
+    const Camera3D start = graphics.makeCamera();
     camera.projection = Camera3D::Projection::Orthographic;
     camera.rotation = math::Quat::fromAxisAngle(math::Vec3::up(), options.yaw) * math::Quat::fromAxisAngle(math::Vec3::right(), -options.pitch);
     camera.clearColor = math::Color::transparent();

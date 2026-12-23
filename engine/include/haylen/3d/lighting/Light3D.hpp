@@ -91,8 +91,10 @@ struct Light3D {
     bool castsShadows = false;
     ShadowMethod shadowMethod = ShadowMethod::Map;
     math::Plane3D shadowPlane{};
-    int shadowCascades = 4;
-    float shadowDistance = 50.0F;
+
+    // The cascades of the shadow maps of a directional light, from 1 to `kMaxShadowCascades`, and how far from the camera its shadows reach in meters, each none for the value that the quality of the renderer gives.
+    std::optional<int> shadowCascades{};
+    std::optional<float> shadowDistance{};
 
     // How the cascades of a directional light share its shadow distance, from 0 for parts of the same length to 1 for parts that each grow by the same factor, the last share of each cascade that blends into the next one, and the last share of the shadow distance over which the shadows fade out, each from 0 to 1.
     float shadowCascadeSplit = 0.75F;
@@ -100,7 +102,9 @@ struct Light3D {
     float shadowDistanceFade = 0.1F;
     float shadowBias = 1.0F;
     float shadowNormalBias = 1.0F;
-    ShadowFilter shadowFilter = ShadowFilter::Pcf;
+
+    // How the edges of the shadows soften, or none for the filter that the quality of the renderer gives.
+    std::optional<ShadowFilter> shadowFilter{};
     float sourceRadius = 0.05F;
     float sourceAngle = 0.0093F;
     SkyBody skyBody = SkyBody::Auto;

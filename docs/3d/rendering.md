@@ -76,7 +76,7 @@ The shader packages of 3D are files of the package of the app, in the folder `ha
 
 ## The camera of the app
 
-Every camera that [`graphics3d.newCamera`](../lua-api/graphics3d.md#graphics3dnewcameraoptions) makes starts from the camera of the `graphics3d` section of `haylen.json`, and its options then change it. The key `quality` picks a start for the whole app: `low` draws three quarters of the pixels of each view without [antialiasing](#antialiasing), for modest devices, `medium` smooths the edges of each frame with `fxaa`, and `high` gathers samples over the frames with `temporal`. The keys `antialiasing`, `samples`, `toneMapping`, `resolutionScale`, `upscaling` and `sharpness` then set one setting each, where `antialiasing` takes `null` for none. The 3D graphics plugin reads the section before any Lua runs and refuses an unknown key or a wrong value with a sentence that names the key.
+Every camera that [`graphics3d.newCamera`](../lua-api/graphics3d.md#graphics3dnewcameraoptions) makes starts from the camera of the `graphics3d` section of `haylen.json`, and its options then change it. The key `quality` picks a start for the whole app, as [Quality](#quality) explains. The keys `antialiasing`, `samples`, `toneMapping`, `resolutionScale`, `upscaling` and `sharpness` then set one setting each, where `antialiasing` takes `null` for none. The 3D graphics plugin reads the section before any Lua runs and refuses an unknown key or a wrong value with a sentence that names the key.
 
 ```json
 {
@@ -95,7 +95,58 @@ local camera = graphics3d.newCamera({fieldOfView = 1})
 print(camera.antialiasing, camera.post.toneMapping)
 ```
 
-A C++ app reads the same camera from `Graphics3DPlugin::getSettings().camera` and copies it into the cameras it makes.
+A C++ app takes the same camera from `Graphics3DPlugin::makeCamera`.
+
+## Quality
+
+The quality says how much the renderer spends on light and shadow, and what new cameras start from. An app takes a preset, sets the values one by one, or starts from a preset and changes some of its values.
+
+| Value | `low` | `medium` | `high` | What it does |
+| --- | --- | --- | --- | --- |
+| `shadows.cascades` | `2` | `3` | `4` | The cascades of the shadows of a directional light, from 1 to 4. |
+| `shadows.distance` | `50` | `50` | `50` | The distance from the camera in meters where the shadows of a directional light end. |
+| `shadows.filter` | `'pcf'` | `'pcf'` | `'pcf'` | The [filter](lighting.md#shadow-filters) of the edges of the shadows, `'pcf'`, `'pcss'`, `'vsm'` or `'evsm'`. |
+| `lights` | the light budget | the light budget | the light budget | The most lights that one view takes, from 1 to the key `lights` of the section, which makes room for them once and never grows while the app runs. |
+| `reflectionProbes.facesPerFrame` | `1` | `1` | `1` | The faces of the capture of a [reflection probe](reflection-probes.md) that one frame draws, from 1 to 6. |
+| `antialiasing` | none | `'fxaa'` | `'temporal'` | The [antialiasing](#antialiasing) of a new camera, where an empty name, or `null` in `haylen.json`, means none. |
+| `samples` | `1` | `1` | `0` | The samples of each pixel of a new camera, 1, 2, 4 or 8, or 0 for the count that suits the device. |
+| `resolutionScale` | `0.75` | `1` | `1` | The [resolution scale](#resolution-scale) of a new camera. |
+
+An app without the key `quality` starts with the values of `high` without its antialiasing. A light or a reflection probe that sets a value itself, such as `shadowCascades`, `shadowDistance` or `shadowFilter` of a [light](lighting.md#lights-that-cast-shadows) or `facesPerFrame` of a probe, always keeps it, so the quality decides only what the scene leaves open.
+
+The key `quality` of the `graphics3d` section of `haylen.json` gives the quality that the app starts with. A text names a preset, and an object names the `preset` that it starts from and the values that it changes:
+
+```json
+{
+    "graphics3d": {
+        "quality": {"preset": "medium", "shadows": {"distance": 35}, "lights": 128}
+    }
+}
+```
+
+The function [`graphics3d.setQualityAsync`](../lua-api/graphics3d.md#graphics3dsetqualityasyncquality-options) changes the quality while the app runs, such as from a menu of settings. It takes the same text or table, where a table without a `preset` changes the quality of the moment. Its promise resolves once the views draw with the new quality:
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+function Settings:pickQuality(name)
+    graphics3d.setQualityAsync(name, {owner = self}):await()
+    self.label.text = string.format('Shadows of %d cascades', graphics3d.quality().shadows.cascades)
+end
+```
+
+- A change takes effect in the next frame. A change of `shadows.filter` needs other programs, so the views draw on with the old quality while they compile in the background, and no surface leaves the screen.
+- A call before the last one took effect takes its place, and the promise of the last one rejects with the code `cancelled`. The end of the owner of a change that waits leaves the quality as it is.
+- The antialiasing, the samples and the resolution scale reach only the cameras that the app makes later. A camera that exists keeps its values, which the app sets on the camera itself.
+- A filter that needs the feature `softShadows` fails with the feature to add when `graphics3d.features` leaves it out, at the start for `haylen.json` and at the call for `graphics3d.setQualityAsync`.
+
+In C++, `Renderer3D::setQuality` takes a `Quality3D`, a callback that hears whether the change took effect and the `core::Lifetime` of its owner:
+
+```cpp
+haylen::graphics3d::Quality3D quality = haylen::graphics3d::Quality3D::getPreset(haylen::graphics3d::Quality3D::Preset::Medium);
+quality.shadows.distance = 35.0F;
+renderer.setQuality(quality, [](bool applied) { haylen::core::Log::info(applied ? "The quality changed." : "Another change took its place."); }, lifetimes.getLifetime());
+```
 
 ## Views and 2D canvases
 

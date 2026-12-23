@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <span>
@@ -10,6 +11,7 @@
 #include <utility>
 
 #include "haylen/3d/graphics/Fur3D.hpp"
+#include "haylen/3d/graphics/Quality3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/3d/graphics/Wind3D.hpp"
 #include "haylen/lua/Promise.hpp"
@@ -130,6 +132,12 @@ class Graphics3DBinding final {
     // Picks what every view shows in place of the light of its surfaces with `setDebugView(name)`, one of the names of `DebugView3D`, and returns the name with `debugView()`.
     static int setDebugView(lua_State* L);
     static int debugView(lua_State* L);
+
+    // Returns the values that the renderer spends on light and shadow and that new cameras start from with `quality()`, the values of a preset with `qualityPreset(name)`, and changes them while the app runs with `setQualityAsync(quality, {owner, cancel})`, which takes the name of a preset or a table of values and returns a promise that resolves once the views draw with them.
+    static int quality(lua_State* L);
+    static int qualityPreset(lua_State* L);
+    static int setQuality(lua_State* L);
+    static void pushQuality(lua_State* L, const haylen::graphics3d::Quality3D& value, std::uint32_t budget);
 
     // Lets the time of the GPU pick how many pixels the views draw with `setDynamicResolution(options)`, or ends it with nil, and returns its options, its scale and whether the device measures that time with `dynamicResolution()`, or nil while it is off.
     static int setDynamicResolution(lua_State* L);

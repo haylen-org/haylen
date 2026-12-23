@@ -8,7 +8,8 @@ namespace haylen::graphics3d {
 
 ShadowCache3D::ShadowCache3D(const ShadowPlanner3D& shadows) : planner(shadows), atlas(static_cast<int>(shadows.getLocalRegion().x), static_cast<int>(shadows.getLocalRegion().y), static_cast<int>(shadows.getLocalRegion().width), shadows.getMinTileSize()) {}
 
-void ShadowCache3D::begin() noexcept {
+void ShadowCache3D::begin(const Quality3D::Shadows& value) noexcept {
+    quality = value;
     asked = 0;
     for (Entry& entry : entries) {
         entry.requested = false;
@@ -162,7 +163,7 @@ bool ShadowCache3D::allocate(Entry& entry) {
 
 void ShadowCache3D::prepare(std::size_t entry) {
     Entry& prepared = entries[entry];
-    prepared.digest = planner.prepareLocal(prepared.tile, prepared.slot, *prepared.key.world, prepared.light, prepared.key.face, *prepared.pixels);
+    prepared.digest = planner.prepareLocal(prepared.tile, prepared.slot, *prepared.key.world, prepared.light, quality, prepared.key.face, *prepared.pixels);
 }
 
 void ShadowCache3D::markDrawn(std::size_t entry) noexcept {

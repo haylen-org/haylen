@@ -5,12 +5,13 @@
 #include <utility>
 
 #include "haylen/3d/graphics/DebugShapes3D.hpp"
+#include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/nodes/ComponentStore.hpp"
 #include "haylen/nodes/NodeTree.hpp"
 
 namespace haylen::graphics3d {
 
-CameraComponent3D::CameraComponent3D(core::TypeRegistry& types, Camera3D defaultCamera) : ComponentType(types.add<Settings>()), defaults(std::move(defaultCamera)) {}
+CameraComponent3D::CameraComponent3D(core::TypeRegistry& types, const Graphics3DPlugin& graphics) : ComponentType(types.add<Settings>()), plugin(graphics) {}
 
 void CameraComponent3D::Settings::describe(core::TypeBuilder<Settings>& type) {
     const core::TypeDescriptor::Flags saved{.serialize = true, .inspect = true};
@@ -71,10 +72,10 @@ std::unique_ptr<nodes::ComponentPool> CameraComponent3D::createPool(nodes::NodeT
     return std::make_unique<Pool>(*this);
 }
 
-CameraComponent3D::Pool::Pool(const CameraComponent3D& cameraType) : ComponentPool(cameraType), defaults(cameraType.defaults) {}
+CameraComponent3D::Pool::Pool(const CameraComponent3D& cameraType) : ComponentPool(cameraType), plugin(cameraType.plugin) {}
 
 void CameraComponent3D::Pool::add(const nodes::Node& node) {
-    entries.push_back({.node = nodes3d::Node3D::from(node), .settings = {.camera = defaults}});
+    entries.push_back({.node = nodes3d::Node3D::from(node), .settings = {.camera = plugin.makeCamera()}});
 }
 
 void CameraComponent3D::Pool::remove(std::size_t index) {

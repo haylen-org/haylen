@@ -1873,6 +1873,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/PostMaterial3D.cpp
     src/3d/graphics/Primitives3D.cpp
     src/3d/graphics/ProbeTiles3D.cpp
+    src/3d/graphics/Quality3D.cpp
     src/3d/graphics/RadialBlur3D.cpp
     src/3d/graphics/RailControl3D.cpp
     src/3d/graphics/ReflectionProbeComponent3D.cpp

@@ -38,8 +38,8 @@ ReflectionProbe3D ReflectionProbe3D::check(const ReflectionProbe3D& value) {
         throw std::invalid_argument("The update interval of a reflection probe must be a finite number of seconds of 0 or more.");
     }
 
-    if (value.facesPerFrame < 1 || value.facesPerFrame > 6) {
-        throw std::invalid_argument("A reflection probe draws from 1 to 6 faces of its capture in a frame.");
+    if (value.facesPerFrame && (*value.facesPerFrame < 1 || *value.facesPerFrame > kMaxFacesPerFrame)) {
+        throw std::invalid_argument(std::format("A reflection probe draws from 1 to {} faces of its capture in a frame.", kMaxFacesPerFrame));
     }
 
     if (!(value.nearPlane > 0.0F && value.farPlane > value.nearPlane && std::isfinite(value.farPlane))) {

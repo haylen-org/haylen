@@ -1020,7 +1020,7 @@ TEST_F(Model3DTest, PlacesTheCamerasAndLightsOfTheFile) {
     EXPECT_EQ(lens.nearPlane, 0.1F);
     EXPECT_EQ(lens.farPlane, 100.0F);
     EXPECT_EQ(lens.position, (math::Vec3{1.0F, 0.0F, 5.0F}));
-    EXPECT_EQ(lens.samples, graphics().getSettings().camera.samples);
+    EXPECT_EQ(lens.samples, graphics().makeCamera().samples);
     EXPECT_TRUE(std::isinf(graphics().getCamera(children[1].findComponent(graphics().getCameraType())).farPlane));
     const Camera3D plan = graphics().getCamera(children[2].findComponent(graphics().getCameraType()));
     EXPECT_EQ(plan.projection, Camera3D::Projection::Orthographic);

@@ -17,6 +17,7 @@
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
+#include "haylen/3d/graphics/Quality3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/core/JobSystem.hpp"
@@ -51,7 +52,7 @@ class ShadowPlanner3DTest : public ::testing::Test {
     }
 
     [[nodiscard]] std::uint64_t prepare(const ShadowPlanner3D& with, ShadowPlanner3D::Tile& tile, ShadowPlanner3D::Slot& slot) const {
-        return with.prepareLocal(tile, slot, world, spot, 0, kPixels);
+        return with.prepareLocal(tile, slot, world, spot, Quality3D::Shadows{}, 0, kPixels);
     }
 
     core::JobSystem jobs{[](const std::string& error) { ADD_FAILURE() << error; }};
@@ -214,7 +215,7 @@ TEST_F(ShadowPlanner3DTest, KeepsTheTexelsOfTheSunInPlaceAsTheOriginMoves) {
     const auto place = [&](math::Vec3 point) {
         const math::Mat4 projection = camera.getProjectionMatrix({1280.0F, 720.0F}, math::Mat4::DepthRange::ZeroToOne, true);
         ShadowPlanner3D::Plan plan;
-        planner.begin(plan, camera);
+        planner.begin(plan, camera, Quality3D::Shadows{});
         EXPECT_GT(planner.addSun(plan, world, camera, projection, camera.getViewMatrix(), sun), 0.0F);
         const math::Vec4 clip = plan.cascades[0].viewProjection * math::Vec4{point.x, point.y, point.z, 1.0F};
         return math::Vec2{clip.x, clip.y} * (static_cast<float>(planner.getAtlasHeight()) * 0.25F);
@@ -249,7 +250,7 @@ TEST_F(ShadowPlanner3DTest, KeepsTheTexelsOfTheSunInPlaceAsTheCameraTurns) {
         camera.rotation = math::Quat::fromAxisAngle(math::Vec3::up(), static_cast<float>(turn) * 0.01F);
         const math::Mat4 projection = camera.getProjectionMatrix({1280.0F, 720.0F}, math::Mat4::DepthRange::ZeroToOne, true);
         ShadowPlanner3D::Plan plan;
-        planner.begin(plan, camera);
+        planner.begin(plan, camera, Quality3D::Shadows{});
         ASSERT_GT(planner.addSun(plan, world, camera, projection, camera.getViewMatrix(), sun), 0.0F);
         for (std::size_t cascade = 0; cascade < plan.cascadeCount; ++cascade) {
             const math::Mat4& lookup = plan.cascades[cascade].viewProjection;
@@ -284,7 +285,7 @@ TEST_F(ShadowPlanner3DTest, CoversWhereACascadeBlendsWithTheNextOne) {
         camera.rotation = math::Quat::fromAxisAngle(math::Vec3::up(), turn);
         const math::Mat4 projection = camera.getProjectionMatrix({1280.0F, 720.0F}, math::Mat4::DepthRange::ZeroToOne, true);
         ShadowPlanner3D::Plan plan;
-        planner.begin(plan, camera);
+        planner.begin(plan, camera, Quality3D::Shadows{});
         ASSERT_GT(planner.addSun(plan, world, camera, projection, camera.getViewMatrix(), sun), 0.0F);
         float start = camera.nearPlane;
         for (std::size_t cascade = 0; cascade + 1 < plan.cascadeCount; ++cascade) {
@@ -308,7 +309,7 @@ TEST_F(ShadowPlanner3DTest, CoversTheCopiesOfABatch) {
     camera.position = {0.0F, 3.0F, 8.0F};
     const math::Mat4 projection = camera.getProjectionMatrix({1280.0F, 720.0F}, math::Mat4::DepthRange::ZeroToOne, true);
     ShadowPlanner3D::Plan plan;
-    planner.begin(plan, camera);
+    planner.begin(plan, camera, Quality3D::Shadows{});
     ASSERT_GT(planner.addSun(plan, world, camera, projection, camera.getViewMatrix(), sun), 0.0F);
     const math::Vec4 clip = plan.cascades[0].viewProjection * math::Vec4{far.x, far.y, far.z, 1.0F};
     EXPECT_LE(std::max(std::abs(clip.x), std::abs(clip.y)), 1.0F);
@@ -322,7 +323,7 @@ TEST_F(ShadowPlanner3DTest, KeepsTheCascadesForACasterWithoutBounds) {
     camera.position = {0.0F, 3.0F, 8.0F};
     const math::Mat4 projection = camera.getProjectionMatrix({1280.0F, 720.0F}, math::Mat4::DepthRange::ZeroToOne, true);
     ShadowPlanner3D::Plan before;
-    planner.begin(before, camera);
+    planner.begin(before, camera, Quality3D::Shadows{});
     ASSERT_GT(planner.addSun(before, world, camera, projection, camera.getViewMatrix(), sun), 0.0F);
 
     constexpr float kReach = RenderWorld3D::kBoundless;
@@ -332,7 +333,7 @@ TEST_F(ShadowPlanner3DTest, KeepsTheCascadesForACasterWithoutBounds) {
     const Mesh3D loose = Mesh3D::create(device, data, {.bounds = math::Box3D{{-kReach, -kReach, -kReach}, {kReach, kReach, kReach}}});
     static_cast<void>(world.add({.mesh = loose, .materials = {opaque}}));
     ShadowPlanner3D::Plan after;
-    planner.begin(after, camera);
+    planner.begin(after, camera, Quality3D::Shadows{});
     ASSERT_GT(planner.addSun(after, world, camera, projection, camera.getViewMatrix(), sun), 0.0F);
     for (std::size_t cascade = 0; cascade < before.cascadeCount; ++cascade) {
         EXPECT_EQ(after.cascades[cascade].viewProjection, before.cascades[cascade].viewProjection);

@@ -105,6 +105,9 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.features()`](#graphics3dfeatures) | A list of strings or `nil` | [Views](#views) |
 | [`graphics3d.maxViewLights()`](#graphics3dmaxviewlights) | A whole number | [Views](#views) |
 | [`graphics3d.stats()`](#graphics3dstats) | A table | [Views](#views) |
+| [`graphics3d.quality()`](#graphics3dquality) | A table | [Views](#views) |
+| [`graphics3d.qualityPreset(name)`](#graphics3dqualitypresetname) | A table | [Views](#views) |
+| [`graphics3d.setQualityAsync(quality, options)`](#graphics3dsetqualityasyncquality-options) | A promise | [Views](#views) |
 | [`graphics3d.setDebugView(name)`](#graphics3dsetdebugviewname) | Nothing | [Views](#views) |
 | [`graphics3d.debugView()`](#graphics3ddebugview) | A string | [Views](#views) |
 | [`graphics3d.setDynamicResolution(options)`](#graphics3dsetdynamicresolutionoptions) | Nothing | [Views](#views) |
@@ -991,14 +994,14 @@ The properties of the `light3d` component, which `node:addComponent('light3d', o
 | `size` | Vec2 | `(1, 1)` | The width and height of a rectangle or disk light in meters. |
 | `castsShadows` | boolean | `false` | Whether the light casts the shadows of the instances that cast shadows. |
 | `shadowMethod` | string | `'map'` | `'map'`, `'volume'` or `'planar'`. |
-| `shadowCascades` | integer | `4` | The cascades of the shadows of a directional light. |
-| `shadowDistance` | number | `50` | The meters of the view that the shadows of a directional light cover. |
+| `shadowCascades` | integer or `nil` | `nil` | The cascades of the shadows of a directional light, or `nil` for those of the [quality](#graphics3dquality). |
+| `shadowDistance` | number or `nil` | `nil` | The meters of the view that the shadows of a directional light cover, or `nil` for those of the quality. |
 | `shadowCascadeSplit` | number | `0.75` | How much longer the far cascades are than the near ones, from 0 to 1. |
 | `shadowCascadeBlend` | number | `0.1` | The last share of each cascade that blends into the next one. |
 | `shadowDistanceFade` | number | `0.1` | The last share of the shadow distance over which the shadows fade out. |
 | `shadowBias` | number | `1` | The bias toward the light, in texels of the shadow map. |
 | `shadowNormalBias` | number | `1` | The bias along the normal of a surface. |
-| `shadowFilter` | string | `'pcf'` | The filter that softens the edges of the shadows. |
+| `shadowFilter` | string or `nil` | `nil` | The filter that softens the edges of the shadows, or `nil` for the one of the quality. |
 | `sourceRadius` | number | `0.05` | The meters of the sphere of a point or spot light that soften its shadows. |
 | `sourceAngle` | number | `0.0093` | The radians of the sky that a directional light covers. |
 | `skyBody` | string | `'auto'` | What a directional light is in the sky: `'auto'`, `'sun'`, `'moon'` or `'none'`. |
@@ -1088,7 +1091,7 @@ The properties of the `reflectionProbe3d` component, which `node:addComponent('r
 | `resolution` | integer | `128` | The side in pixels of the faces of the capture. |
 | `update` | string | `'once'` | `'once'`, `'interval'` or `'move'`. |
 | `updateInterval` | number | `0` | The seconds between the captures of `'interval'`. |
-| `facesPerFrame` | integer | `1` | The faces of a capture that one frame draws. Until the app shows its first complete frame, a frame draws all six. |
+| `facesPerFrame` | integer or `nil` | `nil` | The faces of a capture that one frame draws, or `nil` for those of the [quality](#graphics3dquality). Until the app shows its first complete frame, a frame draws all six. |
 | `layers` | integer | every layer | The layers of the instances that take the light of the probe. |
 | `captureLayers` | integer | every layer | The layers of the instances that its captures draw. |
 | `nearPlane` | number | `0.1` | The nearest distance in meters that a capture draws. |
@@ -1418,7 +1421,7 @@ print(graphics3d.defaultSamples())
 
 #### graphics3d.capturing()
 
-Returns `true` while a capture of [`graphics3d.captureAsync`](#graphics3dcaptureasyncworld-camera-options), [`graphics3d.capturePanoramaAsync`](#graphics3dcapturepanoramaasyncworld-camera-options) or [`graphics3d.captureSkyAsync`](#graphics3dcaptureskyasyncworld-camera-environment-options), a pick of [`graphics3d.pickAsync`](#graphics3dpickasyncworld-camera-x-y-options), or a preparation of [`graphics3d.prepareAsync`](#graphics3dprepareasyncworld-camera-options), waits or runs, which keeps an app whose `window.redraw` is `onChange` drawing.
+Returns `true` while a capture of [`graphics3d.captureAsync`](#graphics3dcaptureasyncworld-camera-options), [`graphics3d.capturePanoramaAsync`](#graphics3dcapturepanoramaasyncworld-camera-options) or [`graphics3d.captureSkyAsync`](#graphics3dcaptureskyasyncworld-camera-environment-options), a pick of [`graphics3d.pickAsync`](#graphics3dpickasyncworld-camera-x-y-options), or a preparation of [`graphics3d.prepareAsync`](#graphics3dprepareasyncworld-camera-options) or of a new [quality](#graphics3dsetqualityasyncquality-options), waits or runs, which keeps an app whose `window.redraw` is `onChange` drawing.
 
 ```lua
 local graphics3d = require('haylen.graphics3d')
@@ -1462,6 +1465,43 @@ local graphics3d = require('haylen.graphics3d')
 
 print('Each view takes up to ' .. graphics3d.maxViewLights() .. ' lights.')
 ```
+
+#### graphics3d.quality()
+
+Returns a table with the quality that the views draw with, which [`graphics3d.setQualityAsync`](#graphics3dsetqualityasyncquality-options) takes back, as the [rendering guide](../3d/rendering.md#quality) explains:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `shadows` | table | The shadows of the lights that name no values of their own: `cascades`, from 1 to 4, `distance` in meters and `filter`, `'pcf'`, `'pcss'`, `'vsm'` or `'evsm'`. |
+| `lights` | integer | The most lights that one view takes, up to [`graphics3d.maxViewLights`](#graphics3dmaxviewlights). |
+| `reflectionProbes` | table | The reflection probes that name no value of their own: `facesPerFrame`, from 1 to 6. |
+| `antialiasing` | string | The antialiasing that a new camera starts with, empty for none. |
+| `samples` | integer | The samples that a new camera starts with, or 0 for the count that suits the device. |
+| `resolutionScale` | number | The resolution scale that a new camera starts with. |
+
+```lua
+local quality = graphics3d.quality()
+print(string.format('%d cascades up to %d meters', quality.shadows.cascades, math.floor(quality.shadows.distance)))
+```
+
+#### graphics3d.qualityPreset(name)
+
+Returns a table with the values of the preset `'low'`, `'medium'` or `'high'`, with the fields of [`graphics3d.quality`](#graphics3dquality), such as to show them in a menu. The [rendering guide](../3d/rendering.md#quality) lists them. Another name raises an argument error that lists the presets.
+
+#### graphics3d.setQualityAsync(quality, options)
+
+Changes the quality while the app runs, and returns a promise that resolves once the views draw with it. The argument `quality` is the name of a preset, or a table with a `preset` and any field of [`graphics3d.quality`](#graphics3dquality), where the fields that it leaves out keep the values of the preset, or those of the moment without one. The [rendering guide](../3d/rendering.md#quality) explains when a change takes effect.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the change up when the owner ends before it took effect. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the change up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
+
+```lua
+graphics3d.setQualityAsync({preset = 'medium', shadows = {distance = 35, filter = 'pcss'}}, {owner = self}):await()
+```
+
+Another call before the change took effect takes its place, and the first promise rejects with the code `cancelled` and the message `Another call of "graphics3d.setQualityAsync" took the place of this one before it took effect.` An unknown field or a value out of its range raises the sentence that names it, such as `The key "shadows.cascades" of the table of "graphics3d.setQualityAsync" needs a whole number from 1 to 4, not 5.` A filter that `graphics3d.features` of `haylen.json` leaves out raises the sentence with the feature to add, and an unknown option raises `Unknown option "<key>".`
 
 #### graphics3d.setDebugView(name)
 
@@ -2103,7 +2143,7 @@ camera.post = {effects = {'glow'}, glow = {mask = {layers = 2, stencil = 1}}}
 
 ### graphics3d.newCamera(options)
 
-Returns a new [`Camera3D`](#camera3d), which starts from the camera of the `graphics3d` section of `haylen.json`, its quality, antialiasing, samples, tone mapping and resolution scale, as the [rendering guide](../3d/rendering.md#the-camera-of-the-app) explains. The table `options` is optional and takes every property of a camera, with its checks, and `target`, a point that the camera turns to look at once it stands at its `position`. An unknown key raises `Unknown option "<key>".`
+Returns a new [`Camera3D`](#camera3d), which starts from the camera of the `graphics3d` section of `haylen.json` with the antialiasing, the samples and the resolution scale of the [quality](#graphics3dquality) of the moment, as the [rendering guide](../3d/rendering.md#the-camera-of-the-app) explains. The table `options` is optional and takes every property of a camera, with its checks, and `target`, a point that the camera turns to look at once it stands at its `position`. An unknown key raises `Unknown option "<key>".`
 
 ```lua
 local m = require('haylen.math')
@@ -5254,14 +5294,14 @@ A light of a render world, which keeps its world alive and lights every lit surf
 | `castsShadows` | boolean | `false` | Whether a directional, spot or point light casts the shadows of the instances that cast them, as the [lighting guide](../3d/lighting.md#lights-that-cast-shadows) explains. A rectangle or disk light casts none and raises `A rectangle light casts no shadows, so it cannot ask to cast them.` or `A disk light casts no shadows, so it cannot ask to cast them.` A spot light whose `outerConeAngle` reaches `math.pi / 2` raises `The outer angle of a spot light that casts shadows must stay below a right angle, pi / 2 radians, since one shadow map covers its cone.` |
 | `shadowMethod` | string | `'map'` | How the light casts its shadows: `'map'` through the shadow atlas, `'volume'` through the stencil volumes of the meshes that keep a shadow volume, or `'planar'` flattened onto its `shadowPlane`, as the [lighting guide](../3d/lighting.md#shadow-volumes) explains. Volumes and planar shadows need the features `shadows` and `screenEffects`. |
 | `shadowPlane` | `Plane3D` | the plane `y = 0` facing up | The plane that the shadows of the method `'planar'` fall on, whose front side faces the light, as the [lighting guide](../3d/lighting.md#planar-shadows) explains. Its normal keeps a length of 1. A normal of length 0 or a value that is not finite raises `The shadow plane of a light must have a finite normal longer than 0 and a finite distance.` |
-| `shadowCascades` | integer | `4` | The cascades of the shadows of a directional light, from 1 to 4. Another count raises `The shadows of a light take from 1 to 4 cascades.` |
-| `shadowDistance` | number | `50` | The distance from the camera in meters where the shadows of a directional light end, above 0. Another value raises `The shadow distance of a light must be a finite number of meters above 0.` |
+| `shadowCascades` | integer or `nil` | `nil` | The cascades of the shadows of a directional light, from 1 to 4, or `nil` for those of the [quality](#graphics3dquality). Another count raises `The shadows of a light take from 1 to 4 cascades.` |
+| `shadowDistance` | number or `nil` | `nil` | The distance from the camera in meters where the shadows of a directional light end, above 0, or `nil` for the one of the quality. Another value raises `The shadow distance of a light must be a finite number of meters above 0.` |
 | `shadowCascadeSplit` | number | `0.75` | How the cascades share the shadow distance, from 0 for parts of the same length to 1 for parts that each grow by the same factor. A value outside 0 to 1 of this option, the blend or the fade raises `The cascade split, the cascade blend and the distance fade of the shadows of a light must run from 0 to 1.` |
 | `shadowCascadeBlend` | number | `0.1` | The last share of each cascade that blends into the next one, from 0 to 1. |
 | `shadowDistanceFade` | number | `0.1` | The last share of the shadow distance over which the shadows of a directional light fade out, from 0 to 1. |
 | `shadowBias` | number | `1` | How far a point moves toward the light before it looks up its shadow, in texels, 0 or more. |
 | `shadowNormalBias` | number | `1` | How far a point moves along the normal of its surface before it looks up its shadow, as a share of the reach of the filter of the shadows, which grows as the surface turns away from the light, 0 or more. A bias below 0 raises `The shadow biases of a light must be finite numbers of texels of 0 or more.` |
-| `shadowFilter` | string | `'pcf'` | The filter of the shadows: `'pcf'`, `'pcss'`, `'vsm'` or `'evsm'`, as the [lighting guide](../3d/lighting.md#shadow-filters) explains. The soft filters need the feature `softShadows`. |
+| `shadowFilter` | string or `nil` | `nil` | The filter of the shadows, `'pcf'`, `'pcss'`, `'vsm'` or `'evsm'`, or `nil` for the one of the quality, as the [lighting guide](../3d/lighting.md#shadow-filters) explains. The soft filters need the feature `softShadows`. |
 | `sourceRadius` | number | `0.05` | The radius in meters of the source of a spot or point light, which sets how the penumbra of `'pcf'` and `'pcss'` widens away from where a caster meets a surface and how wide its highlight on a smooth surface is, 0 or more, and 0 for hard shadows and the sharpest highlight. Another value raises `The source radius of a light must be a finite number of meters of 0 or more.` |
 | `sourceAngle` | number | `0.0093` | The angle in radians that the source of a directional light covers in the sky, which sets how the penumbra of `'pcf'` and `'pcss'` widens away from where a caster meets a surface and how wide its highlight on a smooth surface is, and 0 for hard shadows and the sharpest highlight. A value outside 0 to 0.5 raises `The source angle of a light must run from 0 to 0.5 radians.` |
 | `skyBody` | string | `'auto'` | What a directional light is in the sky of a `'gradient'` or `'atmosphere'` environment: `'sun'`, `'moon'`, `'none'`, or `'auto'` for the sun when no light names itself the sun and no other light of `'auto'` is brighter, as the [environment guide](../3d/environment.md#the-sun-and-the-moon) explains. |
@@ -5348,7 +5388,7 @@ A reflection probe of a render world, which keeps its world alive and lets the s
 | `resolution` | integer | `128` | The side in pixels of the faces of the capture, a power of 2 from 16 to 512. Another value raises `The resolution of a reflection probe must be a power of 2 from 16 to 512.` |
 | `update` | string | `'once'` | When the probe captures the world again: `'once'`, never by itself, `'interval'`, every `updateInterval` seconds while a view sees its box, or `'move'`, whenever the place of its capture changed. |
 | `updateInterval` | number | `0` | The seconds from the start of a capture to the next one with `'interval'`, 0 or more, where 0 starts the next one as soon as the last one shows. Another value raises `The update interval of a reflection probe must be a finite number of seconds of 0 or more.` |
-| `facesPerFrame` | integer | `1` | The faces of a capture that one frame draws. Until the app shows its first complete frame, a frame draws all six. A count outside 1 to 6 raises `A reflection probe draws from 1 to 6 faces of its capture in a frame.` |
+| `facesPerFrame` | integer or `nil` | `nil` | The faces of a capture that one frame draws, or `nil` for those of the [quality](#graphics3dquality). Until the app shows its first complete frame, a frame draws all six. A count outside 1 to 6 raises `A reflection probe draws from 1 to 6 faces of its capture in a frame.` |
 | `layers` | integer | every layer | The layers of the instances that take the light of the probe, as bits. |
 | `captureLayers` | integer | every layer | The layers of the instances that its captures draw, as bits. |
 | `nearPlane` | number | `0.1` | The nearest distance in meters that a capture draws, above 0. |

@@ -125,7 +125,7 @@ void ModelView3D::show(ui::Context& context) {
     renderWorld = graphics.getRenderWorld(*world);
     renderWorld->addLight({.type = lighting3d::Light3D::Type::Hemisphere, .color = math::Color::fromHex(0x9EBDFFFFU), .groundColor = math::Color::fromHex(0x524538FFU), .intensity = 0.9F});
     renderWorld->addLight({.type = lighting3d::Light3D::Type::Directional, .color = math::Color::fromHex(0xFFF2DBFFU), .intensity = 3.0F, .direction = {-0.6F, -2.0F, -0.9F}, .castsShadows = true});
-    camera = graphics.getSettings().camera;
+    camera = graphics.makeCamera();
     camera.fieldOfView = kFieldOfView;
     camera.clear = Camera3D::Clear::Depth;
 
