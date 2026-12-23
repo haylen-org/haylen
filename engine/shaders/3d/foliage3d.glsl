@@ -1,38 +1,39 @@
-// The surface of grass, bushes and trees on the surface contract of `haylen/3d/surface3d.glsl`, which bends in the wind of its material: each vertex sways along the wind by the square of its height over its bend height, as a stem bends more toward its tip, with gusts that roll across the world and a flutter of the leaves, so a batch of copies moves as a field does. Its color is its base color times its texture and the colors of its vertices, and the alpha of the texture cuts its leaves.
+// The surface of grass, bushes and trees on the surface contract of `haylen/3d/surface3d.glsl`, which bends in the wind of the scene: each vertex sways along the wind by the square of its height over the bend height of its material, as a stem bends more toward its tip, with gusts that roll across the world and a flutter of the leaves, so a batch of copies moves as a field does, and it leans away from the benders of the wind, such as characters that walk through the grass. Its color is its base color times its texture and the colors of its vertices, and the alpha of the texture cuts its leaves.
 @include haylen/3d/surface3d.glsl
+@include haylen/3d/wind3d.glsl
 
 @block surface_vertex
-// The wind of the material: its direction on the ground with its strength in meters at the bend height, then its frequency in waves per second, the length of its gusts in meters, the share of the flutter of the leaves and the bend height in meters, the height in the space of the mesh where the sway reaches its strength, and up to 4 benders, such as characters that walk through the grass, each the center of a sphere in the world with its radius in meters, 0 for none, which push the stems inside it away from its center.
-layout(binding=1) uniform foliage3d_wind {
-    vec4 wind_direction;
-    vec4 wind_settings;
-    vec4 wind_benders[4];
-    vec4 wind_phase;
+@include_block haylen_wind3d
+
+// How the plant answers the wind: its bend height, the height in meters of its mesh where it bends in full, then the shares it takes of the sway, of the flutter and of the push of the benders.
+layout(binding=7) uniform foliage3d_bend {
+    vec4 foliage_bend;
 };
 
 void haylen_vertex(inout HaylenVertex v) {
-    float bend = clamp(v.object_position.y / max(wind_settings.w, 1e-3), 0.0, 1.0);
-    bend *= bend;
+    float share = clamp(v.object_position.y / max(foliage_bend.x, 1e-3), 0.0, 1.0);
+    float height = foliage_bend.x * length(v.model[1].xyz);
 
-    // The gusts roll along the wind over the ground, and each copy, placed by its own matrix, takes the gust where it stands, so a field sways in waves.
+    // Each copy, placed by its own matrix, takes the gust where its root stands, so a field sways in waves and no plant tears apart.
     vec3 root = v.model[3].xyz;
-    float along = dot(root.xz, wind_direction.xz) / max(wind_settings.y, 1e-3) + wind_phase.x;
-    float gust = sin(6.2831853 * (v.time * wind_settings.x - along)) * 0.5 + 0.5;
-    float sway = wind_direction.w * bend * (0.35 + 0.65 * gust);
-    float flutter = sin(v.time * wind_settings.x * 9.0 + dot(v.world_position, vec3(3.1, 1.7, 2.3)) + wind_phase.y) * wind_settings.z * bend * wind_direction.w;
-    v.world_position += wind_direction.xyz * sway + vec3(0.0, flutter, 0.0) * 0.25 + v.world_normal * flutter * 0.25;
+    float strength = wind_direction.w * foliage_bend.y;
+    vec2 lean = wind_direction.xz * (strength * haylen_wind_gust(root, v.time));
 
-    // A bender pushes the stems away from its center on the ground and down, by how deep the root stands inside its sphere.
-    for (int index = 0; index < 4; ++index) {
+    // A bender pushes the plant away from its center over the ground, by how near the center comes to the stem between its root and its top, and a plant that takes no push skips them all.
+    int benders = foliage_bend.w > 0.0 ? haylen_wind_bender_count() : 0;
+    for (int index = 0; index < benders; ++index) {
         vec4 bender = wind_benders[index];
-        if (bender.w > 0.0) {
-            vec2 away = root.xz - bender.xz;
-            float distance = length(away);
-            float push = clamp(1.0 - distance / bender.w, 0.0, 1.0) * bend;
-            vec2 side = distance > 1e-4 ? away / distance : vec2(0.0);
-            v.world_position += vec3(side.x, -0.5, side.y) * push * wind_settings.w;
-        }
+        vec2 away = root.xz - bender.xz;
+        float above = bender.y - clamp(bender.y, root.y, root.y + height);
+        float push = clamp(1.0 - length(vec3(away, above)) / bender.w, 0.0, 1.0) * foliage_bend.w;
+        lean += away * (push / max(length(away), 1e-4));
     }
+
+    // A stem never lies lower than a full lean, and its top comes down as it leans, since a stem keeps its length.
+    lean /= max(length(lean), 1.0);
+    float bend = share * share * height;
+    float flutter = haylen_wind_flutter(v.world_position, v.time, 1.0) * strength * foliage_bend.z * bend * 0.25;
+    v.world_position += vec3(lean.x, -0.5 * dot(lean, lean), lean.y) * bend + (vec3(0.0, 1.0, 0.0) + v.world_normal) * flutter;
 }
 @end
 

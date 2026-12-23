@@ -20,7 +20,7 @@ Island.layers = {sand = 1, grass = 2, rock = 3, path = 4}
 -- The side in meters of the squares that the grass draws in, so the far ones stay out of the view.
 Island.meadow = 24
 
-Island.wind = {direction = m.vec3(1, 0, 0.4), strength = 0.09, frequency = 0.35, gustLength = 16, flutter = 0.25, bendHeight = 0.42}
+Island.wind = {direction = m.vec3(1, 0, 0.4), strength = 0.21, frequency = 0.35, gustLength = 16, flutter = 0.25}
 
 function Island:init(world, physics)
     self.world = world
@@ -30,6 +30,7 @@ function Island:init(world, physics)
     self.grass = graphics3d.newMaterial({shader = graphics3d.surfaceShader('foliage'), doubleSided = true})
     self.grass:set('foliage_color', {1, 1, 1, 1})
     self.grass:set('foliage_settings', {0.9, 0, 0, 0})
+    self.grass:set('foliage_bend', {0.42, 1, 1, 1})
     local size = config.terrain.size
     self.terrain = terrain3d.newTerrain({
         resolution = config.terrain.resolution,
@@ -175,7 +176,7 @@ function Island:showChunks(viewer)
     end
 end
 
--- Follows the viewer with the detail of the ground and bends the grass away from the spheres of the benders.
+-- Follows the viewer with the detail of the ground and blows the wind of the cove, which bends the grass away from the spheres of the benders.
 function Island:update(viewer, benders)
     self.surface:update(self.terrain, self.ground)
     self:showChunks(viewer)
@@ -183,7 +184,7 @@ function Island:update(viewer, benders)
     for key, value in pairs(Island.wind) do
         wind[key] = value
     end
-    graphics3d.setWind(self.grass, wind)
+    graphics3d.setSceneWind(wind)
 end
 
 function Island:heightAt(x, z)

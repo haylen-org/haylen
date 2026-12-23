@@ -41,16 +41,16 @@ TEST_F(SurfaceShaders3DTest, GivesMaterialsTheSurfacesOfTheEngineAndTheirUniform
     EXPECT_EQ(lua("local ok, message = pcall(graphics3d.surfaceShader, 'lava') return message"), "The engine has no surface shader \"lava\". The surface shaders are \"bend\", \"effects\", \"energy\", \"foliage\", \"fur\", \"impostor\", \"particle\", \"retro\", \"terrain\", \"trail\", \"vertexAnimation\" and \"water\".");
 }
 
-TEST_F(SurfaceShaders3DTest, WritesTheWindOfFoliage) {
+TEST_F(SurfaceShaders3DTest, WritesTheWindOfTheSceneWithItsBenders) {
     // clang-format off
     EXPECT_EQ(lua(R"(
-        local foliage = graphics3d.newMaterial({shader = graphics3d.surfaceShader('foliage')})
-        graphics3d.setWind(foliage, {direction = m.vec3(0, 0, 2), strength = 0.3, benders = {{center = m.vec3(1, 0, 1), radius = 2}}})
-        local direction = foliage:get('wind_direction')
-        return string.format('%g %g', direction.b, direction.a)
-    )"), "1 0.3");
+        graphics3d.setSceneWind({direction = m.vec3(0, 0, 2), strength = 0.5, gustStrength = 0.25, benders = {{center = m.vec3(1, 0, 3), radius = 2}}})
+        local wind = graphics3d.parameters('haylen_wind')
+        return string.format('%g %g %g %g %g', wind.wind_direction[3], wind.wind_direction[4], wind.wind_settings[3], wind.wind_benders[3], wind.wind_benders[4])
+    )"), "1 0.5 0.25 3 2");
     // clang-format on
-    EXPECT_NE(lua("local foliage = graphics3d.newMaterial({shader = graphics3d.surfaceShader('foliage')}) local ok, message = pcall(graphics3d.setWind, foliage, {gusts = 1}) return message").find("Unknown option \"gusts\"."), std::string::npos);
+    EXPECT_NE(lua("graphics3d.setSceneWind({gusts = 1})").find("Unknown option \"gusts\"."), std::string::npos);
+    EXPECT_NE(lua("local benders = {} for place = 1, 17 do benders[place] = {center = m.vec3(0, 0, 0), radius = 1} end graphics3d.setSceneWind({benders = benders})").find("A wind takes at most 16 benders, not 17."), std::string::npos);
 }
 
 // As the origin of a world moves, `shiftWind` moves the benders and the phase that the table of a wind keeps.
@@ -77,16 +77,14 @@ TEST_F(SurfaceShaders3DTest, BendsAMaterialAlongACurve) {
     EXPECT_NE(lua("graphics3d.setBend(graphics3d.newMaterial({shader = graphics3d.surfaceShader('foliage')}), m.box3d({0, 0, 0}, {1, 1, 1}), m.spline3d({{0, 0, 0}, {4, 0, 0}}))").find("Only a material whose surface shader bends along a curve takes a bend"), std::string::npos);
 }
 
-TEST_F(SurfaceShaders3DTest, WritesACoatOfFurAndTheWindOfTheScene) {
+TEST_F(SurfaceShaders3DTest, WritesACoatOfFur) {
     // clang-format off
     EXPECT_EQ(lua(R"(
         local coat = graphics3d.newMaterial({shader = graphics3d.surfaceShader('fur'), alphaMode = 'mask', shells = 24})
         graphics3d.setFur(coat, {length = 0.06, density = m.vec2(90, 60), droop = 0.5, thickness = 0.5, lengthVariation = 0.25})
-        graphics3d.setSceneWind({direction = m.vec3(0, 0, 2), strength = 0.5})
         local shape, strands = coat:get('fur_shape'), coat:get('fur_strands')
-        local wind = graphics3d.parameters('haylen_wind').wind_direction
-        return string.format('%d %.2f %g %g %g %g %g', coat.shells, shape.r, shape.g, strands.r, strands.g, wind[3], wind[4])
-    )"), "24 0.06 0.5 90 60 1 0.5");
+        return string.format('%d %.2f %g %g %g', coat.shells, shape.r, shape.g, strands.r, strands.g)
+    )"), "24 0.06 0.5 90 60");
     // clang-format on
     EXPECT_NE(lua("graphics3d.newMaterial({shells = 4})").find("Only a material whose surface shader draws in shells"), std::string::npos);
     EXPECT_NE(lua("graphics3d.setFur(graphics3d.newMaterial(), {})").find("Only a material with the fur surface shader"), std::string::npos);

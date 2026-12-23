@@ -13,30 +13,32 @@ local shapes = require('categories.graphics-3d.shapes')
 
 local Foliage = haylen.class('Foliage', Test)
 
-local kWinds = {{id = '0.12', text = 'Breeze'}, {id = '0.3', text = 'Gusty'}, {id = '0', text = 'Still'}}
+local kWinds = {{id = '0.3', text = 'Breeze'}, {id = '0.75', text = 'Gusty'}, {id = '0', text = 'Still'}}
 local kBlades = 4000
 local kTrees = 24
 local kFrames = 8
 
 local kCode = [[
 local grass = graphics3d.newMaterial({shader = graphics3d.surfaceShader('foliage'), doubleSided = true})
+grass:set('foliage_bend', {0.4, 1, 1, 1})
 world:setBatch(meadow, copies)
-graphics3d.setWind(grass, {direction = m.vec3(1, 0, 0.3), strength = 0.12,
+graphics3d.setSceneWind({direction = m.vec3(1, 0, 0.3), strength = 0.3,
     benders = {{center = ball.position, radius = 0.6}}})
 local trees = world:add({mesh = graphics3d.newImpostorMesh(), materials = {impostors}})]]
 
 function Foliage:enter()
     self.time = 0
-    self.strength = 0.12
+    self.strength = 0.3
     self.world = graphics3d.renderWorld(scene.world(self))
     local soil = graphics3d.newMaterial({baseColor = {r = 0.28, g = 0.36, b = 0.16, a = 1}, roughness = 0.95})
     self.world:add({mesh = shapes.floor(60), materials = {soil}})
     self.grass = graphics3d.newMaterial({shader = graphics3d.surfaceShader('foliage'), doubleSided = true})
     self.grass:set('foliage_color', {1, 1, 1, 1})
     self.grass:set('foliage_settings', {0.8, 0, 0, 0})
-    -- The strongest wind and the ball move a tip by 0.7 meters together, which the smallest blades scale to 1 meter of the mesh.
+    self.grass:set('foliage_bend', {0.4, 1, 1, 1})
+    -- The wind and the ball together move a tip by the 0.4 meters of the bend height at most.
     local blade = outdoors.blade()
-    blade:setBounds(m.box3d({-1, -0.3, -1}, {1, 0.5, 1}))
+    blade:setBounds(m.box3d({-0.5, -0.05, -0.5}, {0.5, 0.5, 0.5}))
     self.meadow = self.world:add({mesh = blade, materials = {self.grass}})
     self.world:setBatch(self.meadow, Foliage.scatter())
     local trees = graphics3d.newMaterial({shader = graphics3d.surfaceShader('impostor'), alphaMode = 'mask', doubleSided = true})
@@ -56,7 +58,7 @@ function Foliage:enter()
         hint = 'Gusts roll across the meadow as waves of lighter and darker grass, the blades part around the ball and stand again behind it, and each far tree shows the side that faces the camera as it orbits.',
         code = kCode,
         controls = {
-            ui.formField{label = 'Wind', ui.stepper{id = 'wind', items = kWinds, selected = '0.12', onChange = function(event) self.strength = tonumber(event.value) end}},
+            ui.formField{label = 'Wind', ui.stepper{id = 'wind', items = kWinds, selected = '0.3', onChange = function(event) self.strength = tonumber(event.value) end}},
         },
         focus = 'wind',
     })
@@ -95,7 +97,7 @@ function Foliage:update(dt)
     self.time = self.time + dt
     local center = m.vec3(math.cos(self.time * 0.5) * 2.5, 0.3, math.sin(self.time * 0.5) * 1.5)
     self.ball.transform = m.compose(center)
-    graphics3d.setWind(self.grass, {direction = m.vec3(1, 0, 0.3), strength = self.strength, gustLength = 6, bendHeight = 0.4, benders = {{center = center, radius = 0.6}}})
+    graphics3d.setSceneWind({direction = m.vec3(1, 0, 0.3), strength = self.strength, gustLength = 6, benders = {{center = center, radius = 0.6}}})
     local orbit = self.time * 0.1
     self.eye.position = m.vec3(math.sin(orbit) * 5.5, 1.6, math.cos(orbit) * 5.5)
     self.eye:lookAt(m.vec3(0, 0.4, 0))
@@ -105,6 +107,12 @@ end
 
 function Foliage:render()
     outdoors.render(self, self.world, self.eye)
+end
+
+-- The wind of the scene belongs to the renderer, which the other tests share, so it leaves with the test.
+function Foliage:exit()
+    graphics3d.removeParameters('haylen_wind')
+    Foliage.super.exit(self)
 end
 
 return Foliage

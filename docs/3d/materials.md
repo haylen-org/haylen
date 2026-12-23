@@ -388,7 +388,7 @@ end
 | `'cut'` | A surface that ends at a plane and shows the color of its inside. | The surface `effects`, masked |
 | `'dissolve'` | A surface that burns away along a noise with a glowing edge. | The surface `effects`, masked |
 | `'flakedPaint'` | Car paint with flakes of metal under a clear coat. | The [layers](#layers-of-materials) of the standard surface |
-| `'foliage'` | Grass, bushes and trees that bend in the wind, which [`graphics3d.setWind`](../lua-api/graphics3d.md#graphics3dsetwindmaterial-wind) changes and whose benders push the stems away. | The surface `foliage`, masked |
+| `'foliage'` | Grass, bushes and trees that bend in the wind, which [`graphics3d.setSceneWind`](../lua-api/graphics3d.md#graphics3dsetscenewindwind) sets and whose benders push the plants away. The four numbers of [`foliage_bend`](surfaces.md#foliage-and-wind) start with a bend height of 1 meter. | The surface `foliage`, masked |
 | `'frostedGlass'` | Glass that blurs what lies behind it. | The [transmission](#transmission-and-refraction) of the standard surface |
 | `'hologram'` | A figure of light with scan lines, a bright rim and bands that jump to the side. | The surface `energy`, blended |
 | `'ice'` | Clear ice that colors the light more the thicker it is. | The [transmission](#transmission-and-refraction) of the standard surface |

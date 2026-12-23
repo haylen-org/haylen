@@ -82,7 +82,7 @@ function ReadyChanges:addGrass()
     local soil = graphics3d.newMaterial({baseColor = '#FF5C4632', roughness = 0.95})
     self:show(graphics3d.primitives.cylinder({topRadius = radius, bottomRadius = radius + 0.03, height = 0.04, radialSegments = 96}), soil, at + m.vec3(0, 0.02, 0))
 
-    self.grass = graphics3d.newMaterial({preset = 'foliage', values = {foliage_color = {0.16, 0.36, 0.06, 1}}})
+    self.grass = graphics3d.newMaterial({preset = 'foliage', values = {foliage_color = {0.16, 0.36, 0.06, 1}, foliage_bend = {height, 1, 1, 1}}})
     local blade = graphics3d.newMesh(graphics3d.primitives.lathe({m.vec2(0.012, 0), m.vec2(0.009, height * 0.5), m.vec2(0.0045, height * 0.85), m.vec2(0, height)}, {segments = 6}))
     -- The wind and the ball move the tip of the largest blade by less than its height.
     blade:setBounds(m.box3d({-height, -height, -height}, {height, height * 1.3, height}))
@@ -147,7 +147,7 @@ function ReadyChanges:roll()
     local around = m.vec3(math.cos(self.time * 0.9), 0, math.sin(self.time * 0.9)) * 0.2
     local rolling = ReadyChanges.grassAt + around + m.vec3(0, 0.11, 0)
     self.roller.transform = m.compose(rolling)
-    graphics3d.setWind(self.grass, {direction = m.vec3(1, 0, 0.3), strength = 0.05, gustLength = 1.5, bendHeight = ReadyChanges.bladeHeight, benders = {{center = rolling, radius = 0.2}}})
+    graphics3d.setSceneWind({direction = m.vec3(1, 0, 0.3), strength = 0.17, gustLength = 1.5, benders = {{center = rolling, radius = 0.2}}})
 
     local floating = ReadyChanges.basinAt - around + m.vec3(0, ReadyChanges.waterLevel + 0.02, 0)
     self.float.transform = m.compose(floating)
@@ -179,6 +179,12 @@ teapot:set('dissolve_amount', %.2f)
 melon:set('cut_plane', {toward.x, toward.y, toward.z, distance})
 camera:updateParameters('see_through', {see_through_target = {ball.x, ball.y, ball.z, %.2f}})
 stones:set('wet_amount', %.2f)]], shown * 0.85, shown * ReadyChanges.opening, shown))
+end
+
+-- The wind of the scene belongs to the renderer, which the other tests share, so it leaves with the test.
+function ReadyChanges:exit()
+    graphics3d.removeParameters('haylen_wind')
+    ReadyChanges.super.exit(self)
 end
 
 return ReadyChanges

@@ -1,14 +1,9 @@
 // The surface of fur, carpets and moss on the surface contract of `haylen/3d/surface3d.glsl`, which draws a mesh in the shells of its material, from the skin outward along its normals: each shell cuts a slice of the strands, which grow one in each cell of a grid over the texture coordinates and thin toward their tips, so the slices read as hairs. The strands hang by gravity, lean in the wind of the scene, which the renderer keeps as the parameters `haylen_wind`, and part around its benders, and they reflect the lights as hair does.
 @include haylen/3d/surface3d.glsl
+@include haylen/3d/wind3d.glsl
 
 @block surface_vertex
-// The wind of the scene, as `Wind3D` writes it into the parameters of the renderer: its direction on the ground with its strength in meters at the bend height, then its frequency in waves per second, the length of its gusts in meters, the share of its flutter and the bend height in meters, and up to 4 benders, each the center of a sphere in the world with its radius in meters, 0 for none.
-layout(binding=1) uniform scene_haylen_wind {
-    vec4 wind_direction;
-    vec4 wind_settings;
-    vec4 wind_benders[4];
-    vec4 wind_phase;
-};
+@include_block haylen_wind3d
 
 // The length of the longest strands in meters of the mesh, how far gravity pulls them down, from 0 for stiff bristles, where 1 pulls the tips as hard as the skin holds them up, and how much of the wind of the scene they take.
 layout(binding=6) uniform fur3d_shape {
@@ -19,21 +14,17 @@ void haylen_vertex(inout HaylenVertex v) {
     vec3 n = normalize(v.world_normal);
     vec3 pull = vec3(0.0, -fur_shape.y, 0.0);
 
-    // The gusts roll along the wind over the ground as they do over the foliage, and lean the strands as far as they lean a stem as tall as the bend height.
-    float along = dot(v.world_position, wind_direction.xyz) / max(wind_settings.y, 1e-3) + wind_phase.x;
-    float gust = sin(6.2831853 * (v.time * wind_settings.x - along)) * 0.5 + 0.5;
-    float flutter = sin(v.time * wind_settings.x * 9.0 + dot(v.world_position, vec3(31.0, 17.0, 23.0)) + wind_phase.z) * wind_settings.z;
-    float lean = wind_direction.w / max(wind_settings.w, 1e-3) * fur_shape.z;
-    pull += wind_direction.xyz * lean * (0.35 + 0.65 * gust + 0.25 * flutter);
+    // The gusts lean the strands as far as they lean a plant that takes the whole sway of the wind.
+    float gust = haylen_wind_gust(v.world_position, v.time) + 0.25 * haylen_wind_flutter(v.world_position, v.time, 10.0);
+    pull += wind_direction.xyz * (wind_direction.w * fur_shape.z * gust);
 
     // A bender, such as a hand that strokes the coat, combs the strands inside it away from its center.
-    for (int index = 0; index < 4; ++index) {
+    int benders = haylen_wind_bender_count();
+    for (int index = 0; index < benders; ++index) {
         vec4 bender = wind_benders[index];
-        if (bender.w > 0.0) {
-            vec3 away = v.world_position - bender.xyz;
-            float distance = length(away);
-            pull += away * (2.0 * clamp(1.0 - distance / bender.w, 0.0, 1.0) / max(distance, 1e-4));
-        }
+        vec3 away = v.world_position - bender.xyz;
+        float distance = length(away);
+        pull += away * (2.0 * clamp(1.0 - distance / bender.w, 0.0, 1.0) / max(distance, 1e-4));
     }
 
     // Only the pull along the skin bends a strand, more toward its tip, and a bent strand keeps its length, so no strand enters the skin or stretches.

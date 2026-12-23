@@ -34,7 +34,8 @@ function Props:init(world, physics)
     self.leaves = graphics3d.newMaterial({shader = graphics3d.surfaceShader('foliage'), doubleSided = true})
     self.leaves:set('foliage_color', {1, 1, 1, 1})
     self.leaves:set('foliage_settings', {0.85, 0, 0, 0})
-    graphics3d.setWind(self.leaves, {direction = m.vec3(1, 0, 0.4), strength = 0.22, frequency = 0.3, gustLength = 20, flutter = 0.2, bendHeight = 4})
+    -- A palm is stiffer than the grass and no player pushes it aside.
+    self.leaves:set('foliage_bend', {4, 0.26, 0.8, 0})
     self.places = {}
     self.crates = {}
 end

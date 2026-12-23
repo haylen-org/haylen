@@ -779,7 +779,7 @@ The function `graphics3d.surfaceShader(name)` returns a surface shader of the en
 | `'bend'` | A mesh that lies along a curve, such as a pipe, a rope, a road or the wagons of a train, and that moves along it without a new mesh. Its color is `bend_color` in linear light times the texture `bend_texture` and the colors of the vertices, and `bend_settings` holds its roughness, its metallic share and 1 when the texture holds sRGB values. | [`graphics3d.setBend`](../lua-api/graphics3d.md#graphics3dsetbendmaterial-box-curve-options) |
 | `'effects'` | The patterns and effects of the [ready materials](materials.md#ready-materials): checker, wood, marble, brick, lava, color maps, dissolve, cut, an opening around what the camera follows and wet surfaces. A mask or a hash cuts it. | The option `preset` of [`graphics3d.newMaterial`](../lua-api/graphics3d.md#graphics3dnewmaterialoptions) |
 | `'energy'` | The [holograms and shields](materials.md#holograms-and-shields) of the ready materials, which take no light, so their material has the model `'unlit'`. | [`graphics3d.addShieldHit`](../lua-api/graphics3d.md#graphics3daddshieldhitmaterial-point-time) |
-| `'foliage'` | Grass, bushes and trees that bend in the wind, with gusts that roll across the world, a flutter of the leaves and up to 4 benders that push the stems away, such as characters that walk through the grass. Its color is `foliage_color` in linear light times the texture `foliage_texture` and the colors of the vertices, and a mask cuts its leaves. | [`graphics3d.setWind`](../lua-api/graphics3d.md#graphics3dsetwindmaterial-wind) |
+| `'foliage'` | Grass, bushes and trees that bend in the wind, with gusts that roll across the world, a flutter of the leaves and benders that push the plants away, such as characters that walk through the grass. Its color is `foliage_color` in linear light times the texture `foliage_texture` and the colors of the vertices, and a mask cuts its leaves. | [`graphics3d.setSceneWind`](../lua-api/graphics3d.md#graphics3dsetscenewindwind) |
 | `'fur'` | The fur of an animal, a carpet, plush or moss, in the [shells](#shells) of its material, with strands that hang, lean in the wind of the scene and reflect the light as hair does. | [`graphics3d.setFur`](../lua-api/graphics3d.md#graphics3dsetfurmaterial-fur), [`graphics3d.setSceneWind`](../lua-api/graphics3d.md#graphics3dsetscenewindwind) |
 | `'impostor'` | A far model as a quad that stands upright and turns around its vertical axis toward the camera, showing the frame of the atlas `impostor_atlas` that faces the camera most, so a far tree costs two triangles. The first number of the uniform `impostor_frames` holds the count of the frames, which lie in one row, the first seen from the positive `z` axis of the model and the next ones turning counter-clockwise seen from above. | [`graphics3d.newImpostorMesh`](../lua-api/graphics3d.md#graphics3dnewimpostormesh) |
 | `'particle'` | Particles, each copy of a batch a quad that turns by its facing, as the [particles guide](particles.md#look) explains. | [`haylen.particles3d`](../lua-api/particles3d.md) |
@@ -924,13 +924,61 @@ In C++, `graphics3d::Graphics3DPlugin::createWater` makes a `graphics3d::Water3D
 
 ### Foliage and wind
 
-The foliage surface sways each vertex along the wind by the square of its height over the bend height of the wind, as a stem bends more toward its tip. The function `graphics3d.setWind(material, wind)` writes the direction and strength of the wind, the frequency of its gusts, their length across the world, the flutter of the leaves, the bend height and up to 4 benders. A batch of foliage copies moves as one field, since every copy reads the gust at its own place. A view leaves out the copies whose bounds it does not see, so widen the bounds of the mesh with `mesh:setBounds` by the strength of the wind and by the bend height where a bender pushes the stems. In a [large world](world-cells.md), `graphics3d.shiftWind(wind, offset)` keeps the gusts and the benders in place as the origin of the tree moves.
+A scene has one wind, which `graphics3d.setSceneWind(wind)` sets for every surface that reads it, the foliage and the [fur](#fur) alike. The table gives its direction, its strength and the flutter of the leaves, and the gusts that roll along it. The strength is the distance in meters that the wind moves the top of a plant 1 meter tall. The gusts come in groups with calms between them, and `gustStrength` gives the share of the strength that comes and goes with them, so 0 blows a steady wind.
+
+Each material of the foliage surface keeps how it answers the wind in the four numbers of `foliage_bend`:
+
+| Number | Meaning |
+| --- | --- |
+| First | The bend height in meters of the mesh, where the plant bends in full, such as the length of a blade of grass or the height of a tree. |
+| Second | The share it takes of the strength of the wind: 1 for grass and less for a stiff tree. |
+| Third | The share it takes of the flutter of the leaves. |
+| Fourth | The share it takes of the push of the benders: 1 for grass and 0 for a tree that nobody pushes aside. |
+
+Each vertex sways by the square of its height over the bend height, as a stem bends more toward its tip, and the top comes down as it leans. A plant without `foliage_bend` or a scene without a wind stands still. A batch of foliage copies moves as one field, since every copy reads the gust at its own place, and a larger copy sways farther. A view leaves out the copies whose bounds it does not see, so widen the bounds of the mesh with `mesh:setBounds`. A plant never leans farther than its bend height, and without benders it leans by the bend height times the strength and its share.
+
+A bender is a sphere in the world, such as a character that walks through the grass, and a wind takes up to 16 of them. It pushes the plants whose stem it touches away from its center, so a character that passes over a bridge leaves the grass under it alone. Every plant pays for each bender of the wind, so set only those near the camera, and a material that takes no push pays for none. In a [large world](world-cells.md), `graphics3d.shiftWind(wind, offset)` keeps the gusts and the benders in place as the origin of the tree moves.
 
 ```lua
 local grassMaterial = graphics3d.newMaterial({shader = graphics3d.surfaceShader('foliage'), alphaMode = 'mask', doubleSided = true})
 grassMaterial:set('foliage_color', {0.35, 0.6, 0.2, 1})
-graphics3d.setWind(grassMaterial, {direction = m.vec3(1, 0, 0.3), strength = 0.15, gustLength = 15, benders = {{center = player.position, radius = 0.8}}})
-grassMesh:setBounds(m.box3d({-1, -0.3, -1}, {1, 0.5, 1}))
+grassMaterial:set('foliage_bend', {0.5, 1, 1, 1})
+grassMesh:setBounds(m.box3d({-0.6, 0, -0.6}, {0.6, 0.6, 0.6}))
+
+local treeMaterial = graphics3d.newMaterial({shader = graphics3d.surfaceShader('foliage'), alphaMode = 'mask', doubleSided = true})
+treeMaterial:set('foliage_color', {0.2, 0.45, 0.15, 1})
+treeMaterial:set('foliage_bend', {6, 0.3, 0.8, 0})
+
+function scene:update(dt)
+    graphics3d.setSceneWind({direction = m.vec3(1, 0, 0.3), strength = 0.2, gustLength = 15, benders = {{center = player.position, radius = 0.8}}})
+end
+```
+
+A surface shader of an app sways in the same wind through the library `haylen/3d/wind3d.glsl`. It pastes the block `haylen_wind3d` into its vertex block, which takes the uniform binding 1. The function `haylen_wind_gust(place, time)` gives the share of its strength that the wind blows with there, `haylen_wind_flutter(point, time, fine)` the flutter of the leaves, whose waves are `fine` times as short, and `wind_direction` holds the direction with the strength in `w`. The first `haylen_wind_bender_count()` entries of `wind_benders` are the benders, each a center with its radius in `w`. Pass `v.time` as the time, so the shadows and the motion of the surface follow its image.
+
+```glsl
+@include haylen/3d/surface3d.glsl
+@include haylen/3d/wind3d.glsl
+
+@block surface_vertex
+@include_block haylen_wind3d
+
+// A flag hangs from the pole at x 0 of its mesh and swings farther toward its free end.
+void haylen_vertex(inout HaylenVertex v) {
+    float reach = max(v.object_position.x, 0.0) * wind_direction.w * haylen_wind_gust(v.model[3].xyz, v.time);
+    v.world_position += wind_direction.xyz * reach + v.world_normal * reach * haylen_wind_flutter(v.world_position, v.time, 1.0);
+}
+@end
+
+@block surface_fragment
+void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
+    s.base_color = vec3(0.8, 0.1, 0.1);
+}
+@end
+
+@variants surface3d (lit) (normal) [shadows] [occlusion]
+@variants surface3d (gbuffer) (normal) [motion]
+@variants surface3d (caster)
 ```
 
 ### The surfaces of an old console
@@ -1014,7 +1062,7 @@ world:add({mesh = ball, materials = {coat}})
 
 The alpha of the texture gives the length of the strands at each point as a share of `length`, 0 for bare skin, so one image paints the colors of a cat and leaves its nose and its paws bare. The colors of the vertices do the same. A strand keeps its length when it bends and never enters the skin. Where the camera is so far that a pixel holds more than one strand, the coat turns into a smooth body as thick as its strands on average, so it never shimmers.
 
-Every coat leans in one wind, the wind of the scene, which `graphics3d.setSceneWind(wind)` sets for all of them at once with the table that [`graphics3d.setWind`](../lua-api/graphics3d.md#graphics3dsetwindmaterial-wind) takes. Its benders comb the fur they touch, such as a hand that strokes a cat. The option `windInfluence` of a coat tells how much of that wind it takes, and a scene without a wind keeps the strands still. A surface shader of an app reads the same wind from a uniform block named `scene_haylen_wind`, as [parameters that materials share](#parameters-that-materials-share) explain, with the uniforms `vec4 wind_direction`, `vec4 wind_settings` and `vec4 wind_benders[4]`.
+Every coat leans in the [wind of the scene](#foliage-and-wind), which `graphics3d.setSceneWind(wind)` sets for the foliage too. Its benders comb the fur they touch, such as a hand that strokes a cat. The option `windInfluence` of a coat tells how much of that wind it takes, and a scene without a wind keeps the strands still.
 
 ```lua
 function scene:update(dt)
@@ -1152,19 +1200,24 @@ The surface `'impostor'` draws an atlas of views that the app makes itself, take
 
 ## From C++
 
-A surface shader is a `graphics::Shader` in `graphics3d::Material3D::Options::shader`, and `Material3D::set`, `setTexture`, `get` and `getTexture` take the values. `graphics3d::Shaders3D::getSurface` returns the surfaces of the engine, `graphics3d::Wind3D::writeTo` writes the wind of a material of foliage or of the scene for a renderer, `graphics3d::Fur3D::writeTo` writes a coat of fur, `graphics3d::Bend3D::write` writes the curve of a bend and returns the box of the bent mesh, `graphics3d::Impostor3D::makeQuad` makes the quad of impostors, `graphics3d::VertexAnimationBaker3D::bake` bakes the clips of a `graphics3d::ModelData3D` into the `graphics3d::VertexAnimationData3D` of a crowd, `graphics3d::VertexAnimation3D::create` takes it to the GPU, with its `makeMaterials` and `getCustomData`, and `graphics3d::RenderWorld3D::setBatch`, `setTime` and `setTimeScale` draw batches and move the time.
+A surface shader is a `graphics::Shader` in `graphics3d::Material3D::Options::shader`, and `Material3D::set`, `setTexture`, `get` and `getTexture` take the values. `graphics3d::Shaders3D::getSurface` returns the surfaces of the engine, `graphics3d::Wind3D::writeTo` writes the wind of the scene for a renderer, `graphics3d::Fur3D::writeTo` writes a coat of fur, `graphics3d::Bend3D::write` writes the curve of a bend and returns the box of the bent mesh, `graphics3d::Impostor3D::makeQuad` makes the quad of impostors, `graphics3d::VertexAnimationBaker3D::bake` bakes the clips of a `graphics3d::ModelData3D` into the `graphics3d::VertexAnimationData3D` of a crowd, `graphics3d::VertexAnimation3D::create` takes it to the GPU, with its `makeMaterials` and `getCustomData`, and `graphics3d::RenderWorld3D::setBatch`, `setTime` and `setTimeScale` draw batches and move the time.
 
 ```cpp
+#include <array>
+#include <span>
+
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
+#include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/3d/graphics/Wind3D.hpp"
 
-void plantGrass(haylen::graphics3d::RenderWorld3D& world, haylen::graphics3d::MeshInstance3D grass, const haylen::graphics::Shader& foliage, std::span<const haylen::math::Mat4> places) {
+void plantGrass(haylen::graphics3d::Renderer3D& renderer, haylen::graphics3d::RenderWorld3D& world, haylen::graphics3d::MeshInstance3D grass, const haylen::graphics::Shader& foliage, std::span<const haylen::math::Mat4> places) {
     haylen::graphics3d::Material3D material = haylen::graphics3d::Material3D::create({.alphaMode = haylen::graphics3d::Material3D::AlphaMode::Mask, .doubleSided = true, .shader = foliage});
     material.set("foliage_color", haylen::math::Color{0.35F, 0.6F, 0.2F, 1.0F});
+    material.set("foliage_bend", std::array{0.5F, 1.0F, 1.0F, 1.0F});
     haylen::graphics3d::Wind3D wind;
-    wind.strength = 0.15F;
-    wind.writeTo(material);
+    wind.strength = 0.2F;
+    wind.writeTo(renderer);
     world.setMaterials(grass, {material});
     world.setBatch(grass, places);
 }

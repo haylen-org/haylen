@@ -300,42 +300,16 @@ TEST_F(SurfaceShaders3DTest, RefusesASurfaceThatTheEngineDoesNotHaveAndNamesTheO
 
 // The gusts pass a place of the world at the same time after the origin moved, also when the wind turned since, and the benders stay where they stand.
 TEST_F(SurfaceShaders3DTest, WindStaysInPlaceAsTheOriginMoves) {
-    Material3D foliage = makeMaterial("foliage");
     Wind3D wind{.direction = {3.0F, 0.0F, 4.0F}, .gustLength = 7.0F};
     wind.benders[0] = {.center = {4100.0F, 0.0F, 3.0F}, .radius = 1.0F};
-    const math::DVec3 offset{4096.0, 0.0, 128.0};
-    wind.shiftOrigin(offset);
-    wind.writeTo(foliage);
+    wind.shiftOrigin({4096.0, 0.0, 128.0});
 
-    const double before = (4099.0 * 0.6 + 130.0 * 0.8) / 7.0;
-    const double after = (3.0 * 0.6 + 2.0 * 0.8) / 7.0 + static_cast<double>(foliage.get("wind_phase")[0]);
-    EXPECT_NEAR(std::remainder(after - before, 1.0), 0.0, 1e-3);
-    EXPECT_FLOAT_EQ(foliage.get("wind_benders")[0], 4.0F);
-}
-
-// The wind blows along the ground whatever the height of its direction, and each bender reaches the shader as its center and radius.
-TEST_F(SurfaceShaders3DTest, FoliageTakesTheWindOnTheGroundAndItsBenders) {
-    Material3D foliage = makeMaterial("foliage");
-    Wind3D wind;
-    wind.direction = {3.0F, 5.0F, 4.0F};
-    wind.strength = 0.4F;
-    wind.benders[1] = {.center = {1.0F, 0.0F, 2.0F}, .radius = 0.75F};
-    wind.writeTo(foliage);
-
-    const std::vector<float> direction = foliage.get("wind_direction");
-    EXPECT_FLOAT_EQ(direction[0], 0.6F);
-    EXPECT_FLOAT_EQ(direction[1], 0.0F);
-    EXPECT_FLOAT_EQ(direction[2], 0.8F);
-    EXPECT_FLOAT_EQ(direction[3], 0.4F);
-
-    const std::vector<float> benders = foliage.get("wind_benders");
-    EXPECT_FLOAT_EQ(benders[3], 0.0F);
-    EXPECT_FLOAT_EQ(benders[4], 1.0F);
-    EXPECT_FLOAT_EQ(benders[6], 2.0F);
-    EXPECT_FLOAT_EQ(benders[7], 0.75F);
-
-    wind.flutter = 2.0F;
-    EXPECT_THROW(wind.writeTo(foliage), std::invalid_argument);
+    // The waves of the gusts repeat after 8 lengths of a gust.
+    const double along = (4096.0 * 0.6 + 128.0 * 0.8) / 7.0;
+    const double across = (128.0 * 0.6 - 4096.0 * 0.8) / 7.0;
+    EXPECT_NEAR(std::remainder(static_cast<double>(wind.phase.x) - along, 8.0), 0.0, 1e-3);
+    EXPECT_NEAR(std::remainder(static_cast<double>(wind.phase.y) - across, 8.0), 0.0, 1e-3);
+    EXPECT_FLOAT_EQ(wind.benders[0].center.x, 4.0F);
 }
 
 // The bend writes the frames of its curve and its place, keeps the place before for its motion, and its box holds the mesh that the tools bend the same way.
@@ -367,20 +341,32 @@ TEST_F(SurfaceShaders3DTest, BendTakesTheFramesOfACurveAndBoundsTheBentMesh) {
     EXPECT_THROW(static_cast<void>(Bend3D::write(foliage, beam.box, curve, moved)), std::invalid_argument);
 }
 
-// The wind of the scene reaches the parameters of the renderer, which the fur reads, with the numbers that a material of foliage takes, and a wind that a material refuses leaves them as they are.
-TEST_F(SurfaceShaders3DTest, TheRendererKeepsTheWindOfTheScene) {
+// The wind reaches the parameters of the renderer on the ground whatever the height of its direction, with the count of the benders that have a radius, one after the other, and a wind with a wrong number leaves them as they are.
+TEST_F(SurfaceShaders3DTest, TheRendererKeepsTheWindOfTheSceneAndItsBenders) {
     Renderer3D& renderer = fixture.engine().getService<graphics3d::Renderer3D>();
-    Wind3D wind{.direction = {0.0F, 0.0F, 2.0F}, .strength = 0.3F};
+    Wind3D wind{.direction = {0.0F, 5.0F, 4.0F}, .strength = 0.4F};
+    wind.benders[1] = {.center = {1.0F, 0.0F, 2.0F}, .radius = 0.75F};
+    wind.benders[6] = {.center = {3.0F, 0.5F, 4.0F}, .radius = 0.5F};
     wind.writeTo(renderer);
-    const Parameters3D::Collection* collection = renderer.getParameters().find(Wind3D::kCollection);
-    ASSERT_NE(collection, nullptr);
-    ASSERT_EQ(collection->values.size(), 4U);
-    EXPECT_EQ(collection->values[0].name, "wind_direction");
-    EXPECT_EQ(collection->values[0].numbers, (std::vector<float>{0.0F, 0.0F, 1.0F, 0.3F}));
+    ASSERT_NE(renderer.getParameters().find(Wind3D::kCollection), nullptr);
+    // clang-format off
+    const auto read = [&renderer](std::string_view name) {
+        const std::vector<Parameters3D::Value>& values = renderer.getParameters().find(Wind3D::kCollection)->values;
+        const auto value = std::ranges::find(values, name, &Parameters3D::Value::name);
+        return value != values.end() ? value->numbers : std::vector<float>{};
+    };
+    // clang-format on
+    EXPECT_EQ(read("wind_direction"), (std::vector<float>{0.0F, 0.0F, 1.0F, 0.4F}));
+    ASSERT_EQ(read("wind_phase").size(), 4U);
+    EXPECT_EQ(read("wind_phase")[3], 2.0F);
+    std::vector<float> benders{1.0F, 0.0F, 2.0F, 0.75F, 3.0F, 0.5F, 4.0F, 0.5F};
+    benders.resize(Wind3D::kMaxBenders * 4);
+    EXPECT_EQ(read("wind_benders"), benders);
 
-    wind.strength = -1.0F;
+    wind.strength = 1.0F;
+    wind.gustStrength = 2.0F;
     EXPECT_THROW(wind.writeTo(renderer), std::invalid_argument);
-    EXPECT_EQ(renderer.getParameters().find(Wind3D::kCollection)->values[0].numbers[3], 0.3F);
+    EXPECT_EQ(read("wind_direction")[3], 0.4F);
 }
 
 // A draw of fur holds the shells of every copy it draws, in the view and in the shadow map of the sun, on both tiers of the renderer: two instances in one draw, a batch of three copies in another.

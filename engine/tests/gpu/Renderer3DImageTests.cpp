@@ -6707,31 +6707,37 @@ TEST_P(GpuRenderer3DTest, DarkensTheFloorBesideTheSphereThatAShaderMarchesTo) {
     }
 }
 
-// A blade of the foliage surface of the engine bends along its wind by its height, so its tip leaves its place and its root stays.
-TEST_P(GpuRenderer3DTest, BendsTheTipOfABladeOfFoliageAlongItsWind) {
+// A blade of the foliage surface of the engine leans in the wind of the scene and away from a bender by its height, so its top leaves its place and its root stays.
+TEST_P(GpuRenderer3DTest, LeansTheTopOfABladeOfFoliageInTheWindAndAwayFromABender) {
     graphics3d::MeshData3D bladeData;
     bladeData.positions = {{-0.5F, 0.0F, 0.0F}, {0.5F, 0.0F, 0.0F}, {0.5F, 1.0F, 0.0F}, {-0.5F, 1.0F, 0.0F}};
     bladeData.indices = {0, 1, 2, 0, 2, 3};
+    const graphics3d::MeshData3D blade = graphics3d::MeshTools3D::tessellate(bladeData, 0.1F);
     graphics3d::Material3D::Options options{.model = graphics3d::Material3D::Model::Unlit, .doubleSided = true};
     options.shader = fixture->engine().getService<haylen::graphics3d::Graphics3DPlugin>().getShaders().getSurface("foliage");
     graphics3d::Material3D grass = graphics3d::Material3D::create(options);
-    const std::array white{1.0F, 1.0F, 1.0F, 1.0F};
-    grass.set("foliage_color", white);
-    static_cast<void>(world->add({.mesh = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), bladeData), .materials = {grass}}));
+    const std::array ones{1.0F, 1.0F, 1.0F, 1.0F};
+    grass.set("foliage_color", ones);
+    grass.set("foliage_bend", ones);
+    static_cast<void>(world->add({.mesh = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), blade), .materials = {grass}}));
     camera.position = {0.0F, 0.5F, 4.0F};
     const math::Rect2D destination{0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)};
-    const math::Vec3 besideTip = camera.project({-0.7F, 0.95F, 0.0F}, destination);
-    const math::Vec3 besideRoot = camera.project({-0.7F, 0.05F, 0.0F}, destination);
+    const math::Vec3 besideTop = camera.project({-0.65F, 0.75F, 0.0F}, destination);
+    const math::Vec3 besideRoot = camera.project({-0.65F, 0.05F, 0.0F}, destination);
 
-    for (const auto& [strength, bent] : {std::pair{0.0F, false}, std::pair{1.0F, true}}) {
-        graphics3d::Wind3D wind;
-        wind.direction = {-1.0F, 0.0F, 0.0F};
-        wind.strength = strength;
-        wind.flutter = 0.0F;
-        wind.writeTo(grass);
+    const graphics3d::Wind3D still{.direction = {-1.0F, 0.0F, 0.0F}, .strength = 0.0F, .gustStrength = 0.0F, .flutter = 0.0F};
+    graphics3d::Wind3D blowing = still;
+    blowing.strength = 0.5F;
+    graphics3d::Wind3D pushed = still;
+    pushed.benders[3] = {.center = {0.5F, 0.5F, 0.0F}, .radius = 1.0F};
+    graphics3d::Wind3D passedAbove = still;
+    passedAbove.benders[3] = {.center = {0.5F, 2.5F, 0.0F}, .radius = 1.0F};
+    graphics3d::Renderer3D& renderer = fixture->engine().getService<graphics3d::Renderer3D>();
+    for (const auto& [name, wind, leans] : {std::tuple{"a still air", still, false}, std::tuple{"a wind", blowing, true}, std::tuple{"a bender beside the blade", pushed, true}, std::tuple{"a bender above the blade", passedAbove, false}}) {
+        wind.writeTo(renderer);
         const graphics::Image image = readScene();
-        EXPECT_EQ(readLight(image, static_cast<int>(besideTip.x), static_cast<int>(besideTip.y)) > 0.5F, bent) << "with a strength of " << strength;
-        EXPECT_LT(readLight(image, static_cast<int>(besideRoot.x), static_cast<int>(besideRoot.y)), 0.01F) << "with a strength of " << strength;
+        EXPECT_EQ(readLight(image, static_cast<int>(besideTop.x), static_cast<int>(besideTop.y)) > 0.5F, leans) << "in " << name;
+        EXPECT_LT(readLight(image, static_cast<int>(besideRoot.x), static_cast<int>(besideRoot.y)), 0.01F) << "in " << name;
     }
 }
 
@@ -6901,7 +6907,7 @@ TEST_P(GpuRenderer3DTest, LeansTheStrandsOfFurInTheWindOfTheScene) {
     const math::Vec3 right = camera.project({0.25F, 0.0F, 0.0F}, destination);
     graphics3d::Renderer3D& renderer = fixture->engine().getService<graphics3d::Renderer3D>();
     for (const auto& [strength, leans] : {std::pair{0.0F, false}, std::pair{2.0F, true}}) {
-        graphics3d::Wind3D wind{.direction = {-1.0F, 0.0F, 0.0F}, .strength = strength, .frequency = 0.0F, .gustLength = 1.0e6F, .flutter = 0.0F};
+        graphics3d::Wind3D wind{.direction = {-1.0F, 0.0F, 0.0F}, .strength = strength, .gustStrength = 0.0F, .flutter = 0.0F};
         wind.writeTo(renderer);
         const graphics::Image image = readScene();
         const float tilt = readLight(image, static_cast<int>(left.x), static_cast<int>(left.y)) - readLight(image, static_cast<int>(right.x), static_cast<int>(right.y));

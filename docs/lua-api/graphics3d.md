@@ -53,7 +53,6 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.setBend(material, box, curve, options)`](#graphics3dsetbendmaterial-box-curve-options) | A `Box3D` | [Surface shaders](#surface-shaders) |
 | [`graphics3d.setFur(material, fur)`](#graphics3dsetfurmaterial-fur) | Nothing | [Surface shaders](#surface-shaders) |
 | [`graphics3d.setSceneWind(wind)`](#graphics3dsetscenewindwind) | Nothing | [Surface shaders](#surface-shaders) |
-| [`graphics3d.setWind(material, wind)`](#graphics3dsetwindmaterial-wind) | Nothing | [Surface shaders](#surface-shaders) |
 | [`graphics3d.shiftWind(wind, offset)`](#graphics3dshiftwindwind-offset) | Nothing | [Surface shaders](#surface-shaders) |
 | [`graphics3d.setParameters(name, values)`](#graphics3dsetparametersname-values) | Nothing | [Surface shaders](#surface-shaders) |
 | [`graphics3d.parameters(name)`](#graphics3dparametersname) | A table or `nil` | [Surface shaders](#surface-shaders) |
@@ -1279,42 +1278,35 @@ graphics3d.setFur(coat, {length = 0.05, density = m.vec2(160, 160), color = {0.7
 
 #### graphics3d.setSceneWind(wind)
 
-Sets the wind of the scene, which every coat of fur and every surface shader with the uniform block `scene_haylen_wind` leans in from the next frame. The table `wind` takes the keys of [`graphics3d.setWind`](#graphics3dsetwindmaterial-wind) with their errors, and its values are the collection `haylen_wind` of [`graphics3d.parameters`](#graphics3dparametersname). The call `graphics3d.removeParameters('haylen_wind')` takes the wind away. A material of foliage keeps the wind that `graphics3d.setWind` wrote into it.
-
-```lua
-graphics3d.setSceneWind({direction = m.vec3(1, 0, 0), strength = 0.4, gustLength = 3})
-```
-
-#### graphics3d.setWind(material, wind)
-
-Writes a wind into a material of the foliage surface. The table `wind` takes these keys:
+Sets the wind of the scene, which every material of the foliage surface, every coat of fur and every surface shader with the library `haylen/3d/wind3d.glsl` sways in from the next frame, as [foliage and wind](../3d/surfaces.md#foliage-and-wind) explain. The table `wind` takes these keys:
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `direction` | `Vec3` | `{1, 0, 0}` | The direction the wind blows along the ground, whose height the wind ignores. |
-| `strength` | number | `0.1` | How many meters the wind moves a vertex at the bend height. |
+| `strength` | number | `0.1` | How many meters the wind moves the top of a plant 1 meter tall. |
 | `frequency` | number | `0.5` | The gusts that pass a point each second. |
 | `gustLength` | number | `12` | The meters between two gusts across the world. |
+| `gustStrength` | number | `0.65` | The share of the strength that comes and goes with the gusts, from 0 for a steady wind to 1 for calms without any wind. |
 | `flutter` | number | `0.3` | The share of the sway that the leaves flutter, from 0 to 1. |
-| `bendHeight` | number | `1` | The height in the space of the mesh where the sway reaches its strength. |
-| `benders` | list | none | Up to 4 spheres, tables `{center, radius}` in the world, that push the stems inside them away from their centers, such as characters that walk through grass. |
-| `phase` | `Vec3` | `(0, 0, 0)` | Where the gusts, in waves, and the flutter of the leaves and of the fur, in radians, stand at the zero of the world, which `graphics3d.shiftWind` keeps. |
+| `benders` | list | none | Up to 16 spheres, tables `{center, radius}` in the world, that push the plants they touch away from their centers, such as characters that walk through grass. |
+| `phase` | `Vec3` | `(0, 0, 0)` | Where the gusts along and across the wind, in lengths of a gust, and the flutter, in radians, stand at the zero of the world, which `graphics3d.shiftWind` keeps. |
 
-A material of another shader raises `Only a material with the foliage surface shader of "graphics3d.surfaceShader" takes a wind.`, values out of range raise `A wind needs finite numbers, a strength and a frequency of 0 or more, a flutter from 0 to 1 and a gust length and a bend height above 0.` or `A bender of a wind needs a finite center and a radius of 0 or more.`, more benders raise `A wind takes at most 4 benders, not <count>.`, and an unknown key raises `Unknown option "<key>".`
+The values are the collection `haylen_wind` of [`graphics3d.parameters`](#graphics3dparametersname), and the call `graphics3d.removeParameters('haylen_wind')` takes the wind away. Values out of range raise `A wind needs finite numbers, a strength and a frequency of 0 or more, a gust strength and a flutter from 0 to 1 and a gust length above 0.` or `A bender of a wind needs a finite center and a radius of 0 or more.`, more benders raise `A wind takes at most 16 benders, not <count>.`, and an unknown key raises `Unknown option "<key>".`
 
 ```lua
 local grassMaterial = graphics3d.newMaterial({shader = graphics3d.surfaceShader('foliage'), alphaMode = 'mask', doubleSided = true})
-graphics3d.setWind(grassMaterial, {direction = m.vec3(1, 0, 0.3), strength = 0.15, benders = {{center = player.position, radius = 0.8}}})
+grassMaterial:set('foliage_bend', {0.5, 1, 1, 1})
+graphics3d.setSceneWind({direction = m.vec3(1, 0, 0.3), strength = 0.2, benders = {{center = player.position, radius = 0.8}}})
 ```
 
 #### graphics3d.shiftWind(wind, offset)
 
-Keeps the benders, the gusts and the flutter of a wind in place as the [origin](nodes3d.md#treeorigin) of the world moves by `offset`, a `DVec3`. It writes the `phase` and the centers of the `benders` of the table `wind`, which the next `graphics3d.setWind` or `graphics3d.setSceneWind` takes, and raises the errors of a table of a wind.
+Keeps the benders, the gusts and the flutter of a wind in place as the [origin](nodes3d.md#treeorigin) of the world moves by `offset`, a `DVec3`. It writes the `phase` and the centers of the `benders` of the table `wind`, which the next `graphics3d.setSceneWind` takes, and raises the errors of a table of a wind.
 
 ```lua
 events.on('originShifted', function(event)
     graphics3d.shiftWind(self.wind, event.offset)
-    graphics3d.setWind(grassMaterial, self.wind)
+    graphics3d.setSceneWind(self.wind)
 end, {owner = self})
 ```
 
@@ -7624,10 +7616,9 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `The uniform "<name>" of the shader "<shader>" reads the parameters "<collection>" of the scene, which every material shares. Set it with "graphics3d.setParameters".` | Raised when a material or a post material sets a uniform of a shared block, with `view` and `camera:updateParameters` for a block of the camera. |
 | `The parameters "<collection>" of the scene hold no "<name>", which the shader "<shader>" reads. Set it with "graphics3d.setParameters".` | Raised by the first draw of a surface whose shared block reads a uniform that its collection lacks, with `view` and `camera:updateParameters` for a block of the camera. |
 | `The uniform "<name>" of the shader "<shader>" takes <count> numbers, but the parameters "<collection>" of the scene give it <count>.` | Raised by the first draw of a surface whose collection gives a uniform another count of numbers, with `view` for a block of the camera. |
-| `Only a material with the foliage surface shader of "graphics3d.surfaceShader" takes a wind.` | Raised by `graphics3d.setWind`, as its section explains. |
-| `A wind needs finite numbers, a strength and a frequency of 0 or more, a flutter from 0 to 1 and a gust length and a bend height above 0.` | Raised by `graphics3d.setWind` and `graphics3d.setSceneWind`, as their sections explain. |
-| `A bender of a wind needs a finite center and a radius of 0 or more.` | Raised by `graphics3d.setWind` and `graphics3d.setSceneWind`, as their sections explain. |
-| `A wind takes at most 4 benders, not <count>.` | Raised by `graphics3d.setWind` and `graphics3d.setSceneWind`, as their sections explain. |
+| `A wind needs finite numbers, a strength and a frequency of 0 or more, a gust strength and a flutter from 0 to 1 and a gust length above 0.` | Raised by `graphics3d.setSceneWind`, as its section explains. |
+| `A bender of a wind needs a finite center and a radius of 0 or more.` | Raised by `graphics3d.setSceneWind`, as its section explains. |
+| `A wind takes at most 16 benders, not <count>.` | Raised by `graphics3d.setSceneWind` and `graphics3d.shiftWind`, as their sections explain. |
 | `A 3D view draws only while the frame draws, such as in the render hook of a scene.` | Raised by `graphics3d.render`, as its section explains. |
 | `No tone mapping of 3D views has the name "<name>". Add the tone mapping with "addToneMapping" before a camera names it.` | Raised by `graphics3d.render`, as its section explains. |
 | `The tone mapping of 3D views "<name>" is blocked. Unblock its connection before a camera names it.` | Raised by `graphics3d.render`, as its section explains. |

@@ -5,7 +5,6 @@
 #include <stdexcept>
 
 #include "haylen/3d/graphics/Shaders3D.hpp"
-#include "haylen/3d/graphics/Wind3D.hpp"
 #include "haylen/math/Color.hpp"
 
 namespace haylen::graphics3d {
@@ -85,8 +84,7 @@ void MaterialPresets3D::writeValues(Preset preset, Material3D& material) {
     } else if (surface == "energy") {
         writeEnergy(preset, material);
     } else if (surface == "foliage") {
-        write(material, std::array<Value, 2>{{{"foliage_color", {0.13F, 0.3F, 0.05F, 1.0F}, 4}, {"foliage_settings", {0.8F, 1.0F, 0.0F, 0.0F}, 4}}});
-        Wind3D{}.writeTo(material);
+        write(material, std::array<Value, 3>{{{"foliage_color", {0.13F, 0.3F, 0.05F, 1.0F}, 4}, {"foliage_settings", {0.8F, 1.0F, 0.0F, 0.0F}, 4}, {"foliage_bend", {1.0F, 1.0F, 1.0F, 1.0F}, 4}}});
     } else if (surface == "water") {
         write(material, std::array<Value, 4>{{{"water_color", {0.02F, 0.12F, 0.16F, 0.85F}, 4}, {"water_foam", {0.9F, 0.95F, 1.0F, 0.3F}, 4}, {"water_surface", {0.05F, 0.2F, 2.0F, 0.5F}, 4}, {"water_transmission", {0.0F, 1.0F, 4.0F, 0.0F}, 4}}});
     }

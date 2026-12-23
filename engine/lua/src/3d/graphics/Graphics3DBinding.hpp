@@ -21,7 +21,7 @@ struct lua_State;
 
 namespace haylen::lua::graphics3d {
 
-// Installs `haylen.graphics3d` with its cameras, meshes, materials, render worlds, the effects of the screen, ambient occlusions, contact shadows, reflections and global illumination of the screen, the methods of antialiasing, temporal and fast approximate, and the effects of the lens, such as bloom, tells the tier of the renderer with `tier`, gives the surface shaders of the engine with `surfaceShader`, their wind with `setWind` and the quad of impostors with `newImpostorMesh`, draws worlds through cameras with `render` and through the subcameras of a group camera with `renderGroup`, compiles their pipelines ahead with `prepare`, captures them into images with `capture`, into panoramas with `capturePanorama` and into the skies of environments with `captureSky`, makes the cameras of mirrors, refractors and portals with `reflect`, `refract` and `throughPortal`, offers effects, methods of antialiasing, effects of the lens and tone mappings to the views of cameras with `addEffect`, `addAntialiasing`, `addPostEffect` and `addToneMapping`, and adds the passes that every view draws with `addPass`.
+// Installs `haylen.graphics3d` with its cameras, meshes, materials, render worlds, the effects of the screen, ambient occlusions, contact shadows, reflections and global illumination of the screen, the methods of antialiasing, temporal and fast approximate, and the effects of the lens, such as bloom, tells the tier of the renderer with `tier`, gives the surface shaders of the engine with `surfaceShader`, their wind with `setSceneWind` and the quad of impostors with `newImpostorMesh`, draws worlds through cameras with `render` and through the subcameras of a group camera with `renderGroup`, compiles their pipelines ahead with `prepare`, captures them into images with `capture`, into panoramas with `capturePanorama` and into the skies of environments with `captureSky`, makes the cameras of mirrors, refractors and portals with `reflect`, `refract` and `throughPortal`, offers effects, methods of antialiasing, effects of the lens and tone mappings to the views of cameras with `addEffect`, `addAntialiasing`, `addPostEffect` and `addToneMapping`, and adds the passes that every view draws with `addPass`.
 class Graphics3DBinding final {
   public:
     static void install(lua_State* L);
@@ -32,7 +32,7 @@ class Graphics3DBinding final {
     static constexpr std::array<std::string_view, 1> kConnectionFields{"owner"};
     static constexpr std::array<std::string_view, 3> kCaptureFields{"width", "height", "tileSize"};
     static constexpr std::array<std::string_view, 4> kPickFields{"destination", "layers", "minAlpha", "throughUi"};
-    static constexpr std::array<std::string_view, 8> kWindFields{"direction", "strength", "frequency", "gustLength", "flutter", "bendHeight", "benders", "phase"};
+    static constexpr std::array<std::string_view, 8> kWindFields{"direction", "strength", "frequency", "gustLength", "gustStrength", "flutter", "benders", "phase"};
     static constexpr std::array<std::string_view, 2> kBenderFields{"center", "radius"};
     static constexpr std::array<std::string_view, 2> kPanoramaFields{"layout", "size"};
     static constexpr std::array<std::string_view, 1> kSkyFields{"resolution"};
@@ -108,14 +108,11 @@ class Graphics3DBinding final {
     // Adds a hit to a material of the energy surface shader, such as a shield, with `addShieldHit(material, point, time)`, whose point lies in the space of the mesh and whose time is the time of the world in seconds.
     static int addShieldHit(lua_State* L);
 
-    // Writes a wind into a material of the foliage surface shader with `setWind(material, {direction, strength, frequency, gustLength, flutter, bendHeight, benders, phase})`, whose benders are up to 4 tables `{center, radius}`.
-    static int setWind(lua_State* L);
-
     // Moves the benders and the phase of the table of a wind with `shiftWind(wind, offset)` as the origin of its world moves.
     static int shiftWind(lua_State* L);
     [[nodiscard]] static haylen::graphics3d::Wind3D readWind(lua_State* L, int index);
 
-    // Writes the wind of the scene, which surfaces such as fur share, into the renderer with `setSceneWind(wind)`, a table as `setWind` takes it.
+    // Writes the wind of the scene, which every surface that reads it shares, such as foliage and fur, into the renderer with `setSceneWind({direction, strength, frequency, gustLength, gustStrength, flutter, benders, phase})`, whose benders are up to 16 tables `{center, radius}`.
     static int setSceneWind(lua_State* L);
     static void readBenders(lua_State* L, haylen::graphics3d::Wind3D& wind);
 
