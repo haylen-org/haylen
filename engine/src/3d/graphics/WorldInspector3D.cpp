@@ -264,8 +264,8 @@ void WorldInspector3D::listLight(const Place& place, LightInstance3D light, debu
 }
 
 bool WorldInspector3D::listNodes(const Place& place, std::span<const std::string> keys, debug::Inspector::Listing& listing) {
-    debug::Inspector::Writer entries(listing);
     if (keys.empty()) {
+        debug::Inspector::Writer entries(listing);
         listChildren(place.tree->getRoots(), entries);
         return true;
     }
@@ -276,6 +276,7 @@ bool WorldInspector3D::listNodes(const Place& place, std::span<const std::string
     }
 
     if (reached.rest.empty()) {
+        debug::Inspector::Writer entries(listing);
         listNode(reached.node, entries);
         return true;
     }
@@ -286,6 +287,7 @@ bool WorldInspector3D::listNodes(const Place& place, std::span<const std::string
     }
 
     if (reached.rest.size() == 1) {
+        debug::Inspector::Writer entries(listing);
         listComponent(*component, entries);
         return true;
     }
@@ -294,6 +296,7 @@ bool WorldInspector3D::listNodes(const Place& place, std::span<const std::string
         return false;
     }
 
+    // The inspector of meshes writes the listing itself, and the end of a second writer here would take out what it wrote.
     const MeshComponent3D::Entry& shown = MeshComponent3D::getEntry(*component);
     return shown.mesh.isValid() && meshInspector.list(shown.mesh, shown.materials, reached.rest.subspan(1), listing);
 }
