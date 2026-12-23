@@ -185,7 +185,7 @@ void Model3D::Upload::addMesh(graphics::Device& device, const ModelData3D::Mesh&
         options.indexType = mesh.stream->getIndexType();
     }
 
-    made->meshes.push_back(mesh.data.submeshes.empty() ? Mesh3D{} : Mesh3D::create(device, mesh.data, options));
+    made->meshes.push_back(mesh.data.positions.empty() ? Mesh3D{} : Mesh3D::create(device, mesh.data, options));
     if (mesh.stream) {
         device.addStreamedResource(std::make_shared<StreamedMesh3D>(made->meshes.back(), mesh.stream));
     }
