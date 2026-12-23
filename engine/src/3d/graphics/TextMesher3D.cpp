@@ -123,7 +123,7 @@ void TextMesher3D::addRect(const math::Rect2D& rect, const math::Rect2D& uv, mat
     addPolygon(corners, getFrame(rect.getCenter().x), {});
 }
 
-// The glyph of a distance field reads its texels by their place in its region, which the second coordinates hold, and a glyph of an image reads the texture itself. A skewed glyph leans around its baseline.
+// The glyph of a distance field reads its texels by their place in its region, whose corner and size the second coordinates hold in this order, and a glyph of an image reads the texture itself. A skewed glyph leans around its baseline.
 void TextMesher3D::addGlyph(const text::Layout::Glyph& glyph, const text::Layout::Look& look, math::Vec2 offset, math::Color color, const std::optional<Ramp>& ramp) {
     const Look& drawn = batches.back().look;
     math::Rect2D uv{0.0F, 0.0F, glyph.source.width, glyph.source.height};
@@ -134,7 +134,7 @@ void TextMesher3D::addGlyph(const text::Layout::Glyph& glyph, const text::Layout
         const math::Vec2 size = drawn.texture.getSize();
         uv = {glyph.source.x / size.x, glyph.source.y / size.y, glyph.source.width / size.x, glyph.source.height / size.y};
     } else {
-        region = {std::round(glyph.source.x) + std::round(glyph.source.width) * 4096.0F, std::round(glyph.source.y) + std::round(glyph.source.height) * 4096.0F};
+        region = {std::round(glyph.source.x) + std::round(glyph.source.y) * 4096.0F, std::round(glyph.source.width) + std::round(glyph.source.height) * 4096.0F};
     }
 
     const math::Rect2D box{glyph.position.x, glyph.position.y, glyph.size.x, glyph.size.y};
