@@ -20,6 +20,8 @@
 #include "haylen/net/RemoteFile.hpp"
 #include "haylen/net/RemoteFiles.hpp"
 #include "support/ContentServer.hpp"
+#include "support/LoopbackPeer.hpp"
+#include "support/LoopbackServer.hpp"
 #include "support/OffFrame.hpp"
 #include "support/TemporaryDirectory.hpp"
 #include "support/TestFiles.hpp"
@@ -258,6 +260,33 @@ TEST_F(RemoteFileTest, OpensOnceTheServerAnsweredWhereThePlatformCannotWait) {
 
     // The opens that came before the answer shared one request.
     EXPECT_LE(server.getExchanges().size(), 1U);
+}
+
+// An asynchronous load opens the file again in every frame, so the opens share the timeout of the first one.
+TEST_F(RemoteFileTest, FailsAnOpenWhoseServerNeverAnswersWhereThePlatformCannotWait) {
+    // clang-format off
+    test::LoopbackServer silent([](test::LoopbackPeer& peer) {
+        while (peer.read()) {}
+    });
+    // clang-format on
+    RemoteFile::Options options = kSmallCache;
+    options.timeout = std::chrono::seconds(1);
+    std::string failure;
+    // clang-format off
+    ASSERT_TRUE(pumpUntil([this, &silent, &options, &failure] {
+        try {
+            static_cast<void>(pageFiles->open(silent.getUrl("http", "/song.bin"), options));
+        } catch (const io::PackageReader::Waiting&) {
+            pageFiles->update();
+            return false;
+        } catch (const std::runtime_error& error) {
+            failure = error.what();
+        }
+
+        return true;
+    }));
+    // clang-format on
+    EXPECT_NE(failure.find("did not answer within 1 seconds"), std::string::npos) << failure;
 }
 
 // Many servers mark the validator of a file that they compress as weak, and answer the whole file to a range that names it.

@@ -64,7 +64,10 @@ class RemoteFiles final {
   private:
     friend class RemoteFile;
 
-    // A file that an open started where reads cannot wait, until its server answered or the timeout of its options passed.
+    // How long a file whose timeout passed waits for the open that hears so, which never comes once the work that asked for it ended.
+    static constexpr std::chrono::seconds kForgotten{5};
+
+    // A file that an open started where reads cannot wait, until its server answered or an open heard that its timeout passed.
     struct Arriving {
         std::string address;
         std::shared_ptr<RemoteFile> file;

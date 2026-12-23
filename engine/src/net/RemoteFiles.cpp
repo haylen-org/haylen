@@ -85,27 +85,33 @@ std::shared_ptr<RemoteFile> RemoteFiles::open(const std::string& address, const 
     return file;
 }
 
-// The file that an open started waits for the answer of its server between the opens that ask for it, up to the timeout of its options.
+// The file that an open started waits for the answer of its server between the opens that ask for it, up to the timeout of the options of the first one.
 std::shared_ptr<RemoteFile> RemoteFiles::openArrived(const std::string& address, const RemoteFile::Options& options) {
-    std::shared_ptr<RemoteFile> file;
+    const auto now = std::chrono::steady_clock::now();
+    Arriving entry{.address = address, .deadline = now + options.timeout};
     {
         const std::scoped_lock lock(mutex);
         const auto found = std::ranges::find(arriving, address, &Arriving::address);
         if (found != arriving.end()) {
-            file = found->file;
+            entry = std::move(*found);
             arriving.erase(found);
         }
     }
 
-    if (!file) {
-        file = start(address, options);
+    if (!entry.file) {
+        entry.file = start(address, options);
     }
 
+    const std::shared_ptr<RemoteFile> file = entry.file;
     try {
         file->awaitAnswer();
     } catch (const io::PackageReader::Waiting&) {
+        if (now >= entry.deadline) {
+            throw std::runtime_error(std::format("The server of \"{}\" did not answer within {} seconds.", address, std::chrono::duration_cast<std::chrono::seconds>(options.timeout).count()));
+        }
+
         const std::scoped_lock lock(mutex);
-        arriving.push_back({.address = address, .file = file, .deadline = std::chrono::steady_clock::now() + options.timeout});
+        arriving.push_back(std::move(entry));
         throw;
     }
 
@@ -116,7 +122,7 @@ void RemoteFiles::update() {
     {
         const std::scoped_lock lock(mutex);
         const auto now = std::chrono::steady_clock::now();
-        std::erase_if(arriving, [now](const Arriving& entry) { return entry.deadline <= now; });
+        std::erase_if(arriving, [now](const Arriving& entry) { return entry.deadline + kForgotten <= now; });
         for (const std::weak_ptr<RemoteFile>& weak : files) {
             if (std::shared_ptr<RemoteFile> file = weak.lock()) {
                 serving.push_back(std::move(file));
