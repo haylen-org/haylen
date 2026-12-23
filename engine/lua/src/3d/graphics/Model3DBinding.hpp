@@ -39,6 +39,7 @@ class Model3DBinding final {
     static int instantiate(lua_State* L);
     static int getFile(lua_State* L);
     static int getMeshes(lua_State* L);
+    static int getSplats(lua_State* L);
     static int getMaterials(lua_State* L);
     static int getClips(lua_State* L);
     static int getSkeleton(lua_State* L);

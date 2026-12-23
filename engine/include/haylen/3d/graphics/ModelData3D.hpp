@@ -19,6 +19,7 @@
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
+#include "haylen/3d/graphics/SplatData3D.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/ImageDecoders.hpp"
@@ -59,9 +60,10 @@ class ModelData3D final {
         std::array<std::uint32_t, 2> coordinateSets{0, 1};
     };
 
-    // A mesh of the file, every primitive of triangles a submesh of it with the material of its slot by its place among the materials, or none for the default material of glTF, and the material of each slot in each variant of the materials of the file, the joints and weights of its skin in its vertices, or in `skinWeights` with 8 influences for a mesh whose file gives its vertices more than one set of joints, the morph weights that its nodes start from and its name.
+    // A mesh of the file, every primitive of triangles a submesh of it with the material of its slot by its place among the materials, or none for the default material of glTF, and the material of each slot in each variant of the materials of the file, the joints and weights of its skin in its vertices, or in `skinWeights` with 8 influences for a mesh whose file gives its vertices more than one set of joints, the morph weights that its nodes start from and its name, with the gaussian splats of its primitives of `KHR_gaussian_splatting` in one cloud, as `GltfSplats3D` reads them. A mesh of splats alone holds no submeshes.
     struct Mesh {
         MeshData3D data{};
+        std::optional<SplatData3D> splats{};
         std::vector<std::optional<std::size_t>> materials{};
         std::vector<std::vector<std::optional<std::size_t>>> variantMaterials{};
         std::optional<animation3d::SkinWeights3D> skinWeights{};
@@ -132,7 +134,7 @@ class ModelData3D final {
     std::vector<std::shared_ptr<const animation3d::Skin3D>> skins{};
     std::vector<std::shared_ptr<const animation3d::Clip3D>> clips{};
 
-    // The primitives of points and lines of the file, which a model does not draw.
+    // The primitives of points and lines of the file, which a model does not draw, besides the points of gaussian splats.
     std::size_t skippedPrimitives = 0;
 
     // The channels of the animations of the file that the clips do not key, as `Clip3D::keysGltfChannel` tells.
@@ -158,6 +160,7 @@ class ModelData3D final {
     void readSkins(const gltf::Document& document);
     void readMeshes(const gltf::Document& document);
     void readLevels(const gltf::Document& document);
+    void splitSplats();
     [[nodiscard]] static std::size_t findLevelMesh(const gltf::Document& document, std::size_t node, std::size_t level);
     void readClips(const gltf::Document& document);
     void readScenes(const gltf::Document& document);

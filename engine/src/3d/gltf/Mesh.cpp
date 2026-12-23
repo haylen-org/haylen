@@ -1,6 +1,8 @@
 #include "haylen/3d/gltf/Mesh.hpp"
 
 #include <algorithm>
+#include <format>
+#include <string>
 
 namespace haylen::gltf {
 
@@ -25,6 +27,10 @@ std::optional<std::size_t> Mesh::Primitive::findMaterial(std::size_t variant) co
     }
 
     return material;
+}
+
+std::string Mesh::Primitive::GaussianSplatting::getCoefficient(int level, int coefficient) {
+    return std::format("{}SH_DEGREE_{}_COEF_{}", kPrefix, level, coefficient);
 }
 
 std::size_t Mesh::getTargetCount() const noexcept {

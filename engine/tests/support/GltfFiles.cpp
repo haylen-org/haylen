@@ -1,8 +1,10 @@
 #include "support/GltfFiles.hpp"
 
 #include <array>
+#include <cstddef>
 #include <cstring>
 #include <string>
+#include <string_view>
 
 #include "3d/gltf/Diagnostics.hpp"
 #include "3d/gltf/GlbContainer.hpp"
@@ -88,6 +90,34 @@ GltfFiles::File GltfFiles::triangle() {
     file.document["bufferViews"][1]["byteOffset"] = normals;
     file.document["bufferViews"][2]["byteOffset"] = indices;
     return file;
+}
+
+GltfFiles::File GltfFiles::splats() {
+    File file = triangle();
+    constexpr std::array<float, 12> kRotations{0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 1.0F};
+    constexpr std::array<float, 9> kScales{0.1F, 0.1F, 0.1F, 0.2F, 0.2F, 0.2F, 0.3F, 0.3F, 0.3F};
+    constexpr std::array<float, 3> kOpacities{1.0F, 0.5F, 0.25F};
+    constexpr std::array<float, 9> kColors{1.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 1.0F};
+    core::Json attributes = {{"POSITION", 0}};
+    attributes["KHR_gaussian_splatting:ROTATION"] = addAccessor(file, kRotations, "VEC4", 3);
+    attributes["KHR_gaussian_splatting:SCALE"] = addAccessor(file, kScales, "VEC3", 3);
+    attributes["KHR_gaussian_splatting:OPACITY"] = addAccessor(file, kOpacities, "SCALAR", 3);
+    attributes["KHR_gaussian_splatting:SH_DEGREE_0_COEF_0"] = addAccessor(file, kColors, "VEC3", 3);
+    const core::Json splatting = {{"kernel", "ellipse"}, {"colorSpace", "srgb_rec709_display"}};
+    const core::Json primitive = {{"attributes", attributes}, {"mode", 0}, {"extensions", {{"KHR_gaussian_splatting", splatting}}}};
+    file.document["meshes"][0]["primitives"] = core::Json::array({primitive});
+    file.document["extensionsUsed"] = {"KHR_gaussian_splatting"};
+    return file;
+}
+
+std::size_t GltfFiles::addAccessor(File& file, std::span<const float> values, std::string_view type, std::size_t count) {
+    const std::uint32_t offset = append(file.binary, values);
+    const core::Json view = {{"buffer", 0}, {"byteOffset", offset}, {"byteLength", values.size_bytes()}};
+    file.document["bufferViews"].push_back(view);
+    const core::Json accessor = {{"bufferView", file.document["bufferViews"].size() - 1}, {"componentType", 5126}, {"count", count}, {"type", type}};
+    file.document["accessors"].push_back(accessor);
+    file.document["buffers"][0]["byteLength"] = file.binary.size();
+    return file.document["accessors"].size() - 1;
 }
 
 std::vector<std::uint8_t> GltfFiles::glb(const core::Json& document, std::span<const std::uint8_t> binary) {

@@ -56,6 +56,26 @@ struct Mesh {
             std::string name;
         };
 
+        // The gaussian splats of the extension `KHR_gaussian_splatting`, which draw each point of the primitive as an ellipsoid of its rotation, its scale, its opacity and the color of its spherical harmonics, which its attributes give under the names of the extension, in the color space that the extension names, with the highest degree of spherical harmonics whose every coefficient the attributes hold.
+        struct GaussianSplatting {
+            enum class ColorSpace : std::uint8_t {
+                SrgbRec709Display,
+                LinRec709Display,
+            };
+
+            static constexpr std::string_view kRotation = "KHR_gaussian_splatting:ROTATION";
+            static constexpr std::string_view kScale = "KHR_gaussian_splatting:SCALE";
+            static constexpr std::string_view kOpacity = "KHR_gaussian_splatting:OPACITY";
+            static constexpr std::string_view kPrefix = "KHR_gaussian_splatting:";
+            static constexpr int kMaxDegree = 3;
+
+            ColorSpace colorSpace = ColorSpace::SrgbRec709Display;
+            int degree = 0;
+
+            // The name of the attribute of a coefficient of a degree of the spherical harmonics, such as `KHR_gaussian_splatting:SH_DEGREE_1_COEF_2`, whose coefficients run from 0 to twice the degree.
+            [[nodiscard]] static std::string getCoefficient(int level, int coefficient);
+        };
+
         // The attributes in the order of their names.
         std::vector<Attribute> attributes;
         std::optional<std::size_t> indices;
@@ -64,6 +84,7 @@ struct Mesh {
         std::vector<std::vector<Attribute>> targets;
         std::optional<Draco> draco;
         std::vector<VariantMaterial> variantMaterials;
+        std::optional<GaussianSplatting> gaussianSplatting;
         core::Json extras;
         core::Json extensions;
 
@@ -95,6 +116,10 @@ struct Mesh {
 } // namespace haylen::gltf
 
 namespace haylen::core {
+
+template <> struct EnumNames<haylen::gltf::Mesh::Primitive::GaussianSplatting::ColorSpace> : EnumTable<haylen::gltf::Mesh::Primitive::GaussianSplatting::ColorSpace> {
+    static constexpr std::array<Entry, 2> kNames{{{"srgbRec709Display", Value::SrgbRec709Display}, {"linRec709Display", Value::LinRec709Display}}};
+};
 
 template <> struct EnumNames<haylen::gltf::Mesh::Primitive::Mode> : EnumTable<haylen::gltf::Mesh::Primitive::Mode> {
     static constexpr std::array<Entry, 7> kNames{{{"points", Value::Points}, {"lines", Value::Lines}, {"lineLoop", Value::LineLoop}, {"lineStrip", Value::LineStrip}, {"triangles", Value::Triangles}, {"triangleStrip", Value::TriangleStrip}, {"triangleFan", Value::TriangleFan}}};

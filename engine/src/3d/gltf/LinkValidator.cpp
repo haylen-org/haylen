@@ -116,6 +116,12 @@ void LinkValidator::validateManifold(const Mesh& mesh, const std::string& owner)
 
 void LinkValidator::validatePrimitive(const Mesh::Primitive& primitive, const std::string& owner) {
     validateAttributes(primitive.attributes, owner, false);
+    for (const Mesh::Attribute& attribute : primitive.attributes) {
+        if (!primitive.gaussianSplatting && attribute.name.starts_with(Mesh::Primitive::GaussianSplatting::kPrefix)) {
+            diagnostics.invalid(Problem::InvalidAttribute, owner + " has the attribute \"" + attribute.name + "\" of \"KHR_gaussian_splatting\" but does not use the extension");
+        }
+    }
+
     const std::uint64_t vertices = document.accessors[primitive.attributes.front().accessor].count;
     for (const Mesh::Attribute& attribute : primitive.attributes) {
         if (document.accessors[attribute.accessor].count != vertices) {
@@ -194,6 +200,36 @@ bool LinkValidator::joins(Mesh::Primitive::Mode mode, std::uint64_t count) noexc
     return false;
 }
 
+// The rotations of splats are unit quaternions, their scales the lengths of their axes, which take whole numbers as they are or normalized ones, their opacities shares from 0 to 1 and the coefficients of their spherical harmonics floats.
+void LinkValidator::validateSplatAttribute(const Mesh::Attribute& attribute, const std::string& owner) const {
+    using Splatting = Mesh::Primitive::GaussianSplatting;
+    const std::string_view name = attribute.name;
+    if (name == Splatting::kRotation) {
+        requireFormat(attribute.accessor, {{Type::Vec4, Component::Float, false}, {Type::Vec4, Component::Byte, true}, {Type::Vec4, Component::Short, true}}, owner);
+    } else if (name == Splatting::kScale) {
+        requireFormat(attribute.accessor, {{Type::Vec3, Component::Float, false}, {Type::Vec3, Component::UnsignedByte, false}, {Type::Vec3, Component::UnsignedByte, true}, {Type::Vec3, Component::UnsignedShort, false}, {Type::Vec3, Component::UnsignedShort, true}}, owner);
+    } else if (name == Splatting::kOpacity) {
+        requireFormat(attribute.accessor, {{Type::Scalar, Component::Float, false}, {Type::Scalar, Component::UnsignedByte, true}, {Type::Scalar, Component::UnsignedShort, true}}, owner);
+    } else if (isSplatCoefficient(name)) {
+        requireFormat(attribute.accessor, {{Type::Vec3, Component::Float, false}}, owner);
+    } else {
+        diagnostics.invalid(Problem::InvalidAttribute, owner + " is no attribute that \"KHR_gaussian_splatting\" defines");
+    }
+}
+
+bool LinkValidator::isSplatCoefficient(std::string_view name) {
+    using Splatting = Mesh::Primitive::GaussianSplatting;
+    for (int level = 0; level <= Splatting::kMaxDegree; ++level) {
+        for (int coefficient = 0; coefficient <= level * 2; ++coefficient) {
+            if (name == Splatting::getCoefficient(level, coefficient)) {
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
+
 std::optional<LinkValidator::Semantic> LinkValidator::parseSemantic(std::string_view name, const std::string& owner, bool morph) const {
     if (name.starts_with('_')) {
         return std::nullopt;
@@ -201,6 +237,11 @@ std::optional<LinkValidator::Semantic> LinkValidator::parseSemantic(std::string_
 
     if (name == "POSITION" || name == "NORMAL" || name == "TANGENT") {
         return Semantic{.base = std::string(name)};
+    }
+
+    // The attributes of the splats of `KHR_gaussian_splatting` take the prefix of the extension, and no morph target moves them.
+    if (name.starts_with(Mesh::Primitive::GaussianSplatting::kPrefix) && !morph) {
+        return Semantic{.base = std::string(name), .splat = true};
     }
 
     const std::size_t underscore = name.find('_');
@@ -226,6 +267,8 @@ void LinkValidator::validateAttributes(const std::vector<Mesh::Attribute>& attri
             if (accessor.componentType == Component::UnsignedInt) {
                 diagnostics.invalid(Problem::AccessorFormat, attributeOwner + " holds unsigned integers, which no attribute takes");
             }
+        } else if (semantic->splat) {
+            validateSplatAttribute(attribute, attributeOwner);
         } else if (semantic->base == "POSITION") {
             requireFormat(attribute.accessor, {{Type::Vec3, Component::Float, false}}, attributeOwner, morph ? std::span<const Format>(kQuantizedMorphPositions) : std::span<const Format>(kQuantizedPositions));
         } else if (semantic->base == "NORMAL" || (semantic->base == "TANGENT" && morph)) {

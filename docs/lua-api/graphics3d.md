@@ -50,6 +50,9 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.setBatch(component, copies, tints)`](#graphics3dsetbatchcomponent-copies-tints) | Nothing | [The mesh component](#the-mesh-component) |
 | [`graphics3d.clearBatch(component)`](#graphics3dclearbatchcomponent) | Nothing | [The mesh component](#the-mesh-component) |
 | [`graphics3d.batch(component)`](#graphics3dbatchcomponent) | A `FloatBuffer` or nil | [The mesh component](#the-mesh-component) |
+| [`graphics3d.setSplats(component, splats)`](#graphics3dsetsplatscomponent-splats) | Nothing | [The mesh component](#the-mesh-component) |
+| [`graphics3d.splats(component)`](#graphics3dsplatscomponent) | A [`Splats3D`](#splats3d) or `nil` | [The mesh component](#the-mesh-component) |
+| [`graphics3d.newSplats(splats, options)`](#graphics3dnewsplatssplats-options) | A new cloud of gaussian splats | [Splats3D](#splats3d) |
 | [`graphics3d.setEnvironment(component, environment)`](#graphics3dsetenvironmentcomponent-environment) | Nothing | [The environment component](#the-environment-component) |
 | [`graphics3d.environment(component)`](#graphics3denvironmentcomponent) | An [`Environment3D`](lighting3d.md#environment3d) or `nil` | [The environment component](#the-environment-component) |
 | [`graphics3d.camera(component, into)`](#graphics3dcameracomponent-into) | A [`Camera3D`](#camera3d) | [The camera component](#the-camera-component) |
@@ -515,6 +518,20 @@ local trees = assets.load('models/orchard.glb'):instantiate(tree)
 local copies = graphics3d.batch(trees:find('Apple Trees'):component('mesh3d'))
 print(#copies / 16)
 ```
+
+#### graphics3d.setSplats(component, splats)
+
+Draws the [`Splats3D`](#splats3d) `splats` with a [`Component`](nodes.md#component) of the type `mesh3d` in place of its mesh from the next frame, as the property `splats` of an [instance](#meshinstance3d) draws them, and a later `graphics3d.setMesh` ends the cloud. The nodes of a model whose meshes hold gaussian splats draw their clouds this way. A component of another type raises `A mesh of a node needs a component of the type "mesh3d".`, and a component with copies raises `A mesh component with copies draws no cloud of splats. Draw each cloud with a component of its own.`.
+
+```lua
+local room = assets.load('captures/room.glb')
+local wall = tree:add({position = m.vec3(0, 0, -4)})
+graphics3d.setSplats(wall:addComponent('mesh3d'), room.splats[1])
+```
+
+#### graphics3d.splats(component)
+
+Returns the [`Splats3D`](#splats3d) that a [`Component`](nodes.md#component) of the type `mesh3d` draws, or `nil` for a component that draws a mesh. A component of another type raises `A mesh of a node needs a component of the type "mesh3d".`.
 
 #### Mesh component properties
 
@@ -2094,11 +2111,12 @@ A model of a glTF file, whose meshes, materials and textures are on the GPU, wit
 | Property | Type | Meaning |
 | --- | --- | --- |
 | `file` | string | The file that the model came from, or the `name` that `newModelAsync` gave it. |
-| `meshes` | list of [`Mesh3D`](#mesh3d) | The meshes of the file, in its order. |
+| `meshes` | list of [`Mesh3D`](#mesh3d) | The meshes of the file, in its order, each `false` for a mesh without triangles, such as a mesh of gaussian splats alone. |
+| `splats` | list of [`Splats3D`](#splats3d) | The cloud of the gaussian splats of `KHR_gaussian_splatting` of each mesh of the file, in its order, each `false` for a mesh without splats. |
 | `materials` | list of [`Material3D`](#material3d) | The materials of the file, in its order. |
 | `skeleton` | [`Skeleton3D`](animation3d.md#skeleton3d) or `nil` | The one skeleton of every skin of the file, with the joints and the nodes above them as its bones, or `nil` for a file without skins. |
 | `clips` | list of [`Clip3D`](animation3d.md#clip3d) | The clips of the animations of the file, each named after its animation, or `animation` with its place in the file for an animation without a name or with the name of one before it, such as `animation 2`. |
-| `skippedPrimitives` | integer | The primitives of points and lines of the file, which the model does not draw. |
+| `skippedPrimitives` | integer | The primitives of points and lines of the file, which the model does not draw, besides the points of gaussian splats. |
 | `skippedChannels` | integer | The channels of the animations of the file that the clips of the model do not play, such as a pointer of `KHR_animation_pointer` to the selectability of a node or to a property of an extension that Haylen does not read. |
 | `environment` | [`Environment3D`](lighting3d.md#environment3d) or `nil` | The environment of the image-based light of `EXT_lights_image_based` that the scene of the file shows, with a sky of the faces of its reflection and ambient harmonics, which a world or a camera takes, or `nil` for a file without one. |
 | `metadata` | table or `nil` | The packet of metadata of `KHR_xmp_json_ld` that the asset of the file names, such as its title, author and license under the keys of JSON-LD like `dc:title` and `xmpRights:UsageTerms`, or `nil` for a file without one. |
@@ -2160,6 +2178,41 @@ local nodes3d = require('haylen.nodes3d')
 local tree = nodes3d.tree(scene.world(self))
 local ship = assets.load('models/ship.glb'):instantiate(tree, {name = 'ship', position = m.vec3(0, 0, -10)})
 print(ship:find('Mast').worldPosition)
+```
+
+## Splats3D
+
+A cloud of gaussian splats on the GPU, such as a capture of a real place, which draws each splat as the soft ellipse that its gaussian covers on the screen, blended from the farthest to the nearest in the color space of the cloud, in the color of its spherical harmonics toward the eye, as the [rendering guide](../3d/rendering.md#gaussian-splats) explains. The clouds of a glTF file of `KHR_gaussian_splatting` come in the `splats` of its [model](#model3d), and `graphics3d.newSplats` makes one from numbers. Two handles of one cloud are `==`. Its read-only properties:
+
+| Property | Type | Meaning |
+| --- | --- | --- |
+| `count` | integer | The splats of the cloud. |
+| `degree` | integer | The degree of the spherical harmonics of its colors, from 0 to 3. |
+| `colorSpace` | string | The color space of its colors, `'srgb'` for display sRGB or `'linear'`. |
+| `bounds` | `Box3D` | The box around every splat out to three standard deviations, in meters in the space of the cloud. |
+| `mesh` | [`Mesh3D`](#mesh3d) | A mesh that stands for the cloud in the instance that draws it, with the bounds of the cloud and no triangle that shows. |
+| `material` | [`Material3D`](#material3d) | The material that stands for the cloud in the instance that draws it, unlit and blended, since the cloud colors its splats itself. |
+
+### graphics3d.newSplats(splats, options)
+
+Returns a new `Splats3D` from the table `splats`: the `positions` of the centers in meters as a list of `Vec3`, the `rotations` of the ellipsoids as a list of `Quat`, the `scales`, the standard deviations of each gaussian along its axes in meters, as a list of `Vec3`, the `opacities` from 0 to 1 as a list of numbers, the `degree` of the spherical harmonics, `0` by default, the `harmonics`, `(degree + 1)²` coefficients for each splat one after another as a list of `Vec3`, the coefficient of degree 0 first in the order of `KHR_gaussian_splatting`, and the `colorSpace`, `'srgb'` by default or `'linear'`. Each list may also be the bytes of its floats one after another, 3 for a `Vec3`, 4 for a `Quat` and 1 for a number, as a file holds them. The color of a splat toward the eye is the sum of its harmonics plus one half. The table `options` takes the `label` of its images, `splats` by default. An unknown key raises `Unknown option "<key>".`
+
+The splats raise the sentence of the first check they fail: `A cloud of splats holds no splats. Give it at least one position.`, `A cloud of splats holds <count> splats, past the 16777216 of one cloud. Split it into smaller clouds.`, `A cloud of splats needs a rotation, a scale and an opacity for each of its positions.`, `The degree of the spherical harmonics of a cloud of splats must lie between 0 and 3.`, `A cloud of splats of degree <degree> needs <count> coefficients of its spherical harmonics for each splat.`, `The splat <number> of <count> of a cloud holds a value that is not finite.`, `The rotation of the splat <number> of <count> of a cloud has a length of 0, which turns it no way. Give it a unit quaternion.`, `The scale of the splat <number> of <count> of a cloud is below 0 along an axis. Give each splat the standard deviations of its gaussian, which are 0 or more.`, `The opacity of the splat <number> of <count> of a cloud lies outside 0 to 1.` and `A coefficient of the spherical harmonics of a cloud of splats is not finite.`, and bytes that hold no whole number of values raise `The bytes of "<field>" hold <count> floats for each splat, and <count> bytes are no whole number of splats.`. A device that samples no images of floats raises `This device samples no images of floats or of half floats, which hold the splats of a cloud, so it draws no gaussian splats.`, and a cloud past the images of the device `The cloud holds <count> splats, past the <count> that the images of this device hold for a cloud of its degree. Split the cloud into smaller clouds.`. The messages count the splats from 1.
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+
+local cloud = graphics3d.newSplats({
+    positions = {m.vec3(0, 1, 0), m.vec3(0.3, 1.2, 0)},
+    rotations = {m.quat(0, 0, 0, 1), m.quat(0, 0, 0, 1)},
+    scales = {m.vec3(0.1, 0.1, 0.02), m.vec3(0.05, 0.2, 0.05)},
+    opacities = {0.9, 0.6},
+    harmonics = {m.vec3(1.2, 0.2, -0.4), m.vec3(-0.3, 0.8, 0.1)},
+})
+local world = graphics3d.renderWorld(scene.world(self))
+local instance = world:add({mesh = cloud.mesh, materials = {cloud.material}})
+instance.splats = cloud
 ```
 
 ## Material3D
@@ -2640,6 +2693,7 @@ A mesh placed in a render world, which keeps its world alive. Its properties rea
 | `lodLevel` | integer | | The level of detail that it drew with last, `0` for the mesh itself and `n` for the item `n` of the `lods` of its mesh. |
 | `bounds` | `Sphere3D` | | The sphere around it in the world, which culling reads, around every copy of its batch, and which follows the pose of a skinned or morphed mesh. |
 | `batched` | boolean | | Whether it draws the copies of a batch of [`world:setBatch`](#worldsetbatchinstance-copies-tints). |
+| `splats` | [`Splats3D`](#splats3d) or `nil` | `nil` | The cloud of gaussian splats that it draws in place of its mesh, which takes the mesh and the material of the cloud, while the renderer orders the splats for each view that draws it. It casts no shadow, whatever `castsShadows` says, and a new `mesh` ends the cloud. An instance with a batch raises `A mesh instance with a batch draws no cloud of splats. Draw the cloud with an instance of its own.`, and one with an outline `A mesh instance with an outline draws no cloud of splats, since its splats cover no surface whose edge the outline follows. Take the outline away first.`. An instance that draws a cloud takes no `materials`, which raise `A mesh instance that draws a cloud of splats takes no materials, since the cloud colors its splats itself. Give the instance a mesh first.`. |
 | `batchSize` | integer | | The copies of its batch. |
 | `morphWeights` | list of numbers | every weight `0` | The weight of each morph target of its mesh, which may lie below 0 or above 1, as [`instance:writeMorphWeights`](#instancewritemorphweightsbuffer-first) takes them from a buffer. |
 | `valid` | boolean | | Whether it is still in its world. |
@@ -3765,6 +3819,12 @@ camera.effects = {'ambientOcclusion', 'wideBounce'}
 
 | Message | Cause |
 | --- | --- |
+| `A cloud of splats holds no splats. Give it at least one position.` | Raised by [Splats3D](#splats3d), as its section explains. |
+| `A cloud of splats needs a rotation, a scale and an opacity for each of its positions.` | Raised by [Splats3D](#splats3d), as its section explains. |
+| `This device samples no images of floats or of half floats, which hold the splats of a cloud, so it draws no gaussian splats.` | Raised by [Splats3D](#splats3d), as its section explains. |
+| `A mesh instance with a batch draws no cloud of splats. Draw the cloud with an instance of its own.` | Raised by [MeshInstance3D](#meshinstance3d), as its section explains. |
+| `A mesh instance that draws a cloud of splats takes no materials, since the cloud colors its splats itself. Give the instance a mesh first.` | Raised by [MeshInstance3D](#meshinstance3d), as its section explains. |
+| `A mesh component with copies draws no cloud of splats. Draw each cloud with a component of its own.` | Raised by `graphics3d.setSplats`, as its section explains. |
 | `The rays of the controllers need a length in meters above 0.` | Raised by [XrControllers3D](#xrcontrollers3d), as its section explains. |
 | `A camera with logarithmic depth needs a near plane above 0 meters and a finite far plane past it, where its view ends.` | Raised by [Camera3D](#camera3d), as its section explains. |
 | `A camera with logarithmic depth cannot take an oblique plane, since logarithmic depth replaces the depth that the oblique plane clips with.` | Raised by [Camera3D](#camera3d), as its section explains. |

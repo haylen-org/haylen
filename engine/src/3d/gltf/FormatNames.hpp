@@ -15,6 +15,7 @@
 #include "haylen/3d/gltf/Camera.hpp"
 #include "haylen/3d/gltf/Light.hpp"
 #include "haylen/3d/gltf/Material.hpp"
+#include "haylen/3d/gltf/Mesh.hpp"
 #include "haylen/3d/gltf/Sampler.hpp"
 #include "haylen/animation/Interpolation.hpp"
 #include "haylen/core/EnumTable.hpp"
@@ -56,6 +57,12 @@ class FormatNames final {
     class CompressionModes final : public core::EnumTable<BufferView::Compression::Mode, CompressionModes> {
       public:
         static constexpr std::array<Entry, 3> kNames{{{"ATTRIBUTES", Value::Attributes}, {"TRIANGLES", Value::Triangles}, {"INDICES", Value::Indices}}};
+    };
+
+    // The color spaces of the splats of `KHR_gaussian_splatting`.
+    class SplatColorSpaces final : public core::EnumTable<Mesh::Primitive::GaussianSplatting::ColorSpace, SplatColorSpaces> {
+      public:
+        static constexpr std::array<Entry, 2> kNames{{{"srgb_rec709_display", Value::SrgbRec709Display}, {"lin_rec709_display", Value::LinRec709Display}}};
     };
 
     // The filters of the compressed streams of buffer views, such as `OCTAHEDRAL`.

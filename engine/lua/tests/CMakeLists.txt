@@ -66,6 +66,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   3d/graphics/RenderWorld3DTests.cpp
   3d/graphics/SceneTransition3DTests.cpp
   3d/graphics/Shaders3DTests.cpp
+  3d/graphics/Splats3DTests.cpp
   3d/graphics/SurfaceShaders3DTests.cpp
   3d/lighting/Environment3DTests.cpp
   3d/navigation/Navigation3DTests.cpp

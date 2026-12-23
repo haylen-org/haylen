@@ -316,9 +316,24 @@ house:find('Hall Lamp'):component('light3d'):set('intensity', 80)
 graphics3d.render(world, graphics3d.camera(tour, camera))
 ```
 
+## Gaussian splats of glTF
+
+A primitive of points with the extension `KHR_gaussian_splatting` holds a cloud of gaussian splats, whose attributes `KHR_gaussian_splatting:ROTATION`, `KHR_gaussian_splatting:SCALE`, `KHR_gaussian_splatting:OPACITY` and `KHR_gaussian_splatting:SH_DEGREE_<l>_COEF_<n>` give each point its turn, its size, its opacity and its spherical harmonics. A model joins the splat primitives of each mesh into one `Splats3D`, at the highest degree of harmonics among them, and the property `splats` of the model lists the cloud of each mesh, or `false` for a mesh without splats. A mesh of splats alone draws only its cloud, so its entry of `meshes` is `false`, and a mesh that holds triangles and splats keeps its triangles and gives its cloud to a mesh of its own at the end of the list, which a child node named after the node and `splats` places under every node of the mesh. The splat primitives of one mesh share one color space, and a mesh that mixes them fails to load with a sentence that names it. The [rendering guide](rendering.md#gaussian-splats) explains how a cloud draws.
+
+```lua
+local assets = require('haylen.assets')
+
+local scan = assets.load('scans/room.glb')
+for index, splats in ipairs(scan.splats) do
+    if splats then
+        print('Mesh ' .. index .. ' holds ' .. splats.count .. ' splats.')
+    end
+end
+```
+
 ## What a model draws
 
-A model draws the triangles of a file, with their strips and fans, and the property `skippedPrimitives` counts the primitives of points and lines, which the log also reports once when the model is made. The clips of a model move the places, turns and scales of its bones and nodes and everything that the [pointers of its animations](animation.md#clips-of-gltf-files) name, and the property `skippedChannels` counts the channels that its clips do not play, which the log also reports, and the materials take their transmission and volume from their factors. The document of [`haylen.gltf`](../lua-api/gltf.md) holds the cameras and lights of a file with every other object of it, for an app that reads them itself. A model reads the extensions that Haylen knows, while an extension that an app adds with [`gltf.addExtension`](../lua-api/gltf.md#gltfaddextensionname-options) belongs to the documents of `haylen.gltf` that the app reads itself.
+A model draws the triangles of a file, with their strips and fans, and the property `skippedPrimitives` counts the primitives of points and lines that are no [gaussian splats](#gaussian-splats-of-gltf), which the log also reports once when the model is made. The clips of a model move the places, turns and scales of its bones and nodes and everything that the [pointers of its animations](animation.md#clips-of-gltf-files) name, and the property `skippedChannels` counts the channels that its clips do not play, which the log also reports, and the materials take their transmission and volume from their factors. The document of [`haylen.gltf`](../lua-api/gltf.md) holds the cameras and lights of a file with every other object of it, for an app that reads them itself. A model reads the extensions that Haylen knows, while an extension that an app adds with [`gltf.addExtension`](../lua-api/gltf.md#gltfaddextensionname-options) belongs to the documents of `haylen.gltf` that the app reads itself.
 
 ## From C++
 

@@ -20,6 +20,7 @@
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/3d/graphics/Shaders3D.hpp"
+#include "haylen/3d/graphics/Splats3D.hpp"
 #include "haylen/3d/lighting/Environment3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/3d/nodes/NodeProperties3D.hpp"
@@ -118,6 +119,10 @@ class Graphics3DPlugin final : public core::Plugin {
     // The `mesh3d` component type, and the mesh and materials that a component of it shows from the next frame. Throws `std::invalid_argument` for a component of another type, an invalid mesh, no material or an invalid material, and as `nodes::Component` does once its node is gone.
     [[nodiscard]] std::shared_ptr<const nodes::ComponentType> getMeshType() const noexcept;
     void setMesh(const nodes::Component& component, Mesh3D mesh, std::vector<Material3D> materials) const;
+
+    // The cloud of gaussian splats that a mesh component draws from the next frame in place of a mesh, as `RenderWorld3D::setSplats` draws it, or none. Throws `std::invalid_argument` for a component of another type, an invalid cloud and a component with copies.
+    void setSplats(const nodes::Component& component, Splats3D splats) const;
+    [[nodiscard]] const std::optional<Splats3D>& getSplats(const nodes::Component& component) const;
 
     // The weights of the morph targets that a mesh component starts from, which the tracks of weights of the animator above it replace while they play, or none, which leaves every weight at 0. Throws `std::invalid_argument` for a component of another type, weights of a mesh without morph targets, another count of weights than the targets of its mesh and weights that are not finite.
     void setMorphWeights(const nodes::Component& component, std::vector<float> weights) const;

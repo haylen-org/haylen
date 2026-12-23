@@ -17,6 +17,7 @@
 #include "haylen/3d/graphics/MeshInstance3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
+#include "haylen/3d/graphics/Splats3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/core/TypeBuilder.hpp"
@@ -57,12 +58,13 @@ class MeshComponent3D final : public nodes::ComponentType, public Renderer3D::Pi
         friend bool operator==(const Copies&, const Copies&) = default;
     };
 
-    // One mesh: its node, its settings, the mesh and materials that `setMesh` gave it, the skin that bends it, the morph weights it starts from, the copies that draw it, and its instance in the render world of its tree.
+    // One mesh: its node, its settings, the mesh and materials that `setMesh` gave it, or those of the cloud of splats that `setSplats` gave it, the skin that bends it, the morph weights it starts from, the copies that draw it, and its instance in the render world of its tree.
     struct Entry {
         nodes3d::Node3D node{};
         Settings settings{};
         Mesh3D mesh{};
         std::vector<Material3D> materials{};
+        std::optional<Splats3D> splats{};
         std::shared_ptr<const animation3d::Skin3D> skin{};
         std::vector<float> weights{};
         std::optional<Copies> copies{};
@@ -112,13 +114,16 @@ class MeshComponent3D final : public nodes::ComponentType, public Renderer3D::Pi
         // Gives the component its mesh and materials, which its instance shows from the next `sync`. Throws `std::invalid_argument` for an invalid mesh, no material or an invalid material.
         void setMesh(std::size_t index, Mesh3D mesh, std::vector<Material3D> materials);
 
+        // Draws a cloud of gaussian splats with the component in place of its mesh, as `RenderWorld3D::setSplats` draws it, from the next `sync`. Throws `std::invalid_argument` for an invalid cloud and for a component with copies.
+        void setSplats(std::size_t index, Splats3D splats);
+
         // Bends the mesh of the component by the pose of the nearest animator at or above its node whose skeleton is the skeleton of the skin, from the next `sync`, as `RenderWorld3D::setPose` bends an instance, or by none for a null skin. Throws `std::logic_error` when the app leaves out the plugin of 3D animation.
         void setSkin(std::size_t index, std::shared_ptr<const animation3d::Skin3D> skin);
 
         // Moves the mesh of the component by the weights of its morph targets, as `RenderWorld3D::setMorphWeights` moves an instance, or leaves them at 0 for no weights. Throws `std::invalid_argument` for weights of a mesh without morph targets, another count of weights than the targets of the mesh and weights that are not finite.
         void setMorphWeights(std::size_t index, std::vector<float> weights);
 
-        // Draws the mesh of the component once for each copy in place of once at its node, or once at its node again for no copies. Throws as `RenderWorld3D::checkBatch` does.
+        // Draws the mesh of the component once for each copy in place of once at its node, or once at its node again for no copies. Throws as `RenderWorld3D::checkBatch` does, and for a component that draws a cloud of splats.
         void setCopies(std::size_t index, std::optional<Copies> copies);
 
         // Follows the render world of the tree, adds the instances that wait, places those of the nodes that moved, poses the skinned ones and moves the morphed ones by the weights of the animator above them.
@@ -176,6 +181,10 @@ class MeshComponent3D final : public nodes::ComponentType, public Renderer3D::Pi
 
     // Gives a component of this type its mesh and materials, as `Pool::setMesh` does. Throws as `nodes::ComponentStore::locate` does.
     static void setMesh(const nodes::Component& component, Mesh3D mesh, std::vector<Material3D> materials);
+
+    // Gives a component of this type a cloud of gaussian splats, as `Pool::setSplats` does, and reads the cloud it draws, if any.
+    static void setSplats(const nodes::Component& component, Splats3D splats);
+    [[nodiscard]] static const std::optional<Splats3D>& getSplats(const nodes::Component& component);
 
     // Gives a component of this type its skin and its morph weights, as `Pool::setSkin` and `Pool::setMorphWeights` do.
     static void setSkin(const nodes::Component& component, std::shared_ptr<const animation3d::Skin3D> skin);

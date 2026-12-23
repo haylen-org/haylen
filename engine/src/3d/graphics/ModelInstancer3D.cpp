@@ -164,10 +164,18 @@ void ModelInstancer3D::addParts(std::size_t node, const nodes3d::Node3D& holder)
     }
 }
 
-// The morph weights of a node start from its own, or from those of its mesh.
+// The morph weights of a node start from its own, or from those of its mesh. A mesh without triangles draws its cloud of splats, and draws nothing without one.
 void ModelInstancer3D::addMesh(const Model3D& model, std::size_t node, const nodes3d::Node3D& holder, const Types& types) {
     const ModelData3D::Node& source = model.getNodes()[node];
     const std::size_t mesh = *source.mesh;
+    if (!model.getMeshes()[mesh].isValid()) {
+        if (const std::optional<Splats3D>& splats = model.getSplats(mesh)) {
+            MeshComponent3D::setSplats(holder.addComponent(types.mesh), *splats);
+        }
+
+        return;
+    }
+
     const std::span<const Material3D> slots = model.getMeshMaterials(mesh);
     const nodes::Component component = holder.addComponent(types.mesh);
     MeshComponent3D::setMesh(component, model.getMeshes()[mesh], std::vector<Material3D>(slots.begin(), slots.end()));

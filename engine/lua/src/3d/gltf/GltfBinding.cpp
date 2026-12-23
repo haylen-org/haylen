@@ -725,6 +725,13 @@ void GltfBinding::fillDraco(lua_State* L, int graph, const haylen::gltf::Mesh::P
     lua_setfield(L, -2, "draco");
 }
 
+void GltfBinding::fillGaussianSplatting(lua_State* L, const haylen::gltf::Mesh::Primitive::GaussianSplatting& splatting) {
+    lua_createtable(L, 0, 2);
+    set(L, "colorSpace", splatting.colorSpace);
+    set(L, "degree", splatting.degree);
+    lua_setfield(L, -2, "gaussianSplatting");
+}
+
 // Each mapping names its variants by their names, which `variants` of the document lists.
 void GltfBinding::fillVariantMaterials(lua_State* L, int graph, const Document& document, const std::vector<haylen::gltf::Mesh::Primitive::VariantMaterial>& mappings) {
     lua_createtable(L, static_cast<int>(mappings.size()), 0);
@@ -997,6 +1004,10 @@ void GltfBinding::pushPrimitive(lua_State* L, int graph, const Document& documen
     lua_setfield(L, -2, "targets");
     if (primitive.draco) {
         fillDraco(L, graph, *primitive.draco);
+    }
+
+    if (primitive.gaussianSplatting) {
+        fillGaussianSplatting(L, *primitive.gaussianSplatting);
     }
 
     if (!primitive.variantMaterials.empty()) {

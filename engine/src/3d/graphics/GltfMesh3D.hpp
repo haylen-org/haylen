@@ -12,7 +12,7 @@
 
 namespace haylen::graphics3d {
 
-// Reads a mesh of a glTF document into one mesh of a model: every primitive of triangles, strips or fans becomes a submesh of triangles over vertices of one set of attributes, so primitives that lack an attribute that another holds take the value that changes nothing, while primitives of points and lines stay out.
+// Reads a mesh of a glTF document into one mesh of a model: every primitive of triangles, strips or fans becomes a submesh of triangles over vertices of one set of attributes, so primitives that lack an attribute that another holds take the value that changes nothing, while primitives of points and lines stay out, and the primitives of gaussian splats become the cloud of the mesh.
 class GltfMesh3D final {
   public:
     struct Result {

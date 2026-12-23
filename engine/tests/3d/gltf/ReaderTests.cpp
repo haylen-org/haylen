@@ -340,6 +340,45 @@ TEST_F(ReaderTest, ReadsTheScatterOfMaterials) {
     EXPECT_THROW(static_cast<void>(Reader::read(test::GltfFiles::glb(unlit), "models/triangle.glb")), ReadError);
 }
 
+// The splats of a primitive of points read with their color space and the highest degree of their harmonics, and a primitive that draws no points, lacks an attribute, holds part of a degree, names another kernel or holds a splat attribute without the extension fails.
+TEST_F(ReaderTest, ReadsTheGaussianSplatsOfPrimitives) {
+    const test::GltfFiles::File file = test::GltfFiles::splats();
+    const Document document = Reader::read(test::GltfFiles::glb(file), "models/splats.glb");
+    const std::optional<Mesh::Primitive::GaussianSplatting>& splatting = document.meshes.at(0).primitives.at(0).gaussianSplatting;
+    ASSERT_TRUE(splatting.has_value());
+    EXPECT_EQ(splatting->colorSpace, Mesh::Primitive::GaussianSplatting::ColorSpace::SrgbRec709Display);
+    EXPECT_EQ(splatting->degree, 0);
+
+    test::GltfFiles::File linear = file;
+    constexpr std::array<float, 9> kCoefficients{};
+    for (const std::string& name : {std::string("KHR_gaussian_splatting:SH_DEGREE_1_COEF_0"), std::string("KHR_gaussian_splatting:SH_DEGREE_1_COEF_1"), std::string("KHR_gaussian_splatting:SH_DEGREE_1_COEF_2")}) {
+        linear.document["meshes"][0]["primitives"][0]["attributes"][name] = test::GltfFiles::addAccessor(linear, kCoefficients, "VEC3", 3);
+    }
+
+    linear.document["meshes"][0]["primitives"][0]["extensions"]["KHR_gaussian_splatting"]["colorSpace"] = "lin_rec709_display";
+    const Document lit = Reader::read(test::GltfFiles::glb(linear), "models/splats.glb");
+    ASSERT_TRUE(lit.meshes.at(0).primitives.at(0).gaussianSplatting.has_value());
+    EXPECT_EQ(lit.meshes.at(0).primitives.at(0).gaussianSplatting->degree, 1);
+    EXPECT_EQ(lit.meshes.at(0).primitives.at(0).gaussianSplatting->colorSpace, Mesh::Primitive::GaussianSplatting::ColorSpace::LinRec709Display);
+
+    test::GltfFiles::File triangles = file;
+    triangles.document["meshes"][0]["primitives"][0]["mode"] = 4;
+    EXPECT_THROW(static_cast<void>(Reader::read(test::GltfFiles::glb(triangles), "models/splats.glb")), ReadError);
+    test::GltfFiles::File opaque = file;
+    opaque.document["meshes"][0]["primitives"][0]["attributes"].erase("KHR_gaussian_splatting:OPACITY");
+    EXPECT_THROW(static_cast<void>(Reader::read(test::GltfFiles::glb(opaque), "models/splats.glb")), ReadError);
+    test::GltfFiles::File partial = linear;
+    partial.document["meshes"][0]["primitives"][0]["attributes"].erase("KHR_gaussian_splatting:SH_DEGREE_1_COEF_2");
+    EXPECT_THROW(static_cast<void>(Reader::read(test::GltfFiles::glb(partial), "models/splats.glb")), ReadError);
+    test::GltfFiles::File box = file;
+    box.document["meshes"][0]["primitives"][0]["extensions"]["KHR_gaussian_splatting"]["kernel"] = "box";
+    EXPECT_THROW(static_cast<void>(Reader::read(test::GltfFiles::glb(box), "models/splats.glb")), ReadError);
+    test::GltfFiles::File plain = file;
+    plain.document["meshes"][0]["primitives"][0].erase("extensions");
+    plain.document.erase("extensionsUsed");
+    EXPECT_THROW(static_cast<void>(Reader::read(test::GltfFiles::glb(plain), "models/splats.glb")), ReadError);
+}
+
 // The variants of the materials of a file read with the mappings of each primitive, whose material stands for the variants that no mapping names, and a primitive that maps a variant twice or a variant that the file lacks fails.
 TEST_F(ReaderTest, ReadsTheVariantsOfMaterials) {
     const Document document = read("material-variants.glb");

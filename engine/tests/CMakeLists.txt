@@ -139,6 +139,8 @@ set(HAYLEN_TEST_SOURCES
   3d/graphics/ShadowAtlas3DTests.cpp
   3d/graphics/ShadowCache3DTests.cpp
   3d/graphics/ShadowPlanner3DTests.cpp
+  3d/graphics/SplatOrder3DTests.cpp
+  3d/graphics/Splats3DTests.cpp
   3d/graphics/SurfaceShaders3DTests.cpp
   3d/graphics/RenderWorld3DTests.cpp
   3d/graphics/SceneTransition3DTests.cpp

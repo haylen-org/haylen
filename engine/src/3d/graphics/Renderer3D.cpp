@@ -38,6 +38,9 @@
 #include "3d/graphics/SessionViews3D.hpp"
 #include "3d/graphics/ShadowCache3D.hpp"
 #include "3d/graphics/ShadowPlanner3D.hpp"
+#include "3d/graphics/SplatDrawer3D.hpp"
+#include "3d/graphics/SplatKeys3D.hpp"
+#include "3d/graphics/SplatOrders3D.hpp"
 #include "3d/graphics/SurfaceMask3D.hpp"
 #include "core/EmbeddedFiles.hpp"
 #include "haylen/3d/graphics/AmbientOcclusion3D.hpp"
@@ -55,6 +58,7 @@
 #include "haylen/3d/graphics/ScreenGlobalIllumination3D.hpp"
 #include "haylen/3d/graphics/ScreenReflections3D.hpp"
 #include "haylen/3d/graphics/Smaa3D.hpp"
+#include "haylen/3d/graphics/SplatData3D.hpp"
 #include "haylen/3d/graphics/TemporalAntialiasing3D.hpp"
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/core/JobSystem.hpp"
@@ -592,6 +596,16 @@ struct Renderer3D::State {
         int copyLevels = 0;
         int copyLayers = 0;
         gpu::Device::PixelFormat copyFormat = gpu::Device::PixelFormat::Rgba16Float;
+
+        // The count of the draws of clouds of splats in the frame, the orders in which the clouds of the view draw, which the view leading a group camera keeps for the views of the group, and the layer that the splats of a run of clouds blend in before it covers the light of the view, of one sample and a layer for each eye that the view draws, with its image of the samples of the view, which resolves into it.
+        std::size_t splatDraws = 0;
+        SplatOrders3D splatOrders;
+        graphics::GpuObject<gpu::Device::Image> splatLayer;
+        graphics::GpuObject<gpu::Device::Image> splatSamples;
+        int splatWidth = 0;
+        int splatHeight = 0;
+        int splatSampleCount = 0;
+        int splatLayers = 0;
 
         // The turn of the noise of hashed alpha in the frame: below 0 for noise that stays on the surface, or from 0 to 1 for noise of the screen that turns every frame while the antialiasing of the view gathers frames.
         float alphaNoise = -1.0F;
@@ -1537,6 +1551,16 @@ struct Renderer3D::State {
     [[nodiscard]] const Stream& getStream(const View& view) const noexcept;
     static void gatherOcclusion(View& view);
     static void keepLevels(View& view) noexcept;
+    void orderSplats();
+    [[nodiscard]] static bool isCloud(const RenderWorld3D::Instances& instances, const Draw& draw) noexcept;
+    [[nodiscard]] static std::uint64_t getInstanceKey(const RenderWorld3D::Instances& instances, std::uint32_t place) noexcept;
+    [[nodiscard]] static std::size_t findCloudsEnd(const View& view, const RenderWorld3D::Instances& instances, std::size_t first);
+    [[nodiscard]] gpu::Device::PixelFormat getSplatFormat(int samples) const noexcept;
+    void prepareSplats(View& view);
+    void drawSplats(const View& view, std::size_t first, std::size_t end);
+    void drawCloud(const View& view, const Draw& draw, const SplatDrawer3D::Look& look, SplatDrawer3D::Part part, const SplatDrawer3D::Target& target);
+    void laySplats(const View& view, SplatData3D::ColorSpace colorSpace, bool adds);
+    [[nodiscard]] SplatDrawer3D::Look getSplatLook(const View& view) const;
     [[nodiscard]] static std::uint32_t chooseLevel(std::span<const MeshData3D::Lod> lods, float share, std::uint32_t current) noexcept;
     static void sortDraws(std::vector<Draw>& draws);
     static void joinRuns(std::vector<Draw>& draws, Stream& stream, const RenderWorld3D::Instances& instances, bool casters);
@@ -1599,9 +1623,10 @@ struct Renderer3D::State {
     void collectPostMasks(View& view);
     void preparePostMasks(View& view);
     void drawPostMasks(View& view);
+    void drawMaskClouds(const View& view, const PostMaskPass& pass);
     [[nodiscard]] gpu::Device::Image mixPostMask(const View& view, std::size_t index, const std::array<graphics::GpuObject<gpu::Device::Image>, 3>& images, gpu::Device::Image before, gpu::Device::Image after);
     [[nodiscard]] gpu::Device::Pipeline getOutlinePipeline(const graphics::Shader& shader, std::uint64_t bits, const Mesh3D& mesh, int samples);
-    [[nodiscard]] static bool isWeighted(const View& view, const Material3D& material, Queue queue) noexcept;
+    [[nodiscard]] static bool isWeighted(const View& view, const RenderWorld3D::Instances& instances, const Draw& draw, const Material3D& material) noexcept;
     [[nodiscard]] static bool sharesTag(std::span<const std::string> tags, std::span<const std::string> wanted) noexcept;
     [[nodiscard]] bool canWeigh(int samples) const noexcept;
     void prepareTransparency(View& view);
@@ -1771,6 +1796,7 @@ struct Renderer3D::State {
     std::vector<graphics::RenderTarget> lensImages;
     std::vector<TargetDepth> targetDepthRecords;
     std::optional<graphics::Shader> weightedShader;
+    std::optional<SplatDrawer3D> splatDrawer;
     bool weighingWarned = false;
     bool transmissionWarned = false;
     graphics::GpuObject<gpu::Device::Image> shadowStandIn;
@@ -3009,7 +3035,7 @@ void Renderer3D::State::prepareTarget(View& view) {
     view.sampleDepth = device.own(device.getGpu().makeImage({.width = view.width, .height = view.height, .sampleCount = view.samples, .format = depthFormat, .kind = gpu::Device::ImageKind::DepthStencil, .transient = transientDepth, .label = "haylen-view3d-depth"}));
 }
 
-// A view keeps the light that its blended surfaces and effects add where its camera clears only its depth, and lets its transmissive surfaces read the light behind them on a device that samples the depth images it draws into. Either one draws the surfaces of the view in more than one pass, as weighted transparency does, and the images of a pair of eyes follow them.
+// A view keeps the light that its blended surfaces and effects add where its camera clears only its depth, and lets its transmissive surfaces read the light behind them on a device that samples the depth images it draws into. Either one draws the surfaces of the view in more than one pass, as weighted transparency and clouds of splats do, and the images of a pair of eyes follow them.
 void Renderer3D::State::measureSurfaces(View& view) {
     const gpu::Device::Capabilities& capabilities = device.getGpu().getCapabilities();
     const bool depthOnly = view.camera.clear == Camera3D::Clear::Depth;
@@ -3023,7 +3049,7 @@ void Renderer3D::State::measureSurfaces(View& view) {
     }
 
     view.transmits = view.transmissiveDraws > 0 && shadowFormat.has_value() && capabilities.getFormat(depthFormat).sample;
-    view.split = view.weightedDraws > 0 || view.transmits || view.blendsAdded;
+    view.split = view.weightedDraws > 0 || view.transmits || view.blendsAdded || view.splatDraws > 0;
     if (view.transmissiveDraws > 0 && !view.transmits && !transmissionWarned) {
         transmissionWarned = true;
         core::Log::warning("This device samples no depth image that it draws into, which the shadows and the depth of the view that transmissive surfaces read need, so the transmissive surfaces of 3D views draw without the light behind them.");
@@ -3794,7 +3820,8 @@ void Renderer3D::State::listDraw(View& view, const Draw& draw, const RenderWorld
 
     view.digest = fold(fold(fold(fold(view.digest, draw.place), draw.submesh), draw.level), draw.pass);
     foldSurface(view, instances.meshes[draw.place], material);
-    view.weightedDraws += isWeighted(view, material, getDrawQueue(draw)) ? listed : 0U;
+    view.splatDraws += isCloud(instances, draw) ? listed : 0U;
+    view.weightedDraws += isWeighted(view, instances, draw, material) ? listed : 0U;
     view.blendedDraws += getQueue(material) == Queue::Blend && !isUntoned(material) ? listed : 0U;
     view.untonedDraws += isUntoned(material) ? listed : 0U;
     view.transmissiveDraws += Material3D::isTransmissive(material.getOptions()) ? listed : 0U;
@@ -3914,6 +3941,7 @@ void Renderer3D::State::cull(View& view) const {
     view.untonedDraws = 0;
     view.transmissiveDraws = 0;
     view.softDraws = 0;
+    view.splatDraws = 0;
     view.readsTime = false;
     view.previousDigest = view.digest;
     view.digest = 0;
@@ -3967,6 +3995,11 @@ void Renderer3D::State::cull(View& view) const {
             const Material3D& material = getMaterial(materials, submeshes[submesh].material);
             const std::uint64_t key = makeKey(getDrawQueue(material), getPipelineBits(mesh, material, shadowed, false), mesh, material, distance);
             listDraw(view, {.key = key, .place = place, .submesh = submesh, .level = level, .order = instances.slots[place]}, instances, material);
+        }
+
+        // A cloud of splats draws no submesh that a pass could draw again with its material.
+        if (instances.splats[place]) {
+            continue;
         }
 
         // The passes draw the submeshes again with their materials, in the queue of the material or over every surface.
@@ -4056,6 +4089,7 @@ void Renderer3D::State::follow(View& view, const View& leader) const {
     view.untonedDraws = leader.untonedDraws;
     view.transmissiveDraws = leader.transmissiveDraws;
     view.softDraws = leader.softDraws;
+    view.splatDraws = leader.splatDraws;
     view.readsTime = leader.readsTime;
     view.stream.runPlaces.clear();
     for (std::vector<Draw>& casters : view.casters) {
@@ -4069,7 +4103,7 @@ void Renderer3D::State::follow(View& view, const View& leader) const {
     view.weightedDraws = 0;
     const RenderWorld3D::Instances instances = view.world->getInstances();
     for (const Draw& draw : view.draws) {
-        view.weightedDraws += isWeighted(view, getDrawMaterial(view, instances, draw), getDrawQueue(draw)) ? 1U : 0U;
+        view.weightedDraws += isWeighted(view, instances, draw, getDrawMaterial(view, instances, draw)) ? 1U : 0U;
     }
 
     view.lightCandidates = leader.lightCandidates;
@@ -4120,6 +4154,145 @@ void Renderer3D::State::gatherOcclusion(View& view) {
             *weakest = *volume;
         }
     }
+}
+
+// Each view orders the splats of its clouds for its own eye once every view culled, without the jitter of its antialiasing, so the order of a still view stays, and the views of a group camera draw the clouds in the order of the view leading them.
+void Renderer3D::State::orderSplats() {
+    for (std::size_t index = 0; index < viewCount; ++index) {
+        View& view = views[index];
+        if (view.leader != index || view.splatDraws == 0) {
+            continue;
+        }
+
+        if (!splatDrawer) {
+            splatDrawer.emplace(device, shaders, depthFormat, depth.reversedDepth);
+        }
+
+        const SplatOrders3D::Sorts sorts = splatDrawer->getSorts(composer, jobs);
+        const Camera3D& camera = getSightCamera(view);
+        SplatKeys3D::Sight sight{.viewProjection = view.grouped ? view.planningViewProjection : view.steadyProjection * view.viewMatrix, .depthRange = depth.depthRange, .eye = camera.position};
+        if (camera.projection == Camera3D::Projection::Orthographic) {
+            sight.along = camera.getForward();
+        }
+
+        const RenderWorld3D::Instances instances = view.world->getInstances();
+        for (const Draw& draw : view.draws) {
+            if (isCloud(instances, draw)) {
+                sight.model = instances.transforms[draw.place];
+                view.splatOrders.order(sorts, getInstanceKey(instances, draw.place), *instances.splats[draw.place], sight);
+            }
+        }
+    }
+
+    // The orders of the clouds that no view of the frame draws leave with their handles of the clouds, those of the slots that no view takes included.
+    for (View& view : views) {
+        view.splatOrders.endFrame();
+    }
+}
+
+bool Renderer3D::State::isCloud(const RenderWorld3D::Instances& instances, const Draw& draw) noexcept {
+    return instances.splats[draw.place].has_value();
+}
+
+// A slot that an instance left names another instance with its next generation.
+std::uint64_t Renderer3D::State::getInstanceKey(const RenderWorld3D::Instances& instances, std::uint32_t place) noexcept {
+    const std::uint32_t slot = instances.slots[place];
+    return (static_cast<std::uint64_t>(instances.generations[slot]) << 32U) | slot;
+}
+
+// The end of the run of clouds of one color space that the draw at the place starts, whose splats blend in one layer, since no other surface draws between them.
+std::size_t Renderer3D::State::findCloudsEnd(const View& view, const RenderWorld3D::Instances& instances, std::size_t first) {
+    const SplatData3D::ColorSpace colorSpace = instances.splats[view.draws[first].place]->getColorSpace();
+    std::size_t end = first + 1;
+    while (end < view.draws.size() && isCloud(instances, view.draws[end]) && instances.splats[view.draws[end].place]->getColorSpace() == colorSpace) {
+        ++end;
+    }
+
+    return end;
+}
+
+// The layer of the clouds keeps half floats where the device blends them with the samples of the view, whose colors past 1 stay as bright as the harmonics make them, and bytes elsewhere.
+gpu::Device::PixelFormat Renderer3D::State::getSplatFormat(int samples) const noexcept {
+    constexpr gpu::Device::PixelFormat kHalf = gpu::Device::PixelFormat::Rgba16Float;
+    const gpu::Device::FormatSupport& half = device.getGpu().getCapabilities().getFormat(kHalf);
+    return half.render && half.blend && half.sample && drawsSamples(samples, kHalf) ? kHalf : gpu::Device::PixelFormat::Rgba8;
+}
+
+// A view without clouds and the second eye of a pair that draws in one pass of two views keep no layer.
+void Renderer3D::State::prepareSplats(View& view) {
+    if (view.splatDraws == 0 || view.eyeLayer == 1) {
+        view.splatLayer = {};
+        view.splatSamples = {};
+        return;
+    }
+
+    const int layers = getViews(view);
+    const bool kept = view.splatLayer.isValid() && view.splatWidth == view.width && view.splatHeight == view.height && view.splatSampleCount == view.samples && view.splatLayers == layers;
+    if (kept) {
+        return;
+    }
+
+    view.splatWidth = view.width;
+    view.splatHeight = view.height;
+    view.splatSampleCount = view.samples;
+    view.splatLayers = layers;
+    const gpu::Device::PixelFormat format = getSplatFormat(view.samples);
+    view.splatLayer = makeStepImage(view, view.width, view.height, format, "haylen-splats3d");
+    view.splatSamples = {};
+    if (view.samples > 1) {
+        view.splatSamples = device.own(device.getGpu().makeImage({.width = view.width, .height = view.height, .sampleCount = view.samples, .format = format, .kind = gpu::Device::ImageKind::RenderTarget, .transient = true, .label = "haylen-splats3d-samples"}));
+    }
+}
+
+SplatDrawer3D::Look Renderer3D::State::getSplatLook(const View& view) const {
+    SplatDrawer3D::Look look{.views = getViews(view), .width = view.width, .height = view.height, .depthNumbers = view.depthNumbers, .logDepth = view.logarithmicDepth ? view.logDepth : std::array<float, 4>{}};
+    look.eyes[0] = {.viewProjection = view.viewProjection, .position = view.camera.position};
+    if (view.eyeLayer == 0) {
+        const View& second = views[*view.partner];
+        look.eyes[1] = {.viewProjection = second.viewProjection, .position = second.camera.position};
+    }
+
+    return look;
+}
+
+// The clouds of a run draw from the farthest to the nearest into the layer of the view, against the depth of the surfaces that the view drew before them, and blend there in their own color space.
+void Renderer3D::State::drawSplats(const View& view, std::size_t first, std::size_t end) {
+    const bool resolves = view.samples > 1;
+    const gpu::Device::ColorAttachment layer{.image = resolves ? view.splatSamples.get() : view.splatLayer.get(), .load = gpu::Device::Load::Clear, .store = resolves ? gpu::Device::Store::Discard : gpu::Device::Store::Store, .clear = math::Color::transparent(), .resolve = resolves ? view.splatLayer.get() : gpu::Device::Image{}};
+    const gpu::Device::DepthStencilAttachment depthAttachment = getViewDepth(view, false, false);
+    composer.beginPass({.colors = std::span(&layer, 1), .depthStencil = depthAttachment, .label = "haylen-splats3d-pass", .views = getViews(view)});
+    ++stats.passes;
+
+    const math::Rect2D pixels{0.0F, 0.0F, static_cast<float>(view.width), static_cast<float>(view.height)};
+    device.getGpu().applyViewport(pixels);
+    device.getGpu().applyScissor(pixels);
+    const SplatDrawer3D::Look look = getSplatLook(view);
+    const SplatDrawer3D::Target target{.format = getSplatFormat(view.samples), .samples = view.samples};
+    for (std::size_t index = first; index < end; ++index) {
+        drawCloud(view, view.draws[index], look, SplatDrawer3D::Part::Color, target);
+    }
+
+    composer.endPass();
+}
+
+// A cloud whose pipeline still compiles counts as a draw that waits, as a surface does.
+void Renderer3D::State::drawCloud(const View& view, const Draw& draw, const SplatDrawer3D::Look& look, SplatDrawer3D::Part part, const SplatDrawer3D::Target& target) {
+    const RenderWorld3D::Instances instances = view.world->getInstances();
+    const SplatOrders3D::Entry& order = views[view.leader].splatOrders.get(getInstanceKey(instances, draw.place));
+    if (splatDrawer->draw(order, instances.transforms[draw.place], instances.tints[draw.place], look, part, target)) {
+        ++stats.drawCalls;
+        ++stats.pipelineChanges;
+        return;
+    }
+
+    ++stats.waitingDraws;
+}
+
+// The layer covers the light of the view, or of both eyes at once, in the pass of its blended surfaces that runs.
+void Renderer3D::State::laySplats(const View& view, SplatData3D::ColorSpace colorSpace, bool adds) {
+    splatDrawer->lay({.image = view.splatLayer.get(), .colorSpace = colorSpace, .compresses = view.compresses, .adds = adds, .format = view.format, .samples = view.samples, .views = getViews(view)});
+    ++stats.drawCalls;
+    ++stats.pipelineChanges;
 }
 
 // A draw of a run keeps the level of every instance of the run, and an instance at a level that draws nothing keeps that level.
@@ -5959,12 +6132,40 @@ void Renderer3D::State::drawPostMasks(View& view) {
         gpu.applyScissor(pixels);
 
         const MaskView mask = makeMaskView(view, pass.jittered);
+        const RenderWorld3D::Instances instances = view.world->getInstances();
         Applied applied;
         for (const Draw& draw : pass.draws) {
-            drawMaskSurface(view, mask, draw, 0.0F, pass.mask.getSamples(), applied);
+            if (!isCloud(instances, draw)) {
+                drawMaskSurface(view, mask, draw, 0.0F, pass.mask.getSamples(), applied);
+            }
         }
 
+        drawMaskClouds(view, pass);
         composer.endPass();
+    }
+}
+
+// The clouds of a mask cover it by their alpha over its surfaces, seen where no surface of the G-buffer hides their splats, through the projection of the mask.
+void Renderer3D::State::drawMaskClouds(const View& view, const PostMaskPass& pass) {
+    if (view.splatDraws == 0) {
+        return;
+    }
+
+    SplatDrawer3D::Look look = getSplatLook(view);
+    if (!pass.jittered) {
+        look.eyes[0].viewProjection = view.steadyProjection * view.viewMatrix;
+        if (view.eyeLayer == 0) {
+            const View& second = views[*view.partner];
+            look.eyes[1].viewProjection = second.steadyProjection * second.viewMatrix;
+        }
+    }
+
+    const RenderWorld3D::Instances instances = view.world->getInstances();
+    const SplatDrawer3D::Target target{.format = SurfaceMask3D::kFormat, .samples = pass.mask.getSamples(), .sceneDepth = view.surfaceDepths[view.depthIndex].get(), .tolerance = Outline3D::kDepthTolerance};
+    for (const Draw& draw : pass.draws) {
+        if (isCloud(instances, draw)) {
+            drawCloud(view, draw, look, SplatDrawer3D::Part::Seen, target);
+        }
     }
 }
 
@@ -6511,22 +6712,35 @@ void Renderer3D::State::drawView(const View& view) {
             applied = {};
         }
 
-        if (weighing && isWeighted(view, material, drawQueue)) {
+        if (weighing && isWeighted(view, instances, draw, material)) {
             continue;
         }
 
-        // The blended surfaces draw in a pass of their own where the transmissive ones read the light behind them, which the pass of the view ends to copy, and where the view keeps the light that they add in the second color of its image.
+        // The blended surfaces draw in a pass of their own where the transmissive ones read the light behind them, which the pass of the view ends to copy, where the view keeps the light that they add in the second color of its image, and where a cloud of splats draws, whose layer covers the view in a pass that starts there.
         const DrawPass pass = getDrawPass(view, material, drawQueue);
-        if (pass != current) {
+        const bool cloud = isCloud(instances, draw);
+        const std::size_t cloudsEnd = cloud ? findCloudsEnd(view, instances, index) : index;
+        if (pass != current || cloud) {
             composer.endPass();
             if (view.transmits && current == DrawPass::View) {
                 copyLight(view);
+            }
+
+            if (cloud) {
+                drawSplats(view, index, cloudsEnd);
             }
 
             beginBlendedPass(view, pass, !addedCleared, index == lastPass, view.transmits && current == DrawPass::View ? "haylen-transmission3d-pass" : "haylen-blended3d-pass");
             addedCleared = addedCleared || pass == DrawPass::Added;
             current = pass;
             applied = {};
+        }
+
+        // The splats of a run of clouds blended in the layer of the view, which covers the light behind them as one surface.
+        if (cloud) {
+            laySplats(view, instances.splats[draw.place]->getColorSpace(), pass == DrawPass::Added);
+            index = cloudsEnd - 1;
+            continue;
         }
 
         MeshState meshState{.faces = options.doubleSided ? Faces::Both : Faces::Front, .writesDepth = writesDepth(options), .alpha = getAlphaDraw(options, view.samples), .adds = pass == DrawPass::Added, .render = RenderState::of(options)};
@@ -6798,7 +7012,7 @@ std::size_t Renderer3D::State::findOverlays(const View& view) {
 
 // A draw of the blended queues draws in a pass of the blended surfaces in a view whose transmissive surfaces read the light behind them or that keeps the light that its blended surfaces add, into that light too unless an alpha mask cuts it.
 Renderer3D::State::DrawPass Renderer3D::State::getDrawPass(const View& view, const Material3D& material, Queue queue) noexcept {
-    if (!(view.transmits || view.blendsAdded) || queue < Queue::Blend) {
+    if (!(view.transmits || view.blendsAdded || view.splatDraws > 0) || queue < Queue::Blend) {
         return DrawPass::View;
     }
 
@@ -6812,14 +7026,20 @@ std::size_t Renderer3D::State::findLastPass(const View& view, std::size_t first,
     for (std::size_t index = first; index < end; ++index) {
         const Draw& draw = view.draws[index];
         const Material3D& material = getDrawMaterial(view, instances, draw);
-        if (isUntoned(material) || (view.weightedDraws > 0 && isWeighted(view, material, getDrawQueue(draw)))) {
+        if (isUntoned(material) || (view.weightedDraws > 0 && isWeighted(view, instances, draw, material))) {
             continue;
         }
 
+        // Each run of clouds of splats starts a pass, which lays its layer over the view.
         const DrawPass drawn = getDrawPass(view, material, getDrawQueue(draw));
-        if (drawn != pass) {
+        const bool cloud = isCloud(instances, draw);
+        if (drawn != pass || cloud) {
             last = index;
             pass = drawn;
+        }
+
+        if (cloud) {
+            index = findCloudsEnd(view, instances, index) - 1;
         }
     }
 
@@ -6894,9 +7114,9 @@ gpu::Device::DepthStencilAttachment Renderer3D::State::getViewDepth(const View& 
 }
 
 // A blended surface that writes no depth takes the weighted transparency of a view that weighs, while one that writes its depth, or whose alpha comes from the shadows that fall on it, which the revealage cannot read, needs its place in the order and draws sorted in the pass of the view, as overlays do after the weighted surfaces.
-bool Renderer3D::State::isWeighted(const View& view, const Material3D& material, Queue queue) noexcept {
+bool Renderer3D::State::isWeighted(const View& view, const RenderWorld3D::Instances& instances, const Draw& draw, const Material3D& material) noexcept {
     const Material3D::Options& options = material.getOptions();
-    return view.weighs && options.toneMapped && getQueue(material) == Queue::Blend && queue != Queue::Overlay && !writesDepth(options) && !Material3D::isTransmissive(options) && options.model != Material3D::Model::ShadowOnly && RenderState::of(options).isDefault();
+    return view.weighs && options.toneMapped && getQueue(material) == Queue::Blend && getDrawQueue(draw) != Queue::Overlay && !isCloud(instances, draw) && !writesDepth(options) && !Material3D::isTransmissive(options) && options.model != Material3D::Model::ShadowOnly && RenderState::of(options).isDefault();
 }
 
 // A pass that names tags draws the submeshes whose material holds one of them.
@@ -6992,7 +7212,7 @@ void Renderer3D::State::drawWeighted(const View& view) {
     Applied added;
     for (const Draw& draw : view.draws) {
         const Material3D& material = getDrawMaterial(view, instances, draw);
-        if (isWeighted(view, material, getDrawQueue(draw))) {
+        if (isWeighted(view, instances, draw, material)) {
             const MeshState meshState{.faces = material.getOptions().doubleSided ? Faces::Both : Faces::Front, .writesDepth = false, .alpha = AlphaDraw::Weighted};
             drawSurface(view, draw, meshState, added);
         }
@@ -7008,7 +7228,7 @@ void Renderer3D::State::drawWeighted(const View& view) {
     Applied multiplied;
     for (const Draw& draw : view.draws) {
         const Material3D& material = getDrawMaterial(view, instances, draw);
-        if (isWeighted(view, material, getDrawQueue(draw))) {
+        if (isWeighted(view, instances, draw, material)) {
             drawRevealage(view, draw, multiplied, Revealed::Revealage);
         }
     }
@@ -7034,6 +7254,12 @@ void Renderer3D::State::drawReactive(const View& view) {
     const RenderWorld3D::Instances instances = view.world->getInstances();
     Applied applied;
     for (const Draw& draw : view.draws) {
+        if (isCloud(instances, draw)) {
+            drawCloud(view, draw, getSplatLook(view), SplatDrawer3D::Part::Coverage, {.format = kRevealageFormat});
+            applied = {};
+            continue;
+        }
+
         const Material3D& material = getDrawMaterial(view, instances, draw);
         if (getQueue(material) == Queue::Blend && getDrawQueue(draw) != Queue::Overlay && material.getOptions().reactive && !isUntoned(material)) {
             drawRevealage(view, draw, applied, Revealed::Reactive);
@@ -9355,6 +9581,8 @@ void Renderer3D::prepare(graphics::FrameComposer&) {
         }
     }
 
+    current.orderSplats();
+
     // The tiles of spot and point lights collect their casters at the levels that the views chose, once every view planned its lights.
     current.cacheShadows();
 
@@ -9380,6 +9608,7 @@ void Renderer3D::prepare(graphics::FrameComposer&) {
         }
 
         current.prepareTransparency(view);
+        current.prepareSplats(view);
     }
 
     for (std::size_t index = 0; index < current.viewCount; ++index) {

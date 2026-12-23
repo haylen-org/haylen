@@ -92,6 +92,18 @@ void MeshComponent3D::setMesh(const nodes::Component& component, Mesh3D mesh, st
     static_cast<Pool&>(place.pool).setMesh(place.index, std::move(mesh), std::move(materials));
 }
 
+void MeshComponent3D::setSplats(const nodes::Component& component, Splats3D splats) {
+    const nodes::Node& node = component.getNode();
+    const nodes::ComponentStore::Place place = node.getTree().getComponents().locate(node, *component.getType());
+    static_cast<Pool&>(place.pool).setSplats(place.index, std::move(splats));
+}
+
+const std::optional<Splats3D>& MeshComponent3D::getSplats(const nodes::Component& component) {
+    const nodes::Node& node = component.getNode();
+    const nodes::ComponentStore::Place place = node.getTree().getComponents().locate(node, *component.getType());
+    return static_cast<const Pool&>(place.pool).at(place.index).splats;
+}
+
 void MeshComponent3D::setSkin(const nodes::Component& component, std::shared_ptr<const animation3d::Skin3D> skin) {
     const nodes::Node& node = component.getNode();
     const nodes::ComponentStore::Place place = node.getTree().getComponents().locate(node, *component.getType());
@@ -178,12 +190,14 @@ void MeshComponent3D::Pool::copy(std::size_t index, const nodes::Node& node) {
     std::shared_ptr<const animation3d::Skin3D> skin = entries[index].skin;
     std::vector<float> weights = entries[index].weights;
     std::optional<Copies> copies = entries[index].copies;
+    std::optional<Splats3D> splats = entries[index].splats;
     ComponentPool::copy(index, node);
     const std::size_t made = entries.size() - 1;
     entries[made].mesh = std::move(mesh);
     entries[made].materials = std::move(materials);
     entries[made].weights = std::move(weights);
     entries[made].copies = std::move(copies);
+    entries[made].splats = std::move(splats);
     if (skin) {
         setSkin(made, std::move(skin));
     }
@@ -209,6 +223,25 @@ void MeshComponent3D::Pool::setMesh(std::size_t index, Mesh3D mesh, std::vector<
     release(entry);
     entry.mesh = std::move(mesh);
     entry.materials = std::move(materials);
+    entry.splats.reset();
+    followMorphs(index);
+    wait(index);
+}
+
+void MeshComponent3D::Pool::setSplats(std::size_t index, Splats3D splats) {
+    if (!splats.isValid()) {
+        throw std::invalid_argument("A mesh component that draws a cloud of splats needs a valid cloud.");
+    }
+
+    Entry& entry = entries[index];
+    if (entry.copies) {
+        throw std::invalid_argument("A mesh component with copies draws no cloud of splats. Draw each cloud with a component of its own.");
+    }
+
+    release(entry);
+    entry.mesh = splats.getMesh();
+    entry.materials = {splats.getMaterial()};
+    entry.splats = std::move(splats);
     followMorphs(index);
     wait(index);
 }
@@ -252,6 +285,9 @@ void MeshComponent3D::Pool::setCopies(std::size_t index, std::optional<Copies> c
     }
 
     Entry& entry = entries[index];
+    if (copies && entry.splats) {
+        throw std::invalid_argument("A mesh component that draws a cloud of splats takes no copies. Draw each cloud with a component of its own.");
+    }
     entry.copies = std::move(copies);
     if (entry.instance && attached) {
         batch(entry);
@@ -390,6 +426,10 @@ void MeshComponent3D::Pool::wait(std::size_t index) {
 void MeshComponent3D::Pool::build(Entry& entry) {
     const Settings& settings = entry.settings;
     entry.instance = attached->add({.mesh = entry.mesh, .materials = entry.materials, .transform = entry.node.getWorldMatrix(), .tint = settings.tint, .customData = settings.customData, .layers = settings.layers, .castsShadows = settings.castsShadows, .shadowOnly = settings.shadowOnly, .visible = settings.visible && entry.node.isWorldVisible(), .lodBias = settings.lodBias, .dualQuaternions = settings.dualQuaternions});
+    if (entry.splats) {
+        attached->setSplats(*entry.instance, *entry.splats);
+    }
+
     if (!entry.weights.empty()) {
         attached->setMorphWeights(*entry.instance, entry.weights);
     }

@@ -1,10 +1,12 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <map>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "haylen/core/Json.hpp"
@@ -29,6 +31,9 @@ class GltfFiles final {
     // A triangle of three vertices at (0, 0, 0), (1, 0, 0) and (0, 1, 0) facing positive `z`, in buffer views 0 for positions, 1 for normals and 2 for unsigned short indices, read by accessors 0, 1 and 2 of the one primitive of mesh 0, which node 0 of scene 0 places.
     [[nodiscard]] static File triangle();
 
+    // Three gaussian splats of degree 0 at the corners of that triangle through `KHR_gaussian_splatting` in display sRGB, as one primitive of points without indices whose attributes `ROTATION`, `SCALE`, `OPACITY` and `SH_DEGREE_0_COEF_0` read from accessors 3 to 6: unit rotations, scales of 0.1, 0.2 and 0.3 meters, opacities of 1, 0.5 and 0.25, and red, green and blue.
+    [[nodiscard]] static File splats();
+
     // Splits a GLB file into its document and its binary chunk, so a test changes them and packs them again.
     [[nodiscard]] static File unpack(std::span<const std::uint8_t> glb);
 
@@ -39,6 +44,9 @@ class GltfFiles final {
     // Appends floats or unsigned shorts to the binary chunk, padded to four bytes, and returns the offset they start at.
     static std::uint32_t append(std::vector<std::uint8_t>& binary, std::span<const float> values);
     static std::uint32_t append(std::vector<std::uint8_t>& binary, std::span<const std::uint16_t> values);
+
+    // Appends floats to the binary chunk of a file with a buffer view and an accessor of `count` elements of `type` that read them, and returns the index of the accessor.
+    static std::size_t addAccessor(File& file, std::span<const float> values, std::string_view type, std::size_t count);
 
   private:
     static void appendWord(std::vector<std::uint8_t>& bytes, std::uint32_t value);

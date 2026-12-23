@@ -47,6 +47,7 @@ class LinkValidator final {
         std::string base;
         std::uint32_t index = 0;
         bool indexed = false;
+        bool splat = false;
     };
 
     // The formats that `KHR_mesh_quantization` adds to the attributes of meshes and of morph targets.
@@ -84,6 +85,8 @@ class LinkValidator final {
 
     // Returns nothing for an application-specific attribute, whose name starts with an underscore.
     [[nodiscard]] std::optional<Semantic> parseSemantic(std::string_view name, const std::string& owner, bool morph) const;
+    void validateSplatAttribute(const Mesh::Attribute& attribute, const std::string& owner) const;
+    [[nodiscard]] static bool isSplatCoefficient(std::string_view name);
     // Tells whether a mode joins a count of vertices into whole points, lines or triangles.
     [[nodiscard]] static bool joins(Mesh::Primitive::Mode mode, std::uint64_t count) noexcept;
     [[nodiscard]] std::size_t findRoot(std::size_t node) const noexcept;

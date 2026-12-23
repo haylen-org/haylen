@@ -15,6 +15,7 @@
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/ModelData3D.hpp"
+#include "haylen/3d/graphics/Splats3D.hpp"
 #include "haylen/3d/lighting/Environment3D.hpp"
 #include "haylen/graphics/Texture.hpp"
 
@@ -54,7 +55,7 @@ class Model3D final {
         std::size_t meshes = 0;
     };
 
-    // Makes the model of the data that `ModelData3D::fromGltf` read, on the frame thread, in one go: a texture for each texture of the data, a material for each material, with the default material of glTF for the primitives without one, and a mesh for each mesh. Throws as `graphics::Device::createTexture`, `MapTexture3D::create`, `Mesh3D::create` and `Material3D::create` do.
+    // Makes the model of the data that `ModelData3D::fromGltf` read, on the frame thread, in one go: a texture for each texture of the data, a material for each material, with the default material of glTF for the primitives without one, a mesh for each mesh with triangles and a cloud for each mesh with gaussian splats. Throws as `graphics::Device::createTexture`, `MapTexture3D::create`, `Mesh3D::create`, `Material3D::create` and `Splats3D::create` do.
     [[nodiscard]] static Model3D create(graphics::Device& device, const ModelData3D& data);
 
     // Returns a model that shares the state of the model that `owner` holds and keeps `owner` alive for as long as it lives, such as the asset of a file, which the cache of assets keeps while a model of it lives.
@@ -72,7 +73,9 @@ class Model3D final {
 
     [[nodiscard]] std::span<const graphics::Texture> getTextures() const;
     [[nodiscard]] std::span<const Material3D> getMaterials() const;
+    // The meshes of the file, a mesh without triangles an invalid handle, such as a mesh of splats alone, and the cloud of gaussian splats of each mesh, if it holds one.
     [[nodiscard]] std::span<const Mesh3D> getMeshes() const;
+    [[nodiscard]] const std::optional<Splats3D>& getSplats(std::size_t mesh) const;
 
     // The material of each submesh of a mesh, which is the default material of glTF for a primitive without one, as the file gives it or in a variant of its materials by its place among `getMaterialVariants`.
     [[nodiscard]] std::span<const Material3D> getMeshMaterials(std::size_t mesh) const;

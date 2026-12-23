@@ -135,6 +135,10 @@ class RenderWorld3DBinding final {
     [[nodiscard]] static std::optional<haylen::graphics3d::RenderWorld3D::Outline> readOutline(lua_State* L);
     static int getOutline(lua_State* L);
     static int setOutline(lua_State* L);
+
+    // The cloud of gaussian splats that an instance draws, or nil, which a cloud sets and a mesh ends.
+    static int getSplats(lua_State* L);
+    static int setSplats(lua_State* L);
     template <typename Handle, auto Contains> static int getValid(lua_State* L);
     template <typename Handle> static int equal(lua_State* L);
 

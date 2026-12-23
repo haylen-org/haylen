@@ -348,6 +348,17 @@ void ModelCopies3D::Change::refreshMesh(std::size_t from, std::size_t to, const 
         return;
     }
 
+    // A mesh without triangles draws the cloud of the new file, or nothing once the file has none.
+    if (!after.getMeshes()[*is.mesh].isValid()) {
+        if (const std::optional<Splats3D>& splats = after.getSplats(*is.mesh)) {
+            MeshComponent3D::setSplats(component, *splats);
+        } else {
+            component.remove();
+        }
+
+        return;
+    }
+
     const nodes::ComponentStore::Place place = node.getTree().getComponents().locate(node, *types.mesh);
     const MeshComponent3D::Entry& entry = static_cast<const MeshComponent3D::Pool&>(place.pool).at(place.index);
     const std::vector<float> held = entry.weights;

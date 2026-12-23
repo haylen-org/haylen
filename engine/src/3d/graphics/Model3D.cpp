@@ -22,6 +22,7 @@ struct Model3D::State {
     std::vector<graphics::Texture> textures;
     std::vector<Material3D> materials;
     std::vector<Mesh3D> meshes;
+    std::vector<std::optional<Splats3D>> meshSplats;
     std::vector<std::vector<Material3D>> meshMaterials;
     std::vector<std::vector<std::vector<Material3D>>> variantMaterials;
     std::vector<std::string> variants;
@@ -87,8 +88,15 @@ Material3D Model3D::Upload::makeMaterial(graphics::Device& device, const ModelDa
     return Material3D::create(options);
 }
 
+// A mesh of splats alone holds no triangles, so it has no mesh on the GPU, and only its cloud draws.
 void Model3D::Upload::addMesh(graphics::Device& device, const ModelData3D::Mesh& mesh) {
-    made->meshes.push_back(Mesh3D::create(device, mesh.data, {.skinWeights = mesh.skinWeights ? &*mesh.skinWeights : nullptr}));
+    made->meshes.push_back(mesh.data.submeshes.empty() ? Mesh3D{} : Mesh3D::create(device, mesh.data, {.skinWeights = mesh.skinWeights ? &*mesh.skinWeights : nullptr}));
+    std::optional<Splats3D>& splats = made->meshSplats.emplace_back();
+    if (mesh.splats) {
+        const std::string label = mesh.name.empty() ? "splats" : mesh.name;
+        splats = Splats3D::create(device, *mesh.splats, {.label = label});
+    }
+
     made->meshWeights.push_back(mesh.weights);
     made->meshMaterials.push_back(getSlots(mesh.materials));
     std::vector<std::vector<Material3D>>& variants = made->variantMaterials.emplace_back();
@@ -177,6 +185,10 @@ std::span<const Material3D> Model3D::getMaterials() const {
 
 std::span<const Mesh3D> Model3D::getMeshes() const {
     return getState().meshes;
+}
+
+const std::optional<Splats3D>& Model3D::getSplats(std::size_t mesh) const {
+    return getState().meshSplats.at(mesh);
 }
 
 std::span<const Material3D> Model3D::getMeshMaterials(std::size_t mesh) const {

@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "3d/graphics/GltfSplats3D.hpp"
 #include "haylen/3d/animation/SkinWeights3D.hpp"
 #include "haylen/3d/gltf/AccessorReader.hpp"
 #include "haylen/3d/gltf/ReadError.hpp"
@@ -29,6 +30,7 @@ GltfMesh3D::Result GltfMesh3D::read(const gltf::Document& document, std::size_t 
     Influences influences;
     const bool wide = hasWideSkin(document, std::span(&mesh, 1), jointCount);
     result.skippedPrimitives = readParts(document, mesh, {.jointCount = jointCount, .materials = materials, .influences = wide ? &influences : nullptr}, result.mesh, parts);
+    result.mesh.splats = GltfSplats3D::read(document, mesh);
     if (parts.empty()) {
         return result;
     }
@@ -113,12 +115,16 @@ void GltfMesh3D::lowerMaterials(const gltf::Document& document, std::size_t leve
     }
 }
 
-// Every primitive of triangles of a mesh becomes a part with the material of its slot, and the primitives of points and lines stay out, which the count returns.
+// Every primitive of triangles of a mesh becomes a part with the material of its slot, and the primitives of points and lines stay out, which the count returns besides the points of gaussian splats, which the cloud of the mesh draws.
 std::size_t GltfMesh3D::readParts(const gltf::Document& document, std::size_t mesh, const Source& source, ModelData3D::Mesh& into, std::vector<MeshData3D>& parts) {
     std::size_t skipped = 0;
     const std::vector<gltf::Mesh::Primitive>& primitives = document.meshes.at(mesh).primitives;
     for (std::size_t primitive = 0; primitive < primitives.size(); ++primitive) {
         const gltf::Mesh::Primitive& entry = primitives[primitive];
+        if (entry.gaussianSplatting) {
+            continue;
+        }
+
         if (!drawsTriangles(entry.mode)) {
             ++skipped;
             continue;

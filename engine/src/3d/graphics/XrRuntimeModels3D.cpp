@@ -117,7 +117,7 @@ void XrRuntimeModels3D::finish(std::uint64_t id, const Model3D& model) {
             entry.moved[node] = static_cast<std::size_t>(named - entry.names.begin());
         }
 
-        if (!nodes[node].mesh) {
+        if (!nodes[node].mesh || !model.getMeshes()[*nodes[node].mesh].isValid()) {
             continue;
         }
 

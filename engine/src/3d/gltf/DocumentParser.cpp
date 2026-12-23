@@ -707,6 +707,77 @@ std::vector<Mesh::Primitive::VariantMaterial> DocumentParser::readVariantMateria
     return mappings;
 }
 
+// The extension defines one kernel, one projection and one order of the splats, which a file names or leaves to their defaults, and two color spaces, of which a file names one.
+std::optional<Mesh::Primitive::GaussianSplatting> DocumentParser::readGaussianSplatting(const Mesh::Primitive& primitive, const std::string& owner) const {
+    const core::Json* object = findExtension(primitive.extensions, kGaussianSplatting, owner);
+    if (object == nullptr) {
+        return std::nullopt;
+    }
+
+    const std::string holder = Diagnostics::key(kGaussianSplatting, owner);
+    const std::string kernel = readString(*object, "kernel", holder);
+    if (kernel != "ellipse") {
+        diagnostics.invalid(Problem::InvalidValue, Diagnostics::key("kernel", holder) + " holds \"" + kernel + "\", which is not \"ellipse\"");
+    }
+
+    const std::string space = readString(*object, "colorSpace", holder);
+    const std::optional<Mesh::Primitive::GaussianSplatting::ColorSpace> colorSpace = FormatNames::SplatColorSpaces::fromName(space);
+    if (!colorSpace) {
+        diagnostics.invalid(Problem::InvalidValue, Diagnostics::key("colorSpace", holder) + " holds \"" + space + "\", which is none of \"srgb_rec709_display\" and \"lin_rec709_display\"");
+    }
+
+    const std::string projection = readOptionalString(*object, "projection", holder).value_or("perspective");
+    if (projection != "perspective") {
+        diagnostics.invalid(Problem::InvalidValue, Diagnostics::key("projection", holder) + " holds \"" + projection + "\", which is not \"perspective\"");
+    }
+
+    const std::string sorting = readOptionalString(*object, "sortingMethod", holder).value_or("cameraDistance");
+    if (sorting != "cameraDistance") {
+        diagnostics.invalid(Problem::InvalidValue, Diagnostics::key("sortingMethod", holder) + " holds \"" + sorting + "\", which is not \"cameraDistance\"");
+    }
+
+    if (primitive.mode != Mesh::Primitive::Mode::Points) {
+        diagnostics.invalid(Problem::InvalidValue, owner + " draws gaussian splats through \"KHR_gaussian_splatting\" but does not draw points");
+    }
+
+    using Splatting = Mesh::Primitive::GaussianSplatting;
+    for (const std::string_view name : {std::string_view("POSITION"), Splatting::kRotation, Splatting::kScale, Splatting::kOpacity}) {
+        if (!primitive.findAttribute(name)) {
+            diagnostics.invalid(Problem::MissingProperty, owner + " draws gaussian splats through \"KHR_gaussian_splatting\" but lacks the attribute \"" + std::string(name) + "\"");
+        }
+    }
+
+    return Splatting{.colorSpace = *colorSpace, .degree = readSplatDegree(primitive, owner)};
+}
+
+// The coefficients of the spherical harmonics come in whole degrees from the first, so a degree takes every coefficient of its own and of the degrees below it.
+int DocumentParser::readSplatDegree(const Mesh::Primitive& primitive, const std::string& owner) const {
+    using Splatting = Mesh::Primitive::GaussianSplatting;
+    int degree = -1;
+    for (int level = 0; level <= Splatting::kMaxDegree; ++level) {
+        int held = 0;
+        for (int coefficient = 0; coefficient <= level * 2; ++coefficient) {
+            held += primitive.findAttribute(Splatting::getCoefficient(level, coefficient)) ? 1 : 0;
+        }
+
+        if (held == 0) {
+            continue;
+        }
+
+        if (held != level * 2 + 1 || degree != level - 1) {
+            diagnostics.invalid(Problem::MissingProperty, owner + " holds coefficients of degree " + std::to_string(level) + " of the spherical harmonics of its splats without every coefficient of that degree and of the degrees below it");
+        }
+
+        degree = level;
+    }
+
+    if (degree < 0) {
+        diagnostics.invalid(Problem::MissingProperty, owner + " draws gaussian splats through \"KHR_gaussian_splatting\" but lacks the attribute \"" + Splatting::getCoefficient(0, 0) + "\"");
+    }
+
+    return degree;
+}
+
 const core::Json* DocumentParser::findExtension(const core::Json& extensions, std::string_view name, const std::string& owner) const {
     const core::Json* extension = extensions.is_object() ? find(extensions, name) : nullptr;
     if (extension != nullptr && !extension->is_object()) {
@@ -1050,6 +1121,7 @@ Mesh::Primitive DocumentParser::readPrimitive(const core::Json& object, const st
     primitive.extensions = readExtensions(object, owner);
     primitive.draco = readDraco(primitive, owner);
     primitive.variantMaterials = readVariantMaterials(primitive, owner);
+    primitive.gaussianSplatting = readGaussianSplatting(primitive, owner);
     return primitive;
 }
 

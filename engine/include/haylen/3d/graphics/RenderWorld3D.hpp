@@ -17,6 +17,7 @@
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshInstance3D.hpp"
 #include "haylen/3d/graphics/OccluderInstance3D.hpp"
+#include "haylen/3d/graphics/Splats3D.hpp"
 #include "haylen/3d/lighting/Environment3D.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Color.hpp"
@@ -226,6 +227,7 @@ class RenderWorld3D final {
         std::span<const std::uint32_t> deformVersions;
         std::span<const std::uint8_t> dualQuaternions;
         std::span<const std::optional<Outline>> outlines;
+        std::span<const std::optional<Splats3D>> splats;
 
         // Whether the matrix of the instance mirrors its mesh, which turns the corners of its triangles the other way around on the screen.
         [[nodiscard]] bool isMirrored(std::size_t place) const noexcept {
@@ -298,10 +300,14 @@ class RenderWorld3D final {
     // Moves an instance of a mesh with morph targets by their weights, one for each target, which may be negative or above one as glTF allows. Every weight is 0 when an instance is added or takes another mesh. Allocates nothing. Throws also for a mesh without morph targets, another count of weights than its targets, and weights that are not finite.
     void setMorphWeights(MeshInstance3D instance, std::span<const float> value);
 
-    // Draws the outline around the instance in every view that sees it, or none. Throws also for a color whose channels are not finite numbers from 0 to 1, a width that is not a finite number above 0 and at most `kMaxOutlineWidth`, or a share of the hidden part that is not a finite number from 0 to 1.
+    // Draws the outline around the instance in every view that sees it, or none. Throws also for a color whose channels are not finite numbers from 0 to 1, a width that is not a finite number above 0 and at most `kMaxOutlineWidth`, a share of the hidden part that is not a finite number from 0 to 1, or an instance that draws a cloud of splats.
     void setOutline(MeshInstance3D instance, const std::optional<Outline>& value);
 
+    // Draws a cloud of gaussian splats with the instance, which takes the mesh and the material of the cloud, casts no shadow whatever `setCastsShadows` asks and keeps its other options, while the renderer orders the splats of the cloud for the views that draw it. A mesh that `setMesh` gives the instance later ends the cloud. Throws also for an invalid cloud and for an instance with a batch or an outline, which `setBatch` and `setOutline` refuse for an instance of a cloud too, while `setMaterials` refuses it since the cloud colors its splats itself.
+    void setSplats(MeshInstance3D instance, const Splats3D& value);
+
     [[nodiscard]] const Mesh3D& getMesh(MeshInstance3D instance) const;
+    [[nodiscard]] const std::optional<Splats3D>& getSplats(MeshInstance3D instance) const;
     [[nodiscard]] const std::vector<Material3D>& getMaterials(MeshInstance3D instance) const;
     [[nodiscard]] const math::Mat4& getTransform(MeshInstance3D instance) const;
     [[nodiscard]] math::Color getTint(MeshInstance3D instance) const;
@@ -316,9 +322,13 @@ class RenderWorld3D final {
     [[nodiscard]] bool hasDualQuaternions(MeshInstance3D instance) const;
     [[nodiscard]] const std::optional<Outline>& getOutline(MeshInstance3D instance) const;
 
-    // How many instances draw an outline, so a renderer whose worlds draw none pays nothing for outlines.
+    // How many instances draw an outline, so a renderer whose worlds draw none pays nothing for outlines, and how many draw a cloud of splats.
     [[nodiscard]] std::size_t getOutlinedCount() const noexcept {
         return outlinedCount;
+    }
+
+    [[nodiscard]] std::size_t getSplatsCount() const noexcept {
+        return splatsCount;
     }
 
     // The rows of the palette of an instance, 12 floats for each joint, and its morph weights, empty for a mesh without a skin or without morph targets.
@@ -337,7 +347,7 @@ class RenderWorld3D final {
     // Casts the ray against the instances of pickable meshes that the options reach, through the sphere around each and then the tree of its mesh, and returns the nearest hit. A batched instance meets the ray with every copy of its batch. The instances of meshes that are not pickable stay out, and the ray meets a skinned or morphed mesh as it was made, whatever its palette and weights.
     [[nodiscard]] std::optional<Hit> raycast(const math::Ray3D& ray, const RaycastOptions& options) const;
 
-    // Draws the mesh of the instance once for each matrix, placed by the matrix in the space of the instance, so the transform of the instance moves the whole batch, and tinted by the tint of each copy times the tint of the instance, or by the tint of the instance alone without tints. The copies take the palette and the morph weights of the instance, so every copy of a skinned or morphed mesh shows the same pose, as a crowd that moves in step does. The float forms take 16 floats for each matrix by columns and 4 floats for each tint, as float buffers shared with Lua hold them. Throws `std::invalid_argument` for a handle that names no instance, more than `kMaxBatchSize` copies, a count of tints that is neither 0 nor the count of matrices, or numbers that are not finite.
+    // Draws the mesh of the instance once for each matrix, placed by the matrix in the space of the instance, so the transform of the instance moves the whole batch, and tinted by the tint of each copy times the tint of the instance, or by the tint of the instance alone without tints. The copies take the palette and the morph weights of the instance, so every copy of a skinned or morphed mesh shows the same pose, as a crowd that moves in step does. The float forms take 16 floats for each matrix by columns and 4 floats for each tint, as float buffers shared with Lua hold them. Throws `std::invalid_argument` for a handle that names no instance, more than `kMaxBatchSize` copies, a count of tints that is neither 0 nor the count of matrices, numbers that are not finite, or an instance that draws a cloud of splats.
     void setBatch(MeshInstance3D instance, std::span<const math::Mat4> copies, std::span<const math::Color> copyTints = {});
     void setBatch(MeshInstance3D instance, std::span<const float> copies, std::span<const float> copyTints = {});
 
@@ -529,6 +539,7 @@ class RenderWorld3D final {
     static void checkDrawDistance(float minDistance, float maxDistance);
     static void checkLodBias(float value);
     static void checkOutline(const std::optional<Outline>& value);
+    void checkBatchable(std::uint32_t place) const;
     static void checkMaterials(const std::vector<Material3D>& value);
 
     std::vector<Mesh3D> meshes;
@@ -558,6 +569,8 @@ class RenderWorld3D final {
     Places deformed;
     std::vector<std::optional<Outline>> outlines;
     std::size_t outlinedCount = 0;
+    std::vector<std::optional<Splats3D>> splats;
+    std::size_t splatsCount = 0;
 
     // The matrices of the last pose that `setPose` took, which the next pose of a skin of as many joints reuses.
     std::vector<math::Mat4> poseMatrices;

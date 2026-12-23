@@ -17,6 +17,7 @@
 #include "3d/animation/Skeleton3DBinding.hpp"
 #include "3d/graphics/Material3DBinding.hpp"
 #include "3d/graphics/Mesh3DBinding.hpp"
+#include "3d/graphics/Splats3DBinding.hpp"
 #include "3d/lighting/Environment3DBinding.hpp"
 #include "3d/nodes/Nodes3DBinding.hpp"
 #include "haylen/3d/animation/Animation3DPlugin.hpp"
@@ -44,7 +45,7 @@ using haylen::graphics3d::Model3D;
 using haylen::graphics3d::ModelData3D;
 
 void Model3DBinding::install(lua_State* L) {
-    lua::ClassBuilder<Model3D>(L).property("file", &lua::Binding::native<&getFile>).property("meshes", &lua::Binding::native<&getMeshes>).property("materials", &lua::Binding::native<&getMaterials>).property("clips", &lua::Binding::native<&getClips>).property("skeleton", &lua::Binding::native<&getSkeleton>).property("skippedPrimitives", &lua::Binding::native<&getSkippedPrimitives>).property("skippedChannels", &lua::Binding::native<&getSkippedChannels>).property("materialVariants", &lua::Binding::native<&getMaterialVariants>).property("scenes", &lua::Binding::native<&getScenes>).property("scene", &lua::Binding::native<&getScene>).property("metadata", &lua::Binding::native<&getMetadata>).property("environment", &lua::Binding::native<&getEnvironment>).function("instantiate", &lua::Binding::native<&instantiate>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<Model3D>>).install();
+    lua::ClassBuilder<Model3D>(L).property("file", &lua::Binding::native<&getFile>).property("meshes", &lua::Binding::native<&getMeshes>).property("splats", &lua::Binding::native<&getSplats>).property("materials", &lua::Binding::native<&getMaterials>).property("clips", &lua::Binding::native<&getClips>).property("skeleton", &lua::Binding::native<&getSkeleton>).property("skippedPrimitives", &lua::Binding::native<&getSkippedPrimitives>).property("skippedChannels", &lua::Binding::native<&getSkippedChannels>).property("materialVariants", &lua::Binding::native<&getMaterialVariants>).property("scenes", &lua::Binding::native<&getScenes>).property("scene", &lua::Binding::native<&getScene>).property("metadata", &lua::Binding::native<&getMetadata>).property("environment", &lua::Binding::native<&getEnvironment>).function("instantiate", &lua::Binding::native<&instantiate>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<Model3D>>).install();
 }
 
 void Model3DBinding::push(lua_State* L, const Model3D& model) {
@@ -121,11 +122,29 @@ int Model3DBinding::getFile(lua_State* L) {
     return 1;
 }
 
+// A mesh without triangles, such as a mesh of splats alone, is `false` in the list of meshes, as a mesh without a cloud is in the list of clouds.
 int Model3DBinding::getMeshes(lua_State* L) {
     const Model3D& model = lua::Userdata::check<Model3D>(L, 1);
     lua_createtable(L, static_cast<int>(model.getMeshes().size()), 0);
     for (std::size_t index = 0; index < model.getMeshes().size(); ++index) {
-        lua::Userdata::emplace<haylen::graphics3d::Mesh3D>(L, model.getMeshes()[index]);
+        const haylen::graphics3d::Mesh3D& mesh = model.getMeshes()[index];
+        if (mesh.isValid()) {
+            lua::Userdata::emplace<haylen::graphics3d::Mesh3D>(L, mesh);
+        } else {
+            lua_pushboolean(L, 0);
+        }
+
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
+
+    return 1;
+}
+
+int Model3DBinding::getSplats(lua_State* L) {
+    const Model3D& model = lua::Userdata::check<Model3D>(L, 1);
+    lua_createtable(L, static_cast<int>(model.getMeshes().size()), 0);
+    for (std::size_t index = 0; index < model.getMeshes().size(); ++index) {
+        Splats3DBinding::push(L, model.getSplats(index));
         lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
     }
 

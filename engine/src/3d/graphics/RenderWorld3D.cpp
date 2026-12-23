@@ -54,6 +54,7 @@ MeshInstance3D RenderWorld3D::add(const InstanceOptions& options) {
     dualQuaternions.push_back(options.dualQuaternions ? 1 : 0);
     outlines.push_back(options.outline);
     outlinedCount += options.outline ? 1U : 0U;
+    splats.emplace_back();
     changed.entryOfPlace.push_back(Places::kAbsent);
     deformed.entryOfPlace.push_back(Places::kAbsent);
     holdScale(place, options.transform);
@@ -73,6 +74,7 @@ void RenderWorld3D::remove(MeshInstance3D instance) {
     const std::uint32_t place = instanceSlots.getPlace(instance.slot);
     const auto last = static_cast<std::uint32_t>(meshes.size() - 1);
     outlinedCount -= outlines[place] ? 1U : 0U;
+    splatsCount -= splats[place] ? 1U : 0U;
     changed.remove(place);
     deformed.remove(place);
     if (place != last) {
@@ -109,6 +111,7 @@ void RenderWorld3D::remove(MeshInstance3D instance) {
     deformVersions.pop_back();
     dualQuaternions.pop_back();
     outlines.pop_back();
+    splats.pop_back();
     changed.entryOfPlace.pop_back();
     deformed.entryOfPlace.pop_back();
     instanceSlots.release(instance.slot);
@@ -213,6 +216,8 @@ void RenderWorld3D::setMesh(MeshInstance3D instance, const Mesh3D& value) {
     }
 
     meshes[place] = value;
+    splatsCount -= splats[place] ? 1U : 0U;
+    splats[place].reset();
     resetDeformation(place);
     if (batches[place].batched) {
         placeBatch(place, std::move(batches[place].transforms), std::move(batches[place].tints));
@@ -224,6 +229,10 @@ void RenderWorld3D::setMesh(MeshInstance3D instance, const Mesh3D& value) {
 
 void RenderWorld3D::setMaterials(MeshInstance3D instance, std::vector<Material3D> value) {
     const std::uint32_t place = placeOf(instance);
+    if (splats[place]) {
+        throw std::invalid_argument("A mesh instance that draws a cloud of splats takes no materials, since the cloud colors its splats itself. Give the instance a mesh first.");
+    }
+
     checkMaterials(value);
     materials[place] = std::move(value);
 }
@@ -263,8 +272,10 @@ void RenderWorld3D::setStencil(MeshInstance3D instance, std::uint8_t value) {
     stencils[placeOf(instance)] = value;
 }
 
+// A cloud of splats casts no shadow, whatever its instance asks.
 void RenderWorld3D::setCastsShadows(MeshInstance3D instance, bool value) {
-    castsShadows[placeOf(instance)] = value ? 1 : 0;
+    const std::uint32_t place = placeOf(instance);
+    castsShadows[place] = value && !splats[place] ? 1 : 0;
 }
 
 void RenderWorld3D::setShadowOnly(MeshInstance3D instance, bool value) {
@@ -394,6 +405,10 @@ bool RenderWorld3D::hasDualQuaternions(MeshInstance3D instance) const {
 void RenderWorld3D::setOutline(MeshInstance3D instance, const std::optional<Outline>& value) {
     const std::uint32_t place = placeOf(instance);
     checkOutline(value);
+    if (value && splats[place]) {
+        throw std::invalid_argument("A mesh instance that draws a cloud of splats draws no outline, since its splats cover no surface whose edge the outline follows.");
+    }
+
     outlinedCount -= outlines[place] ? 1U : 0U;
     outlines[place] = value;
     outlinedCount += value ? 1U : 0U;
@@ -401,6 +416,31 @@ void RenderWorld3D::setOutline(MeshInstance3D instance, const std::optional<Outl
 
 const std::optional<RenderWorld3D::Outline>& RenderWorld3D::getOutline(MeshInstance3D instance) const {
     return outlines[placeOf(instance)];
+}
+
+void RenderWorld3D::setSplats(MeshInstance3D instance, const Splats3D& value) {
+    const std::uint32_t place = placeOf(instance);
+    if (!value.isValid()) {
+        throw std::invalid_argument("A mesh instance needs a cloud that holds splats. Make one from its splats or load a \".spz\" file.");
+    }
+
+    if (batches[place].batched) {
+        throw std::invalid_argument("A mesh instance with a batch draws no cloud of splats. Draw the cloud with an instance of its own.");
+    }
+
+    if (outlines[place]) {
+        throw std::invalid_argument("A mesh instance with an outline draws no cloud of splats, since its splats cover no surface whose edge the outline follows. Take the outline away first.");
+    }
+
+    setMesh(instance, value.getMesh());
+    materials[place] = {value.getMaterial()};
+    castsShadows[place] = 0;
+    splats[place] = value;
+    ++splatsCount;
+}
+
+const std::optional<Splats3D>& RenderWorld3D::getSplats(MeshInstance3D instance) const {
+    return splats[placeOf(instance)];
 }
 
 std::uint32_t RenderWorld3D::getLodLevel(MeshInstance3D instance) const {
@@ -520,12 +560,20 @@ bool RenderWorld3D::isVisible(MeshInstance3D instance) const {
 
 void RenderWorld3D::setBatch(MeshInstance3D instance, std::span<const math::Mat4> copies, std::span<const math::Color> copyTints) {
     const std::uint32_t place = placeOf(instance);
+    checkBatchable(place);
     checkBatch(copies, copyTints);
     std::vector<math::Mat4> keptCopies = std::move(batches[place].transforms);
     std::vector<math::Color> keptTints = std::move(batches[place].tints);
     keptCopies.assign(copies.begin(), copies.end());
     keptTints.assign(copyTints.begin(), copyTints.end());
     placeBatch(place, std::move(keptCopies), std::move(keptTints));
+}
+
+// The splats of a cloud draw in the order of one eye for each instance, so the copies of a batch would draw them out of order.
+void RenderWorld3D::checkBatchable(std::uint32_t place) const {
+    if (splats[place]) {
+        throw std::invalid_argument("A mesh instance that draws a cloud of splats takes no batch. Draw each cloud with an instance of its own.");
+    }
 }
 
 void RenderWorld3D::checkBatch(std::span<const math::Mat4> copies, std::span<const math::Color> copyTints) {
@@ -550,6 +598,7 @@ void RenderWorld3D::checkBatch(std::span<const math::Mat4> copies, std::span<con
 
 void RenderWorld3D::setBatch(MeshInstance3D instance, std::span<const float> copies, std::span<const float> copyTints) {
     const std::uint32_t place = placeOf(instance);
+    checkBatchable(place);
     std::vector<math::Mat4> keptCopies = std::move(batches[place].transforms);
     std::vector<math::Color> keptTints = std::move(batches[place].tints);
     readBatch(copies, copyTints, keptCopies, keptTints);
@@ -609,7 +658,7 @@ const math::Sphere3D& RenderWorld3D::getBounds(MeshInstance3D instance) const {
 }
 
 RenderWorld3D::Instances RenderWorld3D::getInstances() const noexcept {
-    return {.meshes = meshes, .materials = materials, .transforms = transforms, .scales = scales, .bounds = bounds, .tints = tints, .customData = customData, .layers = layers, .stencils = stencils, .castsShadows = castsShadows, .shadowOnly = shadowOnly, .visible = visible, .slots = instanceSlots.slotOfPlace, .generations = instanceSlots.generationOfSlot, .teleported = teleported, .drawDistances = drawDistances, .lodBiases = lodBiases, .batches = batches, .palettes = palettes, .morphWeights = morphWeights, .deformVersions = deformVersions, .dualQuaternions = dualQuaternions, .outlines = outlines};
+    return {.meshes = meshes, .materials = materials, .transforms = transforms, .scales = scales, .bounds = bounds, .tints = tints, .customData = customData, .layers = layers, .stencils = stencils, .castsShadows = castsShadows, .shadowOnly = shadowOnly, .visible = visible, .slots = instanceSlots.slotOfPlace, .generations = instanceSlots.generationOfSlot, .teleported = teleported, .drawDistances = drawDistances, .lodBiases = lodBiases, .batches = batches, .palettes = palettes, .morphWeights = morphWeights, .deformVersions = deformVersions, .dualQuaternions = dualQuaternions, .outlines = outlines, .splats = splats};
 }
 
 LightInstance3D RenderWorld3D::addLight(const LightOptions& options) {
@@ -933,6 +982,7 @@ void RenderWorld3D::moveInstance(std::uint32_t from, std::uint32_t to) noexcept 
     deformVersions[to] = deformVersions[from];
     dualQuaternions[to] = dualQuaternions[from];
     outlines[to] = outlines[from];
+    splats[to] = std::move(splats[from]);
     instanceSlots.move(from, to);
 }
 

@@ -391,6 +391,16 @@ void Graphics3DPlugin::setMesh(const nodes::Component& component, Mesh3D value, 
     MeshComponent3D::setMesh(component, std::move(value), std::move(materials));
 }
 
+void Graphics3DPlugin::setSplats(const nodes::Component& component, Splats3D splats) const {
+    checkMeshComponent(component);
+    MeshComponent3D::setSplats(component, std::move(splats));
+}
+
+const std::optional<Splats3D>& Graphics3DPlugin::getSplats(const nodes::Component& component) const {
+    checkMeshComponent(component);
+    return MeshComponent3D::getSplats(component);
+}
+
 void Graphics3DPlugin::setMorphWeights(const nodes::Component& component, std::vector<float> weights) const {
     checkMeshComponent(component);
     MeshComponent3D::setMorphWeights(component, std::move(weights));

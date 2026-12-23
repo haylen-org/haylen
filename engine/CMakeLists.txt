@@ -1539,6 +1539,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/GltfEnvironment3D.cpp
     src/3d/graphics/GltfMaterial3D.cpp
     src/3d/graphics/GltfMesh3D.cpp
+    src/3d/graphics/GltfSplats3D.cpp
     src/3d/graphics/Graphics3DPlugin.cpp
     src/3d/graphics/IesReader3D.cpp
     src/3d/graphics/Impostor3D.cpp
@@ -1595,6 +1596,13 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/ShadowPlanner3D.cpp
     src/3d/graphics/ShadowVolume3D.cpp
     src/3d/graphics/Smaa3D.cpp
+    src/3d/graphics/SplatData3D.cpp
+    src/3d/graphics/SplatDrawer3D.cpp
+    src/3d/graphics/SplatKeys3D.cpp
+    src/3d/graphics/SplatOrder3D.cpp
+    src/3d/graphics/SplatOrders3D.cpp
+    src/3d/graphics/SplatSorter3D.cpp
+    src/3d/graphics/Splats3D.cpp
     src/3d/graphics/SurfaceMask3D.cpp
     src/3d/graphics/TangentSpace3D.cpp
     src/3d/graphics/TemporalAntialiasing3D.cpp
@@ -1819,6 +1827,8 @@ if(HAYLEN_PLUGIN_GRAPHICS3D)
   foreach(surface terrain3d water3d foliage3d impostor3d particle3d trail3d)
     haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/${surface}.glsl")
   endforeach()
+  haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/splat3d.glsl")
+  haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/splatsort3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/shadowtiles3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/clusters3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/preskin3d.glsl")

@@ -41,6 +41,7 @@ ModelData3D ModelData3D::fromGltf(const gltf::Document& document, const gpu::Dev
     data.readNodes(document);
     data.readMeshes(document);
     data.readLevels(document);
+    data.splitSplats();
     data.variants = document.variants;
     data.readScenes(document);
     data.readClips(document);
@@ -266,6 +267,31 @@ void ModelData3D::readLevels(const gltf::Document& document) {
         GltfMesh3D::Result read = GltfMesh3D::readLevels(document, index, levelMeshes, screenSizes, jointCount, materials);
         nodes[index].mesh = meshes.size();
         meshes.push_back(std::move(read.mesh));
+    }
+}
+
+// A mesh with triangles and gaussian splats keeps its triangles, and its cloud moves to a mesh of its own at the end of the meshes, which a node of its own under each node of the mesh draws, named after that node with ` splats`, so every node draws either triangles or a cloud.
+void ModelData3D::splitSplats() {
+    const std::size_t meshCount = meshes.size();
+    for (std::size_t mesh = 0; mesh < meshCount; ++mesh) {
+        if (!meshes[mesh].splats || meshes[mesh].data.submeshes.empty()) {
+            continue;
+        }
+
+        const std::size_t cloud = meshes.size();
+        Mesh split{.splats = std::move(meshes[mesh].splats), .name = meshes[mesh].name};
+        meshes[mesh].splats.reset();
+        meshes.push_back(std::move(split));
+        const std::size_t nodeCount = nodes.size();
+        for (std::size_t node = 0; node < nodeCount; ++node) {
+            if (nodes[node].mesh != mesh) {
+                continue;
+            }
+
+            Node child{.name = nodes[node].name + " splats", .parent = node, .mesh = cloud};
+            nodes[node].children.push_back(nodes.size());
+            nodes.push_back(std::move(child));
+        }
     }
 }
 
