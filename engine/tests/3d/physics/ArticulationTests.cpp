@@ -13,6 +13,7 @@
 #include "haylen/3d/physics/Articulation3D.hpp"
 #include "haylen/3d/physics/Body.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
+#include "haylen/3d/physics/ContactEvent3D.hpp"
 #include "haylen/3d/physics/Joint.hpp"
 #include "haylen/3d/physics/World.hpp"
 #include "haylen/3d/physics/WorldState3D.hpp"
@@ -308,6 +309,30 @@ TEST_F(Articulation3DTest, RestsAFlatBoxStillOnTheContactsOfItsCorners) {
     EXPECT_LT((later.position - rest.position).getLength(), 1.0e-3F);
     EXPECT_LT(articulation.getRootAngularVelocity().getLength(), 0.01F);
     EXPECT_LT(articulation.getRootLinearVelocity().getLength(), 0.01F);
+}
+
+// The two links overlap where their joint holds them, and only the lower one reaches the ground.
+TEST_F(Articulation3DTest, ReportsTheContactsOfItsLinksWithTheGroundButNotWithEachOther) {
+    World world({}, backend);
+    addGround(world, box({20.0F, 1.0F, 20.0F}));
+    Articulation3D::Options options = slab(0.15F, false);
+    options.links.push_back({.parent = 0, .joint = Articulation3D::JointType::Fixed, .shape = box({0.4F, 0.4F, 0.4F}), .position = {0.0F, 0.35F, 0.0F}, .mass = 5.0F, .point = {0.0F, 0.25F, 0.0F}});
+    const Articulation3D articulation(world, options);
+    for (std::size_t index = 0; index < options.links.size(); ++index) {
+        Body link = articulation.getLink(index);
+        link.setCollideWithStatic(true);
+    }
+
+    std::vector<std::pair<Body, Body>> pairs;
+    for (int step = 0; step < 60; ++step) {
+        world.step(kStep);
+        for (const ContactEvent3D& contact : world.getContactBegins()) {
+            pairs.emplace_back(contact.first, contact.second);
+        }
+    }
+
+    ASSERT_EQ(pairs.size(), 1U);
+    EXPECT_TRUE(pairs.front().first == articulation.getLink(0) || pairs.front().second == articulation.getLink(0));
 }
 
 TEST_F(Articulation3DTest, FallsAsleepOnceStillAndWakesWhenSomethingReachesIt) {

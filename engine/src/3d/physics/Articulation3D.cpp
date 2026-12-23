@@ -129,10 +129,15 @@ void Articulation3D::build() {
             const Body body = world.addBody({.type = Body::Type::Kinematic, .shape = link.shape, .position = link.position, .rotation = link.rotation.getNormalized(), .mass = link.mass, .friction = link.friction, .filter = options.filter});
             Simulation& simulation = world.changeSimulation();
             simulation.setBodyOwner(body.getId(), Simulation::BodyOwner::Articulation);
-            links.push_back(body);
+            for (const Body& other : links) {
+                simulation.addIgnoredPair(body.getId(), other.getId());
+            }
+
             if (options.parent) {
                 simulation.addIgnoredPair(body.getId(), options.parent->getId());
             }
+
+            links.push_back(body);
         }
 
         ignored = links;
@@ -191,7 +196,12 @@ void Articulation3D::destroy() noexcept {
     world.removeOriginHook(origin);
     ending = 0;
     origin = 0;
-    for (const Body& link : links) {
+    for (std::size_t index = 0; index < links.size(); ++index) {
+        const Body& link = links[index];
+        for (std::size_t other = 0; other < index; ++other) {
+            world.changeSimulation().removeIgnoredPair(link.getId(), links[other].getId());
+        }
+
         if (options.parent) {
             world.changeSimulation().removeIgnoredPair(link.getId(), options.parent->getId());
         }
