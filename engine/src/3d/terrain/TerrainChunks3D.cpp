@@ -51,6 +51,7 @@ void TerrainChunks3D::setVisible(bool value) {
 
 void TerrainChunks3D::see(const graphics3d::RenderWorld3D::View& view) {
     viewers.push_back(view.viewer);
+    watched = true;
 }
 
 // The world calls it once for each view after every view of the frame was seen, so the first call does the work of the frame.

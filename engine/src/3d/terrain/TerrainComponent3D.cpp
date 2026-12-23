@@ -227,6 +227,7 @@ void TerrainComponent3D::Pool::run(nodes::Phase, const Batch& batch) {
         Entry& entry = entries[index];
         const bool active = batch.active[index] != 0;
         entry.source.setPosition(entry.node.getWorldPosition());
+        entry.chunks->beginFrame();
         entry.chunks->setVisible(entry.settings.visible && entry.node.isWorldVisible());
         if (attached && active && !entry.chunks->isInWorld()) {
             attached->addPart(entry.chunks);

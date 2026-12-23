@@ -157,7 +157,7 @@ TEST_F(TerrainComponent3DTest, DrawsItsGroundAroundTheViewerAtItsNode) {
     EXPECT_EQ(world->getPartCount(), 0U);
 }
 
-// The ground that shows covers the whole terrain in every frame while its detail follows the viewer, so no frame opens a gap.
+// The ground that shows covers the whole terrain in every frame while its detail follows the viewer, so no frame opens a gap, and chunks that still build ask for frames only while a view draws them.
 TEST_F(TerrainComponent3DTest, NeverOpensAGapWhileItsDetailChanges) {
     terrains().setTerrain(add({}), makeFlat(0.0F));
     lookUntilCovered({1.0F, 2.0F, 1.0F}, 64.0F * 64.0F);
@@ -165,6 +165,11 @@ TEST_F(TerrainComponent3DTest, NeverOpensAGapWhileItsDetailChanges) {
         look({static_cast<float>(step), 2.0F, 1.0F});
         ASSERT_EQ(getCovered(), 64.0F * 64.0F) << "The ground has a gap in the step " << step << ".";
     }
+
+    look({1.0F, 2.0F, 63.0F});
+    EXPECT_TRUE(tree->getComponents().isAnimating());
+    app.frames(1, kStep);
+    EXPECT_FALSE(tree->getComponents().isAnimating());
 }
 
 // The collider holds from the first frame, follows an edit of the ground and stays in its place of the world as the origin moves.

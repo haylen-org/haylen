@@ -60,9 +60,12 @@ class TerrainChunks3D final : public graphics3d::RenderWorld3D::Part {
     void setLook(Look value);
     void setVisible(bool value);
 
-    // Whether chunks wait for their meshes.
+    // Whether chunks wait for their meshes in front of a view that drew them since `beginFrame`. Only a view moves them on, so chunks that nobody looks at ask for no frame.
     [[nodiscard]] bool isBuilding() const noexcept {
-        return changing;
+        return changing && watched;
+    }
+    void beginFrame() noexcept {
+        watched = false;
     }
 
     void prepare(graphics3d::RenderWorld3D& world) override;
@@ -124,6 +127,7 @@ class TerrainChunks3D final : public graphics3d::RenderWorld3D::Part {
     std::vector<Paint> paints;
     bool stale = true;
     bool changing = false;
+    bool watched = false;
     bool repaints = false;
     core::LifetimeSource lifetime;
 };
