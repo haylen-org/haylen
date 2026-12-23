@@ -98,11 +98,14 @@ void TextComponent2D::Pool::apply(std::size_t index) {
     measure(entry);
 }
 
+// The bounds reach as far as the outline and the shadow, so a text whose shadow is still in view draws. The offset of the shadow counts on every side, since it stays on the screen while the node turns.
 void TextComponent2D::Pool::measure(Entry& entry) {
     entry.fontRevision = entry.font->getRevision();
     const math::Vec2 block = entry.font->measure(entry.settings.text, entry.style);
     const math::Vec2 anchor = entry.style.anchor;
-    entry.bounds = {-anchor.x * block.x, -anchor.y * block.y, block.x, block.y};
+    const text::Style& style = entry.style;
+    const float shadow = style.shadowColor.a > 0.0F ? style.shadowOffset.getLength() + style.shadowBlur : 0.0F;
+    entry.bounds = math::Rect2D{-anchor.x * block.x, -anchor.y * block.y, block.x, block.y}.expanded(style.outlineWidth + shadow);
 }
 
 void TextComponent2D::Pool::refresh(Entry& entry) {
