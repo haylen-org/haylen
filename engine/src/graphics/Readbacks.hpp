@@ -1,8 +1,10 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <variant>
 #include <vector>
@@ -24,11 +26,21 @@ class Readbacks final {
     // What receives the read of a target: its pixels as an image or its light as floats.
     using TargetCallback = std::variant<Device::ReadCallback, Device::LightReadCallback>;
 
-    void readTarget(const RenderTarget& target, TargetCallback done);
+    // What the pixels of a target hold: colors multiplied by their alpha, as a canvas leaves them, colors as they are, or the bits of a float in the four bytes of each pixel, one color of the target for each channel of the light.
+    enum class Pixels : std::uint8_t {
+        Rendered,
+        Straight,
+        FloatBits,
+    };
+
+    void readTarget(const RenderTarget& target, TargetCallback done, Pixels pixels = Pixels::Rendered);
     void readBuffer(const Buffer& buffer, std::size_t offset, std::size_t size, Device::BufferReadCallback done);
 
     // Starts the copies of the reads that the last frame asked for and hands over the finished ones through the task pool, which turns pixels into straight colors with the top row first and puts the top row of light first.
     void process(gpu::Device& gpu, core::JobSystem& jobs);
+
+    // Hands the reason of a failure to the callback of a read.
+    static void fail(TargetCallback& done, const std::string& error);
 
     // Drops every read that has not reached its callback, which never runs.
     void cancel() noexcept;
@@ -38,10 +50,21 @@ class Readbacks final {
     }
 
   private:
+    static constexpr std::size_t kChannels = 4;
+
+    // The copy of one color of a target, and its bytes once the GPU finished it.
+    struct ColorCopy {
+        std::unique_ptr<gpu::Device::Readback> copy{};
+        std::optional<std::vector<std::uint8_t>> bytes{};
+    };
+
+    // A target copies its first color, or the four that hold the bits of its light.
     struct PendingRead {
         RenderTarget target;
         TargetCallback done;
-        std::unique_ptr<gpu::Device::Readback> copy{};
+        Pixels pixels = Pixels::Rendered;
+        bool started = false;
+        std::array<ColorCopy, kChannels> copies{};
     };
 
     struct PendingBufferRead {
@@ -53,10 +76,13 @@ class Readbacks final {
     };
 
     void processBufferReads(gpu::Device& gpu);
-    [[nodiscard]] static gpu::Device::ReadbackLayout getLayout(const TargetCallback& done) noexcept;
-    static void deliver(core::JobSystem& jobs, std::vector<std::uint8_t> copied, int width, int height, TargetCallback done);
-    [[nodiscard]] static Device::TargetLight makeLight(const std::vector<std::uint8_t>& copied, int width, int height);
-    static void fail(TargetCallback& done, const std::string& error);
+
+    // Starts the copies of a read, or takes the ones that finished, and tells whether it has every one.
+    [[nodiscard]] static bool advance(gpu::Device& gpu, PendingRead& read);
+    [[nodiscard]] static std::size_t countCopies(const PendingRead& read) noexcept;
+    [[nodiscard]] static gpu::Device::ReadbackLayout getLayout(const PendingRead& read) noexcept;
+    static void deliver(core::JobSystem& jobs, PendingRead read);
+    [[nodiscard]] static Device::TargetLight makeLight(const std::array<ColorCopy, kChannels>& copies, int width, int height, Pixels pixels);
 
     std::vector<PendingRead> reads;
     std::vector<PendingBufferRead> bufferReads;

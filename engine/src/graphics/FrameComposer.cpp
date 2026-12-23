@@ -409,6 +409,7 @@ void FrameComposer::endFrame(bool transparent) {
         current.submitting = true;
         runDispatches();
         renderOffscreen();
+        current.device.drawTextureReads();
         if (current.windowShown) {
             renderScreen(transparent);
         }

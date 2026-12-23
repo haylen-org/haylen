@@ -12,6 +12,7 @@
 #include "graphics/ResourceGraveyard.hpp"
 #include "graphics/SamplerCache.hpp"
 #include "graphics/StreamFrames.hpp"
+#include "graphics/TextureReads.hpp"
 #include "graphics/TextureUploads.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/SerialQueue.hpp"
@@ -27,7 +28,7 @@ namespace haylen::graphics {
 class TextureResource;
 struct ShaderResource;
 
-// The private state of a graphics device: the GPU device, the queues of the preparations of its programs and of the compilations of its pipelines, the graveyard of its objects, its samplers, the uploads of dynamic textures, the conversions of the frames of streams, the reads, the capture, the textures that renderers keep for the frame, the white textures and the memory it holds for later, with the steps that make the images of textures and render targets.
+// The private state of a graphics device: the GPU device, the queues of the preparations of its programs and of the compilations of its pipelines, the graveyard of its objects, its samplers, the uploads of dynamic textures, the conversions of the frames of streams, the reads with the textures they draw first, the capture, the textures that renderers keep for the frame, the white textures and the memory it holds for later, with the steps that make the images of textures and render targets.
 struct DeviceState {
     DeviceState(std::unique_ptr<gpu::Device> device, core::JobSystem& jobs) : gpu(std::move(device)), preparations(jobs, core::JobSystem::Pool::Task), pipelineCompiles(jobs, core::JobSystem::Pool::Task), samplers(*gpu) {}
 
@@ -53,6 +54,7 @@ struct DeviceState {
     TextureUploads uploads;
     StreamFrames streams;
     Readbacks readbacks;
+    TextureReads textureReads;
     CaptureRequest capture;
     Texture white;
 

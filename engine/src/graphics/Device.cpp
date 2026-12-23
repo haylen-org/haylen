@@ -162,6 +162,7 @@ Device::~Device() {
     state->whites = {};
     state->retained.clear();
     state->streams.clear();
+    state->textureReads.clear();
     state->graveyard->collect(*state->gpu);
     state->graveyard.reset();
 }
@@ -864,16 +865,53 @@ void Device::validateReadTarget(const RenderTarget& target) {
     }
 }
 
+void Device::readTexture(const Texture& texture, TextureLayer place, ReadCallback done, core::Lifetime owner) {
+    done = owner.guard(std::move(done));
+    validateReadTexture(texture, place);
+    state->textureReads.read(texture, place, std::move(done));
+}
+
+void Device::readTextureLight(const Texture& texture, TextureLayer place, LightReadCallback done, core::Lifetime owner) {
+    done = owner.guard(std::move(done));
+    validateReadTexture(texture, place);
+    state->textureReads.read(texture, place, std::move(done));
+}
+
+void Device::validateReadTexture(const Texture& texture, TextureLayer place) {
+    if (!texture.isValid()) {
+        throw std::invalid_argument("A read needs a valid texture.");
+    }
+
+    if (gpu::ImageInfo::isDepth(texture.getFormat())) {
+        throw std::invalid_argument("A read takes the colors of a texture, and this one holds the depth of a render target.");
+    }
+
+    if (place.mipLevel < 0 || place.mipLevel >= texture.getMipLevels()) {
+        throw std::invalid_argument(std::format("The texture has {} mip levels, counted from 0, so a read of the level {} finds none.", texture.getMipLevels(), place.mipLevel));
+    }
+
+    const bool volume = texture.getType() == gpu::Device::TextureType::Volume;
+    const int layers = volume ? std::max(1, texture.getDepth() >> place.mipLevel) : texture.getLayers();
+    if (place.layer < 0 || place.layer >= layers) {
+        throw std::invalid_argument(std::format("The mip level {} of the texture has {} layers, counted from 0, so a read of the layer {} finds none.", place.mipLevel, layers, place.layer));
+    }
+}
+
+void Device::drawTextureReads() {
+    state->textureReads.draw(*this, state->readbacks);
+}
+
 void Device::processReads(core::JobSystem& jobs) {
     state->readbacks.process(*state->gpu, jobs);
 }
 
 void Device::cancelReads() noexcept {
+    state->textureReads.cancel();
     state->readbacks.cancel();
 }
 
 std::size_t Device::getPendingReadCount() const noexcept {
-    return state->readbacks.getPendingCount();
+    return state->textureReads.getPendingCount() + state->readbacks.getPendingCount();
 }
 
 gpu::Device::CaptureSupport Device::getCaptureSupport() const {

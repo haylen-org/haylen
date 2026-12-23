@@ -39,17 +39,23 @@ struct ShaderResource;
 // Creates textures and render targets on the GPU device of the platform, which it owns. Every method must be called on the frame thread.
 class Device final {
   public:
-    // Receives the pixels of a render target, or the reason they could not be read.
+    // Receives the pixels of a render target or of a layer of a texture, or the reason they could not be read.
     using ReadCallback = std::function<void(std::optional<Image> image, const std::string& error)>;
 
-    // The light of a render target as its format holds it, four floats a pixel, red, green, blue and alpha, with the top row first.
+    // One layer of one mip level of a texture: a layer of an array, a face of a cube, a face of a cube of a cube array or a slice of a volume, in the order of `TextureData`.
+    struct TextureLayer {
+        int mipLevel = 0;
+        int layer = 0;
+    };
+
+    // The light of a render target or of a layer of a texture as its format holds it, four floats a pixel, red, green, blue and alpha, with the top row first.
     struct TargetLight {
         int width = 0;
         int height = 0;
         std::vector<float> values{};
     };
 
-    // Receives the light of a render target, or the reason it could not be read.
+    // Receives the light of a render target or of a layer of a texture, or the reason it could not be read.
     using LightReadCallback = std::function<void(std::optional<TargetLight> light, const std::string& error)>;
 
     // Receives the bytes of a range of a buffer, or the reason they could not be read.
@@ -216,6 +222,15 @@ class Device final {
     // Reads the light of a render target the way `readTarget` reads its pixels, with every channel as the format of the target holds it, above 1, below 0, infinite or not a number, premultiplied by its alpha as the target holds it, such as the light of a 3D view in a target of half floats before any tone mapping. A target of 8 bits gives its bytes over 255. A read whose owner ended by then never calls back.
     void readTargetLight(const RenderTarget& target, LightReadCallback done, core::Lifetime owner = {});
 
+    // Reads the pixels of one layer of a texture of any kind and any color format, a compressed one too, with straight colors and the top row first, the way `readTarget` reads those of a render target. The GPU draws the layer into a target of 8 bits a channel at the end of the frame that asks, after the passes that render into textures, so a texture that the frame draws or updates reads as the frame leaves it. Each channel clamps to a byte, the colors of a format of sRGB keep its curve, and a channel that the format lacks reads as zero, and alpha as one. Throws `std::invalid_argument` for a texture that is not valid or that holds depth, and for a level or a layer that the texture does not have.
+    void readTexture(const Texture& texture, TextureLayer place, ReadCallback done, core::Lifetime owner = {});
+
+    // Reads the light of one layer of a texture the way `readTexture` reads its pixels, with every channel exactly as the format of the texture holds it, above 1, below 0 or infinite, such as the half floats of an environment or the data that a renderer keeps in a texture. A format of 8 bits a channel gives its bytes over 255.
+    void readTextureLight(const Texture& texture, TextureLayer place, LightReadCallback done, core::Lifetime owner = {});
+
+    // Draws the layers of the textures that the frame asked to read into the targets that `processReads` copies. The composer calls it once per frame, after the passes of the frame that render into textures.
+    void drawTextureReads();
+
     // Starts the copies the frame asked for and hands over the finished ones. The engine calls it once per frame, after the frame was submitted.
     void processReads(core::JobSystem& jobs);
 
@@ -274,6 +289,7 @@ class Device final {
 
     static void validateSize(int width, int height, int limit);
     static void validateReadTarget(const RenderTarget& target);
+    static void validateReadTexture(const Texture& texture, TextureLayer place);
     void validateBuffer(std::size_t size, bool data, const Buffer::Options& options) const;
     static void validateRange(const Buffer& buffer, std::size_t offset, std::size_t size, std::string_view action, bool wholeWords);
     static void validateDistances(int width, int height, std::span<const std::uint16_t> distances, int limit);

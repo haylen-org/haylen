@@ -529,6 +529,46 @@ if graphics.capabilities().imageViews then
 end
 ```
 
+### texture:readAsync(options)
+
+Returns a promise of an `Image` of one layer of one mip level of the texture, with the size of that level and its top row first. It reads a texture of every kind and every color format, a compressed one too, as the current frame leaves it, so a texture that the frame draws or updates reads its new pixels. The [rendering guide](../graphics/rendering.md#reading-pixels-back) describes how the GPU copies it. Each channel clamps to a byte, a channel that the format lacks reads as zero, and alpha as one. The colors of the texture of a render target come out straight, as `graphics.readTargetAsync` gives them, and those of any other texture as the texture holds them. The table `options` is optional, and an unknown option raises `Unknown option "<key>".`:
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `mipLevel` | integer | `0` | The mip level, counted from the largest. |
+| `layer` | integer | `0` | The layer of an array, the face of a cube, the face of a cube of a cube array or the slice of a volume, counted from 0. |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
+
+A level that the texture lacks raises `The texture has <n> mip levels, counted from 0, so a read of the level <level> finds none.`, a layer that the level lacks raises `The mip level <level> of the texture has <n> layers, counted from 0, so a read of the layer <layer> finds none.`, and the depth texture of a render target raises `A read takes the colors of a texture, and this one holds the depth of a render target.`. A call that its owner or its cancellation gives up rejects with the message `The call "texture:readAsync" was cancelled.`, while the copy of the GPU goes on without reaching the app.
+
+```lua
+local assets = require('haylen.assets')
+local async = require('async')
+
+async.spawn(function()
+    local cover = assets.loadAsync('images/cover.ktx2', 'texture'):await()
+    local small = cover:readAsync({mipLevel = cover.mipLevels - 1}):await()
+    print(small.width, small.height, small:pixel(0, 0):toHex())
+end)
+```
+
+### texture:readLightAsync(options)
+
+Returns a promise of the light of one layer of one mip level of the texture, a table with its `width`, its `height` and its `light`, a [`FloatBuffer`](collections.md#floatbuffer) of four floats a pixel, red, green, blue and alpha, with the top row first. The floats keep each channel exactly as the format of the texture holds it, above 1, below 0 or infinite, such as the half floats of an environment, and a format of 8 bits a channel gives its bytes over 255. It takes the options of [`texture:readAsync`](#texturereadasyncoptions) and raises the same errors. A level whose light holds more floats than a float buffer takes raises `The light of a mip level of a texture of <width> by <height> pixels holds more floats than a float buffer takes. Read a smaller mip level of a texture.`. A call that its owner or its cancellation gives up rejects with the message `The call "texture:readLightAsync" was cancelled.`.
+
+```lua
+local async = require('async')
+local graphics = require('haylen.graphics')
+
+local heights = graphics.newRenderTarget(64, 64, {colors = {'rgba16Float'}}).texture
+
+async.spawn(function()
+    local read = heights:readLightAsync():await()
+    print(read.width, read.height, read.light[1])
+end)
+```
+
 ## ExternalTexture
 
 An `ExternalTexture`, named `haylen.ExternalTexture` in messages, shows the frames that something outside the app produces, such as the camera or the video decoder of a plugin, whose native part pushes them from any thread. The function [`handle:videoStream(name)`](platform.md#handlevideostreamname) returns the external texture of a video stream of a plugin. The engine keeps only the newest frame, and the graphics plugin uploads it into the texture at the start of a frame when it is new. So the texture changes at most once per frame, however fast the frames come. A frame of another size resizes the texture in place, so a sprite or a material that holds the texture keeps showing the current frame. The texture samples linearly. Two values of the same external texture are equal with `==`.

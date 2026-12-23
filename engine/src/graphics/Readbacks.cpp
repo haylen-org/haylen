@@ -1,9 +1,13 @@
 #include "graphics/Readbacks.hpp"
 
+#include <array>
+#include <bit>
 #include <cstddef>
+#include <cstdint>
 #include <cstring>
 #include <exception>
 #include <optional>
+#include <span>
 #include <string>
 #include <utility>
 #include <variant>
@@ -15,36 +19,22 @@
 
 namespace haylen::graphics {
 
-void Readbacks::readTarget(const RenderTarget& target, TargetCallback done) {
-    reads.push_back({.target = target, .done = std::move(done)});
+void Readbacks::readTarget(const RenderTarget& target, TargetCallback done, Pixels pixels) {
+    reads.push_back({.target = target, .done = std::move(done), .pixels = pixels});
 }
 
 void Readbacks::readBuffer(const Buffer& buffer, std::size_t offset, std::size_t size, Device::BufferReadCallback done) {
     bufferReads.push_back({.buffer = buffer, .offset = offset, .size = size, .done = std::move(done)});
 }
 
-// A read starts its copy at the first call after the frame that asked for it, and hands what it copied to the task pool once the copy finished. Failed reads reach their callbacks after the walk, since a callback may ask for another read.
+// A read starts its copies at the first call after the frame that asked for it, and hands what it copied to the task pool once every copy finished. Failed reads reach their callbacks after the walk, since a callback may ask for another read.
 void Readbacks::process(gpu::Device& gpu, core::JobSystem& jobs) {
     std::vector<std::pair<TargetCallback, std::string>> failed;
     for (std::size_t index = 0; index < reads.size();) {
         PendingRead& read = reads[index];
-        const TextureResource& resource = *read.target.getTexture().getResource();
-        if (!read.copy) {
-            try {
-                read.copy = gpu.readImage(resource.getImage(), resource.getWidth(), resource.getHeight(), getLayout(read.done));
-            } catch (const std::exception& error) {
-                failed.emplace_back(std::move(read.done), error.what());
-                reads.erase(reads.begin() + static_cast<std::ptrdiff_t>(index));
-                continue;
-            }
-
-            ++index;
-            continue;
-        }
-
-        std::optional<std::vector<std::uint8_t>> copied;
+        bool copied = false;
         try {
-            copied = read.copy->poll();
+            copied = advance(gpu, read);
         } catch (const std::exception& error) {
             failed.emplace_back(std::move(read.done), error.what());
             reads.erase(reads.begin() + static_cast<std::ptrdiff_t>(index));
@@ -56,11 +46,9 @@ void Readbacks::process(gpu::Device& gpu, core::JobSystem& jobs) {
             continue;
         }
 
-        const int width = resource.getWidth();
-        const int height = resource.getHeight();
-        TargetCallback done = std::move(read.done);
+        PendingRead finished = std::move(read);
         reads.erase(reads.begin() + static_cast<std::ptrdiff_t>(index));
-        deliver(jobs, std::move(*copied), width, height, std::move(done));
+        deliver(jobs, std::move(finished));
     }
 
     for (auto& [done, error] : failed) {
@@ -70,16 +58,47 @@ void Readbacks::process(gpu::Device& gpu, core::JobSystem& jobs) {
     processBufferReads(gpu);
 }
 
-gpu::Device::ReadbackLayout Readbacks::getLayout(const TargetCallback& done) noexcept {
-    return std::holds_alternative<Device::LightReadCallback>(done) ? gpu::Device::ReadbackLayout::RgbaFloat : gpu::Device::ReadbackLayout::Rgba8;
+bool Readbacks::advance(gpu::Device& gpu, PendingRead& read) {
+    const std::span<ColorCopy> copies = std::span(read.copies).first(countCopies(read));
+    if (!read.started) {
+        for (std::size_t index = 0; index < copies.size(); ++index) {
+            const TextureResource& color = *read.target.getTexture(index).getResource();
+            copies[index].copy = gpu.readImage(color.getImage(), color.getWidth(), color.getHeight(), getLayout(read));
+        }
+
+        read.started = true;
+        return false;
+    }
+
+    bool finished = true;
+    for (ColorCopy& color : copies) {
+        if (!color.bytes) {
+            color.bytes = color.copy->poll();
+        }
+
+        finished = finished && color.bytes.has_value();
+    }
+
+    return finished;
+}
+
+std::size_t Readbacks::countCopies(const PendingRead& read) noexcept {
+    return read.pixels == Pixels::FloatBits ? kChannels : 1;
+}
+
+gpu::Device::ReadbackLayout Readbacks::getLayout(const PendingRead& read) noexcept {
+    const bool floats = read.pixels != Pixels::FloatBits && std::holds_alternative<Device::LightReadCallback>(read.done);
+    return floats ? gpu::Device::ReadbackLayout::RgbaFloat : gpu::Device::ReadbackLayout::Rgba8;
 }
 
 // Pixels become an image of straight colors, and light keeps its floats as they are, each with its top row first.
-void Readbacks::deliver(core::JobSystem& jobs, std::vector<std::uint8_t> copied, int width, int height, TargetCallback done) {
-    if (Device::ReadCallback* imageDone = std::get_if<Device::ReadCallback>(&done)) {
+void Readbacks::deliver(core::JobSystem& jobs, PendingRead read) {
+    const int width = read.target.getWidth();
+    const int height = read.target.getHeight();
+    if (Device::ReadCallback* imageDone = std::get_if<Device::ReadCallback>(&read.done)) {
         // clang-format off
-        jobs.run([pixels = std::move(copied), width, height]() mutable {
-            return Image::fromRendered(std::move(pixels), width, height);
+        jobs.run([copied = std::move(*read.copies.front().bytes), width, height, pixels = read.pixels]() mutable {
+            return pixels == Pixels::Rendered ? Image::fromRendered(std::move(copied), width, height) : Image(width, height, std::move(copied));
         }, [callback = std::move(*imageDone)](core::JobSystem::Result<Image> result) {
             callback(std::move(result.value), result.error);
         });
@@ -88,18 +107,32 @@ void Readbacks::deliver(core::JobSystem& jobs, std::vector<std::uint8_t> copied,
     }
 
     // clang-format off
-    jobs.run([floats = std::move(copied), width, height] {
-        return makeLight(floats, width, height);
-    }, [callback = std::get<Device::LightReadCallback>(std::move(done))](core::JobSystem::Result<Device::TargetLight> result) {
+    jobs.run([copies = std::move(read.copies), width, height, pixels = read.pixels] {
+        return makeLight(copies, width, height, pixels);
+    }, [callback = std::get<Device::LightReadCallback>(std::move(read.done))](core::JobSystem::Result<Device::TargetLight> result) {
         callback(std::move(result.value), result.error);
     });
     // clang-format on
 }
 
-Device::TargetLight Readbacks::makeLight(const std::vector<std::uint8_t>& copied, int width, int height) {
-    const std::size_t values = static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 4;
-    Device::TargetLight light{.width = width, .height = height, .values = std::vector<float>(values)};
-    std::memcpy(light.values.data(), copied.data(), values * sizeof(float));
+// The bits of a float come from its lowest byte, whatever the byte order of the machine.
+Device::TargetLight Readbacks::makeLight(const std::array<ColorCopy, kChannels>& copies, int width, int height, Pixels pixels) {
+    const std::size_t count = static_cast<std::size_t>(width) * static_cast<std::size_t>(height);
+    Device::TargetLight light{.width = width, .height = height, .values = std::vector<float>(count * kChannels)};
+    if (pixels != Pixels::FloatBits) {
+        std::memcpy(light.values.data(), copies.front().bytes->data(), light.values.size() * sizeof(float));
+        return light;
+    }
+
+    for (std::size_t channel = 0; channel < kChannels; ++channel) {
+        const std::vector<std::uint8_t>& bytes = *copies[channel].bytes;
+        for (std::size_t pixel = 0; pixel < count; ++pixel) {
+            const std::uint8_t* const lowest = bytes.data() + pixel * sizeof(std::uint32_t);
+            const std::uint32_t bits = std::uint32_t{lowest[0]} | (std::uint32_t{lowest[1]} << 8U) | (std::uint32_t{lowest[2]} << 16U) | (std::uint32_t{lowest[3]} << 24U);
+            light.values[pixel * kChannels + channel] = std::bit_cast<float>(bits);
+        }
+    }
+
     return light;
 }
 

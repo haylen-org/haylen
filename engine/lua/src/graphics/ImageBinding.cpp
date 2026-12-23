@@ -8,6 +8,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <format>
 #include <memory>
 #include <span>
 #include <stdexcept>
@@ -27,6 +28,7 @@
 #include "haylen/graphics/ImagePlaceholder.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/lua/Binding.hpp"
+#include "haylen/lua/Cancellation.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
@@ -388,11 +390,7 @@ int ImageBinding::readTarget(lua_State* L) {
 // The light reaches Lua as a float buffer, so a target whose light holds more floats than a buffer takes refuses the read at once.
 int ImageBinding::readTargetLight(lua_State* L) {
     const haylen::graphics::RenderTarget target = lua::Userdata::check<haylen::graphics::RenderTarget>(L, 1);
-    const std::size_t values = static_cast<std::size_t>(target.getWidth()) * static_cast<std::size_t>(target.getHeight()) * 4;
-    if (values > haylen::core::FloatBuffer::kMaxSize) {
-        throw std::invalid_argument("The light of a render target of " + std::to_string(target.getWidth()) + " by " + std::to_string(target.getHeight()) + " pixels holds more floats than a float buffer takes. Read a smaller render target.");
-    }
-
+    checkLight("render target", target.getWidth(), target.getHeight());
     lua::Promise::checkOptions(L, 2);
 
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
@@ -402,6 +400,57 @@ int ImageBinding::readTargetLight(lua_State* L) {
     promise.tie(L, 2, "graphics.readTargetLightAsync", [cancellation] { cancellation->end(); });
     promise.push(L);
     return 1;
+}
+
+void ImageBinding::checkLight(std::string_view subject, int width, int height) {
+    const std::size_t values = static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 4;
+    if (values > haylen::core::FloatBuffer::kMaxSize) {
+        throw std::invalid_argument(std::format("The light of a {0} of {1} by {2} pixels holds more floats than a float buffer takes. Read a smaller {0}.", subject, width, height));
+    }
+}
+
+int ImageBinding::readTexture(lua_State* L) {
+    const haylen::graphics::Texture texture = lua::Userdata::check<haylen::graphics::Texture>(L, 1);
+    const haylen::graphics::Device::TextureLayer place = readLayer(L, 2);
+
+    haylen::core::Engine& engine = lua::Runtime::getEngine(L);
+    const lua::Promise promise(engine);
+    const auto cancellation = std::make_shared<haylen::core::LifetimeSource>();
+    engine.getGraphics().readTexture(texture, place, settle(promise), cancellation->getLifetime());
+    promise.tie(L, 2, "texture:readAsync", [cancellation] { cancellation->end(); });
+    promise.push(L);
+    return 1;
+}
+
+// The device checks the level and the layer before the size of the light, so a level that the texture lacks fails with its own sentence.
+int ImageBinding::readTextureLight(lua_State* L) {
+    const haylen::graphics::Texture texture = lua::Userdata::check<haylen::graphics::Texture>(L, 1);
+    const haylen::graphics::Device::TextureLayer place = readLayer(L, 2);
+    if (place.mipLevel >= 0 && place.mipLevel < texture.getMipLevels()) {
+        checkLight("mip level of a texture", std::max(1, texture.getWidth() >> place.mipLevel), std::max(1, texture.getHeight() >> place.mipLevel));
+    }
+
+    haylen::core::Engine& engine = lua::Runtime::getEngine(L);
+    const lua::Promise promise(engine);
+    const auto cancellation = std::make_shared<haylen::core::LifetimeSource>();
+    engine.getGraphics().readTextureLight(texture, place, settleLight(promise), cancellation->getLifetime());
+    promise.tie(L, 2, "texture:readLightAsync", [cancellation] { cancellation->end(); });
+    promise.push(L);
+    return 1;
+}
+
+haylen::graphics::Device::TextureLayer ImageBinding::readLayer(lua_State* L, int index) {
+    haylen::graphics::Device::TextureLayer place;
+    if (lua_isnoneornil(L, index)) {
+        return place;
+    }
+
+    luaL_checktype(L, index, LUA_TTABLE);
+    const lua::Options fields(L, index, {kLayerFields, lua::Promise::kTieOptions});
+    fields.read("mipLevel", place.mipLevel);
+    fields.read("layer", place.layer);
+    lua::Cancellation::check(L, index);
+    return place;
 }
 
 // The owner and the cancellation give the call up while the capture of the next frame goes on.

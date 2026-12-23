@@ -500,6 +500,40 @@ TEST(DeviceTest, ReadsTheLightOfRenderTargetsAsFloatsInLaterFrames) {
     EXPECT_THROW(device.readTargetLight({}, [](std::optional<graphics::Device::TargetLight>, const std::string&) {}), std::invalid_argument);
 }
 
+// A layer of a texture of any kind reads back in a later frame through a target that the frame draws, with the size of its mip level, and the light of a format of floats through a target of four colors, which the headless device hands over as zeros. A read that names no level or layer of the texture fails at once.
+TEST(DeviceTest, ReadsTheLayersOfTexturesInLaterFrames) {
+    test::EngineFixture fixture;
+    graphics::Device& device = fixture.engine().getGraphics();
+    const graphics::Texture cube = device.createTexture(graphics::Device::TextureData{.type = gpu::Device::TextureType::Cube, .width = 8, .height = 8, .layers = 6}, math::Color::white(), {.mipmaps = true});
+    const graphics::Texture volume = device.createTexture(graphics::Device::TextureData{.type = gpu::Device::TextureType::Volume, .width = 4, .height = 2, .depth = 4, .format = gpu::Device::PixelFormat::Rgba16Float}, math::Color::white());
+    std::optional<graphics::Image> face;
+    std::optional<graphics::Device::TargetLight> slice;
+    device.readTexture(cube, {.mipLevel = 1, .layer = 5}, [&face](std::optional<graphics::Image> image, const std::string&) { face = std::move(image); });
+    device.readTextureLight(volume, {.layer = 3}, [&slice](std::optional<graphics::Device::TargetLight> light, const std::string&) { slice = std::move(light); });
+    EXPECT_EQ(device.getPendingReadCount(), 2U);
+    ASSERT_TRUE(fixture.frameUntil([&face, &slice] { return face.has_value() && slice.has_value(); }));
+    EXPECT_EQ(face->getWidth(), 4);
+    EXPECT_EQ(face->getHeight(), 4);
+    EXPECT_EQ(slice->width, 4);
+    EXPECT_EQ(slice->height, 2);
+    EXPECT_EQ(slice->values, std::vector<float>(4U * 2U * 4U, 0.0F));
+    EXPECT_EQ(device.getPendingReadCount(), 0U);
+
+    const auto refuse = [](std::optional<graphics::Image>, const std::string&) { FAIL() << "A refused read reached its callback."; };
+    EXPECT_THROW(device.readTexture({}, {}, refuse), std::invalid_argument);
+    EXPECT_THROW(device.readTexture(cube, {.mipLevel = 4}, refuse), std::invalid_argument);
+    EXPECT_THROW(device.readTexture(cube, {.layer = 6}, refuse), std::invalid_argument);
+    EXPECT_THROW(device.readTexture(volume, {.layer = 4}, refuse), std::invalid_argument);
+    const graphics::RenderTarget depth = device.createRenderTarget(4, 4, {}, {.depthFormat = gpu::Device::PixelFormat::Depth32Float, .depthTexture = true});
+    EXPECT_THROW(device.readTexture(depth.getDepthTexture(), {}, refuse), std::invalid_argument);
+
+    // A read that is cancelled before the frame draws it never reaches its callback.
+    device.readTexture(cube, {}, refuse);
+    device.cancelReads();
+    EXPECT_EQ(device.getPendingReadCount(), 0U);
+    fixture.frames(3);
+}
+
 // A compressed format that the device does not sample makes no texture, and the sentence names the format and the graphics API, while a format it samples reaches the GPU device as its levels are.
 TEST(DeviceTest, RefusesATextureInAFormatThatTheDeviceDoesNotSample) {
     gpu::Device::Capabilities capabilities = gpu::NullDevice::getDefaultCapabilities();

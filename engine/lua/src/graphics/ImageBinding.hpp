@@ -69,11 +69,16 @@ class ImageBinding final {
     // Reads the light of a render target as its format holds it with `graphics.readTargetLightAsync(target)`, which returns a promise of a table of its `width`, its `height` and a float buffer of four floats a pixel in `light`.
     static int readTargetLight(lua_State* L);
 
+    // Reads a layer of a texture back with `texture:readAsync({mipLevel, layer})`, which returns a promise of an image, and with `texture:readLightAsync({mipLevel, layer})`, which returns a promise of a table of light as `readTargetLight` does.
+    static int readTexture(lua_State* L);
+    static int readTextureLight(lua_State* L);
+
     // Reads the gradient table at the index, `{kind, stops, colors, angle, center, radius, dither}`, which `Image:fillGradient` and the boxes of `haylen.graphics2d` take.
     [[nodiscard]] static haylen::graphics::Gradient readGradient(lua_State* L, int index);
 
   private:
     static constexpr std::array<std::string_view, 2> kBlitFields{"source", "blend"};
+    static constexpr std::array<std::string_view, 2> kLayerFields{"mipLevel", "layer"};
 
     // The farthest that the corner or the size of an area of an image reaches, so their sums stay whole numbers.
     static constexpr float kMaxAreaPixels = 1073741824.0F;
@@ -96,6 +101,12 @@ class ImageBinding final {
 
     [[nodiscard]] static haylen::graphics::Image::Area readArea(lua_State* L, int index, const haylen::graphics::Image& image);
     static void readStops(lua_State* L, std::vector<haylen::graphics::Gradient::Stop>& stops);
+
+    // Reads the mip level and the layer that the options at the index of a read name, the first ones without them.
+    [[nodiscard]] static haylen::graphics::Device::TextureLayer readLayer(lua_State* L, int index);
+
+    // Refuses a read of light that holds more floats than a float buffer takes, of the pixels of the subject, such as `render target`.
+    static void checkLight(std::string_view subject, int width, int height);
 
     // Returns the callback of a read of light that settles the promise with the table of the light or the failure.
     [[nodiscard]] static haylen::graphics::Device::LightReadCallback settleLight(const lua::Promise& promise);

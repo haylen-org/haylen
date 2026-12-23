@@ -1056,6 +1056,8 @@ void GraphicsBinding::install(lua_State* L) {
     lua::ClassBuilder<haylen::graphics::Texture>(L)
         .function("update", &lua::Binding::native<&updateTexture>)
         .function("view", &lua::Binding::native<&viewTexture>)
+        .function("readAsync", &lua::Binding::native<&ImageBinding::readTexture>)
+        .function("readLightAsync", &lua::Binding::native<&ImageBinding::readTextureLight>)
         .property("width", &lua::Binding::native<&textureWidth>)
         .property("height", &lua::Binding::native<&textureHeight>)
         .property("filter", &lua::Binding::native<&textureFilter>)

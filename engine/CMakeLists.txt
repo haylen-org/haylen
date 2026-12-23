@@ -562,6 +562,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/graphics/TextureAssetOptions.cpp
   src/graphics/TextureImage.cpp
   src/graphics/TextureResource.cpp
+  src/graphics/TextureReads.cpp
   src/graphics/TextureUploads.cpp
   src/graphics/VectorImage.cpp
   src/graphics/VectorImageResource.cpp
@@ -1874,6 +1875,7 @@ haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/2d/recolor.glsl" SYMBO
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/2d/composite.glsl" SYMBOL getCompositeShader)
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/filter.glsl" SYMBOL getFilterShader)
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/stream.glsl" SYMBOL getStreamShader)
+haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/texels.glsl" SYMBOL getTexelsShader)
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/2d/effect.glsl" SYMBOL getEffectShader)
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/2d/light.glsl" SYMBOL getLightShader)
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/2d/particles2d.glsl" SYMBOL getParticles2DShader)

@@ -461,6 +461,28 @@ TEST(GraphicsTest, ReadsTheLightOfTargetsAsFloatBuffers) {
     EXPECT_NE(fixture.lua("graphics.readTargetLightAsync(5)").find("haylen.RenderTarget expected"), std::string::npos);
 }
 
+// The methods `readAsync` and `readLightAsync` of a texture read a layer of a mip level back in a later frame, and refuse a layer that the texture lacks and options they do not know.
+TEST(GraphicsTest, ReadsTheLayersOfTextures) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        graphics = require('haylen.graphics')
+        cube = graphics.newTexture(8, 8, {kind = 'cube', mipmaps = true})
+        require('async').spawn(function()
+            local image = cube:readAsync({mipLevel = 1, layer = 5}):await()
+            local read = cube:readLightAsync():await()
+            done = image.width .. 'x' .. image.height .. ' ' .. read.width .. 'x' .. read.height .. ' ' .. #read.light
+        end)
+    )");
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return done") != "nil" || fixture.engine().getError() != nullptr; }));
+    ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
+    EXPECT_EQ(fixture.lua("return done"), "4x4 8x8 256");
+    EXPECT_NE(fixture.lua("cube:readAsync({mipLevel = 4})").find("The texture has 4 mip levels, counted from 0, so a read of the level 4 finds none."), std::string::npos);
+    EXPECT_NE(fixture.lua("cube:readLightAsync({layer = 6})").find("The mip level 0 of the texture has 6 layers, counted from 0, so a read of the layer 6 finds none."), std::string::npos);
+    EXPECT_NE(fixture.lua("cube:readAsync({level = 1})").find("Unknown option \"level\"."), std::string::npos);
+}
+
 // Buffers take their usages and update by name, refuse what no device allows with a sentence, take writes and copies, and read their bytes back in a later frame, which the headless device hands over as zeros.
 TEST(GraphicsTest, CreatesWritesCopiesAndReadsBuffers) {
     test::LuaFixture fixture;
