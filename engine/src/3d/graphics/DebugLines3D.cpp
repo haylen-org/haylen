@@ -28,11 +28,15 @@ std::size_t DebugLines3D::add(std::span<const DebugDraw3D::Line> lines) {
             .from = {line.from.x, line.from.y, line.from.z},
             .to = {line.to.x, line.to.y, line.to.z},
             .color = line.color.toRgba8(),
-            .style = {line.style.thickness, line.style.depthTest ? 1.0F : 0.0F},
+            .style = {line.style.thickness, line.style.depthTest ? kTestedStyle : kPlainStyle},
         });
     }
 
     return first;
+}
+
+void DebugLines3D::addBand(float nearest, float farthest, math::Color color) {
+    records.push_back({.from = {nearest, farthest, 0.0F}, .color = color.toRgba8(), .style = {0.0F, kBandStyle}});
 }
 
 void DebugLines3D::upload(graphics::Device& device) {

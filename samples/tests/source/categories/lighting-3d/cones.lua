@@ -1,4 +1,4 @@
--- Spot cones and ranges: a spot light and a lamp over the plinth at dusk, which the person drags, with the inner and the outer angle of the cone of the spot and the range of both lights to set. Rings on the plinth show where the cone of the spot starts to fade and where it ends, and where the reach of the lamp meets the plinth, so a range shorter than the height of a light leaves the plinth under it dark. The code card shows both lights with their values.
+-- Spot cones and ranges: a spot light and a lamp over the plinth at dusk, which the person drags, with the inner and the outer angle of the cone of the spot and the range of both lights to set. Rings on the plinth show where the cone of the spot starts to fade and where it ends, and where the reach of the lamp meets the plinth, so a range shorter than the height of a light leaves the plinth under it dark. Two debug drawings of the engine show the whole shape of both lights in the air and the volume that the shadow map of the spot sees. The code card shows both lights with their values.
 local debugging = require('haylen.debug')
 local graphics3d = require('haylen.graphics3d')
 local haylen = require('haylen')
@@ -22,13 +22,17 @@ Cones.gap = math.rad(1)
 -- Angles of the sliders come back from degrees, so two angles closer than this many radians count as the same.
 Cones.tolerance = 1e-6
 
+-- The debug drawings that the test switches.
+Cones.drawings = {'lights3d', 'shadows3d'}
+
 -- The rings lie this far above the plinth, so they draw over its grid.
 Cones.ringLift = 0.005
 
 Cones.code = [[
 local spot = world:addLight({type = 'spot', intensity = 80, range = 5,
     innerConeAngle = math.rad(15), outerConeAngle = math.rad(30), castsShadows = true})
-local lamp = world:addLight({type = 'point', intensity = 12, range = 2.5})]]
+local lamp = world:addLight({type = 'point', intensity = 12, range = 2.5})
+debugging.setDrawing('lights3d', true)  -- The shapes of the lights.]]
 
 function Cones:enter()
     self:look({bounds = Cones.bounds, yaw = Cones.yaw, pitch = Cones.pitch})
@@ -57,6 +61,11 @@ function Cones:enter()
     self:legend({{'#FFFFC93C', 'Inner cone'}, {'#FFF0473E', 'Outer cone'}, {'#FF8FB0FF', 'Lamp range'}})
     self:placeLights()
 
+    self.shown = {}
+    for _, name in ipairs(Cones.drawings) do
+        self.shown[name] = debugging.drawing(name)
+    end
+
     self:addHandle({id = 'spot', text = 'Spot', color = Test.warm, box = Cones.spotReach, get = function() return self.spot.position end, set = function(point) self:moveLight(self.spot, point) end})
     self:addHandle({id = 'lamp', text = 'Lamp', color = Test.accent, box = Cones.lampReach, get = function() return self.lamp.position end, set = function(point) self:moveLight(self.lamp, point) end})
     self:frame({
@@ -66,8 +75,18 @@ function Cones:enter()
             ui.formField{label = 'Outer cone in degrees', ui.slider{id = 'outer', min = 5, max = 80, step = 1, value = 30, showValue = true, decimals = 0, onChange = function(event) self:cone(nil, math.rad(event.value)) end}},
             ui.formField{label = 'Range of the spot in meters', ui.slider{id = 'spotRange', min = 0.5, max = 8, step = 0.1, value = 5, showValue = true, onChange = function(event) self:reach(self.spot, event.value) end}},
             ui.formField{label = 'Range of the lamp in meters', ui.slider{id = 'lampRange', min = 0.3, max = 5, step = 0.1, value = 2.5, showValue = true, onChange = function(event) self:reach(self.lamp, event.value) end}},
+            ui.checkbox{id = 'shapes', text = 'Shapes of the lights', checked = self.shown.lights3d, onChange = function(event) debugging.setDrawing('lights3d', event.checked) end},
+            ui.checkbox{id = 'volume', text = 'Shadow volume of the spot', checked = self.shown.shadows3d, onChange = function(event) debugging.setDrawing('shadows3d', event.checked) end},
         },
     })
+end
+
+-- The drawings stay as the app had them once the test leaves.
+function Cones:exit()
+    for name, shown in pairs(self.shown) do
+        debugging.setDrawing(name, shown)
+    end
+    Cones.super.exit(self)
 end
 
 -- Sets the inner or the outer angle of the cone. An inner angle past the outer one pushes the outer one out first, and an outer angle inside the inner one pulls the inner one in first, so the cone stays valid at every step and both sliders show the angles of the light.
@@ -139,6 +158,7 @@ function Cones:showLights()
         string.format("local spot = world:addLight({type = 'spot', intensity = 80, range = %.1f,", spot.range),
         string.format('    innerConeAngle = math.rad(%.0f), outerConeAngle = math.rad(%.0f), castsShadows = true})', math.deg(spot.innerConeAngle), math.deg(spot.outerConeAngle)),
         string.format("local lamp = world:addLight({type = 'point', intensity = 12, range = %.1f})", lamp.range),
+        "debugging.setDrawing('lights3d', true)  -- The shapes of the lights.",
     }
     self:setCode(table.concat(lines, '\n'))
 end

@@ -1,4 +1,4 @@
-// The lines of the debug drawings of a 3D view, which `debug3d` draws over the destination of the view after its image, one instance for each line. The vertex stage places a quad around the line in pixels of the destination, its thickness and one pixel of fade on each side, after it moves an end behind the camera along the line to the front of the camera. The fragment stage fades the edge over its last pixel and hides a line whose depth test is on where the depth of the G-buffer of the view holds a surface in front of it, in the variant compiled with `HAYLEN_TESTED`, which a view takes when the device samples its depth, and with `HAYLEN_LAYER` also for a depth of two eyes, of which it reads the layer of the eye that the third number of the settings names.
+// The lines of the debug drawings of a 3D view, which `debug3d` draws over the destination of the view after its image, one instance for each line. The vertex stage places a quad around the line in pixels of the destination, its thickness and one pixel of fade on each side, after it moves an end behind the camera along the line to the front of the camera. The fragment stage fades the edge over its last pixel and hides a line whose depth test is on where the depth of the G-buffer of the view holds a surface in front of it, in the variant compiled with `HAYLEN_TESTED`, which a view takes when the device samples its depth, and with `HAYLEN_LAYER` also for a depth of two eyes, of which it reads the layer of the eye that the third number of the settings names. An instance whose style holds 2 is a band in place of a line, which tints the surfaces of the whole view from the first distance of its start to the second, and the variants without a depth draw nothing of it.
 @feature tested HAYLEN_TESTED
 @feature layer HAYLEN_LAYER
 @include haylen/3d/view3d.glsl
@@ -35,6 +35,19 @@ void main() {
     debug3d_depth = vec2(1.0);
     debug3d_uv = vec2(0.0);
 
+    // The six vertices of each instance make two triangles, whose corners lie at either end of the line and on either side of it, or at the corners of the view for a band.
+    int index = gl_VertexIndex % 6;
+    float end = index == 1 || index == 2 || index == 4 ? 1.0 : 0.0;
+    float side = index == 2 || index == 4 || index == 5 ? 1.0 : -1.0;
+    if (line_style.y > 1.5) {
+        vec2 corner = vec2(end * 2.0 - 1.0, side);
+        debug3d_shape.x = 1.0;
+        debug3d_depth = line_from.xy;
+        debug3d_uv = vec2(corner.x * 0.5 + 0.5, 0.5 - corner.y * 0.5);
+        gl_Position = vec4(mat2(turn.xy, turn.zw) * corner, 0.5, 1.0);
+        return;
+    }
+
     // An end behind the camera moves along the line to just in front of it, and a line wholly behind it draws nothing.
     float near_w = 1e-5;
     if (from_clip.w < near_w && to_clip.w < near_w) {
@@ -52,10 +65,7 @@ void main() {
         to_view = mix(to_view, from_view, t);
     }
 
-    // The six vertices of each instance make two triangles, whose corners lie at either end of the line and on either side of it, one pixel past its thickness on every side.
-    int index = gl_VertexIndex % 6;
-    float end = index == 1 || index == 2 || index == 4 ? 1.0 : 0.0;
-    float side = index == 2 || index == 4 || index == 5 ? 1.0 : -1.0;
+    // The corners of a line lie one pixel past its thickness on every side.
     vec2 half_pixels = frame.xy * 0.5;
     vec2 from_place = from_clip.xy / from_clip.w;
     vec2 to_place = to_clip.xy / to_clip.w;
@@ -125,10 +135,14 @@ void main() {
         ivec2 at = clamp(ivec2(debug3d_uv * view_size.xy), ivec2(0), size - 1);
         float depth = debug3d_surface_depth(at);
         float surface = haylen_view_distance(depth, view_size, view_offsets, view_depth);
-        float line = debug3d_depth.x / debug3d_depth.y;
-        if (surface < line * (1.0 - settings.x)) {
+        bool hidden = debug3d_shape.y > 1.5 ? surface < debug3d_depth.x || surface >= debug3d_depth.y : surface < debug3d_depth.x / debug3d_depth.y * (1.0 - settings.x);
+        if (hidden) {
             discard;
         }
+    }
+#else
+    if (debug3d_shape.y > 1.5) {
+        discard;
     }
 #endif
 

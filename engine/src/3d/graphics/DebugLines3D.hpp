@@ -11,6 +11,7 @@
 #include "haylen/gpu/Device.hpp"
 #include "haylen/gpu/SurfaceTurn.hpp"
 #include "haylen/graphics/Buffer.hpp"
+#include "haylen/math/Color.hpp"
 #include "haylen/math/Mat3.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Rect2D.hpp"
@@ -53,6 +54,9 @@ class DebugLines3D final {
     // Adds the lines of a view and returns the place of the first, which `draw` takes with their count.
     [[nodiscard]] std::size_t add(std::span<const DebugDraw3D::Line> lines);
 
+    // Adds a band that tints the surfaces of a view from one distance along its camera to another one, such as a cascade of the shadows of a sun, and that draws as one line of the count of the view. A view that tests no depth draws nothing of it.
+    void addBand(float nearest, float farthest, math::Color color);
+
     // Sends the lines of the frame to the GPU, growing the buffer when they outgrow it.
     void upload(graphics::Device& device);
 
@@ -60,7 +64,7 @@ class DebugLines3D final {
     void draw(graphics::Device& device, graphics::Shader& shader, const Edge& edge, std::size_t first, std::size_t count) const;
 
   private:
-    // The record of one line, which the vertex stage reads once for each instance: its ends, its color in sRGB bytes, and its thickness in points with 1 for a depth test.
+    // The record of one line, which the vertex stage reads once for each instance: its ends, its color in sRGB bytes, and its thickness in points with `kPlainStyle`, `kTestedStyle` or `kBandStyle`, which keeps its two distances in the first two numbers of `from`.
     struct Record {
         std::array<float, 3> from{};
         std::array<float, 3> to{};
@@ -87,6 +91,9 @@ class DebugLines3D final {
     static constexpr gpu::SurfaceTurn::Matrix kIdentity{1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F};
     static constexpr int kFragmentBlock = 0;
     static constexpr int kVertexBlock = 1;
+    static constexpr float kPlainStyle = 0.0F;
+    static constexpr float kTestedStyle = 1.0F;
+    static constexpr float kBandStyle = 2.0F;
     static constexpr std::size_t kDepthSlot = 0;
     static constexpr std::size_t kInitialCapacity = 1024;
 

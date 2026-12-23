@@ -262,3 +262,19 @@ local nodes = require('haylen.nodes')
 local world = graphics3d.renderWorld(nodes.newWorld())
 world:addLight({type = 'directional', direction = m.vec3(-0.5, -2, -0.3), castsShadows = true, shadowMethod = 'planar', shadowPlane = m.plane3d(m.up(), 0)})
 ```
+
+## Seeing lights and shadows
+
+Two [debug drawings](rendering.md#debug-drawings) show what the lights of a view do, which helps when a corner stays dark or a shadow turns blurry:
+
+- `lights3d` draws every visible light of the world in its own color. A directional light shows a small disk with parallel rays, a point light the sphere of its range, a spot light its inner and outer cone, a rectangle light its frame with the side that shines, and an ambient or a hemisphere light a small sphere at its position.
+- `shadows3d` tints the surfaces by the cascade of the sun that they take their shadows from, red for the nearest, then green, blue and yellow, so the place where a cascade ends and the next one takes over shows at once. It also draws the volume that the shadow tile of each spot light and of each side of a point light sees, and what stands outside every volume casts no shadow from that light.
+
+```lua
+local debug = require('haylen.debug')
+
+debug.setDrawing('lights3d', true)
+debug.setDrawing('shadows3d', true)
+```
+
+The tint reads the depth of the surfaces, so it needs one of the features `screenEffects` and `transmission` in `graphics3d.features`, as the lines that test their depth do. The [inspector](../tools/developer-tools.md#the-inspector) lists the lights of a world and edits them while the app runs.

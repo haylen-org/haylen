@@ -34,6 +34,7 @@
 #include "3d/graphics/InstanceCulling3D.hpp"
 #include "3d/graphics/LightClusters3D.hpp"
 #include "3d/graphics/LightCulling3D.hpp"
+#include "3d/graphics/LightDrawing3D.hpp"
 #include "3d/graphics/MeshDeformation3D.hpp"
 #include "3d/graphics/OcclusionBuffer3D.hpp"
 #include "3d/graphics/Outline3D.hpp"
@@ -968,9 +969,11 @@ struct Renderer3D::State {
         // The outlines of the view, the draws of the outlined instances of the frame one instance each, and the style of each draw.
         Outline3D outline;
 
-        // The debug drawing of the view in the frame, which keeps its place while the views grow, the place of its first line among the lines of the frame, whether its lines test the depth of its G-buffer, and whether the view draws on the screen, where the labels of the drawing show.
+        // The debug drawing of the view in the frame, which keeps its place while the views grow, the place of its first line among the lines of the frame with their count, whether the drawing of the shadows shows them in the view, whether its lines test the depth of its G-buffer, and whether the view draws on the screen, where the labels of the drawing show.
         std::unique_ptr<DebugDraw3D> debug = std::make_unique<DebugDraw3D>();
         std::size_t debugFirst = 0;
+        std::size_t debugCount = 0;
+        bool showsShadows = false;
         bool debugTests = false;
         bool onScreen = false;
         // The brightest light that the output of the view reaches, the headroom of the screen for a view on the screen and 1 for every other destination, and whether the view fits its light into the gamut of a screen of Display P3 and writes it as colors of sRGB that continue below 0.
@@ -1848,6 +1851,11 @@ struct Renderer3D::State {
     [[nodiscard]] static math::Rect2D getPixelBounds(const math::Mat4& viewProjection, const math::Sphere3D& sphere, int width, int height) noexcept;
     [[nodiscard]] float getViewPixelsPerPoint(const View& view) const noexcept;
     void prepareDebug(View& view);
+
+    // The drawers of the drawings `lights3d` and `shadows3d`. The shadows of a view are planned after its drawing filled, so the drawer only marks the view, and `gatherDebugLines` shows the volumes of its tiles of spot and point lights and tints its surfaces by the cascade of the sun that shades them.
+    static void drawLights(DebugDraw3D& draw);
+    void markShadows(const DebugDraw3D& draw);
+    void gatherDebugLines(View& view);
     void drawOutlineEdge(const View& view, const graphics::FramePass& pass, const math::Rect2D& clip);
     void drawDebugLines(const View& view, const graphics::FramePass& pass, const math::Rect2D& clip);
     void removeDebugDrawers();
@@ -2077,6 +2085,10 @@ struct Renderer3D::State {
     debug::DrawingsClient drawings;
     DebugDraw3D* filling = nullptr;
     DebugLines3D debugLines;
+
+    // The colors of the drawing of the shadows: the volume of a tile of a spot or point light, and the tint of each cascade of the sun from the nearest one.
+    static constexpr math::Color kShadowVolumeColor{0.98F, 0.75F, 0.18F, 1.0F};
+    static constexpr std::array<math::Color, ShadowPlanner3D::kCascades> kCascadeColors{{{0.95F, 0.25F, 0.25F, 0.3F}, {0.25F, 0.85F, 0.35F, 0.3F}, {0.30F, 0.50F, 1.0F, 0.3F}, {0.98F, 0.85F, 0.25F, 0.3F}}};
     std::optional<graphics::Shader> debugShader;
     bool debugDepthWarned = false;
     bool debugFullWarned = false;
@@ -9575,6 +9587,7 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     view.peak = view.onScreen ? screenHeadroom : 1.0F;
     view.wideGamut = view.onScreen && screenColorSpace == graphics::Texture::ColorSpace::DisplayP3 && camera.outputColorSpace == graphics::Texture::ColorSpace::Srgb;
     const std::array<float, 16>& rows = sight.viewMatrix.values;
+    view.showsShadows = false;
     view.debug->begin({rows[0], rows[4], rows[8]}, {rows[1], rows[5], rows[9]}, world);
     view.tileFrame = sight.tileFrame;
     view.lockedExposure = sight.lockedExposure;
@@ -10049,6 +10062,8 @@ void Renderer3D::start(graphics::Device& device, core::JobSystem& jobs, graphics
     static_cast<void>(addPostEffect("lens", std::make_shared<Lens3D>(device)));
     static_cast<void>(addPostEffect("flashReduction", std::make_shared<FlashReduction3D>(device)));
     static_cast<void>(addPostEffect("colorVision", std::make_shared<ColorVision3D>(device)));
+    static_cast<void>(addDebugDrawer("lights3d", [](DebugDraw3D& draw) { State::drawLights(draw); }));
+    static_cast<void>(addDebugDrawer("shadows3d", [this](DebugDraw3D& draw) { state->markShadows(draw); }));
     for (const std::string_view name : State::kBuiltInToneMappings) {
         static_cast<void>(State::connect<graphics::Shader>(state->toneMappings, std::string(name), graphics::Shader(), {}, "tone mapping"));
     }
@@ -11140,7 +11155,7 @@ void Renderer3D::upload(graphics::FrameComposer&) {
     current.debugLines.begin();
     for (std::size_t index = 0; index < current.viewCount; ++index) {
         State::View& view = current.views[index];
-        view.debugFirst = current.debugLines.add(view.debug->getLines());
+        current.gatherDebugLines(view);
     }
 
     current.debugLines.upload(current.device);
@@ -11453,7 +11468,7 @@ void Renderer3D::composite(graphics::FrameComposer&, std::size_t entry, const gr
         current.drawOutlineEdge(view, pass, clip);
     }
 
-    if (!view.debug->getLines().empty()) {
+    if (view.debugCount > 0) {
         current.drawDebugLines(view, pass, clip);
     }
 }
@@ -11502,8 +11517,60 @@ void Renderer3D::State::drawDebugLines(const View& view, const graphics::FramePa
         .channels = view.channels,
         .layer = view.eyeLayer,
     };
-    debugLines.draw(device, *debugShader, edge, view.debugFirst, view.debug->getLines().size());
+    debugLines.draw(device, *debugShader, edge, view.debugFirst, view.debugCount);
     ++stats.drawCalls;
+}
+
+void Renderer3D::State::drawLights(DebugDraw3D& draw) {
+    const std::shared_ptr<const RenderWorld3D> world = draw.getWorld();
+    if (!world) {
+        return;
+    }
+
+    for (const RenderWorld3D::LightOptions& light : world->getLights()) {
+        if (light.visible) {
+            LightDrawing3D::draw(draw, light, {light.color.r, light.color.g, light.color.b, 1.0F}, {});
+        }
+    }
+}
+
+void Renderer3D::State::markShadows(const DebugDraw3D& draw) {
+    for (std::size_t index = 0; index < viewCount; ++index) {
+        if (views[index].debug.get() == &draw) {
+            views[index].showsShadows = true;
+        }
+    }
+}
+
+// The volume of a tile is what its projection sees, the cube of clip space with the range of depth of the device. The cascades follow the camera of the view that they shade, which stands inside them, so they show as the tint of the surfaces that take each one.
+void Renderer3D::State::gatherDebugLines(View& view) {
+    const ShadowPlanner3D::Plan& plan = views[view.leader].shadows;
+    if (view.showsShadows) {
+        const math::Mat4 fromUnit = math::Mat4::depthRangeConversion(math::Mat4::DepthRange::ZeroToOne, depth.depthRange);
+        const std::span<const ShadowCache3D::Entry> entries = shadowCache.getEntries();
+        for (const ShadowPlanner3D::Request& request : plan.requests) {
+            if (request.entry) {
+                const math::Mat4& projection = entries[shadowCache.getPlaced(*request.entry)].tile.viewProjection;
+                view.debug->drawBox({{-1.0F, -1.0F, 0.0F}, {1.0F, 1.0F, 1.0F}}, projection.getInverse() * fromUnit, kShadowVolumeColor, {});
+            }
+        }
+    }
+
+    const std::span<const DebugDraw3D::Line> lines = view.debug->getLines();
+    view.debugFirst = debugLines.add(lines);
+    view.debugCount = lines.size();
+    if (!view.showsShadows) {
+        return;
+    }
+
+    float nearest = 0.0F;
+    for (std::size_t cascade = 0; cascade < plan.cascadeCount; ++cascade) {
+        const float farthest = plan.block.splits[cascade];
+        debugLines.addBand(nearest, farthest, kCascadeColors[cascade]);
+        nearest = farthest;
+    }
+
+    view.debugCount += plan.cascadeCount;
 }
 
 // A view whose lines test their depth keeps the depth of its surfaces in a G-buffer, where the device samples the depth images of the views and the app keeps the variants of the surfaces that draw a G-buffer.
@@ -11515,7 +11582,7 @@ void Renderer3D::State::prepareDebug(View& view) {
     }
 
     const std::span<const DebugDraw3D::Line> lines = view.debug->getLines();
-    if (std::ranges::none_of(lines, [](const DebugDraw3D::Line& line) { return line.style.depthTest; })) {
+    if (!view.showsShadows && std::ranges::none_of(lines, [](const DebugDraw3D::Line& line) { return line.style.depthTest; })) {
         return;
     }
 
