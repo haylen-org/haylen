@@ -6738,7 +6738,7 @@ Este cartão traz também o componente de nós 3D de terreno, registrado pela AP
 - **Priority:** medium
 - **Complexity:** 3
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** Os níveis de detalhe por bloco de cópias vizinhas, com a troca gradual entre eles, estão na `main`, lidos linha a linha e sem teste rodado. As sombras, os toques e os dois olhos do XR leem a mesma escolha. Em escrita: o vento da cena com rajadas e o que dobra a grama. Depois vêm os impostores feitos no app e a página `G3D-028`.
+- **Progress:** A vegetação que se espalha pelo terreno, a ordem de milhares de cópias na placa de vídeo, a troca suave entre níveis e o vento único da cena, com rajadas irregulares e até 16 objetos que empurram as folhas, estão na `main`, lidos linha a linha. Em escrita: as imagens que tomam o lugar das plantas distantes. Depois vem a página `G3D-028` maior. Nenhum teste rodou ainda.
 
 #### Description
 
