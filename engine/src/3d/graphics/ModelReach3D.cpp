@@ -11,6 +11,7 @@
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/math/Vec3.hpp"
 
 namespace haylen::graphics3d {
 
@@ -136,32 +137,48 @@ void ModelReach3D::addMesh(std::size_t node) {
         palette.resize(skin.getJointCount());
         skin.computePalette(*pose, palette);
         for (const Mesh3D::JointBounds& joint : mesh.getJointBounds()) {
-            add(RenderWorld3D::placeBounds({.center = joint.sphere.center, .radius = joint.sphere.radius + morphed}, palette[joint.joint]));
+            add(measureSphere(RenderWorld3D::placeBounds({.center = joint.sphere.center, .radius = joint.sphere.radius + morphed}, palette[joint.joint])));
         }
 
         return;
     }
 
-    const math::Sphere3D whole{.center = mesh.getSphere().center, .radius = mesh.getSphere().radius + morphed};
     if (source.copies.empty()) {
-        add(RenderWorld3D::placeBounds(whole, matrices[node]));
+        addPlaced(mesh, morphed, matrices[node]);
     }
 
     for (const math::Mat4& copy : source.copies) {
-        add(RenderWorld3D::placeBounds(whole, matrices[node] * copy));
+        addPlaced(mesh, morphed, matrices[node] * copy);
     }
 }
 
-void ModelReach3D::add(const math::Sphere3D& sphere) {
-    const float radius = math::Vec2{sphere.center.x, sphere.center.z}.getLength() + sphere.radius;
-    const float bottom = sphere.center.y - sphere.radius;
-    const float top = sphere.center.y + sphere.radius;
+void ModelReach3D::addPlaced(const Mesh3D& mesh, float morphed, const math::Mat4& placement) {
+    const math::Sphere3D& sphere = mesh.getSphere();
+    const Reach round = measureSphere(RenderWorld3D::placeBounds({.center = sphere.center, .radius = sphere.radius + morphed}, placement));
+    const math::Vec3 grown{morphed, morphed, morphed};
+    const math::Vec3 low = mesh.getBox().min - grown;
+    const math::Vec3 high = mesh.getBox().max + grown;
+    const math::Vec3 first = placement.apply(low);
+    Reach square{.radius = 0.0F, .bottom = first.y, .top = first.y};
+    for (int corner = 0; corner < 8; ++corner) {
+        const math::Vec3 point = placement.apply({(corner & 1) != 0 ? high.x : low.x, (corner & 2) != 0 ? high.y : low.y, (corner & 4) != 0 ? high.z : low.z});
+        square = {.radius = std::max(square.radius, math::Vec2{point.x, point.z}.getLength()), .bottom = std::min(square.bottom, point.y), .top = std::max(square.top, point.y)};
+    }
+
+    add({.radius = std::min(round.radius, square.radius), .bottom = std::max(round.bottom, square.bottom), .top = std::min(round.top, square.top)});
+}
+
+ModelReach3D::Reach ModelReach3D::measureSphere(const math::Sphere3D& sphere) noexcept {
+    return {.radius = math::Vec2{sphere.center.x, sphere.center.z}.getLength() + sphere.radius, .bottom = sphere.center.y - sphere.radius, .top = sphere.center.y + sphere.radius};
+}
+
+void ModelReach3D::add(const Reach& part) {
     if (!reach) {
-        reach = {.radius = radius, .bottom = bottom, .top = top};
+        reach = part;
         return;
     }
 
-    reach = {.radius = std::max(reach->radius, radius), .bottom = std::min(reach->bottom, bottom), .top = std::max(reach->top, top)};
+    reach = {.radius = std::max(reach->radius, part.radius), .bottom = std::min(reach->bottom, part.bottom), .top = std::max(reach->top, part.top)};
 }
 
 } // namespace haylen::graphics3d

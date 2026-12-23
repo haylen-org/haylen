@@ -3326,6 +3326,7 @@ Returns a new `ModelAtlas3D`.
 | `yaw` | number | `0` | The angle in radians that the camera stands around the models from their front, which faces positive `z`. |
 | `resolution` | number | `1` | The pixels of a picture for each pixel of the screen that its sprite covers at its size, above 0. |
 | `pageSize` | integer | `1024` | The pixels on each side of a page, which grows for a model that needs more. |
+| `shadows` | boolean | `false` | Whether the sun casts the shadow of each model on the model itself, for which the pictures lie farther apart in the pages, as the [guide](../3d/model-atlases.md#shadows-of-a-model-on-itself) explains. |
 | `samples` | integer | of the app | The samples of each pixel that smooth the edges, as those of a [camera](#camera3d). |
 | `toneMapping` | string | of the app | The name of the tone mapping, as that of a [camera](#camera3d). |
 | `exposure` | number | of the app | The exposure, above 0, as that of a [camera](#camera3d). |
@@ -3341,6 +3342,7 @@ The samples, the tone mapping and the exposure start from those of the [`graphic
 | `ambient` | [LightInstance3D](#lightinstance3d) | read | The hemisphere light that the atlas starts with, whose own properties change. |
 | `renderWorld` | [RenderWorld3D](#renderworld3d) | read | The world of the models, whose lights and environment light every picture. An instance that the app adds to it shows in no picture. |
 | `paused` | boolean | read and write | Whether the clips and behaviors of the models hold still. |
+| `castingShadows` | boolean | read | Whether the sun casts the shadows that the option `shadows` asks for. It is `false` without the option, while the sun shines nearly across the view and while the room for the shadow of a model is larger than the device draws, which the log says once. |
 | `modelCount` | integer | read | The models that the atlas holds. |
 | `pageCount` | integer | read | The pages that the atlas draws into. |
 | `options` | table | read | A new table with the options that the atlas was made with, besides the `owner`. |

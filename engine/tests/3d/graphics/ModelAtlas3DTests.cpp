@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <memory>
 #include <optional>
@@ -10,14 +11,20 @@
 
 #include "3d/graphics/CellShelves3D.hpp"
 #include "3d/graphics/ModelReach3D.hpp"
+#include "3d/graphics/SunShift3D.hpp"
 #include "haylen/3d/animation/Clip3D.hpp"
 #include "haylen/3d/animation/Track3D.hpp"
+#include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/Model3D.hpp"
 #include "haylen/3d/graphics/ModelData3D.hpp"
 #include "haylen/3d/graphics/Primitives3D.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/math/Math.hpp"
+#include "haylen/math/Quat.hpp"
 #include "haylen/math/Rect2D.hpp"
+#include "haylen/math/Vec2.hpp"
+#include "haylen/math/Vec3.hpp"
 #include "support/EngineFixture.hpp"
 
 namespace haylen::graphics3d {
@@ -39,7 +46,33 @@ class ModelAtlas3DTest : public ::testing::Test {
         return model;
     }
 
+    [[nodiscard]] float draw(float low, float high) {
+        return low + (high - low) * static_cast<float>(random() % 10001) / 10000.0F;
+    }
+
+    // Whether the line through a point along the sun meets the upright cylinder of a model that stands at an origin.
+    [[nodiscard]] static bool meets(const math::Vec3& point, const math::Vec3& sun, const math::Vec3& origin, const ModelReach3D::Reach& reach) {
+        const math::Vec3 from = point - origin;
+        const float a = sun.x * sun.x + sun.z * sun.z;
+        const float b = from.x * sun.x + from.z * sun.z;
+        const float inside = b * b - a * (from.x * from.x + from.z * from.z - reach.radius * reach.radius);
+        if (inside <= 0.0F) {
+            return false;
+        }
+
+        const float first = from.y + sun.y * (-b - std::sqrt(inside)) / a;
+        const float last = from.y + sun.y * (-b + std::sqrt(inside)) / a;
+        return std::min(first, last) < reach.top && std::max(first, last) > reach.bottom;
+    }
+
+    // A point on the rim of one end of the cylinder of a model that stands at an origin.
+    [[nodiscard]] math::Vec3 drawRim(const math::Vec3& origin, const ModelReach3D::Reach& reach) {
+        const float turn = draw(0.0F, 2.0F * math::Math::kPi);
+        return origin + math::Vec3{std::cos(turn) * reach.radius, random() % 2 == 0 ? reach.top : reach.bottom, std::sin(turn) * reach.radius};
+    }
+
     test::EngineFixture fixture;
+    std::mt19937 random{7};
 };
 
 // The picture of a model holds it through its clips, so a jump that leaves the place of the model at rest is never cut.
@@ -56,7 +89,6 @@ TEST_F(ModelAtlas3DTest, MeasuresAModelThroughItsClips) {
 TEST_F(ModelAtlas3DTest, KeepsTheCellsOfAPageApart) {
     constexpr int kSide = 512;
     CellShelves3D shelves(kSide);
-    std::mt19937 random(7);
     std::vector<math::Rect2D> cells;
     for (int step = 0; step < 2000; ++step) {
         if (!cells.empty() && random() % 3 == 0) {
@@ -84,6 +116,41 @@ TEST_F(ModelAtlas3DTest, KeepsTheCellsOfAPageApart) {
     }
 
     EXPECT_TRUE(shelves.take(kSide, kSide).has_value());
+}
+
+// Two models whose rooms only touch in the view never shade each other, whatever their sizes, the angle of the camera and the sun, and the room for a sun that turns holds what it needs after any turn up to that far.
+TEST_F(ModelAtlas3DTest, KeepsTheShadowsOfModelsApart) {
+    int checked = 0;
+    for (int round = 0; round < 600; ++round) {
+        Camera3D camera;
+        camera.projection = Camera3D::Projection::Orthographic;
+        camera.rotation = math::Quat::fromAxisAngle(math::Vec3::up(), draw(0.0F, 6.0F)) * math::Quat::fromAxisAngle(math::Vec3::right(), -draw(0.0F, math::Math::kPi * 0.5F));
+        const math::Vec3 sun = math::Vec3{draw(-1.0F, 1.0F), draw(-1.0F, -0.1F), draw(-1.0F, 1.0F)}.getNormalized();
+        const std::optional<SunShift3D> shift = SunShift3D::find(camera, sun);
+        if (!shift) {
+            continue;
+        }
+
+        const ModelReach3D::Reach first{.radius = draw(0.1F, 2.0F), .bottom = draw(-1.0F, 0.0F), .top = draw(0.2F, 5.0F)};
+        const ModelReach3D::Reach second{.radius = draw(0.1F, 2.0F), .bottom = draw(-1.0F, 0.0F), .top = draw(0.2F, 5.0F)};
+        const SunShift3D::Room left = shift->measure(first, 1.0F);
+        const SunShift3D::Room right = shift->measure(second, 1.0F);
+        const bool beside = random() % 2 == 0;
+        const math::Vec2 apart = beside ? math::Vec2{left.right - right.left, draw(left.bottom - right.top, left.top - right.bottom)} : math::Vec2{draw(left.left - right.right, left.right - right.left), left.top - right.bottom};
+        const math::Vec3 origin = camera.getRight() * apart.x + camera.getUp() * apart.y + camera.getForward() * shift->getDepth(apart);
+        ModelReach3D::Reach shrunk = second;
+        shrunk.radius *= 0.999F;
+        for (int sample = 0; sample < 200; ++sample) {
+            ASSERT_FALSE(meets(drawRim({}, first), sun, origin, shrunk)) << "round " << round;
+        }
+
+        const math::Vec3 turned = (sun + math::Vec3{draw(-0.03F, 0.03F), draw(-0.03F, 0.03F), draw(-0.03F, 0.03F)}).getNormalized();
+        const std::optional<SunShift3D> later = SunShift3D::find(camera, turned);
+        EXPECT_TRUE(!later || shift->measure(first, 1.0F, 0.07F).contains(later->measure(first, 1.0F))) << "round " << round;
+        ++checked;
+    }
+
+    EXPECT_GT(checked, 300);
 }
 
 } // namespace haylen::graphics3d

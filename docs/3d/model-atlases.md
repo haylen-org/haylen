@@ -1,6 +1,6 @@
 # 🖼️ Model atlases
 
-This guide explains how a game of 2D shows models of 3D: what a model atlas is, how a sprite draws the picture of a model, how models play and turn, their light, the size of a picture, what makes a picture draw again and what each one costs.
+This guide explains how a game of 2D shows models of 3D: what a model atlas is, how a sprite draws the picture of a model, how models play and turn, their light and shadows, the size of a picture, what makes a picture draw again and what each one costs.
 
 ## What a model atlas is
 
@@ -86,12 +86,32 @@ atlas.ambient.intensity = 0.6
 atlas.renderWorld.environment = lighting3d.newEnvironment({sky = 'procedural'})
 ```
 
-The lights shine on every model of the atlas. The lights that a file brings, such as the lamp of a miner, are left out with a line in the log, since they would shine on the models beside it too. A model casts no shadow on itself or on another model. Draw a soft ellipse under the sprite to ground it on the board:
+The lights shine on every model of the atlas. The lights that a file brings, such as the lamp of a miner, are left out with a line in the log, since they would shine on the models beside it too. Draw a soft ellipse under the sprite to ground it on the board, since no model of an atlas casts a shadow on the canvas:
 
 ```lua
 graphics2d.drawEllipse(x, y, 34, 12, m.color(0, 0, 0, 0.3))
 graphics2d.draw(hero.texture, x, y, hero.sprite)
 ```
+
+## Shadows of a model on itself
+
+An arm shades the body and a hat shades the face once the atlas asks for `shadows`:
+
+```lua
+self.atlas = graphics3d.newModelAtlas({unitsPerMeter = 90, shadows = true, owner = self})
+```
+
+The sun of the atlas then casts the shadow of each model on the model itself and never on another one. Turn the option on for models that are large on the screen, such as the heroes of a battle or the figures of a shop, whose shapes read better with it. Leave it off for a crowd of small pictures, where nobody sees it, since it has a price:
+
+- Each cell keeps free room beside it, as far as the shadow of the model could fall. With the camera and the sun that an atlas starts with, a person takes about half as much of the page again, and an animal twice as wide as it is high about a fifth more. An atlas that looks straight down on tall models can take more than twice the page. The picture and the sprite keep their size.
+- The models that changed draw once more, into the shadow map.
+- A sun that turns changes the light, so every cell draws again in each frame of its turn. The pages take a new layout only once the sun turned farther than the free room allows, which is about 4 degrees for a sun that keeps turning. Turn the sun of a day in steps, such as once in a few seconds, to keep the cells still between them.
+
+The property `castingShadows` tells whether the sun casts them now. It casts none while it shines nearly across the view, within about 14 degrees of a right angle to it, and none while the room of a model is larger than the device draws. The log says once why, the models draw on without shadows, and they come back once the sun turns or the model leaves.
+
+The atlas turns `castsShadows` of its sun on and off by itself, so ask for shadows with the option. The other lights of the atlas shine on every model, so a shadow of theirs would fall on the models beside it.
+
+The room follows the meshes at rest and through the clips of the file. A pose of your own code that reaches farther may shade the model beside it.
 
 ## What a cell keeps out
 
@@ -131,5 +151,7 @@ const haylen::graphics2d::Sprite sprite{.texture = hero.getTexture(), .source = 
 ```
 
 The sprite draws with the blend `Premultiplied`. The class behind the pages, `ViewCells3D`, is public too: a renderer of a plugin gives `Renderer3D::renderCells` an image, its cells and the instances that show in each one, and the renderer draws the ones that changed.
+
+The field `shadows` of the options asks for the shadows, and `ModelAtlas3D::isCastingShadows` tells whether the sun casts them.
 
 The [reference](../lua-api/graphics3d.md#modelatlas3d) lists every option and property.

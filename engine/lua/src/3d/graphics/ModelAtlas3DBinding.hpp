@@ -30,7 +30,7 @@ class ModelAtlas3DBinding final {
     static int create(lua_State* L);
 
   private:
-    static constexpr std::array<std::string_view, 9> kFields{"unitsPerMeter", "pitch", "yaw", "resolution", "pageSize", "samples", "toneMapping", "exposure", "owner"};
+    static constexpr std::array<std::string_view, 10> kFields{"unitsPerMeter", "pitch", "yaw", "resolution", "pageSize", "shadows", "samples", "toneMapping", "exposure", "owner"};
     static constexpr std::array<std::string_view, 3> kModelFields{"width", "height", "scale"};
 
     static int addModel(lua_State* L);
@@ -42,6 +42,7 @@ class ModelAtlas3DBinding final {
 
     // Pushes the light under the name, which the atlas at 1 keeps, so every read returns the same value.
     static void pushLight(lua_State* L, const char* name, haylen::graphics3d::LightInstance3D light);
+    static int isCastingShadows(lua_State* L);
     static int isPaused(lua_State* L);
     static int setPaused(lua_State* L);
     static int getModelCount(lua_State* L);

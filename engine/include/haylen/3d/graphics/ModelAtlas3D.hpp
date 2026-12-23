@@ -16,6 +16,7 @@
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/math/Vec3.hpp"
 
 namespace haylen::core {
 class Engine;
@@ -30,17 +31,19 @@ namespace haylen::graphics3d {
 class Graphics3DPlugin;
 class Model3D;
 class RenderWorld3D;
+class SunShift3D;
 
 // Draws models of 3D as pictures for a game of 2D, such as the characters of a board that sprites draw. The models stand in a world of the atlas, under its lights and seen from one angle without perspective, and each one draws into a cell of its own of the textures of the atlas, its pages, over a transparent background. A cell draws again only in the frames in which its model changed, such as while a clip plays. `Graphics3DPlugin::createModelAtlas` makes an atlas, which draws until it is destroyed.
 class ModelAtlas3D final {
   public:
-    // One meter of the models spans `unitsPerMeter` units of the design along the view. The camera looks down by `pitch` radians, from 0 at the side of the models to a quarter turn over them, and stands `yaw` radians around them from their front. The pictures hold `resolution` pixels for each pixel of the screen that they cover at their size, and a page is `pageSize` pixels wide and high, or as large as a model that needs more. The samples, the tone mapping and the exposure are those of a camera, and the atlas starts from the camera of the settings of the app for the ones that it leaves out.
+    // One meter of the models spans `unitsPerMeter` units of the design along the view. The camera looks down by `pitch` radians, from 0 at the side of the models to a quarter turn over them, and stands `yaw` radians around them from their front. The pictures hold `resolution` pixels for each pixel of the screen that they cover at their size, and a page is `pageSize` pixels wide and high, or as large as a model that needs more. The models cast the shadows of the sun of the atlas on themselves with `shadows`, for which their pictures lie farther apart in the pages. The samples, the tone mapping and the exposure are those of a camera, and the atlas starts from the camera of the settings of the app for the ones that it leaves out.
     struct Options {
         float unitsPerMeter = 100.0F;
         float pitch = math::Math::kPi / 6.0F;
         float yaw = 0.0F;
         float resolution = 1.0F;
         int pageSize = 1024;
+        bool shadows = false;
         std::optional<int> samples{};
         std::optional<std::string> toneMapping{};
         std::optional<float> exposure{};
@@ -81,6 +84,9 @@ class ModelAtlas3D final {
     [[nodiscard]] LightInstance3D getAmbient() const;
     [[nodiscard]] LightInstance3D getSun() const;
 
+    // Whether the sun casts the shadows that the options ask for. It casts none while it shines nearly across the view or while the room that a model needs for its shadow is larger than an image of the device, which the log says once, and none for an atlas without the option.
+    [[nodiscard]] bool isCastingShadows() const;
+
     // Whether the models hold still, without their clips and behaviors.
     [[nodiscard]] bool isPaused() const;
     void setPaused(bool value);
@@ -96,9 +102,16 @@ class ModelAtlas3D final {
     friend class Graphics3DPlugin;
 
     struct Page;
+    struct Margins;
     struct Entry;
 
-    // Places the models again once the density of the screen changed, before the nodes hand their places to the world, and draws the cells that changed into their pages.
+    // The most that a sun that keeps turning turns before the pages take another layout, in radians.
+    static constexpr float kTurnStep = 0.07F;
+
+    // A distance in meters past the far plane of every view of an atlas.
+    static constexpr float kShadowDistance = 1.0e6F;
+
+    // Places the models again once the density of the screen changed or the shadows of a sun that turned no longer fit, before the nodes hand their places to the world, and draws the cells that changed into their pages.
     void prepare();
     void draw();
 
@@ -107,6 +120,21 @@ class ModelAtlas3D final {
 
     [[nodiscard]] float measureDensity() const noexcept;
     void placeAll();
+
+    // The plane that the origins of the models take for the shadows of the sun, or nothing without the option, for a sun that shines nearly across the view and for a model whose room is larger than the device draws.
+    [[nodiscard]] std::unique_ptr<SunShift3D> findShift() const;
+    [[nodiscard]] math::Vec3 getSunDirection() const;
+
+    // The pixels around the picture of a model that its shadow needs on a plane, for a sun that turns by up to `turn` radians.
+    [[nodiscard]] Margins measureMargins(const Entry& entry, const SunShift3D& plane, float turn) const;
+    [[nodiscard]] bool holdsShadow(const Entry& entry, const SunShift3D& plane) const;
+
+    // Whether every model still has the room that its shadow needs on another plane.
+    [[nodiscard]] bool keepsRooms(const SunShift3D& plane) const;
+    void takeShift(std::unique_ptr<SunShift3D> plane);
+
+    // Moves the holder of a model to the place of its picture, on the plane of the shadows.
+    void stand(Entry& entry) const;
 
     // The size of the picture of a model in pixels. Throws `std::invalid_argument` for one that the device cannot draw.
     [[nodiscard]] math::Vec2 measurePicture(const Entry& entry, float pixelsPerUnit) const;
@@ -128,7 +156,7 @@ class ModelAtlas3D final {
 
     // Says which instance of the world shows in which cell, and draws the cells of a page that changed.
     void assignCells();
-    void drawPage(Page& page);
+    void drawPage(Page& page, float distance);
     void checkLive() const;
 
     core::Engine& engine;
@@ -146,6 +174,14 @@ class ModelAtlas3D final {
 
     // The pixels of the pages for each unit of the design.
     float density = 0.0F;
+
+    // The plane of the shadows, the direction of the sun that it was found for, how far the rooms of the pages let the sun turn, whether the sun turned in the frame before, whether a model that left may make room for the shadows again and whether the log told why there are none.
+    std::unique_ptr<SunShift3D> shift;
+    math::Vec3 sunDirection;
+    float turnRoom = 0.0F;
+    bool sunTurned = false;
+    bool shadowsPending = false;
+    bool shadowsRefused = false;
     core::Connection ending;
     core::Connection stopping;
     core::LifetimeSource lifetime;

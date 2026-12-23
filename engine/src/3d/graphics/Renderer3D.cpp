@@ -5588,6 +5588,10 @@ Renderer3D::State::Draw Renderer3D::State::makeCaster(const ShadowPlanner3D::Cas
 void Renderer3D::State::gatherCasters(View& view, std::size_t tile, std::span<const ShadowPlanner3D::Caster> planned, std::vector<Draw>& casters) const {
     const RenderWorld3D::Instances instances = view.world->getInstances();
     for (const ShadowPlanner3D::Caster& caster : planned) {
+        if (view.cells && !drawsInCell(view, instances, caster.place)) {
+            continue;
+        }
+
         casters.push_back(makeCaster(caster, instances));
         const Mesh3D& mesh = instances.meshes[caster.place];
         const Material3D& material = getMaterial(instances.materials[caster.place], mesh.getSubmeshes(caster.level)[caster.submesh].material);
@@ -12509,7 +12513,7 @@ bool Renderer3D::State::foldInstance(SurfaceDigest& digest, const RenderWorld3D:
         foldFloats(std::array{attribute.x, attribute.y, attribute.z, attribute.w});
     }
 
-    const std::uint64_t flags = (std::uint64_t{instances.stencils[place]} << 8U) | (instances.shadowOnly[place] != 0 ? 1U : 0U);
+    const std::uint64_t flags = (std::uint64_t{instances.stencils[place]} << 8U) | (instances.shadowOnly[place] != 0 ? 1U : 0U) | (instances.castsShadows[place] != 0 ? 2U : 0U) | (instances.receivesShadows[place] != 0 ? 4U : 0U);
     digest.value = fold(fold(fold(digest.value, flags), instances.layers[place]), instances.deformVersions[place]);
     digest.value = fold(fold(digest.value, batch.revision), batch.shown);
     bool moves = false;

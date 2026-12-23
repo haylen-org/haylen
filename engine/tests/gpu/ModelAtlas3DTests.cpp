@@ -19,15 +19,19 @@
 #include "haylen/3d/graphics/ModelData3D.hpp"
 #include "haylen/3d/graphics/Primitives3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
+#include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/Variant.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Rect2D.hpp"
+#include "haylen/math/Vec3.hpp"
+#include "haylen/nodes/Component.hpp"
 
 namespace haylen::graphics3d {
 
@@ -49,6 +53,26 @@ class GpuModelAtlas3DTest : public test::Renderer3DFixture {
         model.nodes.push_back({.name = "ball", .mesh = 0});
         model.scenes.push_back({.roots = {0}});
         return getGraphics3D().createModel(fixture->engine().getGraphics(), model);
+    }
+
+    // A model of boxes of the default material, each a size around a middle.
+    [[nodiscard]] Model3D makeBoxes(const std::vector<std::pair<math::Vec3, math::Vec3>>& boxes) {
+        ModelData3D model;
+        ModelData3D::Scene& scene = model.scenes.emplace_back();
+        for (const auto& [size, middle] : boxes) {
+            ModelData3D::Mesh& mesh = model.meshes.emplace_back();
+            mesh.data = Primitives3D::box({.size = size});
+            mesh.materials = {std::nullopt};
+            scene.roots.push_back(model.nodes.size());
+            model.nodes.push_back({.name = "box" + std::to_string(model.nodes.size()), .transform = {.position = middle}, .mesh = model.nodes.size()});
+        }
+
+        return getGraphics3D().createModel(fixture->engine().getGraphics(), model);
+    }
+
+    [[nodiscard]] std::shared_ptr<ModelAtlas3D> makeShadowAtlas(bool shadows) {
+        const float pixelsPerUnit = fixture->engine().getFrameComposer().getViewport().getPixelsPerUnit().x;
+        return getGraphics3D().createModelAtlas(fixture->engine(), {.unitsPerMeter = 40.0F, .resolution = 1.0F / pixelsPerUnit, .pageSize = 512, .shadows = shadows, .samples = 1, .toneMapping = "none"});
     }
 
     // Plays frames until every model drew its picture.
@@ -134,6 +158,46 @@ TEST_P(GpuModelAtlas3DTest, DrawsEachModelInsideItsOwnCellAlone) {
     const Light after = readTexture(kept.getTexture());
     EXPECT_EQ(cut(after, kept.getSprite().source), picture);
     EXPECT_TRUE(std::ranges::all_of(cut(after, moved.getSprite().source), [](float value) { return value == 0.0F; }));
+}
+
+// A table under the sun that an atlas starts with darkens its own foot, while a tower beside it, whose small picture hides how far its shadow falls, changes no byte of the picture of the table.
+TEST_P(GpuModelAtlas3DTest, ShadesAModelByItselfAlone) {
+    const Model3D table = makeBoxes({{{1.2F, 0.1F, 1.2F}, {0.0F, 0.05F, 0.0F}}, {{0.6F, 0.1F, 0.6F}, {0.0F, 0.8F, 0.0F}}});
+    const Model3D tower = makeBoxes({{{0.4F, 4.0F, 0.4F}, {0.0F, 2.0F, 0.0F}}});
+    const ModelAtlas3D::ModelOptions size{.width = 48.0F, .height = 48.0F};
+
+    const std::shared_ptr<ModelAtlas3D> plain = makeShadowAtlas(false);
+    const AtlasModel3D lit = ModelAtlas3D::addModel(plain, table, size);
+    const std::shared_ptr<ModelAtlas3D> atlas = makeShadowAtlas(true);
+    const AtlasModel3D shaded = ModelAtlas3D::addModel(atlas, table, size);
+    const AtlasModel3D neighbor = ModelAtlas3D::addModel(atlas, tower, size);
+    waitForPictures({lit, shaded, neighbor}, 48.0F);
+    ASSERT_TRUE(atlas->isCastingShadows());
+    ASSERT_EQ(shaded.getTexture(), neighbor.getTexture());
+
+    const std::vector<float> bright = cut(readTexture(lit.getTexture()), lit.getSprite().source);
+    const std::vector<float> beside = cut(readTexture(shaded.getTexture()), shaded.getSprite().source);
+    ASSERT_EQ(bright.size(), beside.size());
+    std::size_t darker = 0;
+    for (std::size_t index = 0; index < bright.size(); ++index) {
+        darker += bright[index] - beside[index] > 0.1F ? 1 : 0;
+    }
+
+    EXPECT_GT(darker, 100U) << "The top of the table shades its foot.";
+
+    // The light that changes draws every cell again, now without the shadow of the tower.
+    nodes::Component mesh = neighbor.getNode().getChildren().front().findComponent(getGraphics3D().getMeshType());
+    ASSERT_TRUE(mesh.isValid());
+    mesh.set("castsShadows", core::Variant::fromBool(false));
+    lighting3d::Light3D light = atlas->getRenderWorld()->getLight(atlas->getSun());
+    const float intensity = light.intensity;
+    for (const float step : {intensity * 0.5F, intensity}) {
+        light.intensity = step;
+        atlas->getRenderWorld()->setLight(atlas->getSun(), light);
+        fixture->frames(2);
+    }
+
+    EXPECT_EQ(cut(readTexture(shaded.getTexture()), shaded.getSprite().source), beside);
 }
 
 INSTANTIATE_TEST_SUITE_P(Devices, GpuModelAtlas3DTest, ::testing::ValuesIn(test::GpuFixture::getTestedApis()), test::GpuFixture::nameApi);

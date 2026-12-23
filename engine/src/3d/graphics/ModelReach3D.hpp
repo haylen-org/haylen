@@ -17,6 +17,8 @@ class Clip3D;
 
 namespace haylen::graphics3d {
 
+class Mesh3D;
+
 // Measures the upright cylinder around the up axis of a model that holds its meshes whole at any turn, at rest and through every clip of the model, which it plays on the processor in steps.
 class ModelReach3D final {
   public:
@@ -42,7 +44,11 @@ class ModelReach3D final {
     void addPose();
     void addNode(std::size_t node, const math::Mat4& parent);
     void addMesh(std::size_t node);
-    void add(const math::Sphere3D& sphere);
+
+    // A mesh without a skin reaches as far as both its sphere and its box do, where its targets move a vertex by up to `morphed` meters of the mesh.
+    void addPlaced(const Mesh3D& mesh, float morphed, const math::Mat4& placement);
+    void add(const Reach& part);
+    [[nodiscard]] static Reach measureSphere(const math::Sphere3D& sphere) noexcept;
 
     const Model3D& model;
     std::vector<math::Transform3D> transforms;

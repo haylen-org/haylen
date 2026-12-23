@@ -9,6 +9,7 @@
 
 #include "3d/graphics/CellShelves3D.hpp"
 #include "3d/graphics/ModelReach3D.hpp"
+#include "3d/graphics/SunShift3D.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/Model3D.hpp"
 #include "haylen/3d/graphics/ModelSounds3D.hpp"
@@ -80,6 +81,18 @@ struct ModelAtlas3D::Page {
     Extent height{};
 };
 
+// The pixels around the picture of a model that no other picture takes, so its shadow falls on no other model.
+struct ModelAtlas3D::Margins {
+    int left = 0;
+    int right = 0;
+    int top = 0;
+    int bottom = 0;
+
+    [[nodiscard]] bool contains(const Margins& other) const noexcept {
+        return left >= other.left && right >= other.right && top >= other.top && bottom >= other.bottom;
+    }
+};
+
 struct ModelAtlas3D::Entry {
     Model3D model;
     ModelReach3D::Reach reach{};
@@ -93,6 +106,12 @@ struct ModelAtlas3D::Entry {
     nodes3d::Node3D node{};
     Page* page = nullptr;
     std::uint32_t cell = ViewCells3D::kNone;
+
+    // The part of the page that the picture takes with its margins, the place of the origin of the model in the page and how far the origin stands along the view, in meters.
+    math::Rect2D room{};
+    Margins margins{};
+    math::Vec2 origin{};
+    float depth = 0.0F;
     AtlasModel3D::Sprite sprite{};
     bool shown = false;
 };
@@ -147,6 +166,17 @@ ModelAtlas3D::ModelAtlas3D(core::Engine& running, Graphics3DPlugin& plugin, Opti
     ambient = renderWorld->addLight({.type = lighting3d::Light3D::Type::Hemisphere, .color = math::Color::fromHex(0x9EBDFFFFU), .groundColor = math::Color::fromHex(0x524538FFU), .intensity = 0.9F});
     sun = renderWorld->addLight({.type = lighting3d::Light3D::Type::Directional, .color = math::Color::fromHex(0xFFF2DBFFU), .intensity = 3.0F, .direction = {-0.6F, -2.0F, -0.9F}});
     density = measureDensity();
+    if (options.shadows) {
+        // One map holds the shadows of a view, whose models all stand between the planes of the camera.
+        lighting3d::Light3D light = renderWorld->getLight(sun);
+        light.shadowCascades = 1;
+        light.shadowCascadeBlend = 0.0F;
+        light.shadowDistance = kShadowDistance;
+        light.shadowDistanceFade = 0.0F;
+        renderWorld->setLight(sun, light);
+        sunDirection = getSunDirection();
+        takeShift(findShift());
+    }
 
     // clang-format off
     engine.getGraphics().follow({.refill = [this] {
@@ -198,6 +228,11 @@ LightInstance3D ModelAtlas3D::getSun() const {
     return sun;
 }
 
+bool ModelAtlas3D::isCastingShadows() const {
+    checkLive();
+    return shift && renderWorld->containsLight(sun) && renderWorld->getLight(sun).castsShadows;
+}
+
 bool ModelAtlas3D::isPaused() const {
     checkLive();
     return world->isPaused();
@@ -246,6 +281,11 @@ AtlasModel3D ModelAtlas3D::addModel(const std::shared_ptr<ModelAtlas3D>& atlas, 
     nodes3d::NodeTree3D& tree = *atlas->world->getTree<nodes3d::NodeTree3D>();
     entry->holder = tree.add({.name = "model"});
     try {
+        if (atlas->shift && !atlas->holdsShadow(*entry, *atlas->shift)) {
+            atlas->takeShift(nullptr);
+            atlas->placeAll();
+        }
+
         atlas->take(*entry);
         entry->node = atlas->graphics.instantiate(model, tree, entry->holder, {});
     } catch (...) {
@@ -328,6 +368,7 @@ void ModelAtlas3D::remove(std::uint64_t key) {
     entries.erase(found);
     give(*entry);
     prunePages();
+    shadowsPending = options.shadows && !shift;
     if (entry->holder.isValid()) {
         entry->holder.destroy();
     }
@@ -350,17 +391,108 @@ void ModelAtlas3D::prepare() {
     }
 
     const float measured = measureDensity();
-    if (measured == density) {
+    const math::Vec3 direction = options.shadows ? getSunDirection() : sunDirection;
+    const bool resized = measured != density;
+    const bool turned = direction != sunDirection;
+    const bool turning = turned && sunTurned;
+    sunTurned = turned;
+    if (!resized && !turned && !shadowsPending) {
         return;
     }
 
     // A picture that the device cannot draw fails before any of them moves, so the pages keep what they show.
-    for (const auto& [key, entry] : entries) {
-        static_cast<void>(measurePicture(*entry, measured));
+    if (resized) {
+        for (const auto& [key, entry] : entries) {
+            static_cast<void>(measurePicture(*entry, measured));
+        }
     }
 
     density = measured;
+    sunDirection = direction;
+    shadowsPending = false;
+    std::unique_ptr<SunShift3D> plane = findShift();
+    const bool keeps = plane ? shift && keepsRooms(*plane) : !shift;
+    takeShift(std::move(plane));
+    if (keeps && !resized) {
+        for (const auto& [key, entry] : entries) {
+            stand(*entry);
+        }
+
+        return;
+    }
+
+    // A sun that keeps turning takes room for its next steps too, so most of its frames keep the layout.
+    turnRoom = turning ? kTurnStep : 0.0F;
     placeAll();
+}
+
+std::unique_ptr<SunShift3D> ModelAtlas3D::findShift() const {
+    if (!options.shadows) {
+        return nullptr;
+    }
+
+    const std::optional<SunShift3D> plane = SunShift3D::find(camera, sunDirection);
+    if (!plane || !std::ranges::all_of(entries, [this, &plane](const auto& held) { return holdsShadow(*held.second, *plane); })) {
+        return nullptr;
+    }
+
+    return std::make_unique<SunShift3D>(*plane);
+}
+
+// A light that is gone or that shines from a place has no direction, which no plane takes.
+math::Vec3 ModelAtlas3D::getSunDirection() const {
+    if (!renderWorld->containsLight(sun)) {
+        return {};
+    }
+
+    const lighting3d::Light3D& light = renderWorld->getLight(sun);
+    return light.type == lighting3d::Light3D::Type::Directional ? light.direction : math::Vec3{};
+}
+
+ModelAtlas3D::Margins ModelAtlas3D::measureMargins(const Entry& entry, const SunShift3D& plane, float turn) const {
+    const math::Vec2 picture = measurePicture(entry, density);
+    const float pixelsPerMeter = options.unitsPerMeter * density;
+    const float across = picture.x * 0.5F + static_cast<float>(Page::kBorder);
+    const float along = picture.y * 0.5F + static_cast<float>(Page::kBorder);
+    const float lowered = entry.middle * pixelsPerMeter;
+    const SunShift3D::Room room = plane.measure(entry.reach, entry.scale, turn);
+
+    // A margin past the largest image refuses the shadows whatever its size.
+    const auto largest = static_cast<float>(engine.getGraphics().getMaxTextureSize());
+    const auto measure = [pixelsPerMeter, largest](float meters, float covered) { return static_cast<int>(std::clamp(std::ceil(meters * pixelsPerMeter - covered), 0.0F, largest)); };
+    return {.left = measure(-room.left, across), .right = measure(room.right, across), .top = measure(room.top, along + lowered), .bottom = measure(-room.bottom, along - lowered)};
+}
+
+bool ModelAtlas3D::holdsShadow(const Entry& entry, const SunShift3D& plane) const {
+    const math::Vec2 picture = measurePicture(entry, density);
+    const Margins margins = measureMargins(entry, plane, kTurnStep);
+    const int largest = engine.getGraphics().getMaxTextureSize() - Page::kCorner - 2 * Page::kBorder;
+    return static_cast<int>(picture.x) + margins.left + margins.right <= largest && static_cast<int>(picture.y) + margins.top + margins.bottom <= largest;
+}
+
+bool ModelAtlas3D::keepsRooms(const SunShift3D& plane) const {
+    return std::ranges::all_of(entries, [this, &plane](const auto& held) { return held.second->margins.contains(measureMargins(*held.second, plane, 0.0F)); });
+}
+
+void ModelAtlas3D::takeShift(std::unique_ptr<SunShift3D> plane) {
+    const bool changed = (plane != nullptr) != (shift != nullptr);
+    shift = std::move(plane);
+    if (changed && renderWorld->containsLight(sun)) {
+        lighting3d::Light3D light = renderWorld->getLight(sun);
+        light.castsShadows = shift != nullptr;
+        renderWorld->setLight(sun, light);
+    }
+
+    if (!options.shadows || shift || shadowsRefused) {
+        return;
+    }
+
+    shadowsRefused = true;
+    if (SunShift3D::find(camera, sunDirection)) {
+        core::Log::warning("A model atlas casts no shadows, since the shadow of one of its models needs more room than this device draws. Give the model a smaller \"scale\", or the atlas a smaller \"unitsPerMeter\" or \"resolution\".");
+    } else {
+        core::Log::warning("A model atlas casts no shadows while its sun shines nearly across its view. Turn the direction of the sun toward the models as the atlas sees them, or away from them.");
+    }
 }
 
 // The highest pictures take their places first, so pictures of one height share their rows.
@@ -398,9 +530,12 @@ void ModelAtlas3D::take(Entry& entry) {
     const math::Vec2 size = measurePicture(entry, density);
     const int width = static_cast<int>(size.x) + 2 * Page::kBorder;
     const int height = static_cast<int>(size.y) + 2 * Page::kBorder;
+    entry.margins = shift ? measureMargins(entry, *shift, turnRoom) : Margins{};
+    const int roomWidth = width + entry.margins.left + entry.margins.right;
+    const int roomHeight = height + entry.margins.top + entry.margins.bottom;
     std::optional<math::Vec2> corner;
     for (const std::unique_ptr<Page>& page : pages) {
-        corner = page->shelves.take(width, height);
+        corner = page->shelves.take(roomWidth, roomHeight);
         if (corner) {
             entry.page = page.get();
             break;
@@ -408,28 +543,35 @@ void ModelAtlas3D::take(Entry& entry) {
     }
 
     if (!corner) {
-        entry.page = &addPage(std::min(std::max({width, height + Page::kCorner, options.pageSize}), engine.getGraphics().getMaxTextureSize()));
-        corner = entry.page->shelves.take(width, height);
+        entry.page = &addPage(std::min(std::max({roomWidth, roomHeight + Page::kCorner, options.pageSize}), engine.getGraphics().getMaxTextureSize()));
+        corner = entry.page->shelves.take(roomWidth, roomHeight);
     }
 
-    const math::Rect2D area{corner->x, corner->y, static_cast<float>(width), static_cast<float>(height)};
+    entry.room = {corner->x, corner->y, static_cast<float>(roomWidth), static_cast<float>(roomHeight)};
+    const math::Rect2D area{corner->x + static_cast<float>(entry.margins.left), corner->y + static_cast<float>(entry.margins.top), static_cast<float>(width), static_cast<float>(height)};
     constexpr auto border = static_cast<float>(Page::kBorder);
     entry.cell = entry.page->cells->add(area);
     ++entry.page->count;
     const math::Rect2D source{area.x + border, area.y + border, area.width - 2.0F * border, area.height - 2.0F * border};
     const float pixelsPerMeter = options.unitsPerMeter * density;
-    const math::Vec2 origin{source.x + source.width * 0.5F, source.y + source.height * 0.5F + entry.middle * pixelsPerMeter};
+    entry.origin = {source.x + source.width * 0.5F, source.y + source.height * 0.5F + entry.middle * pixelsPerMeter};
     entry.sprite = {
         .source = source,
         .width = source.width / density,
         .height = source.height / density,
         .pivotX = 0.5F,
-        .pivotY = (origin.y - source.y) / source.height,
+        .pivotY = (entry.origin.y - source.y) / source.height,
     };
 
-    // The origins of the models stand on one plane across the view, as far apart as their pictures lie in the page.
-    entry.holder.setPosition((camera.getRight() * origin.x - camera.getUp() * origin.y) / pixelsPerMeter);
+    stand(entry);
     entry.holder.setScale({entry.scale, entry.scale, entry.scale});
+}
+
+// The origins of the models stand on one plane, across the view or for shadows across the sun, as far apart in the view as their pictures lie in the page.
+void ModelAtlas3D::stand(Entry& entry) const {
+    const math::Vec2 place = math::Vec2{entry.origin.x, -entry.origin.y} / (options.unitsPerMeter * density);
+    entry.depth = shift ? shift->getDepth(place) : 0.0F;
+    entry.holder.setPosition(camera.getRight() * place.x + camera.getUp() * place.y + camera.getForward() * entry.depth);
 }
 
 void ModelAtlas3D::give(Entry& entry) {
@@ -437,7 +579,7 @@ void ModelAtlas3D::give(Entry& entry) {
         return;
     }
 
-    entry.page->shelves.give(entry.page->cells->getArea(entry.cell));
+    entry.page->shelves.give(entry.room);
     entry.page->cells->remove(entry.cell);
     --entry.page->count;
     entry.page = nullptr;
@@ -468,17 +610,21 @@ void ModelAtlas3D::draw() {
     }
 
     float reach = 0.0F;
+    float nearest = std::numeric_limits<float>::max();
+    float farthest = std::numeric_limits<float>::lowest();
     for (const auto& [key, entry] : entries) {
+        nearest = std::min(nearest, entry->depth);
+        farthest = std::max(farthest, entry->depth);
         const float height = std::max(std::abs(entry->reach.top), std::abs(entry->reach.bottom));
         reach = std::max(reach, std::sqrt(entry->reach.radius * entry->reach.radius + height * height) * entry->scale);
     }
 
     // The planes of the camera leave twice the reach of the largest model to a pose that code moves farther than the clips do.
     camera.nearPlane = reach;
-    camera.farPlane = reach * 5.0F;
+    camera.farPlane = reach * 5.0F + farthest - nearest;
     assignCells();
     for (const std::unique_ptr<Page>& page : pages) {
-        drawPage(*page);
+        drawPage(*page, reach * 3.0F - nearest);
     }
 }
 
@@ -504,7 +650,7 @@ void ModelAtlas3D::assignCells() {
     }
 }
 
-void ModelAtlas3D::drawPage(Page& page) {
+void ModelAtlas3D::drawPage(Page& page, float distance) {
     Renderer3D& renderer = engine.getService<Renderer3D>();
     renderer.findChangedCells(*renderWorld, *page.cells);
     if (page.cells->collectChanged().empty()) {
@@ -517,7 +663,6 @@ void ModelAtlas3D::drawPage(Page& page) {
     const math::Rect2D area{std::min(changed.x, static_cast<float>(page.side - width)), std::min(changed.y, static_cast<float>(page.side - height)), static_cast<float>(width), static_cast<float>(height)};
     const float pixelsPerMeter = options.unitsPerMeter * density;
     const math::Vec2 center = area.getCenter();
-    const float distance = camera.nearPlane * 3.0F;
     camera.orthographicSize = area.height / pixelsPerMeter;
     camera.position = (camera.getRight() * center.x - camera.getUp() * center.y) / pixelsPerMeter - camera.getForward() * distance;
     static_cast<void>(renderer.renderCells(renderWorld, camera, page.cells, area));

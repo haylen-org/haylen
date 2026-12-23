@@ -27,6 +27,7 @@ using haylen::graphics3d::ModelAtlas3D;
 void ModelAtlas3DBinding::install(lua_State* L) {
     lua::ClassBuilder<ModelAtlas3D> builder(L);
     builder.property("ambient", &lua::Binding::native<&getAmbient>);
+    builder.property("castingShadows", &lua::Binding::native<&isCastingShadows>);
     builder.property("modelCount", &lua::Binding::native<&getModelCount>);
     builder.property("options", &lua::Binding::native<&getOptions>);
     builder.property("pageCount", &lua::Binding::native<&getPageCount>);
@@ -48,6 +49,7 @@ int ModelAtlas3DBinding::create(lua_State* L) {
         fields->read("yaw", options.yaw);
         fields->read("resolution", options.resolution);
         fields->read("pageSize", options.pageSize);
+        fields->read("shadows", options.shadows);
         fields->read("samples", options.samples);
         fields->read("toneMapping", options.toneMapping);
         fields->read("exposure", options.exposure);
@@ -84,7 +86,7 @@ int ModelAtlas3DBinding::destroy(lua_State* L) {
 
 int ModelAtlas3DBinding::getOptions(lua_State* L) {
     const ModelAtlas3D::Options& options = lua::Userdata::check<ModelAtlas3D>(L, 1).getOptions();
-    lua_createtable(L, 0, 8);
+    lua_createtable(L, 0, 9);
     lua::Stack::push(L, options.unitsPerMeter);
     lua_setfield(L, -2, "unitsPerMeter");
     lua::Stack::push(L, options.pitch);
@@ -95,6 +97,8 @@ int ModelAtlas3DBinding::getOptions(lua_State* L) {
     lua_setfield(L, -2, "resolution");
     lua::Stack::push(L, options.pageSize);
     lua_setfield(L, -2, "pageSize");
+    lua::Stack::push(L, options.shadows);
+    lua_setfield(L, -2, "shadows");
     lua::Stack::push(L, options.samples);
     lua_setfield(L, -2, "samples");
     lua::Stack::push(L, options.toneMapping);
@@ -130,6 +134,11 @@ void ModelAtlas3DBinding::pushLight(lua_State* L, const char* name, haylen::grap
     lua::Userdata::emplace<haylen::graphics3d::LightInstance3D>(L, light);
     lua::Userdata::setField(L, -1, "world", lua_absindex(L, -2));
     lua::Userdata::setField(L, 1, name, lua_gettop(L));
+}
+
+int ModelAtlas3DBinding::isCastingShadows(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<ModelAtlas3D>(L, 1).isCastingShadows());
+    return 1;
 }
 
 int ModelAtlas3DBinding::isPaused(lua_State* L) {
