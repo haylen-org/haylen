@@ -254,11 +254,13 @@ void BodyParts2D::destroy(std::optional<std::uint32_t> child) {
     }
 }
 
+// The mass follows the parts only once a density changes, so a mass, a center or an inertia set by hand stays through every other setting.
 void BodyParts2D::update() {
     const physics2d::Simulation2D::BodyShape& record = simulation.bodyShapes.at(id);
     const float scale = simulation.getScale();
     const std::vector<CollisionShape2D::Child> children = record.shape && record.shape->getKind() == CollisionShape2D::Kind::Compound ? std::get<CollisionShape2D::Compound>(record.shape->getGeometry()).children : std::vector<CollisionShape2D::Child>{};
 
+    bool weighs = false;
     for (const b2ShapeId part : read(id)) {
         const std::optional<std::uint32_t> index = Converter2D::toChild(part);
         const CollisionShape2D::Child* child = index ? &children[*index] : nullptr;
@@ -268,6 +270,7 @@ void BodyParts2D::update() {
 
         const b2SurfaceMaterial surface = Converter2D::toSurfaceMaterial(material, scale);
         b2Shape_SetSurfaceMaterial(part, &surface);
+        weighs = weighs || b2Shape_GetDensity(part) != material.density;
         b2Shape_SetDensity(part, material.density, false);
         b2Shape_SetFilter(part, Converter2D::toFilter(filter));
         b2Shape_EnableContactEvents(part, record.events.contact);
@@ -277,7 +280,9 @@ void BodyParts2D::update() {
         applyOneWay(part, material, rotation);
     }
 
-    b2Body_UpdateMassFromShapes(b2LoadBodyId(id));
+    if (weighs) {
+        b2Body_UpdateMassFromShapes(b2LoadBodyId(id));
+    }
 }
 
 std::vector<Body2D::Outline> BodyParts2D::getOutlines(std::uint64_t body, float scale) {

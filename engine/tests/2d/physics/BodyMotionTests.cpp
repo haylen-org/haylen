@@ -82,6 +82,23 @@ TEST_F(BodyMotion2DTest, LowCentersOfMassTurnBodiesUpright) {
     EXPECT_THROW(tumbler.setMass(-1.0F), std::invalid_argument);
 }
 
+TEST_F(BodyMotion2DTest, KeepsAMassSetByHandUntilTheDensityOrTheShapeChanges) {
+    Body2D crate = world.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{{60.0F, 60.0F}})});
+    const float weight = crate.getMass();
+    crate.setMassData({.mass = 5.0F, .center = {10.0F, 0.0F}, .inertia = 90000.0F});
+
+    crate.setFilter({.category = 2, .mask = 2});
+    crate.setEvents({.contact = false});
+    crate.setMaterial({.friction = 0.1F});
+    crate.setSensor(true);
+    EXPECT_NEAR(crate.getMass(), 5.0F, 1e-4F);
+    EXPECT_NEAR(crate.getCenterOfMass().x, 10.0F, 1e-3F);
+
+    crate.setMaterial({.density = 2.0F});
+    EXPECT_NEAR(crate.getMass(), weight * 2.0F, 1e-3F);
+    EXPECT_NEAR(crate.getCenterOfMass().x, 0.0F, 1e-3F);
+}
+
 TEST_F(BodyMotion2DTest, RollingResistanceStopsBalls) {
     floor(100.0F);
     const std::shared_ptr<const CollisionShape2D> ball = CollisionShape2D::make(CollisionShape2D::Circle{20.0F});
