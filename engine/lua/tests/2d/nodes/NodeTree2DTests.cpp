@@ -77,6 +77,27 @@ TEST(Nodes2DTest, BuildsSavesAndDestroysTreesFromLua) {
     EXPECT_NE(fixture.lua("local gone = tree:add({}) gone:destroy() tree:newNodeList({gone})").find("The 2D node was destroyed."), std::string::npos);
 }
 
+// The data of a node lasts until every listener heard that it goes, and a listener that raises an error keeps the node with its data and its listeners.
+TEST(Nodes2DTest, KeepsTheDataOfANodeUntilItsListenersHeardThatItGoes) {
+    test::LuaFixture fixture;
+    // clang-format off
+    EXPECT_EQ(fixture.lua(R"(
+        local tree = require('haylen.nodes2d').tree(require('haylen.nodes').newWorld())
+        local crate = tree:add({name = 'crate', data = {coins = 3}})
+        local heard, left = {}, setmetatable({}, {__mode = 'v'})
+        local failing = crate:on('destroyed', function() error('Busy.') end)
+        tree:on('destroyed', function(node) heard[#heard + 1] = 'tree ' .. node.data.coins end)
+        crate:on('destroyed', function(node) heard[#heard + 1] = 'node ' .. node.data.coins left[1] = node.data end)
+        local ended = pcall(crate.destroy, crate)
+        local kept = crate.data.coins
+        failing:disconnect()
+        crate:destroy()
+        collectgarbage()
+        return tostring(ended) .. ' ' .. kept .. ' ' .. table.concat(heard, ',') .. ' ' .. tostring(crate.valid) .. ' ' .. tostring(left[1])
+    )"), "false 3 tree 3,tree 3,node 3 false nil");
+    // clang-format on
+}
+
 TEST(Nodes2DTest, DrawsTheComponentsThatCodeChanges) {
     test::LuaFixture fixture({{"content/units/tank.png", test::TestFiles::toText(test::TestFiles::pngImage(16, 16, 0xFFFFFFFFU))}, {"content/effects/spark.particles", R"({"texture": "../units/tank.png", "rate": 0, "bursts": [{"time": 0, "count": 4}], "cycle": "once", "duration": 0.1, "speed": 0})"}});
     // clang-format off

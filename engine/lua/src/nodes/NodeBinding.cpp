@@ -43,12 +43,12 @@ const NodeBinding::Classes& NodeBinding::getClasses(haylen::nodes::Dimension dim
     return classes[static_cast<std::size_t>(dimension) - 2];
 }
 
-// The tree keeps the data tables of its nodes in its user value, forgets the table of a node as it goes and gives the copy of a node a copy of its table.
+// The tree keeps the data tables of its nodes in its user value, forgets the table of a node once every listener heard that it goes and gives the copy of a node a copy of its table.
 void NodeBinding::addTree(lua_State* L, NodeTree& tree) {
     const NodeTree* raw = &tree;
     lua_State* main = lua::Runtime::getMainThread(L);
     // clang-format off
-    tree.destroyed.connect([raw, main](const Node& node) {
+    tree.removed.connect([raw, main](const Node& node) {
         forgetData(calling != nullptr ? calling : main, raw, node.getKey());
     });
     tree.cloned.connect([raw, main](const Node& source, const Node& copy) {

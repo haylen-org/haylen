@@ -315,9 +315,9 @@ void NodeTree::announce(std::int32_t index, std::uint32_t generation) {
         notify(handle(parents[slot]).getKey(), NodeEvent::ChildRemoved, node);
     }
 
-    if (const auto watched = watchers.find(node.getKey()); watched != watchers.end() && holds(slot, generation)) {
-        const std::shared_ptr<Watchers> held = std::move(watched->second);
-        watchers.erase(watched);
+    if (const auto watched = watchers.find(node.getKey()); watched != watchers.end() && holds(slot, generation) && !watched->second->leaving) {
+        const std::shared_ptr<Watchers> held = watched->second;
+        const LeavingScope scope(*held);
         held->signals[static_cast<std::size_t>(NodeEvent::Destroyed)].emit(node);
     }
 
@@ -330,6 +330,7 @@ void NodeTree::recycle(std::int32_t index) {
     const auto slot = static_cast<std::size_t>(index);
     const Node node = handle(index);
     components.removeNode(node);
+    removed.emit(node);
     watchers.erase(node.getKey());
     unlink(index);
     dropTags(static_cast<std::uint32_t>(index));

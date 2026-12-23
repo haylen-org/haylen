@@ -188,6 +188,9 @@ class NodeTree : public std::enable_shared_from_this<NodeTree> {
     // Emits every node right before it goes, descendants before their parents, before the listeners of the node hear it.
     core::Signal<const Node&> destroyed;
 
+    // Emits every node as it leaves its place, once every listener heard of it and its components are gone, so what keeps state for nodes by their key drops its own. A node that a listener kept by raising an error emits nothing. A slot neither throws nor changes the tree.
+    core::Signal<const Node&> removed;
+
     // Emits every node that moved under another parent, after the move.
     core::Signal<const Node&> parentChanged;
 
@@ -370,6 +373,26 @@ class NodeTree : public std::enable_shared_from_this<NodeTree> {
     // The listeners of one node, one signal for each event, which an emit holds while it runs, so a listener may destroy the node.
     struct Watchers {
         std::array<core::Signal<const Node&>, kEvents> signals;
+
+        // Whether the listeners hear right now that the node goes, which one of them that destroys the node never makes them hear again.
+        bool leaving = false;
+    };
+
+    // Marks the listeners of a node that goes while they hear of it, even when one of them throws, which keeps the node with its listeners.
+    class LeavingScope final {
+      public:
+        explicit LeavingScope(Watchers& held) noexcept : watchers(held) {
+            watchers.leaving = true;
+        }
+        ~LeavingScope() {
+            watchers.leaving = false;
+        }
+
+        LeavingScope(const LeavingScope&) = delete;
+        LeavingScope& operator=(const LeavingScope&) = delete;
+
+      private:
+        Watchers& watchers;
     };
 
     // The nodes on their way out, each with the generation it had and whether its listeners heard of it, deepest last.

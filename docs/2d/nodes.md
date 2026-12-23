@@ -207,7 +207,7 @@ A `Node2D` value in Lua is a handle: a small reference to a node that lives insi
 
 A node goes away with `node:destroy()`, which also destroys its descendants, deepest first, or with `tree:clear()`. After that, every member of an old handle raises `The node was destroyed.`, except `valid`, which turns `false`. Code that keeps a node too long fails at once instead of drawing a stale object.
 
-To clean up your own state when a node goes, listen to its `'destroyed'` event. The listener runs right before the node goes, and it ends with its owner, like every listener of the engine, as the [subscription scopes](../core/lifecycle.md#subscription-scopes) explain. Nodes of 2D report the same events as nodes of 3D, which the [3D nodes guide](../3d/nodes.md#node-handles-and-events) lists.
+To clean up your own state when a node goes, listen to its `'destroyed'` event. The listener runs right before the node goes, so the node still answers there with its `data`, and an error that it raises reaches the caller of `node:destroy()` and keeps the node in the tree. The listener ends with its owner, like every listener of the engine, as the [subscription scopes](../core/lifecycle.md#subscription-scopes) explain. Nodes of 2D report the same events as nodes of 3D, which the [3D nodes guide](../3d/nodes.md#node-handles-and-events) lists.
 
 Each node also has a `data` table for the app, such as the health of a unit. Every handle of the node returns the same table, and the table goes away with the node.
 

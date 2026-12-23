@@ -204,7 +204,7 @@ A node tells listeners what happens to it with `node:on(event, listener, {owner 
 
 | Event | When |
 | --- | --- |
-| `destroyed` | Right before the node goes. |
+| `destroyed` | Right before the node goes, so the node still answers with its `data`. An error of the listener reaches the caller of `node:destroy()` and keeps the node in the tree. |
 | `parentChanged` | After the node moved under another parent. |
 | `childAdded` | After a child joined the node, which the listener receives. |
 | `childRemoved` | After a child left the node, by a new parent or its destruction, which the listener receives. |
