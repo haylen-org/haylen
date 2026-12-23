@@ -112,8 +112,9 @@ float ColorField::measureSquare(Context& context) const {
     return std::max(bar, kPickerWidth - bars * bar);
 }
 
+// The color that an app sets back from the event `change` holds bytes, which name the hue and the saturation of a dark or a pale color only roughly, so the picker keeps what the person picked while the bytes stay the same.
 void ColorField::followValue() {
-    if (value == pickedColor) {
+    if (value.toRgba8() == pickedColor.toRgba8()) {
         return;
     }
 
