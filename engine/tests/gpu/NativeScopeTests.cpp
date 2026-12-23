@@ -41,6 +41,7 @@ TEST_P(GpuNativeScopeTest, RunsANativePassBetweenThePassesOfTheDevice) {
     device().applyViewport({0.0F, 0.0F, static_cast<float>(kWidth) / 2.0F, static_cast<float>(kHeight)});
     drawPlane(blue);
     device().endPass();
+    device().commit();
 
     const Pixels pixels = read(target, kWidth, kHeight);
     ASSERT_EQ(pixels.bytes.size(), static_cast<std::size_t>(kWidth) * kHeight * 4U);

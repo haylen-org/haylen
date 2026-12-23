@@ -192,7 +192,7 @@ TEST_P(GpuComputeTest, SpecializesTheConstantsOfEachVariant) {
     }
 
     for (const auto& [name, mark] : std::array<std::pair<std::string_view, std::uint32_t>, 2>{{{"marked", 2}, {"marked_red", 1}}}) {
-        const Device::Buffer marked = makeBuffer({.size = sizeof(std::uint32_t), .usage = {.storage = true, .copySource = true}, .label = "haylen-test-marked"});
+        const Device::Buffer marked = makeBuffer({.size = sizeof(std::uint32_t), .usage = {.storage = true, .copySource = true}, .update = Device::BufferUpdate::Dynamic, .label = "haylen-test-marked"});
         Device::ComputeBindings bindings;
         bindings.storageBuffers[0] = marked;
         device().beginComputePass("haylen-test-marked");
