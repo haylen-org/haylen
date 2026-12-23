@@ -102,7 +102,7 @@ void SoundGraphSource::fetch(const SoundGraphSet::Playback& playback) {
     }
 
     const std::size_t stride = stream->getChannels();
-    std::copy_n(chunk.begin() + static_cast<std::ptrdiff_t>(taken * stride), channels, history.back().begin());
+    std::copy_n(chunk.begin() + static_cast<std::ptrdiff_t>(taken * stride), std::min<std::size_t>(stride, channels), history.back().begin());
     ++taken;
 }
 
