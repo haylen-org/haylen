@@ -9,6 +9,7 @@ from haylen.model.core_contributions import CoreContributions
 from haylen.model.file_type import FileType
 from haylen.model.resolved_project import ResolvedProject
 from haylen.platforms.desktop.desktop_app import DesktopApp
+from haylen.platforms.desktop.linux_entries import LinuxEntries
 
 
 class DesktopLinks:
@@ -43,6 +44,12 @@ class DesktopLinks:
                 lines.append("  </mime-type>")
         lines.append("</mime-info>")
         return "\n".join(lines) + "\n"
+
+    @staticmethod
+    def entry_program(executable: Path) -> str:
+        """Writes the full path of a program for the key `Exec` of a desktop entry, in the quotes that a path with a space needs, with the escapes of a quoted argument and then those of a value."""
+        quoted = re.sub(r'(["`$\\])', r"\\\1", str(executable)).replace("%", "%%")
+        return LinuxEntries.entry_text(f'"{quoted}"')
 
     @staticmethod
     def inno_text(value: str) -> str:
@@ -105,7 +112,7 @@ class DesktopLinks:
         name = f"{app.identifier}.desktop"
         executable = installed / "bin" / app.executable
         entry = (installed / "share" / "applications" / name).read_text(encoding="utf-8")
-        entry = re.sub(r"^Exec=.*$", lambda _: f"Exec={executable} --link %u", entry, flags=re.MULTILINE)
+        entry = re.sub(r"^Exec=.*$", lambda _: f"Exec={DesktopLinks.entry_program(executable)} --link %u", entry, flags=re.MULTILINE)
         applications = Path.home() / ".local" / "share" / "applications"
         applications.mkdir(parents=True, exist_ok=True)
         shown = ", ".join(f'"{handled}"' for handled in (*schemes, *mime_types))

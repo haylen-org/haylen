@@ -63,6 +63,18 @@ class DesktopLinksTest:
         assert not (project / DesktopLinks.SCRIPT).exists()
         assert "CPACK_INNOSETUP" not in (project / "app.cmake").read_text(encoding="utf-8")
 
+    def test_a_run_registers_the_links_of_an_app_whose_folder_holds_a_space(self, fixture: DesktopFixture, monkeypatch: pytest.MonkeyPatch):
+        monkeypatch.setattr(Path, "home", staticmethod(lambda: fixture.folder / "home"))
+        monkeypatch.setattr("haylen.platforms.desktop.desktop_links.shutil.which", lambda _: None)
+        installed = fixture.folder / "my games" / "products"
+        entry = installed / "share" / "applications" / "com.haylen.app.island.desktop"
+        entry.parent.mkdir(parents=True)
+        entry.write_text("[Desktop Entry]\nExec=tiny-island --link %u\n", encoding="utf-8")
+        app = DesktopApp.of(AppManifest.load(self.app(fixture)))
+        DesktopLinks(fixture.context).register_linux(app, ("island",), (), installed)
+        registered = (fixture.folder / "home" / ".local" / "share" / "applications" / entry.name).read_text(encoding="utf-8")
+        assert f'Exec="{installed}/bin/tiny-island" --link %u\n' in registered
+
     def files_app(self, fixture: DesktopFixture) -> Path:
         app = fixture.app({"name": "Tiny Island", "identifier": "com.haylen.app.island", "plugins": {"files": {}}}, "tiny-island")
         level = {
