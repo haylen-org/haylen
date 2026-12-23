@@ -109,12 +109,14 @@ class ContentServer final {
 
     // Answers one request, and answers whether the connection may carry the next one.
     bool serve(LoopbackPeer& peer, const std::string& head);
+    bool respond(LoopbackPeer& peer, const std::string& head);
 
     // Sends the head and the body of a file answer, which a drop ends early, and answers whether the whole body went out.
     bool sendFile(LoopbackPeer& peer, const std::filesystem::path& file, const Answer& answer, std::uint64_t limit, Exchange& exchange);
 
     [[nodiscard]] std::string getValidator(const std::string& path);
-    void record(Exchange exchange);
+    std::shared_ptr<Exchange> record(Exchange exchange);
+    void addBytes(Exchange& exchange, std::uint64_t bytes);
 
     std::filesystem::path folder;
     std::atomic<bool> ignoresRanges = false;
@@ -130,7 +132,7 @@ class ContentServer final {
     mutable std::mutex mutex;
     std::map<std::string, int> versions;
     std::map<std::string, int> statuses;
-    std::vector<Exchange> exchanges;
+    std::vector<std::shared_ptr<Exchange>> exchanges;
 
     // Declared last, so its handlers end before what they touch goes.
     LoopbackServer server;

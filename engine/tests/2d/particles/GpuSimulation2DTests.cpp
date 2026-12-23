@@ -89,7 +89,7 @@ class GpuSimulation2DTest : public ::testing::Test {
         }));
         // clang-format on
         EXPECT_EQ(fixture->engine().getError(), nullptr);
-        const gpu::NullDevice::FrameRecord& frame = fixture->device().getGpu().getLastFrame();
+        const gpu::NullDevice::FrameRecord& frame = dynamic_cast<const gpu::NullDevice&>(fixture->engine().getGraphics().getGpu()).getLastFrame();
         int indirect = 0;
         for (const gpu::NullDevice::PassRecord& pass : frame.passes) {
             indirect += pass.indirectDraws;

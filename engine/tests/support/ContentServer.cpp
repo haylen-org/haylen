@@ -44,14 +44,19 @@ void ContentServer::dropAfter(std::uint64_t bytes, int times) noexcept {
 
 std::vector<ContentServer::Exchange> ContentServer::getExchanges() const {
     std::scoped_lock lock(mutex);
-    return exchanges;
+    std::vector<Exchange> copies;
+    for (const std::shared_ptr<Exchange>& exchange : exchanges) {
+        copies.push_back(*exchange);
+    }
+
+    return copies;
 }
 
 std::uint64_t ContentServer::getSentBytes() const {
     std::scoped_lock lock(mutex);
     std::uint64_t total = 0;
-    for (const Exchange& exchange : exchanges) {
-        total += exchange.bytes;
+    for (const std::shared_ptr<Exchange>& exchange : exchanges) {
+        total += exchange->bytes;
     }
 
     return total;
@@ -67,11 +72,15 @@ std::string ContentServer::getValidator(const std::string& path) {
     return std::format("\"{}-{}\"", path.size(), versions[path]);
 }
 
-// Every answer ends with its record, which also ends its count among the requests the server answers at once.
-void ContentServer::record(Exchange exchange) {
+// Records an answer before its first byte leaves, so a client that holds a byte of it always finds it among the exchanges.
+std::shared_ptr<ContentServer::Exchange> ContentServer::record(Exchange exchange) {
     std::scoped_lock lock(mutex);
-    exchanges.push_back(std::move(exchange));
-    --concurrent;
+    return exchanges.emplace_back(std::make_shared<Exchange>(std::move(exchange)));
+}
+
+void ContentServer::addBytes(Exchange& exchange, std::uint64_t bytes) {
+    std::scoped_lock lock(mutex);
+    exchange.bytes += bytes;
 }
 
 // Reads the bounds of a single range of bytes, "first-last" or "first-", and refuses anything else.
@@ -126,13 +135,19 @@ void ContentServer::serveConnection(LoopbackPeer& peer) {
 }
 
 bool ContentServer::serve(LoopbackPeer& peer, const std::string& head) {
+    const int answering = ++concurrent;
+    for (int most = mostConcurrent.load(); answering > most && !mostConcurrent.compare_exchange_weak(most, answering);) {}
+    const bool carriesNext = respond(peer, head);
+    --concurrent;
+    return carriesNext;
+}
+
+bool ContentServer::respond(LoopbackPeer& peer, const std::string& head) {
     const std::string target = HttpHead::getTarget(head);
     const std::string range = HttpHead::findField(head, "Range").value_or("");
     const std::string ifRange = HttpHead::findField(head, "If-Range").value_or("");
     const std::string path = target.substr(1, target.find('?') == std::string::npos ? std::string::npos : target.find('?') - 1);
     Exchange exchange{.path = path};
-    const int answering = ++concurrent;
-    for (int most = mostConcurrent.load(); answering > most && !mostConcurrent.compare_exchange_weak(most, answering);) {}
     {
         std::scoped_lock lock(mutex);
         if (const auto found = statuses.find(path); found != statuses.end()) {
@@ -145,9 +160,8 @@ bool ContentServer::serve(LoopbackPeer& peer, const std::string& head) {
     }
 
     if (exchange.status != 0) {
-        const bool sent = peer.write(std::format("HTTP/1.1 {} {}\r\nContent-Length: 0\r\n\r\n", exchange.status, getReason(exchange.status)));
-        record(std::move(exchange));
-        return sent;
+        const int status = record(std::move(exchange))->status;
+        return peer.write(std::format("HTTP/1.1 {} {}\r\nContent-Length: 0\r\n\r\n", status, getReason(status)));
     }
 
     const std::uint64_t size = std::filesystem::file_size(file);
@@ -159,16 +173,14 @@ bool ContentServer::serve(LoopbackPeer& peer, const std::string& head) {
         if (!readRange(std::string_view(range).substr(6), first, last)) {
             ADD_FAILURE() << "The content server received the range \"" << range << "\", which is no single range of bytes.";
             exchange.status = 400;
-            const bool sent = peer.write("HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\n\r\n");
             record(std::move(exchange));
-            return sent;
+            return peer.write("HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\n\r\n");
         }
 
         if (first >= size) {
             exchange.status = 416;
-            const bool sent = peer.write(std::format("HTTP/1.1 416 Range Not Satisfiable\r\nContent-Range: bytes */{}\r\nContent-Length: 0\r\n\r\n", size));
             record(std::move(exchange));
-            return sent;
+            return peer.write(std::format("HTTP/1.1 416 Range Not Satisfiable\r\nContent-Range: bytes */{}\r\nContent-Length: 0\r\n\r\n", size));
         }
 
         last = std::min(last, size - 1);
@@ -196,8 +208,7 @@ bool ContentServer::serve(LoopbackPeer& peer, const std::string& head) {
     }
 
     const std::uint64_t limit = drop ? std::min(answer.length, dropBytes.load()) : answer.length;
-    const bool whole = sendFile(peer, file, answer, limit, exchange);
-    record(std::move(exchange));
+    const bool whole = sendFile(peer, file, answer, limit, *record(std::move(exchange)));
 
     // A body that ends early closes its connection, so the client sees it end, as the body of a live answer ends.
     return whole && !drop && !live;
@@ -208,7 +219,6 @@ bool ContentServer::sendFile(LoopbackPeer& peer, const std::filesystem::path& fi
     stream.seekg(static_cast<std::streamoff>(answer.offset));
     if (!stream) {
         ADD_FAILURE() << "The content server could not read \"" << file.string() << "\".";
-        exchange.status = 500;
         std::ignore = peer.write("HTTP/1.1 500 Internal Server Error\r\nContent-Length: 0\r\n\r\n");
         return false;
     }
@@ -225,21 +235,23 @@ bool ContentServer::sendFile(LoopbackPeer& peer, const std::filesystem::path& fi
     std::this_thread::sleep_for(std::chrono::milliseconds(delay.load()));
 
     std::string buffer(kBodyChunk, '\0');
-    while (exchange.bytes < limit) {
-        const auto count = static_cast<std::streamsize>(std::min<std::uint64_t>(buffer.size(), limit - exchange.bytes));
+    std::uint64_t sent = 0;
+    while (sent < limit) {
+        const auto count = static_cast<std::streamsize>(std::min<std::uint64_t>(buffer.size(), limit - sent));
         if (!stream.read(buffer.data(), count)) {
             ADD_FAILURE() << "The content server could not read \"" << file.string() << "\" to its end.";
             return false;
         }
 
+        addBytes(exchange, static_cast<std::uint64_t>(count));
         if (!peer.write(buffer.substr(0, static_cast<std::size_t>(count)))) {
             return false;
         }
 
-        exchange.bytes += static_cast<std::uint64_t>(count);
+        sent += static_cast<std::uint64_t>(count);
     }
 
-    return exchange.bytes == answer.length;
+    return sent == answer.length;
 }
 
 } // namespace haylen::test

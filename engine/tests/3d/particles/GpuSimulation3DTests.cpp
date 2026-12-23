@@ -77,7 +77,7 @@ class GpuSimulation3DTest : public ::testing::Test {
         world.prepareParts();
         fixture->frames(1);
         EXPECT_EQ(fixture->engine().getError(), nullptr);
-        return fixture->device().getGpu().getLastFrame().dispatches;
+        return dynamic_cast<const gpu::NullDevice&>(fixture->engine().getGraphics().getGpu()).getLastFrame().dispatches;
     }
 
     test::ParticleDrift3D drift;
