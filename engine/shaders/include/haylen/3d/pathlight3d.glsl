@@ -451,7 +451,7 @@ void path_add_lamp(int end, PathPoint point, bool passes, inout vec3 front, inou
             return;
         }
         direction = aim.direction;
-        light = path_light(picked, 2).rgb * path_reach(path_leave(point, direction), direction, aim.distance * 0.9999, kPathSeesSky) * (path_area_window(picked, point.position) / aim.density);
+        light = path_light(picked, 2).rgb * path_reach(path_leave(point, direction), direction, aim.distance * 0.9999, kPathSeesLamp) * (path_area_window(picked, point.position) / aim.density);
     } else {
         PathLamp lamp = path_find_lamp(picked, point.position);
         direction = lamp.direction;
