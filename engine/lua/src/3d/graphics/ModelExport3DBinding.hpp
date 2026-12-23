@@ -21,7 +21,7 @@ class ModelExport3DBinding final {
     static int writeAsync(lua_State* L);
 
   private:
-    static constexpr std::array<std::string_view, 3> kFields{"images", "quality", "animations"};
+    static constexpr std::array<std::string_view, 5> kFields{"images", "quality", "animations", "quantize", "compress"};
 
     // Reads the node or the list of nodes at the index, and gives the nodes the data that Lua changed in their tables, which the file holds.
     [[nodiscard]] static std::vector<haylen::nodes3d::Node3D> readNodes(lua_State* L, int index);

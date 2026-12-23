@@ -1523,8 +1523,10 @@ haylen_add_plugin(haylen.gltf CLASS haylen::gltf::GltfPlugin HEADER haylen/3d/gl
     src/3d/gltf/MaterialWriter.cpp
     src/3d/gltf/Mesh.cpp
     src/3d/gltf/MeshoptDecoder.cpp
+    src/3d/gltf/MeshoptEncoder.cpp
     src/3d/gltf/Node.cpp
     src/3d/gltf/ObjectWriter.cpp
+    src/3d/gltf/Quantizer.cpp
     src/3d/gltf/Reader.cpp
     src/3d/gltf/Texture.cpp
     src/3d/gltf/UriResolver.cpp

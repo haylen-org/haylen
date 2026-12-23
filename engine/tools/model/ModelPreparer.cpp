@@ -3,15 +3,16 @@
 #include <meshoptimizer.h>
 
 #include <algorithm>
-#include <cmath>
 #include <cstring>
 #include <format>
 #include <limits>
 #include <map>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <utility>
 
+#include "3d/gltf/Quantizer.hpp"
 #include "3d/graphics/GltfMesh3D.hpp"
 #include "haylen/3d/gltf/AccessorReader.hpp"
 #include "haylen/3d/gltf/Reader.hpp"
@@ -103,7 +104,7 @@ std::set<std::size_t> ModelPreparer::prepareMeshes(GltfRepacker& repacker, const
     }
 
     if (request.options.quantize && !written.empty()) {
-        GltfRepacker::markExtension(repacker.getJson(), "KHR_mesh_quantization", true);
+        GltfRepacker::markExtension(repacker.getJson(), gltf::Quantizer::kExtension, true);
     }
     return written;
 }
@@ -439,12 +440,12 @@ core::Json ModelPreparer::writeAttributes(GltfRepacker& repacker, const graphics
             continue;
         }
         const std::span<const float> values = asFloats(*set);
-        attributes[name] = repacker.add(quantize && isUnitRange(values) ? writeNormalized(values, Type::Vec2, count, Component::UnsignedShort) : writeFloats(values, Type::Vec2, count, false));
+        attributes[name] = repacker.add(quantize && gltf::Quantizer::isUnitRange(values) ? writeNormalized(values, Type::Vec2, count, Component::UnsignedShort) : writeFloats(values, Type::Vec2, count, false));
     }
 
     if (!data.colors.empty()) {
         const std::span<const float> values = asFloats(data.colors);
-        attributes["COLOR_0"] = repacker.add(quantize && isUnitRange(values) ? writeNormalized(values, Type::Vec4, count, Component::UnsignedShort) : writeFloats(values, Type::Vec4, count, false));
+        attributes["COLOR_0"] = repacker.add(quantize && gltf::Quantizer::isUnitRange(values) ? writeNormalized(values, Type::Vec4, count, Component::UnsignedShort) : writeFloats(values, Type::Vec4, count, false));
     }
     if (!data.joints.empty()) {
         attributes["JOINTS_0"] = repacker.add(writeJoints(data.joints));
@@ -501,64 +502,21 @@ GltfRepacker::Data ModelPreparer::writeFloats(std::span<const float> values, glt
 }
 
 GltfRepacker::Data ModelPreparer::writeNormalized(std::span<const float> values, gltf::Accessor::Type type, std::size_t count, gltf::Accessor::ComponentType componentType) {
-    const bool signedBytes = componentType == gltf::Accessor::ComponentType::Byte;
-    GltfRepacker::Data data{.componentType = componentType, .type = type, .normalized = true, .count = count, .bytes = {}, .min = {}, .max = {}, .use = GltfRepacker::Use::Vertices};
-    data.bytes.reserve(values.size() * (signedBytes ? 1 : 2));
-    for (const float value : values) {
-        if (signedBytes) {
-            data.bytes.push_back(static_cast<std::uint8_t>(static_cast<std::int8_t>(std::lround(std::clamp(value, -1.0F, 1.0F) * 127.0F))));
-            continue;
-        }
-        const auto stored = static_cast<std::uint16_t>(std::lround(std::clamp(value, 0.0F, 1.0F) * 65535.0F));
-        data.bytes.push_back(static_cast<std::uint8_t>(stored & 0xFFU));
-        data.bytes.push_back(static_cast<std::uint8_t>(stored >> 8U));
-    }
-    return data;
+    std::vector<std::uint8_t> bytes = componentType == gltf::Accessor::ComponentType::Byte ? asBytes(std::span<const std::int8_t>(gltf::Quantizer::toSignedBytes(values))) : asBytes(std::span<const std::uint16_t>(gltf::Quantizer::toShorts(values)));
+    return {.componentType = componentType, .type = type, .normalized = true, .count = count, .bytes = std::move(bytes), .min = {}, .max = {}, .use = GltfRepacker::Use::Vertices};
 }
 
-// The weights of each vertex round to bytes, and the largest takes what the rounding lost, so they still add up to one.
 GltfRepacker::Data ModelPreparer::writeWeights(std::span<const math::Vec4> weights) {
-    GltfRepacker::Data data{.componentType = gltf::Accessor::ComponentType::UnsignedByte, .type = gltf::Accessor::Type::Vec4, .normalized = true, .count = weights.size(), .bytes = {}, .min = {}, .max = {}, .use = GltfRepacker::Use::Vertices};
-    data.bytes.reserve(weights.size() * 4);
-    for (const math::Vec4 weight : weights) {
-        const std::array<float, 4> values{weight.x, weight.y, weight.z, weight.w};
-        std::array<int, 4> stored{};
-        int sum = 0;
-        for (std::size_t index = 0; index < 4; ++index) {
-            stored[index] = static_cast<int>(std::lround(std::clamp(values[index], 0.0F, 1.0F) * 255.0F));
-            sum += stored[index];
-        }
-        const auto largest = static_cast<std::size_t>(std::ranges::max_element(stored) - stored.begin());
-        stored[largest] = std::clamp(stored[largest] + 255 - sum, 0, 255);
-        for (const int value : stored) {
-            data.bytes.push_back(static_cast<std::uint8_t>(value));
-        }
-    }
-    return data;
+    const std::span<const float> values(reinterpret_cast<const float*>(weights.data()), weights.size() * 4);
+    return {.componentType = gltf::Accessor::ComponentType::UnsignedByte, .type = gltf::Accessor::Type::Vec4, .normalized = true, .count = weights.size(), .bytes = gltf::Quantizer::toWeightBytes(values, 4), .min = {}, .max = {}, .use = GltfRepacker::Use::Vertices};
 }
 
 // Joints take bytes when every joint fits in one, and 16 bits otherwise, as the format allows both.
 GltfRepacker::Data ModelPreparer::writeJoints(std::span<const std::array<std::uint16_t, 4>> joints) {
-    std::uint16_t highest = 0;
-    for (const std::array<std::uint16_t, 4>& joint : joints) {
-        highest = std::max(highest, std::ranges::max(joint));
-    }
-
-    const bool bytes = highest <= std::numeric_limits<std::uint8_t>::max();
-    GltfRepacker::Data data{.componentType = bytes ? gltf::Accessor::ComponentType::UnsignedByte : gltf::Accessor::ComponentType::UnsignedShort, .type = gltf::Accessor::Type::Vec4, .normalized = false, .count = joints.size(), .bytes = {}, .min = {}, .max = {}, .use = GltfRepacker::Use::Vertices};
-    for (const std::array<std::uint16_t, 4>& joint : joints) {
-        for (const std::uint16_t value : joint) {
-            data.bytes.push_back(static_cast<std::uint8_t>(value & 0xFFU));
-            if (!bytes) {
-                data.bytes.push_back(static_cast<std::uint8_t>(value >> 8U));
-            }
-        }
-    }
-    return data;
-}
-
-bool ModelPreparer::isUnitRange(std::span<const float> values) noexcept {
-    return std::ranges::all_of(values, [](float value) { return value >= 0.0F && value <= 1.0F; });
+    const std::span<const std::uint16_t> values(reinterpret_cast<const std::uint16_t*>(joints.data()), joints.size() * 4);
+    std::optional<std::vector<std::uint8_t>> small = gltf::Quantizer::toJointBytes(values);
+    const gltf::Accessor::ComponentType componentType = small ? gltf::Accessor::ComponentType::UnsignedByte : gltf::Accessor::ComponentType::UnsignedShort;
+    return {.componentType = componentType, .type = gltf::Accessor::Type::Vec4, .normalized = false, .count = joints.size(), .bytes = small ? std::move(*small) : asBytes(values), .min = {}, .max = {}, .use = GltfRepacker::Use::Vertices};
 }
 
 } // namespace haylen::tools::model

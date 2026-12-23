@@ -112,6 +112,8 @@ ModelExport3D ModelExport3DBinding::readOptions(lua_State* L, int index) {
         fields->read("images", options.images);
         fields->read("quality", options.quality);
         fields->read("animations", options.animations);
+        fields->read("quantize", options.quantize);
+        fields->read("compress", options.compress);
         lua::Cancellation::check(L, index);
     }
 

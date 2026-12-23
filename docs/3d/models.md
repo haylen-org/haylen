@@ -507,6 +507,12 @@ A mesh leaves the CPU once it is on the GPU, so the meshes that you export come 
 
 A glTF file does not hold everything that Haylen draws, such as the shaders of the app, clouds of splats, texts, decals and rectangle lights. The export leaves such a part out and writes one line about each kind of it in the log.
 
+Two options make the file smaller. With `quantize = true`, the vertices keep their normals and tangents in bytes, their texture coordinates and colors in 16 bits and their weights in bytes, while the positions keep their exact numbers. With `compress = 'meshopt'`, the vertices, the triangles and the keys lie in compressed streams that lose nothing. Such a file names the extensions `KHR_mesh_quantization` and `KHR_meshopt_compression` as required, so leave both options out for a program that does not read them.
+
+```lua
+graphics3d.writeModelAsync(room, 'exports/room.glb', {quantize = true, compress = 'meshopt', images = 'jpeg'})
+```
+
 The call lists the nodes, and the frames after it read the images from the GPU one after another. The workers encode the images, the vertices and the keys, so a large scene holds up no frame. The nodes may change once the call returns.
 
 ## What a model draws

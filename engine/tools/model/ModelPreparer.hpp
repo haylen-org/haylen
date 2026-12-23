@@ -115,7 +115,11 @@ class ModelPreparer final {
     [[nodiscard]] static GltfRepacker::Data writeNormalized(std::span<const float> values, gltf::Accessor::Type type, std::size_t count, gltf::Accessor::ComponentType componentType);
     [[nodiscard]] static GltfRepacker::Data writeWeights(std::span<const math::Vec4> weights);
     [[nodiscard]] static GltfRepacker::Data writeJoints(std::span<const std::array<std::uint16_t, 4>> joints);
-    [[nodiscard]] static bool isUnitRange(std::span<const float> values) noexcept;
+    template <typename T> [[nodiscard]] static std::vector<std::uint8_t> asBytes(std::span<const T> values) {
+        const std::span<const std::byte> bytes = std::as_bytes(values);
+        const auto* first = reinterpret_cast<const std::uint8_t*>(bytes.data());
+        return {first, first + bytes.size()};
+    }
     // The floats of a list of vectors or colors, which hold floats alone.
     template <typename T> [[nodiscard]] static std::span<const float> asFloats(const std::vector<T>& values) noexcept {
         return {reinterpret_cast<const float*>(values.data()), values.size() * sizeof(T) / sizeof(float)};

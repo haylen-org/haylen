@@ -1,10 +1,14 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
+#include <numeric>
 #include <optional>
+#include <set>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -20,6 +24,7 @@
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
+#include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/3d/graphics/Model3D.hpp"
 #include "haylen/3d/graphics/ModelData3D.hpp"
 #include "haylen/3d/graphics/ModelExport3D.hpp"
@@ -105,11 +110,39 @@ class ModelExport3DTest : public ::testing::Test {
         animator.setTime(time);
     }
 
-    static void expectNear(std::span<const float> actual, std::span<const float> expected) {
+    static void expectNear(std::span<const float> actual, std::span<const float> expected, float distance = kNear) {
         ASSERT_EQ(actual.size(), expected.size());
         for (std::size_t place = 0; place < expected.size(); ++place) {
-            EXPECT_NEAR(actual[place], expected[place], kNear) << "at " << place;
+            EXPECT_NEAR(actual[place], expected[place], distance) << "at " << place;
         }
+    }
+
+    // The sums of the values of the three corners of each triangle, which stay the same while a codec turns the corners. The joints of a corner count by their weights.
+    [[nodiscard]] static std::vector<float> sumCorners(const MeshData3D& mesh) {
+        using Semantic = MeshData3D::Semantic;
+        std::vector<float> sums;
+        for (std::size_t triangle = 0; triangle < mesh.getIndexCount() / 3; ++triangle) {
+            for (const Semantic semantic : {Semantic::Position, Semantic::Normal, Semantic::Tangent, Semantic::Uv0, Semantic::Color, Semantic::Weights}) {
+                std::array<float, 4> sum{};
+                for (std::size_t corner = triangle * 3; corner < triangle * 3 + 3; ++corner) {
+                    const std::array<float, 4> value = mesh.getValue(semantic, mesh.getCorner(corner));
+                    std::ranges::transform(sum, value, sum.begin(), std::plus<>());
+                }
+
+                sums.insert(sums.end(), sum.begin(), sum.end());
+            }
+
+            float moved = 0.0F;
+            for (std::size_t corner = triangle * 3; corner < triangle * 3 + 3; ++corner) {
+                const std::array<float, 4> joints = mesh.getValue(Semantic::Joints, mesh.getCorner(corner));
+                const std::array<float, 4> weights = mesh.getValue(Semantic::Weights, mesh.getCorner(corner));
+                moved = std::inner_product(joints.begin(), joints.end(), weights.begin(), moved);
+            }
+
+            sums.push_back(moved);
+        }
+
+        return sums;
     }
 
     static void expectNear(const math::Color& actual, const math::Color& expected) {
@@ -239,6 +272,33 @@ TEST_F(ModelExport3DTest, KeepsTheMeshesAndTheirMaterials) {
         EXPECT_EQ(material.baseColorTexture.getWidth(), options.baseColorTexture.getWidth());
         EXPECT_EQ(material.normalTexture.getWidth(), options.normalTexture.getWidth());
         EXPECT_EQ(material.mapTexture.getLayers(), options.mapTexture.getLayers());
+    }
+}
+
+// A file whose vertices take fewer bits and whose data is compressed holds the same triangles, and names what a program needs to read it.
+TEST_F(ModelExport3DTest, KeepsTheTrianglesInFewerBytes) {
+    struct Case {
+        ModelExport3D options{};
+        std::set<std::string> required;
+        float distance = 0.0F;
+    };
+
+    // Three corners each lose at most half a step of a signed byte.
+    constexpr float kLost = 1.5F / 127.0F + kNear;
+    const std::vector<Case> cases{{.options = {.quantize = true}, .required = {"KHR_mesh_quantization"}, .distance = kLost}, {.options = {.compress = ModelExport3D::Compression::Meshopt}, .required = {"KHR_meshopt_compression"}}, {.options = {.quantize = true, .compress = ModelExport3D::Compression::Meshopt}, .required = {"KHR_mesh_quantization", "KHR_meshopt_compression"}, .distance = kLost}};
+    for (const char* const path : {"character-morph.glb", "textured-materials.glb"}) {
+        const Placed source = placeFile(path);
+        const ModelData3D expected = ModelData3D::fromGltfWithoutImages(write(source));
+        for (const Case& entry : cases) {
+            SCOPED_TRACE(std::string(path) + " " + *entry.required.rbegin());
+            const gltf::Document document = write(source, entry.options);
+            EXPECT_EQ(std::set<std::string>(document.extensionsRequired.begin(), document.extensionsRequired.end()), entry.required);
+            const ModelData3D model = ModelData3D::fromGltfWithoutImages(document);
+            ASSERT_EQ(model.meshes.size(), expected.meshes.size());
+            for (std::size_t mesh = 0; mesh < model.meshes.size(); ++mesh) {
+                expectNear(sumCorners(model.meshes[mesh].data), sumCorners(expected.meshes[mesh].data), entry.distance);
+            }
+        }
     }
 }
 

@@ -1,7 +1,5 @@
 #include "model/GltfRepacker.hpp"
 
-#include <meshoptimizer.h>
-
 #include <algorithm>
 #include <cstring>
 #include <format>
@@ -92,14 +90,14 @@ GltfRepacker::File GltfRepacker::write(const std::set<std::size_t>& written, boo
         json["buffers"].push_back({{"byteLength", file.binary.size()}});
     }
     if (fallback > 0) {
-        json["buffers"].push_back({{"byteLength", fallback}, {"extensions", {{"KHR_meshopt_compression", {{"fallback", true}}}}}});
+        json["buffers"].push_back({{"byteLength", fallback}, {"extensions", {{gltf::MeshoptEncoder::kExtension, {{"fallback", true}}}}}});
     }
 
     for (const std::string_view extension : kDecodedExtensions) {
         unmarkExtension(json, extension);
     }
     if (fallback > 0) {
-        markExtension(json, "KHR_meshopt_compression", true);
+        markExtension(json, gltf::MeshoptEncoder::kExtension, true);
     }
 
     // The format takes no empty lists of these.
@@ -424,61 +422,22 @@ std::vector<std::uint8_t> GltfRepacker::spread(const Data& data, std::uint32_t s
     return bytes;
 }
 
-// The codec of attributes takes strides of four bytes up to 256, the codec of triangles takes whole triangles of indices of 16 or 32 bits, and the codec of sequences takes any number of them.
-bool GltfRepacker::compresses(const View& view) noexcept {
-    if (view.resource || view.count == 0) {
-        return false;
-    }
-    if (view.use == Use::Triangles) {
-        return (view.stride == 2 || view.stride == 4) && view.count % 3 == 0;
-    }
-    if (view.use == Use::OrderedIndices) {
-        return view.stride == 2 || view.stride == 4;
-    }
-    return view.stride % 4 == 0 && view.stride <= 256;
-}
-
-std::string_view GltfRepacker::getMode(Use use) noexcept {
+gltf::MeshoptEncoder::Mode GltfRepacker::getMode(Use use) noexcept {
     switch (use) {
     case Use::Triangles:
-        return "TRIANGLES";
+        return gltf::MeshoptEncoder::Mode::Triangles;
     case Use::OrderedIndices:
-        return "INDICES";
+        return gltf::MeshoptEncoder::Mode::Indices;
     case Use::Vertices:
     case Use::Other:
         break;
     }
-    return "ATTRIBUTES";
+
+    return gltf::MeshoptEncoder::Mode::Attributes;
 }
 
-std::vector<std::uint8_t> GltfRepacker::encode(const View& view) {
-    if (view.use != Use::Triangles && view.use != Use::OrderedIndices) {
-        std::vector<std::uint8_t> encoded(meshopt_encodeVertexBufferBound(view.count, view.stride));
-        encoded.resize(meshopt_encodeVertexBuffer(encoded.data(), encoded.size(), view.bytes.data(), view.count, view.stride));
-        return encoded;
-    }
-
-    std::vector<std::uint32_t> indices(view.count);
-    for (std::uint64_t index = 0; index < view.count; ++index) {
-        if (view.stride == 2) {
-            std::uint16_t value = 0;
-            std::memcpy(&value, view.bytes.data() + index * 2, 2);
-            indices[index] = value;
-        } else {
-            std::memcpy(&indices[index], view.bytes.data() + index * 4, 4);
-        }
-    }
-
-    const std::size_t vertices = std::ranges::max(indices) + std::size_t{1};
-    if (view.use == Use::OrderedIndices) {
-        std::vector<std::uint8_t> encoded(meshopt_encodeIndexSequenceBound(indices.size(), vertices));
-        encoded.resize(meshopt_encodeIndexSequence(encoded.data(), encoded.size(), indices.data(), indices.size()));
-        return encoded;
-    }
-
-    std::vector<std::uint8_t> encoded(meshopt_encodeIndexBufferBound(indices.size(), vertices));
-    encoded.resize(meshopt_encodeIndexBuffer(encoded.data(), encoded.size(), indices.data(), indices.size()));
-    return encoded;
+bool GltfRepacker::compresses(const View& view) noexcept {
+    return !view.resource && gltf::MeshoptEncoder::accepts(getMode(view.use), view.count, view.stride);
 }
 
 // A compressed view keeps its plain bytes at their place in the fallback buffer, which holds none, and its stream in the binary chunk, and every view starts on four bytes.
@@ -487,9 +446,9 @@ core::Json GltfRepacker::writeViews(bool compress, std::vector<std::uint8_t>& bi
     for (const View& view : views) {
         core::Json entry{{"buffer", 0}};
         if (compress && compresses(view)) {
-            const std::vector<std::uint8_t> encoded = encode(view);
+            const std::vector<std::uint8_t> encoded = gltf::MeshoptEncoder::encode(getMode(view.use), view.bytes, view.stride);
             entry = {{"buffer", 1}, {"byteOffset", fallback}, {"byteLength", view.bytes.size()}};
-            entry["extensions"]["KHR_meshopt_compression"] = {{"buffer", 0}, {"byteOffset", binary.size()}, {"byteLength", encoded.size()}, {"byteStride", view.stride}, {"count", view.count}, {"mode", getMode(view.use)}};
+            entry["extensions"][gltf::MeshoptEncoder::kExtension] = {{"buffer", 0}, {"byteOffset", binary.size()}, {"byteLength", encoded.size()}, {"byteStride", view.stride}, {"count", view.count}, {"mode", gltf::FormatNames::CompressionModes::name(getMode(view.use))}};
             binary.insert(binary.end(), encoded.begin(), encoded.end());
             fallback += (view.bytes.size() + 3U) / 4U * 4U;
         } else {

@@ -9,6 +9,7 @@
 #include <string_view>
 #include <vector>
 
+#include "3d/gltf/MeshoptEncoder.hpp"
 #include "haylen/3d/gltf/Document.hpp"
 #include "haylen/core/Json.hpp"
 
@@ -109,9 +110,7 @@ class GltfRepacker final {
     }
     [[nodiscard]] static std::vector<std::uint8_t> spread(const Data& data, std::uint32_t stride);
     [[nodiscard]] static std::uint32_t getStride(const Data& data);
-    // The name that the format gives the codec of a view.
-    [[nodiscard]] static std::string_view getMode(Use use) noexcept;
-    [[nodiscard]] static std::vector<std::uint8_t> encode(const View& view);
+    [[nodiscard]] static gltf::MeshoptEncoder::Mode getMode(Use use) noexcept;
     [[nodiscard]] static bool compresses(const View& view) noexcept;
     [[nodiscard]] core::Json writeViews(bool compress, std::vector<std::uint8_t>& binary, std::uint64_t& fallback) const;
     static void pad(std::vector<std::uint8_t>& bytes, std::uint8_t value);

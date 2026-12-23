@@ -26,11 +26,12 @@ class ModelMeshes3D final {
   private:
     static constexpr std::uint32_t kNoVertex = 0xFFFFFFFFU;
 
-    // How many numbers of a vertex a list of floats takes.
+    // The numbers of each vertex that a list takes, and what they are.
     struct Attribute {
         std::string name;
         MeshData3D::Semantic semantic = MeshData3D::Semantic::Position;
         gltf::Accessor::Type type = gltf::Accessor::Type::Vec3;
+        ModelAccessors3D::Use use = ModelAccessors3D::Use::Vertices;
         bool bounds = false;
     };
 
@@ -47,6 +48,18 @@ class ModelMeshes3D final {
     // The values of a vertex as glTF takes them: unit normals and tangents, the side of a tangent as 1 or -1 and colors from 0 to 1.
     [[nodiscard]] std::array<float, 4> getValue(MeshData3D::Semantic semantic, std::uint32_t vertex);
     static void normalize(std::array<float, 4>& value, std::array<float, 3> fallback) noexcept;
+
+    // The four influences of each vertex that a set of joints or weights holds.
+    template <typename T> [[nodiscard]] static std::vector<T> getSet(std::span<const T> values, std::size_t influences, std::size_t set) {
+        std::vector<T> held;
+        held.reserve(values.size() / influences * 4);
+        for (std::size_t first = set * 4; first < values.size(); first += influences) {
+            const std::span<const T> four = values.subspan(first, 4);
+            held.insert(held.end(), four.begin(), four.end());
+        }
+
+        return held;
+    }
 
     // The differences of a morph target at the vertices of the primitive, or zeros for a target that moves none of them.
     [[nodiscard]] std::vector<float> getDifferences(std::span<const math::Vec3> differences) const;

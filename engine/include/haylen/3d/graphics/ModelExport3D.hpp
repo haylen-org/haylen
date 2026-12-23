@@ -21,6 +21,12 @@ struct ModelExport3D {
         Ktx2,
     };
 
+    // How the vertices, the triangles and the keys lie in the file. Meshopt compresses them with the codecs of meshoptimizer of `KHR_meshopt_compression`, which keep every number and which the file then requires.
+    enum class Compression : std::uint8_t {
+        None,
+        Meshopt,
+    };
+
     // Receives the bytes of the file, or the reason it could not be written.
     using Callback = std::function<void(std::optional<std::vector<std::uint8_t>> file, const std::string& error)>;
 
@@ -32,6 +38,10 @@ struct ModelExport3D {
     // Whether the file holds the clips of the animators among the nodes.
     bool animations = true;
 
+    // Whether the vertices keep normals and tangents in bytes, which the file then requires `KHR_mesh_quantization` for, texture coordinates and colors from 0 to 1 in 16 bits, and weights in bytes. Positions keep their floats.
+    bool quantize = false;
+    Compression compress = Compression::None;
+
     // Throws `std::invalid_argument` for a quality out of its range or of images that take none.
     void check() const;
 };
@@ -42,6 +52,10 @@ namespace haylen::core {
 
 template <> struct EnumNames<haylen::graphics3d::ModelExport3D::Images> : EnumTable<haylen::graphics3d::ModelExport3D::Images> {
     static constexpr std::array<Entry, 3> kNames{{{"png", Value::Png}, {"jpeg", Value::Jpeg}, {"ktx2", Value::Ktx2}}};
+};
+
+template <> struct EnumNames<haylen::graphics3d::ModelExport3D::Compression> : EnumTable<haylen::graphics3d::ModelExport3D::Compression> {
+    static constexpr std::array<Entry, 2> kNames{{{"none", Value::None}, {"meshopt", Value::Meshopt}}};
 };
 
 } // namespace haylen::core

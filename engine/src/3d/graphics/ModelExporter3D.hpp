@@ -49,7 +49,7 @@ class ModelExporter3D final {
 
     // The parts that run on the task pool.
     [[nodiscard]] static std::vector<std::uint8_t> encodePixels(graphics::Image image, bool encodes, const ModelExport3D& options);
-    [[nodiscard]] static std::vector<std::uint8_t> write(ModelPlan3D& plan, const std::vector<std::vector<std::uint8_t>>& images);
+    [[nodiscard]] static std::vector<std::uint8_t> write(ModelPlan3D& plan, const std::vector<std::vector<std::uint8_t>>& images, const ModelExport3D& options);
     static void writeSkin(ModelPlan3D& plan, std::size_t skin, ModelAccessors3D& accessors);
     static void writeCopies(ModelPlan3D& plan, const ModelPlan3D::Copies& copies, ModelAccessors3D& accessors);
 };

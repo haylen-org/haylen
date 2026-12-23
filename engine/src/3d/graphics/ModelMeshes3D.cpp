@@ -5,6 +5,7 @@
 #include <optional>
 #include <utility>
 
+#include "3d/gltf/Quantizer.hpp"
 #include "haylen/3d/animation/SkinWeights3D.hpp"
 #include "haylen/3d/gltf/Material.hpp"
 #include "haylen/core/Json.hpp"
@@ -42,6 +43,7 @@ void ModelMeshes3D::write(ModelPlan3D& plan, std::size_t mesh, ModelAccessors3D&
 void ModelMeshes3D::writeSubmesh(const MeshData3D::Submesh& submesh) {
     using Semantic = MeshData3D::Semantic;
     using Type = gltf::Accessor::Type;
+    using Use = ModelAccessors3D::Use;
     collectVertices(submesh);
 
     // A submesh past the last material draws with the last one.
@@ -49,7 +51,7 @@ void ModelMeshes3D::writeSubmesh(const MeshData3D::Submesh& submesh) {
     const std::size_t material = source.materials[std::min<std::size_t>(submesh.material, source.materials.size() - 1)];
     primitive.material = material;
     if (data.has(Semantic::Color)) {
-        addAttribute(primitive, {.name = "COLOR_0", .semantic = Semantic::Color, .type = Type::Vec4});
+        addAttribute(primitive, {.name = "COLOR_0", .semantic = Semantic::Color, .type = Type::Vec4, .use = Use::Fractions});
     }
 
     if (source.skinned) {
@@ -57,12 +59,12 @@ void ModelMeshes3D::writeSubmesh(const MeshData3D::Submesh& submesh) {
     }
 
     if (data.has(Semantic::Normal)) {
-        addAttribute(primitive, {.name = "NORMAL", .semantic = Semantic::Normal, .type = Type::Vec3});
+        addAttribute(primitive, {.name = "NORMAL", .semantic = Semantic::Normal, .type = Type::Vec3, .use = Use::Directions});
     }
 
     addAttribute(primitive, {.name = "POSITION", .semantic = Semantic::Position, .type = Type::Vec3, .bounds = true});
     if (data.has(Semantic::Normal) && data.has(Semantic::Tangent)) {
-        addAttribute(primitive, {.name = "TANGENT", .semantic = Semantic::Tangent, .type = Type::Vec4});
+        addAttribute(primitive, {.name = "TANGENT", .semantic = Semantic::Tangent, .type = Type::Vec4, .use = Use::Directions});
     }
 
     addCoordinates(primitive, material);
@@ -100,7 +102,7 @@ void ModelMeshes3D::addAttribute(gltf::Mesh::Primitive& primitive, const Attribu
         values.insert(values.end(), value.begin(), value.begin() + static_cast<std::ptrdiff_t>(components));
     }
 
-    primitive.attributes.push_back({.name = attribute.name, .accessor = accessors.addFloats(values, attribute.type, ModelAccessors3D::Use::Vertices, attribute.bounds)});
+    primitive.attributes.push_back({.name = attribute.name, .accessor = accessors.addFloats(values, attribute.type, attribute.use, attribute.bounds)});
 }
 
 // A mesh reads zeros for a set of texture coordinates that it lacks, while glTF needs every set that a material reads and no set without the ones before it.
@@ -117,12 +119,12 @@ void ModelMeshes3D::addCoordinates(gltf::Mesh::Primitive& primitive, std::size_t
     for (std::size_t set = 0; set < std::min(sets, kSets.size()); ++set) {
         const std::string name = "TEXCOORD_" + std::to_string(set);
         if (data.has(kSets[set])) {
-            addAttribute(primitive, {.name = name, .semantic = kSets[set], .type = gltf::Accessor::Type::Vec2});
+            addAttribute(primitive, {.name = name, .semantic = kSets[set], .type = gltf::Accessor::Type::Vec2, .use = ModelAccessors3D::Use::Fractions});
             continue;
         }
 
         const std::vector<float> zeros(vertices.size() * 2, 0.0F);
-        primitive.attributes.push_back({.name = name, .accessor = accessors.addFloats(zeros, gltf::Accessor::Type::Vec2, ModelAccessors3D::Use::Vertices)});
+        primitive.attributes.push_back({.name = name, .accessor = accessors.addFloats(zeros, gltf::Accessor::Type::Vec2, ModelAccessors3D::Use::Fractions)});
     }
 }
 
@@ -130,30 +132,37 @@ void ModelMeshes3D::addCoordinates(gltf::Mesh::Primitive& primitive, std::size_t
 void ModelMeshes3D::addWeights(gltf::Mesh::Primitive& primitive) {
     const std::optional<animation3d::SkinWeights3D>& packed = source.kept->skinWeights;
     const std::size_t influences = packed ? packed->getInfluenceCount() : 4;
-    for (std::size_t set = 0; set < influences / 4; ++set) {
-        std::vector<std::uint16_t> joints;
-        std::vector<float> weights;
-        joints.reserve(vertices.size() * 4);
-        weights.reserve(vertices.size() * 4);
-        for (const std::uint32_t vertex : vertices) {
-            const math::Vec4 held = packed ? math::Vec4{} : data.weights[vertex];
-            const std::array<float, 4> own{held.x, held.y, held.z, held.w};
-            const std::span<const float> all = packed ? packed->getWeights().subspan(vertex * influences, influences) : std::span<const float>(own);
-            const std::span<const std::uint16_t> names = packed ? packed->getJoints().subspan(vertex * influences, influences) : std::span<const std::uint16_t>(data.joints[vertex]);
-            float sum = 0.0F;
-            for (const float weight : all) {
-                sum += weight;
-            }
-
-            for (std::size_t place = set * 4; place < set * 4 + 4; ++place) {
-                const float weight = sum > 0.0F ? all[place] / sum : (place == 0 ? 1.0F : 0.0F);
-                weights.push_back(weight);
-                joints.push_back(weight > 0.0F ? names[place] : std::uint16_t{0});
-            }
+    std::vector<std::uint16_t> joints;
+    std::vector<float> weights;
+    joints.reserve(vertices.size() * influences);
+    weights.reserve(vertices.size() * influences);
+    for (const std::uint32_t vertex : vertices) {
+        const math::Vec4 held = packed ? math::Vec4{} : data.weights[vertex];
+        const std::array<float, 4> own{held.x, held.y, held.z, held.w};
+        const std::span<const float> all = packed ? packed->getWeights().subspan(vertex * influences, influences) : std::span<const float>(own);
+        const std::span<const std::uint16_t> names = packed ? packed->getJoints().subspan(vertex * influences, influences) : std::span<const std::uint16_t>(data.joints[vertex]);
+        float sum = 0.0F;
+        for (const float weight : all) {
+            sum += weight;
         }
 
-        primitive.attributes.push_back({.name = "JOINTS_" + std::to_string(set), .accessor = accessors.addJoints(joints)});
-        primitive.attributes.push_back({.name = "WEIGHTS_" + std::to_string(set), .accessor = accessors.addFloats(weights, gltf::Accessor::Type::Vec4, ModelAccessors3D::Use::Vertices)});
+        for (std::size_t place = 0; place < influences; ++place) {
+            weights.push_back(sum > 0.0F ? all[place] / sum : (place == 0 ? 1.0F : 0.0F));
+        }
+
+        joints.insert(joints.end(), names.begin(), names.end());
+    }
+
+    const std::vector<std::uint8_t> bytes = accessors.isQuantized() ? gltf::Quantizer::toWeightBytes(weights, influences) : std::vector<std::uint8_t>();
+    for (std::size_t place = 0; place < joints.size(); ++place) {
+        const bool weighs = bytes.empty() ? weights[place] > 0.0F : bytes[place] > 0;
+        joints[place] = weighs ? joints[place] : std::uint16_t{0};
+    }
+
+    for (std::size_t set = 0; set < influences / 4; ++set) {
+        primitive.attributes.push_back({.name = "JOINTS_" + std::to_string(set), .accessor = accessors.addJoints(getSet<std::uint16_t>(joints, influences, set))});
+        const std::size_t accessor = bytes.empty() ? accessors.addFloats(getSet<float>(weights, influences, set), gltf::Accessor::Type::Vec4, ModelAccessors3D::Use::Vertices) : accessors.addWeights(getSet<std::uint8_t>(bytes, influences, set));
+        primitive.attributes.push_back({.name = "WEIGHTS_" + std::to_string(set), .accessor = accessor});
     }
 }
 
