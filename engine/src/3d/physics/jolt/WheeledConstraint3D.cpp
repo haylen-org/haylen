@@ -42,7 +42,8 @@ WheeledConstraint3D::WheeledConstraint3D(JPH::PhysicsSystem& physics, JPH::Body&
         motorcycle->mLeanSpringDamping = options.lean->springDamping;
         controller = motorcycle.GetPtr();
     } else {
-        controller = new JPH::WheeledVehicleControllerSettings;
+        const JPH::Ref<JPH::WheeledVehicleControllerSettings> wheeled = new JPH::WheeledVehicleControllerSettings;
+        controller = wheeled;
     }
 
     VehicleConstraintBuilder3D::setEngine(controller->mEngine, options.engine);

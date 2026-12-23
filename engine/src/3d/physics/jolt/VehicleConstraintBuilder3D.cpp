@@ -28,7 +28,8 @@ void VehicleConstraintBuilder3D::setGearbox(JPH::VehicleTransmissionSettings& ta
 
 JPH::Ref<JPH::VehicleConstraint> VehicleConstraintBuilder3D::add(JPH::PhysicsSystem& system, JPH::Body& chassis, const JPH::VehicleConstraintSettings& settings) {
     JPH::Ref<JPH::VehicleConstraint> constraint = new JPH::VehicleConstraint(chassis, settings);
-    constraint->SetVehicleCollisionTester(new JPH::VehicleCollisionTesterCastCylinder(chassis.GetObjectLayer()));
+    const JPH::Ref<JPH::VehicleCollisionTester> tester = new JPH::VehicleCollisionTesterCastCylinder(chassis.GetObjectLayer());
+    constraint->SetVehicleCollisionTester(tester);
     system.AddConstraint(constraint);
     system.AddStepListener(constraint);
     return constraint;

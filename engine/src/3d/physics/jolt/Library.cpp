@@ -31,7 +31,7 @@ void Library::setUp() {
     JPH::AlignedAllocate = &allocateAligned;
     JPH::AlignedFree = &releaseAligned;
     JPH_IF_ENABLE_ASSERTS(JPH::AssertFailed = &checkFailed;)
-    JPH::Factory::sInstance = new JPH::Factory();
+    JPH::Factory::sInstance = std::make_unique<JPH::Factory>().release();
     JPH::RegisterTypes();
 }
 

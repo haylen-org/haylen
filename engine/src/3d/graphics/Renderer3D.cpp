@@ -981,7 +981,7 @@ struct Renderer3D::State {
 
     // An eye of the frame behind a lens of a phone viewer: its image, the half of the view that it covers, the scissor of the view, and its block.
     struct LensDraw {
-        graphics::RenderTarget image;
+        graphics::RenderTarget image{};
         math::Rect2D area;
         math::Rect2D scissor;
         LensBlock block{};

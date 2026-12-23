@@ -26,7 +26,7 @@ CrowdState::CrowdState(std::shared_ptr<NavMeshState> navMesh, const Crowd3D::Opt
     }
 
     pathResult.resize(Crowd3D::kMaxCorridor);
-    agents = std::make_unique<Agent[]>(options.maxAgents);
+    agents = std::vector<Agent>(options.maxAgents);
     for (std::size_t slot = 0; slot < options.maxAgents; ++slot) {
         if (!agents[slot].corridor.init(static_cast<int>(Crowd3D::kMaxCorridor))) {
             throw std::runtime_error("A crowd did not start, since the system ran out of memory.");
@@ -592,7 +592,7 @@ void CrowdState::separate(Agent& agent, Workspace&, float) {
 
     // Agents that overlap push each other apart, each one half of the way, and two on the same spot part to the sides of their way.
     float weight = 0.0F;
-    const std::size_t self = static_cast<std::size_t>(&agent - agents.get());
+    const std::size_t self = static_cast<std::size_t>(&agent - agents.data());
     for (std::size_t index = 0; index < agent.neighborCount; ++index) {
         const std::size_t slot = agent.neighbors[index].slot;
         const Agent& other = agents[slot];

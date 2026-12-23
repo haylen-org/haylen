@@ -108,7 +108,7 @@ struct CrowdState {
     std::shared_ptr<NavMeshState> mesh;
     Crowd3D::Options options;
     std::array<float, 3> placementExtents{};
-    std::unique_ptr<Agent[]> agents;
+    std::vector<Agent> agents;
     std::vector<Crowd3D::AgentId> ids;
     std::vector<std::size_t> active;
     std::vector<AreaFilter> filters;

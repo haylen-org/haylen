@@ -28,7 +28,8 @@ VirtualCharacter3D::VirtualCharacter3D(Simulation& owner, StepAllocator& memory,
         settings.mInnerBodyLayer = owner.getLayers().getLayer({.category = options.category, .mask = options.mask, .group = 0}, Layers::Part::Moving);
     }
 
-    character = new JPH::CharacterVirtual(&settings, Converter::toJolt(options.position), Converter::toJolt(options.rotation), &system);
+    const JPH::Ref<JPH::CharacterVirtual> made = new JPH::CharacterVirtual(&settings, Converter::toJolt(options.position), Converter::toJolt(options.rotation), &system);
+    character = made;
     const JPH::BodyID inner = character->GetInnerBodyID();
     if (!inner.IsInvalid()) {
         simulation.adoptCharacterBody(inner, innerShape, std::nullopt);

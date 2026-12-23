@@ -356,7 +356,7 @@ Simulation2DClient::BodyShape ContractTypes2D::toContract(const Simulation2D::Bo
 }
 
 Simulation2D::BodyShape ContractTypes2D::fromContract(const Simulation2DClient::BodyShape& value) noexcept {
-    return {.material = fromContract(value.material), .filter = fromContract(value.filter), .sensor = value.sensor, .events = fromContract(value.events)};
+    return {.shape = nullptr, .material = fromContract(value.material), .filter = fromContract(value.filter), .sensor = value.sensor, .events = fromContract(value.events)};
 }
 
 // A joint without a limit or a break limit crosses with an infinite one, which the world never lets a joint hold.

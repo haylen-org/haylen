@@ -19,7 +19,8 @@ DynamicCharacter3D::DynamicCharacter3D(Simulation& owner, const RigidCharacter3D
     settings.mMass = options.mass;
     settings.mFriction = options.friction;
     settings.mGravityFactor = options.gravityScale;
-    character = new JPH::Character(&settings, Converter::toJolt(options.position), Converter::toJolt(options.rotation), 0, &owner.getSystem());
+    const JPH::Ref<JPH::Character> made = new JPH::Character(&settings, Converter::toJolt(options.position), Converter::toJolt(options.rotation), 0, &owner.getSystem());
+    character = made;
     if (!hasBody()) {
         return;
     }

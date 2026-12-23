@@ -25,10 +25,10 @@ class TangentSpace3D final {
     [[nodiscard]] static const Work& getWork(const SMikkTSpaceContext* context) noexcept;
     [[nodiscard]] static int getFaceCount(const SMikkTSpaceContext* context);
     [[nodiscard]] static int getCornerCount(const SMikkTSpaceContext* context, int face);
-    static void getPosition(const SMikkTSpaceContext* context, float position[], int face, int corner);
-    static void getNormal(const SMikkTSpaceContext* context, float normal[], int face, int corner);
-    static void getUv(const SMikkTSpaceContext* context, float uv[], int face, int corner);
-    static void setTangent(const SMikkTSpaceContext* context, const float tangent[], float sign, int face, int corner);
+    static void getPosition(const SMikkTSpaceContext* context, float* position, int face, int corner);
+    static void getNormal(const SMikkTSpaceContext* context, float* normal, int face, int corner);
+    static void getUv(const SMikkTSpaceContext* context, float* uv, int face, int corner);
+    static void setTangent(const SMikkTSpaceContext* context, const float* tangent, float sign, int face, int corner);
 };
 
 } // namespace haylen::graphics3d
