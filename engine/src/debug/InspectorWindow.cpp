@@ -42,6 +42,7 @@ core::Json InspectorWindow::buildBody() {
     rows.clear();
     expanded = {std::string(kOpenRoot)};
     selected.clear();
+    inspector.highlight({});
     fieldsBranch.clear();
     fieldKeys.clear();
     shownFields = core::Json::array();
@@ -120,7 +121,7 @@ bool InspectorWindow::listBranch(std::size_t depth, const std::string& id) {
     Branch& branch = found->second;
     branch.visited = true;
     try {
-        provider.list(std::span<const std::string>(path.data(), depth), branch.listing);
+        inspector.list(std::span<const std::string>(path.data(), depth), branch.listing);
         branch.error.clear();
     } catch (const std::exception& error) {
         branch.listing.entries.clear();
@@ -347,6 +348,8 @@ void InspectorWindow::hear(ui::Gui& gui, const ui::NodeEvent& event) {
 
     if (const auto* chosen = event.as<ui::Collection::Selected>(); chosen != nullptr && id == "values") {
         selected = chosen->selected.value_or(true) ? chosen->item : std::string();
+        const auto row = rows.find(selected);
+        inspector.highlight(row != rows.end() ? std::span<const std::string>(row->second.path) : std::span<const std::string>());
         showEditor(gui);
         return;
     }
@@ -361,7 +364,7 @@ void InspectorWindow::hear(ui::Gui& gui, const ui::NodeEvent& event) {
     }
 }
 
-// An edit, an undo and a redo of a field all set the value that the editor holds now, written as the text that the provider reads.
+// An edit, an undo and a redo of a field all set the value that the editor holds now, written as the text that the inspector reads.
 void InspectorWindow::applyField(ui::Gui& gui, const std::string& property) {
     std::size_t index = 0;
     const std::from_chars_result read = std::from_chars(property.data(), property.data() + property.size(), index);
@@ -397,7 +400,7 @@ void InspectorWindow::applyField(ui::Gui& gui, const std::string& property) {
 
 void InspectorWindow::apply(std::span<const std::string> edited, std::string_view text) {
     try {
-        provider.set(edited, text);
+        inspector.set(edited, text);
         status = std::format("Set \"{}\" to {}.", Inspector::joinPath(edited), text);
         failed = false;
     } catch (const std::exception& error) {

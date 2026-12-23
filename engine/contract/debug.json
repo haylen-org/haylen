@@ -208,7 +208,16 @@
           "errors": ["invalid", "failed"],
           "parameters": [
             {"name": "path", "type": "string", "documentation": "The keys after the name of the root joined by dots."},
-            {"name": "value", "type": "string", "documentation": "The text of the value, a number, `true` or `false`, or a string."}
+            {"name": "value", "type": "string", "documentation": "The text of the value: a number, `true` or `false`, a string, the name of a value of an enum, the numbers of a vector or a rotation as `(1, 2, 3)`, or a color such as `#FF8800`."}
+          ]
+        },
+        {
+          "name": "highlight",
+          "documentation": "Shows on the screen the value at a path inside the root, which the person selected in the inspector, until another path follows, such as the box of an object of the scene. A root whose values show nowhere does nothing.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "path", "type": "string", "documentation": "The keys after the name of the root joined by dots, or an empty path when nothing of the root is selected."}
           ]
         }
       ]
@@ -508,12 +517,12 @@
         },
         {
           "name": "set",
-          "documentation": "Sets a number, a boolean or a string at a path, through the same setter as the scripts, which may refuse it.",
+          "documentation": "Sets the value at a path from text, through the same setter as the scripts, which may refuse it.",
           "thread": "frame",
           "errors": ["invalid", "unsupported"],
           "parameters": [
             {"name": "path", "type": "string", "documentation": "The path, such as `watched.player.speed`."},
-            {"name": "value", "type": "string", "documentation": "The value as the console types it, such as `300`."}
+            {"name": "value", "type": "string", "documentation": "The value as the console types it, such as `300`, `10, 20` for a vector or `#FF8800` for a color."}
           ]
         }
       ]

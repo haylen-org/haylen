@@ -567,6 +567,9 @@ void DebugPlugin::setInspectorVisible(bool value) {
     }
 
     inspectorVisible = value;
+    if (!inspectorVisible) {
+        inspector.highlight({});
+    }
 }
 
 // A trace of a number of frames stops at the start of the next frame, since the profiler records the end of the last one after the plugins end their frame.
@@ -793,7 +796,7 @@ void DebugPlugin::addBuiltInCommands(core::Engine& engine) {
 
         return text;
     }}));
-    builtInCommands.push_back(console.addCommand({.name = "set", .help = "Sets a number, a boolean or a string at a path of the inspector, such as \"set watched.player.speed 300\".", .parameters = {{.kind = Kind::String}, {.kind = Kind::Text}}, .handler = [this](const core::Json& arguments) {
+    builtInCommands.push_back(console.addCommand({.name = "set", .help = "Sets a value at a path of the inspector, such as \"set watched.player.speed 300\" or \"set watched.player.position 10, 20\".", .parameters = {{.kind = Kind::String}, {.kind = Kind::Text}}, .handler = [this](const core::Json& arguments) {
         const std::string& path = arguments[0].get_ref<const std::string&>();
         inspector.set(debug::Inspector::splitPath(path), arguments[1].get_ref<const std::string&>());
         return std::format("Set \"{}\".", path);

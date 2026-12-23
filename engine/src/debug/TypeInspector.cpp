@@ -123,6 +123,14 @@ void TypeInspector::clearSelection() {
     }
 }
 
+void TypeInspector::highlight(std::span<const std::string> path) {
+    dropEnded();
+    const Inspector::Root* shown = path.empty() ? nullptr : findRoot(path.front());
+    for (const std::shared_ptr<RootEntry>& added : roots) {
+        added->root->highlight(added->root.get() == shown ? path.subspan(1) : std::span<const std::string>());
+    }
+}
+
 void TypeInspector::dropEnded() noexcept {
     std::erase_if(objects, [](const Watched& watched) { return watched.owner.isEnded(); });
     // clang-format off

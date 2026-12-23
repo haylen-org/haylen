@@ -78,7 +78,7 @@ class Inspector final {
         // Lists into `listing` the roots for an empty path, and otherwise the keys or properties of the value at the path, sorted by key, at most `kMaxEntries`. Throws `std::invalid_argument` for a path that leads nowhere.
         virtual void list(std::span<const std::string> path, Listing& listing) = 0;
 
-        // Sets the value at the path from text, read as the kind of value it holds now: a number, `true` or `false`, or a string.
+        // Sets the value at the path from text, read as the kind of value it holds now: a number, `true` or `false`, a string, the name of a value of an enum, the numbers of a vector or a rotation apart by commas, or a color such as `#FF8800` or its numbers.
         virtual void set(std::span<const std::string> path, std::string_view text) = 0;
 
         // Makes the thing that the tag of a pick names the root `selected`, and returns `false` when no value of the app answers to the tag, such as a thing that is gone.
@@ -99,6 +99,9 @@ class Inspector final {
 
         // Sets the value at the path inside the root from text. Throws `std::invalid_argument` for a path that leads nowhere or a text that the value cannot take.
         virtual void set(std::span<const std::string> path, std::string_view text) = 0;
+
+        // Shows on the screen the value at the path inside the root, which the person selected in the inspector, until another path follows. An empty path, or one of a value that is gone or that shows nowhere, shows nothing.
+        virtual void highlight(std::span<const std::string>) {}
     };
 
     Inspector() = delete;

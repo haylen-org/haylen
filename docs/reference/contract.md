@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 262 of the contract.
+The engine follows version 263 of the contract.
 
 ## The context ai
 
@@ -2478,6 +2478,7 @@ In Lua: Scripts show their values through `debug.watch` under the root `watched`
 | `summarize()` | `string` | `frame` | `failed` | Returns the short text that the list of the roots shows next to the name of the root, such as `3 objects`. |
 | `list(path: string)` | `string` | `frame` | `invalid`, `failed` | Lists the values under a path inside the root. A path that leads nowhere fails with `invalid` and the sentence that says so. |
 | `set(path: string, value: string)` | Nothing | `frame` | `invalid`, `failed` | Sets the value at a path inside the root from text. A path that leads nowhere or a text that the value cannot take fails with `invalid` and the sentence that says so. |
+| `highlight(path: string)` | Nothing | `frame` | None | Shows on the screen the value at a path inside the root, which the person selected in the inspector, until another path follows, such as the box of an object of the scene. A root whose values show nowhere does nothing. |
 
 ### `haylen.debug.Window`
 
@@ -2574,7 +2575,7 @@ In Lua: the module `haylen.debug` reaches it.
 | `setVisible(visible: bool)` | Nothing | `frame` | `unsupported` | Shows or hides the window of the inspector, which only development runs and the setting `debug.console` of `haylen.json` allow. |
 | `isVisible()` | `bool` | `frame` | None | Returns whether the window of the inspector shows. |
 | `list(path: string)` | `string` | `frame` | `invalid`, `unsupported` | Lists the values at a path, or the roots for an empty path. |
-| `set(path: string, value: string)` | Nothing | `frame` | `invalid`, `unsupported` | Sets a number, a boolean or a string at a path, through the same setter as the scripts, which may refuse it. |
+| `set(path: string, value: string)` | Nothing | `frame` | `invalid`, `unsupported` | Sets the value at a path from text, through the same setter as the scripts, which may refuse it. |
 
 ### `haylen.debug.Windows`
 

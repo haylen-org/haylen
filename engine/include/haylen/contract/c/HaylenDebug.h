@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `731a29759468db356733926270a189e073511dad49fce058c61a4abe61130d5d`.
+// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `7fc58b941edb96db1e5e1799e8370f0c436bb54f29b8bfe6892010d67f1d49b4`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -73,6 +73,8 @@ typedef struct HaylenDebugInspectorRootTable {
     HaylenResult (*list)(void* self, HaylenString path, HaylenString* result, HaylenError* error);
     // Sets the value at a path inside the root from text. A path that leads nowhere or a text that the value cannot take fails with `invalid` and the sentence that says so.
     HaylenResult (*set)(void* self, HaylenString path, HaylenString value, HaylenError* error);
+    // Shows on the screen the value at a path inside the root, which the person selected in the inspector, until another path follows, such as the box of an object of the scene. A root whose values show nowhere does nothing.
+    void (*highlight)(void* self, HaylenString path);
 } HaylenDebugInspectorRootTable;
 
 // A window of the debug tools, which shows in the debug layer of the UI, over every other layer, with the look of the debug theme, a title bar that moves it and closes it and a body that scrolls. The window gives the nodes of its body as the trees of `haylen.ui` and hears what they report.
@@ -167,7 +169,7 @@ typedef struct HaylenDebugInspectorTable {
     bool (*isVisible)(void* self);
     // Lists the values at a path, or the roots for an empty path.
     HaylenResult (*list)(void* self, HaylenString path, HaylenString* result, HaylenError* error);
-    // Sets a number, a boolean or a string at a path, through the same setter as the scripts, which may refuse it.
+    // Sets the value at a path from text, through the same setter as the scripts, which may refuse it.
     HaylenResult (*set)(void* self, HaylenString path, HaylenString value, HaylenError* error);
 } HaylenDebugInspectorTable;
 

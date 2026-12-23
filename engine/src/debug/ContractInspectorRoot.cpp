@@ -44,6 +44,10 @@ void ContractInspectorRoot::set(std::span<const std::string> path, std::string_v
     ask([this, &joined, text] { client.set(joined, text); });
 }
 
+void ContractInspectorRoot::highlight(std::span<const std::string> path) {
+    client.highlight(Inspector::joinPath(path));
+}
+
 void ContractInspectorRoot::readEntry(const core::JsonReader& item, Inspector::Entry& entry) {
     item.requireObject({"key", "type", "value", "editable", "expandable", "group", "hint", "min", "max", "step", "unit", "options"});
     entry.key = item.at("key").readText();

@@ -11,13 +11,14 @@
 
 #include "haylen/core/Json.hpp"
 #include "haylen/debug/Inspector.hpp"
+#include "haylen/debug/TypeInspector.hpp"
 #include "haylen/debug/Window.hpp"
 
 namespace haylen::debug {
 
 class DebugPlugin;
 
-// The inspector window of the debug tools: a line that says what the window holds, or what the last edit did, a switch of the pick on the screen in development, and a tree table of the roots of `Inspector` whose rows open into the values they hold, with an `inspector` node under it for the fields of the selected value under the titles of their groups, each in the editor of its type with the hint, the range and the unit of its property, a toggle for a boolean, a choice for an enum, a swatch for a color, a field for each number of a vector or a rotation and a field for a number or a string, which set the value in place and undo as the edits of that node do. The open rows refresh a few times per second by the real time of the frames into storage that the window keeps for each open row, and the table takes new rows only when a value changed, so a refresh that finds the same values allocates nothing, and nothing runs while the window is closed.
+// The inspector window of the debug tools: a line that says what the window holds, or what the last edit did, a switch of the pick on the screen in development, and a tree table of the roots of `Inspector` whose rows open into the values they hold, with an `inspector` node under it for the fields of the selected value under the titles of their groups, each in the editor of its type with the hint, the range and the unit of its property, a toggle for a boolean, a choice for an enum, a swatch for a color, a field for each number of a vector or a rotation and a field for a number or a string, which set the value in place and undo as the edits of that node do. The root of the selected value shows it on the screen where it can, such as the box of a mesh of 3D. The open rows refresh a few times per second by the real time of the frames into storage that the window keeps for each open row, and the table takes new rows only when a value changed, so a refresh that finds the same values allocates nothing, and nothing runs while the window is closed.
 class InspectorWindow final : public Window {
   public:
     static constexpr std::string_view kTitle = "Inspector";
@@ -29,8 +30,8 @@ class InspectorWindow final : public Window {
     static constexpr std::string_view kHint = "The values of the app. Select a value to change it, and the app shows the change where it reads that value.";
     static constexpr std::string_view kPickLabel = "Pick on the screen";
 
-    // The window lists the values of the provider, and offers the pick on the screen when `development` is on.
-    InspectorWindow(DebugPlugin& plugin, Inspector::Provider& values, bool development) noexcept : debug(plugin), provider(values), picks(development) {}
+    // The window lists the values of the inspector, and offers the pick on the screen when `development` is on.
+    InspectorWindow(DebugPlugin& plugin, TypeInspector& values, bool development) noexcept : debug(plugin), inspector(values), picks(development) {}
 
     [[nodiscard]] std::string_view getTitle() const override {
         return kTitle;
@@ -48,7 +49,7 @@ class InspectorWindow final : public Window {
     void hear(ui::Gui& gui, const ui::NodeEvent& event) override;
     void close() override;
 
-    // Sets the value at the path through the provider, as the editor does, and shows what it set, or why the setter refused it, in the line of the window.
+    // Sets the value at the path through the inspector, as the editor does, and shows what it set, or why the setter refused it, in the line of the window.
     void apply(std::span<const std::string> edited, std::string_view text);
 
   private:
@@ -97,7 +98,7 @@ class InspectorWindow final : public Window {
     void applyField(ui::Gui& gui, const std::string& property);
 
     DebugPlugin& debug;
-    Inspector::Provider& provider;
+    TypeInspector& inspector;
     bool picks = false;
     double elapsed = 0.0;
     double refreshed = -1.0;

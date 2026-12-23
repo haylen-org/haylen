@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `8861f32470d70c12c6a3b0cfe38b54be513a6d389dfc6174fe1f29265ff64aa0`.
+// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `87c03862ccfd4dc9542bbd67af6d54506e78a3984f8844d918bd94991060c8aa`.
 #pragma once
 
 #include <cstdint>
@@ -43,6 +43,7 @@ class InspectorRootProvider {
     [[nodiscard]] virtual std::string_view summarize() = 0;
     [[nodiscard]] virtual std::string_view list(std::string_view path) = 0;
     virtual void set(std::string_view path, std::string_view value) = 0;
+    virtual void highlight(std::string_view path) noexcept = 0;
 
   protected:
     InspectorRootProvider() = default;
@@ -60,8 +61,12 @@ class InspectorRootProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, InspectorRootClient::kName, "set", {}}, [&] { static_cast<InspectorRootProvider*>(self)->set(haylen::core::ContractValues::fromC(path), haylen::core::ContractValues::fromC(value)); });
     }
 
+    static void highlightEntry(void* self, HaylenString path) noexcept {
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, InspectorRootClient::kName, "highlight", {}}, [&]() noexcept { static_cast<InspectorRootProvider*>(self)->highlight(haylen::core::ContractValues::fromC(path)); });
+    }
+
     [[nodiscard]] static const HaylenDebugInspectorRootTable& getTable() noexcept {
-        static constexpr HaylenDebugInspectorRootTable table{.summarize = &InspectorRootProvider::summarizeEntry, .list = &InspectorRootProvider::listEntry, .set = &InspectorRootProvider::setEntry};
+        static constexpr HaylenDebugInspectorRootTable table{.summarize = &InspectorRootProvider::summarizeEntry, .list = &InspectorRootProvider::listEntry, .set = &InspectorRootProvider::setEntry, .highlight = &InspectorRootProvider::highlightEntry};
         return table;
     }
 };

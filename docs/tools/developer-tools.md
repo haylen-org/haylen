@@ -245,7 +245,7 @@ const core::Json entries = core::Json::parse(inspector.list("watched.player"));
 inspector.set("watched.player.speed", "300");
 ```
 
-A plugin adds roots of its own through the registry `haylen.debug.InspectorRoots`, such as the runtime of another language that lists the values of its scripts. A root is a `haylen.debug.InspectorRoot` with a name: `summarize` gives the short text next to its name, `list` answers the entries under a path inside it as the same JSON array, and `set` changes a value from text, failing with `invalid` for a path that leads nowhere. The roots of plugins list after the roots of the scripts and before `objects`, a root takes the place of the root of the scripts with its name while it lasts, and it leaves with the owner that it names. In C++ a plugin implements `debug::InspectorRootProvider`, or adds a `debug::Inspector::Root` with `TypeInspector::addRoot`.
+A plugin adds roots of its own through the registry `haylen.debug.InspectorRoots`, such as the runtime of another language that lists the values of its scripts. A root is a `haylen.debug.InspectorRoot` with a name: `summarize` gives the short text next to its name, `list` answers the entries under a path inside it as the same JSON array, `set` changes a value from text, failing with `invalid` for a path that leads nowhere, and `highlight` hears the path that the person selected in the window, so the root can show that value on the screen. The roots of plugins list after the roots of the scripts and before `objects`, a root takes the place of the root of the scripts with its name while it lasts, and it leaves with the owner that it names. In C++ a plugin implements `debug::InspectorRootProvider`, or adds a `debug::Inspector::Root` with `TypeInspector::addRoot`.
 
 ```cpp
 class TinyValues final : public debug::InspectorRootProvider {
@@ -262,6 +262,8 @@ class TinyValues final : public debug::InspectorRootProvider {
     void set(std::string_view path, std::string_view value) override {
         speed = std::stod(std::string(value));
     }
+
+    void highlight(std::string_view path) noexcept override {}
 
   private:
     double speed = 2.0;

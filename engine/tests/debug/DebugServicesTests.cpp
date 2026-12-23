@@ -102,7 +102,11 @@ class DebugServicesTest : public ::testing::Test {
 
             speed = value;
         }
+        void highlight(std::string_view path) noexcept override {
+            highlighted = path;
+        }
 
+        std::string highlighted;
         std::string speed = "2";
         std::string listed;
     };
@@ -310,6 +314,11 @@ TEST_F(DebugServicesTest, ListsAndEditsTheRootOfAPluginInTheInspectorUntilItsOwn
     EXPECT_THROW(inspector.list(Inspector::splitPath("tiny.nowhere"), listing), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(roots.add("tiny", values.getClient(), 0)), core::ContractError);
     EXPECT_THROW(static_cast<void>(roots.add("objects", values.getClient(), 0)), core::ContractError);
+
+    inspector.highlight(Inspector::splitPath("tiny.speed"));
+    EXPECT_EQ(values.highlighted, "speed");
+    inspector.highlight(Inspector::splitPath("objects.player"));
+    EXPECT_EQ(values.highlighted, "");
 
     lifetimes.end(owner);
     inspector.list({}, listing);

@@ -36,6 +36,9 @@ class TypeInspector final : public Inspector::Provider {
     bool select(const Picking::Tag& tag) override;
     void clearSelection() override;
 
+    // Tells the added root that holds the path to show the value there on the screen, and every other added root to show none, as an empty path tells them all.
+    void highlight(std::span<const std::string> path);
+
   private:
     struct Watched {
         std::string name;

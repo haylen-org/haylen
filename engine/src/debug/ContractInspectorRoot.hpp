@@ -19,6 +19,7 @@ class ContractInspectorRoot final : public Inspector::Root {
     void summarize(std::string& value) override;
     void list(std::span<const std::string> path, Inspector::Listing& listing) override;
     void set(std::span<const std::string> path, std::string_view text) override;
+    void highlight(std::span<const std::string> path) override;
 
   private:
     // Reads an entry of the listing, whose sentences name the root of the plugin.
