@@ -26,8 +26,9 @@ set(HAYLEN_SHADER_STAGES_SIZE "" CACHE STRING "Size in GiB that the folder of th
 set(HAYLEN_SHADERS_DIR "${CMAKE_BINARY_DIR}/share/haylen/shaders/haylen-shaders" CACHE INTERNAL "Folder of the shader packages of the engine that apps carry as files.")
 
 # The Metal libraries that the shader packages of an Apple build carry next to their Metal code, for the kind of device the build compiles for at its minimum system version, so the Metal device loads the programs of the renderer instead of compiling their source when an app starts.
+option(HAYLEN_COMPILE_METAL_LIBRARIES "Compile the Metal libraries of the shader packages of an Apple build. Without them the Metal device compiles the Metal code of the packages when the app starts." ON)
 set(HAYLEN_SHADER_METAL_LIBRARIES "")
-if(APPLE AND "metal" IN_LIST HAYLEN_GRAPHICS_APIS)
+if(APPLE AND HAYLEN_COMPILE_METAL_LIBRARIES AND "metal" IN_LIST HAYLEN_GRAPHICS_APIS)
   if(CMAKE_OSX_DEPLOYMENT_TARGET)
     set(haylen_metal_minimum "${CMAKE_OSX_DEPLOYMENT_TARGET}")
   endif()
