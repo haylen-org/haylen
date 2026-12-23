@@ -1,6 +1,6 @@
 # 📖 `haylen.procedural3d`
 
-The module `haylen.procedural3d` makes 3D content from a few options and a seed: solids of any form that players dig and paint, worlds of blocks, ground that rain and slides wear, buildings of tiles that fit together, and the meshes that draw them. The same options give the same content to the bit on every platform. Every distance and size is in meters. The [procedural guide](../3d/procedural.md) explains which generator suits which content and how the results reach the renderer, the physics and the navigation.
+The module `haylen.procedural3d` makes 3D content from a few options and a seed: solids of any form that players dig and paint, worlds of blocks, ground that rain and slides wear, things spread over a surface, buildings of tiles that fit together, and the meshes that draw them. The same options give the same content to the bit on every platform. Every distance and size is in meters. The [procedural guide](../3d/procedural.md) explains which generator suits which content and how the results reach the renderer, the physics and the navigation.
 
 ```lua
 local procedural3d = require('haylen.procedural3d')
@@ -18,6 +18,8 @@ The module has these functions. Each one is described in the section of what it 
 | [`procedural3d.newDistanceFieldAsync(options)`](#procedural3dnewdistancefieldasyncoptions) | A promise of the same solid | [DistanceField3D](#distancefield3d) |
 | [`procedural3d.newTileGrid(options)`](#procedural3dnewtilegridoptions) | A box of cells with tiles | [TileGrid3D](#tilegrid3d) |
 | [`procedural3d.newVoxelVolume(options)`](#procedural3dnewvoxelvolumeoptions) | A world of blocks | [VoxelVolume3D](#voxelvolume3d) |
+| [`procedural3d.scatter(options)`](#procedural3dscatteroptions) | The places of things on a surface, in batches | [Scattering](#scattering) |
+| [`procedural3d.scatterAsync(options)`](#procedural3dscatterasyncoptions) | A promise of the same batches | [Scattering](#scattering) |
 | [`procedural3d.surface(field, options)`](#procedural3dsurfacefield-options) | The mesh of the surface of a solid | [Surfaces](#surfaces) |
 | [`procedural3d.surfaceAsync(field, options)`](#procedural3dsurfaceasyncfield-options) | A promise of the same mesh | [Surfaces](#surfaces) |
 | [`procedural3d.voxelMesh(volume, chunk, options)`](#procedural3dvoxelmeshvolume-chunk-options) | The mesh of a chunk of blocks | [Meshes of blocks](#meshes-of-blocks) |
@@ -464,6 +466,63 @@ async.spawn(function()
 end)
 ```
 
+## Scattering
+
+### procedural3d.scatter(options)
+
+Spreads things such as trees, stones and grass over a surface, evenly by its area, and returns a list of `{type, copies}` tables. The `type` counts from 1, and `copies` is a `FloatBuffer` with the matrix of each copy, as [`world:setBatch`](graphics3d.md#worldsetbatchinstance-copies-lists) takes it. The list has a batch for each type in each region, and more where one would hold over 65536 copies. The table `options` takes these keys:
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `mesh` | `MeshData3D` | none | The triangles to stand on. A mesh with levels of detail takes the first one. |
+| `ground` | table | none | The grid of heights to stand on, in place of a `mesh`. |
+| `method` | string | `'random'` | The method `'random'` places `density` things on each square meter at random. The method `'poisson'` keeps them at least `spacing` meters apart, in a straight line, until few gaps stay. |
+| `density` | number | `1` | Things on each square meter for `'random'`. |
+| `spacing` | number | `1` | The smallest distance for `'poisson'`, in meters. |
+| `maximumSpacing` | number | `0` | The distance for `'poisson'` where the share of the `mask` and the `densityMap` is close to 0. Without it, the share thins the things as it does for `'random'`. |
+| `attempts` | integer | `30` | How hard `'poisson'` looks for gaps, from 1 to 1000. |
+| `mask` | FloatBuffer or list | none | A share from 0 to 1 for each vertex of the mesh or each height of the ground, such as a painted path. |
+| `densityMap` | function or noise table | none | A share from 0 to 1 at each place. |
+| `exclude` | list | `{}` | The `Box3D` and `Sphere3D` zones that stay empty. |
+| `weights` | list of numbers | `{}` | The weight of each type. Without weights, everything has type 1. |
+| `layers` | list | `{}` | A list of `{minimum, maximum, weights}` tables. A thing takes the weights of the first layer that holds its height, and nothing stands outside every layer. A layer without a `minimum` or a `maximum` has no end there. |
+| `biome` | function or noise table | none | A value at each place that picks the layer, in place of the height. |
+| `maxSlope` | number | `math.pi / 2` | The steepest ground that carries something, in radians from the level ground. The value `math.pi` also takes ceilings. |
+| `minScale`, `maxScale` | number | `1` | The range of the scale of each thing. |
+| `alignToNormal` | boolean | `false` | Leans things with the surface instead of standing them up. |
+| `offset` | number | `0` | Meters to move each thing along its own up axis, such as below 0 for roots. |
+| `regionSize` | number | `0` | The side of the square regions of the world that split the batches, in meters, or `0` for one region. |
+| `seed`, `random` | integer, `Random` | `0`, none | The seed of the places, or the generator to draw from. |
+
+The table `ground` takes the `heights`, row by row from the smallest `z`, their `width` and `depth`, the `spacing` between two of them in meters, `1` by default, and the `origin`, the place of the first one when its height is 0.
+
+A map is a function or a noise table. A function receives the place as a `Vec3` and returns a number. A noise table holds a `seed`, `0` by default, a `frequency`, `0.05` by default, and the options of [`noise:fractal`](math.md#noisefractalx-y-z-w-options). Noise goes from -1 to 1. The `densityMap` turns it into a share from 0 to 1, and the `biome` takes it as it is.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local procedural3d = require('haylen.procedural3d')
+
+local hill = graphics3d.primitives.sphere({radius = 20})
+local batches = procedural3d.scatter({mesh = hill, method = 'poisson', spacing = 2, weights = {3, 1}, maxSlope = math.rad(40), minScale = 0.8, maxScale = 1.3, seed = 8})
+print(#batches, batches[1].type) -- 2 1
+```
+
+### procedural3d.scatterAsync(options)
+
+Spreads the things on a worker thread, as [`procedural3d.scatter`](#procedural3dscatteroptions) does, and resolves with the same list. Its maps are noise tables, since a function of the app runs only on the frame thread.
+
+```lua
+local async = require('async')
+local graphics3d = require('haylen.graphics3d')
+local procedural3d = require('haylen.procedural3d')
+
+async.spawn(function()
+    local hill = graphics3d.primitives.sphere({radius = 20})
+    local batches = procedural3d.scatterAsync({mesh = hill, density = 6, densityMap = {seed = 3, frequency = 0.1}, maxSlope = math.rad(40)}):await()
+    print(#batches) -- 1
+end)
+```
+
 ## TileGrid3D
 
 A `TileGrid3D` is a box of cells that each hold a tile and its quarter turns around `y`, counterclockwise seen from above. Tiles are numbers from 0, and `-1` is an empty cell. Cells are vectors of whole numbers that count from `{0, 0, 0}`. The function [`procedural3d.waveFunctionCollapse`](#procedural3dwavefunctioncollapseoptions) returns one, and an app paints one as its sample or as the cells that must stay.
@@ -661,6 +720,22 @@ print(rules:allowed(0, 1, 'right'), rules:allowed(0, 1, 'forward', 0, 1), rules:
 | `The drops of the rain take at least one step each and up to 4294967296 together.` | Too many `drops` times `steps`. |
 | `The passes of the slides are from 0 on and work on up to 4294967296 heights together.` | Too many `passes` for the grid. |
 | `The angle of rest of the slides runs from 0 to a quarter turn, and their rate from above 0 to 1.` | A `restAngle` or a `rate` out of its range. |
+| `A scatter stands on a "mesh" or on a "ground", one of the two.` | Both of them, or neither. |
+| `The "<option>" option takes a function or a noise table.` | A `densityMap` or a `biome` of another type. |
+| `Asynchronous scattering takes a noise table for "<option>" instead of a function.` | A function in `procedural3d.scatterAsync`. |
+| `The ground of a scatter has <width> by <depth> heights, at least 2 each way, but the list holds <count>.` | A list of `heights` of another length, or a side below 2. |
+| `The spacing of the ground of a scatter must be above 0 and finite.` | A `spacing` of the `ground` that is not above 0. |
+| `The surface of a scatter needs an area above 0 and finite places.` | A mesh without triangles, or a height that is not finite. |
+| `Scattering needs a finite density of at least zero and a finite positive spacing.` | A `density` below 0 or a `spacing` that is not above 0. |
+| `The "maximumSpacing" of a scatter must be finite and at least its spacing.` | A `maximumSpacing` below the `spacing`. |
+| `Poisson sampling needs between 1 and 1000 attempts.` | An `attempts` out of its range. |
+| `Poisson sampling draws up to 1073741824 places over a surface, so it needs fewer attempts or a larger spacing.` | Too many `attempts` for the area. |
+| `Scattering over this surface would need more than 16777216 points, so the density must be lower or the spacing larger.` | Too many things for one call. |
+| `The mask of a scatter holds a share for each of the <count> vertices of its surface, not <count>.` | A `mask` of another length. |
+| `The mask of a scatter holds shares from 0 to 1.` | A share out of its range. |
+| `The steepest slope of a scatter runs from 0 to half a turn.` | A `maxSlope` out of its range. |
+| `The scales of a scatter must be above 0 and finite, the largest at least the smallest, and its offset finite.` | A `minScale`, a `maxScale` or an `offset` out of its range. |
+| `The size of the regions of a scatter must be 0 or a finite number above it.` | A `regionSize` below 0. |
 | `The generator placed more copies than a float buffer holds. Fill a smaller space.` | A tile with too many copies for `grid:matrices`. |
 | `A grid of tiles needs at least one cell on each side and at most 4194304 cells.` | A `width`, `height` or `depth` below 1, or too many cells together. |
 | `The cell (<x>, <y>, <z>) is outside the grid of tiles.` | A cell of `grid:setTile` outside the grid. |

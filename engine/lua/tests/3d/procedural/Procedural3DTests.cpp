@@ -125,4 +125,36 @@ TEST_F(Procedural3DTest, FitsTilesTogetherAndPlacesTheirModels) {
     EXPECT_NE(lua("procedural3d.newTileGrid({}):setTile({1, 0, 0}, 0)").find("The cell (1, 0, 0) is outside the grid of tiles."), std::string::npos);
 }
 
+// A game plants trees and stones over its ground, keeps them off the house and draws each region of each kind as one batch.
+TEST_F(Procedural3DTest, ScattersOverAGroundAndOverAMesh) {
+    // clang-format off
+    fixture.runLua(R"(
+        heights = {}
+        for z = 0, 20 do for x = 0, 20 do heights[#heights + 1] = x * 0.25 end end
+        house = m.box3d({6, -10, 6}, {10, 10, 10})
+        wood = {ground = {heights = heights, width = 21, depth = 21, origin = {0, 1, 0}}, method = 'poisson', spacing = 0.8, layers = {{maximum = 3, weights = {1}}, {minimum = 3, weights = {0, 1}}}, exclude = {house, m.sphere3d({0, 1, 0}, 2)}, regionSize = 10, seed = 4}
+        batches = procedural3d.scatter(wood)
+        later = procedural3d.scatterAsync(wood)
+        inside, wrong, total = 0, 0, 0
+        for _, batch in ipairs(batches) do
+            for copy = 0, #batch.copies / 16 - 1 do
+                local place = m.vec3(batch.copies[copy * 16 + 13], batch.copies[copy * 16 + 14], batch.copies[copy * 16 + 15])
+                total = total + 1
+                inside = inside + (house:contains(place) and 1 or 0)
+                wrong = wrong + ((batch.type == 1) == (place.y <= 3) and 0 or 1)
+            end
+        end
+    )");
+    // clang-format on
+    await("later");
+    EXPECT_EQ(lua("return inside .. ' ' .. wrong .. ' ' .. tostring(total > 200) .. ' ' .. tostring(#batches >= 4)"), "0 0 true true");
+    EXPECT_EQ(lua("local same = #done[1] == #batches for index, batch in ipairs(batches) do local other = done[1][index] same = same and other.type == batch.type and #other.copies == #batch.copies and other.copies[13] == batch.copies[13] end return tostring(same)"), "true");
+
+    // A mesh takes a function of the point, which a job cannot call.
+    fixture.runLua("sphere = require('haylen.graphics3d').primitives.sphere({radius = 5}) half = {mesh = sphere, density = 4, maxSlope = math.pi, alignToNormal = true, densityMap = function(point) return point.x > 0 and 1 or 0 end}");
+    EXPECT_EQ(lua("local least = 1 for _, batch in ipairs(procedural3d.scatter(half)) do for copy = 0, #batch.copies / 16 - 1 do least = math.min(least, batch.copies[copy * 16 + 13]) end end return tostring(least > 0)"), "true");
+    EXPECT_NE(lua("procedural3d.scatterAsync(half)").find("Asynchronous scattering takes a noise table for \"densityMap\" instead of a function."), std::string::npos);
+    EXPECT_NE(lua("procedural3d.scatter({})").find("A scatter stands on a \"mesh\" or on a \"ground\", one of the two."), std::string::npos);
+}
+
 } // namespace haylen::lua::procedural3d

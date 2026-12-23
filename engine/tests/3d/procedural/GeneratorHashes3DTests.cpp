@@ -10,6 +10,7 @@
 #include "haylen/3d/procedural/Erosion3D.hpp"
 #include "haylen/3d/procedural/Geometry3D.hpp"
 #include "haylen/3d/procedural/SurfaceExtraction3D.hpp"
+#include "haylen/3d/procedural/SurfaceScatter3D.hpp"
 #include "haylen/3d/procedural/TileGrid3D.hpp"
 #include "haylen/3d/procedural/VoxelMesher3D.hpp"
 #include "haylen/3d/procedural/VoxelVolume3D.hpp"
@@ -106,6 +107,27 @@ class GeneratorHashes3DTest : public ::testing::Test {
         return hash.getValue();
     }
 
+    static std::uint64_t hashScatter() {
+        const math::Noise2D noise(6);
+        std::vector<float> heights;
+        for (int z = 0; z < 33; ++z) {
+            for (int x = 0; x < 41; ++x) {
+                heights.push_back(noise.fractal(static_cast<float>(x) * 0.07F, static_cast<float>(z) * 0.07F, 4, 2.0F, 0.5F) * 6.0F);
+            }
+        }
+
+        math::Random random(14);
+        const auto surface = SurfaceScatter3D::Surface::fromHeights(heights, 41, 33, 1.0F, {-20.0F, 0.0F, -16.0F});
+        core::Fnv1a<std::uint64_t> hash;
+        for (const SurfaceScatter3D::Instance& instance : SurfaceScatter3D::generate(surface, {.method = SurfaceScatter3D::Method::Poisson, .spacing = 0.8F, .weights = {2.0F, 1.0F}, .maxSlope = 0.7F, .minScale = 0.7F, .maxScale = 1.3F, .alignToNormal = true}, random)) {
+            hash.mix(std::uint64_t{instance.type});
+            mix(hash, instance.position);
+            mix(hash, {instance.rotation.x, instance.rotation.y, instance.rotation.z});
+            mix(hash, instance.scale);
+        }
+        return hash.getValue();
+    }
+
     static std::uint64_t hashRandomPlaces() {
         math::Random random(17);
         core::Fnv1a<std::uint64_t> hash;
@@ -126,6 +148,7 @@ TEST_F(GeneratorHashes3DTest, EveryGeneratorMakesTheSameContentOnEveryPlatform) 
         {"voxels", 13189266123697929146U, [] { return hashVoxels(); }},
         {"erosion", 11247796265540141460U, [] { return hashErosion(); }},
         {"waveFunctionCollapse", 10648397272044988424U, [] { return hashTiles(); }},
+        {"scatter", 17758116603083315317U, [] { return hashScatter(); }},
         {"randomPlaces", 10640086064328489547U, [] { return hashRandomPlaces(); }},
     };
     // clang-format on

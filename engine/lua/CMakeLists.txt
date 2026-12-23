@@ -503,6 +503,7 @@ haylen_add_plugin_module(haylen.procedural3d PLUGIN haylen.procedural3d CLASS ha
   src/3d/procedural/DistanceField3DBinding.cpp
   src/3d/procedural/Erosion3DBinding.cpp
   src/3d/procedural/Procedural3DBinding.cpp
+  src/3d/procedural/SurfaceScatter3DBinding.cpp
   src/3d/procedural/TileGrid3DBinding.cpp
   src/3d/procedural/VoxelVolume3DBinding.cpp
   src/3d/procedural/WaveFunctionCollapse3DBinding.cpp

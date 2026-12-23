@@ -1913,6 +1913,7 @@ haylen_add_plugin(haylen.procedural3d CLASS haylen::procedural3d::Procedural3DPl
     src/3d/procedural/Geometry3D.cpp
     src/3d/procedural/Procedural3DPlugin.cpp
     src/3d/procedural/SurfaceExtraction3D.cpp
+    src/3d/procedural/SurfaceScatter3D.cpp
     src/3d/procedural/TileGrid3D.cpp
     src/3d/procedural/VoxelMesher3D.cpp
     src/3d/procedural/VoxelVolume3D.cpp

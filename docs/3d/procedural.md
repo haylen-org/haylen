@@ -1,6 +1,6 @@
 # 🎲 Procedural generation 3D
 
-This guide shows how to build 3D content from rules instead of by hand with the module `haylen.procedural3d`: solids of any form that players dig, worlds of blocks, ground that rain wears, buildings of tiles that fit together, and the meshes that draw them. It explains how a seed makes every result repeat, how a world in regions changes while the app runs, how the results reach the renderer, the physics and the navigation, and what each generator costs. The [`haylen.procedural3d` reference](../lua-api/procedural3d.md) lists every function and option.
+This guide shows how to build 3D content from rules instead of by hand with the module `haylen.procedural3d`: solids of any form that players dig, worlds of blocks, ground that rain wears, forests and meadows over any surface, buildings of tiles that fit together, and the meshes that draw them. It explains how a seed makes every result repeat, how a world in regions changes while the app runs, how the results reach the renderer, the physics and the navigation, and what each generator costs. The [`haylen.procedural3d` reference](../lua-api/procedural3d.md) lists every function and option.
 
 ## What the generators give
 
@@ -239,6 +239,41 @@ The number of `drops` decides how old the ground looks. Between one and three dr
 
 A drop never changes the outermost heights of the grid, so two grids that share a side still meet there after both were worn.
 
+## Forests, stones and grass
+
+The function `procedural3d.scatter` spreads things over the heights of a ground or over any mesh, such as a planet or a cave. It counts by the area of the surface, so a hill made of few large triangles carries as much as one made of many small ones. Each thing gets a turn, a scale and a type, and the result comes as batches, which a render world draws with one call each.
+
+```lua
+local async = require('async')
+local procedural3d = require('haylen.procedural3d')
+
+local Forest = {}
+
+-- Plants trees by height on the worn ground of a terrain and draws each kind in each region as one batch.
+function Forest.plant(renderWorld, terrain, side, spacing, kinds)
+    async.spawn(function()
+        local half = (side - 1) * spacing / 2
+        local batches = procedural3d.scatterAsync({
+            ground = {heights = terrain:heights(), width = side, depth = side, spacing = spacing, origin = {-half, 0, -half}},
+            method = 'poisson', spacing = 3, maximumSpacing = 12, densityMap = {seed = 5, frequency = 0.02},
+            layers = {{maximum = 25, weights = {3, 1}}, {minimum = 25, maximum = 45, weights = {0, 0, 1}}},
+            maxSlope = math.rad(35), minScale = 0.8, maxScale = 1.3, regionSize = 64, seed = 5,
+        }):await()
+        for _, batch in ipairs(batches) do
+            local kind = kinds[batch.type]
+            renderWorld:setBatch(renderWorld:add({mesh = kind.mesh, materials = kind.materials}), batch.copies)
+        end
+    end)
+end
+```
+
+- The method `'poisson'` keeps trunks apart and leaves no large gap, as a forest grows. The method `'random'` is faster and suits grass and gravel.
+- The `densityMap` makes groves and clearings, the `mask` follows what a player or an artist painted, and `exclude` keeps houses and roads free.
+- The `layers` give each height its own kinds: broad trees in the valley, pines above them and nothing on the peak.
+- The option `regionSize` splits the batches, so the renderer skips the regions out of sight. Regions of 32 to 128 meters suit most worlds.
+
+Grass that grows around the camera and never reaches the memory of the app as a list is the work of the [terrain](terrain.md), which scatters its own instances while the camera moves.
+
 ## Buildings of tiles that fit together
 
 An artist models a few pieces: a room, a stair, a straight road and a corner. Wave Function Collapse puts them together so that every piece fits its neighbors, and each seed gives another building or another town. The rules are names on the six sides of a piece. Two sides fit when they carry the same name, or when `connections` pairs their names. A name in `oneSided` fits only through such a pair, so the upper end of a stair meets a wall and never another stair.
@@ -303,11 +338,12 @@ The generators have their own costs:
 | The mesh of a chunk | Its voxels, and triangles only for the outside of the world. |
 | Rain | The drops times their steps, whatever the size of the grid, in one job. |
 | Slides | The heights of the grid times the passes. |
+| A scatter | The draws, which are the things for `'random'` and the area over the square of the `spacing` times the `attempts` for `'poisson'`. Each thing takes 64 bytes. |
 | Wave Function Collapse | The cells times the tiles with their turns, and again for each start over. It also needs 25 bytes for each cell and tile. |
 
 ## From C++
 
-The classes live in `haylen/3d/procedural/`: `DistanceField3D` with its edits, `SurfaceExtraction3D`, `VoxelVolume3D`, `VoxelMesher3D`, `Erosion3D`, `TileGrid3D`, `WaveFunctionCollapse3D` and `Geometry3D`, the plain triangles that every generator returns, which know nothing of the renderer. The function `graphics3d::MeshData3D::fromGeometry` turns them into the data of a mesh.
+The classes live in `haylen/3d/procedural/`: `DistanceField3D` with its edits, `SurfaceExtraction3D`, `VoxelVolume3D`, `VoxelMesher3D`, `Erosion3D`, `SurfaceScatter3D`, `TileGrid3D`, `WaveFunctionCollapse3D` and `Geometry3D`, the plain triangles that every generator returns, which know nothing of the renderer. The function `graphics3d::MeshData3D::fromGeometry` turns them into the data of a mesh.
 
 ```cpp
 #include "haylen/3d/graphics/MeshData3D.hpp"
