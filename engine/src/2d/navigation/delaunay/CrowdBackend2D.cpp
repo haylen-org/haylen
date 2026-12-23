@@ -38,20 +38,27 @@ Crowd2D::AgentId CrowdBackend2D::addAgent(const Crowd2D::AgentOptions& options) 
     const std::optional<NavMesh2D::Location> placed = state->place(agent, options.position);
     agent.position = placed ? placed->position : options.position;
     agent.state = placed ? Crowd2D::AgentState::Walking : Crowd2D::AgentState::Invalid;
-    agent.avoidanceId = state->avoidance.addAgent({
-        .position = agent.position,
-        .velocity = {},
-        .radius = options.radius,
-        .maxSpeed = options.maxSpeed,
-        .neighborDistance = options.collisionRange,
-        .maxNeighbors = CrowdState2D::kNeighbors[static_cast<std::size_t>(options.avoidance)],
-        .timeHorizon = 2.0F,
-        .obstacleTimeHorizon = 1.0F,
-    });
+    state->avoid(agent);
     agent.active = true;
 
     state->rebuildIds();
     return CrowdState2D::makeId(slot, agent.generation);
+}
+
+// Another radius or filter changes the ways that an agent fits through, so the way to its target is planned again while it walks on.
+void CrowdBackend2D::setAgent(Crowd2D::AgentId id, const Crowd2D::AgentOptions& options) {
+    const std::size_t slot = state->requireSlot(id);
+    CrowdState2D::Agent& agent = state->agents[slot];
+    const bool replan = agent.options.radius != options.radius || agent.options.filter != options.filter;
+    agent.options = options;
+    state->avoidance.removeAgent(agent.avoidanceId);
+    state->avoid(agent);
+    if (agent.target == CrowdState2D::Target::Failed && replan) {
+        agent.target = CrowdState2D::Target::Waiting;
+    }
+    if (replan && (agent.target == CrowdState2D::Target::Waiting || agent.target == CrowdState2D::Target::Valid)) {
+        state->requestPath(slot);
+    }
 }
 
 bool CrowdBackend2D::removeAgent(Crowd2D::AgentId id) {

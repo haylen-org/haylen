@@ -4,6 +4,7 @@
 
 #include <array>
 
+#include "3d/navigation/Agent3DBinding.hpp"
 #include "3d/navigation/AgentBinding.hpp"
 #include "3d/navigation/CrowdBinding.hpp"
 #include "3d/navigation/GeometryBinding.hpp"
@@ -26,6 +27,10 @@ int Navigation3DBinding::open(lua_State* L) {
         {"buildVolume", &lua::Binding::native<&NavVolumeBinding::build>},
         {"buildVolumeAsync", &lua::Binding::native<&NavVolumeBinding::buildAsync>},
         {"newTeleportArc", &lua::Binding::native<&TeleportArcBinding::create>},
+        {"setMesh", &lua::Binding::native<&Agent3DBinding::setMesh>},
+        {"mesh", &lua::Binding::native<&Agent3DBinding::findMesh>},
+        {"crowd", &lua::Binding::native<&Agent3DBinding::findCrowd>},
+        {"agent", &lua::Binding::native<&Agent3DBinding::create>},
         {nullptr, nullptr},
     });
     lua::Binding::newModule(L, functions.data());
@@ -34,6 +39,7 @@ int Navigation3DBinding::open(lua_State* L) {
 
 void Navigation3DBinding::install(lua_State* L) {
     AgentBinding::install(L);
+    Agent3DBinding::install(L);
     GeometryBinding::install(L);
     QueryFilterBinding::install(L);
     NavMeshBinding::install(L);

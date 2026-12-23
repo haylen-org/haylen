@@ -138,14 +138,14 @@ haylen::navigation3d::NavObstacle3D NavigationOptions::readObstacle(lua_State* L
     return obstacle;
 }
 
-haylen::navigation3d::Crowd3D::Options NavigationOptions::readCrowd(lua_State* L, int index) {
+haylen::navigation3d::Crowd3D::Options NavigationOptions::readCrowd(lua_State* L, int index, std::span<const std::string_view> extra) {
     haylen::navigation3d::Crowd3D::Options options;
     if (lua_isnoneornil(L, index)) {
         return options;
     }
 
     luaL_checktype(L, index, LUA_TTABLE);
-    const lua::Options fields(L, index, {kCrowdFields});
+    const lua::Options fields(L, index, {kCrowdFields, extra});
     fields.read("maxAgents", options.maxAgents);
     fields.read("maxAgentRadius", options.maxAgentRadius);
     fields.read("pathBudget", options.pathBudget);

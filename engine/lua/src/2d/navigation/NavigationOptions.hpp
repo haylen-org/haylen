@@ -29,7 +29,8 @@ class NavigationOptions final {
     static constexpr std::array<std::string_view, 4> kLinkFields{"radius", "bidirectional", "kind", "area"};
     static constexpr std::array<std::string_view, 6> kObstacleFields{"shape", "position", "radius", "halfExtents", "rotation", "points"};
     static constexpr std::array<std::string_view, 3> kCrowdFields{"maxAgents", "maxAgentRadius", "pathBudget"};
-    static constexpr std::array<std::string_view, 15> kAgentFields{"position", "radius", "maxSpeed", "maxAcceleration", "collisionRange", "pathOptimizationRange", "separationWeight", "avoidance", "anticipateTurns", "optimizeVisibility", "optimizeTopology", "separation", "filter", "linkTraversal", "climbSpeed"};
+    static constexpr std::array<std::string_view, 1> kPositionField{"position"};
+    static constexpr std::array<std::string_view, 14> kAgentFields{"radius", "maxSpeed", "maxAcceleration", "collisionRange", "pathOptimizationRange", "separationWeight", "avoidance", "anticipateTurns", "optimizeVisibility", "optimizeTopology", "separation", "filter", "linkTraversal", "climbSpeed"};
 
     [[nodiscard]] static haylen::navigation2d::NavMeshSettings2D readSettings(lua_State* L, int index, std::span<const std::string_view> extra = {});
     [[nodiscard]] static haylen::navigation2d::NavMesh2D::QueryOptions readQuery(lua_State* L, int index, std::initializer_list<std::span<const std::string_view>> extras = {});

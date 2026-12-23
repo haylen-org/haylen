@@ -270,4 +270,32 @@ TEST_F(Crowd3DTest, KeepsIdsOfRemovedAgentsFromNamingNewOnes) {
     }
 }
 
+// An agent whose top speed drops on its way slows down and still goes to its target, and one that takes a filter keeps its other values.
+TEST_F(Crowd3DTest, ChangesTheValuesOfAnAgentOnItsWay) {
+    const NavMesh3D mesh = plaza();
+    Crowd3D crowd(mesh);
+    const Crowd3D::AgentId id = crowd.addAgent({.position = {-20.0F, 0.0F, 30.0F}, .radius = 0.4F, .maxSpeed = 4.0F});
+    ASSERT_TRUE(crowd.setTarget(id, {20.0F, 0.0F, 30.0F}));
+    for (int step = 0; step < 30; ++step) {
+        crowd.step(kStep);
+    }
+    EXPECT_GT(crowd.getVelocity(id).getLength(), 4.0F * 0.9F);
+
+    const math::Vec3 place = crowd.getPosition(id);
+    Crowd3D::AgentOptions options = crowd.getAgentOptions(id);
+    options.maxSpeed = 1.0F;
+    crowd.setAgent(id, options);
+    EXPECT_EQ(crowd.getPosition(id), place);
+    EXPECT_TRUE(crowd.getTarget(id).has_value());
+    for (int step = 0; step < 30; ++step) {
+        crowd.step(kStep);
+    }
+    EXPECT_NEAR(crowd.getVelocity(id).getLength(), 1.0F, 0.05F);
+    EXPECT_GT(crowd.getPosition(id).x, place.x);
+
+    options.radius = -1.0F;
+    EXPECT_THROW(crowd.setAgent(id, options), std::invalid_argument);
+    EXPECT_FLOAT_EQ(crowd.getAgentOptions(id).maxSpeed, 1.0F);
+}
+
 } // namespace haylen::navigation3d

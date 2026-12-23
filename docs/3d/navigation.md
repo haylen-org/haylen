@@ -171,6 +171,61 @@ scene.push({
 
 Agents that all want the same spot crowd around it, and an agent that arrived stands still, so the others go around it. Spread the targets of a group, such as with a formation, so the gaps between the agents that arrived stay wider than an agent.
 
+## Agents and obstacles on nodes
+
+Most apps never touch a crowd. A [world of nodes](nodes.md) holds its navigation meshes, and two components of its nodes do the rest: the `agent3d` walks its node over a mesh, and the `obstacle3d` carves the meshes around its node. The engine makes the crowd of each mesh and steps it in every update of the world, so agents stop with a paused world and leave with it.
+
+```lua
+local m = require('haylen.math')
+local navigation3d = require('haylen.navigation3d')
+local nodes3d = require('haylen.nodes3d')
+local scene = require('haylen.scene')
+
+scene.push({
+    enter = function(self)
+        local level = navigation3d.newSourceGeometry()
+        level:addHeightfield({0, 0, 0, 0}, 2, 2, {origin = {-20, 0, -20}, spacing = 40})
+
+        local world = scene.world(self)
+        navigation3d.setMesh(world, navigation3d.buildNavMesh(level, {obstacles = true}))
+
+        local tree = nodes3d.tree(world)
+        tree:add({name = 'crate', position = m.vec3(0, 0.5, 0)}):addComponent('obstacle3d', {shape = 'box', halfExtents = m.vec3(2, 0.5, 2)})
+        local guard = tree:add({name = 'guard', position = m.vec3(-10, 0, 0)})
+        local agent = navigation3d.agent(guard:addComponent('agent3d', {maxSpeed = 3}))
+        agent:on('arrive', function() agent:walkTo(m.vec3(-guard.worldPosition.x, 0, 0)) end, {owner = self})
+        agent:walkTo(m.vec3(10, 0, 0))
+    end,
+})
+```
+
+An agent tells the end of its walk with `arrive`. When no way leads to the target, the agent walks to the closest point it reaches, stands there for a moment and ends its walk with `partial`, so a script never waits for an arrival that cannot come. The method `agent:steer` moves it at a velocity instead, such as by a stick.
+
+The crowds step in the update of the world before its components run, and the agents place their nodes before the scene updates, so a script reads each node where it is in the frame. The node belongs to the agent while it walks: an app that sets its position moves the agent there, and an app that takes the direction of the node for itself sets `turnSpeed` to 0. A character of [3D physics](physics.md) that needs its own collisions keeps a [crowd](#crowds) of its own and moves by the velocity that the crowd gives it.
+
+Agents of several sizes take one mesh for each size, baked with its `agentRadius` and set under a name, such as `navigation3d.setMesh(world, large, {name = 'large', maxAgentRadius = 1.5})`, which the property `mesh` of the component picks. An obstacle carves every mesh of its world that was baked with `obstacles`. An obstacle that moves bakes the tiles around it again each time it travelled its `moveThreshold`, so keep crowds for what moves all the time and obstacles for what stands most of the time, such as a parked car or a closed gate.
+
+The reference lists every property of [the agent component](../lua-api/navigation3d.md#the-agent-component) and of [the obstacle component](../lua-api/navigation3d.md#the-obstacle-component). In C++, the class `navigation3d::Agent3D` is the handle of an agent:
+
+```cpp
+#include <memory>
+
+#include "haylen/3d/navigation/Agent3D.hpp"
+#include "haylen/3d/navigation/Navigation3DPlugin.hpp"
+#include "haylen/3d/nodes/NodeTree3D.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/nodes/World.hpp"
+
+void Harbor::start(haylen::core::Engine& engine, haylen::nodes::World& world, std::shared_ptr<haylen::navigation3d::NavMesh3D> mesh) {
+    auto& navigation = engine.getService<haylen::navigation3d::Navigation3DPlugin>();
+    navigation.setMesh(world, std::move(mesh));
+
+    const haylen::nodes3d::Node3D guard = world.getTree<haylen::nodes3d::NodeTree3D>()->add({.name = "guard"});
+    const haylen::navigation3d::Agent3D agent(guard.addComponent(navigation.getAgentType()));
+    agent.walkTo({10.0F, 0.0F, 0.0F});
+}
+```
+
 ## Flying and swimming
 
 A navigation mesh covers ground, so it cannot guide a bird, a drone or a fish, which move up and down as freely as sideways. A navigation volume covers the open space of a world instead. It bakes the same [`SourceGeometry3D`](../lua-api/navigation3d.md#sourcegeometry3d) into voxels of `cellSize` meters and keeps them in a sparse octree: a cube of space that nothing touches stays one large cell, and only the space near the geometry splits down to single voxels. So a sky of a kilometer costs a few thousand cells, and a cave costs what its walls need.

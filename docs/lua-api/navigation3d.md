@@ -17,6 +17,10 @@ The module has these functions. Each one is described in the section of what it 
 | [`navigation3d.buildNavMeshAsync(geometry, settings)`](#navigation3dbuildnavmeshasyncgeometry-settings) | A promise of a baked navigation mesh | [NavMesh3D](#navmesh3d) |
 | [`navigation3d.decodeNavMesh(bytes, name)`](#navigation3ddecodenavmeshbytes-name) | The navigation mesh of the bytes of a `.navmesh` file | [NavMesh3D](#navmesh3d) |
 | [`navigation3d.newCrowd(mesh, options)`](#navigation3dnewcrowdmesh-options) | A crowd of agents on a mesh | [Crowd3D](#crowd3d) |
+| [`navigation3d.setMesh(world, mesh, options)`](#navigation3dsetmeshworld-mesh-options) | The crowd of the mesh in the world | [Agent3D](#agent3d) |
+| [`navigation3d.mesh(world, name)`](#navigation3dmeshworld-name-and-navigation3dcrowdworld-name) | The mesh of the world with that name, or `nil` | [Agent3D](#agent3d) |
+| [`navigation3d.crowd(world, name)`](#navigation3dmeshworld-name-and-navigation3dcrowdworld-name) | The crowd of that mesh, or `nil` | [Agent3D](#agent3d) |
+| [`navigation3d.agent(component)`](#navigation3dagentcomponent) | The agent of an `agent3d` component | [Agent3D](#agent3d) |
 | [`navigation3d.buildVolume(geometry, settings)`](#navigation3dbuildvolumegeometry-settings) | A baked navigation volume | [NavVolume3D](#navvolume3d) |
 | [`navigation3d.buildVolumeAsync(geometry, settings)`](#navigation3dbuildvolumeasyncgeometry-settings) | A promise of a baked navigation volume | [NavVolume3D](#navvolume3d) |
 | [`navigation3d.newAgent(options)`](#navigation3dnewagentoptions) | A steering agent | [SteeringAgent3D](#steeringagent3d) |
@@ -517,6 +521,15 @@ local guard = crowd:addAgent({position = {0, 0, 0}, radius = 0.5, maxSpeed = 2.5
 crowd:setTarget(guard, {20, 0, 10})
 ```
 
+### crowd:setAgent(id, options) and crowd:agentOptions(id)
+
+The method `crowd:setAgent` changes the values of a living agent, such as its `maxSpeed` while it is hurt. It takes the options of [`crowd:addAgent`](#crowdaddagentoptions) without `position`, and an option that the table leaves out keeps its value. The agent keeps its position, its velocity, its target and its way, which it plans again only for another `filter`. The method `crowd:agentOptions` returns every value of an agent under the same names. Values out of their range raise the sentence of `crowd:addAgent`.
+
+```lua
+crowd:setAgent(guard, {maxSpeed = 1.5, avoidance = 'low'})
+print(crowd:agentOptions(guard).maxSpeed) -- 1.5
+```
+
 ### crowd:setFilter(filter, replacement)
 
 Gives every agent that walks with the [`NavQueryFilter3D`](#navqueryfilter3d) `filter` the filter `replacement` at once, such as when a bridge burns and every agent that crossed it must keep off its area. A `filter` of `nil` names the filter of the agents that named none. A filter that no agent walks with raises `No agent of the crowd walks with this filter. Name a filter that "addAgent" or "setFilter" gave the agents.`.
@@ -603,6 +616,116 @@ end
 ### crowd.agents and crowd.count
 
 The ids of the agents in the order that the bulk reads and writes use, which changes only when an agent is added or removed, and how many agents the crowd holds.
+
+## Agent3D
+
+An `Agent3D` is the agent of an `agent3d` component, which makes a [3D node](nodes.md#component) walk the navigation mesh of the [world](nodes.md#world) of its tree, as the guide of [navigation](../3d/navigation.md#agents-and-obstacles-on-nodes) explains. A world holds its meshes by name, each with a crowd of its own, which the engine steps in every update of the world, so an app never steps it.
+
+### navigation3d.setMesh(world, mesh, options)
+
+Gives a [`World`](nodes.md#world) a [`NavMesh3D`](#navmesh3d) for its `agent3d` and `obstacle3d` components, and returns the [`Crowd3D`](#crowd3d) of its agents. A mesh under a name that the world already has takes the place of the one there, and its agents join the new one. A `mesh` of `nil` takes the mesh of the name out and returns `nil`. The table `options` is optional and takes the options of [`navigation3d.newCrowd`](#navigation3dnewcrowdmesh-options) and one more:
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `name` | `''` | The name that the property `mesh` of an `agent3d` component picks the mesh by, such as `'large'` for a mesh baked for larger agents. |
+
+```lua
+local assets = require('haylen.assets')
+local m = require('haylen.math')
+local navigation3d = require('haylen.navigation3d')
+local nodes3d = require('haylen.nodes3d')
+local scene = require('haylen.scene')
+
+scene.push({
+    enter = function(self)
+        local world = scene.world(self)
+        navigation3d.setMesh(world, assets.load('levels/harbor.navmesh'), {maxAgents = 64})
+
+        local guard = nodes3d.tree(world):add({name = 'guard', position = m.vec3(0, 0, 0)})
+        local agent = navigation3d.agent(guard:addComponent('agent3d', {maxSpeed = 2.5}))
+        agent:on('arrive', function(event) print(event.partial and 'Blocked' or 'There') end, {owner = self})
+        agent:walkTo(m.vec3(20, 0, 10))
+    end,
+})
+```
+
+### navigation3d.mesh(world, name) and navigation3d.crowd(world, name)
+
+Return the mesh that a world holds under `name`, `''` by default, and the crowd of its agents, or `nil` when it holds none. The crowd reads and changes its agents like any [`Crowd3D`](#crowd3d), while the engine alone steps it.
+
+### navigation3d.agent(component)
+
+Returns the `Agent3D` of a [`Component`](nodes.md#component) of the type `agent3d`. A component of another type raises `An agent needs a component of the type "agent3d".`.
+
+### The agent component
+
+An `agent3d` component joins the crowd of its mesh in the first update that finds the mesh near its node, and from then on the crowd moves the node. While the node is off, or no mesh is near it, the agent is out of the crowd and keeps its target. An app that moves the node, such as after a cut scene, takes the agent along.
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `mesh` | string | `''` | The name of the mesh of the world that it walks. |
+| `radius` | number | `0.6` | Its radius in meters, at most the `maxAgentRadius` of the crowd. |
+| `height` | number | `2` | Its height in meters. |
+| `maxSpeed` | number | `3.5` | Its top speed in meters per second. |
+| `maxAcceleration` | number | `8` | How fast its velocity changes, in meters per second squared. |
+| `collisionRange` | number | `0` | How far it looks for walls and agents, or 0 for 12 times the radius. |
+| `pathOptimizationRange` | number | `0` | How far ahead it shortens its way when it sees past a corner, or 0 for 30 times the radius. |
+| `separation` | boolean | `false` | Whether it also pushes away from close neighbors. |
+| `separationWeight` | number | `2` | How hard it pushes away. |
+| `avoidance` | string | `'high'` | How carefully it picks a velocity that avoids others: `'none'`, `'low'`, `'medium'` or `'high'`. |
+| `anticipateTurns` | boolean | `true` | Whether it rounds the next corner instead of walking to it. |
+| `optimizeVisibility` | boolean | `true` | Whether it shortens its way to corners it sees. |
+| `optimizeTopology` | boolean | `true` | Whether it looks for a shorter way now and then. |
+| `linkTraversal` | string | `'automatic'` | How it crosses a link: `'automatic'` or `'manual'`, as [`crowd:addAgent`](#crowdaddagentoptions) says. |
+| `jumpHeight` | number | `1` | The height of the arc of a jump in meters. |
+| `climbSpeed` | number | `1.5` | The speed on a ladder in meters per second. |
+| `turnSpeed` | number | `8` | How fast the node turns its negative z axis toward its way, in radians per second, or 0 for a node that the app turns. |
+| `stoppingDistance` | number | `0.1` | How close to its target it arrives, in meters. |
+
+### The obstacle component
+
+An `obstacle3d` component carves the meshes of its world around its [3D node](nodes.md#component) while the node is on, so agents walk around it. It needs a mesh baked with the [setting](#settings) `obstacles`, and a world whose meshes all lack it raises an error that names the node. The shape stands upright and turns with the node, and the scale of the node does not change its size.
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `shape` | string | `'cylinder'` | The shape: `'cylinder'`, which stands on the node, or `'box'`, which lies around it. |
+| `radius` | number | `0.5` | The radius of the cylinder in meters. |
+| `height` | number | `2` | The height of the cylinder in meters. |
+| `halfExtents` | `Vec3` | `(0.5, 1, 0.5)` | Half of the size of the box in meters. |
+| `moveThreshold` | number | `0.1` | How far the node moves or turns before the mesh is carved again, in meters, since each carving bakes tiles again. |
+
+```lua
+local crate = nodes3d.tree(world):add({name = 'crate', position = m.vec3(4, 0.5, 0)})
+crate:addComponent('obstacle3d', {shape = 'box', halfExtents = m.vec3(1, 0.5, 1)})
+```
+
+### agent:walkTo(point) and agent:stop()
+
+The method `agent:walkTo` sends the agent to a point of the world, which snaps to the mesh near it. It returns `false`, and the agent goes on with what it does, when no polygon is near the point. An agent that has not joined a mesh yet keeps the point and goes once it joins. The method `agent:stop` ends the walk or the steering, without the event `arrive`.
+
+### agent:steer(velocity)
+
+Moves the agent at a velocity along the mesh instead of toward a target, such as by the stick of a player, until the next `agent:walkTo` or `agent:stop`.
+
+### agent:completeLink()
+
+Lets an agent that waits at the start of a link with `'manual'` traversal go on from its end, and returns whether it waited.
+
+### agent:on(event, listener, options)
+
+Calls `listener` when the agent ends a walk, `'arrive'`, or reaches a link, `'link'`, as [Events](#events) lists, and returns a `Connection`. The table `options` takes the `owner` that ends it.
+
+### agent.target, agent.velocity, agent.state and agent.partial
+
+The point that `agent:walkTo` sent the agent to, or `nil` once it arrived or stopped, its velocity, its state, `'walking'`, `'onLink'` or `'invalid'` while it is out of a crowd, and whether its way ends short of its target.
+
+### agent.filter
+
+The [`NavQueryFilter3D`](#navqueryfilter3d) of the areas that the agent walks, which an app also sets, such as `agent.filter = mesh:newFilter({costs = {mud = 4}})`. The agents of one crowd share up to 16 filters.
+
+### agent.component, agent.mesh, agent.crowd and agent.id
+
+The component, the mesh that the agent walks or will join, the crowd that it is in and its id there. The crowd and the id are `nil` while it is in none, and the mesh is `nil` while its world has none of its name.
 
 ## NavVolume3D
 
@@ -924,6 +1047,15 @@ function scene:update(dt)
 end
 ```
 
+## Events
+
+An [`Agent3D`](#agent3d) sends these events after the update that causes them. A walk whose way is cut off ends with `partial` set to `true` once the agent stood at its closest point for half a second.
+
+| Event | Sent when | Fields |
+| --- | --- | --- |
+| `arrive` | A walk ended. | `position`, where the agent stands, and `partial`, whether that is short of its target because no way leads there. |
+| `link` | The agent reached a link. | `agent`, its id in its crowd, `link`, `kind`, `start` and `end`, as in [`crowd:linkEntries`](#crowdlinkentries). |
+
 ## Errors
 
 | Message | Cause |
@@ -966,6 +1098,19 @@ end
 | `The crowd has no filter <index>.` | The filter of an agent is none of the filters of its crowd. |
 | `The radius, height, speeds and acceleration of an agent must be finite numbers above zero, and its ranges, separation weight and jump height finite numbers of at least zero.` | An option of `crowd:addAgent` or a property of an agent is out of range. |
 | `The velocities of <count> agents need <numbers> numbers, but there is room for <size>.` | The buffer of `crowd:readVelocities` is too short. |
+| `An agent needs a component of the type "agent3d".` | The function `navigation3d.agent` got a component of another type. |
+| `The radius of an agent cannot pass the largest radius of the agents of its crowd.` | The `radius` of an agent is above the `maxAgentRadius` of its crowd. |
+| `The target of an agent must be a point of finite numbers.` | A target of `crowd:setTarget` or `agent:walkTo` is not finite. |
+| `The velocity of an agent must be a vector of finite numbers.` | A velocity of `crowd:setVelocity` or `agent:steer` is not finite. |
+| `A crowd holds at most 16 filters.` | The agents of a crowd walk with more than 16 filters. |
+| `The agent of the node "<path>" does not join the crowd of its mesh. <reason>` | An `agent3d` component is larger than the `maxAgentRadius` of its crowd, or the crowd is full or has no room for its filter. |
+| `The agent of the node "<path>" does not take its new values. <reason>` | A property of a walking `agent3d` component went out of the range of its crowd. |
+| `The property "turnSpeed" of the "agent3d" component takes a finite number of radians per second of at least zero.` | The `turnSpeed` of an agent is out of range. |
+| `The property "stoppingDistance" of the "agent3d" component takes a finite number of meters above zero.` | The `stoppingDistance` of an agent is out of range. |
+| `The obstacle of the node "<path>" does not carve the navigation. <reason>` | No mesh of the world of an `obstacle3d` component takes obstacles, or a mesh holds all of its obstacles. |
+| `The radius, the height and the half extents of the "obstacle3d" component must be finite numbers above zero.` | A size of an obstacle is out of range. |
+| `The property "moveThreshold" of the "obstacle3d" component takes a finite number of meters above zero.` | The `moveThreshold` of an obstacle is out of range. |
+| `An agent has no event "<event>". Listen to "arrive" or "link".` | The method `agent:on` got the name of another event. |
 | `The radius of a search for walls must be a finite number of meters above zero.` | The distance of a search for the nearest wall is out of range. |
 | `The radius of a random point around a center must be a finite number of meters above zero.` | The radius of a random point is out of range. |
 | `The position and the yaw of an obstacle must be finite numbers.` | An obstacle got a place that is not finite. |

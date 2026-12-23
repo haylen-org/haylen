@@ -1,0 +1,73 @@
+#pragma once
+
+#include <memory>
+#include <optional>
+
+#include "haylen/3d/navigation/Crowd3D.hpp"
+#include "haylen/3d/navigation/NavMesh3D.hpp"
+#include "haylen/3d/navigation/NavQueryFilter3D.hpp"
+#include "haylen/core/Connection.hpp"
+#include "haylen/core/Signal.hpp"
+#include "haylen/math/Vec3.hpp"
+#include "haylen/nodes/Component.hpp"
+
+namespace haylen::navigation3d {
+
+// Handle to an `agent3d` component, which `Navigation3DPlugin::getAgentType` names: its node walks the navigation mesh of its world in the crowd that `Navigation3DPlugin::setMesh` gave it, keeping clear of the other agents, as `docs/3d/navigation.md` describes. Every method throws as `nodes::ComponentStore::locate` does once the node or its component is gone.
+class Agent3D final {
+  public:
+    // The end of a walk: where the agent stands, and whether that is short of its target because no way leads there.
+    struct Arrival {
+        math::Vec3 position{};
+        bool partial = false;
+    };
+
+    // Throws `std::invalid_argument` for a component of another type.
+    explicit Agent3D(nodes::Component agent);
+
+    [[nodiscard]] const nodes::Component& getComponent() const noexcept {
+        return component;
+    }
+
+    // Sends the agent to a point of the world, which snaps to the mesh near it. Returns false, and keeps what the agent does, when no polygon is near the point. An agent that has not joined a mesh yet keeps the point and goes once it joins. Throws `std::invalid_argument` for a point that is not finite.
+    bool walkTo(math::Vec3 point) const;
+
+    // Moves the agent at a velocity along the mesh instead of toward a target, such as by the stick of a player, until the next `walkTo` or `stop`. Throws `std::invalid_argument` for a velocity that is not finite.
+    void steer(math::Vec3 velocity) const;
+
+    // Ends the walk or the steering, and the agent slows down where it is.
+    void stop() const;
+
+    // Lets an agent that waits at the start of a link with `Manual` traversal go on from its end. Returns false for an agent that waits at none.
+    [[nodiscard]] bool completeLink() const;
+
+    // The point that `walkTo` sent the agent to, until it arrives or stops.
+    [[nodiscard]] std::optional<math::Vec3> getTarget() const;
+    [[nodiscard]] math::Vec3 getVelocity() const;
+
+    // What the agent does in its crowd, `Invalid` while it has joined none.
+    [[nodiscard]] Crowd3D::AgentState getState() const;
+
+    // Whether the way to the target ends short of it, because the target is cut off from the agent.
+    [[nodiscard]] bool isPartial() const;
+
+    // The areas that the agent walks and what they cost it.
+    [[nodiscard]] NavQueryFilter3D getFilter() const;
+    void setFilter(const NavQueryFilter3D& filter) const;
+
+    // The mesh that the agent walks or will join, or null while its world has none of its name.
+    [[nodiscard]] std::shared_ptr<NavMesh3D> getMesh() const;
+
+    // The crowd that the agent walks in and its id there, or null and nothing while no mesh of its name in its world is near its node or its node is off.
+    [[nodiscard]] std::shared_ptr<Crowd3D> getCrowd() const;
+    [[nodiscard]] std::optional<Crowd3D::AgentId> getId() const;
+
+    // Calls the slot when the agent ends a walk, and when it reaches a link.
+    core::Connection onArrive(core::Signal<const Arrival&>::Slot slot, core::Signal<const Arrival&>::Options options = {}) const;
+    core::Connection onLink(core::Signal<const Crowd3D::LinkEntry&>::Slot slot, core::Signal<const Crowd3D::LinkEntry&>::Options options = {}) const;
+
+  private:
+    nodes::Component component;
+};
+
+} // namespace haylen::navigation3d

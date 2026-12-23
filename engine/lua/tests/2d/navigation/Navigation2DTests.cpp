@@ -354,6 +354,10 @@ TEST_F(Navigation2DTest, StepsACrowdOnAMeshAndReadsEveryAgentInOneCall) {
     fixture.runLua("pile = navigation2d.newCrowd(mesh, {maxAgents = 2, maxAgentRadius = 5}) first = pile:addAgent({position = {0, 0}, radius = 5, avoidance = 'none'}) second = pile:addAgent({position = {2, 1}, radius = 5, avoidance = 'none'}) for frame = 1, 20 do pile:step(0.1) end");
     EXPECT_EQ(lua("local a, b = pile:position(first), pile:position(second) return tostring(math.sqrt((a.x - b.x) ^ 2 + (a.y - b.y) ^ 2) >= 9.9)"), "true");
     EXPECT_NE(lua("crowd:readPositions(collections.newFloatBuffer(2))").find("The positions of 6 agents need 12 numbers, but there is room for 2."), std::string::npos);
+
+    // Only the values that the table names change.
+    EXPECT_EQ(lua("local id = crowd.agents[1] local before = crowd:agentOptions(id) crowd:setAgent(id, {maxSpeed = 2, avoidance = 'low'}) local after = crowd:agentOptions(id) return after.maxSpeed .. ' ' .. after.avoidance .. ' ' .. tostring(after.radius == before.radius) .. ' ' .. tostring(crowd:target(id) ~= nil)"), "2.0 low true true");
+    EXPECT_NE(lua("crowd:setAgent(crowd.agents[1], {position = {0, 0, 0}})").find("Unknown option \"position\"."), std::string::npos);
 }
 
 // Agents of a crowd cross the links of their mesh by their kind, the crowd lists each entry of a step, and a manual crossing waits until the app lets it go.

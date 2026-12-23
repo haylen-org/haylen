@@ -179,6 +179,10 @@ TEST_F(Navigation3DTest, StepsACrowdAndReadsEveryAgentInOneCall) {
     EXPECT_EQ(lua("local id = crowd.agents[1] return crowd:state(id) .. ' ' .. tostring(crowd:partial(id)) .. ' ' .. crowd:target(id).x .. ' ' .. crowd:target(id).z"), "walking false 10.0 -9.0");
     EXPECT_NE(lua("crowd:addAgent({position = {0, 0, 0}, speed = 3})").find("Unknown option \"speed\"."), std::string::npos);
     EXPECT_NE(lua("crowd:readPositions(collections.newFloatBuffer(3))").find("The positions of 6 agents need 18 numbers, but there is room for 3."), std::string::npos);
+
+    // Only the values that the table names change.
+    EXPECT_EQ(lua("local id = crowd.agents[1] local before = crowd:agentOptions(id) crowd:setAgent(id, {maxSpeed = 2, avoidance = 'low'}) local after = crowd:agentOptions(id) return after.maxSpeed .. ' ' .. after.avoidance .. ' ' .. tostring(after.radius == before.radius) .. ' ' .. tostring(crowd:target(id) ~= nil)"), "2.0 low true true");
+    EXPECT_NE(lua("crowd:setAgent(crowd.agents[1], {position = {0, 0, 0}})").find("Unknown option \"position\"."), std::string::npos);
 }
 
 // An agent that left its crowd is gone by its id, which no later agent takes, and every call that names it says so.
@@ -202,6 +206,36 @@ TEST_F(Navigation3DTest, RefusesTheAgentsThatLeftACrowd) {
     EXPECT_EQ(lua("return removed .. ' ' .. tostring(crowd:hasAgent(gone)) .. ' ' .. tostring(crowd:hasAgent(kept)) .. ' ' .. tostring(later ~= gone) .. ' ' .. crowd.count"), "true false false true true 2");
     EXPECT_EQ(lua("return refused"), "7");
     EXPECT_NE(lua("crowd:setTarget(gone, {10, 0, 8})").find("The crowd has no agent"), std::string::npos);
+}
+
+// The components of a world of nodes walk and carve the mesh that a script gave it, and an agent tells its arrival to a listener that may remove it.
+TEST_F(Navigation3DTest, WalksAndCarvesTheMeshOfAWorldWithComponentsOfNodes) {
+    // clang-format off
+    fixture.runLua(R"(
+        nodes3d = require('haylen.nodes3d')
+        world = require('haylen.nodes').newWorld()
+        settings.obstacles = true
+        mesh = navigation3d.buildNavMesh(room, settings)
+        crowd = navigation3d.setMesh(world, mesh, {maxAgents = 8})
+        tree = nodes3d.tree(world)
+        crate = tree:add({position = m.vec3(-5, 0.5, 0)})
+        crate:addComponent('obstacle3d', {shape = 'box', halfExtents = m.vec3(1, 0.5, 2)})
+        guard = tree:add({name = 'guard', position = m.vec3(-10, 0, 0)})
+        component = guard:addComponent('agent3d', {radius = 0.4, maxSpeed = 5})
+        agent = navigation3d.agent(component)
+        agent.filter = mesh:newFilter({excluded = {'lava'}})
+        agent:on('arrive', function(event) arrival = event guard:destroy() end)
+        sent = agent:walkTo(m.vec3(10, 0, 0))
+    )");
+    // clang-format on
+
+    fixture.frames(5);
+    EXPECT_EQ(lua("return tostring(sent) .. ' ' .. tostring(agent.crowd == crowd) .. ' ' .. tostring(agent.mesh == mesh) .. ' ' .. tostring(navigation3d.crowd(world) == crowd) .. ' ' .. agent.state .. ' ' .. agent.target.x .. ' ' .. #crowd.agents .. ' ' .. tostring(agent.filter:excluded('lava'))"), "true true true true walking 10.0 1 true");
+    EXPECT_EQ(lua("return #mesh:findPath({-10, 0, 0}, {10, 0, 0}).points > 2"), "true");
+    ASSERT_TRUE(fixture.frameUntil([this] { return lua("return arrival ~= nil") == "true"; }, std::chrono::seconds(20)));
+    EXPECT_EQ(lua("return tostring(math.abs(arrival.position.x - 10) < 0.2) .. ' ' .. tostring(arrival.partial) .. ' ' .. crowd.count"), "true false 0");
+    EXPECT_NE(lua("navigation3d.agent(crate:component('obstacle3d'))").find("An agent needs a component of the type \"agent3d\"."), std::string::npos);
+    EXPECT_EQ(lua("navigation3d.setMesh(world, nil) return tostring(navigation3d.mesh(world))"), "nil");
 }
 
 // Agents of a crowd cross the links of their mesh by their kind, the crowd lists each entry of a step, and a manual crossing waits until the app lets it go.

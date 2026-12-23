@@ -20,6 +20,10 @@ Crowd2D::AgentId ContractCrowd2D::addAgent(const Crowd2D::AgentOptions& options)
     return client.addAgent(ContractTypes2D::toContract(options));
 }
 
+void ContractCrowd2D::setAgent(Crowd2D::AgentId id, const Crowd2D::AgentOptions& options) {
+    client.setAgent(id, ContractTypes2D::toContract(options));
+}
+
 bool ContractCrowd2D::removeAgent(Crowd2D::AgentId id) {
     return client.removeAgent(id);
 }

@@ -101,6 +101,7 @@ class DimensionVocabularyTest:
                 ),
             },
             three_d_only_types={
+                "Agent": "The components of nodes that walk a mesh and carve it are those of the nodes of 3D, while an app of 2D steps its crowd itself and moves its nodes in one call.",
                 "NavVolume": "A navigation volume fills the open space above the ground of a world of 3D for agents that fly or swim, which a flat world does not have.",
                 "TeleportArc": "A teleport arc throws a parabola under gravity from a hand or a head of XR onto the floor of a world of 3D and its mesh, which a flat world does not have.",
             },

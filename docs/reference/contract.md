@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 270 of the contract.
+The engine follows version 271 of the contract.
 
 ## The context ai
 
@@ -5113,6 +5113,7 @@ In Lua: Scripts reach the part of a crowd through the methods of the `Crowd2D` t
 | `addFilter(filter: struct<AreaCosts2D>)` | `u32` | `frame` | `invalid`, `unsupported` | Adds a filter after the default filter 0 and returns its index. |
 | `setFilter(index: u32, filter: struct<AreaCosts2D>)` | Nothing | `frame` | `invalid`, `unsupported` | Replaces a filter. |
 | `addAgent(agent: struct<Agent>)` | `u32` | `frame` | `invalid`, `unsupported` | Adds an agent at the point of the mesh closest to its position to a crowd that has room for it, or leaves it `invalid` when the mesh is not near. |
+| `setAgent(agent: u32, values: struct<Agent>)` | Nothing | `frame` | `invalid`, `unsupported` | Gives an agent new values where it is. It keeps its position, its velocity, its target and its path, and the position of the values is not read. |
 | `removeAgent(agent: u32)` | `bool` | `frame` | `invalid` | Removes an agent and returns whether the crowd held it. |
 | `hasAgent(agent: u32)` | `bool` | `frame` | None | Returns whether the crowd holds an agent. |
 | `readAgents(agents: sink<AgentMotion>)` | Nothing | `frame` | None | Writes every agent with its position and velocity into the sink, in an order that changes only when an agent is added or removed. |
@@ -5568,6 +5569,7 @@ In Lua: Scripts reach the part of a crowd through the methods of the `Crowd3D` t
 | `addFilter(filter: struct<AreaCosts3D>)` | `u32` | `frame` | `invalid`, `unsupported` | Adds a filter after the default filter 0 and returns its index. |
 | `setFilter(index: u32, filter: struct<AreaCosts3D>)` | Nothing | `frame` | `invalid`, `unsupported` | Replaces a filter. |
 | `addAgent(agent: struct<Agent>)` | `u32` | `frame` | `invalid`, `unsupported` | Adds an agent at the point of the mesh closest to its position to a crowd that has room for it. |
+| `setAgent(agent: u32, values: struct<Agent>)` | Nothing | `frame` | `invalid`, `unsupported` | Gives an agent new values where it is. It keeps its position, its velocity, its target and its path, and the position of the values is not read. |
 | `removeAgent(agent: u32)` | `bool` | `frame` | `invalid` | Removes an agent and returns whether the crowd held it. |
 | `hasAgent(agent: u32)` | `bool` | `frame` | None | Returns whether the crowd holds an agent. |
 | `readAgents(agents: sink<AgentMotion>)` | Nothing | `frame` | None | Writes every agent with its position and velocity into the sink, in an order that changes only when an agent is added or removed. |

@@ -536,6 +536,7 @@ haylen_add_plugin_module(haylen.physics3d PLUGIN haylen.physics3d CLASS haylen::
   src/modules/Physics3DModule.cpp
 )
 haylen_add_plugin_module(haylen.navigation3d PLUGIN haylen.navigation3d CLASS haylen::lua::modules::Navigation3DModule HEADER haylen/lua/modules/Navigation3DModule.hpp SOURCES
+  src/3d/navigation/Agent3DBinding.cpp
   src/3d/navigation/AgentBinding.cpp
   src/3d/navigation/CrowdBinding.cpp
   src/3d/navigation/GeometryBinding.cpp

@@ -2024,6 +2024,8 @@ haylen_add_plugin(haylen.physics3d.jolt CLASS haylen::physics3d::jolt::Jolt3DPlu
 )
 # The navigation of 3D also holds the terrains, which bake navigation meshes and colliders and draw through the 3D renderer.
 haylen_add_plugin(haylen.navigation3d CLASS haylen::navigation3d::Navigation3DPlugin HEADER haylen/3d/navigation/Navigation3DPlugin.hpp NEEDS haylen.graphics3d haylen.physics3d SOURCES
+    src/3d/navigation/Agent3D.cpp
+    src/3d/navigation/AgentComponent3D.cpp
     src/3d/navigation/Backend3D.cpp
     src/3d/navigation/BackendRegistry3D.cpp
     src/3d/navigation/Backends3DService.cpp
@@ -2042,12 +2044,15 @@ haylen_add_plugin(haylen.navigation3d CLASS haylen::navigation3d::Navigation3DPl
     src/3d/navigation/NavVolumeState3D.cpp
     src/3d/navigation/Navigation3DPlugin.cpp
     src/3d/navigation/NavigationDrawing3D.cpp
+    src/3d/navigation/ObstacleComponent3D.cpp
     src/3d/navigation/SourceGeometry3D.cpp
     src/3d/navigation/SteeringAgent3D.cpp
     src/3d/navigation/TeleportArc3D.cpp
+    src/3d/navigation/TreeMeshes3D.cpp
     src/3d/navigation/VolumeBaker3D.cpp
     src/3d/navigation/VolumeSearch3D.cpp
     src/3d/navigation/Wanderer3D.cpp
+    src/3d/navigation/WorldMeshes3D.cpp
     src/3d/terrain/Terrain3D.cpp
     src/3d/terrain/TerrainLod3D.cpp
     src/3d/terrain/TerrainScatter3D.cpp

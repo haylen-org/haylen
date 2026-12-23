@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `743af1dfb6d3d30c47b1c66f6f1a2c8330b32bcf00786f24be3e42ea6ee784fa`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `f12cefaaf04670dd64a7edb50a035b9bcd0c8eda047e669aa15ab1892688da55`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -334,6 +334,8 @@ typedef struct HaylenNavigation2DCrowd2DTable {
     HaylenResult (*setFilter)(void* self, uint32_t index, const HaylenNavigation2DAreaCosts2D* filter, HaylenError* error);
     // Adds an agent at the point of the mesh closest to its position to a crowd that has room for it, or leaves it `invalid` when the mesh is not near.
     HaylenResult (*addAgent)(void* self, const HaylenNavigation2DCrowd2DAgent* agent, uint32_t* result, HaylenError* error);
+    // Gives an agent new values where it is. It keeps its position, its velocity, its target and its path, and the position of the values is not read.
+    HaylenResult (*setAgent)(void* self, uint32_t agent, const HaylenNavigation2DCrowd2DAgent* values, HaylenError* error);
     // Removes an agent and returns whether the crowd held it.
     HaylenResult (*removeAgent)(void* self, uint32_t agent, bool* result, HaylenError* error);
     // Returns whether the crowd holds an agent.

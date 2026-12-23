@@ -8,6 +8,7 @@
 #include <optional>
 #include <span>
 #include <string_view>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -80,6 +81,9 @@ class Crowd3D final {
         LinkTraversal linkTraversal = LinkTraversal::Automatic;
         float jumpHeight = 1.0F;
         float climbSpeed = 1.5F;
+
+        // Throws `std::invalid_argument` for a number out of its range.
+        void check() const;
     };
 
     // An agent that reached a link in the last step, with the link and its ends.
@@ -106,8 +110,22 @@ class Crowd3D final {
     std::size_t addFilter(const NavQueryFilter3D& filter);
     void setFilter(std::size_t index, const NavQueryFilter3D& filter);
 
+    // The index of the filter of the crowd that equals this one, which it adds when none does, so agents that walk alike share one.
+    std::size_t shareFilter(const NavQueryFilter3D& filter);
+
+    // The filters by their indices, the default one first.
+    [[nodiscard]] const std::vector<NavQueryFilter3D>& getFilters() const noexcept {
+        return filters;
+    }
+
     // Places the agent at the point of the mesh closest to its position, or leaves it `Invalid` when the mesh is not near. Throws `std::invalid_argument` for a full crowd or options out of their range.
     AgentId addAgent(const AgentOptions& options);
+
+    // Gives the agent new values where it is, while it keeps its position, its velocity, its target and its path, which it plans again only for another filter. The `position` of the options is not read. Throws `std::invalid_argument` for options out of their range.
+    void setAgent(AgentId id, const AgentOptions& options);
+
+    // The values that the agent was added with or that `setAgent` gave it last, with the position it was added at.
+    [[nodiscard]] const AgentOptions& getAgentOptions(AgentId id) const;
     bool removeAgent(AgentId id);
     [[nodiscard]] bool hasAgent(AgentId id) const noexcept;
     [[nodiscard]] std::size_t getAgentCount() const noexcept;
@@ -152,8 +170,15 @@ class Crowd3D final {
     // Throws `std::invalid_argument` for an agent that the crowd does not hold.
     void requireAgent(AgentId id) const;
 
+    // Throws `std::invalid_argument` for values of an agent out of their range or that the crowd does not take.
+    void requireOptions(const AgentOptions& value) const;
+
+    // Gives the ranges of zero their share of the radius, so the backend receives every range.
+    [[nodiscard]] static AgentOptions resolve(const AgentOptions& value) noexcept;
+
     Options options;
-    std::size_t filterCount = 1;
+    std::vector<NavQueryFilter3D> filters{NavQueryFilter3D{}};
+    std::unordered_map<AgentId, AgentOptions> agents;
     std::unique_ptr<CrowdBackend3D> backend;
 };
 

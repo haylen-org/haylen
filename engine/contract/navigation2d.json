@@ -186,6 +186,16 @@
           "returns": {"type": "u32", "documentation": "The agent."}
         },
         {
+          "name": "setAgent",
+          "documentation": "Gives an agent new values where it is. It keeps its position, its velocity, its target and its path, and the position of the values is not read.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [
+            {"name": "agent", "type": "u32", "documentation": "The agent."},
+            {"name": "values", "type": "struct<Agent>", "documentation": "The values."}
+          ]
+        },
+        {
           "name": "removeAgent",
           "documentation": "Removes an agent and returns whether the crowd held it.",
           "thread": "frame",

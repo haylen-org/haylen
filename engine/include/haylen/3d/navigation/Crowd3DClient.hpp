@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `f5d8d2139a31fda4efba3fc3b10a68e857aa75dc83771d888b351daf0350bd8a`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `24deaed996760d3de37325f162514bd33f30903260954f2b70e802458acd7d40`.
 #pragma once
 
 #include <array>
@@ -263,6 +263,13 @@ class Crowd3DClient final {
         const HaylenResult code = table->addAgent(self, &agentValue, &result, failure.getError());
         failure.check(code, kName, "addAgent");
         return result;
+    }
+
+    void setAgent(std::uint32_t agent, const Crowd3DClient::Agent& values) const {
+        const HaylenNavigation3DCrowd3DAgent valuesValue = Crowd3DClient::Agent::toC(values);
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->setAgent(self, agent, &valuesValue, failure.getError());
+        failure.check(code, kName, "setAgent");
     }
 
     [[nodiscard]] bool removeAgent(std::uint32_t agent) const {

@@ -1252,6 +1252,15 @@ local guard = crowd:addAgent({position = {100, 300}, radius = 12, maxSpeed = 90,
 crowd:setTarget(guard, {700, 300})
 ```
 
+### crowd:setAgent(id, options) and crowd:agentOptions(id)
+
+The method `crowd:setAgent` changes the values of a living agent, such as its `maxSpeed` while it is hurt. It takes the options of [`crowd:addAgent`](#crowdaddagentoptions) without `position`, and an option that the table leaves out keeps its value. The agent keeps its position, its velocity, its target and its way, which it plans again only for another `filter` or `radius`. The method `crowd:agentOptions` returns every value of an agent under the same names. Values out of their range raise the sentence of `crowd:addAgent`.
+
+```lua
+crowd:setAgent(guard, {maxSpeed = 40, avoidance = 'low'})
+print(crowd:agentOptions(guard).maxSpeed) -- 40.0
+```
+
 ### crowd:setFilter(filter, replacement)
 
 Gives every agent that walks with the [`NavQueryFilter2D`](#navqueryfilter2d) `filter` the filter `replacement` at once, such as when a bridge burns and every agent that crossed it must keep off its area. A `filter` of `nil` names the filter of the agents that named none. A filter that no agent walks with raises `No agent of the crowd walks with this filter. Name a filter that "addAgent" or "setFilter" gave the agents.`.

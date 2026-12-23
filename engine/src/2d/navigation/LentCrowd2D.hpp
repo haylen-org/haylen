@@ -22,6 +22,7 @@ class LentCrowd2D final : public Crowd2DProvider {
     [[nodiscard]] std::uint32_t addFilter(const AreaCosts2D& filter) override;
     void setFilter(std::uint32_t index, const AreaCosts2D& filter) override;
     [[nodiscard]] std::uint32_t addAgent(const Crowd2DClient::Agent& agent) override;
+    void setAgent(std::uint32_t agent, const Crowd2DClient::Agent& values) override;
     [[nodiscard]] bool removeAgent(std::uint32_t agent) override;
     [[nodiscard]] bool hasAgent(std::uint32_t agent) noexcept override;
     void readAgents(HaylenSink agents) noexcept override;

@@ -245,4 +245,32 @@ TEST_F(Crowd2DTest, KeepsIdsOfRemovedAgentsFromNamingNewOnes) {
     EXPECT_EQ(lost.getState(away), Crowd2D::AgentState::Walking);
 }
 
+// An agent whose top speed drops on its way slows down and still goes to its target, and one that takes a filter keeps its other values.
+TEST_F(Crowd2DTest, ChangesTheValuesOfAnAgentOnItsWay) {
+    const NavMesh2D mesh = plaza();
+    Crowd2D crowd(mesh);
+    const Crowd2D::AgentId id = crowd.addAgent({.position = {-200.0F, 300.0F}, .radius = 4.0F, .maxSpeed = 40.0F});
+    ASSERT_TRUE(crowd.setTarget(id, {200.0F, 300.0F}));
+    for (int step = 0; step < 30; ++step) {
+        crowd.step(kStep);
+    }
+    EXPECT_GT(crowd.getVelocity(id).getLength(), 40.0F * 0.9F);
+
+    const math::Vec2 place = crowd.getPosition(id);
+    Crowd2D::AgentOptions options = crowd.getAgentOptions(id);
+    options.maxSpeed = 10.0F;
+    crowd.setAgent(id, options);
+    EXPECT_EQ(crowd.getPosition(id), place);
+    EXPECT_TRUE(crowd.getTarget(id).has_value());
+    for (int step = 0; step < 30; ++step) {
+        crowd.step(kStep);
+    }
+    EXPECT_NEAR(crowd.getVelocity(id).getLength(), 10.0F, 0.5F);
+    EXPECT_GT(crowd.getPosition(id).x, place.x);
+
+    options.radius = -1.0F;
+    EXPECT_THROW(crowd.setAgent(id, options), std::invalid_argument);
+    EXPECT_FLOAT_EQ(crowd.getAgentOptions(id).maxSpeed, 10.0F);
+}
+
 } // namespace haylen::navigation2d

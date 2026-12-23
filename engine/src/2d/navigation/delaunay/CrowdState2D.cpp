@@ -58,6 +58,19 @@ void CrowdState2D::rebuildIds() {
     }
 }
 
+void CrowdState2D::avoid(Agent& agent) {
+    agent.avoidanceId = avoidance.addAgent({
+        .position = agent.position,
+        .velocity = agent.velocity,
+        .radius = agent.options.radius,
+        .maxSpeed = agent.options.maxSpeed,
+        .neighborDistance = agent.options.collisionRange,
+        .maxNeighbors = kNeighbors[static_cast<std::size_t>(agent.options.avoidance)],
+        .timeHorizon = 2.0F,
+        .obstacleTimeHorizon = 1.0F,
+    });
+}
+
 void CrowdState2D::requestPath(std::size_t slot) {
     Agent& agent = agents[slot];
     agent.topologyTime = 0.0F;

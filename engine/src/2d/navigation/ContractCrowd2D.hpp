@@ -24,6 +24,7 @@ class ContractCrowd2D final : public CrowdBackend2D {
     void setFilter(std::size_t index, const NavQueryFilter2D& filter) override;
 
     [[nodiscard]] Crowd2D::AgentId addAgent(const Crowd2D::AgentOptions& options) override;
+    void setAgent(Crowd2D::AgentId id, const Crowd2D::AgentOptions& options) override;
     bool removeAgent(Crowd2D::AgentId id) override;
     [[nodiscard]] bool hasAgent(Crowd2D::AgentId id) const noexcept override;
     [[nodiscard]] const std::vector<Crowd2D::AgentId>& getAgents() const noexcept override;

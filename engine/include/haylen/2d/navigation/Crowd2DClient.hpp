@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `0e473850919f05a7f769787ac43d00dadcce1c1f23857b97c03b5d94ed091d2b`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `91ff2c35e9200c296fcc634d44bb946b7d9c85bb17cd851ec4501ba689dfadf1`.
 #pragma once
 
 #include <array>
@@ -257,6 +257,13 @@ class Crowd2DClient final {
         const HaylenResult code = table->addAgent(self, &agentValue, &result, failure.getError());
         failure.check(code, kName, "addAgent");
         return result;
+    }
+
+    void setAgent(std::uint32_t agent, const Crowd2DClient::Agent& values) const {
+        const HaylenNavigation2DCrowd2DAgent valuesValue = Crowd2DClient::Agent::toC(values);
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->setAgent(self, agent, &valuesValue, failure.getError());
+        failure.check(code, kName, "setAgent");
     }
 
     [[nodiscard]] bool removeAgent(std::uint32_t agent) const {

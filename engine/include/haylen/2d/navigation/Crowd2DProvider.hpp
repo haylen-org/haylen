@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `dbaceeaca3b461917fbb759bf36cf9c8094cf5705c6bb0cf7159b38a368f62c1`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `58bb89f71f26755c2756908844ddae5ebb49b78f7735368b21b206b30920ae1f`.
 #pragma once
 
 #include <cstdint>
@@ -46,6 +46,7 @@ class Crowd2DProvider {
     [[nodiscard]] virtual std::uint32_t addFilter(const AreaCosts2D& filter) = 0;
     virtual void setFilter(std::uint32_t index, const AreaCosts2D& filter) = 0;
     [[nodiscard]] virtual std::uint32_t addAgent(const Crowd2DClient::Agent& agent) = 0;
+    virtual void setAgent(std::uint32_t agent, const Crowd2DClient::Agent& values) = 0;
     [[nodiscard]] virtual bool removeAgent(std::uint32_t agent) = 0;
     [[nodiscard]] virtual bool hasAgent(std::uint32_t agent) noexcept = 0;
     virtual void readAgents(HaylenSink agents) noexcept = 0;
@@ -87,6 +88,15 @@ class Crowd2DProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Crowd2DClient::kName, "addAgent", {{agent == nullptr ? nullptr : &agent->header, HAYLEN_NAVIGATION2D_CROWD2D_AGENT_TYPE, "haylen.navigation2d.Crowd2D.Agent"}}}, [&] {
             haylen::core::ContractChain::requireKnown(agent->header.next, static_cast<Crowd2DProvider*>(self)->getKnownChains(), Crowd2DClient::kName, "addAgent");
             *result = static_cast<Crowd2DProvider*>(self)->addAgent(Crowd2DClient::Agent::fromC(*agent));
+        });
+        // clang-format on
+    }
+
+    static HaylenResult setAgentEntry(void* self, uint32_t agent, const HaylenNavigation2DCrowd2DAgent* values, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Crowd2DClient::kName, "setAgent", {{values == nullptr ? nullptr : &values->header, HAYLEN_NAVIGATION2D_CROWD2D_AGENT_TYPE, "haylen.navigation2d.Crowd2D.Agent"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(values->header.next, static_cast<Crowd2DProvider*>(self)->getKnownChains(), Crowd2DClient::kName, "setAgent");
+            static_cast<Crowd2DProvider*>(self)->setAgent(agent, Crowd2DClient::Agent::fromC(*values));
         });
         // clang-format on
     }
@@ -144,7 +154,7 @@ class Crowd2DProvider {
     }
 
     [[nodiscard]] static const HaylenNavigation2DCrowd2DTable& getTable() noexcept {
-        static constexpr HaylenNavigation2DCrowd2DTable table{.addFilter = &Crowd2DProvider::addFilterEntry, .setFilter = &Crowd2DProvider::setFilterEntry, .addAgent = &Crowd2DProvider::addAgentEntry, .removeAgent = &Crowd2DProvider::removeAgentEntry, .hasAgent = &Crowd2DProvider::hasAgentEntry, .readAgents = &Crowd2DProvider::readAgentsEntry, .setTarget = &Crowd2DProvider::setTargetEntry, .setVelocity = &Crowd2DProvider::setVelocityEntry, .clearTarget = &Crowd2DProvider::clearTargetEntry, .setPosition = &Crowd2DProvider::setPositionEntry, .completeLink = &Crowd2DProvider::completeLinkEntry, .step = &Crowd2DProvider::stepEntry, .getAgent = &Crowd2DProvider::getAgentEntry, .readLinkEntries = &Crowd2DProvider::readLinkEntriesEntry, .drawDebug = &Crowd2DProvider::drawDebugEntry, .release = &Crowd2DProvider::releaseEntry};
+        static constexpr HaylenNavigation2DCrowd2DTable table{.addFilter = &Crowd2DProvider::addFilterEntry, .setFilter = &Crowd2DProvider::setFilterEntry, .addAgent = &Crowd2DProvider::addAgentEntry, .setAgent = &Crowd2DProvider::setAgentEntry, .removeAgent = &Crowd2DProvider::removeAgentEntry, .hasAgent = &Crowd2DProvider::hasAgentEntry, .readAgents = &Crowd2DProvider::readAgentsEntry, .setTarget = &Crowd2DProvider::setTargetEntry, .setVelocity = &Crowd2DProvider::setVelocityEntry, .clearTarget = &Crowd2DProvider::clearTargetEntry, .setPosition = &Crowd2DProvider::setPositionEntry, .completeLink = &Crowd2DProvider::completeLinkEntry, .step = &Crowd2DProvider::stepEntry, .getAgent = &Crowd2DProvider::getAgentEntry, .readLinkEntries = &Crowd2DProvider::readLinkEntriesEntry, .drawDebug = &Crowd2DProvider::drawDebugEntry, .release = &Crowd2DProvider::releaseEntry};
         return table;
     }
 };

@@ -30,6 +30,9 @@ class CrowdBackend2D {
 
     // Adds an agent to a crowd that has room for it.
     [[nodiscard]] virtual Crowd2D::AgentId addAgent(const Crowd2D::AgentOptions& options) = 0;
+
+    // Gives an agent new values where it is. It keeps its position, its velocity, its target and its path, and the backend does not read the position of the options.
+    virtual void setAgent(Crowd2D::AgentId id, const Crowd2D::AgentOptions& options) = 0;
     virtual bool removeAgent(Crowd2D::AgentId id) = 0;
     [[nodiscard]] virtual bool hasAgent(Crowd2D::AgentId id) const noexcept = 0;
     [[nodiscard]] virtual const std::vector<Crowd2D::AgentId>& getAgents() const noexcept = 0;

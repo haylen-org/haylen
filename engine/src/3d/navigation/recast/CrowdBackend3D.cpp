@@ -70,6 +70,17 @@ Crowd3D::AgentId CrowdBackend3D::addAgent(const Crowd3D::AgentOptions& options) 
     return CrowdState::makeId(slot, agent.generation);
 }
 
+// The walls near the agent are looked for again in its new range, and another filter plans the way to its target again.
+void CrowdBackend3D::setAgent(Crowd3D::AgentId id, const Crowd3D::AgentOptions& options) {
+    CrowdState::Agent& agent = state->agents[state->requireSlot(id)];
+    const bool replan = agent.options.filter != options.filter;
+    agent.options = options;
+    agent.boundary.reset();
+    if (replan && agent.target != CrowdState::Target::None && agent.target != CrowdState::Target::Velocity && agent.targetPolygon != 0) {
+        state->requestTarget(agent, agent.targetPolygon, agent.targetPosition, true);
+    }
+}
+
 bool CrowdBackend3D::removeAgent(Crowd3D::AgentId id) {
     const std::optional<std::size_t> slot = state->findSlot(id);
     if (!slot) {

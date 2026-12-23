@@ -22,6 +22,7 @@ class LentCrowd3D final : public Crowd3DProvider {
     [[nodiscard]] std::uint32_t addFilter(const AreaCosts3D& filter) override;
     void setFilter(std::uint32_t index, const AreaCosts3D& filter) override;
     [[nodiscard]] std::uint32_t addAgent(const Crowd3DClient::Agent& agent) override;
+    void setAgent(std::uint32_t agent, const Crowd3DClient::Agent& values) override;
     [[nodiscard]] bool removeAgent(std::uint32_t agent) override;
     [[nodiscard]] bool hasAgent(std::uint32_t agent) noexcept override;
     void readAgents(HaylenSink agents) noexcept override;

@@ -20,6 +20,10 @@ Crowd3D::AgentId ContractCrowd3D::addAgent(const Crowd3D::AgentOptions& options)
     return client.addAgent(ContractTypes3D::toContract(options));
 }
 
+void ContractCrowd3D::setAgent(Crowd3D::AgentId id, const Crowd3D::AgentOptions& options) {
+    client.setAgent(id, ContractTypes3D::toContract(options));
+}
+
 bool ContractCrowd3D::removeAgent(Crowd3D::AgentId id) {
     return client.removeAgent(id);
 }

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `38b7cf88e57a013e8fc5502df68e6b3759d13abca08cb7bb41176d791b67e967`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `34fe1a78734c882c52ee9d0f34fbccaa559c56bbf0a23c6872108a92fda3c2b5`.
 #pragma once
 
 #include <functional>
@@ -16,6 +16,7 @@ class FakeNavigation2DCrowd2D final : public haylen::navigation2d::Crowd2DProvid
         std::function<std::uint32_t(const haylen::navigation2d::AreaCosts2D& filter)> addFilter;
         std::function<void(std::uint32_t index, const haylen::navigation2d::AreaCosts2D& filter)> setFilter;
         std::function<std::uint32_t(const haylen::navigation2d::Crowd2DClient::Agent& agent)> addAgent;
+        std::function<void(std::uint32_t agent, const haylen::navigation2d::Crowd2DClient::Agent& values)> setAgent;
         std::function<bool(std::uint32_t agent)> removeAgent;
         std::function<bool(std::uint32_t agent)> hasAgent;
         std::function<void(HaylenSink agents)> readAgents;
@@ -55,6 +56,13 @@ class FakeNavigation2DCrowd2D final : public haylen::navigation2d::Crowd2DProvid
             return answers.addAgent(agent);
         }
         return {};
+    }
+
+    void setAgent(std::uint32_t agent, const haylen::navigation2d::Crowd2DClient::Agent& values) override {
+        calls.emplace_back("setAgent");
+        if (answers.setAgent) {
+            answers.setAgent(agent, values);
+        }
     }
 
     [[nodiscard]] bool removeAgent(std::uint32_t agent) override {

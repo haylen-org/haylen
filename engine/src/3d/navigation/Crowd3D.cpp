@@ -30,53 +30,87 @@ Crowd3D::Crowd3D(const NavMesh3D& mesh, const Options& value) : options(value) {
 Crowd3D::~Crowd3D() = default;
 
 std::size_t Crowd3D::addFilter(const NavQueryFilter3D& filter) {
-    if (filterCount >= kMaxFilters) {
+    if (filters.size() >= kMaxFilters) {
         throw std::invalid_argument("A crowd holds at most 16 filters.");
     }
 
     const std::size_t index = backend->addFilter(filter);
-    ++filterCount;
+    filters.push_back(filter);
     return index;
 }
 
 void Crowd3D::setFilter(std::size_t index, const NavQueryFilter3D& filter) {
-    if (index >= filterCount) {
+    if (index >= filters.size()) {
         throw std::invalid_argument("The crowd has no filter " + std::to_string(index) + ".");
     }
 
     backend->setFilter(index, filter);
+    filters[index] = filter;
 }
 
-Crowd3D::AgentId Crowd3D::addAgent(const AgentOptions& agentOptions) {
-    const std::array<float, 7> positive{agentOptions.radius, agentOptions.height, agentOptions.maxSpeed, agentOptions.maxAcceleration, agentOptions.climbSpeed, agentOptions.separationWeight + 1.0F, agentOptions.jumpHeight + 1.0F};
-    const bool finite = agentOptions.position.isFinite() && std::isfinite(agentOptions.collisionRange) && std::isfinite(agentOptions.pathOptimizationRange) && agentOptions.collisionRange >= 0.0F && agentOptions.pathOptimizationRange >= 0.0F;
-    const bool sized = std::ranges::all_of(positive, [](float number) { return std::isfinite(number) && number > 0.0F; });
-    if (!finite || !sized || agentOptions.separationWeight < 0.0F || agentOptions.jumpHeight < 0.0F) {
-        throw std::invalid_argument("The radius, height, speeds and acceleration of an agent must be finite numbers above zero, and its ranges, separation weight and jump height finite numbers of at least zero.");
-    }
-    if (agentOptions.radius > options.maxAgentRadius) {
-        throw std::invalid_argument("The radius of an agent cannot pass the largest radius of the agents of its crowd.");
-    }
-    if (agentOptions.filter >= filterCount) {
-        throw std::invalid_argument("The crowd has no filter " + std::to_string(agentOptions.filter) + ".");
-    }
+std::size_t Crowd3D::shareFilter(const NavQueryFilter3D& filter) {
+    const auto found = std::ranges::find(filters, filter);
+    return found != filters.end() ? static_cast<std::size_t>(found - filters.begin()) : addFilter(filter);
+}
+
+Crowd3D::AgentId Crowd3D::addAgent(const AgentOptions& value) {
+    requireOptions(value);
     if (backend->getAgents().size() >= options.maxAgents) {
         throw std::invalid_argument("The crowd is full with its " + std::to_string(options.maxAgents) + " agents, the \"maxAgents\" it was made with.");
     }
 
-    // A range of zero takes its share of the radius, so the backend receives every range.
-    AgentOptions resolved = agentOptions;
+    const AgentId id = backend->addAgent(resolve(value));
+    agents.insert_or_assign(id, value);
+    return id;
+}
+
+void Crowd3D::setAgent(AgentId id, const AgentOptions& value) {
+    requireAgent(id);
+    AgentOptions changed = value;
+    changed.position = agents.at(id).position;
+    requireOptions(changed);
+    backend->setAgent(id, resolve(changed));
+    agents.insert_or_assign(id, changed);
+}
+
+const Crowd3D::AgentOptions& Crowd3D::getAgentOptions(AgentId id) const {
+    requireAgent(id);
+    return agents.at(id);
+}
+
+void Crowd3D::AgentOptions::check() const {
+    const std::array<float, 7> positive{radius, height, maxSpeed, maxAcceleration, climbSpeed, separationWeight + 1.0F, jumpHeight + 1.0F};
+    const bool finite = position.isFinite() && std::isfinite(collisionRange) && std::isfinite(pathOptimizationRange) && collisionRange >= 0.0F && pathOptimizationRange >= 0.0F;
+    const bool sized = std::ranges::all_of(positive, [](float number) { return std::isfinite(number) && number > 0.0F; });
+    if (!finite || !sized || separationWeight < 0.0F || jumpHeight < 0.0F) {
+        throw std::invalid_argument("The radius, height, speeds and acceleration of an agent must be finite numbers above zero, and its ranges, separation weight and jump height finite numbers of at least zero.");
+    }
+}
+
+void Crowd3D::requireOptions(const AgentOptions& value) const {
+    value.check();
+    if (value.radius > options.maxAgentRadius) {
+        throw std::invalid_argument("The radius of an agent cannot pass the largest radius of the agents of its crowd.");
+    }
+    if (value.filter >= filters.size()) {
+        throw std::invalid_argument("The crowd has no filter " + std::to_string(value.filter) + ".");
+    }
+}
+
+Crowd3D::AgentOptions Crowd3D::resolve(const AgentOptions& value) noexcept {
+    AgentOptions resolved = value;
     if (resolved.collisionRange == 0.0F) {
-        resolved.collisionRange = agentOptions.radius * 12.0F;
+        resolved.collisionRange = value.radius * 12.0F;
     }
     if (resolved.pathOptimizationRange == 0.0F) {
-        resolved.pathOptimizationRange = agentOptions.radius * 30.0F;
+        resolved.pathOptimizationRange = value.radius * 30.0F;
     }
 
-    return backend->addAgent(resolved);
+    return resolved;
 }
 
 bool Crowd3D::removeAgent(AgentId id) {
+    agents.erase(id);
     return backend->removeAgent(id);
 }
 

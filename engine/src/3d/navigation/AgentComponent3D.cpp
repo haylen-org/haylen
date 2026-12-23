@@ -1,0 +1,301 @@
+#include "3d/navigation/AgentComponent3D.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <exception>
+#include <stdexcept>
+#include <utility>
+
+#include "haylen/math/Math.hpp"
+#include "haylen/math/Quat.hpp"
+#include "haylen/nodes/ComponentStore.hpp"
+
+namespace haylen::navigation3d {
+
+void AgentComponent3D::Settings::describe(core::TypeBuilder<Settings>& type) {
+    const core::TypeDescriptor::Flags saved{.serialize = true, .inspect = true};
+    type.name("AgentComponent3D");
+    type.defaults();
+    type.field<&Settings::mesh>("mesh", {.flags = saved});
+    type.field<&Settings::radius>("radius", {.flags = saved, .unit = "meters"});
+    type.field<&Settings::height>("height", {.flags = saved, .unit = "meters"});
+    type.field<&Settings::maxSpeed>("maxSpeed", {.flags = saved, .unit = "meters per second"});
+    type.field<&Settings::maxAcceleration>("maxAcceleration", {.flags = saved, .unit = "meters per second squared"});
+    type.field<&Settings::collisionRange>("collisionRange", {.flags = saved, .unit = "meters"});
+    type.field<&Settings::pathOptimizationRange>("pathOptimizationRange", {.flags = saved, .unit = "meters"});
+    type.field<&Settings::separationWeight>("separationWeight", {.flags = saved});
+    type.field<&Settings::avoidance>("avoidance", {.flags = saved});
+    type.field<&Settings::anticipateTurns>("anticipateTurns", {.flags = saved});
+    type.field<&Settings::optimizeVisibility>("optimizeVisibility", {.flags = saved});
+    type.field<&Settings::optimizeTopology>("optimizeTopology", {.flags = saved});
+    type.field<&Settings::separation>("separation", {.flags = saved});
+    type.field<&Settings::linkTraversal>("linkTraversal", {.flags = saved});
+    type.field<&Settings::jumpHeight>("jumpHeight", {.flags = saved, .unit = "meters"});
+    type.field<&Settings::climbSpeed>("climbSpeed", {.flags = saved, .unit = "meters per second"});
+    type.field<&Settings::turnSpeed>("turnSpeed", {.flags = saved, .unit = "radians per second"});
+    type.field<&Settings::stoppingDistance>("stoppingDistance", {.flags = saved, .unit = "meters"});
+}
+
+Crowd3D::AgentOptions AgentComponent3D::Settings::toOptions() const noexcept {
+    return {
+        .radius = radius,
+        .height = height,
+        .maxSpeed = maxSpeed,
+        .maxAcceleration = maxAcceleration,
+        .collisionRange = collisionRange,
+        .pathOptimizationRange = pathOptimizationRange,
+        .separationWeight = separationWeight,
+        .avoidance = avoidance,
+        .anticipateTurns = anticipateTurns,
+        .optimizeVisibility = optimizeVisibility,
+        .optimizeTopology = optimizeTopology,
+        .separation = separation,
+        .linkTraversal = linkTraversal,
+        .jumpHeight = jumpHeight,
+        .climbSpeed = climbSpeed,
+    };
+}
+
+AgentComponent3D::AgentComponent3D(core::TypeRegistry& types, std::shared_ptr<const TreeMeshes3D> worlds) : ComponentType(types.add<Settings>()), meshes(std::move(worlds)), notices(std::make_unique<std::vector<Notice>>()) {}
+
+AgentComponent3D::Found AgentComponent3D::find(const nodes::Component& component) {
+    const nodes::Node& node = component.getNode();
+    const nodes::ComponentStore::Place place = node.getTree().getComponents().locate(node, *component.getType());
+    const auto& pool = static_cast<const Pool&>(place.pool);
+    return {.pool = pool, .agent = pool.at(place.index)};
+}
+
+NavMesh3D::QueryOptions AgentComponent3D::getQuery(const WorldMeshes3D::Place& place, const NavQueryFilter3D& filter) noexcept {
+    const float reach = place.maxAgentRadius * 2.0F;
+    return {.filter = &filter, .searchExtents = {reach, place.maxAgentRadius * 1.5F, reach}};
+}
+
+// The store makes pools only for the trees of the dimensions that the type supports, which is 3D alone.
+std::unique_ptr<nodes::ComponentPool> AgentComponent3D::createPool(nodes::NodeTree& tree) const {
+    return std::make_unique<Pool>(*this, static_cast<nodes3d::NodeTree3D&>(tree));
+}
+
+void AgentComponent3D::finishPhase(nodes::Phase, float) const {
+    std::exception_ptr failure;
+    for (const Notice& notice : *notices) {
+        try {
+            if (notice.arrival) {
+                notice.agent->arrived.emit(*notice.arrival);
+            } else {
+                notice.agent->linkReached.emit(notice.link);
+            }
+        } catch (const std::exception&) {
+            failure = failure ? failure : std::current_exception();
+        }
+    }
+
+    notices->clear();
+    if (failure) {
+        std::rethrow_exception(failure);
+    }
+}
+
+void AgentComponent3D::leave(Agent& agent) {
+    if (agent.place) {
+        agent.place->crowd->removeAgent(agent.id);
+        agent.place.reset();
+    }
+}
+
+// A target with no mesh near it ends the walk where it starts, as one that no way reaches does.
+void AgentComponent3D::join(const std::shared_ptr<Agent>& agent, const std::shared_ptr<const WorldMeshes3D::Place>& place) const {
+    const math::Vec3 position = agent->node.getWorldPosition();
+    if (!place->mesh->findNearest(position, getQuery(*place, agent->filter))) {
+        return;
+    }
+
+    Crowd3D& crowd = *place->crowd;
+    Crowd3D::AgentOptions options = agent->settings.toOptions();
+    options.position = position;
+    try {
+        options.filter = crowd.shareFilter(agent->filter);
+        agent->id = crowd.addAgent(options);
+    } catch (const std::invalid_argument& error) {
+        throw std::invalid_argument("The agent of the node \"" + agent->node.getPath() + "\" does not join the crowd of its mesh. " + error.what());
+    }
+
+    agent->place = place;
+    agent->placed = position;
+    agent->changed = false;
+    agent->standing = 0.0F;
+    if (agent->steering) {
+        crowd.setVelocity(agent->id, *agent->steering);
+    } else if (agent->target && !crowd.setTarget(agent->id, *agent->target)) {
+        endWalk(agent, true);
+    }
+}
+
+// An agent that the app moved off the mesh, or whose mesh went away under it, leaves its crowd and joins again once the mesh is near its node.
+bool AgentComponent3D::update(Agent& agent) {
+    Crowd3D& crowd = *agent.place->crowd;
+    if (agent.changed) {
+        Crowd3D::AgentOptions options = agent.settings.toOptions();
+        options.filter = crowd.shareFilter(agent.filter);
+        agent.changed = false;
+        try {
+            crowd.setAgent(agent.id, options);
+        } catch (const std::invalid_argument& error) {
+            throw std::invalid_argument("The agent of the node \"" + agent.node.getPath() + "\" does not take its new values. " + error.what());
+        }
+    }
+
+    const math::Vec3 position = agent.node.getWorldPosition();
+    const bool moved = math::Vec3::distance(position, agent.placed) > kMovedDistance;
+    const bool lost = crowd.getState(agent.id) == Crowd3D::AgentState::Invalid;
+    if ((moved || lost) && !crowd.setPosition(agent.id, position)) {
+        leave(agent);
+        return false;
+    }
+
+    return true;
+}
+
+void AgentComponent3D::placeNode(Agent& agent, float deltaSeconds) {
+    const Crowd3D& crowd = *agent.place->crowd;
+    agent.node.setWorldPosition(crowd.getPosition(agent.id));
+    agent.placed = agent.node.getWorldPosition();
+
+    const math::Vec3 velocity = crowd.getVelocity(agent.id);
+    const float speed = std::hypot(velocity.x, velocity.z);
+    if (agent.settings.turnSpeed <= 0.0F || speed < agent.settings.maxSpeed * kTurningSpeed) {
+        return;
+    }
+
+    const math::Quat rotation = agent.node.getWorldRotation();
+    const math::Vec3 forward = rotation.rotate(math::Vec3::forward());
+    const float turn = math::Math::wrapAngle(math::Math::atan2(-velocity.x, -velocity.z) - math::Math::atan2(-forward.x, -forward.z));
+    const float limit = agent.settings.turnSpeed * deltaSeconds;
+    agent.node.setWorldRotation(math::Quat::fromAxisAngle(math::Vec3::up(), std::clamp(turn, -limit, limit)) * rotation);
+}
+
+void AgentComponent3D::checkArrival(const std::shared_ptr<Agent>& agent, float deltaSeconds) const {
+    const Crowd3D& crowd = *agent->place->crowd;
+    if (!agent->target || crowd.getState(agent->id) != Crowd3D::AgentState::Walking) {
+        agent->standing = 0.0F;
+        return;
+    }
+
+    const std::optional<math::Vec3> target = crowd.getTarget(agent->id);
+    if (target && math::Vec3::distance(crowd.getPosition(agent->id), *target) <= agent->settings.stoppingDistance) {
+        endWalk(agent, false);
+        return;
+    }
+
+    const bool stands = !target || (crowd.isPartial(agent->id) && crowd.getVelocity(agent->id).getLength() < agent->settings.maxSpeed * kTurningSpeed);
+    agent->standing = stands ? agent->standing + deltaSeconds : 0.0F;
+    if (agent->standing >= kStandingTime) {
+        endWalk(agent, true);
+    }
+}
+
+void AgentComponent3D::endWalk(const std::shared_ptr<Agent>& agent, bool partial) const {
+    agent->target.reset();
+    agent->standing = 0.0F;
+    agent->place->crowd->clearTarget(agent->id);
+    notices->push_back({.agent = agent, .arrival = Agent3D::Arrival{.position = agent->place->crowd->getPosition(agent->id), .partial = partial}});
+}
+
+AgentComponent3D::Pool::Pool(const AgentComponent3D& agentType, nodes3d::NodeTree3D& owner) noexcept : ComponentPool(agentType), agentComponent(agentType), tree(owner) {}
+
+AgentComponent3D::Pool::~Pool() {
+    for (const std::shared_ptr<Agent>& agent : agents) {
+        leave(*agent);
+    }
+}
+
+void AgentComponent3D::Pool::add(const nodes::Node& node) {
+    auto agent = std::make_shared<Agent>();
+    agent->node = nodes3d::Node3D::from(node);
+    agents.push_back(std::move(agent));
+}
+
+void AgentComponent3D::Pool::remove(std::size_t index) {
+    leave(*agents[index]);
+    agents[index] = std::move(agents.back());
+    agents.pop_back();
+}
+
+void AgentComponent3D::Pool::apply(std::size_t index) {
+    Agent& agent = *agents[index];
+    agent.settings.toOptions().check();
+    const auto isPositive = [](float value) { return std::isfinite(value) && value > 0.0F; };
+    if (!std::isfinite(agent.settings.turnSpeed) || agent.settings.turnSpeed < 0.0F) {
+        throw std::invalid_argument("The property \"turnSpeed\" of the \"agent3d\" component takes a finite number of radians per second of at least zero.");
+    }
+    if (!isPositive(agent.settings.stoppingDistance)) {
+        throw std::invalid_argument("The property \"stoppingDistance\" of the \"agent3d\" component takes a finite number of meters above zero.");
+    }
+
+    agent.changed = true;
+}
+
+void AgentComponent3D::Pool::copy(std::size_t index, const nodes::Node& node) {
+    ComponentPool::copy(index, node);
+    const Agent& source = *agents[index];
+    Agent& made = *agents.back();
+    made.filter = source.filter;
+    made.target = source.target;
+    made.steering = source.steering;
+}
+
+std::shared_ptr<const WorldMeshes3D::Place> AgentComponent3D::Pool::findPlace(const Agent& agent) const {
+    const std::shared_ptr<const WorldMeshes3D> world = agentComponent.meshes->find(tree);
+    return world ? world->find(agent.settings.mesh) : nullptr;
+}
+
+void AgentComponent3D::Pool::run(nodes::Phase, const Batch& batch) {
+    const std::shared_ptr<const WorldMeshes3D> world = agentComponent.meshes->find(tree);
+    for (std::size_t index = 0; index < agents.size(); ++index) {
+        const std::shared_ptr<Agent>& agent = agents[index];
+        const bool active = batch.active[index] != 0;
+        const std::shared_ptr<const WorldMeshes3D::Place> place = world && active ? world->find(agent->settings.mesh) : nullptr;
+        if (agent->place != place) {
+            leave(*agent);
+        }
+        if (!place) {
+            continue;
+        }
+
+        if (!agent->place) {
+            agentComponent.join(agent, place);
+            continue;
+        }
+        if (!update(*agent)) {
+            continue;
+        }
+
+        placeNode(*agent, batch.deltaSeconds);
+        agentComponent.checkArrival(agent, batch.deltaSeconds);
+    }
+
+    if (!world) {
+        return;
+    }
+
+    for (const std::shared_ptr<const WorldMeshes3D::Place>& place : world->getPlaces()) {
+        for (const Crowd3D::LinkEntry& entry : place->crowd->getLinkEntries()) {
+            const auto found = std::ranges::find_if(agents, [&place, &entry](const std::shared_ptr<Agent>& agent) { return agent->place == place && agent->id == entry.agent; });
+            if (found != agents.end()) {
+                agentComponent.notices->push_back({.agent = *found, .link = entry});
+            }
+        }
+    }
+}
+
+// An agent on its way keeps the frames coming, also while it stands short of its target until its walk ends.
+bool AgentComponent3D::Pool::isAnimating(std::span<const std::uint8_t> active) const {
+    for (std::size_t index = 0; index < agents.size(); ++index) {
+        if (active[index] != 0 && agents[index]->place && (agents[index]->target || agents[index]->steering)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+} // namespace haylen::navigation3d

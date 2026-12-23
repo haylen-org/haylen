@@ -5,19 +5,27 @@
 #include <string>
 #include <utility>
 
+#include "3d/navigation/AgentComponent3D.hpp"
 #include "3d/navigation/Backends3DService.hpp"
+#include "3d/navigation/ObstacleComponent3D.hpp"
+#include "3d/navigation/TreeMeshes3D.hpp"
+#include "3d/navigation/WorldMeshes3D.hpp"
 #include "haylen/3d/navigation/Backends3DClient.hpp"
+#include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/FrameClock.hpp"
 #include "haylen/core/Frames.hpp"
 #include "haylen/core/JsonReader.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/io/Path.hpp"
+#include "haylen/nodes/ComponentTypes.hpp"
+#include "haylen/nodes/NodesPlugin.hpp"
 
 namespace haylen::navigation3d {
 
-Navigation3DPlugin::Navigation3DPlugin() : backendsService(std::make_unique<Backends3DService>(backends)) {}
+Navigation3DPlugin::Navigation3DPlugin() : backendsService(std::make_unique<Backends3DService>(backends)), treeMeshes(std::make_shared<TreeMeshes3D>()) {}
 
 Navigation3DPlugin::~Navigation3DPlugin() = default;
 
@@ -27,9 +35,11 @@ void Navigation3DPlugin::define(core::PluginDefinition& definition) {
     definition.provide(*this);
     definition.provide(Backends3DClient::kName, backendsService->getObject());
     definition.readSection(kSection);
+    definition.require(nodes::NodesPlugin::kService, nodesObject);
     definition.require(debug::DrawingsClient::kName, drawingsObject, core::PluginDefinition::Need::Optional);
     definition.hook<&Navigation3DPlugin::requestFrames>(core::Stages::kPlatform);
     definition.hook<&Navigation3DPlugin::beginFrame>(core::Stages::kPreUpdate);
+    definition.hook<&Navigation3DPlugin::stepCrowds>(core::Stages::kUpdate, {.before = {"haylen.nodes"}, .after = {}});
 }
 
 void Navigation3DPlugin::start(core::Engine& engine) {
@@ -48,6 +58,13 @@ void Navigation3DPlugin::start(core::Engine& engine) {
         },
     }, getLifetime());
     // clang-format on
+
+    // The obstacles stand before the agents take their way around them.
+    obstacle = std::make_shared<ObstacleComponent3D>(engine.getTypes(), treeMeshes);
+    agent = std::make_shared<AgentComponent3D>(engine.getTypes(), treeMeshes);
+    nodes::ComponentTypes& types = engine.getService<nodes::NodesPlugin>().getComponentTypes();
+    types.add(obstacle);
+    types.add(agent);
 
     drawings = debug::DrawingsClient(drawingsObject);
     if (drawings.isPresent()) {
@@ -78,6 +95,58 @@ void Navigation3DPlugin::beginFrame(core::Engine& engine, const core::Plugin::St
     meshes.forEach([&jobs](NavMesh3D& mesh) { mesh.update(&jobs); });
 }
 
+// The agents walk before the components of the nodes run, so their nodes stand where the agents are before the scenes update.
+void Navigation3DPlugin::stepCrowds(core::Engine& engine, const core::Plugin::StageContext& context) {
+    const float deltaSeconds = context.delta;
+    treeMeshes->step(engine.getClock(), deltaSeconds, engine.getJobs());
+}
+
+std::shared_ptr<Crowd3D> Navigation3DPlugin::setMesh(nodes::World& world, std::shared_ptr<NavMesh3D> mesh, std::string_view name, const Crowd3D::Options& options) {
+    std::shared_ptr<WorldMeshes3D> held = findMeshes(world);
+    if (!mesh) {
+        if (held) {
+            held->remove(name);
+        }
+
+        return nullptr;
+    }
+
+    if (!held) {
+        held = std::make_shared<WorldMeshes3D>(world, world.getTree<nodes3d::NodeTree3D>());
+        world.setPart(kWorldPart, std::make_unique<WorldMeshes3D::Part>(held));
+        treeMeshes->add(held);
+    }
+
+    std::shared_ptr<Crowd3D> crowd = held->set(name, std::move(mesh), options);
+    track(crowd);
+    return crowd;
+}
+
+std::shared_ptr<NavMesh3D> Navigation3DPlugin::findMesh(const nodes::World& world, std::string_view name) const {
+    const std::shared_ptr<WorldMeshes3D> held = findMeshes(world);
+    const std::shared_ptr<const WorldMeshes3D::Place> place = held ? held->find(name) : nullptr;
+    return place ? place->mesh : nullptr;
+}
+
+std::shared_ptr<Crowd3D> Navigation3DPlugin::findCrowd(const nodes::World& world, std::string_view name) const {
+    const std::shared_ptr<WorldMeshes3D> held = findMeshes(world);
+    const std::shared_ptr<const WorldMeshes3D::Place> place = held ? held->find(name) : nullptr;
+    return place ? place->crowd : nullptr;
+}
+
+std::shared_ptr<WorldMeshes3D> Navigation3DPlugin::findMeshes(const nodes::World& world) {
+    const auto* part = static_cast<const WorldMeshes3D::Part*>(world.findPart(kWorldPart));
+    return part != nullptr ? part->getMeshes() : nullptr;
+}
+
+std::shared_ptr<const nodes::ComponentType> Navigation3DPlugin::getAgentType() const noexcept {
+    return agent;
+}
+
+std::shared_ptr<const nodes::ComponentType> Navigation3DPlugin::getObstacleType() const noexcept {
+    return obstacle;
+}
+
 void Navigation3DPlugin::stop(core::Engine&) {
     if (drawer != 0) {
         drawings.remove(std::exchange(drawer, 0));
@@ -90,13 +159,13 @@ void Navigation3DPlugin::stop(core::Engine&) {
 }
 
 void Navigation3DPlugin::requestFrames(core::Engine& engine, const core::Plugin::StageContext&) {
-    if (isMoving()) {
+    if (isMoving(engine.getClock())) {
         engine.getFrames().requestFrame(getLifetime());
     }
 }
 
-bool Navigation3DPlugin::isMoving() const {
-    return meshes.any([](const NavMesh3D& mesh) { return !mesh.isUpToDate(); });
+bool Navigation3DPlugin::isMoving(const core::FrameClock& clock) const {
+    return meshes.any([](const NavMesh3D& mesh) { return !mesh.isUpToDate(); }) || treeMeshes->isMoving(clock);
 }
 
 void Navigation3DPlugin::track(const std::shared_ptr<NavMesh3D>& mesh) {

@@ -26,6 +26,7 @@ class CrowdBackend3D final : public navigation3d::CrowdBackend3D {
     void setFilter(std::size_t index, const NavQueryFilter3D& filter) override;
 
     [[nodiscard]] Crowd3D::AgentId addAgent(const Crowd3D::AgentOptions& options) override;
+    void setAgent(Crowd3D::AgentId id, const Crowd3D::AgentOptions& options) override;
     bool removeAgent(Crowd3D::AgentId id) override;
     [[nodiscard]] bool hasAgent(Crowd3D::AgentId id) const noexcept override;
     [[nodiscard]] const std::vector<Crowd3D::AgentId>& getAgents() const noexcept override;

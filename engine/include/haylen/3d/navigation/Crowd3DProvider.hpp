@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `225f500c3db0bfc0912eb4d7cc0c9d5ec7e099af7f79f9abc9c578086ec8ab19`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `4a2ef2dc99d34f619dc2a7840443cc35cb4d55866705682d404b7e5c616addc6`.
 #pragma once
 
 #include <cstdint>
@@ -46,6 +46,7 @@ class Crowd3DProvider {
     [[nodiscard]] virtual std::uint32_t addFilter(const AreaCosts3D& filter) = 0;
     virtual void setFilter(std::uint32_t index, const AreaCosts3D& filter) = 0;
     [[nodiscard]] virtual std::uint32_t addAgent(const Crowd3DClient::Agent& agent) = 0;
+    virtual void setAgent(std::uint32_t agent, const Crowd3DClient::Agent& values) = 0;
     [[nodiscard]] virtual bool removeAgent(std::uint32_t agent) = 0;
     [[nodiscard]] virtual bool hasAgent(std::uint32_t agent) noexcept = 0;
     virtual void readAgents(HaylenSink agents) noexcept = 0;
@@ -87,6 +88,15 @@ class Crowd3DProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Crowd3DClient::kName, "addAgent", {{agent == nullptr ? nullptr : &agent->header, HAYLEN_NAVIGATION3D_CROWD3D_AGENT_TYPE, "haylen.navigation3d.Crowd3D.Agent"}}}, [&] {
             haylen::core::ContractChain::requireKnown(agent->header.next, static_cast<Crowd3DProvider*>(self)->getKnownChains(), Crowd3DClient::kName, "addAgent");
             *result = static_cast<Crowd3DProvider*>(self)->addAgent(Crowd3DClient::Agent::fromC(*agent));
+        });
+        // clang-format on
+    }
+
+    static HaylenResult setAgentEntry(void* self, uint32_t agent, const HaylenNavigation3DCrowd3DAgent* values, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Crowd3DClient::kName, "setAgent", {{values == nullptr ? nullptr : &values->header, HAYLEN_NAVIGATION3D_CROWD3D_AGENT_TYPE, "haylen.navigation3d.Crowd3D.Agent"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(values->header.next, static_cast<Crowd3DProvider*>(self)->getKnownChains(), Crowd3DClient::kName, "setAgent");
+            static_cast<Crowd3DProvider*>(self)->setAgent(agent, Crowd3DClient::Agent::fromC(*values));
         });
         // clang-format on
     }
@@ -144,7 +154,7 @@ class Crowd3DProvider {
     }
 
     [[nodiscard]] static const HaylenNavigation3DCrowd3DTable& getTable() noexcept {
-        static constexpr HaylenNavigation3DCrowd3DTable table{.addFilter = &Crowd3DProvider::addFilterEntry, .setFilter = &Crowd3DProvider::setFilterEntry, .addAgent = &Crowd3DProvider::addAgentEntry, .removeAgent = &Crowd3DProvider::removeAgentEntry, .hasAgent = &Crowd3DProvider::hasAgentEntry, .readAgents = &Crowd3DProvider::readAgentsEntry, .setTarget = &Crowd3DProvider::setTargetEntry, .setVelocity = &Crowd3DProvider::setVelocityEntry, .clearTarget = &Crowd3DProvider::clearTargetEntry, .setPosition = &Crowd3DProvider::setPositionEntry, .completeLink = &Crowd3DProvider::completeLinkEntry, .step = &Crowd3DProvider::stepEntry, .getAgent = &Crowd3DProvider::getAgentEntry, .readLinkEntries = &Crowd3DProvider::readLinkEntriesEntry, .drawDebug = &Crowd3DProvider::drawDebugEntry, .release = &Crowd3DProvider::releaseEntry};
+        static constexpr HaylenNavigation3DCrowd3DTable table{.addFilter = &Crowd3DProvider::addFilterEntry, .setFilter = &Crowd3DProvider::setFilterEntry, .addAgent = &Crowd3DProvider::addAgentEntry, .setAgent = &Crowd3DProvider::setAgentEntry, .removeAgent = &Crowd3DProvider::removeAgentEntry, .hasAgent = &Crowd3DProvider::hasAgentEntry, .readAgents = &Crowd3DProvider::readAgentsEntry, .setTarget = &Crowd3DProvider::setTargetEntry, .setVelocity = &Crowd3DProvider::setVelocityEntry, .clearTarget = &Crowd3DProvider::clearTargetEntry, .setPosition = &Crowd3DProvider::setPositionEntry, .completeLink = &Crowd3DProvider::completeLinkEntry, .step = &Crowd3DProvider::stepEntry, .getAgent = &Crowd3DProvider::getAgentEntry, .readLinkEntries = &Crowd3DProvider::readLinkEntriesEntry, .drawDebug = &Crowd3DProvider::drawDebugEntry, .release = &Crowd3DProvider::releaseEntry};
         return table;
     }
 };

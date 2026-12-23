@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `88c06d742c7d770ce5f87b1d2b7c2a5a3ecc102d4cf551887921ba75af276a1b`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `47091289ede555b5ad6e8a1250dd147b00baba881817d1bca47813a9ac235ef5`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -370,6 +370,8 @@ typedef struct HaylenNavigation3DCrowd3DTable {
     HaylenResult (*setFilter)(void* self, uint32_t index, const HaylenNavigation3DAreaCosts3D* filter, HaylenError* error);
     // Adds an agent at the point of the mesh closest to its position to a crowd that has room for it.
     HaylenResult (*addAgent)(void* self, const HaylenNavigation3DCrowd3DAgent* agent, uint32_t* result, HaylenError* error);
+    // Gives an agent new values where it is. It keeps its position, its velocity, its target and its path, and the position of the values is not read.
+    HaylenResult (*setAgent)(void* self, uint32_t agent, const HaylenNavigation3DCrowd3DAgent* values, HaylenError* error);
     // Removes an agent and returns whether the crowd held it.
     HaylenResult (*removeAgent)(void* self, uint32_t agent, bool* result, HaylenError* error);
     // Returns whether the crowd holds an agent.

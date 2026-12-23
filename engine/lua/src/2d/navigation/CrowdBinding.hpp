@@ -1,10 +1,8 @@
 #pragma once
 
-#include <cstddef>
-
 #include "2d/navigation/ScriptedCrowd2D.hpp"
 #include "haylen/2d/navigation/Crowd2D.hpp"
-#include "haylen/2d/navigation/NavQueryFilter2D.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Type.hpp"
 
 struct lua_State;
@@ -31,10 +29,13 @@ class CrowdBinding final {
   private:
     [[nodiscard]] static ScriptedCrowd2D& checkSelf(lua_State* L);
     [[nodiscard]] static haylen::navigation2d::Crowd2D::AgentId checkAgent(lua_State* L, int index);
-    [[nodiscard]] static std::size_t findFilter(ScriptedCrowd2D& self, const haylen::navigation2d::NavQueryFilter2D& filter);
-    [[nodiscard]] static haylen::navigation2d::Crowd2D::AgentOptions readAgent(lua_State* L, ScriptedCrowd2D& self, int index);
+
+    // Reads the options that the table at the index names over the ones given, with their filter shared in the crowd.
+    [[nodiscard]] static haylen::navigation2d::Crowd2D::AgentOptions readAgent(lua_State* L, const lua::Options& fields, haylen::navigation2d::Crowd2D& crowd, int index, haylen::navigation2d::Crowd2D::AgentOptions options);
 
     static int addAgent(lua_State* L);
+    static int setAgent(lua_State* L);
+    static int agentOptions(lua_State* L);
     static int setFilter(lua_State* L);
     static int removeAgent(lua_State* L);
     static int hasAgent(lua_State* L);

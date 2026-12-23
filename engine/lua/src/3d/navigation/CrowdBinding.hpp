@@ -1,10 +1,8 @@
 #pragma once
 
-#include <cstddef>
-
 #include "3d/navigation/ScriptedCrowd3D.hpp"
 #include "haylen/3d/navigation/Crowd3D.hpp"
-#include "haylen/3d/navigation/NavQueryFilter3D.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Type.hpp"
 
 struct lua_State;
@@ -28,13 +26,19 @@ class CrowdBinding final {
     // Creates a crowd with `newCrowd(mesh[, options])`.
     static int create(lua_State* L);
 
+    // Pushes the table `{agent, link, kind, start, end}` of an agent that reached a link.
+    static void pushLinkEntry(lua_State* L, const haylen::navigation3d::Crowd3D::LinkEntry& entry);
+
   private:
     [[nodiscard]] static ScriptedCrowd3D& checkSelf(lua_State* L);
     [[nodiscard]] static haylen::navigation3d::Crowd3D::AgentId checkAgent(lua_State* L, int index);
-    [[nodiscard]] static std::size_t findFilter(ScriptedCrowd3D& self, const haylen::navigation3d::NavQueryFilter3D& filter);
-    [[nodiscard]] static haylen::navigation3d::Crowd3D::AgentOptions readAgent(lua_State* L, ScriptedCrowd3D& self, int index);
+
+    // Reads the options that the table at the index names over the ones given, with their filter shared in the crowd.
+    [[nodiscard]] static haylen::navigation3d::Crowd3D::AgentOptions readAgent(lua_State* L, const lua::Options& fields, haylen::navigation3d::Crowd3D& crowd, int index, haylen::navigation3d::Crowd3D::AgentOptions options);
 
     static int addAgent(lua_State* L);
+    static int setAgent(lua_State* L);
+    static int agentOptions(lua_State* L);
     static int setFilter(lua_State* L);
     static int removeAgent(lua_State* L);
     static int hasAgent(lua_State* L);
@@ -55,6 +59,7 @@ class CrowdBinding final {
     static int linkEntries(lua_State* L);
     static int agents(lua_State* L);
     static int count(lua_State* L);
+    static int equal(lua_State* L);
 };
 
 } // namespace haylen::lua::navigation3d

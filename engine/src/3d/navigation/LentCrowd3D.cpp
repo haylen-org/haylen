@@ -25,6 +25,10 @@ std::uint32_t LentCrowd3D::addAgent(const Crowd3DClient::Agent& agent) {
     return core::ContractError::asInvalidResult([this, &agent] { return crowd->addAgent(ContractTypes3D::fromContract(agent)); });
 }
 
+void LentCrowd3D::setAgent(std::uint32_t agent, const Crowd3DClient::Agent& values) {
+    core::ContractError::asInvalidResult([this, agent, &values] { crowd->setAgent(agent, ContractTypes3D::fromContract(values)); });
+}
+
 bool LentCrowd3D::removeAgent(std::uint32_t agent) {
     return core::ContractError::asInvalidResult([this, agent] { return crowd->removeAgent(agent); });
 }

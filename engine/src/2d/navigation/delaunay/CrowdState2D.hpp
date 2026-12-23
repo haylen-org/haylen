@@ -109,6 +109,9 @@ struct CrowdState2D {
     [[nodiscard]] NavMesh2D::QueryOptions getQuery(const Agent& agent) const noexcept;
 
     void rebuildIds();
+
+    // Adds the agent to the avoidance with its values, its position and its velocity.
+    void avoid(Agent& agent);
     void requestPath(std::size_t slot);
     [[nodiscard]] std::optional<NavMesh2D::Location> place(const Agent& agent, math::Vec2 point);
 
