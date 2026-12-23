@@ -130,6 +130,22 @@ TEST_F(RoundedPolygon2DTest, FitsTheRoundingToTheSides) {
     }
 }
 
+// A vertex close to the line between its neighbors turns by less than the noise of a float once its two sides cancel out.
+TEST_F(RoundedPolygon2DTest, KeepsACornerThatBarelyTurnsInItsArea) {
+    for (int step = 0; step < 400; ++step) {
+        const float middle = 0.2F + static_cast<float>(step) * 0.0015F;
+        for (const float offset : {-0.0001F, -0.00003F, 0.00003F, 0.0001F}) {
+            const float height = 0.3F + (middle - 0.1F) * 0.125F + offset;
+            const std::vector<RoundedPolygon2D::Vertex> vertices{{.position = {0.1F, 0.3F}}, {.position = {middle, height}}, {.position = {0.9F, 0.4F}}, {.position = {0.5F, 0.9F}}};
+            for (const RoundedPolygon2D::Curve& curve : trace({.kind = Kind::Custom, .rounding = 0.5F, .smoothing = 0.6F, .vertices = vertices}, {100.0F, 100.0F}).curves) {
+                for (const Vec2 point : {curve.start, curve.first, curve.second, curve.end}) {
+                    ASSERT_TRUE(point.x > 9.99F && point.x < 90.01F && point.y > 29.99F && point.y < 90.01F) << "Vertex at " << middle << ", " << height;
+                }
+            }
+        }
+    }
+}
+
 // The vertices of a polygon run either way around it, and the outline always runs clockwise.
 TEST_F(RoundedPolygon2DTest, RunsClockwiseWhateverTheOrderOfItsVertices) {
     std::vector<RoundedPolygon2D::Vertex> vertices{{.position = {0.0F, 0.0F}}, {.position = {1.0F, 0.0F}}, {.position = {0.5F, 1.0F}, .rounding = 0.4F}};

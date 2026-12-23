@@ -189,7 +189,7 @@ std::size_t RoundedPolygon2D::collect(Vec2 size, std::span<Bend, kMaxCorners> be
     return count;
 }
 
-// An arc of the radius takes the radius over the tangent of half the angle of its corner from each side. A corner without a turn, or one that folds back, has no arc.
+// An arc takes its radius times the tangent of half the turn of its corner from each side. That tangent has two forms, and each corner takes the one that subtracts no two numbers that are almost the same. A corner without a turn, or one that folds back, has no arc.
 void RoundedPolygon2D::fit(std::span<const Bend> bends, std::span<Rounding, kMaxCorners> roundings) noexcept {
     const std::size_t count = bends.size();
     for (std::size_t index = 0; index < count; ++index) {
@@ -205,8 +205,10 @@ void RoundedPolygon2D::fit(std::span<const Bend> bends, std::span<Rounding, kMax
         rounding.before = before / before.getLength();
         rounding.after = after / after.getLength();
         const float sine = std::fabs(Vec2::cross(rounding.before, rounding.after));
+        const float cosine = Vec2::dot(rounding.before, rounding.after);
         if (sine > kLeastTurn) {
-            rounding.cut = bends[index].radius * (1.0F + Vec2::dot(rounding.before, rounding.after)) / sine;
+            rounding.radius = bends[index].radius;
+            rounding.cut = rounding.radius * (cosine < 0.0F ? sine / (1.0F - cosine) : (1.0F + cosine) / sine);
             rounding.smoothBefore = bends[index].smoothing;
             rounding.smoothAfter = bends[index].smoothing;
         }
@@ -226,6 +228,7 @@ void RoundedPolygon2D::fit(std::span<const Bend> bends, std::span<Rounding, kMax
     }
 
     for (std::size_t index = 0; index < count; ++index) {
+        roundings[index].radius *= kept[index];
         roundings[index].cut *= kept[index];
     }
 
@@ -241,23 +244,25 @@ void RoundedPolygon2D::fit(std::span<const Bend> bends, std::span<Rounding, kMax
     }
 }
 
+// The center of the arc lies its radius away from where the arc touches a side, square to that side, which holds for a corner that barely turns and for a sharp spike alike.
 void RoundedPolygon2D::round(const Bend& bend, const Rounding& rounding, Outline& outline) {
     Corner corner{.vertex = bend.position, .first = static_cast<std::uint32_t>(outline.curves.size()), .convex = Vec2::cross(rounding.before, rounding.after) < 0.0F};
-    const Vec2 middle = rounding.before + rounding.after;
-    if (rounding.cut > 0.0F && !middle.isZero()) {
-        const Vec2 inward = middle / middle.getLength();
-        const float along = Vec2::dot(inward, rounding.after);
-        const Vec2 center = bend.position + inward * (rounding.cut / along);
-        const float radius = Vec2::distance(center, bend.position + rounding.after * rounding.cut);
-        const Curve arrival = makeFlank(bend.position, rounding.before, rounding.cut, rounding.smoothBefore, center, radius, inward);
-        const Curve departure = makeFlank(bend.position, rounding.after, rounding.cut, rounding.smoothAfter, center, radius, inward);
+    if (rounding.cut > 0.0F) {
+        const float turn = corner.convex ? 1.0F : -1.0F;
+        const Vec2 arrivalNormal = rounding.before.getPerpendicular() * turn;
+        const Vec2 departureNormal = rounding.after.getPerpendicular() * -turn;
+        const Vec2 toCenter = rounding.after * rounding.cut - departureNormal * rounding.radius;
+        const Vec2 inward = toCenter / toCenter.getLength();
+        const Flank arrival = makeFlank(bend.position, rounding.before, rounding, rounding.smoothBefore, arrivalNormal, inward);
+        const Flank departure = makeFlank(bend.position, rounding.after, rounding, rounding.smoothAfter, departureNormal, inward);
         if (rounding.smoothBefore > 0.0F) {
-            outline.curves.push_back(arrival);
+            outline.curves.push_back(arrival.curve);
         }
 
-        addArc(center, radius, arrival.end, departure.end, outline.curves);
+        addArc(bend.position + toCenter, rounding.radius, arrival, departure, outline.curves);
         if (rounding.smoothAfter > 0.0F) {
-            outline.curves.push_back({.start = departure.end, .first = departure.second, .second = departure.first, .end = departure.start});
+            const Curve& curve = departure.curve;
+            outline.curves.push_back({.start = curve.end, .first = curve.second, .second = curve.first, .end = curve.start});
         }
     }
 
@@ -265,24 +270,22 @@ void RoundedPolygon2D::round(const Bend& bend, const Rounding& rounding, Outline
     outline.corners.push_back(corner);
 }
 
-// A flank leaves the side at the length of its arc and of its smoothing from the vertex and meets the arc where the smoothing moved the end of the arc toward its middle, on the tangent of the arc there, so neither end has a kink. The way from the center to that end comes from the directions of the corner alone, since an arc far smaller than its area lies on one point with its center in the precision of a float.
-RoundedPolygon2D::Curve RoundedPolygon2D::makeFlank(Vec2 vertex, Vec2 side, float cut, float smoothing, Vec2 center, float radius, Vec2 inward) noexcept {
-    const Vec2 start = vertex + side * (cut * (1.0F + smoothing));
-    const Vec2 touching = vertex + side * cut;
-    const Vec2 across = side * Vec2::dot(side, inward) - inward;
-    const float height = across.getLength();
-    const Vec2 toward = Vec2::lerp(across / height, inward * -height, smoothing);
+// A flank leaves the side at the length of its arc and of its smoothing from the vertex and meets the arc where the smoothing moved the end of the arc toward its middle, on the tangent of the arc there, so neither end has a kink. That tangent crosses the side as far from the touching point as from the end, which places both without the center, since the center of a corner that barely turns lies too far away for the precision of a float.
+RoundedPolygon2D::Flank RoundedPolygon2D::makeFlank(Vec2 vertex, Vec2 side, const Rounding& rounding, float smoothing, Vec2 normal, Vec2 inward) noexcept {
+    const float height = -Vec2::dot(normal, inward);
+    const Vec2 toward = Vec2::lerp(normal, inward * -height, smoothing);
     const Vec2 outward = toward / toward.getLength();
-    const Vec2 end = center + outward * radius;
-    const float slope = Vec2::dot(side, outward);
-    const Vec2 crossing = std::fabs(slope) > kLeastTurn ? start + side * (Vec2::dot(end - start, outward) / slope) : touching;
-    return {.start = start, .first = (start + crossing * 2.0F) / 3.0F, .second = crossing, .end = end};
+    const float cosine = Vec2::dot(normal, outward);
+    const float sine = -Vec2::dot(side, outward);
+    const float reach = rounding.radius * sine / (1.0F + cosine);
+    const Vec2 start = vertex + side * (rounding.cut * (1.0F + smoothing));
+    const Vec2 crossing = vertex + side * (rounding.cut - reach);
+    const Vec2 end = crossing - (side * cosine + normal * sine) * reach;
+    return {.curve = {.start = start, .first = (start + crossing * 2.0F) / 3.0F, .second = crossing, .end = end}, .outward = outward};
 }
 
-void RoundedPolygon2D::addArc(Vec2 center, float radius, Vec2 from, Vec2 to, std::vector<Curve>& curves) {
-    const Vec2 start = from - center;
-    const Vec2 end = to - center;
-    const float sweep = Math::atan2(Vec2::cross(start, end), Vec2::dot(start, end));
+void RoundedPolygon2D::addArc(Vec2 center, float radius, const Flank& arrival, const Flank& departure, std::vector<Curve>& curves) {
+    const float sweep = Math::atan2(Vec2::cross(arrival.outward, departure.outward), Vec2::dot(arrival.outward, departure.outward));
     if (std::fabs(sweep) <= kLeastTurn) {
         return;
     }
@@ -292,11 +295,15 @@ void RoundedPolygon2D::addArc(Vec2 center, float radius, Vec2 from, Vec2 to, std
     const float step = sweep / static_cast<float>(parts);
     const float half = step * 0.5F;
     const float reach = 4.0F / 3.0F * (1.0F - Math::cos(half)) / Math::sin(half);
-    Vec2 spoke = start / start.getLength() * radius;
+    Vec2 spoke = arrival.outward * radius;
+    Vec2 from = arrival.curve.end;
     for (int part = 0; part < parts; ++part) {
-        const Vec2 next = part + 1 == parts ? end / end.getLength() * radius : spoke.rotated(step);
-        curves.push_back({.start = center + spoke, .first = center + spoke + spoke.getPerpendicular() * reach, .second = center + next - next.getPerpendicular() * reach, .end = center + next});
+        const bool last = part + 1 == parts;
+        const Vec2 next = last ? departure.outward * radius : spoke.rotated(step);
+        const Vec2 to = last ? departure.curve.end : center + next;
+        curves.push_back({.start = from, .first = from + spoke.getPerpendicular() * reach, .second = to - next.getPerpendicular() * reach, .end = to});
         spoke = next;
+        from = to;
     }
 }
 

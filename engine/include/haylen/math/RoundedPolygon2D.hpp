@@ -100,13 +100,20 @@ class RoundedPolygon2D final {
         float smoothing = 0.0F;
     };
 
-    // How a corner rounds: the unit directions from its vertex along the sides before and after it, the length that its arc takes of each of them, and the smoothing on each of them.
+    // How a corner rounds: the unit directions from its vertex along the sides before and after it, the radius of its arc, the length that the arc takes of each of them, and the smoothing on each of them.
     struct Rounding {
         Vec2 before{};
         Vec2 after{};
+        float radius = 0.0F;
         float cut = 0.0F;
         float smoothBefore = 0.0F;
         float smoothAfter = 0.0F;
+    };
+
+    // The curve that leads from a side into the arc of a corner, and the unit direction from the center of the arc to where they meet.
+    struct Flank {
+        Curve curve{};
+        Vec2 outward{};
     };
 
     static constexpr std::size_t kMaxCorners = static_cast<std::size_t>(kMaxPoints) * 2;
@@ -130,8 +137,8 @@ class RoundedPolygon2D final {
     // Shares every side out between the two corners it joins: the arcs take their length first and the smoothing what they leave.
     static void fit(std::span<const Bend> bends, std::span<Rounding, kMaxCorners> roundings) noexcept;
     static void round(const Bend& bend, const Rounding& rounding, Outline& outline);
-    [[nodiscard]] static Curve makeFlank(Vec2 vertex, Vec2 side, float cut, float smoothing, Vec2 center, float radius, Vec2 inward) noexcept;
-    static void addArc(Vec2 center, float radius, Vec2 from, Vec2 to, std::vector<Curve>& curves);
+    [[nodiscard]] static Flank makeFlank(Vec2 vertex, Vec2 side, const Rounding& rounding, float smoothing, Vec2 normal, Vec2 inward) noexcept;
+    static void addArc(Vec2 center, float radius, const Flank& arrival, const Flank& departure, std::vector<Curve>& curves);
 
     Description description;
 };
