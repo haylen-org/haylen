@@ -15,8 +15,9 @@ TraceSpan::TraceSpan(std::string_view action, std::string_view subject) : record
     span = recorder->begin(name);
 }
 
+// A trace that stopped while the span lives keeps the span open, since its recorder may be gone by now.
 TraceSpan::~TraceSpan() {
-    if (recorder != nullptr) {
+    if (recorder != nullptr && recorder == TraceRecorder::getThreadRecorder()) {
         recorder->end(span);
     }
 }
