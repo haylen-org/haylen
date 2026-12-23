@@ -102,6 +102,7 @@ class TransformHandle final : public GizmoHandle {
     // The index of the axis of an axis, a ring or a scale, or of the axis at right angles to a plane.
     [[nodiscard]] int getAxisIndex() const noexcept;
     [[nodiscard]] bool isEnabled() const noexcept;
+    [[nodiscard]] static float scaleBy(float value, float factor, float step) noexcept;
     [[nodiscard]] static bool hasAxis(const Gizmo::Axes& axes, int index) noexcept;
 
     // The direction of the axis of the handle in the world, by the axes of the space or, for a scale, of the target.

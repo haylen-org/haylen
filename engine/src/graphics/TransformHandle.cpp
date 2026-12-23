@@ -306,6 +306,11 @@ bool TransformHandle::dragMove(const Context& context, const math::Ray3D& ray) {
     return changed;
 }
 
+// A target that is mirrored along an axis has a negative scale there and stays mirrored.
+float TransformHandle::scaleBy(float value, float factor, float step) noexcept {
+    return std::copysign(std::max(GizmoDrag::snap(std::abs(value) * factor, step), kMinScale), value);
+}
+
 // The handle of an axis scales by the share of its own length that the ray travels along it, so dragging it its length again doubles the scale, and the cube of the center scales every axis by the travel of the ray on the plane that faces the eye, to the right and up on the screen, over the size of the gizmo.
 bool TransformHandle::dragScale(const Context& context, const math::Ray3D& ray) {
     const GizmoView& view = *context.view;
@@ -323,7 +328,7 @@ bool TransformHandle::dragScale(const Context& context, const math::Ray3D& ray) 
         const float factor = 1.0F + (travel.x - travel.y) / start.sizeUnits;
         for (int index = 0; index < 3; ++index) {
             float& value = index == 0 ? next.scale.x : (index == 1 ? next.scale.y : next.scale.z);
-            value = std::max(GizmoDrag::snap(value * factor, context.scaleStep), kMinScale);
+            value = scaleBy(value, factor, context.scaleStep);
         }
     } else {
         const std::optional<float> along = GizmoDrag::getAxisTravel(origin, start.axis, start.ray, ray);
@@ -334,7 +339,7 @@ bool TransformHandle::dragScale(const Context& context, const math::Ray3D& ray) 
         const float factor = 1.0F + *along / (kScaleEnd * start.size);
         const int index = getAxisIndex();
         float& value = index == 0 ? next.scale.x : (index == 1 ? next.scale.y : next.scale.z);
-        value = std::max(GizmoDrag::snap(value * factor, context.scaleStep), kMinScale);
+        value = scaleBy(value, factor, context.scaleStep);
     }
 
     const bool changed = !isSame(next, gizmo.getTransform());

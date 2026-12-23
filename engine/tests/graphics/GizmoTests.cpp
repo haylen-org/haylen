@@ -191,6 +191,12 @@ TEST_F(GizmoTest, ScalesAlongAnAxisAndEveryAxis) {
     EXPECT_NEAR(scale.x, 1.6F, 0.02F);
     EXPECT_EQ(scale.x, scale.y);
     EXPECT_EQ(scale.y, scale.z);
+
+    // A target that is mirrored along `x` grows and stays mirrored.
+    gizmo.setTransform({.scale = {-1.0F, 1.0F, 1.0F}});
+    EXPECT_EQ(slide(gizmo, seen, center, center + math::Vec2{30.0F, -30.0F}), "scaleUniform");
+    EXPECT_NEAR(gizmo.getTransform().scale.x, -1.6F, 0.02F);
+    EXPECT_NEAR(gizmo.getTransform().scale.y, 1.6F, 0.02F);
 }
 
 // Moves snap the coordinates to the grid, turns snap to the step of the angle, and the held key snaps a gizmo that does not.
