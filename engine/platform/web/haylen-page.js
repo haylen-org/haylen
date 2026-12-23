@@ -1629,6 +1629,8 @@ class HaylenAccessibilityMirror {
         this.nodes = new Map();
         this.scale = 0;
         this.focused = 0;
+        // The text that each live region is about to say.
+        this.announcements = new Map();
     }
 
     act(id, action, selectionStart = 0, selectionEnd = 0, text = "") {
@@ -2025,15 +2027,23 @@ class HaylenAccessibilityMirror {
         }
     }
 
+    // Texts that come together are said together, while a text that interrupts takes the place of the one before it.
     announce(text, interrupt) {
         if (!this.layer) {
             this.createLayer();
         }
 
         const region = interrupt ? this.assertive : this.polite;
+        const waiting = this.announcements.get(region);
+        this.announcements.set(region, interrupt || waiting === undefined ? text : waiting + "\n" + text);
+        if (waiting !== undefined) {
+            return;
+        }
+
         region.textContent = "";
         setTimeout(() => {
-            region.textContent = text;
+            region.textContent = this.announcements.get(region);
+            this.announcements.delete(region);
         }, HaylenAccessibilityMirror.kAnnounceMilliseconds);
     }
 }
