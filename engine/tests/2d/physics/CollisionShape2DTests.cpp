@@ -24,6 +24,9 @@ class CollisionShape2DTest : public ::testing::Test {
   protected:
     static constexpr float kStep = 1.0F / 60.0F;
 
+    // The bounds of a body reach the collision margin of the world past its parts on each side, two hundredths of a meter at 64 pixels for each meter.
+    static constexpr float kBoundsMargin = 2.0F * 0.02F * 64.0F;
+
     static void simulate(World2D& world, int steps) {
         for (int step = 0; step < steps; ++step) {
             world.step(kStep);
@@ -215,13 +218,13 @@ TEST_F(CollisionShape2DTest, ReplacesEveryPartWithANewShape) {
     World2D world({.gravity = {}}, backend);
     Body2D body = world.addBody({.shape = box({20.0F, 20.0F})});
     const float mass = body.getMass();
-    EXPECT_NEAR(body.getBounds().width, 20.0F, 2.0F);
+    EXPECT_NEAR(body.getBounds().width, 20.0F + kBoundsMargin, 0.01F);
     EXPECT_THROW(static_cast<void>(body.addChild({.shape = circle(4.0F)})), std::logic_error);
     EXPECT_THROW(static_cast<void>(body.getChildCount()), std::logic_error);
 
     body.setShape(box({40.0F, 20.0F}));
     EXPECT_NEAR(body.getMass(), 2.0F * mass, mass * 1e-3F);
-    EXPECT_NEAR(body.getBounds().width, 40.0F, 2.0F);
+    EXPECT_NEAR(body.getBounds().width, 40.0F + kBoundsMargin, 0.01F);
     EXPECT_EQ(body.getOutlines().size(), 1U);
 
     const std::shared_ptr<const CollisionShape2D> pair = CollisionShape2D::make(CollisionShape2D::Compound{{{.shape = box({20.0F, 20.0F}), .position = {-50.0F, 0.0F}}, {.shape = box({20.0F, 20.0F}), .position = {50.0F, 0.0F}}}});
@@ -229,7 +232,7 @@ TEST_F(CollisionShape2DTest, ReplacesEveryPartWithANewShape) {
     EXPECT_EQ(body.getShape(), pair);
     EXPECT_EQ(body.getChildCount(), 2U);
     EXPECT_NEAR(body.getMass(), 2.0F * mass, mass * 1e-3F);
-    EXPECT_NEAR(body.getBounds().width, 120.0F, 2.0F);
+    EXPECT_NEAR(body.getBounds().width, 120.0F + kBoundsMargin, 0.01F);
     EXPECT_EQ(body.getOutlines().size(), 2U);
 
     body.setShape(nullptr);
