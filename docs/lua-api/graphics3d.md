@@ -36,6 +36,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.setMaterialVariant(root, name)`](#graphics3dsetmaterialvariantroot-name) | Nothing | [Model3D](#model3d) |
 | [`graphics3d.materialVariant(root)`](#graphics3dmaterialvariantroot) | A string or `nil` | [Model3D](#model3d) |
 | [`graphics3d.modelVideos(root)`](#graphics3dmodelvideosroot) | A list of `Video` | [Model3D](#model3d) |
+| [`graphics3d.modelSounds(root)`](#graphics3dmodelsoundsroot) | A `ModelSounds3D` or `nil` | [Model3D](#model3d) |
 | [`graphics3d.newVertexAnimation(data, name)`](#graphics3dnewvertexanimationdata-name) | A new vertex animation on the GPU | [VertexAnimation3D](#vertexanimation3d) |
 | [`graphics3d.newVertexAnimationData(options)`](#graphics3dnewvertexanimationdataoptions) | A new vertex animation on the CPU | [VertexAnimationData3D](#vertexanimationdata3d) |
 | [`graphics3d.newVertexAnimationDataAsync(options)`](#graphics3dnewvertexanimationdataasyncoptions) | A promise of a new vertex animation on the CPU | [VertexAnimationData3D](#vertexanimationdata3d) |
@@ -2751,6 +2752,15 @@ for _, clip in ipairs(graphics3d.modelVideos(screen)) do
 end
 ```
 
+### graphics3d.modelSounds(root)
+
+Returns the [`ModelSounds3D`](#modelsounds3d) of the copy of a model with the root `root`, the sounds of `KHR_audio_emitter` that the copy plays, or `nil` for a model without sounds. Every copy has sounds of its own. A node that is no root of a copy raises as `setMaterialVariant` does.
+
+```lua
+local radio = assets.load('models/radio.glb'):instantiate(tree)
+graphics3d.modelSounds(radio):play('Song')
+```
+
 ### graphics3d.newModelAsync(bytes, options)
 
 Returns a promise of a new `Model3D` of the bytes of a GLB file, or of a `.gltf` file whose buffers and images are all `data:` URIs, in a string or a data view. The bytes are read, checked and decoded on the workers, and only the buffers and textures reach the GPU on the frame thread. The call copies the bytes, so the app may change them while the work runs. A file that does not read rejects the promise with the sentence of its problem, as a load of the asset does. The call gives up when its owner or its cancellation ends first, and its promise then rejects with the code `cancelled` and the message `The call "graphics3d.newModelAsync" was cancelled.`, which never stops the app.
@@ -2827,6 +2837,50 @@ local nodes3d = require('haylen.nodes3d')
 local tree = nodes3d.tree(scene.world(self))
 local ship = assets.load('models/ship.glb'):instantiate(tree, {name = 'ship', position = m.vec3(0, 0, -10)})
 print(ship:find('Mast').worldPosition)
+```
+
+## ModelSounds3D
+
+The sounds of one copy of a model, which [`graphics3d.modelSounds`](#graphics3dmodelsoundsroot) returns, as the [models guide](../3d/models.md#sounds-of-gltf) explains. A source takes the name that the file gives it. A source without a name, or whose name an earlier source has, takes its place in the file, counted from zero, such as `source 2`. A name that the file lacks raises `The model has no audio source "<name>". Pick one of the names of its "sources".`. A change of a source is heard up to 0.2 seconds later, and a change after the copy left the tree changes nothing.
+
+### ModelSounds3D properties
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `sources` | list of strings | read | The names of the sources in the order of the file. |
+| `volume` | number | read and write | The volume of everything that the copy sounds, 0 or more and 1 at first. |
+| `bus` | string | read and write | The bus of the mixer that the copy plays through, `'sfx'` at first. |
+
+### sounds:play(source)
+
+Plays a source from its start, or lets it go on when it is paused.
+
+### sounds:pause(source)
+
+Pauses a source that plays, which `sounds:play` lets go on from the same place.
+
+### sounds:stop(source)
+
+Stops a source.
+
+### sounds:state(source)
+
+Returns what a source does: `'stopped'`, `'playing'`, `'paused'`, or `'finished'` once it came to its end by itself.
+
+### sounds:gain(source)
+
+Returns the gain of a source, which starts at the one of the file.
+
+### sounds:setGain(source, gain)
+
+Sets the gain of a source to a number of 0 or more. A negative or infinite gain raises an error.
+
+```lua
+local sounds = graphics3d.modelSounds(car)
+sounds:setGain('Engine', 0.4 + 0.6 * throttle)
+if sounds:state('Horn') ~= 'playing' then
+    sounds:play('Horn')
+end
 ```
 
 ## Behavior3D

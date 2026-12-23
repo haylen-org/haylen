@@ -1,6 +1,6 @@
 """Writes the glTF files that the tests of the reader of the engine read, in `engine/tests/data/gltf/content/`, and checks that the files there are the ones it writes.
 
-The files are made for the project: a cube, a cylinder and an icosphere, a hierarchy with a mirrored node and instances of one mesh, a skinned character without and with a morph target, skins whose inverse bind matrices flatten an axis, a mesh with morph targets, a mesh whose morph targets share a name, cameras with a light, a grid of 7 by 7 materials, a cube with a base color, a metal and roughness and a normal texture, scaled nodes and a mesh of points for collision shapes, the bodies, colliders, triggers and joints of glTF physics, one file for each part of the core of glTF 2.0 and a texture of the extension of WebP images, a glass cube with the textures of transmission and volume, a glass cube that the alpha of its texture cuts, a sign cube with a texture of retroreflection, two cubes whose textures play videos, three cubes whose textures procedural graphs paint, a box with variants of its materials, boxes with the visibility, selectability, hoverability and XMP metadata of their nodes, each as a GLB file, a `.gltf` file with files beside it or a `.gltf` file with `data:` URIs, and the broken files under `invalid/` that the reader must refuse. Run it with `uv run python -m haylen_art.gltf_fixtures` to write them, and with `--check` to list the files that differ, which fails when one does.
+The files are made for the project: a cube, a cylinder and an icosphere, a hierarchy with a mirrored node and instances of one mesh, a skinned character without and with a morph target, skins whose inverse bind matrices flatten an axis, a mesh with morph targets, a mesh whose morph targets share a name, cameras with a light, a grid of 7 by 7 materials, a cube with a base color, a metal and roughness and a normal texture, scaled nodes and a mesh of points for collision shapes, the bodies, colliders, triggers and joints of glTF physics, one file for each part of the core of glTF 2.0 and a texture of the extension of WebP images, a glass cube with the textures of transmission and volume, a glass cube that the alpha of its texture cuts, a sign cube with a texture of retroreflection, two cubes whose textures play videos, a scene whose sounds an audio graph and a node play, three cubes whose textures procedural graphs paint, a box with variants of its materials, boxes with the visibility, selectability, hoverability and XMP metadata of their nodes, each as a GLB file, a `.gltf` file with files beside it or a `.gltf` file with `data:` URIs, and the broken files under `invalid/` that the reader must refuse. Run it with `uv run python -m haylen_art.gltf_fixtures` to write them, and with `--check` to list the files that differ, which fails when one does.
 """
 
 import base64
@@ -891,6 +891,37 @@ class GltfFixtures:
         files["texture-video.glb"] = builder.glb()
 
     @staticmethod
+    def tone(frequencies: tuple) -> bytes:
+        """Returns a WAV file of a tenth of a second of sines of 0.4 at whole multiples of 10 hertz, so it loops without a seam, with one channel of 16 bits at 8000 hertz."""
+        rate = 8000
+        samples = [round(32767 * sum(0.4 * math.sin(2 * math.pi * frequency * frame / rate) for frequency in frequencies)) for frame in range(rate // 10)]
+        data = struct.pack(f"<{len(samples)}h", *samples)
+        return struct.pack("<4sI4s4sIHHIIHH4sI", b"RIFF", 36 + len(data), b"WAVE", b"fmt ", 16, 1, 1, rate, rate * 2, 2, 16, b"data", len(data)) + data
+
+    @staticmethod
+    def audio_graph_file(files: dict) -> None:
+        """Adds a scene with a global emitter, which an audio graph of `KHR_audio_graph` feeds with the engine that plays from the start, a sound of 200 and 2000 hertz whose higher tone a lowpass takes away before a gain halves the rest, and a node with a positional emitter of `KHR_audio_emitter` for a horn of 1000 hertz that waits to be played, with an animation that keeps the gain of the graph at 0."""
+        builder = GltfBuilder()
+        builder.document["extensionsUsed"] = ["KHR_animation_pointer", "KHR_audio_emitter", "KHR_audio_graph"]
+        audio = [{"name": name, "bufferView": builder.view(GltfFixtures.tone(frequencies)), "mimeType": "audio/wav"} for name, frequencies in (("Engine", (200, 2000)), ("Horn", (1000,)))]
+        sources = [{"name": "Engine", "audio": 0, "loop": True, "autoPlay": True}, {"name": "Horn", "audio": 1, "loop": True}]
+        emitters = [{"name": "Everywhere", "type": "global"}, {"name": "Roof", "type": "positional", "sources": [1], "positional": {"refDistance": 2}}]
+        graph = {
+            "name": "Muffler",
+            "nodes": [{"kind": "lowpass", "params": {"frequency": 400, "qualityFactor": 0.7071}}, {"kind": "gain", "label": "Level", "params": {"gain": 0.5}}],
+            "connections": [{"from": {"node": 0}, "to": {"node": 1}}],
+            "inputs": [{"source": 0, "node": 0}],
+            "outputs": [{"node": 1, "emitter": 0}],
+        }
+        builder.document["extensions"] = {"KHR_audio_emitter": {"audio": audio, "sources": sources, "emitters": emitters}, "KHR_audio_graph": {"graphs": [graph]}}
+        builder.add("nodes", {"name": "Car", "translation": [0, 0, -1], "extensions": {"KHR_audio_emitter": {"emitter": 1}}})
+        builder.add("scenes", {"nodes": [0], "extensions": {"KHR_audio_emitter": {"emitters": [0]}}})
+        sampler = {"input": builder.accessor([0.0, 1.0], "float", "SCALAR"), "output": builder.accessor([0.0, 0.0], "float", "SCALAR", bounds=False)}
+        channel = {"sampler": 0, "target": {"path": "pointer", "extensions": {"KHR_animation_pointer": {"pointer": "/extensions/KHR_audio_graph/graphs/0/nodes/1/params/gain"}}}}
+        builder.add("animations", {"name": "Quiet", "samplers": [sampler], "channels": [channel]})
+        files["audio-graph.glb"] = builder.glb()
+
+    @staticmethod
     def procedural_file(files: dict) -> None:
         """Adds three cubes whose textures come from graphs of `KHR_texture_procedurals`: a floor whose base color is a checker of red and blue in 4 squares along each side, a cloth whose graph in the form of lists gives half of the values of an image as its metal and roughness and whose clearcoat grows rougher from left to right, and a world whose graph reads the position of the surface, which no texture shows, so its image of one gray pixel shows in its place."""
         builder = GltfBuilder()
@@ -1235,6 +1266,7 @@ class GltfFixtures:
         GltfFixtures.image_light_file(files)
         GltfFixtures.light_profile_files(files)
         GltfFixtures.video_file(files)
+        GltfFixtures.audio_graph_file(files)
         GltfFixtures.procedural_file(files)
         GltfFixtures.animation_pointer_file(files)
         GltfFixtures.manifold_file(files)

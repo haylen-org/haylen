@@ -15,8 +15,7 @@ namespace haylen::audio {
 // The miniaudio data source through which a voice plays a streamed sound, as floats in the rate and channels of the file, which the voice converts to the mixer. Fills on the I/O pool decode the file through its package reader into a ring of frames ahead of the voice, and the audio thread only takes frames from the ring, so it never reads the package or waits: it plays silence where the frames have not arrived, and a seek only tells the next fill where to decode from. A looping voice loops without a gap, because the fill decodes the start of its loop again right after the end of the loop.
 class ReaderSource final {
   public:
-    // The seconds of frames the ring holds, which cover a frame thread that stalls for that long, and the share of them that must be free before the next fill starts.
-    static constexpr double kBufferSeconds = 1.0;
+    // The share of the frames of the ring that must be free before the next fill starts. The ring holds the seconds of frames that the content of the sound reads ahead.
     static constexpr std::uint64_t kFillDivisor = 4;
 
     explicit ReaderSource(const SoundData::Content& sound);

@@ -14,6 +14,7 @@ struct Limits {
     std::uint64_t maxBufferBytes = std::uint64_t{1} << 30U;
     std::uint64_t maxDataUriBytes = std::uint64_t{32} << 20U;
     std::uint64_t maxImageBytes = std::uint64_t{256} << 20U;
+    std::uint64_t maxAudioBytes = std::uint64_t{256} << 20U;
     std::uint64_t maxLightProfileBytes = std::uint64_t{16} << 20U;
 
     // The objects of every list of the document together.

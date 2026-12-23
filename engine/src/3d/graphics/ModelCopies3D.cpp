@@ -14,7 +14,7 @@
 #include <vector>
 
 #include "3d/graphics/MeshComponent3D.hpp"
-#include "3d/graphics/ModelVideos3D.hpp"
+#include "3d/graphics/ModelMedia3D.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/ComponentStore.hpp"
@@ -53,10 +53,16 @@ void ModelCopies3D::add(Copy copy) {
     copy.keys = ModelRoot3D::of(copy.root);
     roots.insert_or_assign(copy.keys, copies.size());
     if (const std::shared_ptr<Model3D::State> model = copy.alive.lock()) {
-        videos.add(Model3D(model), copy.root);
+        media.videos.add(Model3D(model), copy.root);
+        placeSounds(Model3D(model), copy);
     }
 
     copies.push_back(std::move(copy));
+}
+
+void ModelCopies3D::placeSounds(const Model3D& model, const Copy& copy) const {
+    const std::optional<std::size_t> scene = copy.scene ? model.findScene(*copy.scene) : std::nullopt;
+    media.voices.place(model, copy.root, copy.nodes, scene.value_or(model.getScene()));
 }
 
 // A tree that went leaves a connection without a signal, whose place a new tree at the same address takes.
@@ -142,10 +148,11 @@ void ModelCopies3D::reload(Model3D& model, Model3D fresh, nodes::NodesPlugin* no
     for (const Copy& copy : copies) {
         if (copy.state == model.state.get()) {
             placed.push_back(copy.root);
+            placeSounds(model, copy);
         }
     }
 
-    videos.reload(previous, model, placed);
+    media.videos.reload(previous, model, placed);
     if (nodes != nullptr) {
         nodes->forEachTree(false, [&change](nodes::NodeTree& tree) { change.refreshTree(tree); });
     }

@@ -17,6 +17,7 @@
 #include "3d/animation/Skeleton3DBinding.hpp"
 #include "3d/graphics/Material3DBinding.hpp"
 #include "3d/graphics/Mesh3DBinding.hpp"
+#include "3d/graphics/ModelSounds3DBinding.hpp"
 #include "3d/graphics/Splats3DBinding.hpp"
 #include "3d/lighting/Environment3DBinding.hpp"
 #include "3d/nodes/Nodes3DBinding.hpp"
@@ -26,7 +27,9 @@
 #include "haylen/3d/graphics/Features3D.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/ModelData3D.hpp"
+#include "haylen/3d/graphics/ModelSounds3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
+#include "haylen/audio/Decoders.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/graphics/Device.hpp"
@@ -64,7 +67,7 @@ int Model3DBinding::createAsync(lua_State* L) {
     std::string name = "model.glb";
     bool barycentrics = false;
     haylen::graphics3d::MeshTools3D::BarycentricOptions edges;
-    ModelData3D::Options options{.contours = !engine.getGraphics().leavesOut(haylen::graphics3d::Features3D::kContours)};
+    ModelData3D::Options options{.contours = !engine.getGraphics().leavesOut(haylen::graphics3d::Features3D::kContours), .soundDecoders = engine.findService<haylen::audio::Decoders>()};
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
         const lua::Options fields(L, 2, {kAsyncFields, lua::Promise::kTieOptions});
@@ -314,6 +317,18 @@ int Model3DBinding::getModelVideos(lua_State* L) {
         lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
     }
 
+    return 1;
+}
+
+int Model3DBinding::getModelSounds(lua_State* L) {
+    const haylen::nodes3d::Node3D& root = lua::Userdata::check<haylen::nodes3d::Node3D>(L, 1);
+    std::shared_ptr<haylen::graphics3d::ModelSounds3D> sounds = lua::Runtime::getEngine(L).getService<haylen::graphics3d::Graphics3DPlugin>().getSounds(root);
+    if (!sounds) {
+        lua_pushnil(L);
+        return 1;
+    }
+
+    ModelSounds3DBinding::push(L, std::move(sounds));
     return 1;
 }
 

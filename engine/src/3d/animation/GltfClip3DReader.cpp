@@ -95,7 +95,7 @@ void GltfClip3DReader::addChannel(std::size_t channel) {
     }
 }
 
-// A property of a camera or a light keys the component of every node that holds it, and a property of a material or of the video of a texture keys a track of the graphics of 3D, which finds the material and the video of each copy of the model.
+// A property of a camera or a light keys the component of every node that holds it, and a property of a material, of the video of a texture or of a source or a graph of sounds keys a track of the graphics of 3D, which finds what it changes in each copy of the model.
 void GltfClip3DReader::addPointer(std::size_t channel, const gltf::AnimationPointer& pointer) {
     using Object = gltf::AnimationPointer::Object;
     using Property = gltf::AnimationPointer::Property;
@@ -176,6 +176,10 @@ void GltfClip3DReader::addPointer(std::size_t channel, const gltf::AnimationPoin
     }
     case Object::Texture:
         tracks.push_back(readChannel(channel, {.target = source.channels[channel].pointer, .property = std::string(Clip3D::kVideoTrack), .type = pointer.isBoolean() ? Track3D::Type::Boolean : Track3D::Type::Number, .expected = gltf::Accessor::Type::Scalar}));
+        return;
+    case Object::AudioNode:
+    case Object::AudioSource:
+        tracks.push_back(readChannel(channel, {.target = source.channels[channel].pointer, .property = std::string(Clip3D::kSoundTrack), .type = pointer.isBoolean() ? Track3D::Type::Boolean : Track3D::Type::Number, .expected = gltf::Accessor::Type::Scalar}));
         return;
     }
 }

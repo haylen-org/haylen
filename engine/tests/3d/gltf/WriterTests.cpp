@@ -106,10 +106,10 @@ class WriterTest : public ::testing::Test {
         return found != kDefaults.end() && std::ranges::find(*found, value) != found->end();
     }
 
-    // Whether every image, video and light profile of the document lies in a buffer view.
+    // Whether every image, video, sound and light profile of the document lies in a buffer view.
     [[nodiscard]] static bool liesInOneBuffer(const Document& document) {
         const auto inBuffer = [](const auto& part) { return part.storage == Buffer::Storage::BufferView; };
-        return std::ranges::all_of(document.images, inBuffer) && std::ranges::all_of(document.videos, inBuffer) && std::ranges::all_of(document.lightProfiles, inBuffer);
+        return std::ranges::all_of(document.images, inBuffer) && std::ranges::all_of(document.videos, inBuffer) && std::ranges::all_of(document.audioClips, inBuffer) && std::ranges::all_of(document.lightProfiles, inBuffer);
     }
 
     // Writing a file that lies in one buffer gives the JSON that it was read from.

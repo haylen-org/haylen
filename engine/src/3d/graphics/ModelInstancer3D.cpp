@@ -107,7 +107,7 @@ void ModelInstancer3D::place(std::size_t node, const nodes3d::Node3D& parent, co
         properties.scale = {1.0F, 1.0F, 1.0F};
         made = tree.add(root, properties);
     } else if (source.bone) {
-        if (source.mesh || source.camera || source.light) {
+        if (source.mesh || source.camera || source.light || source.emitter) {
             placed[node] = addBoneFollower(node, source.name);
             addParts(node, placed[node]);
         }

@@ -24,7 +24,7 @@ class LinkValidator final {
     static void validate(Document& document, const Diagnostics& diagnostics);
 
   private:
-    // The one kind of data that a buffer view used by vertices, indices or inverse bind matrices holds, or the image, the video, the light profile or the compressed splats that take a buffer view as a whole.
+    // The one kind of data that a buffer view used by vertices, indices or inverse bind matrices holds, or the image, the video, the sound, the light profile or the compressed splats that take a buffer view as a whole.
     enum class ViewUse : std::uint8_t {
         None,
         Vertices,
@@ -32,6 +32,7 @@ class LinkValidator final {
         InverseBindMatrices,
         Image,
         Video,
+        Sound,
         LightProfile,
         Splats,
         Other,
@@ -81,7 +82,7 @@ class LinkValidator final {
     // What a buffer view of a use that takes it as a whole holds, or nothing for a use that accessors divide.
     [[nodiscard]] static std::string_view describeWhole(ViewUse use) noexcept;
 
-    // Gives the buffer views that the images, the videos or the light profiles of the document take as a whole their use.
+    // Gives the buffer views that the images, the videos, the sounds or the light profiles of the document take as a whole their use.
     template <typename Item> void useWholeViews(const std::vector<Item>& items, ViewUse use, std::string_view kind);
     void useView(std::size_t view, ViewUse use, const std::string& owner);
     void useAccessorView(std::size_t accessor, ViewUse use, const std::string& owner);

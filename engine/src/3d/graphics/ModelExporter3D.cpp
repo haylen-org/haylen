@@ -10,6 +10,7 @@
 #include "3d/graphics/ModelClips3D.hpp"
 #include "3d/graphics/ModelMaterials3D.hpp"
 #include "3d/graphics/ModelMeshes3D.hpp"
+#include "3d/graphics/ModelRoot3D.hpp"
 #include "3d/graphics/ModelScene3D.hpp"
 #include "haylen/3d/animation/Skin3D.hpp"
 #include "haylen/3d/gltf/Accessor.hpp"
@@ -53,6 +54,10 @@ void ModelExporter3D::encode(const Source& source, std::span<const nodes3d::Node
     scene.add(nodes);
     if (options.animations) {
         ModelClips3D(plan, scene, materials, source.copies, source.aspect).add();
+    }
+
+    if (std::ranges::any_of(scene.getPlaced(), [&source](const ModelScene3D::Placed& placed) { return source.voices.getSounds(ModelRoot3D::of(placed.node)) != nullptr; })) {
+        plan.warnings.insert("The export of a model leaves out the sounds of its copies.");
     }
 
     for (const std::string& warning : plan.warnings) {

@@ -19,6 +19,7 @@
 #include "haylen/3d/gltf/Mesh.hpp"
 #include "haylen/3d/gltf/Sampler.hpp"
 #include "haylen/animation/Interpolation.hpp"
+#include "haylen/audio/SoundGraph.hpp"
 #include "haylen/core/EnumTable.hpp"
 
 namespace haylen::gltf {
@@ -126,6 +127,30 @@ class FormatNames final {
         static constexpr std::array<Entry, 2> kNames{{{"extensions/KHR_texture_video/playhead", Value::VideoPlayhead}, {"extensions/KHR_texture_video/loop", Value::VideoLoop}}};
     };
 
+    // The kinds of the nodes of `KHR_audio_graph`.
+    class AudioNodeKinds final : public core::EnumTable<audio::SoundGraph::Kind, AudioNodeKinds> {
+      public:
+        static constexpr std::array<Entry, 16> kNames{{{"oscillator", Value::Oscillator}, {"gain", Value::Gain}, {"delay", Value::Delay}, {"waveshaper", Value::Waveshaper}, {"lowpass", Value::Lowpass}, {"highpass", Value::Highpass}, {"bandpass", Value::Bandpass}, {"lowshelf", Value::LowShelf}, {"highshelf", Value::HighShelf}, {"peaking", Value::Peak}, {"notch", Value::Notch}, {"allpass", Value::Allpass}, {"splitter", Value::ChannelSplitter}, {"channelmerger", Value::ChannelMerger}, {"channelmixer", Value::ChannelMixer}, {"audiomixer", Value::AudioMixer}}};
+    };
+
+    // The factors that the waveshapers of `KHR_audio_graph` sample faster by.
+    class Oversamples final : public core::EnumTable<std::uint32_t, Oversamples> {
+      public:
+        static constexpr std::array<Entry, 3> kNames{{{"none", 1U}, {"2x", 2U}, {"4x", 4U}}};
+    };
+
+    // The properties of the nodes of `KHR_audio_graph` that the pointers name after `/extensions/KHR_audio_graph/graphs/<graph>/nodes/<index>/`.
+    class PointerAudioNodePaths final : public core::EnumTable<AnimationPointer::Property, PointerAudioNodePaths> {
+      public:
+        static constexpr std::array<Entry, 6> kNames{{{"params/gain", Value::AudioGain}, {"params/delayTime", Value::AudioDelayTime}, {"params/frequency", Value::AudioFrequency}, {"params/qualityFactor", Value::AudioQualityFactor}, {"params/detune", Value::AudioDetune}, {"bypass", Value::AudioBypass}}};
+    };
+
+    // The properties of the sources of `KHR_audio_emitter` that the pointers of `KHR_audio_graph` name after `/extensions/KHR_audio_emitter/sources/<index>/`.
+    class PointerAudioSourcePaths final : public core::EnumTable<AnimationPointer::Property, PointerAudioSourcePaths> {
+      public:
+        static constexpr std::array<Entry, 6> kNames{{{"extensions/KHR_audio_graph/loopStart", Value::AudioLoopStart}, {"extensions/KHR_audio_graph/loopEnd", Value::AudioLoopEnd}, {"extensions/KHR_audio_graph/offset", Value::AudioOffset}, {"extensions/KHR_audio_graph/when", Value::AudioWhen}, {"extensions/KHR_audio_graph/duration", Value::AudioDuration}, {"extensions/KHR_audio_graph/playbackRate", Value::AudioPlaybackRate}}};
+    };
+
     // The properties of `KHR_texture_transform` that the pointers name after the path of a texture.
     class PointerTransformPaths final : public core::EnumTable<AnimationPointer::Property, PointerTransformPaths> {
       public:
@@ -169,6 +194,8 @@ class FormatNames final {
     static constexpr std::string_view kImageLights = "EXT_lights_image_based";
     static constexpr std::string_view kLightProfiles = "EXT_lights_ies";
     static constexpr std::string_view kTextureVideo = "KHR_texture_video";
+    static constexpr std::string_view kAudioEmitter = "KHR_audio_emitter";
+    static constexpr std::string_view kAudioGraph = "KHR_audio_graph";
     static constexpr std::string_view kScreenCoverage = "MSFT_screencoverage";
     static constexpr std::string_view kAnimationPointer = "KHR_animation_pointer";
 

@@ -191,6 +191,10 @@ std::vector<std::string> Reader::getExternalFiles() const {
         add(profile.storage, profile.path);
     }
 
+    for (const AudioClip& clip : document.audioClips) {
+        add(clip.storage, clip.path);
+    }
+
     return files;
 }
 
@@ -217,6 +221,10 @@ void Reader::loadResources(Images images) {
 
     for (std::size_t index = 0; index < document.lightProfiles.size(); ++index) {
         loadLightProfile(document.lightProfiles[index], index);
+    }
+
+    for (std::size_t index = 0; index < document.audioClips.size(); ++index) {
+        loadAudioClip(document.audioClips[index], index);
     }
 
     file.reset();
@@ -391,6 +399,18 @@ void Reader::loadLightProfile(LightProfile& profile, std::size_t index) {
         profile.uri.clear();
     } else if (profile.storage == Buffer::Storage::File) {
         profile.data = readFile(profile.path, owner, limits.maxLightProfileBytes, 0);
+    }
+}
+
+void Reader::loadAudioClip(AudioClip& clip, std::size_t index) {
+    const Diagnostics diagnostics(document.file);
+    const std::string owner = Diagnostics::item("sound", index);
+    if (clip.storage == Buffer::Storage::DataUri) {
+        const UriResolver::DataUri data = UriResolver::parseDataUri(clip.uri, owner, diagnostics);
+        clip.data = UriResolver::decodeDataUri(data, limits.maxDataUriBytes, owner, diagnostics);
+        clip.uri.clear();
+    } else if (clip.storage == Buffer::Storage::File) {
+        clip.data = readFile(clip.path, owner, limits.maxAudioBytes, 0);
     }
 }
 

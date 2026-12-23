@@ -355,7 +355,7 @@ return Garage
 
 ## Showing a model in a GUI
 
-A screen of an app often shows one model on its own, such as a product, a character to pick or a file in a browser. The UI kind [`modelView3d`](../lua-api/ui.md#uimodelview3dproperties) does that without a scene: it loads the model into a world of its own with a sky, a ground light and a sun, frames it whole and lets the person turn and zoom it. A [`filePreview`](../lua-api/ui.md#uifilepreviewproperties) uses the same view for every `.glb` and `.gltf` file.
+A screen of an app often shows one model on its own, such as a product, a character to pick or a file in a browser. The UI kind [`modelView3d`](../lua-api/ui.md#uimodelview3dproperties) does that without a scene: it loads the model into a world of its own with a sky, a ground light and a sun, frames it whole and lets the person turn and zoom it. The sounds of the file stay silent there. A [`filePreview`](../lua-api/ui.md#uifilepreviewproperties) uses the same view for every `.glb` and `.gltf` file.
 
 ```lua
 local ui = require('haylen.ui')
@@ -404,6 +404,40 @@ screen:play()
 ```
 
 A video plays only the [formats of the platform](../graphics/video.md#formats-and-platforms). Where one does not play, the texture keeps its image and the log says why, so give every texture with a video an image too. The maps of the layers of a material, such as its clear coat, share one texture, so they show the image of the texture and the log counts them. A material of the model that the app uses without placing a copy shows the image as well.
+
+## Sounds of glTF
+
+A file of `KHR_audio_emitter` carries sounds, such as the hum of a machine, the music of a radio or the birds around a house. A sound that belongs to a node comes from the place of that node and follows it, and one that belongs to the scene is heard everywhere. The copies of the model play them by themselves, through the mixer that plays every [sound of the app](../audio/audio.md).
+
+- **Sources.** A source is one sound of the file with its gain, its loop and whether it plays from the start. The function [`graphics3d.modelSounds`](../lua-api/graphics3d.md#graphics3dmodelsoundsroot) gives the sounds of a copy, which play, pause and stop each source by its name. Every copy has its own, so one radio plays while the other is off.
+- **Distance.** The file says how each emitter fades with the distance in meters and which way it faces, and its cone and its falloff stay those of the file whatever the app chose for its other sounds. The listener hears them as it hears any other [sound of a 3D scene](../audio/spatial.md#voices-in-a-3d-world), from the camera or from a node with a `listener3d` component.
+- **Volume.** The sounds of a copy play through the bus `sfx`. The properties `volume` and `bus` of the sounds change both for the whole copy.
+- **Nodes.** A disabled node pauses its sound, and the sound goes on once the node is enabled again.
+
+```lua
+local assets = require('haylen.assets')
+local graphics3d = require('haylen.graphics3d')
+
+local kitchen = assets.load('models/kitchen.glb'):instantiate(tree)
+local sounds = graphics3d.modelSounds(kitchen)
+sounds.volume = 0.6
+if sounds:state('Radio') ~= 'playing' then
+    sounds:play('Radio')
+end
+```
+
+A file of `KHR_audio_graph` sends its sources through a graph of small steps before they are heard, such as a lowpass that muffles a voice behind a door, a delay that echoes or two sounds that mix into one. The steps are oscillators, gains, delays, waveshapers, the eight filters, and splitters, mergers and mixers of channels. An [animation](animation.md#clips-of-gltf-files) or a [behavior graph](behaviors.md#objects-of-the-model) moves the gain, the delay, the frequency, the quality factor and the detune of a node, turns a node off with its `bypass`, and changes the loop, the start and the speed of a source.
+
+The workers make the sound of a graph about 0.2 seconds ahead, so no graph holds up a frame or the sound of the device. A change of a source or of a node is therefore heard up to 0.2 seconds later, while the volume, the bus and the place of a copy change at once.
+
+Some parts of the two extensions play in a simpler way:
+
+- An oscillator with the waveform `custom` plays a sine, and a gain with the interpolation `custom` moves in a straight line, since the drafts do not say what each one holds.
+- A delay lasts 10 seconds at most, and a graph carries up to 8 channels.
+- The mixer takes the priority of a source as the emitter starts to sound.
+- A pointer to the `state` of a source moves nothing, since a behavior graph holds no text. The app plays and stops a source by its name instead.
+
+A sound plays in the [formats of the app](../audio/audio.md#sounds), those of the engine and those of its plugins. A sound that does not decode stays silent and the log names it, and so does a graph that breaks a rule of the extension, whose emitters then play their own sources.
 
 ## Procedural textures of glTF
 
@@ -557,7 +591,7 @@ The file holds the nodes as they are in the frame of the call. What each part of
 
 A mesh leaves the CPU once it is on the GPU, so the meshes that you export come with the option `keepData = true`, which [`graphics3d.newMesh`](../lua-api/graphics3d.md#graphics3dnewmeshoptions) and both ways of loading a model take. An export of a mesh without its data raises an error that names the node.
 
-A glTF file does not hold everything that Haylen draws, such as the shaders of the app, clouds of splats, texts, decals and rectangle lights. The export leaves such a part out and writes one line about each kind of it in the log.
+A glTF file does not hold everything that Haylen draws, such as the shaders of the app, clouds of splats, texts, decals and rectangle lights, and the export writes no sounds of the models that it takes. The export leaves such a part out and writes one line about each kind of it in the log.
 
 Three ways make the file smaller. With `quantize = true`, the vertices keep their normals and tangents in bytes, their texture coordinates and colors in 16 bits and their weights in bytes, while the positions keep their exact numbers. With `compress = 'meshopt'`, the vertices, the triangles and the keys lie in compressed streams that lose nothing. With `compress = 'draco'`, the vertices and the triangles take the least room, and many programs open such a file. Draco stores the values in steps: 14 bits for each number of a position over the size of its mesh, 10 for a normal and 12 for a texture coordinate, while joints and values in integers keep every bit. The morph targets and the keys stay plain, and a mesh without morph targets gets its vertices and its triangles in another order. A file made with these options names the extensions `KHR_mesh_quantization`, `KHR_meshopt_compression` and `KHR_draco_mesh_compression` as required, so leave them out for a program that does not read them.
 
@@ -583,7 +617,7 @@ A model draws the triangles of a file, with their strips and fans, and the prope
 
 ## From C++
 
-The model is `haylen::graphics3d::Model3D` of `haylen/3d/graphics/Model3D.hpp`, a shared handle whose copies are one model. The asset type `model3d` reads a file into a `ModelData3D` on a worker and makes the model on the frame thread, and `Graphics3DPlugin::instantiate` places it in a tree. The function `Model3D::getEnvironment` gives the environment of the image-based light of the file, or none.
+The model is `haylen::graphics3d::Model3D` of `haylen/3d/graphics/Model3D.hpp`, a shared handle whose copies are one model. The asset type `model3d` reads a file into a `ModelData3D` on a worker and makes the model on the frame thread, and `Graphics3DPlugin::instantiate` places it in a tree. The function `Graphics3DPlugin::getSounds` gives the sounds of a copy, and `Model3D::getEnvironment` gives the environment of the image-based light of the file, or none.
 
 ```cpp
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
@@ -617,4 +651,4 @@ const auto keep = [&engine](std::optional<std::vector<std::uint8_t>> file, const
 graphics.encodeModel(engine, std::span(&root, 1), {.images = haylen::graphics3d::ModelExport3D::Images::Jpeg}, keep, getLifetime());
 ```
 
-The function `ModelData3D::fromGltf` builds the data of any `gltf::Document` with the options of `ModelData3D::Options`, `contours`, `keepData`, `mergeStatic` and `barycentrics`, so a tool or a plugin that reads a file itself, such as a file that it converts from another format, makes a model of it with `Graphics3DPlugin::createModel` on the frame thread.
+The function `ModelData3D::fromGltf` builds the data of any `gltf::Document` with the options of `ModelData3D::Options`, `contours`, `keepData`, `mergeStatic`, `barycentrics` and `soundDecoders`, the decoders of the audio that read its sounds, so a tool or a plugin that reads a file itself, such as a file that it converts from another format, makes a model of it with `Graphics3DPlugin::createModel` on the frame thread.

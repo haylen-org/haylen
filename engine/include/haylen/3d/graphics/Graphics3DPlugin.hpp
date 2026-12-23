@@ -61,6 +61,10 @@ class TextComponent3D;
 class WorldInspector3D;
 } // namespace haylen::graphics3d
 
+namespace haylen::audio {
+class Decoders;
+}
+
 namespace haylen::core {
 template <typename Provider, typename Client> class NamedRegistry;
 }
@@ -92,10 +96,12 @@ class Materials3DService;
 class MaterialTrack3D;
 class ModelCopies3D;
 class ModelPrefabs3D;
-class ModelVideos3D;
+class ModelSounds3D;
+struct ModelMedia3D;
 class Parameters3DService;
 class Passes3DService;
 class PostEffects3DService;
+class SoundTrack3D;
 class ToneMappings3DService;
 class VideoTrack3D;
 
@@ -245,6 +251,9 @@ class Graphics3DPlugin final : public core::Plugin {
     // The videos of `KHR_texture_video` that a copy of a model that `instantiate` placed plays in its materials, in the order of the textures of the file, which every copy of the model shares, so an app plays, pauses and seeks them and gives them their sound, which starts muted. Throws `std::invalid_argument` for a node that is no root of a copy of a model that lives.
     [[nodiscard]] std::vector<std::shared_ptr<graphics::Video>> getVideos(const nodes3d::Node3D& root) const;
 
+    // The sounds of `KHR_audio_emitter` and `KHR_audio_graph` that a copy of a model that `instantiate` placed plays, each copy its own, which the app plays, pauses and stops by the names of their sources, or null for a copy of a model without sounds. Throws as `getVideos` does.
+    [[nodiscard]] std::shared_ptr<ModelSounds3D> getSounds(const nodes3d::Node3D& root) const;
+
     // The `behavior3d` component type, which `Behavior3D` reads and controls and which `instantiate` adds to the root of every copy of a model with behavior graphs of `KHR_interactivity`, and the operations that the graphs run, which an app adds those of its own glTF extensions to before a graph that runs them starts.
     [[nodiscard]] std::shared_ptr<const nodes::ComponentType> getBehaviorType() const noexcept;
     [[nodiscard]] nodes3d::BehaviorOperations3D& getBehaviorOperations() noexcept {
@@ -296,6 +305,9 @@ class Graphics3DPlugin final : public core::Plugin {
     // The size in points of the screen of the view that a camera draws into a destination in design units, such as the visible part of the screen, which the `viewSize` of `RenderWorld3D::RaycastOptions` takes.
     [[nodiscard]] static math::Vec2 getViewSize(core::Engine& engine, const Camera3D& camera, const math::Rect2D& destination);
 
+    // Moves the sounds of the copies of models to their nodes once the nodes of the frame took their places.
+    void moveSounds(core::Engine& engine, const core::Plugin::StageContext& context);
+
     // Runs the behavior graphs of the copies of models once every component of the frame updated, before the bones that they move take their pose.
     void runBehaviors(core::Engine& engine, const core::Plugin::StageContext& context);
 
@@ -316,12 +328,13 @@ class Graphics3DPlugin final : public core::Plugin {
     };
 
     // The options that a load of a model takes, for an app that keeps the features. The barycentric coordinates split vertices, so an app that leaves the wireframes out keeps the meshes of its models as they are.
-    [[nodiscard]] static ModelData3D::Options readModelOptions(const core::Json& options, const Features3D& features);
+    [[nodiscard]] static ModelData3D::Options readModelOptions(const core::Json& options, const Features3D& features, const audio::Decoders* sounds = nullptr);
     [[nodiscard]] static SplatOptions readSplatOptions(const core::Json& options);
     // Whether the options of a load stream the textures of the model, whose load then reads its file in ranges.
     [[nodiscard]] static bool readsInRanges(const core::Json& options);
     [[nodiscard]] static gltf::Document readDocument(const assets::Manager::Request& request);
     static void warnOfSkippedParts(const ModelData3D& data);
+    void checkCopy(const nodes3d::Node3D& root) const;
     void checkMeshComponent(const nodes::Component& component) const;
     void addModelType(core::Engine& engine);
     void addLightProfileType(core::Engine& engine);
@@ -346,11 +359,12 @@ class Graphics3DPlugin final : public core::Plugin {
     std::unique_ptr<Shaders3D> shaders;
     Renderer3D renderer;
     std::unique_ptr<Materials3DService> materialsService;
-    std::unique_ptr<ModelVideos3D> videos;
+    std::unique_ptr<ModelMedia3D> media;
     std::unique_ptr<ModelCopies3D> copies;
     std::unique_ptr<ModelPrefabs3D> prefabs;
     std::unique_ptr<MaterialTrack3D> materialTrack;
     std::unique_ptr<VideoTrack3D> videoTrack;
+    std::unique_ptr<SoundTrack3D> soundTrack;
     std::unique_ptr<Parameters3DService> parametersService;
     std::unique_ptr<Passes3DService> passesService;
     std::unique_ptr<PostEffects3DService> postEffectsService;
@@ -388,8 +402,12 @@ class Graphics3DPlugin final : public core::Plugin {
     HaylenObject tracksObject{};
     HaylenObject uiObject{};
     HaylenObject fontsObject{};
+    HaylenObject mixerObject{};
+    HaylenObject soundDecodersObject{};
     HaylenHandle materialTrackHandle = 0;
     HaylenHandle videoTrackHandle = 0;
+    HaylenHandle soundTrackHandle = 0;
+
     // Whether the swapchains of the GPU device hold extended range, which the device settles when it is made.
     bool extendedRange = false;
 };

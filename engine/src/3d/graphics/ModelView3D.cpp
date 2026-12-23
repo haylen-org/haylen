@@ -10,6 +10,7 @@
 #include "haylen/3d/animation/Animator3D.hpp"
 #include "haylen/3d/graphics/CameraControl3D.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
+#include "haylen/3d/graphics/ModelSounds3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/animation/Loop.hpp"
@@ -148,6 +149,10 @@ void ModelView3D::place() {
 
     const Model3D& loaded = done.get();
     root = graphics.instantiate(loaded, *world->getTree<nodes3d::NodeTree3D>(), {}, {});
+    if (const std::shared_ptr<ModelSounds3D> sounds = graphics.getSounds(root)) {
+        sounds->setVolume(0.0F);
+    }
+
     if (loaded.getMeshes().empty()) {
         framed = math::Sphere3D{.center = {}, .radius = 1.0F};
     }

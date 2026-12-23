@@ -11,6 +11,10 @@
 #include "haylen/3d/gltf/Accessor.hpp"
 #include "haylen/3d/gltf/Animation.hpp"
 #include "haylen/3d/gltf/Asset.hpp"
+#include "haylen/3d/gltf/AudioClip.hpp"
+#include "haylen/3d/gltf/AudioEmitter.hpp"
+#include "haylen/3d/gltf/AudioGraph.hpp"
+#include "haylen/3d/gltf/AudioSource.hpp"
 #include "haylen/3d/gltf/Buffer.hpp"
 #include "haylen/3d/gltf/BufferView.hpp"
 #include "haylen/3d/gltf/Camera.hpp"
@@ -57,6 +61,12 @@ struct Document {
     std::vector<ImageLight> imageLights;
     std::vector<LightProfile> lightProfiles;
 
+    // The sounds, the sources and the emitters of `KHR_audio_emitter` and the graphs of `KHR_audio_graph` between them.
+    std::vector<AudioClip> audioClips;
+    std::vector<AudioSource> audioSources;
+    std::vector<AudioEmitter> audioEmitters;
+    std::vector<AudioGraph> audioGraphs;
+
     // The names of the variants of the materials of the document, which the extension `KHR_materials_variants` gives and the primitives map to their materials.
     std::vector<std::string> variants;
     std::vector<Skin> skins;
@@ -84,6 +94,9 @@ struct Document {
     // The encoded bytes of a video of `KHR_texture_video`, from its buffer view or its `data:` URI, or nothing for a video in a file beside the document, which `Video::path` names. Throws `std::out_of_range` for a video the document lacks.
     [[nodiscard]] std::span<const std::uint8_t> getVideoBytes(std::size_t video) const;
 
+    // The encoded bytes of a sound of `KHR_audio_emitter`, from its buffer view or from what the reader loaded. Throws `std::out_of_range` for a sound the document lacks.
+    [[nodiscard]] std::span<const std::uint8_t> getAudioBytes(std::size_t clip) const;
+
     // The compressed splats of a buffer view, such as the `spzBufferView` of a primitive. Throws `std::out_of_range` for a buffer view the document lacks.
     [[nodiscard]] std::span<const std::uint8_t> getSplatBytes(std::size_t bufferView) const;
 
@@ -97,7 +110,7 @@ struct Document {
     [[nodiscard]] float getDuration(std::size_t animation) const;
 
   private:
-    // The bytes of a resource of the document, an image, a video, a light profile or compressed splats, from its buffer view, or the bytes that the reader loaded for it.
+    // The bytes of a resource of the document, an image, a video, a sound, a light profile or compressed splats, from its buffer view, or the bytes that the reader loaded for it.
     [[nodiscard]] std::span<const std::uint8_t> getResourceBytes(const std::optional<std::size_t>& bufferView, std::span<const std::uint8_t> data, std::string_view what) const;
 };
 

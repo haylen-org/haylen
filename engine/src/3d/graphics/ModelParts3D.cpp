@@ -9,14 +9,14 @@
 #include "3d/graphics/LightComponent3D.hpp"
 #include "3d/graphics/MaterialPointer3D.hpp"
 #include "3d/graphics/ModelCopies3D.hpp"
+#include "3d/graphics/ModelMedia3D.hpp"
 #include "3d/graphics/ModelRoot3D.hpp"
-#include "3d/graphics/ModelVideos3D.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Math.hpp"
 
 namespace haylen::graphics3d {
 
-ModelParts3D::ModelParts3D(Model3D source, const ModelNodes3D& tree, const ModelInstancer3D::Types& kinds, ModelCopies3D& store, ModelVideos3D& playing) : model(std::move(source)), nodes(tree), types(kinds), copies(store), videos(playing) {
+ModelParts3D::ModelParts3D(Model3D source, const ModelNodes3D& tree, const ModelInstancer3D::Types& kinds, ModelCopies3D& store, ModelMedia3D& playing) : model(std::move(source)), nodes(tree), types(kinds), copies(store), media(playing) {
     const gltf::Document& objects = *model.getObjects();
     cameras = objects.cameras;
     lights = objects.lights;
@@ -35,8 +35,12 @@ math::Vec4 ModelParts3D::read(const gltf::AnimationPointer& pointer) const {
     if (pointer.object == gltf::AnimationPointer::Object::Texture) {
         const ModelRoot3D root = ModelRoot3D::of(nodes.getRoot());
         const bool loop = pointer.property == Property::VideoLoop;
-        const float value = loop ? (videos.isLooping(root, pointer.index) ? 1.0F : 0.0F) : static_cast<float>(videos.getPlayhead(root, pointer.index));
+        const float value = loop ? (media.videos.isLooping(root, pointer.index) ? 1.0F : 0.0F) : static_cast<float>(media.videos.getPlayhead(root, pointer.index));
         return {value, 0.0F, 0.0F, 0.0F};
+    }
+
+    if (pointer.object == gltf::AnimationPointer::Object::AudioSource || pointer.object == gltf::AnimationPointer::Object::AudioNode) {
+        return {media.voices.read(ModelRoot3D::of(nodes.getRoot()), pointer), 0.0F, 0.0F, 0.0F};
     }
 
     if (pointer.object == gltf::AnimationPointer::Object::Camera) {
@@ -66,6 +70,10 @@ bool ModelParts3D::write(const gltf::AnimationPointer& pointer, math::Vec4 value
 
     if (pointer.object == gltf::AnimationPointer::Object::Texture) {
         return writeVideo(pointer, value.x);
+    }
+
+    if (pointer.object == gltf::AnimationPointer::Object::AudioSource || pointer.object == gltf::AnimationPointer::Object::AudioNode) {
+        return media.voices.write(ModelRoot3D::of(nodes.getRoot()), pointer, value.x);
     }
 
     if (pointer.object == gltf::AnimationPointer::Object::Light) {
@@ -212,7 +220,7 @@ bool ModelParts3D::writeLight(gltf::Light& light, const gltf::AnimationPointer& 
 bool ModelParts3D::writeVideo(const gltf::AnimationPointer& pointer, float value) const {
     const ModelRoot3D root = ModelRoot3D::of(nodes.getRoot());
     if (pointer.property == gltf::AnimationPointer::Property::VideoLoop) {
-        videos.setLooping(root, pointer.index, value != 0.0F);
+        media.videos.setLooping(root, pointer.index, value != 0.0F);
         return true;
     }
 
@@ -220,7 +228,7 @@ bool ModelParts3D::writeVideo(const gltf::AnimationPointer& pointer, float value
         return false;
     }
 
-    videos.setPlayhead(root, pointer.index, value);
+    media.videos.setPlayhead(root, pointer.index, value);
     return true;
 }
 

@@ -1,11 +1,18 @@
 #include <gtest/gtest.h>
 
+#include <cmath>
+#include <complex>
+#include <cstddef>
 #include <memory>
 #include <mutex>
+#include <numbers>
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <vector>
 
+#include "haylen/audio/Audio.hpp"
+#include "haylen/audio/Mixer.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/VideoPlugin.hpp"
 #include "haylen/io/PackageReader.hpp"
@@ -35,6 +42,35 @@ class Model3DTest : public ::testing::Test {
 
     std::string lua(const std::string& source) {
         return fixture.lua(source);
+    }
+
+    // The levels of the tones of the sounds of `audio-graph.glb`: the two of its engine, at 200 and 2000 hertz, and the one of its horn, at 1000 hertz.
+    struct Tones {
+        float engine = 0.0F;
+        float whine = 0.0F;
+        float horn = 0.0F;
+    };
+
+    // Mixes a tenth of a second, which holds a whole number of periods of every tone, and measures the tones in its left channel.
+    [[nodiscard]] Tones hear() {
+        haylen::audio::Mixer& mixer = fixture.engine().getService<haylen::audio::Audio>().getMixer();
+        const std::size_t frames = mixer.getSampleRate() / 10;
+        const std::size_t channels = mixer.getChannels();
+        std::vector<float> samples(frames * channels);
+        mixer.render(samples);
+
+        // clang-format off
+        const auto measure = [&samples, frames, channels](double periods) {
+            std::complex<double> sum;
+            for (std::size_t frame = 0; frame < frames; ++frame) {
+                const double turn = static_cast<double>(frame) / static_cast<double>(frames);
+                sum += static_cast<double>(samples[frame * channels]) * std::polar(1.0, 2.0 * std::numbers::pi * periods * turn);
+            }
+
+            return static_cast<float>(2.0 * std::abs(sum) / static_cast<double>(frames));
+        };
+        // clang-format on
+        return {.engine = measure(20.0), .whine = measure(200.0), .horn = measure(100.0)};
     }
 
     test::LuaFixture fixture{test::GltfFiles::getPackageFiles()};
@@ -219,6 +255,29 @@ TEST_F(Model3DTest, PlaysTheVideosOfItsTextures) {
     fixture.runLua("second:destroy()");
     fixture.frames(2);
     EXPECT_EQ(videos.getVideoCount(), 0U);
+}
+
+// A copy sounds what its file says: the audio graph filters and halves the source that plays from the start, an animation moves the gain of a node of the graph, and the app plays the source that waits from its node.
+TEST_F(Model3DTest, PlaysTheSoundsOfItsFileThroughItsAudioGraph) {
+    fixture.runLua("copy = assets.load('audio-graph.glb'):instantiate(tree) sounds = graphics3d.modelSounds(copy)");
+    EXPECT_EQ(lua("return table.concat(sounds.sources, ' ') .. ' ' .. sounds:state('Engine') .. ' ' .. sounds:state('Horn') .. ' ' .. tostring(graphics3d.modelSounds(assets.load('cube.glb'):instantiate(tree)))"), "Engine Horn playing stopped nil");
+    // clang-format off
+    EXPECT_TRUE(fixture.frameUntil([this] {
+        const Tones heard = hear();
+        return std::abs(heard.engine - 0.194F) < 0.01F && std::abs(heard.whine - 0.008F) < 0.004F && heard.horn < 0.001F;
+    }));
+    // clang-format on
+
+    fixture.runLua("sounds:play('Horn') require('haylen.animation3d').animator(copy:component('animator3d')).clip = 'Quiet'");
+    // clang-format off
+    EXPECT_TRUE(fixture.frameUntil([this] {
+        const Tones heard = hear();
+        return heard.engine < 0.001F && heard.horn > 0.1F;
+    }));
+    // clang-format on
+
+    fixture.runLua("copy:destroy()");
+    EXPECT_TRUE(fixture.frameUntil([this] { return hear().horn < 0.001F; }));
 }
 
 // A video that the platform does not decode leaves the image of its texture in place, and the app plays on.

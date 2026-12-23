@@ -132,9 +132,9 @@ Sound Sound::makeStreamed(std::unique_ptr<Decoder::Stream> header, std::function
         throw std::runtime_error("The function that opens the streams of a sound opened none.");
     }
 
-    SoundData::Content streamed{.channels = header->getChannels(), .sampleRate = header->getSampleRate(), .seekable = seekable};
+    SoundData::Content streamed{.channels = header->getChannels(), .sampleRate = header->getSampleRate(), .seekable = seekable, .readAhead = header->getReadAhead()};
 
-    // Every voice of the sound keeps a second of its frames ahead, so the format of its stream bounds what a voice allocates.
+    // Every voice of the sound keeps up to a second of its frames ahead, so the format of its stream bounds what a voice allocates.
     const auto maxSampleRate = static_cast<std::uint32_t>(ma_standard_sample_rate_max);
     const auto maxChannels = static_cast<std::uint32_t>(MA_MAX_CHANNELS);
     if (streamed.channels == 0 || streamed.sampleRate == 0 || streamed.sampleRate > maxSampleRate || streamed.channels > maxChannels) {

@@ -43,6 +43,11 @@ std::span<const std::uint8_t> Document::getLightProfileBytes(std::size_t profile
     return getResourceBytes(found.bufferView, found.data, "a light profile");
 }
 
+std::span<const std::uint8_t> Document::getAudioBytes(std::size_t clip) const {
+    const AudioClip& found = audioClips.at(clip);
+    return getResourceBytes(found.bufferView, found.data, "a sound");
+}
+
 std::span<const std::uint8_t> Document::getSplatBytes(std::size_t bufferView) const {
     return getResourceBytes(bufferView, {}, "compressed splats");
 }

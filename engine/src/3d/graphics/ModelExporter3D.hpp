@@ -12,6 +12,7 @@
 #include "3d/graphics/ModelCopies3D.hpp"
 #include "3d/graphics/ModelInstancer3D.hpp"
 #include "3d/graphics/ModelPlan3D.hpp"
+#include "3d/graphics/ModelVoices3D.hpp"
 #include "haylen/3d/gltf/DracoEncoder.hpp"
 #include "haylen/3d/graphics/ModelExport3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
@@ -30,6 +31,7 @@ class ModelExporter3D final {
         graphics::Device& device;
         core::JobSystem& jobs;
         ModelCopies3D& copies;
+        const ModelVoices3D& voices;
         const ModelInstancer3D::Types& types;
         float aspect = 1.0F;
         const gltf::DracoEncoder* draco = nullptr;

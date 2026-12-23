@@ -77,8 +77,9 @@ GltfRepacker::File GltfRepacker::write(const std::set<std::size_t>& written, boo
     renameAnimations();
     renameInstances();
     renameImages();
-    renameVideos();
-    renameLightProfiles();
+    renameResources("KHR_texture_video", "videos");
+    renameResources("KHR_audio_emitter", "audio");
+    renameResources("EXT_lights_ies", "lights");
 
     // The data that the document decoded is plain now, so the extensions that compressed it go, and the buffers are those of the written file alone.
     File file;
@@ -286,26 +287,14 @@ void GltfRepacker::renameImages() {
     }
 }
 
-void GltfRepacker::renameVideos() {
-    if (document.videos.empty()) {
+void GltfRepacker::renameResources(std::string_view extension, std::string_view list) {
+    if (!json.contains("extensions") || !json["extensions"].contains(extension) || !json["extensions"][extension].contains(list)) {
         return;
     }
 
-    for (core::Json& video : json["extensions"]["KHR_texture_video"]["videos"]) {
-        if (video.contains("bufferView")) {
-            video["bufferView"] = keepResource(video["bufferView"].get<std::size_t>());
-        }
-    }
-}
-
-void GltfRepacker::renameLightProfiles() {
-    if (document.lightProfiles.empty()) {
-        return;
-    }
-
-    for (core::Json& profile : json["extensions"]["EXT_lights_ies"]["lights"]) {
-        if (profile.contains("bufferView")) {
-            profile["bufferView"] = keepResource(profile["bufferView"].get<std::size_t>());
+    for (core::Json& item : json["extensions"][extension][list]) {
+        if (item.contains("bufferView")) {
+            item["bufferView"] = keepResource(item["bufferView"].get<std::size_t>());
         }
     }
 }

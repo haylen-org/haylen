@@ -79,6 +79,8 @@ print(behavior:property('/nodes.length'))
 | `/nodes/3/extensions/KHR_node_visibility/visible` | Whether a node shows, and in the same way whether it is `selectable` and `hoverable`. |
 | `/materials/0/...` | The colors, the factors and the texture transforms of a material, also those of the extensions of materials. |
 | `/textures/0/extensions/KHR_texture_video/playhead` | The time in seconds of the video of a texture, and in the same way whether it starts again at its end, its `loop`. |
+| `/extensions/KHR_audio_graph/graphs/0/nodes/1/params/gain` | A property of a node of an [audio graph](models.md#sounds-of-gltf), also its `delayTime`, `frequency`, `qualityFactor` and `detune`, and in `/nodes/1/bypass` whether the node lets its sound through unchanged. |
+| `/extensions/KHR_audio_emitter/sources/0/extensions/KHR_audio_graph/playbackRate` | How a source of a sound plays, also its `loopStart`, `loopEnd`, `offset`, `when` and `duration`. A duration without an end reads as 0. |
 | `/cameras/0/...`, `/extensions/KHR_lights_punctual/lights/0/...` | The lens of a camera, and the color, intensity, range and cone of a light. |
 | `/animations/0/extensions/KHR_interactivity/isPlaying` | Whether an animation plays, with its `playhead`, `minTime` and `maxTime`. They only read. |
 | `/extensions/KHR_interactivity/activeCamera/position` | Where the camera of the last view of the world stands, with its `rotation` and its lens. They only read. |

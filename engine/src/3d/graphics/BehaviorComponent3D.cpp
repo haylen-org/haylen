@@ -21,9 +21,9 @@ void BehaviorComponent3D::Behavior::describe(core::TypeBuilder<Behavior>& type) 
     type.field<&Behavior::paused>("paused", {.flags = saved});
 }
 
-void BehaviorComponent3D::setCopies(ModelCopies3D* value, ModelVideos3D* playing, const ModelInstancer3D::Types& kinds) {
+void BehaviorComponent3D::setCopies(ModelCopies3D* value, ModelMedia3D* playing, const ModelInstancer3D::Types& kinds) {
     shared->copies = value;
-    shared->videos = playing;
+    shared->media = playing;
     shared->types = kinds;
     if (value == nullptr) {
         shared->waiting.clear();
@@ -158,7 +158,7 @@ void BehaviorComponent3D::Behavior::prepareTarget() {
     }
 
     objects = copy->model.getObjects();
-    target = std::make_unique<ModelBehaviorTarget3D>(*copy, node, shared->types, *shared->copies, *shared->videos, shared->renderer);
+    target = std::make_unique<ModelBehaviorTarget3D>(*copy, node, shared->types, *shared->copies, *shared->media, shared->renderer);
 }
 
 void BehaviorComponent3D::Behavior::preparePlayer() {

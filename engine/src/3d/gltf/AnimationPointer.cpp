@@ -18,9 +18,12 @@ std::optional<AnimationPointer> AnimationPointer::parse(std::string_view pointer
     constexpr std::string_view kLights = "/extensions/KHR_lights_punctual/lights/";
     constexpr std::string_view kMaterials = "/materials/";
     constexpr std::string_view kTextures = "/textures/";
+    constexpr std::string_view kAudioGraphs = "/extensions/KHR_audio_graph/graphs/";
+    constexpr std::string_view kAudioNodes = "nodes/";
+    constexpr std::string_view kAudioSources = "/extensions/KHR_audio_emitter/sources/";
     std::string_view rest = pointer;
     std::optional<Object> object;
-    for (const auto& [prefix, kind] : {std::pair{kNodes, Object::Node}, std::pair{kMeshes, Object::Mesh}, std::pair{kCameras, Object::Camera}, std::pair{kLights, Object::Light}, std::pair{kMaterials, Object::Material}, std::pair{kTextures, Object::Texture}}) {
+    for (const auto& [prefix, kind] : {std::pair{kNodes, Object::Node}, std::pair{kMeshes, Object::Mesh}, std::pair{kCameras, Object::Camera}, std::pair{kLights, Object::Light}, std::pair{kMaterials, Object::Material}, std::pair{kTextures, Object::Texture}, std::pair{kAudioGraphs, Object::AudioNode}, std::pair{kAudioSources, Object::AudioSource}}) {
         if (rest.starts_with(prefix)) {
             rest.remove_prefix(prefix.size());
             object = kind;
@@ -32,7 +35,17 @@ std::optional<AnimationPointer> AnimationPointer::parse(std::string_view pointer
         return std::nullopt;
     }
 
-    const std::optional<std::size_t> index = readIndex(rest);
+    std::size_t graph = 0;
+    std::optional<std::size_t> index = readIndex(rest);
+    if (index && *object == Object::AudioNode) {
+        graph = *index;
+        index.reset();
+        if (rest.starts_with(kAudioNodes)) {
+            rest.remove_prefix(kAudioNodes.size());
+            index = readIndex(rest);
+        }
+    }
+
     if (!index) {
         return std::nullopt;
     }
@@ -54,6 +67,12 @@ std::optional<AnimationPointer> AnimationPointer::parse(std::string_view pointer
     case Object::Texture:
         property = FormatNames::PointerVideoPaths::fromName(rest);
         break;
+    case Object::AudioNode:
+        property = FormatNames::PointerAudioNodePaths::fromName(rest);
+        break;
+    case Object::AudioSource:
+        property = FormatNames::PointerAudioSourcePaths::fromName(rest);
+        break;
     case Object::Material:
         return parseMaterial(*index, rest);
     }
@@ -62,7 +81,7 @@ std::optional<AnimationPointer> AnimationPointer::parse(std::string_view pointer
         return std::nullopt;
     }
 
-    return AnimationPointer{.object = *object, .index = *index, .property = *property};
+    return AnimationPointer{.object = *object, .index = *index, .property = *property, .graph = graph};
 }
 
 // A pointer into a texture of a material names a property of its texture transform after the path of the texture.
@@ -127,7 +146,7 @@ Accessor::Type AnimationPointer::getType() const noexcept {
 }
 
 bool AnimationPointer::isBoolean() const noexcept {
-    return property == Property::Visible || property == Property::Selectable || property == Property::Hoverable || property == Property::VideoLoop;
+    return property == Property::Visible || property == Property::Selectable || property == Property::Hoverable || property == Property::VideoLoop || property == Property::AudioBypass;
 }
 
 template <typename Held> auto AnimationPointer::findTexture(Held& material, Texture slot) noexcept -> decltype(&material.baseColorTexture) {

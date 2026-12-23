@@ -270,6 +270,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/audio/Capture.cpp
   src/audio/ChannelLayout.cpp
   src/audio/ChannelMap.cpp
+  src/audio/ChannelMatrix.cpp
   src/audio/Chorus.cpp
   src/audio/Compressor.cpp
   src/audio/ContractDecoder.cpp
@@ -322,6 +323,11 @@ set(HAYLEN_ENGINE_SOURCES
   src/audio/SessionService.cpp
   src/audio/Sound.cpp
   src/audio/SoundData.cpp
+  src/audio/SoundGraphNode.cpp
+  src/audio/SoundGraphRenderer.cpp
+  src/audio/SoundGraphSource.cpp
+  src/audio/SoundGraphState.cpp
+  src/audio/SoundGraphStream.cpp
   src/audio/SpeakerPanner.cpp
   src/audio/SphericalHead.cpp
   src/audio/Spatialization.cpp
@@ -330,6 +336,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/audio/Tap.cpp
   src/audio/TapSet.cpp
   src/audio/Waveform.cpp
+  src/audio/Waveshaper.cpp
   src/content/Bootstrap.cpp
   src/content/Compatibility.cpp
   src/content/CompositeKeyProvider.cpp
@@ -1560,6 +1567,8 @@ haylen_add_plugin(haylen.gltf CLASS haylen::gltf::GltfPlugin HEADER haylen/3d/gl
     src/3d/gltf/AccessorReader.cpp
     src/3d/gltf/AccessorView.cpp
     src/3d/gltf/AnimationPointer.cpp
+    src/3d/gltf/AudioGraphParser.cpp
+    src/3d/gltf/AudioGraphWriter.cpp
     src/3d/gltf/BehaviorParser.cpp
     src/3d/gltf/BehaviorWriter.cpp
     src/3d/gltf/BufferPacker.cpp
@@ -1696,6 +1705,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/Gizmo3D.cpp
     src/3d/graphics/Glitch3D.cpp
     src/3d/graphics/GltfEnvironment3D.cpp
+    src/3d/graphics/GltfSounds3D.cpp
     src/3d/graphics/GltfMaterial3D.cpp
     src/3d/graphics/GltfMesh3D.cpp
     src/3d/graphics/GltfPixels3D.cpp
@@ -1759,7 +1769,9 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/ModelNodes3D.cpp
     src/3d/graphics/ModelObjects3D.cpp
     src/3d/graphics/ModelParts3D.cpp
+    src/3d/graphics/ModelSounds3D.cpp
     src/3d/graphics/ModelVideos3D.cpp
+    src/3d/graphics/ModelVoices3D.cpp
     src/3d/graphics/BehaviorPose3D.cpp
     src/3d/graphics/ModelBehaviorTarget3D.cpp
     src/3d/graphics/BehaviorComponent3D.cpp
@@ -1828,6 +1840,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/TilePlace3D.cpp
     src/3d/graphics/ToneMappings3DService.cpp
     src/3d/graphics/VertexLayout3D.cpp
+    src/3d/graphics/SoundTrack3D.cpp
     src/3d/graphics/VideoTrack3D.cpp
     src/3d/graphics/ViewFace3D.cpp
     src/3d/graphics/ViewGizmo3D.cpp

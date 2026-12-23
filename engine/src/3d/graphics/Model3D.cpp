@@ -37,6 +37,7 @@ struct Model3D::State {
     std::shared_ptr<const animation3d::Skeleton3D> skeleton;
     std::vector<std::shared_ptr<const animation3d::Skin3D>> skins;
     std::vector<std::shared_ptr<const animation3d::Clip3D>> clips;
+    std::shared_ptr<const ModelData3D::Sounds> sounds;
     std::size_t skippedPrimitives = 0;
     std::size_t skippedChannels = 0;
     std::optional<lighting3d::Environment3D> environment;
@@ -188,6 +189,7 @@ Model3D Model3D::Upload::finish() {
     made->skeleton = data->skeleton;
     made->skins = data->skins;
     made->clips = data->clips;
+    made->sounds = data->sounds;
     made->skippedPrimitives = data->skippedPrimitives;
     made->skippedChannels = data->skippedChannels;
     made->objects = data->objects;
@@ -319,6 +321,10 @@ std::size_t Model3D::getSkippedPrimitives() const {
 
 std::size_t Model3D::getSkippedChannels() const {
     return getState().skippedChannels;
+}
+
+const std::shared_ptr<const ModelData3D::Sounds>& Model3D::getSounds() const {
+    return getState().sounds;
 }
 
 const std::optional<lighting3d::Environment3D>& Model3D::getEnvironment() const {

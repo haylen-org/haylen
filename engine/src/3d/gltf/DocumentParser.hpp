@@ -35,6 +35,9 @@ class DocumentParser final {
     struct Counts {
         std::size_t accessors = 0;
         std::size_t animations = 0;
+        std::size_t audioClips = 0;
+        std::size_t audioEmitters = 0;
+        std::size_t audioSources = 0;
         std::size_t buffers = 0;
         std::size_t bufferViews = 0;
         std::size_t cameras = 0;
@@ -66,7 +69,14 @@ class DocumentParser final {
     void readVideos();
     [[nodiscard]] std::optional<Texture::VideoSource> readVideoSource(const core::Json& extensions, const std::string& owner) const;
 
-    // Gives an image, a video or a light profile the place of its bytes, exactly one of a buffer view, a file beside the document and a `data:` URI, and returns the media type that the file names for it, or an empty text. A media type that disagrees with the one of the `data:` URI is `mismatch`.
+    // Reads the sounds, the sources and the emitters of `KHR_audio_emitter`, and the graphs of `KHR_audio_graph` between them.
+    void readAudioClips(const core::Json& extension, const std::string& holder);
+    void readAudioSources(const core::Json& extension, const std::string& holder);
+    void readAudioEmitters(const core::Json& extension, const std::string& holder);
+    [[nodiscard]] AudioEmitter::Positional readPositional(const core::Json& object, const std::string& owner) const;
+    void readAudioGraphs();
+
+    // Gives an image, a video, a sound or a light profile the place of its bytes, exactly one of a buffer view, a file beside the document and a `data:` URI, and returns the media type that the file names for it, or an empty text. A media type that disagrees with the one of the `data:` URI is `mismatch`.
     template <typename Item> [[nodiscard]] std::string readStorage(Item& item, const core::Json& object, const std::string& owner, const std::string& kind, ReadError::Problem mismatch) const;
     void readSamplers();
     void readTextures();

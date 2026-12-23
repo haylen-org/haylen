@@ -97,8 +97,9 @@ class GltfRepacker final {
     void renameAnimations();
     void renameInstances();
     void renameImages();
-    void renameVideos();
-    void renameLightProfiles();
+
+    // Gives the items of a list of an extension of the document, such as its videos, the new places of the buffer views that they take as a whole.
+    void renameResources(std::string_view extension, std::string_view list);
     void renameAttributes(core::Json& attributes, Use use);
     [[nodiscard]] Data readAccessor(std::size_t accessor, Use use) const;
     [[nodiscard]] static core::Json describe(const Data& data, std::size_t view, std::size_t byteOffset);

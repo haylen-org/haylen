@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <exception>
 #include <optional>
@@ -138,6 +139,10 @@ int GltfBinding::parsePointer(lua_State* L) {
         set(L, "texture", pointer->texture);
     }
 
+    if (pointer->object == haylen::gltf::AnimationPointer::Object::AudioNode) {
+        set(L, "graph", pointer->graph);
+    }
+
     return 1;
 }
 
@@ -253,6 +258,7 @@ haylen::gltf::Limits GltfBinding::readLimits(lua_State* L, int index, Table::Fie
     fields->read("maxBufferBytes", limits.maxBufferBytes);
     fields->read("maxDataUriBytes", limits.maxDataUriBytes);
     fields->read("maxImageBytes", limits.maxImageBytes);
+    fields->read("maxAudioBytes", limits.maxAudioBytes);
     fields->read("maxLightProfileBytes", limits.maxLightProfileBytes);
     fields->read("maxObjects", limits.maxObjects);
     return limits;
@@ -579,6 +585,14 @@ int GltfBinding::readVideo(lua_State* L) {
     const Document& document = lua::Userdata::check<Document>(L, 1);
     const std::size_t video = checkObject(L, 2, "videos", document.videos.size());
     const std::span<const std::uint8_t> bytes = document.getVideoBytes(video);
+    lua_pushlstring(L, reinterpret_cast<const char*>(bytes.data()), bytes.size());
+    return 1;
+}
+
+int GltfBinding::readAudioClip(lua_State* L) {
+    const Document& document = lua::Userdata::check<Document>(L, 1);
+    const std::size_t clip = checkObject(L, 2, "audioClips", document.audioClips.size());
+    const std::span<const std::uint8_t> bytes = document.getAudioBytes(clip);
     lua_pushlstring(L, reinterpret_cast<const char*>(bytes.data()), bytes.size());
     return 1;
 }
@@ -920,6 +934,176 @@ void GltfBinding::fillLightProfile(lua_State* L, int graph, const haylen::gltf::
     }
 }
 
+void GltfBinding::fillAudioClip(lua_State* L, int graph, const haylen::gltf::AudioClip& clip) {
+    set(L, "storage", clip.storage);
+    setReference(L, graph, "bufferView", "bufferViews", clip.bufferView);
+    if (!clip.uri.empty()) {
+        set(L, "uri", clip.uri);
+        set(L, "path", clip.path);
+    }
+
+    if (!clip.mimeType.empty()) {
+        set(L, "mimeType", clip.mimeType);
+    }
+}
+
+void GltfBinding::fillAudioSource(lua_State* L, int graph, const haylen::gltf::AudioSource& source) {
+    setReference(L, graph, "clip", "audioClips", source.clip);
+    set(L, "gain", source.gain);
+    set(L, "loop", source.loop);
+    set(L, "autoPlay", source.autoPlay);
+    set(L, "state", source.getState());
+    set(L, "loopStart", source.playback.loopStart);
+    set(L, "loopEnd", source.playback.loopEnd);
+    set(L, "offset", source.playback.offset);
+    set(L, "when", source.playback.when);
+    set(L, "duration", source.playback.duration);
+    set(L, "playbackRate", source.playback.playbackRate);
+    set(L, "priority", source.playback.priority);
+    set(L, "channelInterpretation", source.playback.channelInterpretation);
+}
+
+// The longest distance of an emitter whose file gives none stays out of its table.
+void GltfBinding::fillAudioEmitter(lua_State* L, int graph, const haylen::gltf::AudioEmitter& emitter) {
+    set(L, "gain", emitter.gain);
+    setIndices(L, graph, "sources", "audioSources", emitter.sources);
+    if (!emitter.positional) {
+        return;
+    }
+
+    const haylen::audio::Emitter::Cone& cone = emitter.positional->cone;
+    const haylen::audio::Emitter::Falloff& falloff = emitter.positional->falloff;
+    lua_createtable(L, 0, 7);
+    set(L, "coneInnerAngle", cone.innerAngle);
+    set(L, "coneOuterAngle", cone.outerAngle);
+    set(L, "coneOuterGain", cone.outerGain);
+    set(L, "distanceModel", falloff.model);
+    set(L, "refDistance", falloff.minDistance);
+    set(L, "rolloffFactor", falloff.rolloff);
+    if (std::isfinite(falloff.maxDistance)) {
+        set(L, "maxDistance", falloff.maxDistance);
+    }
+
+    lua_setfield(L, -2, "positional");
+}
+
+void GltfBinding::fillAudioGraph(lua_State* L, int graph, const haylen::gltf::AudioGraph& audio) {
+    const haylen::audio::SoundGraph& sounds = audio.graph;
+    if (!audio.problem.empty()) {
+        set(L, "problem", audio.problem);
+    }
+
+    lua_createtable(L, static_cast<int>(sounds.nodes.size()), 0);
+    const int nodes = lua_gettop(L);
+    for (std::size_t index = 0; index < sounds.nodes.size(); ++index) {
+        pushAudioNode(L, index, sounds.nodes[index]);
+        lua_rawseti(L, nodes, static_cast<lua_Integer>(index + 1));
+    }
+
+    lua_createtable(L, static_cast<int>(sounds.connections.size()), 0);
+    for (std::size_t index = 0; index < sounds.connections.size(); ++index) {
+        const haylen::audio::SoundGraph::Connection& connection = sounds.connections[index];
+        lua_createtable(L, 0, 4);
+        setAudioNode(L, nodes, "from", connection.from.node);
+        set(L, "output", connection.from.index);
+        setAudioNode(L, nodes, "to", connection.to.node);
+        set(L, "input", connection.to.index);
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
+
+    lua_setfield(L, nodes - 1, "connections");
+    lua_createtable(L, static_cast<int>(sounds.inputs.size()), 0);
+    for (std::size_t index = 0; index < sounds.inputs.size(); ++index) {
+        const haylen::audio::SoundGraph::Input& input = sounds.inputs[index];
+        lua_createtable(L, 0, 3);
+        setReference(L, graph, "source", "audioSources", input.source);
+        setAudioNode(L, nodes, "to", input.to.node);
+        set(L, "input", input.to.index);
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
+
+    lua_setfield(L, nodes - 1, "inputs");
+    lua_createtable(L, static_cast<int>(sounds.outputs.size()), 0);
+    for (std::size_t index = 0; index < sounds.outputs.size(); ++index) {
+        const haylen::audio::SoundGraph::Output& output = sounds.outputs[index];
+        lua_createtable(L, 0, 3);
+        setAudioNode(L, nodes, "from", output.from.node);
+        set(L, "output", output.from.index);
+        setReference(L, graph, "emitter", "audioEmitters", output.emitter);
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
+
+    lua_setfield(L, nodes - 1, "outputs");
+    lua_setfield(L, nodes - 1, "nodes");
+}
+
+void GltfBinding::setAudioNode(lua_State* L, int nodes, const char* key, std::size_t node) {
+    lua_rawgeti(L, nodes, static_cast<lua_Integer>(node + 1));
+    lua_setfield(L, -2, key);
+}
+
+void GltfBinding::pushAudioNode(lua_State* L, std::size_t index, const haylen::audio::SoundGraph::Node& node) {
+    using Kind = haylen::audio::SoundGraph::Kind;
+    lua_createtable(L, 0, 8);
+    set(L, "index", index);
+    set(L, "kind", node.kind);
+    set(L, "bypass", node.bypass);
+    if (!node.label.empty()) {
+        set(L, "label", node.label);
+    }
+
+    switch (node.kind) {
+    case Kind::Oscillator:
+        set(L, "waveform", node.waveform);
+        set(L, "frequency", node.frequency);
+        set(L, "detune", node.detune);
+        set(L, "pulseWidth", node.pulseWidth);
+        return;
+    case Kind::Gain:
+        set(L, "gain", node.gain);
+        set(L, "interpolation", node.interpolation);
+        set(L, "duration", node.duration);
+        return;
+    case Kind::Delay:
+        set(L, "delayTime", node.delayTime);
+        set(L, "maxDelayTime", node.maxDelayTime);
+        return;
+    case Kind::Waveshaper:
+        set(L, "amount", node.amount);
+        set(L, "oversample", node.oversample);
+        if (!node.curve.empty()) {
+            set(L, "curve", node.curve);
+        }
+
+        return;
+    case Kind::LowShelf:
+    case Kind::HighShelf:
+    case Kind::Peak:
+        set(L, "frequency", node.frequency);
+        set(L, "qualityFactor", node.qualityFactor);
+        set(L, "gain", node.gain);
+        return;
+    case Kind::Lowpass:
+    case Kind::Highpass:
+    case Kind::Bandpass:
+    case Kind::Notch:
+    case Kind::Allpass:
+        set(L, "frequency", node.frequency);
+        set(L, "qualityFactor", node.qualityFactor);
+        return;
+    case Kind::ChannelMixer:
+        set(L, "outputChannels", node.outputChannels);
+        set(L, "channelInterpretation", node.channelInterpretation);
+        return;
+    case Kind::ChannelSplitter:
+    case Kind::ChannelMerger:
+        set(L, "channelInterpretation", node.channelInterpretation);
+        return;
+    case Kind::AudioMixer:
+        return;
+    }
+}
+
 void GltfBinding::fillVideo(lua_State* L, int graph, const haylen::gltf::Video& video) {
     set(L, "storage", video.storage);
     setReference(L, graph, "bufferView", "bufferViews", video.bufferView);
@@ -1139,6 +1323,7 @@ void GltfBinding::fillNode(lua_State* L, int graph, const haylen::gltf::Node& no
 
     setReference(L, graph, "mesh", "meshes", node.mesh);
     setReference(L, graph, "skin", "skins", node.skin);
+    setReference(L, graph, "audioEmitter", "audioEmitters", node.audioEmitter);
     set(L, "matrix", node.matrix);
     set(L, "translation", node.translation);
     set(L, "rotation", node.rotation);
@@ -1219,7 +1404,7 @@ void GltfBinding::fillDocument(lua_State* L, int graph, const Document& document
 void GltfBinding::buildGraph(lua_State* L, const Document& document) {
     lua_createtable(L, 0, static_cast<int>(kLists.size() + kFields.size()));
     const int graph = lua_gettop(L);
-    const std::array<std::size_t, kLists.size()> sizes{document.accessors.size(), document.animations.size(), document.buffers.size(), document.bufferViews.size(), document.cameras.size(), document.images.size(), document.imageLights.size(), document.lightProfiles.size(), document.lights.size(), document.materials.size(), document.meshes.size(), document.nodes.size(), document.samplers.size(), document.scenes.size(), document.skins.size(), document.textures.size(), document.videos.size()};
+    const std::array<std::size_t, kLists.size()> sizes{document.accessors.size(), document.animations.size(), document.audioClips.size(), document.audioEmitters.size(), document.audioGraphs.size(), document.audioSources.size(), document.buffers.size(), document.bufferViews.size(), document.cameras.size(), document.images.size(), document.imageLights.size(), document.lightProfiles.size(), document.lights.size(), document.materials.size(), document.meshes.size(), document.nodes.size(), document.samplers.size(), document.scenes.size(), document.skins.size(), document.textures.size(), document.videos.size()};
 
     // Every object gets its table first, so the objects can name each other in any order.
     for (std::size_t list = 0; list < kLists.size(); ++list) {
@@ -1245,6 +1430,34 @@ void GltfBinding::buildGraph(lua_State* L, const Document& document) {
         beginObject(L, graph, "animations", index, animation.name);
         fillAnimation(L, graph, document, index);
         endObject(L, animation.extras, animation.extensions);
+    }
+
+    for (std::size_t index = 0; index < document.audioClips.size(); ++index) {
+        const haylen::gltf::AudioClip& clip = document.audioClips[index];
+        beginObject(L, graph, "audioClips", index, clip.name);
+        fillAudioClip(L, graph, clip);
+        endObject(L, clip.extras, clip.extensions);
+    }
+
+    for (std::size_t index = 0; index < document.audioEmitters.size(); ++index) {
+        const haylen::gltf::AudioEmitter& emitter = document.audioEmitters[index];
+        beginObject(L, graph, "audioEmitters", index, emitter.name);
+        fillAudioEmitter(L, graph, emitter);
+        endObject(L, emitter.extras, emitter.extensions);
+    }
+
+    for (std::size_t index = 0; index < document.audioGraphs.size(); ++index) {
+        const haylen::gltf::AudioGraph& audio = document.audioGraphs[index];
+        beginObject(L, graph, "audioGraphs", index, audio.graph.name);
+        fillAudioGraph(L, graph, audio);
+        endObject(L, {}, {});
+    }
+
+    for (std::size_t index = 0; index < document.audioSources.size(); ++index) {
+        const haylen::gltf::AudioSource& source = document.audioSources[index];
+        beginObject(L, graph, "audioSources", index, source.name);
+        fillAudioSource(L, graph, source);
+        endObject(L, source.extras, source.extensions);
     }
 
     for (std::size_t index = 0; index < document.buffers.size(); ++index) {
@@ -1329,6 +1542,7 @@ void GltfBinding::buildGraph(lua_State* L, const Document& document) {
         beginObject(L, graph, "scenes", index, scene.name);
         setIndices(L, graph, "nodes", "nodes", scene.nodes);
         setReference(L, graph, "imageLight", "imageLights", scene.imageLight);
+        setIndices(L, graph, "audioEmitters", "audioEmitters", scene.audioEmitters);
         endObject(L, scene.extras, scene.extensions);
     }
 
@@ -1365,6 +1579,7 @@ void GltfBinding::install(lua_State* L) {
     builder.function("decodeImage", &lua::Binding::native<&decodeImage>);
     builder.function("decodeImageAsync", &lua::Binding::native<&decodeImageAsync>);
     builder.function("readLightProfile", &lua::Binding::native<&readLightProfile>);
+    builder.function("readAudioClip", &lua::Binding::native<&readAudioClip>);
     builder.function("readVideo", &lua::Binding::native<&readVideo>);
     for (const char* field : kFields) {
         builder.property(field, &lua::Binding::native<&graphField>);

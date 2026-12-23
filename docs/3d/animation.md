@@ -81,6 +81,7 @@ The extension `KHR_animation_pointer` lets a channel animate any property of a f
 - The color, intensity, range and cone of a light of `KHR_lights_punctual` become the tracks `light3d.color`, `light3d.intensity`, `light3d.range`, `light3d.innerConeAngle` and `light3d.outerConeAngle` of every node of the light.
 - A property of a material, of a layer of a material or of a texture transform becomes a track of the graphics of 3D, `haylen.graphics3d.material`, whose target is the pointer. The animator of a copy of a [model](models.md#animated-materials-of-gltf) hands it the values, and it writes them into a material of that copy alone.
 - The playhead and the loop of the video of a texture of `KHR_texture_video` become a track of the graphics of 3D, `haylen.graphics3d.video`, whose target is the pointer. The [video](models.md#videos-of-gltf) follows the playhead of the animation.
+- The properties of the nodes and the sources of `KHR_audio_graph` become a track of the graphics of 3D, `haylen.graphics3d.sound`, whose target is the pointer. The [sounds](models.md#sounds-of-gltf) of the copy that plays the clip take the values, and the other copies keep theirs.
 
 The width of an orthographic camera and the aspect ratio of a perspective one, which follow the view that draws the camera, and the pointers to properties that Haylen does not read, such as those of an extension of another vendor, make no track, and the property `skippedChannels` of a model counts them.
 

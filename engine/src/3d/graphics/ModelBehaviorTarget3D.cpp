@@ -19,7 +19,7 @@
 
 namespace haylen::graphics3d {
 
-ModelBehaviorTarget3D::ModelBehaviorTarget3D(const ModelCopies3D::Placed& copy, const nodes3d::Node3D& root, const ModelInstancer3D::Types& kinds, ModelCopies3D& copies, ModelVideos3D& videos, const Renderer3D& drawing) : model(copy.model), nodes(model, root, copy.nodes, kinds), parts(model, nodes, kinds, copies, videos), types(kinds), renderer(drawing), animations(model.getClips().size()) {
+ModelBehaviorTarget3D::ModelBehaviorTarget3D(const ModelCopies3D::Placed& copy, const nodes3d::Node3D& root, const ModelInstancer3D::Types& kinds, ModelCopies3D& copies, ModelMedia3D& media, const Renderer3D& drawing) : model(copy.model), nodes(model, root, copy.nodes, kinds), parts(model, nodes, kinds, copies, media), types(kinds), renderer(drawing), animations(model.getClips().size()) {
     for (std::size_t index = 0; index < animations.size(); ++index) {
         const std::span<const animation3d::Track3D> tracks = model.getClips()[index]->getTracks();
         float start = tracks.empty() ? 0.0F : std::numeric_limits<float>::max();
@@ -256,6 +256,10 @@ bool ModelBehaviorTarget3D::holds(const gltf::AnimationPointer& pointer) const {
         return pointer.index < objects.materials.size() && pointer.isHeldBy(objects.materials[pointer.index]);
     case gltf::AnimationPointer::Object::Texture:
         return pointer.index < objects.textures.size() && objects.textures[pointer.index].video;
+    case gltf::AnimationPointer::Object::AudioSource:
+        return pointer.index < objects.audioSources.size();
+    case gltf::AnimationPointer::Object::AudioNode:
+        return pointer.graph < objects.audioGraphs.size() && pointer.index < objects.audioGraphs[pointer.graph].graph.nodes.size();
     case gltf::AnimationPointer::Object::Mesh:
         break;
     }
@@ -462,9 +466,10 @@ void ModelBehaviorTarget3D::bind(std::size_t index) {
     }
 }
 
-// A clip names the nodes of its file by the names that the model keeps for them, and the property of a material or of a video by its pointer.
+// A clip names the nodes of its file by the names that the model keeps for them, and the property of a material, a video or a sound by its pointer.
 void ModelBehaviorTarget3D::bindTrack(const animation3d::Track3D& track, std::vector<Track>& tracks) const {
-    if (track.getProperty() == animation3d::Clip3D::kMaterialTrack || track.getProperty() == animation3d::Clip3D::kVideoTrack) {
+    const std::string_view property = track.getProperty();
+    if (property == animation3d::Clip3D::kMaterialTrack || property == animation3d::Clip3D::kVideoTrack || property == animation3d::Clip3D::kSoundTrack) {
         const std::optional<gltf::AnimationPointer> pointer = gltf::AnimationPointer::parse(track.getTarget());
         if (pointer && holds(*pointer)) {
             tracks.push_back({.source = &track, .pointer = *pointer});
@@ -479,7 +484,7 @@ void ModelBehaviorTarget3D::bindTrack(const animation3d::Track3D& track, std::ve
         return;
     }
 
-    const std::optional<gltf::AnimationPointer> pointer = findKeyed(static_cast<std::size_t>(node - all.begin()), track.getProperty());
+    const std::optional<gltf::AnimationPointer> pointer = findKeyed(static_cast<std::size_t>(node - all.begin()), property);
     if (pointer && (pointer->property == gltf::AnimationPointer::Property::Weights || holds(*pointer))) {
         tracks.push_back({.source = &track, .pointer = *pointer, .scale = pointer->property == gltf::AnimationPointer::Property::OrthographicYmag ? 0.5F : 1.0F});
     }

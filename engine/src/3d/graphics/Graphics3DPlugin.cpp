@@ -27,14 +27,15 @@
 #include "3d/graphics/ModelCopies3D.hpp"
 #include "3d/graphics/ModelExporter3D.hpp"
 #include "3d/graphics/ModelInstancer3D.hpp"
+#include "3d/graphics/ModelMedia3D.hpp"
 #include "3d/graphics/ModelNodes3D.hpp"
 #include "3d/graphics/ModelPrefabs3D.hpp"
-#include "3d/graphics/ModelVideos3D.hpp"
 #include "3d/graphics/ModelView3D.hpp"
 #include "3d/graphics/Parameters3DService.hpp"
 #include "3d/graphics/Passes3DService.hpp"
 #include "3d/graphics/PostEffects3DService.hpp"
 #include "3d/graphics/RenderWorldPart3D.hpp"
+#include "3d/graphics/SoundTrack3D.hpp"
 #include "3d/graphics/SpriteComponent3D.hpp"
 #include "3d/graphics/SvgExporter3D.hpp"
 #include "3d/graphics/TextComponent3D.hpp"
@@ -48,6 +49,7 @@
 #include "haylen/3d/graphics/LightProfile3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/ModelData3D.hpp"
+#include "haylen/3d/graphics/ModelSounds3D.hpp"
 #include "haylen/3d/graphics/SceneTransition3D.hpp"
 #include "haylen/3d/graphics/VertexAnimation3D.hpp"
 #include "haylen/3d/graphics/VertexAnimationData3D.hpp"
@@ -55,6 +57,8 @@
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/animation/TracksClient.hpp"
 #include "haylen/assets/Manager.hpp"
+#include "haylen/audio/Decoders.hpp"
+#include "haylen/audio/MixerClient.hpp"
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/FrameClock.hpp"
@@ -112,9 +116,12 @@ void Graphics3DPlugin::define(core::PluginDefinition& definition) {
     definition.require(animation::TracksClient::kName, tracksObject, core::PluginDefinition::Need::Optional);
     definition.require(ui::Ui::kService, uiObject, core::PluginDefinition::Need::Optional);
     definition.require(text::FontLibrary::kService, fontsObject, core::PluginDefinition::Need::Optional);
+    definition.require(audio::MixerClient::kName, mixerObject, core::PluginDefinition::Need::Optional);
+    definition.require(audio::Decoders::kService, soundDecodersObject, core::PluginDefinition::Need::Optional);
     definition.hook<&Graphics3DPlugin::requestFrames>(core::Stages::kPlatform);
     definition.hook<&Graphics3DPlugin::beginFrame>(core::Stages::kPreUpdate, {.before = {"haylen.text", "haylen.video"}, .after = {}});
     definition.hook<&Graphics3DPlugin::runBehaviors>(core::Stages::kUpdate, {.before = {"haylen.animation3d"}, .after = {"haylen.nodes"}});
+    definition.hook<&Graphics3DPlugin::moveSounds>(core::Stages::kLateUpdate, {.before = {}, .after = {"haylen.nodes"}});
     definition.hook<&Graphics3DPlugin::syncMeshes>(core::Stages::kPrepareRender);
     definition.hook<&Graphics3DPlugin::renderOverlay>(core::Stages::kOverlay, {.before = {"haylen.content", "haylen.debug"}, .after = {}});
     definition.hook<&Graphics3DPlugin::finishFrame>(core::Stages::kEndFrame);
@@ -218,15 +225,17 @@ void Graphics3DPlugin::start(core::Engine& engine) {
     }
 
     const ModelInstancer3D::Types types{.mesh = mesh, .animator = animators, .boneAttachment = boneAttachments, .camera = camera, .light = light, .behavior = behavior};
-    videos = std::make_unique<ModelVideos3D>(engine);
-    copies = std::make_unique<ModelCopies3D>(types, *videos);
-    behavior->setCopies(copies.get(), videos.get(), types);
+    media = std::make_unique<ModelMedia3D>(engine, audio::MixerClient(mixerObject));
+    copies = std::make_unique<ModelCopies3D>(types, *media);
+    behavior->setCopies(copies.get(), media.get(), types);
     const animation::TracksClient tracks(tracksObject);
     if (tracks.isPresent()) {
         materialTrack = std::make_unique<MaterialTrack3D>(*copies);
         materialTrackHandle = tracks.add(animation3d::Clip3D::kMaterialTrack, materialTrack->getClient(), 0);
-        videoTrack = std::make_unique<VideoTrack3D>(*videos);
+        videoTrack = std::make_unique<VideoTrack3D>(media->videos);
         videoTrackHandle = tracks.add(animation3d::Clip3D::kVideoTrack, videoTrack->getClient(), 0);
+        soundTrack = std::make_unique<SoundTrack3D>(media->voices);
+        soundTrackHandle = tracks.add(animation3d::Clip3D::kSoundTrack, soundTrack->getClient(), 0);
     }
 
     if (nodes::NodesPlugin* plugin = engine.findService<nodes::NodesPlugin>()) {
@@ -259,6 +268,7 @@ void Graphics3DPlugin::addModelViews(core::Engine& engine) {
 void Graphics3DPlugin::addModelType(core::Engine& engine) {
     graphics::Device& device = engine.getGraphics();
     const graphics::ImageDecoders& decoders = engine.getService<graphics::ImageDecoders>();
+    const audio::Decoders* sounds = engine.findService<audio::Decoders>();
     // clang-format off
     engine.getAssets().addType<Model3D, ModelLoad, Model3D>({
         .name = "model3d",
@@ -269,9 +279,9 @@ void Graphics3DPlugin::addModelType(core::Engine& engine) {
             const MeshTools3D::BarycentricOptions edges = read.barycentrics.value_or(MeshTools3D::BarycentricOptions{});
             return core::Json{{"keepData", read.keepData}, {"mergeStatic", read.mergeStatic}, {"barycentrics", read.barycentrics.has_value()}, {"edgeAngle", edges.edgeAngle}, {"proceduralSize", read.proceduralSize}, {"stream", readsInRanges(options)}};
         },
-        .decode = [capabilities = device.getGpu().getCapabilities(), &decoders, features = settings.features](assets::Manager::Request& request) {
+        .decode = [capabilities = device.getGpu().getCapabilities(), &decoders, sounds, features = settings.features](assets::Manager::Request& request) {
             const gltf::Document document = readDocument(request);
-            auto data = std::make_shared<ModelData3D>(ModelData3D::fromGltf(document, capabilities, decoders, readModelOptions(request.options, features)));
+            auto data = std::make_shared<ModelData3D>(ModelData3D::fromGltf(document, capabilities, decoders, readModelOptions(request.options, features, sounds)));
             Model3D::Upload upload(*data, capabilities);
             return ModelLoad{.data = std::move(data), .upload = std::move(upload)};
         },
@@ -281,9 +291,9 @@ void Graphics3DPlugin::addModelType(core::Engine& engine) {
         },
         .view = [](std::shared_ptr<Model3D> model) { return Model3D::share(std::move(model)); },
         .streams = [](const core::Json& options) { return readsInRanges(options); },
-        .reload = [this, &engine, &device, &decoders](const std::shared_ptr<Model3D>& model, assets::Manager::Request& request) {
+        .reload = [this, &engine, &device, &decoders, sounds](const std::shared_ptr<Model3D>& model, assets::Manager::Request& request) {
             const gltf::Document document = readDocument(request);
-            const ModelData3D data = ModelData3D::fromGltf(document, device.getGpu().getCapabilities(), decoders, readModelOptions(request.options, settings.features));
+            const ModelData3D data = ModelData3D::fromGltf(document, device.getGpu().getCapabilities(), decoders, readModelOptions(request.options, settings.features, sounds));
             copies->reload(*model, createModel(device, data), engine.findService<nodes::NodesPlugin>());
             if (prefabs) {
                 prefabs->reload(request.path);
@@ -391,9 +401,9 @@ gltf::Document Graphics3DPlugin::readDocument(const assets::Manager::Request& re
     return reader.finish();
 }
 
-ModelData3D::Options Graphics3DPlugin::readModelOptions(const core::Json& options, const Features3D& features) {
+ModelData3D::Options Graphics3DPlugin::readModelOptions(const core::Json& options, const Features3D& features, const audio::Decoders* sounds) {
     const core::JsonReader reader = core::JsonReader::fromSubject(options, "options of the asset type \"model3d\"");
-    ModelData3D::Options read{.contours = features.has(Features3D::kContours)};
+    ModelData3D::Options read{.contours = features.has(Features3D::kContours), .soundDecoders = sounds};
     reader.readInto("keepData", read.keepData);
     reader.readInto("mergeStatic", read.mergeStatic);
     reader.readInto("proceduralSize", read.proceduralSize);
@@ -426,8 +436,10 @@ void Graphics3DPlugin::warnOfSkippedParts(const ModelData3D& data) {
         core::Log::warning("The materials of the model \"{}\" play {} videos in the maps of their layers, such as a clearcoat or a sheen, where Haylen shows the image of the texture. Play the video in the base color, the metallic and roughness, the normal, the occlusion or the emissive texture to see it.", data.file, data.skippedVideos);
     }
 
-    for (const std::string& sentence : data.proceduralNotes) {
-        core::Log::warning("{}", sentence);
+    for (const std::vector<std::string>* notes : {&data.proceduralNotes, &data.soundNotes}) {
+        for (const std::string& sentence : *notes) {
+            core::Log::warning("{}", sentence);
+        }
     }
 
     if (data.skippedPrimitives > 0) {
@@ -452,7 +464,7 @@ void Graphics3DPlugin::encodeModel(core::Engine& engine, std::span<const nodes3d
     checkRunning();
     const math::Vec2 size = engine.getWindow().getFramebufferSize();
     const float aspect = size.x > 0.0F && size.y > 0.0F ? size.x / size.y : 1.0F;
-    ModelExporter3D::encode({.device = engine.getGraphics(), .jobs = engine.getJobs(), .copies = *copies, .types = copies->getTypes(), .aspect = aspect, .draco = engine.findService<gltf::DracoEncoder>()}, nodes, options, std::move(done), std::move(owner));
+    ModelExporter3D::encode({.device = engine.getGraphics(), .jobs = engine.getJobs(), .copies = *copies, .voices = media->voices, .types = copies->getTypes(), .aspect = aspect, .draco = engine.findService<gltf::DracoEncoder>()}, nodes, options, std::move(done), std::move(owner));
 }
 
 // The nodes hand their meshes and places to the world first, so the image shows what the script changed in this frame.
@@ -470,12 +482,20 @@ const std::string& Graphics3DPlugin::getMaterialVariant(const nodes3d::Node3D& r
     return copies->getVariant(root);
 }
 
-std::vector<std::shared_ptr<graphics::Video>> Graphics3DPlugin::getVideos(const nodes3d::Node3D& root) const {
+void Graphics3DPlugin::checkCopy(const nodes3d::Node3D& root) const {
     if (!copies->findPlaced(root)) {
         throw std::invalid_argument("The node is not the root of a copy of a model that lives. Pass the node that \"instantiate\" returned.");
     }
+}
 
-    return videos->getVideos(ModelRoot3D::of(root));
+std::vector<std::shared_ptr<graphics::Video>> Graphics3DPlugin::getVideos(const nodes3d::Node3D& root) const {
+    checkCopy(root);
+    return media->videos.getVideos(ModelRoot3D::of(root));
+}
+
+std::shared_ptr<ModelSounds3D> Graphics3DPlugin::getSounds(const nodes3d::Node3D& root) const {
+    checkCopy(root);
+    return media->voices.getSounds(ModelRoot3D::of(root));
 }
 
 std::unique_ptr<PluginCameraControl3D> Graphics3DPlugin::createCameraControl(std::string_view name, const Camera3D& from, const std::string& controlSettings) const {
@@ -492,17 +512,19 @@ void Graphics3DPlugin::stop(core::Engine& engine) {
     if (materialTrackHandle != 0) {
         animation::TracksClient(tracksObject).remove(std::exchange(materialTrackHandle, 0));
         animation::TracksClient(tracksObject).remove(std::exchange(videoTrackHandle, 0));
+        animation::TracksClient(tracksObject).remove(std::exchange(soundTrackHandle, 0));
     }
 
     materialTrack.reset();
     videoTrack.reset();
+    soundTrack.reset();
     if (behavior) {
         behavior->setCopies(nullptr, nullptr, {});
     }
 
     prefabs.reset();
     copies.reset();
-    videos.reset();
+    media.reset();
     worldInspector.reset();
     meshPicks.disconnect();
     passesService->stop();
@@ -533,7 +555,7 @@ void Graphics3DPlugin::stop(core::Engine& engine) {
 
 // The exposure adapts in the real time of the frame, so a paused or slowed game still lets an eye adapt, the effects of the lens follow the motion that the person asked the system for and the texts its text size and its contrast, outlines take the density of the window, and the views on the screen map their light to the headroom of the display of the window where the swapchains hold extended range.
 void Graphics3DPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
-    videos->update();
+    media->videos.update();
     renderer.setFrameSeconds(static_cast<float>(engine.getClock().getUnscaledDelta()));
     const platform::AccessibilitySettings& accessibility = engine.getAccessibility().getSettings();
     renderer.setReducedMotion(accessibility.reducedMotion);
@@ -590,6 +612,10 @@ void Graphics3DPlugin::checkRunning() const {
 
 void Graphics3DPlugin::runBehaviors(core::Engine&, const core::Plugin::StageContext&) {
     behavior->runGraphs();
+}
+
+void Graphics3DPlugin::moveSounds(core::Engine&, const core::Plugin::StageContext&) {
+    media->voices.update();
 }
 
 void Graphics3DPlugin::syncMeshes(core::Engine&, const core::Plugin::StageContext&) {

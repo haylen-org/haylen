@@ -19,7 +19,7 @@ struct ReaderSource::Feed {
     // The most bytes that a file holds for one sample, a 64-bit float of a WAV file, which no compressed format exceeds.
     static constexpr std::size_t kMostSampleBytes = 8;
 
-    explicit Feed(const SoundData::Content& sound) : openStream(sound.openStream), seekable(sound.seekable), channels(sound.channels), sampleRate(sound.sampleRate), length(sound.frames), capacity(std::max<std::size_t>(1, static_cast<std::size_t>(sound.sampleRate * kBufferSeconds))), step(std::max<std::size_t>(1, io::PackageReader::kReadyBytes / 2 / (std::size_t{channels} * kMostSampleBytes))), ring(capacity * channels), loopEnd(sound.frames > 0 ? sound.frames : std::numeric_limits<std::uint64_t>::max()) {}
+    explicit Feed(const SoundData::Content& sound) : openStream(sound.openStream), seekable(sound.seekable), channels(sound.channels), sampleRate(sound.sampleRate), length(sound.frames), capacity(std::max<std::size_t>(1, static_cast<std::size_t>(sound.sampleRate * sound.readAhead))), step(std::max<std::size_t>(1, io::PackageReader::kReadyBytes / 2 / (std::size_t{channels} * kMostSampleBytes))), ring(capacity * channels), loopEnd(sound.frames > 0 ? sound.frames : std::numeric_limits<std::uint64_t>::max()) {}
 
     // Runs on the I/O pool, one fill at a time.
     void fill() {

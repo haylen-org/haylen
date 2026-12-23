@@ -1,14 +1,18 @@
 #include "3d/gltf/DocumentWriter.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <ranges>
 #include <stdexcept>
 #include <string>
 #include <utility>
 
+#include "3d/gltf/AudioGraphWriter.hpp"
 #include "3d/gltf/BehaviorWriter.hpp"
 #include "3d/gltf/FormatNames.hpp"
 #include "3d/gltf/MaterialWriter.hpp"
+#include "haylen/core/EnumNames.hpp"
+#include "haylen/math/Math.hpp"
 
 namespace haylen::gltf {
 
@@ -43,7 +47,7 @@ core::Json DocumentWriter::write() {
     ObjectWriter::set(root, "images", std::move(images), core::Json::array());
     objects.finish(root, writeDocumentExtensions(), document.extras);
 
-    // The images, the videos and the light profiles add buffer views, so the views and the buffers come after them, and the lists of extensions after every object.
+    // The images, the videos, the sounds and the light profiles add buffer views, so the views and the buffers come after them, and the lists of extensions after every object.
     ObjectWriter::set(root, "bufferViews", buffers.writeViews(objects), core::Json::array());
     ObjectWriter::set(root, "buffers", buffers.writeBuffers(objects), core::Json::array());
     writeExtensionLists(root);
@@ -317,6 +321,10 @@ void DocumentWriter::writeNodeExtensions(core::Json& extensions, const Node& nod
         ObjectWriter::set(*light, "multiplier", ObjectWriter::number(node.profileLight->multiplier), 1.0);
         ObjectWriter::set(*light, "color", ObjectWriter::numbers(node.profileLight->color), {1.0, 1.0, 1.0});
     }
+
+    if (core::Json* audio = ObjectWriter::open(extensions, FormatNames::kAudioEmitter, node.audioEmitter.has_value())) {
+        (*audio)["emitter"] = *node.audioEmitter;
+    }
 }
 
 core::Json DocumentWriter::writeSkin(const Skin& skin) {
@@ -393,6 +401,10 @@ core::Json DocumentWriter::writeScene(const Scene& scene) {
         (*light)["light"] = *scene.imageLight;
     }
 
+    if (core::Json* audio = ObjectWriter::open(extensions, FormatNames::kAudioEmitter, !scene.audioEmitters.empty())) {
+        (*audio)["emitters"] = scene.audioEmitters;
+    }
+
     objects.finish(object, std::move(extensions), scene.extras);
     return object;
 }
@@ -429,7 +441,7 @@ core::Json DocumentWriter::writeImageLight(const ImageLight& light) {
     return object;
 }
 
-// A video in a file beside the document stays there, since it streams from the package while it plays.
+// A video in a file beside the document stays there, since it streams from the package while it plays, and so does a sound, which may lack the media type that a buffer view needs.
 core::Json DocumentWriter::writeVideo(std::size_t index) {
     const Video& video = document.videos[index];
     core::Json object = core::Json::object();
@@ -451,6 +463,93 @@ core::Json DocumentWriter::writeLightProfile(std::size_t index) {
     ObjectWriter::setName(object, profile.name);
     objects.finish(object, ObjectWriter::copyExtensions(profile.extensions), profile.extras);
     return object;
+}
+
+core::Json DocumentWriter::writeAudioClip(std::size_t index) {
+    const AudioClip& clip = document.audioClips[index];
+    core::Json object = core::Json::object();
+    ObjectWriter::setName(object, clip.name);
+    ObjectWriter::set(object, "mimeType", clip.mimeType, "");
+    if (clip.storage == Buffer::Storage::File) {
+        object["uri"] = clip.uri;
+    } else {
+        object["bufferView"] = clip.bufferView ? getView(*clip.bufferView) : buffers.add(document.getAudioBytes(index));
+    }
+
+    objects.finish(object, ObjectWriter::copyExtensions(clip.extensions), clip.extras);
+    return object;
+}
+
+core::Json DocumentWriter::writeAudioSource(const AudioSource& source) {
+    core::Json object{{"audio", source.clip}};
+    ObjectWriter::setName(object, source.name);
+    ObjectWriter::set(object, "gain", ObjectWriter::number(source.gain), 1.0);
+    ObjectWriter::set(object, "loop", source.loop, false);
+    ObjectWriter::set(object, "autoPlay", source.autoPlay, false);
+    core::Json extensions = ObjectWriter::copyExtensions(source.extensions);
+    const AudioSource::Playback& playback = source.playback;
+    if (core::Json* values = ObjectWriter::open(extensions, FormatNames::kAudioGraph, extensions.contains(FormatNames::kAudioGraph) || playback != AudioSource::Playback{})) {
+        ObjectWriter::set(*values, "loopStart", ObjectWriter::number(playback.loopStart), 0.0);
+        ObjectWriter::set(*values, "loopEnd", ObjectWriter::number(playback.loopEnd), 0.0);
+        ObjectWriter::set(*values, "offset", ObjectWriter::number(playback.offset), 0.0);
+        ObjectWriter::set(*values, "when", ObjectWriter::number(playback.when), 0.0);
+        ObjectWriter::set(*values, "duration", playback.duration ? ObjectWriter::number(*playback.duration) : core::Json(), core::Json());
+        ObjectWriter::set(*values, "playbackRate", ObjectWriter::number(playback.playbackRate), 1.0);
+        ObjectWriter::set(*values, "priority", playback.priority, 128);
+        ObjectWriter::set(*values, "state", playback.state ? core::EnumNames<AudioSource::State>::name(*playback.state) : "", "");
+        ObjectWriter::set(*values, "channelInterpretation", core::EnumNames<audio::SoundGraph::ChannelInterpretation>::name(playback.channelInterpretation), core::EnumNames<audio::SoundGraph::ChannelInterpretation>::name(audio::SoundGraph::ChannelInterpretation::Speakers));
+    }
+
+    objects.finish(object, std::move(extensions), source.extras);
+    return object;
+}
+
+core::Json DocumentWriter::writeAudioEmitter(const AudioEmitter& emitter) {
+    core::Json object{{"type", emitter.positional ? "positional" : "global"}};
+    ObjectWriter::setName(object, emitter.name);
+    ObjectWriter::set(object, "gain", ObjectWriter::number(emitter.gain), 1.0);
+    ObjectWriter::setIndices(object, "sources", emitter.sources);
+    if (emitter.positional) {
+        using Model = audio::SpatializerClient::DistanceModel;
+        const audio::Emitter::Cone& cone = emitter.positional->cone;
+        const audio::Emitter::Falloff& falloff = emitter.positional->falloff;
+        core::Json positional = core::Json::object();
+        ObjectWriter::set(positional, "coneInnerAngle", ObjectWriter::number(cone.innerAngle), ObjectWriter::number(math::Math::kTau));
+        ObjectWriter::set(positional, "coneOuterAngle", ObjectWriter::number(cone.outerAngle), ObjectWriter::number(math::Math::kTau));
+        ObjectWriter::set(positional, "coneOuterGain", ObjectWriter::number(cone.outerGain), 0.0);
+        ObjectWriter::set(positional, "distanceModel", core::EnumNames<Model>::name(falloff.model), core::EnumNames<Model>::name(Model::Inverse));
+        ObjectWriter::set(positional, "maxDistance", std::isfinite(falloff.maxDistance) ? ObjectWriter::number(falloff.maxDistance) : core::Json(0.0), 0.0);
+        ObjectWriter::set(positional, "refDistance", ObjectWriter::number(falloff.minDistance), 1.0);
+        ObjectWriter::set(positional, "rolloffFactor", ObjectWriter::number(falloff.rolloff), 1.0);
+        ObjectWriter::set(object, "positional", std::move(positional), core::Json::object());
+    }
+
+    objects.finish(object, ObjectWriter::copyExtensions(emitter.extensions), emitter.extras);
+    return object;
+}
+
+void DocumentWriter::writeAudio(core::Json& extensions) {
+    const bool used = !document.audioClips.empty() || !document.audioSources.empty() || !document.audioEmitters.empty();
+    if (core::Json* audio = ObjectWriter::open(extensions, FormatNames::kAudioEmitter, used)) {
+        core::Json clips = core::Json::array();
+        for (std::size_t index = 0; index < document.audioClips.size(); ++index) {
+            clips.push_back(writeAudioClip(index));
+        }
+
+        ObjectWriter::set(*audio, "audio", std::move(clips), core::Json::array());
+        setList(*audio, "sources", document.audioSources, [this](const AudioSource& source) { return writeAudioSource(source); });
+        setList(*audio, "emitters", document.audioEmitters, [this](const AudioEmitter& emitter) { return writeAudioEmitter(emitter); });
+    }
+
+    if (core::Json* audio = ObjectWriter::open(extensions, FormatNames::kAudioGraph, !document.audioGraphs.empty())) {
+        const core::Json source = audio->contains("graphs") ? (*audio)["graphs"] : core::Json::array();
+        core::Json graphs = core::Json::array();
+        for (std::size_t index = 0; index < document.audioGraphs.size(); ++index) {
+            graphs.push_back(AudioGraphWriter::write(document.audioGraphs[index], index < source.size() ? source[index] : core::Json()));
+        }
+
+        (*audio)["graphs"] = std::move(graphs);
+    }
 }
 
 core::Json DocumentWriter::writeDocumentExtensions() {
@@ -481,6 +580,7 @@ core::Json DocumentWriter::writeDocumentExtensions() {
         (*videos)["videos"] = std::move(list);
     }
 
+    writeAudio(extensions);
     if (core::Json* variants = ObjectWriter::open(extensions, FormatNames::kMaterialsVariants, !document.variants.empty())) {
         setList(*variants, "variants", document.variants, [](const std::string& name) { return core::Json{{"name", name}}; });
     }

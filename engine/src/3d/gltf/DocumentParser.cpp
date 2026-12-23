@@ -6,6 +6,7 @@
 #include <set>
 #include <utility>
 
+#include "3d/gltf/AudioGraphParser.hpp"
 #include "3d/gltf/BehaviorParser.hpp"
 #include "3d/gltf/FormatNames.hpp"
 #include "3d/gltf/UriResolver.hpp"
@@ -69,6 +70,19 @@ Document DocumentParser::parse(const core::Json& root, const Source& source, con
         parser.counts.videos = list != nullptr && list->is_array() ? list->size() : 0;
     }
 
+    const core::Json* audio = parser.findDocumentExtension(FormatNames::kAudioEmitter);
+    if (audio != nullptr) {
+        // clang-format off
+        const auto countAudio = [&parser, audio](std::string_view key) {
+            const core::Json* list = parser.find(*audio, key);
+            return list != nullptr && list->is_array() ? list->size() : std::size_t{0};
+        };
+        // clang-format on
+        parser.counts.audioClips = countAudio("audio");
+        parser.counts.audioSources = countAudio("sources");
+        parser.counts.audioEmitters = countAudio("emitters");
+    }
+
     if (const core::Json* packets = parser.findDocumentExtension(FormatNames::kXmp)) {
         const core::Json* list = parser.find(*packets, "packets");
         parser.counts.xmpPackets = list != nullptr && list->is_array() ? list->size() : 0;
@@ -94,6 +108,14 @@ Document DocumentParser::parse(const core::Json& root, const Source& source, con
     parser.readLights();
     parser.readImageLights();
     parser.readLightProfiles();
+    if (audio != nullptr) {
+        const std::string holder = Diagnostics::key(FormatNames::kAudioEmitter, "the document");
+        parser.readAudioClips(*audio, holder);
+        parser.readAudioSources(*audio, holder);
+        parser.readAudioEmitters(*audio, holder);
+    }
+
+    parser.readAudioGraphs();
     parser.readVariants();
     parser.readBehaviors();
     parser.readAnimations();
@@ -1377,6 +1399,10 @@ void DocumentParser::readNodes() {
             node.profileLight = profileLight;
         }
 
+        if (const core::Json* audio = findExtension(node.extensions, FormatNames::kAudioEmitter, owner)) {
+            node.audioEmitter = readIndex(*audio, "emitter", Diagnostics::key(FormatNames::kAudioEmitter, owner), counts.audioEmitters, "audio emitter");
+        }
+
         document.nodes.push_back(std::move(node));
     }
 }
@@ -1625,6 +1651,161 @@ void DocumentParser::readLightProfiles() {
     }
 }
 
+// The decoders of the audio and of plugins tell the formats that they play, so a sound takes any media type of a sound.
+void DocumentParser::readAudioClips(const core::Json& extension, const std::string& holder) {
+    const std::vector<const core::Json*> items = readList(extension, "audio", "sound", holder, false);
+    for (std::size_t index = 0; index < items.size(); ++index) {
+        const core::Json& object = *items[index];
+        const std::string owner = Diagnostics::item("sound", index);
+        AudioClip clip;
+        clip.name = readOptionalString(object, "name", owner).value_or("");
+        clip.mimeType = readStorage(clip, object, owner, "sound", Problem::InvalidValue);
+        if (!clip.mimeType.empty() && !clip.mimeType.starts_with("audio/")) {
+            diagnostics.invalid(Problem::InvalidValue, owner + " has the media type \"" + clip.mimeType + "\", which is not one of a sound, such as \"audio/mpeg\"");
+        }
+
+        clip.extras = readExtras(object);
+        clip.extensions = readExtensions(object, owner);
+        document.audioClips.push_back(std::move(clip));
+    }
+}
+
+void DocumentParser::readAudioSources(const core::Json& extension, const std::string& holder) {
+    const std::vector<const core::Json*> items = readList(extension, "sources", "audio source", holder, false);
+    for (std::size_t index = 0; index < items.size(); ++index) {
+        const core::Json& object = *items[index];
+        const std::string owner = Diagnostics::item("audio source", index);
+        // clang-format off
+        const auto readPositive = [this](const core::Json& values, std::string_view key, const std::string& holderName, float fallback) {
+            const float value = readOptionalFloat(values, key, holderName).value_or(fallback);
+            requireRange(value, 0.0, std::numeric_limits<double>::max(), key, holderName);
+            return value;
+        };
+        // clang-format on
+        AudioSource audio;
+        audio.name = readOptionalString(object, "name", owner).value_or("");
+        audio.clip = readIndex(object, "audio", owner, counts.audioClips, "sound");
+        audio.gain = readPositive(object, "gain", owner, 1.0F);
+        audio.loop = readBool(object, "loop", owner);
+        audio.autoPlay = readBool(object, "autoPlay", owner);
+        audio.extras = readExtras(object);
+        audio.extensions = readExtensions(object, owner);
+        if (const core::Json* values = findExtension(audio.extensions, FormatNames::kAudioGraph, owner)) {
+            const std::string valuesOwner = Diagnostics::key(FormatNames::kAudioGraph, owner);
+            AudioSource::Playback& playback = audio.playback;
+            playback.loopStart = readPositive(*values, "loopStart", valuesOwner, 0.0F);
+            playback.loopEnd = readPositive(*values, "loopEnd", valuesOwner, 0.0F);
+            playback.offset = readPositive(*values, "offset", valuesOwner, 0.0F);
+            playback.when = readPositive(*values, "when", valuesOwner, 0.0F);
+            playback.playbackRate = readPositive(*values, "playbackRate", valuesOwner, 1.0F);
+            if (find(*values, "duration") != nullptr) {
+                playback.duration = readPositive(*values, "duration", valuesOwner, 0.0F);
+            }
+
+            playback.priority = static_cast<int>(readOptionalInteger(*values, "priority", valuesOwner, 0, 256).value_or(128));
+            if (const std::optional<std::string> state = readOptionalString(*values, "state", valuesOwner)) {
+                playback.state = core::EnumNames<AudioSource::State>::fromName(*state);
+                if (!playback.state) {
+                    diagnostics.invalid(Problem::InvalidValue, Diagnostics::key("state", valuesOwner) + " holds \"" + *state + "\", which is none of \"playing\", \"paused\" and \"stopped\"");
+                }
+            }
+
+            if (const std::optional<std::string> name = readOptionalString(*values, "channelInterpretation", valuesOwner)) {
+                const auto interpretation = core::EnumNames<haylen::audio::SoundGraph::ChannelInterpretation>::fromName(*name);
+                if (!interpretation) {
+                    diagnostics.invalid(Problem::InvalidValue, Diagnostics::key("channelInterpretation", valuesOwner) + " holds \"" + *name + "\", which is neither \"speakers\" nor \"discrete\"");
+                }
+
+                playback.channelInterpretation = *interpretation;
+            }
+        }
+
+        document.audioSources.push_back(std::move(audio));
+    }
+}
+
+void DocumentParser::readAudioEmitters(const core::Json& extension, const std::string& holder) {
+    const std::vector<const core::Json*> items = readList(extension, "emitters", "audio emitter", holder, false);
+    for (std::size_t index = 0; index < items.size(); ++index) {
+        const core::Json& object = *items[index];
+        const std::string owner = Diagnostics::item("audio emitter", index);
+        AudioEmitter emitter;
+        emitter.name = readOptionalString(object, "name", owner).value_or("");
+        emitter.gain = readOptionalFloat(object, "gain", owner).value_or(1.0F);
+        requireRange(emitter.gain, 0.0, std::numeric_limits<double>::max(), "gain", owner);
+        if (const core::Json* sources = find(object, "sources"); sources != nullptr && !(sources->is_array() && sources->empty())) {
+            emitter.sources = readIndices(object, "sources", owner, counts.audioSources, "audio source");
+        }
+
+        const std::string type = readString(object, "type", owner);
+        const core::Json* positional = findObject(object, "positional", owner);
+        if (type == "positional") {
+            emitter.positional = positional != nullptr ? readPositional(*positional, Diagnostics::key("positional", owner)) : AudioEmitter::Positional{};
+        } else if (type != "global") {
+            diagnostics.invalid(Problem::InvalidValue, Diagnostics::key("type", owner) + " holds \"" + type + "\", which is neither \"global\" nor \"positional\"");
+        } else if (positional != nullptr) {
+            diagnostics.invalid(Problem::InvalidValue, owner + " is global and also holds the key \"positional\", which only a positional one takes");
+        }
+
+        emitter.extras = readExtras(object);
+        emitter.extensions = readExtensions(object, owner);
+        document.audioEmitters.push_back(std::move(emitter));
+    }
+}
+
+AudioEmitter::Positional DocumentParser::readPositional(const core::Json& object, const std::string& owner) const {
+    // clang-format off
+    const auto read = [this, &object, &owner](std::string_view key, float fallback, double maximum) {
+        const float value = readOptionalFloat(object, key, owner).value_or(fallback);
+        requireRange(value, 0.0, maximum, key, owner);
+        return value;
+    };
+    // clang-format on
+    constexpr double kAny = std::numeric_limits<double>::max();
+    constexpr double kTurn = math::Math::kTau;
+    AudioEmitter::Positional positional;
+    positional.cone.innerAngle = read("coneInnerAngle", math::Math::kTau, kTurn);
+    positional.cone.outerAngle = read("coneOuterAngle", math::Math::kTau, kTurn);
+    positional.cone.outerGain = read("coneOuterGain", 0.0F, kAny);
+    positional.falloff.minDistance = read("refDistance", 1.0F, kAny);
+    positional.falloff.rolloff = read("rolloffFactor", 1.0F, kAny);
+    if (positional.falloff.minDistance == 0.0F) {
+        diagnostics.invalid(Problem::InvalidValue, Diagnostics::key("refDistance", owner) + " holds 0, while it takes a distance above 0");
+    }
+
+    if (const float longest = read("maxDistance", 0.0F, kAny); longest > 0.0F) {
+        positional.falloff.maxDistance = longest;
+    }
+
+    if (const std::optional<std::string> name = readOptionalString(object, "distanceModel", owner)) {
+        const auto model = core::EnumNames<audio::SpatializerClient::DistanceModel>::fromName(*name);
+        if (!model) {
+            diagnostics.invalid(Problem::InvalidValue, Diagnostics::key("distanceModel", owner) + " holds \"" + *name + "\", which is none of \"linear\", \"inverse\" and \"exponential\"");
+        }
+
+        positional.falloff.model = *model;
+    }
+
+    if (positional.falloff.model == audio::SpatializerClient::DistanceModel::Linear && !(positional.falloff.maxDistance > positional.falloff.minDistance && std::isfinite(positional.falloff.maxDistance))) {
+        diagnostics.invalid(Problem::InvalidValue, owner + " fades linearly and so needs a \"maxDistance\" above its \"refDistance\"");
+    }
+
+    return positional;
+}
+
+void DocumentParser::readAudioGraphs() {
+    const core::Json* extension = findDocumentExtension(FormatNames::kAudioGraph);
+    if (extension == nullptr) {
+        return;
+    }
+
+    for (const core::Json* graph : readList(*extension, "graphs", "audio graph", Diagnostics::key(FormatNames::kAudioGraph, "the document"), true)) {
+        const auto nodes = graph->find("nodes");
+        countObjects(nodes != graph->end() && nodes->is_array() ? nodes->size() : 0);
+        document.audioGraphs.push_back(AudioGraphParser::parse(*graph, {.sources = counts.audioSources, .emitters = counts.audioEmitters}));
+    }
+}
+
 void DocumentParser::readVariants() {
     const core::Json* variants = findDocumentExtension(FormatNames::kMaterialsVariants);
     if (variants == nullptr) {
@@ -1852,6 +2033,16 @@ void DocumentParser::readScenes() {
         scene.extensions = readExtensions(object, owner);
         if (const core::Json* light = findExtension(scene.extensions, FormatNames::kImageLights, owner)) {
             scene.imageLight = readIndex(*light, "light", Diagnostics::key(FormatNames::kImageLights, owner), document.imageLights.size(), "image light");
+        }
+
+        if (const core::Json* audio = findExtension(scene.extensions, FormatNames::kAudioEmitter, owner)) {
+            const std::string audioOwner = Diagnostics::key(FormatNames::kAudioEmitter, owner);
+            scene.audioEmitters = readIndices(*audio, "emitters", audioOwner, counts.audioEmitters, "audio emitter");
+            for (const std::size_t emitter : scene.audioEmitters) {
+                if (document.audioEmitters[emitter].positional) {
+                    diagnostics.invalid(Problem::InvalidValue, audioOwner + " names audio emitter " + std::to_string(emitter) + ", a positional one, which only a node places");
+                }
+            }
         }
 
         document.scenes.push_back(std::move(scene));

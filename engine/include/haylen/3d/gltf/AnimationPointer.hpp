@@ -12,7 +12,7 @@
 
 namespace haylen::gltf {
 
-// A property of a glTF file that the pointer of a channel of `KHR_animation_pointer` names, as the reader knows it: a property of a node, of a mesh, of a camera, of a light of `KHR_lights_punctual`, of the video of a texture of `KHR_texture_video` or of a material with its layers and its texture transforms, such as `/materials/2/pbrMetallicRoughness/baseColorFactor`.
+// A property of a glTF file that the pointer of a channel of `KHR_animation_pointer` names, as the reader knows it: a property of a node, of a mesh, of a camera, of a light of `KHR_lights_punctual`, of the video of a texture of `KHR_texture_video`, of a node or a source of `KHR_audio_graph` or of a material with its layers and its texture transforms, such as `/materials/2/pbrMetallicRoughness/baseColorFactor`.
 struct AnimationPointer {
     // The kind of object whose property the pointer names.
     enum class Object : std::uint8_t {
@@ -22,6 +22,8 @@ struct AnimationPointer {
         Light,
         Material,
         Texture,
+        AudioNode,
+        AudioSource,
     };
 
     // The property, named after its key in the file, with its layer before it where two layers share a key.
@@ -84,6 +86,18 @@ struct AnimationPointer {
         TextureScale,
         VideoPlayhead,
         VideoLoop,
+        AudioGain,
+        AudioDelayTime,
+        AudioFrequency,
+        AudioQualityFactor,
+        AudioDetune,
+        AudioBypass,
+        AudioLoopStart,
+        AudioLoopEnd,
+        AudioOffset,
+        AudioWhen,
+        AudioDuration,
+        AudioPlaybackRate,
     };
 
     // The texture of a material whose `KHR_texture_transform` a pointer names, or none.
@@ -118,6 +132,9 @@ struct AnimationPointer {
     Property property = Property::Translation;
     Texture texture = Texture::None;
 
+    // The audio graph of the node, for a pointer that names a property of a node of one.
+    std::size_t graph = 0;
+
     // The property that a pointer names, or none for a pointer that names a property the reader does not know, such as one of an extension of another vendor.
     [[nodiscard]] static std::optional<AnimationPointer> parse(std::string_view pointer);
 
@@ -147,12 +164,12 @@ struct AnimationPointer {
 namespace haylen::core {
 
 template <> struct EnumNames<haylen::gltf::AnimationPointer::Object> : EnumTable<haylen::gltf::AnimationPointer::Object> {
-    static constexpr std::array<Entry, 6> kNames{{{"node", Value::Node}, {"mesh", Value::Mesh}, {"camera", Value::Camera}, {"light", Value::Light}, {"material", Value::Material}, {"texture", Value::Texture}}};
+    static constexpr std::array<Entry, 8> kNames{{{"node", Value::Node}, {"mesh", Value::Mesh}, {"camera", Value::Camera}, {"light", Value::Light}, {"material", Value::Material}, {"texture", Value::Texture}, {"audioNode", Value::AudioNode}, {"audioSource", Value::AudioSource}}};
 };
 
 template <> struct EnumNames<haylen::gltf::AnimationPointer::Property> : EnumTable<haylen::gltf::AnimationPointer::Property> {
-    static constexpr std::array<Entry, 58> kNames{{
-        {"translation", Value::Translation}, {"rotation", Value::Rotation}, {"scale", Value::Scale}, {"weights", Value::Weights}, {"visible", Value::Visible}, {"selectable", Value::Selectable}, {"hoverable", Value::Hoverable}, {"orthographicXmag", Value::OrthographicXmag}, {"orthographicYmag", Value::OrthographicYmag}, {"orthographicZnear", Value::OrthographicZnear}, {"orthographicZfar", Value::OrthographicZfar}, {"perspectiveAspectRatio", Value::PerspectiveAspectRatio}, {"perspectiveYfov", Value::PerspectiveYfov}, {"perspectiveZnear", Value::PerspectiveZnear}, {"perspectiveZfar", Value::PerspectiveZfar}, {"color", Value::Color}, {"intensity", Value::Intensity}, {"range", Value::Range}, {"spotInnerConeAngle", Value::SpotInnerConeAngle}, {"spotOuterConeAngle", Value::SpotOuterConeAngle}, {"baseColorFactor", Value::BaseColorFactor}, {"metallicFactor", Value::MetallicFactor}, {"roughnessFactor", Value::RoughnessFactor}, {"alphaCutoff", Value::AlphaCutoff}, {"emissiveFactor", Value::EmissiveFactor}, {"normalScale", Value::NormalScale}, {"occlusionStrength", Value::OcclusionStrength}, {"emissiveStrength", Value::EmissiveStrength}, {"ior", Value::Ior}, {"dispersion", Value::Dispersion}, {"transmissionFactor", Value::TransmissionFactor}, {"thicknessFactor", Value::ThicknessFactor}, {"attenuationDistance", Value::AttenuationDistance}, {"attenuationColor", Value::AttenuationColor}, {"clearcoatFactor", Value::ClearcoatFactor}, {"clearcoatRoughnessFactor", Value::ClearcoatRoughnessFactor}, {"clearcoatNormalScale", Value::ClearcoatNormalScale}, {"specularFactor", Value::SpecularFactor}, {"specularColorFactor", Value::SpecularColorFactor}, {"sheenColorFactor", Value::SheenColorFactor}, {"sheenRoughnessFactor", Value::SheenRoughnessFactor}, {"iridescenceFactor", Value::IridescenceFactor}, {"iridescenceIor", Value::IridescenceIor}, {"iridescenceThicknessMinimum", Value::IridescenceThicknessMinimum}, {"iridescenceThicknessMaximum", Value::IridescenceThicknessMaximum}, {"anisotropyStrength", Value::AnisotropyStrength}, {"anisotropyRotation", Value::AnisotropyRotation}, {"diffuseTransmissionFactor", Value::DiffuseTransmissionFactor}, {"diffuseTransmissionColorFactor", Value::DiffuseTransmissionColorFactor}, {"scatterStrengthFactor", Value::ScatterStrengthFactor}, {"multiscatterColorFactor", Value::MultiscatterColorFactor}, {"scatterAnisotropy", Value::ScatterAnisotropy}, {"retroreflectionFactor", Value::RetroreflectionFactor}, {"textureOffset", Value::TextureOffset}, {"textureRotation", Value::TextureRotation}, {"textureScale", Value::TextureScale}, {"videoPlayhead", Value::VideoPlayhead}, {"videoLoop", Value::VideoLoop},
+    static constexpr std::array<Entry, 70> kNames{{
+        {"translation", Value::Translation}, {"rotation", Value::Rotation}, {"scale", Value::Scale}, {"weights", Value::Weights}, {"visible", Value::Visible}, {"selectable", Value::Selectable}, {"hoverable", Value::Hoverable}, {"orthographicXmag", Value::OrthographicXmag}, {"orthographicYmag", Value::OrthographicYmag}, {"orthographicZnear", Value::OrthographicZnear}, {"orthographicZfar", Value::OrthographicZfar}, {"perspectiveAspectRatio", Value::PerspectiveAspectRatio}, {"perspectiveYfov", Value::PerspectiveYfov}, {"perspectiveZnear", Value::PerspectiveZnear}, {"perspectiveZfar", Value::PerspectiveZfar}, {"color", Value::Color}, {"intensity", Value::Intensity}, {"range", Value::Range}, {"spotInnerConeAngle", Value::SpotInnerConeAngle}, {"spotOuterConeAngle", Value::SpotOuterConeAngle}, {"baseColorFactor", Value::BaseColorFactor}, {"metallicFactor", Value::MetallicFactor}, {"roughnessFactor", Value::RoughnessFactor}, {"alphaCutoff", Value::AlphaCutoff}, {"emissiveFactor", Value::EmissiveFactor}, {"normalScale", Value::NormalScale}, {"occlusionStrength", Value::OcclusionStrength}, {"emissiveStrength", Value::EmissiveStrength}, {"ior", Value::Ior}, {"dispersion", Value::Dispersion}, {"transmissionFactor", Value::TransmissionFactor}, {"thicknessFactor", Value::ThicknessFactor}, {"attenuationDistance", Value::AttenuationDistance}, {"attenuationColor", Value::AttenuationColor}, {"clearcoatFactor", Value::ClearcoatFactor}, {"clearcoatRoughnessFactor", Value::ClearcoatRoughnessFactor}, {"clearcoatNormalScale", Value::ClearcoatNormalScale}, {"specularFactor", Value::SpecularFactor}, {"specularColorFactor", Value::SpecularColorFactor}, {"sheenColorFactor", Value::SheenColorFactor}, {"sheenRoughnessFactor", Value::SheenRoughnessFactor}, {"iridescenceFactor", Value::IridescenceFactor}, {"iridescenceIor", Value::IridescenceIor}, {"iridescenceThicknessMinimum", Value::IridescenceThicknessMinimum}, {"iridescenceThicknessMaximum", Value::IridescenceThicknessMaximum}, {"anisotropyStrength", Value::AnisotropyStrength}, {"anisotropyRotation", Value::AnisotropyRotation}, {"diffuseTransmissionFactor", Value::DiffuseTransmissionFactor}, {"diffuseTransmissionColorFactor", Value::DiffuseTransmissionColorFactor}, {"scatterStrengthFactor", Value::ScatterStrengthFactor}, {"multiscatterColorFactor", Value::MultiscatterColorFactor}, {"scatterAnisotropy", Value::ScatterAnisotropy}, {"retroreflectionFactor", Value::RetroreflectionFactor}, {"textureOffset", Value::TextureOffset}, {"textureRotation", Value::TextureRotation}, {"textureScale", Value::TextureScale}, {"videoPlayhead", Value::VideoPlayhead}, {"videoLoop", Value::VideoLoop}, {"audioGain", Value::AudioGain}, {"audioDelayTime", Value::AudioDelayTime}, {"audioFrequency", Value::AudioFrequency}, {"audioQualityFactor", Value::AudioQualityFactor}, {"audioDetune", Value::AudioDetune}, {"audioBypass", Value::AudioBypass}, {"audioLoopStart", Value::AudioLoopStart}, {"audioLoopEnd", Value::AudioLoopEnd}, {"audioOffset", Value::AudioOffset}, {"audioWhen", Value::AudioWhen}, {"audioDuration", Value::AudioDuration}, {"audioPlaybackRate", Value::AudioPlaybackRate},
     }};
 };
 

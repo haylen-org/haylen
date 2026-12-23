@@ -55,10 +55,10 @@ class GltfBinding final {
 
   private:
     // The lists of a document, in the order the graph builds them.
-    static constexpr std::array<const char*, 17> kLists{"accessors", "animations", "buffers", "bufferViews", "cameras", "images", "imageLights", "lightProfiles", "lights", "materials", "meshes", "nodes", "samplers", "scenes", "skins", "textures", "videos"};
+    static constexpr std::array<const char*, 21> kLists{"accessors", "animations", "audioClips", "audioEmitters", "audioGraphs", "audioSources", "buffers", "bufferViews", "cameras", "images", "imageLights", "lightProfiles", "lights", "materials", "meshes", "nodes", "samplers", "scenes", "skins", "textures", "videos"};
     static constexpr std::array<const char*, 9> kFields{"file", "asset", "scene", "variants", "xmpPackets", "extensionsUsed", "extensionsRequired", "extras", "extensions"};
     static constexpr std::array<std::string_view, 2> kExtensionFields{"owner", "read"};
-    static constexpr std::array<std::string_view, 7> kLimitFields{"maxJsonBytes", "maxJsonDepth", "maxBufferBytes", "maxDataUriBytes", "maxImageBytes", "maxLightProfileBytes", "maxObjects"};
+    static constexpr std::array<std::string_view, 8> kLimitFields{"maxJsonBytes", "maxJsonDepth", "maxBufferBytes", "maxDataUriBytes", "maxImageBytes", "maxAudioBytes", "maxLightProfileBytes", "maxObjects"};
 
     // The readers of the extensions of the state by their names, and the fields of the graph that a reader visits: the tables of extensions of an object, the objects inside one, such as the texture of a material, and the lists of objects inside one, such as the primitives of a mesh.
     static constexpr const char* kReaders = "haylen.gltfExtensionReaders";
@@ -99,10 +99,10 @@ class GltfBinding final {
     static int write(lua_State* L);
     static int writeAsync(lua_State* L);
 
-    // Tells the property that a JSON pointer of `KHR_animation_pointer` names with `gltf.parsePointer(pointer)`, as a table of its object, the index of the object, the property and the texture of a property of a texture, or nil for a pointer that names no property the reader knows.
+    // Tells the property that a JSON pointer of `KHR_animation_pointer` names with `gltf.parsePointer(pointer)`, as a table of its object, the index of the object, the property, the texture of a property of a texture and the audio graph of a node of one, or nil for a pointer that names no property the reader knows.
     static int parsePointer(lua_State* L);
 
-    // Reads the limits of a read, `maxJsonBytes`, `maxJsonDepth`, `maxBufferBytes`, `maxDataUriBytes`, `maxImageBytes`, `maxLightProfileBytes` and `maxObjects`, from the options at the index, which may also hold the names of the extra list, such as the owner and the cancellation of a read in the background.
+    // Reads the limits of a read, `maxJsonBytes`, `maxJsonDepth`, `maxBufferBytes`, `maxDataUriBytes`, `maxImageBytes`, `maxAudioBytes`, `maxLightProfileBytes` and `maxObjects`, from the options at the index, which may also hold the names of the extra list, such as the owner and the cancellation of a read in the background.
     [[nodiscard]] static haylen::gltf::Limits readLimits(lua_State* L, int index, Table::FieldNames extra);
 
     // The steps of `readAsync` after the file is on the device: opening it on the I/O pool, bringing the files beside it and loading them on the I/O pool, and checking the data on the task pool.
@@ -118,6 +118,7 @@ class GltfBinding final {
     static int decodeImage(lua_State* L);
     static int readLightProfile(lua_State* L);
     static int readVideo(lua_State* L);
+    static int readAudioClip(lua_State* L);
     static int decodeImageAsync(lua_State* L);
 
     static void push(lua_State* L, std::shared_ptr<haylen::gltf::Document> document);
@@ -153,6 +154,16 @@ class GltfBinding final {
     static void fillImageLight(lua_State* L, int graph, const haylen::gltf::ImageLight& light);
     static void fillImage(lua_State* L, int graph, const haylen::gltf::Image& image);
     static void fillLightProfile(lua_State* L, int graph, const haylen::gltf::LightProfile& profile);
+    static void fillAudioClip(lua_State* L, int graph, const haylen::gltf::AudioClip& clip);
+    static void fillAudioSource(lua_State* L, int graph, const haylen::gltf::AudioSource& source);
+    static void fillAudioEmitter(lua_State* L, int graph, const haylen::gltf::AudioEmitter& emitter);
+    static void fillAudioGraph(lua_State* L, int graph, const haylen::gltf::AudioGraph& audio);
+
+    // Pushes a node of an audio graph with the parameters that its kind takes, under their names in the file.
+    static void pushAudioNode(lua_State* L, std::size_t index, const haylen::audio::SoundGraph::Node& node);
+
+    // Sets a field to the table of a node of an audio graph, whose nodes are the table at the index `nodes`.
+    static void setAudioNode(lua_State* L, int nodes, const char* key, std::size_t node);
     static void fillVideo(lua_State* L, int graph, const haylen::gltf::Video& video);
     static void fillMaterial(lua_State* L, int graph, const haylen::gltf::Material& material);
     static void fillMaterialLayers(lua_State* L, int graph, const haylen::gltf::Material& material);

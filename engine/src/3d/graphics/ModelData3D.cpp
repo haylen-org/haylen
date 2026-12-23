@@ -18,6 +18,7 @@
 #include "3d/graphics/GltfEnvironment3D.hpp"
 #include "3d/graphics/GltfMaterial3D.hpp"
 #include "3d/graphics/GltfMesh3D.hpp"
+#include "3d/graphics/GltfSounds3D.hpp"
 #include "3d/graphics/ModelMerger3D.hpp"
 #include "haylen/3d/animation/GltfNodeNames3D.hpp"
 #include "haylen/3d/gltf/AccessorReader.hpp"
@@ -39,6 +40,12 @@ ModelData3D ModelData3D::fromGltf(const gltf::Document& document, const gpu::Dev
     data.skippedVideos = materials.skippedVideos;
     data.proceduralNotes = std::move(materials.proceduralNotes);
     data.environment = GltfEnvironment3D::read(document, decoders, data.textures);
+    if (options.soundDecoders != nullptr) {
+        GltfSounds3D::Result sounds = GltfSounds3D::read(document, *options.soundDecoders);
+        data.sounds = std::move(sounds.sounds);
+        data.soundNotes = std::move(sounds.notes);
+    }
+
     data.readShapes(document);
     data.readBehaviors(document);
     data.keepData = options.keepData;
@@ -170,6 +177,7 @@ void ModelData3D::readNodes(const gltf::Document& document) {
             node.light = readLight(document.lights[*source.light]);
         }
 
+        node.emitter = source.audioEmitter;
         nodes.push_back(std::move(node));
     }
 
@@ -395,7 +403,7 @@ void ModelData3D::readScenes(const gltf::Document& document) {
     for (std::size_t index = 0; index < document.scenes.size(); ++index) {
         const gltf::Scene& source = document.scenes[index];
         const bool taken = std::ranges::any_of(scenes, [&source](const Scene& other) { return other.name == source.name; });
-        scenes.push_back({.name = source.name.empty() || taken ? std::format("scene {}", index) : source.name, .roots = source.nodes});
+        scenes.push_back({.name = source.name.empty() || taken ? std::format("scene {}", index) : source.name, .roots = source.nodes, .emitters = source.audioEmitters});
     }
 
     if (!scenes.empty()) {
@@ -446,6 +454,9 @@ void ModelData3D::readBehaviors(const gltf::Document& document) {
     held->behaviors = document.behaviors;
     held->behavior = document.behavior;
     held->extensionsUsed = document.extensionsUsed;
+    held->audioSources = document.audioSources;
+    held->audioEmitters = document.audioEmitters;
+    held->audioGraphs = document.audioGraphs;
     held->lightProfiles.reserve(document.lightProfiles.size());
     for (const gltf::LightProfile& profile : document.lightProfiles) {
         held->lightProfiles.push_back({.name = profile.name});

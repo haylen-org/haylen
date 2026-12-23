@@ -274,6 +274,7 @@ set(HAYLEN_TEST_SOURCES
   audio/OggPageIndexTests.cpp
   audio/PulledOutputTests.cpp
   audio/RemoteSoundTests.cpp
+  audio/SoundGraphTests.cpp
   audio/SoundTests.cpp
   audio/SpatializationTests.cpp
   audio/SurroundTests.cpp

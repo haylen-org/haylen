@@ -30,8 +30,8 @@ class DocumentWriter final {
 
   private:
     // The extensions whose data the document holds in its own fields, which the file lists only while an object carries them. An extension that carries no data on an object, such as the one of quantized meshes, stays listed as the document lists it.
-    static constexpr std::array<std::string_view, 37> kHeldExtensions{
-        "EXT_lights_ies", "EXT_lights_image_based", "EXT_mesh_gpu_instancing", "EXT_mesh_manifold", "EXT_meshopt_compression", "EXT_texture_webp", "HAYLEN_impostor", "KHR_animation_pointer", "KHR_draco_mesh_compression", "KHR_gaussian_splatting", "KHR_gaussian_splatting_compression_spz_2", "KHR_interactivity", "KHR_lights_punctual", "KHR_materials_anisotropy", "KHR_materials_clearcoat", "KHR_materials_diffuse_transmission", "KHR_materials_dispersion", "KHR_materials_emissive_strength", "KHR_materials_ior", "KHR_materials_iridescence", "KHR_materials_retroreflection", "KHR_materials_scatter", "KHR_materials_sheen", "KHR_materials_specular", "KHR_materials_transmission", "KHR_materials_unlit", "KHR_materials_variants", "KHR_materials_volume", "KHR_meshopt_compression", "KHR_node_hoverability", "KHR_node_selectability", "KHR_node_visibility", "KHR_texture_basisu", "KHR_texture_transform", "KHR_texture_video", "KHR_xmp_json_ld", "MSFT_lod",
+    static constexpr std::array<std::string_view, 39> kHeldExtensions{
+        "EXT_lights_ies", "EXT_lights_image_based", "EXT_mesh_gpu_instancing", "EXT_mesh_manifold", "EXT_meshopt_compression", "EXT_texture_webp", "HAYLEN_impostor", "KHR_animation_pointer", "KHR_audio_emitter", "KHR_audio_graph", "KHR_draco_mesh_compression", "KHR_gaussian_splatting", "KHR_gaussian_splatting_compression_spz_2", "KHR_interactivity", "KHR_lights_punctual", "KHR_materials_anisotropy", "KHR_materials_clearcoat", "KHR_materials_diffuse_transmission", "KHR_materials_dispersion", "KHR_materials_emissive_strength", "KHR_materials_ior", "KHR_materials_iridescence", "KHR_materials_retroreflection", "KHR_materials_scatter", "KHR_materials_sheen", "KHR_materials_specular", "KHR_materials_transmission", "KHR_materials_unlit", "KHR_materials_variants", "KHR_materials_volume", "KHR_meshopt_compression", "KHR_node_hoverability", "KHR_node_selectability", "KHR_node_visibility", "KHR_texture_basisu", "KHR_texture_transform", "KHR_texture_video", "KHR_xmp_json_ld", "MSFT_lod",
     };
 
     [[nodiscard]] core::Json writeAsset();
@@ -56,7 +56,12 @@ class DocumentWriter final {
     [[nodiscard]] core::Json writeVideo(std::size_t index);
     [[nodiscard]] core::Json writeLightProfile(std::size_t index);
 
-    // The extensions of the document itself, whose lists of lights, videos, variants, behavior graphs and packets the document holds in its own.
+    [[nodiscard]] core::Json writeAudioClip(std::size_t index);
+    [[nodiscard]] core::Json writeAudioSource(const AudioSource& source);
+    [[nodiscard]] core::Json writeAudioEmitter(const AudioEmitter& emitter);
+    void writeAudio(core::Json& extensions);
+
+    // The extensions of the document itself, whose lists of lights, videos, sounds, variants, behavior graphs and packets the document holds in its own.
     [[nodiscard]] core::Json writeDocumentExtensions();
     void writeExtensionLists(core::Json& root) const;
 

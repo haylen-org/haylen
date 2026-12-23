@@ -23,6 +23,9 @@ class SoundData final {
         std::uint32_t sampleRate = 0;
         std::uint64_t frames = 0;
         bool seekable = true;
+
+        // The seconds of frames that a voice of a streamed sound decodes ahead.
+        double readAhead = Decoder::Stream::kReadAheadSeconds;
     };
 
     static debug::ObjectCounter& counter;

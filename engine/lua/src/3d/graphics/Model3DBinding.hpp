@@ -35,6 +35,9 @@ class Model3DBinding final {
     // Returns the list of the videos of `KHR_texture_video` that a copy of a model plays with `modelVideos(root)`, each a `Video` of `haylen.video`.
     static int getModelVideos(lua_State* L);
 
+    // Returns the `ModelSounds3D` of `KHR_audio_emitter` that a copy of a model plays with `modelSounds(root)`, or nil for a model without sounds.
+    static int getModelSounds(lua_State* L);
+
   private:
     static constexpr std::array<std::string_view, 6> kAsyncFields{"name", "keepData", "mergeStatic", "barycentrics", "edgeAngle", "proceduralSize"};
     static constexpr std::array<std::string_view, 1> kInstanceFields{"scene"};

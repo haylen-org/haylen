@@ -151,7 +151,7 @@ end)
 
 ### gltf.parsePointer(pointer)
 
-Tells which property a JSON pointer of `KHR_animation_pointer` names, such as the `pointer` of a [channel](#animations), and returns `{object, index, property, texture}`, or nil for a pointer that names no property that the reader knows, such as one of an extension of another vendor. The `object` is the kind of the object, `index` its place in its list counted from zero, `property` the property, and `texture` the texture of a property of a texture transform, which is nil for every other property. The [enum names](#enum-names) list the names of the three.
+Tells which property a JSON pointer of `KHR_animation_pointer` names, such as the `pointer` of a [channel](#animations), and returns `{object, index, property, texture, graph}`, or nil for a pointer that names no property that the reader knows, such as one of an extension of another vendor. The `object` is the kind of the object, `index` its place in its list counted from zero, `property` the property, and `texture` the texture of a property of a texture transform, which is nil for every other property. The `graph` is the place of the audio graph of a node of `KHR_audio_graph`, which is nil for every other object. The [enum names](#enum-names) list the names of the three.
 
 ```lua
 local gltf = require('haylen.gltf')
@@ -171,6 +171,7 @@ Every read takes the most that one file may ask the reader to hold, so a hostile
 | `maxBufferBytes` | integer | 1073741824 | The bytes of every buffer of the file together. |
 | `maxDataUriBytes` | integer | 33554432 | The bytes of one `data:` URI. |
 | `maxImageBytes` | integer | 268435456 | The bytes of one image. |
+| `maxAudioBytes` | integer | 268435456 | The bytes of one sound of `KHR_audio_emitter`. |
 | `maxLightProfileBytes` | integer | 16777216 | The bytes of one light profile of `EXT_lights_ies`. |
 | `maxObjects` | integer | 2097152 | The objects of every list of the document together. |
 
@@ -189,8 +190,8 @@ Every read takes the most that one file may ask the reader to hold, so a hostile
 | `type` of a light | `'directional'`, `'point'`, `'spot'` |
 | `path` | `'translation'`, `'rotation'`, `'scale'`, `'weights'`, `'pointer'` |
 | `interpolation` | `'step'`, `'linear'`, `'cubicSpline'` |
-| `object` of a pointer | `'node'`, `'mesh'`, `'camera'`, `'light'`, `'material'`, `'texture'` |
-| `property` of a pointer | `'translation'`, `'rotation'`, `'scale'`, `'weights'`, `'visible'`, `'selectable'`, `'hoverable'`, `'orthographicXmag'`, `'orthographicYmag'`, `'orthographicZnear'`, `'orthographicZfar'`, `'perspectiveAspectRatio'`, `'perspectiveYfov'`, `'perspectiveZnear'`, `'perspectiveZfar'`, `'color'`, `'intensity'`, `'range'`, `'spotInnerConeAngle'`, `'spotOuterConeAngle'`, `'baseColorFactor'`, `'metallicFactor'`, `'roughnessFactor'`, `'alphaCutoff'`, `'emissiveFactor'`, `'normalScale'`, `'occlusionStrength'`, `'emissiveStrength'`, `'ior'`, `'dispersion'`, `'transmissionFactor'`, `'thicknessFactor'`, `'attenuationDistance'`, `'attenuationColor'`, `'clearcoatFactor'`, `'clearcoatRoughnessFactor'`, `'clearcoatNormalScale'`, `'specularFactor'`, `'specularColorFactor'`, `'sheenColorFactor'`, `'sheenRoughnessFactor'`, `'iridescenceFactor'`, `'iridescenceIor'`, `'iridescenceThicknessMinimum'`, `'iridescenceThicknessMaximum'`, `'anisotropyStrength'`, `'anisotropyRotation'`, `'diffuseTransmissionFactor'`, `'diffuseTransmissionColorFactor'`, `'scatterStrengthFactor'`, `'multiscatterColorFactor'`, `'scatterAnisotropy'`, `'retroreflectionFactor'`, `'textureOffset'`, `'textureRotation'`, `'textureScale'`, `'videoPlayhead'`, `'videoLoop'` |
+| `object` of a pointer | `'node'`, `'mesh'`, `'camera'`, `'light'`, `'material'`, `'texture'`, `'audioNode'`, `'audioSource'` |
+| `property` of a pointer | `'translation'`, `'rotation'`, `'scale'`, `'weights'`, `'visible'`, `'selectable'`, `'hoverable'`, `'orthographicXmag'`, `'orthographicYmag'`, `'orthographicZnear'`, `'orthographicZfar'`, `'perspectiveAspectRatio'`, `'perspectiveYfov'`, `'perspectiveZnear'`, `'perspectiveZfar'`, `'color'`, `'intensity'`, `'range'`, `'spotInnerConeAngle'`, `'spotOuterConeAngle'`, `'baseColorFactor'`, `'metallicFactor'`, `'roughnessFactor'`, `'alphaCutoff'`, `'emissiveFactor'`, `'normalScale'`, `'occlusionStrength'`, `'emissiveStrength'`, `'ior'`, `'dispersion'`, `'transmissionFactor'`, `'thicknessFactor'`, `'attenuationDistance'`, `'attenuationColor'`, `'clearcoatFactor'`, `'clearcoatRoughnessFactor'`, `'clearcoatNormalScale'`, `'specularFactor'`, `'specularColorFactor'`, `'sheenColorFactor'`, `'sheenRoughnessFactor'`, `'iridescenceFactor'`, `'iridescenceIor'`, `'iridescenceThicknessMinimum'`, `'iridescenceThicknessMaximum'`, `'anisotropyStrength'`, `'anisotropyRotation'`, `'diffuseTransmissionFactor'`, `'diffuseTransmissionColorFactor'`, `'scatterStrengthFactor'`, `'multiscatterColorFactor'`, `'scatterAnisotropy'`, `'retroreflectionFactor'`, `'textureOffset'`, `'textureRotation'`, `'textureScale'`, `'videoPlayhead'`, `'videoLoop'`, `'audioGain'`, `'audioDelayTime'`, `'audioFrequency'`, `'audioQualityFactor'`, `'audioDetune'`, `'audioBypass'`, `'audioLoopStart'`, `'audioLoopEnd'`, `'audioOffset'`, `'audioWhen'`, `'audioDuration'`, `'audioPlaybackRate'` |
 | `texture` of a pointer | `'baseColor'`, `'metallicRoughness'`, `'normal'`, `'occlusion'`, `'emissive'`, `'clearcoat'`, `'clearcoatRoughness'`, `'clearcoatNormal'`, `'specular'`, `'specularColor'`, `'sheenColor'`, `'sheenRoughness'`, `'iridescence'`, `'iridescenceThickness'`, `'anisotropy'`, `'diffuseTransmission'`, `'diffuseTransmissionColor'`, `'scatterStrength'`, `'multiscatterColor'`, `'transmission'`, `'thickness'`, `'retroreflection'` |
 | `target` | `'arrayBuffer'`, `'elementArrayBuffer'` |
 | `storage` | `'glb'`, `'file'`, `'dataUri'`, `'bufferView'`, `'decoded'` |
@@ -208,7 +209,7 @@ A read-only glTF document. Its properties are Lua tables that form one graph: a 
 | `file` | string | The path the document was read from. |
 | `asset` | table | `{version, minVersion, generator, copyright, extras, extensions}` of the file. |
 | `scene` | table or nil | The scene to show when the app names none. |
-| `scenes` | list | Scenes, each `{index, name, nodes, imageLight}` with its root nodes and the [image light](#image-lights) of `EXT_lights_image_based` around it, or nil. |
+| `scenes` | list | Scenes, each `{index, name, nodes, imageLight, audioEmitters}` with its root nodes, the [image light](#image-lights) of `EXT_lights_image_based` around it, or nil, and the list of the [audio emitters](#audio-emitters) that sound everywhere in it. |
 | `nodes` | list | [Nodes](#nodes). |
 | `meshes` | list | [Meshes](#meshes) with their primitives. |
 | `materials` | list | [Materials](#materials). |
@@ -220,6 +221,10 @@ A read-only glTF document. Its properties are Lua tables that form one graph: a 
 | `imageLights` | list | [Image lights](#image-lights) of `EXT_lights_image_based`. |
 | `lightProfiles` | list | [Light profiles](#light-profiles) of `EXT_lights_ies`. |
 | `videos` | list | [Videos](#videos) of `KHR_texture_video`. |
+| `audioClips` | list | [Audio clips](#audio-clips) of `KHR_audio_emitter`. |
+| `audioSources` | list | [Audio sources](#audio-sources) of `KHR_audio_emitter`. |
+| `audioEmitters` | list | [Audio emitters](#audio-emitters) of `KHR_audio_emitter`. |
+| `audioGraphs` | list | [Audio graphs](#audio-graphs) of `KHR_audio_graph`. |
 | `skins` | list | Skins, each `{index, name, inverseBindMatrices, skeleton, joints}`, with an accessor, a node and a list of nodes. |
 | `animations` | list | [Animations](#animations). |
 | `accessors` | list | [Accessors](#accessors). |
@@ -234,7 +239,7 @@ A read-only glTF document. Its properties are Lua tables that form one graph: a 
 
 ### Nodes
 
-A node is `{index, name, children, parent, camera, light, profileLight, mesh, skin, matrix, translation, rotation, scale, localMatrix, weights, instanceAttributes, lods, lodCoverages, visible, selectable, hoverable}`. The `children` are node tables and `parent` the one node whose children list it, and `light` is the light of `KHR_lights_punctual` that the node places. The `profileLight` is the light of `EXT_lights_ies` that the node places, `{profile, multiplier, color}` with the table of its [light profile](#light-profiles), the factor of its candela values and its linear color as a `Vec3`, or nil. The `matrix`, a `Mat4`, is there only when the file gives one, and `translation` and `rotation`, a `Vec3` and a `Quat`, and `scale` always hold the transform, split from the matrix when the file gives one. The `localMatrix` is the transform relative to the parent, and `weights` the morph weights that replace those of the mesh, empty when the node keeps them. The `instanceAttributes` map the names of the attributes of the copies of `EXT_mesh_gpu_instancing` to their accessor tables, such as `TRANSLATION`, `ROTATION`, `SCALE` and the attributes of the app that start with an underscore, such as `_ID`, and are empty for a node without copies. The `lods` are the node tables of the lower levels of detail of `MSFT_lod`, each simpler than the one before it, and `lodCoverages` the shares of the screen of `MSFT_screencoverage` in its `extras`, the share below which each level gives way to the next and one more below which the lowest gives way to nothing, both empty without the extension. The booleans `visible`, `selectable` and `hoverable` say whether the node and its descendants show, as `KHR_node_visibility` gives it, and whether a person may select the node and hover over it, as `KHR_node_selectability` and `KHR_node_hoverability` give them, each `true` without its extension.
+A node is `{index, name, children, parent, camera, light, profileLight, audioEmitter, mesh, skin, matrix, translation, rotation, scale, localMatrix, weights, instanceAttributes, lods, lodCoverages, visible, selectable, hoverable}`. The `children` are node tables and `parent` the one node whose children list it, and `light` is the light of `KHR_lights_punctual` that the node places. The `profileLight` is the light of `EXT_lights_ies` that the node places, `{profile, multiplier, color}` with the table of its [light profile](#light-profiles), the factor of its candela values and its linear color as a `Vec3`, or nil. The `audioEmitter` is the [audio emitter](#audio-emitters) that sounds from the node, or nil. The `matrix`, a `Mat4`, is there only when the file gives one, and `translation` and `rotation`, a `Vec3` and a `Quat`, and `scale` always hold the transform, split from the matrix when the file gives one. The `localMatrix` is the transform relative to the parent, and `weights` the morph weights that replace those of the mesh, empty when the node keeps them. The `instanceAttributes` map the names of the attributes of the copies of `EXT_mesh_gpu_instancing` to their accessor tables, such as `TRANSLATION`, `ROTATION`, `SCALE` and the attributes of the app that start with an underscore, such as `_ID`, and are empty for a node without copies. The `lods` are the node tables of the lower levels of detail of `MSFT_lod`, each simpler than the one before it, and `lodCoverages` the shares of the screen of `MSFT_screencoverage` in its `extras`, the share below which each level gives way to the next and one more below which the lowest gives way to nothing, both empty without the extension. The booleans `visible`, `selectable` and `hoverable` say whether the node and its descendants show, as `KHR_node_visibility` gives it, and whether a person may select the node and hover over it, as `KHR_node_selectability` and `KHR_node_hoverability` give them, each `true` without its extension.
 
 ### Meshes
 
@@ -265,6 +270,39 @@ A light profile is `{index, name, storage, bufferView, uri, path}`, the IES file
 ### Videos
 
 A video is `{index, name, storage, bufferView, uri, path, mimeType}`, a file of `KHR_texture_video` that textures play, whose bytes lie in a buffer view, a file beside the document or a `data:` URI. The `uri` and `path`, the path in the content folder, are those of a video in a file beside the document. The reader only checks that the package holds that file, since a video streams while it plays, so [`video.load`](video.md#videoloadfile-options) takes the `path`. The function [`document:readVideo`](#documentreadvideovideo) gives the bytes of any other video. The `mimeType` may name the codecs, such as `'video/webm;codecs=vp9'`.
+
+### Audio clips
+
+An audio clip is `{index, name, storage, bufferView, uri, path, mimeType}`, an encoded sound of the `audio` list of `KHR_audio_emitter`, whose bytes lie in a buffer view, a file beside the document or a `data:` URI. The `uri` and `path`, the path in the content folder, are those of a sound in a file beside the document, which the reader reads with the buffers and the images. The function [`document:readAudioClip`](#documentreadaudioclipclip) gives its bytes.
+
+### Audio sources
+
+An audio source is `{index, name, clip, gain, loop, autoPlay, state, loopStart, loopEnd, offset, when, duration, playbackRate, priority, channelInterpretation}`, which plays a `clip` of `document.audioClips`. The `state` that it starts in is `'playing'`, `'paused'` or `'stopped'`, the one of `KHR_audio_graph` or else the one that `autoPlay` gives. The other fields are those of `KHR_audio_graph`: the loop from `loopStart` to `loopEnd` in seconds, which spans the whole sound while its end is not past its start, the second of the sound that the source starts at, the seconds that it waits before, the longest that it plays, or nil for a source without an end, the speed that it plays at, its priority from 0, the highest, to 256, and how it changes its count of channels, `'speakers'` or `'discrete'`.
+
+### Audio emitters
+
+An audio emitter is `{index, name, gain, sources, positional}`, which sounds the list of its `sources`, or what the audio graphs that name it make in their place. The field `positional` is nil for an emitter that sounds everywhere, and `{coneInnerAngle, coneOuterAngle, coneOuterGain, distanceModel, refDistance, rolloffFactor, maxDistance}` for one that sounds from its node. The angles are in radians and the distances in meters, `distanceModel` is `'linear'`, `'inverse'` or `'exponential'`, and `maxDistance` is nil for an emitter that fades without an end.
+
+### Audio graphs
+
+An audio graph is `{index, name, problem, nodes, connections, inputs, outputs}`. A graph that breaks a rule of `KHR_audio_graph` has no nodes and says why in `problem`, which is nil for every other one.
+
+- A node is `{index, kind, label, bypass}` with the values of its kind, as the table below lists.
+- A connection is `{from, output, to, input}`, the nodes that it joins with the places of their outputs and inputs, counted from zero.
+- An input is `{source, to, input}`, an [audio source](#audio-sources) that feeds a node.
+- An output is `{from, output, emitter}`, a node that feeds an [audio emitter](#audio-emitters).
+
+| Kind | Fields |
+| --- | --- |
+| `'oscillator'` | `waveform`, `'sine'`, `'square'`, `'triangle'`, `'sawtooth'` or `'custom'`, `frequency` in hertz, `detune` in cents and `pulseWidth`, the share of its period that a square wave stays up. |
+| `'gain'` | `gain`, `interpolation`, `'linear'` or `'custom'`, and `duration`, the seconds that a change of the gain takes. |
+| `'delay'` | `delayTime` and `maxDelayTime` in seconds. |
+| `'waveshaper'` | `amount`, `oversample`, which is 1, 2 or 4, and `curve`, a list of numbers from -1 to 1, or nil. |
+| `'lowpass'`, `'highpass'`, `'bandpass'`, `'notch'`, `'allpass'` | `frequency` in hertz and `qualityFactor`. |
+| `'lowShelf'`, `'highShelf'`, `'peak'` | `frequency`, `qualityFactor` and `gain` in decibels. |
+| `'channelSplitter'`, `'channelMerger'` | `channelInterpretation`, `'speakers'` or `'discrete'`. |
+| `'channelMixer'` | `outputChannels` and `channelInterpretation`. |
+| `'audioMixer'` | None. |
 
 ### Animations
 
@@ -329,6 +367,18 @@ local video = require('haylen.video')
 
 local source = document.videos[1]
 local clip = video.load(assets.decode('screen.webm', document:readVideo(source), 'video'), {autoplay = true})
+```
+
+### document:readAudioClip(clip)
+
+Returns the encoded bytes of a sound of the document as a string, for a clip of `document.audioClips`.
+
+```lua
+local assets = require('haylen.assets')
+local audio = require('haylen.audio')
+
+local clip = document.audioClips[1]
+audio.play(assets.decode('horn.ogg', document:readAudioClip(clip), 'sound'))
 ```
 
 ### document:decodeImage(image, options)

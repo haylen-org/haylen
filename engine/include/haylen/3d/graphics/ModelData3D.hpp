@@ -21,6 +21,7 @@
 #include "haylen/3d/graphics/MeshTools3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/SplatData3D.hpp"
+#include "haylen/audio/Emitter.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/Image.hpp"
@@ -39,18 +40,24 @@ struct Document;
 struct Light;
 } // namespace haylen::gltf
 
+namespace haylen::audio {
+class Decoders;
+struct SoundGraphSet;
+} // namespace haylen::audio
+
 namespace haylen::graphics3d {
 
 // A glTF document as the data of a model on the CPU, which a worker builds and `Model3D::create` turns into meshes, textures and materials on the frame thread: the textures decoded for their samplers, the materials, the meshes, the nodes of the scene that the file shows, and the skeleton, skins and clips that move them.
 class ModelData3D final {
   public:
-    // How a document becomes a model: whether its meshes take the normals of `MeshData3D::makeContourNormals`, whether the meshes that `Model3D` makes of it keep their data on the CPU, whether `mergeStaticMeshes` joins those that never move, the options of `addBarycentrics` for meshes that take their coordinates, and the texels along each side of one repeat of the texture coordinates that its procedural graphs paint.
+    // How a document becomes a model: whether its meshes take the normals of `MeshData3D::makeContourNormals`, whether the meshes that `Model3D` makes of it keep their data on the CPU, whether `mergeStaticMeshes` joins those that never move, the options of `addBarycentrics` for meshes that take their coordinates, the texels along each side of one repeat of the texture coordinates that its procedural graphs paint, and the decoders that read its sounds, or none for a model without them.
     struct Options {
         bool contours = true;
         bool keepData = false;
         bool mergeStatic = false;
         std::optional<MeshTools3D::BarycentricOptions> barycentrics{};
         int proceduralSize = 1024;
+        const audio::Decoders* soundDecoders = nullptr;
     };
 
     static constexpr int kMinProceduralSize = 16;
@@ -123,9 +130,12 @@ class ModelData3D final {
     struct Scene {
         std::string name{};
         std::vector<std::size_t> roots{};
+
+        // The emitters that sound everywhere while a copy shows the scene, by their places among those of the sounds.
+        std::vector<std::size_t> emitters{};
     };
 
-    // A node of the file: its name by the rule of `animation3d::GltfNodeNames3D`, which the clips of the file name it by, its parent and children, its transform relative to its parent, its mesh with the skin that bends it, which for a node with the levels of detail of `MSFT_lod` and the shares of the screen of `MSFT_screencoverage` is a mesh of its own whose levels are the meshes of those levels, the morph weights it starts from and the matrices of the copies of `EXT_mesh_gpu_instancing` in its space, which draw the mesh in place of the node itself, its camera, its light of `KHR_lights_punctual` or of `EXT_lights_ies` in the units of the render world, whether it is a bone of the skeleton of the model, whether the physics of `KHR_physics_rigid_bodies` moves it with a motion of its own, whether it shows and whether a person may select it and hover over it, as the extensions of visibility, selectability and hoverability give them, and the `extras` of the file.
+    // A node of the file: its name by the rule of `animation3d::GltfNodeNames3D`, which the clips of the file name it by, its parent and children, its transform relative to its parent, its mesh with the skin that bends it, which for a node with the levels of detail of `MSFT_lod` and the shares of the screen of `MSFT_screencoverage` is a mesh of its own whose levels are the meshes of those levels, the morph weights it starts from and the matrices of the copies of `EXT_mesh_gpu_instancing` in its space, which draw the mesh in place of the node itself, its camera, its light of `KHR_lights_punctual` or of `EXT_lights_ies` in the units of the render world, the emitter of `KHR_audio_emitter` that sounds from it, by its place among those of the sounds, whether it is a bone of the skeleton of the model, whether the physics of `KHR_physics_rigid_bodies` moves it with a motion of its own, whether it shows and whether a person may select it and hover over it, as the extensions of visibility, selectability and hoverability give them, and the `extras` of the file.
     struct Node {
         std::string name{};
         std::optional<std::size_t> parent{};
@@ -137,6 +147,7 @@ class ModelData3D final {
         std::vector<math::Mat4> copies{};
         std::optional<Camera> camera{};
         std::optional<RenderWorld3D::LightOptions> light{};
+        std::optional<std::size_t> emitter{};
         bool bone = false;
         bool simulated = false;
         bool visible = true;
@@ -152,6 +163,24 @@ class ModelData3D final {
         float intensity = 1.0F;
         math::Quat rotation = math::Quat::identity();
         int resolution = 256;
+    };
+
+    // The sounds of `KHR_audio_emitter` and `KHR_audio_graph`, which every copy of the model plays on its own: each source of the file with its priority for the mixer, where a source without a name, or with the name of one before it, takes the name `source` with its place in the file, such as `source 2`, each emitter with its gain and, for one that sounds from a node, its cone and its falloff, the emitters of the graphs without outputs, which sound everywhere, and the sources and the graphs that feed the emitters.
+    struct Sounds {
+        struct Source {
+            std::string name{};
+            std::uint8_t priority = 0;
+        };
+
+        struct Emitter {
+            float gain = 1.0F;
+            std::optional<audio::Emitter> place{};
+        };
+
+        std::vector<Source> sources{};
+        std::vector<Emitter> emitters{};
+        std::vector<std::size_t> everywhere{};
+        std::shared_ptr<const audio::SoundGraphSet> set{};
     };
 
     // The file that the model came from, which messages name, and the packet of metadata of `KHR_xmp_json_ld` that its asset names, such as its title, author and license, or null.
@@ -189,10 +218,14 @@ class ModelData3D final {
     // A sentence for each procedural graph of `KHR_texture_procedurals` that no image shows, such as one that reads the position of the surface, whose textures keep the images that the file gives them, and for each one that paints with fewer texels than the options ask for.
     std::vector<std::string> proceduralNotes{};
 
+    // The sounds of the file, or null for a file without them or data read without the decoders of sounds, with a sentence for each sound that stays silent and for each audio graph that does not play.
+    std::shared_ptr<const Sounds> sounds{};
+    std::vector<std::string> soundNotes{};
+
     // The image-based light of the scene of the file, or none.
     std::optional<Environment> environment{};
 
-    // The objects of a file with behavior graphs of `KHR_interactivity` as the file gives them, without the bytes of its buffers, its images and its light profiles, which the pointers of its graphs name, and the names of the graphs, or null and none for a file without graphs. A graph without a name, or with the name of one before it, takes the name `graph` with its place in the file, such as `graph 1`.
+    // The objects of a file with behavior graphs of `KHR_interactivity` as the file gives them, without the bytes of its buffers, its images, its sounds and its light profiles, which the pointers of its graphs name, and the names of the graphs, or null and none for a file without graphs. A graph without a name, or with the name of one before it, takes the name `graph` with its place in the file, such as `graph 1`.
     std::shared_ptr<const gltf::Document> objects{};
     std::vector<std::string> behaviors{};
 

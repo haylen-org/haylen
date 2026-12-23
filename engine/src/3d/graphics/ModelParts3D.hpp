@@ -14,15 +14,15 @@
 namespace haylen::graphics3d {
 
 class ModelCopies3D;
-class ModelVideos3D;
+struct ModelMedia3D;
 
-// The cameras, the lights, the materials and the environment of a glTF file as one copy of its model shows them, by their index in the file, which a behavior graph reads and changes. A camera and a light change on every node of the copy that holds them. A value that alone fits its property but not the others yet, such as a near plane past the far plane, is kept and shows once the others fit it.
+// The cameras, the lights, the materials, the videos, the sounds and the environment of a glTF file as one copy of its model shows them, by their index in the file, which a behavior graph reads and changes. A camera and a light change on every node of the copy that holds them. A value that alone fits its property but not the others yet, such as a near plane past the far plane, is kept and shows once the others fit it.
 class ModelParts3D final {
   public:
-    // The nodes, the copies and their videos must outlive the parts.
-    ModelParts3D(Model3D source, const ModelNodes3D& tree, const ModelInstancer3D::Types& kinds, ModelCopies3D& store, ModelVideos3D& playing);
+    // The nodes, the copies and what they play must outlive the parts.
+    ModelParts3D(Model3D source, const ModelNodes3D& tree, const ModelInstancer3D::Types& kinds, ModelCopies3D& store, ModelMedia3D& playing);
 
-    // The numbers of a property of a camera, a light, a material or the video of a texture, the first ones of a property of fewer than four.
+    // The numbers of a property of a camera, a light, a material, the video of a texture or a sound, the first ones of a property of fewer than four.
     [[nodiscard]] math::Vec4 read(const gltf::AnimationPointer& pointer) const;
 
     // Gives a property its numbers, which are finite, and returns `false` for numbers that it never takes, which leave it as it is.
@@ -53,7 +53,7 @@ class ModelParts3D final {
     const ModelNodes3D& nodes;
     ModelInstancer3D::Types types;
     ModelCopies3D& copies;
-    ModelVideos3D& videos;
+    ModelMedia3D& media;
     std::vector<gltf::Camera> cameras;
     std::vector<gltf::Light> lights;
     std::vector<gltf::ImageLight> imageLights;

@@ -650,6 +650,18 @@ std::uint64_t LinkValidator::validateTarget(const AnimationPointer& pointer, con
         }
 
         return 1;
+    case AnimationPointer::Object::AudioNode: {
+        requireIndex(pointer.graph, document.audioGraphs.size(), "audio graph", owner);
+        const AudioGraph& graph = document.audioGraphs[pointer.graph];
+        if (graph.problem.empty()) {
+            requireIndex(pointer.index, graph.graph.nodes.size(), "node", owner);
+        }
+
+        return 1;
+    }
+    case AnimationPointer::Object::AudioSource:
+        requireIndex(pointer.index, document.audioSources.size(), "audio source", owner);
+        return 1;
     case AnimationPointer::Object::Material:
         requireIndex(pointer.index, document.materials.size(), "material", owner);
         if (!pointer.isHeldBy(document.materials[pointer.index])) {
@@ -740,9 +752,10 @@ void LinkValidator::validateTextures() {
 
     useWholeViews(document.images, ViewUse::Image, "image");
     useWholeViews(document.videos, ViewUse::Video, "video");
+    useWholeViews(document.audioClips, ViewUse::Sound, "sound");
     useWholeViews(document.lightProfiles, ViewUse::LightProfile, "light profile");
 
-    // A buffer view that an image, a video, a light profile or compressed splats take as a whole is not divided by accessors.
+    // A buffer view that an image, a video, a sound, a light profile or compressed splats take as a whole is not divided by accessors.
     for (std::size_t index = 0; index < document.accessors.size(); ++index) {
         const Accessor& accessor = document.accessors[index];
         const ViewUse use = accessor.bufferView ? viewUses[*accessor.bufferView] : ViewUse::None;
@@ -759,6 +772,8 @@ std::string_view LinkValidator::describeWhole(ViewUse use) noexcept {
         return "an image";
     case ViewUse::Video:
         return "a video";
+    case ViewUse::Sound:
+        return "a sound";
     case ViewUse::LightProfile:
         return "a light profile";
     case ViewUse::Splats:

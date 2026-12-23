@@ -17,6 +17,9 @@ class Decoder {
     // An open file of the format, which decodes into 32-bit floats interleaved by channel, in the channel count and sample rate of the file. It reads its file through the reader that it keeps, in ranges, so a file of any size streams in bounded memory. Only one thread at a time uses a stream, and a read of the file that fails throws from the call that needed the bytes.
     class Stream {
       public:
+        // A second of frames covers a frame thread that stalls for that long.
+        static constexpr double kReadAheadSeconds = 1.0;
+
         Stream() = default;
         virtual ~Stream() = default;
 
@@ -38,6 +41,11 @@ class Decoder {
         // Tells whether the next read would wait for bytes of its file that have not arrived yet, such as those of a file of the network, which `io::PackageReader::isWaiting` answers for the offset that the stream reads next. A voice decodes only once the bytes are there, so the workers that decode never wait for the network. A stream that never waits answers false.
         [[nodiscard]] virtual bool isWaiting() noexcept {
             return false;
+        }
+
+        // Returns how many seconds a voice may decode ahead of what plays, which bounds how long a change of what the stream makes takes to be heard. A stream that makes its frames as it is read, such as the one of a sound graph, gives fewer than the stream of a file, whose frames never change.
+        [[nodiscard]] virtual double getReadAhead() const noexcept {
+            return kReadAheadSeconds;
         }
     };
 

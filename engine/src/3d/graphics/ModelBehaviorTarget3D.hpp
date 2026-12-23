@@ -38,8 +38,8 @@ class ModelBehaviorTarget3D final : public nodes3d::BehaviorTarget3D {
         std::size_t valueCount = 0;
     };
 
-    // The copies, their videos and the renderer must outlive the target.
-    ModelBehaviorTarget3D(const ModelCopies3D::Placed& copy, const nodes3d::Node3D& root, const ModelInstancer3D::Types& kinds, ModelCopies3D& copies, ModelVideos3D& videos, const Renderer3D& drawing);
+    // The copies, what they play and the renderer must outlive the target.
+    ModelBehaviorTarget3D(const ModelCopies3D::Placed& copy, const nodes3d::Node3D& root, const ModelInstancer3D::Types& kinds, ModelCopies3D& copies, ModelMedia3D& media, const Renderer3D& drawing);
 
     [[nodiscard]] std::optional<Property> findProperty(std::string_view pointer) override;
     [[nodiscard]] nodes3d::BehaviorValue3D getProperty(const Property& property) override;

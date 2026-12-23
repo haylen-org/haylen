@@ -25,13 +25,13 @@
 
 namespace haylen::graphics3d {
 
-class ModelVideos3D;
+struct ModelMedia3D;
 
 // The copies of models that the app placed in trees, and the clones of their roots that their trees made, each a copy of its own, which a file that hot reload reads again changes in place. Every handle of the model shows the new file. In each copy, the nodes of the file match the nodes of the new file by their paths of names: a node that stays keeps its transform and the components and children that the app gave it and takes the mesh, the materials, the skin and the morph weights of the new file, while a material that the app gave its mesh stays, a node that the file lost goes with its subtree, and a node that the file gained is placed where the file puts it. Every `animator3d` component that holds the skeleton or the clips of the model takes the new skeleton and the clips of the same names, and every other `mesh3d` component that shows a mesh of the model takes the mesh of the same place in the new file.
 class ModelCopies3D final {
   public:
-    // The videos of the models play for the copies, and must outlive them.
-    ModelCopies3D(ModelInstancer3D::Types kinds, ModelVideos3D& playing) noexcept : types(std::move(kinds)), videos(playing) {}
+    // The videos and the sounds of the models play for the copies, and must outlive them.
+    ModelCopies3D(ModelInstancer3D::Types kinds, ModelMedia3D& playing) noexcept : types(std::move(kinds)), media(playing) {}
 
     // The component types that the copies are made of.
     [[nodiscard]] const ModelInstancer3D::Types& getTypes() const noexcept {
@@ -124,6 +124,9 @@ class ModelCopies3D final {
 
     // Adds a copy to the list, whose tree the copies then follow for the clones of the root.
     void add(Copy copy);
+
+    // Places the emitters of the model of a copy with its nodes, in the scene that the copy shows, or that the file shows once it lost that one.
+    void placeSounds(const Model3D& model, const Copy& copy) const;
     void follow(nodes3d::NodeTree3D& tree);
 
     // Keeps the clone of the root of a copy as a copy of its own, whose nodes stand at the same places under the clone, with materials of its own for those that something animates.
@@ -148,7 +151,7 @@ class ModelCopies3D final {
     [[nodiscard]] static bool ownsMaterial(const Model3D& model, const Material3D& material);
 
     ModelInstancer3D::Types types;
-    ModelVideos3D& videos;
+    ModelMedia3D& media;
     std::vector<Copy> copies;
 
     // The place of each copy by its root, which the copies that leave the list make again.

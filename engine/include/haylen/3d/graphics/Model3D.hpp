@@ -91,6 +91,8 @@ class Model3D final {
     [[nodiscard]] std::span<const graphics::Texture> getTextures() const;
     // The textures of the model that play a video, which play while a copy of the model that `Graphics3DPlugin::instantiate` placed lives.
     [[nodiscard]] std::span<const Video> getVideos() const;
+    // The sounds of the file, which each copy of the model that `Graphics3DPlugin::instantiate` placed plays on its own, or null for a file without them.
+    [[nodiscard]] const std::shared_ptr<const ModelData3D::Sounds>& getSounds() const;
     [[nodiscard]] std::span<const Material3D> getMaterials() const;
 
     // The meshes of the file, a mesh without triangles an invalid handle, such as a mesh of splats alone, and the cloud of gaussian splats of each mesh, if it holds one.
