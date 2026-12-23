@@ -414,8 +414,8 @@ Every value of the contract has one form in Lua, in the arguments that a method 
 | Instances | The objects of registered types, such as a node. |
 | Structs | Tables with the names of their fields. |
 | Lists | Tables of the forms of their items. |
-| Callbacks | Callable objects, which a script calls with the table of the value and releases with `release`, and functions where a script hands a callback over. |
-| Sinks | Callable objects that live for the call that hands them over, and functions where a script hands a sink over. |
+| Callbacks | Callable objects, which a script calls with the table of the value and releases with `release`, and functions, or a callback that the script received, where a script hands a callback over. |
+| Sinks | Callable objects that live for the call that hands them over, and functions, or a sink that the script received, where a script hands a sink over. |
 | Objects of interfaces | Objects with the methods of the interface, and tables with those methods where a script hands one over. |
 
 An object or a sink that the engine lends to a method lives only for that call, so the method calls it there and keeps nothing of it. A table that a script hands over as an object lives for the call, or until the owner of the call ends when the call takes an owner, such as the `add` of a registry. The engine keeps one object for each table that a method gives it, so the `find` of a registry that a script provides must return the same table for the same entry, never a new one at each call. An object with a method `release`, such as the motion of a tween, is the exception: every table is an object of its own until the engine calls its `release`, once. The engine calls no `release` after the plugin stopped, so the `stop` of the plugin lets go of what its objects still hold.

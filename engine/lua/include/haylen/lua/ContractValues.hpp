@@ -75,10 +75,10 @@ class ContractValues final {
         void clear() noexcept;
 
       private:
-        // The Lua function of a sink that a script gave, which stays on the stack of the call that writes into it.
+        // The Lua function of a sink that a script gave, which lasts as long as the call that writes into it, and the coroutine that made the call.
         struct SinkEntry {
             lua_State* state = nullptr;
-            int function = 0;
+            Reference function;
             StructPusher push = nullptr;
         };
 
@@ -157,13 +157,13 @@ class ContractValues final {
     // Pushes a callback that the C++ layer hands to a script as a function that takes the table of its struct, which releases the callback when the script calls `release` or lets go of it.
     static void pushCallback(lua_State* L, HaylenCallback callback, CallbackWriter write);
 
-    // Makes a callback of a Lua function, which receives the table of its struct on the frame thread and lets go of the function once the receiver releases the callback.
+    // Makes a callback of a Lua function, or of a callback that the contract handed to the script, which receives the table of its struct on the frame thread and lets go of the function once the receiver releases the callback.
     [[nodiscard]] static HaylenCallback readCallback(lua_State* L, int index, StructPusher push);
 
     // Pushes a sink as a function that takes the table of one item, which the call lends.
     static void pushSink(lua_State* L, HaylenSink sink, SinkWriter write, Lent& lent);
 
-    // Makes a sink of a Lua function, which receives the table of each item while the call writes them.
+    // Makes a sink of a Lua function, or of a sink that the contract lent to the script, which receives the table of each item while the call writes them.
     [[nodiscard]] static HaylenSink readSink(lua_State* L, int index, StructPusher push, Storage& storage);
 
     // Makes the metatable of the clients of a service or an interface, named after its qualified name, whose `__index` holds the methods of the client, which `lua::ContractClients::install` does for every one as the Lua state starts.
@@ -215,6 +215,9 @@ class ContractValues final {
     static void releaseFunction(void* user) noexcept;
     static void writeSink(void* user, const void* item) noexcept;
     static void endLent(lua_State* L, int index);
+
+    // Checks that the value at index is a function or one of the callable objects of the metatable.
+    static void requireCallable(lua_State* L, int index, const char* metatable);
 
     static int callCallback(lua_State* L);
     static int releaseCallback(lua_State* L);

@@ -2,13 +2,16 @@
 
 #include <lua.hpp>
 
+#include <cstdint>
 #include <functional>
 #include <map>
 #include <memory>
 #include <span>
 #include <string>
 #include <utility>
+#include <vector>
 
+#include "haylen/2d/procedural/Generators2DClient.hpp"
 #include "haylen/core/Application.hpp"
 #include "haylen/core/EasingRegistry.hpp"
 #include "haylen/core/Engine.hpp"
@@ -85,6 +88,10 @@ class ScriptedPluginTest : public ::testing::Test {
         }
         lua_pop(L, 2);
         return seen;
+    }
+
+    static void collectRoom(void* user, const void* item) {
+        static_cast<std::vector<procedural2d::Generators2DClient::Room>*>(user)->push_back(procedural2d::Generators2DClient::Room::fromC(*static_cast<const HaylenProcedural2DGenerators2DRoom*>(item)));
     }
 
     // Whether the easing registry still holds the curve that the plugin `curves` contributes.
@@ -265,6 +272,56 @@ TEST_F(ScriptedPluginTest, WrapsAServiceOfTheContractAndCallsTheProviderInsideIt
     EXPECT_EQ(preferences.get("audio.volume"), "0.5");
     EXPECT_EQ(fixture.lua("return tostring(writes)"), "1");
     EXPECT_TRUE(preferences.remove("audio.volume"));
+}
+
+// The plugin `layers` hands the sink of the generators to the ones inside it, once through a function of its own, and the callback of every timer to the timers inside it from a coroutine.
+TEST_F(ScriptedPluginTest, HandsTheSinksAndTheCallbacksItReceivesToTheProviderInsideIt) {
+    // clang-format off
+    test::LuaFixture fixture({
+        {"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "plugins": {"layers": {}}})"},
+        {"plugins/layers/plugin.json", R"({"contract": 1, "id": "layers", "version": "1.0.0", "platforms": ["ios"], "parts": {"lua": {"wraps": ["haylen.procedural2d.Generators2D", "haylen.timers.Timers"]}}})"},
+        {"plugins/layers/source/plugin.lua", R"(
+            local Layers = {}
+
+            function Layers.forward(inner, methods)
+                return setmetatable(methods, {__index = function(_, name)
+                    return function(_, ...) return inner[name](inner, ...) end
+                end})
+            end
+
+            Layers.wraps = {
+                ['haylen.procedural2d.Generators2D'] = function(inner)
+                    return Layers.forward(inner, {generateDungeon = function(_, rooms, options)
+                        seen = 0
+                        inner:generateDungeon(function(room) seen = seen + room.width end, options)
+                        return inner:generateDungeon(rooms, options)
+                    end})
+                end,
+                ['haylen.timers.Timers'] = function(inner)
+                    return Layers.forward(inner, {after = function(_, seconds, fired, options)
+                        return coroutine.wrap(function() return inner:after(seconds, fired, options) end)()
+                    end})
+                end,
+            }
+
+            return Layers
+        )"},
+        {"source/main.lua", "require('haylen.timer').after(0.01, function() fired = true end)"},
+    });
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return tostring(fired)") == "true"; }));
+
+    const auto generators = fixture.engine().getClient<procedural2d::Generators2DClient>();
+    std::vector<procedural2d::Generators2DClient::Room> rooms;
+    static_cast<void>(generators.generateDungeon(HaylenSink{.write = &ScriptedPluginTest::collectRoom, .user = &rooms}, {.method = procedural2d::DungeonMethod::Bsp, .width = 60, .height = 40, .minimumRoomSize = 4, .maximumRoomSize = 8, .minimumLeafSize = 10, .maximumRooms = 8, .roomAttempts = 100, .padding = 1, .seed = 9, .next = nullptr}));
+    ASSERT_FALSE(rooms.empty());
+    std::int32_t width = 0;
+    for (const procedural2d::Generators2DClient::Room& room : rooms) {
+        width += room.width;
+    }
+
+    EXPECT_EQ(fixture.lua("return seen"), std::to_string(width));
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
 // The plugin `curves` adds an easing curve to the registry of the contract from its plugin file, which the plugin owns, so the curve eases while the plugin runs and leaves the registry as the plugin stops.

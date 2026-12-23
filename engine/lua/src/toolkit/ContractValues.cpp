@@ -311,9 +311,15 @@ int ContractValues::collectCallback(lua_State* L) {
     return 0;
 }
 
+void ContractValues::requireCallable(lua_State* L, int index, const char* metatable) {
+    if (luaL_testudata(L, index, metatable) == nullptr) {
+        ValueCheck::requireType(L, index, LUA_TFUNCTION);
+    }
+}
+
 HaylenCallback ContractValues::readCallback(lua_State* L, int index, StructPusher push) {
-    ValueCheck::requireType(L, index, LUA_TFUNCTION);
-    auto* entry = new FunctionCallback{.function = Reference(Runtime::getMainThread(L), lua_absindex(L, index)), .push = push};
+    requireCallable(L, index, kCallbackType);
+    auto* entry = new FunctionCallback{.function = Reference(L, index), .push = push};
     return {.invoke = &invokeFunction, .user = entry, .release = &releaseFunction};
 }
 
@@ -358,10 +364,9 @@ int ContractValues::callSink(lua_State* L) {
     return 0;
 }
 
-// The function stays on the stack of the call while the sink lives, so the sink needs no reference.
 HaylenSink ContractValues::readSink(lua_State* L, int index, StructPusher push, Storage& storage) {
-    ValueCheck::requireType(L, index, LUA_TFUNCTION);
-    auto entry = std::make_unique<Storage::SinkEntry>(Storage::SinkEntry{.state = L, .function = lua_absindex(L, index), .push = push});
+    requireCallable(L, index, kSinkType);
+    auto entry = std::make_unique<Storage::SinkEntry>(Storage::SinkEntry{.state = L, .function = Reference(L, index), .push = push});
     const HaylenSink sink{.write = &writeSink, .user = entry.get()};
     storage.sinks.push_back(std::move(entry));
     return sink;
@@ -372,7 +377,7 @@ void ContractValues::writeSink(void* user, const void* item) noexcept {
     try {
         // clang-format off
         Runtime::protectedRun(entry->state, [entry, item](lua_State* running) {
-            lua_pushvalue(running, entry->function);
+            entry->function.push(running);
             entry->push(running, item);
             lua_call(running, 1, 0);
         });
