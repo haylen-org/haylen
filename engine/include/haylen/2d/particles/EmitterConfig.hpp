@@ -229,7 +229,7 @@ struct EmitterConfig {
         core::Lifetime lifetime{};
     };
 
-    graphics::Texture texture;
+    graphics::Texture texture{};
     std::vector<math::Rect2D> frames{};
     FrameGrid frameGrid{};
     FrameMode frameMode = FrameMode::OverLife;

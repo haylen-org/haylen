@@ -48,7 +48,7 @@ class ComputeProgram final {
 
     // What a dispatch binds at a binding, in the place of the binding in `getBindings`: a buffer with the offset of its block for a uniform buffer, a buffer for a storage buffer, a storage texture with its mip level for a storage image, and a texture for a texture.
     struct Resource {
-        Buffer buffer;
+        Buffer buffer{};
         std::size_t offset = 0;
         Texture texture{};
         int mipLevel = 0;

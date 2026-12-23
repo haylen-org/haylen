@@ -31,9 +31,9 @@ struct ContactRules2D {
         std::optional<float> restitution{};
     };
 
-    std::vector<IgnoredCategories> ignoredCategories;
-    std::vector<IgnoredGroups> ignoredGroups;
-    std::vector<Material> materials;
+    std::vector<IgnoredCategories> ignoredCategories{};
+    std::vector<IgnoredGroups> ignoredGroups{};
+    std::vector<Material> materials{};
 
     [[nodiscard]] bool empty() const noexcept {
         return ignoredCategories.empty() && ignoredGroups.empty() && materials.empty();

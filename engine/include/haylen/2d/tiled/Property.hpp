@@ -10,7 +10,7 @@ namespace haylen::tiled {
 struct Property {
     std::string name;
     std::string type;
-    std::string propertyType;
+    std::string propertyType{};
     core::Json value{};
 };
 
