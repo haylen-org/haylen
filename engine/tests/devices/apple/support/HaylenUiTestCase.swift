@@ -441,7 +441,17 @@ class HaylenUiTestCase: XCTestCase {
     // Saves a picture of the window of the app as a PNG named after the text in the folder of the screenshots of the run, which on a device is relative to the container of the runner. The runner of the Mac runs in a sandbox that writes nowhere outside its container, so there the picture is an attachment of the result bundle, which "haylen app test" exports into the folder of the screenshots.
     func saveScreenshot(_ name: String) throws {
         let window = app.windows.firstMatch
-        let screenshot = window.exists ? window.screenshot() : app.screenshot()
+        try save(window.exists ? window.screenshot() : app.screenshot(), name)
+    }
+
+#if os(visionOS)
+    // Saves a picture of what the person sees while an immersive space of the app with full immersion shows, which hides everything but the app, in the folder of "saveScreenshot".
+    func saveSpaceScreenshot(_ name: String) throws {
+        try save(XCUIScreen.main.screenshot(), name)
+    }
+#endif
+
+    private func save(_ screenshot: XCUIScreenshot, _ name: String) throws {
 #if os(macOS)
         let attachment = XCTAttachment(screenshot: screenshot, quality: .original)
         attachment.name = name

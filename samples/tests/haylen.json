@@ -24,6 +24,9 @@
     "debug": {
         "console": true
     },
+    "xr": {
+        "modes": ["immersiveVr"]
+    },
     "storage": {
         "appGroups": ["group.com.haylen.app.tests"]
     },
@@ -88,6 +91,9 @@
             "manifest": {
                 "permissions": ["android.permission.ACCESS_LOCAL_NETWORK"]
             }
+        },
+        "visionos": {
+            "minimumSystemVersion": "26.0"
         }
     },
     "profiles": {

@@ -158,7 +158,7 @@ function Controllers:update(dt)
             pointing = pointing + 1
         end
     end
-    self:status(string.format('The session is "%s" with %d sources of input, %d rays on a target, "select" %s and "grab" %s.', session.state, #session.inputSources, pointing, input.down('select') and 'down' or 'up', input.down('grab') and 'down' or 'up'))
+    self:status(string.format('The session is "%s" with %d views and %d sources of input, %d rays on a target, "select" %s and "grab" %s.', session.state, #session.views, #session.inputSources, pointing, input.down('select') and 'down' or 'up', input.down('grab') and 'down' or 'up'))
 end
 
 function Controllers:drawViews()

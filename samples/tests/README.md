@@ -1250,7 +1250,7 @@ The standard modules that every Lua app requires by name, such as "async", "http
 
 #### XR (XRS)
 
-The runtimes of XR with the support of each mode, the sessions of the app with their states, views and spaces, the runtime "inline" of every window, the controllers with their rays, and augmented reality with the camera, the depth, the light, the planes and the hits of a room. The tests are in `source/categories/xr/`.
+The runtimes of XR with the support of each mode, the sessions of the app with their states, views and spaces, the runtime "inline" of every window, the controllers with their rays, and augmented reality with the camera, the depth, the light, the planes and the hits of a room. The `haylen.json` of the project names `immersiveVr` in `xr.modes`, so its visionOS app holds an immersive space and runs from visionOS 26. The tests are in `source/categories/xr/`.
 
 | Code | Test | What it shows | Unsupported on |
 | --- | --- | --- | --- |
