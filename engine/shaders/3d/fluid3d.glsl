@@ -785,7 +785,7 @@ void main() {
         for (int step = 0; step < 27; ++step) {
             ivec3 beside = ivec3(step % 3, step / 3 % 3, step / 9) - 1;
             ivec3 away = abs(beside);
-            sum += level_values[sampleIndex(clamp(place + beside, ivec3(0), counts - 1))] * float(8 >> (away.x + away.y + away.z));
+            sum += level_values[sampleIndex(clamp(place + beside, ivec3(0), counts - 1))] * float(8u >> uint(away.x + away.y + away.z));
         }
 
         level = mix(level, sum / 64.0, softness);
