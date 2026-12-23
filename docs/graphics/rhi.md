@@ -59,7 +59,7 @@ Every renderer, the built-in ones and the renderers of plugins, reaches the GPU 
 - `getOffscreenFormat()` names the format of the offscreen images that renderers draw into before the screen.
 - `createRenderTarget(width, height, options, attachments)` makes a render target with its colors, its depth, its samples and its resolves, and `RenderTarget::getColorAttachment`, `getDepthAttachment` and `losesSamples` name the images that a pass draws into.
 - `retain(texture)` keeps a texture alive until the frame ends with `collectGarbage`, once however many draws use it, so a draw recorded in the frame never loses its texture before the frame is submitted.
-- `own(handle)` wraps an image, a buffer, a program, a pipeline or a sampler that the renderer made, such as a sampler that compares depths, in a `graphics::GpuObject`, which hands it to the graveyard of the device when it goes, so the device destroys it once no frame in flight uses it.
+- `own(handle)` wraps an image, a buffer, a program, a pipeline, a sampler or a set of occlusion queries that the renderer made, such as a sampler that compares depths, in a `graphics::GpuObject`, which hands it to the graveyard of the device when it goes, so the device destroys it once no frame in flight uses it.
 
 The handle of a texture holds a `graphics::TextureResource`, whose accessors give the image, the sampler, the format, the type, the mip levels, which renderers bind. A `graphics::Shader` makes its programs on the device with `getProgram(device, name)`, finds the vertex inputs of a program with `findAttribute`, compiles ahead with `prepare` and keeps the pipelines that renderers make from its programs under their own keys with `findPipeline` and `keepPipeline`, which go with the programs once the shader changes.
 
@@ -355,6 +355,41 @@ device.endPass();
 ```
 
 Each graphics API draws the views its own way. Vulkan sets the mask of the views in the rendering info or the render pass, OpenGL, OpenGL ES and WebGL2 attach the layers through `glFramebufferTextureMultiviewOVR`, and Metal draws every instance once for each view into the layer of its view through layered rendering, with the first view and the count of views in the vertex buffer 24, which the compiled vertex stage reads. Direct3D 12 draws them through view instancing: the pipeline names a layer for each view, one view of each attachment spans both layers, and the vertex stage reads `SV_ViewID`, which only the DXIL of shader model 6.1 has. The device reports the capability on a driver that runs shader model 6.1 and any tier of view instancing, since the tier only tells how much of the work the views share. Direct3D 11 and WebGPU have no views, so they report no capability, and a renderer draws one pass for each view there.
+
+### Occlusion queries
+
+An occlusion query tells whether any sample of some draws passed the depth and stencil tests, so a renderer learns whether something shows behind what it already drew. A set holds from 1 to `Device::kMaxQueries` queries. The renderer makes it with `makeQuerySet`, a pass names it in `queries` of its `PassDesc`, and the draws and bundles between `beginOcclusionQuery(index)` and `endOcclusionQuery()` belong to the query of that index. `Capabilities::occlusionQueries` says whether the device has them.
+
+```cpp
+const gpu::Device::QuerySet queries = device.makeQuerySet({.count = 1, .label = "lamp"});
+device.beginPass({.depth = {.image = depth, .load = gpu::Device::LoadAction::Load}, .label = "lamp", .queries = queries});
+device.applyPipeline(depthOnly);
+device.applyUniforms(0, std::as_bytes(std::span(boxMatrix)));
+device.beginOcclusionQuery(0);
+device.draw(0, 36, 1);
+device.endOcclusionQuery();
+device.endPass();
+device.commit();
+
+const std::optional<bool> visible = device.getOcclusionResult(queries, 0);
+```
+
+`getOcclusionResult` never waits for the GPU. It returns what the last frame that the GPU finished found, so the answer comes a few frames after the frame that asked, and it returns nothing until the first such frame finished. A query that a later frame does not run keeps its last answer. The answer says only whether something passed and not how many samples did, since WebGPU, WebGL2 and OpenGL ES count none.
+
+These rules hold on every device, and breaking one throws `gpu::ContractError` of the rule `Query`:
+
+- Only a pass into images of one view runs queries. Metal draws the swapchain passes that follow one another as one pass, whose queries share one set, and the graphics APIs count the samples of several views in different ways.
+- Queries never nest, and each one ends before its pass does.
+- A frame runs each query of a set at most once.
+
+| Device | How a query runs |
+| --- | --- |
+| Metal | `setVisibilityResultMode:offset:` with the mode `Boolean`, into a shared buffer for each frame in flight. |
+| Direct3D 12 | `D3D12_QUERY_TYPE_BINARY_OCCLUSION` of a query heap, which the frame resolves into a buffer that the CPU reads. |
+| Direct3D 11 | `D3D11_QUERY_OCCLUSION`, read with `D3D11_ASYNC_GETDATA_DONOTFLUSH`. |
+| Vulkan | A pool of `VK_QUERY_TYPE_OCCLUSION` with a range for each frame in flight. |
+| OpenGL, OpenGL ES and WebGL2 | `GL_ANY_SAMPLES_PASSED`, read once `GL_QUERY_RESULT_AVAILABLE` says that the answer is there. |
+| WebGPU | A `GPUQuerySet` of the type `occlusion`, which the frame resolves into a buffer that the device maps. |
 
 ## Uploads
 
@@ -795,6 +830,8 @@ The graphics device of the renderers makes the textures that compute programs wr
 | `depthResolves` | The modes of `DepthResolve` that a pass resolves a multisampled depth by, as bits that `hasDepthResolve(mode)` reads, 0 on a device without depth resolves. |
 | `memorylessAttachments` | Whether transient images take no memory. |
 | `gpuTiming` | Whether `getGpuFrameSeconds` measures the time the GPU took for a frame. |
+| `passTiming` | Whether `getPassTimes` returns the time the GPU took for each pass, while `setPassTiming` asks for it. |
+| `occlusionQueries` | Whether passes run [occlusion queries](#occlusion-queries). |
 | `maxAnisotropy` | The most samples of anisotropic filtering that a sampler takes, 1 without anisotropic filtering. |
 | `maxLodBias` | The largest bias of the level of detail that a sampler adds in either direction, 0 where samplers take no bias. |
 | `borderColors` | Whether samplers read a border color through `Wrap::ClampToBorder`. |
@@ -913,6 +950,18 @@ Each device turns the messages of its API into lines of the engine log, errors a
 
 For profiling, `getGpuFrameSeconds()` returns the time the GPU took for the last frame it finished, where `Capabilities::gpuTiming` is true, and `readPools(pools)` reports how many objects of each kind exist. The debug overlay and [`debug.stats()`](../lua-api/debug.md) show both.
 
+The device also measures each pass of a frame, where `Capabilities::passTiming` is true. The measuring costs the GPU a little for every pass, so it is off until `setPassTiming(true)`. From then on `getPassTimes()` returns a `PassTime` for each pass and compute pass of the last frame that the GPU finished, in their order, with the label of the pass, whether it is a compute pass and its seconds. The list is empty on a device without the capability, while nothing measures and until the first measured frame finished, so a time that nobody measured never reads as 0. The debug plugin turns the measuring on with `setPassTiming`, which [`debug.setPassTiming`](../lua-api/debug.md#debugsetpasstimingenabled) reaches from Lua, and a trace turns it on while it records.
+
+```cpp
+device.setPassTiming(true);
+
+for (const gpu::Device::PassTime& pass : device.getPassTimes()) {
+    haylen::core::Log::info("{} took {:.2f} ms.", pass.label, pass.seconds * 1000.0);
+}
+```
+
+A GPU overlaps the work of passes that follow one another, so the time of a pass counts from the end of the pass before it, and the times of the passes add up to the time the GPU worked on them. A swapchain pass that keeps what the one right before it drew runs as part of that one on Metal, whose time then holds both. A frame of more than 128 passes leaves the ones after them out.
+
 ## Frame captures
 
 A frame capture records every command of the device during some frames into a file that the debugger of a capture tool opens, which replays each pass and draw with its pipeline, bindings, buffers and images. Each device names its tool with `getCaptureSupport()`, which returns `{tool, missing}`: the `gpu::CaptureTool` it captures with, named by its `core::EnumNames` specialization, or `None` with the sentence that says what is missing and how to get it. A capture tool hooks the graphics API before the device exists, so a device finds its tool when it starts and never loads one itself. Every device answers its capture calls through one `gpu::FrameCapture` of `engine/src/gpu/FrameCapture.hpp`, which holds the `FrameCapture::Tool` that the device found, or the sentence of what is missing, and keeps the order of the captures in the rules of the device.
@@ -956,6 +1005,8 @@ A frame capture records every command of the device during some frames into a fi
 - The swapchain passes of a frame into one surface follow one another.
 - Pools hold at most the sizes that `NullDevice.hpp` declares, so a leak of GPU objects fails a test.
 - A capture begins and ends in turn outside a pass, only on a device that a test made with a capture tool.
+- An occlusion query follows the [rules of occlusion queries](#occlusion-queries). The null device answers a query with `true` when it ran a draw, unless a test set `hideQueries`, and only after the commit of its frame.
+- The null device measures no pass, so it reports no `passTiming`, until a test names the seconds of every pass with `measurePasses`.
 - The wait for the display comes outside a pass.
 - A trim comes outside a pass. The device holds the memory of the buffers and images it destroyed as spare bytes until a trim gives it back, the way a device keeps its empty memory blocks, and `getTrimCount` tells how often the engine trimmed it.
 
@@ -1021,6 +1072,8 @@ The matrix lists what each device reports. "From the GPU" means that the device 
 | Bundles recorded by the graphics API | No | No | No | No | No | No | Render bundles |
 | Largest uniform block | The largest buffer of the GPU | 65536 bytes | From the GPU, as `maxUniformBufferRange` | From the GPU, as `GL_MAX_UNIFORM_BLOCK_SIZE` | From the GPU, as `GL_MAX_UNIFORM_BLOCK_SIZE` | From the GPU, as `GL_MAX_UNIFORM_BLOCK_SIZE` | From the adapter, at most 65536 bytes |
 | GPU timing | Yes | Yes | Where the queue writes timestamps | Yes | With `GL_EXT_disjoint_timer_query` | With `EXT_disjoint_timer_query_webgl2` | With the feature `timestamp-query` |
+| Timing of each pass | Where the GPU samples timestamps at the boundaries of a stage, as the Apple GPUs outside the simulators do | Yes | Where the queue writes timestamps | Yes | With `GL_EXT_disjoint_timer_query` | With `EXT_disjoint_timer_query_webgl2` | With the feature `timestamp-query` |
+| Occlusion queries | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
 | First row of a render target | Top | Top | Top | Top | Top | Top | Top |
 | Range of depth | 0 to 1 | 0 to 1 | 0 to 1 | 0 to 1 with `glClipControl` of OpenGL 4.5 or `GL_ARB_clip_control`, -1 to 1 without | 0 to 1 with `GL_EXT_clip_control`, -1 to 1 without | 0 to 1 with `EXT_clip_control`, -1 to 1 without | 0 to 1 |
 | Passes of two views | The Apple5 and Mac2 families, through layered rendering | On Direct3D 12 with shader model 6.1 and view instancing | With the feature `multiview` | With `GL_OVR_multiview2` | With `GL_OVR_multiview2` | With `OVR_multiview2` | No |

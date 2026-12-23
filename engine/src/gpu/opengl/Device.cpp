@@ -123,6 +123,7 @@ Device::~Device() {
         }
     }
 
+    querySets.forEach([&](const QuerySetRecord& record) { gl.deleteQueries(static_cast<Gl::Sizei>(record.names.size()), record.names.data()); });
     buffers.forEach([&](const BufferRecord& record) { gl.deleteBuffers(1, &record.name); });
     samplers.forEach([&](const SamplerRecord& sampler) { gl.deleteSamplers(1, &sampler.name); });
     images.forEach([&](const ImageRecord& record) { deleteImage(record); });
@@ -245,6 +246,8 @@ void Device::readCapabilities() {
     }
 
     capabilities.gpuTiming = timer.isAvailable();
+    capabilities.passTiming = timer.isAvailable();
+    capabilities.occlusionQueries = true;
 
     // Every flavour makes and samples images of every uncompressed format and of the compressed families its version or extensions hold, and OpenGL ES and WebGL2 draw into float formats and filter 32-bit floats only with their extensions. The levels that `glGenerateMipmap` fills take a color format that the context both draws into and filters, which OpenGL ES and WebGL2 ask for.
     for (std::size_t index = 0; index < capabilities.formats.size(); ++index) {
@@ -553,6 +556,14 @@ std::optional<double> Device::getGpuFrameSeconds() const noexcept {
     return timer.getSeconds();
 }
 
+void Device::setPassTiming(bool enabled) {
+    timer.setPassTiming(enabled);
+}
+
+std::span<const Device::PassTime> Device::getPassTimes() const noexcept {
+    return timer.getPassTimes();
+}
+
 void Device::readPools(std::vector<Pool>& pools) const {
     pools.assign({
         {.name = "images", .used = images.size(), .size = images.capacity()},
@@ -560,6 +571,7 @@ void Device::readPools(std::vector<Pool>& pools) const {
         {.name = "samplers", .used = samplers.size(), .size = samplers.capacity()},
         {.name = "programs", .used = programs.size(), .size = programs.capacity()},
         {.name = "pipelines", .used = pipelines.size(), .size = pipelines.capacity()},
+        {.name = "querySets", .used = querySets.size(), .size = querySets.capacity()},
     });
 }
 
@@ -1023,6 +1035,52 @@ Device::Pipeline Device::makeComputePipeline(const ComputePipelineDesc& desc) {
     return {pipelines.add(std::move(record))};
 }
 
+// Each frame in flight runs the queries of a set in names of its own, so the answers of a frame stay readable while the next one runs the same queries.
+Device::QuerySet Device::makeQuerySet(const QuerySetDesc& desc) {
+    if (isLost()) {
+        return {};
+    }
+
+    QueryResults::check(desc, capabilities);
+    QuerySetRecord record{.results = QueryResults(desc.count, kFramesInFlight), .names = std::vector<Gl::Uint>(static_cast<std::size_t>(desc.count) * kFramesInFlight)};
+    gl.genQueries(static_cast<Gl::Sizei>(record.names.size()), record.names.data());
+    return {querySets.add(std::move(record))};
+}
+
+std::optional<bool> Device::getOcclusionResult(QuerySet queries, int index) const {
+    if (isLost()) {
+        return std::nullopt;
+    }
+
+    return querySets.get(queries.id).results.getResult(index);
+}
+
+// The queries that the last frame of the slot ran have their answers once the GPU finished it. A page may open a frame before that, and a query without an answer then keeps the one of an earlier frame.
+void Device::collectQueries(std::size_t slot) {
+    // clang-format off
+    querySets.forEach([this, slot](QuerySetRecord& record) {
+        record.results.collect(slot, [this, slot, &record](std::uint32_t index) -> std::optional<bool> {
+            const Gl::Uint name = record.getName(slot, index);
+            Gl::Uint value = 0;
+            gl.getQueryObjectuiv(name, Gl::kQueryResultAvailable, &value);
+            if (value == 0) {
+                return std::nullopt;
+            }
+
+            gl.getQueryObjectuiv(name, Gl::kQueryResult, &value);
+            return value != 0;
+        });
+    });
+    // clang-format on
+}
+
+void Device::destroy(QuerySet queries) noexcept {
+    const std::optional<QuerySetRecord> record = querySets.remove(queries.id);
+    if (record && !context->isLost()) {
+        gl.deleteQueries(static_cast<Gl::Sizei>(record->names.size()), record->names.data());
+    }
+}
+
 void Device::destroy(Buffer buffer) noexcept {
     const std::optional<BufferRecord> record = buffers.remove(buffer.id);
     if (!record) {
@@ -1141,6 +1199,7 @@ void Device::beginFrame() {
     }
 
     uniformRing.beginFrame(frameIndex);
+    collectQueries(frameIndex % kFramesInFlight);
     timer.beginFrame();
 }
 
@@ -1444,7 +1503,7 @@ void Device::beginSwapchainPass(const PassDesc& desc) {
         framebuffer = drawable.scaled ? drawable.scaled->getFramebuffer() : 0;
     }
 
-    timer.beginPass();
+    timer.beginPass(desc.label, false);
     pass.framebuffer = framebuffer;
     state.bindDrawFramebuffer(framebuffer);
     state.setFramebufferSrgb(false);
@@ -1499,7 +1558,7 @@ void Device::beginOffscreenPass(const PassDesc& desc, const PassRules::Extent& e
     const bool external = first != nullptr && first->description.framebuffer;
     pass.framebuffer = external ? first->name : framebuffers.get(key, desc.label);
     pass.srgb = srgb;
-    timer.beginPass();
+    timer.beginPass(desc.label, false);
     state.bindDrawFramebuffer(pass.framebuffer);
     state.setFramebufferSrgb(srgb);
     loadAttachments();
@@ -2026,6 +2085,32 @@ void Device::endPass() {
     applied = nullptr;
 }
 
+void Device::beginOcclusionQuery(int index) {
+    if (isLost()) {
+        return;
+    }
+
+    // clang-format off
+    const FrameRules::OcclusionQuery query = rules.beginOcclusionQuery(index, [this](QuerySet queries) {
+        QuerySetRecord* record = querySets.find(queries.id);
+        return record == nullptr ? nullptr : &record->results;
+    });
+    // clang-format on
+    const std::size_t slot = frameIndex % kFramesInFlight;
+    QuerySetRecord& record = querySets.get(query.queries.id);
+    gl.beginQuery(Gl::kAnySamplesPassed, record.getName(slot, static_cast<std::uint32_t>(index)));
+    record.results.run(slot, index);
+}
+
+void Device::endOcclusionQuery() {
+    if (isLost()) {
+        return;
+    }
+
+    static_cast<void>(rules.endOcclusionQuery());
+    gl.endQuery(Gl::kAnySamplesPassed);
+}
+
 void Device::beginBundle(const BundleDesc& desc) {
     if (isLost()) {
         return;
@@ -2068,7 +2153,7 @@ void Device::beginComputePass(std::string_view label) {
         pass.grouped = true;
     }
 
-    timer.beginPass();
+    timer.beginPass(label, true);
 }
 
 void Device::applyComputePipeline(Pipeline pipeline) {

@@ -39,6 +39,7 @@ Device::Capabilities NullDevice::getDefaultCapabilities() noexcept {
     capabilities.externalFramebuffers = true;
     capabilities.foveatedImages = true;
     capabilities.multiview = true;
+    capabilities.occlusionQueries = true;
     capabilities.compute = true;
     capabilities.frameImports = kFrameImports;
     capabilities.frameFormats = kFrameFormats;
@@ -141,6 +142,14 @@ std::optional<double> NullDevice::getGpuFrameSeconds() const noexcept {
     return std::nullopt;
 }
 
+void NullDevice::setPassTiming(bool enabled) {
+    passTimes.setEnabled(enabled && features.passTiming);
+}
+
+std::span<const Device::PassTime> NullDevice::getPassTimes() const noexcept {
+    return passTimes.getTimes();
+}
+
 void NullDevice::readPools(std::vector<Pool>& pools) const {
     pools.assign({
         {.name = "images", .used = images.size(), .size = kImagePoolSize},
@@ -149,6 +158,7 @@ void NullDevice::readPools(std::vector<Pool>& pools) const {
         {.name = "programs", .used = programs.size(), .size = kProgramPoolSize},
         {.name = "pipelines", .used = pipelines.size(), .size = kPipelinePoolSize},
         {.name = "bundles", .used = bundles.size(), .size = kBundlePoolSize},
+        {.name = "querySets", .used = querySets.size(), .size = kQuerySetPoolSize},
     });
 }
 
@@ -344,6 +354,28 @@ void NullDevice::destroy(Pipeline pipeline) noexcept {
 
 void NullDevice::destroy(Bundle bundle) noexcept {
     bundles.destroy(bundle);
+}
+
+void NullDevice::destroy(QuerySet queries) noexcept {
+    querySets.remove(queries.id).reset();
+}
+
+Device::QuerySet NullDevice::makeQuerySet(const QuerySetDesc& desc) {
+    if (isLost()) {
+        return {};
+    }
+
+    QueryResults::check(desc, features);
+    requireRoom(querySets.size(), kQuerySetPoolSize, "The graphics device has no room for another set of queries. At most {} sets can exist at once.");
+    return {querySets.add({.results = QueryResults(desc.count, 1), .visible = std::vector<bool>(static_cast<std::size_t>(desc.count))})};
+}
+
+std::optional<bool> NullDevice::getOcclusionResult(QuerySet queries, int index) const {
+    if (isLost()) {
+        return std::nullopt;
+    }
+
+    return querySets.get(queries.id).results.getResult(index);
 }
 
 NullDevice::BufferState& NullDevice::getBuffer(Buffer buffer) {
@@ -548,6 +580,7 @@ void NullDevice::beginPass(const PassDesc& desc) {
     appliedScissor = {};
     appliedUniforms.clear();
     recordPass(desc);
+    static_cast<void>(passTimes.addPass(0, desc.label, false));
 }
 
 void NullDevice::applyViewport(const math::Rect2D& pixels) {
@@ -682,6 +715,34 @@ void NullDevice::endPass() {
     rules.endPass();
 }
 
+// The draws of a pass and those of its indirect calls count alike, since a record of either stands for draws that the GPU would test.
+void NullDevice::beginOcclusionQuery(int index) {
+    if (isLost()) {
+        return;
+    }
+
+    // clang-format off
+    static_cast<void>(rules.beginOcclusionQuery(index, [this](QuerySet queries) {
+        QuerySetState* state = querySets.find(queries.id);
+        return state == nullptr ? nullptr : &state->results;
+    }));
+    // clang-format on
+    const PassRecord& record = currentFrame.passes[recordedPasses - 1];
+    drawsBeforeQuery = record.draws + record.indirectDraws;
+}
+
+void NullDevice::endOcclusionQuery() {
+    if (isLost()) {
+        return;
+    }
+
+    const FrameRules::OcclusionQuery ended = rules.endOcclusionQuery();
+    const PassRecord& record = currentFrame.passes[recordedPasses - 1];
+    QuerySetState& state = querySets.get(ended.queries.id);
+    state.visible[static_cast<std::size_t>(ended.index)] = !queriesHidden && record.draws + record.indirectDraws > drawsBeforeQuery;
+    state.results.run(0, ended.index);
+}
+
 void NullDevice::beginBundle(const BundleDesc& desc) {
     if (isLost()) {
         return;
@@ -719,6 +780,7 @@ void NullDevice::beginComputePass(std::string_view label) {
 
     rules.beginComputePass(label, features);
     ++currentFrame.computePasses;
+    static_cast<void>(passTimes.addPass(0, label, true));
 }
 
 void NullDevice::applyComputePipeline(Pipeline pipeline) {
@@ -857,6 +919,10 @@ void NullDevice::commit() {
     bufferWrites.clear();
     std::swap(lastDraws, draws);
     draws.clear();
+
+    passTimes.finishFrame(0, std::span<const double>(passSeconds));
+    passTimes.beginFrame(0);
+    querySets.forEach([](QuerySetState& state) { state.results.collect(0, [&state](std::uint32_t index) { return static_cast<bool>(state.visible[index]); }); });
     ++frame;
 }
 

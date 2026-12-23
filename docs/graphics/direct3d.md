@@ -89,6 +89,8 @@ Both devices keep the bytecode that `D3DCompile` made [for the next start](rhi.m
 | Blend into a color format | Every color format that the GPU blends into, which the device reads from the driver. | The same. |
 | Separate blend for each color target | Yes. | Yes. |
 | GPU time of a frame | Timestamp queries inside a disjoint query. | Timestamp queries from the start of the transfer list, which runs first, to the end of the passes, which the fence of the frame hands over. |
+| GPU time of each pass | Timestamp queries before and after each pass, inside the disjoint query of the frame. | Timestamp queries before and after each pass, which the frame resolves with its own. |
+| Occlusion queries | Queries of the type `D3D11_QUERY_OCCLUSION`. | A query heap of the type `D3D12_QUERY_TYPE_BINARY_OCCLUSION`. |
 | First row of a render target | The top row. | The top row. |
 | Cube arrays | Yes, `TextureCubeArray` of feature level 10.1 and later. | The same. |
 | Views of images | Shader resource views of the range of mip levels and layers, whose conflicts with render target views the runtime tracks by subresource. | Shader resource views of the range, and the device moves the states of exactly the subresources that a use reaches, so a pass samples a view of the levels it does not draw into. |

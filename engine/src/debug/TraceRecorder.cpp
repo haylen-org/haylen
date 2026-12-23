@@ -45,6 +45,17 @@ void TraceRecorder::recordGpu(std::string_view name, double endSeconds, double d
     append(name, kGpuLane, endSeconds - durationSeconds, durationSeconds, false);
 }
 
+void TraceRecorder::recordGpuPass(std::string_view name, double endSeconds, double durationSeconds) {
+    const std::scoped_lock lock(mutex);
+    if (!passLane) {
+        passLane = static_cast<std::uint32_t>(threads.size());
+        threads.emplace_back();
+        laneNames.emplace_back("gpu passes");
+    }
+
+    append(name, *passLane, endSeconds - durationSeconds, durationSeconds, false);
+}
+
 void TraceRecorder::nameThread(std::string_view name) {
     const std::scoped_lock lock(mutex);
     laneNames[laneOfThisThread()] = std::string(name);
@@ -105,7 +116,7 @@ std::string TraceRecorder::toJson() const {
     std::string text = "{\"traceEvents\":[";
     text.reserve(spans.size() * 80 + laneNames.size() * 160);
     for (std::size_t lane = 0; lane < laneNames.size(); ++lane) {
-        const std::size_t order = lane == kGpuLane ? laneNames.size() : lane;
+        const std::size_t order = lane == kGpuLane ? laneNames.size() : lane == passLane ? laneNames.size() + 1U : lane;
         text += std::format(R"({}{{"name":"thread_name","ph":"M","pid":1,"tid":{},"args":{{"name":{}}}}},{{"name":"thread_sort_index","ph":"M","pid":1,"tid":{},"args":{{"sort_index":{}}}}})", lane == 0 ? "" : ",", lane, core::Json(laneNames[lane]).dump(-1, ' ', false, core::Json::error_handler_t::replace), lane, order);
     }
 

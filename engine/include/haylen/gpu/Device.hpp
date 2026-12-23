@@ -433,10 +433,21 @@ class Device {
         friend bool operator==(Bundle, Bundle) = default;
     };
 
+    struct QuerySet {
+        std::uint64_t id = 0;
+        [[nodiscard]] bool isValid() const noexcept {
+            return id != 0;
+        }
+        friend bool operator==(QuerySet, QuerySet) = default;
+    };
+
     static constexpr std::size_t kMaxVertexBuffers = 4;
     static constexpr std::size_t kMaxColorTargets = 4;
     static constexpr std::size_t kMaxBlocks = 8;
     static constexpr std::size_t kMaxStorageBuffers = 8;
+
+    // The most occlusion queries of a set, which every graphics API with such queries takes.
+    static constexpr int kMaxQueries = 4096;
 
     // The fewest storage buffers that each stage of a device whose language reads storage buffers reads, which every device of a desktop and every Vulkan, Metal, Direct3D and WebGPU device meets, so an OpenGL ES device that reads fewer runs the language without them.
     static constexpr int kMinStorageBuffers = 4;
@@ -534,6 +545,12 @@ class Device {
 
         // Whether the device measures the time the GPU takes for each frame.
         bool gpuTiming = false;
+
+        // Whether the device measures the time the GPU takes for each pass of a frame, while `setPassTiming` asks for it.
+        bool passTiming = false;
+
+        // Whether passes run occlusion queries, which tell whether any sample of the draws between their begin and their end passed the depth and stencil tests.
+        bool occlusionQueries = false;
 
         // The most samples of anisotropic filtering that a sampler takes, 1 on a device without it.
         int maxAnisotropy = 1;
@@ -919,6 +936,22 @@ class Device {
         std::string_view label{};
         int surface = 0;
         int views = 1;
+
+        // The set whose occlusion queries the pass runs, or none. Only a pass into images of one view runs queries, since Metal draws the swapchain passes of a surface that follow one another as one pass, whose queries share one set, and the graphics APIs count the samples of several views in different ways.
+        QuerySet queries{};
+    };
+
+    // A set of occlusion queries, from 1 to `kMaxQueries` of them.
+    struct QuerySetDesc {
+        int count = 1;
+        std::string_view label{};
+    };
+
+    // The time that the GPU took for a pass or a compute pass of a frame, with the label of its description. The GPU overlaps the work of the passes that follow one another, so the time of a pass counts from the end of the pass before it. A device that draws a swapchain pass that keeps what the one right before it drew as part of that one counts its time there.
+    struct PassTime {
+        std::string_view label{};
+        bool compute = false;
+        double seconds = 0.0;
     };
 
     // A uniform buffer that feeds the uniform block of a slot from an offset that is a multiple of `kUniformBufferAlignment`, with the bytes of the block from there.
@@ -1105,6 +1138,12 @@ class Device {
     // The seconds the GPU took for the last frame it finished, where the API measures it.
     [[nodiscard]] virtual std::optional<double> getGpuFrameSeconds() const noexcept = 0;
 
+    // Measures the passes of the frames that begin from now on, or stops, on a device with `Capabilities::passTiming`, while every other device ignores it. The measuring costs a little of every pass, so it is off until something reads the times.
+    virtual void setPassTiming(bool enabled) = 0;
+
+    // The times of the passes of the last frame that the GPU finished, in the order they ran, which the device reads without waiting a few frames after that frame, or nothing until then and while nothing measures them. A frame of more passes than the device measures leaves the last ones out. The span and its labels stay until the device commits the next frame.
+    [[nodiscard]] virtual std::span<const PassTime> getPassTimes() const noexcept = 0;
+
     // The seconds from the moment the platform read the input of the last frame that the window showed, when the wait for the display before that frame returned, until the display showed it, where the graphics API reports when its frames reach the display.
     [[nodiscard]] virtual std::optional<double> getInputAge() const noexcept = 0;
 
@@ -1145,6 +1184,12 @@ class Device {
     // Writes what the driver compiled since the last call into the file of `DeviceOptions::pipelineCache` on the queue, from which the next run of the app takes it. A device does nothing without a file, once nothing new compiled, or where the system keeps the pipelines of an app itself, as Metal and browsers do. The engine calls it on the frame thread between frames, some time after the last pipeline compiled and as the app goes to the background.
     virtual void keepPipelines(core::SerialQueue& queue) = 0;
 
+    // Makes a set of occlusion queries on a device with `Capabilities::occlusionQueries`.
+    [[nodiscard]] virtual QuerySet makeQuerySet(const QuerySetDesc& desc) = 0;
+
+    // Whether any sample of the draws of the query passed the depth and stencil tests in the last frame that ran the query and that the GPU finished, or nothing until such a frame finished. The device reads the answers without waiting, so they come a few frames after the frame that asked.
+    [[nodiscard]] virtual std::optional<bool> getOcclusionResult(QuerySet queries, int index) const = 0;
+
     // Destroys an object once the frames in flight that use it finished on the GPU.
     virtual void destroy(Buffer buffer) noexcept = 0;
     virtual void destroy(Image image) noexcept = 0;
@@ -1152,6 +1197,7 @@ class Device {
     virtual void destroy(Program program) noexcept = 0;
     virtual void destroy(Pipeline pipeline) noexcept = 0;
     virtual void destroy(Bundle bundle) noexcept = 0;
+    virtual void destroy(QuerySet queries) noexcept = 0;
 
     // Writes data into a buffer that is not immutable at an offset that is a multiple of 4, outside a pass. A stream buffer takes the write before the passes of the frame that read it, and a frame may write several parts of one stream buffer, each at most once. A dynamic buffer takes writes of whole words at any point between passes, which the passes and copies after them read.
     virtual void writeBuffer(Buffer buffer, std::size_t offset, std::span<const std::byte> data) = 0;
@@ -1181,6 +1227,10 @@ class Device {
     // Draws the records that `indirect` names, on a device with `indirectBuffers`, as `draw` draws with the pipeline, the bindings and the uniforms applied before it, in a pass of one view. The counts come from the GPU, so the device checks only that the records and the count lie inside their buffers.
     virtual void drawIndirect(const IndirectDraws& indirect) = 0;
     virtual void endPass() = 0;
+
+    // Runs the query of the set of the pass over the draws and the bundles until its end, which comes before the pass ends. Queries never nest, and a frame runs each query of a set at most once.
+    virtual void beginOcclusionQuery(int index) = 0;
+    virtual void endOcclusionQuery() = 0;
 
     // A bundle records the draws of a part of a frame that stays the same from frame to frame once, and runs them in the passes of later frames with one call, so the CPU of those frames skips them. Between `beginBundle` and `endBundle`, outside a pass, a bundle takes `applyPipeline`, `applyBindings`, `draw` and `drawIndirect` with the rules of a pass, whose pipelines draw into the attachments that its description names, and no other call. Its bindings name no stream buffer and a uniform buffer for every uniform block of its programs, since their bytes change from frame to frame. A pass whose attachments match the bundle runs it with `runBundle` and leaves it without a pipeline and without bindings, while its viewport, its scissor, its stencil reference and its blend color stay as the pass applied them. A bundle reads the buffers, images and samplers it names as they are when it runs, so a renderer that writes them gives each frame new contents, and records it again only when its draws change. Running a bundle that names a pipeline, a buffer, an image or a sampler that was destroyed breaks the contract.
     virtual void beginBundle(const BundleDesc& desc) = 0;

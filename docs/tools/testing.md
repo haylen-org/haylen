@@ -108,6 +108,8 @@ The window of the device opens only for the reserved graphics API `port`, and th
 - It counts the waits for the display between frames, which `getDisplayWaits` gives, and `getPresentedWaits` how many of them followed frames that presented, so a test sees that the player waits for the display after every frame. A wait inside a pass throws. The method `setInputAge(seconds)` sets the age of the input that it reports, since the headless platform shows no frame.
 - The method `lose()` of `gpu::NullDevice` loses the device, as a reset of the GPU does, so `isLost` answers `true` and a test follows what the platform does with a lost device.
 - The method `holdPipelines(true)` of `gpu::NullDevice` keeps the pipelines that compile on a queue compiling, as the real devices compile them in the background, so `isPipelineCompiling` answers `true` for them and a test follows how a renderer waits for them, until `holdPipelines(false)` lets them finish.
+- The method `measurePasses(seconds)` of `gpu::NullDevice` gives every pass that length, so its device reports the capability `passTiming` and a test follows what reads the times of the passes. Without it the device measures no pass and gives no times.
+- The method `hideQueries(true)` of `gpu::NullDevice` makes the occlusion queries of the later frames find nothing visible, while a query otherwise finds what it drew.
 - A `gpu::NullDevice` that a test makes with a shader language, such as `gpu::Language::Glsl300es`, asks every program for code in that language. So a test sees what a shader package lacks.
 - The root module `haylen` reports `'none'` as its `graphicsApi` and `'headless'` as its `platform`.
 

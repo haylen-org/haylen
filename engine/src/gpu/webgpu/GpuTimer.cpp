@@ -56,11 +56,14 @@ void GpuTimer::receiveMapping(WGPUMapAsyncStatus status, WGPUStringView, void* f
 }
 
 // The frame takes its slot only while the slot is free, so the queries of a slot that still waits for its mapping are never written again.
-const WGPUPassTimestampWrites* GpuTimer::nextPass() noexcept {
+const WGPUPassTimestampWrites* GpuTimer::nextPass(std::string_view label, bool compute) {
     if (!started) {
         started = true;
         collect();
         measuring = states[current] == State::Free;
+        if (measuring) {
+            passTimes.beginFrame(current);
+        }
     }
 
     Slot& slot = slots[current];
@@ -72,6 +75,7 @@ const WGPUPassTimestampWrites* GpuTimer::nextPass() noexcept {
     writes.beginningOfPassWriteIndex = first;
     writes.endOfPassWriteIndex = first + 1U;
     ++slot.passes;
+    static_cast<void>(passTimes.addPass(current, label, compute));
     return &writes;
 }
 
@@ -108,32 +112,36 @@ void GpuTimer::submitted() noexcept {
 }
 
 // The slots finish their mappings in any order, while the timeline takes the frames in the order they were submitted.
-void GpuTimer::collect() noexcept {
-    std::array<Slot*, kSlots> mapped{};
+void GpuTimer::collect() {
+    std::array<std::size_t, kSlots> mapped{};
     std::size_t count = 0;
     for (std::uint32_t index = 0; index < kSlots; ++index) {
         if (states[index] == State::Mapped) {
-            mapped[count++] = &slots[index];
+            mapped[count++] = index;
             states[index] = State::Free;
         }
     }
 
-    std::sort(mapped.begin(), mapped.begin() + static_cast<std::ptrdiff_t>(count), [](const Slot* first, const Slot* second) { return first->frame < second->frame; });
+    std::sort(mapped.begin(), mapped.begin() + static_cast<std::ptrdiff_t>(count), [this](std::size_t first, std::size_t second) { return slots[first].frame < slots[second].frame; });
 
     for (std::size_t index = 0; index < count; ++index) {
-        read(*mapped[index]);
+        read(mapped[index]);
     }
 }
 
 // A frame whose timestamps cannot tell its time leaves the time of the last frame that could.
-void GpuTimer::read(Slot& slot) noexcept {
+void GpuTimer::read(std::size_t index) {
+    const Slot& slot = slots[index];
     std::array<std::uint64_t, kMaxPasses * 2U> times{};
     std::memcpy(times.data(), wgpuBufferGetConstMappedRange(slot.readback, 0, static_cast<std::size_t>(kSlotBytes)), sizeof(times));
     wgpuBufferUnmap(slot.readback);
 
-    if (const std::optional<double> frame = timeline.addFrame(slot.frame, std::span(times).first(std::size_t{slot.mapped} * 2U))) {
+    const std::span<const std::uint64_t> measured = std::span(times).first(std::size_t{slot.mapped} * 2U);
+    if (const std::optional<double> frame = timeline.addFrame(slot.frame, measured)) {
         seconds = frame;
     }
+
+    passTimes.finishFrame(index, measured);
 }
 
 std::optional<double> GpuTimer::getSeconds() const noexcept {

@@ -5,6 +5,7 @@
 #include <functional>
 #include <limits>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <thread>
@@ -13,7 +14,7 @@
 
 namespace haylen::debug {
 
-// Records spans of time from any thread into a bounded buffer and writes them in the trace event JSON format that the profilers of browsers and trace viewers open, with one lane per thread. The profiler records its scopes and frames into it on the frame thread, the job system records the jobs of its workers, the renderer records how long the GPU took for each frame where the GPU device measures it, and every `TraceSpan` records into the recorder of its thread, such as the reads of the package and the decodes of assets. A job and a trace span begin their span when they start, so a trace written while one still runs, such as a job that already handed its result to the app, holds it as a span that has not ended yet. Recording stops taking spans once the buffer is full, and counts the spans it dropped.
+// Records spans of time from any thread into a bounded buffer and writes them in the trace event JSON format that the profilers of browsers and trace viewers open, with one lane per thread. The profiler records its scopes and frames into it on the frame thread, the job system records the jobs of its workers, the debug plugin records how long the GPU took for each frame and for each pass where the GPU device measures them, and every `TraceSpan` records into the recorder of its thread, such as the reads of the package and the decodes of assets. A job and a trace span begin their span when they start, so a trace written while one still runs, such as a job that already handed its result to the app, holds it as a span that has not ended yet. Recording stops taking spans once the buffer is full, and counts the spans it dropped.
 class TraceRecorder final {
   public:
     static constexpr std::size_t kDefaultCapacity = 262144;
@@ -43,6 +44,9 @@ class TraceRecorder final {
 
     // Records a span on the lane of the GPU, which ends at the time the GPU reported it.
     void recordGpu(std::string_view name, double endSeconds, double durationSeconds);
+
+    // Records a span on a lane of its own for the passes of the GPU, which the first one opens.
+    void recordGpuPass(std::string_view name, double endSeconds, double durationSeconds);
 
     // Names the lane of the calling thread, such as `frame`, which every span of the thread shows under.
     void nameThread(std::string_view name);
@@ -85,6 +89,7 @@ class TraceRecorder final {
     std::unordered_map<std::string, std::uint32_t, NameHash, std::equal_to<>> nameIndices;
     std::vector<std::thread::id> threads;
     std::vector<std::string> laneNames;
+    std::optional<std::uint32_t> passLane;
     std::size_t capacity;
     std::size_t dropped = 0;
     double origin;

@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 269 of the contract.
+The engine follows version 270 of the contract.
 
 ## The context ai
 
@@ -2893,6 +2893,8 @@ What the device can do, from its GPU when it starts, so the values differ betwee
 | `independentBlend` | `bool` | Whether each color target of a pipeline takes a blend and a write mask of its own. |
 | `memorylessAttachments` | `bool` | Whether transient images take no memory, as on tile GPUs. |
 | `gpuTiming` | `bool` | Whether the device measures the time that the GPU takes for each frame. |
+| `passTiming` | `bool` | Whether the device measures the time that the GPU takes for each pass of a frame. |
+| `occlusionQueries` | `bool` | Whether passes run occlusion queries, which tell whether any sample of their draws passed the depth and stencil tests. |
 | `maxAnisotropy` | `i32` | The most samples of anisotropic filtering that a sampler takes, 1 without it. |
 | `maxLodBias` | `f32` | The largest bias of the level of detail that a sampler adds, 0 without a bias. |
 | `borderColors` | `bool` | Whether samplers read a border color outside the image. |

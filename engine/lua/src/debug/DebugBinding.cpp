@@ -27,6 +27,7 @@
 #include "haylen/debug/ProfileScope.hpp"
 #include "haylen/debug/Profiler.hpp"
 #include "haylen/debug/Stats.hpp"
+#include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/Options.hpp"
@@ -378,7 +379,17 @@ int DebugBinding::monitors(lua_State* L) {
     return 1;
 }
 
-// Returns the last finished frame as `{milliseconds, average, fps, gpuMilliseconds, scopes = {{name, milliseconds, calls, depth}}}`.
+int DebugBinding::setPassTiming(lua_State* L) {
+    getPlugin(L).setPassTiming(lua::Stack::read<bool>(L, 1));
+    return 0;
+}
+
+int DebugBinding::passTiming(lua_State* L) {
+    lua::Stack::push(L, getPlugin(L).isPassTiming());
+    return 1;
+}
+
+// Returns the last finished frame as `{milliseconds, average, fps, gpuMilliseconds, gpuPasses = {{name, milliseconds, compute}}, scopes = {{name, milliseconds, calls, depth}}}`.
 int DebugBinding::frame(lua_State* L) {
     const haylen::debug::Profiler& profiler = lua::Runtime::getEngine(L).getProfiler();
     const double average = profiler.getAverageFrameMilliseconds();
@@ -393,6 +404,11 @@ int DebugBinding::frame(lua_State* L) {
     if (const std::optional<double> gpu = lua::Runtime::getEngine(L).getGraphics().getGpuFrameSeconds()) {
         lua::Stack::push(L, *gpu * 1000.0);
         lua_setfield(L, -2, "gpuMilliseconds");
+    }
+
+    if (const std::span<const gpu::Device::PassTime> passes = lua::Runtime::getEngine(L).getGraphics().getPassTimes(); !passes.empty()) {
+        pushPasses(L, passes);
+        lua_setfield(L, -2, "gpuPasses");
     }
 
     const std::span<const haylen::debug::ProfileSample> samples = profiler.getLastFrame();
@@ -413,6 +429,21 @@ int DebugBinding::frame(lua_State* L) {
 
     lua_setfield(L, -2, "scopes");
     return 1;
+}
+
+void DebugBinding::pushPasses(lua_State* L, std::span<const gpu::Device::PassTime> passes) {
+    lua_createtable(L, static_cast<int>(passes.size()), 0);
+    for (std::size_t index = 0; index < passes.size(); ++index) {
+        const gpu::Device::PassTime& pass = passes[index];
+        lua_createtable(L, 0, 3);
+        lua::Stack::push(L, pass.label);
+        lua_setfield(L, -2, "name");
+        lua::Stack::push(L, pass.seconds * 1000.0);
+        lua_setfield(L, -2, "milliseconds");
+        lua::Stack::push(L, pass.compute);
+        lua_setfield(L, -2, "compute");
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
 }
 
 int DebugBinding::frameHistory(lua_State* L) {
@@ -471,7 +502,7 @@ int DebugBinding::breakpoint(lua_State* L) {
 
 int DebugBinding::open(lua_State* L) {
     const auto functions = std::to_array<luaL_Reg>({
-        {"setStatsMode", &lua::Binding::native<&setStatsMode>}, {"statsMode", &lua::Binding::native<&statsMode>}, {"setStatsItem", &lua::Binding::native<&setStatsItem>}, {"statsItem", &lua::Binding::native<&statsItem>}, {"statsItems", &lua::Binding::native<&statsItems>}, {"setToggleKey", &lua::Binding::native<&setToggleKey>}, {"toggleKey", &lua::Binding::native<&toggleKey>}, {"setDrawing", &lua::Binding::native<&setDrawing>}, {"drawing", &lua::Binding::native<&drawing>}, {"drawings", &lua::Binding::native<&drawings>}, {"drawingNames", &lua::Binding::native<&drawingNames>}, {"setDrawKey", &lua::Binding::native<&setDrawKey>}, {"drawKey", &lua::Binding::native<&drawKey>}, {"addDrawer", &lua::Binding::native<&addDrawer>}, {"setObjectEvents", &lua::Binding::native<&setObjectEvents>}, {"objectEvents", &lua::Binding::native<&objectEvents>}, {"stats", &lua::Binding::native<&stats>}, {"addMonitor", &lua::Binding::native<&addMonitor>}, {"removeMonitor", &lua::Binding::native<&removeMonitor>}, {"monitors", &lua::Binding::native<&monitors>}, {"frame", &lua::Binding::native<&frame>}, {"frameHistory", &lua::Binding::native<&frameHistory>}, {"beginScope", &lua::Binding::native<&beginScope>}, {"endScope", &lua::Binding::native<&endScope>}, {"profile", &lua::Binding::native<&profile>}, {"recentLog", &lua::Binding::native<&recentLog>}, {"breakpoint", &lua::Binding::native<&breakpoint>}, {nullptr, nullptr},
+        {"setStatsMode", &lua::Binding::native<&setStatsMode>}, {"statsMode", &lua::Binding::native<&statsMode>}, {"setStatsItem", &lua::Binding::native<&setStatsItem>}, {"statsItem", &lua::Binding::native<&statsItem>}, {"statsItems", &lua::Binding::native<&statsItems>}, {"setToggleKey", &lua::Binding::native<&setToggleKey>}, {"toggleKey", &lua::Binding::native<&toggleKey>}, {"setDrawing", &lua::Binding::native<&setDrawing>}, {"drawing", &lua::Binding::native<&drawing>}, {"drawings", &lua::Binding::native<&drawings>}, {"drawingNames", &lua::Binding::native<&drawingNames>}, {"setDrawKey", &lua::Binding::native<&setDrawKey>}, {"drawKey", &lua::Binding::native<&drawKey>}, {"addDrawer", &lua::Binding::native<&addDrawer>}, {"setObjectEvents", &lua::Binding::native<&setObjectEvents>}, {"objectEvents", &lua::Binding::native<&objectEvents>}, {"setPassTiming", &lua::Binding::native<&setPassTiming>}, {"passTiming", &lua::Binding::native<&passTiming>}, {"stats", &lua::Binding::native<&stats>}, {"addMonitor", &lua::Binding::native<&addMonitor>}, {"removeMonitor", &lua::Binding::native<&removeMonitor>}, {"monitors", &lua::Binding::native<&monitors>}, {"frame", &lua::Binding::native<&frame>}, {"frameHistory", &lua::Binding::native<&frameHistory>}, {"beginScope", &lua::Binding::native<&beginScope>}, {"endScope", &lua::Binding::native<&endScope>}, {"profile", &lua::Binding::native<&profile>}, {"recentLog", &lua::Binding::native<&recentLog>}, {"breakpoint", &lua::Binding::native<&breakpoint>}, {nullptr, nullptr},
     });
     DebugWindowBinding::install(L);
     lua::Binding::newModule(L, functions.data());

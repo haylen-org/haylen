@@ -24,5 +24,6 @@ template class GpuObject<gpu::Device::Buffer>;
 template class GpuObject<gpu::Device::Program>;
 template class GpuObject<gpu::Device::Pipeline>;
 template class GpuObject<gpu::Device::Sampler>;
+template class GpuObject<gpu::Device::QuerySet>;
 
 } // namespace haylen::graphics

@@ -282,6 +282,7 @@ class Gl final {
     static constexpr Enum kTimeoutExpired = 0x911B;
 
     static constexpr Enum kTimeElapsed = 0x88BF;
+    static constexpr Enum kAnySamplesPassed = 0x8C2F;
     static constexpr Enum kQueryResult = 0x8866;
     static constexpr Enum kQueryResultAvailable = 0x8867;
 

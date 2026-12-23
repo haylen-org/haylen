@@ -15,6 +15,7 @@ class ResourceGraveyard final {
     void bury(gpu::Device::Program program);
     void bury(gpu::Device::Pipeline pipeline);
     void bury(gpu::Device::Sampler sampler);
+    void bury(gpu::Device::QuerySet queries);
     void collect(gpu::Device& device);
 
   private:
@@ -26,6 +27,7 @@ class ResourceGraveyard final {
         std::vector<gpu::Device::Program> programs;
         std::vector<gpu::Device::Pipeline> pipelines;
         std::vector<gpu::Device::Sampler> samplers;
+        std::vector<gpu::Device::QuerySet> querySets;
     };
 
     std::mutex mutex;

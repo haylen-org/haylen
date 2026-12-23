@@ -1,7 +1,10 @@
 #pragma once
 
 #include <array>
+#include <span>
 #include <string_view>
+
+#include "haylen/gpu/Device.hpp"
 
 struct lua_State;
 
@@ -21,6 +24,7 @@ class DebugBinding final {
 
     [[nodiscard]] static haylen::debug::DebugPlugin& getPlugin(lua_State* L);
     static void pushStats(lua_State* L, const haylen::debug::Stats& snapshot);
+    static void pushPasses(lua_State* L, std::span<const gpu::Device::PassTime> passes);
 
     static int setStatsMode(lua_State* L);
     static int statsMode(lua_State* L);
@@ -38,6 +42,8 @@ class DebugBinding final {
     static int addDrawer(lua_State* L);
     static int setObjectEvents(lua_State* L);
     static int objectEvents(lua_State* L);
+    static int setPassTiming(lua_State* L);
+    static int passTiming(lua_State* L);
     static int stats(lua_State* L);
     static int addMonitor(lua_State* L);
     static int removeMonitor(lua_State* L);

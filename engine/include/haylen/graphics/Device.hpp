@@ -232,8 +232,14 @@ class Device final {
     // The name of the graphics API the device draws through, from `core::EnumNames<gpu::Api>`: `metal`, `direct3D12`, `direct3D11`, `vulkan`, `openGl`, `openGlEs`, `webGl2`, `webGpu`, `port` for the device of a port, or `none` where nothing draws, such as the headless platform of tests.
     [[nodiscard]] std::string_view getApiName() const;
 
-    // The seconds the GPU took for the last frame that it finished, which lags the frame that runs by a frame or two, or nothing where the graphics API does not measure it. Metal measures it, and the other APIs do not.
+    // The seconds the GPU took for the last frame that it finished, which lags the frame that runs by a frame or two, or nothing where the GPU device does not measure it, as its capability `gpuTiming` tells.
     [[nodiscard]] std::optional<double> getGpuFrameSeconds() const noexcept;
+
+    // Measures how long the GPU takes for each pass of the frames that begin from now on, or stops measuring. A GPU device without the capability `passTiming` measures nothing. The debug plugin turns it on for whoever asks for the times, since the queries cost the GPU a little.
+    void setPassTiming(bool enabled);
+
+    // The time that the GPU took for each pass of the last frame that it finished, in their order, or nothing while no pass is measured. The labels stay until the next frame begins.
+    [[nodiscard]] std::span<const gpu::Device::PassTime> getPassTimes() const noexcept;
 
     // The seconds from the moment the platform read the input of the last frame that the window showed until the display showed it, or nothing where the graphics API does not report when its frames reach the display. Metal, Direct3D 12, Direct3D 11 and Vulkan with `VK_GOOGLE_display_timing` report it.
     [[nodiscard]] std::optional<double> getInputAge() const noexcept;

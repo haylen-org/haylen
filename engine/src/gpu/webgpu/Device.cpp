@@ -149,6 +149,8 @@ gpu::Device::Capabilities Device::describeCapabilities(const Connection& connect
     }
 
     result.gpuTiming = connection.hasFeature(WGPUFeatureName_TimestampQuery);
+    result.passTiming = result.gpuTiming;
+    result.occlusionQueries = true;
     result.maxAnisotropy = 16;
     result.maxVertexStorageBuffers = static_cast<int>(std::min(limits.maxStorageBuffersPerShaderStage, static_cast<std::uint32_t>(kMaxStorageBuffers)));
     result.maxFragmentStorageBuffers = result.maxVertexStorageBuffers;
@@ -243,6 +245,16 @@ std::optional<double> Device::getGpuFrameSeconds() const noexcept {
     return timer ? timer->getSeconds() : std::nullopt;
 }
 
+void Device::setPassTiming(bool enabled) {
+    if (timer) {
+        timer->setPassTiming(enabled);
+    }
+}
+
+std::span<const gpu::Device::PassTime> Device::getPassTimes() const noexcept {
+    return timer ? timer->getPassTimes() : std::span<const PassTime>();
+}
+
 void Device::readPools(std::vector<Pool>& pools) const {
     pools.assign({
         {.name = "buffers", .used = buffers.size(), .size = buffers.capacity()},
@@ -250,6 +262,7 @@ void Device::readPools(std::vector<Pool>& pools) const {
         {.name = "samplers", .used = samplers.size(), .size = samplers.capacity()},
         {.name = "programs", .used = programs.size(), .size = programs.capacity()},
         {.name = "pipelines", .used = pipelines.size(), .size = pipelines.capacity()},
+        {.name = "querySets", .used = querySets.size(), .size = querySets.capacity()},
         {.name = "bindGroups", .used = static_cast<int>(imageGroups.size()), .size = static_cast<int>(imageGroups.capacity())},
     });
 }
@@ -951,6 +964,31 @@ void Device::releaseImage(ImageRecord& image) noexcept {
     retire(Retired::Kind::Texture, image.texture);
 }
 
+gpu::Device::QuerySet Device::makeQuerySet(const QuerySetDesc& desc) {
+    if (isLost()) {
+        return {};
+    }
+
+    QueryResults::check(desc, capabilities);
+    endedQueries.reserve(endedQueries.size() + static_cast<std::size_t>(querySets.size()) + 1);
+    return {querySets.add(std::make_unique<OcclusionQueries>(device, desc.count))};
+}
+
+std::optional<bool> Device::getOcclusionResult(QuerySet queries, int index) const {
+    if (isLost()) {
+        return std::nullopt;
+    }
+
+    return querySets.get(queries.id)->getResults().getResult(index);
+}
+
+// WebGPU refuses to submit commands that name a destroyed set, so a set goes once the commands of the frame that is open are submitted.
+void Device::destroy(QuerySet queries) noexcept {
+    if (std::optional<std::unique_ptr<OcclusionQueries>> record = querySets.remove(queries.id)) {
+        endedQueries.push_back(std::move(*record));
+    }
+}
+
 // A destroyed object may hand its address to the next one, so the state the pass encoder holds is sent again. The commands that recorded a bind group keep what it points at, so the groups of a destroyed buffer go away at once.
 void Device::destroy(Buffer buffer) noexcept {
     if (std::optional<BufferRecord> record = buffers.remove(buffer.id)) {
@@ -1328,7 +1366,7 @@ void Device::beginSwapchainPass(const PassDesc& desc) {
     descriptor.colorAttachmentCount = 1;
     descriptor.colorAttachments = &color;
     descriptor.depthStencilAttachment = &depth;
-    descriptor.timestampWrites = timer ? timer->nextPass() : nullptr;
+    descriptor.timestampWrites = timer ? timer->nextPass(desc.label, false) : nullptr;
     pass = wgpuCommandEncoderBeginRenderPass(encoder, &descriptor);
     passWidth = chain->getWidth();
     passHeight = chain->getHeight();
@@ -1375,7 +1413,8 @@ void Device::beginOffscreenPass(const PassDesc& desc, const PassRules::Extent& e
     descriptor.colorAttachmentCount = desc.colors.size();
     descriptor.colorAttachments = colors.data();
     descriptor.depthStencilAttachment = desc.depthStencil ? &depth : nullptr;
-    descriptor.timestampWrites = timer ? timer->nextPass() : nullptr;
+    descriptor.timestampWrites = timer ? timer->nextPass(desc.label, false) : nullptr;
+    descriptor.occlusionQuerySet = desc.queries.isValid() ? querySets.get(desc.queries.id)->getQuerySet() : nullptr;
     pass = wgpuCommandEncoderBeginRenderPass(encoder, &descriptor);
     passWidth = extent.width;
     passHeight = extent.height;
@@ -1869,6 +1908,30 @@ void Device::endPass() {
     }
 }
 
+void Device::beginOcclusionQuery(int index) {
+    if (isLost()) {
+        return;
+    }
+
+    // clang-format off
+    const FrameRules::OcclusionQuery query = rules.beginOcclusionQuery(index, [this](QuerySet queries) {
+        const std::unique_ptr<OcclusionQueries>* record = querySets.find(queries.id);
+        return record == nullptr ? nullptr : &(*record)->getResults();
+    });
+    // clang-format on
+    wgpuRenderPassEncoderBeginOcclusionQuery(pass, static_cast<std::uint32_t>(index));
+    querySets.get(query.queries.id)->run(index);
+}
+
+void Device::endOcclusionQuery() {
+    if (isLost()) {
+        return;
+    }
+
+    static_cast<void>(rules.endOcclusionQuery());
+    wgpuRenderPassEncoderEndOcclusionQuery(pass);
+}
+
 void Device::beginBundle(const BundleDesc& desc) {
     if (isLost()) {
         return;
@@ -2003,7 +2066,7 @@ void Device::beginComputePass(std::string_view label) {
     openEncoder();
     WGPUComputePassDescriptor descriptor = WGPU_COMPUTE_PASS_DESCRIPTOR_INIT;
     descriptor.label = Conversions::toText(label);
-    descriptor.timestampWrites = timer ? timer->nextPass() : nullptr;
+    descriptor.timestampWrites = timer ? timer->nextPass(label, true) : nullptr;
     computePass = wgpuCommandEncoderBeginComputePass(encoder, &descriptor);
     currentPipeline = 0;
 }
@@ -2177,6 +2240,8 @@ void Device::commit() {
             timer->resolve(encoder);
         }
 
+        querySets.forEach([this](const std::unique_ptr<OcclusionQueries>& set) { set->resolve(encoder); });
+
         WGPUCommandBuffer commands = wgpuCommandEncoderFinish(encoder, nullptr);
         wgpuQueueSubmit(queue, 1, &commands);
         wgpuCommandBufferRelease(commands);
@@ -2187,7 +2252,12 @@ void Device::commit() {
         if (timer) {
             timer->submitted();
         }
+
+        querySets.forEach([](const std::unique_ptr<OcclusionQueries>& set) { set->submitted(); });
     }
+
+    querySets.forEach([](const std::unique_ptr<OcclusionQueries>& set) { set->collect(); });
+    endedQueries.clear();
 
     if (swapchain) {
         swapchain->release();

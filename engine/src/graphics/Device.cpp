@@ -1145,6 +1145,7 @@ template GpuObject<gpu::Device::Buffer> Device::own(gpu::Device::Buffer handle) 
 template GpuObject<gpu::Device::Program> Device::own(gpu::Device::Program handle) const noexcept;
 template GpuObject<gpu::Device::Pipeline> Device::own(gpu::Device::Pipeline handle) const noexcept;
 template GpuObject<gpu::Device::Sampler> Device::own(gpu::Device::Sampler handle) const noexcept;
+template GpuObject<gpu::Device::QuerySet> Device::own(gpu::Device::QuerySet handle) const noexcept;
 
 std::string_view Device::getApiName() const {
     return core::EnumNames<gpu::Api>::name(state->gpu->getApi());
@@ -1152,6 +1153,14 @@ std::string_view Device::getApiName() const {
 
 std::optional<double> Device::getGpuFrameSeconds() const noexcept {
     return state->gpu->getGpuFrameSeconds();
+}
+
+void Device::setPassTiming(bool enabled) {
+    state->gpu->setPassTiming(enabled);
+}
+
+std::span<const gpu::Device::PassTime> Device::getPassTimes() const noexcept {
+    return state->gpu->getPassTimes();
 }
 
 std::optional<double> Device::getInputAge() const noexcept {

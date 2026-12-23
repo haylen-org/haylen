@@ -43,6 +43,8 @@ gpu::DeviceClient::Capabilities DeviceService::getCapabilities() noexcept {
         .independentBlend = capabilities.independentBlend,
         .memorylessAttachments = capabilities.memorylessAttachments,
         .gpuTiming = capabilities.gpuTiming,
+        .passTiming = capabilities.passTiming,
+        .occlusionQueries = capabilities.occlusionQueries,
         .maxAnisotropy = capabilities.maxAnisotropy,
         .maxLodBias = capabilities.maxLodBias,
         .borderColors = capabilities.borderColors,

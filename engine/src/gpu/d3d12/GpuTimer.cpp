@@ -1,11 +1,14 @@
 #include "gpu/d3d12/GpuTimer.hpp"
 
+#include <array>
+#include <utility>
+
 #include "gpu/d3d12/StateDescriptions.hpp"
 #include "gpu/direct3d/HResult.hpp"
 
 namespace haylen::gpu::d3d12 {
 
-GpuTimer::GpuTimer(ID3D12Device& device, ID3D12CommandQueue& queue, std::size_t frames) : measured(frames, false), transferred(frames, false) {
+GpuTimer::GpuTimer(ID3D12Device& device, ID3D12CommandQueue& queue, std::size_t frames) : measured(frames, false), transferred(frames, false), passTimes(frames) {
     const D3D12_QUERY_HEAP_DESC heap{.Type = D3D12_QUERY_HEAP_TYPE_TIMESTAMP, .Count = static_cast<UINT>(frames * kTimestamps), .NodeMask = 0};
     direct3d::HResult::check(device.CreateQueryHeap(&heap, IID_PPV_ARGS(queries.GetAddressOf())), "create the timestamp queries of the frames");
 
@@ -31,6 +34,7 @@ GpuTimer::GpuTimer(ID3D12Device& device, ID3D12CommandQueue& queue, std::size_t 
 
 void GpuTimer::begin(ID3D12GraphicsCommandList& list, std::size_t frame) {
     transferred[frame] = false;
+    passTimes.beginFrame(frame);
     list.EndQuery(queries.Get(), D3D12_QUERY_TYPE_TIMESTAMP, static_cast<UINT>(frame * kTimestamps + 1));
 }
 
@@ -39,12 +43,28 @@ void GpuTimer::beginTransfers(ID3D12GraphicsCommandList& list, std::size_t frame
     list.EndQuery(queries.Get(), D3D12_QUERY_TYPE_TIMESTAMP, static_cast<UINT>(frame * kTimestamps));
 }
 
+void GpuTimer::beginPass(ID3D12GraphicsCommandList& list, std::size_t frame, std::string_view label, bool compute) {
+    endPass(list, frame);
+    openPass = passTimes.addPass(frame, label, compute);
+    if (openPass) {
+        list.EndQuery(queries.Get(), D3D12_QUERY_TYPE_TIMESTAMP, static_cast<UINT>(frame * kTimestamps + kFrameTimestamps + *openPass * 2U));
+    }
+}
+
+void GpuTimer::endPass(ID3D12GraphicsCommandList& list, std::size_t frame) {
+    if (const std::optional<std::size_t> pass = std::exchange(openPass, std::nullopt)) {
+        list.EndQuery(queries.Get(), D3D12_QUERY_TYPE_TIMESTAMP, static_cast<UINT>(frame * kTimestamps + kFrameTimestamps + *pass * 2U + 1U));
+    }
+}
+
 // The commands run after the transfers on the same queue, so they resolve the timestamps of both lists, and a frame without transfers resolves only its own two.
 void GpuTimer::end(ID3D12GraphicsCommandList& list, std::size_t frame) {
+    endPass(list, frame);
     const auto first = static_cast<UINT>(frame * kTimestamps);
+    const UINT last = first + kFrameTimestamps + static_cast<UINT>(passTimes.getPassCount(frame) * 2U);
     list.EndQuery(queries.Get(), D3D12_QUERY_TYPE_TIMESTAMP, first + 2);
     const UINT resolved = transferred[frame] ? first : first + 1;
-    list.ResolveQueryData(queries.Get(), D3D12_QUERY_TYPE_TIMESTAMP, resolved, first + kTimestamps - resolved, results.Get(), resolved * sizeof(std::uint64_t));
+    list.ResolveQueryData(queries.Get(), D3D12_QUERY_TYPE_TIMESTAMP, resolved, last - resolved, results.Get(), resolved * sizeof(std::uint64_t));
     measured[frame] = true;
 }
 
@@ -58,6 +78,14 @@ void GpuTimer::collect(std::size_t frame) {
     if (finish >= start) {
         seconds = static_cast<double>(finish - start) / frequency;
     }
+
+    const std::size_t count = passTimes.getPassCount(frame) * 2U;
+    std::array<std::uint64_t, PassTimes::kMaxPasses * 2U> times{};
+    for (std::size_t index = 0; index < count; ++index) {
+        times[index] = static_cast<std::uint64_t>(static_cast<double>(mapped[frame * kTimestamps + kFrameTimestamps + index]) * 1e9 / frequency);
+    }
+
+    passTimes.finishFrame(frame, std::span<const std::uint64_t>(times).first(count));
 }
 
 } // namespace haylen::gpu::d3d12

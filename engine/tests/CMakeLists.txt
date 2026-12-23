@@ -356,6 +356,7 @@ set(HAYLEN_TEST_SOURCES
   gpu/AdapterPreferenceTests.cpp
   gpu/HandleTableTests.cpp
   gpu/NullDeviceTests.cpp
+  gpu/PassTimelineTests.cpp
   gpu/PipelineCompilesTests.cpp
   gpu/PipelineFileTests.cpp
   gpu/PipelineKeyTests.cpp

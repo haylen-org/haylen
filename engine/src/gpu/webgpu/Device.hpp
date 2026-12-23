@@ -37,6 +37,7 @@
 #include "gpu/webgpu/DrawEncoder.hpp"
 #include "gpu/webgpu/GpuTimer.hpp"
 #include "gpu/webgpu/MipmapGenerator.hpp"
+#include "gpu/webgpu/OcclusionQueries.hpp"
 #include "gpu/webgpu/StageConstants.hpp"
 #include "gpu/webgpu/Swapchain.hpp"
 #include "gpu/webgpu/UploadRing.hpp"
@@ -68,6 +69,8 @@ class Device final : public gpu::Device {
     void endNativeScope(std::span<const NativeUse> left) override;
     [[nodiscard]] std::string getAdapterName() const override;
     [[nodiscard]] std::optional<double> getGpuFrameSeconds() const noexcept override;
+    void setPassTiming(bool enabled) override;
+    [[nodiscard]] std::span<const PassTime> getPassTimes() const noexcept override;
 
     // WebGPU tells a page nothing of when the browser shows a frame, so the device knows no age of the input.
     [[nodiscard]] std::optional<double> getInputAge() const noexcept override {
@@ -90,6 +93,8 @@ class Device final : public gpu::Device {
     [[nodiscard]] bool isPipelineCompiling(Pipeline pipeline) const override;
     [[nodiscard]] PipelineCounts getPipelineCounts() const noexcept override;
     void keepPipelines(core::SerialQueue& queue) override;
+    [[nodiscard]] QuerySet makeQuerySet(const QuerySetDesc& desc) override;
+    [[nodiscard]] std::optional<bool> getOcclusionResult(QuerySet queries, int index) const override;
 
     void destroy(Buffer buffer) noexcept override;
     void destroy(Image image) noexcept override;
@@ -97,6 +102,7 @@ class Device final : public gpu::Device {
     void destroy(Program program) noexcept override;
     void destroy(Pipeline pipeline) noexcept override;
     void destroy(Bundle bundle) noexcept override;
+    void destroy(QuerySet queries) noexcept override;
 
     void writeBuffer(Buffer buffer, std::size_t offset, std::span<const std::byte> data) override;
     void copyBuffer(Buffer source, std::size_t sourceOffset, Buffer destination, std::size_t destinationOffset, std::size_t size) override;
@@ -119,6 +125,8 @@ class Device final : public gpu::Device {
     void draw(int first, int count, int instances) override;
     void drawIndirect(const IndirectDraws& indirect) override;
     void endPass() override;
+    void beginOcclusionQuery(int index) override;
+    void endOcclusionQuery() override;
     void beginBundle(const BundleDesc& desc) override;
     [[nodiscard]] Bundle endBundle() override;
     void runBundle(Bundle bundle) override;
@@ -455,6 +463,9 @@ class Device final : public gpu::Device {
     HandleTable<SamplerRecord> samplers{"sampler"};
     HandleTable<ProgramRecord> programs{"program"};
     HandleTable<PipelineRecord> pipelines{"pipeline"};
+    HandleTable<std::unique_ptr<OcclusionQueries>> querySets{"query set"};
+    // The sets that a destroy took out while the frame records, which go once its commands are submitted, with room kept for every set.
+    std::vector<std::unique_ptr<OcclusionQueries>> endedQueries;
     PipelineTally tally;
     // The pipelines that the browser compiled in the background since the last pass, which their callbacks reach only while the device lives.
     std::shared_ptr<std::vector<CompiledPipeline>> compiledPipelines = std::make_shared<std::vector<CompiledPipeline>>();

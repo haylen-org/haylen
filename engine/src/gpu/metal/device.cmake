@@ -7,6 +7,7 @@ set(haylen_gpu_metal_sources
   "${CMAKE_CURRENT_LIST_DIR}/HaylenDisplayLinkDelegate.mm"
   "${CMAKE_CURRENT_LIST_DIR}/HaylenFrameHold.mm"
   "${CMAKE_CURRENT_LIST_DIR}/LibraryCache.mm"
+  "${CMAKE_CURRENT_LIST_DIR}/PassCounters.mm"
   "${CMAKE_CURRENT_LIST_DIR}/Staging.mm"
   "${CMAKE_CURRENT_LIST_DIR}/Swapchain.mm"
   "${CMAKE_CURRENT_LIST_DIR}/UploadMemory.mm"

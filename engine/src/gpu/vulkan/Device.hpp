@@ -26,9 +26,11 @@
 #include "gpu/HandleTable.hpp"
 #include "gpu/ImageRules.hpp"
 #include "gpu/PassRules.hpp"
+#include "gpu/PassTimes.hpp"
 #include "gpu/PipelineCompiles.hpp"
 #include "gpu/PipelineRules.hpp"
 #include "gpu/ProgramSlots.hpp"
+#include "gpu/QueryResults.hpp"
 #include "gpu/RecordedBundles.hpp"
 #include "gpu/SamplerRules.hpp"
 #include "gpu/renderdoc/Capturer.hpp"
@@ -99,6 +101,8 @@ class Device final : public gpu::Device {
     void endNativeScope(std::span<const NativeUse> left) override;
     [[nodiscard]] std::string getAdapterName() const override;
     [[nodiscard]] std::optional<double> getGpuFrameSeconds() const noexcept override;
+    void setPassTiming(bool enabled) override;
+    [[nodiscard]] std::span<const PassTime> getPassTimes() const noexcept override;
     [[nodiscard]] std::optional<double> getInputAge() const noexcept override;
     void readPools(std::vector<Pool>& pools) const override;
     [[nodiscard]] std::size_t getSpareBytes() const noexcept override;
@@ -118,6 +122,8 @@ class Device final : public gpu::Device {
     [[nodiscard]] bool isPipelineCompiling(Pipeline pipeline) const override;
     [[nodiscard]] PipelineCounts getPipelineCounts() const noexcept override;
     void keepPipelines(core::SerialQueue& queue) override;
+    [[nodiscard]] QuerySet makeQuerySet(const QuerySetDesc& desc) override;
+    [[nodiscard]] std::optional<bool> getOcclusionResult(QuerySet queries, int index) const override;
 
     void destroy(Buffer buffer) noexcept override;
     void destroy(Image image) noexcept override;
@@ -125,6 +131,7 @@ class Device final : public gpu::Device {
     void destroy(Program program) noexcept override;
     void destroy(Pipeline pipeline) noexcept override;
     void destroy(Bundle bundle) noexcept override;
+    void destroy(QuerySet queries) noexcept override;
 
     void writeBuffer(Buffer buffer, std::size_t offset, std::span<const std::byte> data) override;
     void copyBuffer(Buffer source, std::size_t sourceOffset, Buffer destination, std::size_t destinationOffset, std::size_t size) override;
@@ -147,6 +154,8 @@ class Device final : public gpu::Device {
     void draw(int first, int count, int instances) override;
     void drawIndirect(const IndirectDraws& indirect) override;
     void endPass() override;
+    void beginOcclusionQuery(int index) override;
+    void endOcclusionQuery() override;
     void beginBundle(const BundleDesc& desc) override;
     [[nodiscard]] Bundle endBundle() override;
     void runBundle(Bundle bundle) override;
@@ -222,6 +231,25 @@ class Device final : public gpu::Device {
         bool submitted = false;
         // Whether a trim waits for the frame to finish, so the chunks of its rings that its last use left empty go once it begins again.
         bool trim = false;
+    };
+
+    // The timestamps at the start and the end of a frame, which come before those of its passes among its queries.
+    static constexpr std::uint32_t kFrameQueries = 2;
+
+    // A set of occlusion queries, whose pool holds the queries of each frame in flight one after the other, and the last frame that reset its part of them.
+    struct QuerySetRecord {
+        QueryResults results;
+        VkQueryPool pool = VK_NULL_HANDLE;
+        std::uint64_t resetSerial = 0;
+
+        [[nodiscard]] std::uint32_t getQuery(std::size_t slot, std::uint32_t index) const noexcept {
+            return static_cast<std::uint32_t>(slot) * static_cast<std::uint32_t>(results.getCount()) + index;
+        }
+    };
+
+    struct OpenQuery {
+        VkQueryPool pool = VK_NULL_HANDLE;
+        std::uint32_t index = 0;
     };
 
     // A buffer, which a stream one holds once for each frame in flight at the stride, and whose current copy changes with the first write of a frame. A buffer that is no stream keeps the state of its accesses, from which its barriers come.
@@ -479,7 +507,9 @@ class Device final : public gpu::Device {
     void shutdown() noexcept;
 
     [[nodiscard]] bool ensureFrame();
-    void completeFrame(Frame& frame);
+    void completeFrame(std::size_t slot);
+    void collectPassTimes(std::size_t slot);
+    void collectQueries(std::size_t slot);
     void pollFrames();
     void releaseRetired(std::uint64_t completed);
     void waitForSurfaces();
@@ -539,8 +569,10 @@ class Device final : public gpu::Device {
     void beginOffscreenPass(const PassDesc& desc, const PassRules::Extent& extent);
     void addTransition(const ImageRecord& record, int mipLevel, int layer, int views, bool keeps, bool resolvesDepth);
     [[nodiscard]] static std::uint32_t getViewMask(int views) noexcept;
-    void beginRendering(const PassTarget& target);
+    void beginRendering(const PassTarget& target, std::string_view label);
     void endRendering();
+    void beginPassTime(std::string_view label, bool compute);
+    void endPassTime();
     void endSwapchainRendering();
     void resetDrawState() noexcept;
 
@@ -616,6 +648,7 @@ class Device final : public gpu::Device {
     HandleTable<SamplerRecord> samplers{"sampler"};
     HandleTable<ProgramRecord> programs{"program"};
     HandleTable<PipelineRecord> pipelines{"pipeline"};
+    HandleTable<QuerySetRecord> querySets{"query set"};
     Compiles compiles;
 
     std::array<Frame, kFramesInFlight> frames{};
@@ -631,6 +664,10 @@ class Device final : public gpu::Device {
     std::uint64_t nextSerial = 1;
     std::uint64_t completedSerial = 0;
     std::optional<double> gpuFrameSeconds;
+    PassTimes passTimes{kFramesInFlight};
+    // The pass that is being timed and the occlusion query that is open.
+    std::optional<std::size_t> timedPass;
+    OpenQuery openQuery;
     bool lost = false;
     // The serial of the last frame that may use an object released before the trim, after which the empty memory blocks go.
     std::optional<std::uint64_t> trimSerial;

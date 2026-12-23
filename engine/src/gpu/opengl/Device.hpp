@@ -23,6 +23,7 @@
 #include "gpu/PassRules.hpp"
 #include "gpu/PipelineRules.hpp"
 #include "gpu/ProgramSlots.hpp"
+#include "gpu/QueryResults.hpp"
 #include "gpu/RecordedBundles.hpp"
 #include "gpu/SamplerRules.hpp"
 #include "gpu/opengl/Context.hpp"
@@ -69,6 +70,9 @@ class Device final : public gpu::Device {
     [[nodiscard]] std::string getAdapterName() const override;
     [[nodiscard]] std::optional<double> getGpuFrameSeconds() const noexcept override;
 
+    void setPassTiming(bool enabled) override;
+    [[nodiscard]] std::span<const PassTime> getPassTimes() const noexcept override;
+
     // OpenGL, OpenGL ES and WebGL2 tell nothing of when a display shows a frame, so the device knows no age of the input.
     [[nodiscard]] std::optional<double> getInputAge() const noexcept override {
         return std::nullopt;
@@ -91,6 +95,8 @@ class Device final : public gpu::Device {
     [[nodiscard]] bool isPipelineCompiling(Pipeline pipeline) const override;
     [[nodiscard]] PipelineCounts getPipelineCounts() const noexcept override;
     void keepPipelines(core::SerialQueue& queue) override;
+    [[nodiscard]] QuerySet makeQuerySet(const QuerySetDesc& desc) override;
+    [[nodiscard]] std::optional<bool> getOcclusionResult(QuerySet queries, int index) const override;
 
     void destroy(Buffer buffer) noexcept override;
     void destroy(Image image) noexcept override;
@@ -98,6 +104,7 @@ class Device final : public gpu::Device {
     void destroy(Program program) noexcept override;
     void destroy(Pipeline pipeline) noexcept override;
     void destroy(Bundle bundle) noexcept override;
+    void destroy(QuerySet queries) noexcept override;
 
     void writeBuffer(Buffer buffer, std::size_t offset, std::span<const std::byte> data) override;
     void copyBuffer(Buffer source, std::size_t sourceOffset, Buffer destination, std::size_t destinationOffset, std::size_t size) override;
@@ -120,6 +127,8 @@ class Device final : public gpu::Device {
     void draw(int first, int count, int instances) override;
     void drawIndirect(const IndirectDraws& indirect) override;
     void endPass() override;
+    void beginOcclusionQuery(int index) override;
+    void endOcclusionQuery() override;
     void beginBundle(const BundleDesc& desc) override;
     [[nodiscard]] Bundle endBundle() override;
     void runBundle(Bundle bundle) override;
@@ -217,6 +226,16 @@ class Device final : public gpu::Device {
         PipelineRules::Compile compile = PipelineRules::Compile::Done;
     };
 
+    // A set of occlusion queries, with the names of its queries for each frame in flight one after the other.
+    struct QuerySetRecord {
+        QueryResults results;
+        std::vector<Gl::Uint> names;
+
+        [[nodiscard]] Gl::Uint getName(std::size_t slot, std::uint32_t index) const {
+            return names[slot * static_cast<std::size_t>(results.getCount()) + index];
+        }
+    };
+
     // The pass that is open: the size of what it draws into, whether it keeps the bottom row first, as the swapchain and the images that an owner outside the device shows do, its framebuffer and what its attachments do when it ends. A pass into the swapchain of a frame without a surface records nothing.
     struct PassState {
         bool skipped = false;
@@ -301,6 +320,7 @@ class Device final : public gpu::Device {
     void presentCurrentDrawable();
     void configureWindowFrames();
     void endFrames() noexcept;
+    void collectQueries(std::size_t slot);
     [[nodiscard]] bool presentsWithWindow();
     [[nodiscard]] bool acquireWindowFrame();
     void endWindowFrame() noexcept;
@@ -389,6 +409,7 @@ class Device final : public gpu::Device {
     HandleTable<SamplerRecord> samplers{"sampler"};
     HandleTable<ProgramRecord> programs{"program"};
     HandleTable<PipelineRecord> pipelines{"pipeline"};
+    HandleTable<QuerySetRecord> querySets{"query set"};
 
     // The pipelines whose programs the driver still compiles, which the start of a pass asks after.
     std::vector<std::uint64_t> compilingPipelines;

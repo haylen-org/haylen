@@ -34,6 +34,8 @@ class Device final : public gpu::Device {
     [[nodiscard]] std::string getAdapterName() const override;
     [[nodiscard]] std::optional<double> getGpuFrameSeconds() const noexcept override;
     [[nodiscard]] std::optional<double> getInputAge() const noexcept override;
+    void setPassTiming(bool enabled) override;
+    [[nodiscard]] std::span<const PassTime> getPassTimes() const noexcept override;
     void readPools(std::vector<Pool>& pools) const override;
     [[nodiscard]] std::size_t getSpareBytes() const noexcept override;
     [[nodiscard]] bool isLost() const noexcept override;
@@ -44,6 +46,8 @@ class Device final : public gpu::Device {
     [[nodiscard]] Program makeProgram(const ProgramDesc& desc) override;
     [[nodiscard]] Pipeline makePipeline(const PipelineDesc& desc) override;
     [[nodiscard]] Pipeline makeComputePipeline(const ComputePipelineDesc& desc) override;
+    [[nodiscard]] QuerySet makeQuerySet(const QuerySetDesc& desc) override;
+    [[nodiscard]] std::optional<bool> getOcclusionResult(QuerySet queries, int index) const override;
     [[nodiscard]] Image makeView(const ViewDesc& desc) override;
     [[nodiscard]] Image importImage(const ExternalImage& desc) override;
     [[nodiscard]] Image importFrame(ExternalFrame&& desc) override;
@@ -59,6 +63,7 @@ class Device final : public gpu::Device {
     void destroy(Program program) noexcept override;
     void destroy(Pipeline pipeline) noexcept override;
     void destroy(Bundle bundle) noexcept override;
+    void destroy(QuerySet queries) noexcept override;
 
     void writeBuffer(Buffer buffer, std::size_t offset, std::span<const std::byte> data) override;
     void copyBuffer(Buffer source, std::size_t sourceOffset, Buffer destination, std::size_t destinationOffset, std::size_t size) override;
@@ -81,6 +86,8 @@ class Device final : public gpu::Device {
     void draw(int first, int count, int instances) override;
     void drawIndirect(const IndirectDraws& indirect) override;
     void endPass() override;
+    void beginOcclusionQuery(int index) override;
+    void endOcclusionQuery() override;
     void beginBundle(const BundleDesc& desc) override;
     [[nodiscard]] Bundle endBundle() override;
     void runBundle(Bundle bundle) override;
@@ -130,6 +137,7 @@ class Device final : public gpu::Device {
     explicit Device(std::unique_ptr<Native> state);
 
     void openFrame();
+    void measurePass(std::string_view label);
     void endPendingPass();
     void prepareCopy();
     void submitTransfers();

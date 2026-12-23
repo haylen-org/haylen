@@ -1790,4 +1790,43 @@ TEST_F(NullDeviceTest, ResolvesDepthByTheModesOfTheDevice) {
     without.commit();
 }
 
+// A frame runs each query of the set of a pass at most once, one after another inside that pass, and a query keeps the answer of the last frame that ran it.
+TEST_F(NullDeviceTest, RunsEachOcclusionQueryOnceInAPassIntoAnImage) {
+    NullDevice device;
+    const Device::Image target = device.makeImage({.width = 4, .height = 4, .kind = Device::ImageKind::RenderTarget, .label = "target"});
+    const std::array<Device::ColorAttachment, 1> colors{{{.image = target}}};
+    const std::array<Device::ColorTarget, 1> targets{};
+    const Device::Pipeline pipeline = device.makePipeline({.program = device.makeProgram({.label = "empty"}), .colors = targets, .label = "empty"});
+    const Device::QuerySet queries = device.makeQuerySet({.count = 2, .label = "queries"});
+    EXPECT_EQ(test::ContractRule::of([&] { device.beginPass({.queries = queries}); }), gpu::ContractError::Rule::Query);
+
+    device.beginPass({.colors = colors, .queries = queries});
+    device.applyPipeline(pipeline);
+    device.beginOcclusionQuery(0);
+    EXPECT_EQ(test::ContractRule::of([&] { device.beginOcclusionQuery(1); }), gpu::ContractError::Rule::Query);
+    EXPECT_EQ(test::ContractRule::of([&] { device.endPass(); }), gpu::ContractError::Rule::Query);
+    device.draw(0, 3, 1);
+    device.endOcclusionQuery();
+    EXPECT_EQ(test::ContractRule::of([&] { device.endOcclusionQuery(); }), gpu::ContractError::Rule::Query);
+    EXPECT_EQ(test::ContractRule::of([&] { device.beginOcclusionQuery(0); }), gpu::ContractError::Rule::Query);
+    EXPECT_EQ(test::ContractRule::of([&] { device.beginOcclusionQuery(2); }), gpu::ContractError::Rule::Query);
+    device.endPass();
+    EXPECT_FALSE(device.getOcclusionResult(queries, 0).has_value());
+    device.commit();
+    EXPECT_EQ(device.getOcclusionResult(queries, 0), true);
+    EXPECT_FALSE(device.getOcclusionResult(queries, 1).has_value());
+
+    device.commit();
+    EXPECT_EQ(device.getOcclusionResult(queries, 0), true);
+    device.beginPass({.colors = colors});
+    EXPECT_EQ(test::ContractRule::of([&] { device.beginOcclusionQuery(0); }), gpu::ContractError::Rule::Query);
+    device.endPass();
+    device.commit();
+
+    Device::Capabilities lacking = NullDevice::getDefaultCapabilities();
+    lacking.occlusionQueries = false;
+    NullDevice without(Language::None, lacking);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(without.makeQuerySet({.count = 1})); }), gpu::ContractError::Rule::Query);
+}
+
 } // namespace haylen::gpu

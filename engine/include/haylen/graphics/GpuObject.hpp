@@ -9,7 +9,7 @@ namespace haylen::graphics {
 
 class ResourceGraveyard;
 
-// Owns an object of the GPU device, an image, a buffer, a program, a pipeline or a sampler, and hands it to the graveyard of the device when it goes, so the device destroys it on the frame thread once no frame in flight uses it. It moves and never copies, and an owner made empty or moved from owns nothing.
+// Owns an object of the GPU device, an image, a buffer, a program, a pipeline, a sampler or a set of occlusion queries, and hands it to the graveyard of the device when it goes, so the device destroys it on the frame thread once no frame in flight uses it. It moves and never copies, and an owner made empty or moved from owns nothing.
 template <typename Handle> class GpuObject final {
   public:
     GpuObject() = default;
@@ -48,5 +48,6 @@ extern template class GpuObject<gpu::Device::Image>;
 extern template class GpuObject<gpu::Device::Buffer>;
 extern template class GpuObject<gpu::Device::Program>;
 extern template class GpuObject<gpu::Device::Pipeline>;
+extern template class GpuObject<gpu::Device::QuerySet>;
 
 } // namespace haylen::graphics

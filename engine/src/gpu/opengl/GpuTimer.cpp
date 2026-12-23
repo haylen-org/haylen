@@ -25,10 +25,11 @@ void GpuTimer::beginFrame() {
     measuring = !frames[next].pending;
     if (measuring) {
         frames[next].used = 0;
+        passTimes.beginFrame(next);
     }
 }
 
-void GpuTimer::beginPass() {
+void GpuTimer::beginPass(std::string_view label, bool compute) {
     if (!measuring) {
         return;
     }
@@ -40,6 +41,7 @@ void GpuTimer::beginPass() {
         frame.queries.push_back(query);
     }
 
+    static_cast<void>(passTimes.addPass(next, label, compute));
     gl.beginQuery(Gl::kTimeElapsed, frame.queries[frame.used]);
     running = true;
 }
@@ -77,10 +79,12 @@ void GpuTimer::collect() {
         }
 
         Gl::Uint64 total = 0;
+        durations.clear();
         for (std::size_t index = 0; index < frame.used; ++index) {
             Gl::Uint64 nanoseconds = 0;
             gl.getQueryObjectui64v(frame.queries[index], Gl::kQueryResult, &nanoseconds);
             total += nanoseconds;
+            durations.push_back(static_cast<double>(nanoseconds) * 1e-9);
         }
 
         Gl::Int disjoint = 0;
@@ -90,6 +94,7 @@ void GpuTimer::collect() {
 
         if (disjoint == 0) {
             seconds = static_cast<double>(total) * 1e-9;
+            passTimes.finishFrame(oldest, durations);
         }
 
         frame.pending = false;

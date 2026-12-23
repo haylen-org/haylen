@@ -505,6 +505,8 @@ int GraphicsBinding::capabilities(lua_State* L) {
     lua_setfield(L, -2, "depthResolves");
     setField(L, "memorylessAttachments", device.memorylessAttachments);
     setField(L, "gpuTiming", device.gpuTiming);
+    setField(L, "passTiming", device.passTiming);
+    setField(L, "occlusionQueries", device.occlusionQueries);
     setField(L, "maxAnisotropy", device.maxAnisotropy);
     lua::Stack::push(L, device.maxLodBias);
     lua_setfield(L, -2, "maxLodBias");

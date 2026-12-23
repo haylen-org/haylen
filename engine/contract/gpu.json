@@ -448,6 +448,8 @@
             {"name": "independentBlend", "type": "bool", "documentation": "Whether each color target of a pipeline takes a blend and a write mask of its own."},
             {"name": "memorylessAttachments", "type": "bool", "documentation": "Whether transient images take no memory, as on tile GPUs."},
             {"name": "gpuTiming", "type": "bool", "documentation": "Whether the device measures the time that the GPU takes for each frame."},
+            {"name": "passTiming", "type": "bool", "documentation": "Whether the device measures the time that the GPU takes for each pass of a frame."},
+            {"name": "occlusionQueries", "type": "bool", "documentation": "Whether passes run occlusion queries, which tell whether any sample of their draws passed the depth and stencil tests."},
             {"name": "maxAnisotropy", "type": "i32", "documentation": "The most samples of anisotropic filtering that a sampler takes, 1 without it."},
             {"name": "maxLodBias", "type": "f32", "documentation": "The largest bias of the level of detail that a sampler adds, 0 without a bias."},
             {"name": "borderColors", "type": "bool", "documentation": "Whether samplers read a border color outside the image."},

@@ -3,13 +3,16 @@
 #include <array>
 #include <cstddef>
 #include <optional>
+#include <span>
+#include <string_view>
 #include <vector>
 
+#include "gpu/PassTimes.hpp"
 #include "gpu/opengl/Context.hpp"
 
 namespace haylen::gpu::opengl {
 
-// Measures the time the GPU takes for the passes of each frame with a `GL_TIME_ELAPSED` query around each pass, from OpenGL, `EXT_disjoint_timer_query` on OpenGL ES or `EXT_disjoint_timer_query_webgl2` on WebGL2, and adds them up. A query ends with its pass, so none spans the flush that ends a pass, which the OpenGL ES driver r19p0 of the Mali-G72 never finishes. It reads the queries of earlier frames only once all their results are there, so it never waits for the GPU, and a frame that finds every earlier frame still running on the GPU goes unmeasured. OpenGL ES and WebGL2 also read whether a disjoint event spoiled the results, except on a driver that refuses that state, and OpenGL has no such state.
+// Measures the time the GPU takes for the passes of each frame with a `GL_TIME_ELAPSED` query around each pass, from OpenGL, `EXT_disjoint_timer_query` on OpenGL ES or `EXT_disjoint_timer_query_webgl2` on WebGL2, and adds them up. While the engine asks for the times of the passes, each query also gives the time of its own pass. A query ends with its pass, so none spans the flush that ends a pass, which the OpenGL ES driver r19p0 of the Mali-G72 never finishes. It reads the queries of earlier frames only once all their results are there, so it never waits for the GPU, and a frame that finds every earlier frame still running on the GPU goes unmeasured. OpenGL ES and WebGL2 also read whether a disjoint event spoiled the results, except on a driver that refuses that state, and OpenGL has no such state.
 class GpuTimer final {
   public:
     static constexpr std::size_t kFrames = 4;
@@ -20,12 +23,20 @@ class GpuTimer final {
     ~GpuTimer();
 
     void beginFrame();
-    void beginPass();
+    void beginPass(std::string_view label, bool compute);
     void endPass();
     void endFrame();
 
     [[nodiscard]] std::optional<double> getSeconds() const noexcept {
         return seconds;
+    }
+
+    void setPassTiming(bool enabled) noexcept {
+        passTimes.setEnabled(enabled && available);
+    }
+
+    [[nodiscard]] std::span<const Device::PassTime> getPassTimes() const noexcept {
+        return passTimes.getTimes();
     }
 
     [[nodiscard]] bool isAvailable() const noexcept {
@@ -56,6 +67,8 @@ class GpuTimer final {
     bool measuring = false;
     bool running = false;
     std::optional<double> seconds;
+    PassTimes passTimes{kFrames};
+    std::vector<double> durations;
 };
 
 } // namespace haylen::gpu::opengl

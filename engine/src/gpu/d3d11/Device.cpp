@@ -155,6 +155,8 @@ void Device::readCapabilities() {
     capabilities.maxCubeSize = D3D11_REQ_TEXTURECUBE_DIMENSION;
     capabilities.independentBlend = true;
     capabilities.gpuTiming = true;
+    capabilities.passTiming = true;
+    capabilities.occlusionQueries = true;
     capabilities.maxAnisotropy = 16;
     capabilities.maxLodBias = 15.99F;
     capabilities.borderColors = true;
@@ -328,9 +330,17 @@ std::optional<double> Device::getGpuFrameSeconds() const noexcept {
     return timer->getSeconds();
 }
 
+void Device::setPassTiming(bool enabled) {
+    timer->setPassTiming(enabled);
+}
+
+std::span<const gpu::Device::PassTime> Device::getPassTimes() const noexcept {
+    return timer->getPassTimes();
+}
+
 void Device::readPools(std::vector<Pool>& pools) const {
     const auto pool = [](std::string_view name, int used, int size) { return Pool{.name = name, .used = used, .size = size}; };
-    pools.assign({pool("images", images.size(), images.capacity()), pool("buffers", buffers.size(), buffers.capacity()), pool("samplers", samplers.size(), samplers.capacity()), pool("programs", programs.size(), programs.capacity()), pool("pipelines", pipelines.size(), pipelines.capacity())});
+    pools.assign({pool("images", images.size(), images.capacity()), pool("buffers", buffers.size(), buffers.capacity()), pool("samplers", samplers.size(), samplers.capacity()), pool("programs", programs.size(), programs.capacity()), pool("pipelines", pipelines.size(), pipelines.capacity()), pool("querySets", querySets.size(), querySets.capacity())});
 }
 
 bool Device::isLost() const noexcept {
@@ -871,6 +881,47 @@ gpu::Device::Pipeline Device::makeComputePipeline(const ComputePipelineDesc& des
     return {pipelines.add(std::move(record))};
 }
 
+// Each frame in flight runs the queries of a set in objects of its own, so the answers of a frame stay readable while the next one runs the same queries.
+gpu::Device::QuerySet Device::makeQuerySet(const QuerySetDesc& desc) {
+    if (isLost()) {
+        return {};
+    }
+
+    QueryResults::check(desc, capabilities);
+    QuerySetRecord record{.results = QueryResults(desc.count, kFramesInFlight), .queries = std::vector<ComPtr<ID3D11Query>>(static_cast<std::size_t>(desc.count) * kFramesInFlight)};
+    const D3D11_QUERY_DESC occlusion{.Query = D3D11_QUERY_OCCLUSION, .MiscFlags = 0};
+    for (ComPtr<ID3D11Query>& query : record.queries) {
+        HResult::check(device->CreateQuery(&occlusion, query.GetAddressOf()), "make a set of occlusion queries");
+    }
+
+    return {querySets.add(std::move(record))};
+}
+
+std::optional<bool> Device::getOcclusionResult(QuerySet queries, int index) const {
+    if (isLost()) {
+        return std::nullopt;
+    }
+
+    return querySets.get(queries.id).results.getResult(index);
+}
+
+void Device::destroy(QuerySet queries) noexcept {
+    querySets.remove(queries.id);
+}
+
+// The GPU finished the last frame of the slot that opens, whose queries then have their answers.
+void Device::collectQueries() {
+    // clang-format off
+    querySets.forEach([this](QuerySetRecord& record) {
+        record.results.collect(frameIndex, [this, &record](std::uint32_t index) -> std::optional<bool> {
+            UINT64 samples = 0;
+            const HRESULT read = context->GetData(record.getQuery(frameIndex, index), &samples, sizeof(samples), D3D11_ASYNC_GETDATA_DONOTFLUSH);
+            return read == S_OK ? std::optional<bool>(samples != 0) : std::nullopt;
+        });
+    });
+    // clang-format on
+}
+
 void Device::destroy(Buffer buffer) noexcept {
     buffers.remove(buffer.id);
 }
@@ -1053,6 +1104,7 @@ void Device::openFrame() {
     }
 
     endFrames();
+    collectQueries();
 
     timer->begin(*context.Get());
 }
@@ -1319,6 +1371,7 @@ void Device::beginSwapchainPass(const PassDesc& desc) {
     }
 
     chain.presentPending = true;
+    timer->beginPass(*context.Get(), desc.label, false);
     ID3D11RenderTargetView* drawn = chain.extendedView != nullptr ? chain.extendedView.Get() : chain.backBufferView.Get();
     pass.colors[0] = chain.multisampleView != nullptr ? chain.multisampleView.Get() : drawn;
     pass.colorCount = 1;
@@ -1341,6 +1394,7 @@ void Device::beginSwapchainPass(const PassDesc& desc) {
 }
 
 void Device::beginOffscreenPass(const PassDesc& desc, const PassRules::Extent& extent) {
+    timer->beginPass(*context.Get(), desc.label, false);
     for (std::size_t index = 0; index < desc.colors.size(); ++index) {
         const ColorAttachment& color = desc.colors[index];
         ImageRecord& image = images.get(color.image.id);
@@ -1845,6 +1899,8 @@ void Device::endPass() {
         if (pass.discardDepthStencil) {
             context->DiscardView(pass.depthStencil);
         }
+
+        timer->endPass(*context.Get());
     }
 
     if (pass.labeled) {
@@ -1852,6 +1908,33 @@ void Device::endPass() {
     }
 
     skipping = false;
+}
+
+void Device::beginOcclusionQuery(int index) {
+    if (isLost()) {
+        return;
+    }
+
+    // clang-format off
+    const FrameRules::OcclusionQuery query = rules.beginOcclusionQuery(index, [this](QuerySet queries) {
+        QuerySetRecord* record = querySets.find(queries.id);
+        return record == nullptr ? nullptr : &record->results;
+    });
+    // clang-format on
+    QuerySetRecord& record = querySets.get(query.queries.id);
+    openQuery = record.getQuery(frameIndex, static_cast<std::uint32_t>(index));
+    context->Begin(openQuery.Get());
+    record.results.run(frameIndex, index);
+}
+
+void Device::endOcclusionQuery() {
+    if (isLost()) {
+        return;
+    }
+
+    static_cast<void>(rules.endOcclusionQuery());
+    context->End(openQuery.Get());
+    openQuery.Reset();
 }
 
 void Device::beginBundle(const BundleDesc& desc) {
@@ -1893,6 +1976,7 @@ void Device::beginComputePass(std::string_view label) {
     skipping = false;
     unbindTextures();
     context->OMSetRenderTargets(0, nullptr, nullptr);
+    timer->beginPass(*context.Get(), label, true);
     if (annotation != nullptr && !label.empty()) {
         annotation->BeginEvent(markerText.convert(label));
         pass.labeled = true;
@@ -1988,6 +2072,7 @@ void Device::endComputePass() {
     rules.endComputePass();
     unbindUnorderedViews();
     unbindTextures();
+    timer->endPass(*context.Get());
     if (pass.labeled) {
         annotation->EndEvent();
     }

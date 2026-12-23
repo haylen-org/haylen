@@ -54,6 +54,8 @@ The browser keeps the compiled pipelines of a page between its visits and hands 
 | Filter a format | Every color format, and the 32-bit floats only with the feature `float32-filterable`. |
 | Separate blend for each color target | Yes. |
 | GPU time of a frame | Timestamp queries at the start and end of every pass, with the feature `timestamp-query`, which the [GPU time](#gpu-time) explains. |
+| GPU time of each pass | The same queries, with the span of each pass on its own. |
+| Occlusion queries | A query set of the type `occlusion`, which every pass that runs queries names and the frame resolves into a buffer that the device maps. |
 | First row of a render target | The top row. |
 | Cube arrays | Yes, through the view dimension `cube-array`. |
 | Views of images | Texture views of the range, which WebGPU checks by subresource. |

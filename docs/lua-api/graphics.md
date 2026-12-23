@@ -81,6 +81,8 @@ Returns a table of what the GPU device of this app can do, as the [RHI guide](..
 | `depthResolves` | list of strings | The ways a render target of several samples resolves its kept depth on this device, from `'sampleZero'`, `'min'` and `'max'`, or an empty list where the graphics API resolves no depth. |
 | `memorylessAttachments` | boolean | Whether the samples and the depth of a memoryless render target take no memory, as on the tile GPUs of phones and Apple silicon Macs. |
 | `gpuTiming` | boolean | Whether the device measures the time the GPU takes for a frame, which [`debug.stats()`](debug.md#debugstats) reports. |
+| `passTiming` | boolean | Whether the device measures the time the GPU takes for each pass of a frame, which [`debug.frame()`](debug.md#debugframe) reports while [`debug.setPassTiming`](debug.md#debugsetpasstimingenabled) is on. |
+| `occlusionQueries` | boolean | Whether the device tells if anything that it drew passed the depth test, which renderers ask through its [occlusion queries](../graphics/rhi.md#occlusion-queries). |
 | `maxAnisotropy` | integer | The most samples of anisotropic filtering that the option `anisotropy` of a texture takes, 1 on a device without anisotropic filtering. |
 | `maxLodBias` | number | The largest bias of the level of detail that the option `lodBias` takes in either direction, 0 on a device whose samplers take no bias, such as Metal, OpenGL ES, WebGL2 and WebGPU. |
 | `borderColors` | boolean | Whether textures read a border color through the wrap `'border'`. WebGL2 and WebGPU have none. |

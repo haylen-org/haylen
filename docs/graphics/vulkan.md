@@ -76,6 +76,8 @@ The device keeps the data of its pipeline cache [for the next start](rhi.md#pipe
 | Sample, draw into, blend and filter a format | The format features that the GPU reports for each format, with every use that the device gives the images of each kind: a render target is drawn into, sampled, copied into and read back. |
 | Separate blend for each color target | Where the GPU has the feature `independentBlend`. |
 | GPU time of a frame | Timestamp queries, where the queue writes timestamps. |
+| GPU time of each pass | Timestamp queries before and after each pass, where the queue writes timestamps. |
+| Occlusion queries | A query pool of the type `VK_QUERY_TYPE_OCCLUSION` with a range for each frame in flight, which the frame resets before its first pass that runs one of its queries. |
 | First row of a render target | The top row. |
 | Cube arrays | Where the GPU has the feature `imageCubeArray`, which the device turns on. Cubes and cube arrays are made cube compatible, so array views of their faces work. |
 | Views of images | Image views of the range, and every image rests in one layout while a pass moves only the mip level and the layer that it draws into, so a pass samples a view of the other levels. |

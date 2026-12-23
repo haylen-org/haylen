@@ -4,12 +4,12 @@
 #include <cstdint>
 #include <optional>
 
-#include "gpu/webgpu/PassTimeline.hpp"
+#include "gpu/PassTimeline.hpp"
 
-namespace haylen::gpu::webgpu {
+namespace haylen::gpu {
 
-// The passes of a frame whose timestamps at the start of each pass are taken while the GPU still works on the passes ahead of it, so each pass seems to last from then on. Adding their spans up counted the same work once per pass.
-TEST(WebGpuPassTimelineTest, CountsTheWorkOfPassesThatStartBeforeThePassesAheadOfThemEnd) {
+// The passes of a frame whose timestamps at the start of each pass are taken while the GPU still works on the passes ahead of it, so each pass seems to last from then on. Adding their spans up counts the same work once per pass.
+TEST(PassTimelineTest, CountsTheWorkOfPassesThatStartBeforeThePassesAheadOfThemEnd) {
     PassTimeline timeline;
     const std::array<std::uint64_t, 2> first{1'000'000, 3'000'000};
     const std::optional<double> alone = timeline.addFrame(1, first);
@@ -17,13 +17,17 @@ TEST(WebGpuPassTimelineTest, CountsTheWorkOfPassesThatStartBeforeThePassesAheadO
     EXPECT_DOUBLE_EQ(*alone, 0.002);
 
     const std::array<std::uint64_t, 6> second{2'000'000, 5'000'000, 2'000'100, 7'000'000, 2'000'200, 8'000'000};
-    const std::optional<double> seconds = timeline.addFrame(2, second);
+    std::array<double, 3> passes{};
+    const std::optional<double> seconds = timeline.addFrame(2, second, passes);
     ASSERT_TRUE(seconds.has_value());
     EXPECT_DOUBLE_EQ(*seconds, 0.005);
+    EXPECT_DOUBLE_EQ(passes[0], 0.002);
+    EXPECT_DOUBLE_EQ(passes[1], 0.002);
+    EXPECT_DOUBLE_EQ(passes[2], 0.001);
 }
 
 // The idle time between passes and between frames is no work of the GPU.
-TEST(WebGpuPassTimelineTest, LeavesOutTheTimeBetweenPasses) {
+TEST(PassTimelineTest, LeavesOutTheTimeBetweenPasses) {
     PassTimeline timeline;
     const std::array<std::uint64_t, 2> first{100, 200};
     static_cast<void>(timeline.addFrame(7, first));
@@ -34,7 +38,7 @@ TEST(WebGpuPassTimelineTest, LeavesOutTheTimeBetweenPasses) {
 }
 
 // Only the frame submitted right before a frame bounds its first pass, so a frame after one that went unmeasured counts its first pass whole.
-TEST(WebGpuPassTimelineTest, BoundsTheFirstPassOnlyByTheFrameSubmittedBefore) {
+TEST(PassTimelineTest, BoundsTheFirstPassOnlyByTheFrameSubmittedBefore) {
     PassTimeline timeline;
     const std::array<std::uint64_t, 2> first{1'000, 2'000};
     static_cast<void>(timeline.addFrame(1, first));
@@ -49,7 +53,7 @@ TEST(WebGpuPassTimelineTest, BoundsTheFirstPassOnlyByTheFrameSubmittedBefore) {
 }
 
 // A timestamp that the queries never wrote reads zero, and one that runs backwards tells nothing either, so such a frame gives no time and bounds no frame after it.
-TEST(WebGpuPassTimelineTest, GivesNoTimeForTimestampsThatCannotBeTrusted) {
+TEST(PassTimelineTest, GivesNoTimeForTimestampsThatCannotBeTrusted) {
     PassTimeline timeline;
     const std::array<std::uint64_t, 2> frame{1'000, 2'000};
     static_cast<void>(timeline.addFrame(1, frame));
@@ -63,4 +67,4 @@ TEST(WebGpuPassTimelineTest, GivesNoTimeForTimestampsThatCannotBeTrusted) {
     EXPECT_FALSE(timeline.addFrame(4, backwards).has_value());
 }
 
-} // namespace haylen::gpu::webgpu
+} // namespace haylen::gpu

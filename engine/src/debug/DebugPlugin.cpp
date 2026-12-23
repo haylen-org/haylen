@@ -7,6 +7,7 @@
 #include <format>
 #include <functional>
 #include <limits>
+#include <span>
 #include <stdexcept>
 #include <utility>
 
@@ -36,6 +37,7 @@
 #include "haylen/debug/Inspector.hpp"
 #include "haylen/debug/ObjectCounter.hpp"
 #include "haylen/debug/Profiler.hpp"
+#include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/ScreenCanvas.hpp"
@@ -153,6 +155,7 @@ void DebugPlugin::stop(core::Engine& engine) {
 
     detachTrace();
     trace.reset();
+    setPassTiming(false);
     engine.getService<haylen::graphics2d::Renderer2D>().removeCanvasOverlay(overlay);
     setObjectEvents(false);
     core::Log::removeListener(listener);
@@ -719,7 +722,9 @@ void DebugPlugin::startTrace(std::optional<int> frames, std::size_t capacity) {
     debug::TraceRecorder::setThreadRecorder(trace.get());
     traceFramesLeft = frames;
     lastGpuSeconds = 0.0;
+    lastPassSeconds = 0.0;
     tracing = true;
+    owner->getGraphics().setPassTiming(true);
 }
 
 std::shared_ptr<debug::TraceRecorder> DebugPlugin::stopTrace() {
@@ -736,6 +741,40 @@ void DebugPlugin::detachTrace() {
     owner->getJobs().setTraceRecorder(nullptr);
     debug::TraceRecorder::setThreadRecorder(nullptr);
     tracing = false;
+    owner->getGraphics().setPassTiming(passTiming);
+}
+
+// A trace keeps the passes measured until it stops.
+void DebugPlugin::setPassTiming(bool value) {
+    passTiming = value;
+    owner->getGraphics().setPassTiming(passTiming || tracing);
+}
+
+// The GPU reports a frame once it finished it, so times that did not change belong to a frame the trace already holds. The passes run one after another, so the last one ends where their frame ends.
+void DebugPlugin::recordGpuTimes(core::Engine& engine) {
+    const graphics::Device& device = engine.getGraphics();
+    const double now = debug::TraceRecorder::now();
+    if (const std::optional<double> gpu = device.getGpuFrameSeconds(); gpu && *gpu != lastGpuSeconds) {
+        trace->recordGpu("gpuFrame", now, *gpu);
+        lastGpuSeconds = *gpu;
+    }
+
+    const std::span<const gpu::Device::PassTime> passes = device.getPassTimes();
+    double total = 0.0;
+    for (const gpu::Device::PassTime& pass : passes) {
+        total += pass.seconds;
+    }
+
+    if (total == lastPassSeconds) {
+        return;
+    }
+
+    lastPassSeconds = total;
+    double reached = now - total;
+    for (const gpu::Device::PassTime& pass : passes) {
+        reached += pass.seconds;
+        trace->recordGpuPass(pass.label, reached, pass.seconds);
+    }
 }
 
 void DebugPlugin::addBuiltInCommands(core::Engine& engine) {
@@ -948,12 +987,7 @@ void DebugPlugin::endFrame(core::Engine& engine, const core::Plugin::StageContex
     }
 
     if (tracing) {
-        // The GPU reports a frame once it finished it, so a time that did not change belongs to a frame the trace already holds.
-        if (const std::optional<double> gpu = engine.getGraphics().getGpuFrameSeconds(); gpu && *gpu != lastGpuSeconds) {
-            trace->recordGpu("gpuFrame", debug::TraceRecorder::now(), *gpu);
-            lastGpuSeconds = *gpu;
-        }
-
+        recordGpuTimes(engine);
         if (traceFramesLeft) {
             --*traceFramesLeft;
         }

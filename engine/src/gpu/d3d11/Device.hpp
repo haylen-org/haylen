@@ -28,6 +28,7 @@
 #include "gpu/PassRules.hpp"
 #include "gpu/PipelineRules.hpp"
 #include "gpu/ProgramSlots.hpp"
+#include "gpu/QueryResults.hpp"
 #include "gpu/RecordedBundles.hpp"
 #include "gpu/SamplerRules.hpp"
 #include "gpu/d3d11/GpuTimer.hpp"
@@ -67,6 +68,8 @@ class Device final : public gpu::Device {
     void endNativeScope(std::span<const NativeUse> left) override;
     [[nodiscard]] std::string getAdapterName() const override;
     [[nodiscard]] std::optional<double> getGpuFrameSeconds() const noexcept override;
+    void setPassTiming(bool enabled) override;
+    [[nodiscard]] std::span<const PassTime> getPassTimes() const noexcept override;
     [[nodiscard]] std::optional<double> getInputAge() const noexcept override;
     void readPools(std::vector<Pool>& pools) const override;
 
@@ -93,6 +96,8 @@ class Device final : public gpu::Device {
 
     [[nodiscard]] PipelineCounts getPipelineCounts() const noexcept override;
     void keepPipelines(core::SerialQueue& queue) override;
+    [[nodiscard]] QuerySet makeQuerySet(const QuerySetDesc& desc) override;
+    [[nodiscard]] std::optional<bool> getOcclusionResult(QuerySet queries, int index) const override;
 
     void destroy(Buffer buffer) noexcept override;
     void destroy(Image image) noexcept override;
@@ -100,6 +105,7 @@ class Device final : public gpu::Device {
     void destroy(Program program) noexcept override;
     void destroy(Pipeline pipeline) noexcept override;
     void destroy(Bundle bundle) noexcept override;
+    void destroy(QuerySet queries) noexcept override;
 
     void writeBuffer(Buffer buffer, std::size_t offset, std::span<const std::byte> data) override;
     void copyBuffer(Buffer source, std::size_t sourceOffset, Buffer destination, std::size_t destinationOffset, std::size_t size) override;
@@ -122,6 +128,8 @@ class Device final : public gpu::Device {
     void draw(int first, int count, int instances) override;
     void drawIndirect(const IndirectDraws& indirect) override;
     void endPass() override;
+    void beginOcclusionQuery(int index) override;
+    void endOcclusionQuery() override;
     void beginBundle(const BundleDesc& desc) override;
     [[nodiscard]] Bundle endBundle() override;
     void runBundle(Bundle bundle) override;
@@ -254,6 +262,16 @@ class Device final : public gpu::Device {
         ProgramSlots::Description slots{};
     };
 
+    // A set of occlusion queries, with the queries of each frame in flight one after the other.
+    struct QuerySetRecord {
+        QueryResults results;
+        std::vector<Microsoft::WRL::ComPtr<ID3D11Query>> queries;
+
+        [[nodiscard]] ID3D11Query* getQuery(std::size_t slot, std::uint32_t index) const {
+            return queries[slot * static_cast<std::size_t>(results.getCount()) + index].Get();
+        }
+    };
+
     // A pipeline holds its program's shaders and registers itself, so it outlives a program destroyed before it.
     struct PipelineRecord {
         Microsoft::WRL::ComPtr<ID3D11VertexShader> vertex{};
@@ -341,6 +359,7 @@ class Device final : public gpu::Device {
     void createDevice(bool validation, DeviceRequestList& requests);
     void readCapabilities();
     void openFrame();
+    void collectQueries();
     void loseDevice(HRESULT reason);
     void makeExtendedRangePass();
     void showExtendedRange(SurfaceChain& chain);
@@ -413,6 +432,7 @@ class Device final : public gpu::Device {
     HandleTable<SamplerRecord> samplers{"sampler"};
     HandleTable<ProgramRecord> programs{"program"};
     HandleTable<PipelineRecord> pipelines{"pipeline"};
+    HandleTable<QuerySetRecord> querySets{"query set"};
 
     std::unique_ptr<UploadRing> uniforms;
     std::unique_ptr<UploadRing> uploads;
@@ -447,6 +467,7 @@ class Device final : public gpu::Device {
     Microsoft::WRL::ComPtr<ID3D11PixelShader> extendedFragment;
     Microsoft::WRL::ComPtr<ID3D11Buffer> extendedConstants;
 
+    Microsoft::WRL::ComPtr<ID3D11Query> openQuery;
     ContextState bound;
     FrameRules rules;
     RecordedBundles bundles;

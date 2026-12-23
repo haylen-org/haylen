@@ -55,6 +55,10 @@ class Retired final {
         VkSemaphore semaphore = VK_NULL_HANDLE;
     };
 
+    struct QueryPool {
+        VkQueryPool pool = VK_NULL_HANDLE;
+    };
+
     // An image over a frame of a buffer of the platform with the memory that holds the buffer, whose producer hears through the hold that the device let go of it once both are gone.
     struct Frame {
         VkImage image = VK_NULL_HANDLE;
@@ -62,7 +66,7 @@ class Retired final {
         FrameHold hold{};
     };
 
-    using Object = std::variant<Buffer, Image, ImageView, Sampler, ShaderModule, Pipeline, Framebuffer, DescriptorSet, Semaphore, Frame>;
+    using Object = std::variant<Buffer, Image, ImageView, Sampler, ShaderModule, Pipeline, Framebuffer, DescriptorSet, Semaphore, QueryPool, Frame>;
     using Queue = RetireQueue<Object>;
 
     static void destroy(const Context& context, Object& object) noexcept;

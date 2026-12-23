@@ -37,9 +37,10 @@ class EmbeddedDevice final : public Device {
             Program,
             Pipeline,
             Bundle,
+            QuerySet,
         };
 
-        static constexpr std::array<std::string_view, 6> kKinds{"GpuBuffer", "GpuImage", "GpuSampler", "GpuProgram", "GpuPipeline", "GpuBundle"};
+        static constexpr std::array<std::string_view, 7> kKinds{"GpuBuffer", "GpuImage", "GpuSampler", "GpuProgram", "GpuPipeline", "GpuBundle", "GpuQuerySet"};
 
         void add(Kind kind) noexcept {
             ++counts[static_cast<std::size_t>(kind)];
@@ -63,6 +64,7 @@ class EmbeddedDevice final : public Device {
 
     // The depth stencil format that the swapchain of an embedded app takes on the device.
     [[nodiscard]] static PixelFormat getDepthFormat(const Device& device) noexcept;
+    [[nodiscard]] static Capabilities getFeatures(const Device& device);
 
     void setImages(const Images& value) noexcept;
 
@@ -71,6 +73,8 @@ class EmbeddedDevice final : public Device {
     [[nodiscard]] const Capabilities& getCapabilities() const noexcept override;
     [[nodiscard]] std::string getAdapterName() const override;
     [[nodiscard]] std::optional<double> getGpuFrameSeconds() const noexcept override;
+    void setPassTiming(bool enabled) override;
+    [[nodiscard]] std::span<const PassTime> getPassTimes() const noexcept override;
     [[nodiscard]] std::optional<double> getInputAge() const noexcept override;
     void readPools(std::vector<Pool>& pools) const override;
     [[nodiscard]] std::size_t getSpareBytes() const noexcept override;
@@ -89,6 +93,8 @@ class EmbeddedDevice final : public Device {
     [[nodiscard]] bool isPipelineCompiling(Pipeline pipeline) const override;
     [[nodiscard]] PipelineCounts getPipelineCounts() const noexcept override;
     void keepPipelines(core::SerialQueue& queue) override;
+    [[nodiscard]] QuerySet makeQuerySet(const QuerySetDesc& desc) override;
+    [[nodiscard]] std::optional<bool> getOcclusionResult(QuerySet queries, int index) const override;
     [[nodiscard]] Image makeView(const ViewDesc& desc) override;
     [[nodiscard]] Image importImage(const ExternalImage& desc) override;
     [[nodiscard]] Image importFrame(ExternalFrame&& desc) override;
@@ -99,6 +105,7 @@ class EmbeddedDevice final : public Device {
     void destroy(Program program) noexcept override;
     void destroy(Pipeline pipeline) noexcept override;
     void destroy(Bundle bundle) noexcept override;
+    void destroy(QuerySet queries) noexcept override;
     void writeBuffer(Buffer buffer, std::size_t offset, std::span<const std::byte> data) override;
     void copyBuffer(Buffer source, std::size_t sourceOffset, Buffer destination, std::size_t destinationOffset, std::size_t size) override;
     void writeImages(std::span<const ImageWrite> writes) override;
@@ -115,6 +122,8 @@ class EmbeddedDevice final : public Device {
     void draw(int first, int count, int instances) override;
     void drawIndirect(const IndirectDraws& indirect) override;
     void endPass() override;
+    void beginOcclusionQuery(int index) override;
+    void endOcclusionQuery() override;
     void beginBundle(const BundleDesc& desc) override;
     [[nodiscard]] Bundle endBundle() override;
     void runBundle(Bundle bundle) override;
@@ -165,6 +174,7 @@ class EmbeddedDevice final : public Device {
     Device& host;
     Census& census;
     Images images;
+    Capabilities features;
     PixelFormat depthFormat;
     std::vector<ColorTarget> swapchainColors;
 };

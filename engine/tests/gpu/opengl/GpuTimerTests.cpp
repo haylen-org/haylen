@@ -32,7 +32,7 @@ class GpuTimerTest : public OpenGlTest {
         timer.beginFrame();
 
         for (int pass = 0; pass < 2; ++pass) {
-            timer.beginPass();
+            timer.beginPass("pass", false);
             opened.gl.clearBufferfv(Gl::kColor, 0, black.data());
             timer.endPass();
             opened.gl.flush();
@@ -53,11 +53,11 @@ TEST_P(GpuTimerTest, EndsTheQueryOfEachPassWithThePass) {
 
     timer.beginFrame();
     EXPECT_EQ(counter.getCalls(), 0);
-    timer.beginPass();
+    timer.beginPass("pass", false);
     EXPECT_EQ(counter.getCalls(), 1);
     timer.endPass();
     EXPECT_EQ(counter.getCalls(), 2);
-    timer.beginPass();
+    timer.beginPass("pass", false);
     timer.endPass();
     EXPECT_EQ(counter.getCalls(), 4);
     timer.endFrame();

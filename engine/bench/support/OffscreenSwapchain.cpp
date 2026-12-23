@@ -2,6 +2,8 @@
 
 #include <utility>
 
+#include "haylen/gpu/ContractError.hpp"
+
 namespace haylen::bench {
 
 OffscreenSwapchain::OffscreenSwapchain(std::unique_ptr<gpu::Device> wrapped, int width, int height) : device(std::move(wrapped)) {
@@ -50,6 +52,14 @@ std::string OffscreenSwapchain::getAdapterName() const {
 
 std::optional<double> OffscreenSwapchain::getGpuFrameSeconds() const noexcept {
     return device->getGpuFrameSeconds();
+}
+
+void OffscreenSwapchain::setPassTiming(bool enabled) {
+    device->setPassTiming(enabled);
+}
+
+std::span<const gpu::Device::PassTime> OffscreenSwapchain::getPassTimes() const noexcept {
+    return device->getPassTimes();
 }
 
 std::optional<double> OffscreenSwapchain::getInputAge() const noexcept {
@@ -116,6 +126,14 @@ void OffscreenSwapchain::keepPipelines(core::SerialQueue& queue) {
     device->keepPipelines(queue);
 }
 
+gpu::Device::QuerySet OffscreenSwapchain::makeQuerySet(const QuerySetDesc& desc) {
+    return device->makeQuerySet(desc);
+}
+
+std::optional<bool> OffscreenSwapchain::getOcclusionResult(QuerySet queries, int index) const {
+    return device->getOcclusionResult(queries, index);
+}
+
 void OffscreenSwapchain::destroy(Buffer buffer) noexcept {
     device->destroy(buffer);
 }
@@ -138,6 +156,10 @@ void OffscreenSwapchain::destroy(Pipeline pipeline) noexcept {
 
 void OffscreenSwapchain::destroy(Bundle bundle) noexcept {
     device->destroy(bundle);
+}
+
+void OffscreenSwapchain::destroy(QuerySet queries) noexcept {
+    device->destroy(queries);
 }
 
 void OffscreenSwapchain::writeBuffer(Buffer buffer, std::size_t offset, std::span<const std::byte> data) {
@@ -172,6 +194,10 @@ void OffscreenSwapchain::beginPass(const PassDesc& desc) {
     if (!desc.colors.empty() || desc.depthStencil || desc.surface != 0) {
         device->beginPass(desc);
         return;
+    }
+
+    if (desc.queries.isValid()) {
+        throw gpu::ContractError(gpu::ContractError::Rule::Query);
     }
 
     const ColorAttachment color{.image = target, .load = desc.load, .clear = desc.clear};
@@ -222,6 +248,14 @@ void OffscreenSwapchain::drawIndirect(const IndirectDraws& indirect) {
 
 void OffscreenSwapchain::endPass() {
     device->endPass();
+}
+
+void OffscreenSwapchain::beginOcclusionQuery(int index) {
+    device->beginOcclusionQuery(index);
+}
+
+void OffscreenSwapchain::endOcclusionQuery() {
+    device->endOcclusionQuery();
 }
 
 void OffscreenSwapchain::beginBundle(const BundleDesc& desc) {

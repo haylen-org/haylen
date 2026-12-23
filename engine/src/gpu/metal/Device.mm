@@ -36,6 +36,7 @@
 #include "gpu/PipelineRules.hpp"
 #include "gpu/PipelineTally.hpp"
 #include "gpu/ProgramSlots.hpp"
+#include "gpu/QueryResults.hpp"
 #include "gpu/RecordedBundles.hpp"
 #include "gpu/RetireQueue.hpp"
 #include "gpu/SamplerRules.hpp"
@@ -45,6 +46,7 @@
 #include "gpu/metal/Formats.hpp"
 #import "gpu/metal/HaylenFrameHold.h"
 #include "gpu/metal/LibraryCache.hpp"
+#include "gpu/metal/PassCounters.hpp"
 #include "gpu/metal/Staging.hpp"
 #include "gpu/metal/Swapchain.hpp"
 #include "gpu/metal/UploadMemory.hpp"
@@ -172,6 +174,12 @@ struct Device::Native {
         PipelineRules::Compile compile = PipelineRules::Compile::Done;
     };
 
+    // The occlusion queries of a set, whose answers the GPU writes into a buffer of each frame in flight.
+    struct QuerySetEntry {
+        QueryResults results;
+        std::array<id<MTLBuffer>, kFramesInFlight> answers{};
+    };
+
     // A pipeline that Metal finished compiling on its own threads, with its state or the reason it failed.
     struct CompiledPipeline {
         std::uint64_t pipeline = 0;
@@ -203,6 +211,9 @@ struct Device::Native {
         std::atomic<double> gpuSeconds = 0.0;
         std::atomic<double> inputAge = 0.0;
         std::atomic<bool> lost = false;
+
+        // Whether the GPU failed the last frame of each slot, whose samples and answers then tell nothing.
+        std::array<std::atomic<bool>, kFramesInFlight> failed{};
         std::mutex mutex;
         std::vector<std::string> errors;
     };
@@ -262,6 +273,7 @@ struct Device::Native {
     void landPipelines();
 
     void releaseRetired(std::uint64_t completed);
+    void collectQueries(bool failed);
     [[nodiscard]] CVMetalTextureCacheRef getTextureCache();
     static void copyLevel(id<MTLBlitCommandEncoder> blit, id<MTLBuffer> source, NSUInteger offset, const ImageEntry& image, int level);
 
@@ -295,6 +307,7 @@ struct Device::Native {
     HandleTable<SamplerEntry> samplers{"sampler"};
     HandleTable<ProgramEntry> programs{"program"};
     HandleTable<PipelineEntry> pipelines{"pipeline"};
+    HandleTable<QuerySetEntry> querySets{"set of queries"};
     std::shared_ptr<Compilations> compilations = std::make_shared<Compilations>();
     // The pipelines that the last landing took, whose storage the next landing reuses.
     std::vector<CompiledPipeline> landing;
@@ -303,6 +316,7 @@ struct Device::Native {
 
     MTLCommandBufferDescriptor* commandsDesc = nil;
     MTLRenderPassDescriptor* passDesc = nil;
+    MTLComputePassDescriptor* computeDesc = nil;
 
     // The frame that records, or the next one between frames.
     std::uint64_t frameNumber = kFirstFrame;
@@ -343,9 +357,10 @@ struct Device::Native {
     std::vector<std::uint32_t> debugGroups;
 
     FrameCapture capture;
+    std::unique_ptr<PassCounters> passCounters;
 };
 
-Device::Native::Native(id<MTLDevice> metal, int swapchainSamples, bool extendedRange, bool displayP3, bool debug) : device(metal), capabilities(describe(metal)), labels(debug), unifiedMemory(metal.hasUnifiedMemory), swapchain(metal, retired, frameNumber, swapchainSamples, hasTileMemory(metal), extendedRange, displayP3), libraries(metal), uploadMemory(metal), uploads(uploadMemory, kUploadChunkSize, kFramesInFlight), capture(Capturer::find(metal), Capturer::kMissing) {
+Device::Native::Native(id<MTLDevice> metal, int swapchainSamples, bool extendedRange, bool displayP3, bool debug) : device(metal), capabilities(describe(metal)), labels(debug), unifiedMemory(metal.hasUnifiedMemory), swapchain(metal, retired, frameNumber, swapchainSamples, hasTileMemory(metal), extendedRange, displayP3), libraries(metal), uploadMemory(metal), uploads(uploadMemory, kUploadChunkSize, kFramesInFlight), capture(Capturer::find(metal), Capturer::kMissing), passCounters(PassCounters::make(metal, kFramesInFlight)) {
 #if !TARGET_OS_SIMULATOR
     if ([metal supportsFamily:MTLGPUFamilyApple1]) {
         uniformAlignment = 16;
@@ -374,6 +389,8 @@ Device::Native::Native(id<MTLDevice> metal, int swapchainSamples, bool extendedR
     }
 
     passDesc = [MTLRenderPassDescriptor new];
+    computeDesc = [MTLComputePassDescriptor new];
+    computeDesc.dispatchType = MTLDispatchTypeSerial;
 }
 
 // Every Metal GPU samples and draws into every uncompressed format of the contract, with `Depth24Stencil8` as `Depth32FloatStencil8`, and blends into its color formats, except Apple GPUs before the A14 and M1, which blend into no format of 32 bit floats. A blit generates the mip levels of every color format that the GPU draws into and filters. Every Metal GPU makes texture views of ranges of levels and slices, also as 2D arrays of the faces of cubes, while cube arrays need the A11 and later or a Mac, which the families Apple4 and Mac2 hold. The sizes and the samples follow the feature set tables of Metal: volumes of 2048 pixels on a side, cubes as large as flat images, and the sample counts the GPU takes for every format, except that a format of 32 bit floats resolves only on a GPU that filters it. Apple GPUs sample the ETC2, EAC and ASTC formats, with the HDR profile of ASTC from the A13 and M1 on, and the GPUs that report it sample the BC formats, which every Mac and the iPads of the M1 on do. Shaders write the uncompressed color formats as storage images, and the sRGB one only on Apple GPUs. Shaders of every Metal GPU read and write buffers, the GPUs from the A9 on draw with indirect arguments, and a uniform block reads any range of a buffer, so it holds as many bytes as the largest buffer. A GPU outside the Apple families is the GPU of an Intel Mac, which takes images of 16384 pixels, draws with indirect arguments and blends, filters and resolves every format. The tables give the MSAA depth resolve, with the first sample, the smallest or the largest of each pixel, to the families Apple3 and Mac2, which covers every depth format without stencil, and transient images take the memoryless storage of the GPUs with tile memory.
@@ -404,6 +421,8 @@ gpu::Device::Capabilities Device::Native::describe(id<MTLDevice> metal) {
 
     made.independentBlend = true;
     made.gpuTiming = true;
+    made.passTiming = PassCounters::isSupported(metal);
+    made.occlusionQueries = true;
     made.maxAnisotropy = 16;
     made.borderColors = [metal supportsFamily:MTLGPUFamilyApple7] || !apple;
     made.maxVertexStorageBuffers = static_cast<int>(kMaxStorageBuffers);
@@ -509,6 +528,7 @@ bool Device::Native::isLostError(NSInteger code) noexcept {
 
 // Runs on a thread of Metal once the GPU finished the frame. Command buffers of one queue finish in the order they were committed.
 void Device::Native::complete(Signals& state, id<MTLCommandBuffer> commands, std::uint64_t frame) {
+    state.failed[static_cast<std::size_t>(frame % kFramesInFlight)].store(commands.status != MTLCommandBufferStatusCompleted, std::memory_order_relaxed);
     if (commands.status == MTLCommandBufferStatusCompleted) {
         state.gpuSeconds.store(commands.GPUEndTime - commands.GPUStartTime, std::memory_order_relaxed);
     } else if (commands.status == MTLCommandBufferStatusError) {
@@ -791,6 +811,19 @@ void Device::Native::releaseRetired(std::uint64_t completed) {
     if (textureCache != nil) {
         CVMetalTextureCacheFlush((__bridge CVMetalTextureCacheRef)textureCache, 0);
     }
+}
+
+// The GPU finished the last frame of the slot, so its answers lie in shared memory, unless the GPU failed that frame. A GPU writes nothing for a query without draws, so every answer goes back to zero for the next frame of the slot.
+void Device::Native::collectQueries(bool failed) {
+    // clang-format off
+    querySets.forEach([this, failed](QuerySetEntry& entry) {
+        auto* answers = static_cast<std::uint64_t*>(entry.answers[frameSlot].contents);
+        entry.results.collect(frameSlot, [answers, failed](std::uint32_t index) {
+            const std::uint64_t answer = std::exchange(answers[index], 0);
+            return failed ? std::nullopt : std::optional(answer != 0);
+        });
+    });
+    // clang-format on
 }
 
 CVMetalTextureCacheRef Device::Native::getTextureCache() {
@@ -1144,6 +1177,16 @@ std::optional<double> Device::getInputAge() const noexcept {
     return seconds > 0.0 ? std::optional<double>(seconds) : std::nullopt;
 }
 
+void Device::setPassTiming(bool enabled) {
+    if (native->passCounters) {
+        native->passCounters->setEnabled(enabled);
+    }
+}
+
+std::span<const Device::PassTime> Device::getPassTimes() const noexcept {
+    return native->passCounters ? native->passCounters->getTimes() : std::span<const PassTime>();
+}
+
 void Device::readPools(std::vector<Pool>& pools) const {
     pools.assign({
         {.name = "images", .used = native->images.size(), .size = native->images.capacity()},
@@ -1151,6 +1194,7 @@ void Device::readPools(std::vector<Pool>& pools) const {
         {.name = "samplers", .used = native->samplers.size(), .size = native->samplers.capacity()},
         {.name = "programs", .used = native->programs.size(), .size = native->programs.capacity()},
         {.name = "pipelines", .used = native->pipelines.size(), .size = native->pipelines.capacity()},
+        {.name = "querySets", .used = native->querySets.size(), .size = native->querySets.capacity()},
     });
 }
 
@@ -1382,6 +1426,38 @@ gpu::Device::Image Device::makeView(const ViewDesc& desc) {
     room.keep();
     image.views.push_back(view);
     return {view};
+}
+
+gpu::Device::QuerySet Device::makeQuerySet(const QuerySetDesc& desc) {
+    if (isLost()) {
+        return {};
+    }
+
+    QueryResults::check(desc, native->capabilities);
+    Native::QuerySetEntry entry{.results = QueryResults(desc.count, kFramesInFlight)};
+    for (id<MTLBuffer> __strong& answers : entry.answers) {
+        answers = [native->device newBufferWithLength:static_cast<NSUInteger>(desc.count) * sizeof(std::uint64_t) options:MTLResourceStorageModeShared];
+        if (answers == nil) {
+            throw std::runtime_error(std::format("The GPU has no memory for the set \"{}\" of {} occlusion queries.", desc.label, desc.count));
+        }
+
+        if (native->labels && !desc.label.empty()) {
+            answers.label = Native::toText(desc.label);
+        }
+    }
+
+    RetireQueue<id>::Hold room = native->retired.hold(entry.answers.size());
+    const QuerySet made{native->querySets.add(std::move(entry))};
+    room.keep();
+    return made;
+}
+
+std::optional<bool> Device::getOcclusionResult(QuerySet queries, int index) const {
+    if (isLost()) {
+        return std::nullopt;
+    }
+
+    return native->querySets.get(queries.id).results.getResult(index);
 }
 
 gpu::Device::Sampler Device::makeSampler(const SamplerDesc& desc) {
@@ -1682,6 +1758,14 @@ void Device::destroy(Sampler sampler) noexcept {
     }
 }
 
+void Device::destroy(QuerySet queries) noexcept {
+    if (std::optional<Native::QuerySetEntry> entry = native->querySets.remove(queries.id)) {
+        for (const id<MTLBuffer>& answers : entry->answers) {
+            native->retired.retire(answers, native->frameNumber);
+        }
+    }
+}
+
 // Pipelines hold the code of their program, so its functions go at once and only the libraries leave the cache.
 void Device::destroy(Program program) noexcept {
     if (std::optional<Native::ProgramEntry> entry = native->programs.remove(program.id)) {
@@ -1851,6 +1935,7 @@ void Device::beginSwapchainPass(const PassDesc& desc) {
 
     MTLRenderPassDescriptor* pass = native->passDesc;
     pass.renderTargetArrayLength = 0;
+    pass.visibilityResultBuffer = nil;
     const id<MTLTexture> drawable = chain.getDrawable().texture;
     const id<MTLTexture> multisample = chain.getMultisampleTexture();
     const MTLLoadAction colorLoad = desc.load == Load::Keep && multisample != nil ? MTLLoadActionClear : Formats::toLoadAction(desc.load);
@@ -1888,6 +1973,7 @@ void Device::beginSwapchainPass(const PassDesc& desc) {
     pass.stencilAttachment.storeAction = MTLStoreActionDontCare;
     pass.stencilAttachment.clearStencil = desc.clearStencil;
 
+    measurePass(desc.label);
     @autoreleasepool {
         native->encoder.begin([native->commands renderCommandEncoderWithDescriptor:pass], static_cast<int>(drawable.width), static_cast<int>(drawable.height));
     }
@@ -1904,6 +1990,7 @@ void Device::beginOffscreenPass(const PassDesc& desc, const PassRules::Extent& e
     MTLRenderPassDescriptor* pass = native->passDesc;
     const bool layered = extent.views != 1;
     pass.renderTargetArrayLength = layered ? static_cast<NSUInteger>(extent.views) : 0;
+    pass.visibilityResultBuffer = desc.queries.isValid() ? native->querySets.get(desc.queries.id).answers[native->frameSlot] : nil;
     for (std::size_t index = 0; index < kMaxColorTargets; ++index) {
         MTLRenderPassColorAttachmentDescriptor* color = pass.colorAttachments[index];
         color.texture = nil;
@@ -1967,6 +2054,7 @@ void Device::beginOffscreenPass(const PassDesc& desc, const PassRules::Extent& e
     }
 
     pass.rasterizationRateMap = native->findRateMap(desc);
+    measurePass(desc.label);
     @autoreleasepool {
         native->encoder.begin([native->commands renderCommandEncoderWithDescriptor:pass], extent.width, extent.height);
     }
@@ -2202,6 +2290,30 @@ void Device::endPass() {
     native->encoder.end();
 }
 
+void Device::beginOcclusionQuery(int index) {
+    if (isLost()) {
+        return;
+    }
+
+    // clang-format off
+    const FrameRules::OcclusionQuery query = native->rules.beginOcclusionQuery(index, [this](QuerySet queries) {
+        Native::QuerySetEntry* entry = native->querySets.find(queries.id);
+        return entry == nullptr ? nullptr : &entry->results;
+    });
+    // clang-format on
+    [native->encoder.get() setVisibilityResultMode:MTLVisibilityResultModeBoolean offset:static_cast<NSUInteger>(index) * sizeof(std::uint64_t)];
+    native->querySets.get(query.queries.id).results.run(native->frameSlot, index);
+}
+
+void Device::endOcclusionQuery() {
+    if (isLost()) {
+        return;
+    }
+
+    static_cast<void>(native->rules.endOcclusionQuery());
+    [native->encoder.get() setVisibilityResultMode:MTLVisibilityResultModeDisabled offset:0];
+}
+
 void Device::beginBundle(const BundleDesc& desc) {
     if (isLost()) {
         return;
@@ -2240,8 +2352,12 @@ void Device::beginComputePass(std::string_view label) {
     endPendingPass();
     ++native->passSerial;
     native->computeProgram = {};
+    if (native->passCounters) {
+        native->passCounters->measure(native->computeDesc, native->frameSlot, label);
+    }
+
     @autoreleasepool {
-        native->computeEncoder = [native->commands computeCommandEncoderWithDispatchType:MTLDispatchTypeSerial];
+        native->computeEncoder = [native->commands computeCommandEncoderWithDescriptor:native->computeDesc];
     }
 
     if (native->labels && !label.empty()) {
@@ -2417,6 +2533,12 @@ void Device::openFrame() {
     }
 
     native->uploads.begin(native->frameSlot);
+    const bool failed = native->signals->failed[native->frameSlot].load(std::memory_order_relaxed);
+    native->collectQueries(failed);
+    if (native->passCounters) {
+        native->passCounters->beginFrame(native->frameSlot, failed);
+    }
+
     @autoreleasepool {
         native->commands = [native->queue commandBufferWithDescriptor:native->commandsDesc];
     }
@@ -2426,6 +2548,12 @@ void Device::openFrame() {
     }
 
     native->frameOpen = true;
+}
+
+void Device::measurePass(std::string_view label) {
+    if (native->passCounters) {
+        native->passCounters->measure(native->passDesc, native->frameSlot, label);
+    }
 }
 
 void Device::endPendingPass() {

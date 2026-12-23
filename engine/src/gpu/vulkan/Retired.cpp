@@ -25,6 +25,8 @@ void Retired::destroy(const Context& context, Object& object) noexcept {
         vk.vkFreeDescriptorSets(device, set->pool, 1, &set->set);
     } else if (const auto* semaphore = std::get_if<Semaphore>(&object)) {
         vk.vkDestroySemaphore(device, semaphore->semaphore, nullptr);
+    } else if (const auto* queries = std::get_if<QueryPool>(&object)) {
+        vk.vkDestroyQueryPool(device, queries->pool, nullptr);
     } else if (auto* frame = std::get_if<Frame>(&object)) {
         vk.vkDestroyImage(device, frame->image, nullptr);
         vk.vkFreeMemory(device, frame->memory, nullptr);

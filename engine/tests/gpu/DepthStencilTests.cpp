@@ -1,10 +1,13 @@
 #include <gtest/gtest.h>
 
 #include <array>
+#include <chrono>
 #include <optional>
 #include <span>
 
 #include "gpu/support/GpuFixture.hpp"
+#include "haylen/gpu/ContractError.hpp"
+#include "support/EventLoop.hpp"
 
 namespace haylen::gpu {
 
@@ -263,6 +266,59 @@ TEST_P(GpuDepthStencilTest, BlendsTheComparisonsOfDepthWhereTheFormatFiltersThem
     device().destroy(sampler);
     device().destroy(sampling);
     device().destroy(writing);
+}
+
+// A query answers whether its draws showed in the last frame that the GPU finished, without a wait, a query without draws shows nothing even after one that showed, and a query that no frame ran has no answer. A device without queries refuses to make any.
+TEST_P(GpuDepthStencilTest, TellsWhetherTheDrawsOfAQueryPassedTheDepthTest) {
+    if (!capabilities().occlusionQueries) {
+        EXPECT_THROW(static_cast<void>(device().makeQuerySet({.count = 1, .label = "haylen-test-queries"})), ContractError);
+        return;
+    }
+
+    const Device::PixelFormat format = getDepthFormat();
+    const Device::Image color = makeTarget(kSize, kSize);
+    const Device::Image depth = makeDepth(format);
+    const std::array<Device::ColorTarget, 1> formats{{{.writeMask = Device::ColorMask::None}}};
+    const Device::Pipeline testing = makePlanePipeline(formats, {.format = format, .depthCompare = Device::CompareFunction::Less});
+    const std::array<Device::ColorAttachment, 1> colors{{{.image = color}}};
+    const Device::QuerySet queries = device().makeQuerySet({.count = 3, .label = "haylen-test-queries"});
+
+    // The clear leaves the depth in the middle, so of the two planes only the nearer one shows, which changes its query halfway.
+    for (const int nearer : {0, 1}) {
+        const int farther = 1 - nearer;
+        const auto deadline = std::chrono::steady_clock::now() + kReadTimeout;
+        while ((device().getOcclusionResult(queries, nearer) != true || device().getOcclusionResult(queries, farther) != false) && std::chrono::steady_clock::now() < deadline) {
+            device().beginPass({.colors = colors, .depthStencil = Device::DepthStencilAttachment{.image = depth, .clearDepth = 0.5F}, .label = "haylen-test-queries", .queries = queries});
+            device().applyPipeline(testing);
+            device().beginOcclusionQuery(nearer);
+            drawPlane(math::Color::white(), 0.25F);
+            device().endOcclusionQuery();
+            device().beginOcclusionQuery(farther);
+            drawPlane(math::Color::white(), 0.75F);
+            device().endOcclusionQuery();
+            device().endPass();
+            device().commit();
+            test::EventLoop::yield();
+        }
+
+        EXPECT_EQ(device().getOcclusionResult(queries, nearer), true);
+        EXPECT_EQ(device().getOcclusionResult(queries, farther), false);
+    }
+
+    ASSERT_EQ(device().getOcclusionResult(queries, 1), true);
+    const auto deadline = std::chrono::steady_clock::now() + kReadTimeout;
+    while (device().getOcclusionResult(queries, 1) != false && std::chrono::steady_clock::now() < deadline) {
+        device().beginPass({.colors = colors, .label = "haylen-test-queries", .queries = queries});
+        device().beginOcclusionQuery(1);
+        device().endOcclusionQuery();
+        device().endPass();
+        device().commit();
+        test::EventLoop::yield();
+    }
+
+    EXPECT_EQ(device().getOcclusionResult(queries, 1), false);
+    EXPECT_FALSE(device().getOcclusionResult(queries, 2).has_value());
+    device().destroy(queries);
 }
 
 INSTANTIATE_TEST_SUITE_P(Devices, GpuDepthStencilTest, ::testing::ValuesIn(test::GpuFixture::getTestedApis()), test::GpuFixture::nameApi);

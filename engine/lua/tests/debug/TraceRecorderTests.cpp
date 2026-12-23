@@ -130,6 +130,39 @@ TEST_F(TraceTest, TracesTheJobsThatRunOffTheFrameThread) {
     EXPECT_FALSE(workers.empty());
 }
 
+// A trace measures the passes of the GPU while it records, on a lane of their own, and an app reads the same times from the frame once it asks for them.
+TEST_F(TraceTest, HoldsTheTimeOfEachPassOfTheGpu) {
+    test::LuaFixture fixture;
+    fixture.device().getGpu().measurePasses(0.002);
+    fixture.runLua("debugging = require('haylen.debug')");
+    fixture.frames(2);
+    EXPECT_EQ(fixture.lua("return tostring(debugging.passTiming()) .. ' ' .. tostring(debugging.frame().gpuPasses)"), "false nil");
+
+    // clang-format off
+    fixture.runLua(R"(
+        debugging.startTrace({frames = 3})
+        require('async').spawn(function()
+            while debugging.tracing() do require('haylen.timer').waitAsync(0):await() end
+            written = debugging.stopTraceAsync('traces/passes.json'):await()
+        end)
+    )");
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return tostring(written ~= nil)") == "true"; }));
+    fixture.frames(2);
+    EXPECT_EQ(fixture.lua("return tostring(debugging.frame().gpuPasses)"), "nil");
+
+    fixture.runLua("debugging.setPassTiming(true)");
+    fixture.frames(2);
+    const std::string pass = fixture.lua("return debugging.frame().gpuPasses[1].name");
+    EXPECT_FALSE(pass.empty());
+    EXPECT_EQ(fixture.lua("local pass = debugging.frame().gpuPasses[1] return pass.milliseconds .. ' ' .. tostring(pass.compute)"), "2.0 false");
+
+    const haylen::core::Json trace = haylen::core::Json::parse(fixture.lua("return require('haylen.storage').readText('traces/passes.json')"));
+    const std::map<std::string, int> lanes = lanesOf(trace);
+    ASSERT_TRUE(lanes.contains(pass));
+    EXPECT_EQ(lanes.at(pass), laneNamed(trace, "gpu passes"));
+}
+
 TEST_F(TraceTest, NamesTheReadDecodeAndCreationOfEachAssetLoad) {
     const std::vector<std::uint8_t> image = test::TestFiles::pngImage(8, 4, 0xFFFFFFFFU);
     test::LuaFixture fixture({{"content/images/hero.png", std::string(image.begin(), image.end())}});

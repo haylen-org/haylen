@@ -7,6 +7,7 @@
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "core/EmbeddedFiles.hpp"
@@ -349,6 +350,50 @@ TEST_P(GpuLifetimeTest, MeasuresTheFramesOfTheGpuWhereItCan) {
     ASSERT_TRUE(device().getGpuFrameSeconds().has_value());
     EXPECT_GE(*device().getGpuFrameSeconds(), 0.0);
     device().destroy(buffer);
+}
+
+// A device that measures passes reports the time of each pass of a frame it finished by its label, in the order of the frame, while the engine asks for them, and any other device reports none.
+TEST_P(GpuLifetimeTest, MeasuresEachPassOfTheGpuWhereItCan) {
+    const Device::Image target = makeTarget(kSize, kSize);
+    const std::array<Device::ColorTarget, 1> formats{};
+    const Device::Pipeline pipeline = makePlanePipeline(formats);
+    const std::array<Device::ColorAttachment, 1> colors{{{.image = target, .clear = math::Color::black()}}};
+    // clang-format off
+    const auto drawPasses = [&] {
+        for (const std::string_view label : {"haylen-test-first", "haylen-test-second"}) {
+            device().beginPass({.colors = colors, .label = label});
+            device().applyPipeline(pipeline);
+            drawPlane(math::Color::white());
+            device().endPass();
+        }
+
+        device().commit();
+        test::EventLoop::yield();
+    };
+    // clang-format on
+
+    device().setPassTiming(true);
+    drawPasses();
+    if (!capabilities().passTiming) {
+        EXPECT_TRUE(device().getPassTimes().empty());
+        return;
+    }
+
+    const auto deadline = std::chrono::steady_clock::now() + kReadTimeout;
+    while (device().getPassTimes().empty() && std::chrono::steady_clock::now() < deadline) {
+        drawPasses();
+    }
+
+    const std::span<const Device::PassTime> times = device().getPassTimes();
+    ASSERT_EQ(times.size(), 2U);
+    EXPECT_EQ(times[0].label, "haylen-test-first");
+    EXPECT_EQ(times[1].label, "haylen-test-second");
+    EXPECT_GE(times[0].seconds, 0.0);
+    EXPECT_GE(times[1].seconds, 0.0);
+    EXPECT_LT(times[0].seconds + times[1].seconds, 1.0);
+
+    device().setPassTiming(false);
+    EXPECT_TRUE(device().getPassTimes().empty());
 }
 
 // Programs prepared ahead on the queue of preparations are made from the same descriptions and draw like the others, and no preparation starts a worker of the I/O pool, whose workers end once idle and whose bursts start one for each waiting job, while a driver may keep memory for every thread that calls it.

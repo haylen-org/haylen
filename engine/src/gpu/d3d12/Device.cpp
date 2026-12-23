@@ -185,6 +185,8 @@ void Device::readCapabilities() {
     capabilities.maxCubeSize = D3D12_REQ_TEXTURECUBE_DIMENSION;
     capabilities.independentBlend = true;
     capabilities.gpuTiming = true;
+    capabilities.passTiming = true;
+    capabilities.occlusionQueries = true;
     capabilities.maxAnisotropy = 16;
     capabilities.maxLodBias = 15.99F;
     capabilities.borderColors = true;
@@ -436,9 +438,17 @@ std::optional<double> Device::getGpuFrameSeconds() const noexcept {
     return timer->getSeconds();
 }
 
+void Device::setPassTiming(bool enabled) {
+    timer->setPassTiming(enabled);
+}
+
+std::span<const gpu::Device::PassTime> Device::getPassTimes() const noexcept {
+    return timer->getPassTimes();
+}
+
 void Device::readPools(std::vector<Pool>& pools) const {
     const auto pool = [](std::string_view name, int used, int size) { return Pool{.name = name, .used = used, .size = size}; };
-    pools.assign({pool("images", images.size(), images.capacity()), pool("buffers", buffers.size(), buffers.capacity()), pool("samplers", samplers.size(), samplers.capacity()), pool("programs", programs.size(), programs.capacity()), pool("pipelines", pipelines.size(), pipelines.capacity()), pool("renderTargetViews", targetViews->getUsed(), targetViews->getSize()), pool("depthStencilViews", depthViews->getUsed(), depthViews->getSize())});
+    pools.assign({pool("images", images.size(), images.capacity()), pool("buffers", buffers.size(), buffers.capacity()), pool("samplers", samplers.size(), samplers.capacity()), pool("programs", programs.size(), programs.capacity()), pool("pipelines", pipelines.size(), pipelines.capacity()), pool("renderTargetViews", targetViews->getUsed(), targetViews->getSize()), pool("querySets", querySets.size(), querySets.capacity()), pool("depthStencilViews", depthViews->getUsed(), depthViews->getSize())});
 }
 
 bool Device::isLost() const noexcept {
@@ -596,6 +606,7 @@ void Device::openFrame() {
 
     uploads->begin(frameIndex);
     timer->collect(frameIndex);
+    collectQueries();
 
     checkFrame(frame.commands->Reset(), "reuse the command memory of a frame");
     checkFrame(frame.transfers->Reset(), "reuse the transfer memory of a frame");
@@ -1194,6 +1205,65 @@ void Device::rebuildSwapchainPipelines() {
     bound.state = nullptr;
 }
 
+gpu::Device::QuerySet Device::makeQuerySet(const QuerySetDesc& desc) {
+    if (isLost()) {
+        return {};
+    }
+
+    QueryResults::check(desc, capabilities);
+    const UINT count = static_cast<UINT>(desc.count) * static_cast<UINT>(kFramesInFlight);
+    QuerySetRecord record{.results = QueryResults(desc.count, kFramesInFlight)};
+    const D3D12_QUERY_HEAP_DESC heap{.Type = D3D12_QUERY_HEAP_TYPE_OCCLUSION, .Count = count, .NodeMask = 0};
+    HResult::check(device->CreateQueryHeap(&heap, IID_PPV_ARGS(record.heap.GetAddressOf())), "make a set of occlusion queries");
+    record.readback = makeBufferResource(D3D12_HEAP_TYPE_READBACK, UINT64{count} * sizeof(std::uint64_t), D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_FLAG_NONE, desc.label);
+    void* data = nullptr;
+    HResult::check(record.readback->Map(0, nullptr, &data), "map the answers of a set of occlusion queries");
+    record.mapped = static_cast<const std::uint64_t*>(data);
+
+    // The heap and the buffer each take a room of their own among the objects that wait for the GPU.
+    garbage.hold(2).keep();
+    return {querySets.add(std::move(record))};
+}
+
+std::optional<bool> Device::getOcclusionResult(QuerySet queries, int index) const {
+    if (isLost()) {
+        return std::nullopt;
+    }
+
+    return querySets.get(queries.id).results.getResult(index);
+}
+
+void Device::destroy(QuerySet queries) noexcept {
+    if (std::optional<QuerySetRecord> record = querySets.remove(queries.id)) {
+        garbage.retire({.object = std::move(record->heap)}, fenceValue + 1);
+        garbage.retire({.object = std::move(record->readback)}, fenceValue + 1);
+    }
+}
+
+// The queries that the frame ran resolve in ranges of neighbors, since Direct3D 12 resolves no query that a list never ran.
+void Device::resolveQueries() {
+    // clang-format off
+    querySets.forEach([this](QuerySetRecord& record) {
+        const std::span<const std::uint32_t> ran = record.results.getRun(frameIndex);
+        std::size_t start = 0;
+        for (std::size_t end = 1; end <= ran.size(); ++end) {
+            if (end < ran.size() && ran[end] == ran[end - 1] + 1) {
+                continue;
+            }
+
+            const UINT first = record.getQuery(frameIndex, ran[start]);
+            commands->ResolveQueryData(record.heap.Get(), D3D12_QUERY_TYPE_BINARY_OCCLUSION, first, static_cast<UINT>(end - start), record.readback.Get(), UINT64{first} * sizeof(std::uint64_t));
+            start = end;
+        }
+    });
+    // clang-format on
+}
+
+// The GPU finished the last frame of the slot that opens, whose answers its queries resolved.
+void Device::collectQueries() {
+    querySets.forEach([this](QuerySetRecord& record) { record.results.collect(frameIndex, [this, &record](std::uint32_t index) { return std::optional<bool>(record.mapped[record.getQuery(frameIndex, index)] != 0); }); });
+}
+
 void Device::destroy(Buffer buffer) noexcept {
     if (std::optional<BufferRecord> record = buffers.remove(buffer.id)) {
         garbage.retire({.object = std::move(record->resource), .range = record->range}, fenceValue + 1);
@@ -1674,6 +1744,7 @@ void Device::beginSwapchainPass(const PassDesc& desc) {
     depth.DepthEndingAccess.Type = D3D12_RENDER_PASS_ENDING_ACCESS_TYPE_PRESERVE;
     depth.StencilEndingAccess.Type = D3D12_RENDER_PASS_ENDING_ACCESS_TYPE_PRESERVE;
 
+    timer->beginPass(*commands.Get(), frameIndex, desc.label, false);
     commands->BeginRenderPass(1, &color, &depth, D3D12_RENDER_PASS_FLAG_NONE);
     pass.width = chain.swapchain->getSize().width;
     pass.height = chain.swapchain->getSize().height;
@@ -1760,6 +1831,7 @@ void Device::beginOffscreenPass(const PassDesc& desc, const PassRules::Extent& e
         commands->ResourceBarrier(barrierCount, barriers.data());
     }
 
+    timer->beginPass(*commands.Get(), frameIndex, desc.label, false);
     commands->BeginRenderPass(static_cast<UINT>(desc.colors.size()), colors.data(), desc.depthStencil ? &depth : nullptr, D3D12_RENDER_PASS_FLAG_NONE);
     pass.width = extent.width;
     pass.height = extent.height;
@@ -2299,9 +2371,37 @@ void Device::endPass() {
         if (pass.endBarrierCount > 0) {
             commands->ResourceBarrier(pass.endBarrierCount, pass.endBarriers.data());
         }
+
+        timer->endPass(*commands.Get(), frameIndex);
     }
 
     skipping = false;
+}
+
+void Device::beginOcclusionQuery(int index) {
+    if (isLost()) {
+        return;
+    }
+
+    // clang-format off
+    const FrameRules::OcclusionQuery query = rules.beginOcclusionQuery(index, [this](QuerySet queries) {
+        QuerySetRecord* record = querySets.find(queries.id);
+        return record == nullptr ? nullptr : &record->results;
+    });
+    // clang-format on
+    QuerySetRecord& record = querySets.get(query.queries.id);
+    openQuery = {.heap = record.heap.Get(), .index = record.getQuery(frameIndex, static_cast<std::uint32_t>(index))};
+    commands->BeginQuery(openQuery.heap, D3D12_QUERY_TYPE_BINARY_OCCLUSION, openQuery.index);
+    record.results.run(frameIndex, index);
+}
+
+void Device::endOcclusionQuery() {
+    if (isLost()) {
+        return;
+    }
+
+    static_cast<void>(rules.endOcclusionQuery());
+    commands->EndQuery(openQuery.heap, D3D12_QUERY_TYPE_BINARY_OCCLUSION, openQuery.index);
 }
 
 void Device::beginBundle(const BundleDesc& desc) {
@@ -2345,6 +2445,7 @@ void Device::beginComputePass(std::string_view label) {
     unorderedWrites.clear();
     bound.tablesSet = {};
     bound.tableCounts = {};
+    timer->beginPass(*commands.Get(), frameIndex, label, true);
     if (!label.empty()) {
         beginMarker(label);
         pass.labeled = true;
@@ -2573,6 +2674,7 @@ void Device::endComputePass() {
     }
 
     computeWrites.clear();
+    timer->endPass(*commands.Get(), frameIndex);
     if (pass.labeled) {
         endMarker();
     }
@@ -2647,6 +2749,7 @@ void Device::commit() {
         }
     }
 
+    resolveQueries();
     timer->end(*commands.Get(), frameIndex);
 
     // The transfer list runs before the passes, which read what it copied.

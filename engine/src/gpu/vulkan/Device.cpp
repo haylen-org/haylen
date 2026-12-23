@@ -143,7 +143,7 @@ void Device::createFrames() {
     const VkDevice device = context->getDevice();
     const VkCommandPoolCreateInfo poolInfo{.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO, .pNext = nullptr, .flags = VK_COMMAND_POOL_CREATE_TRANSIENT_BIT, .queueFamilyIndex = context->getQueueFamily()};
     const VkFenceCreateInfo fenceInfo{.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO, .pNext = nullptr, .flags = VK_FENCE_CREATE_SIGNALED_BIT};
-    const VkQueryPoolCreateInfo queryInfo{.sType = VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO, .pNext = nullptr, .flags = 0, .queryType = VK_QUERY_TYPE_TIMESTAMP, .queryCount = 2, .pipelineStatistics = 0};
+    const VkQueryPoolCreateInfo queryInfo{.sType = VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO, .pNext = nullptr, .flags = 0, .queryType = VK_QUERY_TYPE_TIMESTAMP, .queryCount = kFrameQueries + static_cast<std::uint32_t>(PassTimes::kMaxPasses * 2U), .pipelineStatistics = 0};
     for (Frame& frame : frames) {
         Context::check(vk.vkCreateCommandPool(device, &poolInfo, nullptr, &frame.pool), "make the command pool of a frame");
         const VkCommandBufferAllocateInfo commandsInfo{.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO, .pNext = nullptr, .commandPool = frame.pool, .level = VK_COMMAND_BUFFER_LEVEL_PRIMARY, .commandBufferCount = 2};
@@ -172,6 +172,8 @@ void Device::fillCapabilities() {
     capabilities.maxCubeSize = static_cast<int>(limits.maxImageDimensionCube);
     capabilities.independentBlend = context->getEnabledFeatures().independentBlend == VK_TRUE;
     capabilities.gpuTiming = context->getTimestampBits() > 0 && limits.timestampPeriod > 0.0F;
+    capabilities.passTiming = capabilities.gpuTiming;
+    capabilities.occlusionQueries = true;
     capabilities.maxAnisotropy = context->getEnabledFeatures().samplerAnisotropy == VK_TRUE ? static_cast<int>(limits.maxSamplerAnisotropy) : 1;
     capabilities.maxLodBias = limits.maxSamplerLodBias;
     capabilities.borderColors = true;
@@ -346,11 +348,13 @@ void Device::shutdown() noexcept {
         vk.vkDestroyShaderModule(device, record.compute, nullptr);
     });
     // clang-format on
+    querySets.forEach([&](const QuerySetRecord& record) { vk.vkDestroyQueryPool(device, record.pool, nullptr); });
     buffers.clear();
     images.clear();
     samplers.clear();
     pipelines.clear();
     programs.clear();
+    querySets.clear();
 
     for (const Frame& frame : frames) {
         vk.vkDestroyQueryPool(device, frame.timestamps, nullptr);
@@ -500,6 +504,14 @@ std::optional<double> Device::getGpuFrameSeconds() const noexcept {
     return gpuFrameSeconds;
 }
 
+void Device::setPassTiming(bool enabled) {
+    passTimes.setEnabled(enabled && capabilities.passTiming);
+}
+
+std::span<const gpu::Device::PassTime> Device::getPassTimes() const noexcept {
+    return passTimes.getTimes();
+}
+
 void Device::readPools(std::vector<Pool>& pools) const {
     pools.assign({
         {.name = "images", .used = images.size(), .size = images.capacity()},
@@ -507,6 +519,7 @@ void Device::readPools(std::vector<Pool>& pools) const {
         {.name = "samplers", .used = samplers.size(), .size = samplers.capacity()},
         {.name = "programs", .used = programs.size(), .size = programs.capacity()},
         {.name = "pipelines", .used = pipelines.size(), .size = pipelines.capacity()},
+        {.name = "querySets", .used = querySets.size(), .size = querySets.capacity()},
         {.name = "descriptorSets", .used = descriptors.getSetCount(), .size = descriptors.getSetCapacity()},
     });
 }
@@ -548,10 +561,11 @@ bool Device::ensureFrame() {
     Context::check(vk.vkBeginCommandBuffer(frame.graphics, &begin), "record the passes of a frame");
 
     if (frame.timestamps != VK_NULL_HANDLE) {
-        vk.vkCmdResetQueryPool(frame.uploads, frame.timestamps, 0, 2);
+        vk.vkCmdResetQueryPool(frame.uploads, frame.timestamps, 0, kFrameQueries + static_cast<std::uint32_t>(PassTimes::kMaxPasses * 2U));
         vk.vkCmdWriteTimestamp(frame.uploads, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, frame.timestamps, 0);
     }
 
+    passTimes.beginFrame(frameIndex);
     frame.serial = nextSerial;
     frameOpen = true;
     bufferUploads = false;
@@ -568,9 +582,11 @@ bool Device::ensureFrame() {
 }
 
 // The GPU time of a frame runs from the start of its uploads to the end of its passes.
-void Device::completeFrame(Frame& frame) {
+void Device::completeFrame(std::size_t slot) {
+    Frame& frame = frames[slot];
     frame.submitted = false;
     completedSerial = std::max(completedSerial, frame.serial);
+    collectQueries(slot);
 
     if (frame.timestamps == VK_NULL_HANDLE) {
         return;
@@ -585,17 +601,54 @@ void Device::completeFrame(Frame& frame) {
     const std::uint64_t mask = bits >= 64 ? ~std::uint64_t{0} : (std::uint64_t{1} << bits) - 1;
     const std::uint64_t elapsed = ((ticks[1] & mask) - (ticks[0] & mask)) & mask;
     gpuFrameSeconds = static_cast<double>(elapsed) * static_cast<double>(context->getProperties().limits.timestampPeriod) * 1e-9;
+    collectPassTimes(slot);
 }
 
+// The timestamps of the passes in nanoseconds, of which those of a frame that wraps the counter of the queue run backwards, so that frame gives no times.
+void Device::collectPassTimes(std::size_t slot) {
+    const std::size_t count = passTimes.getPassCount(slot) * 2U;
+    if (count == 0) {
+        return;
+    }
+
+    std::array<std::uint64_t, PassTimes::kMaxPasses * 2U> times{};
+    if (vk.vkGetQueryPoolResults(context->getDevice(), frames[slot].timestamps, kFrameQueries, static_cast<std::uint32_t>(count), sizeof(times), times.data(), sizeof(std::uint64_t), VK_QUERY_RESULT_64_BIT) != VK_SUCCESS) {
+        return;
+    }
+
+    const std::uint32_t bits = context->getTimestampBits();
+    const std::uint64_t mask = bits >= 64 ? ~std::uint64_t{0} : (std::uint64_t{1} << bits) - 1;
+    const double period = context->getProperties().limits.timestampPeriod;
+    for (std::uint64_t& time : times) {
+        time = static_cast<std::uint64_t>(static_cast<double>(time & mask) * period);
+    }
+
+    passTimes.finishFrame(slot, std::span<const std::uint64_t>(times).first(count));
+}
+
+void Device::collectQueries(std::size_t slot) {
+    // clang-format off
+    querySets.forEach([this, slot](QuerySetRecord& record) {
+        record.results.collect(slot, [this, slot, &record](std::uint32_t index) -> std::optional<bool> {
+            std::uint64_t samples = 0;
+            const VkResult read = vk.vkGetQueryPoolResults(context->getDevice(), record.pool, record.getQuery(slot, index), 1, sizeof(samples), &samples, sizeof(samples), VK_QUERY_RESULT_64_BIT);
+            return read == VK_SUCCESS ? std::optional<bool>(samples != 0) : std::nullopt;
+        });
+    });
+    // clang-format on
+}
+
+// The frames complete in the order they were submitted, and the slot of the next frame holds the oldest one.
 void Device::pollFrames() {
-    for (Frame& frame : frames) {
-        if (!frame.submitted) {
+    for (std::size_t step = 0; step < frames.size(); ++step) {
+        const std::size_t slot = (frameIndex + step) % frames.size();
+        if (!frames[slot].submitted) {
             continue;
         }
 
-        const VkResult status = vk.vkGetFenceStatus(context->getDevice(), frame.fence);
+        const VkResult status = vk.vkGetFenceStatus(context->getDevice(), frames[slot].fence);
         if (status == VK_SUCCESS) {
-            completeFrame(frame);
+            completeFrame(slot);
         } else if (status != VK_NOT_READY) {
             markLost(status);
             return;
@@ -618,9 +671,10 @@ void Device::waitIdle() {
         return;
     }
 
-    for (Frame& frame : frames) {
-        if (frame.submitted) {
-            completeFrame(frame);
+    for (std::size_t step = 0; step < frames.size(); ++step) {
+        const std::size_t slot = (frameIndex + step) % frames.size();
+        if (frames[slot].submitted) {
+            completeFrame(slot);
         }
     }
 }
@@ -847,7 +901,7 @@ void Device::waitForNextFrame() {
         return;
     }
 
-    completeFrame(frame);
+    completeFrame(frameIndex);
 }
 
 // The frame of a lost device submits nothing, so it lets go of the images it acquired, and the surfaces go and come back without a frame that holds them.
@@ -1987,6 +2041,35 @@ void Device::retireConvertedPipelines(PipelineRecord& record) noexcept {
     record.converted.clear();
 }
 
+// Each frame in flight runs the queries of a set in a part of the pool of its own, so the answers of a frame stay readable while the next one runs the same queries.
+gpu::Device::QuerySet Device::makeQuerySet(const QuerySetDesc& desc) {
+    if (isLost()) {
+        return {};
+    }
+
+    QueryResults::check(desc, capabilities);
+    QuerySetRecord record{.results = QueryResults(desc.count, kFramesInFlight)};
+    const VkQueryPoolCreateInfo info{.sType = VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO, .pNext = nullptr, .flags = 0, .queryType = VK_QUERY_TYPE_OCCLUSION, .queryCount = static_cast<std::uint32_t>(desc.count) * static_cast<std::uint32_t>(kFramesInFlight), .pipelineStatistics = 0};
+    Retired::Queue::Hold room = releases.hold();
+    Context::check(vk.vkCreateQueryPool(context->getDevice(), &info, nullptr, &record.pool), "make a set of occlusion queries");
+    room.keep();
+    return {querySets.add(std::move(record))};
+}
+
+std::optional<bool> Device::getOcclusionResult(QuerySet queries, int index) const {
+    if (isLost()) {
+        return std::nullopt;
+    }
+
+    return querySets.get(queries.id).results.getResult(index);
+}
+
+void Device::destroy(QuerySet queries) noexcept {
+    if (const std::optional<QuerySetRecord> record = querySets.remove(queries.id)) {
+        releases.retire(Retired::QueryPool{.pool = record->pool}, nextSerial);
+    }
+}
+
 void Device::destroy(Buffer buffer) noexcept {
     std::optional<BufferRecord> record = buffers.remove(buffer.id);
     if (!record) {
@@ -2440,7 +2523,7 @@ void Device::beginSwapchainPass(const PassDesc& desc) {
 
     target.depth = {.view = swapchain.getDepthView(), .format = swapchain.getDepthFormat(), .samples = swapchain.getSamples(), .load = load, .store = VK_ATTACHMENT_STORE_OP_DONT_CARE, .stencilLoad = load, .stencilStore = VK_ATTACHMENT_STORE_OP_DONT_CARE};
     target.depth.clear.depthStencil = {.depth = desc.clearDepth, .stencil = desc.clearStencil};
-    beginRendering(target);
+    beginRendering(target, desc.label);
 }
 
 void Device::beginOffscreenPass(const PassDesc& desc, const PassRules::Extent& extent) {
@@ -2503,7 +2586,7 @@ void Device::beginOffscreenPass(const PassDesc& desc, const PassRules::Extent& e
     }
 
     vk.vkCmdPipelineBarrier(frames[frameIndex].graphics, before, after, 0, 0, nullptr, 0, nullptr, static_cast<std::uint32_t>(imageBarriers.size()), imageBarriers.data());
-    beginRendering(target);
+    beginRendering(target, desc.label);
 }
 
 // An attachment whose contents the pass discards leaves its resting layout as undefined, which spares the GPU keeping them. Only the mip level and the layers that the views of the pass draw into leave it, or the whole mip level of a volume, so the pass samples the others where they rest. A depth attachment that the pass resolves, or resolves into, is used in the stage of color attachments too, where Vulkan runs every resolve.
@@ -2572,7 +2655,8 @@ std::uint32_t Device::getViewMask(int views) noexcept {
     return views == 1 ? 0U : (1U << static_cast<unsigned>(views)) - 1U;
 }
 
-void Device::beginRendering(const PassTarget& target) {
+void Device::beginRendering(const PassTarget& target, std::string_view label) {
+    beginPassTime(label, false);
     const VkCommandBuffer commands = frames[frameIndex].graphics;
     const VkRect2D area{.offset = {0, 0}, .extent = target.extent};
     pass.extent = target.extent;
@@ -2679,6 +2763,45 @@ void Device::endPass() {
     vk.vkCmdPipelineBarrier(commands, before, after, 0, 0, nullptr, 0, nullptr, static_cast<std::uint32_t>(imageBarriers.size()), imageBarriers.data());
 }
 
+// The first query of a set in a frame resets the queries of the slot, among the uploads that run before the passes.
+void Device::beginOcclusionQuery(int index) {
+    if (isLost()) {
+        return;
+    }
+
+    // clang-format off
+    const FrameRules::OcclusionQuery query = rules.beginOcclusionQuery(index, [this](QuerySet queries) {
+        QuerySetRecord* record = querySets.find(queries.id);
+        return record == nullptr ? nullptr : &record->results;
+    });
+    // clang-format on
+    if (pass.skipped) {
+        return;
+    }
+
+    const Frame& frame = frames[frameIndex];
+    QuerySetRecord& record = querySets.get(query.queries.id);
+    if (record.resetSerial != frame.serial) {
+        vk.vkCmdResetQueryPool(frame.uploads, record.pool, record.getQuery(frameIndex, 0), static_cast<std::uint32_t>(record.results.getCount()));
+        record.resetSerial = frame.serial;
+    }
+
+    openQuery = {.pool = record.pool, .index = record.getQuery(frameIndex, static_cast<std::uint32_t>(index))};
+    vk.vkCmdBeginQuery(frame.graphics, openQuery.pool, openQuery.index, 0);
+    record.results.run(frameIndex, index);
+}
+
+void Device::endOcclusionQuery() {
+    if (isLost()) {
+        return;
+    }
+
+    static_cast<void>(rules.endOcclusionQuery());
+    if (!pass.skipped) {
+        vk.vkCmdEndQuery(frames[frameIndex].graphics, openQuery.pool, openQuery.index);
+    }
+}
+
 void Device::beginBundle(const BundleDesc& desc) {
     if (isLost()) {
         return;
@@ -2712,6 +2835,24 @@ void Device::endRendering() {
         endRenderingCommand(commands);
     } else {
         vk.vkCmdEndRenderPass(commands);
+    }
+
+    endPassTime();
+}
+
+// The timestamps stand around the rendering of a pass, since a GPU that draws in tiles measures nothing useful inside it.
+void Device::beginPassTime(std::string_view label, bool compute) {
+    timedPass = passTimes.addPass(frameIndex, label, compute);
+    if (timedPass) {
+        const Frame& frame = frames[frameIndex];
+        vk.vkCmdWriteTimestamp(frame.graphics, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, frame.timestamps, kFrameQueries + static_cast<std::uint32_t>(*timedPass * 2U));
+    }
+}
+
+void Device::endPassTime() {
+    if (const std::optional<std::size_t> timed = std::exchange(timedPass, std::nullopt)) {
+        const Frame& frame = frames[frameIndex];
+        vk.vkCmdWriteTimestamp(frame.graphics, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, frame.timestamps, kFrameQueries + static_cast<std::uint32_t>(*timed * 2U) + 1U);
     }
 }
 
@@ -3206,6 +3347,7 @@ void Device::beginComputePass(std::string_view label) {
     }
 
     endSwapchainRendering();
+    beginPassTime(label, true);
     if (labels && !label.empty()) {
         labelText.assign(label);
         const VkDebugUtilsLabelEXT named{.sType = VK_STRUCTURE_TYPE_DEBUG_UTILS_LABEL_EXT, .pNext = nullptr, .pLabelName = labelText.c_str(), .color = {}};
@@ -3334,6 +3476,8 @@ void Device::endComputePass() {
     if (std::exchange(computeLabeled, false)) {
         vkCmdEndDebugUtilsLabelEXT(commands);
     }
+
+    endPassTime();
 
     AccessState::Barrier published;
     for (const std::uint64_t id : computeBuffers) {

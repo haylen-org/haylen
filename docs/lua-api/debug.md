@@ -481,6 +481,7 @@ Returns the measurements of the last finished frame as a table. Before the first
 | `average` | number | The average work of the recent frames, in milliseconds. |
 | `fps` | number | The frames per second that the display showed over the recent frames, or `0` before the second frame. It comes from the intervals that the platform reports for the frames it shows: the display link on Apple platforms, the timestamps of `requestAnimationFrame` on the web, the Choreographer on Android and the time between presented frames on the desktops. So it holds the wait for the display and the frames it missed, unlike the work of the frames. |
 | `gpuMilliseconds` | number or `nil` | The time that the GPU took for the last frame it finished, which lags a frame or two behind. It is `nil` where the GPU device does not measure it, which the [capability matrix](../graphics/rhi.md#capability-matrix) lists for each graphics API, and before the GPU finished a frame. |
+| `gpuPasses` | list or `nil` | The passes of the last frame that the GPU finished, in the order they ran, while [`debug.setPassTiming`](#debugsetpasstimingenabled) is on. It is `nil` while it is off, where the GPU device does not measure passes and until the GPU finished the first measured frame. |
 | `scopes` | list | The scopes of the last frame, parents before their children. |
 
 Every scope is a table with these fields:
@@ -491,6 +492,14 @@ Every scope is a table with these fields:
 | `milliseconds` | number | The time spent in the scope during the frame, added over every call. |
 | `calls` | integer | How many times the scope ran during the frame. |
 | `depth` | integer | The nesting level, where `0` is a top level scope. |
+
+Every pass of `gpuPasses` is a table with these fields:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `name` | string | The name that the renderer gave the pass. |
+| `milliseconds` | number | The time that the GPU took for the pass, counted from the end of the pass before it. |
+| `compute` | boolean | Whether the pass ran compute programs instead of draws. |
 
 ```lua
 local debug = require('haylen.debug')
@@ -504,6 +513,26 @@ timer.every(1, function()
     end
 end)
 ```
+
+#### debug.setPassTiming(enabled)
+
+Turns the measuring of each pass of the GPU on or off. It starts off, since it costs the GPU a little for every pass. While it is on, `gpuPasses` of [`debug.frame()`](#debugframe) lists the passes with their times, a few frames after it was turned on. On a GPU device without the capability `passTiming` of [`graphics.capabilities()`](graphics.md#graphicscapabilities) nothing is measured, and `gpuPasses` stays `nil`.
+
+```lua
+local debug = require('haylen.debug')
+local timer = require('haylen.timer')
+
+debug.setPassTiming(true)
+timer.every(1, function()
+    for _, pass in ipairs(debug.frame().gpuPasses or {}) do
+        print(string.format('%s took %.2f ms', pass.name, pass.milliseconds))
+    end
+end)
+```
+
+#### debug.passTiming()
+
+Returns whether `debug.setPassTiming` turned the measuring of the passes on.
 
 #### debug.frameHistory()
 
@@ -614,6 +643,7 @@ A trace records a span of frames into a file in the trace event JSON format, whi
 - A lane for each worker of the task pool and of the I/O pool, with the jobs it ran as `job` and `ioJob`.
 - The loads, on the lane of the thread that did each step, named by the step and the path: `read content/sprites/hero.png` for each whole read of a file of the package, `decode sprites/hero.png` for the decoder of an asset, `upload sprites/hero.png` for each part of the data of a large asset, such as a model, that reaches the GPU on the frame thread and `create sprites/hero.png` for the step on the frame thread that makes the asset, such as its texture on the GPU. A step inside a job shows nested in its `job` or `ioJob`, so a slow load shows which file it was and where its time went.
 - `gpu`, with the time that the GPU took for each frame as `gpuFrame`, where the GPU device measures it, as the [capability matrix](../graphics/rhi.md#capability-matrix) lists. Elsewhere the lane stays empty. A GPU span ends when the frame thread learns that the GPU finished, a frame or two after the frame it measures. So its length is exact, while its place on the timeline is late.
+- `gpu passes`, with the time that the GPU took for each pass of those frames, named after the pass, where the GPU device measures passes. A trace measures them while it records, whatever `debug.setPassTiming` says, and has no such lane elsewhere.
 
 A trace keeps at most 262144 spans in memory by default, and counts the spans it drops once it is full. Recording costs a lock per span, so a trace measures a little more than the frames take without one.
 

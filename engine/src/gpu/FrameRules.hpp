@@ -15,6 +15,7 @@
 #include "gpu/ObjectRules.hpp"
 #include "gpu/PassRules.hpp"
 #include "gpu/PipelineRules.hpp"
+#include "gpu/QueryResults.hpp"
 #include "gpu/SamplerRules.hpp"
 #include "haylen/gpu/ContractError.hpp"
 #include "haylen/gpu/Device.hpp"
@@ -25,7 +26,13 @@ namespace haylen::gpu {
 // The order of the calls of a frame against the contract of `Device`, which every device follows the same way by calling it first in each of its entries: passes, compute passes and bundles open and close in turn, a bundle takes only pipelines, bindings without stream buffers and draws and runs in a pass of its attachments, the swapchain passes into one surface follow one another and keep what a multisampled window drew only right after it, draws happen inside a pass with a pipeline of the attachments of the pass, the bindings its draws read and every uniform block of its program fed once, a draw reads only the indices and the instances that its buffers hold, no draw samples what its pass draws into, a dispatch happens inside a compute pass with a compute pipeline and the bindings it reads, where no texture samples what a storage image slot writes and no buffer that a program writes is bound twice, debug groups balance inside a pass and between passes, writes, copies, mipmaps and readbacks happen between passes, the images of a frame are written once before its passes, no pass draws twice into one mip level and layer, a readback reads nothing that the frame that records wrote, and captures begin and end in turn. A broken call throws `ContractError`, which names the hazard of a call that would race with the GPU with the labels of its pass and of the buffer or image, and nothing the rules keep allocates once a frame repeats the one before it.
 class FrameRules final {
   public:
-    // Throws `ContractError` of the rule `PassOrder` for a pass that is open, of the rule `Surface` for a swapchain pass into a surface that does not exist, whose samples are none, into a surface that a pass into another surface left in the frame, or that keeps what a multisampled window drew without following its swapchain pass directly, and for an offscreen pass that names a surface, and of the rule `PassAttachments` for a swapchain pass of several views, for attachments that `PassRules` refuses and for two attachments or resolves at one mip level and layer of an image. Returns the size and the sample count of an offscreen pass, or nothing for a swapchain pass. The function `findImage` takes an image and returns its description, or null for an image that does not exist.
+    // An occlusion query of a pass: the set of the pass and the place of the query in it.
+    struct OcclusionQuery {
+        Device::QuerySet queries{};
+        int index = 0;
+    };
+
+    // Throws `ContractError` of the rule `PassOrder` for a pass that is open, of the rule `Surface` for a swapchain pass into a surface that does not exist, whose samples are none, into a surface that a pass into another surface left in the frame, or that keeps what a multisampled window drew without following its swapchain pass directly, and for an offscreen pass that names a surface, and of the rule `PassAttachments` for a swapchain pass of several views, for attachments that `PassRules` refuses and for two attachments or resolves at one mip level and layer of an image, and of the rule `Query` for a set of queries in a swapchain pass or in a pass of several views. Returns the size and the sample count of an offscreen pass, or nothing for a swapchain pass. The function `findImage` takes an image and returns its description, or null for an image that does not exist.
     template <typename FindImage> PassRules::Extent beginPass(const Device::PassDesc& desc, const Device::Capabilities& capabilities, std::optional<int> surfaceSamples, const FindImage& findImage) {
         requireNoPass();
 
@@ -45,12 +52,33 @@ class FrameRules final {
             checkDrawnOnce(opened, [&findImage](Device::Image image) -> const ImageRules::Description& { return ObjectRules::require(findImage(image)); });
         }
 
+        if (desc.queries.isValid() && (opened.targets.swapchain || desc.views != 1)) {
+            throw ContractError(ContractError::Rule::Query);
+        }
+
+        opened.queries = desc.queries;
         open(opened, desc.colors.empty() && !desc.depthStencil, desc.surface);
         return extent;
     }
 
-    // Throws `ContractError` of the rule `PassOrder` without a pass or while a bundle records, and of the rule `DebugGroup` when a debug group pushed in the pass is still open.
+    // Throws `ContractError` of the rule `PassOrder` without a pass or while a bundle records, of the rule `DebugGroup` when a debug group pushed in the pass is still open, and of the rule `Query` for an occlusion query that is still open.
     void endPass();
+
+    // Throws `ContractError` of the rule `PassOrder` without a pass, of the rule `Bundle` while a bundle records, of the rule `MissingObject` for a set that does not exist, and of the rule `Query` in a pass without a set, inside a query, and for a query outside the set or one that the frame ran already. The function `findQueries` returns the queries of a set, or null where none exist. Returns the query.
+    template <typename FindQueries> OcclusionQuery beginOcclusionQuery(int index, const FindQueries& findQueries) {
+        applyPassState();
+        if (!pass->queries.isValid() || pass->query) {
+            throw ContractError(ContractError::Rule::Query);
+        }
+
+        QueryResults& queries = ObjectRules::require(findQueries(pass->queries));
+        queries.take(index, frame);
+        pass->query = index;
+        return {.queries = pass->queries, .index = index};
+    }
+
+    // Throws `ContractError` of the rules of `beginOcclusionQuery`, and of the rule `Query` without an open query. Returns the query that ends.
+    OcclusionQuery endOcclusionQuery();
 
     // Throws `ContractError` of the rule `PassOrder` for a pass, a compute pass or a bundle that is open, and of the rule `Bundle` for attachments that `PipelineRules::checkBundle` refuses. The bundle then takes the pipelines, the bindings and the draws of a pass into its attachments, which count as no pass of the frame, until `endBundle` closes it and returns its targets.
     void beginBundle(const Device::BundleDesc& desc, const Device::Capabilities& capabilities);
@@ -352,6 +380,8 @@ class FrameRules final {
         std::size_t drawnCount = 0;
         std::size_t debugGroups = 0;
         bool bundle = false;
+        Device::QuerySet queries{};
+        std::optional<int> query{};
     };
 
     template <typename FindImage> static void describeOffscreenPass(const Device::PassDesc& desc, const PassRules::Extent& extent, OpenPass& opened, const FindImage& findImage) {
@@ -481,6 +511,9 @@ class FrameRules final {
 
     // The passes of the frame, the surfaces its swapchain passes drew into with the last of them, and whether the last pass was a swapchain pass.
     std::size_t passes = 0;
+
+    // The number of the frame that records, which tells the queries that it ran already.
+    std::uint64_t frame = 1;
     std::vector<int> swapchainSurfaces;
     int lastSwapchainSurface = 0;
     bool lastPassSwapchain = false;

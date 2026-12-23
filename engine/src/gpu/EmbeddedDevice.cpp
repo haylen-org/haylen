@@ -3,9 +3,18 @@
 #include <stdexcept>
 #include <utility>
 
+#include "haylen/gpu/ContractError.hpp"
+
 namespace haylen::gpu {
 
-EmbeddedDevice::EmbeddedDevice(Device& device, Census& objects) : host(device), census(objects), depthFormat(getDepthFormat(device)) {}
+EmbeddedDevice::EmbeddedDevice(Device& device, Census& objects) : host(device), census(objects), features(getFeatures(device)), depthFormat(getDepthFormat(device)) {}
+
+// The passes of the device are those of the app around the embedded one too, so that app alone measures them.
+Device::Capabilities EmbeddedDevice::getFeatures(const Device& device) {
+    Capabilities capabilities = device.getCapabilities();
+    capabilities.passTiming = false;
+    return capabilities;
+}
 
 // The depth stencil of a swapchain keeps a float depth where the device draws into one, as reversed depth needs, with the stencil that masks take.
 Device::PixelFormat EmbeddedDevice::getDepthFormat(const Device& device) noexcept {
@@ -26,7 +35,7 @@ Api EmbeddedDevice::getApi() const noexcept {
 }
 
 const Device::Capabilities& EmbeddedDevice::getCapabilities() const noexcept {
-    return host.getCapabilities();
+    return features;
 }
 
 std::string EmbeddedDevice::getAdapterName() const {
@@ -35,6 +44,12 @@ std::string EmbeddedDevice::getAdapterName() const {
 
 std::optional<double> EmbeddedDevice::getGpuFrameSeconds() const noexcept {
     return host.getGpuFrameSeconds();
+}
+
+void EmbeddedDevice::setPassTiming(bool) {}
+
+std::span<const Device::PassTime> EmbeddedDevice::getPassTimes() const noexcept {
+    return {};
 }
 
 std::optional<double> EmbeddedDevice::getInputAge() const noexcept {
@@ -120,6 +135,14 @@ Device::PipelineCounts EmbeddedDevice::getPipelineCounts() const noexcept {
 // The app around the embedded one keeps the pipelines of the device that both draw with.
 void EmbeddedDevice::keepPipelines(core::SerialQueue&) {}
 
+Device::QuerySet EmbeddedDevice::makeQuerySet(const QuerySetDesc& desc) {
+    return count(Census::Kind::QuerySet, host.makeQuerySet(desc));
+}
+
+std::optional<bool> EmbeddedDevice::getOcclusionResult(QuerySet queries, int index) const {
+    return host.getOcclusionResult(queries, index);
+}
+
 Device::Image EmbeddedDevice::makeView(const ViewDesc& desc) {
     return count(Census::Kind::Image, host.makeView(desc));
 }
@@ -166,6 +189,11 @@ void EmbeddedDevice::destroy(Bundle bundle) noexcept {
     host.destroy(bundle);
 }
 
+void EmbeddedDevice::destroy(QuerySet queries) noexcept {
+    discount(Census::Kind::QuerySet, queries);
+    host.destroy(queries);
+}
+
 void EmbeddedDevice::writeBuffer(Buffer buffer, std::size_t offset, std::span<const std::byte> data) {
     host.writeBuffer(buffer, offset, data);
 }
@@ -191,6 +219,10 @@ void EmbeddedDevice::beginPass(const PassDesc& desc) {
 
     if (desc.surface != 0) {
         throw std::runtime_error("An embedded app draws into no surface beyond its own.");
+    }
+
+    if (desc.queries.isValid()) {
+        throw ContractError(ContractError::Rule::Query);
     }
 
     const ColorAttachment color{.image = images.color, .load = desc.load, .store = Store::Store, .clear = desc.clear};
@@ -240,6 +272,14 @@ void EmbeddedDevice::drawIndirect(const IndirectDraws& indirect) {
 
 void EmbeddedDevice::endPass() {
     host.endPass();
+}
+
+void EmbeddedDevice::beginOcclusionQuery(int index) {
+    host.beginOcclusionQuery(index);
+}
+
+void EmbeddedDevice::endOcclusionQuery() {
+    host.endOcclusionQuery();
 }
 
 void EmbeddedDevice::beginBundle(const BundleDesc& desc) {

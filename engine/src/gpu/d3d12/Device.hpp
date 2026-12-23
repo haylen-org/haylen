@@ -28,6 +28,7 @@
 #include "gpu/PipelineCompiles.hpp"
 #include "gpu/PipelineRules.hpp"
 #include "gpu/ProgramSlots.hpp"
+#include "gpu/QueryResults.hpp"
 #include "gpu/RecordedBundles.hpp"
 #include "gpu/RetireQueue.hpp"
 #include "gpu/SamplerRules.hpp"
@@ -76,6 +77,8 @@ class Device final : public gpu::Device {
     void endNativeScope(std::span<const NativeUse> left) override;
     [[nodiscard]] std::string getAdapterName() const override;
     [[nodiscard]] std::optional<double> getGpuFrameSeconds() const noexcept override;
+    void setPassTiming(bool enabled) override;
+    [[nodiscard]] std::span<const PassTime> getPassTimes() const noexcept override;
     [[nodiscard]] std::optional<double> getInputAge() const noexcept override;
     void readPools(std::vector<Pool>& pools) const override;
     [[nodiscard]] std::size_t getSpareBytes() const noexcept override;
@@ -95,6 +98,8 @@ class Device final : public gpu::Device {
     [[nodiscard]] bool isPipelineCompiling(Pipeline pipeline) const override;
     [[nodiscard]] PipelineCounts getPipelineCounts() const noexcept override;
     void keepPipelines(core::SerialQueue& writes) override;
+    [[nodiscard]] QuerySet makeQuerySet(const QuerySetDesc& desc) override;
+    [[nodiscard]] std::optional<bool> getOcclusionResult(QuerySet queries, int index) const override;
 
     void destroy(Buffer buffer) noexcept override;
     void destroy(Image image) noexcept override;
@@ -102,6 +107,7 @@ class Device final : public gpu::Device {
     void destroy(Program program) noexcept override;
     void destroy(Pipeline pipeline) noexcept override;
     void destroy(Bundle bundle) noexcept override;
+    void destroy(QuerySet queries) noexcept override;
 
     void writeBuffer(Buffer buffer, std::size_t offset, std::span<const std::byte> data) override;
     void copyBuffer(Buffer source, std::size_t sourceOffset, Buffer destination, std::size_t destinationOffset, std::size_t size) override;
@@ -124,6 +130,8 @@ class Device final : public gpu::Device {
     void draw(int first, int count, int instances) override;
     void drawIndirect(const IndirectDraws& indirect) override;
     void endPass() override;
+    void beginOcclusionQuery(int index) override;
+    void endOcclusionQuery() override;
     void beginBundle(const BundleDesc& desc) override;
     [[nodiscard]] Bundle endBundle() override;
     void runBundle(Bundle bundle) override;
@@ -255,6 +263,23 @@ class Device final : public gpu::Device {
         Microsoft::WRL::ComPtr<ID3DBlob> computeCode{};
     };
 
+    // A set of occlusion queries, whose heap holds the queries of each frame in flight one after the other, with the buffer that their answers resolve into, which stays mapped.
+    struct QuerySetRecord {
+        QueryResults results;
+        Microsoft::WRL::ComPtr<ID3D12QueryHeap> heap;
+        Microsoft::WRL::ComPtr<ID3D12Resource> readback;
+        const std::uint64_t* mapped = nullptr;
+
+        [[nodiscard]] UINT getQuery(std::size_t slot, std::uint32_t index) const noexcept {
+            return static_cast<UINT>(slot) * static_cast<UINT>(results.getCount()) + index;
+        }
+    };
+
+    struct OpenQuery {
+        ID3D12QueryHeap* heap = nullptr;
+        UINT index = 0;
+    };
+
     // A pipeline that draws into the swapchain keeps what it was made from, so it is made again when the window takes another sample count.
     struct PipelineRecord {
         Microsoft::WRL::ComPtr<ID3D12PipelineState> state{};
@@ -362,6 +387,8 @@ class Device final : public gpu::Device {
     void readCapabilities();
     void readShaderModel();
     void openFrame();
+    void resolveQueries();
+    void collectQueries();
     void checkFrame(HRESULT result, std::string_view action);
     void submit(ID3D12GraphicsCommandList& list);
     [[nodiscard]] ID3D12GraphicsCommandList4& getTransferList();
@@ -497,6 +524,7 @@ class Device final : public gpu::Device {
     HandleTable<SamplerRecord> samplers{"sampler"};
     HandleTable<ProgramRecord> programs{"program"};
     HandleTable<PipelineRecord> pipelines{"pipeline"};
+    HandleTable<QuerySetRecord> querySets{"query set"};
 
     // The pipelines that compile on the queues of the engines, by their handles.
     Compiles compiles;
@@ -515,6 +543,7 @@ class Device final : public gpu::Device {
     std::vector<std::unique_ptr<SurfaceChain>> chains;
     int pipelineSampleCount = 1;
 
+    OpenQuery openQuery;
     ListState bound;
     FrameRules rules;
     RecordedBundles bundles;

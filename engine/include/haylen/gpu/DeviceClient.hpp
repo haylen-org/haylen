@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `7a6541253384c61b7d812128c0fc933b381ab827bb167696cdf90413bcf6dee9`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `3ceb014904c294aeccf5ae43704f06eaf8efa4570b6fc7dec90d029172ba33f9`.
 #pragma once
 
 #include <cstdint>
@@ -34,6 +34,8 @@ class DeviceClient final {
         bool independentBlend{};
         bool memorylessAttachments{};
         bool gpuTiming{};
+        bool passTiming{};
+        bool occlusionQueries{};
         std::int32_t maxAnisotropy{};
         float maxLodBias{};
         bool borderColors{};
@@ -80,6 +82,8 @@ class DeviceClient final {
             result.independentBlend = value.independentBlend;
             result.memorylessAttachments = value.memorylessAttachments;
             result.gpuTiming = value.gpuTiming;
+            result.passTiming = value.passTiming;
+            result.occlusionQueries = value.occlusionQueries;
             result.maxAnisotropy = value.maxAnisotropy;
             result.maxLodBias = value.maxLodBias;
             result.borderColors = value.borderColors;
@@ -124,6 +128,8 @@ class DeviceClient final {
             result.independentBlend = value.independentBlend;
             result.memorylessAttachments = value.memorylessAttachments;
             result.gpuTiming = value.gpuTiming;
+            result.passTiming = value.passTiming;
+            result.occlusionQueries = value.occlusionQueries;
             result.maxAnisotropy = value.maxAnisotropy;
             result.maxLodBias = value.maxLodBias;
             result.borderColors = value.borderColors;

@@ -63,6 +63,8 @@ Uniform blocks take the buffer indices from 0 of each stage, and vertex buffers 
 | Filter a format | Every color format, and the 32-bit floats only where the GPU reports that it filters them. |
 | Separate blend for each color target | Yes. |
 | GPU time of a frame | Yes, from the start and end times of the command buffer of the frame. |
+| GPU time of each pass | From the timestamps that the GPU samples at the start and the end of the encoder of each pass, where it supports `MTLCounterSamplingPointAtStageBoundary`, as the Apple GPUs do and the simulators and the other GPUs of Macs do not. A swapchain pass that goes on in the encoder of the pass before it counts there. |
+| Occlusion queries | The visibility results of the pass, in a shared buffer for each frame in flight. |
 | First row of a render target | The top row. |
 | Cube arrays | Every Mac GPU and the Apple GPUs of the A11 and later, the families Apple4 and Mac2, which have cube texture arrays. The A8 to A10X of the families Apple2 and Apple3 have none. |
 | Views of images | Texture views of the same pixel format, which change the type without a usage of their own, counting the faces of cubes as slices. |

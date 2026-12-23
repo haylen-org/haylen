@@ -24,8 +24,10 @@
 #include "gpu/ImageInfo.hpp"
 #include "gpu/ImageRules.hpp"
 #include "gpu/MappedReadback.hpp"
+#include "gpu/PassTimes.hpp"
 #include "gpu/PipelineRules.hpp"
 #include "gpu/ProgramSlots.hpp"
+#include "gpu/QueryResults.hpp"
 #include "gpu/RecordedBundles.hpp"
 #include "gpu/SamplerRules.hpp"
 #include "haylen/gpu/ContractError.hpp"
@@ -67,6 +69,7 @@ class NullDevice final : public Device {
     static constexpr int kProgramPoolSize = 512;
     static constexpr int kPipelinePoolSize = 2048;
     static constexpr int kBundlePoolSize = 1024;
+    static constexpr int kQuerySetPoolSize = 64;
 
     // A pass of a frame: whether it drew into a swapchain and the surface of that swapchain, its clear color, how many color images it drew into, the views it drew and the format of the first one, the write masks of the first color of the pipelines it applied, the stencil references it applied in their order, its draws with the instances they drew, the indirect draws among them, the bundles it ran, whose draws count among its draws, and the debug groups open as it began, from the outermost, joined with slashes.
     struct PassRecord {
@@ -148,6 +151,10 @@ class NullDevice final : public Device {
     [[nodiscard]] std::string getAdapterName() const override;
     [[nodiscard]] std::optional<double> getGpuFrameSeconds() const noexcept override;
 
+    // The device measures no passes until a test gives them a time with `measurePasses`, since nothing draws them.
+    void setPassTiming(bool enabled) override;
+    [[nodiscard]] std::span<const PassTime> getPassTimes() const noexcept override;
+
     // The age of the input that a test sets, since the headless platform shows no frame.
     [[nodiscard]] std::optional<double> getInputAge() const noexcept override {
         return inputAge;
@@ -175,6 +182,8 @@ class NullDevice final : public Device {
     [[nodiscard]] bool isPipelineCompiling(Pipeline pipeline) const override;
     [[nodiscard]] PipelineCounts getPipelineCounts() const noexcept override;
     void keepPipelines(core::SerialQueue& queue) override;
+    [[nodiscard]] QuerySet makeQuerySet(const QuerySetDesc& desc) override;
+    [[nodiscard]] std::optional<bool> getOcclusionResult(QuerySet queries, int index) const override;
 
     void destroy(Buffer buffer) noexcept override;
     void destroy(Image image) noexcept override;
@@ -182,6 +191,7 @@ class NullDevice final : public Device {
     void destroy(Program program) noexcept override;
     void destroy(Pipeline pipeline) noexcept override;
     void destroy(Bundle bundle) noexcept override;
+    void destroy(QuerySet queries) noexcept override;
 
     void writeBuffer(Buffer buffer, std::size_t offset, std::span<const std::byte> data) override;
     void copyBuffer(Buffer source, std::size_t sourceOffset, Buffer destination, std::size_t destinationOffset, std::size_t size) override;
@@ -204,6 +214,8 @@ class NullDevice final : public Device {
     void draw(int first, int count, int instances) override;
     void drawIndirect(const IndirectDraws& indirect) override;
     void endPass() override;
+    void beginOcclusionQuery(int index) override;
+    void endOcclusionQuery() override;
     void beginBundle(const BundleDesc& desc) override;
     [[nodiscard]] Bundle endBundle() override;
     void runBundle(Bundle bundle) override;
@@ -381,6 +393,17 @@ class NullDevice final : public Device {
         pipelinesHeld = value;
     }
 
+    // Gives the device the capability `passTiming` and every pass that it measures from now on the seconds.
+    void measurePasses(double seconds) noexcept {
+        features.passTiming = true;
+        passSeconds.fill(seconds);
+    }
+
+    // Hides the draws of the occlusion queries that end from now on or shows them, as something that covers them would, while a query that shows its draws answers whether it ran any.
+    void hideQueries(bool value) noexcept {
+        queriesHidden = value;
+    }
+
     // How often the engine asked the device to keep its pipelines for the next run.
     [[nodiscard]] int getPipelineWrites() const noexcept {
         return pipelineWrites;
@@ -433,6 +456,12 @@ class NullDevice final : public Device {
         std::vector<AccessState> levels;
     };
 
+    // A set of occlusion queries, and which of them found a draw to show in the frame that records.
+    struct QuerySetState {
+        QueryResults results;
+        std::vector<bool> visible;
+    };
+
     // A mip level of a storage image that a dispatch of the compute pass that is open wrote.
     struct StoredLevel {
         std::uint64_t image = 0;
@@ -474,6 +503,7 @@ class NullDevice final : public Device {
     HandleTable<SamplerState> samplers{"sampler"};
     HandleTable<ProgramRecord> programs{"program"};
     HandleTable<PipelineState> pipelines{"pipeline"};
+    HandleTable<QuerySetState> querySets{"query set"};
     RecordedBundles bundles;
     Language language = Language::None;
     Api api = Api::None;
@@ -488,6 +518,12 @@ class NullDevice final : public Device {
     bool framesHeld = false;
     bool pipelinesHeld = false;
     PipelineCounts pipelineCounts;
+
+    // The draws of the pass before the query that is open, whether queries find their draws hidden, and the passes of the frame that records, which its commit finishes.
+    int drawsBeforeQuery = 0;
+    bool queriesHidden = false;
+    PassTimes passTimes{1};
+    std::array<double, PassTimes::kMaxPasses> passSeconds{};
     int pipelineWrites = 0;
     std::optional<double> inputAge;
 

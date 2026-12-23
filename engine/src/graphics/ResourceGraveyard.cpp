@@ -10,6 +10,7 @@ void ResourceGraveyard::Dead::clear() noexcept {
     programs.clear();
     pipelines.clear();
     samplers.clear();
+    querySets.clear();
 }
 
 void ResourceGraveyard::bury(gpu::Device::Image image) {
@@ -37,6 +38,11 @@ void ResourceGraveyard::bury(gpu::Device::Sampler sampler) {
     buried.samplers.push_back(sampler);
 }
 
+void ResourceGraveyard::bury(gpu::Device::QuerySet queries) {
+    std::scoped_lock lock(mutex);
+    buried.querySets.push_back(queries);
+}
+
 void ResourceGraveyard::collect(gpu::Device& device) {
     {
         std::scoped_lock lock(mutex);
@@ -62,6 +68,10 @@ void ResourceGraveyard::collect(gpu::Device& device) {
 
     for (const gpu::Device::Sampler sampler : collected.samplers) {
         device.destroy(sampler);
+    }
+
+    for (const gpu::Device::QuerySet queries : collected.querySets) {
+        device.destroy(queries);
     }
 
     collected.clear();

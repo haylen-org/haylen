@@ -187,6 +187,12 @@ class DebugPlugin final : public core::Plugin {
         return objectEvents;
     }
 
+    // Measures how long the GPU takes for each pass, whose times `graphics::Device::getPassTimes` returns, where the GPU device has the capability `passTiming`. It costs the GPU a little, so it starts off, and a trace measures the passes while it records.
+    void setPassTiming(bool value);
+    [[nodiscard]] bool isPassTiming() const noexcept {
+        return passTiming;
+    }
+
     // Takes a snapshot of the engine statistics, with the rendering of the last frame the renderer finished, or takes it again into one that a reader keeps.
     [[nodiscard]] debug::Stats captureStats(core::Engine& engine) const;
     void updateStats(core::Engine& engine, debug::Stats& stats) const;
@@ -199,7 +205,7 @@ class DebugPlugin final : public core::Plugin {
     // Fills `recent` with the latest printed lines, oldest first, from any thread that logged, in the storage it holds.
     void readRecentLog(std::vector<debug::LogLine>& recent) const;
 
-    // Starts recording the scopes and frames of the profiler, the jobs of the workers and the time of the GPU into a new trace, for a number of frames or until it stops. Starting while a trace records throws `std::logic_error`.
+    // Starts recording the scopes and frames of the profiler, the jobs of the workers and the times of the frames and the passes of the GPU into a new trace, for a number of frames or until it stops. Starting while a trace records throws `std::logic_error`.
     void startTrace(std::optional<int> frames, std::size_t capacity);
 
     // Stops recording and returns the trace, or null when no trace was started since the last stop.
@@ -380,6 +386,7 @@ class DebugPlugin final : public core::Plugin {
     void answerInspection(const std::vector<std::string>& path, const std::function<void(bool ok, const core::Json& result)>& reply);
     [[nodiscard]] core::Json describeCommands() const;
     void detachTrace();
+    void recordGpuTimes(core::Engine& engine);
     void readLastCrash(core::Engine& engine);
     void publishCrashContext(core::Engine& engine);
     [[nodiscard]] static std::string cut(std::string_view text);
@@ -450,6 +457,8 @@ class DebugPlugin final : public core::Plugin {
     std::shared_ptr<debug::TraceRecorder> trace;
     std::optional<int> traceFramesLeft;
     double lastGpuSeconds = 0.0;
+    double lastPassSeconds = 0.0;
+    bool passTiming = false;
     bool tracing = false;
     bool objectEvents = false;
     bool development = false;

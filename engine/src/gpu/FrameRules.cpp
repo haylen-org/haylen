@@ -65,8 +65,24 @@ void FrameRules::endPass() {
         throw ContractError(ContractError::Rule::DebugGroup);
     }
 
+    if (pass->query) {
+        throw ContractError(ContractError::Rule::Query);
+    }
+
     pass.reset();
     pipeline.reset();
+}
+
+FrameRules::OcclusionQuery FrameRules::endOcclusionQuery() {
+    applyPassState();
+
+    if (!pass->query) {
+        throw ContractError(ContractError::Rule::Query);
+    }
+
+    const OcclusionQuery ended{.queries = pass->queries, .index = *pass->query};
+    pass->query.reset();
+    return ended;
 }
 
 // A bundle records outside the passes of the frame, so it leaves the order of the passes and their surfaces as they were.
@@ -564,6 +580,7 @@ void FrameRules::commit() {
         throw ContractError(ContractError::Rule::DebugGroup);
     }
 
+    ++frame;
     passes = 0;
     swapchainSurfaces.clear();
     lastPassSwapchain = false;
@@ -576,6 +593,7 @@ void FrameRules::commit() {
 void FrameRules::abandonFrame() noexcept {
     abandonPass();
     debugGroups.clear();
+    ++frame;
     passes = 0;
     swapchainSurfaces.clear();
     lastPassSwapchain = false;
