@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `72d83e31543270ffa984473a2d1f4b61376febc65fc3842abb3564a3c2d19a7a`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `1701d2a54fadff6ad5f42f90f0fc162813260cda1c7b9386dd14a6993b80ad7d`.
 #pragma once
 
 #include <array>
@@ -1107,7 +1107,7 @@ class MixerClientBinding final {
     }
 
     static void pushAudioSpatializerEmitter(lua_State* L, const haylen::audio::SpatializerClient::Emitter& value) {
-        lua_createtable(L, 0, 6);
+        lua_createtable(L, 0, 8);
         haylen::lua::Stack::push(L, value.space);
         lua_setfield(L, -2, "space");
         haylen::lua::Stack::push(L, value.position);
@@ -1120,6 +1120,22 @@ class MixerClientBinding final {
         lua_setfield(L, -2, "direction");
         pushAudioSpatializerCone(L, value.cone);
         lua_setfield(L, -2, "cone");
+        haylen::lua::Stack::push(L, value.ownFalloff);
+        lua_setfield(L, -2, "ownFalloff");
+        pushAudioSpatializerFalloff(L, value.falloff);
+        lua_setfield(L, -2, "falloff");
+    }
+
+    static void pushAudioSpatializerFalloff(lua_State* L, const haylen::audio::SpatializerClient::Falloff& value) {
+        lua_createtable(L, 0, 4);
+        haylen::lua::Stack::push(L, value.model);
+        lua_setfield(L, -2, "model");
+        haylen::lua::Stack::push(L, value.minDistance);
+        lua_setfield(L, -2, "minDistance");
+        haylen::lua::Stack::push(L, value.maxDistance);
+        lua_setfield(L, -2, "maxDistance");
+        haylen::lua::Stack::push(L, value.rolloff);
+        lua_setfield(L, -2, "rolloff");
     }
 
     static void pushAudioSpatializerListener(lua_State* L, const haylen::audio::SpatializerClient::Listener& value) {
@@ -1325,6 +1341,19 @@ class MixerClientBinding final {
         haylen::lua::ContractValues::readField(L, table, "velocity", [&] { result.velocity = haylen::lua::Stack::read<haylen::math::Vec3>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "direction", [&] { result.direction = haylen::lua::Stack::read<haylen::math::Vec3>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "cone", [&] { result.cone = readAudioSpatializerCone(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "ownFalloff", [&] { result.ownFalloff = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "falloff", [&] { result.falloff = readAudioSpatializerFalloff(L, -1); });
+        return result;
+    }
+
+    [[nodiscard]] static haylen::audio::SpatializerClient::Falloff readAudioSpatializerFalloff(lua_State* L, int index) {
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
+        const int table = lua_absindex(L, index);
+        haylen::audio::SpatializerClient::Falloff result;
+        haylen::lua::ContractValues::readField(L, table, "model", [&] { result.model = haylen::lua::Stack::read<haylen::audio::SpatializerClient::DistanceModel>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "minDistance", [&] { result.minDistance = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "maxDistance", [&] { result.maxDistance = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "rolloff", [&] { result.rolloff = haylen::lua::Stack::read<float>(L, -1); });
         return result;
     }
 

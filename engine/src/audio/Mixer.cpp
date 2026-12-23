@@ -93,6 +93,28 @@ void Mixer::requireEmitter(const Emitter& emitter) {
     if (!angles || !gains) {
         throw std::invalid_argument("The cone of an audio emitter needs angles of 0 <= inner <= outer <= two full turns in radians and outer gains from 0 to 1.");
     }
+
+    if (emitter.falloff) {
+        requireFalloff(*emitter.falloff);
+    }
+}
+
+void Mixer::requireFalloff(const Emitter::Falloff& falloff) {
+    for (const float setting : {falloff.minDistance, falloff.maxDistance, falloff.rolloff}) {
+        requireFinite(setting, "spatialization setting");
+    }
+
+    if (falloff.minDistance < 0.0F || falloff.maxDistance <= falloff.minDistance) {
+        throw std::invalid_argument("Audio attenuation needs 0 <= minimum distance < maximum distance.");
+    }
+
+    if (falloff.model != Spatialization::Model::Linear && falloff.minDistance <= 0.0F) {
+        throw std::invalid_argument("The inverse and exponential audio models need a minimum distance above 0.");
+    }
+
+    if (falloff.rolloff < 0.0F) {
+        throw std::invalid_argument("The rolloff of an audio emitter cannot be negative.");
+    }
 }
 
 void Mixer::requirePlayOptions(const PlayOptions& options) {
@@ -865,21 +887,15 @@ const Listener& Mixer::getListener() const noexcept {
 }
 
 void Mixer::setSpatialization(Emitter::Space space, const Spatialization& value) {
-    for (const float setting : {value.minDistance, value.maxDistance, value.rolloff, value.panDistance, value.doppler, value.speedOfSound, value.airAbsorption}) {
+    for (const float setting : {value.rolloff, value.panDistance, value.doppler, value.speedOfSound, value.airAbsorption}) {
         requireFinite(setting, "spatialization setting");
-    }
-
-    if (value.minDistance < 0.0F || value.maxDistance <= value.minDistance) {
-        throw std::invalid_argument("Audio attenuation needs 0 <= minimum distance < maximum distance.");
-    }
-
-    if (value.model != Spatialization::Model::Linear && value.minDistance <= 0.0F) {
-        throw std::invalid_argument("The inverse and exponential audio models need a minimum distance above 0.");
     }
 
     if (value.rolloff < 0.0F || value.doppler < 0.0F || value.airAbsorption < 0.0F) {
         throw std::invalid_argument("The audio rolloff, Doppler factor and air absorption cannot be negative.");
     }
+
+    requireFalloff({.model = value.model, .minDistance = value.minDistance, .maxDistance = value.maxDistance, .rolloff = value.rolloff});
 
     if (value.panDistance <= 0.0F || value.speedOfSound <= 0.0F) {
         throw std::invalid_argument("The audio pan distance and speed of sound must be positive.");

@@ -124,6 +124,16 @@
           ]
         },
         {
+          "name": "Falloff",
+          "documentation": "How one voice fades with its distance from the listener in place of the settings of its space.",
+          "fields": [
+            {"name": "model", "type": "enum<DistanceModel>", "documentation": "How the voice fades."},
+            {"name": "minDistance", "type": "f32", "documentation": "The distance within which the voice plays at its full volume."},
+            {"name": "maxDistance", "type": "f32", "documentation": "The distance where the fade ends."},
+            {"name": "rolloff", "type": "f32", "documentation": "How fast the voice fades."}
+          ]
+        },
+        {
           "name": "Emitter",
           "documentation": "The place that a positional voice sounds from.",
           "fields": [
@@ -132,7 +142,9 @@
             {"name": "measuresVelocity", "type": "bool", "documentation": "Whether the mixer measures the velocity from the movement of the emitter between its updates instead of taking `velocity`."},
             {"name": "velocity", "type": "vec3", "documentation": "The velocity in units of the space per second, which the Doppler effect reads."},
             {"name": "direction", "type": "vec3", "documentation": "The direction that the cone faces."},
-            {"name": "cone", "type": "struct<Cone>", "documentation": "The cone of the emitter."}
+            {"name": "cone", "type": "struct<Cone>", "documentation": "The cone of the emitter."},
+            {"name": "ownFalloff", "type": "bool", "documentation": "Whether the voice fades by `falloff` instead of the settings of its space."},
+            {"name": "falloff", "type": "struct<Falloff>", "documentation": "The fade of the voice."}
           ]
         },
         {

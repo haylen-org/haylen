@@ -88,6 +88,15 @@ The function [`audio.setSpatialization(settings)`](../lua-api/audio.md#audiosets
 
 The models `'inverse'` and `'exponential'` need a `minDistance` above `0`. They keep the volume they reach at `maxDistance` for every voice farther away. The `'linear'` model, the default of the plane, suits most 2D games, because a sound off the screen should fall silent. The `'inverse'` model, the default of the world, from 1 meter to 500 meters, is how sound fades in air. The function `audio.distanceGain(distance, space)` returns the volume of a distance, such as for a chart of the fade.
 
+One voice can fade in its own way through a `falloff`, such as a small bell that only a listener nearby hears beside a siren that carries over the whole city. It holds a `model`, a `minDistance`, a `maxDistance` and a `rolloff`, and what it leaves out comes from the settings of the space. The other voices of the space keep the settings of the space.
+
+```lua
+local assets = require('haylen.assets')
+local audio = require('haylen.audio')
+
+audio.play(assets.load('sfx/bell.ogg'), {position = {4, 1, 0}, falloff = {model = 'linear', minDistance = 1, maxDistance = 12}})
+```
+
 The air also takes the highs of a far voice, so a distant thunder sounds dull. The setting `airAbsorption` gives the decibels of the highs above 5000 hertz that a voice loses in every unit of distance past `minDistance`, up to `maxDistance`. The world loses 0.05 decibels in every meter, as air does, and the plane keeps its highs, so a 2D game sounds as it did unless it asks for the air.
 
 ```lua

@@ -29,6 +29,14 @@ struct Emitter {
         [[nodiscard]] float getOuterShare(float angle) const noexcept;
     };
 
+    // How the voice fades with its distance from the listener in place of the settings of its space, with the meaning that `Spatialization` gives each value.
+    struct Falloff {
+        SpatializerClient::DistanceModel model = SpatializerClient::DistanceModel::Inverse;
+        float minDistance = 1.0F;
+        float maxDistance = 500.0F;
+        float rolloff = 1.0F;
+    };
+
     Space space = Space::World;
     math::Vec3 position{};
 
@@ -38,6 +46,9 @@ struct Emitter {
     // The direction that the cone faces.
     math::Vec3 direction = math::Vec3::forward();
     Cone cone{};
+
+    // The fade of this voice alone, or none for the settings of its space.
+    std::optional<Falloff> falloff{};
 
     // Returns an emitter on the plane of a 2D scene at the position.
     [[nodiscard]] static Emitter onPlane(math::Vec2 position) noexcept;

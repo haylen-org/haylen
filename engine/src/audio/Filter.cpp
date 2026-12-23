@@ -111,6 +111,14 @@ Filter::Coefficients Filter::design(Kind type, float rate, float frequency, floa
         a1 = -2.0 * cosine;
         a2 = 1.0 - alpha;
         break;
+    case Kind::Allpass:
+        b0 = 1.0 - alpha;
+        b1 = -2.0 * cosine;
+        b2 = 1.0 + alpha;
+        a0 = 1.0 + alpha;
+        a1 = -2.0 * cosine;
+        a2 = 1.0 - alpha;
+        break;
     case Kind::Peak:
         b0 = 1.0 + alpha * amplitude;
         b1 = -2.0 * cosine;

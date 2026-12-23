@@ -386,7 +386,7 @@ void MixerState::place(Voice& voice) const {
 
     const Emitter& emitter = *voice.emitter;
     const math::Vec3 velocity = emitter.velocity.value_or(voice.measuredVelocity);
-    voice.spatial = spatializer->spatialize(listener, emitter, velocity, getSpatialization(emitter.space));
+    voice.spatial = spatializer->spatialize(listener, emitter, velocity, getSpatialization(emitter.space).withFalloff(emitter.falloff));
 
     // What blocks the direct sound lowers it and takes its highs away faster, as a wall does.
     const float open = 1.0F - voice.occlusion.direct;

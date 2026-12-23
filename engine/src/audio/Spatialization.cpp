@@ -15,6 +15,18 @@ Spatialization Spatialization::getDefault(Emitter::Space space) noexcept {
     return {.model = Model::Inverse, .minDistance = 1.0F, .maxDistance = 500.0F, .rolloff = 1.0F, .panDistance = 1.0F, .doppler = 1.0F, .speedOfSound = 343.0F, .airAbsorption = 0.05F};
 }
 
+Spatialization Spatialization::withFalloff(const std::optional<Emitter::Falloff>& falloff) const noexcept {
+    Spatialization settings = *this;
+    if (falloff) {
+        settings.model = falloff->model;
+        settings.minDistance = falloff->minDistance;
+        settings.maxDistance = falloff->maxDistance;
+        settings.rolloff = falloff->rolloff;
+    }
+
+    return settings;
+}
+
 float Spatialization::getGain(float distance) const noexcept {
     const float clamped = std::clamp(distance, minDistance, maxDistance);
     switch (model) {

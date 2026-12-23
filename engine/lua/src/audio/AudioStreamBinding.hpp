@@ -34,7 +34,7 @@ class AudioStreamBinding final {
     static constexpr std::array<std::string_view, 3> kStreamFields{"sampleRate", "channels", "capacity"};
 
     // Streams play as they arrive, so their voices take no loop, start time or pitch.
-    static constexpr std::array<std::string_view, 14> kPlayFields{"bus", "volume", "pan", "lowFrequencySend", "fadeIn", "x", "y", "position", "velocity", "direction", "cone", "processMode", "effects", "panningModel"};
+    static constexpr std::array<std::string_view, 15> kPlayFields{"bus", "volume", "pan", "lowFrequencySend", "fadeIn", "x", "y", "position", "velocity", "direction", "cone", "falloff", "processMode", "effects", "panningModel"};
 
     // A stream holds at most ten minutes of 8 channels at 192 kHz, which bounds what one number of a script asks for.
     static constexpr std::size_t kMaxSamples = std::size_t{192000} * 8 * 600;

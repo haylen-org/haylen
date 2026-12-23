@@ -216,7 +216,7 @@ TEST_F(MixerTest, PlacesVoicesInTheWorldOfA3DScene) {
     EXPECT_EQ(fixture->lua("local plain = audio.play(hit) return tostring(plain.spatialMix) .. ' ' .. tostring(plain.emitter)"), "nil nil");
 
     EXPECT_NE(fixture->lua("audio.play(hit, {x = 1, position = {0, 0, 0}})").find("A voice takes \"x\" and \"y\" on the plane of a 2D scene or \"position\" in a 3D world, not both."), std::string::npos);
-    EXPECT_NE(fixture->lua("audio.play(hit, {cone = {}})").find("The options \"velocity\", \"direction\" and \"cone\" need the place of the voice in \"x\" and \"y\" or in \"position\"."), std::string::npos);
+    EXPECT_NE(fixture->lua("audio.play(hit, {cone = {}})").find("The options \"velocity\", \"direction\", \"cone\" and \"falloff\" need the place of the voice in \"x\" and \"y\" or in \"position\"."), std::string::npos);
     EXPECT_NE(fixture->lua("audio.play(hit, {position = {0, 0, 0}, cone = {inner = 1}})").find("Unknown option \"inner\"."), std::string::npos);
     EXPECT_NE(fixture->lua("voice.emitter = {spot = 1}").find("Unknown option \"spot\"."), std::string::npos);
     EXPECT_NE(fixture->lua("voice.emitter = {direction = {0, 0, 0}}").find("The direction of an audio emitter must be finite and not zero."), std::string::npos);
@@ -227,6 +227,27 @@ TEST_F(MixerTest, PlacesVoicesInTheWorldOfA3DScene) {
     EXPECT_NE(fixture->lua("audio.spatialization('volume')").find("volume"), std::string::npos);
     EXPECT_NE(fixture->lua("audio.setSpatialization({space = 'world', speedOfSound = 0})").find("The audio pan distance and speed of sound must be positive."), std::string::npos);
     EXPECT_NE(fixture->lua("voice.position = m.vec3(0, 0, 0 / 0)").find("Audio needs a finite position."), std::string::npos);
+}
+
+// Voices of one space at one distance each fade by a falloff of their own, whose keys left out come from the space, and only the voice without one follows a change of the space.
+TEST_F(MixerTest, FadesAVoiceByAFalloffOfItsOwn) {
+    const auto fixture = makeEngine();
+    // clang-format off
+    fixture->runLua(R"(
+        plain = audio.play(hit, {loop = true, position = {10, 0, 0}})
+        straight = audio.play(hit, {loop = true, position = {10, 0, 0}, falloff = {model = 'linear', minDistance = 0, maxDistance = 20}})
+        close = audio.play(hit, {loop = true, position = {10, 0, 0}})
+        local emitter = close.emitter
+        emitter.falloff = {minDistance = 5}
+        close.emitter = emitter
+        function gains() return string.format('%.2f %.2f %.2f', plain.spatialMix.gain, straight.spatialMix.gain, close.spatialMix.gain) end
+    )");
+    // clang-format on
+    EXPECT_EQ(fixture->lua("return gains()"), "0.10 0.50 0.50");
+    fixture->runLua("audio.setSpatialization({space = 'world', minDistance = 2})");
+    EXPECT_EQ(fixture->lua("return gains()"), "0.20 0.50 0.50");
+    EXPECT_EQ(fixture->lua("local own = close.emitter.falloff return table.concat({own.model, own.minDistance, own.maxDistance, own.rolloff}, ' ')"), "inverse 5.0 500.0 1.0");
+    EXPECT_NE(fixture->lua("audio.play(hit, {position = {0, 0, 0}, falloff = {minDistance = 5, maxDistance = 3}})").find("Audio attenuation needs 0 <= minimum distance < maximum distance."), std::string::npos);
 }
 
 TEST(MixerOutputTest, GuardsTheMasterBusWithALimiterUnlessHaylenJsonTurnsItOff) {

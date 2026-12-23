@@ -15,11 +15,16 @@ Emitter MixerValues::toEmitter(const SpatializerClient::Emitter& value) noexcept
         emitter.velocity = value.velocity;
     }
 
+    if (value.ownFalloff) {
+        emitter.falloff = Emitter::Falloff{.model = value.falloff.model, .minDistance = value.falloff.minDistance, .maxDistance = value.falloff.maxDistance, .rolloff = value.falloff.rolloff};
+    }
+
     return emitter;
 }
 
 SpatializerClient::Emitter MixerValues::fromEmitter(const Emitter& value) noexcept {
-    return {.space = value.space, .position = value.position, .measuresVelocity = !value.velocity.has_value(), .velocity = value.velocity.value_or(math::Vec3{}), .direction = value.direction, .cone = fromCone(value.cone), .next = nullptr};
+    const Emitter::Falloff falloff = value.falloff.value_or(Emitter::Falloff{});
+    return {.space = value.space, .position = value.position, .measuresVelocity = !value.velocity.has_value(), .velocity = value.velocity.value_or(math::Vec3{}), .direction = value.direction, .cone = fromCone(value.cone), .ownFalloff = value.falloff.has_value(), .falloff = {.model = falloff.model, .minDistance = falloff.minDistance, .maxDistance = falloff.maxDistance, .rolloff = falloff.rolloff, .next = nullptr}, .next = nullptr};
 }
 
 Listener MixerValues::toListener(const SpatializerClient::Listener& value) noexcept {

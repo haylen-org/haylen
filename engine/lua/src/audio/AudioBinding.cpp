@@ -78,8 +78,9 @@ AudioBinding::PlayRequest AudioBinding::readPlayOptions(lua_State* L, int index,
     std::optional<haylen::math::Vec3> velocity;
     std::optional<haylen::math::Vec3> direction;
     std::optional<haylen::audio::Emitter::Cone> cone;
+    std::optional<FalloffFields> falloff;
     // clang-format off
-    lua::Table::readFields(L, index, fields, {}, [L, &request, &options, &x, &y, &position, &velocity, &direction, &cone](std::string_view key) {
+    lua::Table::readFields(L, index, fields, {}, [L, &request, &options, &x, &y, &position, &velocity, &direction, &cone, &falloff](std::string_view key) {
         if (key == "bus") {
             AudioBus bus;
             lua::Table::readValue(L, key, bus);
@@ -132,6 +133,8 @@ AudioBinding::PlayRequest AudioBinding::readPlayOptions(lua_State* L, int index,
             lua::Table::readValue(L, key, direction.emplace());
         } else if (key == "cone") {
             cone = readCone(L);
+        } else if (key == "falloff") {
+            falloff = readFalloff(L);
         }
     });
     // clang-format on
@@ -141,8 +144,8 @@ AudioBinding::PlayRequest AudioBinding::readPlayOptions(lua_State* L, int index,
     }
 
     if (!plane && !position) {
-        if (velocity || direction || cone) {
-            throw std::runtime_error("The options \"velocity\", \"direction\" and \"cone\" need the place of the voice in \"x\" and \"y\" or in \"position\".");
+        if (velocity || direction || cone || falloff) {
+            throw std::runtime_error("The options \"velocity\", \"direction\", \"cone\" and \"falloff\" need the place of the voice in \"x\" and \"y\" or in \"position\".");
         }
 
         return request;
@@ -152,6 +155,10 @@ AudioBinding::PlayRequest AudioBinding::readPlayOptions(lua_State* L, int index,
     placed.velocity = velocity;
     placed.direction = direction.value_or(placed.direction);
     placed.cone = cone.value_or(placed.cone);
+    if (falloff) {
+        placed.falloff = makeFalloff(L, *falloff, placed.space);
+    }
+
     options.positional = true;
     options.emitter = haylen::audio::MixerValues::fromEmitter(placed);
     return request;
@@ -185,7 +192,23 @@ haylen::audio::Emitter::Cone AudioBinding::readCone(lua_State* L) {
     return cone;
 }
 
-// Reads `{space, position, velocity, direction, cone}`, whose keys it leaves out take the defaults of an emitter in the world, whose velocity the mixer measures.
+AudioBinding::FalloffFields AudioBinding::readFalloff(lua_State* L) {
+    lua::Table::requireType(L, "falloff", LUA_TTABLE);
+    const lua::Options fields(L, lua_gettop(L), {kFalloffFields});
+    FalloffFields falloff;
+    fields.read("model", falloff.model);
+    fields.read("minDistance", falloff.minDistance);
+    fields.read("maxDistance", falloff.maxDistance);
+    fields.read("rolloff", falloff.rolloff);
+    return falloff;
+}
+
+haylen::audio::Emitter::Falloff AudioBinding::makeFalloff(lua_State* L, const FalloffFields& fields, haylen::audio::Emitter::Space space) {
+    const haylen::audio::SpatializerClient::Spatialization settings = getClient(L).getSpatialization(space);
+    return {.model = fields.model.value_or(settings.model), .minDistance = fields.minDistance.value_or(settings.minDistance), .maxDistance = fields.maxDistance.value_or(settings.maxDistance), .rolloff = fields.rolloff.value_or(settings.rolloff)};
+}
+
+// Reads `{space, position, velocity, direction, cone, falloff}`, whose keys it leaves out take the defaults of an emitter in the world, whose velocity the mixer measures.
 haylen::audio::Emitter AudioBinding::readEmitter(lua_State* L, int index) {
     luaL_checktype(L, index, LUA_TTABLE);
     const lua::Options fields(L, index, {kEmitterFields});
@@ -201,11 +224,17 @@ haylen::audio::Emitter AudioBinding::readEmitter(lua_State* L, int index) {
     }
 
     lua_pop(L, 1);
+    lua_getfield(L, index, "falloff");
+    if (!lua_isnil(L, -1)) {
+        value.falloff = makeFalloff(L, readFalloff(L), value.space);
+    }
+
+    lua_pop(L, 1);
     return value;
 }
 
 void AudioBinding::pushEmitter(lua_State* L, const haylen::audio::Emitter& value) {
-    lua_createtable(L, 0, 5);
+    lua_createtable(L, 0, 6);
     lua::Stack::push(L, value.space);
     lua_setfield(L, -2, "space");
     lua::Stack::push(L, value.position);
@@ -227,6 +256,18 @@ void AudioBinding::pushEmitter(lua_State* L, const haylen::audio::Emitter& value
     lua::Stack::push(L, value.cone.outerHighGain);
     lua_setfield(L, -2, "outerHighGain");
     lua_setfield(L, -2, "cone");
+    if (value.falloff) {
+        lua_createtable(L, 0, 4);
+        lua::Stack::push(L, value.falloff->model);
+        lua_setfield(L, -2, "model");
+        lua::Stack::push(L, value.falloff->minDistance);
+        lua_setfield(L, -2, "minDistance");
+        lua::Stack::push(L, value.falloff->maxDistance);
+        lua_setfield(L, -2, "maxDistance");
+        lua::Stack::push(L, value.falloff->rolloff);
+        lua_setfield(L, -2, "rolloff");
+        lua_setfield(L, -2, "falloff");
+    }
 }
 
 haylen::audio::Emitter::Space AudioBinding::readSpace(lua_State* L, int index) {

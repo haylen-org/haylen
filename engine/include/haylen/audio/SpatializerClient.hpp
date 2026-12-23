@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `1cf7e0b4e3fe6de3317604a02d9b753467567c8bee6e8419936dd29774557ebe`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `6446ca041f0ceb87e67f5bed3d3cbedad71251fd8c50916226b7d93623e6c7e0`.
 #pragma once
 
 #include <array>
@@ -59,6 +59,35 @@ class SpatializerClient final {
         }
     };
 
+    // How one voice fades with its distance from the listener in place of the settings of its space.
+    struct Falloff {
+        SpatializerClient::DistanceModel model{};
+        float minDistance{};
+        float maxDistance{};
+        float rolloff{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenAudioSpatializerFalloff toC(const Falloff& value) noexcept {
+            HaylenAudioSpatializerFalloff result{};
+            result.header.type = HAYLEN_AUDIO_SPATIALIZER_FALLOFF_TYPE;
+            result.header.next = value.next;
+            result.model = static_cast<std::uint32_t>(value.model);
+            result.minDistance = value.minDistance;
+            result.maxDistance = value.maxDistance;
+            result.rolloff = value.rolloff;
+            return result;
+        }
+        [[nodiscard]] static Falloff fromC(const HaylenAudioSpatializerFalloff& value) noexcept {
+            Falloff result;
+            result.model = static_cast<SpatializerClient::DistanceModel>(value.model);
+            result.minDistance = value.minDistance;
+            result.maxDistance = value.maxDistance;
+            result.rolloff = value.rolloff;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
     // The place that a positional voice sounds from.
     struct Emitter {
         SpatializerClient::Space space{};
@@ -67,6 +96,8 @@ class SpatializerClient final {
         haylen::math::Vec3 velocity{};
         haylen::math::Vec3 direction{};
         SpatializerClient::Cone cone{};
+        bool ownFalloff{};
+        SpatializerClient::Falloff falloff{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenAudioSpatializerEmitter toC(const Emitter& value) noexcept {
@@ -79,6 +110,8 @@ class SpatializerClient final {
             result.velocity = haylen::core::ContractValues::toC(value.velocity);
             result.direction = haylen::core::ContractValues::toC(value.direction);
             result.cone = SpatializerClient::Cone::toC(value.cone);
+            result.ownFalloff = value.ownFalloff;
+            result.falloff = SpatializerClient::Falloff::toC(value.falloff);
             return result;
         }
         [[nodiscard]] static Emitter fromC(const HaylenAudioSpatializerEmitter& value) noexcept {
@@ -89,6 +122,8 @@ class SpatializerClient final {
             result.velocity = haylen::core::ContractValues::fromC(value.velocity);
             result.direction = haylen::core::ContractValues::fromC(value.direction);
             result.cone = SpatializerClient::Cone::fromC(value.cone);
+            result.ownFalloff = value.ownFalloff;
+            result.falloff = SpatializerClient::Falloff::fromC(value.falloff);
             result.next = value.header.next;
             return result;
         }

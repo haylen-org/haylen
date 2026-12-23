@@ -1,5 +1,7 @@
 #pragma once
 
+#include <optional>
+
 #include "haylen/audio/Emitter.hpp"
 #include "haylen/audio/SpatializerClient.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -24,6 +26,9 @@ struct Spatialization {
 
     // Returns the defaults of the space. The plane fades linearly from 100 to 1500 units of the world, pans over 1500 units, keeps the air absorption and the Doppler effect off, with the speed of sound of 343 meters per second at 10 units per meter. The world fades by the inverse of the distance from 1 meter to 500 meters, pans fully from 1 meter away, lets the air absorb 0.05 decibels of the highs in every meter and shifts the pitch with the Doppler effect, with the speed of sound of 343 meters per second.
     [[nodiscard]] static Spatialization getDefault(Emitter::Space space) noexcept;
+
+    // Returns the settings with the fade of a voice in the place of their own, or as they are for a voice without one.
+    [[nodiscard]] Spatialization withFalloff(const std::optional<Emitter::Falloff>& falloff) const noexcept;
 
     // Return the gain and the gain of the highs of a voice at the distance from the listener.
     [[nodiscard]] float getGain(float distance) const noexcept;

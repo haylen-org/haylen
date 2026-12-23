@@ -56,7 +56,7 @@ class AudioBinding final {
     // The samples of the raw bytes of `audio.newSound`, interleaved by channel: floats of 32 bits or whole numbers of 16 bits.
     enum class SampleFormat { Float32, Int16 };
 
-    static constexpr std::array<std::string_view, 21> kPlayFields{"bus", "volume", "pitch", "pitchVariation", "pan", "lowFrequencySend", "loop", "fadeIn", "startAt", "x", "y", "position", "velocity", "direction", "cone", "processMode", "effects", "priority", "loopStart", "loopEnd", "panningModel"};
+    static constexpr std::array<std::string_view, 22> kPlayFields{"bus", "volume", "pitch", "pitchVariation", "pan", "lowFrequencySend", "loop", "fadeIn", "startAt", "x", "y", "position", "velocity", "direction", "cone", "falloff", "processMode", "effects", "priority", "loopStart", "loopEnd", "panningModel"};
 
     static void install(lua_State* L);
 
@@ -84,7 +84,8 @@ class AudioBinding final {
     // The seconds of a remote sound that a read brings ahead of its voices unless the app asks for others.
     static constexpr double kDefaultReadAhead = 10.0;
     static constexpr std::array<std::string_view, 9> kSpatializationFields{"space", "model", "minDistance", "maxDistance", "rolloff", "panDistance", "doppler", "speedOfSound", "airAbsorption"};
-    static constexpr std::array<std::string_view, 5> kEmitterFields{"space", "position", "velocity", "direction", "cone"};
+    static constexpr std::array<std::string_view, 6> kEmitterFields{"space", "position", "velocity", "direction", "cone", "falloff"};
+    static constexpr std::array<std::string_view, 4> kFalloffFields{"model", "minDistance", "maxDistance", "rolloff"};
     static constexpr std::array<std::string_view, 4> kConeFields{"innerAngle", "outerAngle", "outerGain", "outerHighGain"};
     static constexpr std::array<std::string_view, 1> kStopFields{"fadeOut"};
     static constexpr std::array<std::string_view, 2> kOcclusionFields{"direct", "reverb"};
@@ -120,6 +121,16 @@ class AudioBinding final {
 
     // Reads the table of a cone on top of the stack, whose keys it leaves out keep the angles that sound the same in every direction.
     [[nodiscard]] static haylen::audio::Emitter::Cone readCone(lua_State* L);
+
+    // The fade of a voice as a table names it, whose keys that it leaves out take the settings that the space of the voice has when `makeFalloff` completes it.
+    struct FalloffFields {
+        std::optional<haylen::audio::Spatialization::Model> model{};
+        std::optional<float> minDistance{};
+        std::optional<float> maxDistance{};
+        std::optional<float> rolloff{};
+    };
+    [[nodiscard]] static FalloffFields readFalloff(lua_State* L);
+    [[nodiscard]] static haylen::audio::Emitter::Falloff makeFalloff(lua_State* L, const FalloffFields& fields, haylen::audio::Emitter::Space space);
     [[nodiscard]] static haylen::audio::Emitter readEmitter(lua_State* L, int index);
     static void pushEmitter(lua_State* L, const haylen::audio::Emitter& value);
     [[nodiscard]] static haylen::audio::Emitter::Space readSpace(lua_State* L, int index);

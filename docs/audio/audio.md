@@ -448,6 +448,7 @@ Effects process sound inside the mixer. An effect on a bus processes everything 
 | `'highpass'` | Removes the lows below the cutoff. | A radio, a phone or a thin intercom. |
 | `'bandpass'` | Keeps a band around the cutoff, narrower as `q` grows. | A voice through a tin can. |
 | `'notch'` | Removes a band around the cutoff. | A hum. |
+| `'allpass'` | Keeps every volume and turns the phase around the cutoff. | A swirling sound, once it is mixed with the dry sound and its cutoff moves. |
 | `'peak'` | Lifts or cuts a band around the cutoff by `gain` decibels. | One band of an equalizer. |
 | `'lowShelf'`, `'highShelf'` | Lifts or cuts everything below or above the cutoff by `gain` decibels. | The bass and treble of an equalizer. |
 | `'delay'` | Repeats the sound after `time` seconds, each repeat softer than the one before. | Echoes of a canyon, or a short slapback. |

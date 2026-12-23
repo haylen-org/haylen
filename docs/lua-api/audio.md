@@ -168,6 +168,7 @@ Starts a voice for `sound` and returns its [`Voice`](#voice). The table `options
 | `velocity` | `Vec3` | measured | How fast the voice moves, in units of its space per second, which the Doppler effect reads. Without it, the engine measures the velocity from the movement of the voice between frames. |
 | `direction` | `Vec3` | `(0, 0, -1)` | The direction that the cone of the voice faces. |
 | `cone` | table | every direction | The [cone](#cones) of a voice that sounds louder in front of it, such as a speaker: `innerAngle`, `outerAngle` and `outerGain`. |
+| `falloff` | table | the settings of the space | The [falloff](#falloffs) of a voice that fades in its own way with its distance, such as a small bell beside a loud engine. |
 | `processMode` | string | `'inherit'` | When the voice plays during the game pause: `'inherit'`, `'pausable'`, `'whenPaused'`, `'always'` or `'disabled'`. The mode `'inherit'` takes the mode of the bus. |
 | `effects` | list | none | [Effects](#effects) from `audio.newEffect` that process the voice in order, before its bus. |
 | `priority` | integer | `128` | From `0` to `255`. When every voice is busy, a new voice stops the voice with the lowest priority first, so dialogue and interface sounds outlast sounds that matter less. |
@@ -179,8 +180,8 @@ A call that raises an error stops no voice, even when every voice is busy. These
 - An unknown bus raises `The audio bus "<name>" does not exist. Add it with "audio.addBus" first.`.
 - A `volume`, `pan`, `startAt`, `x`, `y`, `position` or `velocity` that is not a finite number, such as `0 / 0` or `math.huge`, raises `Audio needs a finite volume.`, `Audio needs a finite pan.`, `Audio needs a finite start time.`, `Audio needs a finite position.` or `Audio needs a finite velocity.`.
 - Both `x` or `y` and `position` raise `A voice takes "x" and "y" on the plane of a 2D scene or "position" in a 3D world, not both.`.
-- A `velocity`, `direction` or `cone` without a place raises `The options "velocity", "direction" and "cone" need the place of the voice in "x" and "y" or in "position".`.
-- A bad `direction` or `cone` raises the errors of the [`emitter`](#voiceemitter) of a voice.
+- A `velocity`, `direction`, `cone` or `falloff` without a place raises `The options "velocity", "direction", "cone" and "falloff" need the place of the voice in "x" and "y" or in "position".`.
+- A bad `direction`, `cone` or `falloff` raises the errors of the [`emitter`](#voiceemitter) of a voice.
 - A `pitch` that is not a finite number above `0` raises `Audio needs a finite pitch above 0.`.
 - A bad `pitchVariation` raises `A pitch variation must be at least 0 and smaller than the pitch.`.
 - A `fadeIn` below `0`, longer than a day or not a number raises `Audio needs a fade from 0 to 86400 seconds.`.
@@ -540,7 +541,7 @@ Makes an effect of `kind`. The table `options` is optional, and it sets the prop
 
 | Kind | Type | Options |
 | --- | --- | --- |
-| `'lowpass'`, `'highpass'`, `'bandpass'`, `'notch'` | [`Filter`](#filter) | `cutoff` and `q`. |
+| `'lowpass'`, `'highpass'`, `'bandpass'`, `'notch'`, `'allpass'` | [`Filter`](#filter) | `cutoff` and `q`. |
 | `'peak'`, `'lowShelf'`, `'highShelf'` | [`Filter`](#filter) | `cutoff`, `q` and `gain`. |
 | `'delay'` | [`Delay`](#delay) | `time`, `maxTime`, `feedback`, `wet` and `dry`. |
 | `'reverb'` | [`Reverb`](#reverb) | `roomSize`, `damping`, `width`, `wet` and `dry`. |
@@ -555,7 +556,7 @@ Makes an effect of `kind`. The table `options` is optional, and it sets the prop
 | `'pitchShift'` | [`PitchShift`](#pitchshift) | `semitones`, `window`, `wet` and `dry`. |
 | `'bitcrusher'` | [`Bitcrusher`](#bitcrusher) | `bits`, `downsample`, `wet` and `dry`. |
 
-An unknown kind raises `The audio effect must be "lowpass", "highpass", "bandpass", "notch", "peak", "lowShelf", "highShelf", "delay", "reverb", "earlyReflections", "limiter", "analyzer", "compressor", "distortion", "chorus", "flanger", "gain", "pitchShift" or "bitcrusher", not "<kind>".`. An option that the kind does not take raises `Unknown option "<key>".`, so `gain` on a `'lowpass'` raises it too. A value out of range raises the error of the property it sets.
+An unknown kind raises `The audio effect must be "lowpass", "highpass", "bandpass", "notch", "allpass", "peak", "lowShelf", "highShelf", "delay", "reverb", "earlyReflections", "limiter", "analyzer", "compressor", "distortion", "chorus", "flanger", "gain", "pitchShift" or "bitcrusher", not "<kind>".`. An option that the kind does not take raises `Unknown option "<key>".`, so `gain` on a `'lowpass'` raises it too. A value out of range raises the error of the property it sets.
 
 ```lua
 local audio = require('haylen.audio')
@@ -1401,7 +1402,7 @@ print(tv.occlusion.direct)
 
 #### voice.emitter
 
-The whole emitter of a positional voice, the place it sounds from. Reading it returns a table with `space`, `position`, `direction` and `cone`, and `velocity` when the voice has one of its own, or `nil` for a voice that is not positional. Writing a table gives the voice its whole emitter and makes it positional. The keys that the table leaves out take their defaults.
+The whole emitter of a positional voice, the place it sounds from. Reading it returns a table with `space`, `position`, `direction` and `cone`, and `velocity` and `falloff` when the voice has them of its own, or `nil` for a voice that is not positional. Writing a table gives the voice its whole emitter and makes it positional. The keys that the table leaves out take their defaults.
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -1410,6 +1411,7 @@ The whole emitter of a positional voice, the place it sounds from. Reading it re
 | `velocity` | `Vec3` | measured | How fast the voice moves, in units of its space per second. Without it, the engine measures the velocity from the movement of the voice between frames. |
 | `direction` | `Vec3` | `(0, 0, -1)` | The direction that the cone faces. |
 | `cone` | table | every direction | The [cone](#cones) of the voice. |
+| `falloff` | table | the settings of the space | The [falloff](#falloffs) of the voice. |
 
 These errors can happen:
 
@@ -1417,6 +1419,7 @@ These errors can happen:
 - A `position` or `velocity` that is not finite raises `Audio needs a finite position.` or `Audio needs a finite velocity.`.
 - A `direction` that is not finite or has no length raises `The direction of an audio emitter must be finite and not zero.`.
 - A cone whose angles do not run `0 <= innerAngle <= outerAngle <= 2 * math.pi`, or whose `outerGain` or `outerHighGain` lies outside `0` to `1`, raises `The cone of an audio emitter needs angles of 0 <= inner <= outer <= two full turns in radians and outer gains from 0 to 1.`.
+- A falloff whose distances cannot fade raises the errors of [`audio.setSpatialization`](#audiosetspatializationsettings), and a negative `rolloff` raises `The rolloff of an audio emitter cannot be negative.`.
 
 ```lua
 local assets = require('haylen.assets')
@@ -1437,6 +1440,24 @@ A cone makes a voice louder in front of it, like a speaker or a horn. Its angles
 | `outerAngle` | number | `2 * math.pi` | The angle past which the volume is `outerGain`. It is at least `innerAngle`. |
 | `outerGain` | number | `0` | The volume outside the outer angle, from `0` to `1`. |
 | `outerHighGain` | number | `1` | The gain of the highs above 5000 hertz outside the outer angle, from `0` to `1`, on top of `outerGain`. |
+
+##### Falloffs
+
+A falloff is how one voice fades with its distance from the listener. A voice without one fades by the [settings](#audiosetspatializationsettings) of its space, as every other voice does. A voice with one keeps its own fade when those settings change. The keys that the table leaves out take the settings that the space has at that moment.
+
+| Key | Type | Meaning |
+| --- | --- | --- |
+| `model` | string | How the voice fades: `'linear'`, `'inverse'` or `'exponential'`. |
+| `minDistance` | number | The distance within which the voice plays at its full volume. |
+| `maxDistance` | number | The distance where the fade ends. |
+| `rolloff` | number | How fast the voice fades. |
+
+```lua
+local assets = require('haylen.assets')
+local audio = require('haylen.audio')
+
+audio.play(assets.load('sfx/bell.ogg'), {position = {4, 1, 0}, falloff = {model = 'linear', minDistance = 1, maxDistance = 12}})
+```
 
 #### voice.spatialMix
 
@@ -1584,7 +1605,7 @@ print(stream:push(block), stream.buffered)
 
 ### stream:play(options)
 
-Starts a voice that plays the stream and returns its [`Voice`](#voice). The table `options` takes the options of [`audio.play`](#audioplaysound-options) that suit a live stream: `bus`, `volume`, `pan`, `lowFrequencySend`, `fadeIn`, `x`, `y`, `position`, `velocity`, `direction`, `cone`, `processMode`, `effects` and `panningModel`. Any other key raises `Unknown option "<key>".`. A new voice takes the stream over from the voice that played it before, which plays silence from then on.
+Starts a voice that plays the stream and returns its [`Voice`](#voice). The table `options` takes the options of [`audio.play`](#audioplaysound-options) that suit a live stream: `bus`, `volume`, `pan`, `lowFrequencySend`, `fadeIn`, `x`, `y`, `position`, `velocity`, `direction`, `cone`, `falloff`, `processMode`, `effects` and `panningModel`. Any other key raises `Unknown option "<key>".`. A new voice takes the stream over from the voice that played it before, which plays silence from then on.
 
 ### stream:read(buffer)
 
@@ -1651,7 +1672,7 @@ tunnel:remove()
 
 ## Filter
 
-A `Filter`, named `haylen.Filter`, is a second-order filter that `audio.newEffect` makes for the kinds `'lowpass'`, `'highpass'`, `'bandpass'`, `'notch'`, `'peak'`, `'lowShelf'` and `'highShelf'`. Its parameters are properties that change at any time and that tweens animate.
+A `Filter`, named `haylen.Filter`, is a second-order filter that `audio.newEffect` makes for the kinds `'lowpass'`, `'highpass'`, `'bandpass'`, `'notch'`, `'allpass'`, `'peak'`, `'lowShelf'` and `'highShelf'`. Its parameters are properties that change at any time and that tweens animate.
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -2042,7 +2063,7 @@ end)
 | `Audio needs a finite position.` | The function `audio.play` or the property `position` or `emitter` of a voice got a coordinate that is not finite. |
 | `Audio needs a finite velocity.` | The function `audio.play` or the property `emitter` of a voice got a velocity that is not finite. |
 | `A voice takes "x" and "y" on the plane of a 2D scene or "position" in a 3D world, not both.` | The function `audio.play` got `x` or `y` together with `position`. |
-| `The options "velocity", "direction" and "cone" need the place of the voice in "x" and "y" or in "position".` | The function `audio.play` got a `velocity`, `direction` or `cone` without a place. |
+| `The options "velocity", "direction", "cone" and "falloff" need the place of the voice in "x" and "y" or in "position".` | The function `audio.play` got a `velocity`, `direction`, `cone` or `falloff` without a place. |
 | `The direction of an audio emitter must be finite and not zero.` | The function `audio.play` or the property `emitter` of a voice got a `direction` that is not finite or has no length. |
 | `The cone of an audio emitter needs angles of 0 <= inner <= outer <= two full turns in radians and outer gains from 0 to 1.` | The function `audio.play` or the property `emitter` of a voice got a bad `cone`. |
 | `Audio needs a finite cursor.` | The property `cursor` of a voice got a time that is not finite. |
@@ -2068,8 +2089,9 @@ end)
 | `The inverse and exponential audio models need a minimum distance above 0.` | The function `audio.setSpatialization` picked one of these models with a `minDistance` of `0`. |
 | `The audio bus "<bus>" of a "sound3d" component does not exist. Add the bus first or name another one.` | A [`sound3d`](#the-sound3d-component) component named a bus that the mixer does not have. |
 | `The audio rolloff, Doppler factor and air absorption cannot be negative.` | The function `audio.setSpatialization` got a negative `rolloff`, `doppler` or `airAbsorption`. |
+| `The rolloff of an audio emitter cannot be negative.` | The `falloff` of a voice got a negative `rolloff`. |
 | `The audio pan distance and speed of sound must be positive.` | The function `audio.setSpatialization` got a `panDistance` or `speedOfSound` of `0` or less. |
-| `The audio effect must be "lowpass", "highpass", "bandpass", "notch", "peak", "lowShelf", "highShelf", "delay", "reverb", "earlyReflections", "limiter", "analyzer", "compressor", "distortion", "chorus", "flanger", "gain", "pitchShift" or "bitcrusher", not "<kind>".` | The function `audio.newEffect` got an unknown kind. |
+| `The audio effect must be "lowpass", "highpass", "bandpass", "notch", "allpass", "peak", "lowShelf", "highShelf", "delay", "reverb", "earlyReflections", "limiter", "analyzer", "compressor", "distortion", "chorus", "flanger", "gain", "pitchShift" or "bitcrusher", not "<kind>".` | The function `audio.newEffect` got an unknown kind. |
 | `The audio effect already processes another bus or voice.` | An effect was added while it is still on a bus or a voice, or still rings out after its voice ended. |
 | `The option "effects" must be a list of audio effects and descriptions of them.` | The option `effects` of `audio.play` is not a list of effects. |
 | `A filter cutoff must be a positive frequency.` | A filter got a cutoff of `0` or less. |

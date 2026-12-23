@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `1f6afd660dc5140a365eacfeb3c280c064b59c920fcf8cb6b6fb599d64b5283c`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `1f4531893ef8129bdb6f6c1ce4030de3f9521960522a0cd6db184796ebb9528f`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -74,6 +74,18 @@ typedef struct HaylenAudioSpatializerCone {
 // The id of the type of `HaylenAudioSpatializerCone`, the hash of `haylen.audio.Spatializer.Cone`.
 static const uint64_t HAYLEN_AUDIO_SPATIALIZER_CONE_TYPE = 0x0BD70AFD1406CFEBULL;
 
+// How one voice fades with its distance from the listener in place of the settings of its space.
+typedef struct HaylenAudioSpatializerFalloff {
+    HaylenStruct header;
+    uint32_t model;
+    float minDistance;
+    float maxDistance;
+    float rolloff;
+} HaylenAudioSpatializerFalloff;
+
+// The id of the type of `HaylenAudioSpatializerFalloff`, the hash of `haylen.audio.Spatializer.Falloff`.
+static const uint64_t HAYLEN_AUDIO_SPATIALIZER_FALLOFF_TYPE = 0x4A402CE1D1626D46ULL;
+
 // The place that a positional voice sounds from.
 typedef struct HaylenAudioSpatializerEmitter {
     HaylenStruct header;
@@ -83,6 +95,8 @@ typedef struct HaylenAudioSpatializerEmitter {
     HaylenVec3 velocity;
     HaylenVec3 direction;
     HaylenAudioSpatializerCone cone;
+    bool ownFalloff;
+    HaylenAudioSpatializerFalloff falloff;
 } HaylenAudioSpatializerEmitter;
 
 // The id of the type of `HaylenAudioSpatializerEmitter`, the hash of `haylen.audio.Spatializer.Emitter`.

@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 267 of the contract.
+The engine follows version 268 of the contract.
 
 ## The context ai
 
@@ -650,6 +650,17 @@ The cone of a source that sounds louder in front of it, with its angles in radia
 | `outerGain` | `f32` | The gain outside the outer cone, from 0 to 1. |
 | `outerHighGain` | `f32` | The gain of the highs above 5000 hertz outside the outer cone, from 0 to 1. |
 
+#### The struct `Spatializer.Falloff` of audio
+
+How one voice fades with its distance from the listener in place of the settings of its space.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `model` | `enum<DistanceModel>` | How the voice fades. |
+| `minDistance` | `f32` | The distance within which the voice plays at its full volume. |
+| `maxDistance` | `f32` | The distance where the fade ends. |
+| `rolloff` | `f32` | How fast the voice fades. |
+
 #### The struct `Spatializer.Emitter` of audio
 
 The place that a positional voice sounds from.
@@ -662,6 +673,8 @@ The place that a positional voice sounds from.
 | `velocity` | `vec3` | The velocity in units of the space per second, which the Doppler effect reads. |
 | `direction` | `vec3` | The direction that the cone faces. |
 | `cone` | `struct<Cone>` | The cone of the emitter. |
+| `ownFalloff` | `bool` | Whether the voice fades by `falloff` instead of the settings of its space. |
+| `falloff` | `struct<Falloff>` | The fade of the voice. |
 
 #### The struct `Spatializer.Listener` of audio
 

@@ -261,7 +261,7 @@ class Mixer final {
     void setPosition(VoiceId voice, math::Vec2 position);
     void setPosition(VoiceId voice, math::Vec3 position);
 
-    // Gives a voice its emitter, which makes it positional. Throws `std::invalid_argument` for a position, velocity or direction that is not finite, a direction of no length, or a cone whose angles do not run 0 <= inner <= outer <= two full turns or whose outer gains lie outside 0 to 1.
+    // Gives a voice its emitter, which makes it positional. Throws `std::invalid_argument` for a position, velocity or direction that is not finite, a direction of no length, a cone whose angles do not run 0 <= inner <= outer <= two full turns or whose outer gains lie outside 0 to 1, or a falloff that `setSpatialization` would refuse.
     void setEmitter(VoiceId voice, const Emitter& value);
     [[nodiscard]] std::optional<Emitter> getEmitter(VoiceId voice) const;
 
@@ -450,6 +450,7 @@ class Mixer final {
     // Throw `std::invalid_argument` for the options of a play and the emitter that `play` and `setEmitter` refuse, so a caller that keeps them for later, such as a component, checks them when it takes them.
     static void requirePlayOptions(const PlayOptions& options);
     static void requireEmitter(const Emitter& emitter);
+    static void requireFalloff(const Emitter::Falloff& falloff);
 
   private:
     static const PlayOptions kDefaultPlayOptions;
