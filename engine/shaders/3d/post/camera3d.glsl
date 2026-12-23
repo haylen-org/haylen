@@ -1,4 +1,4 @@
-// The effects of a camera over the light of a 3D view. Every program places a pixel in the whole image that the view draws a part of, with `place`, the left and top edges of the view in the image and 1 over the size of the image, and `view`, the size of the view in pixels and, in its fourth number, 1 where its light is compressed as x / (1 + x), as in a view of 8 bits. The program `lens3d` bends the image as a lens does, splits its colors at the edges, sharpens it, darkens its corners and adds the grain of film in one pass. The programs of the depth of field measure the blur of each pixel from its distance or its place into an image of half the size with `dof3d_coc`, gather the light of a disc or of the shape of the blades of an aperture around each pixel of that image with `dof3d_gather`, and mix the blurred light over the light of the view with `dof3d_combine`. The program `motion3d` blurs each pixel along the motion of what it shows, and `radial3d` blurs each pixel around a center or toward it. Every program also compiles with `stereo`, which draws both eyes of a view of two eyes at once, each in its own layer of the images, and whose depth of field reads the numbers of each eye.
+// The effects of a camera over the light of a 3D view. Every program places a pixel in the whole image that the view draws a part of, with `place`, the left and top edges of the light in the image and 1 over the size of the image, and `view`, the size of the light in pixels and, in its fourth number, 1 where its light is compressed as x / (1 + x), as in a view of 8 bits. The program `lens3d` bends the image as a lens does, splits its colors at the edges, sharpens it, darkens its corners and adds the grain of film in one pass. The programs of the depth of field measure the blur of each pixel from its distance or its place into an image of half the size with `dof3d_coc`, gather the light of a disc or of the shape of the blades of an aperture around each pixel of that image with `dof3d_gather`, and mix the blurred light over the light of the view with `dof3d_combine`. The program `motion3d` blurs each pixel along the motion of what it shows, and `radial3d` blurs each pixel around a center or toward it. Every program also compiles with `stereo`, which draws both eyes of a view of two eyes at once, each in its own layer of the images, and whose depth of field reads the numbers of each eye.
 @include haylen/3d/stereo3d.glsl
 @include haylen/3d/view3d.glsl
 @include haylen/3d/tone3d.glsl
@@ -122,14 +122,16 @@ out vec4 frag_color;
 @include_block haylen_view3d
 @include_block haylen_camera3d
 
-// The blur of a pixel of the view, in pixels of the half image, below 0 in front of the focus.
+// The blur of a pixel of the light, in pixels of the half image, below 0 in front of the focus.
 float dof3d_blur(ivec2 pixel) {
     if (focus.x > 1.5) {
         float across = abs((place.y + float(pixel.y)) * place.w - band.x);
         return clamp((across - focus.z) / transitions.x, 0.0, 1.0) * transitions.z;
     }
 
-    float depth = texelFetch(haylen_layer_sampler(depth_image, depth_sampler), haylen_layer_texel(min(pixel, ivec2(view.xy) - 1)), 0).r;
+    // The depth has the size of the view, which an antialiasing may have made smaller than its light.
+    ivec2 texel = ivec2((vec2(pixel) + 0.5) * view_size.xy / view.xy);
+    float depth = texelFetch(haylen_layer_sampler(depth_image, depth_sampler), haylen_layer_texel(min(texel, ivec2(view_size.xy) - 1)), 0).r;
     float distance = haylen_view_distance(depth, view_size, view_offsets, view_depth);
     if (focus.x > 0.5) {
         float circle = lens.y * lens.x * (distance - focus.y) / max(distance * (focus.y - lens.x), 1e-6);
@@ -223,11 +225,12 @@ void main() {
 
 @fs motion3d_fs
 @include_block haylen_stereo3d
-// The settings: the share of the motion of a frame that the shutter keeps, the most pixels a pixel blurs over, and the lookups along the motion.
+// The settings: the share of the motion of a frame that the shutter keeps, the most pixels a pixel blurs over, and the lookups along the motion. The motion: the pixels of the motion image in a pixel of the light, across and down, which an antialiasing may have made larger, and the pixels of the light in one of the motion image.
 layout(binding=0) uniform motion3d_params {
     vec4 place;
     vec4 view;
     vec4 settings;
+    vec4 motion_scale;
 };
 layout(binding=0) uniform haylen_layer_texture light_image;
 layout(binding=0) uniform sampler light_sampler;
@@ -241,7 +244,7 @@ out vec4 frag_color;
 @include_block haylen_camera3d
 
 void main() {
-    vec2 motion = texelFetch(haylen_layer_sampler(motion_image, motion_sampler), haylen_layer_texel(ivec2(gl_FragCoord.xy)), 0).rg;
+    vec2 motion = texelFetch(haylen_layer_sampler(motion_image, motion_sampler), haylen_layer_texel(ivec2(gl_FragCoord.xy * motion_scale.xy)), 0).rg * motion_scale.zw;
     vec2 move = camera3d_bound(motion * settings.x, settings.y);
     float alpha = texelFetch(haylen_layer_sampler(light_image, light_sampler), haylen_layer_texel(ivec2(gl_FragCoord.xy)), 0).a;
     int count = int(settings.z);

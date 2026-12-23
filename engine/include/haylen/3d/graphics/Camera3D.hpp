@@ -82,11 +82,12 @@ class Camera3D final {
         Weighted,
     };
 
-    // How a view that draws fewer pixels than its area comes to the size of its area: stretched between its pixels, each pixel kept as a square of one light, as pixel art shows, or rebuilt by a filter that runs along the edges it finds and brings the contrast of fine detail back by the `sharpness` of the camera.
+    // How a view that draws fewer pixels than its area comes to the size of its area: stretched between its pixels, each pixel kept as a square of one light, as pixel art shows, rebuilt by a filter that runs along the edges it finds and brings the contrast of fine detail back by the `sharpness` of the camera, or gathered over the frames by the antialiasing of the camera, which spreads the samples of a view smaller than its area over the pixels of the area and shows detail that no single frame holds, and then sharpened the same way.
     enum class Upscaling : std::uint8_t {
         Linear,
         Nearest,
         Sharp,
+        Temporal,
     };
 
     // How the background image fills the view: stretched to its size, covering it with its aspect kept and its edges cut, or contained in it with its aspect kept and the clear color in the bars around it.
@@ -383,10 +384,10 @@ class Camera3D final {
     // The height in pixels that the view draws whatever the size of its area, which takes the place of the resolution scale and gives the width the same scale, such as 180 for the large pixels of pixel art, or none for the resolution scale.
     std::optional<int> renderHeight{};
 
-    // How a view below the size of its area comes to that size. A view above it averages its pixels down whatever the upscaling.
+    // How a view below the size of its area comes to that size. A view above it averages its pixels down whatever the upscaling. The upscaling `Temporal` needs an antialiasing that upscales, such as `temporal`, and stretches the view where the device cannot run it.
     Upscaling upscaling = Upscaling::Linear;
 
-    // How much contrast of fine detail the upscaling `Sharp` brings back at the size of the area, from 0 for none to 1, also in a view that draws at that size, so a scale that changes while the app runs keeps its look.
+    // How much contrast of fine detail the upscalings `Sharp` and `Temporal` bring back at the size of the area, from 0 for none to 1, also in a view that draws at that size, so a scale that changes while the app runs keeps its look.
     float sharpness = 0.5F;
 
     // The format of the image that the view draws its light into: half floats with alpha, packed floats without alpha at half the memory, so the view covers what lies under it, or 8 bits of sRGB, which keep the light compressed as x / (1 + x) on each channel, so light far above white survives, while translucent surfaces and the edges that the samples of a pixel smooth mix the compressed light and come out darker over bright light than in floats. None takes half floats where the device draws, blends and filters them, and 8 bits elsewhere.
@@ -555,7 +556,7 @@ template <> struct EnumNames<haylen::graphics3d::Camera3D::Transparency> : EnumT
 };
 
 template <> struct EnumNames<haylen::graphics3d::Camera3D::Upscaling> : EnumTable<haylen::graphics3d::Camera3D::Upscaling> {
-    static constexpr std::array<Entry, 3> kNames{{{"linear", Value::Linear}, {"nearest", Value::Nearest}, {"sharp", Value::Sharp}}};
+    static constexpr std::array<Entry, 4> kNames{{{"linear", Value::Linear}, {"nearest", Value::Nearest}, {"sharp", Value::Sharp}, {"temporal", Value::Temporal}}};
 };
 
 template <> struct EnumNames<haylen::graphics3d::Camera3D::BackgroundFit> : EnumTable<haylen::graphics3d::Camera3D::BackgroundFit> {

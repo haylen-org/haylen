@@ -128,7 +128,7 @@ Antialiasing3D::Needs Smaa3D::getNeeds(Tier3D, const gpu::Device::Capabilities&)
     return {};
 }
 
-math::Vec2 Smaa3D::getJitter(std::uint64_t) const {
+math::Vec2 Smaa3D::getJitter(std::uint64_t, float) const {
     return {};
 }
 

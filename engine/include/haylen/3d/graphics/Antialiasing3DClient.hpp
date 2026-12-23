@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `fecc87736717149f71c52390a83e19bca447554d3d870dcc3067759b5b5e0b1e`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `e0d15ace0212f597b491c8aa3df6e43cd421c7810b5ed9f5e6069d3f80f89288`.
 #pragma once
 
 #include <cstdint>
@@ -22,6 +22,7 @@ class Antialiasing3DClient final {
         bool jitter{};
         bool reactive{};
         bool color{};
+        bool upscales{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGraphics3DAntialiasing3DNeeds toC(const Needs& value) noexcept {
@@ -32,6 +33,7 @@ class Antialiasing3DClient final {
             result.jitter = value.jitter;
             result.reactive = value.reactive;
             result.color = value.color;
+            result.upscales = value.upscales;
             return result;
         }
         [[nodiscard]] static Needs fromC(const HaylenGraphics3DAntialiasing3DNeeds& value) noexcept {
@@ -40,6 +42,7 @@ class Antialiasing3DClient final {
             result.jitter = value.jitter;
             result.reactive = value.reactive;
             result.color = value.color;
+            result.upscales = value.upscales;
             result.next = value.header.next;
             return result;
         }
@@ -51,6 +54,7 @@ class Antialiasing3DClient final {
         std::uint64_t frame{};
         std::uint32_t views{};
         haylen::math::Vec2 size{};
+        haylen::math::Vec2 outputSize{};
         bool compresses{};
         std::uint64_t light{};
         std::uint64_t output{};
@@ -79,6 +83,7 @@ class Antialiasing3DClient final {
             result.frame = value.frame;
             result.views = value.views;
             result.size = haylen::core::ContractValues::toC(value.size);
+            result.outputSize = haylen::core::ContractValues::toC(value.outputSize);
             result.compresses = value.compresses;
             result.light = value.light;
             result.output = value.output;
@@ -105,6 +110,7 @@ class Antialiasing3DClient final {
             result.frame = value.frame;
             result.views = value.views;
             result.size = haylen::core::ContractValues::fromC(value.size);
+            result.outputSize = haylen::core::ContractValues::fromC(value.outputSize);
             result.compresses = value.compresses;
             result.light = value.light;
             result.output = value.output;
@@ -174,10 +180,10 @@ class Antialiasing3DClient final {
         return Antialiasing3DClient::Needs::fromC(result);
     }
 
-    [[nodiscard]] haylen::math::Vec2 getJitter(std::uint64_t frame) const {
+    [[nodiscard]] haylen::math::Vec2 getJitter(std::uint64_t frame, float enlargement) const {
         HaylenVec2 result{};
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->getJitter(self, frame, &result, failure.getError());
+        const HaylenResult code = table->getJitter(self, frame, enlargement, &result, failure.getError());
         failure.check(code, kName, "getJitter");
         return haylen::core::ContractValues::fromC(result);
     }

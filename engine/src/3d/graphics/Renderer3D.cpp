@@ -788,6 +788,23 @@ struct Renderer3D::State {
         std::optional<LightsBlock> written{};
     };
 
+    // The images of a step between the surfaces of a view and its output, which the step writes the light into in turns, with as many for the added light of a view that keeps it, and what they were made as.
+    struct StepImages {
+        struct Shape {
+            std::size_t count = 0;
+            bool adds = false;
+            int width = 0;
+            int height = 0;
+            gpu::Device::PixelFormat format = gpu::Device::PixelFormat::Rgba16Float;
+
+            [[nodiscard]] friend bool operator==(const Shape&, const Shape&) = default;
+        };
+
+        Shape shape;
+        std::array<graphics::GpuObject<gpu::Device::Image>, 3> light{};
+        std::array<graphics::GpuObject<gpu::Device::Image>, 3> added{};
+    };
+
     // A view of the frame, whose slot keeps its image, its list of draws and its list of lights for the views of later frames.
     struct View {
         std::shared_ptr<RenderWorld3D> world;
@@ -832,15 +849,12 @@ struct Renderer3D::State {
         int weightedSamples = 0;
         int weightedLayers = 0;
 
-        // The count of the draws of blended surfaces in the frame. A view whose camera clears only its depth keeps the light that its blended surfaces and the effects that add light add to what lies behind it, which `additive` names as `light` names the light, through its effects, its antialiasing and its scale, in an image of each step that the light has one of: its blended surfaces draw it into a second color of the image of the view in a pass of their own, and without them it starts as a cleared image.
+        // The count of the draws of blended surfaces in the frame. A view whose camera clears only its depth keeps the light that its blended surfaces and the effects that add light add to what lies behind it, which `additive` names as `light` names the light, through its effects, its antialiasing and its scale, in the images of each step: its blended surfaces draw it into a second color of the image of the view in a pass of their own, and without them it starts as a cleared image.
         std::size_t blendedDraws = 0;
         bool blendsAdded = false;
         bool keepsAdded = false;
         gpu::Device::Image additive;
-        graphics::GpuObject<gpu::Device::Image> clearedAdditive;
-        std::array<graphics::GpuObject<gpu::Device::Image>, 3> postAdditive;
-        graphics::GpuObject<gpu::Device::Image> antialiasedAdditive;
-        std::array<graphics::GpuObject<gpu::Device::Image>, 2> scaledAdditive;
+        StepImages cleared;
 
         // The count of the draws of surfaces without tone mapping in the frame, which draw after every other surface of the view into the last color of its image, through the block of the view whose projection holds no jitter of the antialiasing, and the image of one sample that the output lays over the toned light of the view, empty while the view draws none.
         std::size_t untonedDraws = 0;
@@ -967,16 +981,19 @@ struct Renderer3D::State {
         std::vector<std::string_view> effectNames;
         std::shared_ptr<ToneEntry> tone;
 
-        // The antialiasing of the view and what it reads, the jitter of the frame and of the frame before in pixels, right and down, the count of the cuts of its camera, the image that the antialiasing may write and the image that holds the light that the later steps of the view read.
+        // The antialiasing of the view and what it reads, the jitter of the frame and of the frame before in pixels, right and down, the count of the cuts of its camera, whether the antialiasing takes the light of the view to the size of its area, the size of the light that it returns and whether the frame before returned light of the same size, the antialiasing that ran in the frame before and whether its history goes on, the images that the antialiasing may write and the image that holds the light that the later steps of the view read.
         std::shared_ptr<Antialiasing3D> antialiasing;
         Antialiasing3D::Needs antialiasingNeeds;
+        bool upscales = false;
+        int lightWidth = 1;
+        int lightHeight = 1;
+        bool lightHolds = false;
+        std::weak_ptr<Antialiasing3D> smoothedBy;
+        bool smooths = false;
         math::Vec2 jitter;
         math::Vec2 previousJitter;
         std::uint32_t cuts = 0;
-        graphics::GpuObject<gpu::Device::Image> antialiased;
-        int antialiasedWidth = 0;
-        int antialiasedHeight = 0;
-        gpu::Device::PixelFormat antialiasedFormat = gpu::Device::PixelFormat::Rgba16Float;
+        StepImages antialiased;
         gpu::Device::Image light;
 
         // The images that an antialiasing which asks for them reads of the view: the reactive mask, into which the blended surfaces draw their alpha, of the size of the view, and the colors of the view, of the size of its area.
@@ -987,33 +1004,25 @@ struct Renderer3D::State {
         int colorsWidth = 0;
         int colorsHeight = 0;
 
-        // The size in pixels of the area of the view, which the view draws at the resolution scale of its camera, and the images of that size that the filters of its scale write its light into before its output, one for each filter.
+        // The size in pixels of the area of the view, which the view draws at the resolution scale of its camera, its place there in the image that it draws a part of, and the images of that size that the filters of its scale write its light into before its output, one for each filter.
         int areaWidth = 1;
         int areaHeight = 1;
-        std::array<graphics::GpuObject<gpu::Device::Image>, 2> scaled;
-        std::size_t scaledCount = 0;
-        int scaledWidth = 0;
-        int scaledHeight = 0;
-        gpu::Device::PixelFormat scaledFormat = gpu::Device::PixelFormat::Rgba16Float;
+        ViewTile3D areaTile;
+        StepImages scaled;
 
-        // The effects of the lens that the view runs on its light after its exposure measured it, with the entries of the post chain of its camera that name them and give them their settings, what they read of the G-buffer, and the images that they write into in turns, with a third one where an effect of the scene or the lens has a mask, which the mix of the effect writes into.
+        // The effects of the lens that the view runs on its light after its exposure measured it, with the entries of the post chain of its camera that name them and give them their settings, what they read of the G-buffer, and the images that they write into in turns, with a third one where an effect of the scene or the lens has a mask, which the mix of the effect writes into. The effects of the lens of a view whose antialiasing upscales draw at the size of its area, in images of their own.
         std::vector<std::shared_ptr<PostEffect3D>> postEffects;
         std::vector<const Camera3D::PostEffect*> postEntries;
         PostEffect3D::Needs postNeeds;
         bool masksLight = false;
-        std::array<graphics::GpuObject<gpu::Device::Image>, 3> postImages;
+        StepImages post;
+        StepImages lens;
 
         // The effects of the display and the output that the post chain names, which the view runs on colors of the size of its area in the images of half floats that they write into in turns, after it drew its output into the first one, with a third one where one of them has a mask, and as many for the added light of a view that keeps it.
         bool displays = false;
         bool runsOutput = false;
         bool masksColors = false;
-        std::array<graphics::GpuObject<gpu::Device::Image>, 3> displayImages;
-        std::array<graphics::GpuObject<gpu::Device::Image>, 3> displayAdditive;
-        int displayWidth = 0;
-        int displayHeight = 0;
-        int postWidth = 0;
-        int postHeight = 0;
-        gpu::Device::PixelFormat postFormat = gpu::Device::PixelFormat::Rgba16Float;
+        StepImages display;
 
         // What the effects of the view read and write, the lights with contact shadows in the order of their channels, and the G-buffer with the images of the light of the screen: two depth images that take turns, so the one of the frame before stays for the motion, the image of normals, the motion image, the light of the frame before, and the occlusion, reflections and indirect light, with their size and the count of their layers, one for each eye that the view draws.
         ViewEffect3D::Needs needs;
@@ -1049,7 +1058,7 @@ struct Renderer3D::State {
         int surfaceViews = 1;
         gpu::Device::PixelFormat surfaceDepthFormat = gpu::Device::PixelFormat::Depth32Float;
 
-        // The frame that the slot drew last, the count of the frames that the slot drew before this one, which the jitter of its antialiasing and the noise of its effects follow, the projection without the jitter of this frame and of the frame before, the matrices and the numbers of the view in the frame before, whether the slot holds that frame, the frames in a row that drew the same camera, instances, surfaces and lights, the frames in a row of those whose effects kept their results, which the antialiasing gathers as one image, whether the antialiasing of the still view stopped settling, so it shows the image it kept and the view draws without jitter while it holds still, whether the frame jittered, and whether an effect or the antialiasing of the view still settles.
+        // The frame that the slot drew last, the count of the frames that the slot drew before this one, which the jitter of its antialiasing and the noise of its effects follow, the projection without the jitter of this frame and of the frame before, the matrices and the numbers of the view in the frame before, whether the slot holds that frame of the same area, and whether it drew it at the same size too, which the effects that keep images of the size of the view need, the frames in a row that drew the same camera, instances, surfaces and lights, the frames in a row of those whose effects kept their results, which the antialiasing gathers as one image, whether the antialiasing of the still view stopped settling, so it shows the image it kept and the view draws without jitter while it holds still, whether the frame jittered, and whether an effect or the antialiasing of the view still settles.
         std::uint64_t drawnFrame = 0;
         std::uint64_t slotFrame = 0;
         math::Mat4 steadyProjection;
@@ -1059,6 +1068,7 @@ struct Renderer3D::State {
         math::Mat4 previousViewProjection;
         ViewEffect3D::Reconstruction previousReconstruction;
         math::DVec3 origin{};
+        bool continues = false;
         bool history = false;
         std::uint64_t stillFrames = 0;
         std::uint64_t settledFrames = 0;
@@ -1926,13 +1936,13 @@ struct Renderer3D::State {
     [[nodiscard]] gpu::Device::Image getAutoExposure(const View& view) const;
     void antialias(View& view);
     [[nodiscard]] static Scaling planScaling(const View& view);
-    void prepareScaling(View& view, std::size_t count);
     void rescale(View& view);
     [[nodiscard]] gpu::Device::Image drawScale(const View& view, ScaleFilter filter, gpu::Device::Image source, gpu::Device::Image target, const ScaleBlock& block, std::string_view label);
     void checkPostEffects(const Camera3D& camera) const;
     void findPostEffects(View& view);
     void preparePostEffects(View& view);
-    void prepareDisplayImages(View& view);
+    bool keepStepImages(const View& view, StepImages& images, const StepImages::Shape& asked, std::string_view label, std::string_view addedLabel = {});
+    [[nodiscard]] static const StepImages& getStageImages(const View& view, PostEffect3D::Stage stage) noexcept;
     void runPostEffects(View& view, PostEffect3D::Stage stage);
     void drawDisplay(View& view);
     void keepColors(const View& view);
@@ -3069,7 +3079,7 @@ void Renderer3D::State::applyMaterial(gpu::Device::Pipeline pipeline, const Mate
         const Camera3D::Eye secondEye = view.eyeLayer == 0 ? views[*view.partner].camera.stereoEye : view.camera.stereoEye;
         const float cutoff = options.alphaMode == Material3D::AlphaMode::Mask ? options.alphaCutoff : 0.0F;
         DrawBlock block{.settings = {cutoff, options.softDistance, static_cast<float>(alpha), noise}, .eye = view.block.eye, .time = view.block.time, .depth = view.depthNumbers, .outline = outline, .clipDepth = clipDepth, .clipW = clipW, .ray = ray ? *ray : getRay(viewProjection)};
-        block.eyeSides = {static_cast<float>(view.camera.stereoEye), static_cast<float>(secondEye), 0.0F, 0.0F};
+        block.eyeSides = {static_cast<float>(view.camera.stereoEye), static_cast<float>(secondEye), static_cast<float>(view.width) / static_cast<float>(view.lightWidth), 0.0F};
         const bool blends = options.alphaMode == Material3D::AlphaMode::Blend;
         const bool premultiplied = blends && options.blend == Material3D::Blend::Premultiplied;
         const bool adds = blends && options.blend == Material3D::Blend::Additive;
@@ -3911,18 +3921,14 @@ void Renderer3D::State::prepareSurfaces(View& view) {
 
 // The images of the steps between the surfaces of a view and its output leave, and the next frame that needs them makes them again.
 void Renderer3D::State::releaseSteps(View& view) {
-    view.clearedAdditive = {};
-    view.postImages = {};
-    view.postAdditive = {};
-    view.displayImages = {};
-    view.displayAdditive = {};
+    view.cleared = {};
+    view.post = {};
+    view.lens = {};
+    view.display = {};
     view.antialiased = {};
-    view.antialiasedAdditive = {};
     view.reactive = {};
     view.colors = {};
     view.scaled = {};
-    view.scaledAdditive = {};
-    view.scaledCount = 0;
 }
 
 // An image of a step between the surfaces of a view and its output holds one layer, or a layer for each eye of a view of two eyes, which the steps draw in passes of two views.
@@ -4052,15 +4058,24 @@ void Renderer3D::State::noteSupport(Degradation3D::Kind kind, std::string_view s
     }
 }
 
-// The antialiasing that the camera names must be connected, since a view would otherwise show edges that the camera asked to smooth.
+// The antialiasing that the camera names must be connected, since a view would otherwise show edges that the camera asked to smooth, and it must upscale where the upscaling of the camera asks for it.
 void Renderer3D::State::checkAntialiasing(const Camera3D& camera) const {
     if (camera.antialiasing.empty()) {
+        if (camera.upscaling == Camera3D::Upscaling::Temporal) {
+            throw std::invalid_argument("The upscaling \"temporal\" of a 3D camera gathers the samples of its antialiasing, and the camera names none. Set its \"antialiasing\" to \"temporal\", or name another upscaling.");
+        }
+
         return;
     }
 
     const auto found = antialiasings.find(camera.antialiasing);
     if (found == antialiasings.end() || !found->second->isConnected()) {
         throw std::invalid_argument(std::format("No antialiasing of 3D views has the name \"{}\". Add the antialiasing with \"addAntialiasing\" before a camera names it.", camera.antialiasing));
+    }
+
+    const bool upscales = !found->second->blocked && found->second->value->getNeeds(deviceSupport.getTier(), device.getGpu().getCapabilities()).upscales;
+    if (camera.upscaling == Camera3D::Upscaling::Temporal && !found->second->blocked && !upscales) {
+        throw std::invalid_argument(std::format("The antialiasing \"{}\" does not take a 3D view to the size of its area, which the upscaling \"temporal\" of its camera asks for. Name an antialiasing that does, such as \"temporal\", or another upscaling.", camera.antialiasing));
     }
 }
 
@@ -4183,75 +4198,51 @@ void Renderer3D::State::findPostEffects(View& view) {
     view.displays = view.displays || (view.antialiasing && view.antialiasingNeeds.color);
 }
 
-// The images that the effects of the lens write into keep the size and format of the view while they hold, and leave with the effects, as those of the added light do in a view that keeps it. A view that keeps the light that only its effects add starts it as an image of its own.
+// The images that the effects of the scene and the lens write into keep while the light that they draw holds its size and format, and leave with the effects. The two share their images while they draw at one size. A view that keeps the light that only its effects add starts it as an image of its own.
 void Renderer3D::State::preparePostEffects(View& view) {
-    const bool cleared = view.keepsAdded && !view.blendsAdded;
-    if (!cleared) {
-        view.clearedAdditive = {};
-    } else if (!view.clearedAdditive.isValid() || view.postWidth != view.width || view.postHeight != view.height || view.postFormat != view.format) {
-        view.clearedAdditive = makeStepImage(view, view.width, view.height, view.format, "haylen-added3d");
+    bool scene = false;
+    bool lens = false;
+    for (const std::shared_ptr<PostEffect3D>& effect : view.postEffects) {
+        scene = scene || effect->getStage() == PostEffect3D::Stage::Scene;
+        lens = lens || effect->getStage() == PostEffect3D::Stage::Lens;
     }
 
-    prepareDisplayImages(view);
-    if (view.postEffects.empty()) {
-        view.postImages = {};
-        view.postAdditive = {};
-        return;
-    }
-
-    const bool kept = view.postImages[0].isValid() && view.postWidth == view.width && view.postHeight == view.height && view.postFormat == view.format && view.postImages[2].isValid() == view.masksLight && view.postAdditive[0].isValid() == view.keepsAdded;
-    if (kept) {
-        return;
-    }
-
-    view.postWidth = view.width;
-    view.postHeight = view.height;
-    view.postFormat = view.format;
-    view.postImages[2] = {};
-    const std::size_t count = view.masksLight ? 3 : 2;
-    for (std::size_t index = 0; index < count; ++index) {
-        view.postImages[index] = makeStepImage(view, view.width, view.height, view.format, "haylen-post3d");
-    }
-
-    view.postAdditive = {};
-    if (!view.keepsAdded) {
-        return;
-    }
-
-    for (std::size_t index = 0; index < count; ++index) {
-        view.postAdditive[index] = makeStepImage(view, view.width, view.height, view.format, "haylen-post3d-added");
-    }
+    const std::size_t lit = view.masksLight ? 3 : 2;
+    const std::size_t shared = scene || (lens && !view.upscales) ? lit : 0;
+    const std::size_t enlarged = lens && view.upscales ? lit : 0;
+    const std::size_t shown = !view.displays ? 0 : view.masksColors ? 3 : 2;
+    const bool startsAdded = view.keepsAdded && !view.blendsAdded;
+    keepStepImages(view, view.cleared, {.count = startsAdded ? 1U : 0U, .width = view.width, .height = view.height, .format = view.format}, "haylen-added3d");
+    keepStepImages(view, view.post, {.count = shared, .adds = view.keepsAdded, .width = view.width, .height = view.height, .format = view.format}, "haylen-post3d", "haylen-post3d-added");
+    keepStepImages(view, view.lens, {.count = enlarged, .adds = view.keepsAdded, .width = view.lightWidth, .height = view.lightHeight, .format = view.format}, "haylen-post3d", "haylen-post3d-added");
+    keepStepImages(view, view.display, {.count = shown, .adds = view.keepsAdded, .width = view.areaWidth, .height = view.areaHeight, .format = gpu::Device::PixelFormat::Rgba16Float}, "haylen-display3d", "haylen-display3d-added");
 }
 
-// The images of the colors of the display keep the size of the area of the view while it runs effects of the display or the output, and leave with them, as those of the added light do in a view that keeps it.
-void Renderer3D::State::prepareDisplayImages(View& view) {
-    if (!view.displays) {
-        view.displayImages = {};
-        view.displayAdditive = {};
-        return;
+// The images of a step stay while they are what the step asks for, which it returns, and a step that asks for none keeps none.
+bool Renderer3D::State::keepStepImages(const View& view, StepImages& images, const StepImages::Shape& asked, std::string_view label, std::string_view addedLabel) {
+    const StepImages::Shape shape = asked.count == 0 ? StepImages::Shape{} : asked;
+    if (images.shape == shape) {
+        return true;
     }
 
-    const bool kept = view.displayImages[0].isValid() && view.displayWidth == view.areaWidth && view.displayHeight == view.areaHeight && view.displayImages[2].isValid() == view.masksColors && view.displayAdditive[0].isValid() == view.keepsAdded;
-    if (kept) {
-        return;
+    images = {.shape = shape};
+    for (std::size_t index = 0; index < shape.count; ++index) {
+        images.light[index] = makeStepImage(view, shape.width, shape.height, shape.format, label);
+        if (shape.adds) {
+            images.added[index] = makeStepImage(view, shape.width, shape.height, shape.format, addedLabel);
+        }
     }
 
-    view.displayWidth = view.areaWidth;
-    view.displayHeight = view.areaHeight;
-    view.displayImages[2] = {};
-    const std::size_t count = view.masksColors ? 3 : 2;
-    for (std::size_t index = 0; index < count; ++index) {
-        view.displayImages[index] = makeStepImage(view, view.areaWidth, view.areaHeight, gpu::Device::PixelFormat::Rgba16Float, "haylen-display3d");
+    return false;
+}
+
+// The images that the effects of a stage write into.
+const Renderer3D::State::StepImages& Renderer3D::State::getStageImages(const View& view, PostEffect3D::Stage stage) noexcept {
+    if (stage == PostEffect3D::Stage::Display || stage == PostEffect3D::Stage::Output) {
+        return view.display;
     }
 
-    view.displayAdditive = {};
-    if (!view.keepsAdded) {
-        return;
-    }
-
-    for (std::size_t index = 0; index < count; ++index) {
-        view.displayAdditive[index] = makeStepImage(view, view.areaWidth, view.areaHeight, gpu::Device::PixelFormat::Rgba16Float, "haylen-display3d-added");
-    }
+    return stage == PostEffect3D::Stage::Lens && view.upscales ? view.lens : view.post;
 }
 
 // The colors of a view whose antialiasing keeps them land in an image of their own as the composite lands them on a clear destination, encoded for the display where no effect of the output encoded them, before any canvas or GUI draws over the view.
@@ -4298,18 +4289,18 @@ void Renderer3D::State::drawDisplay(View& view) {
     for (int layer = 0; layer < passViews; ++layer) {
         block.settings[3] = 1.0F;
         block.display[2] = static_cast<float>(layer);
-        const gpu::Device::ColorAttachment shown{.image = view.displayImages[0].get(), .layer = layer, .load = gpu::Device::Load::DontCare};
+        const gpu::Device::ColorAttachment shown{.image = view.display.light[0].get(), .layer = layer, .load = gpu::Device::Load::DontCare};
         ScreenPass3D::draw(device, composer, shown, view.areaWidth, view.areaHeight, tone, bindings, std::as_bytes(std::span(&block, 1)), "haylen-display3d-pass");
         if (adds) {
             block.settings[3] = 2.0F;
-            const gpu::Device::ColorAttachment added{.image = view.displayAdditive[0].get(), .layer = layer, .load = gpu::Device::Load::DontCare};
+            const gpu::Device::ColorAttachment added{.image = view.display.added[0].get(), .layer = layer, .load = gpu::Device::Load::DontCare};
             ScreenPass3D::draw(device, composer, added, view.areaWidth, view.areaHeight, tone, bindings, std::as_bytes(std::span(&block, 1)), "haylen-display3d-added-pass");
         }
     }
 
-    view.light = view.displayImages[0].get();
+    view.light = view.display.light[0].get();
     if (adds) {
-        view.additive = view.displayAdditive[0].get();
+        view.additive = view.display.added[0].get();
     }
 
     runPostEffects(view, PostEffect3D::Stage::Display);
@@ -4330,7 +4321,7 @@ void Renderer3D::State::drawDisplay(View& view) {
 
     constexpr std::array<std::string_view, 1> kAdditive{"additive"};
     const std::span<const std::string_view> features = adds ? std::span<const std::string_view>(kAdditive) : std::span<const std::string_view>();
-    const gpu::Device::Image other = view.light == view.displayImages[0].get() ? view.displayImages[1].get() : view.displayImages[0].get();
+    const gpu::Device::Image other = view.light == view.display.light[0].get() ? view.display.light[1].get() : view.display.light[0].get();
     const gpu::Device::Pipeline encoding = ScreenPass3D::getPipeline(device, *presentShader, adds ? 1 : 0, "present3d", features, gpu::Device::PixelFormat::Rgba16Float, gpu::Device::ColorMask::All, passViews);
     const gpu::Device::ColorAttachment encoded{.image = other, .load = gpu::Device::Load::DontCare};
     ScreenPass3D::draw(device, composer, encoded, view.areaWidth, view.areaHeight, encoding, colors, std::as_bytes(std::span(&present, 1)), "haylen-encode3d-pass", passViews);
@@ -4338,7 +4329,7 @@ void Renderer3D::State::drawDisplay(View& view) {
     if (adds) {
         present.settings[3] = 1.0F;
         colors.textures[0] = view.additive;
-        const gpu::Device::Image otherAdded = view.additive == view.displayAdditive[0].get() ? view.displayAdditive[1].get() : view.displayAdditive[0].get();
+        const gpu::Device::Image otherAdded = view.additive == view.display.added[0].get() ? view.display.added[1].get() : view.display.added[0].get();
         const gpu::Device::Pipeline plain = ScreenPass3D::getPipeline(device, *presentShader, 0, "present3d", {}, gpu::Device::PixelFormat::Rgba16Float, gpu::Device::ColorMask::All, passViews);
         const gpu::Device::ColorAttachment encodedAdded{.image = otherAdded, .load = gpu::Device::Load::DontCare};
         ScreenPass3D::draw(device, composer, encodedAdded, view.areaWidth, view.areaHeight, plain, colors, std::as_bytes(std::span(&present, 1)), "haylen-encode3d-added-pass", passViews);
@@ -4362,8 +4353,9 @@ void Renderer3D::State::preparePresentShader() {
 void Renderer3D::State::runPostEffects(View& view, PostEffect3D::Stage stage) {
     const bool scene = stage == PostEffect3D::Stage::Scene;
     const bool shown = stage == PostEffect3D::Stage::Display || stage == PostEffect3D::Stage::Output;
-    const std::array<graphics::GpuObject<gpu::Device::Image>, 3>& images = shown ? view.displayImages : view.postImages;
-    const std::array<graphics::GpuObject<gpu::Device::Image>, 3>& additives = shown ? view.displayAdditive : view.postAdditive;
+    const StepImages& images = getStageImages(view, stage);
+    const bool resized = images.shape.width != view.width || images.shape.height != view.height;
+    const bool holds = scene ? view.history : shown ? view.continues : view.lightHolds;
     std::array<ViewEffect3D::Eye, gpu::Device::kMultiviewViews> storage{};
     const std::span<const ViewEffect3D::Eye> eyes = makeEyes(view, !scene, storage);
     for (std::size_t index = 0; index < view.postEffects.size(); ++index) {
@@ -4371,8 +4363,8 @@ void Renderer3D::State::runPostEffects(View& view, PostEffect3D::Stage stage) {
             continue;
         }
 
-        const gpu::Device::Image output = images[0].get() == view.light ? images[1].get() : images[0].get();
-        const gpu::Device::Image additiveOutput = !view.keepsAdded ? gpu::Device::Image{} : additives[0].get() == view.additive ? additives[1].get() : additives[0].get();
+        const gpu::Device::Image output = images.light[0].get() == view.light ? images.light[1].get() : images.light[0].get();
+        const gpu::Device::Image additiveOutput = !view.keepsAdded ? gpu::Device::Image{} : images.added[0].get() == view.additive ? images.added[1].get() : images.added[0].get();
         const PostEffect3D::Frame input{
             .device = device,
             .composer = composer,
@@ -4383,10 +4375,10 @@ void Renderer3D::State::runPostEffects(View& view, PostEffect3D::Stage stage) {
             .tier = deviceSupport.getTier(),
             .view = static_cast<std::size_t>(&view - views.data()),
             .frame = getEffectFrame(view),
-            .width = shown ? view.areaWidth : view.width,
-            .height = shown ? view.areaHeight : view.height,
-            .pixelsPerPoint = shown ? pixelsPerPoint : getViewPixelsPerPoint(view),
-            .format = shown ? gpu::Device::PixelFormat::Rgba16Float : view.format,
+            .width = images.shape.width,
+            .height = images.shape.height,
+            .pixelsPerPoint = resized ? pixelsPerPoint : getViewPixelsPerPoint(view),
+            .format = images.shape.format,
             .compresses = !shown && view.compresses,
             .exposure = shown ? 1.0F : view.exposure,
             .light = view.light,
@@ -4399,10 +4391,10 @@ void Renderer3D::State::runPostEffects(View& view, PostEffect3D::Stage stage) {
             .farDepth = depth.reversedDepth ? 0.0F : 1.0F,
             .normals = view.surfaceNormals.get(),
             .motion = view.motion.get(),
-            .history = view.history,
+            .history = holds,
             .stillFrames = view.stillFrames,
             .seconds = frameSeconds,
-            .tile = view.tile,
+            .tile = resized ? view.areaTile : view.tile,
             .reducedMotion = reducedMotion,
             .parameters = parameters,
         };
@@ -4414,14 +4406,14 @@ void Renderer3D::State::runPostEffects(View& view, PostEffect3D::Stage stage) {
         }
 
         const bool masked = view.postMaskOfEffect[index] != kNoMask;
-        view.light = masked ? mixPostMask(view, index, images, input.light, result.light) : result.light;
-        view.additive = masked && view.keepsAdded ? mixPostMask(view, index, additives, input.additive, result.additive) : result.additive;
+        view.light = masked ? mixPostMask(view, index, images.light, input.light, result.light) : result.light;
+        view.additive = masked && view.keepsAdded ? mixPostMask(view, index, images.added, input.additive, result.additive) : result.additive;
         view.settling = view.settling || result.settling;
         ++stats.effects;
     }
 }
 
-// The filters that take the light of a view to the size of its area: the filter of its upscaling, or the average of the pixels that each pixel of the area spans for a view larger than its area, and then the sharpening of a camera whose upscaling asks for it. A view larger than its area averages its detail down, so it never sharpens.
+// The filters that take the light of a view to the size of its area: the filter of its upscaling, or the average of the pixels that each pixel of the area spans for a view larger than its area, and then the sharpening of a camera whose upscaling asks for it. The light that an antialiasing took to the size of the area only sharpens. A view larger than its area averages its detail down, so it never sharpens.
 Renderer3D::State::Scaling Renderer3D::State::planScaling(const View& view) {
     Scaling scaling;
     const bool larger = view.width > view.areaWidth || view.height > view.areaHeight;
@@ -4431,58 +4423,37 @@ Renderer3D::State::Scaling Renderer3D::State::planScaling(const View& view) {
     }
 
     const Camera3D::Upscaling upscaling = view.camera.upscaling;
-    if (view.width != view.areaWidth || view.height != view.areaHeight) {
+    if (view.lightWidth != view.areaWidth || view.lightHeight != view.areaHeight) {
         scaling.filters[scaling.count++] = upscaling == Camera3D::Upscaling::Nearest ? ScaleFilter::Nearest : upscaling == Camera3D::Upscaling::Sharp ? ScaleFilter::Edges : ScaleFilter::Average;
     }
 
-    if (upscaling == Camera3D::Upscaling::Sharp && view.camera.sharpness > 0.0F) {
+    const bool gathers = upscaling == Camera3D::Upscaling::Temporal && view.antialiasingNeeds.upscales;
+    if ((upscaling == Camera3D::Upscaling::Sharp || gathers) && view.camera.sharpness > 0.0F) {
         scaling.filters[scaling.count++] = ScaleFilter::Sharpen;
     }
 
     return scaling;
 }
 
-// The images of the size of the area that the filters write into keep while the area, the format and the filters of the view hold.
-void Renderer3D::State::prepareScaling(View& view, std::size_t count) {
-    const bool kept = view.scaledCount == count && view.scaledWidth == view.areaWidth && view.scaledHeight == view.areaHeight && view.scaledFormat == view.format && view.scaledAdditive[0].isValid() == (view.keepsAdded && count != 0);
-    if (kept) {
-        return;
-    }
-
-    view.scaled = {};
-    view.scaledAdditive = {};
-    for (std::size_t index = 0; index < count; ++index) {
-        view.scaled[index] = makeStepImage(view, view.areaWidth, view.areaHeight, view.format, "haylen-scale3d");
-        if (view.keepsAdded) {
-            view.scaledAdditive[index] = makeStepImage(view, view.areaWidth, view.areaHeight, view.format, "haylen-scale3d-added");
-        }
-    }
-
-    view.scaledCount = count;
-    view.scaledWidth = view.areaWidth;
-    view.scaledHeight = view.areaHeight;
-    view.scaledFormat = view.format;
-}
-
-// A view drawn at another size than its area filters its light into an image of the size of its area, and one whose camera sharpens it brings the contrast of its detail back there.
+// A view whose light has another size than its area filters it into an image of the size of its area, and one whose camera sharpens it brings the contrast of its detail back there.
 void Renderer3D::State::rescale(View& view) {
     const Scaling scaling = planScaling(view);
-    prepareScaling(view, scaling.count);
+    keepStepImages(view, view.scaled, {.count = scaling.count, .adds = view.keepsAdded, .width = view.areaWidth, .height = view.areaHeight, .format = view.format}, "haylen-scale3d", "haylen-scale3d-added");
     if (scaling.count == 0) {
         return;
     }
 
     prepareScaleShader();
-    int width = view.width;
-    int height = view.height;
+    int width = view.lightWidth;
+    int height = view.lightHeight;
     for (std::size_t index = 0; index < scaling.count; ++index) {
         const float across = static_cast<float>(width) / static_cast<float>(view.areaWidth);
         const float down = static_cast<float>(height) / static_cast<float>(view.areaHeight);
         const float lookups = std::max(std::ceil(std::max(across, down) - 1e-3F), 1.0F);
         const ScaleBlock block{.settings = {across, down, lookups, view.camera.sharpness}, .size = {1.0F / static_cast<float>(width), 1.0F / static_cast<float>(height), view.compresses ? 1.0F : 0.0F, 0.0F}};
-        view.light = drawScale(view, scaling.filters[index], view.light, view.scaled[index].get(), block, "haylen-scale3d-pass");
+        view.light = drawScale(view, scaling.filters[index], view.light, view.scaled.light[index].get(), block, "haylen-scale3d-pass");
         if (view.keepsAdded) {
-            view.additive = drawScale(view, scaling.filters[index], view.additive, view.scaledAdditive[index].get(), block, "haylen-scale3d-added-pass");
+            view.additive = drawScale(view, scaling.filters[index], view.additive, view.scaled.added[index].get(), block, "haylen-scale3d-added-pass");
         }
 
         width = view.areaWidth;
@@ -4539,27 +4510,11 @@ gpu::Device::Image Renderer3D::State::getAutoExposure(const View& view) const {
     return adapted.isValid() ? adapted.getTexture().getResource()->getImage() : gpu::Device::Image{};
 }
 
-// The image that the antialiasing of a view may write keeps the size and format of the view while they hold, and leaves with the antialiasing, as the one of the added light does in a view that keeps it.
+// The image that the antialiasing of a view may write keeps while the light that it returns holds its size and format, and leaves with the antialiasing. The history of the antialiasing goes on while the same one ran in the frame before for the same image, so a view that only changes the size it draws at while its antialiasing upscales it keeps what it gathered.
 void Renderer3D::State::prepareAntialiasing(View& view) {
-    if (!view.antialiasing) {
-        view.antialiased = {};
-        view.antialiasedAdditive = {};
-        return;
-    }
-
-    const bool kept = view.antialiased.isValid() && view.antialiasedWidth == view.width && view.antialiasedHeight == view.height && view.antialiasedFormat == view.format && view.antialiasedAdditive.isValid() == view.keepsAdded;
-    if (kept) {
-        return;
-    }
-
-    view.antialiasedWidth = view.width;
-    view.antialiasedHeight = view.height;
-    view.antialiasedFormat = view.format;
-    view.antialiased = makeStepImage(view, view.width, view.height, view.format, "haylen-antialiased3d");
-    view.antialiasedAdditive = {};
-    if (view.keepsAdded) {
-        view.antialiasedAdditive = makeStepImage(view, view.width, view.height, view.format, "haylen-antialiased3d-added");
-    }
+    const bool kept = keepStepImages(view, view.antialiased, {.count = view.antialiasing ? 1U : 0U, .adds = view.keepsAdded, .width = view.lightWidth, .height = view.lightHeight, .format = view.format}, "haylen-antialiased3d", "haylen-antialiased3d-added");
+    view.smooths = view.antialiasing != nullptr && view.continues && kept && view.smoothedBy.lock() == view.antialiasing;
+    view.smoothedBy = view.antialiasing;
 }
 
 // The antialiasing of the view smooths the light that its samples resolved into, and the later steps of the view read the light it returns. It takes the frames of a still view as still only once the effects of the view keep their results, so it never gathers the noise of an effect that still gathers its own.
@@ -4583,18 +4538,20 @@ void Renderer3D::State::antialias(View& view) {
         .eyes = makeEyes(view, false, storage),
         .width = view.width,
         .height = view.height,
+        .outputWidth = view.lightWidth,
+        .outputHeight = view.lightHeight,
         .format = view.format,
         .compresses = view.compresses,
         .light = view.light,
-        .output = view.antialiased.get(),
+        .output = view.antialiased.light[0].get(),
         .additive = view.additive,
-        .additiveOutput = view.antialiasedAdditive.get(),
+        .additiveOutput = view.antialiased.added[0].get(),
         .depth = moving ? view.surfaceDepths[view.depthIndex].get() : gpu::Device::Image{},
         .farDepth = depth.reversedDepth ? 0.0F : 1.0F,
         .motion = view.motion.get(),
         .jitter = view.jitter,
         .previousJitter = view.previousJitter,
-        .history = view.history,
+        .history = view.smooths,
         .stillFrames = view.settledFrames,
         .exposure = view.exposure,
         .pixelsPerPoint = getViewPixelsPerPoint(view),
@@ -4939,7 +4896,7 @@ void Renderer3D::State::beginLevels(View& view) const {
     const bool fades = duration > 0.0F && shaders.getFeatures().has(Features3D::kAlphaMask);
     view.askedDraws.clear();
     view.lodPrograms.begin();
-    const LodLevels3D::Frame next{.number = frame, .continues = view.history && view.capture == 0 && fades, .seconds = frameSeconds, .duration = duration};
+    const LodLevels3D::Frame next{.number = frame, .continues = view.continues && view.capture == 0 && fades, .seconds = frameSeconds, .duration = duration};
     view.levels.begin(next);
     view.groupLevels.begin(next);
 }
@@ -8532,13 +8489,9 @@ gpu::Device::Image Renderer3D::State::mixPostMask(const View& view, std::size_t 
         maskShader->prepare(device);
     }
 
-    const PostEffect3D::Stage stage = view.postEffects[index]->getStage();
-    const bool shown = stage == PostEffect3D::Stage::Display || stage == PostEffect3D::Stage::Output;
+    const StepImages::Shape& shape = getStageImages(view, view.postEffects[index]->getStage()).shape;
     const auto spare = std::ranges::find_if(images, [&](const graphics::GpuObject<gpu::Device::Image>& image) { return image.get() != before && image.get() != after; });
     const gpu::Device::Image target = spare->get();
-    const int width = shown ? view.areaWidth : view.width;
-    const int height = shown ? view.areaHeight : view.height;
-    const gpu::Device::PixelFormat format = shown ? gpu::Device::PixelFormat::Rgba16Float : view.format;
 
     const PostMaskPass& pass = view.postMasks[view.postMaskOfEffect[index]];
     const MaskBlock block{.settings = {view.postEntries[index]->mask->invert ? 1.0F : 0.0F, 0.0F, 0.0F, 0.0F}};
@@ -8550,9 +8503,9 @@ gpu::Device::Image Renderer3D::State::mixPostMask(const View& view, std::size_t 
     bindings.textures[2] = pass.mask.getImage();
     bindings.samplers[2] = device.getSampler({.filter = graphics::Texture::Filter::Linear, .mipmaps = false});
     const int layers = getViews(view);
-    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, *maskShader, 0, "mask3d", {}, format, gpu::Device::ColorMask::All, layers);
+    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, *maskShader, 0, "mask3d", {}, shape.format, gpu::Device::ColorMask::All, layers);
     const gpu::Device::ColorAttachment color{.image = target, .load = gpu::Device::Load::DontCare};
-    ScreenPass3D::draw(device, composer, color, width, height, pipeline, bindings, std::as_bytes(std::span(&block, 1)), "haylen-post3d-mix-pass", layers);
+    ScreenPass3D::draw(device, composer, color, shape.width, shape.height, pipeline, bindings, std::as_bytes(std::span(&block, 1)), "haylen-post3d-mix-pass", layers);
     return target;
 }
 
@@ -8970,9 +8923,11 @@ void Renderer3D::State::keepLight(const View& view) {
         historyShader->prepare(device);
     }
 
+    // The light that an antialiasing took to the size of the area averages down to the size of the view, and any other light keeps its pixels.
+    const graphics::Texture::Filter filter = view.upscales ? graphics::Texture::Filter::Linear : graphics::Texture::Filter::Nearest;
     gpu::Device::Bindings bindings;
     bindings.textures[0] = view.light;
-    bindings.samplers[0] = device.getSampler({.filter = graphics::Texture::Filter::Nearest});
+    bindings.samplers[0] = device.getSampler({.filter = filter, .mipmaps = false});
     const LuminanceBlock settings{.settings = {1.0F / view.exposure, view.compresses ? 1.0F : 0.0F, 0.0F, 0.0F}};
     const gpu::Device::ColorAttachment color{.image = view.previousLight.get(), .load = gpu::Device::Load::DontCare};
     const int passViews = getViews(view);
@@ -10738,9 +10693,10 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     const int width = scaleSide(sight.width, scale);
     const int height = scaleSide(sight.height, scale);
 
-    // A slot that drew the frame before with the same size and the same cuts of its camera keeps what it drew through, for the motion and the history of its effects and its antialiasing.
-    view.history = view.drawnFrame + 1 == frame && view.width == width && view.height == height && view.cuts == camera.cuts && view.capture == sight.capture;
-    if (view.history) {
+    // A slot that drew the frame before over the same area with the same cuts of its camera keeps what it drew through, for the motion and its antialiasing, and one that drew it at the same size too keeps the history of its effects.
+    view.continues = view.drawnFrame + 1 == frame && view.areaWidth == sight.width && view.areaHeight == sight.height && view.cuts == camera.cuts && view.capture == sight.capture;
+    view.history = view.continues && view.width == width && view.height == height;
+    if (view.continues) {
         view.previousViewMatrix = view.viewMatrix;
         view.previousProjection = view.projection;
         view.previousSteadyProjection = view.steadyProjection;
@@ -10752,7 +10708,7 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     // The matrices and the camera of the frame before look at the same places of the world from the origin that it has now.
     const math::DVec3 moved = world->getOrigin() - view.origin;
     view.origin = world->getOrigin();
-    if (view.history && moved != math::DVec3{}) {
+    if (view.continues && moved != math::DVec3{}) {
         const math::Mat4 back = math::Mat4::fromLinear(math::Mat3::identity(), moved.toVec3());
         view.previousViewMatrix = view.previousViewMatrix * back;
         view.previousViewProjection = view.previousViewProjection * back;
@@ -10787,6 +10743,7 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     const bool writesTargetDepth = into != 0 && keepsDepth(composer.getCaptureTarget(into));
     view.depthTarget = writesTargetDepth ? composer.getCaptureTarget(into) : graphics::RenderTarget{};
     view.tile = sight.capture != 0 ? scaleTile(sight.tile, scale) : ViewTile3D{.width = width, .height = height};
+    view.areaTile = sight.capture != 0 ? sight.tile : ViewTile3D{.width = sight.width, .height = sight.height};
 
     view.cameraKept = view.history && sameCamera;
     view.givenCamera = given;
@@ -10816,9 +10773,17 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     view.unsignedLight = format != gpu::Device::PixelFormat::Rgba16Float;
     // An antialiasing that gathers samples over frames moves the projection by its jitter of the frame, and the steady projection without it tells when the view holds still. A view whose antialiasing shows the image it kept draws without jitter, so the effects that read its depth after the antialiasing stay as still as that image.
     findAntialiasing(view, camera);
+    const bool smaller = width <= sight.width && height <= sight.height && (width < sight.width || height < sight.height);
+    view.upscales = view.antialiasingNeeds.upscales && camera.upscaling == Camera3D::Upscaling::Temporal && smaller;
+    const int lightWidth = view.upscales ? sight.width : width;
+    const int lightHeight = view.upscales ? sight.height : height;
+    view.lightHolds = view.continues && view.lightWidth == lightWidth && view.lightHeight == lightHeight;
+    view.lightWidth = lightWidth;
+    view.lightHeight = lightHeight;
+    const float enlarged = std::max(static_cast<float>(lightWidth) / static_cast<float>(width), static_cast<float>(lightHeight) / static_cast<float>(height));
     const bool jitters = view.antialiasingNeeds.jitter && !(view.history && view.cameraKept && view.resolved);
     view.jittered = jitters;
-    view.jitter = jitters ? view.antialiasing->getJitter(getEffectFrame(view)) : math::Vec2{};
+    view.jitter = jitters ? view.antialiasing->getJitter(getEffectFrame(view), enlarged) : math::Vec2{};
     static_assert(std::has_single_bit(ViewEffect3D::kNoiseFrames) && kAlphaNoiseStride % 2 == 1);
     const std::uint64_t alphaStep = getEffectFrame(view) % ViewEffect3D::kNoiseFrames * kAlphaNoiseStride % ViewEffect3D::kNoiseFrames;
     view.alphaNoise = jitters ? (static_cast<float>(alphaStep) + 0.5F) / static_cast<float>(ViewEffect3D::kNoiseFrames) : -1.0F;
@@ -10841,7 +10806,7 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
         prepassNoted = true;
         core::Log::info("This device loses the depth that a draw without color writes from its fragment stage, which logarithmic depth writes, so 3D views with logarithmic depth draw without their depth prepass here, with the same image.");
     }
-    if (!view.history) {
+    if (!view.continues) {
         view.previousViewMatrix = view.viewMatrix;
         view.previousProjection = view.projection;
         view.previousSteadyProjection = view.steadyProjection;
@@ -10850,7 +10815,7 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     }
 
     placeDepth(view);
-    if (!view.history) {
+    if (!view.continues) {
         view.previousReconstruction = makeReconstruction(view);
     }
     view.exposure = shown == DebugView3D::None ? camera.getAppliedExposure() : 1.0F;
@@ -11050,11 +11015,11 @@ gpu::Device::Image Renderer3D::State::getAdded(const View& view) {
         return {};
     }
 
-    const gpu::Device::ColorAttachment cleared{.image = view.clearedAdditive.get(), .load = gpu::Device::Load::Clear, .clear = math::Color::transparent()};
+    const gpu::Device::ColorAttachment cleared{.image = view.cleared.light[0].get(), .load = gpu::Device::Load::Clear, .clear = math::Color::transparent()};
     composer.beginPass({.colors = std::span(&cleared, 1), .label = "haylen-added3d-pass", .views = getViews(view)});
     ++stats.passes;
     composer.endPass();
-    return view.clearedAdditive.get();
+    return view.cleared.light[0].get();
 }
 
 gpu::Device::Pipeline Renderer3D::State::getResolvePipeline(gpu::Device::PixelFormat format) {

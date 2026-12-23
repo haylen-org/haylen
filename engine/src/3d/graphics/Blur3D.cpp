@@ -51,7 +51,7 @@ Blur3D::Result Blur3D::render(const Frame& frame) {
     }
 
     PostMaterial3D& material = prepareMaterial(frame);
-    material.set("blur", std::array{static_cast<float>(chosen.mode), chosen.radius, chosen.tolerance, getReach(frame)});
+    material.set("blur", std::array{static_cast<float>(chosen.mode), chosen.radius, chosen.tolerance, static_cast<float>(frame.tile.reach)});
     return draw(frame);
 }
 

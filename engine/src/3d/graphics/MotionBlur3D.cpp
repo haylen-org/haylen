@@ -20,6 +20,7 @@ struct MotionBlur3D::State {
     struct Block {
         CameraEffect3D::Rows rows;
         std::array<float, 4> settings{};
+        std::array<float, 4> motion{};
     };
 
     State(graphics::Device& graphics, const Options& settings) : device(graphics), options(settings) {}
@@ -96,7 +97,10 @@ MotionBlur3D::Result MotionBlur3D::render(const Frame& frame) {
     graphics::Shader& shader = CameraEffect3D::loadShader(current.device, frame.shaders, current.shader);
     const float longest = options.maxLength * static_cast<float>(frame.tile.height);
     const float bounded = frame.tile.reach > 0 ? std::min(longest, static_cast<float>(frame.tile.reach) * 2.0F) : longest;
-    const State::Block block{.rows = CameraEffect3D::getRows(frame), .settings = {options.intensity, bounded, static_cast<float>(options.samples), 0.0F}};
+    const std::array<float, 4>& view = frame.eyes.front().reconstruction.size;
+    const float across = view[0] / static_cast<float>(frame.width);
+    const float down = view[1] / static_cast<float>(frame.height);
+    const State::Block block{.rows = CameraEffect3D::getRows(frame), .settings = {options.intensity, bounded, static_cast<float>(options.samples), 0.0F}, .motion = {across, down, 1.0F / across, 1.0F / down}};
 
     gpu::Device::Bindings bindings;
     bindings.textures[0] = frame.light;

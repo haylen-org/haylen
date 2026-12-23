@@ -1,7 +1,6 @@
 #include "3d/graphics/MaterialPasses3D.hpp"
 
 #include <algorithm>
-#include <cmath>
 #include <format>
 #include <stdexcept>
 #include <utility>
@@ -142,7 +141,7 @@ const std::string& MaterialPasses3D::getProgramName(std::size_t index, int views
     return *pass.stereo;
 }
 
-// The rows of the view and of its depth stay the same in every pass, which only changes the size of its image, and a view of two eyes writes each row of the view for the first eye and then for the second. The tile counts the pixels that the view draws, which the effects of the display see at the size of its area.
+// The rows of the view and of its depth stay the same in every pass, which only changes the size of its image, and a view of two eyes writes each row of the view for the first eye and then for the second.
 std::span<const float> MaterialPasses3D::writeLibrary(const Frame& frame) {
     const std::size_t eyes = frame.eyes.size();
     for (std::size_t eye = 0; eye < eyes; ++eye) {
@@ -160,13 +159,10 @@ std::span<const float> MaterialPasses3D::writeLibrary(const Frame& frame) {
     library[info + 2] = frame.pixelsPerPoint;
     library[info + 3] = frame.compresses ? 1.0F : 0.0F;
 
-    const std::array<float, 4>& reconstructed = frame.eyes.front().reconstruction.size;
-    const float across = static_cast<float>(frame.width) / reconstructed[0];
-    const float down = static_cast<float>(frame.height) / reconstructed[1];
-    library[info + 4] = std::round(static_cast<float>(frame.tile.x) * across);
-    library[info + 5] = std::round(static_cast<float>(frame.tile.y) * down);
-    library[info + 6] = std::round(static_cast<float>(frame.tile.width) * across);
-    library[info + 7] = std::round(static_cast<float>(frame.tile.height) * down);
+    library[info + 4] = static_cast<float>(frame.tile.x);
+    library[info + 5] = static_cast<float>(frame.tile.y);
+    library[info + 6] = static_cast<float>(frame.tile.width);
+    library[info + 7] = static_cast<float>(frame.tile.height);
     return std::span<const float>(library).first(eyes > 1 ? kStereoLibraryFloats : kLibraryFloats);
 }
 

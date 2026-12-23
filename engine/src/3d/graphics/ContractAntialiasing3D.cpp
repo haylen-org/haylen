@@ -9,7 +9,7 @@ namespace haylen::graphics3d {
 
 ContractAntialiasing3D::ContractAntialiasing3D(Antialiasing3DClient value) : client(value) {
     const Antialiasing3DClient::Needs asked = client.getNeeds();
-    needs = {.motion = asked.motion, .jitter = asked.jitter, .reactive = asked.reactive, .color = asked.color};
+    needs = {.motion = asked.motion, .jitter = asked.jitter, .reactive = asked.reactive, .color = asked.color, .upscales = asked.upscales};
 }
 
 // A method of a plugin records the commands of the graphics API itself, so it runs wherever the device hands out its native objects.
@@ -21,21 +21,23 @@ Antialiasing3D::Needs ContractAntialiasing3D::getNeeds(Tier3D, const gpu::Device
     return needs;
 }
 
-math::Vec2 ContractAntialiasing3D::getJitter(std::uint64_t frame) const {
-    return client.getJitter(frame);
+math::Vec2 ContractAntialiasing3D::getJitter(std::uint64_t frame, float enlargement) const {
+    return client.getJitter(frame, enlargement);
 }
 
 Antialiasing3D::Result ContractAntialiasing3D::render(const Frame& frame) {
     const DepthConvention3D depth = DepthConvention3D::of(frame.device.getGpu().getCapabilities());
     const math::Vec2 size{static_cast<float>(frame.width), static_cast<float>(frame.height)};
+    const math::Vec2 outputSize{static_cast<float>(frame.outputWidth), static_cast<float>(frame.outputHeight)};
     const bool stereo = frame.getViews() == 2;
     const math::Mat4 view = stereo ? frame.camera.getEyeViewMatrix(Camera3D::Eye::Left) : frame.camera.getViewMatrix();
-    const math::Mat4 projection = stereo ? frame.camera.getEyeProjectionMatrix(Camera3D::Eye::Left, size, depth.depthRange, depth.reversedDepth) : frame.camera.getProjectionMatrix(size, depth.depthRange, depth.reversedDepth);
+    const math::Mat4 projection = stereo ? frame.camera.getEyeProjectionMatrix(Camera3D::Eye::Left, outputSize, depth.depthRange, depth.reversedDepth) : frame.camera.getProjectionMatrix(outputSize, depth.depthRange, depth.reversedDepth);
     const Antialiasing3DClient::Frame sent{
         .view = frame.view,
         .frame = frame.frame,
         .views = static_cast<std::uint32_t>(frame.getViews()),
         .size = size,
+        .outputSize = outputSize,
         .compresses = frame.compresses,
         .light = frame.light.id,
         .output = frame.output.id,

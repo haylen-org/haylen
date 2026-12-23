@@ -160,16 +160,17 @@ class Renderer3DTest : public ::testing::Test {
         std::vector<ViewTile3D> tiles;
     };
 
-    // An antialiasing that records what each run handed it, which asks for the motion of the G-buffer and a jitter of its own, and returns the light of the view while it settles, so its jitter turns in every frame. With `keepsAfter` set, it stops settling once the view held still for that many frames, as a method that keeps its image does.
+    // An antialiasing that records what each run handed it, which asks for the motion of the G-buffer and a jitter of its own, and returns the light of the view while it settles, so its jitter turns in every frame. With `keepsAfter` set, it stops settling once the view held still for that many frames, as a method that keeps its image does, and with `enlarges` set it upscales and returns its output.
     class RecordingAntialiasing final : public Antialiasing3D {
       public:
         [[nodiscard]] Support getSupport(Tier3D, const gpu::Device::Capabilities&) const override {
             return {};
         }
         [[nodiscard]] Needs getNeeds(Tier3D, const gpu::Device::Capabilities&) const override {
-            return {.motion = true, .jitter = true};
+            return {.motion = true, .jitter = true, .upscales = enlarges};
         }
-        [[nodiscard]] math::Vec2 getJitter(std::uint64_t frame) const override {
+        [[nodiscard]] math::Vec2 getJitter(std::uint64_t frame, float enlargement) const override {
+            enlarged = enlargement;
             return frame % 2 == 0 ? math::Vec2{0.25F, -0.25F} : math::Vec2{-0.25F, 0.25F};
         }
 
@@ -181,8 +182,10 @@ class Renderer3DTest : public ::testing::Test {
             history = frame.history;
             light = frame.light;
             stillFrames = frame.stillFrames;
+            size = {frame.width, frame.height};
+            outputSize = {frame.outputWidth, frame.outputHeight};
             const bool keeps = keepsAfter > 0 && frame.stillFrames >= keepsAfter;
-            return {.light = frame.light, .settling = !keeps};
+            return {.light = enlarges ? frame.output : frame.light, .settling = !keeps};
         }
 
         [[nodiscard]] std::vector<std::string> getTileChanges(int) const override {
@@ -190,6 +193,10 @@ class Renderer3DTest : public ::testing::Test {
         }
 
         std::uint64_t keepsAfter = 0;
+        bool enlarges = false;
+        mutable float enlarged = 0.0F;
+        std::pair<int, int> size;
+        std::pair<int, int> outputSize;
         int runs = 0;
         bool images = false;
         std::uint64_t stillFrames = 0;
@@ -212,7 +219,7 @@ class Renderer3DTest : public ::testing::Test {
         [[nodiscard]] Needs getNeeds(Tier3D, const gpu::Device::Capabilities&) const override {
             return {.jitter = true};
         }
-        [[nodiscard]] math::Vec2 getJitter(std::uint64_t frame) const override {
+        [[nodiscard]] math::Vec2 getJitter(std::uint64_t frame, float) const override {
             return getJitterOf(frame);
         }
 
@@ -253,6 +260,8 @@ class Renderer3DTest : public ::testing::Test {
             output = frame.output;
             gBuffer = frame.depth.isValid() && frame.normals.isValid();
             tile = frame.tile;
+            size = {frame.width, frame.height};
+            history = frame.history;
             projection = frame.eyes.front().projection;
             return {.light = writesOutput ? frame.output : frame.light, .settling = false};
         }
@@ -271,6 +280,8 @@ class Renderer3DTest : public ::testing::Test {
         gpu::Device::Image output;
         bool gBuffer = false;
         ViewTile3D tile;
+        std::pair<int, int> size;
+        bool history = false;
         math::Mat4 projection;
     };
 
@@ -687,6 +698,64 @@ TEST_F(Renderer3DTest, DrawsTheViewAtTheResolutionScaleOfItsCameraAndFiltersItTo
     fixture.frames(1);
     EXPECT_EQ(refusal, "A 3D view of 8192 by 16 pixels at the resolution scale 4 draws 32768 by 64 pixels, more than this device holds in an image, 16384 pixels on a side. Lower the resolution scale of the camera.");
     EXPECT_THROW(Camera3D::checkResolutionScale(5.0F), std::invalid_argument);
+}
+
+// The antialiasing of a camera with the upscaling `Temporal` takes the light of a view smaller than its area to the size of the area, where the effects of the lens then run, and keeps its history while the scale of the view changes, also up to the size of the area. A camera whose upscaling asks for more than its antialiasing gives cannot draw.
+TEST_F(Renderer3DTest, GathersAViewOfAnyScaleAtTheSizeOfItsAreaThroughItsAntialiasing) {
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
+    const auto recording = std::make_shared<RecordingAntialiasing>();
+    const auto lens = std::make_shared<RecordingPostEffect>(PostEffect3D::Needs{}, true);
+    const core::Connection smoothing = getRenderer().addAntialiasing("recorded", recording);
+    const core::Connection glowing = getRenderer().addPostEffect("lens", lens);
+    camera.post.effects = {{"lens"}};
+    renderWorldEachFrame();
+    fixture.frames(1);
+    const std::pair<int, int> area = lens->size;
+
+    recording->enlarges = true;
+    camera.antialiasing = "recorded";
+    camera.upscaling = Camera3D::Upscaling::Temporal;
+    camera.resolutionScale = 0.5F;
+    fixture.frames(2);
+    EXPECT_NEAR(recording->size.first, area.first / 2, 1);
+    EXPECT_EQ(recording->outputSize, area);
+    EXPECT_NEAR(recording->enlarged, 2.0F, 0.02F);
+    EXPECT_EQ(lens->size, area);
+    EXPECT_EQ(lens->tile.width, area.first);
+
+    for (const float scale : {0.75F, 1.0F, 0.5F}) {
+        camera.resolutionScale = scale;
+        fixture.frames(1);
+        EXPECT_NEAR(recording->size.first, static_cast<float>(area.first) * scale, 1.0F);
+        EXPECT_EQ(recording->outputSize, area) << scale;
+        EXPECT_TRUE(recording->history) << scale;
+        EXPECT_TRUE(lens->history) << scale;
+    }
+
+    // Without the upscaling the light keeps the size of the view, so a change of that size starts the history over.
+    camera.upscaling = Camera3D::Upscaling::Linear;
+    fixture.frames(1);
+    EXPECT_EQ(recording->outputSize, recording->size);
+    EXPECT_FALSE(recording->history);
+    ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
+
+    std::string refusal;
+    // clang-format off
+    drawEachFrame([&](core::Engine&) {
+        try {
+            getRenderer().render(world, camera);
+        } catch (const std::invalid_argument& error) {
+            refusal = error.what();
+        }
+    });
+    // clang-format on
+    camera.upscaling = Camera3D::Upscaling::Temporal;
+    camera.antialiasing = "fxaa";
+    fixture.frames(1);
+    EXPECT_EQ(refusal, "The antialiasing \"fxaa\" does not take a 3D view to the size of its area, which the upscaling \"temporal\" of its camera asks for. Name an antialiasing that does, such as \"temporal\", or another upscaling.");
+    camera.antialiasing.clear();
+    fixture.frames(1);
+    EXPECT_EQ(refusal, "The upscaling \"temporal\" of a 3D camera gathers the samples of its antialiasing, and the camera names none. Set its \"antialiasing\" to \"temporal\", or name another upscaling.");
 }
 
 // The light shafts of a view draw, for each light that asks for them, the glow of the sky around it and three passes that spread it toward the light into a sum of every light, and add the sum to the light of the view in one more pass, while a view whose lights ask for no shafts keeps its light as it is without a pass.

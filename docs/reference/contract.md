@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 284 of the contract.
+The engine follows version 285 of the contract.
 
 ## The context ai
 
@@ -3636,7 +3636,7 @@ In Lua: An antialiasing of a plugin records the commands of the graphics API thr
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `getNeeds()` | `struct<Needs>` | `frame` | `failed` | Returns what the method reads of a view, which the renderer asks once when the method is added. |
-| `getJitter(frame: u64)` | `vec2` | `frame` | `failed` | Returns the offset of the samples of a view in a frame, in pixels right and down, within half a pixel of the center. |
+| `getJitter(frame: u64, enlargement: f32)` | `vec2` | `frame` | `failed` | Returns the offset of the samples of a view in a frame, in pixels right and down, within half a pixel of the center. |
 | `render(frame: struct<Frame>)` | `struct<Result>` | `frame` | `failed`, `unsupported` | Smooths the light of the view between the passes of its frame and returns the images that hold the result. |
 
 #### The struct `Antialiasing3D.Needs` of graphics3d
@@ -3649,6 +3649,7 @@ What the method reads of a view beyond its light.
 | `jitter` | `bool` | Whether the view offsets its samples in every frame by the jitter that `getJitter` returns. |
 | `reactive` | `bool` | Whether the view draws its reactive mask, which the frame names in `reactive`. |
 | `color` | `bool` | Whether the view keeps its colors in an image of its own, which the frame names in `color`. |
+| `upscales` | `bool` | Whether the method takes the light of a view smaller than its area to the size of the area, where the camera asks for it with the upscaling `temporal`. A camera with that upscaling refuses a method without it. |
 
 #### The struct `Antialiasing3D.Frame` of graphics3d
 
@@ -3660,9 +3661,10 @@ The view that the method smooths. Images are the ids of `haylen.gpu.NativeIntero
 | `frame` | `u64` | The count of the frames that the slot drew before this one, from 0 in its first frame, which the jitter follows. |
 | `views` | `u32` | The count of the views of the view, 1, or 2 for a view of two eyes. |
 | `size` | `vec2` | The size of each eye in pixels. |
+| `outputSize` | `vec2` | The size of the light that the method returns, in pixels: the size of the area of the view where the method upscales it, and `size` everywhere else. |
 | `compresses` | `bool` | Whether the light is compressed as x / (1 + x), as in a view of 8 bits. |
 | `light` | `u64` | The image of the light of the view, one sample of light times the exposure in each pixel, premultiplied by its alpha. |
-| `output` | `u64` | An image of the size and the format of the light that the method may write its result into. |
+| `output` | `u64` | An image of the size `outputSize` and the format of the light that the method may write its result into. |
 | `additive` | `u64` | The light that the blended surfaces and the effects of a view whose camera clears only its depth add to what lies behind the view, which the method smooths as it smooths the light. |
 | `additiveOutput` | `u64` | An image that the method may write the smooth added light into. |
 | `depth` | `u64` | The depth image of the G-buffer, where the method asked for the motion. |
@@ -3672,7 +3674,7 @@ The view that the method smooths. Images are the ids of `haylen.gpu.NativeIntero
 | `previousJitter` | `vec2` | The offset of the samples of the frame before. |
 | `viewMatrix` | `mat4` | The view matrix of the camera, of its left eye in a view of two eyes. |
 | `projection` | `mat4` | The projection of the camera without the jitter, of its left eye in a view of two eyes, with the depth range of the graphics API and the reversed depth of the renderer. |
-| `history` | `bool` | Whether the frames before show the same view, which is false in the first frame of a slot, after the view changed its size and after a cut of its camera. |
+| `history` | `bool` | Whether the frames before show the same view, which is false in the first frame of a slot, after `outputSize` changed, after a cut of its camera and after a frame that another method smoothed. A view that the method upscales may change `size` from frame to frame within one history. |
 | `stillFrames` | `u64` | The count of the frames in a row whose light changed only by the jitter, which a method may gather as one image. |
 | `exposure` | `f32` | The exposure that the light of the view already carries, the exposure of the camera. |
 | `autoExposure` | `u64` | The image of one texel whose red channel holds in stops the automatic exposure that the output of the view applied over `exposure` in the frame before, so the light times 2 to that power is the light that the view showed, where the camera adapts its exposure and a frame before measured it. |

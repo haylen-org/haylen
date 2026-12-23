@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `91eab10db2c97d8ca376f7605004dc178687fc2606b66c2c50e8fb96743cf43c`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `ed781b5dd0488e9f67cf2991ee4f02153b32d2603eebe2e59b3bca538b026305`.
 #pragma once
 
 #include <cstdint>
@@ -42,7 +42,7 @@ class Antialiasing3DProvider {
     }
 
     [[nodiscard]] virtual Antialiasing3DClient::Needs getNeeds() = 0;
-    [[nodiscard]] virtual haylen::math::Vec2 getJitter(std::uint64_t frame) = 0;
+    [[nodiscard]] virtual haylen::math::Vec2 getJitter(std::uint64_t frame, float enlargement) = 0;
     [[nodiscard]] virtual Antialiasing3DClient::Result render(const Antialiasing3DClient::Frame& frame) = 0;
 
   protected:
@@ -53,8 +53,8 @@ class Antialiasing3DProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Antialiasing3DClient::kName, "getNeeds", {}}, [&] { *result = Antialiasing3DClient::Needs::toC(static_cast<Antialiasing3DProvider*>(self)->getNeeds()); });
     }
 
-    static HaylenResult getJitterEntry(void* self, uint64_t frame, HaylenVec2* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Antialiasing3DClient::kName, "getJitter", {}}, [&] { *result = haylen::core::ContractValues::toC(static_cast<Antialiasing3DProvider*>(self)->getJitter(frame)); });
+    static HaylenResult getJitterEntry(void* self, uint64_t frame, float enlargement, HaylenVec2* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Antialiasing3DClient::kName, "getJitter", {}}, [&] { *result = haylen::core::ContractValues::toC(static_cast<Antialiasing3DProvider*>(self)->getJitter(frame, enlargement)); });
     }
 
     static HaylenResult renderEntry(void* self, const HaylenGraphics3DAntialiasing3DFrame* frame, HaylenGraphics3DAntialiasing3DResult* result, HaylenError* error) noexcept {

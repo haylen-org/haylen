@@ -281,15 +281,15 @@ TextureReads texture_reads(int texture_index, HaylenFragment f) {
                 reads.places[plane * 3 + 1] = tile.second;
                 reads.places[plane * 3 + 2] = tile.third;
                 for (int corner = 0; corner < 3; ++corner) {
-                    reads.across[plane * 3 + corner] = tile.slope_x;
-                    reads.down[plane * 3 + corner] = tile.slope_y;
+                    reads.across[plane * 3 + corner] = tile.slope_x * haylen_texture_scale();
+                    reads.down[plane * 3 + corner] = tile.slope_y * haylen_texture_scale();
                 }
                 reads.count += 3;
             } else {
 #endif
                 reads.places[plane] = coordinates;
-                reads.across[plane] = dFdx(coordinates);
-                reads.down[plane] = dFdy(coordinates);
+                reads.across[plane] = dFdx(coordinates) * haylen_texture_scale();
+                reads.down[plane] = dFdy(coordinates) * haylen_texture_scale();
                 reads.count += 1;
 #ifdef HAYLEN_EXTENSIONS
             }
@@ -386,9 +386,9 @@ vec3 read_normal(HaylenFragment f, TextureReads reads) {
 #endif
 
 #ifdef HAYLEN_EXTENSIONS
-// A map at coordinates of its own with their slopes, wrapped by its wraps, which come after the slopes, so the seam of a repeated or mirrored map keeps its mip level.
+// A map at coordinates of its own with their slopes across the pixel, wrapped by its wraps, which come after the slopes, so the seam of a repeated or mirrored map keeps its mip level.
 vec4 sample_map(vec4 first, vec4 second, vec2 coordinates, vec2 across, vec2 down) {
-    return textureGrad(sampler2DArray(map_texture, map_sampler), wrap_place(first, second, coordinates, vec2(textureSize(sampler2DArray(map_texture, map_sampler), 0).xy)), across, down);
+    return textureGrad(sampler2DArray(map_texture, map_sampler), wrap_place(first, second, coordinates, vec2(textureSize(sampler2DArray(map_texture, map_sampler), 0).xy)), across * haylen_texture_scale(), down * haylen_texture_scale());
 }
 
 bool has_map(int map) {

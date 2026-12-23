@@ -2904,6 +2904,28 @@ TEST_P(GpuRenderer3DTest, SmoothsALeaningEdgeAtTwiceTheResolutionAndUpscalesItBe
     expectColor(rebuilt, 2, kSize / 2, math::Color::white());
     expectColor(rebuilt, kSize - 3, kSize / 2, math::Color::black());
 
+    // The samples that the jitter spreads over the frames rebuild at half the size the edge that a view of twice the size averages, closer than the filters of one frame come to it.
+    camera.upscaling = graphics3d::Camera3D::Upscaling::Temporal;
+    camera.antialiasing = "temporal";
+    camera.sharpness = 0.0F;
+    const graphics::Image gathered = readScene({}, kSettleFrames);
+    // clang-format off
+    const auto measureError = [&](const graphics::Image& image) {
+        float error = 0.0F;
+        for (int y = 0; y < kSize; ++y) {
+            for (int x = 0; x < kSize; ++x) {
+                error += std::abs(image.getPixel(x, y).getLinear().g - supersampled.getPixel(x, y).getLinear().g);
+            }
+        }
+        return error;
+    };
+    // clang-format on
+    EXPECT_LT(measureError(gathered), measureError(stretched) * 0.6F);
+    EXPECT_LT(measureError(gathered), measureError(rebuilt));
+    expectColor(gathered, 2, kSize / 2, math::Color::white());
+    expectColor(gathered, kSize - 3, kSize / 2, math::Color::black());
+    camera.antialiasing.clear();
+
     // A fixed height of a quarter of the area shows each pixel of the view as a square of four by four pixels of one color.
     camera.upscaling = graphics3d::Camera3D::Upscaling::Nearest;
     camera.renderHeight = kSize / 4;

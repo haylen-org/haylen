@@ -191,7 +191,7 @@ Antialiasing3D::Needs AntialiasingMaterial3D::getNeeds(Tier3D, const gpu::Device
     return {.motion = passes.declares(MaterialPasses3D::kMotionSlot) || passes.declares(MaterialPasses3D::kDepthSlot), .jitter = !state->options.jitter.empty()};
 }
 
-math::Vec2 AntialiasingMaterial3D::getJitter(std::uint64_t frame) const {
+math::Vec2 AntialiasingMaterial3D::getJitter(std::uint64_t frame, float) const {
     const std::vector<math::Vec2>& jitter = state->options.jitter;
     return jitter.empty() ? math::Vec2{} : jitter[static_cast<std::size_t>(frame % jitter.size())];
 }

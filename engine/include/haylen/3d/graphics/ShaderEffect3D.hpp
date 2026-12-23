@@ -49,9 +49,6 @@ class ShaderEffect3D : public PostEffect3D {
     // Throws `std::invalid_argument` for a color that holds a number that is not finite, which the message names, such as `ink of a halftone`.
     static void checkColor(const math::Color& color, std::string_view name);
 
-    // The farthest that the effect may read from a pixel of the frame in pixels inside a tile of a capture, 0 in a whole view, which has no bound.
-    [[nodiscard]] static float getReach(const Frame& frame) noexcept;
-
   private:
     struct State;
     std::unique_ptr<State> state;

@@ -65,9 +65,9 @@ Glitch3D::Result Glitch3D::render(const Frame& frame) {
     time = moves ? std::fmod(time + frame.seconds * chosen.rate, kSeedCycle) : 0.0F;
 
     // A tile of a capture holds the pixels within its reach alone, so a band slips no farther there.
-    const float width = static_cast<float>(frame.width);
-    const float whole = width * static_cast<float>(frame.tile.width) / frame.eyes.front().reconstruction.size[0];
-    const float reach = getReach(frame);
+    const auto width = static_cast<float>(frame.width);
+    const auto whole = static_cast<float>(frame.tile.width);
+    const auto reach = static_cast<float>(frame.tile.reach);
     const float slip = reach > 0.0F ? std::min(chosen.slip * whole, reach) : chosen.slip * whole;
     PostMaterial3D& material = prepareMaterial(frame);
     material.set("fault", std::array{chosen.strength, std::floor(time), chosen.bandHeight, slip / width});

@@ -21,7 +21,7 @@ class TemporalAntialiasing3D final : public Antialiasing3D {
         void check() const;
     };
 
-    // The count of the offsets that the jitter runs through before it repeats.
+    // The count of the offsets that the jitter of a view at the size of its light runs through before it repeats, which grows with the pixels of the light in a pixel of the view up to `ViewEffect3D::kNoiseFrames`.
     static constexpr std::uint64_t kJitterFrames = 8;
 
     // Throws `std::invalid_argument` for options that `Options::check` refuses.
@@ -34,7 +34,7 @@ class TemporalAntialiasing3D final : public Antialiasing3D {
 
     [[nodiscard]] Support getSupport(Tier3D tier, const gpu::Device::Capabilities& capabilities) const override;
     [[nodiscard]] Needs getNeeds(Tier3D tier, const gpu::Device::Capabilities& capabilities) const override;
-    [[nodiscard]] math::Vec2 getJitter(std::uint64_t frame) const override;
+    [[nodiscard]] math::Vec2 getJitter(std::uint64_t frame, float enlargement) const override;
     Result render(const Frame& frame) override;
     [[nodiscard]] std::vector<std::string> getTileChanges(int reach) const override;
 

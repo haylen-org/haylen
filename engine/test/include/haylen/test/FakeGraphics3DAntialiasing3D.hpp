@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `a2813162ffa9d7f3a300075f39e6328b73d42f5103bb809d018d28dad8ef58f4`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `4f12036681aa2566ca1f189ccd257217062fc27e069bc13192efab4953155068`.
 #pragma once
 
 #include <functional>
@@ -14,7 +14,7 @@ class FakeGraphics3DAntialiasing3D final : public haylen::graphics3d::Antialiasi
   public:
     struct Answers {
         std::function<haylen::graphics3d::Antialiasing3DClient::Needs()> getNeeds;
-        std::function<haylen::math::Vec2(std::uint64_t frame)> getJitter;
+        std::function<haylen::math::Vec2(std::uint64_t frame, float enlargement)> getJitter;
         std::function<haylen::graphics3d::Antialiasing3DClient::Result(const haylen::graphics3d::Antialiasing3DClient::Frame& frame)> render;
     };
 
@@ -29,10 +29,10 @@ class FakeGraphics3DAntialiasing3D final : public haylen::graphics3d::Antialiasi
         return {};
     }
 
-    [[nodiscard]] haylen::math::Vec2 getJitter(std::uint64_t frame) override {
+    [[nodiscard]] haylen::math::Vec2 getJitter(std::uint64_t frame, float enlargement) override {
         calls.emplace_back("getJitter");
         if (answers.getJitter) {
-            return answers.getJitter(frame);
+            return answers.getJitter(frame, enlargement);
         }
         return {};
     }

@@ -177,10 +177,12 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
         lookup.ground.first = ground.xz;
     }
     lookup.sides = haylen_triplanar(ground, f.face_normal, 1.0, 4.0);
-    lookup.x_slope_x = dFdx(lookup.sides.x);
-    lookup.x_slope_y = dFdy(lookup.sides.x);
-    lookup.z_slope_x = dFdx(lookup.sides.z);
-    lookup.z_slope_y = dFdy(lookup.sides.z);
+    lookup.ground.slope_x *= haylen_texture_scale();
+    lookup.ground.slope_y *= haylen_texture_scale();
+    lookup.x_slope_x = dFdx(lookup.sides.x) * haylen_texture_scale();
+    lookup.x_slope_y = dFdy(lookup.sides.x) * haylen_texture_scale();
+    lookup.z_slope_x = dFdx(lookup.sides.z) * haylen_texture_scale();
+    lookup.z_slope_y = dFdy(lookup.sides.z) * haylen_texture_scale();
     lookup.steep = 1.0 - smoothstep(terrain_settings.w, terrain_settings.z, abs(f.face_normal.y));
     float far = smoothstep(terrain_distance.x, terrain_distance.y, f.view_depth);
 

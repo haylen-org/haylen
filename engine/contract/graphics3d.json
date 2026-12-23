@@ -1248,6 +1248,11 @@
               "name": "color",
               "type": "bool",
               "documentation": "Whether the view keeps its colors in an image of its own, which the frame names in `color`."
+            },
+            {
+              "name": "upscales",
+              "type": "bool",
+              "documentation": "Whether the method takes the light of a view smaller than its area to the size of the area, where the camera asks for it with the upscaling `temporal`. A camera with that upscaling refuses a method without it."
             }
           ]
         },
@@ -1276,6 +1281,11 @@
               "documentation": "The size of each eye in pixels."
             },
             {
+              "name": "outputSize",
+              "type": "vec2",
+              "documentation": "The size of the light that the method returns, in pixels: the size of the area of the view where the method upscales it, and `size` everywhere else."
+            },
+            {
               "name": "compresses",
               "type": "bool",
               "documentation": "Whether the light is compressed as x / (1 + x), as in a view of 8 bits."
@@ -1288,7 +1298,7 @@
             {
               "name": "output",
               "type": "u64",
-              "documentation": "An image of the size and the format of the light that the method may write its result into."
+              "documentation": "An image of the size `outputSize` and the format of the light that the method may write its result into."
             },
             {
               "name": "additive",
@@ -1338,7 +1348,7 @@
             {
               "name": "history",
               "type": "bool",
-              "documentation": "Whether the frames before show the same view, which is false in the first frame of a slot, after the view changed its size and after a cut of its camera."
+              "documentation": "Whether the frames before show the same view, which is false in the first frame of a slot, after `outputSize` changed, after a cut of its camera and after a frame that another method smoothed. A view that the method upscales may change `size` from frame to frame within one history."
             },
             {
               "name": "stillFrames",
@@ -1415,6 +1425,11 @@
               "name": "frame",
               "type": "u64",
               "documentation": "The count of the frames that the slot of the view drew before."
+            },
+            {
+              "name": "enlargement",
+              "type": "f32",
+              "documentation": "The pixels of the output in a pixel of the view along a side, 1 for a view that the method does not upscale. A larger one needs more offsets to reach every pixel of the output."
             }
           ],
           "returns": {

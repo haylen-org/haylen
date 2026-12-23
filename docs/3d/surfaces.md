@@ -166,6 +166,12 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
 @variants surface3d (caster)
 ```
 
+A view whose antialiasing [upscales](rendering.md#upscaling) shows more detail than its own pixels hold, so its textures need the mip level of the larger image. The function `haylen_texture_scale()` gives the share of the slopes of texture coordinates that finds that level, below 1 in such a view and 1 in every other, and the surfaces of the engine take it. A surface shader of an app takes it through `textureGrad`:
+
+```glsl
+vec4 color = textureGrad(sampler2D(paint_texture, paint_sampler), f.uv, dFdx(f.uv) * haylen_texture_scale(), dFdy(f.uv) * haylen_texture_scale());
+```
+
 The library `haylen/3d/sampling3d.glsl`, which the contract includes, gives surfaces two lookups that hide the tiles of a texture. Triplanar mapping, `haylen_triplanar` with `haylen_triplanar_blend` and `haylen_triplanar_normal`, takes a texture along the three axes of the world and blends the projections by the normal, so steep faces and caves show no stretched texels. Stochastic tiling, `haylen_stochastic` with `haylen_stochastic_blend`, samples a texture at three shifted places of a grid of hexagons and blends them, so a texture repeated over a large surface shows no pattern. Each function gives the places to sample and the weights to blend, and the surface samples its own textures there, since the shader languages pass no texture to a function. The function `haylen_coordinate_frame(f, normal, coordinates)` gives the frame in the world of any two coordinates that run over the surface, such as the coordinates of one plane of a triplanar lookup, so a normal texture read along them tilts the normal the right way, as `haylen_map_normal` does along the texture coordinates.
 
 ## Uniforms and textures of a material

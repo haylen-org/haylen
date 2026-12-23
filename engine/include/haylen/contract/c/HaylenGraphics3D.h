@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `660b16a7c0882e5ebc9abd1d3338c1790eabde2046895ab3c1702cf6d6487175`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `77dcfef3b4e2b25256866e280f3a40db8788f6753fb318061102be55bc75d028`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -17,6 +17,7 @@ typedef struct HaylenGraphics3DAntialiasing3DNeeds {
     bool jitter;
     bool reactive;
     bool color;
+    bool upscales;
 } HaylenGraphics3DAntialiasing3DNeeds;
 
 // The id of the type of `HaylenGraphics3DAntialiasing3DNeeds`, the hash of `haylen.graphics3d.Antialiasing3D.Needs`.
@@ -29,6 +30,7 @@ typedef struct HaylenGraphics3DAntialiasing3DFrame {
     uint64_t frame;
     uint32_t views;
     HaylenVec2 size;
+    HaylenVec2 outputSize;
     bool compresses;
     uint64_t light;
     uint64_t output;
@@ -333,7 +335,7 @@ typedef struct HaylenGraphics3DAntialiasing3DTable {
     // Returns what the method reads of a view, which the renderer asks once when the method is added.
     HaylenResult (*getNeeds)(void* self, HaylenGraphics3DAntialiasing3DNeeds* result, HaylenError* error);
     // Returns the offset of the samples of a view in a frame, in pixels right and down, within half a pixel of the center.
-    HaylenResult (*getJitter)(void* self, uint64_t frame, HaylenVec2* result, HaylenError* error);
+    HaylenResult (*getJitter)(void* self, uint64_t frame, float enlargement, HaylenVec2* result, HaylenError* error);
     // Smooths the light of the view between the passes of its frame and returns the images that hold the result.
     HaylenResult (*render)(void* self, const HaylenGraphics3DAntialiasing3DFrame* frame, HaylenGraphics3DAntialiasing3DResult* result, HaylenError* error);
 } HaylenGraphics3DAntialiasing3DTable;

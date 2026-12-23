@@ -46,7 +46,7 @@ class Graphics3DContractTest : public ::testing::Test {
             return {.motion = true, .jitter = true};
         }
 
-        [[nodiscard]] math::Vec2 getJitter(std::uint64_t frame) override {
+        [[nodiscard]] math::Vec2 getJitter(std::uint64_t frame, float) override {
             return {frame % 2 == 0 ? 0.25F : -0.25F, 0.0F};
         }
 
@@ -60,20 +60,20 @@ class Graphics3DContractTest : public ::testing::Test {
         Antialiasing3DClient::Frame last;
     };
 
-    // An upscaler of a plugin that asks for the reactive mask and the colors of the view, keeps the last frame it smoothed and hands the light back as it is.
+    // An upscaler of a plugin that asks for the reactive mask and the colors of the view, keeps every frame it smoothed and hands its output back.
     class UpscalingAntialiasing final : public Antialiasing3DProvider {
       public:
         [[nodiscard]] Antialiasing3DClient::Needs getNeeds() override {
-            return {.motion = true, .jitter = true, .reactive = true, .color = true};
+            return {.motion = true, .jitter = true, .reactive = true, .color = true, .upscales = true};
         }
 
-        [[nodiscard]] math::Vec2 getJitter(std::uint64_t) override {
+        [[nodiscard]] math::Vec2 getJitter(std::uint64_t, float) override {
             return {};
         }
 
         [[nodiscard]] Antialiasing3DClient::Result render(const Antialiasing3DClient::Frame& frame) override {
             frames.push_back(frame);
-            return {.light = frame.light};
+            return {.light = frame.output};
         }
 
         std::vector<Antialiasing3DClient::Frame> frames;
@@ -201,7 +201,7 @@ TEST_F(Graphics3DContractTest, SmoothsTheViewsOfItsCamerasWithTheAntialiasingOfA
     EXPECT_NE(method.last.motion, 0U);
     EXPECT_EQ(method.last.views, 1U);
     EXPECT_TRUE(method.last.history);
-    EXPECT_EQ(method.last.jitter, method.getJitter(method.last.frame));
+    EXPECT_EQ(method.last.jitter, method.getJitter(method.last.frame, 1.0F));
     EXPECT_EQ(method.last.previousJitter, -method.last.jitter);
     EXPECT_GT(method.last.size.x, 0.0F);
 
@@ -212,7 +212,7 @@ TEST_F(Graphics3DContractTest, SmoothsTheViewsOfItsCamerasWithTheAntialiasingOfA
     ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
 }
 
-// An upscaler of a plugin reads the exposure of the camera, the automatic exposure that the view applied in the frame before, the reactive mask that the blended surfaces of reactive materials draw their alpha into and the colors that the view keeps before anything draws over it.
+// An upscaler of a plugin takes a view of half the size to the size of its area, and reads the exposure of the camera, the automatic exposure that the view applied in the frame before, the reactive mask that the blended surfaces of reactive materials draw their alpha into and the colors that the view keeps before anything draws over it.
 TEST_F(Graphics3DContractTest, HandsTheExposureTheReactiveMaskAndTheColorsOfAViewToAnUpscalerOfAPlugin) {
     Material3D::Options smoke{.alphaMode = Material3D::AlphaMode::Blend};
     Material3D::Options decal = smoke;
@@ -224,6 +224,8 @@ TEST_F(Graphics3DContractTest, HandsTheExposureTheReactiveMaskAndTheColorsOfAVie
     UpscalingAntialiasing method;
     const HaylenHandle added = fixture.engine().getClient<Antialiasings3DClient>().add("upscaler", method.getClient(), 0);
     camera.antialiasing = "upscaler";
+    camera.upscaling = Camera3D::Upscaling::Temporal;
+    camera.resolutionScale = 0.5F;
     camera.exposure = 0.5F;
     camera.autoExposure = Camera3D::AutoExposure{};
     fixture.frames(2);
@@ -237,6 +239,8 @@ TEST_F(Graphics3DContractTest, HandsTheExposureTheReactiveMaskAndTheColorsOfAVie
     EXPECT_NE(second.reactive, 0U);
     EXPECT_NE(second.color, 0U);
     EXPECT_EQ(second.color, first.color);
+    EXPECT_NEAR(second.outputSize.x, second.size.x * 2.0F, 1.0F);
+    EXPECT_NEAR(second.outputSize.y, second.size.y * 2.0F, 1.0F);
 
     int reactiveDraws = 0;
     for (const gpu::NullDevice::PassRecord& pass : fixture.device().getGpu().getLastFrame().passes) {

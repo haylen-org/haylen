@@ -385,7 +385,7 @@ Samples smooth the edges of triangles, but not what one surface draws inside a p
 | `fxaa` | Finds the edges that one frame shows by the contrast of their brightness and reads the light across each edge. | Devices with little time to spare, views that hold still, and views that must not depend on the frames before. It softens the image a little and keeps the edges of details thinner than a pixel. |
 | `smaa` | Finds the stairs that the edges of one frame show, follows each edge to its ends and blends each pixel across the edge by how much of it the line through the stair covers. | Views that need sharp images without a history, such as stills, captures, user interfaces in 3D and views of text and lines. It keeps the image sharp away from edges and keeps the sharp corners of shapes, but like `fxaa` it cannot rebuild details thinner than a pixel. |
 
-Temporal antialiasing offsets the samples along the points of the sequence of Halton in bases 2 and 3, a different share of a pixel in each of 8 frames. The view draws a G-buffer with the motion of each pixel since the frame before, without the offsets, and the history follows that motion to where each surface lay, reads it through a cubic filter that keeps it sharp, and clips it to the spread of the light around the pixel, so a surface that moves or uncovers another takes its new light at once and leaves no trail. It works on light compressed by its brightest channel, so a bright highlight weighs no more than a dim pixel on an edge. Blended surfaces draw no motion, so they move with the surfaces behind them and can smear a little. The history starts over in the first frame, after the view changes its size, after `camera:cut()`, which an app calls when it cuts to another shot, and for an instance that `world:teleport` moves without motion. A camera with temporal antialiasing that names no `samples` draws one sample in each pixel, since the history gathers far more.
+Temporal antialiasing offsets the samples along the points of the sequence of Halton in bases 2 and 3, a different share of a pixel in each of 8 frames. The view draws a G-buffer with the motion of each pixel since the frame before, without the offsets, and the history follows that motion to where each surface lay, reads it through a cubic filter that keeps it sharp, and clips it to the spread of the light around the pixel, so a surface that moves or uncovers another takes its new light at once and leaves no trail. It works on light compressed by its brightest channel, so a bright highlight weighs no more than a dim pixel on an edge. Blended surfaces draw no motion, so they move with the surfaces behind them and can smear a little. The history starts over in the first frame, after the view changes its size without [upscaling](#upscaling), after `camera:cut()`, which an app calls when it cuts to another shot, and for an instance that `world:teleport` moves without motion. A camera with temporal antialiasing that names no `samples` draws one sample in each pixel, since the history gathers far more.
 
 ```lua
 local camera = graphics3d.newCamera({position = m.vec3(0, 2, 6), samples = 1, antialiasing = 'temporal'})
@@ -471,6 +471,7 @@ An upscaler or a frame generation of a maker of GPUs reads more of a view than i
 
 - The motion of each pixel and the depth of the G-buffer, with `motion`, and a jitter of its own in every frame, with `jitter`.
 - The exposure: the light already carries the exposure of the camera, which the frame gives in `exposure`, and a view whose camera adapts its exposure names in `autoExposure` the image of one texel that holds in stops the automatic exposure that its output applied in the frame before, the exposure that the method tone maps its history with, since the view measures the exposure of the frame only after the method smoothed its light.
+- A view smaller than its area, with `upscales`: where the `upscaling` of the camera is `'temporal'`, the method returns light of the size of the area, `outputSize`, instead of the size of the view, `size`. Its `getJitter` then hears in `enlargement` how many pixels of the area lie in a pixel of the view along a side. A camera with that upscaling refuses a method without `upscales`.
 - The reactive mask, with `reactive`: once the surfaces of the view drew, the view draws the alpha of every blended surface whose material keeps `reactive` on into an image of one byte, tested against the depth of its opaque surfaces, so each pixel holds how much smoke, sparks, glass and particles cover it, and the upscaler trusts the history of those pixels less. A blended surface that moves with what lies behind it, such as a decal, turns `reactive` off in its material.
 - The colors of the view without the GUI, with `color`: once the output of the view drew, the view lands its colors into an image of its own of the size of its area, encoded for the display, as it lands them on the screen before any canvas or GUI draws over it, and keeps the image until it draws again, so a presenter that generates frames reads it with the image of the screen, as [presenters](../graphics/rendering.md#presenters) describe.
 
@@ -482,14 +483,14 @@ class Upscaler final : public haylen::graphics3d::Antialiasing3D {
     }
 
     Needs getNeeds(haylen::graphics3d::Tier3D, const haylen::gpu::Device::Capabilities&) const override {
-        return {.motion = true, .jitter = true, .reactive = true, .color = true};
+        return {.motion = true, .jitter = true, .reactive = true, .color = true, .upscales = true};
     }
 
-    haylen::math::Vec2 getJitter(std::uint64_t frame) const override {
-        return middleware.jitter(frame);
+    haylen::math::Vec2 getJitter(std::uint64_t frame, float enlargement) const override {
+        return middleware.jitter(frame, enlargement);
     }
 
-    // The light, the depth, the motion, the reactive mask and the exposure of the view go to the middleware, which writes the output.
+    // The light, the depth, the motion, the reactive mask and the exposure of the view go to the middleware, which writes the output of "outputWidth" by "outputHeight" pixels.
     Result render(const Frame& frame) override {
         middleware.upscale(frame.light, frame.depth, frame.motion, frame.reactive, frame.autoExposure, frame.exposure, frame.output);
         middleware.keepColors(frame.view, frame.color);
@@ -527,9 +528,10 @@ The `upscaling` of a camera picks how a view that draws fewer pixels than its ar
 | --- | --- | --- |
 | `'linear'` | Each pixel mixes the pixels of the view around it. The image is soft, and it costs the least. | Slow devices, and views where a soft image is fine. |
 | `'sharp'` | A filter finds the edges of the view and rebuilds them without stairs, and a second pass brings the contrast of fine detail back. | A view that saves time without looking soft. |
+| `'temporal'` | The [antialiasing](#antialiasing) of the camera gathers the samples of many frames into the pixels of the area, and a second pass brings the contrast of fine detail back. | Most 3D apps that draw below the size of the screen. It shows the most detail, and it needs `antialiasing = 'temporal'`. |
 | `'nearest'` | Each pixel of the view shows as a square of one color. | The look of pixel art in 3D. |
 
-The number `sharpness` tells how much contrast `'sharp'` brings back, from 0 for none to 1, and 0.5 is its default. The sharpening also runs at a scale of 1, so a scale that changes while the app runs keeps its look. The filter reads one frame, so it cannot show detail that the smaller view missed.
+The number `sharpness` tells how much contrast `'sharp'` and `'temporal'` bring back, from 0 for none to 1, and 0.5 is its default. The sharpening also runs at a scale of 1, so a scale that changes while the app runs keeps its look. The filter of `'sharp'` reads one frame, so it cannot show detail that the smaller view missed.
 
 ```lua
 -- Three quarters of the pixels on each side, with crisp edges.
@@ -537,6 +539,20 @@ camera.resolutionScale = 0.75
 camera.upscaling = 'sharp'
 camera.sharpness = 0.6
 ```
+
+The upscaling `'temporal'` shows detail that no single frame holds. Temporal antialiasing moves the samples of the view by a share of a pixel in every frame. Below the size of the area, each frame shows other points of the scene, and the history keeps them at the size of the area. Each pixel of the area takes the samples close to it: a sample at its middle counts in full, and one between two pixels counts little. A smaller view needs more frames to reach every pixel, so the samples run through 32 places at half the size and 64 at a third or below.
+
+```lua
+-- A quarter of the pixels, gathered to the size of the screen.
+camera.resolutionScale = 0.5
+camera.antialiasing = 'temporal'
+camera.upscaling = 'temporal'
+```
+
+- The textures of the surfaces take the mip level of the larger image, so they stay as sharp as at the full size. A surface shader of an app does it with [`haylen_texture_scale()`](surfaces.md#the-surface-hook).
+- The effects of the lens, such as bloom, motion blur and depth of field, run on the larger light, so they cost what they cost at the full size. The effects of the screen, such as ambient occlusion, run at the size of the view.
+- The scale may change in any frame: the history goes on and nothing flashes, while the effects of the screen start their own histories over.
+- A device that cannot run the antialiasing stretches the view as `'linear'` does.
 
 ### Pixel art in 3D
 

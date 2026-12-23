@@ -81,8 +81,4 @@ void ShaderEffect3D::checkColor(const math::Color& color, std::string_view name)
     }
 }
 
-float ShaderEffect3D::getReach(const Frame& frame) noexcept {
-    return std::floor(static_cast<float>(frame.tile.reach) * static_cast<float>(frame.width) / frame.eyes.front().reconstruction.size[0]);
-}
-
 } // namespace haylen::graphics3d
