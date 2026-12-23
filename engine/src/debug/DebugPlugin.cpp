@@ -585,16 +585,23 @@ void DebugPlugin::setInspectorVisible(bool value) {
 }
 
 void DebugPlugin::setTexturesVisible(bool value) {
-    if (value && !consoleEnabled) {
-        throw std::logic_error("The texture window is off outside development runs. Set \"debug.console\" to true in \"haylen.json\" to turn it on.");
+    if (value) {
+        requireTexturesWindow();
     }
 
     texturesVisible = value;
 }
 
 void DebugPlugin::showTexture(const graphics::Texture& texture, const graphics::TextureDisplay& display) {
+    requireTexturesWindow();
     texturesWindow->choose(texture, display);
-    setTexturesVisible(true);
+    texturesVisible = true;
+}
+
+void DebugPlugin::requireTexturesWindow() const {
+    if (!consoleEnabled) {
+        throw std::logic_error("The texture window is off outside development runs. Set \"debug.console\" to true in \"haylen.json\" to turn it on.");
+    }
 }
 
 void DebugPlugin::readTextures(std::vector<graphics::Texture>& textures) const {
