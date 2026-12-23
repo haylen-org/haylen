@@ -36,8 +36,8 @@ class Features3D final {
         std::array<std::string_view, 2> needs{};
     };
 
-    static constexpr std::array<Package, 53> kPackages{{
-        {"anchor3d", {"screenEffects"}}, {"bend3d", {}}, {"bloom3d", {}}, {"camera3d", {}}, {"clusters3d", {}}, {"colorvision3d", {}}, {"contact3d", {"screenEffects"}}, {"contour3d", {"contours"}}, {"culling3d", {}}, {"debug3d", {}}, {"decals3d", {}}, {"denoise3d", {"screenEffects"}}, {"environment3d", {}}, {"exposure3d", {}}, {"flare3d", {}}, {"flash3d", {}}, {"foliage3d", {}}, {"fur3d", {"alphaMask"}}, {"fxaa3d", {}}, {"history3d", {}}, {"impostor3d", {}}, {"mask3d", {}}, {"mesh3d", {}}, {"occlusion3d", {"screenEffects"}}, {"outline3d", {"outlines", "screenEffects"}}, {"particle3d", {}}, {"preskin3d", {"shadows"}}, {"present3d", {}}, {"reflection3d", {"screenEffects"}}, {"resolve3d", {}}, {"scale3d", {}}, {"screenshadows3d", {"shadows", "screenEffects"}}, {"shadowtiles3d", {}}, {"shafts3d", {}}, {"sky3d", {}}, {"smaa3d", {}}, {"splat3d", {}}, {"splatsort3d", {}}, {"sprite3d", {}}, {"taa3d", {}}, {"terrain3d", {}}, {"text3d", {"vertexColors"}}, {"tone3d-aces", {}}, {"tone3d-agx", {}}, {"tone3d-cineon", {}}, {"tone3d-neutral", {}}, {"tone3d-none", {}}, {"tone3d-reinhard", {}}, {"trail3d", {"materialTextures", "vertexColors"}}, {"transition3d", {}}, {"vertexanimation3d", {}}, {"water3d", {}}, {"weighted3d", {"weightedTransparency"}},
+    static constexpr std::array<Package, 54> kPackages{{
+        {"anchor3d", {"screenEffects"}}, {"bend3d", {}}, {"bloom3d", {}}, {"camera3d", {}}, {"clusters3d", {}}, {"colorvision3d", {}}, {"contact3d", {"screenEffects"}}, {"contour3d", {"contours"}}, {"culling3d", {}}, {"debug3d", {}}, {"decals3d", {}}, {"denoise3d", {"screenEffects"}}, {"environment3d", {}}, {"exposure3d", {}}, {"flare3d", {}}, {"flash3d", {}}, {"foliage3d", {}}, {"fur3d", {"alphaMask"}}, {"fxaa3d", {}}, {"history3d", {}}, {"impostor3d", {}}, {"lens3d", {}}, {"mask3d", {}}, {"mesh3d", {}}, {"occlusion3d", {"screenEffects"}}, {"outline3d", {"outlines", "screenEffects"}}, {"particle3d", {}}, {"preskin3d", {"shadows"}}, {"present3d", {}}, {"reflection3d", {"screenEffects"}}, {"resolve3d", {}}, {"scale3d", {}}, {"screenshadows3d", {"shadows", "screenEffects"}}, {"shadowtiles3d", {}}, {"shafts3d", {}}, {"sky3d", {}}, {"smaa3d", {}}, {"splat3d", {}}, {"splatsort3d", {}}, {"sprite3d", {}}, {"taa3d", {}}, {"terrain3d", {}}, {"text3d", {"vertexColors"}}, {"tone3d-aces", {}}, {"tone3d-agx", {}}, {"tone3d-cineon", {}}, {"tone3d-neutral", {}}, {"tone3d-none", {}}, {"tone3d-reinhard", {}}, {"trail3d", {"materialTextures", "vertexColors"}}, {"transition3d", {}}, {"vertexanimation3d", {}}, {"water3d", {}}, {"weighted3d", {"weightedTransparency"}},
     }};
 
     // The features of an app without the key, which keeps every feature.
@@ -63,6 +63,7 @@ class Features3D final {
 
     // The features of the shaders of 3D that the app lacks, in the order of `kShaderFeatures`, none for an app without the key, whose variants the compiler of the surface and raw shaders of the app leaves out.
     [[nodiscard]] std::vector<std::string_view> getLeftOutShaderFeatures() const;
+
     // The feature of the app that a shader package of 3D needs and the app lacks, or nothing when the app carries the package. Throws `std::invalid_argument` for a name that is no package of 3D.
     [[nodiscard]] std::optional<std::string_view> findMissingPackage(std::string_view package) const;
 
