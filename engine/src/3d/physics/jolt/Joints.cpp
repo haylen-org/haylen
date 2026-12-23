@@ -183,12 +183,12 @@ Joints::JointId Joints::create(Joint::Type type, BodyId firstId, std::optional<B
         settings.mPoint2 = secondPoint;
         settings.mHingeAxis1 = settings.mHingeAxis2 = axis;
         settings.mNormalAxis1 = settings.mNormalAxis2 = normal;
-        settings.mLimitsMin = options.lower.value_or(-JPH::JPH_PI);
-        settings.mLimitsMax = options.upper.value_or(JPH::JPH_PI);
         settings.mLimitsSpringSettings = toJolt(options.limitSpring);
         settings.mMaxFrictionTorque = options.friction;
         settings.mMotorSettings = toJolt(options.motor);
-        constraint = settings.Create(first, second);
+        JPH::Ref<JPH::HingeConstraint> hinge = static_cast<JPH::HingeConstraint*>(settings.Create(first, second));
+        hinge->SetLimits(options.lower.value_or(-JPH::JPH_PI), options.upper.value_or(JPH::JPH_PI));
+        constraint = hinge;
         break;
     }
     case Joint::Type::Slider: {
@@ -197,12 +197,12 @@ Joints::JointId Joints::create(Joint::Type type, BodyId firstId, std::optional<B
         settings.mPoint2 = secondPoint;
         settings.mSliderAxis1 = settings.mSliderAxis2 = axis;
         settings.mNormalAxis1 = settings.mNormalAxis2 = normal;
-        settings.mLimitsMin = options.lower.value_or(-FLT_MAX);
-        settings.mLimitsMax = options.upper.value_or(FLT_MAX);
         settings.mLimitsSpringSettings = toJolt(options.limitSpring);
         settings.mMaxFrictionForce = options.friction;
         settings.mMotorSettings = toJolt(options.motor);
-        constraint = settings.Create(first, second);
+        JPH::Ref<JPH::SliderConstraint> slider = static_cast<JPH::SliderConstraint*>(settings.Create(first, second));
+        slider->SetLimits(options.lower.value_or(-FLT_MAX), options.upper.value_or(FLT_MAX));
+        constraint = slider;
         break;
     }
     case Joint::Type::Cone: {
