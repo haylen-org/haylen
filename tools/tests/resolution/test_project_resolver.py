@@ -16,6 +16,7 @@ from haylen.model.prebuilt_engine_part import PrebuiltEnginePart
 from haylen.model.product_request import ProductRequest
 from haylen.model.target import Target
 from haylen.model.target_environment import TargetEnvironment
+from haylen.resolution.app_package import AppPackage
 from tests.support.fake_backend import FakeBackend
 from tests.support.tooling_fixture import ToolingFixture
 
@@ -179,6 +180,32 @@ class ProjectResolverTest:
         assert urls == ["https://example.com/eu", "https://example.com/car", "https://example.com/screen", "https://example.com/kit"]
         assert all(condition.holds for condition in project.conditions)
         assert project.describe()["conditions"][1] == {"type": "fake.package", "owner": "kit", "origin": project.conditions[1].origin, "when": 'The parameter "mode" is "car".', "holds": True}
+
+    def test_the_files_that_a_plugin_loads_at_run_time_reach_every_package_of_the_app_as_they_are(self, tmp_path):
+        fixture = ToolingFixture(tmp_path)
+        fixture.sdk()
+        plugin = {
+            "parameters": {"scans": {"type": "boolean", "default": False, "description": "Whether the kit loads scans."}},
+            "contributions": [
+                {"type": "assetFormat", "platforms": ["fake"], "files": [".fbx", ".abc"]},
+                {"type": "assetFormat", "platforms": ["fake"], "files": [".ply"], "when": {"parameter": "scans", "equals": True}},
+            ],
+        }
+        for name, parameters, loaded in (("models", {}, {".fbx", ".abc"}), ("scans", {"scans": True}, {".fbx", ".abc", ".ply"})):
+            app = fixture.app({"plugins": {"kit": {"parameters": parameters}}}, name)
+            fixture.plugin(app, "kit", plugin)
+            package = fixture.resolve(app).package
+            assert package.loaded == loaded
+            assert AppPackage.read(fixture.context, app).loaded == loaded
+            assert [package.converts(f"content/{file}") for file in ("ship.FBX", "cave.ply", "rock.stl")] == [False, ".ply" not in loaded, True]
+
+    def test_the_files_of_an_asset_format_are_suffixes_in_lowercase(self, tmp_path):
+        fixture = ToolingFixture(tmp_path)
+        fixture.sdk()
+        app = fixture.app({"plugins": {"kit": {}}})
+        fixture.plugin(app, "kit", {"contributions": [{"type": "assetFormat", "platforms": ["fake"], "files": ["*.FBX"]}]})
+        with pytest.raises(UnsupportedTargetError, match='Item 1 of "files" has the value "\\*\\.FBX", which does not have the form the key takes\\.'):
+            fixture.resolve(app)
 
     def test_a_contribution_whose_condition_does_not_hold_still_names_a_type_of_the_platform(self, tmp_path):
         fixture = ToolingFixture(tmp_path)

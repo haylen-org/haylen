@@ -33,6 +33,7 @@ from haylen.model.resolved_product import ResolvedProduct
 from haylen.model.resolved_project import ResolvedProject
 from haylen.model.resolved_value import ResolvedValue
 from haylen.model.target import Target
+from haylen.resolution.app_package import AppPackage
 from haylen.resolution.contribution_merger import ContributionMerger
 from haylen.resolution.language_runtimes import LanguageRuntimes
 from haylen.resolution.plugin_resolver import PluginResolver
@@ -58,7 +59,9 @@ class ProjectResolver:
     environment: Mapping[str, str]
 
     # The contribution types that the tooling reads itself on every platform, whatever the backend of the build declares.
-    TOOLING_TYPES = frozenset({CoreContributions.MINIMUM_SYSTEM_VERSION, CoreContributions.TOOL_EXTENSION, CoreContributions.PACKAGE_FORMATS, CoreContributions.LANGUAGE_RUNTIME})
+    TOOLING_TYPES = frozenset(
+        {CoreContributions.MINIMUM_SYSTEM_VERSION, CoreContributions.TOOL_EXTENSION, CoreContributions.PACKAGE_FORMATS, CoreContributions.LANGUAGE_RUNTIME, CoreContributions.ASSET_FORMAT}
+    )
     # Why a Release build needs the identifier that `haylen.json` names.
     RELEASE_IDENTIFIER = "A Release build ships the protected release of the app, whose content keys are kept per identifier"
 
@@ -101,7 +104,7 @@ class ProjectResolver:
         folders = ProductFolders.of(app.folder, identity)
         plugin_folders = {plugin.id: plugin.folder for plugin in resolved.plugins}
         kind = None if runtime is None else str(runtime.field("kind"))
-        package = PackageLayout.of_app(app, plugin_folders, folders.shaders, folders.processed, ProjectResolver.converted(merged), kind, description.platform)
+        package = PackageLayout.of_app(app, plugin_folders, folders.shaders, folders.processed, ProjectResolver.converted(merged), kind, description.platform, AppPackage.loaded_files(merged))
         permissions = Frozen.freeze({permission: plugin.id for plugin in resolved.plugins for permission in plugin.manifest.permissions})
         settings, defaulted = ProjectResolver.settings(sections, self.registry.override_sections(), description.platform)
 
@@ -187,13 +190,14 @@ class ProjectResolver:
 
     @staticmethod
     def contribution_types(registry: BackendRegistry, platform: str) -> Mapping[str, ContributionType]:
-        """Returns the contribution types that plugins may give for a platform: the ones its backends declare and the types that the tooling reads itself on every platform, the oldest system version, the tool extensions, the package formats and the language runtimes, and the development environment where a backend starts the Debug runs of the platform with it."""
+        """Returns the contribution types that plugins may give for a platform: the ones its backends declare and the types that the tooling reads itself on every platform, the oldest system version, the tool extensions, the package formats, the language runtimes and the files that plugins load at run time, and the development environment where a backend starts the Debug runs of the platform with it."""
         platforms = frozenset({platform})
         types = dict(registry.contribution_types(platform))
         types[CoreContributions.MINIMUM_SYSTEM_VERSION] = CoreContributions.minimum_system_version(platforms)
         types[CoreContributions.TOOL_EXTENSION] = CoreContributions.tool_extension(platforms, ToolProtocol.engine().kinds)
         types[CoreContributions.PACKAGE_FORMATS] = CoreContributions.package_formats(platforms)
         types[CoreContributions.LANGUAGE_RUNTIME] = CoreContributions.language_runtime(platforms)
+        types[CoreContributions.ASSET_FORMAT] = CoreContributions.asset_format(platforms)
         if platform in registry.development_environment():
             types[CoreContributions.DEVELOPMENT_ENVIRONMENT] = CoreContributions.development_environment(platforms)
         return types

@@ -50,15 +50,72 @@ A file that a model cannot draw fails its load with a sentence that names the fi
 
 ## Models of other formats
 
-The engine reads glTF alone, so a model of another format joins an app as a GLB file that the command `haylen app import` writes into its content once, through Blender run without a window. It reads FBX, OBJ, STL, PLY, USD, USDZ, Alembic, Blender files and BVH, and writes meters with `+Y` up, so the app builds and runs on every machine without Blender.
+The engine reads glTF alone. A model of another format becomes a GLB file on the machine that builds the app, through Blender run without a window. The tooling reads FBX, OBJ, STL, PLY, USD, USDZ, Alembic, Blender files and BVH, and writes meters with `+Y` up.
+
+There are two ways to bring such a model into an app:
+
+- **Save it in the content.** Every build converts it, and a development run converts it again as soon as it is saved. The app keeps the file of the artist alone, and each machine that builds the app needs Blender.
+- **Import it once.** The command `haylen app import` writes a GLB file into the content, so the app builds on machines without Blender.
+
+Both run Blender 4.2 or later, and the command `haylen doctor` shows the one that they find.
+
+### Models in the content
+
+Save `content/models/ship.fbx`, and the package carries `models/ship.glb` in its place. The app loads that path:
+
+```lua
+local assets = require('haylen.assets')
+
+-- The file in the content is "models/ship.fbx".
+local ship = assets.load('models/ship.glb')
+ship:instantiate(tree)
+```
+
+The profiles and rules of the section `models` of `haylen.json` match the path of the file that you saved, such as `models/ship.fbx`. Two keys of a profile belong to the conversion:
+
+| Key | What it does |
+| --- | --- |
+| `scale` | Gives the meters of one unit, such as `0.01` for an OBJ file in centimeters. FBX, USD and Blender files know their unit, so there it is a factor on their meters. |
+| `convert` | With `false`, keeps the model as it is, for an app that reads the file itself. |
+
+```json
+{
+  "models": {
+    "profiles": {
+      "scans": {"scale": 0.01, "weld": true, "optimize": true},
+      "sources": {"convert": false}
+    },
+    "rules": [
+      {"match": "models/scans/*.obj", "profile": "scans"},
+      {"match": "models/sources/**", "profile": "sources"}
+    ]
+  }
+}
+```
+
+The converted files lie in the import cache of the app, the folder `imported/` of its build folder. A model converts again only when it, its scale, Blender or a file that it reads changed, such as a texture or the `.mtl` file of an OBJ model. The materials of an OBJ model stay out of the package. An image beside a model is a file of the app like any other, so it reaches the package besides the copy inside the GLB file. Keep the images that only the model reads outside `content`, or import the model with the command.
+
+A glTF file converts too when it requires `KHR_materials_pbrSpecularGlossiness`, an archived extension that the engine does not read. Two files that would become the same GLB file, such as `ship.fbx` beside `ship.glb`, stop the build with both names, and so does a model on a machine without Blender. A development run prints the problem and keeps the last model that converted.
+
+A page of a web editor runs no Blender, so it plays the GLB files that a build made. A plugin that loads a format at run time names its files in an [`assetFormat`](../reference/plugin-json.md#types-of-the-core) contribution, and the package then carries them as they are. A [tool extension](../tools/extensions.md) that imports a format takes its files before Blender does.
+
+### Importing a model once
 
 ```sh
 haylen app import --model art/ship.fbx --output models/ship.glb
-haylen app import --model art/rock.obj --scale 0.01
+haylen app import --model art/rock.obj --scale 0.01 --license CC0-1.0 --author "Ana Lima"
 haylen app export --model models/ship.glb --format usdz --output exports/ship.usdz
 ```
 
-The option `--scale` gives the meters of one unit for a format without a unit, such as `0.01` for an OBJ file in centimeters. The command `haylen app export` writes a model of the app in the formats of Blender, such as USDZ for the previews of augmented reality and STL for 3D printing. The [command reference](../reference/commands.md#app-import) lists their options, and `haylen doctor` shows the Blender that they run.
+The source stays outside `content`, since a model inside it converts in the build. The option `--scale` is the `scale` of a profile. The command `haylen app export` writes a model of the app in the formats of Blender, such as USDZ for the previews of augmented reality and STL for 3D printing. The [command reference](../reference/commands.md#app-import) lists their options.
+
+### What a conversion keeps
+
+- Meshes, materials with their textures, skeletons, shape keys and the motion of objects and bones, with the motion that constraints make.
+- The modifiers of a Blender file, applied to the meshes. A mesh with shape keys keeps the keys and leaves out its other modifiers, and the build says so.
+- Where the model came from, in the [metadata](#source-and-license) of the GLB file: its path or the option `--source`, its license and its author.
+
+Cameras and lights stay out. A mesh whose vertices move by a cache, as Alembic files hold for cloth and water, keeps the shape of its first frame, since glTF holds no such animation, and the build says so. The build also names each texture and each material file that the model asks for and that does not exist.
 
 ## Preparing a model
 
@@ -93,7 +150,7 @@ A file exported from a modeling tool is rarely ready for a GPU. Its vertices rep
 }
 ```
 
-A rule gives the `.glb` and `.gltf` files whose asset paths match its pattern a profile, and the first rule that matches a model decides. A rule without a profile keeps its models as they are, and so does a model that no rule matches.
+A rule gives the models whose asset paths match its pattern a profile, and the first rule that matches a model decides. A rule without a profile keeps its models as they are, and so does a model that no rule matches. A model of [another format](#models-in-the-content) converts first, and its profile then prepares the GLB file.
 
 A prepared model keeps the path of its file, so no code changes when a profile does:
 

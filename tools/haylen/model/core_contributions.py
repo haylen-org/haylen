@@ -7,7 +7,7 @@ from haylen.model.merge_mode import MergeMode
 
 
 class CoreContributions:
-    """The contribution types that the core names, apart from the types of the backends, which take the name of their backend in front: the oldest system version that a plugin needs, which the core reads itself on every platform and which raises the minimum of the target only where the app allows it, the URL scheme of the links that open the app and the types of the files that open it, which each backend that declares them registers with its system, the app of a watch that comes with the app and the second product that runs the engine with part of the content of the app, such as an App Clip, which each backend that declares them builds next to the app, the language runtime of a plugin, which the tooling reads itself on every platform, the binaries and files that a plugin puts into the product, which each backend that declares them places where its platform finds them, the oldest version of a tool of the build that a plugin needs, which each backend checks against the tools that build its apps, and the tool extensions, package formats and development environment of a plugin, which the tooling reads itself on every platform."""
+    """The contribution types that the core names, apart from the types of the backends, which take the name of their backend in front: the oldest system version that a plugin needs, which the core reads itself on every platform and which raises the minimum of the target only where the app allows it, the URL scheme of the links that open the app and the types of the files that open it, which each backend that declares them registers with its system, the app of a watch that comes with the app and the second product that runs the engine with part of the content of the app, such as an App Clip, which each backend that declares them builds next to the app, the language runtime of a plugin, which the tooling reads itself on every platform, the binaries and files that a plugin puts into the product, which each backend that declares them places where its platform finds them, the oldest version of a tool of the build that a plugin needs, which each backend checks against the tools that build its apps, and the tool extensions, package formats, files of assets loaded at run time and development environment of a plugin, which the tooling reads itself on every platform."""
 
     MINIMUM_SYSTEM_VERSION = "minimumSystemVersion"
     URL_SCHEME = "urlScheme"
@@ -24,6 +24,7 @@ class CoreContributions:
     PACKAGE_FORMATS = "packageFormats"
     DEVELOPMENT_ENVIRONMENT = "developmentEnvironment"
     LANGUAGE_RUNTIME = "languageRuntime"
+    ASSET_FORMAT = "assetFormat"
     NAMES = frozenset(
         {
             MINIMUM_SYSTEM_VERSION,
@@ -41,6 +42,7 @@ class CoreContributions:
             PACKAGE_FORMATS,
             DEVELOPMENT_ENVIRONMENT,
             LANGUAGE_RUNTIME,
+            ASSET_FORMAT,
         }
     )
     # How a language runtime runs the code of an app: compiled before the app ships, read as it runs, or compiled into machine code as it runs, which needs the capability `executableMemory`.
@@ -325,6 +327,32 @@ class CoreContributions:
             identity=("kind",),
             merge=MergeMode.UNIQUE,
             description="The language runtime of the plugin, which runs the apps of its kind.",
+        )
+
+    @staticmethod
+    def asset_format(platforms: frozenset[str]) -> ContributionType:
+        """The files of assets that a plugin loads at run time, so the package carries them as they are and the tooling converts none of them, such as the models of a format that the plugin reads itself."""
+        schema = {
+            "type": "object",
+            "additionalProperties": False,
+            "required": ["files"],
+            "properties": {
+                "files": {
+                    "type": "array",
+                    "minItems": 1,
+                    "uniqueItems": True,
+                    "items": {"type": "string", "pattern": "^\\.[a-z0-9]+$"},
+                    "description": 'The suffixes of the files in lowercase, such as ".fbx".',
+                }
+            },
+        }
+        return ContributionType(
+            name=CoreContributions.ASSET_FORMAT,
+            platforms=platforms,
+            schema=MappingProxyType(schema),
+            identity=(),
+            merge=MergeMode.ACCUMULATE,
+            description="The files of assets that the plugin loads at run time, which reach the package as they are.",
         )
 
     @staticmethod

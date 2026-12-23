@@ -440,6 +440,8 @@
             "type": "object",
             "additionalProperties": false,
             "properties": {
+                "convert": {"type": "boolean", "description": "Whether the build converts a model of another format than glTF into a GLB file through Blender, as it does by default, or keeps it as it is for an app that reads the file itself."},
+                "scale": {"type": "number", "exclusiveMinimum": 0, "description": "The meters of one unit of a model that the build converts, for the formats without a unit, such as 0.01 for an OBJ file in centimeters, and a factor for the others, 1 by default. A glTF file that needs no conversion is in meters already."},
                 "weld": {"type": "boolean", "description": "Whether the vertices that hold the same values join."},
                 "optimize": {"type": "boolean", "description": "Whether the triangles and vertices take the order that draws them fastest."},
                 "quantize": {"type": "boolean", "description": "Whether the vertices keep their values in fewer bits."},

@@ -14,6 +14,7 @@ from typing import BinaryIO
 
 from haylen.content.asset_ids import AssetIds
 from haylen.content.content_tool import ContentTool
+from haylen.content.imported_models import ImportedModels
 from haylen.content.model_tool import ModelTool
 from haylen.content.prepared_assets import PreparedAssets
 from haylen.core.errors.development_error import DevelopmentError
@@ -94,6 +95,7 @@ class DevelopmentServer:
         # The steps of each pass of the watcher, in the order in which they run, since a later one reads what an earlier one wrote.
         self.extension_import = SourceImport(context.clock, self.extension_stamp, self.convert_sources)
         self.shader_import = SourceImport(context.clock, AppShaders.source_stamp, self.compile_shaders)
+        self.model_import = SourceImport(context.clock, ImportedModels.source_stamp, self.import_models)
         self.asset_import = SourceImport(context.clock, PreparedAssets.source_stamp, self.prepare_assets)
         self.id_import = SourceImport(context.clock, AssetIds.source_stamp, self.join_ids)
         self.lines = 0
@@ -323,10 +325,11 @@ class DevelopmentServer:
             self.update()
 
     def update(self) -> None:
-        """Runs one pass of the watcher. It runs the tool extensions of the plugins on the files that they take, compiles the shaders, prepares the assets of the profiles of `haylen.json` and joins the ids of the assets, each step only once its files changed, and pushes what the developer saved with what the steps wrote, the compiled packages, the prepared assets, the index of the ids and the files of the extensions."""
+        """Runs one pass of the watcher. It runs the tool extensions of the plugins on the files that they take, compiles the shaders, converts the models of other formats, prepares the assets of the profiles of `haylen.json` and joins the ids of the assets, each step only once its files changed, and pushes what the developer saved with what the steps wrote, the compiled packages, the converted models, the prepared assets, the index of the ids and the files of the extensions."""
         if self.assets is not None:
             self.extension_import.update(self.layout)
         recovered = self.shader_import.update(self.layout)
+        self.model_import.update(self.layout)
         self.asset_import.update(self.layout)
         self.id_import.update(self.layout)
         with self.scanning:
@@ -362,6 +365,12 @@ class DevelopmentServer:
     def convert_sources(self) -> None:
         try:
             self.assets.update(self.layout)
+        except HaylenError as error:
+            self.terminal.error(error.message, error.details)
+
+    def import_models(self) -> None:
+        try:
+            ImportedModels(self.context).update(self.layout)
         except HaylenError as error:
             self.terminal.error(error.message, error.details)
 

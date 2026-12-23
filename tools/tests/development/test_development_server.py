@@ -22,6 +22,7 @@ from haylen.shaders.app_shaders import AppShaders
 from haylen.toolchains.shader_compiler import ShaderCompiler
 from tests.content.recording_content_tool import RecordingContentTool
 from tests.development.development_fixture import DevelopmentFixture
+from tests.support.fake_blender import FakeBlender
 from tests.support.fake_extension import FakeExtension
 from tests.support.tooling_fixture import ToolingFixture
 
@@ -126,6 +127,35 @@ print(json.dumps({"message": "result", "result": {"files": [source.stem + ".glb"
         assert "content/crate.obj" not in files
         assert json.loads(files[PackageLayout.ASSET_IDS].read_text(encoding="utf-8")) == {"ids": {"hero": "hero.png"}}
         assert "content/hero.png.id" not in files
+
+    @pytest.mark.skipif(sys.platform == "win32", reason="The Blender of the test is a script with a shebang.")
+    def test_the_watcher_converts_a_saved_model_and_keeps_the_last_one_that_converted(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(Repository, "APPS", tmp_path / "apps")
+        fixture = ToolingFixture(tmp_path)
+        fixture.sdk()
+        fixture.context.environment["HAYLEN_BLENDER"] = str(FakeBlender(tmp_path).path)
+        app = fixture.app({})
+        layout = fixture.resolve(app).package
+        server = DevelopmentServer(fixture.context, layout, DevelopmentServer.hash_files(layout.files()), RecordingContentTool(fixture.context), ModelTool(fixture.context, Path("haylen-model")))
+        sent: list[str] = []
+        monkeypatch.setattr(server, "broadcast", lambda changed, removed: sent.extend([*changed, *removed]))
+        model = app / "content" / "ship.fbx"
+
+        model.write_text("ship", encoding="utf-8")
+        server.update()
+        assert sent == ["content/ship.glb"]
+        assert FakeBlender.document(layout.files()["content/ship.glb"])["nodes"] == [{"name": "ship"}]
+
+        model.write_text("bad ship", encoding="utf-8")
+        server.update()
+        server.update()
+        assert sent == ["content/ship.glb"]
+        assert fixture.output.getvalue().count("was not converted. Blender says: The file holds no faces.") == 1
+
+        model.write_text("fast ship", encoding="utf-8")
+        server.update()
+        assert sent == ["content/ship.glb", "content/ship.glb"]
+        assert FakeBlender.document(layout.files()["content/ship.glb"])["nodes"] == [{"name": "fast ship"}]
 
     def test_the_watcher_starts_with_the_server_and_ends_when_it_closes(self, tmp_path, monkeypatch):
         fixture = DevelopmentFixture(tmp_path, monkeypatch)

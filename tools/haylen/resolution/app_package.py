@@ -1,8 +1,10 @@
+from collections.abc import Iterable
 from pathlib import Path
 
 from haylen.core.tooling_context import ToolingContext
 from haylen.model.app_manifest import AppManifest
 from haylen.model.configuration import Configuration
+from haylen.model.contribution import Contribution
 from haylen.model.core_contributions import CoreContributions
 from haylen.model.merged_contribution import MergedContribution
 from haylen.model.package_layout import PackageLayout
@@ -19,17 +21,24 @@ class AppPackage:
 
     @staticmethod
     def read(context: ToolingContext, folder: Path, profile: str | None = None) -> PackageLayout:
-        """Reads the layout of the package of an app from its `haylen.json`, with the folder of every plugin it lists or that the build profile that `profile` names lists, wherever the plugin comes from, and the kind of its language runtime, whose sources lie in `source`."""
+        """Reads the layout of the package of an app from its `haylen.json`, with the folder of every plugin it lists or that the build profile that `profile` names lists, wherever the plugin comes from, the kind of its language runtime, whose sources lie in `source`, and the files that its plugins load at run time."""
         app = AppManifest.load(folder, profile)
         source = PluginSource(app.folder, PluginLock.load(app.folder), context.process, context.terminal)
         loaded = PluginResolver(app, source).load(Configuration.DEBUG)
+        contributions = tuple(
+            contribution for reference, manifest in loaded for contribution in manifest.contributions if contribution.when is None or contribution.when.holds(AppPackage.values(reference, manifest))
+        )
         runtimes = tuple(
             MergedContribution(contribution.type, contribution.fields, (contribution.owner,), (contribution.origin,), (contribution.folder,))
-            for reference, manifest in loaded
-            for contribution in manifest.contributions
-            if contribution.type == CoreContributions.LANGUAGE_RUNTIME and (contribution.when is None or contribution.when.holds(AppPackage.values(reference, manifest)))
+            for contribution in contributions
+            if contribution.type == CoreContributions.LANGUAGE_RUNTIME
         )
-        return PackageLayout.of_app(app, {manifest.id: manifest.folder for _, manifest in loaded}, runtime=LanguageRuntimes.kind(app, runtimes))
+        return PackageLayout.of_app(app, {manifest.id: manifest.folder for _, manifest in loaded}, runtime=LanguageRuntimes.kind(app, runtimes), loaded=AppPackage.loaded_files(contributions))
+
+    @staticmethod
+    def loaded_files(contributions: Iterable[Contribution | MergedContribution]) -> frozenset[str]:
+        """The suffixes of the files of assets that the plugins of an app load at run time, which the package carries as they are."""
+        return frozenset(suffix for contribution in contributions if contribution.type == CoreContributions.ASSET_FORMAT for suffix in contribution.fields["files"])
 
     @staticmethod
     def values(reference: PluginReference, manifest: PluginManifest) -> dict[str, object]:

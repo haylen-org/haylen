@@ -4,18 +4,20 @@ import shutil
 import zipfile
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from types import MappingProxyType
 
 from haylen.core.folders import Folders
 from haylen.model.app_manifest import AppManifest
+from haylen.model.asset_profiles import AssetProfiles
+from haylen.model.model_formats import ModelFormats
 from haylen.model.prepared_record import PreparedRecord
 from haylen.model.product_folders import ProductFolders
 
 
 @dataclass(frozen=True)
 class PackageLayout:
-    """Where the files of the package of an app lie on disk. The package holds `haylen.json` and `content` of the app folder and `plugins/<id>/plugin.json` and `plugins/<id>/content` of every plugin, wherever the plugin folder is, so the runtime never resolves a reference, with the assets that the model tool prepared for the platform of the package in place of their sources, the shader packages that the tooling compiles from `content/shaders` and the index of the ids of the assets that it joins from the files `<asset>.id`, but no such file, no OpenEXR image, whose KTX2 texture it carries, and no file that an importer or a compiler of a tool extension converts, whose results under `processed` the package carries in its place, the package of an app that runs Lua also holds `source` of the app and `plugins/<id>/source` of every plugin, the package of an app of the kind of a language runtime holds `source` of the app, where the runtime names the folder of its sources, and the package of a built product holds `haylen-shaders` with the shader packages of 3D that the content tool wrote into the folder of the product for the features of 3D of the app. The package of a variant of the app, such as an App Clip, keeps only the assets that the variant names, besides every file outside the content."""
+    """Where the files of the package of an app lie on disk. The package holds `haylen.json` and `content` of the app folder and `plugins/<id>/plugin.json` and `plugins/<id>/content` of every plugin, wherever the plugin folder is, so the runtime never resolves a reference, with the assets that the model tool prepared for the platform of the package in place of their sources, the shader packages that the tooling compiles from `content/shaders`, the GLB files that Blender converts the models of other formats into and the index of the ids of the assets that it joins from the files `<asset>.id`, but no such file, no OpenEXR image, whose KTX2 texture it carries, no model that converts and no file that an importer or a compiler of a tool extension converts, whose results under `processed` the package carries in its place, the package of an app that runs Lua also holds `source` of the app and `plugins/<id>/source` of every plugin, the package of an app of the kind of a language runtime holds `source` of the app, where the runtime names the folder of its sources, and the package of a built product holds `haylen-shaders` with the shader packages of 3D that the content tool wrote into the folder of the product for the features of 3D of the app. The package of a variant of the app, such as an App Clip, keeps only the assets that the variant names, besides every file outside the content."""
 
     MANIFEST = "haylen.json"
     CONTENT = "content"
@@ -42,6 +44,10 @@ class PackageLayout:
     runtime: str | None = None
     # The asset paths of the files and folders that the package of a variant of the app keeps, or none for the package of the app, which keeps every asset.
     kept: tuple[str, ...] | None = None
+    # The suffixes of the asset files that plugins of the app load at run time, which reach the package as they are.
+    loaded: frozenset[str] = frozenset()
+    # The section `models` of `haylen.json`, whose profiles may keep a model of another format as it is.
+    models: Mapping[str, object] = MappingProxyType({})
     # The platform whose assets the package carries, whose texture formats the profiles of `textures` name, or none for a package without a target.
     platform: str | None = None
 
@@ -58,10 +64,24 @@ class PackageLayout:
         converted: frozenset[str] = frozenset(),
         runtime: str | None = None,
         platform: str | None = None,
+        loaded: frozenset[str] = frozenset(),
     ) -> PackageLayout:
-        """The layout of the package of an app, whose `haylen.json` carries the identity that the tooling resolved for it, with the folder that holds the shader packages of 3D of a built product, the folder of the files that tool extensions wrote for it with the suffixes of the files that they convert, the kind of its language runtime and the platform that its assets are prepared for."""
+        """The layout of the package of an app, whose `haylen.json` carries the identity that the tooling resolved for it, with the folder that holds the shader packages of 3D of a built product, the folder of the files that tool extensions wrote for it with the suffixes of the files that they convert, the kind of its language runtime, the platform that its assets are prepared for and the suffixes of the files that its plugins load at run time."""
         profile = app.profile.name if app.profile is not None else None
-        return PackageLayout(app.folder, MappingProxyType(dict(plugins)), app.runs_lua, app.package_manifest(), shaders, processed, converted, profile, runtime, platform=platform)
+        return PackageLayout(
+            folder=app.folder,
+            plugins=MappingProxyType(dict(plugins)),
+            lua=app.runs_lua,
+            manifest=app.package_manifest(),
+            shaders=shaders,
+            processed=processed,
+            converted=converted,
+            profile=profile,
+            runtime=runtime,
+            loaded=loaded,
+            models=app.section("models"),
+            platform=platform,
+        )
 
     def variant(self, app: AppManifest, kept: Sequence[str]) -> PackageLayout:
         """The layout of the package of a variant of the app, which keeps the assets that `kept` names, each a file or a folder, and those that the engine reads before any Lua runs: the splash logo and the folder of the languages of the section `localization`."""
@@ -78,6 +98,14 @@ class PackageLayout:
         if len(parts) == 4 and parts[0] == "plugins" and parts[2] == PackageLayout.CONTENT:
             return f"@{parts[1]}/{parts[3]}"
         return None
+
+    @staticmethod
+    def package_path(asset: str) -> str:
+        """The package path of a file of the content by its asset path, the inverse of `asset_path`."""
+        if asset.startswith("@"):
+            plugin, relative = asset[1:].split("/", 1)
+            return f"plugins/{plugin}/{PackageLayout.CONTENT}/{relative}"
+        return f"{PackageLayout.CONTENT}/{asset}"
 
     def keeps(self, relative: str) -> bool:
         """Whether the package holds a file by its package path: every file of the package of the app, and in the package of a variant every file outside the content and the assets inside what the variant keeps."""
@@ -130,13 +158,52 @@ class PackageLayout:
                     found[f"{prefix}/{path.relative_to(root).as_posix()}"] = path
         return dict(sorted(found.items()))
 
+    def converts(self, path: str) -> bool:
+        """Whether Blender may convert a file by its package path: a model of the content of a format that Blender imports or a glTF file, unless a tool extension takes its suffix, a plugin loads it at run time or its profile of `models` keeps it as it is."""
+        asset = PackageLayout.asset_path(path)
+        if asset is None or not (ModelFormats.is_imported(path) or ModelFormats.is_gltf(path)):
+            return False
+        if any(path.endswith(suffix) for suffix in self.converted) or PurePosixPath(path).suffix.lower() in self.loaded:
+            return False
+        profile = AssetProfiles.of_asset(self.models, asset)
+        return profile is None or bool(profile.get("convert", True))
+
+    def conversions(self) -> dict[str, Mapping[str, object]]:
+        """The entries of the record of the models that Blender converted for this package, by the package paths of the models, without those that another build profile of the app converts and those whose files went away."""
+        record = PreparedRecord.read(PreparedRecord.file(self.imported))
+        return {path: entry for path, entry in record.items() if self.converts(path) and self.source(path) is not None}
+
+    def source(self, path: str) -> Path | None:
+        """The file of the app or of a plugin of the package at a package path, or none where they hold no file."""
+        for prefix, root in self.roots:
+            if path == prefix or path.startswith(f"{prefix}/"):
+                file = root / path[len(prefix) + 1 :] if path != prefix else root
+                return file if file.is_file() else None
+        return None
+
     def unprepared(self) -> dict[str, Path]:
-        """Every file of the package by its package path before the model tool prepares its assets, in the order of the paths, with the OpenEXR images: the sources without the files that the importers and compilers of tool extensions convert, whose suffixes `converted` names, with the files of the import cache of the app and with the files that tool extensions wrote under `processed` in place of the sources of their paths."""
-        found = {relative: path for relative, path in self.sources().items() if not any(relative.endswith(suffix) for suffix in self.converted)}
-        found |= PackageLayout.files_under(self.imported)
+        """Every file of the package by its package path before the model tool prepares its assets, in the order of the paths, with the OpenEXR images: the sources without the files that the importers and compilers of tool extensions convert, whose suffixes `converted` names, and without the models of other formats than glTF, with the files of the import cache of the app, such as the GLB files of those models, and with the files that tool extensions wrote under `processed` in place of the sources of their paths."""
+        conversions = self.conversions()
+        replaced = {path for entry in conversions.values() for path in entry["replaces"]}
+        found = {}
+        for relative, path in self.sources().items():
+            if any(relative.endswith(suffix) for suffix in self.converted) or relative in replaced or (ModelFormats.is_imported(relative) and self.converts(relative)):
+                continue
+            found[relative] = path
+
+        # The import cache serves every build profile of the app, so it may hold the models and the plugins that another profile brings.
+        models = {output for entry in conversions.values() for output in entry["outputs"]}
+        for relative, path in PackageLayout.files_under(self.imported).items():
+            if self.lists(relative) and (relative in models or path.suffix != ModelFormats.GLB):
+                found[relative] = path
         if self.processed is not None:
             found |= PackageLayout.files_under(self.processed)
         return dict(sorted(found.items()))
+
+    def lists(self, path: str) -> bool:
+        """Whether a package path lies in the app or in a plugin of the package."""
+        parts = path.split("/", 2)
+        return parts[0] != "plugins" or (len(parts) == 3 and parts[1] in self.plugins)
 
     def files(self) -> dict[str, Path]:
         """Every file of the package by its package path, in the order of the paths, which a variant leaves out of the assets it does not keep: the files with the prepared assets of the platform in place of their sources and without the files that these replace, such as the buffer that a prepared `.gltf` file no longer reads. A variant that keeps an asset also keeps every file that the preparation of the asset wrote."""

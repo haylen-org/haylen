@@ -14,12 +14,14 @@ from haylen.model.package_layout import PackageLayout
 
 
 class AppModels:
-    """The glTF files of the content of an app and of its plugins that the model tool prepares. A model takes the profile of the first rule of `models.rules` of `haylen.json` that matches its asset path, and keeps its package path and its form: a GLB file stays one file, and a `.gltf` file takes one buffer beside it in place of the buffers that it named, which leave the package unless another `.gltf` file of the package still reads them. The images beside a model stay where they are and take the profiles of `textures` by their own paths, while the profile of `textures` that the model names encodes the images inside it. A model without a profile reaches the package as it is."""
+    """The glTF files of the content of an app and of its plugins that the model tool prepares. A model takes the profile of the first rule of `models.rules` of `haylen.json` that matches its asset path, and keeps its package path and its form: a GLB file stays one file, and a `.gltf` file takes one buffer beside it in place of the buffers that it named, which leave the package unless another `.gltf` file of the package still reads them. The images beside a model stay where they are and take the profiles of `textures` by their own paths, while the profile of `textures` that the model names encodes the images inside it. A model that Blender converted from another format takes the profile of the file that the developer saved. A model without a profile, or whose profile only says how it converts, reaches the package as it is."""
 
     MODELS = frozenset({".glb", ".gltf"})
     # The files whose change prepares a model again: the models and the buffers beside them.
     PARTS = frozenset({*MODELS, ".bin"})
     BUFFER = ".bin"
+    # The keys of a profile that decide how Blender converts a model of another format, which the model tool does not read.
+    CONVERSION = frozenset({"convert", "scale"})
 
     def __init__(self, tool: ModelTool) -> None:
         self.tool = tool
@@ -34,8 +36,9 @@ class AppModels:
         section = app.section("models")
         files = layout.unprepared()
         models = {path: file for path, file in files.items() if AppModels.takes(path) and file.suffix in AppModels.MODELS}
-        found = {path: AssetProfiles.of_asset(section, PackageLayout.asset_path(path)) for path in models}
-        profiles = {path: profile for path, profile in found.items() if profile is not None}
+        saved = {output: path for path, entry in layout.conversions().items() for output in entry["outputs"]}
+        found = {path: AssetProfiles.of_asset(section, PackageLayout.asset_path(saved.get(path, path))) for path in models}
+        profiles = {path: profile for path, profile in found.items() if profile is not None and (not profile or profile.keys() - AppModels.CONVERSION)}
         if not profiles:
             return []
 
@@ -63,7 +66,7 @@ class AppModels:
     @staticmethod
     def options(app: AppManifest, profile: Mapping[str, object], platform: str | None) -> dict[str, object]:
         """The keys of a model profile with the texture profile that it names in place of its name, in the formats of the platform."""
-        options = Frozen.thaw(profile)
+        options = {key: value for key, value in Frozen.thaw(profile).items() if key not in AppModels.CONVERSION}
         if "textures" in profile:
             textures = Frozen.thaw(app.section("textures")["profiles"][profile["textures"]])
             options["textures"] = {**textures, "formats": list(AssetProfiles.formats(textures, platform))}
