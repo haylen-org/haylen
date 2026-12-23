@@ -243,7 +243,7 @@ void ShaderPackageWriter::writeProgram(Bytes& index, const ShaderPackage::Progra
         next = found + 1;
         const std::vector<std::size_t> sources = render ? std::vector<std::size_t>{code.vertex, code.fragment} : std::vector<std::size_t>{code.compute};
         const bool known = std::ranges::all_of(sources, [&contents](std::size_t source) { return source < contents.sources.size(); });
-        if (!known || code.layout >= contents.layouts.size() || code.interface >= contents.interfaces.size()) {
+        if (!known || code.layout >= contents.layouts.size() || code.interfaceIndex >= contents.interfaces.size()) {
             throw std::invalid_argument(std::format("The program \"{}\" names a source, a layout or an interface that the package does not hold.", program.name));
         }
 
@@ -253,7 +253,7 @@ void ShaderPackageWriter::writeProgram(Bytes& index, const ShaderPackage::Progra
         }
 
         index.writeCount(code.layout, 4);
-        index.writeCount(code.interface, 4);
+        index.writeCount(code.interfaceIndex, 4);
     }
 }
 
@@ -448,7 +448,7 @@ ShaderPackageWriter::Contents ShaderPackageWriter::keep(const ShaderPackage& pac
                 usedSources[code.compute] = true;
             }
 
-            usedInterfaces[code.interface] = true;
+            usedInterfaces[code.interfaceIndex] = true;
         }
     }
 
@@ -461,7 +461,7 @@ ShaderPackageWriter::Contents ShaderPackageWriter::keep(const ShaderPackage& pac
             code.vertex = sourcePlaces[code.vertex];
             code.fragment = sourcePlaces[code.fragment];
             code.compute = sourcePlaces[code.compute];
-            code.interface = interfacePlaces[code.interface];
+            code.interfaceIndex = interfacePlaces[code.interfaceIndex];
         }
     }
 

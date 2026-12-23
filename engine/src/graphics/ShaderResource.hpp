@@ -68,7 +68,7 @@ struct ShaderResource {
         std::size_t fragment = 0;
         std::size_t compute = 0;
         std::size_t layout = 0;
-        std::size_t interface = 0;
+        std::size_t interfaceIndex = 0;
     };
 
     struct Block {
@@ -311,7 +311,7 @@ struct ShaderResource {
     [[nodiscard]] static Binding findBinding(const std::vector<Binding>& bindings, int slot) noexcept;
     [[nodiscard]] static Binding readBinding(const std::vector<ShaderPackage::Binding>& entries, int slot, gpu::Language language);
     [[nodiscard]] static LayoutInfo readLayout(const ShaderPackage::Layout& layout);
-    [[nodiscard]] static InterfaceInfo readInterface(const ShaderPackage::Interface& interface, const LayoutInfo& layout, gpu::Language language);
+    [[nodiscard]] static InterfaceInfo readInterface(const ShaderPackage::Interface& described, const LayoutInfo& layout, gpu::Language language);
     [[nodiscard]] ProgramInfo readProgram(const ShaderPackage& read, const ShaderPackage::Program& program, std::map<std::tuple<std::size_t, std::size_t, std::uint8_t>, std::size_t>& places);
     [[nodiscard]] std::optional<Target> findTarget(const ProgramInfo& program, const gpu::Device& device) const noexcept;
     [[nodiscard]] Target getTarget(std::string_view program, const gpu::Device& device) const;

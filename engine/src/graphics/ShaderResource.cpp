@@ -254,32 +254,32 @@ ShaderResource::LayoutInfo ShaderResource::readLayout(const ShaderPackage::Layou
 }
 
 // Every slot of the reflection needs a binding in every language, and the GLSL targets name every uniform block. A language without storage buffers has a reflection without them.
-ShaderResource::InterfaceInfo ShaderResource::readInterface(const ShaderPackage::Interface& interface, const LayoutInfo& layout, gpu::Language language) {
-    InterfaceInfo read{.vertexEntry = interface.vertex.entry, .vertexProfile = interface.vertex.profile, .fragmentEntry = interface.fragment.entry, .fragmentProfile = interface.fragment.profile, .computeEntry = interface.compute.entry, .computeProfile = interface.compute.profile};
+ShaderResource::InterfaceInfo ShaderResource::readInterface(const ShaderPackage::Interface& described, const LayoutInfo& layout, gpu::Language language) {
+    InterfaceInfo read{.vertexEntry = described.vertex.entry, .vertexProfile = described.vertex.profile, .fragmentEntry = described.fragment.entry, .fragmentProfile = described.fragment.profile, .computeEntry = described.compute.entry, .computeProfile = described.compute.profile};
     if (!layout.storageBuffers.empty() && !gpu::Device::readsStorageBuffers(language)) {
         throw ShaderPackageError(ShaderPackageError::Problem::MissingBinding);
     }
 
     read.storageBindings.reserve(layout.storageBuffers.size());
     for (const StorageInfo& buffer : layout.storageBuffers) {
-        read.storageBindings.push_back(readBinding(interface.storageBuffers, buffer.slot, language));
+        read.storageBindings.push_back(readBinding(described.storageBuffers, buffer.slot, language));
     }
 
     read.imageBindings.reserve(layout.images.size());
     for (const ImageInfo& image : layout.images) {
-        read.imageBindings.push_back(readBinding(interface.images, image.slot, language));
+        read.imageBindings.push_back(readBinding(described.images, image.slot, language));
     }
 
     const bool glsl = language == gpu::Language::Glsl430 || language == gpu::Language::Glsl300es || language == gpu::Language::Glsl310es;
     if (glsl) {
-        if (interface.blockNames.size() != layout.blocks.size()) {
+        if (described.blockNames.size() != layout.blocks.size()) {
             throw ShaderPackageError(ShaderPackageError::Problem::OpenGlBlock);
         }
 
         read.glslBlocks.reserve(layout.blocks.size());
         for (const Block& block : layout.blocks) {
-            const auto found = std::ranges::find(interface.blockNames, block.slot, &std::pair<int, std::string_view>::first);
-            if (found == interface.blockNames.end() || found->second.empty()) {
+            const auto found = std::ranges::find(described.blockNames, block.slot, &std::pair<int, std::string_view>::first);
+            if (found == described.blockNames.end() || found->second.empty()) {
                 throw ShaderPackageError(ShaderPackageError::Problem::OpenGlBlock);
             }
 
@@ -291,17 +291,17 @@ ShaderResource::InterfaceInfo ShaderResource::readInterface(const ShaderPackage:
 
     read.blockBindings.reserve(layout.blocks.size());
     for (const Block& block : layout.blocks) {
-        read.blockBindings.push_back(readBinding(interface.blocks, block.slot, language));
+        read.blockBindings.push_back(readBinding(described.blocks, block.slot, language));
     }
 
     read.textureBindings.reserve(layout.textures.size());
     for (const TextureInfo& texture : layout.textures) {
-        read.textureBindings.push_back(readBinding(interface.textures, texture.slot, language));
+        read.textureBindings.push_back(readBinding(described.textures, texture.slot, language));
     }
 
     read.samplerBindings.reserve(layout.samplers.size());
     for (const SamplerInfo& sampler : layout.samplers) {
-        read.samplerBindings.push_back(readBinding(interface.samplers, sampler.slot, language));
+        read.samplerBindings.push_back(readBinding(described.samplers, sampler.slot, language));
     }
 
     return read;
@@ -317,12 +317,12 @@ ShaderResource::ProgramInfo ShaderResource::readProgram(const ShaderPackage& rea
         }
 
         const gpu::Language language = getLanguage(code.target);
-        const auto [found, added] = places.try_emplace(std::make_tuple(code.layout, code.interface, code.target), interfaces.size());
+        const auto [found, added] = places.try_emplace(std::make_tuple(code.layout, code.interfaceIndex, code.target), interfaces.size());
         if (added) {
-            interfaces.push_back(readInterface(read.getInterfaces()[code.interface], layout, language));
+            interfaces.push_back(readInterface(read.getInterfaces()[code.interfaceIndex], layout, language));
         }
 
-        info.targets[static_cast<std::size_t>(language)] = Target{.vertex = code.vertex, .fragment = code.fragment, .compute = code.compute, .layout = code.layout, .interface = found->second};
+        info.targets[static_cast<std::size_t>(language)] = Target{.vertex = code.vertex, .fragment = code.fragment, .compute = code.compute, .layout = code.layout, .interfaceIndex = found->second};
     }
 
     return info;
@@ -569,7 +569,7 @@ void ShaderResource::describe(const ProgramInfo& program, const ProgramCode& cod
     }
 
     const LayoutInfo& layout = layouts[target->layout];
-    const InterfaceInfo& interface = interfaces[target->interface];
+    const InterfaceInfo& interface = interfaces[target->interfaceIndex];
     for (const Attribute& attribute : layout.attributes) {
         described.attributes.push_back({.location = attribute.location, .name = attribute.name});
     }

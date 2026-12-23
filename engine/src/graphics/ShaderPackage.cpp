@@ -407,8 +407,8 @@ ShaderPackage::Program ShaderPackage::readProgram(Cursor& index) const {
         }
 
         code.layout = index.readWord();
-        code.interface = index.readWord();
-        if (code.layout >= layouts.size() || code.interface >= interfaces.size() || !hasStagesOf(interfaces[code.interface], program.kind)) {
+        code.interfaceIndex = index.readWord();
+        if (code.layout >= layouts.size() || code.interfaceIndex >= interfaces.size() || !hasStagesOf(interfaces[code.interfaceIndex], program.kind)) {
             throw ShaderPackageError(ShaderPackageError::Problem::Structure);
         }
 
@@ -418,10 +418,10 @@ ShaderPackage::Program ShaderPackage::readProgram(Cursor& index) const {
     return program;
 }
 
-bool ShaderPackage::hasStagesOf(const Interface& interface, std::uint8_t kind) noexcept {
-    const bool render = !interface.vertex.entry.empty() && !interface.fragment.entry.empty();
-    const bool compute = !interface.compute.entry.empty();
-    return kind == kRenderKind ? render && !compute : compute && interface.vertex.entry.empty() && interface.fragment.entry.empty();
+bool ShaderPackage::hasStagesOf(const Interface& described, std::uint8_t kind) noexcept {
+    const bool render = !described.vertex.entry.empty() && !described.fragment.entry.empty();
+    const bool compute = !described.compute.entry.empty();
+    return kind == kRenderKind ? render && !compute : compute && described.vertex.entry.empty() && described.fragment.entry.empty();
 }
 
 // A stage names a source of its own target, so a device never takes the code of another language.

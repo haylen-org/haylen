@@ -200,7 +200,7 @@ class ShaderPackage final {
         std::size_t fragment = 0;
         std::size_t compute = 0;
         std::size_t layout = 0;
-        std::size_t interface = 0;
+        std::size_t interfaceIndex = 0;
     };
 
     // A program holds the code of the targets that run its kind and have its requirements, in the order of the targets of the package.
@@ -342,7 +342,7 @@ class ShaderPackage final {
     [[nodiscard]] static std::vector<Member> readMembers(Cursor& index);
     [[nodiscard]] static Layout readLayout(Cursor& index);
     [[nodiscard]] static Interface readInterface(Cursor& index);
-    [[nodiscard]] static bool hasStagesOf(const Interface& interface, std::uint8_t kind) noexcept;
+    [[nodiscard]] static bool hasStagesOf(const Interface& described, std::uint8_t kind) noexcept;
     [[nodiscard]] static Property readProperty(Cursor& index);
     [[nodiscard]] Program readProgram(Cursor& index) const;
     [[nodiscard]] std::size_t readSource(Cursor& index, std::uint8_t target) const;

@@ -23,8 +23,8 @@ graphics::ShaderPackageWriter::Contents ShaderPackages::small() {
     graphics::ShaderPackage::Interface metal{.vertex = {.entry = "main0"}, .fragment = {.entry = "main0"}, .blocks = {{.slot = 1, .set = 0, .binding = 1}}, .textures = {{.slot = 1, .set = 0, .binding = 1}}, .samplers = {{.slot = 1, .set = 0, .binding = 1}}};
     graphics::ShaderPackage::Interface glsl{.vertex = {.entry = "main"}, .fragment = {.entry = "main"}, .blockNames = {{1, "params"}}};
     graphics::ShaderPackage::Program sprite{.name = "sprite", .program = "sprite"};
-    sprite.codes.push_back({.target = kMetalMacos, .vertex = 0, .fragment = 0, .interface = 0});
-    sprite.codes.push_back({.target = kGlsl430, .vertex = 1, .fragment = 1, .interface = 1});
+    sprite.codes.push_back({.target = kMetalMacos, .vertex = 0, .fragment = 0, .interfaceIndex = 0});
+    sprite.codes.push_back({.target = kGlsl430, .vertex = 1, .fragment = 1, .interfaceIndex = 1});
     return {
         .name = "small",
         .targets = {kMetalMacos, kGlsl430},
@@ -41,7 +41,7 @@ graphics::ShaderPackageWriter::Contents ShaderPackages::withTarget(std::uint8_t 
     contents.sources.push_back({.target = target, .code = std::move(code)});
     contents.interfaces.push_back({.vertex = {.entry = "main"}, .fragment = {.entry = "main"}, .blocks = {bindings[0]}, .textures = {bindings[1]}, .samplers = {bindings[2]}});
     const std::size_t source = contents.sources.size() - 1;
-    contents.programs[0].codes.push_back({.target = target, .vertex = source, .fragment = source, .interface = contents.interfaces.size() - 1});
+    contents.programs[0].codes.push_back({.target = target, .vertex = source, .fragment = source, .interfaceIndex = contents.interfaces.size() - 1});
     return contents;
 }
 
@@ -65,7 +65,7 @@ graphics::ShaderPackageWriter::Contents ShaderPackages::material(std::string_vie
     const std::string_view program = contents.names.emplace_back(name);
     for (std::size_t variant = 0; variant < graphics2d::Material::kVariants.size(); ++variant) {
         graphics::ShaderPackage::Program made{.program = program};
-        made.codes.push_back({.target = kGlsl430, .vertex = 0, .fragment = 0, .interface = 0});
+        made.codes.push_back({.target = kGlsl430, .vertex = 0, .fragment = 0, .interfaceIndex = 0});
         std::string variantName(name);
         for (const std::string_view feature : graphics2d::Material::getFeatures(variant)) {
             const auto found = std::ranges::find(contents.features, feature, &graphics::ShaderPackage::Feature::name);

@@ -444,7 +444,7 @@ TEST_F(ShaderTest, ReadsAndKeepsComputePrograms) {
     });
     contents.interfaces.push_back({.compute = {.entry = "main"}, .storageBuffers = {{.slot = 0, .set = 0, .binding = 0}}, .images = {{.slot = 1, .set = 0, .binding = 1}}});
     graphics::ShaderPackage::Program fill{.name = "fill", .program = "fill", .kind = graphics::ShaderPackage::kComputeKind};
-    fill.codes.push_back({.target = test::ShaderPackages::kGlsl430, .compute = 1, .layout = 1, .interface = 2});
+    fill.codes.push_back({.target = test::ShaderPackages::kGlsl430, .compute = 1, .layout = 1, .interfaceIndex = 2});
     contents.programs.push_back(std::move(fill));
     const std::vector<std::uint8_t> bytes = test::ShaderPackages::write(contents);
 
@@ -454,7 +454,7 @@ TEST_F(ShaderTest, ReadsAndKeepsComputePrograms) {
     EXPECT_EQ(read.kind, graphics::ShaderPackage::kComputeKind);
     ASSERT_EQ(read.codes.size(), 1U);
     EXPECT_EQ(read.codes[0].compute, 1U);
-    EXPECT_EQ(package->getInterfaces()[read.codes[0].interface].compute.entry, "main");
+    EXPECT_EQ(package->getInterfaces()[read.codes[0].interfaceIndex].compute.entry, "main");
     const graphics::ShaderPackage::Layout& reflection = package->getLayouts()[read.codes[0].layout];
     EXPECT_EQ(reflection.workgroupSize, (std::array<std::uint16_t, 3>{8, 8, 1}));
     ASSERT_EQ(reflection.images.size(), 1U);
