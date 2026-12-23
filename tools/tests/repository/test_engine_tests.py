@@ -7,7 +7,7 @@ from tests.support.engine_sources import EngineSources
 
 
 class EngineTestsTest:
-    """The engine tests mirror the code they test and keep one name for their files and suites: a test file sits in the folder of its code and is named `<Subject>Tests.cpp`, a suite takes its subject with the suffix `Test` and, in a folder of 2D or 3D, the dimension of its type, the suites of `haylen-lua-tests` never repeat `Lua`, no test is disabled, a test skips only with the sentence that says what the platform or the hardware lacks, and every loop that waits by time ends by a deadline or a count."""
+    """The engine tests mirror the code they test and keep one name for their files and suites: a test file sits in the folder of its code and is named `<Subject>Tests.cpp`, a suite takes its subject with the suffix `Test` and, in a folder of 2D or 3D, the dimension of its type, the suites of `haylen-lua-tests` never repeat `Lua`, no test is disabled, a suite of several types names each type, a test skips only with the sentence that says what the platform or the hardware lacks, and every loop that waits by time ends by a deadline or a count."""
 
     PROGRAMS = ("engine/tests/", "engine/lua/tests/")
     LUA_PROGRAM = "engine/lua/tests/"
@@ -17,6 +17,9 @@ class EngineTestsTest:
     # The readers of formats that are 2D or 3D by nature keep their names, as their namespaces do.
     UNDIMENSIONED = ("2d/tiled/", "3d/gltf/")
     SUITE = re.compile(r"^\s*(?:TEST|TEST_F|TEST_P|TYPED_TEST|TYPED_TEST_P)\(\s*(\w+)\s*,\s*(\w+)", re.MULTILINE)
+    TYPED_SUITE = re.compile(r"^\s*(TYPED_TEST_SUITE|INSTANTIATE_TYPED_TEST_SUITE_P)\(([^;]*)\);", re.MULTILINE)
+    # The arguments of the macros that give a suite its types, whose last one is the class that names each type.
+    TYPED_SUITE_ARGUMENTS = MappingProxyType({"TYPED_TEST_SUITE": 3, "INSTANTIATE_TYPED_TEST_SUITE_P": 4})
     SKIP = re.compile(r"\bGTEST_SKIP\(\)(?!\s*<<)")
     WAIT = re.compile(r"\bsleep_for\s*\(|\bsleep_until\s*\(|\bthis_thread::yield\s*\(|\bEventLoop::yield\s*\(")
     LOOP = re.compile(r"^\s*(?:\}\s*)?(?:while\s*\(|for\s*\(|do\s*\{)")
@@ -85,6 +88,28 @@ class EngineTestsTest:
         return found
 
     @staticmethod
+    def count_arguments(text: str) -> int:
+        """The count of the arguments of a macro, whose templates and calls hold commas of their own."""
+        depth = 0
+        count = 1
+        for letter in text:
+            if letter in "<(":
+                depth += 1
+            elif letter in ">)":
+                depth -= 1
+            elif letter == "," and depth == 0:
+                count += 1
+        return count
+
+    @staticmethod
+    def unnamed_types(path: str, text: str) -> list[str]:
+        return [
+            f"{path}:{text.count('\n', 0, match.start(1)) + 1}"
+            for match in EngineTestsTest.TYPED_SUITE.finditer(text)
+            if EngineTestsTest.count_arguments(match.group(2)) < EngineTestsTest.TYPED_SUITE_ARGUMENTS[match.group(1)]
+        ]
+
+    @staticmethod
     def silent_skips(path: str, text: str) -> list[str]:
         return [f"{path}:{text.count('\n', 0, match.start()) + 1}" for match in EngineTestsTest.SKIP.finditer(text)]
 
@@ -148,6 +173,20 @@ class EngineTestsTest:
         text = 'if (none) {\n    GTEST_SKIP();\n}\nif (other) {\n    GTEST_SKIP() << "The device draws no lines.";\n}\n'
         assert EngineTestsTest.silent_skips("engine/tests/gpu/DrawTests.cpp", text) == ["engine/tests/gpu/DrawTests.cpp:2"]
 
+    def test_finds_typed_suites_whose_types_have_no_name(self):
+        text = (
+            "TYPED_TEST_SUITE(TreeTest, Trees);\n"
+            "TYPED_TEST_SUITE(TreeTest, ::testing::Types<QuadTree, HashGrid<int>>);\n"
+            "TYPED_TEST_SUITE(TreeTest, Trees, TreeTest<QuadTree>::Names);\n"
+            "INSTANTIATE_TYPED_TEST_SUITE_P(Every, TreeTest, Trees);\n"
+            "INSTANTIATE_TYPED_TEST_SUITE_P(Every, TreeTest, Trees, TreeNames);\n"
+        )
+        assert EngineTestsTest.unnamed_types("engine/tests/2d/spatial/TreeTests.cpp", text) == [
+            "engine/tests/2d/spatial/TreeTests.cpp:1",
+            "engine/tests/2d/spatial/TreeTests.cpp:2",
+            "engine/tests/2d/spatial/TreeTests.cpp:4",
+        ]
+
     def test_finds_loops_that_wait_without_a_bound(self):
         text = (
             "void pump() {\n"
@@ -189,6 +228,12 @@ class EngineTestsTest:
     def test_every_skip_says_what_the_platform_lacks(self):
         skips = [place for path, text in EngineTestsTest.checked_files().items() for place in EngineTestsTest.silent_skips(path, text)]
         assert skips == [], f'These tests skip without a sentence. Stream the sentence that says what the platform or the hardware lacks after "GTEST_SKIP()": {sorted(skips)}.'
+
+    def test_every_typed_suite_names_its_types(self):
+        unnamed = [place for path, text in EngineTestsTest.checked_files().items() for place in EngineTestsTest.unnamed_types(path, text)]
+        assert unnamed == [], (
+            f'These suites run for several types that their results only number, so nobody reads which type failed. Give each one a class whose "GetName" names every type as the last argument of its macro: {sorted(unnamed)}.'
+        )
 
     def test_every_loop_that_waits_by_time_has_a_bound(self):
         waits = [place for path, text in EngineTestsTest.sources().items() if path not in EngineTestsTest.PERIODS for place in EngineTestsTest.unbounded_waits(path, text)]
