@@ -73,7 +73,7 @@ HaylenStochastic haylen_stochastic(vec2 uv, float cell) {
     lookup.weights = vec3(inside.z, inside.y, inside.x);
     if (inside.z <= 0.0) {
         a = base + ivec2(1, 1);
-        lookup.weights = vec3(-inside.z, 1.0 - inside.y, 1.0 - inside.x);
+        lookup.weights = vec3(-inside.z, 1.0 - inside.x, 1.0 - inside.y);
     }
 
     lookup.first = uv + haylen_stochastic_shift(a);
