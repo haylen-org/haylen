@@ -27,6 +27,9 @@ class MeshRepacker final {
     // Returns why a mesh of a document would lose a part of it as a mesh of Haylen, as the end of a sentence, or nothing for a mesh that keeps all of it.
     [[nodiscard]] static std::string findReason(const gltf::Document& document, std::size_t mesh);
 
+    // Returns why a bake cannot change the mesh of a node, as the end of a sentence about the node, or nothing for a node whose mesh it can: a skin that bends the mesh, levels of detail, morph targets and what `findReason` finds.
+    [[nodiscard]] static std::string findNodeReason(const gltf::Document& document, std::size_t node);
+
     // The joints of the skin that bends a mesh, or 0 for a mesh that no skin bends.
     [[nodiscard]] static std::size_t findJointCount(const gltf::Document& document, std::size_t mesh);
 

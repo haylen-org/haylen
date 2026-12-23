@@ -104,6 +104,10 @@ std::vector<std::size_t> GltfRepacker::addShared(std::vector<Data> parts) {
     return indices;
 }
 
+void GltfRepacker::addCopyAttribute(std::size_t node, std::string_view attribute, Data data) {
+    copyAttributes.push_back({.node = node, .name = std::string(attribute), .accessor = add(std::move(data))});
+}
+
 void GltfRepacker::replaceImage(std::size_t image, std::vector<std::uint8_t> bytes, std::string_view mimeType) {
     views.push_back({.bytes = std::move(bytes), .stride = 0, .count = 0, .use = Use::Other, .resource = true});
     core::Json& replaced = json["images"][image];
@@ -286,6 +290,10 @@ void GltfRepacker::renameInstances() {
         if (node.contains("extensions") && node["extensions"].contains("EXT_mesh_gpu_instancing")) {
             renameAttributes(node["extensions"]["EXT_mesh_gpu_instancing"]["attributes"], Use::Other);
         }
+    }
+
+    for (const CopyAttribute& attribute : copyAttributes) {
+        json["nodes"][attribute.node]["extensions"]["EXT_mesh_gpu_instancing"]["attributes"][attribute.name] = attribute.accessor;
     }
 }
 

@@ -21,6 +21,7 @@ class MaterialWriter final {
     void writeSurfaceLayers();
     void writeValues();
     void writeTransmissionLayers();
+    void writeLightMap();
     void writeImpostor();
     void setTexture(core::Json& object, std::string_view key, const std::optional<Material::TextureInfo>& texture);
 

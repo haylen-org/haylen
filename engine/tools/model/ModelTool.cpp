@@ -6,11 +6,15 @@
 #include <stdexcept>
 #include <utility>
 
+#include "haylen/math/Color.hpp"
 #include "model/BooleanBaker.hpp"
 #include "model/CollisionBaker.hpp"
 #include "model/FractureBaker.hpp"
 #include "model/ImagePreparer.hpp"
 #include "model/ImpostorBaker.hpp"
+#include "model/LightmapBaker.hpp"
+#include "model/LightmapCopies.hpp"
+#include "model/LightmapPages.hpp"
 #include "model/ModelPreparer.hpp"
 #include "model/TextureEncoder.hpp"
 #include "model/VertexAnimationBaker.hpp"
@@ -25,7 +29,7 @@ int ModelTool::run(std::span<const std::string> arguments) {
 
 void ModelTool::dispatch(std::span<const std::string> arguments) {
     if (arguments.empty()) {
-        throw std::invalid_argument("Name a command: \"boolean\", \"collision\", \"fracture\", \"impostors\", \"prepare\", \"texture\" or \"vertex-animation\".");
+        throw std::invalid_argument("Name a command: \"boolean\", \"collision\", \"fracture\", \"impostors\", \"lightmaps\", \"prepare\", \"texture\" or \"vertex-animation\".");
     }
 
     const std::string& command = arguments.front();
@@ -38,6 +42,8 @@ void ModelTool::dispatch(std::span<const std::string> arguments) {
         runFracture(rest);
     } else if (command == "impostors") {
         runImpostors(rest);
+    } else if (command == "lightmaps") {
+        runLightmaps(rest);
     } else if (command == "prepare") {
         runPrepare(rest);
     } else if (command == "texture") {
@@ -45,7 +51,7 @@ void ModelTool::dispatch(std::span<const std::string> arguments) {
     } else if (command == "vertex-animation") {
         runVertexAnimation(rest);
     } else {
-        throw std::invalid_argument("The command \"" + command + "\" is unknown. The commands are \"boolean\", \"collision\", \"fracture\", \"impostors\", \"prepare\", \"texture\" and \"vertex-animation\".");
+        throw std::invalid_argument("The command \"" + command + "\" is unknown. The commands are \"boolean\", \"collision\", \"fracture\", \"impostors\", \"lightmaps\", \"prepare\", \"texture\" and \"vertex-animation\".");
     }
 }
 
@@ -104,6 +110,39 @@ void ModelTool::runImpostors(common::CommandLine& arguments) {
     const ImpostorBaker::Result result = ImpostorBaker::bake(request);
     output << std::format("Baked {} triangles into {} views on images of {} pixels along each side.\n", result.triangles, result.views, result.imageSize);
     output << std::format("Wrote the impostor into \"{}\" in {} bytes.\n", request.output, result.bytes);
+}
+
+// A bake may take long, so each line of its progress leaves at once for the program that shows it.
+void ModelTool::runLightmaps(common::CommandLine& arguments) {
+    LightmapBaker::Request request;
+    request.app = arguments.takeOption("app");
+    request.model = arguments.takeOption("model");
+    request.output = arguments.takeOption("output");
+    request.sky = arguments.takeOptional("sky").value_or("");
+    if (const std::optional<std::string> color = arguments.takeOptional("sky-color")) {
+        request.skyColor = math::Color::parse(*color);
+        if (!request.skyColor) {
+            throw std::invalid_argument(std::format("The option \"--sky-color\" takes a color such as \"#87B5E0\", not \"{}\".", *color));
+        }
+    }
+
+    request.moving = arguments.takeList("moving");
+    request.realTime = arguments.takeList("real-time");
+    request.options = arguments.takeOptions<LightmapBaker::Options>();
+    request.progress = [this](int percent) { output << std::format("Progress: {} percent of the texels.\n", percent) << std::flush; };
+    arguments.finish();
+
+    const LightmapBaker::Result result = LightmapBaker::bake(request);
+    for (const LightmapCopies::Skipped& node : result.skipped) {
+        output << std::format("Left out the node \"{}\", since {}.\n", node.name, node.reason);
+    }
+
+    output << std::format("Baked {} lights into {} texels for {} copies of meshes.\n", result.lights, result.texels, result.copies);
+    for (const LightmapPages::Size& page : result.pages) {
+        output << std::format("Packed a lightmap of {} by {} texels.\n", page.width, page.height);
+    }
+
+    output << std::format("Wrote the scene into \"{}\" in {} bytes.\n", request.output, result.bytes);
 }
 
 void ModelTool::runPrepare(common::CommandLine& arguments) {

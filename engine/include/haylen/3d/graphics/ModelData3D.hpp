@@ -37,6 +37,7 @@
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Transform3D.hpp"
 #include "haylen/math/Vec3.hpp"
+#include "haylen/math/Vec4.hpp"
 
 namespace haylen::gltf {
 struct Camera;
@@ -109,7 +110,7 @@ class ModelData3D final {
         std::vector<Texture> textures{};
     };
 
-    // A material of the file: its name, or `material` with its place in the file, such as `material 2`, for one without a name, its options without their textures, which leave out what a surface shader draws in their place, the texture of each slot by its place among the textures, the layers of its map texture, one for each image that its maps read, and the sets of texture coordinates of the file that the first and the second set of the meshes that draw with it hold, which are the sets 0 and 1 unless a texture reads a set past them.
+    // A material of the file: its name, or `material` with its place in the file, such as `material 2`, for one without a name, its options without their textures, which leave out what a surface shader draws in their place, the texture of each slot by its place among the textures, the layers of its map texture, one for each image that its maps read, which the materials that read the same images share, or null for a material without a map, and the sets of texture coordinates of the file that the first and the second set of the meshes that draw with it hold, which are the sets 0 and 1 unless a texture reads a set past them.
     struct Material {
         std::string name{};
         Material3D::Options options{};
@@ -118,7 +119,7 @@ class ModelData3D final {
         std::optional<std::size_t> normalTexture{};
         std::optional<std::size_t> occlusionTexture{};
         std::optional<std::size_t> emissiveTexture{};
-        std::optional<MapTexture3D::Layers> maps{};
+        std::shared_ptr<MapTexture3D::Layers> maps{};
         std::array<std::uint32_t, 2> coordinateSets{0, 1};
         std::optional<Impostor> impostor{};
         std::optional<Surface> surface{};
@@ -163,7 +164,7 @@ class ModelData3D final {
         std::vector<std::size_t> emitters{};
     };
 
-    // A node of the file: its name by the rule of `animation3d::GltfNodeNames3D`, which the clips of the file name it by, its parent and children, its transform relative to its parent, its mesh with the skin that bends it, which for a node with the levels of detail of `MSFT_lod` and the shares of the screen of `MSFT_screencoverage` is a mesh of its own whose levels are the meshes of those levels, the morph weights it starts from and the matrices of the copies of `EXT_mesh_gpu_instancing` in its space, which draw the mesh in place of the node itself, its camera, its light of `KHR_lights_punctual` or of `EXT_lights_ies` in the units of the render world, the emitter of `KHR_audio_emitter` that sounds from it, by its place among those of the sounds, whether it is a bone of the skeleton of the model, whether the physics of `KHR_physics_rigid_bodies` moves it with a motion of its own, whether it shows and whether a person may select it and hover over it, as the extensions of visibility, selectability and hoverability give them, and the `extras` of the file.
+    // A node of the file: its name by the rule of `animation3d::GltfNodeNames3D`, which the clips of the file name it by, its parent and children, its transform relative to its parent, its mesh with the skin that bends it, which for a node with the levels of detail of `MSFT_lod` and the shares of the screen of `MSFT_screencoverage` is a mesh of its own whose levels are the meshes of those levels, the morph weights it starts from and the matrices of the copies of `EXT_mesh_gpu_instancing` in its space, which draw the mesh in place of the node itself, its camera, its light of `KHR_lights_punctual` or of `EXT_lights_ies` in the units of the render world, the emitter of `KHR_audio_emitter` that sounds from it, by its place among those of the sounds, the places of its copies in the light map of their materials as `HAYLEN_lightmap` gives them, one alone for a node without copies and none without a light map, whether it is a bone of the skeleton of the model, whether the physics of `KHR_physics_rigid_bodies` moves it with a motion of its own, whether it shows and whether a person may select it and hover over it, as the extensions of visibility, selectability and hoverability give them, and the `extras` of the file.
     struct Node {
         std::string name{};
         std::optional<std::size_t> parent{};
@@ -176,6 +177,7 @@ class ModelData3D final {
         std::optional<Camera> camera{};
         std::optional<lighting3d::Light3D> light{};
         std::optional<std::size_t> emitter{};
+        std::vector<math::Vec4> lightMapPlaces{};
         bool bone = false;
         bool simulated = false;
         bool visible = true;
@@ -285,6 +287,7 @@ class ModelData3D final {
     void readShapes(const gltf::Document& document, const Options& options, const gpu::Device::Capabilities* device);
     void readNodes(const gltf::Document& document);
     [[nodiscard]] static bool isSimulated(const gltf::Node& node);
+    [[nodiscard]] static std::vector<math::Vec4> readLightMapPlaces(const gltf::Document& document, const gltf::Node& node);
     [[nodiscard]] static std::vector<math::Mat4> readCopies(const gltf::Document& document, std::size_t node);
     void readProfileLights(const gltf::Document& document);
     [[nodiscard]] static lighting3d::LightProfile3D readProfile(const gltf::Document& document, std::size_t profile);

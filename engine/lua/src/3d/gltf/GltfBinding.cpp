@@ -1238,6 +1238,13 @@ void GltfBinding::fillMaterialLayers(lua_State* L, int graph, const haylen::gltf
         lua_setfield(L, -2, "impostor");
     }
 
+    if (material.lightMap) {
+        lua_createtable(L, 0, 2);
+        setTextureInfo(L, graph, "texture", material.lightMap->texture);
+        set(L, "range", material.lightMap->range);
+        lua_setfield(L, -2, "lightMap");
+    }
+
     if (material.shader) {
         const std::vector<haylen::gltf::Material::Shader::Texture>& textures = material.shader->textures;
         lua_createtable(L, 0, 3);
@@ -1335,6 +1342,7 @@ void GltfBinding::fillNode(lua_State* L, int graph, const haylen::gltf::Node& no
     set(L, "localMatrix", node.getLocalMatrix());
     set(L, "weights", node.weights);
     setAttributes(L, graph, "instanceAttributes", node.instanceAttributes);
+    set(L, "lightMapPlace", node.lightMapPlace);
     setIndices(L, graph, "lods", "nodes", node.lods);
     set(L, "lodCoverages", node.lodCoverages);
     set(L, "visible", node.visible);

@@ -16,6 +16,7 @@ core::Json MaterialWriter::write(const Material& material, ObjectWriter& objects
     writer.writeValues();
     writer.writeTransmissionLayers();
     writer.writeImpostor();
+    writer.writeLightMap();
 
     // The shader is a file of the build beside the document, which a document written elsewhere would miss, while the slots of the material hold the graphs that it came from.
     static_cast<void>(ObjectWriter::open(writer.extensions, FormatNames::kMaterialShader, false));
@@ -141,6 +142,13 @@ void MaterialWriter::writeValues() {
     }
 
     static_cast<void>(ObjectWriter::open(extensions, "KHR_materials_unlit", material.unlit));
+}
+
+void MaterialWriter::writeLightMap() {
+    if (core::Json* layer = ObjectWriter::open(extensions, FormatNames::kLightmap, material.lightMap.has_value())) {
+        setTexture(*layer, "lightMapTexture", material.lightMap->texture);
+        (*layer)["range"] = ObjectWriter::number(material.lightMap->range);
+    }
 }
 
 void MaterialWriter::writeImpostor() {

@@ -17,11 +17,16 @@ class GltfEnvironment3D final {
     // Appends the six faces to the textures and returns the environment, or nothing for a scene without an image-based light. Throws `gltf::ReadError` for a face that is not a square of the size the light names, and `std::runtime_error` for a face that does not decode.
     [[nodiscard]] static std::optional<ModelData3D::Environment> read(const gltf::Document& document, const graphics::ImageDecoders& decoders, std::vector<ModelData3D::Texture>& textures);
 
+    // The image-based light of the scene that the document shows, or nothing for a scene without one.
+    [[nodiscard]] static std::optional<std::size_t> findLight(const gltf::Document& document);
+
+    // The linear light of an image that is a face of an image-based light with a side of so many pixels, four floats for each pixel. Throws as `read` does.
+    [[nodiscard]] static std::vector<float> readFaceLight(const gltf::Document& document, const graphics::ImageDecoders& decoders, std::size_t image, int side);
+
   private:
     // Harmonics of irradiance hold the light of each band through the cosine lobe of that band, which the radiance of a light divides out.
     static constexpr std::array<float, 9> kCosineLobes{3.14159265F, 2.09439510F, 2.09439510F, 2.09439510F, 0.78539816F, 0.78539816F, 0.78539816F, 0.78539816F, 0.78539816F};
 
-    [[nodiscard]] static std::optional<std::size_t> findLight(const gltf::Document& document);
     [[nodiscard]] static ModelData3D::Texture readFace(const gltf::Document& document, const graphics::ImageDecoders& decoders, std::size_t image, int side);
 };
 

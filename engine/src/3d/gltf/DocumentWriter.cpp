@@ -308,6 +308,10 @@ void DocumentWriter::writeNodeExtensions(core::Json& extensions, const Node& nod
         (*copies)["attributes"] = writeAttributes(node.instanceAttributes);
     }
 
+    if (core::Json* lightmap = ObjectWriter::open(extensions, FormatNames::kLightmap, node.lightMapPlace.has_value())) {
+        (*lightmap)["place"] = ObjectWriter::numbers(*node.lightMapPlace);
+    }
+
     if (core::Json* levels = ObjectWriter::open(extensions, FormatNames::kLod, !node.lods.empty())) {
         (*levels)["ids"] = node.lods;
     }

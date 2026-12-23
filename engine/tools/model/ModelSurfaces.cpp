@@ -252,8 +252,15 @@ std::array<float, 4> ModelSurfaces::read(const Map& map, const Point& point) con
     const std::span<const TextureLevels::Level> levels = map.levels->getLevels();
     const float scale = std::abs(map.rows[0][0] * map.rows[1][1] - map.rows[0][1] * map.rows[1][0]);
     const float texels = triangle.coordinateAreas[map.set] * scale * static_cast<float>(levels.front().width) * static_cast<float>(levels.front().height);
-    const float wanted = 0.5F * std::log2(std::max(texels, 1.0e-6F) / std::max(point.samples, 1.0e-6F));
-    const TextureLevels::Level& level = levels[static_cast<std::size_t>(std::clamp(std::lround(wanted), 0L, static_cast<long>(levels.size() - 1)))];
+    const float samples = std::max(point.samples, 1.0e-6F);
+
+    // Each level holds a quarter of the texels of the one before it, and the nearest level in that measure answers.
+    std::size_t chosen = 0;
+    for (float share = 2.0F; chosen + 1 < levels.size() && texels >= samples * share; share *= 4.0F) {
+        ++chosen;
+    }
+
+    const TextureLevels::Level& level = levels[chosen];
 
     const math::Vec2 place = getCoordinates(map, triangle.vertices[0]) * point.shares.x + getCoordinates(map, triangle.vertices[1]) * point.shares.y + getCoordinates(map, triangle.vertices[2]) * point.shares.z;
     const float across = place.x * static_cast<float>(level.width) - 0.5F;

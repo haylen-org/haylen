@@ -1073,6 +1073,19 @@ void DocumentParser::readMaterialLayers(Material& material, const std::string& o
         material.impostor = std::move(impostor);
     }
 
+    if (const core::Json* object = findObject(extensions, FormatNames::kLightmap, owner)) {
+        const std::string layerOwner = Diagnostics::key(FormatNames::kLightmap, owner);
+        Material::LightMap lightMap;
+        static_cast<void>(require(*object, "lightMapTexture", layerOwner));
+        lightMap.texture = readTextureInfo(*object, "lightMapTexture", layerOwner).value();
+        lightMap.range = readFloat(require(*object, "range", layerOwner), "range", layerOwner);
+        if (!(lightMap.range > 0.0F)) {
+            diagnostics.invalid(Problem::InvalidValue, Diagnostics::key("range", layerOwner) + " is not above 0");
+        }
+
+        material.lightMap = std::move(lightMap);
+    }
+
     if (const core::Json* object = findObject(extensions, FormatNames::kMaterialShader, owner)) {
         material.shader = readMaterialShader(*object, Diagnostics::key(FormatNames::kMaterialShader, owner));
     }
@@ -1404,6 +1417,11 @@ void DocumentParser::readNodes() {
             if (node.instanceAttributes.empty()) {
                 diagnostics.invalid(Problem::EmptyElement, Diagnostics::key("attributes", instancingOwner) + " holds no attribute");
             }
+        }
+
+        if (const core::Json* lightmap = findObject(node.extensions, FormatNames::kLightmap, owner)) {
+            const std::vector<float> place = readFloats(*lightmap, "place", Diagnostics::key(FormatNames::kLightmap, owner), 4);
+            node.lightMapPlace = {place[0], place[1], place[2], place[3]};
         }
 
         node.lods = readLevels(node.extensions, owner, index, counts.nodes, "node");

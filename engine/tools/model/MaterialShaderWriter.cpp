@@ -106,8 +106,9 @@ std::string MaterialShaderWriter::findReason() const {
 }
 
 std::string MaterialShaderWriter::findLayer() const {
-    const std::array<std::pair<bool, const char*>, 10> layers{{
+    const std::array<std::pair<bool, const char*>, 11> layers{{
         {material.impostor.has_value(), "the views of an impostor"},
+        {material.lightMap.has_value(), "a lightmap"},
         {material.clearcoat.has_value(), "a clear coat"},
         {material.specular.has_value(), "a specular layer"},
         {material.sheen.has_value(), "a sheen"},

@@ -1803,7 +1803,7 @@ void MeshTools3D::stitchLightmap(const MeshData3D& mesh, const Lightmap& lightma
             for (std::size_t side = 0; side < 3; ++side) {
                 const std::array<std::uint32_t, 2> first{topology.triangles[triangle][side], topology.triangles[triangle][(side + 1) % 3]};
                 const std::optional<std::array<std::uint32_t, 2>> second = topology.findOtherSide(triangle, first);
-                if (second && isLightmapSeam(mesh, first, *second, std::cos(options.smoothingAngle))) {
+                if (second && isLightmapSeam(mesh, first, *second, math::Math::cos(options.smoothingAngle))) {
                     seams.push_back({.first = {mesh.uv1[first[0]], mesh.uv1[first[1]]}, .second = {mesh.uv1[(*second)[0]], mesh.uv1[(*second)[1]]}});
                 }
             }

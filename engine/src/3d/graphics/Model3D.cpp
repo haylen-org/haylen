@@ -108,7 +108,7 @@ bool Model3D::Upload::step(graphics::Device& device, const Shaders3D& shaders) {
     return meshes == data->meshes.size();
 }
 
-Material3D Model3D::Upload::makeMaterial(graphics::Device& device, const Shaders3D& shaders, const ModelData3D::Material& material) const {
+Material3D Model3D::Upload::makeMaterial(graphics::Device& device, const Shaders3D& shaders, const ModelData3D::Material& material) {
     if (material.surface) {
         return makeSurface(device, material.options, *material.surface);
     }
@@ -125,7 +125,12 @@ Material3D Model3D::Upload::makeMaterial(graphics::Device& device, const Shaders
     }
 
     if (material.maps) {
-        options.mapTexture = MapTexture3D::create(device, *material.maps);
+        graphics::Texture& maps = mapTextures[material.maps.get()];
+        if (!maps.isValid()) {
+            maps = MapTexture3D::create(device, *material.maps);
+        }
+
+        options.mapTexture = maps;
     }
 
     return Material3D::create(options);

@@ -67,6 +67,10 @@ void ImagePreparer::findUses() {
         if (material.impostor) {
             addUse(material.impostor->normalDepthTexture, &Uses::values);
         }
+        if (material.lightMap) {
+            addUse(material.lightMap->texture, &Uses::pixels);
+        }
+
         if (material.clearcoat) {
             addUse(material.clearcoat->texture, &Uses::pixels);
             addUse(material.clearcoat->roughnessTexture, &Uses::pixels);
@@ -95,6 +99,11 @@ void ImagePreparer::findUses() {
         if (material.diffuseTransmission) {
             addUse(material.diffuseTransmission->texture, &Uses::pixels);
             addUse(material.diffuseTransmission->colorTexture, &Uses::pixels);
+        }
+
+        if (material.scatter) {
+            addUse(material.scatter->strengthTexture, &Uses::pixels);
+            addUse(material.scatter->multiscatterColorTexture, &Uses::pixels);
         }
 
         if (material.retroreflection) {

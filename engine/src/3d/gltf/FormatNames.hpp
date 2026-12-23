@@ -189,6 +189,7 @@ class FormatNames final {
     static constexpr std::string_view kSpzCompression = "KHR_gaussian_splatting_compression_spz_2";
     static constexpr std::string_view kInteractivity = "KHR_interactivity";
     static constexpr std::string_view kXmp = "KHR_xmp_json_ld";
+    static constexpr std::string_view kLightmap = "HAYLEN_lightmap";
     static constexpr std::string_view kLod = "MSFT_lod";
     static constexpr std::string_view kMeshManifold = "EXT_mesh_manifold";
     static constexpr std::string_view kImageLights = "EXT_lights_image_based";

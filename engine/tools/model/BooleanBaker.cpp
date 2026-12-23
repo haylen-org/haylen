@@ -85,27 +85,11 @@ std::string BooleanBaker::findReason(const gltf::Document& document, std::size_t
     if (!source.mesh) {
         return "it has no mesh";
     }
-    if (source.skin) {
-        return "a skin bends its mesh";
-    }
     if (!source.instanceAttributes.empty()) {
         return "it places copies of its mesh";
     }
 
-    // clang-format off
-    const bool level = std::ranges::any_of(document.nodes, [node](const gltf::Node& owner) {
-        return std::ranges::find(owner.lods, node) != owner.lods.end();
-    });
-    // clang-format on
-    if (level || !source.lods.empty()) {
-        return "it has levels of detail, which the profiles of \"models\" of \"haylen.json\" make after the bake";
-    }
-    if (std::ranges::any_of(document.meshes[*source.mesh].primitives, [](const gltf::Mesh::Primitive& primitive) { return !primitive.targets.empty(); })) {
-        return "its mesh has morph targets";
-    }
-
-    const std::string reason = MeshRepacker::findReason(document, *source.mesh);
-    return reason.empty() ? reason : "a part of its mesh would get lost: " + reason;
+    return MeshRepacker::findNodeReason(document, node);
 }
 
 math::Mat4 BooleanBaker::getPlace(const gltf::Document& document, std::size_t node) {

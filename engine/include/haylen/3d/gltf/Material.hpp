@@ -134,6 +134,12 @@ struct Material {
         TextureInfo normalDepthTexture{};
     };
 
+    // The baked light of `HAYLEN_lightmap`, which `haylen app bake lightmaps` writes: the texture of the light that reaches the surface, as RGBM, whose colors times its alpha times the range give the illuminance. The nodes hold the place of each copy of a mesh in the texture.
+    struct LightMap {
+        TextureInfo texture{};
+        float range = 1.0F;
+    };
+
     // The surface shader of `HAYLEN_material_shader`, which the build of an app compiles from the procedural graphs of the material: the package in a file beside the document, its bytes once the reader loaded it, and the textures that the shader reads by the names of its parameters. The slots of the material keep what the file gave them, for a program without the extension.
     struct Shader {
         // The ends of the names of the two parameters beside a texture, the rows of its transform, whose first ends with 1 for a texture whose texels still hold the curve of sRGB and with 0 for any other.
@@ -187,12 +193,13 @@ struct Material {
     std::optional<Retroreflection> retroreflection;
     std::optional<float> dispersion;
 
-    // The strength that multiplies the emission of `KHR_materials_emissive_strength`, the index of refraction of `KHR_materials_ior`, the transmission and the volume, the views of an impostor, the surface shader of its graphs, and whether the surface shows its base color without light by `KHR_materials_unlit`.
+    // The strength that multiplies the emission of `KHR_materials_emissive_strength`, the index of refraction of `KHR_materials_ior`, the transmission and the volume, the views of an impostor, the baked light, the surface shader of its graphs, and whether the surface shows its base color without light by `KHR_materials_unlit`.
     std::optional<float> emissiveStrength;
     std::optional<float> ior;
     std::optional<Transmission> transmission;
     std::optional<Volume> volume;
     std::optional<Impostor> impostor;
+    std::optional<LightMap> lightMap;
     std::optional<Shader> shader;
     bool unlit = false;
 

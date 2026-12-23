@@ -2,6 +2,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import ClassVar
 
+from haylen.core.child import Child
 from haylen.core.errors.build_error import BuildError
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
@@ -10,11 +11,14 @@ from haylen.sdk.host_tools import HostTools
 
 
 class ModelTool:
-    """The model tool `haylen-model`, a host tool of the desktop SDK that prepares the models and textures of apps with the format library of the engine: it encodes images into KTX2 textures, prepares glTF files and bakes the convex hulls of the colliders and the pieces of the breakable nodes of glTF files. The tooling finds it in an installed SDK of this machine that was built from the engine sources of this checkout, which the app commands that build build first through the engine port whose SDK carries it when no installed SDK holds it."""
+    """The model tool `haylen-model`, a host tool of the desktop SDK that prepares the models and textures of apps with the format library of the engine: it encodes images into KTX2 textures, prepares glTF files and bakes the convex hulls of the colliders, the pieces of the breakable nodes and the lightmaps of glTF files. The tooling finds it in an installed SDK of this machine that was built from the engine sources of this checkout, which the app commands that build build first through the engine port whose SDK carries it when no installed SDK holds it."""
 
     TOOL = HostTools.Tool(name="haylen-model", title="model tool", purpose="which prepares the models and textures of apps")
     # The bound of the encoding of one image, which reads, halves and encodes an image of up to 16384 pixels on a side.
     TEXTURE_SECONDS = 1800
+    # The start of the lines that tell how far a command came, and the bound of its end once it wrote its last line.
+    PROGRESS = "Progress: "
+    END_SECONDS = 30
     # The bound of the preparation of one model, which may encode many images.
     MODEL_SECONDS = 7200
     # The option of the command `texture` for each key of a texture profile of `haylen.json` that takes a value, and for each one that is on or off.
@@ -48,6 +52,25 @@ class ModelTool:
     def capture(self, arguments: Sequence[object]) -> str:
         """Runs a command of the tool whose report the developer reads, such as a bake, and returns it."""
         return self.context.process.capture([self.executable, *arguments])
+
+    def follow(self, arguments: Sequence[object]) -> str:
+        """Runs a command of the tool that takes long, shows its latest line in place while it works, and returns its report without the lines of its progress, or fails with the sentence of the tool."""
+        terminal = self.context.terminal
+        child = self.context.process.spawn([self.executable, *arguments], errors=Child.Errors.PIPED)
+        report: list[str] = []
+        try:
+            for line in child.output:
+                terminal.progress(line)
+                if not line.startswith(ModelTool.PROGRESS):
+                    report.append(line)
+            said = child.errors.read().strip().removeprefix("Error: ")
+            code = child.wait(ModelTool.END_SECONDS)
+        finally:
+            terminal.end_progress()
+            child.stop(ModelTool.END_SECONDS)
+        if code != 0:
+            raise BuildError(said or "The model tool stopped before it finished, and it said nothing.")
+        return "".join(report)
 
     def texture(self, image: Path, texture: Path, *, formats: Sequence[str], profile: Mapping[str, object]) -> None:
         """Encodes an image into a KTX2 texture in the first of the formats that holds it, with the options of a texture profile of `haylen.json`, or fails with the sentence of the tool, which names the image and what to change."""

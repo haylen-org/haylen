@@ -197,6 +197,10 @@ void LinkValidator::validatePrimitive(const Mesh::Primitive& primitive, const st
         }
     }
 
+    if (material.lightMap) {
+        check(material.lightMap->texture);
+    }
+
     if (material.shader) {
         for (const Material::Shader::Texture& texture : material.shader->textures) {
             check(texture.info);
@@ -432,6 +436,8 @@ void LinkValidator::validateInstances(const Node& node, std::size_t index) {
             requireFormat(attribute.accessor, {{Type::Vec3, Component::Float, false}}, attributeOwner);
         } else if (attribute.name == "ROTATION") {
             requireFormat(attribute.accessor, {{Type::Vec4, Component::Float, false}, {Type::Vec4, Component::Byte, true}, {Type::Vec4, Component::Short, true}}, attributeOwner);
+        } else if (attribute.name == Node::kLightMapPlaces) {
+            requireFormat(attribute.accessor, {{Type::Vec4, Component::Float, false}}, attributeOwner);
         } else if (!attribute.name.starts_with('_')) {
             diagnostics.invalid(Problem::InvalidAttribute, owner + " have the attribute \"" + attribute.name + "\", which the extension \"EXT_mesh_gpu_instancing\" does not define and which does not start with an underscore");
         }

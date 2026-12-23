@@ -51,6 +51,28 @@ std::string MeshRepacker::findReason(const gltf::Document& document, std::size_t
     return {};
 }
 
+std::string MeshRepacker::findNodeReason(const gltf::Document& document, std::size_t node) {
+    const gltf::Node& source = document.nodes[node];
+    if (source.skin) {
+        return "a skin bends its mesh";
+    }
+
+    // clang-format off
+    const bool level = std::ranges::any_of(document.nodes, [node](const gltf::Node& owner) {
+        return std::ranges::find(owner.lods, node) != owner.lods.end();
+    });
+    // clang-format on
+    if (level || !source.lods.empty()) {
+        return "it has levels of detail, which the profiles of \"models\" of \"haylen.json\" make after the bake";
+    }
+    if (std::ranges::any_of(document.meshes[*source.mesh].primitives, [](const gltf::Mesh::Primitive& primitive) { return !primitive.targets.empty(); })) {
+        return "its mesh has morph targets";
+    }
+
+    const std::string reason = findReason(document, *source.mesh);
+    return reason.empty() ? reason : "a part of its mesh would get lost: " + reason;
+}
+
 // The manifold of a mesh joins its vertices by their positions when every vertex of one position becomes one vertex of the manifold, so a manifold that the prepared positions join again is the same solid.
 bool MeshRepacker::joinsByPosition(const gltf::Document& document, const gltf::Mesh& mesh) {
     std::vector<std::uint32_t> corners;

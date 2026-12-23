@@ -64,6 +64,9 @@ class GltfRepacker final {
     // Adds accessors of one component type, one type and one use that lie one after another in one buffer view, as the indices of the primitives of a manifold mesh do, and returns their indices in the written file.
     [[nodiscard]] std::vector<std::size_t> addShared(std::vector<Data> parts);
 
+    // Gives the copies of the mesh of a node an attribute of their own, one element for each copy, which starts with an underscore.
+    void addCopyAttribute(std::size_t node, std::string_view attribute, Data data);
+
     // Gives an image the bytes of another encoding, which lie in a buffer view of the written file wherever the image lay.
     void replaceImage(std::size_t image, std::vector<std::uint8_t> bytes, std::string_view mimeType);
 
@@ -133,9 +136,17 @@ class GltfRepacker final {
     [[nodiscard]] core::Json writeViews(bool compress, std::vector<std::uint8_t>& binary, std::uint64_t& fallback) const;
     static void pad(std::vector<std::uint8_t>& bytes, std::uint8_t value);
 
+    // An attribute of the copies of a node that a preparation adds, with its accessor in the written file.
+    struct CopyAttribute {
+        std::size_t node = 0;
+        std::string name{};
+        std::size_t accessor = 0;
+    };
+
     const gltf::Document& document;
     core::Json json;
     std::vector<std::string> droppedExtensions;
+    std::vector<CopyAttribute> copyAttributes;
     std::vector<core::Json> describedAccessors;
     std::vector<View> views;
     std::map<std::pair<std::size_t, Use>, std::size_t> kept;

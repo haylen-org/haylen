@@ -83,6 +83,11 @@ class ModelSurfaces final {
         return slots[triangle.slot].options.doubleSided;
     }
 
+    // The options of the material of a triangle, without its textures.
+    [[nodiscard]] const graphics3d::Material3D::Options& getMaterial(const Triangle& triangle) const noexcept {
+        return slots[triangle.slot].options;
+    }
+
     // Whether the surface covers a sample at the point, which a surface that lets light through does for the share of the thresholds from 0 to 1 that its alpha reaches.
     [[nodiscard]] bool covers(const Point& point, float threshold) const;
     [[nodiscard]] Look getLook(const Point& point) const;

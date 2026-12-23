@@ -181,8 +181,8 @@ TEST_F(Model3DTest, TranscodesTheKtx2ImagesOfTexturesForTheDevice) {
     EXPECT_EQ(read("texture-basisu.glb").textures[0].image.getFormat(), gpu::Device::PixelFormat::Rgba8Srgb);
 
     ASSERT_EQ(compressed.materials.size(), 1U);
-    const std::optional<MapTexture3D::Layers>& maps = compressed.materials[0].maps;
-    ASSERT_TRUE(maps.has_value());
+    const std::shared_ptr<const MapTexture3D::Layers>& maps = compressed.materials[0].maps;
+    ASSERT_NE(maps, nullptr);
     EXPECT_EQ(maps->width, 8);
     EXPECT_NEAR(static_cast<int>(maps->pixels[0]), 220, 8);
     EXPECT_NEAR(static_cast<int>(maps->pixels[7 * 4 + 2]), 220, 8);
@@ -197,7 +197,7 @@ TEST_F(Model3DTest, ReadsTheTransmissionAndThicknessTexturesAsMaps) {
     EXPECT_FLOAT_EQ(glass.options.thickness, 0.5F);
     EXPECT_EQ(glass.options.transmissionMap.layer, 0);
     EXPECT_EQ(glass.options.thicknessMap.layer, 1);
-    ASSERT_TRUE(glass.maps.has_value());
+    ASSERT_NE(glass.maps, nullptr);
     EXPECT_EQ(glass.maps->count, 2);
 }
 
@@ -223,7 +223,7 @@ TEST_F(Model3DTest, ReadsTheRetroreflectionOfMaterials) {
     const ModelData3D::Material& sign = data.materials[0];
     EXPECT_FLOAT_EQ(sign.options.retroreflection, 0.8F);
     EXPECT_EQ(sign.options.retroreflectionMap.layer, 0);
-    ASSERT_TRUE(sign.maps.has_value());
+    ASSERT_NE(sign.maps, nullptr);
     EXPECT_EQ(sign.maps->count, 1);
 }
 
@@ -800,7 +800,7 @@ TEST_F(Model3DTest, PaintsTheProceduralGraphsOfItsMaterials) {
     // A graph reads an image of the type of a color as light, so half of the values 200 and 100 of sRGB are the plain values 74 and 16.
     const ModelData3D::Material& cloth = data.materials[1];
     EXPECT_EQ(data.textures.at(cloth.metallicRoughnessTexture.value()).image.getImage().getPixel(8, 8), math::Color::fromRgba8(0, 74, 16));
-    ASSERT_TRUE(cloth.maps.has_value());
+    ASSERT_NE(cloth.maps, nullptr);
     EXPECT_EQ(cloth.maps->width, 64);
     EXPECT_LT(cloth.maps->pixels[0], 4);
     EXPECT_GT(cloth.maps->pixels[63 * 4], 251);

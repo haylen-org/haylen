@@ -11,6 +11,7 @@
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
+#include "haylen/math/Vec4.hpp"
 
 namespace haylen::gltf {
 
@@ -46,6 +47,10 @@ struct Node {
 
     // The attributes of the copies of the mesh of the node that `EXT_mesh_gpu_instancing` gives, sorted by name: `TRANSLATION`, `ROTATION` and `SCALE`, which place each copy in the space of the node, and the attributes of the app, which start with an underscore. Every accessor holds one element for each copy, and the list is empty for a node without copies.
     std::vector<Mesh::Attribute> instanceAttributes;
+
+    // The place of the mesh of the node in the texture of its baked light, as `HAYLEN_lightmap` gives it: the offset and the scale of the coordinates that the texture is read at. The copies of a node hold theirs in the instance attribute `kLightMapPlaces`, where a scale of 0 leaves a copy without baked light.
+    static constexpr std::string_view kLightMapPlaces = "_HAYLEN_LIGHTMAP";
+    std::optional<math::Vec4> lightMapPlace;
 
     // The nodes of the lower levels of detail of `MSFT_lod`, each simpler than the one before it, and the shares of the screen of `MSFT_screencoverage` in its extras: the share below which each level but the lowest gives way to the next, from this node, and one more below which the lowest gives way to nothing. Both are empty without the extension, and the shares without the extras or where their count or order gives no level a place.
     std::vector<std::size_t> lods;

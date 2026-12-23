@@ -51,7 +51,7 @@ std::optional<std::size_t> GltfEnvironment3D::findLight(const gltf::Document& do
 }
 
 // A face of a PNG with alpha holds light of high dynamic range as RGBD, its color in the curve of sRGB divided by its alpha, while a face without alpha, whose alpha is whole, holds its colors as they are.
-ModelData3D::Texture GltfEnvironment3D::readFace(const gltf::Document& document, const graphics::ImageDecoders& decoders, std::size_t image, int side) {
+std::vector<float> GltfEnvironment3D::readFaceLight(const gltf::Document& document, const graphics::ImageDecoders& decoders, std::size_t image, int side) {
     const graphics::Image decoded = document.decodeImage(image, graphics::Image::kMaxSide, decoders);
     if (decoded.getWidth() != side || decoded.getHeight() != side) {
         throw gltf::ReadError(gltf::ReadError::Problem::InvalidImage, std::format("The image {} of the glTF file \"{}\" is a face of an image-based light whose faces are squares of {} pixels, but it is {} by {} pixels. Make the faces of the light in the tool that made the file again.", image, document.file, side, decoded.getWidth(), decoded.getHeight()));
@@ -73,6 +73,11 @@ ModelData3D::Texture GltfEnvironment3D::readFace(const gltf::Document& document,
         light[pixel + 3] = 1.0F;
     }
 
+    return light;
+}
+
+ModelData3D::Texture GltfEnvironment3D::readFace(const gltf::Document& document, const graphics::ImageDecoders& decoders, std::size_t image, int side) {
+    std::vector<float> light = readFaceLight(document, decoders, image, side);
     const graphics::Texture::Options options{.filter = graphics::Texture::Filter::Linear, .mipmaps = false, .colorSpace = graphics::Texture::ColorSpace::Linear};
     const std::string label = std::format("image {} of {}", image, document.file);
     return {.image = graphics::TextureImage::fromLight(side, side, std::move(light), options), .options = options, .label = label};

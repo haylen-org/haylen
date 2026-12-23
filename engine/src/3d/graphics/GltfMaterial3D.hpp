@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <map>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -13,6 +14,7 @@
 
 #include "3d/graphics/GltfProcedurals3D.hpp"
 #include "haylen/3d/gltf/Document.hpp"
+#include "haylen/3d/graphics/MapTexture3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/ModelData3D.hpp"
 #include "haylen/gpu/Device.hpp"
@@ -79,6 +81,9 @@ class GltfMaterial3D final {
     void readSurface(const gltf::Material& source, ModelData3D::Material& result, const std::string& owner);
     void readLayers(const gltf::Material& source, ModelData3D::Material& result, const std::string& owner);
 
+    // Decodes the images of the layers and packs them, once for all the materials that read the same ones.
+    [[nodiscard]] std::shared_ptr<MapTexture3D::Layers> packLayers(const std::vector<Layer>& layers);
+
     // The map reads the layer of its image, whose colors stay in the color space of the file.
     [[nodiscard]] Material3D::Map readMap(const std::optional<gltf::Material::TextureInfo>& info, graphics::Texture::ColorSpace colorSpace, std::vector<Layer>& layers, const std::string& owner);
 
@@ -110,6 +115,9 @@ class GltfMaterial3D final {
     Result result;
     std::map<TextureKey, std::size_t> textures;
     std::map<const GltfProcedurals3D::Painting*, std::size_t> paintings{};
+
+    // The layers that the materials read so far, with what they packed into.
+    std::vector<std::pair<std::vector<Layer>, std::shared_ptr<MapTexture3D::Layers>>> packed{};
 
     // The surface shaders of the materials, by the paths of their packages.
     std::map<std::string, graphics::Shader> shaders{};

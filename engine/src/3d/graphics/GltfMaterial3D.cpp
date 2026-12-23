@@ -237,8 +237,21 @@ void GltfMaterial3D::readLayers(const gltf::Material& source, ModelData3D::Mater
         options.thicknessMap = readMap(source.volume->thicknessTexture, kValues, layers, owner);
     }
 
-    if (layers.empty() || decoding == nullptr) {
-        return;
+    if (source.lightMap) {
+        options.lightMapRange = source.lightMap->range;
+        options.lightMap = readMap(source.lightMap->texture, kValues, layers, owner);
+    }
+
+    if (!layers.empty() && decoding != nullptr) {
+        made.maps = packLayers(layers);
+    }
+}
+
+// The materials of a scene with baked light read few lightmaps between them, so the same images pack once.
+std::shared_ptr<MapTexture3D::Layers> GltfMaterial3D::packLayers(const std::vector<Layer>& layers) {
+    const auto found = std::ranges::find(packed, layers, &std::pair<std::vector<Layer>, std::shared_ptr<MapTexture3D::Layers>>::first);
+    if (found != packed.end()) {
+        return found->second;
     }
 
     std::vector<graphics::Image> decoded;
@@ -249,7 +262,7 @@ void GltfMaterial3D::readLayers(const gltf::Material& source, ModelData3D::Mater
         images.push_back(layer.painting != nullptr ? &layer.painting->image : &decoded.emplace_back(GltfPixels3D::decode(document, *layer.image, decoding->decoders)));
     }
 
-    made.maps = MapTexture3D::pack(images);
+    return packed.emplace_back(layers, std::make_shared<MapTexture3D::Layers>(MapTexture3D::pack(images))).second;
 }
 
 Material3D::Map GltfMaterial3D::readMap(const std::optional<gltf::Material::TextureInfo>& info, graphics::Texture::ColorSpace colorSpace, std::vector<Layer>& layers, const std::string& owner) {

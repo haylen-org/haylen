@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <map>
 #include <memory>
 #include <optional>
 #include <span>
@@ -12,6 +13,7 @@
 #include "haylen/3d/animation/Clip3D.hpp"
 #include "haylen/3d/animation/Skeleton3D.hpp"
 #include "haylen/3d/animation/Skin3D.hpp"
+#include "haylen/3d/graphics/MapTexture3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/ModelData3D.hpp"
@@ -49,7 +51,7 @@ class Model3D final {
         [[nodiscard]] Model3D finish();
 
       private:
-        [[nodiscard]] Material3D makeMaterial(graphics::Device& device, const Shaders3D& shaders, const ModelData3D::Material& material) const;
+        [[nodiscard]] Material3D makeMaterial(graphics::Device& device, const Shaders3D& shaders, const ModelData3D::Material& material);
 
         // The material that draws the surface shader of a material of the file, with the textures that it reads.
         [[nodiscard]] Material3D makeSurface(graphics::Device& device, const Material3D::Options& look, const ModelData3D::Surface& surface) const;
@@ -63,6 +65,7 @@ class Model3D final {
         bool keepContent = true;
         std::shared_ptr<State> made;
         std::vector<std::optional<Splats3D::Upload>> clouds;
+        std::map<const MapTexture3D::Layers*, graphics::Texture> mapTextures;
         std::optional<Material3D> fallback;
         std::size_t textures = 0;
         std::size_t materials = 0;

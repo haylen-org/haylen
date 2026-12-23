@@ -196,6 +196,7 @@ void ModelData3D::readNodes(const gltf::Document& document) {
         node.bone = skeleton && skeleton->findBone(node.name).has_value();
         node.simulated = isSimulated(source);
         node.copies = readCopies(document, index);
+        node.lightMapPlaces = readLightMapPlaces(document, source);
         if (source.camera) {
             node.camera = readCamera(document.cameras[*source.camera]);
         }
@@ -265,6 +266,21 @@ lighting3d::Light3D ModelData3D::readProfileLight(const gltf::Node::ProfileLight
 bool ModelData3D::isSimulated(const gltf::Node& node) {
     const auto body = node.extensions.find("KHR_physics_rigid_bodies");
     return body != node.extensions.end() && body->is_object() && body->contains("motion");
+}
+
+std::vector<math::Vec4> ModelData3D::readLightMapPlaces(const gltf::Document& document, const gltf::Node& node) {
+    const std::optional<std::size_t> accessor = node.findInstanceAttribute(gltf::Node::kLightMapPlaces);
+    if (!accessor) {
+        return node.lightMapPlace ? std::vector<math::Vec4>{*node.lightMapPlace} : std::vector<math::Vec4>();
+    }
+
+    const std::vector<float> values = gltf::AccessorReader::readFloats(document, *accessor);
+    std::vector<math::Vec4> places(values.size() / 4);
+    for (std::size_t copy = 0; copy < places.size(); ++copy) {
+        places[copy] = {values[copy * 4], values[copy * 4 + 1], values[copy * 4 + 2], values[copy * 4 + 3]};
+    }
+
+    return places;
 }
 
 // Each copy is its translation times its rotation times its scale, as the transform of a node is, and an attribute that the node lacks leaves its part of every copy as it is.
