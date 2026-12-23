@@ -243,7 +243,7 @@ class Graphics3DPlugin final : public core::Plugin {
     std::shared_ptr<BillboardKit3D> billboards;
     std::shared_ptr<SpriteComponent3D> sprites;
     std::shared_ptr<TextComponent3D> texts;
-    const text::FontLibrary* fonts = nullptr;
+    text::FontLibrary* fonts = nullptr;
     std::shared_ptr<const nodes::ComponentType> animators;
     std::shared_ptr<const nodes::ComponentType> boneAttachments;
     core::Connection meshPicks;

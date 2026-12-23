@@ -75,11 +75,11 @@ class TextComponent3D final : public nodes::ComponentType {
       private:
         std::shared_ptr<BillboardKit3D> kit;
         assets::Manager& assets;
-        const text::FontLibrary& fonts;
+        text::FontLibrary& fonts;
     };
 
     // Registers the values of the type in the types of the engine. The type finds the render world of a tree through the attachments of the type of meshes, loads fonts through the assets of the engine and takes the default family of the library.
-    TextComponent3D(core::TypeRegistry& types, std::shared_ptr<const MeshComponent3D> meshType, std::shared_ptr<BillboardKit3D> sharedKit, assets::Manager& manager, const text::FontLibrary& library);
+    TextComponent3D(core::TypeRegistry& types, std::shared_ptr<const MeshComponent3D> meshType, std::shared_ptr<BillboardKit3D> sharedKit, assets::Manager& manager, text::FontLibrary& library);
 
     // Draws a component of this type in a family made in code, which saving leaves out. Throws as `nodes::ComponentStore::locate` does, and `std::invalid_argument` for no family.
     static void setFamily(const nodes::Component& component, std::shared_ptr<text::FontFamily> family);
@@ -102,7 +102,7 @@ class TextComponent3D final : public nodes::ComponentType {
     std::shared_ptr<const MeshComponent3D> meshes;
     std::shared_ptr<BillboardKit3D> kit;
     assets::Manager& assets;
-    const text::FontLibrary& fonts;
+    text::FontLibrary& fonts;
 };
 
 } // namespace haylen::graphics3d
