@@ -1131,10 +1131,11 @@ struct Renderer3D::State {
         math::Quat environmentRotation = math::Quat::identity();
         float ambientIntensity = 1.0F;
 
-        // What the view sees of the sky: the place of its eye with the sun and the moon of its world, the share of their light that the air and the day leave the surfaces, and the sharp sky of an atmosphere that its background shows. The lights of the world with the sun and the moon as the air dims them, in the place of the lights of the world while the air dims any, and the version of the lights that they were copied at.
+        // What the view sees of the sky: the place of its eye with the sun and the moon of its world, the share of their light that the air and the day leave the surfaces, the sharp sky of an atmosphere that its background shows, and what the clouds leave of the light of the sun and the moon. The lights of the world with the sun and the moon as the air dims them, in the place of the lights of the world while the air dims any, and the version of the lights that they were copied at.
         SkySight3D sight;
         std::array<math::Vec3, 2> arriving{};
         std::optional<AirTables3D::Sky> sky;
+        std::array<CloudLayers3D::Shadow, 2> cloudShadows{};
         bool dimsLights = false;
         bool feedsWorld = false;
         std::vector<lighting3d::Light3D> dimmedLights;
@@ -1294,6 +1295,7 @@ struct Renderer3D::State {
         math::Mat4 previousViewProjection;
         math::Quat skyRotation = math::Quat::identity();
         math::Vec3 groundEye;
+        std::optional<CloudLayers3D::Places> skyClouds;
         ViewEffect3D::Reconstruction previousReconstruction;
         math::DVec3 origin{};
         bool continues = false;
@@ -1623,10 +1625,45 @@ struct Renderer3D::State {
         std::array<std::array<float, 4>, 2> eye{};
     };
 
-    // Where the frame before showed the sky of a view, and whether it shows it anywhere else now.
+    struct SkyCloudsMotionBlock {
+        std::array<float, 4> pixels{};
+        std::array<float, 16> toPrevious{};
+        std::array<float, 16> cloudsToPrevious{};
+        std::array<float, 4> cloudsSide{};
+    };
+
+    struct SkyCloudsMotionStereoBlock {
+        std::array<float, 4> pixels{};
+        std::array<std::array<float, 16>, 2> toPrevious{};
+        std::array<std::array<float, 16>, 2> cloudsToPrevious{};
+        std::array<std::array<float, 4>, 2> cloudsSide{};
+    };
+
+    // Where the frame before showed the sky of a view and its clouds, the side of the eye that the clouds lie on, 1 over it and -1 under it, and whether the frame before showed any of it elsewhere.
     struct SkyMotion {
         math::Mat4 toPrevious;
+        math::Mat4 cloudsToPrevious;
+        float side = 1.0F;
         bool moved = false;
+    };
+
+    // The programs of the motion of the sky: that of a sky far away, of one that lies on a ground and of one with clouds.
+    enum class SkyMotionProgram : std::uint8_t {
+        Far,
+        Ground,
+        Clouds,
+    };
+
+    // Their names, each without and with `stereo`.
+    static constexpr std::array<std::string_view, 6> kSkyMotionPrograms{"skymotion3d", "skymotion3d_stereo", "skymotion3d_ground", "skymotion3d_ground_stereo", "skymotion3d_clouds", "skymotion3d_stereo_clouds"};
+
+    // The picture that a directional light throws on the world where it has no cookie of its own, the caustics of a water or the shadow of a layer of clouds: a square that repeats over the area in meters, at a height of the world, with an offset as a share of the area, and the last row of its cookie, whose numbers `haylen_cookie_caustics` reads.
+    struct LightPicture {
+        graphics::Texture texture{};
+        float area = 1.0F;
+        float level = 0.0F;
+        math::Vec2 offset{};
+        std::array<float, 4> numbers{};
     };
 
     struct SkyEnvironmentBlock {
@@ -1676,17 +1713,18 @@ struct Renderer3D::State {
         Level,
     };
 
-    // The programs of the sky queue that show a background: the flat background image, a panorama of the background around the view, the background of the environment, the one whose sky lies on a ground and that of an environment whose sky holds the sun and the moon of the world.
+    // The programs of the sky queue that show a background: the flat background image, a panorama of the background around the view, the background of the environment, the one whose sky lies on a ground, that of an environment whose sky holds the sun and the moon of the world, and that of one whose clouds pass in front of them.
     enum class SkyProgram : std::uint8_t {
         Image,
         Panorama,
         Environment,
         Ground,
         Bodies,
+        CloudyBodies,
     };
 
     // The names of the programs of the sky queue that show a background, each without and with `stereo`, in the order of `SkyProgram`.
-    static constexpr std::array<std::string_view, 10> kSkyPrograms{"sky3d_image", "sky3d_image_stereo", "sky3d_panorama", "sky3d_panorama_stereo", "sky3d_environment", "sky3d_environment_stereo", "sky3d_ground", "sky3d_ground_stereo", "sky3d_bodies", "sky3d_bodies_stereo"};
+    static constexpr std::array<std::string_view, 12> kSkyPrograms{"sky3d_image", "sky3d_image_stereo", "sky3d_panorama", "sky3d_panorama_stereo", "sky3d_environment", "sky3d_environment_stereo", "sky3d_ground", "sky3d_ground_stereo", "sky3d_bodies", "sky3d_bodies_stereo", "sky3d_bodies_clouds", "sky3d_bodies_stereo_clouds"};
 
     // The blocks of the passes of the automatic exposure, whose numbers `exposure3d.glsl` describes.
     struct LuminanceBlock {
@@ -2412,7 +2450,10 @@ struct Renderer3D::State {
     void requestCookieLayers(View& view);
 
     // The details of a light, or nothing for a light whose highlights and layers are those of any light and that has no cookie.
-    [[nodiscard]] static std::optional<LightRecord> getLightDetails(const lighting3d::Light3D& light, const RenderWorld3D::Caustics* caustics) noexcept;
+    [[nodiscard]] static std::optional<LightRecord> getLightDetails(const lighting3d::Light3D& light, const std::optional<LightPicture>& picture) noexcept;
+
+    // The picture that a light of a view throws, by its place among the lights of the world, or nothing.
+    [[nodiscard]] static std::optional<LightPicture> findLightPicture(const View& view, std::uint32_t place);
 
     // The caustics of the world that a light shines through, or null for one that casts a cookie of its own, that comes from no direction or that comes from the side or from below.
     [[nodiscard]] static const RenderWorld3D::Caustics* findCaustics(const RenderWorld3D& world, const lighting3d::Light3D& light) noexcept;
@@ -2559,6 +2600,12 @@ struct Renderer3D::State {
     // Takes the environment of a view with the sun and the moon of its world as they are now, whose light the air of an atmosphere dims for the view.
     void takeSky(View& view);
     static void dimLights(View& view);
+
+    // Takes what the clouds of a view leave of the light of the sun and the moon.
+    void shadeLights(View& view);
+
+    // Whether the background of a view shows clouds, which a blurred one takes from its bake instead.
+    [[nodiscard]] static bool showsClouds(const View& view) noexcept;
     [[nodiscard]] static const std::optional<lighting3d::Environment3D>& getEnvironment(const View& view) noexcept;
 
     // Where a view sees the sky of an atmosphere from. The cells of an image show models side by side, so all of them see it from the origin of their world, wherever the image has room for them.
@@ -2621,7 +2668,9 @@ struct Renderer3D::State {
     void applyGroundMotion(const View& view, const std::array<float, 4>& pixels, const lighting3d::Environment3D::Ground& ground, const SkyMotion& first, const SkyMotion& second);
     [[nodiscard]] SkyMotion findSkyMotion(View& view) const;
     [[nodiscard]] static const lighting3d::Environment3D::Ground* findSkyGround(const View& view);
-    [[nodiscard]] gpu::Device::Pipeline getSkyMotionPipeline(const View& view, bool lies);
+    [[nodiscard]] gpu::Device::Pipeline getSkyMotionPipeline(const View& view, SkyMotionProgram program);
+    void applyCloudsMotion(const View& view, const std::array<float, 4>& pixels, const SkyMotion& first, const SkyMotion& second);
+    [[nodiscard]] static std::array<float, 4> getCloudsSide(const math::Mat4& toWorld, float side) noexcept;
     [[nodiscard]] SkyStereoDepthBlock makeSkyStereoBlock(const View& view) const;
     [[nodiscard]] gpu::Device::PixelFormat chooseFormat(const Camera3D& camera) const;
     void resolveView(const View& view, std::size_t index);
@@ -2889,7 +2938,7 @@ struct Renderer3D::State {
     graphics::RenderTarget impostorTarget;
 };
 
-Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, const RenderSettings3D& settings) : device(graphics), jobs(workers), composer(frames), shaders(packages), lightBudget(settings.lights), quality(settings.quality), deviceSupport(graphics.getGpu().getCapabilities()), planner(graphics, DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, deviceSupport.drawsMoments(), deviceSupport.drawsTransmittance()), shadowCache(planner), anchors(graphics, deviceSupport, degradations), sceneDepths(graphics), environments(graphics, frames, packages), decalAtlas(graphics, frames, packages, settings.decalTextureSize), lightLayers(graphics, frames, packages, planner.getLayerWidth(), planner.getLayerHeight()), probeTiles(lightLayers.getWidth(), lightLayers.getHeight(), kMaxProbePages), reflectionProbes(graphics, frames, packages, environments, lightLayers, probeTiles), lightProbeGrids(graphics, frames, packages, lightLayers, probeTiles), impostors(graphics, frames, packages) {
+Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, const RenderSettings3D& settings) : device(graphics), jobs(workers), composer(frames), shaders(packages), lightBudget(settings.lights), quality(settings.quality), deviceSupport(graphics.getGpu().getCapabilities()), planner(graphics, DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, deviceSupport.drawsMoments(), deviceSupport.drawsTransmittance()), shadowCache(planner), anchors(graphics, deviceSupport, degradations), sceneDepths(graphics), environments(graphics, frames, packages, deviceSupport.getTier(), std::min(settings.decalTextureSize, CloudLayers3D::kMaxShadowSide)), decalAtlas(graphics, frames, packages, settings.decalTextureSize), lightLayers(graphics, frames, packages, planner.getLayerWidth(), planner.getLayerHeight()), probeTiles(lightLayers.getWidth(), lightLayers.getHeight(), kMaxProbePages), reflectionProbes(graphics, frames, packages, environments, lightLayers, probeTiles), lightProbeGrids(graphics, frames, packages, lightLayers, probeTiles), impostors(graphics, frames, packages) {
     device.follow({.released = [this](gpu::Device&) { forgetImages(); }, .refill = [this] { environments.refill(); }}, reading.getLifetime());
     const gpu::Device::Capabilities& capabilities = device.getGpu().getCapabilities();
     depth = DepthConvention3D::of(capabilities);
@@ -4015,6 +4064,11 @@ void Renderer3D::State::foldCamera(View& view) const {
     view.digest = fold(view.digest, view.environment ? view.environment->revision : 0U);
     if (view.camera.clear == Camera3D::Clear::Environment && view.environment) {
         view.digest = fold(view.digest, getEnvironment(view)->getVersion());
+    }
+
+    // Clouds in the wind move behind a camera that holds still, and so does their shadow.
+    if (view.environment && CloudLayers3D::isMoving(getEnvironment(view)->getOptions())) {
+        view.readsTime = true;
     }
 
     if (const std::optional<math::Quat> rotation = getSkyRotation(view)) {
@@ -5705,6 +5759,15 @@ void Renderer3D::State::cull(View& view) const {
         }
     }
 
+    for (const CloudLayers3D::Shadow& shadow : view.cloudShadows) {
+        if (shadow.strength > 0.0F) {
+            foldTexture(view.digest, shadow.picture);
+            for (const float value : {shadow.area, shadow.level, shadow.offset.x, shadow.offset.y, shadow.strength}) {
+                view.digest = fold(view.digest, std::bit_cast<std::uint32_t>(value));
+            }
+        }
+    }
+
     for (const DecalCandidate& candidate : view.decals) {
         const RenderWorld3D::DecalOptions& decal = view.world->getDecals()[candidate.place].options;
         for (const graphics::Texture* texture : {&decal.baseColorTexture, &decal.normalTexture, &decal.ormTexture, &decal.emissiveTexture}) {
@@ -7335,9 +7398,9 @@ void Renderer3D::State::requestDecalLayers(View& view) {
 void Renderer3D::State::requestCookieLayers(View& view) {
     const std::size_t taken = view.lightCandidates.size() - view.lightsCut;
     for (std::size_t index = 0; index < taken; ++index) {
-        const lighting3d::Light3D& light = getLights(view)[view.lightCandidates[index].place];
-        const RenderWorld3D::Caustics* caustics = findCaustics(*view.world, light);
-        const graphics::Texture& cookie = caustics != nullptr ? caustics->picture : light.cookie;
+        const std::uint32_t place = view.lightCandidates[index].place;
+        const std::optional<LightPicture> picture = findLightPicture(view, place);
+        const graphics::Texture& cookie = picture ? picture->texture : getLights(view)[place].cookie;
         if (cookie.isValid()) {
             const std::size_t details = static_cast<std::size_t>(view.lightRecords[index].direction[3]) / kDetailStep;
             view.lightRecords[details].position[3] = static_cast<float>(decalAtlas.requestCookie(cookie, frame));
@@ -7353,9 +7416,25 @@ const RenderWorld3D::Caustics* Renderer3D::State::findCaustics(const RenderWorld
     return caustics && shines ? &*caustics : nullptr;
 }
 
-// The rows of a cookie turn a point of the world around the light into its picture: across it and down it as the light sees it, and along the direction of the light. The rows of a spot light reach 0.5 at the edge of its cone one meter along it, and those of a directional light count the tiles, whose record keeps the last row for the numbers of the caustics.
-std::optional<Renderer3D::State::LightRecord> Renderer3D::State::getLightDetails(const lighting3d::Light3D& light, const RenderWorld3D::Caustics* caustics) noexcept {
-    const bool shaped = light.cookie.isValid() || caustics != nullptr;
+std::optional<Renderer3D::State::LightPicture> Renderer3D::State::findLightPicture(const View& view, std::uint32_t place) {
+    const std::array<const SkyBodies3D::Body*, 2> bodies{&view.sight.bodies.sun, &view.sight.bodies.moon};
+    for (std::size_t index = 0; index < bodies.size(); ++index) {
+        const CloudLayers3D::Shadow& shadow = view.cloudShadows[index];
+        if (shadow.strength > 0.0F && bodies[index]->place == place) {
+            return LightPicture{.texture = shadow.picture, .area = shadow.area, .level = shadow.level, .offset = shadow.offset, .numbers = {shadow.level, 1.0F, 1.0F / CloudLayers3D::kPassage, shadow.strength}};
+        }
+    }
+
+    if (const RenderWorld3D::Caustics* caustics = findCaustics(*view.world, getLights(view)[place])) {
+        return LightPicture{.texture = caustics->picture, .area = caustics->area, .level = caustics->level, .offset = caustics->offset, .numbers = {caustics->start, caustics->scale, 1.0F / caustics->focus, 0.0F}};
+    }
+
+    return std::nullopt;
+}
+
+// The rows of a cookie turn a point of the world around the light into its picture: across it and down it as the light sees it, and along the direction of the light. The rows of a spot light reach 0.5 at the edge of its cone one meter along it, and those of a directional light count the tiles, whose record keeps the last row for the numbers of a picture that is no cookie.
+std::optional<Renderer3D::State::LightRecord> Renderer3D::State::getLightDetails(const lighting3d::Light3D& light, const std::optional<LightPicture>& picture) noexcept {
+    const bool shaped = light.cookie.isValid() || picture;
     if (light.specular == 1.0F && light.layers == kEveryLayer && !shaped) {
         return std::nullopt;
     }
@@ -7365,13 +7444,13 @@ std::optional<Renderer3D::State::LightRecord> Renderer3D::State::getLightDetails
         return details;
     }
 
-    // The point follows its ray back to the still water, whose picture lies along the axes of the world.
-    if (caustics != nullptr) {
+    // The point follows its ray back to the still water or up to the clouds, whose picture lies along the axes of the world.
+    if (picture) {
         const math::Vec3 lean = light.direction / light.direction.y;
-        const float scale = 1.0F / caustics->area;
-        details.direction = {scale, -lean.x * scale, 0.0F, lean.x * caustics->level * scale + caustics->offset.x};
-        details.color = {0.0F, -lean.z * scale, scale, lean.z * caustics->level * scale + caustics->offset.y};
-        details.extra = {caustics->start, caustics->scale, 1.0F / caustics->focus, 0.0F};
+        const float scale = 1.0F / picture->area;
+        details.direction = {scale, -lean.x * scale, 0.0F, lean.x * picture->level * scale + picture->offset.x};
+        details.color = {0.0F, -lean.z * scale, scale, lean.z * picture->level * scale + picture->offset.y};
+        details.extra = picture->numbers;
         return details;
     }
 
@@ -7482,7 +7561,7 @@ void Renderer3D::State::writeLights(View& view, std::size_t taken) const {
 
     for (std::size_t index = 0; index < taken; ++index) {
         const lighting3d::Light3D& light = lights[view.lightCandidates[index].place];
-        if (const std::optional<LightRecord> details = getLightDetails(light, findCaustics(*view.world, light))) {
+        if (const std::optional<LightRecord> details = getLightDetails(light, findLightPicture(view, view.lightCandidates[index].place))) {
             view.lightRecords[index].direction[3] += static_cast<float>(kDetailStep * view.lightRecords.size());
             view.lightRecords.push_back(*details);
         }
@@ -12069,7 +12148,7 @@ gpu::Device::Pipeline Renderer3D::State::getCasterPipeline(const graphics::Shade
 void Renderer3D::State::loadSkyShader() {
     if (!skyShader) {
         skyShader = shaders.get("sky3d");
-        skyShader->prepare(device);
+        skyShader->prepareWithout(device, CloudLayers3D::kFeature);
     }
 }
 
@@ -12298,7 +12377,8 @@ void Renderer3D::State::drawEnvironmentBackground(const View& view) {
 
     const bool holdsBodies = options.sky == lighting3d::Environment3D::Sky::Gradient || options.sky == lighting3d::Environment3D::Sky::Atmosphere;
     const bool stereo = view.eyeLayer == 0;
-    gpu.applyPipeline(getSkyPipeline(view, holdsBodies ? SkyProgram::Bodies : background.ground ? SkyProgram::Ground : SkyProgram::Environment));
+    const bool cloudy = showsClouds(view);
+    gpu.applyPipeline(getSkyPipeline(view, cloudy ? SkyProgram::CloudyBodies : holdsBodies ? SkyProgram::Bodies : background.ground ? SkyProgram::Ground : SkyProgram::Environment));
     gpu::Device::Bindings bindings;
     bindings.textures[0] = bake.cube;
     bindings.samplers[0] = linearSampler;
@@ -12306,7 +12386,15 @@ void Renderer3D::State::drawEnvironmentBackground(const View& view) {
         bindings.textures[1] = view.sky ? view.sky->table : device.getWhiteTexture().getResource()->getImage();
         bindings.samplers[1] = device.getSampler({.filter = graphics::Texture::Filter::Linear, .wrapU = graphics::Texture::Wrap::Repeat});
     }
+    if (cloudy) {
+        environments.getClouds().bind(bindings, *view.sky);
+    }
     gpu.applyBindings(bindings);
+    if (cloudy) {
+        const CloudLayers3D::Block layers = CloudLayers3D::makeBlock(options, view.sight, view.sky->scale);
+        gpu.applyUniforms(CloudLayers3D::kBlock, std::as_bytes(std::span(&layers, 1)));
+    }
+
     if (stereo) {
         const SkyStereoDepthBlock eyes = makeSkyStereoBlock(view);
         gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(&eyes, 1)));
@@ -12335,7 +12423,7 @@ void Renderer3D::State::drawEnvironmentBackground(const View& view) {
     ++stats.pipelineChanges;
 }
 
-// The disk of a body gives a surface that faces it the light of the body, so it holds that light over the angle that it covers. A view that the world reads shows no body, since the surfaces take that light from the lights already. The air dims the disk as it stands at its middle, its bottom and its top, since a low one reddens toward the horizon. A blurred background spreads the disks as the roughness of its level spreads a reflection.
+// The disk of a body gives a surface that faces it the light of the body, so it holds that light over the angle that it covers. A view that the world reads shows no body, since the surfaces take that light from the lights already. The air dims the disk as it stands at its middle, its bottom and its top, since a low one reddens toward the horizon. A blurred background spreads the disks as the roughness of its level spreads a reflection, and shows them through the mean of its clouds.
 Renderer3D::State::SkyBodiesBlock Renderer3D::State::makeBodiesBlock(const View& view, const SkyEnvironmentBlock& environment) const {
     const lighting3d::Environment3D::Options& options = getEnvironment(view)->getOptions();
     const bool holdsAir = options.sky == lighting3d::Environment3D::Sky::Atmosphere;
@@ -12349,6 +12437,7 @@ Renderer3D::State::SkyBodiesBlock Renderer3D::State::makeBodiesBlock(const View&
 
     const float light = options.intensity * options.background.intensity * view.exposure;
     const float blur = options.background.blur;
+    const float shown = blur > 0.0F ? light * CloudLayers3D::getMeanLight(options) : light;
     std::size_t place = 0;
     for (const SkyBodies3D::Body& body : {view.sight.bodies.sun, view.sight.bodies.moon}) {
         const float covered = body.edge > 0.0F ? math::Math::kPi * body.edge * body.edge : 1.0F;
@@ -12370,7 +12459,7 @@ Renderer3D::State::SkyBodiesBlock Renderer3D::State::makeBodiesBlock(const View&
             through = {std::exp(middle.x), std::exp(middle.y), std::exp(middle.z)};
         }
 
-        const math::Vec3 disk = (blur > 0.0F ? body.getShine() : body.light) * through * (light / covered);
+        const math::Vec3 disk = (blur > 0.0F ? body.getShine() : body.light) * through * (shown / covered);
         block.toward[place] = {body.toward.x, body.toward.y, body.toward.z, body.edge};
         block.disk[place] = {disk.x, disk.y, disk.z, blur * blur * kBlurredDisk};
         ++place;
@@ -12405,6 +12494,7 @@ void Renderer3D::State::findEnvironment(View& view) {
 // A view asks for its sky as the app draws it, so the frame knows that its light still bakes, and once more as the frame ends, when its world holds the lights that the view draws.
 void Renderer3D::State::takeSky(View& view) {
     view.sky.reset();
+    view.cloudShadows = {};
     view.dimsLights = false;
     const std::optional<lighting3d::Environment3D>& environment = getEnvironment(view);
     if (view.picks || !environment) {
@@ -12415,6 +12505,7 @@ void Renderer3D::State::takeSky(View& view) {
     const lighting3d::Environment3D::Options& options = environment->getOptions();
     const bool holdsAir = options.sky == lighting3d::Environment3D::Sky::Atmosphere;
     view.sight = SkySight3D::find(*view.world, options, getSkyEye(view));
+    environments.getClouds().place(view.sight, *environment, frame);
     view.environment = environments.request(*environment, view.sight, frame);
     view.ambientIntensity = options.ambientIntensity;
     if (!holdsAir) {
@@ -12430,13 +12521,37 @@ void Renderer3D::State::takeSky(View& view) {
         view.arriving = {optics.getArriving(view.sight.height, view.sight.bodies.sun), optics.getArriving(view.sight.height, view.sight.bodies.moon) * optics.getMoonShare(view.sight)};
     }
 
-    if (options.atmosphere.dimsLights || view.sight.bodies.moon.phase < 1.0F) {
+    const bool cloudy = CloudLayers3D::isVisible(options);
+    if (cloudy) {
+        shadeLights(view);
+    }
+
+    if (options.atmosphere.dimsLights || cloudy || view.sight.bodies.moon.phase < 1.0F) {
         dimLights(view);
     }
 
     if (view.environment && view.camera.clear == Camera3D::Clear::Environment && options.background.blur == 0.0F) {
         view.sky = environments.requestSky(options.atmosphere, view.sight, frame);
     }
+}
+
+// A light throws one picture, so one with a cookie or over the caustics of a water takes the clouds evenly.
+void Renderer3D::State::shadeLights(View& view) {
+    const std::array<const SkyBodies3D::Body*, 2> bodies{&view.sight.bodies.sun, &view.sight.bodies.moon};
+    for (std::size_t index = 0; index < bodies.size(); ++index) {
+        if (!bodies[index]->shines()) {
+            continue;
+        }
+
+        const lighting3d::Light3D& light = view.world->getLights()[bodies[index]->place];
+        const bool throwsPicture = light.cookie.isValid() || findCaustics(*view.world, light) != nullptr;
+        view.cloudShadows[index] = environments.getClouds().findShadow(*getEnvironment(view), view.sight, *bodies[index], throwsPicture);
+        view.arriving[index] = view.arriving[index] * view.cloudShadows[index].light;
+    }
+}
+
+bool Renderer3D::State::showsClouds(const View& view) noexcept {
+    return view.sky && CloudLayers3D::isVisible(getEnvironment(view)->getOptions());
 }
 
 // The copy of the lights keeps its memory, and takes the lights of the world again only when one of them changed. The light of a body turns into a color with its largest channel at 1 and the intensity that goes with it, and a body whose light does not arrive neither lights nor casts shadows.
@@ -12567,10 +12682,13 @@ void Renderer3D::State::drawSkyMotion(View& view) {
 
     gpu::Device& gpu = device.getGpu();
     const lighting3d::Environment3D::Ground* ground = findSkyGround(view);
-    gpu.applyPipeline(getSkyMotionPipeline(view, ground != nullptr));
+    const bool cloudy = showsClouds(view);
+    gpu.applyPipeline(getSkyMotionPipeline(view, cloudy ? SkyMotionProgram::Clouds : ground != nullptr ? SkyMotionProgram::Ground : SkyMotionProgram::Far));
     const std::array<float, 4> pixels{static_cast<float>(view.width), static_cast<float>(view.height), depth.reversedDepth ? 0.0F : 1.0F, 0.0F};
     if (ground != nullptr) {
         applyGroundMotion(view, pixels, *ground, first, second);
+    } else if (cloudy) {
+        applyCloudsMotion(view, pixels, first, second);
     } else if (stereo) {
         const SkyMotionStereoBlock block{.pixels = pixels, .toPrevious = {(first.toPrevious * getSkyToWorld(view)).values, (second.toPrevious * getSkyToWorld(views[*view.partner])).values}};
         gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(&block, 1)));
@@ -12582,6 +12700,30 @@ void Renderer3D::State::drawSkyMotion(View& view) {
     gpu.draw(0, 3, 1);
     ++stats.drawCalls;
     ++stats.pipelineChanges;
+}
+
+void Renderer3D::State::applyCloudsMotion(const View& view, const std::array<float, 4>& pixels, const SkyMotion& first, const SkyMotion& second) {
+    gpu::Device& gpu = device.getGpu();
+    const math::Mat4 toWorld = getSkyToWorld(view);
+    if (view.eyeLayer != 0) {
+        const SkyCloudsMotionBlock block{.pixels = pixels, .toPrevious = (first.toPrevious * toWorld).values, .cloudsToPrevious = (first.cloudsToPrevious * toWorld).values, .cloudsSide = getCloudsSide(toWorld, first.side)};
+        gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(&block, 1)));
+        return;
+    }
+
+    const math::Mat4 otherToWorld = getSkyToWorld(views[*view.partner]);
+    const SkyCloudsMotionStereoBlock block{
+        .pixels = pixels,
+        .toPrevious = {(first.toPrevious * toWorld).values, (second.toPrevious * otherToWorld).values},
+        .cloudsToPrevious = {(first.cloudsToPrevious * toWorld).values, (second.cloudsToPrevious * otherToWorld).values},
+        .cloudsSide = {getCloudsSide(toWorld, first.side), getCloudsSide(otherToWorld, second.side)},
+    };
+    gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(&block, 1)));
+}
+
+// The row of the matrix that gives the height of a direction of the world, which grows toward the side of the clouds.
+std::array<float, 4> Renderer3D::State::getCloudsSide(const math::Mat4& toWorld, float side) noexcept {
+    return {toWorld.values[1] * side, toWorld.values[5] * side, toWorld.values[9] * side, toWorld.values[13] * side};
 }
 
 void Renderer3D::State::applyGroundMotion(const View& view, const std::array<float, 4>& pixels, const lighting3d::Environment3D::Ground& ground, const SkyMotion& first, const SkyMotion& second) {
@@ -12619,22 +12761,32 @@ Renderer3D::State::SkyMotion Renderer3D::State::findSkyMotion(View& view) const 
     const math::Quat back = turned ? (rotationBefore * rotation.getInverse()).getNormalized() : math::Quat::identity();
     const math::Vec3 seenFrom = ground != nullptr ? math::Vec3{0.0F, ground->height, 0.0F} - (walked ? eyeBefore : eye) : math::Vec3{};
     const math::Mat4 before = applyJitter(view.previousSteadyProjection, view.jitter, view.width, view.height) * getTurn(view.previousViewMatrix);
-    return {.toPrevious = before * math::Mat4::compose(seenFrom, back, {1.0F, 1.0F, 1.0F}), .moved = turned || walked || looked};
+    const math::Mat4 toPrevious = before * math::Mat4::compose(seenFrom, back, {1.0F, 1.0F, 1.0F});
+    if (!showsClouds(view)) {
+        view.skyClouds.reset();
+        return {.toPrevious = toPrevious, .cloudsToPrevious = toPrevious, .moved = turned || walked || looked};
+    }
+
+    const CloudLayers3D::Places cloudsBefore = view.continues ? view.skyClouds.value_or(view.sight.clouds) : view.sight.clouds;
+    view.skyClouds = view.sight.clouds;
+    const CloudLayers3D::WayBack clouds = CloudLayers3D::getWayBack(getEnvironment(view)->getOptions(), view.sight.clouds, cloudsBefore);
+    const bool drifted = clouds.turn != math::Mat4::identity();
+    return {.toPrevious = toPrevious, .cloudsToPrevious = before * clouds.turn, .side = clouds.side, .moved = turned || looked || drifted};
 }
 
-gpu::Device::Pipeline Renderer3D::State::getSkyMotionPipeline(const View& view, bool lies) {
+gpu::Device::Pipeline Renderer3D::State::getSkyMotionPipeline(const View& view, SkyMotionProgram program) {
     const graphics::Shader& shader = shaders.get("skymotion3d");
     const bool stereo = view.eyeLayer == 0;
-    const std::uint64_t key = static_cast<std::uint64_t>(view.depthFormat) | (stereo ? std::uint64_t{1} << 8U : 0U) | (lies ? std::uint64_t{1} << 9U : 0U);
+    const std::uint64_t key = static_cast<std::uint64_t>(view.depthFormat) | (stereo ? std::uint64_t{1} << 8U : 0U) | (static_cast<std::uint64_t>(program) << 9U);
     if (const gpu::Device::Pipeline found = shader.findPipeline(key); found.isValid()) {
         return found;
     }
 
     const std::array<gpu::Device::ColorTarget, 2> colors{{{.format = ViewEffect3D::kNormalsFormat}, {.format = ViewEffect3D::kMotionFormat}}};
     const gpu::Device::DepthStencil depthStencil{.format = view.depthFormat, .depthCompare = depth.reversedDepth ? gpu::Device::CompareFunction::GreaterEqual : gpu::Device::CompareFunction::LessEqual, .depthWrite = false};
-    const std::string_view name = lies ? (stereo ? "skymotion3d_ground_stereo" : "skymotion3d_ground") : (stereo ? "skymotion3d_stereo" : "skymotion3d");
-    const graphics::Shader::Program& program = shader.getProgram(device, name, stereo ? gpu::Device::kMultiviewViews : 1);
-    return shader.keepPipeline(key, device.makePipeline({.program = program.program.get(), .colors = std::span(colors), .depthStencil = depthStencil, .label = "haylen-skymotion3d"}));
+    const std::string_view name = kSkyMotionPrograms[static_cast<std::size_t>(program) * 2 + (stereo ? 1 : 0)];
+    const graphics::Shader::Program& made = shader.getProgram(device, name, stereo ? gpu::Device::kMultiviewViews : 1);
+    return shader.keepPipeline(key, device.makePipeline({.program = made.program.get(), .colors = std::span(colors), .depthStencil = depthStencil, .label = "haylen-skymotion3d"}));
 }
 
 // The sky of a pass of two views takes the matrix of each eye in its vertex stage, the first eye from its view and the second from the view of the other eye.
@@ -14532,7 +14684,7 @@ void Renderer3D::findChangedCells(const RenderWorld3D& world, ViewCells3D& cells
         const std::optional<EnvironmentBaker3D::Bake> bake = current.environments.request(*environment, SkySight3D::find(world, environment->getOptions(), {}), current.frame);
         light = State::fold(State::fold(State::fold(light, environment->getId()), environment->getVersion()), bake ? bake->revision : 0U);
         light = State::fold(light, bake && bake->ambient ? 1U : 0U);
-        moves = bake && (!bake->ambient || bake->follows);
+        moves = (bake && (!bake->ambient || bake->follows)) || (CloudLayers3D::isMoving(environment->getOptions()) && world.getTimeScale() > 0.0F);
         if (bake) {
             light = State::fold(light, std::bit_cast<std::uint32_t>(bake->light));
             for (const std::array<float, 4>& harmonic : bake->irradiance) {

@@ -18,12 +18,14 @@ namespace haylen::graphics3d {
 // The tables of the skies of atmospheres, which the package `atmosphere3d` draws on every device alike. Two small tables hold what an air lets through and what it scatters more than once, and draw only when the air changes. A third one holds the whole sky as an eye sees it, one for each height of an eye in a world, and draws again when the sun, the moon or the height change.
 class AirTables3D final {
   public:
-    // The sky of an eye: its table, the light that takes what the table holds to the light of the sky, how far a direction that looks at the horizon climbs in each meter, and the rows of the table, which place a direction in it.
+    // The sky of an eye: its table, the light that takes what the table holds to the light of the sky, how far a direction that looks at the horizon climbs in each meter, and the rows of the table, which place a direction in it. The two tables of the air tell what the air lets through and what it scatters more than once.
     struct Sky {
         gpu::Device::Image table{};
         float scale = 0.0F;
         float horizon = 0.0F;
         float rows = 0.0F;
+        gpu::Device::Image through{};
+        gpu::Device::Image scattered{};
     };
 
     static constexpr int kSkyWidth = 256;

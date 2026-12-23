@@ -246,6 +246,15 @@ void Shader::prepare(Device& device) const {
     }
 }
 
+void Shader::prepareWithout(Device& device, std::string_view feature) const {
+    for (const auto& [name, info] : getChecked().programs) {
+        const std::vector<std::string_view> features = getProgramFeatures(name);
+        if (std::ranges::find(features, feature) == features.end()) {
+            request(device, name);
+        }
+    }
+}
+
 gpu::Device::Pipeline Shader::findPipeline(std::uint64_t key) const {
     const ShaderResource& shader = getChecked();
     const auto found = shader.pipelines.find(key);

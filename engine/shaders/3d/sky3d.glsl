@@ -2,9 +2,11 @@
 @include haylen/3d/tone3d.glsl
 @include haylen/3d/air3d.glsl
 @include haylen/3d/skyground3d.glsl
+@include haylen/3d/clouds3d.glsl
 @include haylen/noise.glsl
 
 @feature stereo HAYLEN_STEREO
+@feature clouds HAYLEN_CLOUDS
 
 @block sky3d_show
 // The light of a texel of the background image. The settings: the factor of the light, which holds the intensity and the exposure, 1 for a view of 8 bits, which keeps its light compressed, 1 for an image that the fit contains, and 1 for an image of sRGB values that the sampler does not decode. The fourth number of the pixels is 1 for a view whose format holds no light below 0. The image draws premultiplied by its alpha over the clear color.
@@ -367,6 +369,10 @@ out vec4 frag_color;
 @include_block haylen_media3d
 @include_block haylen_air3d
 @include_block haylen_noise
+#ifdef HAYLEN_CLOUDS
+@include_block haylen_cloud_shape3d
+@include_block haylen_clouds3d
+#endif
 
 // The cells along each side of the six faces of the cube that the stars stand in, one star at most in each, and the share of the cells that hold one.
 const float kStarCells = 72.0;
@@ -452,6 +458,11 @@ void main() {
         light = textureLod(samplerCube(environment_cube, environment_sampler), turned, settings.z).rgb;
     }
 
+    // The layers of clouds hide the stars, the sun and the moon behind them.
+    float through = 1.0;
+#ifdef HAYLEN_CLOUDS
+    haylen_lay_clouds(direction, light, through);
+#endif
     light *= settings.x;
     float above = smoothstep(sky.y - pixel, sky.y + pixel, direction.y);
     vec3 glow = vec3(1.0);
@@ -468,7 +479,7 @@ void main() {
     }
 
     // The image of the view holds light up to 65504, which the disk of a sun in lux passes at the exposure of a dark scene, so it stays at the brightest light that the image holds.
-    light = min(light * glow + disks, vec3(65504.0));
+    light = min(light * glow + disks * through, vec3(65504.0));
     if (settings.w > 0.5) {
         light = haylen_fit_gamut(light, vec3(0.2126, 0.7152, 0.0722));
     }
@@ -579,5 +590,5 @@ void main() {
 @variants sky3d_panorama [stereo]
 @variants sky3d_environment [stereo]
 @variants sky3d_ground [stereo]
-@variants sky3d_bodies [stereo]
+@variants sky3d_bodies [stereo] [clouds]
 @variants sky3d_depth [stereo]

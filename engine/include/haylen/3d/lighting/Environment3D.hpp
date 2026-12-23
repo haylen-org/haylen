@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -10,6 +11,7 @@
 #include "haylen/math/Color.hpp"
 #include "haylen/math/DVec3.hpp"
 #include "haylen/math/Quat.hpp"
+#include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::lighting3d {
@@ -80,6 +82,26 @@ class Environment3D final {
         friend bool operator==(const Atmosphere&, const Atmosphere&) = default;
     };
 
+    // A flat layer of clouds of the sky of an atmosphere, a shell around the planet whose clouds the sun and the moon light through the air: the share of the sky that it covers from 0 to 1, how thick its clouds are as the optical depth of their thickest part, its height over the sea level and the width of one of its clouds, both in meters, the wind along the x and the z axis of the world in meters per second, which moves the clouds as the time of the world runs, the color that the clouds take on, and how much of the shadow of the clouds falls on the world under them, from 0 for none to 1. The first layer casts its shadow with the shape of its clouds, and the second one dims the light of the sun and the moon evenly.
+    struct CloudLayer {
+        float coverage = 0.45F;
+        float density = 8.0F;
+        float height = 2000.0F;
+        float size = 2000.0F;
+        math::Vec2 wind{};
+        math::Color color = math::Color::white();
+        float shadow = 1.0F;
+
+        friend bool operator==(const CloudLayer&, const CloudLayer&) = default;
+
+        // Whether the layer has any cloud to show.
+        [[nodiscard]] bool isVisible() const noexcept {
+            return coverage > 0.0F && density > 0.0F;
+        }
+    };
+
+    static constexpr std::size_t kMaxCloudLayers = 2;
+
     // The ground that the lower half of a sky lies on, so objects stand in the place that a panorama shows: a flat disc around a point of the world, as far as the radius, under a dome of that radius that takes the rest of the sky. The picture lies there as it was seen from the height over the middle, so a camera at that place sees it as it is, and one that moves sees the ground pass under it. The middle counts from the start of the world, before its origin moved.
     struct Ground {
         math::DVec3 center{};
@@ -99,7 +121,7 @@ class Environment3D final {
         friend bool operator==(const Background&, const Background&) = default;
     };
 
-    // The options of an environment. The color, the texture, the faces, the gradient and the atmosphere are the sources of the skies that read them, and the intensity scales the light of every source, in the units the exposure of a view takes, nits under a physical camera. The sky of an atmosphere stands still in its world, so its rotation turns its stars alone. The star intensity is the light of its brightest stars in the units of the sky, or 0 for a sky without stars. The faces of a sky of faces, in the order +X, -X, +Y, -Y, +Z and -Z, are square flat textures of one size, each the view of a camera at the middle of the cube that looks along the axis of its face with a field of view of 90 degrees and its up along +Y for the faces of x and z, along -Z for +Y and along +Z for -Y. The rotation, a quaternion of length one, turns the sky as the views read it, so a direction of the sky without its rotation lies along the rotated direction in the world, and turns its ambient light and its reflections with it. The ambient color and the ground color are sRGB, the ambient harmonics are the nine spherical harmonics of the radiance of the ambient light in linear light, in the order of their bands and the units of the sky, and the ambient intensity and the reflection intensity scale the light that the sky gives the surfaces, apart from the background. The resolution is the side in pixels of the faces of the cube that the sky bakes into, a power of 2 from 16 to 2048.
+    // The options of an environment. The color, the texture, the faces, the gradient and the atmosphere are the sources of the skies that read them, and the intensity scales the light of every source, in the units the exposure of a view takes, nits under a physical camera. The sky of an atmosphere stands still in its world, so its rotation turns its stars alone. The star intensity is the light of its brightest stars in the units of the sky, or 0 for a sky without stars, and the layers of clouds hide the stars, the sun and the moon behind them. The faces of a sky of faces, in the order +X, -X, +Y, -Y, +Z and -Z, are square flat textures of one size, each the view of a camera at the middle of the cube that looks along the axis of its face with a field of view of 90 degrees and its up along +Y for the faces of x and z, along -Z for +Y and along +Z for -Y. The rotation, a quaternion of length one, turns the sky as the views read it, so a direction of the sky without its rotation lies along the rotated direction in the world, and turns its ambient light and its reflections with it. The ambient color and the ground color are sRGB, the ambient harmonics are the nine spherical harmonics of the radiance of the ambient light in linear light, in the order of their bands and the units of the sky, and the ambient intensity and the reflection intensity scale the light that the sky gives the surfaces, apart from the background. The resolution is the side in pixels of the faces of the cube that the sky bakes into, a power of 2 from 16 to 2048.
     struct Options {
         Sky sky = Sky::Color;
         math::Color color = math::Color::fromHex(0x8C9AA8FF);
@@ -107,6 +129,7 @@ class Environment3D final {
         std::array<graphics::Texture, 6> faces{};
         Gradient gradient{};
         Atmosphere atmosphere{};
+        std::array<std::optional<CloudLayer>, kMaxCloudLayers> clouds{};
         float starIntensity = 1.0F;
         float intensity = 1.0F;
         math::Quat rotation = math::Quat::identity();
@@ -125,7 +148,7 @@ class Environment3D final {
     // Throws `std::invalid_argument` with a sentence for options that `setOptions` refuses.
     [[nodiscard]] static Environment3D create(const Options& options);
 
-    // Takes new options, which the next frame bakes. Throws `std::invalid_argument` for a panorama without a flat texture, a cube without a cube texture, a sky of faces without six square flat textures of one size, a texture in another color space than linear or sRGB, an intensity, a star intensity or a blur that is not a finite number in its range, a rotation that is no quaternion of length one, an atmosphere with numbers outside their ranges, ambient harmonics that are not finite, or a resolution that is no power of 2 from 16 to 2048, with a sentence that names the option.
+    // Takes new options, which the next frame bakes. Throws `std::invalid_argument` for a panorama without a flat texture, a cube without a cube texture, a sky of faces without six square flat textures of one size, a texture in another color space than linear or sRGB, an intensity, a star intensity or a blur that is not a finite number in its range, a rotation that is no quaternion of length one, an atmosphere or a layer of clouds with numbers outside their ranges, a layer of clouds over another sky than an atmosphere, ambient harmonics that are not finite, or a resolution that is no power of 2 from 16 to 2048, with a sentence that names the option.
     void setOptions(const Options& value);
     [[nodiscard]] const Options& getOptions() const noexcept;
 
@@ -161,6 +184,7 @@ class Environment3D final {
 
     static void check(const Options& options);
     static void checkAtmosphere(const Atmosphere& atmosphere);
+    static void checkClouds(const Options& options);
     static void checkGround(const Options& options);
     static void checkFaces(const std::array<graphics::Texture, 6>& faces);
 

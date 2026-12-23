@@ -12,10 +12,10 @@ namespace haylen::graphics3d {
 AirTables3D::AirTables3D(graphics::Device& graphics, graphics::FrameComposer& frames, const Shaders3D& packages) : device(graphics), composer(frames), shaders(packages) {}
 
 AirTables3D::Sky AirTables3D::request(const lighting3d::Environment3D::Atmosphere& atmosphere, const SkySight3D& sight, std::uint64_t frame) {
-    static_cast<void>(findAir(atmosphere, frame));
+    const Air& air = findAir(atmosphere, frame);
     View& view = findView(atmosphere, sight, frame);
     const AirOptics3D optics(view.atmosphere);
-    return {.table = view.table.get(), .scale = view.scale, .horizon = static_cast<float>(optics.getHorizon(view.sight.height)), .rows = static_cast<float>(kSkyRows)};
+    return {.table = view.table.get(), .scale = view.scale, .horizon = static_cast<float>(optics.getHorizon(view.sight.height)), .rows = static_cast<float>(kSkyRows), .through = air.through.get(), .scattered = air.scattered.get()};
 }
 
 void AirTables3D::draw(std::uint64_t frame) {

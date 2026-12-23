@@ -3694,6 +3694,34 @@ TEST_F(Renderer3DTest, FollowsTheSunOfAnAtmosphereWithoutHoldingItsFramesBack) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
+// Clouds in the wind bake the light of their sky again only now and then, and those of a paused world never do.
+TEST_F(Renderer3DTest, BakesTheSkyOfCloudsInTheWindNowAndThen) {
+    static_cast<void>(addAt({}, Material3D::create()));
+    static_cast<void>(world->addLight({.intensity = 3.0F, .direction = {0.0F, -1.0F, 0.0F}}));
+    world->setEnvironment(lighting3d::Environment3D::create({.sky = lighting3d::Environment3D::Sky::Atmosphere, .clouds = {lighting3d::Environment3D::CloudLayer{.wind = {200.0F, 0.0F}}}, .resolution = 16}));
+    camera.clear = Camera3D::Clear::Environment;
+    renderWorldEachFrame();
+    fixture.frames(1);
+    ASSERT_TRUE(fixture.frameUntil([this] { return !getRenderer().isBakingEnvironments(); }));
+
+    constexpr int kFrames = 600;
+    int bakingFrames = 0;
+    for (int frame = 0; frame < kFrames; ++frame) {
+        fixture.frames(1);
+        bakingFrames += countEnvironmentPasses() > 0 ? 1 : 0;
+    }
+    EXPECT_GT(bakingFrames, 0);
+    EXPECT_LT(bakingFrames, kFrames / 2);
+
+    world->setTimeScale(0.0F);
+    ASSERT_TRUE(fixture.frameUntil([this] { return !getRenderer().isSettling(); }));
+    for (int frame = 0; frame < kFrames; ++frame) {
+        fixture.frames(1);
+        EXPECT_EQ(countEnvironmentPasses(), 0) << frame;
+    }
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
 // A still view keeps its shadows and its sky on the GPU, so the first frame on the device that replaces a lost one draws both again, and a capture whose frame the lost device committed last goes on to its end, next to what the app made before the next frame.
 TEST_F(Renderer3DTest, DrawsTheShadowsTheSkyAndTheCaptureAgainAfterTheGpuIsLost) {
     static_cast<void>(addAt({}, Material3D::create()));

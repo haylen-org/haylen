@@ -8952,6 +8952,121 @@ TEST_P(GpuRenderer3DTest, GrowsTheShadowOfTheMoonOnceTheSunIsGone) {
     EXPECT_GT(before, 0.15F);
 }
 
+// Clouds that take every light cover the share of the sky overhead that their coverage names. Toward the horizon they melt into the air in front of them, so no line and no pattern stands there.
+TEST_P(GpuRenderer3DTest, CoversTheShareOfTheSkyThatItsCloudsName) {
+    if (!bakesEnvironments()) {
+        GTEST_SKIP() << kNoEnvironments;
+    }
+
+    static_cast<void>(world->addLight({.intensity = 8.0F, .direction = math::Vec3{0.0F, -0.5F, 0.866F}.getNormalized()}));
+    lighting3d::Environment3D::Options options{.sky = lighting3d::Environment3D::Sky::Atmosphere, .resolution = 16};
+    camera.position = {0.0F, 2.0F, 0.0F};
+    camera.fieldOfView = math::Math::kPi * 0.5F;
+    camera.clear = graphics3d::Camera3D::Clear::Environment;
+    camera.lookAt(camera.position + math::Vec3::up(), {1.0F, 0.0F, 0.0F});
+    // clang-format off
+    const auto readSky = [&](std::optional<lighting3d::Environment3D::CloudLayer> layer) {
+        options.clouds[0] = layer;
+        world->setEnvironment(lighting3d::Environment3D::create(options));
+        return readScene();
+    };
+    // clang-format on
+    const graphics::Image overhead = readSky(std::nullopt);
+    for (const float coverage : {0.3F, 0.7F}) {
+        const graphics::Image cloudy = readSky(lighting3d::Environment3D::CloudLayer{.coverage = coverage, .density = 60.0F, .height = 200.0F, .size = 20.0F, .color = math::Color::black()});
+        float covered = 0.0F;
+        for (int y = 0; y < kSize; ++y) {
+            for (int x = 0; x < kSize; ++x) {
+                covered += 1.0F - cloudy.getPixel(x, y).getLinear().b / overhead.getPixel(x, y).getLinear().b;
+            }
+        }
+        EXPECT_NEAR(covered / static_cast<float>(kSize * kSize), coverage, 0.12F);
+    }
+
+    camera.lookAt(camera.position + math::Vec3::right());
+    const graphics::Image ahead = readSky(std::nullopt);
+    const graphics::Image cloudy = readSky(lighting3d::Environment3D::CloudLayer{.coverage = 0.5F, .density = 60.0F, .color = math::Color::black()});
+    for (int x = 0; x < kSize; ++x) {
+        const int row = kSize / 2 - 1;
+        EXPECT_NEAR(cloudy.getPixel(x, row).getLinear().b / ahead.getPixel(x, row).getLinear().b, 1.0F, 0.15F) << x;
+    }
+}
+
+// A closed layer of clouds hides the disk of the sun, and takes the warm light of a sun that sets, while clouds under a high sun stay white.
+TEST_P(GpuRenderer3DTest, HidesTheSunBehindCloudsAndLightsThemByIt) {
+    if (!bakesEnvironments()) {
+        GTEST_SKIP() << kNoEnvironments;
+    }
+
+    camera.position = {0.0F, 2.0F, 0.0F};
+    camera.clear = graphics3d::Camera3D::Clear::Environment;
+    std::array<float, 2> warmth{};
+    const std::array<math::Vec2, 2> suns{{{40.0F, 2.0F}, {1.0F, 10.0F}}};
+    for (std::size_t index = 0; index < suns.size(); ++index) {
+        world = std::make_shared<graphics3d::RenderWorld3D>();
+        const float height = math::Math::radians(suns[index].x);
+        const math::Vec3 toward{0.0F, std::sin(height), -std::cos(height)};
+        static_cast<void>(world->addLight({.intensity = suns[index].y, .direction = -toward}));
+        lighting3d::Environment3D::Options options{.sky = lighting3d::Environment3D::Sky::Atmosphere, .resolution = 16};
+        if (index == 0) {
+            camera.fieldOfView = math::Math::radians(2.0F);
+            camera.lookAt(camera.position + toward);
+            world->setEnvironment(lighting3d::Environment3D::create(options));
+            EXPECT_GT(readLight(readScene(), kSize / 2, kSize / 2), 0.99F);
+            options.clouds = {lighting3d::Environment3D::CloudLayer{.coverage = 1.0F, .density = 200.0F, .color = math::Color::black()}};
+            world->setEnvironment(lighting3d::Environment3D::create(options));
+            EXPECT_LT(readLight(readScene(), kSize / 2, kSize / 2), 0.5F);
+        }
+
+        options.clouds = {lighting3d::Environment3D::CloudLayer{.coverage = 1.0F, .density = 2.0F}};
+        world->setEnvironment(lighting3d::Environment3D::create(options));
+        camera.fieldOfView = math::Math::radians(10.0F);
+        camera.lookAt(camera.position + math::Vec3{0.8F, 0.6F, 0.0F});
+        const math::Color cloud = readScene().getPixel(kSize / 2, kSize / 2).getLinear();
+        warmth[index] = cloud.r / cloud.b;
+    }
+    EXPECT_GT(warmth[1], warmth[0] * 1.5F);
+}
+
+// The shadow of the clouds lies on the ground with their shapes and moves with their wind: after a second of a wind of 10 meters per second a camera 10 meters further sees the shadow that it saw before, and so does one whose world moved its origin.
+TEST_P(GpuRenderer3DTest, MovesTheShadowOfTheCloudsWithTheirWind) {
+    if (!bakesEnvironments()) {
+        GTEST_SKIP() << kNoEnvironments;
+    }
+
+    const math::Quat flat = math::Quat::fromAxisAngle(math::Vec3::right(), -math::Math::kPi * 0.5F);
+    addLit(makeWall(true), math::Mat4::compose({}, flat, {20.0F, 20.0F, 1.0F}));
+    static_cast<void>(world->addLight({.intensity = 2.0F, .direction = {0.0F, -1.0F, 0.0F}}));
+    const lighting3d::Environment3D::CloudLayer layer{.coverage = 0.5F, .height = 200.0F, .size = 20.0F, .wind = {10.0F, 0.0F}};
+    world->setEnvironment(lighting3d::Environment3D::create({.sky = lighting3d::Environment3D::Sky::Atmosphere, .clouds = {layer}, .ambientIntensity = 0.0F, .reflectionIntensity = 0.0F, .resolution = 16}));
+    world->setTimeScale(0.0F);
+    // clang-format off
+    const auto readGround = [this](double time, float along) {
+        world->setTime(time);
+        camera.position = {along, 40.0F, 0.0F};
+        camera.lookAt({along, 0.0F, 0.0F}, {0.0F, 0.0F, -1.0F});
+        return readScene();
+    };
+    const auto countChanges = [](const graphics::Image& first, const graphics::Image& second) {
+        int changes = 0;
+        for (int y = 0; y < kSize; ++y) {
+            for (int x = 0; x < kSize; ++x) {
+                changes += std::abs(readLight(first, x, y) - readLight(second, x, y)) > 0.08F ? 1 : 0;
+            }
+        }
+        return changes;
+    };
+    // clang-format on
+    const graphics::Image still = readGround(0.0, 0.0F);
+    EXPECT_GT(countChanges(still, readGround(1.0, 0.0F)), 100);
+    EXPECT_LT(countChanges(still, readGround(1.0, 10.0F)), 20);
+
+    static_cast<void>(readGround(0.0, 0.0F));
+    world->setOrigin({5000.0, 0.0, 0.0});
+    camera.shiftOrigin({5000.0, 0.0, 0.0});
+    EXPECT_LT(countChanges(still, readScene()), 20);
+}
+
 // A sky of six flat faces whose lower one is red lies on a ground 2 meters under the place it was seen from, so the red face covers a square of 4 meters on the ground: a camera over its middle sees red under it and one 4 meters aside sees the face beside it there, while a sky without a ground follows the camera.
 TEST_P(GpuRenderer3DTest, LaysTheLowerHalfOfASkyOnTheGround) {
     if (!bakesEnvironments()) {

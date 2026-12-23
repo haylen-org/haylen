@@ -243,7 +243,8 @@ void ReflectionProbes3D::followEnvironment(Entry& entry, const RenderWorld3D& wo
     }
 
     const std::optional<EnvironmentBaker3D::Bake> bake = environments.request(environment, SkySight3D::find(world, options, entry.probe.position), frame);
-    if (!bake) {
+    // A probe that shows the environment already waits for the end of a blend, whose frames would each filter its light again.
+    if (!bake || (bake->blends && entry.source)) {
         return;
     }
 

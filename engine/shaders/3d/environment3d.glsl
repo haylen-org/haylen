@@ -1,6 +1,9 @@
-// The programs that bake the environment of 3D views, each drawing one face of a cube at one mip level through a triangle that covers it: `environment3d_analytic` draws the sky of one color, of a gradient, of a studio or of the debug faces, `environment3d_atmosphere` reads the sky of an atmosphere from the table that `atmosphere3d.glsl` drew, `environment3d_panorama` resamples a panorama around the whole sphere, `environment3d_cube` resamples a cube, `environment3d_faces` resamples the image of a face that a camera at the middle of the cube sees, `environment3d_filter` filters the sky by the reflection of GGX at the roughness of a mip level, and `environment3d_harmonics` writes the nine spherical harmonics of the light of the sky, one to a pixel. Every sky scales its light by its intensity, besides the sky of an atmosphere, whose cube holds its light divided by the scale of its table, and the views turn the cubes by the rotation of the sky as they read them, so a turn bakes nothing.
+// The programs that bake the environment of 3D views, each drawing one face of a cube at one mip level through a triangle that covers it: `environment3d_analytic` draws the sky of one color, of a gradient, of a studio or of the debug faces, `environment3d_atmosphere` reads the sky of an atmosphere from the table that `atmosphere3d.glsl` drew, `environment3d_panorama` resamples a panorama around the whole sphere, `environment3d_cube` resamples a cube, or lays its share over the cube that it draws into, `environment3d_faces` resamples the image of a face that a camera at the middle of the cube sees, `environment3d_filter` filters the sky by the reflection of GGX at the roughness of a mip level, and `environment3d_harmonics` writes the nine spherical harmonics of the light of the sky, one to a pixel. Every sky scales its light by its intensity, besides the sky of an atmosphere, whose cube holds its light divided by the scale of its table, and the views turn the cubes by the rotation of the sky as they read them, so a turn bakes nothing.
 @include haylen/screen.glsl
 @include haylen/3d/air3d.glsl
+@include haylen/3d/clouds3d.glsl
+
+@feature clouds HAYLEN_CLOUDS
 
 @block environment3d_face
 // The face that the pass draws, in the order +X, -X, +Y, -Y, +Z and -Z, and the side of the face in pixels.
@@ -113,6 +116,10 @@ void main() {
 @include_block environment3d_face
 @include_block haylen_media3d
 @include_block haylen_air3d
+#ifdef HAYLEN_CLOUDS
+@include_block haylen_cloud_shape3d
+@include_block haylen_clouds3d
+#endif
 // How far a direction that looks at the horizon climbs in each meter at the eye of the table, and the rows of the table.
 layout(binding=2) uniform environment3d_atmosphere_params {
     vec4 table_settings;
@@ -125,7 +132,12 @@ out vec4 frag_light;
 void main() {
     vec3 direction = face_direction(int(face_settings.x), gl_FragCoord.xy, face_settings.y);
     vec2 place = haylen_air_sky_place(direction, table_settings.x, table_settings.y);
-    frag_light = vec4(textureLod(sampler2D(sky_table, sky_table_sampler), place, 0.0).rgb, 1.0);
+    vec3 light = textureLod(sampler2D(sky_table, sky_table_sampler), place, 0.0).rgb;
+#ifdef HAYLEN_CLOUDS
+    float through = 1.0;
+    haylen_lay_clouds(direction, light, through);
+#endif
+    frag_light = vec4(light, 1.0);
 }
 @end
 
@@ -168,7 +180,7 @@ void main() {
     if (source_settings.y > 0.5) {
         light = mix(light / 12.92, pow((light + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), light));
     }
-    frag_light = vec4(light * source_settings.x, 1.0);
+    frag_light = vec4(light * source_settings.x, source_settings.z);
 }
 @end
 
@@ -341,6 +353,7 @@ void main() {
 
 @program environment3d_analytic screen_vs environment3d_analytic_fs
 @program environment3d_atmosphere screen_vs environment3d_atmosphere_fs
+@variants environment3d_atmosphere [clouds]
 @program environment3d_panorama screen_vs environment3d_panorama_fs
 @program environment3d_cube screen_vs environment3d_cube_fs
 @program environment3d_faces screen_vs environment3d_faces_fs

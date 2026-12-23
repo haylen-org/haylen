@@ -54,6 +54,7 @@ Every property reads and writes, and a write takes the checks of `lighting3d.new
 | `faces` | list of six `Texture` or `nil` | `nil` | The six square flat textures of one size of a `'faces'` sky, in the order +X, -X, +Y, -Y, +Z and -Z, each what a camera at the middle of the cube sees along the axis of its face with a field of view of 90 degrees, such as the faces that [`graphics3d.captureSkyAsync`](graphics3d.md#graphics3dcaptureskyasyncworld-camera-environment-options) draws. `nil` takes them away. |
 | `gradient` | table | the defaults of its keys | The colors of a `'gradient'` sky, which read and write as one table: the sRGB colors `zenithColor`, `'#3A6FB4'` by default, `horizonColor`, `'#C9DCEB'`, and `groundColor`, `'#5A5148'`. A table takes the defaults for what it leaves out, and `nil` takes them all back. |
 | `atmosphere` | table | the defaults of its keys | The air of an `'atmosphere'` sky, which reads and writes as [one table](#the-table-of-an-atmosphere). A table takes the defaults for what it leaves out, and `nil` takes them all back. |
+| `clouds` | list of tables or `nil` | `nil` | One or two layers of clouds of an `'atmosphere'` sky, each [a table](#the-table-of-a-layer-of-clouds) that takes the defaults for what it leaves out. The list reads as a copy, so write it back to change a layer. `nil` takes the clouds away. |
 | `starIntensity` | number | `1` | The light of the brightest [stars](../3d/environment.md#the-stars) of the night of an `'atmosphere'` sky, in the units of the sky, 0 or more, and 0 for a sky without stars. |
 | `intensity` | number | `1` | The factor of the light of the sky, 0 or more. |
 | `rotation` | `Quat` | identity | The rotation of the whole sky, a quaternion of length one, which turns its ambient light and its reflections with it. The sky of an `'atmosphere'` follows the sun of the world, so the rotation turns its stars alone. |
@@ -88,6 +89,20 @@ The keys of the `atmosphere` of an environment, whose [guide](../3d/environment.
 | `seaLevel` | number | `0` | The height of the sea level along the up axis of the world, before its origin moved. |
 | `dimsLights` | boolean | `true` | Whether the air dims the light of the sun and the moon on the surfaces of the world. |
 | `moonPhases` | boolean | `true` | Whether the sun lights the moon from its side, so the moon shows its [phase](../3d/environment.md#the-phases-of-the-moon) and gives the light of that phase, where the light of the world is the full moon. |
+
+### The table of a layer of clouds
+
+The keys of each layer in the `clouds` of an environment, whose [guide](../3d/environment.md#clouds) explains them.
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `coverage` | number | `0.45` | The share of the sky that the clouds cover, from 0 to 1. |
+| `density` | number | `8` | The optical depth of the thickest part of a cloud, 0 or more. |
+| `height` | number | `2000` | The height of the layer over the sea level in meters, above 0 and under the `thickness` of the atmosphere. |
+| `size` | number | `2000` | The width of a cloud in meters, 1 or more. |
+| `wind` | `Vec2` | `(0, 0)` | The speed of the clouds along the x and the z axis of the world in meters per second. |
+| `color` | `Color` | white | The sRGB color that the light of the clouds takes on. |
+| `shadow` | number | `1` | The share of the shadow of the clouds that falls on the world, from 0 to 1. |
 
 ## LightProfile3D
 
@@ -226,7 +241,7 @@ print(time.sunDirection.y > 0 and 'Night' or 'Day')
 
 | Message | Cause |
 | --- | --- |
-| `Unknown option "<key>".` | Raised by `lighting3d.newEnvironment` by the tables of `gradient`, `atmosphere`, `background` and its `ground` and by `lighting3d.newLightProbes`. |
+| `Unknown option "<key>".` | Raised by `lighting3d.newEnvironment` by the tables of `gradient`, `atmosphere`, `clouds`, `background` and its `ground` and by `lighting3d.newLightProbes`. |
 | `An environment with a panorama sky needs a flat texture of the panorama, twice as wide as it is tall.` | Raised for a `'panorama'` sky without a flat `texture`. |
 | `An environment with a cube sky needs a cube texture of six faces.` | Raised for a `'cube'` sky without a cube `texture`. |
 | `An environment with a sky of faces needs six square flat textures of one size, the faces +X, -X, +Y, -Y, +Z and -Z.` | Raised for a `'faces'` sky whose `faces` are missing, not square and flat, or of different sizes. |
@@ -248,6 +263,13 @@ print(time.sunDirection.y > 0 and 'Night' or 'Day')
 | `The planet radius of an atmosphere must be a finite number of at least 1000 meters.` | Raised for a `planetRadius` below 1000 or not finite. |
 | `The thickness of an atmosphere must be a number of meters from 100 to its planet radius.` | Raised for a `thickness` outside its range. |
 | `The sea level of an atmosphere must be a finite height in meters.` | Raised for a `seaLevel` that is not finite. |
+| `The clouds of an environment need a list of one or two layers, each a table of its options.` | Raised for `clouds` that are an empty or a longer list, or no list. |
+| `The layers of clouds of an environment need a sky of the kind "atmosphere", whose air, sun and moon light them.` | Raised for `clouds` with another `sky`. |
+| `The <option> of a layer of clouds must be a number from 0 to 1.` | Raised for a `coverage` or a `shadow` outside its range. |
+| `The density of a layer of clouds must be a finite number of at least 0.` | Raised for a `density` below 0 or not finite. |
+| `The height of a layer of clouds must be a number of meters above 0 and under the thickness of its atmosphere.` | Raised for a `height` outside its range. |
+| `The size of the clouds of a layer must be a finite number of at least 1 meter.` | Raised for a `size` below 1 or not finite. |
+| `The wind of a layer of clouds must be a finite velocity in meters per second.` | Raised for a `wind` that is not finite. |
 | `The resolution of an environment must be a power of 2 from 16 to 2048, the side of the faces of the cube that its sky bakes into.` | Raised for another `resolution`. |
 | `A 3D camera that clears to the environment needs an environment, of its own or of the world it draws. Give the camera or the world an environment, or clear to a color.` | Raised when a camera that clears to `'environment'` draws a world without an environment and has none of its own. |
 | `The harmonics of a light need a list of nine colors, one for each harmonic of the first three bands.` | Raised by `lighting3d.newLightHarmonics` for a list of another length. |

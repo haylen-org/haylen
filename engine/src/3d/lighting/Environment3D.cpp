@@ -108,6 +108,41 @@ void Environment3D::checkAtmosphere(const Atmosphere& atmosphere) {
     }
 }
 
+void Environment3D::checkClouds(const Options& options) {
+    for (const std::optional<CloudLayer>& layer : options.clouds) {
+        if (!layer) {
+            continue;
+        }
+
+        if (options.sky != Sky::Atmosphere) {
+            throw std::invalid_argument("The layers of clouds of an environment need a sky of the kind \"atmosphere\", whose air, sun and moon light them.");
+        }
+
+        const std::array<std::pair<float, std::string_view>, 2> shares{{{layer->coverage, "coverage"}, {layer->shadow, "shadow"}}};
+        for (const auto& [value, name] : shares) {
+            if (!(value >= 0.0F && value <= 1.0F)) {
+                throw std::invalid_argument(std::format("The {} of a layer of clouds must be a number from 0 to 1.", name));
+            }
+        }
+
+        if (!std::isfinite(layer->density) || layer->density < 0.0F) {
+            throw std::invalid_argument("The density of a layer of clouds must be a finite number of at least 0.");
+        }
+
+        if (!(layer->height > 0.0F && layer->height < options.atmosphere.thickness)) {
+            throw std::invalid_argument("The height of a layer of clouds must be a number of meters above 0 and under the thickness of its atmosphere.");
+        }
+
+        if (!std::isfinite(layer->size) || layer->size < 1.0F) {
+            throw std::invalid_argument("The size of the clouds of a layer must be a finite number of at least 1 meter.");
+        }
+
+        if (!layer->wind.isFinite()) {
+            throw std::invalid_argument("The wind of a layer of clouds must be a finite velocity in meters per second.");
+        }
+    }
+}
+
 void Environment3D::checkGround(const Options& options) {
     if (!options.background.ground) {
         return;
@@ -172,6 +207,7 @@ void Environment3D::check(const Options& options) {
     }
 
     checkAtmosphere(options.atmosphere);
+    checkClouds(options);
     if (options.resolution < kMinResolution || options.resolution > kMaxResolution || !std::has_single_bit(static_cast<unsigned>(options.resolution))) {
         throw std::invalid_argument(std::format("The resolution of an environment must be a power of 2 from {} to {}, the side of the faces of the cube that its sky bakes into.", kMinResolution, kMaxResolution));
     }

@@ -61,6 +61,14 @@ TEST_F(Environment3DTest, TakesItsOptionsAsProperties) {
     fixture.runLua("environment.background = nil environment.sky = 'atmosphere'");
     EXPECT_EQ(lua("return environment.background.ground"), "nil");
 
+    // The layers of clouds read back with their defaults and leave with `nil`.
+    fixture.runLua("environment.clouds = {{coverage = 0.75, wind = m.vec2(5, -2)}, {height = 6000}}");
+    EXPECT_EQ(lua("local first, second = environment.clouds[1], environment.clouds[2] return #environment.clouds .. ' ' .. first.coverage .. ' ' .. first.wind.y .. ' ' .. first.height .. ' ' .. second.height .. ' ' .. second.shadow"), "2 0.75 -2.0 2000.0 6000.0 1.0");
+    EXPECT_NE(lua("environment.clouds = {{}, {}, {}}").find("The clouds of an environment need a list of one or two layers"), std::string::npos);
+    EXPECT_NE(lua("environment.clouds = {{cover = 1}}").find("Unknown option \"cover\"."), std::string::npos);
+    fixture.runLua("environment.clouds = nil");
+    EXPECT_EQ(lua("return environment.clouds"), "nil");
+
     // The ambient light of nine harmonics, such as the light of a room that a runtime of augmented reality estimates, holds every harmonic and refuses a list of another length.
     fixture.runLua("local harmonics = {} for index = 1, 9 do harmonics[index] = m.vec3(index, 0, 0) end environment.ambientHarmonics = harmonics environment.ambient = 'harmonics'");
     EXPECT_EQ(lua("return environment.ambient .. ' ' .. #environment.ambientHarmonics .. ' ' .. environment.ambientHarmonics[9].x .. ' ' .. lighting3d.newEnvironment().ambientHarmonics[1].x"), "harmonics 9 9.0 0.0");

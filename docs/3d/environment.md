@@ -226,6 +226,58 @@ world.environment = lighting3d.newEnvironment({
 
 The up axis of the world points away from the middle of the planet, and the horizon sinks as the camera climbs. The sea level lies in the world as it was before its [origin moved](world-cells.md#worlds-of-many-kilometers), so a world that moves its origin keeps its sky. A camera under the sea level sees the sky of the sea level. The light of the sky belongs to the sun, so the `rotation` of the environment and of its node turn the [stars](#the-stars) alone, and that of its background turns nothing: turn the light of the sun instead.
 
+### Clouds
+
+The `clouds` of an environment are one or two layers of clouds in the sky of an atmosphere. Nobody paints them: the sun and the moon light them through the air, so they are white at noon with darker undersides, warm at dusk, and bright at their thin edges toward the sun. The stars, the sun and the moon pass behind them.
+
+```lua
+world.environment = lighting3d.newEnvironment({
+    sky = 'atmosphere',
+    clouds = {
+        {coverage = 0.45, height = 1500, size = 1800, wind = m.vec2(8, 3)},
+        {coverage = 0.3, density = 1.5, height = 7000, size = 6000, wind = m.vec2(25, 0)},
+    },
+})
+```
+
+| Key | What it does |
+| --- | --- |
+| `coverage` | The share of the sky that the clouds cover, from 0 for none to 1 for a closed sky. |
+| `density` | How thick the clouds are. A veil of thin clouds has about 1, and dark rain clouds have 20 or more. |
+| `height` | How high the layer lies over the sea level, in meters. |
+| `size` | How wide one cloud is, in meters. |
+| `wind` | How fast the clouds drift along the x and the z axis of the world, in meters per second. |
+| `color` | A color that the light of the clouds takes on, such as a grey for smoke. |
+| `shadow` | How much of the shadow of the clouds falls on the world, from 0 for none to 1. |
+
+A layer is a thin shell around the planet, so its clouds come closer together toward the horizon and melt into the air there. A camera can fly through a layer and see it from above. The layer has no thickness of its own, so it fades within 50 meters of the camera as the camera passes through it.
+
+The clouds are a part of the sky, and the sky lies behind everything. So the meshes of the world always show in front of the clouds: a mountain higher than the layer never sinks into it, and from a plane over the clouds the ground that is a mesh stays in sight. Leave the ground out, or end it with the `farPlane` of the camera, where a camera flies over the clouds.
+
+The clouds drift with the time of the world. A world whose `timeScale` is 0 stands still, and so do its clouds. Every device shows the same clouds at the same time. A `wind` that changes moves them on from where they are, so nothing jumps, and every option can change in each frame, such as the `coverage` of a storm that comes in over ten seconds:
+
+```lua
+local function setStorm(share)
+    world.environment.clouds = {{coverage = 0.3 + 0.7 * share, density = 6 + 20 * share, wind = m.vec2(8 + 12 * share, 3)}}
+end
+```
+
+The other skies hold a picture or colors of their own and take no clouds, so `clouds` over them raises an error. To change such an environment to another sky, set its `clouds` to `nil` first.
+
+**The shadow.** The first layer throws the shapes of its clouds on the world, along the light of the sun and of the moon. The second layer dims that light evenly, by as much as its clouds take on average. The shadow needs no shadow map, so it reaches as far as the camera sees. Three cases take the even light for the first layer too:
+
+- A sun lower than about 17 degrees fades the shapes into their mean, because they would stretch without end, and under 6 degrees only the mean is left.
+- A light with a `cookie` of its own keeps the cookie, since a light throws one picture.
+- A light that shines through the [caustics](surfaces.md#caustics) of a water keeps the caustics.
+
+What stands higher than the layer, such as a mountain or a plane, takes no shadow from its shapes. The even light goes by the height of the camera and not of the surface, so a camera that climbs through a layer that dims evenly sees the ground without that dimming.
+
+**The ambient light and the reflections.** The clouds are part of the sky that the environment bakes, as the first camera of a frame sees them. A drifting cloud changes that light slowly, so the renderer bakes again only after the clouds moved by one degree in the sky, and at most once in each second. On the [portable tier](post-processing.md) it waits for four degrees and four seconds. The new reflections blend in over a few frames, so a sharp reflection never jumps. Clouds that stand still bake nothing.
+
+**Motion.** Temporal antialiasing and motion blur follow the clouds. A pixel holds one motion, so where two layers show, it is that of the layer closest to the camera. A `blur` of the background shows the clouds of the bake, and dims the sun and the moon by the mean of the clouds.
+
+The first clouds make a tile of noise of 1024 by 1024 pixels, about 5 MB with its mip levels, and a picture of the shadow of up to 512 by 512 pixels, 1 MB. The tile draws once, and the shadow only when the `coverage`, the `density` or the `shadow` of the first layer changes. An app without clouds makes neither.
+
 ### The brightness of the sky
 
 The sky is in the units of the lights, so `intensity = 1` gives the sky that belongs to the sun. The real sky is much darker than the ground that the sun lights: at noon it gives the ground less than a tenth of the light of the sun. A game that wants a brighter sky raises the `intensity` of the environment, and one with real units gives the sun 120000 lux under a [physical camera](cameras.md#physical-cameras).

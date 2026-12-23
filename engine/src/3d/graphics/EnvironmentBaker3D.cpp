@@ -16,7 +16,7 @@
 
 namespace haylen::graphics3d {
 
-EnvironmentBaker3D::EnvironmentBaker3D(graphics::Device& graphics, graphics::FrameComposer& frames, const Shaders3D& packages) : device(graphics), composer(frames), shaders(packages), airTables(graphics, frames, packages) {}
+EnvironmentBaker3D::EnvironmentBaker3D(graphics::Device& graphics, graphics::FrameComposer& frames, const Shaders3D& packages, Tier3D tier, int shadowSide) : device(graphics), composer(frames), shaders(packages), airTables(graphics, frames, packages), clouds(graphics, frames, packages, shadowSide), pace(tier == Tier3D::Modern ? kModernClouds : kPortableClouds) {}
 
 bool EnvironmentBaker3D::canBake(const gpu::Device::Capabilities& capabilities) noexcept {
     const gpu::Device::FormatSupport& support = capabilities.getFormat(kFormat);
@@ -30,16 +30,18 @@ std::optional<EnvironmentBaker3D::Bake> EnvironmentBaker3D::request(const lighti
 
     const lighting3d::Environment3D::Options& options = environment.getOptions();
     const bool holdsAir = options.sky == lighting3d::Environment3D::Sky::Atmosphere;
-    const SkySight3D place = holdsAir ? sight : SkySight3D{};
+    SkySight3D place = holdsAir ? sight : SkySight3D{};
+    clouds.place(place, environment, frame);
     Entry& entry = find(environment, place, frame);
+    const bool first = entry.usedFrame != frame;
     entry.usedFrame = frame;
 
     // A change of the options bakes only what it changes: the sky draws its cubes again, and the ambient light works out its harmonics again, while the rotation, the intensities of the ambient light and the reflection and the background take effect at once.
     if (entry.bakedVersion != environment.getVersion()) {
         const lighting3d::Environment3D::Options& baked = entry.baked;
         const bool follows = canFollow(entry, options, place);
-        const bool airChanged = options.atmosphere != baked.atmosphere;
-        const bool skyChanged = entry.bakedVersion == 0 || options.sky != baked.sky || options.color != baked.color || options.texture != baked.texture || options.faces != baked.faces || options.gradient != baked.gradient || options.atmosphere != baked.atmosphere || options.intensity != baked.intensity || options.resolution != baked.resolution;
+        const bool airChanged = options.atmosphere != baked.atmosphere || options.clouds != baked.clouds;
+        const bool skyChanged = entry.bakedVersion == 0 || options.sky != baked.sky || options.color != baked.color || options.texture != baked.texture || options.faces != baked.faces || options.gradient != baked.gradient || airChanged || options.intensity != baked.intensity || options.resolution != baked.resolution;
         const bool ambientChanged = skyChanged || options.ambient != baked.ambient || options.ambientColor != baked.ambientColor || options.groundColor != baked.groundColor || options.ambientHarmonics != baked.ambientHarmonics;
         entry.baked = options;
         entry.bakedVersion = environment.getVersion();
@@ -77,6 +79,11 @@ std::optional<EnvironmentBaker3D::Bake> EnvironmentBaker3D::request(const lighti
         takeSight(entry, place);
     }
 
+    // Two eyes far apart stand under other clouds, and one bake serves both, so the first one of each frame places them.
+    if (first) {
+        followClouds(entry, place);
+    }
+
     // A sky whose textures stream bakes again as larger levels arrive, until its cube shows all it can, and then lets go of them. Its harmonics stay, since the small levels hold the same light.
     if (!entry.bakesSky && entry.missingLevels > 0 && askLevels(entry) < entry.missingLevels) {
         entry.bakesSky = true;
@@ -91,7 +98,7 @@ std::optional<EnvironmentBaker3D::Bake> EnvironmentBaker3D::request(const lighti
     }
 
     const bool follows = isFollowing(entry, frame);
-    Bake bake{.cube = entry.cube.get(), .levels = entry.levels, .light = entry.light, .reflectionIntensity = options.reflectionIntensity * entry.light, .ambient = entry.harmonicsKnown, .revision = entry.revision, .complete = !entry.bakesSky && !entry.awaitsTextures && entry.missingLevels == 0 && !follows, .follows = follows};
+    Bake bake{.cube = entry.cube.get(), .levels = entry.levels, .light = entry.light, .reflectionIntensity = options.reflectionIntensity * entry.light, .ambient = entry.harmonicsKnown, .revision = entry.revision, .complete = !entry.bakesSky && !entry.awaitsTextures && entry.missingLevels == 0 && !follows, .follows = follows, .blends = entry.cubeBlend > 0};
     const float ambientLight = options.ambientIntensity * (entry.holdsShares ? entry.light : 1.0F);
     for (std::size_t index = 0; index < bake.irradiance.size(); ++index) {
         const std::array<float, 4>& value = entry.irradiance[index];
@@ -113,6 +120,7 @@ void EnvironmentBaker3D::bake(std::uint64_t frame) {
     }
 
     bakedFrame = frame;
+    clouds.draw();
     for (Entry& entry : entries) {
         if (entry.bakesSky || entry.bakesHarmonics) {
             bakeEntry(entry, frame);
@@ -135,6 +143,7 @@ bool EnvironmentBaker3D::isFollowing(std::uint64_t frame) const noexcept {
 void EnvironmentBaker3D::endFrame(std::uint64_t frame) {
     std::erase_if(entries, [frame](const Entry& entry) { return entry.usedFrame + kKeptFrames < frame; });
     airTables.endFrame(frame);
+    clouds.endFrame(frame);
 }
 
 void EnvironmentBaker3D::forgetReads() {
@@ -146,6 +155,7 @@ void EnvironmentBaker3D::forgetReads() {
 
 void EnvironmentBaker3D::refill() {
     airTables.refill();
+    clouds.refill();
     for (Entry& entry : entries) {
         entry.awaitsTextures = isEmptied(entry);
         entry.bakesSky = true;
@@ -180,6 +190,18 @@ void EnvironmentBaker3D::takeSight(Entry& entry, const SkySight3D& sight) {
 float EnvironmentBaker3D::getSkyLight(const Entry& entry) noexcept {
     const lighting3d::Environment3D::Options& options = entry.baked;
     return options.sky == lighting3d::Environment3D::Sky::Atmosphere ? AirOptics3D(options.atmosphere).getScale(entry.sight) * options.intensity : 1.0F;
+}
+
+bool EnvironmentBaker3D::hasPassed(const Entry& entry, double seconds) noexcept {
+    const double passed = entry.sight.time - entry.bakedTime;
+    return passed >= seconds || passed < 0.0;
+}
+
+void EnvironmentBaker3D::followClouds(Entry& entry, const SkySight3D& sight) const {
+    entry.sight.time = sight.time;
+    entry.sight.place = sight.place;
+    entry.sight.clouds = sight.clouds;
+    entry.skyMoved = entry.skyMoved || (hasPassed(entry, pace.seconds) && CloudLayers3D::haveMoved(entry.baked, entry.bakedClouds, sight.clouds, pace.angle));
 }
 
 void EnvironmentBaker3D::holdIrradiance(Entry& entry) noexcept {
@@ -221,7 +243,7 @@ bool EnvironmentBaker3D::canFollow(const Entry& entry, const lighting3d::Environ
 }
 
 bool EnvironmentBaker3D::isFollowing(const Entry& entry, std::uint64_t frame) noexcept {
-    return entry.skyMoved || entry.followStep > 0 || entry.blendFrames > 0 || entry.awaitsHarmonics || entry.changedFrame == frame;
+    return entry.skyMoved || entry.followStep > 0 || entry.cubeBlend > 0 || entry.blendFrames > 0 || entry.awaitsHarmonics || entry.changedFrame == frame;
 }
 
 std::span<const graphics::Texture> EnvironmentBaker3D::getTextures(const Entry& entry) noexcept {
@@ -260,7 +282,7 @@ int EnvironmentBaker3D::askLevels(const Entry& entry) const {
 void EnvironmentBaker3D::bakeEntry(Entry& entry, std::uint64_t frame) {
     if (shader == nullptr) {
         shader = &shaders.get("environment3d");
-        shader->prepare(device);
+        shader->prepareWithout(device, CloudLayers3D::kFeature);
     }
 
     if (entry.bakesSky) {
@@ -273,6 +295,7 @@ void EnvironmentBaker3D::bakeEntry(Entry& entry, std::uint64_t frame) {
         }
         entry.bakesSky = false;
         entry.followStep = 0;
+        entry.cubeBlend = 0;
     }
 
     if (entry.bakesHarmonics) {
@@ -285,6 +308,11 @@ void EnvironmentBaker3D::bakeEntry(Entry& entry, std::uint64_t frame) {
 // A bake that began goes on to its end whatever the sky does meanwhile, and the next one takes the newest sky, so a sun that moves in every frame never holds the light back. The views of the frame read the cube before it changes places with the new one, since they took it before the bake.
 void EnvironmentBaker3D::followSky(Entry& entry, std::uint64_t frame) {
     blendIrradiance(entry, frame);
+    if (entry.cubeBlend > 0) {
+        blendCube(entry, frame);
+        return;
+    }
+
     if (entry.followStep == 0) {
         if (!entry.skyMoved || entry.awaitsHarmonics) {
             return;
@@ -308,12 +336,52 @@ void EnvironmentBaker3D::followSky(Entry& entry, std::uint64_t frame) {
     }
 
     ++entry.followStep;
-    if (entry.followStep == kFollowSteps) {
-        std::swap(entry.cube, entry.followingCube);
-        entry.followStep = 0;
-        entry.changedFrame = frame;
-        ++entry.revision;
+    if (entry.followStep < kFollowSteps) {
+        return;
     }
+
+    // The clouds of a sharp reflection would jump from one cube to the next.
+    entry.followStep = 0;
+    if (CloudLayers3D::isVisible(entry.baked) && device.getGpu().getCapabilities().getFormat(kFormat).blend) {
+        entry.cubeBlend = pace.blendFrames;
+    } else {
+        showCube(entry, frame);
+    }
+}
+
+// Each frame lays the new cube over the one that the views read by 1 over the frames that are left, which moves it by the same share in every frame, and the last one shows the new cube itself.
+void EnvironmentBaker3D::blendCube(Entry& entry, std::uint64_t frame) {
+    const float share = 1.0F / static_cast<float>(entry.cubeBlend);
+    --entry.cubeBlend;
+    if (entry.cubeBlend == 0) {
+        showCube(entry, frame);
+        return;
+    }
+
+    gpu::Device& gpu = device.getGpu();
+    gpu::Device::Bindings bindings;
+    bindings.textures[0] = entry.followingCube.get();
+    bindings.samplers[0] = device.getSampler({.filter = graphics::Texture::Filter::Linear, .mipmaps = true});
+    const SourceBlock block{.settings = {1.0F, 0.0F, share, 0.0F}};
+    for (int level = 0; level < entry.levels; ++level) {
+        for (int face = 0; face < 6; ++face) {
+            const int side = entry.resolution >> level;
+            const FaceBlock faceBlock = makeFaceBlock(face, side);
+            beginFace(entry.cube.get(), level, face, side, getPipeline("environment3d_cube", 7U, true), gpu::Device::Load::Keep);
+            gpu.applyBindings(bindings);
+            gpu.applyUniforms(kFaceBlock, std::as_bytes(std::span(&faceBlock, 1)));
+            gpu.applyUniforms(kProgramBlock, std::as_bytes(std::span(&block, 1)));
+            gpu.draw(0, 3, 1);
+            composer.endPass();
+        }
+    }
+    ++entry.revision;
+}
+
+void EnvironmentBaker3D::showCube(Entry& entry, std::uint64_t frame) noexcept {
+    std::swap(entry.cube, entry.followingCube);
+    entry.changedFrame = frame;
+    ++entry.revision;
 }
 
 void EnvironmentBaker3D::blendIrradiance(Entry& entry, std::uint64_t frame) noexcept {
@@ -345,6 +413,8 @@ void EnvironmentBaker3D::drawSky(Entry& entry, std::uint64_t frame) {
 
     device.getGpu().generateMipmaps(entry.source.get());
     entry.skyMoved = false;
+    entry.bakedTime = entry.sight.time;
+    entry.bakedClouds = entry.sight.clouds;
 }
 
 // A sky of one color, a gradient, a studio and the debug faces draw through one program, an atmosphere draws from the table of its sky, and a panorama, a cube and the faces resample their texture, of which a sky of faces reads the one of the face it draws. The edges of a panorama meet behind the camera, so its lookups go on around it there.
@@ -360,11 +430,12 @@ void EnvironmentBaker3D::drawSource(const Entry& entry, int face, const AirTable
         bindings.textures[0] = texture.getResource()->getImage();
         bindings.samplers[0] = device.getSampler({.filter = graphics::Texture::Filter::Linear, .wrapU = options.sky == Sky::Panorama ? graphics::Texture::Wrap::Repeat : graphics::Texture::Wrap::Clamp, .mipmaps = true});
         gpu.applyBindings(bindings);
-        const SourceBlock block{.settings = {options.intensity, texture.isSampledEncoded() ? 1.0F : 0.0F, 0.0F, 0.0F}};
+        const SourceBlock block{.settings = {options.intensity, texture.isSampledEncoded() ? 1.0F : 0.0F, 1.0F, 0.0F}};
         gpu.applyUniforms(kProgramBlock, std::as_bytes(std::span(&block, 1)));
     } else if (options.sky == Sky::Atmosphere) {
-        beginFace(entry.source.get(), 0, face, entry.resolution, getPipeline("environment3d_atmosphere", 6U));
-        applyAtmosphereBindings(sky);
+        const bool cloudy = CloudLayers3D::isVisible(options);
+        beginFace(entry.source.get(), 0, face, entry.resolution, cloudy ? getPipeline("environment3d_atmosphere_clouds", 8U) : getPipeline("environment3d_atmosphere", 6U));
+        applyAtmosphereBindings(entry, sky);
     } else {
         beginFace(entry.source.get(), 0, face, entry.resolution, getPipeline("environment3d_analytic", 0U));
         applyAnalyticBindings(options);
@@ -394,12 +465,21 @@ void EnvironmentBaker3D::applyAnalyticBindings(const lighting3d::Environment3D::
 }
 
 // The cube of an atmosphere holds its sky divided by the scale of the table, and leaves out the disks of the sun and the moon, whose light the surfaces take from their lights.
-void EnvironmentBaker3D::applyAtmosphereBindings(const AirTables3D::Sky& sky) const {
+void EnvironmentBaker3D::applyAtmosphereBindings(const Entry& entry, const AirTables3D::Sky& sky) const {
     gpu::Device& gpu = device.getGpu();
     gpu::Device::Bindings bindings;
     bindings.textures[0] = sky.table;
     bindings.samplers[0] = device.getSampler({.filter = graphics::Texture::Filter::Linear, .wrapU = graphics::Texture::Wrap::Repeat});
+    const bool cloudy = CloudLayers3D::isVisible(entry.baked);
+    if (cloudy) {
+        clouds.bind(bindings, sky);
+    }
     gpu.applyBindings(bindings);
+    if (cloudy) {
+        const CloudLayers3D::Block layers = CloudLayers3D::makeBlock(entry.baked, entry.sight, sky.scale);
+        gpu.applyUniforms(CloudLayers3D::kBlock, std::as_bytes(std::span(&layers, 1)));
+    }
+
     const AtmosphereBlock block{.settings = {sky.horizon, sky.rows, 0.0F, 0.0F}};
     gpu.applyUniforms(kProgramBlock, std::as_bytes(std::span(&block, 1)));
 }
@@ -491,12 +571,17 @@ void EnvironmentBaker3D::readHarmonics(Entry& entry, bool blends) {
     // clang-format on
 }
 
-gpu::Device::Pipeline EnvironmentBaker3D::getPipeline(std::string_view program, std::uint64_t key) {
+gpu::Device::Pipeline EnvironmentBaker3D::getPipeline(std::string_view program, std::uint64_t key, bool blends) {
     if (const gpu::Device::Pipeline found = shader->findPipeline(key); found.isValid()) {
         return found;
     }
 
-    const gpu::Device::ColorTarget color{.format = kFormat};
+    using Factor = gpu::Device::BlendFactor;
+    gpu::Device::ColorTarget color{.format = kFormat};
+    if (blends) {
+        color.blend = {.enabled = true, .sourceColor = Factor::SourceAlpha, .destinationColor = Factor::OneMinusSourceAlpha, .sourceAlpha = Factor::Zero, .destinationAlpha = Factor::One};
+    }
+
     const graphics::Shader::Program& made = shader->getProgram(device, program);
     return shader->keepPipeline(key, device.makePipeline({.program = made.program.get(), .colors = std::span(&color, 1), .label = "haylen-environment3d"}));
 }
@@ -512,9 +597,9 @@ gpu::Device::Pipeline EnvironmentBaker3D::getSourcePipeline(lighting3d::Environm
 }
 
 // Begins the pass of a face of a cube with the pipeline that draws it, which the turn of its vertex stage follows, since a block reaches only the pipeline before it.
-void EnvironmentBaker3D::beginFace(gpu::Device::Image image, int level, int face, int side, gpu::Device::Pipeline pipeline) {
+void EnvironmentBaker3D::beginFace(gpu::Device::Image image, int level, int face, int side, gpu::Device::Pipeline pipeline, gpu::Device::Load load) {
     gpu::Device& gpu = device.getGpu();
-    const gpu::Device::ColorAttachment color{.image = image, .mipLevel = level, .layer = face, .load = gpu::Device::Load::DontCare, .store = gpu::Device::Store::Store};
+    const gpu::Device::ColorAttachment color{.image = image, .mipLevel = level, .layer = face, .load = load, .store = gpu::Device::Store::Store};
     composer.beginPass({.colors = std::span(&color, 1), .label = "haylen-environment3d-pass"});
     const auto size = static_cast<float>(side);
     const math::Rect2D pixels{0.0F, 0.0F, size, size};

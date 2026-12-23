@@ -158,6 +158,9 @@ class Shader final {
     // Requests every program of the shader.
     void prepare(Device& device) const;
 
+    // Requests every program of the shader besides the variants that take a feature, which a renderer leaves to the first draw that needs one.
+    void prepareWithout(Device& device, std::string_view feature) const;
+
     // The pipelines that renderers made from the programs of the shader, by a key of their own, which go with the programs when the contents of the shader change. A key holds the program it was made from, so no two renderers share a key.
     [[nodiscard]] gpu::Device::Pipeline findPipeline(std::uint64_t key) const;
     gpu::Device::Pipeline keepPipeline(std::uint64_t key, GpuObject<gpu::Device::Pipeline> pipeline) const;

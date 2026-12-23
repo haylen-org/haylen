@@ -1059,13 +1059,14 @@ vec3 haylen_point_down = vec3(0.0);
 
 @include_block haylen_cookie_place3d
 
-// The light that reaches a point through the linear color of a cookie, by the type of the light and the last row of its cookie. The picture of a sun over water holds the share of its light that the waves gather, which shows from the height in the first number down, is sharpest at the depth whose reciprocal is the third one and blurs again below it, and whose range the second number brings back. Every other cookie is the light as it is.
+// The light that reaches a point through the linear color of a cookie, by the type of the light and the last row of its cookie. The picture of a sun over water holds the share of its light that the waves gather, which shows from the height in the first number down, is sharpest at the depth whose reciprocal is the third one and blurs again below it, and whose range the second number brings back. The picture of a layer of clouds has a fourth number, the share of the picture that shows, which comes in under the height of the layer and stays down to the ground. Every other cookie is the light as it is.
 vec3 haylen_cookie_caustics(vec3 color, int type, vec4 row, vec3 point) {
     if (type != 0 || row.z <= 0.0) {
         return color;
     }
     float depth = max(row.x - point.y, 0.0) * row.z;
-    return 1.0 + (color * row.y - 1.0) * (2.0 * depth / (1.0 + depth * depth));
+    float shows = row.w > 0.0 ? min(depth, 1.0) * row.w : 2.0 * depth / (1.0 + depth * depth);
+    return 1.0 + (color * row.y - 1.0) * shows;
 }
 
 // The color that the cookie of a light lets through toward a point, from the record of the details of the light, or white for a light without one. A picture that repeats blends its last texels with its first across its edges, which the sampler of the array holds instead.

@@ -4,6 +4,7 @@
 
 #include <array>
 #include <cstddef>
+#include <optional>
 #include <stdexcept>
 #include <type_traits>
 
@@ -46,6 +47,11 @@ int Environment3DBinding::create(lua_State* L) {
         lua_getfield(L, 1, "atmosphere");
         if (!lua_isnil(L, -1)) {
             options.atmosphere = readAtmosphere(L, lua_gettop(L));
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, 1, "clouds");
+        if (!lua_isnil(L, -1)) {
+            options.clouds = readClouds(L, lua_gettop(L));
         }
         lua_pop(L, 1);
         fields.read("starIntensity", options.starIntensity);
@@ -205,6 +211,80 @@ int Environment3DBinding::setAtmosphere(lua_State* L) {
     return 0;
 }
 
+int Environment3DBinding::getClouds(lua_State* L) {
+    const Environment3D::Options options = lua::Userdata::check<Environment3D>(L, 1).getOptions();
+    lua_Integer count = 0;
+    for (const std::optional<Environment3D::CloudLayer>& layer : options.clouds) {
+        if (!layer) {
+            continue;
+        }
+
+        if (count == 0) {
+            lua_createtable(L, static_cast<int>(options.clouds.size()), 0);
+        }
+
+        lua_createtable(L, 0, static_cast<int>(kCloudFields.size()));
+        lua::Stack::push(L, layer->coverage);
+        lua_setfield(L, -2, "coverage");
+        lua::Stack::push(L, layer->density);
+        lua_setfield(L, -2, "density");
+        lua::Stack::push(L, layer->height);
+        lua_setfield(L, -2, "height");
+        lua::Stack::push(L, layer->size);
+        lua_setfield(L, -2, "size");
+        lua::Stack::push(L, layer->wind);
+        lua_setfield(L, -2, "wind");
+        lua::Stack::push(L, layer->color);
+        lua_setfield(L, -2, "color");
+        lua::Stack::push(L, layer->shadow);
+        lua_setfield(L, -2, "shadow");
+        ++count;
+        lua_rawseti(L, -2, count);
+    }
+
+    if (count == 0) {
+        lua_pushnil(L);
+    }
+    return 1;
+}
+
+int Environment3DBinding::setClouds(lua_State* L) {
+    Environment3D& environment = lua::Userdata::check<Environment3D>(L, 1);
+    Environment3D::Options options = environment.getOptions();
+    options.clouds = {};
+    if (!lua_isnil(L, 3)) {
+        options.clouds = readClouds(L, 3);
+    }
+    environment.setOptions(options);
+    return 0;
+}
+
+std::array<std::optional<Environment3D::CloudLayer>, Environment3D::kMaxCloudLayers> Environment3DBinding::readClouds(lua_State* L, int index) {
+    std::array<std::optional<Environment3D::CloudLayer>, Environment3D::kMaxCloudLayers> layers;
+    if (!lua_istable(L, index) || lua_rawlen(L, index) == 0 || lua_rawlen(L, index) > layers.size()) {
+        throw std::runtime_error(kCloudsList);
+    }
+
+    for (std::size_t place = 0; place < lua_rawlen(L, index); ++place) {
+        lua_rawgeti(L, index, static_cast<lua_Integer>(place + 1));
+        if (!lua_istable(L, -1)) {
+            throw std::runtime_error(kCloudsList);
+        }
+
+        const lua::Options fields(L, lua_gettop(L), {kCloudFields});
+        Environment3D::CloudLayer& layer = layers[place].emplace();
+        fields.read("coverage", layer.coverage);
+        fields.read("density", layer.density);
+        fields.read("height", layer.height);
+        fields.read("size", layer.size);
+        fields.read("wind", layer.wind);
+        fields.read("color", layer.color);
+        fields.read("shadow", layer.shadow);
+        lua_pop(L, 1);
+    }
+    return layers;
+}
+
 int Environment3DBinding::getBackground(lua_State* L) {
     pushBackground(L, lua::Userdata::check<Environment3D>(L, 1).getOptions().background);
     return 1;
@@ -341,7 +421,7 @@ Environment3D::Background Environment3DBinding::readBackground(lua_State* L, int
 }
 
 void Environment3DBinding::install(lua_State* L) {
-    lua::ClassBuilder<Environment3D>(L).property("sky", &lua::Binding::native<&getOption<&Environment3D::Options::sky>>, &lua::Binding::native<&setOption<&Environment3D::Options::sky>>).property("color", &lua::Binding::native<&getOption<&Environment3D::Options::color>>, &lua::Binding::native<&setOption<&Environment3D::Options::color>>).property("texture", &lua::Binding::native<&getTexture>, &lua::Binding::native<&setTexture>).property("faces", &lua::Binding::native<&getFaces>, &lua::Binding::native<&setFaces>).property("gradient", &lua::Binding::native<&getGradient>, &lua::Binding::native<&setGradient>).property("atmosphere", &lua::Binding::native<&getAtmosphere>, &lua::Binding::native<&setAtmosphere>).property("starIntensity", &lua::Binding::native<&getOption<&Environment3D::Options::starIntensity>>, &lua::Binding::native<&setOption<&Environment3D::Options::starIntensity>>).property("intensity", &lua::Binding::native<&getOption<&Environment3D::Options::intensity>>, &lua::Binding::native<&setOption<&Environment3D::Options::intensity>>).property("rotation", &lua::Binding::native<&getOption<&Environment3D::Options::rotation>>, &lua::Binding::native<&setOption<&Environment3D::Options::rotation>>).property("ambient", &lua::Binding::native<&getOption<&Environment3D::Options::ambient>>, &lua::Binding::native<&setOption<&Environment3D::Options::ambient>>).property("ambientColor", &lua::Binding::native<&getOption<&Environment3D::Options::ambientColor>>, &lua::Binding::native<&setOption<&Environment3D::Options::ambientColor>>).property("groundColor", &lua::Binding::native<&getOption<&Environment3D::Options::groundColor>>, &lua::Binding::native<&setOption<&Environment3D::Options::groundColor>>).property("ambientHarmonics", &lua::Binding::native<&getAmbientHarmonics>, &lua::Binding::native<&setAmbientHarmonics>).property("ambientIntensity", &lua::Binding::native<&getOption<&Environment3D::Options::ambientIntensity>>, &lua::Binding::native<&setOption<&Environment3D::Options::ambientIntensity>>).property("reflectionIntensity", &lua::Binding::native<&getOption<&Environment3D::Options::reflectionIntensity>>, &lua::Binding::native<&setOption<&Environment3D::Options::reflectionIntensity>>).property("background", &lua::Binding::native<&getBackground>, &lua::Binding::native<&setBackground>).property("resolution", &lua::Binding::native<&getOption<&Environment3D::Options::resolution>>, &lua::Binding::native<&setOption<&Environment3D::Options::resolution>>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<Environment3D>>).install();
+    lua::ClassBuilder<Environment3D>(L).property("sky", &lua::Binding::native<&getOption<&Environment3D::Options::sky>>, &lua::Binding::native<&setOption<&Environment3D::Options::sky>>).property("color", &lua::Binding::native<&getOption<&Environment3D::Options::color>>, &lua::Binding::native<&setOption<&Environment3D::Options::color>>).property("texture", &lua::Binding::native<&getTexture>, &lua::Binding::native<&setTexture>).property("faces", &lua::Binding::native<&getFaces>, &lua::Binding::native<&setFaces>).property("gradient", &lua::Binding::native<&getGradient>, &lua::Binding::native<&setGradient>).property("atmosphere", &lua::Binding::native<&getAtmosphere>, &lua::Binding::native<&setAtmosphere>).property("clouds", &lua::Binding::native<&getClouds>, &lua::Binding::native<&setClouds>).property("starIntensity", &lua::Binding::native<&getOption<&Environment3D::Options::starIntensity>>, &lua::Binding::native<&setOption<&Environment3D::Options::starIntensity>>).property("intensity", &lua::Binding::native<&getOption<&Environment3D::Options::intensity>>, &lua::Binding::native<&setOption<&Environment3D::Options::intensity>>).property("rotation", &lua::Binding::native<&getOption<&Environment3D::Options::rotation>>, &lua::Binding::native<&setOption<&Environment3D::Options::rotation>>).property("ambient", &lua::Binding::native<&getOption<&Environment3D::Options::ambient>>, &lua::Binding::native<&setOption<&Environment3D::Options::ambient>>).property("ambientColor", &lua::Binding::native<&getOption<&Environment3D::Options::ambientColor>>, &lua::Binding::native<&setOption<&Environment3D::Options::ambientColor>>).property("groundColor", &lua::Binding::native<&getOption<&Environment3D::Options::groundColor>>, &lua::Binding::native<&setOption<&Environment3D::Options::groundColor>>).property("ambientHarmonics", &lua::Binding::native<&getAmbientHarmonics>, &lua::Binding::native<&setAmbientHarmonics>).property("ambientIntensity", &lua::Binding::native<&getOption<&Environment3D::Options::ambientIntensity>>, &lua::Binding::native<&setOption<&Environment3D::Options::ambientIntensity>>).property("reflectionIntensity", &lua::Binding::native<&getOption<&Environment3D::Options::reflectionIntensity>>, &lua::Binding::native<&setOption<&Environment3D::Options::reflectionIntensity>>).property("background", &lua::Binding::native<&getBackground>, &lua::Binding::native<&setBackground>).property("resolution", &lua::Binding::native<&getOption<&Environment3D::Options::resolution>>, &lua::Binding::native<&setOption<&Environment3D::Options::resolution>>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<Environment3D>>).install();
 
     lua::Binding::preload(L, "haylen.lighting3d", &lua::Binding::native<&open>);
 }

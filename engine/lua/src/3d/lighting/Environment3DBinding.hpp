@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <optional>
 #include <string_view>
 
 #include "haylen/3d/lighting/Environment3D.hpp"
@@ -28,9 +29,11 @@ class Environment3DBinding final {
   private:
     static int open(lua_State* L);
 
-    static constexpr std::array<std::string_view, 17> kFields{"sky", "color", "texture", "faces", "gradient", "atmosphere", "starIntensity", "intensity", "rotation", "ambient", "ambientColor", "groundColor", "ambientHarmonics", "ambientIntensity", "reflectionIntensity", "background", "resolution"};
+    static constexpr std::array<std::string_view, 18> kFields{"sky", "color", "texture", "faces", "gradient", "atmosphere", "clouds", "starIntensity", "intensity", "rotation", "ambient", "ambientColor", "groundColor", "ambientHarmonics", "ambientIntensity", "reflectionIntensity", "background", "resolution"};
     static constexpr std::array<std::string_view, 3> kGradientFields{"zenithColor", "horizonColor", "groundColor"};
     static constexpr std::array<std::string_view, 16> kAtmosphereFields{"airDensity", "hazeDensity", "ozoneDensity", "airScattering", "airHeight", "hazeScattering", "hazeAbsorption", "hazeHeight", "hazeAnisotropy", "ozoneAbsorption", "groundColor", "planetRadius", "thickness", "seaLevel", "dimsLights", "moonPhases"};
+    static constexpr const char* kCloudsList = "The clouds of an environment need a list of one or two layers, each a table of its options.";
+    static constexpr std::array<std::string_view, 7> kCloudFields{"coverage", "density", "height", "size", "wind", "color", "shadow"};
     static constexpr std::array<std::string_view, 4> kBackgroundFields{"blur", "intensity", "rotation", "ground"};
     static constexpr std::array<std::string_view, 3> kGroundFields{"center", "radius", "height"};
 
@@ -61,12 +64,17 @@ class Environment3DBinding final {
     static int getBackground(lua_State* L);
     static int setBackground(lua_State* L);
 
+    // The layers of clouds, a list of at most two tables, which reads `nil` for a sky without clouds and takes them away when set to `nil`.
+    static int getClouds(lua_State* L);
+    static int setClouds(lua_State* L);
+
     static void pushGradient(lua_State* L, const haylen::lighting3d::Environment3D::Gradient& gradient);
     static void pushAtmosphere(lua_State* L, const haylen::lighting3d::Environment3D::Atmosphere& atmosphere);
     static void pushBackground(lua_State* L, const haylen::lighting3d::Environment3D::Background& background);
     [[nodiscard]] static std::array<haylen::graphics::Texture, 6> readFaces(lua_State* L, int index);
     [[nodiscard]] static haylen::lighting3d::Environment3D::Gradient readGradient(lua_State* L, int index);
     [[nodiscard]] static haylen::lighting3d::Environment3D::Atmosphere readAtmosphere(lua_State* L, int index);
+    [[nodiscard]] static std::array<std::optional<haylen::lighting3d::Environment3D::CloudLayer>, haylen::lighting3d::Environment3D::kMaxCloudLayers> readClouds(lua_State* L, int index);
     [[nodiscard]] static haylen::lighting3d::Environment3D::Background readBackground(lua_State* L, int index);
 };
 
