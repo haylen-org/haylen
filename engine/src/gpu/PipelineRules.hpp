@@ -39,13 +39,6 @@ class PipelineRules final {
         }
     };
 
-    // How far a device came with a pipeline that it compiles in the background.
-    enum class Compile : std::uint8_t {
-        Done,
-        Running,
-        Failed,
-    };
-
     PipelineRules() = delete;
 
     // Throws `ContractError` of the rule `Pipeline` for a compute program or a description that breaks the contract or reaches past the capabilities, and returns what a device keeps of it with the slots of its program.
@@ -58,7 +51,7 @@ class PipelineRules final {
     [[nodiscard]] static Targets checkBundle(const Device::BundleDesc& desc, const Device::Capabilities& capabilities);
 
     // Throws `ContractError` of the rule `PipelineCompile` for a pipeline that the device still compiles or failed to compile, which no pass may apply.
-    static void requireCompiled(Compile compile);
+    static void requireReady(Device::PipelineState state);
 
   private:
     static void checkColorTargets(const Device::PipelineDesc& desc, const Device::Capabilities& capabilities);

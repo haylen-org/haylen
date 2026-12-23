@@ -22,6 +22,7 @@
 #include "gpu/MappedReadback.hpp"
 #include "gpu/ObjectRules.hpp"
 #include "gpu/SurfaceRules.hpp"
+#include "gpu/vulkan/ComputeBuild.hpp"
 #include "gpu/vulkan/Context.hpp"
 #include "gpu/vulkan/Conversions.hpp"
 #include "gpu/vulkan/ImageLayouts.hpp"
@@ -689,6 +690,7 @@ void Device::commit() {
     }
 
     rules.commit();
+    landPipelines();
     withWindow = false;
 
     if (!frameOpen) {
@@ -1790,11 +1792,6 @@ gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
 }
 
 // The bytes of a module may lie anywhere, while Vulkan reads it as aligned words, and a module that the queue of preparations made ahead is taken as it is.
-// A constant that a stage does not declare leaves that stage as it is, so both stages of a render program take every constant of the program.
-VkSpecializationInfo Device::getSpecialization(const ProgramRecord& program) noexcept {
-    return {.mapEntryCount = static_cast<std::uint32_t>(program.constants.size()), .pMapEntries = program.constants.data(), .dataSize = program.constantValues.size() * sizeof(VkBool32), .pData = program.constantValues.data()};
-}
-
 VkShaderModule Device::makeModule(std::span<const std::byte> bytecode, std::string_view label) {
     std::vector<std::uint32_t> words(bytecode.size() / 4);
     std::memcpy(words.data(), bytecode.data(), bytecode.size());
@@ -1810,9 +1807,9 @@ VkShaderModule Device::makeModule(std::span<const std::byte> bytecode, std::stri
 }
 
 // Vulkan compiles the stages when a pipeline is made, so the queue of preparations makes only their modules ahead.
-void Device::prepareProgram(const ProgramDesc& desc, core::SerialQueue& preparations) {
+gpu::Device::Preparation Device::prepareProgram(const ProgramDesc& desc, core::SerialQueue& preparations) {
     if (isLost()) {
-        return;
+        return {};
     }
 
     // clang-format off
@@ -1822,14 +1819,15 @@ void Device::prepareProgram(const ProgramDesc& desc, core::SerialQueue& preparat
         return words;
     };
     if (desc.isCompute()) {
-        preparations.post([modules = prepared, compute = copyWords(desc.compute.bytecode)] { modules->prepare(compute); });
-        return;
+        core::TaskHandle compute = preparations.post([modules = prepared, code = copyWords(desc.compute.bytecode)] { modules->prepare(code); });
+        return Preparation([compute = std::move(compute)] { return compute.isDone(); });
     }
 
-    preparations.post([modules = prepared, vertex = copyWords(desc.vertex.bytecode), fragment = copyWords(desc.fragment.bytecode)] {
+    core::TaskHandle stages = preparations.post([modules = prepared, vertex = copyWords(desc.vertex.bytecode), fragment = copyWords(desc.fragment.bytecode)] {
         modules->prepare(vertex);
         modules->prepare(fragment);
     });
+    return Preparation([stages = std::move(stages)] { return stages.isDone(); });
     // clang-format on
 }
 
@@ -1852,7 +1850,7 @@ gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
     Retired::Queue::Hold room = releases.hold();
     if (desc.compileQueue != nullptr) {
         PipelineBuild build = prepareBuild(stored, program, program.layout);
-        record.compile = PipelineRules::Compile::Running;
+        record.progress = PipelineState::Compiling;
         const std::uint64_t id = pipelines.add(std::move(record), desc.kept.id);
         ++program.pipelines;
         room.keep();
@@ -1881,19 +1879,18 @@ gpu::Device::Pipeline Device::makeComputePipeline(const ComputePipelineDesc& des
     ProgramRecord& program = ObjectRules::require(found != nullptr && !found->destroyed ? found : nullptr);
     PipelineRecord record{.program = desc.program.id, .layout = program.layout, .description = PipelineRules::checkCompute(program.slots)};
 
-    const VkSpecializationInfo specialization = getSpecialization(program);
-    const VkSpecializationInfo* specialized = program.constants.empty() ? nullptr : &specialization;
-    const VkComputePipelineCreateInfo info{
-        .sType = VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO,
-        .pNext = nullptr,
-        .flags = 0,
-        .stage = {.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, .pNext = nullptr, .flags = 0, .stage = VK_SHADER_STAGE_COMPUTE_BIT, .module = program.compute, .pName = program.computeEntry.c_str(), .pSpecializationInfo = specialized},
-        .layout = program.layout,
-        .basePipelineHandle = VK_NULL_HANDLE,
-        .basePipelineIndex = -1,
-    };
     Retired::Queue::Hold room = releases.hold();
-    Context::check(pipelineCache->make(info, record.pipeline), std::format("make the compute pipeline \"{}\"", desc.label));
+    ComputeBuild build({.module = program.compute, .entry = program.computeEntry, .constants = program.constants, .constantValues = program.constantValues}, program.layout, std::string(desc.label));
+    if (desc.compileQueue != nullptr) {
+        record.progress = PipelineState::Compiling;
+        const std::uint64_t id = pipelines.add(std::move(record), desc.kept.id);
+        ++program.pipelines;
+        room.keep();
+        compiles.start(*desc.compileQueue, {.pipeline = id, .program = desc.program.id, .label = std::string(desc.label)}, [this, build = std::move(build)] { return build.create(*pipelineCache); });
+        return {id};
+    }
+
+    record.pipeline = build.create(*pipelineCache);
     context->setName(VK_OBJECT_TYPE_PIPELINE, record.pipeline, desc.label);
     try {
         const std::uint64_t id = pipelines.add(std::move(record), desc.kept.id);
@@ -1958,7 +1955,7 @@ void Device::landPipelines() {
         }
 
         record->pipeline = pipeline;
-        record->compile = pipeline != VK_NULL_HANDLE ? PipelineRules::Compile::Done : PipelineRules::Compile::Failed;
+        record->progress = pipeline != VK_NULL_HANDLE ? PipelineState::Ready : PipelineState::Failed;
         if (!compiled.error.empty()) {
             core::Log::error("{}", compiled.error);
         }
@@ -1971,12 +1968,12 @@ void Device::landPipelines() {
 }
 
 // A lost device makes empty pipelines, which compile nothing.
-bool Device::isPipelineCompiling(Pipeline pipeline) const {
+gpu::Device::PipelineState Device::getPipelineState(Pipeline pipeline) const {
     if (isLost()) {
-        return false;
+        return PipelineState::Ready;
     }
 
-    return pipelines.get(pipeline.id).compile == PipelineRules::Compile::Running;
+    return pipelines.get(pipeline.id).progress;
 }
 
 gpu::Device::PipelineCounts Device::getPipelineCounts() const noexcept {
@@ -2227,7 +2224,7 @@ void Device::destroy(Pipeline pipeline) noexcept {
     }
 
     const std::optional<PipelineRecord> record = pipelines.remove(pipeline.id);
-    if (record->compile == PipelineRules::Compile::Running) {
+    if (record->progress == PipelineState::Compiling) {
         return;
     }
 
@@ -2972,7 +2969,7 @@ void Device::applyPipeline(Pipeline pipeline) {
 
     rules.requirePass();
     PipelineRecord* record = &pipelines.get(pipeline.id);
-    PipelineRules::requireCompiled(record->compile);
+    PipelineRules::requireReady(record->progress);
     rules.applyPipeline(pipeline, record->description);
     if (bundles.record(pipeline)) {
         return;
@@ -3421,6 +3418,7 @@ void Device::applyComputePipeline(Pipeline pipeline) {
     }
 
     const PipelineRecord& record = pipelines.get(pipeline.id);
+    PipelineRules::requireReady(record.progress);
     rules.applyComputePipeline(pipeline, record.description);
     computePipeline = &record;
     computeProgram = &programs.get(record.program);

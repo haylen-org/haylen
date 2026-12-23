@@ -27,6 +27,7 @@
 #include "haylen/core/Signal.hpp"
 #include "haylen/core/TaskHandle.hpp"
 #include "haylen/gpu/Device.hpp"
+#include "haylen/graphics/ComputeProgram.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
@@ -107,6 +108,9 @@ struct DeviceState {
     // The white textures of the other kinds, by `gpu::Device::TextureType`, made when a material first samples one.
     std::array<Texture, core::EnumNames<gpu::Device::TextureType>::kNames.size()> whites;
     std::uint32_t nextTextureId = 1;
+
+    // The compute programs that compile in the background because a frame asked whether they are ready.
+    std::vector<ComputeProgram> compiling;
 
     // Gives a new texture its id and lists it with the others.
     void addTexture(const std::shared_ptr<TextureResource>& resource);

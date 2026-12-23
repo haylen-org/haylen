@@ -565,7 +565,7 @@ if (device.getCompressionSupport(terrain, options).format) {
 }
 ```
 
-The GPU copies the pixels in the frame that asks, so the source may change or go right after. Compute programs then encode at most the blocks of 512 by 512 pixels in each frame, so a texture of 2048 by 2048 pixels takes 16 frames and holds none of them up. The first compression in a format also compiles its program, which takes a moment on some drivers, so ask for it while a loading screen shows.
+The GPU copies the pixels in the frame that asks, so the source may change or go right after. Compute programs then encode at most the blocks of 512 by 512 pixels in each frame, so a texture of 2048 by 2048 pixels takes 16 frames and holds none of them up. The first compression in a format also compiles its program, in the background, and the blocks wait until it is ready while the frames go on.
 
 Every mip level, every layer of an array and every face of a cube compresses. The sides of the texture are multiples of 4, the pixels of a block, and a volume has no compressed form. Without the option `format`, each texture takes the first format of its row that the device has:
 

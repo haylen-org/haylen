@@ -478,14 +478,14 @@ TEST_P(GpuLifetimeTest, DrawsWithThePipelinesOfAQueueOnceTheyCompiled) {
     const Device::Image target = makeTarget(kSize, kSize);
     const std::array<Device::ColorAttachment, 1> colors{{{.image = target, .clear = math::Color::black()}}};
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(30);
-    while (device().isPipelineCompiling(plane) && std::chrono::steady_clock::now() < deadline) {
+    while (device().getPipelineState(plane) == Device::PipelineState::Compiling && std::chrono::steady_clock::now() < deadline) {
         device().beginPass({.colors = colors});
         device().endPass();
         device().commit();
         test::EventLoop::yield();
     }
 
-    ASSERT_FALSE(device().isPipelineCompiling(plane));
+    ASSERT_EQ(device().getPipelineState(plane), Device::PipelineState::Ready);
     const math::Color color{0.2F, 0.4F, 0.6F, 1.0F};
     device().beginPass({.colors = colors});
     device().applyPipeline(plane);

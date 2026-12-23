@@ -93,7 +93,7 @@ class EmbeddedDevice final : public Device {
     [[nodiscard]] Program makeProgram(const ProgramDesc& desc) override;
     [[nodiscard]] Pipeline makePipeline(const PipelineDesc& desc) override;
     [[nodiscard]] Pipeline makeComputePipeline(const ComputePipelineDesc& desc) override;
-    [[nodiscard]] bool isPipelineCompiling(Pipeline pipeline) const override;
+    [[nodiscard]] PipelineState getPipelineState(Pipeline pipeline) const override;
     [[nodiscard]] PipelineCounts getPipelineCounts() const noexcept override;
     void keepPipelines(core::SerialQueue& queue) override;
     [[nodiscard]] QuerySet makeQuerySet(const QuerySetDesc& desc) override;
@@ -101,7 +101,7 @@ class EmbeddedDevice final : public Device {
     [[nodiscard]] Image makeView(const ViewDesc& desc) override;
     [[nodiscard]] Image importImage(const ExternalImage& desc) override;
     [[nodiscard]] Image importFrame(ExternalFrame&& desc) override;
-    void prepareProgram(const ProgramDesc& desc, core::SerialQueue& preparations) override;
+    [[nodiscard]] Preparation prepareProgram(const ProgramDesc& desc, core::SerialQueue& preparations) override;
     void continueHandles(std::uint32_t losses, std::size_t slots) noexcept override;
     [[nodiscard]] std::size_t getLastSlot() const noexcept override;
     void destroy(Buffer buffer) noexcept override;

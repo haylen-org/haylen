@@ -156,6 +156,12 @@ int ComputeProgramBinding::programWorkgroupSize(lua_State* L) {
     return 1;
 }
 
+// The first read starts the compile in the background, and the frames go on until it ended.
+int ComputeProgramBinding::programReady(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<haylen::graphics::ComputeProgram>(L, 1).isReady(getDevice(L)));
+    return 1;
+}
+
 // Each binding is a table of its name and kind, with the bytes of a buffer, whether it writes and reads, and the kind and format of a texture.
 int ComputeProgramBinding::programBindings(lua_State* L) {
     using Kind = haylen::graphics::ComputeProgram::Kind;
@@ -200,6 +206,7 @@ void ComputeProgramBinding::install(lua_State* L) {
         .property("shader", &lua::Binding::native<&programShader>)
         .property("workgroupSize", &lua::Binding::native<&programWorkgroupSize>)
         .property("bindings", &lua::Binding::native<&programBindings>)
+        .property("ready", &lua::Binding::native<&programReady>)
         .meta("__eq", &lua::Binding::native<&lua::Userdata::equal<haylen::graphics::ComputeProgram>>)
         .install();
     // clang-format on

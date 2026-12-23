@@ -32,6 +32,9 @@ class SplatOrders3D final {
         std::size_t seen = 0;
         std::optional<SplatKeys3D::Sight> sight{};
         bool used = false;
+
+        // Whether the programs of the sort still compile, so the cloud has no order for the sight and does not draw.
+        bool waits = false;
     };
 
     // What sorts the clouds of every view: the sorter of the GPU on a device that has one, and the sort of the CPU.

@@ -258,11 +258,11 @@ Device::Pipeline NullDevice::makePipeline(const PipelineDesc& desc) {
     }
 
     const ProgramRecord& program = programs.get(desc.program.id);
-    PipelineState state{.description = PipelineRules::check(desc, program.slots, features), .firstMask = desc.colors.empty() ? ColorMask::None : desc.colors.front().writeMask, .compiling = pipelinesHeld && desc.compileQueue != nullptr};
+    PipelineRecord record{.description = PipelineRules::check(desc, program.slots, features), .firstMask = desc.colors.empty() ? ColorMask::None : desc.colors.front().writeMask, .progress = startPipeline(desc.compileQueue != nullptr, false, desc.label)};
 
     requireRoom(pipelines.size(), kPipelinePoolSize, "The graphics device has no room for another pipeline. At most {} pipelines can exist at once.");
     ++pipelineCounts.compiled;
-    return {pipelines.add(std::move(state), desc.kept.id)};
+    return {pipelines.add(std::move(record), desc.kept.id)};
 }
 
 Device::Pipeline NullDevice::makeComputePipeline(const ComputePipelineDesc& desc) {
@@ -271,34 +271,60 @@ Device::Pipeline NullDevice::makeComputePipeline(const ComputePipelineDesc& desc
     }
 
     const ProgramRecord& program = programs.get(desc.program.id);
-    PipelineState state{.description = PipelineRules::checkCompute(program.slots), .firstMask = ColorMask::None, .compiling = false};
+    PipelineRecord record{.description = PipelineRules::checkCompute(program.slots), .firstMask = ColorMask::None, .progress = startPipeline(desc.compileQueue != nullptr, true, desc.label)};
 
     requireRoom(pipelines.size(), kPipelinePoolSize, "The graphics device has no room for another pipeline. At most {} pipelines can exist at once.");
     ++pipelineCounts.compiled;
-    return {pipelines.add(std::move(state), desc.kept.id)};
+    return {pipelines.add(std::move(record), desc.kept.id)};
 }
 
-void NullDevice::prepareProgram(const ProgramDesc&, core::SerialQueue&) {
+Device::PipelineState NullDevice::startPipeline(bool background, bool compute, std::string_view label) const {
+    if (pipelinesRefused && !background) {
+        throw std::runtime_error(std::format("The graphics device refused the pipeline \"{}\".", label));
+    }
+
+    if (background && (pipelinesHeld == Held::All || (compute && pipelinesHeld == Held::Compute))) {
+        return Device::PipelineState::Compiling;
+    }
+
+    return pipelinesRefused ? Device::PipelineState::Failed : Device::PipelineState::Ready;
+}
+
+Device::Preparation NullDevice::prepareProgram(const ProgramDesc&, core::SerialQueue&) {
     if (isLost()) {
-        return;
+        return {};
     }
 
     ++preparedPrograms;
+    return Preparation([held = stagesHeld] { return !*held; });
 }
 
-bool NullDevice::isPipelineCompiling(Pipeline pipeline) const {
+Device::PipelineState NullDevice::getPipelineState(Pipeline pipeline) const {
     if (isLost()) {
-        return false;
+        return Device::PipelineState::Ready;
     }
 
-    return pipelines.get(pipeline.id).compiling;
+    return pipelines.get(pipeline.id).progress;
 }
 
-void NullDevice::holdPipelines(bool value) {
+void NullDevice::hold(Held value) {
     pipelinesHeld = value;
-    if (!pipelinesHeld) {
-        pipelines.forEach([](PipelineState& state) { state.compiling = false; });
+    if (pipelinesHeld != Held::None) {
+        if (!*stagesHeld) {
+            stagesHeld = std::make_shared<bool>(true);
+        }
+
+        return;
     }
+
+    *stagesHeld = false;
+    // clang-format off
+    pipelines.forEach([this](PipelineRecord& record) {
+        if (record.progress == Device::PipelineState::Compiling) {
+            record.progress = pipelinesRefused ? Device::PipelineState::Failed : Device::PipelineState::Ready;
+        }
+    });
+    // clang-format on
 }
 
 Device::PipelineCounts NullDevice::getPipelineCounts() const noexcept {
@@ -640,15 +666,15 @@ void NullDevice::applyPipeline(Pipeline pipeline) {
     }
 
     rules.requirePass();
-    const PipelineState& state = pipelines.get(pipeline.id);
-    PipelineRules::requireCompiled(isPipelineCompiling(pipeline) ? PipelineRules::Compile::Running : PipelineRules::Compile::Done);
-    rules.applyPipeline(pipeline, state.description);
+    const PipelineRecord& record = pipelines.get(pipeline.id);
+    PipelineRules::requireReady(record.progress);
+    rules.applyPipeline(pipeline, record.description);
     if (bundles.record(pipeline)) {
         return;
     }
 
     appliedPipeline = pipeline.id;
-    currentFrame.passes[recordedPasses - 1].masks.push_back(state.firstMask);
+    currentFrame.passes[recordedPasses - 1].masks.push_back(record.firstMask);
 }
 
 void NullDevice::applyBindings(const Bindings& bindings) {
@@ -822,7 +848,9 @@ void NullDevice::applyComputePipeline(Pipeline pipeline) {
         return;
     }
 
-    rules.applyComputePipeline(pipeline, pipelines.get(pipeline.id).description);
+    const PipelineRecord& record = pipelines.get(pipeline.id);
+    PipelineRules::requireReady(record.progress);
+    rules.applyComputePipeline(pipeline, record.description);
     computePipeline = pipeline.id;
 }
 

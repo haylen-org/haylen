@@ -131,4 +131,10 @@ int GpuAlgorithmsBinding::histogramBuffer(lua_State* L) {
     return 0;
 }
 
+// Tells whether the programs of the algorithms compiled with `bufferAlgorithmsReady()`.
+int GpuAlgorithmsBinding::bufferAlgorithmsReady(lua_State* L) {
+    lua::Stack::push(L, getAlgorithms(L).isReady());
+    return 1;
+}
+
 } // namespace haylen::lua::graphics

@@ -67,6 +67,7 @@ class ParticleBenchmark final {
   private:
     static constexpr float kStep = 1.0F / 60.0F;
     static constexpr int kFrames = 240;
+    static constexpr std::chrono::seconds kCompileTimeout{60};
 
     [[nodiscard]] static std::vector<std::uint8_t> bytes(std::string_view text) {
         return {text.begin(), text.end()};
@@ -238,6 +239,17 @@ class ParticleBenchmark final {
         if (!simulation.isAvailable()) {
             std::printf("The emitters on the GPU are not measured, since %s.\n", simulation.getReason()->c_str());
             return;
+        }
+
+        // The programs compile in the background while frames play, so the rows time emitters that run.
+        const auto asked = std::chrono::steady_clock::now();
+        while (!simulation.getPrograms().isReady()) {
+            if (std::chrono::steady_clock::now() - asked > kCompileTimeout) {
+                std::printf("The emitters on the GPU are not measured, since their programs did not compile in time.\n");
+                return;
+            }
+
+            engine.frame(kStep);
         }
 
         graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();

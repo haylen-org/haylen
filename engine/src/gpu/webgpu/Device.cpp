@@ -83,18 +83,29 @@ Device::~Device() {
         if (record.pipeline != nullptr) {
             wgpuRenderPipelineRelease(record.pipeline);
         }
+
+        if (record.computePipeline != nullptr) {
+            wgpuComputePipelineRelease(record.computePipeline);
+        }
     });
     // clang-format on
     for (const CompiledPipeline& compiled : *compiledPipelines) {
         if (compiled.pipeline != nullptr) {
             wgpuRenderPipelineRelease(compiled.pipeline);
         }
+
+        if (compiled.computePipeline != nullptr) {
+            wgpuComputePipelineRelease(compiled.computePipeline);
+        }
     }
 
     // clang-format off
     programs.forEach([](ProgramRecord& record) {
-        wgpuShaderModuleRelease(record.vertex);
-        wgpuShaderModuleRelease(record.fragment);
+        for (WGPUShaderModule module : {record.vertex, record.fragment, record.compute}) {
+            if (module != nullptr) {
+                wgpuShaderModuleRelease(module);
+            }
+        }
     });
     // clang-format on
     for (const auto& [id, encoded] : renderBundles) {
@@ -642,19 +653,20 @@ void Device::releaseProgramModule(WGPUShaderModule module, const std::string* ke
 }
 
 // The browser compiles a module in the process of its GPU once it is made, so making the modules early lets that run while the app loads.
-void Device::prepareProgram(const ProgramDesc& desc, core::SerialQueue&) {
+gpu::Device::Preparation Device::prepareProgram(const ProgramDesc& desc, core::SerialQueue&) {
     if (isLost()) {
-        return;
+        return {};
     }
 
     const std::string* key = nullptr;
     if (desc.isCompute()) {
         static_cast<void>(acquireModule(desc.compute.source, desc.label, key));
-        return;
+        return {};
     }
 
     static_cast<void>(acquireModule(desc.vertex.source, desc.label, key));
     static_cast<void>(acquireModule(desc.fragment.source, desc.label, key));
+    return {};
 }
 
 Device::SwapchainPipeline Device::SwapchainPipeline::from(const PipelineDesc& desc) {
@@ -767,19 +779,38 @@ void Device::receivePipeline(WGPUCreatePipelineAsyncStatus status, WGPURenderPip
     // clang-format off
     platform::BoundaryGuard::run(__func__, [&] {
         const std::unique_ptr<Compilation> compilation(static_cast<Compilation*>(first));
-        const std::shared_ptr<std::vector<CompiledPipeline>> landing = compilation->landing.lock();
-        if (!landing) {
-            if (pipeline != nullptr) {
-                wgpuRenderPipelineRelease(pipeline);
-            }
-
-            return;
+        if (!compilation->land({.pipeline = pipeline}, status, message) && pipeline != nullptr) {
+            wgpuRenderPipelineRelease(pipeline);
         }
-
-        const bool compiled = status == WGPUCreatePipelineAsyncStatus_Success;
-        landing->push_back({.id = compilation->id, .pipeline = pipeline, .compiled = compiled, .error = compiled ? std::string() : std::string(Conversions::fromText(message))});
     });
     // clang-format on
+}
+
+void Device::receiveComputePipeline(WGPUCreatePipelineAsyncStatus status, WGPUComputePipeline pipeline, WGPUStringView message, void* first, void*) {
+    // clang-format off
+    platform::BoundaryGuard::run(__func__, [&] {
+        const std::unique_ptr<Compilation> compilation(static_cast<Compilation*>(first));
+        if (!compilation->land({.computePipeline = pipeline}, status, message) && pipeline != nullptr) {
+            wgpuComputePipelineRelease(pipeline);
+        }
+    });
+    // clang-format on
+}
+
+bool Device::Compilation::land(CompiledPipeline made, WGPUCreatePipelineAsyncStatus status, WGPUStringView message) const {
+    const std::shared_ptr<std::vector<CompiledPipeline>> landed = landing.lock();
+    if (!landed) {
+        return false;
+    }
+
+    made.id = id;
+    made.compiled = status == WGPUCreatePipelineAsyncStatus_Success;
+    if (!made.compiled) {
+        made.error = Conversions::fromText(message);
+    }
+
+    landed->push_back(std::move(made));
+    return true;
 }
 
 // A pipeline whose record went while it compiled leaves once its frame is submitted, and one that failed says why.
@@ -791,11 +822,16 @@ void Device::landPipelines() {
                 retire(Retired::Kind::Pipeline, compiled.pipeline);
             }
 
+            if (compiled.computePipeline != nullptr) {
+                retire(Retired::Kind::ComputePipeline, compiled.computePipeline);
+            }
+
             continue;
         }
 
         record->pipeline = compiled.pipeline;
-        record->compile = compiled.compiled ? PipelineRules::Compile::Done : PipelineRules::Compile::Failed;
+        record->computePipeline = compiled.computePipeline;
+        record->progress = compiled.compiled ? PipelineState::Ready : PipelineState::Failed;
         if (!compiled.compiled) {
             core::Log::error("WebGPU reported an error: {}", compiled.error);
         } else {
@@ -807,12 +843,12 @@ void Device::landPipelines() {
 }
 
 // A lost device makes empty pipelines, which compile nothing.
-bool Device::isPipelineCompiling(Pipeline pipeline) const {
+gpu::Device::PipelineState Device::getPipelineState(Pipeline pipeline) const {
     if (isLost()) {
-        return false;
+        return PipelineState::Ready;
     }
 
-    return pipelines.get(pipeline.id).compile == PipelineRules::Compile::Running;
+    return pipelines.get(pipeline.id).progress;
 }
 
 // The browser never tells a pipeline that it compiled in an earlier visit from one that it compiles now, so each one counts as compiled.
@@ -831,7 +867,7 @@ gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
     const PipelineRules::Description description = PipelineRules::check(desc, programs.get(desc.program.id).slots, capabilities);
     PipelineRecord record{.program = desc.program.id, .indexFormat = Conversions::toIndexFormat(desc.indexType), .description = description};
     if (desc.compileQueue != nullptr) {
-        record.compile = PipelineRules::Compile::Running;
+        record.progress = PipelineState::Compiling;
         const std::uint64_t id = pipelines.add(std::move(record), desc.kept.id);
         compilePipeline(desc, id);
         return {id};
@@ -845,7 +881,6 @@ gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
     return {pipelines.add(std::move(record), desc.kept.id)};
 }
 
-// The browser makes a compute pipeline while the device records, so a dispatch never waits for a compilation that a later pass would land.
 gpu::Device::Pipeline Device::makeComputePipeline(const ComputePipelineDesc& desc) {
     if (isLost()) {
         return {pipelines.reserve()};
@@ -864,6 +899,18 @@ gpu::Device::Pipeline Device::makeComputePipeline(const ComputePipelineDesc& des
     descriptor.compute.constantCount = entries.size();
     descriptor.compute.constants = entries.data();
     retired.hold(1).keep();
+    if (desc.compileQueue != nullptr) {
+        record.progress = PipelineState::Compiling;
+        const std::uint64_t id = pipelines.add(std::move(record), desc.kept.id);
+        auto compilation = std::make_unique<Compilation>(Compilation{.landing = compiledPipelines, .id = id});
+        WGPUCreateComputePipelineAsyncCallbackInfo callback = WGPU_CREATE_COMPUTE_PIPELINE_ASYNC_CALLBACK_INFO_INIT;
+        callback.mode = WGPUCallbackMode_AllowSpontaneous;
+        callback.callback = &Device::receiveComputePipeline;
+        callback.userdata1 = compilation.release();
+        static_cast<void>(wgpuDeviceCreateComputePipelineAsync(device, &descriptor, callback));
+        return {id};
+    }
+
     record.computePipeline = wgpuDeviceCreateComputePipeline(device, &descriptor);
     tally.record(false);
     return {pipelines.add(std::move(record), desc.kept.id)};
@@ -1530,7 +1577,7 @@ void Device::applyPipeline(Pipeline pipeline) {
 void Device::checkPipeline(Pipeline pipeline) {
     rules.requirePass();
     const PipelineRecord& record = pipelines.get(pipeline.id);
-    PipelineRules::requireCompiled(record.compile);
+    PipelineRules::requireReady(record.progress);
     rules.applyPipeline(pipeline, record.description);
 }
 
@@ -2125,6 +2172,7 @@ void Device::applyComputePipeline(Pipeline pipeline) {
     }
 
     const PipelineRecord& record = pipelines.get(pipeline.id);
+    PipelineRules::requireReady(record.progress);
     rules.applyComputePipeline(pipeline, record.description);
     wgpuComputePassEncoderSetPipeline(computePass, record.computePipeline);
     currentPipeline = pipeline.id;
@@ -2270,6 +2318,7 @@ void Device::commit() {
     }
 
     rules.commit();
+    landPipelines();
     uniformRing.flush(queue);
     uploads.flush(queue);
 

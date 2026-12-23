@@ -43,18 +43,34 @@ std::string ComputePrograms::getProgramName(std::string_view name) const {
     return made;
 }
 
-const ComputeProgram& ComputePrograms::get(std::size_t program) {
-    if (programs.empty()) {
-        const Shader shader = loader();
-        std::vector<ComputeProgram> made;
-        made.reserve(names.size());
-        for (const std::string_view name : names) {
-            made.emplace_back(device, shader, getProgramName(name));
-        }
-
-        programs = std::move(made);
+void ComputePrograms::load() {
+    if (!programs.empty()) {
+        return;
     }
 
+    const Shader shader = loader();
+    std::vector<ComputeProgram> made;
+    made.reserve(names.size());
+    for (const std::string_view name : names) {
+        made.emplace_back(device, shader, getProgramName(name));
+    }
+
+    programs = std::move(made);
+}
+
+// Every program is asked, so all of them compile side by side.
+bool ComputePrograms::isReady() {
+    load();
+    bool ready = true;
+    for (const ComputeProgram& program : programs) {
+        ready = program.isReady(device) && ready;
+    }
+
+    return ready;
+}
+
+const ComputeProgram& ComputePrograms::get(std::size_t program) {
+    load();
     return programs.at(program);
 }
 

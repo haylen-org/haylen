@@ -1,5 +1,7 @@
 #include "gpu/direct3d/ShaderCompiler.hpp"
 
+#include <algorithm>
+#include <chrono>
 #include <cstddef>
 #include <cstring>
 #include <format>
@@ -123,14 +125,21 @@ ShaderCompiler::Result ShaderCompiler::run(const Library& functions, UINT option
     return result;
 }
 
-void ShaderCompiler::prepare(const Device::ProgramDesc& desc) {
-    start(desc.vertex);
-    start(desc.fragment);
-    start(desc.compute);
+Device::Preparation ShaderCompiler::prepare(const Device::ProgramDesc& desc) {
+    std::vector<std::shared_future<Result>> compilations;
+    start(desc.vertex, compilations);
+    start(desc.fragment, compilations);
+    start(desc.compute, compilations);
+
+    // clang-format off
+    return Device::Preparation([compilations = std::move(compilations)] {
+        return std::ranges::all_of(compilations, [](const std::shared_future<Result>& compilation) { return compilation.wait_for(std::chrono::seconds(0)) == std::future_status::ready; });
+    });
+    // clang-format on
 }
 
 // The library outlives every compiler, so a compilation that runs while its compiler goes away finishes on its thread without keeping the compiler, and the queue of the compiler drops the ones that wait.
-void ShaderCompiler::start(const Device::StageCode& stage) {
+void ShaderCompiler::start(const Device::StageCode& stage, std::vector<std::shared_future<Result>>& compilations) {
     if (!stage.bytecode.empty() || stage.source.empty()) {
         return;
     }
@@ -139,7 +148,8 @@ void ShaderCompiler::start(const Device::StageCode& stage) {
     auto task = std::make_shared<std::packaged_task<Result()>>();
     {
         const std::scoped_lock lock(mutex);
-        if (started.contains(key)) {
+        if (const auto found = started.find(key); found != started.end()) {
+            compilations.push_back(found->second.result);
             return;
         }
 
@@ -149,7 +159,8 @@ void ShaderCompiler::start(const Device::StageCode& stage) {
         });
         // clang-format on
         const std::uint64_t ticket = queue.post([task] { (*task)(); });
-        started.emplace(std::move(key), Prepared{.result = task->get_future().share(), .ticket = ticket});
+        const auto added = started.emplace(std::move(key), Prepared{.result = task->get_future().share(), .ticket = ticket}).first;
+        compilations.push_back(added->second.result);
     }
 }
 

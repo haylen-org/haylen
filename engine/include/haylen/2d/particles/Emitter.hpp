@@ -41,8 +41,11 @@ namespace haylen::particles2d {
 
 class GpuEmitter2D;
 
-// Simulates particles on the frame thread and draws them in one batch. Particles live in parallel arrays, so large emitters update in parallel chunks when given the job system, and the features a configuration leaves out cost nothing. The modules of plugins that the configuration names change the particles after they moved, through views of those arrays that the emitter makes once for each configuration. The emitters of the sub-emitters update and draw with their parent. An emitter whose `simulation` is `gpu` keeps its particles on the GPU of the simulation it takes, where `GpuSimulation2D` moves and draws them and the CPU never reads them, and it simulates on the CPU on a device without that simulation, as `getSimulation` tells.
+// Simulates particles on the frame thread and draws them in one batch. Particles live in parallel arrays, so large emitters update in parallel chunks when given the job system, and the features a configuration leaves out cost nothing. The modules of plugins that the configuration names change the particles after they moved, through views of those arrays that the emitter makes once for each configuration. The emitters of the sub-emitters update and draw with their parent. An emitter whose `simulation` is `gpu` keeps its particles on the GPU of the simulation it takes, where `GpuSimulation2D` moves and draws them and the CPU never reads them, holds its time and its bursts until the programs of the GPU compiled in the background, and simulates on the CPU on a device without that simulation, as `getSimulation` tells.
 class Emitter final {
+    // The emitters of a system hold their time together.
+    friend class System;
+
   public:
     // The most particles that an emitter holds.
     static constexpr std::size_t kMaxParticles = 1000000;
@@ -142,6 +145,13 @@ class Emitter final {
         template <typename Visit> void forEachArray(Visit&& visit);
     };
 
+    // A burst that came while the programs of the GPU compiled, with the place and the velocity it spawns with once they did.
+    struct HeldBurst {
+        std::size_t count = 0;
+        math::Vec2 position{};
+        math::Vec2 velocity{};
+    };
+
     // One firing of a burst, which repeats every interval for its cycles.
     struct Firing {
         float time = 0.0F;
@@ -202,6 +212,12 @@ class Emitter final {
     [[nodiscard]] math::Vec2 pickShapePoint(std::size_t& pixel);
     [[nodiscard]] math::Color pickTint(std::size_t pixel);
 
+    // Whether a compute program that the emitter or its sub-emitters run still compiles.
+    [[nodiscard]] bool isWaiting();
+
+    // Keeps the emitter as it is for an update that waits for a program, so the time it holds moves neither its cycle nor its velocity.
+    void hold() noexcept;
+    void advance(float deltaSeconds, core::JobSystem* jobs);
     void prewarm();
     void step(float deltaSeconds, core::JobSystem* jobs);
     void placeChildren() noexcept;
@@ -230,6 +246,7 @@ class Emitter final {
     [[nodiscard]] std::size_t getGpuCount() const noexcept;
     void placeOnGpu() const;
     void stepGpu(float deltaSeconds);
+    void burstGpu(const HeldBurst& burst);
     void spawnGpuBirths(const GpuEmitter2D& parent, std::size_t subEmitter);
     void simulate(float deltaSeconds, std::size_t begin, std::size_t end) noexcept;
     void collide(std::size_t index, math::Vec2 contact, math::Vec2 normal) noexcept;
@@ -278,6 +295,7 @@ class Emitter final {
     Particles particles;
     std::vector<math::Rect2D> frames;
     std::vector<Firing> firings;
+    std::vector<HeldBurst> heldBursts;
     std::vector<float> shapeWeights;
     std::vector<std::unique_ptr<Emitter>> children;
     mutable std::vector<graphics2d::SpriteInstance> instances;

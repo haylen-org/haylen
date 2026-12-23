@@ -20,7 +20,7 @@ namespace haylen::graphics {
 class Device;
 class FrameComposer;
 
-// The compute programs of one shader package that a simulation on the GPU runs in the dispatches of the frame, with the uniform blocks of those dispatches, which every frame writes again. The programs are made together the first time one of them runs, so a simulation that nothing uses costs nothing.
+// The compute programs of one shader package that a simulation on the GPU runs in the dispatches of the frame, with the uniform blocks of those dispatches, which every frame writes again. The programs are made together the first time one of them runs or `isReady` asks for them, so a simulation that nothing uses costs nothing.
 class ComputePrograms final {
   public:
     // A resource of a dispatch with the name of its binding.
@@ -55,6 +55,9 @@ class ComputePrograms final {
         return composer;
     }
 
+    // Whether every program compiled, so none of their dispatches waits. The first call starts the compiles in the background, and a simulation runs once they ended. Throws `std::runtime_error` with the sentence of a program that does not compile.
+    [[nodiscard]] bool isReady();
+
     // The program at the place of its name in the names of the constructor.
     [[nodiscard]] const ComputeProgram& get(std::size_t program);
 
@@ -76,6 +79,7 @@ class ComputePrograms final {
   private:
     static constexpr std::size_t kUniformSlots = 64;
 
+    void load();
     [[nodiscard]] std::string getProgramName(std::string_view name) const;
     [[nodiscard]] ComputeProgram::Dispatch bind(const ComputeProgram& program, std::initializer_list<Named> named) const;
 

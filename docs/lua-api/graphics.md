@@ -944,6 +944,16 @@ Writes into each number of the `Buffer` `target` how many numbers fall into its 
 graphics.histogramBuffer(luminances, bins, {minimum = -10, maximum = 4})
 ```
 
+### graphics.bufferAlgorithmsReady()
+
+Returns whether the programs of the five functions above compiled, so no call of them waits for the compiler. The first call starts the compiles in the background, and a function that runs before they ended compiles its programs on the spot. The [shader guide](../graphics/shaders.md#compute-programs-that-compile-in-the-background) explains the wait. A device that cannot run the functions raises the error with the code `unsupported`.
+
+```lua
+if graphics.bufferAlgorithmsReady() then
+    graphics.sortBuffer(distances, {values = indices, type = 'float'})
+end
+```
+
 ## RenderTarget
 
 A `RenderTarget` is an image on the GPU that canvases draw into, such as a minimap, a mirror or a captured frame. Draw into it with `graphics2d.beginTarget` or [`graphics.beginCapture`](#graphicsbegincapturetarget-options), and draw its picture with `target.texture`. A target holds up to four colors, a depth with or without stencil, and several samples for each pixel that resolve into its textures, which a scene of a renderer of 3D takes. Canvases draw into its first color, as the [rendering guide](../graphics/rendering.md#render-targets) explains. Two target values compare equal with `==` when they refer to the same target.
@@ -2242,7 +2252,7 @@ print(table.concat(blur.workgroupSize, ' by '))
 
 ### graphics.dispatch(program, options)
 
-Runs the compute program in the frame. The dispatches of a frame run in the order of the calls, after the textures and the buffers that the frame writes reached the GPU and before every pass of the frame, so each dispatch sees what the ones before it wrote, and every draw of the frame sees what they all wrote. The frame keeps the program and what its bindings name until it ends.
+Runs the compute program in the frame. The dispatches of a frame run in the order of the calls, after the textures and the buffers that the frame writes reached the GPU and before every pass of the frame, so each dispatch sees what the ones before it wrote, and every draw of the frame sees what they all wrote. The frame keeps the program and what its bindings name until it ends. A program that did not compile yet compiles on the spot, so the result is always right while the frame waits, and the property [`ready`](#computeprogram) of the program tells when a dispatch waits no more.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -2282,6 +2292,7 @@ scene.push({
 | --- | --- | --- | --- |
 | `name` | string | read | The name of the program in the shader. |
 | `shader` | `Shader` | read | The shader that holds the program. |
+| `ready` | boolean | read | Whether the program compiled, so a dispatch of it never waits. The first read starts the compile in the background where the graphics API allows it, and an app that redraws on change gets frames until it ended. It is `false` again while a changed shader compiles, and a program that does not compile raises the error that names it. The [shader guide](../graphics/shaders.md#compute-programs-that-compile-in-the-background) shows how an app uses it. |
 | `workgroupSize` | table | read | The invocations of one workgroup along each axis, `{x, y, z}`, as the source declares them. |
 | `bindings` | table | read | The bindings of the program, each as `{name = 'heights', kind = 'storageImage', writable = true, readable = false, textureKind = 'flat', format = 'rgba16Float'}`. The `kind` is `'uniformBuffer'`, `'storageBuffer'`, `'storageImage'` or `'texture'`, a buffer has the `size` of its fixed part and the `stride` of the elements of its array in bytes, a storage image or a texture has its `textureKind`, and a storage image has its `format`. |
 
@@ -2587,7 +2598,7 @@ These messages come from the functions and methods of the module.
 | `A dispatch of the compute program "<shader>/<program>" runs from 0 to <most> workgroups along each axis, not <count>.` | A count of `groups` is negative or larger than `maxWorkgroupCount`. |
 | `The indirect dispatch of the compute program "<shader>/<program>" reads its three counts of workgroups from a buffer of the usage "indirect", at an offset that is a multiple of 4 bytes with 12 bytes from there.` | The `indirect` buffer of `graphics.dispatch` lacks the usage or the room. |
 | `A binding of "graphics.dispatch" takes a buffer, a texture, {buffer = buffer, offset = bytes} or {texture = texture, mipLevel = level}.` | A value of `bindings` is none of these. |
-| `The graphics API of this device runs no compute programs, which the algorithms over buffers need. ...` | The device runs none of `graphics.sortBuffer`, `graphics.scanBuffer`, `graphics.reduceBuffer`, `graphics.compactBuffer` and `graphics.histogramBuffer`, an error with the code `unsupported`. |
+| `The graphics API of this device runs no compute programs, which the algorithms over buffers need. ...` | The device runs none of `graphics.sortBuffer`, `graphics.scanBuffer`, `graphics.reduceBuffer`, `graphics.compactBuffer`, `graphics.histogramBuffer` and `graphics.bufferAlgorithmsReady`, an error with the code `unsupported`. |
 | `The algorithms over buffers need compute programs that bind 5 storage buffers and run 128 invocations in a workgroup, ...` | The compute programs of the device are too small for the same functions, an error with the code `unsupported`. |
 | `An algorithm takes a buffer with the "storage" usage for the "<name>".` | A buffer of one of these functions lacks the usage. |
 | `The buffer of the "<name>" holds <held> numbers of 32 bits, and the algorithm needs <count>.` | A buffer of one of these functions is too small for the `count`. |

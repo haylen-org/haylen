@@ -110,12 +110,12 @@ gpu::Device::Pipeline OffscreenSwapchain::makePipeline(const PipelineDesc& desc)
     return device->makePipeline(offscreen);
 }
 
-void OffscreenSwapchain::prepareProgram(const ProgramDesc& desc, core::SerialQueue& preparations) {
-    device->prepareProgram(desc, preparations);
+gpu::Device::Preparation OffscreenSwapchain::prepareProgram(const ProgramDesc& desc, core::SerialQueue& preparations) {
+    return device->prepareProgram(desc, preparations);
 }
 
-bool OffscreenSwapchain::isPipelineCompiling(Pipeline pipeline) const {
-    return device->isPipelineCompiling(pipeline);
+gpu::Device::PipelineState OffscreenSwapchain::getPipelineState(Pipeline pipeline) const {
+    return device->getPipelineState(pipeline);
 }
 
 gpu::Device::PipelineCounts OffscreenSwapchain::getPipelineCounts() const noexcept {

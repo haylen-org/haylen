@@ -61,6 +61,7 @@ class System final {
 
     // Places every emitter at its offset, turned and scaled with the system.
     void place();
+    void advance(float deltaSeconds, core::JobSystem* jobs);
 
     std::vector<Part> parts;
 };

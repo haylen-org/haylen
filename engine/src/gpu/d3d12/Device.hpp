@@ -94,9 +94,9 @@ class Device final : public gpu::Device {
     [[nodiscard]] Image makeView(const ViewDesc& desc) override;
     [[nodiscard]] Image importImage(const ExternalImage& desc) override;
     [[nodiscard]] Image importFrame(ExternalFrame&& desc) override;
-    void prepareProgram(const ProgramDesc& desc, core::SerialQueue& preparations) override;
+    [[nodiscard]] Preparation prepareProgram(const ProgramDesc& desc, core::SerialQueue& preparations) override;
 
-    [[nodiscard]] bool isPipelineCompiling(Pipeline pipeline) const override;
+    [[nodiscard]] PipelineState getPipelineState(Pipeline pipeline) const override;
     [[nodiscard]] PipelineCounts getPipelineCounts() const noexcept override;
     void keepPipelines(core::SerialQueue& writes) override;
     [[nodiscard]] QuerySet makeQuerySet(const QuerySetDesc& desc) override;
@@ -294,7 +294,7 @@ class Device final : public gpu::Device {
         std::array<UINT, kMaxVertexBuffers> strides{};
         DXGI_FORMAT indexFormat = DXGI_FORMAT_UNKNOWN;
         std::shared_ptr<PipelineSource> source{};
-        PipelineRules::Compile compile = PipelineRules::Compile::Done;
+        PipelineState progress = PipelineState::Ready;
     };
 
     using Compiles = PipelineCompiles<std::uint64_t, Microsoft::WRL::ComPtr<ID3D12PipelineState>>;

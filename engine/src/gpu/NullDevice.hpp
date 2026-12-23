@@ -179,8 +179,8 @@ class NullDevice final : public Device {
     [[nodiscard]] Image makeView(const ViewDesc& desc) override;
     [[nodiscard]] Image importImage(const ExternalImage& desc) override;
     [[nodiscard]] Image importFrame(ExternalFrame&& desc) override;
-    void prepareProgram(const ProgramDesc& desc, core::SerialQueue& preparations) override;
-    [[nodiscard]] bool isPipelineCompiling(Pipeline pipeline) const override;
+    [[nodiscard]] Preparation prepareProgram(const ProgramDesc& desc, core::SerialQueue& preparations) override;
+    [[nodiscard]] PipelineState getPipelineState(Pipeline pipeline) const override;
     [[nodiscard]] PipelineCounts getPipelineCounts() const noexcept override;
     void keepPipelines(core::SerialQueue& queue) override;
     [[nodiscard]] QuerySet makeQuerySet(const QuerySetDesc& desc) override;
@@ -397,8 +397,20 @@ class NullDevice final : public Device {
         framesHeld = value;
     }
 
-    // Holds the pipelines that are made to compile in the background from now on in their compilation, or lets every one finish, so `isPipelineCompiling` answers `true` for those that are held. A pipeline that compiled stays ready, as on every other device.
-    void holdPipelines(bool value);
+    // Holds the pipelines that are made to compile in the background and the stages that are prepared from now on in their compilation, or lets every one finish, so `getPipelineState` answers `Compiling` for the pipelines that are held. A pipeline that compiled stays ready, as on every other device.
+    void holdPipelines(bool value) {
+        hold(value ? Held::All : Held::None);
+    }
+
+    // Holds the pipelines of compute programs alone, as `holdPipelines` holds all of them, so a test sees what draws without them.
+    void holdComputePipelines(bool value) {
+        hold(value ? Held::Compute : Held::None);
+    }
+
+    // Refuses every pipeline that finishes from now on, as a driver that does not compile its code does: one that compiles in the background answers `Failed`, and making one at once throws `std::runtime_error`.
+    void refusePipelines(bool value) noexcept {
+        pipelinesRefused = value;
+    }
 
     // Gives the device the capability `passTiming` and every pass that it measures from now on the seconds.
     void measurePasses(double seconds) noexcept {
@@ -444,10 +456,10 @@ class NullDevice final : public Device {
         AccessState access{};
     };
 
-    struct PipelineState {
+    struct PipelineRecord {
         PipelineRules::Description description{};
         ColorMask firstMask = ColorMask::All;
-        bool compiling = false;
+        PipelineState progress = PipelineState::Ready;
     };
 
     struct SamplerState {
@@ -489,7 +501,16 @@ class NullDevice final : public Device {
         bool started = false;
     };
 
+    // The pipelines that stay in their compilation in the background.
+    enum class Held : std::uint8_t {
+        None,
+        Compute,
+        All,
+    };
+
     static void requireRoom(int used, int size, std::string_view message);
+    void hold(Held value);
+    [[nodiscard]] PipelineState startPipeline(bool background, bool compute, std::string_view label) const;
     [[nodiscard]] BufferState& getBuffer(Buffer buffer);
     [[nodiscard]] const BufferState& getBuffer(Buffer buffer) const;
     [[nodiscard]] const BufferRules::Description* bindBuffer(Buffer buffer) noexcept;
@@ -509,7 +530,7 @@ class NullDevice final : public Device {
     HandleTable<ImageState> images{"image"};
     HandleTable<SamplerState> samplers{"sampler"};
     HandleTable<ProgramRecord> programs{"program"};
-    HandleTable<PipelineState> pipelines{"pipeline"};
+    HandleTable<PipelineRecord> pipelines{"pipeline"};
     HandleTable<QuerySetState> querySets{"query set"};
     RecordedBundles bundles;
     Language language = Language::None;
@@ -524,7 +545,9 @@ class NullDevice final : public Device {
     bool lost = false;
     bool losesAtCommit = false;
     bool framesHeld = false;
-    bool pipelinesHeld = false;
+    Held pipelinesHeld = Held::None;
+    bool pipelinesRefused = false;
+    std::shared_ptr<bool> stagesHeld = std::make_shared<bool>(false);
     PipelineCounts pipelineCounts;
 
     // The draws of the pass before the query that is open, whether queries find their draws hidden, and the passes of the frame that records, which its commit finishes.

@@ -188,6 +188,7 @@ Device::~Device() {
     state->streams.clear();
     state->textureReads.clear();
     state->compressor.clear();
+    state->compiling.clear();
     state->imageClears.clear();
     if (state->gpu != nullptr) {
         state->graveyard->collect(*state->gpu, state->objects);
@@ -414,6 +415,27 @@ void Device::processPreparations() {
         return true;
     });
     // clang-format on
+}
+
+void Device::followCompile(const ComputeProgram& program) {
+    if (std::ranges::find(state->compiling, program) == state->compiling.end()) {
+        state->compiling.push_back(program);
+    }
+}
+
+bool Device::advanceCompiles() {
+    const bool followed = !state->compiling.empty();
+    // clang-format off
+    std::erase_if(state->compiling, [this](const ComputeProgram& program) {
+        try {
+            return program.advance(*this);
+        } catch (const std::exception&) {
+            // The program keeps its failure, which whoever asks for it next receives.
+            return true;
+        }
+    });
+    // clang-format on
+    return followed;
 }
 
 // An image of Display P3 reaches the GPU as the half floats of a prepared image, which this converts on the frame thread.

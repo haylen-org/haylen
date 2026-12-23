@@ -259,6 +259,44 @@ class Ripple final {
 
 Every capability of the engine works on a device without compute, such as OpenGL ES 3.0 and WebGL2, and a part of the engine that runs compute programs where a device has them does the same work another way elsewhere, as its guide says. The 3D renderer lists the lights of the clusters of its views through the compute programs of `clusters3d` on a device with compute and on the CPU elsewhere, with the same lists, as the [lights of 3D](../3d/lighting.md#the-lights-that-a-view-takes) describe. It bends the skinned and morphed instances that cast shadows through the compute program of `preskin3d` once for every pose on a device with compute and storage buffers in its vertex stages, and in the vertex stage of every shadow map elsewhere, as [skinned and morphed instances](../3d/render-worlds.md#skinned-and-morphed-instances) describe. It also tests the copies of large batches and runs through the compute programs of `culling3d` on a device with compute and indirect draws, and draws them whole elsewhere, as [culling on the GPU](../3d/performance.md#culling-on-the-gpu) describes.
 
+### Compute programs that compile in the background
+
+A driver compiles a compute program before it runs it for the first time, which can take longer than a frame. A dispatch of a program that did not compile yet compiles it on the spot, so what it writes is always right, and the frame waits for the compiler. An app that wants no such wait asks for the program ahead: the property [`ready`](../lua-api/graphics.md#computeprogram) of a program in Lua, or `ComputeProgram::isReady` in C++, starts the compile in the background with its first call and tells whether it ended. So the app shows a loading view, or leaves the effect out, until the answer is `true`.
+
+```lua
+local assets = require('haylen.assets')
+local graphics = require('haylen.graphics')
+
+local Water = {program = graphics.newComputeProgram(assets.shader('shaders/ripple.shader'), 'ripple')}
+
+-- The water stays flat in the frames before its program is ready, and no frame waits for the compiler.
+function Water:update(options)
+    if self.program.ready then
+        graphics.dispatch(self.program, options)
+    end
+end
+```
+
+```cpp
+#include "haylen/core/Engine.hpp"
+#include "haylen/graphics/ComputeProgram.hpp"
+#include "haylen/graphics/FrameComposer.hpp"
+
+// Runs the dispatch once its program compiled, and tells whether it ran.
+bool dispatchWhenReady(haylen::core::Engine& engine, const haylen::graphics::ComputeProgram& program, const haylen::graphics::ComputeProgram::Dispatch& dispatch) {
+    if (!program.isReady(engine.getGraphics())) {
+        return false;
+    }
+
+    engine.getFrameComposer().dispatch(program, dispatch);
+    return true;
+}
+```
+
+The compile goes on by itself once it started. An app whose `window.redraw` is `onChange` gets frames until it ended, so its update sees the program become ready. The compile runs in the background on the graphics APIs that [compile pipelines there](rhi.md#objects). On the others, such as an OpenGL driver without that extension, the first call compiles the program and answers `true`. A program that does not compile raises an error that names the shader and the program, in `ready` and in a dispatch, until the shader takes new contents. A shader that hot reload changed compiles again, so `ready` is `false` until its new program is there.
+
+The engine asks for its own compute programs in the same way, so a frame waits for none of them: an emitter of 2D on the GPU [holds its time](../2d/particles.md#gpu-simulation), a compression [keeps its blocks waiting](rendering.md#compressing-textures-while-the-app-runs) and a view of 3D [does the work another way or waits](../3d/performance.md#pipelines-that-compile-in-the-background).
+
 ## Algorithms over buffers
 
 Many effects need the same few steps between their own dispatches: sort particles by their distance, find the neighbors in a grid, keep only the objects that a view shows or measure how bright an image is. The engine brings these steps ready as compute programs over the 32-bit numbers of storage buffers, in C++ as `graphics::GpuAlgorithms` and in Lua as functions of `haylen.graphics`. They run in the frame in the order of the calls, between the dispatches of the app, so the numbers never leave the GPU.
@@ -295,7 +333,7 @@ void sortByCell(haylen::core::Engine& engine, const haylen::graphics::Buffer& ce
 }
 ```
 
-The algorithms need compute programs that bind 5 storage buffers and run 128 invocations in a workgroup, which some devices of OpenGL ES 3.1 lack, as every device without compute does. There the calls answer with the code `unsupported` and the reason, and `GpuAlgorithms::getRefusal` tells it before. An app then does the work on the CPU, such as in a job, as the 3D renderer does: it orders the splats of a [gaussian splat cloud](../3d/rendering.md#gaussian-splats) with this radix sort where the device runs it and on the workers of the task pool elsewhere.
+The algorithms need compute programs that bind 5 storage buffers and run 128 invocations in a workgroup, which some devices of OpenGL ES 3.1 lack, as every device without compute does. There the calls answer with the code `unsupported` and the reason, and `GpuAlgorithms::getRefusal` tells it before. Their programs [compile like those of the app](#compute-programs-that-compile-in-the-background): [`graphics.bufferAlgorithmsReady`](../lua-api/graphics.md#graphicsbufferalgorithmsready) and `GpuAlgorithms::isReady` compile them in the background and tell when they are ready, and a call before that compiles what it needs on the spot. An app then does the work on the CPU, such as in a job, as the 3D renderer does: it orders the splats of a [gaussian splat cloud](../3d/rendering.md#gaussian-splats) with this radix sort where the device runs it and on the workers of the task pool elsewhere.
 
 ## Simulations in textures
 

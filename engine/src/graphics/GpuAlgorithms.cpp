@@ -30,6 +30,16 @@ struct GpuAlgorithms::Programs {
     ComputeProgram bitonicStep;
     ComputeProgram tally;
     ComputeProgram place;
+
+    // Every program is asked, so all of them compile side by side.
+    [[nodiscard]] bool areReady(Device& device) const {
+        bool ready = true;
+        for (const ComputeProgram* program : {&fill, &copy, &reduce, &scan, &compact, &histogram, &digits, &scatter, &bitonicBlock, &bitonicStep, &tally, &place}) {
+            ready = program->isReady(device) && ready;
+        }
+
+        return ready;
+    }
 };
 
 GpuAlgorithms::GpuAlgorithms(FrameComposer& owner) : composer(owner) {}
@@ -46,6 +56,14 @@ std::optional<std::string> GpuAlgorithms::getRefusal(const gpu::Device::Capabili
     }
 
     return std::nullopt;
+}
+
+bool GpuAlgorithms::isReady() {
+    if (const std::optional<std::string> refusal = getRefusal(composer.getDevice().getGpu().getCapabilities())) {
+        throw std::runtime_error(*refusal);
+    }
+
+    return getPrograms().areReady(composer.getDevice());
 }
 
 void GpuAlgorithms::sort(const Buffer& keys, const SortOptions& options) {

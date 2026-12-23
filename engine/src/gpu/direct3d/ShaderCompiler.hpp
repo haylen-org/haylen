@@ -15,6 +15,7 @@
 #include <string_view>
 #include <thread>
 #include <unordered_map>
+#include <vector>
 
 #include "gpu/CodeCache.hpp"
 #include "gpu/direct3d/CompileQueue.hpp"
@@ -34,8 +35,8 @@ class ShaderCompiler final {
     // The bytecode of a stage, which the stage brings itself, an earlier run kept or the compiler makes from its source. Throws `std::runtime_error` with the messages of the compiler when the source does not compile.
     [[nodiscard]] Microsoft::WRL::ComPtr<ID3DBlob> compile(const Device::StageCode& stage, std::string_view label);
 
-    // Starts compiling every stage of the program on the threads of the compiler, unless they compile already. A compilation holds only the library, the flags and the bytecode that the compiler keeps, never the compiler, so the compilations that did not start when the compiler goes away never run.
-    void prepare(const Device::ProgramDesc& desc);
+    // Starts compiling every stage of the program on the threads of the compiler, unless they compile already, and returns the preparation that ends with the last of them. A compilation holds only the library, the flags and the bytecode that the compiler keeps, never the compiler, so the compilations that did not start when the compiler goes away never run.
+    [[nodiscard]] Device::Preparation prepare(const Device::ProgramDesc& desc);
 
     // Writes the bytecode into its file on the queue of writes once the compiler made some since the last write.
     void keep(core::SerialQueue& writes) {
@@ -60,7 +61,7 @@ class ShaderCompiler final {
     };
 
     [[nodiscard]] static std::string makeKey(const Device::StageCode& stage);
-    void start(const Device::StageCode& stage);
+    void start(const Device::StageCode& stage, std::vector<std::shared_future<Result>>& compilations);
 
     using CreateBlob = HRESULT(WINAPI*)(SIZE_T, ID3DBlob**);
 

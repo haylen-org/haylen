@@ -48,6 +48,8 @@
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/3d/graphics/Shaders3D.hpp"
+#include "haylen/3d/graphics/SplatData3D.hpp"
+#include "haylen/3d/graphics/Splats3D.hpp"
 #include "haylen/3d/graphics/Sprite3D.hpp"
 #include "haylen/3d/graphics/Text3D.hpp"
 #include "haylen/3d/graphics/Tier3D.hpp"
@@ -2000,6 +2002,84 @@ TEST(Renderer3DDeviceTest, ListsTheLightsOfClustersByComputeWhereTheDeviceRunsIt
         EXPECT_EQ(device.getLastFrame().computePasses, computes ? 1 : 0);
         EXPECT_EQ(device.getLastFrame().dispatches, computes ? 3 : 0);
         EXPECT_EQ(fixture.engine().getError(), nullptr) << computes;
+    }
+}
+
+// While the compute programs of views compile in the background, a view lists its lights on the CPU and draws every copy of a batch, which leaves its image whole, and it waits only for the shadows of a caster that a program bends and for a cloud of splats that programs order, which nothing else makes. Once the programs compiled, every one of them runs.
+TEST(Renderer3DDeviceTest, DrawsWithoutTheComputeProgramsThatStillCompile) {
+    struct Case {
+        std::string_view name;
+        std::function<void(core::Engine&, RenderWorld3D&)> fill;
+        bool waits = false;
+        std::size_t testedCopies = 0;
+    };
+
+    MeshData3D triangle;
+    triangle.positions = {{-0.5F, -0.5F, 0.0F}, {0.5F, -0.5F, 0.0F}, {0.0F, 0.5F, 0.0F}};
+    triangle.indices = {0, 1, 2};
+    // clang-format off
+    const std::array<Case, 4> cases{{
+        {"lights", [&](core::Engine& engine, RenderWorld3D& world) {
+            static_cast<void>(world.add({.mesh = Mesh3D::create(engine.getGraphics(), triangle), .materials = {Material3D::create()}}));
+            static_cast<void>(world.addLight({.type = lighting3d::Light3D::Type::Point, .position = {0.0F, 0.0F, 1.0F}, .range = 2.0F}));
+        }},
+        {"copies", [&](core::Engine& engine, RenderWorld3D& world) {
+            const std::vector<math::Mat4> copies(1000, math::Mat4::identity());
+            world.setBatch(world.add({.mesh = Mesh3D::create(engine.getGraphics(), triangle), .materials = {Material3D::create()}}), copies);
+        }, false, 1000},
+        {"figure", [&](core::Engine& engine, RenderWorld3D& world) {
+            MeshData3D data = triangle;
+            data.joints.assign(3, {0, 0, 0, 0});
+            data.weights.assign(3, {1.0F, 0.0F, 0.0F, 0.0F});
+            static_cast<void>(world.add({.mesh = Mesh3D::create(engine.getGraphics(), data), .materials = {Material3D::create()}}));
+            static_cast<void>(world.addLight({.direction = {0.0F, 0.0F, -1.0F}, .castsShadows = true}));
+        }, true},
+        {"splats", [](core::Engine& engine, RenderWorld3D& world) {
+            SplatData3D data;
+            data.positions = {{0.0F, 0.0F, 0.0F}, {0.0F, 0.0F, -1.0F}};
+            data.rotations.assign(2, math::Quat::identity());
+            data.scales.assign(2, {0.1F, 0.1F, 0.1F});
+            data.opacities = {1.0F, 1.0F};
+            data.harmonics = {{1.0F, 0.0F, 0.0F}, {0.0F, 1.0F, 0.0F}};
+            const Splats3D splats = Splats3D::create(engine.getGraphics(), data);
+            world.setSplats(world.add({.mesh = splats.getMesh(), .materials = {splats.getMaterial()}}), splats);
+        }, true},
+    }};
+    // clang-format on
+    for (const Case& tried : cases) {
+        SCOPED_TRACE(tried.name);
+        test::EngineFixture fixture;
+        ASSERT_TRUE(fixture.readPackages3D());
+        gpu::NullDevice& device = fixture.device().getGpu();
+        device.holdComputePipelines(true);
+        const auto world = std::make_shared<RenderWorld3D>();
+        tried.fill(fixture.engine(), *world);
+        Camera3D camera;
+        camera.position = {0.0F, 0.0F, 5.0F};
+        // clang-format off
+        fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
+            engine.getService<Renderer3D>().render(world, camera);
+        }));
+        // clang-format on
+        const Renderer3D& renderer = fixture.engine().getService<Renderer3D>();
+        for (int frame = 0; frame < 4; ++frame) {
+            fixture.frames(1);
+            EXPECT_EQ(device.getLastFrame().dispatches, 0);
+        }
+
+        EXPECT_EQ(renderer.isCompilingPipelines(), tried.waits);
+        EXPECT_EQ(fixture.engine().isFrameComplete(), !tried.waits);
+
+        device.holdComputePipelines(false);
+
+        // The camera moves in every frame, so the lights of its clusters list again and the cloud orders again.
+        // clang-format off
+        EXPECT_TRUE(fixture.frameUntil([&] {
+            camera.position.x += 0.01F;
+            return device.getLastFrame().dispatches > 0 && fixture.engine().isFrameComplete() && renderer.getStats().testedCopies == tried.testedCopies;
+        }));
+        // clang-format on
+        EXPECT_EQ(fixture.engine().getError(), nullptr);
     }
 }
 

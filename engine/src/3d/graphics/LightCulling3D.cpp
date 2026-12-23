@@ -16,6 +16,12 @@ LightCulling3D::LightCulling3D(graphics::Device& graphics, const graphics::Shade
     boxes = device.createBuffer(boxBytes, {.usage = {.storage = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-clusters3d-boxes", .announcesLoss = false});
 }
 
+// Every program is asked, so the three compile side by side.
+bool LightCulling3D::isReady() const {
+    const std::array<bool, 3> ready{count.isReady(device), scan.isReady(device), fill.isReady(device)};
+    return ready[0] && ready[1] && ready[2];
+}
+
 // The count clears the list and counts the lights of each cluster, the scan places the lists after the table in the order of the clusters, and the fill writes each list, so the three run in that order in the compute pass of the frame.
 void LightCulling3D::dispatch(graphics::FrameComposer& composer, const LightClusters3D& clusters, const graphics::Buffer& words) {
     const std::span<const std::uint32_t> planned = clusters.getBoxes();

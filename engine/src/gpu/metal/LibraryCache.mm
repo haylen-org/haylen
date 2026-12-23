@@ -20,19 +20,24 @@ std::shared_ptr<LibraryCache::Entry> LibraryCache::find(std::string_view source,
     return found->second;
 }
 
-void LibraryCache::prepare(std::string_view source, std::span<const std::byte> precompiled, core::SerialQueue& preparations) {
+std::function<bool()> LibraryCache::prepare(std::string_view source, std::span<const std::byte> precompiled, core::SerialQueue& preparations) {
     bool added = false;
     std::shared_ptr<Entry> entry = find(source, added);
 
+    // clang-format off
+    std::function<bool()> ended = [entry] {
+        const std::scoped_lock lock(entry->mutex);
+        return entry->state == State::Compiled;
+    };
     if (!added) {
-        return;
+        return ended;
     }
 
-    // clang-format off
     preparations.post([metal = device, text = std::string(source), library = std::vector<std::byte>(precompiled.begin(), precompiled.end()), entry = std::move(entry)] {
         compile(metal, text, library, entry, false);
     });
     // clang-format on
+    return ended;
 }
 
 void LibraryCache::compile(id<MTLDevice> metal, std::string_view source, std::span<const std::byte> precompiled, const std::shared_ptr<Entry>& entry, bool waits) {

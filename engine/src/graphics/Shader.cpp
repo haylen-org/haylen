@@ -214,6 +214,15 @@ const Shader::Program& Shader::getProgram(Device& device, std::string_view progr
     throw std::runtime_error(std::format("The shader \"{}\" draws the program \"{}\" in passes of one view, and it is drawn in a pass of {} views here. Declare \"@requires multiview\" in its vertex stage.", shader.name, program, views));
 }
 
+bool Shader::isProgramReady(Device& device, std::string_view program) const {
+    ShaderResource& shader = getWritable();
+    if (!shader.decodes.contains(program)) {
+        request(device, program);
+    }
+
+    return shader.isProgramReady(device.getGpu(), device.getPreparations(), program);
+}
+
 std::optional<int> Shader::findAttribute(Device& device, std::string_view program, std::string_view input) const {
     const ShaderResource& shader = getChecked();
     const ShaderResource::Attribute* attribute = shader.getLayout(program, device.getGpu()).findAttribute(input);

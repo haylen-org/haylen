@@ -3,6 +3,7 @@
 #import <Metal/Metal.h>
 
 #include <condition_variable>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <span>
@@ -21,8 +22,8 @@ class LibraryCache final {
   public:
     explicit LibraryCache(id<MTLDevice> metal) : device(metal) {}
 
-    // Starts making the library of the source on the queue of preparations from its precompiled library, or from the source when it has none, unless the cache holds it or makes it already.
-    void prepare(std::string_view source, std::span<const std::byte> precompiled, core::SerialQueue& preparations);
+    // Starts making the library of the source on the queue of preparations from its precompiled library, or from the source when it has none, unless the cache holds it or makes it already, and returns the check that tells whether the library ended, made or refused.
+    [[nodiscard]] std::function<bool()> prepare(std::string_view source, std::span<const std::byte> precompiled, core::SerialQueue& preparations);
 
     // The library of the source, which the caller uses until it calls `release` with it, or `nil` with the reason in `error` when it does not compile or its precompiled library does not load.
     [[nodiscard]] id<MTLLibrary> acquire(std::string_view source, std::span<const std::byte> precompiled, std::string& error);

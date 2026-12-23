@@ -50,8 +50,8 @@ class OffscreenSwapchain final : public gpu::Device {
     [[nodiscard]] Image makeView(const ViewDesc& desc) override;
     [[nodiscard]] Image importImage(const ExternalImage& desc) override;
     [[nodiscard]] Image importFrame(ExternalFrame&& desc) override;
-    void prepareProgram(const ProgramDesc& desc, core::SerialQueue& preparations) override;
-    [[nodiscard]] bool isPipelineCompiling(Pipeline pipeline) const override;
+    [[nodiscard]] Preparation prepareProgram(const ProgramDesc& desc, core::SerialQueue& preparations) override;
+    [[nodiscard]] PipelineState getPipelineState(Pipeline pipeline) const override;
     [[nodiscard]] PipelineCounts getPipelineCounts() const noexcept override;
     void keepPipelines(core::SerialQueue& queue) override;
     [[nodiscard]] QuerySet makeQuerySet(const QuerySetDesc& desc) override;

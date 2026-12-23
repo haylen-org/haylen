@@ -240,11 +240,12 @@ struct ShaderResource {
         std::exception_ptr failure;
     };
 
-    // A decode of the code of a program for a language on the queue of preparations.
+    // A decode of the code of a program for a language on the queue of preparations, and what the device prepares from the code since `prepare` handed it over.
     struct Decode {
         gpu::Language language = gpu::Language::None;
         core::TaskHandle task{};
         std::shared_ptr<Outcome> outcome{};
+        std::optional<gpu::Device::Preparation> preparation{};
     };
 
     // The decodes that the programs asked for, by program, which `getProgram` waits for and lets go of with their code once it made the program.
@@ -262,6 +263,12 @@ struct ShaderResource {
 
     // Returns the GPU program, creating it on first use from the code that its decode on the queue of preparations gave, which it waits for without decoding on the frame thread, except on a platform without threads besides the frame thread, where the wait runs the decode. Throws `std::invalid_argument` when the package has no such program or no code of it for the language of the device, and `std::runtime_error` when the device rejects it.
     [[nodiscard]] const Shader::Program& getProgram(gpu::Device& device, core::SerialQueue& preparations, std::string_view program);
+
+    // Whether `getProgram` returns without waiting for a decode or for a stage that the device prepares, both of which this starts when nothing did. A program whose code does not decode answers `true`, so making it throws why. Throws what `checkProgram` throws.
+    [[nodiscard]] bool isProgramReady(gpu::Device& device, core::SerialQueue& preparations, std::string_view program);
+
+    // Throws `std::runtime_error` for a program that needs what the device lacks, and `std::invalid_argument` for one that the package lacks, that has no code for the language of the device or that writes a storage image in a format that no texture holds.
+    void checkProgram(const gpu::Device& device, std::string_view program) const;
     [[nodiscard]] const ProgramInfo& getInfo(std::string_view program) const;
     // Throws `std::runtime_error` with a sentence for a program that requires what the device lacks, the subgroup functions or the view index of a pass of two views.
     void checkRequirements(const ProgramInfo& program, const gpu::Device& device, std::string_view label) const;
@@ -276,8 +283,8 @@ struct ShaderResource {
     // Starts decoding the code of a program for the language of the device on the queue of preparations, once, and returns the decode. Throws `std::invalid_argument` for a program the package lacks.
     const Decode& request(gpu::Device& device, core::SerialQueue& preparations, std::string_view program);
 
-    // Hands a program whose code decoded for the language of the device to the device to prepare, so making it later waits less.
-    void prepare(gpu::Device& device, core::SerialQueue& preparations, std::string_view program) const;
+    // Hands a program whose code decoded for the language of the device to the device to prepare, once, so making it later waits less.
+    void prepare(gpu::Device& device, core::SerialQueue& preparations, std::string_view program);
 
     // Makes every GPU program again on the device that replaces a lost one, under the handle it had, from code that decodes again, and adds the ids of their handles to the restored ones.
     void restore(gpu::Device& device, core::SerialQueue& preparations, std::unordered_set<std::uint64_t>& restored);

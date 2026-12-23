@@ -13,6 +13,7 @@
 
 #include "gpu/NullDevice.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Frames.hpp"
 #include "haylen/graphics/Buffer.hpp"
 #include "haylen/graphics/ComputeProgram.hpp"
 #include "haylen/graphics/Device.hpp"
@@ -20,6 +21,7 @@
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/Viewport.hpp"
+#include "haylen/platform/Window.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/MaterialShaders.hpp"
 
@@ -120,6 +122,76 @@ TEST_F(ComputeProgramTest, RunsTheDispatchesOfAFrameInOneComputePass) {
     const gpu::NullDevice::FrameRecord& frame = fixture.device().getGpu().getLastFrame();
     EXPECT_EQ(frame.computePasses, 1);
     EXPECT_EQ(frame.dispatches, 2);
+}
+
+// A program that an app asks for compiles in the background and tells when it is ready, while a dispatch that does not wait for it compiles it on the spot and runs in its frame.
+TEST_F(ComputeProgramTest, CompilesInTheBackgroundUntilADispatchNeedsIt) {
+    fixture.device().getGpu().holdPipelines(true);
+    const ComputeProgram asked(graphics(), readShader(), "scatter");
+    const ComputeProgram dispatched(graphics(), readShader(), "scatter");
+    fixture.frames(3);
+    EXPECT_FALSE(asked.isReady(graphics()));
+    EXPECT_FALSE(dispatched.isReady(graphics()));
+
+    const std::array<ComputeProgram::Dispatch, 1> dispatches{makeDispatch(dispatched)};
+    playFrame(dispatched, dispatches);
+    EXPECT_EQ(fixture.device().getGpu().getLastFrame().dispatches, 1);
+    EXPECT_TRUE(dispatched.isReady(graphics()));
+    EXPECT_FALSE(asked.isReady(graphics()));
+
+    fixture.device().getGpu().holdPipelines(false);
+    EXPECT_TRUE(fixture.frameUntil([&] { return asked.isReady(graphics()); }));
+}
+
+// An app that redraws on change draws frames while a program that it asked for compiles, so its update sees the program become ready, and rests again after that.
+TEST_F(ComputeProgramTest, AsksAnAppThatRedrawsOnChangeForFramesWhileItCompiles) {
+    core::Engine& engine = fixture.engine();
+    engine.setRedraw(platform::Window::Redraw::OnChange);
+    const int settle = static_cast<int>(core::Engine::kSettleFrames) + 2;
+    fixture.frames(settle);
+    // clang-format off
+    const auto countDrawn = [&](int frames) {
+        const std::uint64_t before = engine.getFrames().getMarker().drawn;
+        fixture.frames(frames);
+        return engine.getFrames().getMarker().drawn - before;
+    };
+    // clang-format on
+    EXPECT_EQ(countDrawn(10), 0U);
+
+    fixture.device().getGpu().holdPipelines(true);
+    const ComputeProgram program(graphics(), readShader(), "scatter");
+    EXPECT_FALSE(program.isReady(graphics()));
+    EXPECT_EQ(countDrawn(10), 10U);
+
+    fixture.device().getGpu().holdPipelines(false);
+    ASSERT_TRUE(fixture.frameUntil([&] { return program.isReady(graphics()); }));
+    fixture.frames(settle);
+    EXPECT_EQ(countDrawn(10), 0U);
+}
+
+// A program that does not compile says why, with the names of its shader and of itself, every time it is asked for, until its shader takes new contents.
+TEST_F(ComputeProgramTest, SaysWhyItDoesNotCompileUntilItsShaderChanges) {
+    fixture.device().getGpu().refusePipelines(true);
+    Shader shader = readShader();
+    const ComputeProgram program(graphics(), shader, "scatter");
+    // clang-format off
+    const auto findFailure = [&]() -> std::string {
+        try {
+            static_cast<void>(program.isReady(graphics()));
+        } catch (const std::runtime_error& error) {
+            return error.what();
+        }
+
+        return {};
+    };
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([&] { return !findFailure().empty(); }));
+    EXPECT_NE(findFailure().find("\"compute/scatter\""), std::string::npos) << findFailure();
+
+    fixture.device().getGpu().refusePipelines(false);
+    EXPECT_FALSE(findFailure().empty()) << "The same contents fail the same way.";
+    shader.replace(readShader());
+    EXPECT_TRUE(fixture.frameUntil([&] { return program.isReady(graphics()); }));
 }
 
 // Each refusal names the binding and what it takes, before the frame renders.

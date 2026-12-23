@@ -23,6 +23,7 @@
 #include "haylen/2d/physics/CollisionShape2D.hpp"
 #include "haylen/2d/physics/World2D.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/graphics/ComputeProgram.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/Texture.hpp"
@@ -54,9 +55,13 @@ class GpuSimulation2DTest : public ::testing::Test {
         int updates = 0;
     };
 
-    // Plays the app of the test on a null device with the capabilities that the options give, or with every capability.
-    test::EngineFixture& start(test::EngineFixture::Options options = {}) {
-        return fixture.emplace(std::map<std::string, std::string>{}, nullptr, std::move(options));
+    // Plays the app of the test on a null device with the capabilities that the options give, or with every capability, until the programs of the simulation compiled, so the emitters of the test never hold their time.
+    void start(test::EngineFixture::Options options = {}) {
+        fixture.emplace(std::map<std::string, std::string>{}, nullptr, std::move(options));
+        GpuSimulation2D& simulation = *plugin().getGpuSimulation();
+        if (simulation.isAvailable()) {
+            ASSERT_TRUE(fixture->frameUntil([&simulation] { return simulation.getPrograms().isReady(); }));
+        }
     }
 
     [[nodiscard]] Particles2DPlugin& plugin() {
@@ -118,6 +123,35 @@ TEST_F(GpuSimulation2DTest, DispatchesTheStepsOfAnEmitterAndDrawsItsParticlesInd
     EXPECT_EQ(drawFrame({&emitter}), std::make_pair(0, 0));
 }
 
+// While its programs compile in the background, an emitter holds its time and its bursts and the frame is incomplete, and once they compiled it goes on as an emitter that never waited: the burst it held spawns with its first step.
+TEST_F(GpuSimulation2DTest, HoldsItsTimeAndItsBurstsWhileItsProgramsCompile) {
+    fixture.emplace();
+    fixture->device().getGpu().holdPipelines(true);
+    const EmitterConfig config{.texture = texture(), .rate = 100.0F, .maxParticles = 256, .lifetime = {1.0F, 1.0F}};
+    Emitter waiting = makeEmitter(config);
+    waiting.emitting = false;
+    waiting.burst(12);
+    for (int frame = 0; frame < 3; ++frame) {
+        waiting.update(0.1F);
+        EXPECT_EQ(drawFrame({&waiting}), std::make_pair(0, 0));
+        EXPECT_FALSE(fixture->engine().isFrameComplete());
+    }
+
+    EXPECT_TRUE(waiting.isAlive()) << "The burst that it holds is still to come.";
+
+    fixture->device().getGpu().holdPipelines(false);
+    ASSERT_TRUE(fixture->frameUntil([this] { return plugin().getGpuSimulation()->getPrograms().isReady(); }));
+    Emitter direct = makeEmitter(config);
+    direct.emitting = false;
+    direct.burst(12);
+    direct.update(0.1F);
+    const std::pair<int, int> drawn = drawFrame({&direct});
+    EXPECT_GT(drawn.first, 0);
+    waiting.update(0.1F);
+    EXPECT_EQ(drawFrame({&waiting}), drawn);
+    EXPECT_TRUE(fixture->engine().isFrameComplete());
+}
+
 // Bursts, sub-emitters, ribbons, the lights of particles and collisions with a physics world all run on the GPU, and every part draws through the arguments of its emitter.
 TEST_F(GpuSimulation2DTest, RunsEveryBuiltInModuleOnTheGpu) {
     start();
@@ -150,6 +184,8 @@ TEST_F(GpuSimulation2DTest, RunsTheComputeProgramsOfTheModulesOfPlugins) {
 
     wind.kernel = test::MaterialShaders::read("particles-wind");
     Emitter emitter = makeEmitter({.texture = texture(), .rate = 100.0F, .lifetime = {1.0F, 1.0F}, .modules = {plugin().findModule("test.wind")}});
+    const graphics::ComputeProgram& program = plugin().getGpuSimulation()->getModuleProgram("test.wind", wind.getKernel(), wind.getKernelProgram());
+    ASSERT_TRUE(fixture->frameUntil([&] { return program.isReady(fixture->engine().getGraphics()); }));
     emitter.update(0.1F);
     EXPECT_EQ(drawFrame({&emitter}), std::make_pair(9, 1));
     EXPECT_EQ(wind.updates, 0);

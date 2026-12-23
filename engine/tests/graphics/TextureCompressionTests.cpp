@@ -129,6 +129,12 @@ TEST_F(TextureCompressionTest, RefusesTexturesAndTargetsThatHoldNoBlocks) {
 TEST_F(TextureCompressionTest, BoundsTheBlocksOfAFrame) {
     test::EngineFixture fixture;
     Device& device = fixture.engine().getGraphics();
+
+    // The first compression waits for its encoder, which compiles in the background, so the next one starts to encode in its first frame.
+    std::optional<Texture> first;
+    device.compressTexture(makeTexture(device, Format::Rgba8, 8), {}, [&first](std::optional<Texture> texture, const std::string&) { first = std::move(texture); });
+    ASSERT_TRUE(fixture.frameUntil([&first] { return first.has_value(); }));
+
     const Texture source = device.createTexture(Device::TextureData{.width = 1024, .height = 1024}, math::Color::white(), {.filter = Texture::Filter::Linear, .wrapU = Texture::Wrap::Repeat, .mipmaps = false});
     std::optional<Texture> made;
     device.compressTexture(source, {}, [&made](std::optional<Texture> texture, const std::string&) { made = std::move(texture); });
@@ -155,6 +161,27 @@ TEST_F(TextureCompressionTest, BoundsTheBlocksOfAFrame) {
     owner.end();
     fixture.frames(4);
     EXPECT_EQ(device.getPendingCompressionCount(), 0U);
+}
+
+// A compression copies its source in its first frame, and its blocks wait there without holding a frame up while the encoder compiles in the background.
+TEST_F(TextureCompressionTest, EncodesOnceItsEncoderCompiled) {
+    test::EngineFixture fixture;
+    fixture.device().getGpu().holdPipelines(true);
+    Device& device = fixture.engine().getGraphics();
+    std::optional<Texture> made;
+    device.compressTexture(makeTexture(device, Format::Rgba8, 8), {}, [&made](std::optional<Texture> texture, const std::string&) { made = std::move(texture); });
+    fixture.frames(1);
+    const std::size_t copies = fixture.device().getGpu().getLastFrame().passes.size();
+    for (int frame = 0; frame < 3; ++frame) {
+        fixture.frames(1);
+        EXPECT_EQ(fixture.device().getGpu().getLastFrame().dispatches, 0);
+        EXPECT_EQ(fixture.device().getGpu().getLastFrame().passes.size(), copies - 1) << "Only the first frame copies the one layer of the source.";
+    }
+
+    EXPECT_FALSE(made.has_value());
+    EXPECT_EQ(device.getPendingCompressionCount(), 1U);
+    fixture.device().getGpu().holdPipelines(false);
+    EXPECT_TRUE(fixture.frameUntil([&made] { return made.has_value(); }));
 }
 
 // The blocks that only the GPU held go with a lost device, so the restored texture is named for the app to compress it again, and a compression that had not finished fails with the reason.

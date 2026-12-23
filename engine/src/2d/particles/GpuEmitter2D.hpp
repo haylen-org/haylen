@@ -84,6 +84,9 @@ class GpuEmitter2D final {
     void setCollisionWorld(const physics2d::World2D* world, std::uint32_t mask) noexcept;
     void setCollisionField(const graphics2d::DistanceField2D* field) noexcept;
 
+    // Whether every program that the steps and the draws run compiled, the ones of the modules too. The first call starts the compiles in the background. Throws `std::runtime_error` with the sentence of a program that does not compile.
+    [[nodiscard]] bool isReady();
+
     // Places the emitter for the steps and the draws that follow.
     void setPlace(const Place& value) noexcept {
         place = value;

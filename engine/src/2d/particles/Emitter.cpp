@@ -320,6 +320,7 @@ bool Emitter::prepareGpu() {
         }
 
         gpuParticles.reset();
+        heldBursts.clear();
         return false;
     }
 
@@ -492,7 +493,7 @@ void Emitter::prewarm() {
 
 bool Emitter::isAlive() const noexcept {
     const bool holds = gpuParticles ? gpuParticles->mayHaveParticles() : getCount() > 0;
-    return emitting || holds || std::any_of(children.begin(), children.end(), [](const std::unique_ptr<Emitter>& child) { return child->isAlive(); });
+    return emitting || holds || !heldBursts.empty() || std::any_of(children.begin(), children.end(), [](const std::unique_ptr<Emitter>& child) { return child->isAlive(); });
 }
 
 math::Vec2 Emitter::getCenter() const noexcept {
@@ -776,10 +777,11 @@ void Emitter::spawnParticle(math::Vec2 origin, math::Vec2 inherited, math::Color
 void Emitter::burst(std::size_t count) {
     placeChildren();
     if (gpuParticles) {
-        placeOnGpu();
-        gpuParticles->burst({.count = count, .from = position, .to = position, .inherited = velocity * config.inheritVelocity}, getCycleProgress(), static_cast<std::uint32_t>(random.nextU64()));
-        for (std::size_t sub = 0; sub < children.size(); ++sub) {
-            children[sub]->spawnGpuBirths(*gpuParticles, sub);
+        const HeldBurst burst{.count = count, .position = position, .velocity = velocity};
+        if (isWaiting()) {
+            heldBursts.push_back(burst);
+        } else {
+            burstGpu(burst);
         }
 
         return;
@@ -787,6 +789,16 @@ void Emitter::burst(std::size_t count) {
 
     spawn(count, position, position, velocity * config.inheritVelocity, math::Color::white(), 0.0F, 0.0F);
     liveParticles.set(getCount());
+}
+
+// A burst spawns where it was asked for, while the particles of a local space emitter follow it.
+void Emitter::burstGpu(const HeldBurst& burst) {
+    const math::Vec2 at = config.localSpace ? position : burst.position;
+    placeOnGpu();
+    gpuParticles->burst({.count = burst.count, .from = at, .to = at, .inherited = burst.velocity * config.inheritVelocity}, getCycleProgress(), static_cast<std::uint32_t>(random.nextU64()));
+    for (std::size_t sub = 0; sub < children.size(); ++sub) {
+        children[sub]->spawnGpuBirths(*gpuParticles, sub);
+    }
 }
 
 // Spawns the particles of a sub-emitter where a particle of this emitter was `lived` seconds ago, with the velocity and the color it passes on, and they move for that time.
@@ -815,15 +827,45 @@ void Emitter::placeChildren() noexcept {
 }
 
 void Emitter::update(float deltaSeconds) {
-    placeChildren();
-    prewarm();
-    step(deltaSeconds, nullptr);
+    if (isWaiting()) {
+        hold();
+    } else {
+        advance(deltaSeconds, nullptr);
+    }
 }
 
 void Emitter::update(float deltaSeconds, core::JobSystem& jobs) {
+    if (isWaiting()) {
+        hold();
+    } else {
+        advance(deltaSeconds, &jobs);
+    }
+}
+
+// Every sub-emitter is asked, so the programs of all of them compile side by side.
+bool Emitter::isWaiting() {
+    bool waiting = gpuParticles && !gpuParticles->isReady();
+    for (const std::unique_ptr<Emitter>& child : children) {
+        waiting = child->isWaiting() || waiting;
+    }
+
+    return waiting;
+}
+
+void Emitter::hold() noexcept {
+    previousPosition = position;
+}
+
+// The bursts that the emitter held come before the time that starts to run, as they came before it.
+void Emitter::advance(float deltaSeconds, core::JobSystem* jobs) {
     placeChildren();
+    for (const HeldBurst& burst : heldBursts) {
+        burstGpu(burst);
+    }
+
+    heldBursts.clear();
     prewarm();
-    step(deltaSeconds, &jobs);
+    step(deltaSeconds, jobs);
 }
 
 void Emitter::step(float deltaSeconds, core::JobSystem* jobs) {
@@ -1490,6 +1532,7 @@ void Emitter::drawLights(graphics2d::Renderer2D& renderer) const {
 void Emitter::clear() noexcept {
     particles.forEachArray([](auto& values) { values.clear(); });
     particles.trails.clear();
+    heldBursts.clear();
     emitDebt = 0.0F;
     distanceDebt = 0.0F;
 

@@ -22,6 +22,9 @@ class LightCulling3D final {
     // Takes the programs of the package, with the buffer of the boxes of as many lights as the light budget.
     LightCulling3D(graphics::Device& device, const graphics::Shader& shader, std::uint32_t lightBudget);
 
+    // Whether the programs compiled, which the first call starts in the background, while the CPU lists the lights with `LightClusters3D::build`.
+    [[nodiscard]] bool isReady() const;
+
     // Queues the dispatches of the frame that list the lights of the clusters that `LightClusters3D::plan` planned into the words, a dynamic storage buffer of at least the rows of the plan, which the passes of the frame then read.
     void dispatch(graphics::FrameComposer& composer, const LightClusters3D& clusters, const graphics::Buffer& words);
 

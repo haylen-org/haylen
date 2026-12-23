@@ -74,14 +74,15 @@ bool FrameRunner::takeUpdate(bool taking) {
     return updating;
 }
 
-// An app that redraws always needs every frame. The frame that a change or a request of a plugin needs starts the settle of the frames after it, and a frame without a change still draws while the settle lasts. The requests of the plugins are taken in every frame, so none of them outlasts the frame after it.
+// An app that redraws always needs every frame. The frame that a change or a request of a plugin needs starts the settle of the frames after it, and a frame without a change still draws while the settle lasts. The requests of the plugins are taken in every frame, so none of them outlasts the frame after it, and the compute programs that compile in the background go on in every frame too.
 bool FrameRunner::takeRedraw() {
     const bool requested = state.frames.takeRequests();
+    const bool compiling = state.graphics->advanceCompiles();
     if (redraw == platform::Window::Redraw::Always) {
         return true;
     }
 
-    const bool needed = requested || isRedrawNeeded();
+    const bool needed = requested || compiling || isRedrawNeeded();
     redrawRequested = false;
     heardEvents = state.events.getHeardCount();
     if (needed) {

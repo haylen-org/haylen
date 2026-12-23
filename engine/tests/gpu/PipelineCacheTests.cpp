@@ -116,7 +116,7 @@ TEST_P(GpuPipelineCacheTest, PlaysFramesWhileAThousandPipelinesCompile) {
 
     // clang-format off
     const auto isCompiling = [&] {
-        return std::ranges::any_of(pipelines, [&](Device::Pipeline pipeline) { return device().isPipelineCompiling(pipeline); });
+        return std::ranges::any_of(pipelines, [&](Device::Pipeline pipeline) { return device().getPipelineState(pipeline) == Device::PipelineState::Compiling; });
     };
     // clang-format on
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(120);
@@ -127,6 +127,7 @@ TEST_P(GpuPipelineCacheTest, PlaysFramesWhileAThousandPipelinesCompile) {
 
     ASSERT_FALSE(isCompiling());
     for (const Device::Pipeline pipeline : pipelines) {
+        ASSERT_EQ(device().getPipelineState(pipeline), Device::PipelineState::Ready);
         draw(device(), pipeline, target);
     }
 

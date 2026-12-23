@@ -52,6 +52,16 @@ TEST_F(ComputeProgramTest, DispatchesInTheNextFrame) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
+// Scripts ask whether a program of theirs and the algorithms of buffers compiled, which starts the compiles in the background.
+TEST_F(ComputeProgramTest, TellsWhenProgramsCompiled) {
+    const char* ready = "return tostring(program.ready) .. ' ' .. tostring(graphics.bufferAlgorithmsReady())";
+    fixture.device().getGpu().holdPipelines(true);
+    fixture.frames(3);
+    EXPECT_EQ(fixture.lua(ready), "false false");
+    fixture.device().getGpu().holdPipelines(false);
+    EXPECT_TRUE(fixture.frameUntil([&] { return fixture.lua(ready) == "true true"; }));
+}
+
 TEST_F(ComputeProgramTest, RefusesDispatchesWithSentences) {
     EXPECT_NE(fixture.lua("return select(2, pcall(graphics.dispatch, program, {bindings = {nope = weights}}))").find("The compute program \"compute/scatter\" has no binding \"nope\"."), std::string::npos);
     EXPECT_NE(fixture.lua("return select(2, pcall(graphics.dispatch, program, {groups = {1}, indirect = groups, bindings = bindings}))").find("not from both"), std::string::npos);

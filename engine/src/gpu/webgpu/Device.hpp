@@ -89,8 +89,8 @@ class Device final : public gpu::Device {
     [[nodiscard]] Image makeView(const ViewDesc& desc) override;
     [[nodiscard]] Image importImage(const ExternalImage& desc) override;
     [[nodiscard]] Image importFrame(ExternalFrame&& desc) override;
-    void prepareProgram(const ProgramDesc& desc, core::SerialQueue& preparations) override;
-    [[nodiscard]] bool isPipelineCompiling(Pipeline pipeline) const override;
+    [[nodiscard]] Preparation prepareProgram(const ProgramDesc& desc, core::SerialQueue& preparations) override;
+    [[nodiscard]] PipelineState getPipelineState(Pipeline pipeline) const override;
     [[nodiscard]] PipelineCounts getPipelineCounts() const noexcept override;
     void keepPipelines(core::SerialQueue& queue) override;
     [[nodiscard]] QuerySet makeQuerySet(const QuerySetDesc& desc) override;
@@ -281,7 +281,7 @@ class Device final : public gpu::Device {
         WGPUIndexFormat indexFormat = WGPUIndexFormat_Undefined;
         PipelineRules::Description description{};
         std::optional<SwapchainPipeline> swapchain{};
-        PipelineRules::Compile compile = PipelineRules::Compile::Done;
+        PipelineState progress = PipelineState::Ready;
     };
 
     // The descriptor of a render pipeline with the states it points at, which stays in place while WebGPU reads it.
@@ -301,18 +301,22 @@ class Device final : public gpu::Device {
         PipelineDescriptor& operator=(const PipelineDescriptor&) = delete;
     };
 
-    // A pipeline that the browser compiled in the background, or the error of its compilation, which waits for the next pass of its device to reach its record.
+    // A pipeline that the browser compiled in the background, or the error of its compilation, which waits for the next pass or the end of the frame of its device to reach its record. The one of a dispatch holds its compute pipeline alone.
     struct CompiledPipeline {
         std::uint64_t id = 0;
         WGPURenderPipeline pipeline = nullptr;
+        WGPUComputePipeline computePipeline = nullptr;
         bool compiled = false;
-        std::string error;
+        std::string error{};
     };
 
     // What the callback of a compilation needs, which outlives its device: where the pipeline lands while the device lives, and its record there.
     struct Compilation {
         std::weak_ptr<std::vector<CompiledPipeline>> landing;
         std::uint64_t id = 0;
+
+        // Hands the pipeline to the device, or answers `false` once the device went away.
+        [[nodiscard]] bool land(CompiledPipeline made, WGPUCreatePipelineAsyncStatus status, WGPUStringView message) const;
     };
 
     // The bytes of the uniform block at a bind slot in the uniform ring, which a slot the frame did not fill leaves empty.
@@ -403,6 +407,7 @@ class Device final : public gpu::Device {
     [[nodiscard]] WGPURenderPipeline createPipeline(const PipelineDesc& desc);
     void compilePipeline(const PipelineDesc& desc, std::uint64_t id);
     static void receivePipeline(WGPUCreatePipelineAsyncStatus status, WGPURenderPipeline pipeline, WGPUStringView message, void* first, void* second);
+    static void receiveComputePipeline(WGPUCreatePipelineAsyncStatus status, WGPUComputePipeline pipeline, WGPUStringView message, void* first, void* second);
     void landPipelines();
     void rebuildSwapchainPipelines();
 

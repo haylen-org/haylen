@@ -7,6 +7,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "haylen/core/EnumTable.hpp"
@@ -83,6 +84,14 @@ class GpuSimulation2D final {
     // Logs once that an emitter holds fewer particles than it asks for.
     void noteFewerParticles(std::size_t asked, std::size_t held);
 
+    // Notes that an emitter held its time in this frame because a program that it runs still compiles, and tells once whether one did, which the plugin asks to mark the frame as incomplete.
+    void noteWaiting() noexcept {
+        waiting = true;
+    }
+    [[nodiscard]] bool takeWaiting() noexcept {
+        return std::exchange(waiting, false);
+    }
+
     // The programs with the frames and the uniform blocks of their dispatches, which the plugin ends in the stage `haylen.stage.endFrame`.
     [[nodiscard]] graphics::ComputePrograms& getPrograms() noexcept {
         return programs;
@@ -110,6 +119,7 @@ class GpuSimulation2D final {
     std::vector<ModuleProgram> modulePrograms;
     bool noted = false;
     bool notedFewer = false;
+    bool waiting = false;
 };
 
 } // namespace haylen::particles2d

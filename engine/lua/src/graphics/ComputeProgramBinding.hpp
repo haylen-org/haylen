@@ -41,6 +41,7 @@ class ComputeProgramBinding final {
     static int programShader(lua_State* L);
     static int programWorkgroupSize(lua_State* L);
     static int programBindings(lua_State* L);
+    static int programReady(lua_State* L);
 };
 
 } // namespace haylen::lua::graphics

@@ -39,7 +39,7 @@ SplatOrders3D::Sorts SplatDrawer3D::getSorts(graphics::FrameComposer& composer, 
 bool SplatDrawer3D::draw(const SplatOrders3D::Entry& entry, const math::Mat4& model, math::Color tint, const Look& look, Part part, const Target& target) {
     gpu::Device& gpu = device.getGpu();
     const gpu::Device::Pipeline pipeline = getPipeline(look, part, target);
-    if (gpu.isPipelineCompiling(pipeline)) {
+    if (entry.waits || gpu.getPipelineState(pipeline) == gpu::Device::PipelineState::Compiling) {
         return false;
     }
 

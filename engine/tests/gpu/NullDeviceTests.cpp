@@ -477,8 +477,8 @@ TEST_F(NullDeviceTest, AppliesAPipelineOfAQueueOnlyOnceItCompiled) {
     device.holdPipelines(true);
     const Device::Pipeline made = device.makePipeline({.program = program, .colors = targets, .label = "made"});
     const Device::Pipeline later = device.makePipeline({.program = program, .colors = targets, .compileQueue = &queue, .label = "later"});
-    EXPECT_FALSE(device.isPipelineCompiling(made));
-    EXPECT_TRUE(device.isPipelineCompiling(later));
+    EXPECT_EQ(device.getPipelineState(made), Device::PipelineState::Ready);
+    EXPECT_EQ(device.getPipelineState(later), Device::PipelineState::Compiling);
 
     const Device::Image color = device.makeImage({.width = 8, .height = 8, .kind = Device::ImageKind::RenderTarget, .label = "color"});
     const std::array<Device::ColorAttachment, 1> colors{{{.image = color}}};
@@ -489,7 +489,7 @@ TEST_F(NullDeviceTest, AppliesAPipelineOfAQueueOnlyOnceItCompiled) {
     device.commit();
 
     device.holdPipelines(false);
-    EXPECT_FALSE(device.isPipelineCompiling(later));
+    EXPECT_EQ(device.getPipelineState(later), Device::PipelineState::Ready);
     device.beginPass({.colors = colors});
     EXPECT_NO_THROW(device.applyPipeline(later));
     device.endPass();
@@ -497,7 +497,7 @@ TEST_F(NullDeviceTest, AppliesAPipelineOfAQueueOnlyOnceItCompiled) {
 
     // A pipeline that compiled stays ready while the device holds those that come after it.
     device.holdPipelines(true);
-    EXPECT_FALSE(device.isPipelineCompiling(later));
+    EXPECT_EQ(device.getPipelineState(later), Device::PipelineState::Ready);
 }
 
 // A draw samples no attachment of its own pass, takes images of the type and kind of its texture slots, and reads the bindings and every uniform block that came after its pipeline.

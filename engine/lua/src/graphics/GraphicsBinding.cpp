@@ -1087,6 +1087,7 @@ int GraphicsBinding::open(lua_State* L) {
         {"reduceBuffer", &lua::Binding::native<&GpuAlgorithmsBinding::reduceBuffer>},
         {"compactBuffer", &lua::Binding::native<&GpuAlgorithmsBinding::compactBuffer>},
         {"histogramBuffer", &lua::Binding::native<&GpuAlgorithmsBinding::histogramBuffer>},
+        {"bufferAlgorithmsReady", &lua::Binding::native<&GpuAlgorithmsBinding::bufferAlgorithmsReady>},
         {"newRenderTarget", &lua::Binding::native<&newRenderTarget>},
         {"newVectorImage", &lua::Binding::native<&newVectorImage>},
         {"newImage", &lua::Binding::native<&ImageBinding::create>},

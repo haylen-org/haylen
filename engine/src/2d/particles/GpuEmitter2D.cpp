@@ -152,6 +152,19 @@ void GpuEmitter2D::prepareModules(const EmitterConfig& config) {
     modules = std::move(made);
 }
 
+bool GpuEmitter2D::isReady() {
+    bool ready = programs.isReady();
+    for (const graphics::ComputeProgram& module : modules) {
+        ready = module.isReady(programs.getDevice()) && ready;
+    }
+
+    if (!ready) {
+        gpu.noteWaiting();
+    }
+
+    return ready;
+}
+
 std::string_view GpuEmitter2D::pluginOf(std::string_view module) noexcept {
     const std::size_t dot = module.rfind('.');
     return dot == std::string_view::npos ? module : module.substr(0, dot);

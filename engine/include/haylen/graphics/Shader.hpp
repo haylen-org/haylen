@@ -146,6 +146,9 @@ class Shader final {
     // Returns the program of the name made on the GPU device of the graphics device, making it the first time a draw needs it, after the decode of its code that `request` starts, which it waits for when it has not finished. Throws `std::invalid_argument` when the shader has no such program or no code of it for the language of the device, `ShaderPackageError` when its code does not decode, and `std::runtime_error` when the device rejects it or the program draws in passes of other views than the pass of the caller.
     [[nodiscard]] const Program& getProgram(Device& device, std::string_view program, int views = 1) const;
 
+    // Whether `getProgram` makes the program without waiting for its code or for the stages that the device compiles ahead, both of which this starts when nothing did, so a renderer that can go on without the program asks for it in every frame until it is ready. Throws what `getProgram` throws for a program that the device never runs.
+    [[nodiscard]] bool isProgramReady(Device& device, std::string_view program) const;
+
     // Returns the location of the vertex input of the name in the program as the device reads it, or nothing when the program reads no such input there. Throws `std::invalid_argument` when the shader has no such program or no code of it for the language of the device.
     [[nodiscard]] std::optional<int> findAttribute(Device& device, std::string_view program, std::string_view input) const;
 

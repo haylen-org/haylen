@@ -90,9 +90,9 @@ class Device final : public gpu::Device {
     [[nodiscard]] Image makeView(const ViewDesc& desc) override;
     [[nodiscard]] Image importImage(const ExternalImage& desc) override;
     [[nodiscard]] Image importFrame(ExternalFrame&& desc) override;
-    void prepareProgram(const ProgramDesc& desc, core::SerialQueue& preparations) override;
+    [[nodiscard]] Preparation prepareProgram(const ProgramDesc& desc, core::SerialQueue& preparations) override;
 
-    [[nodiscard]] bool isPipelineCompiling(Pipeline pipeline) const override;
+    [[nodiscard]] PipelineState getPipelineState(Pipeline pipeline) const override;
     [[nodiscard]] PipelineCounts getPipelineCounts() const noexcept override;
     void keepPipelines(core::SerialQueue& queue) override;
     [[nodiscard]] QuerySet makeQuerySet(const QuerySetDesc& desc) override;
@@ -226,7 +226,7 @@ class Device final : public gpu::Device {
         Gl::Enum indexType = Gl::kUnsignedShort;
         std::size_t indexSize = 2;
         PipelineRules::Description description{};
-        PipelineRules::Compile compile = PipelineRules::Compile::Done;
+        PipelineState progress = PipelineState::Ready;
     };
 
     // A set of occlusion queries, with the names of its queries for each frame in flight one after the other.
@@ -300,6 +300,7 @@ class Device final : public gpu::Device {
     [[nodiscard]] Gl::Uint getLayeredView(ImageRecord& record, int mipLevel, int layer);
     [[nodiscard]] Gl::Uint getSingleFramebuffer(Image image, int mipLevel, int layer, std::string_view label);
     [[nodiscard]] StateCache::Raster toRaster(const PipelineDesc& desc) const;
+    [[nodiscard]] Pipeline addPipeline(PipelineRecord record, bool background, Pipeline kept);
     void landPipelines();
 
     void beginFrame();

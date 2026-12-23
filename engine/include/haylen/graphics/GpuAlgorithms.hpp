@@ -101,6 +101,9 @@ class GpuAlgorithms final {
     // Why the device runs none of them, such as a device of WebGL2 without compute programs, in a sentence, or nothing when it runs them.
     [[nodiscard]] static std::optional<std::string> getRefusal(const gpu::Device::Capabilities& capabilities);
 
+    // Whether the programs of the algorithms compiled, so no call of them waits. The first call starts the compiles in the background, where the graphics API allows it, and a call of an algorithm before they ended compiles its programs on the spot. Throws `std::runtime_error` on a device that runs none of them, and with the sentence of a program that does not compile.
+    [[nodiscard]] bool isReady();
+
     // Sorts the keys in their buffer, the lowest first or the highest when the order is descending. Floats sort by their value.
     void sort(const Buffer& keys, const SortOptions& options);
 

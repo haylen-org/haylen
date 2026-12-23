@@ -920,7 +920,9 @@ Device::Program Device::makeProgram(const ProgramDesc& desc) {
 }
 
 // OpenGL compiles and links a program only in its context, which belongs to the frame thread, so a program goes to the driver when it is made, and nothing starts earlier.
-void Device::prepareProgram(const ProgramDesc&, core::SerialQueue&) {}
+Device::Preparation Device::prepareProgram(const ProgramDesc&, core::SerialQueue&) {
+    return {};
+}
 
 StateCache::Raster Device::toRaster(const PipelineDesc& desc) const {
     // A pipeline that draws depth alone, such as into a shadow map, writes no color.
@@ -967,14 +969,18 @@ Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
     PipelineRecord record{.shader = program.shader, .raster = toRaster(desc), .primitive = Conversions::toPrimitive(desc.primitive), .indexed = desc.indexType != IndexType::None, .indexType = Conversions::toIndexType(desc.indexType), .indexSize = Conversions::getIndexSize(desc.indexType), .description = description};
     record.vertexArray = std::make_unique<VertexArray>(*context, desc.buffers, desc.attributes);
     debug.label(Gl::kVertexArray, record.vertexArray->getName(), desc.label);
-    const bool background = desc.compileQueue != nullptr && !record.shader->isCompiled();
-    if (!background) {
+    return addPipeline(std::move(record), desc.compileQueue != nullptr, desc.kept);
+}
+
+// A pipeline that may compile in the background waits for the driver only while it still compiles the program.
+Device::Pipeline Device::addPipeline(PipelineRecord record, bool background, Pipeline kept) {
+    if (!background || record.shader->isCompiled()) {
         record.shader->finish();
-        return {pipelines.add(std::move(record), desc.kept.id)};
+        return {pipelines.add(std::move(record), kept.id)};
     }
 
-    record.compile = PipelineRules::Compile::Running;
-    const Pipeline pipeline{pipelines.add(std::move(record), desc.kept.id)};
+    record.progress = PipelineState::Compiling;
+    const Pipeline pipeline{pipelines.add(std::move(record), kept.id)};
     compilingPipelines.push_back(pipeline.id);
     return pipeline;
 }
@@ -994,9 +1000,9 @@ void Device::landPipelines() {
 
         try {
             record->shader->finish();
-            record->compile = PipelineRules::Compile::Done;
+            record->progress = PipelineState::Ready;
         } catch (const std::exception& error) {
-            record->compile = PipelineRules::Compile::Failed;
+            record->progress = PipelineState::Failed;
             core::Log::error("{}", error.what());
         }
 
@@ -1006,12 +1012,12 @@ void Device::landPipelines() {
 }
 
 // A lost device makes empty pipelines, which compile nothing.
-bool Device::isPipelineCompiling(Pipeline pipeline) const {
+gpu::Device::PipelineState Device::getPipelineState(Pipeline pipeline) const {
     if (isLost()) {
-        return false;
+        return PipelineState::Ready;
     }
 
-    return pipelines.get(pipeline.id).compile == PipelineRules::Compile::Running;
+    return pipelines.get(pipeline.id).progress;
 }
 
 // OpenGL compiles and links whole programs, so those are what it counts and keeps.
@@ -1032,8 +1038,7 @@ Device::Pipeline Device::makeComputePipeline(const ComputePipelineDesc& desc) {
     PipelineRecord record;
     record.shader = program.shader;
     record.description = PipelineRules::checkCompute(program.slots);
-    record.shader->finish();
-    return {pipelines.add(std::move(record), desc.kept.id)};
+    return addPipeline(std::move(record), desc.compileQueue != nullptr, desc.kept);
 }
 
 // Each frame in flight runs the queries of a set in names of its own, so the answers of a frame stay readable while the next one runs the same queries.
@@ -1779,7 +1784,7 @@ void Device::applyPipeline(Pipeline pipeline) {
 
     rules.requirePass();
     PipelineRecord& record = pipelines.get(pipeline.id);
-    PipelineRules::requireCompiled(record.compile);
+    PipelineRules::requireReady(record.progress);
     rules.applyPipeline(pipeline, record.description);
     if (bundles.record(pipeline)) {
         return;
@@ -2213,6 +2218,7 @@ void Device::applyComputePipeline(Pipeline pipeline) {
     }
 
     PipelineRecord& record = pipelines.get(pipeline.id);
+    PipelineRules::requireReady(record.progress);
     rules.applyComputePipeline(pipeline, record.description);
     applied = &record;
     appliedShader = applied->shader.get();
@@ -2322,6 +2328,7 @@ void Device::commit() {
     }
 
     rules.commit();
+    landPipelines();
 
     beginFrame();
     timer.endFrame();

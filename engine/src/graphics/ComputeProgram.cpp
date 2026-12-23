@@ -1,6 +1,7 @@
 #include "haylen/graphics/ComputeProgram.hpp"
 
 #include <algorithm>
+#include <exception>
 #include <format>
 #include <memory>
 #include <stdexcept>
@@ -14,13 +15,15 @@
 
 namespace haylen::graphics {
 
-// What the handles of one compute program share: the shader and the name of the program, the key of its pipeline among those of the shader, and its bindings with the version of the shader they were read from.
+// What the handles of one compute program share: the shader and the name of the program, the key of its pipeline among those of the shader, its bindings with the version of the shader they were read from, and why the program did not compile, for the version of the shader that failed.
 struct ComputeProgram::State {
     Shader shader;
     std::string name;
     std::uint64_t pipelineKey = 0;
     std::vector<Binding> bindings;
     std::optional<std::uint32_t> version;
+    std::exception_ptr failure;
+    std::uint32_t failedVersion = 0;
 };
 
 ComputeProgram::ComputeProgram(Device& device, Shader shader, std::string_view program) : state(std::make_shared<State>()) {
@@ -57,7 +60,7 @@ std::optional<std::size_t> ComputeProgram::findBinding(Device& device, std::stri
 }
 
 std::array<int, 3> ComputeProgram::getWorkgroupSize(Device& device) const {
-    return state->shader.getProgram(device, state->name).workgroupSize;
+    return state->shader.getResource()->getLayout(state->name, device.getGpu()).workgroupSize;
 }
 
 // The reflection of a compute program lists its uniform blocks, storage buffers, storage images and textures, and each texture takes the type of the sampler that samples it.
@@ -67,12 +70,13 @@ void ComputeProgram::read(Device& device) const {
         return;
     }
 
-    const Shader::Program& made = state->shader.getProgram(device, state->name);
-    if (!made.compute) {
+    const ShaderResource& shader = *state->shader.getResource();
+    if (!shader.getInfo(state->name).compute) {
         throw std::invalid_argument(std::format("The shader program \"{}/{}\" is a render program, which runs no dispatch. Name a compute program of the shader.", state->shader.getName(), state->name));
     }
 
-    const ShaderResource::LayoutInfo& layout = state->shader.getResource()->getLayout(state->name, device.getGpu());
+    shader.checkProgram(device.getGpu(), state->name);
+    const ShaderResource::LayoutInfo& layout = shader.getLayout(state->name, device.getGpu());
     state->bindings.clear();
     for (const ShaderResource::Block& block : layout.blocks) {
         state->bindings.push_back({.name = std::string(block.name), .kind = Kind::UniformBuffer, .slot = block.slot, .size = block.size});
@@ -257,14 +261,59 @@ std::string ComputeProgram::describe(const Binding& binding) const {
 }
 
 gpu::Device::Pipeline ComputeProgram::getPipeline(Device& device) const {
+    throwFailure();
     const gpu::Device::Pipeline kept = state->shader.findPipeline(state->pipelineKey);
-    if (kept.isValid()) {
+    if (kept.isValid() && device.getGpu().getPipelineState(kept) == gpu::Device::PipelineState::Ready) {
         return kept;
     }
 
-    const Shader::Program& made = state->shader.getProgram(device, state->name);
-    GpuObject<gpu::Device::Pipeline> pipeline = device.makeComputePipeline({.program = made.program.get(), .label = state->name});
-    return state->shader.keepPipeline(state->pipelineKey, std::move(pipeline));
+    return compile(device, nullptr);
+}
+
+bool ComputeProgram::isReady(Device& device) const {
+    if (advance(device)) {
+        return true;
+    }
+
+    device.followCompile(*this);
+    return false;
+}
+
+// A pipeline that failed in the background compiles once more at once, since only that call says why it failed.
+bool ComputeProgram::advance(Device& device) const {
+    read(device);
+    throwFailure();
+
+    const gpu::Device::Pipeline kept = state->shader.findPipeline(state->pipelineKey);
+    if (!kept.isValid() && !state->shader.isProgramReady(device, state->name)) {
+        return false;
+    }
+
+    const gpu::Device::Pipeline pipeline = kept.isValid() ? kept : compile(device, &device.getPipelineQueue());
+    const gpu::Device::PipelineState progress = device.getGpu().getPipelineState(pipeline);
+    if (progress == gpu::Device::PipelineState::Failed) {
+        compile(device, nullptr);
+    }
+
+    return progress != gpu::Device::PipelineState::Compiling;
+}
+
+gpu::Device::Pipeline ComputeProgram::compile(Device& device, core::SerialQueue* queue) const {
+    try {
+        const Shader::Program& made = state->shader.getProgram(device, state->name);
+        const std::string label = std::format("{}/{}", state->shader.getName(), state->name);
+        return state->shader.keepPipeline(state->pipelineKey, device.makeComputePipeline({.program = made.program.get(), .compileQueue = queue, .label = label}));
+    } catch (...) {
+        state->failure = std::current_exception();
+        state->failedVersion = state->shader.getVersion();
+        throw;
+    }
+}
+
+void ComputeProgram::throwFailure() const {
+    if (state->failure && state->failedVersion == state->shader.getVersion()) {
+        std::rethrow_exception(state->failure);
+    }
 }
 
 // Each sampler of the program takes the sampler of the texture it samples, and one that the program declares and samples nothing with takes a plain one.

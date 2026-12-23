@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <bit>
+#include <chrono>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -569,6 +570,8 @@ TEST_P(GpuRenderer2DTest, SimulatesParticlesOnTheGpuAsTheCpuDoes) {
     if (!plugin.getGpuSimulation()->isAvailable()) {
         GTEST_SKIP() << "The device runs no compute programs with indirect arguments, so its emitters simulate on the CPU.";
     }
+
+    ASSERT_TRUE(fixture->frameUntil([&plugin] { return plugin.getGpuSimulation()->getPrograms().isReady(); }, std::chrono::seconds(60))) << "The programs of the simulation never compiled.";
 
     const graphics::Texture dot = fixture->engine().getGraphics().createTexture(graphics::Image(4, 4, math::Color::white()));
     const particles2d::EmitterConfig config{.texture = dot, .rate = 0.0F, .maxParticles = 64, .lifetime = {2.0F, 2.0F}, .speed = {30.0F, 30.0F}, .direction = 0.0F, .spread = 0.0F, .gravity = {0.0F, 20.0F}, .startSize = {6.0F, 6.0F}, .endSize = {2.0F, 2.0F}, .colors = {math::Color::fromHex(0xFFD166FFU), math::Color::fromHex(0xEF476FFFU)}};

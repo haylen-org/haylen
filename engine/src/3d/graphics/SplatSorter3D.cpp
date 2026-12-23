@@ -19,6 +19,13 @@ bool SplatSorter3D::sorts(const gpu::Device::Capabilities& capabilities, std::si
     return !graphics::GpuAlgorithms::getRefusal(capabilities) && writes && capabilities.maxStorageBufferSize >= splats * sizeof(std::uint32_t);
 }
 
+// Every program is asked, so all of them compile side by side.
+bool SplatSorter3D::isReady(graphics::FrameComposer& composer) const {
+    const bool arranges = !device.getGpu().getCapabilities().indirectBuffers || finish.isReady(device);
+    const std::array<bool, 3> ready{keys.isReady(device), write.isReady(device), composer.getAlgorithms().isReady()};
+    return arranges && ready[0] && ready[1] && ready[2];
+}
+
 SplatSorter3D::Order SplatSorter3D::makeOrder(std::size_t splats) const {
     const std::array<std::int32_t, 4> counts{static_cast<std::int32_t>(splats)};
     Order made;

@@ -171,7 +171,7 @@ struct Device::Native {
         float depthBiasSlope = 0.0F;
         std::size_t buffers = 0;
         PipelineRules::Description description{};
-        PipelineRules::Compile compile = PipelineRules::Compile::Done;
+        PipelineState progress = PipelineState::Ready;
     };
 
     // The occlusion queries of a set, whose answers the GPU writes into a buffer of each frame in flight.
@@ -184,11 +184,12 @@ struct Device::Native {
     struct CompiledPipeline {
         std::uint64_t pipeline = 0;
         id<MTLRenderPipelineState> state = nil;
+        id<MTLComputePipelineState> computeState = nil;
         std::string label;
         std::string error{};
     };
 
-    // The pipelines that the threads of Metal finished, which the frame thread lands at the start of a pass, and which outlive a device whose compilations still run.
+    // The pipelines that the threads of Metal finished, which the frame thread lands at the start of a pass and at the end of a frame, and which outlive a device whose compilations still run.
     struct Compilations {
         std::mutex mutex;
         std::vector<CompiledPipeline> finished;
@@ -270,7 +271,12 @@ struct Device::Native {
     void loadComputeStage(ProgramEntry& entry, const ProgramDesc& desc);
     [[nodiscard]] id<MTLRenderPipelineState> makePipelineState(MTLRenderPipelineDescriptor* described, std::string_view label);
     void compilePipeline(MTLRenderPipelineDescriptor* described, std::uint64_t pipeline, std::string_view label);
+    void compileComputePipeline(id<MTLFunction> function, MTLSize threads, std::uint64_t pipeline, std::string_view label);
     void landPipelines();
+
+    // The sentence that refuses a kernel whose registers leave fewer threads to a threadgroup than its workgroups hold, which cannot run on the GPU, or an empty text.
+    [[nodiscard]] static std::string checkWorkgroup(id<MTLComputePipelineState> state, MTLSize threads, std::string_view label);
+    [[nodiscard]] static std::string describeFailure(NSError* error);
 
     void releaseRetired(std::uint64_t completed);
     void collectQueries(bool failed);
@@ -953,7 +959,7 @@ id<MTLRenderPipelineState> Device::Native::makePipelineState(MTLRenderPipelineDe
         NSError* error = nil;
         state = [device newRenderPipelineStateWithDescriptor:described error:&error];
         if (state == nil) {
-            failure = error == nil ? "It gave no reason." : error.localizedDescription.UTF8String;
+            failure = describeFailure(error);
         }
     }
 
@@ -979,9 +985,40 @@ void Device::Native::compilePipeline(MTLRenderPipelineDescriptor* described, std
     // clang-format on
 }
 
+void Device::Native::compileComputePipeline(id<MTLFunction> function, MTLSize threads, std::uint64_t pipeline, std::string_view label) {
+    std::shared_ptr<Compilations> held = compilations;
+    CompiledPipeline compiled{.pipeline = pipeline, .label = std::string(label)};
+    // clang-format off
+    [device newComputePipelineStateWithFunction:function completionHandler:^(id<MTLComputePipelineState> state, NSError* error) {
+        platform::BoundaryGuard::run("newComputePipelineStateWithFunction", [&] {
+            CompiledPipeline finished = compiled;
+            if (state != nil) {
+                finished.error = checkWorkgroup(state, threads, finished.label);
+                finished.computeState = finished.error.empty() ? state : nil;
+            }
+
+            receivePipeline(*held, std::move(finished), error);
+        });
+    }];
+    // clang-format on
+}
+
+std::string Device::Native::checkWorkgroup(id<MTLComputePipelineState> state, MTLSize threads, std::string_view label) {
+    const NSUInteger invocations = threads.width * threads.height * threads.depth;
+    if (invocations <= state.maxTotalThreadsPerThreadgroup) {
+        return {};
+    }
+
+    return std::format("The compute pipeline \"{}\" runs {} invocations in a workgroup, and the GPU \"{}\" runs at most {} of its program. Give its compute stage smaller workgroups.", label, invocations, state.device.name.UTF8String, state.maxTotalThreadsPerThreadgroup);
+}
+
+std::string Device::Native::describeFailure(NSError* error) {
+    return error == nil ? "It gave no reason." : error.localizedDescription.UTF8String;
+}
+
 void Device::Native::receivePipeline(Compilations& landing, CompiledPipeline compiled, NSError* error) {
-    if (compiled.state == nil) {
-        compiled.error = error == nil ? "It gave no reason." : error.localizedDescription.UTF8String;
+    if (compiled.state == nil && compiled.computeState == nil && compiled.error.empty()) {
+        compiled.error = std::format("Metal could not make the pipeline \"{}\". {}", compiled.label, describeFailure(error));
     }
 
     const std::lock_guard lock(landing.mutex);
@@ -1002,9 +1039,10 @@ void Device::Native::landPipelines() {
         }
 
         entry->state = compiled.state;
-        entry->compile = compiled.state != nil ? PipelineRules::Compile::Done : PipelineRules::Compile::Failed;
-        if (compiled.state == nil) {
-            core::Log::error("Metal could not make the pipeline \"{}\". {}", compiled.label, compiled.error);
+        entry->computeState = compiled.computeState;
+        entry->progress = compiled.error.empty() ? PipelineState::Ready : PipelineState::Failed;
+        if (entry->progress == PipelineState::Failed) {
+            core::Log::error("{}", compiled.error);
         } else {
             tally.record(false);
         }
@@ -1559,22 +1597,23 @@ gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
     return {native->programs.add(std::move(entry), desc.kept.id)};
 }
 
-void Device::prepareProgram(const ProgramDesc& desc, core::SerialQueue& preparations) {
+gpu::Device::Preparation Device::prepareProgram(const ProgramDesc& desc, core::SerialQueue& preparations) {
     if (isLost()) {
-        return;
+        return {};
     }
 
-    if (!desc.vertex.source.empty()) {
-        native->libraries.prepare(desc.vertex.source, desc.vertex.bytecode, preparations);
+    std::vector<std::function<bool()>> stages;
+    for (const StageCode* stage : {&desc.vertex, &desc.fragment, &desc.compute}) {
+        if (!stage->source.empty()) {
+            stages.push_back(native->libraries.prepare(stage->source, stage->bytecode, preparations));
+        }
     }
 
-    if (!desc.fragment.source.empty()) {
-        native->libraries.prepare(desc.fragment.source, desc.fragment.bytecode, preparations);
-    }
-
-    if (!desc.compute.source.empty()) {
-        native->libraries.prepare(desc.compute.source, desc.compute.bytecode, preparations);
-    }
+    // clang-format off
+    return Preparation([stages = std::move(stages)] {
+        return std::ranges::all_of(stages, [](const std::function<bool()>& ended) { return ended(); });
+    });
+    // clang-format on
 }
 
 gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
@@ -1648,7 +1687,7 @@ gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
     }
 
     const bool background = desc.compileQueue != nullptr;
-    entry.compile = background ? PipelineRules::Compile::Running : PipelineRules::Compile::Done;
+    entry.progress = background ? PipelineState::Compiling : PipelineState::Ready;
     if (!background) {
         entry.state = native->makePipelineState(made, desc.label);
         native->tally.record(false);
@@ -1665,7 +1704,6 @@ gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
     return pipeline;
 }
 
-// A compute pipeline compiles at once, and a kernel whose registers leave fewer threads to a threadgroup than its workgroups hold cannot run on the GPU.
 gpu::Device::Pipeline Device::makeComputePipeline(const ComputePipelineDesc& desc) {
     if (isLost()) {
         return {native->pipelines.reserve()};
@@ -1673,12 +1711,23 @@ gpu::Device::Pipeline Device::makeComputePipeline(const ComputePipelineDesc& des
 
     const Native::ProgramEntry& program = native->requireProgram(desc.program);
     Native::PipelineEntry entry{.program = desc.program, .description = PipelineRules::checkCompute(program.slots)};
+    RetireQueue<id>::Hold room = native->retired.hold();
+    if (desc.compileQueue != nullptr) {
+        entry.progress = PipelineState::Compiling;
+        id<MTLFunction> function = program.compute;
+        const MTLSize workgroup = program.workgroup;
+        const Pipeline pipeline{native->pipelines.add(std::move(entry), desc.kept.id)};
+        room.keep();
+        native->compileComputePipeline(function, workgroup, pipeline.id, desc.label);
+        return pipeline;
+    }
+
     std::string failure;
     @autoreleasepool {
         NSError* error = nil;
         entry.computeState = [native->device newComputePipelineStateWithFunction:program.compute error:&error];
         if (entry.computeState == nil) {
-            failure = error == nil ? "It gave no reason." : error.localizedDescription.UTF8String;
+            failure = Native::describeFailure(error);
         }
     }
 
@@ -1687,24 +1736,23 @@ gpu::Device::Pipeline Device::makeComputePipeline(const ComputePipelineDesc& des
     }
 
     native->tally.record(false);
-    const NSUInteger invocations = program.workgroup.width * program.workgroup.height * program.workgroup.depth;
-    if (invocations > entry.computeState.maxTotalThreadsPerThreadgroup) {
-        throw std::runtime_error(std::format("The compute pipeline \"{}\" runs {} invocations in a workgroup, and the GPU \"{}\" runs at most {} of its program. Give its compute stage smaller workgroups.", desc.label, invocations, native->device.name.UTF8String, entry.computeState.maxTotalThreadsPerThreadgroup));
+    const std::string refusal = Native::checkWorkgroup(entry.computeState, program.workgroup, desc.label);
+    if (!refusal.empty()) {
+        throw std::runtime_error(refusal);
     }
 
-    RetireQueue<id>::Hold room = native->retired.hold();
     const Pipeline pipeline{native->pipelines.add(std::move(entry), desc.kept.id)};
     room.keep();
     return pipeline;
 }
 
 // A lost device makes empty pipelines, which compile nothing.
-bool Device::isPipelineCompiling(Pipeline pipeline) const {
+gpu::Device::PipelineState Device::getPipelineState(Pipeline pipeline) const {
     if (isLost()) {
-        return false;
+        return PipelineState::Ready;
     }
 
-    return native->pipelines.get(pipeline.id).compile == PipelineRules::Compile::Running;
+    return native->pipelines.get(pipeline.id).progress;
 }
 
 // Metal answers a pipeline that an earlier run compiled from its own cache without telling it from one that it compiles now, so each one counts as compiled.
@@ -2134,7 +2182,7 @@ void Device::applyPipeline(Pipeline pipeline) {
 
     native->rules.requirePass();
     const Native::PipelineEntry& entry = native->pipelines.get(pipeline.id);
-    PipelineRules::requireCompiled(entry.compile);
+    PipelineRules::requireReady(entry.progress);
     native->rules.applyPipeline(pipeline, entry.description);
     if (native->bundles.record(pipeline)) {
         return;
@@ -2410,6 +2458,7 @@ void Device::applyComputePipeline(Pipeline pipeline) {
     }
 
     const Native::PipelineEntry& entry = native->pipelines.get(pipeline.id);
+    PipelineRules::requireReady(entry.progress);
     native->rules.applyComputePipeline(pipeline, entry.description);
     native->computeProgram = entry.program;
     native->workgroup = native->requireProgram(entry.program).workgroup;
@@ -2639,6 +2688,7 @@ void Device::commit() {
     }
 
     native->rules.commit();
+    native->landPipelines();
 
     submitTransfers();
 

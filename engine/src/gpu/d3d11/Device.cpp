@@ -861,12 +861,12 @@ void Device::makeStages(const ProgramDesc& desc, ProgramRecord& record) {
     setName(*record.fragment.Get(), desc.label);
 }
 
-void Device::prepareProgram(const ProgramDesc& desc, core::SerialQueue&) {
+gpu::Device::Preparation Device::prepareProgram(const ProgramDesc& desc, core::SerialQueue&) {
     if (isLost()) {
-        return;
+        return {};
     }
 
-    compiler->prepare(desc);
+    return compiler->prepare(desc);
 }
 
 // Direct3D 11 has no pipelines of its own, so what it compiles and keeps is the bytecode of the stages, from which the driver makes its shaders.

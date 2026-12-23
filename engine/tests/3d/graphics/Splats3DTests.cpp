@@ -110,7 +110,8 @@ TEST_F(Splats3DTest, BlendsTheCloudsOfAColorSpaceInOneLayer) {
     const std::size_t empty = getLastFrame().passes.size();
 
     static_cast<void>(add(create(getData())));
-    fixture.frames(2);
+    fixture.frames(1);
+    ASSERT_TRUE(fixture.frameUntil([this] { return fixture.engine().isFrameComplete(); })) << "The programs that order the cloud never compiled.";
     ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
     EXPECT_EQ(getLastFrame().passes.size(), empty + 2) << "The cloud draws into its layer, and the layer covers the view.";
 
@@ -157,7 +158,10 @@ TEST(Splats3DDeviceTest, OrdersACloudOnlyWhenItsViewMoves) {
             engine.getService<Renderer3D>().render(world, camera);
         }));
         // clang-format on
-        fixture.frames(3);
+        // The first frames wait for the programs that order the cloud, which compile in the background.
+        fixture.frames(1);
+        ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.engine().isFrameComplete(); }));
+        fixture.frames(1);
         ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
         const auto& device = dynamic_cast<const gpu::NullDevice&>(fixture.engine().getGraphics().getGpu());
         EXPECT_EQ(device.getLastFrame().dispatches, 0) << computes;

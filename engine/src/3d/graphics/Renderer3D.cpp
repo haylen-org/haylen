@@ -99,6 +99,7 @@
 #include "haylen/debug/DrawerProvider.hpp"
 #include "haylen/debug/ObjectCounter.hpp"
 #include "haylen/gpu/SurfaceTurn.hpp"
+#include "haylen/graphics/ComputeProgram.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/FramePass.hpp"
@@ -940,7 +941,10 @@ struct Renderer3D::State {
         std::vector<ReflectionEnvironment> reflectionEnvironments;
         std::vector<LightClusters3D::Light> clusterLights;
         LightClusters3D clusters;
-        std::optional<LightCulling3D> culling;
+        std::optional<LightCulling3D> lightCulling;
+
+        // Whether compute programs list the lights of the clusters of this frame, which the CPU does until they compiled.
+        bool culledLights = false;
         graphics::Buffer lightsBuffer;
         std::optional<LightsBlock> writtenLights;
 
@@ -1418,6 +1422,14 @@ struct Renderer3D::State {
         std::array<std::array<float, 4>, 2> turn{};
     };
 
+    // The compute programs that cull copies, in the order of `kCullingPrograms`.
+    enum class CullingProgram : std::uint8_t {
+        Frustum,
+        Occlusion,
+        FirstLevel,
+        Level,
+    };
+
     // The programs of the sky queue that show a background: the flat background image, a panorama of the background around the view and the background of the environment.
     enum class SkyProgram : std::uint8_t {
         Image,
@@ -1865,6 +1877,7 @@ struct Renderer3D::State {
 
     [[nodiscard]] bool waitsForShaders();
     [[nodiscard]] bool waitsForPipeline(gpu::Device::Pipeline pipeline);
+    [[nodiscard]] bool waitsForCaster(gpu::Device::Pipeline pipeline, std::uint32_t casterBits);
     void loadShaders();
     void loadLtcTable();
     [[nodiscard]] math::Rect2D getDestination(std::size_t destination) const;
@@ -2011,7 +2024,8 @@ struct Renderer3D::State {
     [[nodiscard]] static std::uint32_t getCullingCopies(const Draw& draw, const RenderWorld3D::Instances& instances);
     static void cullDraw(Draw& draw, Stream& stream, const RenderWorld3D::Instances& instances, std::span<const math::Plane3D> planes, InstanceCulling3D::Test test, bool casts);
     void writeCulling(View& view);
-    [[nodiscard]] gpu::Device::Pipeline getCullingPipeline(std::size_t program);
+    [[nodiscard]] bool isCullingReady(InstanceCulling3D::Test test) const;
+    [[nodiscard]] gpu::Device::Pipeline getCullingPipeline(CullingProgram program) const;
     void cullCopies(View& view);
     void drawPyramid(View& view);
     static void keepLevels(View& view);
@@ -2253,13 +2267,16 @@ struct Renderer3D::State {
     bool computesClusters = false;
     std::optional<graphics::Shader> clustersShader;
 
-    // The compute program that bends the skinned and morphed casters of the shadow maps once for every pose, on a device that `MeshDeformation3D::preskins` names while the app keeps the package `preskin3d`, under the key of its one pipeline.
-    std::optional<graphics::Shader> preskinShader;
-    static constexpr std::uint64_t kPreskinKey = 0;
+    // The compute program that bends the skinned and morphed casters of the shadow maps once for every pose, on a device that `MeshDeformation3D::preskins` names while the app keeps the package `preskin3d`.
+    std::optional<graphics::ComputeProgram> preskinProgram;
+
+    // Whether the casters of the view that draws are bent, which they are not while the program compiles.
+    bool preskinned = false;
+    bool bendsCasters = false;
     static constexpr std::string_view kPreskinProgram = "preskin3d";
 
-    // The compute programs that cull the copies of the draws of many copies, on a device that `cullsCopies` names, under a key for each of their pipelines, and the surfaces that hide copies: the most that a view draws, the smallest share of the narrower side of the view that one covers and the most indices it draws, past which its draw costs more than it saves.
-    std::optional<graphics::Shader> cullingShader;
+    // The compute programs that cull the copies of the draws of many copies, on a device that `cullsCopies` names, in the order of `CullingProgram`, and the surfaces that hide copies: the most that a view draws, the smallest share of the narrower side of the view that one covers and the most indices it draws, past which its draw costs more than it saves.
+    std::vector<graphics::ComputeProgram> cullingPrograms;
     static constexpr std::array<std::string_view, 4> kCullingPrograms{"culling3d_frustum", "culling3d_occlusion", "culling3d_first_level", "culling3d_level"};
     static constexpr std::size_t kMaxOccluders = 64;
     static constexpr float kOccluderShare = 0.1F;
@@ -3641,10 +3658,21 @@ bool Renderer3D::State::waitsForShaders() {
 
 // The pipelines of the surfaces compile asynchronously on a device that compiles them in the background, so the draws of a view start them side by side, and a draw whose pipeline still compiles is skipped and counted.
 bool Renderer3D::State::waitsForPipeline(gpu::Device::Pipeline pipeline) {
-    if (!device.getGpu().isPipelineCompiling(pipeline)) {
+    if (device.getGpu().getPipelineState(pipeline) != gpu::Device::PipelineState::Compiling) {
         return false;
     }
 
+    ++stats.waitingDraws;
+    return true;
+}
+
+// A caster that a compute program bends waits for that program as it waits for its pipeline, since the positions it draws come from both.
+bool Renderer3D::State::waitsForCaster(gpu::Device::Pipeline pipeline, std::uint32_t casterBits) {
+    if ((casterBits & ShadowPlanner3D::kPreskinnedBit) == 0 || preskinned) {
+        return waitsForPipeline(pipeline);
+    }
+
+    bendsCasters = true;
     ++stats.waitingDraws;
     return true;
 }
@@ -3682,13 +3710,17 @@ void Renderer3D::State::loadShaders() {
     }
 
     if (MeshDeformation3D::preskins(device.getGpu().getCapabilities()) && !shaders.getFeatures().findMissingPackage(kPreskinProgram)) {
-        preskinShader = shaders.get(kPreskinProgram);
-        preskinShader->prepare(device);
+        graphics::Shader shader = shaders.get(kPreskinProgram);
+        shader.prepare(device);
+        preskinProgram.emplace(device, std::move(shader), kPreskinProgram);
     }
 
     if (deviceSupport.getTier() == Tier3D::Modern && cullsCopies(device.getGpu().getCapabilities())) {
-        cullingShader = shaders.get("culling3d");
-        cullingShader->prepare(device);
+        graphics::Shader shader = shaders.get("culling3d");
+        shader.prepare(device);
+        for (const std::string_view name : kCullingPrograms) {
+            cullingPrograms.emplace_back(device, shader, name);
+        }
     }
 
     exposureShader = shaders.get("exposure3d");
@@ -5064,13 +5096,13 @@ void Renderer3D::State::answerLevels(View& view) {
                 continue;
             }
 
-            level.waits = gpu.isPipelineCompiling(getMeshPipeline(shader, meshState, color | mask, mesh, view)) || level.waits;
+            level.waits = gpu.getPipelineState(getMeshPipeline(shader, meshState, color | mask, mesh, view)) == gpu::Device::PipelineState::Compiling || level.waits;
             if (drawsSurface) {
-                level.waits = gpu.isPipelineCompiling(getSurfacePipeline(shader, surface | mask | surfaceBits, mesh, view, false, false, render)) || level.waits;
+                level.waits = gpu.getPipelineState(getSurfacePipeline(shader, surface | mask | surfaceBits, mesh, view, false, false, render)) == gpu::Device::PipelineState::Compiling || level.waits;
             }
 
             if (drawsDepth) {
-                level.waits = gpu.isPipelineCompiling(getSurfacePipeline(shader, surface | mask | getViewBits(view), mesh, view, true, false, render)) || level.waits;
+                level.waits = gpu.getPipelineState(getSurfacePipeline(shader, surface | mask | getViewBits(view), mesh, view, true, false, render)) == gpu::Device::PipelineState::Compiling || level.waits;
             }
         }
 
@@ -5349,14 +5381,25 @@ void Renderer3D::State::collectOccluders(View& view, const RenderWorld3D::Instan
     }
 }
 
-// The copies of the batches that a view sees, and those of its cascades of shadows, leave their culling to the GPU, while the CPU culled every instance of a run by the frustum already, so a run goes to the GPU only where occluders may hide its instances. A cascade tests the four planes of its sides, since a caster in front of its near plane still casts into it.
+// The copies of the batches that a view sees, and those of its cascades of shadows, leave their culling to the GPU, while the CPU culled every instance of a run by the frustum already, so a run goes to the GPU only where occluders may hide its instances. A cascade tests the four planes of its sides, since a caster in front of its near plane still casts into it. The programs decide only which copies the view cannot see, so while they compile the view draws every copy and shows the same image.
 void Renderer3D::State::listCulling(View& view, const RenderWorld3D::Instances& instances) const {
     view.occluderDraws.clear();
-    if (!cullingShader) {
+    if (cullingPrograms.empty()) {
         return;
     }
 
-    if (hidesCopies(view) && std::ranges::any_of(view.draws, [&](const Draw& draw) { return getCullingCopies(draw, instances) >= InstanceCulling3D::kMinCopies; })) {
+    const auto many = [&](const Draw& draw) { return getCullingCopies(draw, instances) >= InstanceCulling3D::kMinCopies; };
+    const bool surfaces = std::ranges::any_of(view.draws, many);
+    bool shadows = false;
+    for (std::size_t tile = 0; tile < view.shadows.cascadeCount && !shadows; ++tile) {
+        shadows = std::ranges::any_of(view.casters[tile], many) || std::ranges::any_of(view.transparentCasters[tile], many);
+    }
+
+    if ((!surfaces && !shadows) || !isCullingReady(InstanceCulling3D::Test::Planes)) {
+        return;
+    }
+
+    if (surfaces && hidesCopies(view) && isCullingReady(InstanceCulling3D::Test::Occluders)) {
         collectOccluders(view, instances);
     }
 
@@ -6238,7 +6281,12 @@ void Renderer3D::State::buildClusters(View& view, std::size_t globals, std::size
     const bool stereo = view.eyeLayer == 0;
     const math::Mat4 sightMatrix = stereo ? view.group.getViewMatrix() : view.viewMatrix;
     const LightClusters3D::Frame sight{.view = sightMatrix, .projection = stereo ? view.groupProjection : view.projection, .nearPlane = stereo ? view.group.nearPlane : view.camera.nearPlane, .width = view.width, .height = view.height};
-    if (computesClusters) {
+    if (computesClusters && !view.picks && !view.lightCulling) {
+        view.lightCulling.emplace(device, *clustersShader, lightBudget + static_cast<std::uint32_t>(RenderWorld3D::kMaxViewDecals));
+    }
+
+    view.culledLights = computesClusters && !view.picks && view.lightCulling->isReady();
+    if (view.culledLights) {
         view.clusters.plan(sight, view.clusterLights);
     } else {
         view.clusters.build(sight, view.clusterLights);
@@ -6309,12 +6357,8 @@ void Renderer3D::State::prepareClusters(View& view) {
             device.writeBuffer(view.lightRecordsBuffer, kProfilesVectors * 4 * sizeof(float), std::as_bytes(std::span(view.writtenRecords)));
         }
 
-        if (clustersChanged && computesClusters) {
-            if (!view.culling) {
-                view.culling.emplace(device, *clustersShader, lightBudget + static_cast<std::uint32_t>(RenderWorld3D::kMaxViewDecals));
-            }
-
-            view.culling->dispatch(composer, view.clusters, view.clusterBuffer);
+        if (clustersChanged && view.culledLights) {
+            view.lightCulling->dispatch(composer, view.clusters, view.clusterBuffer);
         } else if (clustersChanged) {
             device.writeBuffer(view.clusterBuffer, 0, view.clusters.getWords());
         }
@@ -6863,7 +6907,7 @@ void Renderer3D::State::reserveIndices(std::size_t count) {
     indexCapacity = std::max({kInitialCapacity, count, indexCapacity * 2});
     std::vector<std::uint32_t> indices(indexCapacity);
     std::iota(indices.begin(), indices.end(), 0U);
-    instanceIndices = device.createBuffer(std::as_bytes(std::span(indices)), {.usage = {.vertex = true, .storage = cullingShader.has_value()}, .update = gpu::Device::BufferUpdate::Immutable, .label = "haylen-instance-indices3d"});
+    instanceIndices = device.createBuffer(std::as_bytes(std::span(indices)), {.usage = {.vertex = true, .storage = !cullingPrograms.empty()}, .update = gpu::Device::BufferUpdate::Immutable, .label = "haylen-instance-indices3d"});
 }
 
 // A stream holds the records of the runs of its draws one after another, gathered from the copy of the records of its world. A stream with the places of the frame before takes again only the records that changed, and one with other places takes every record. On the modern tier it holds the places of the runs alone, the indices of their records in the storage buffer of the world, which it takes again only when the places change.
@@ -6913,7 +6957,7 @@ void Renderer3D::State::writeStreamIndices(Stream& stream) {
     const std::size_t count = stream.runPlaces.size();
     if (!stream.buffer.isValid() || stream.capacity < count) {
         stream.capacity = std::max({kInitialCapacity, count, stream.capacity * 2});
-        stream.buffer = device.createBuffer(stream.capacity * kInstanceIndexSize, {.usage = {.vertex = true, .storage = cullingShader.has_value()}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-runs3d", .announcesLoss = false});
+        stream.buffer = device.createBuffer(stream.capacity * kInstanceIndexSize, {.usage = {.vertex = true, .storage = !cullingPrograms.empty()}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-runs3d", .announcesLoss = false});
     }
 
     const std::span<const std::byte> written = std::as_bytes(std::span(stream.runPlaces));
@@ -7095,13 +7139,22 @@ void Renderer3D::State::writeCulling(View& view) {
     stats.uploadedBytes += stream.culling.write(device, {.viewProjection = view.viewProjection, .width = view.width, .height = view.height, .depthScale = halves ? 0.5F : 1.0F, .depthOffset = halves ? 0.5F : 0.0F, .reversed = depth.reversedDepth});
 }
 
-gpu::Device::Pipeline Renderer3D::State::getCullingPipeline(std::size_t program) {
-    if (const gpu::Device::Pipeline found = cullingShader->findPipeline(program); found.isValid()) {
-        return found;
+// Every program that a test runs is asked, so they compile side by side.
+bool Renderer3D::State::isCullingReady(InstanceCulling3D::Test test) const {
+    if (test == InstanceCulling3D::Test::Planes) {
+        return cullingPrograms[static_cast<std::size_t>(CullingProgram::Frustum)].isReady(device);
     }
 
-    const std::string_view name = kCullingPrograms[program];
-    return cullingShader->keepPipeline(program, device.makeComputePipeline({.program = cullingShader->getProgram(device, name).program.get(), .label = name}));
+    bool ready = true;
+    for (const CullingProgram program : {CullingProgram::Occlusion, CullingProgram::FirstLevel, CullingProgram::Level}) {
+        ready = cullingPrograms[static_cast<std::size_t>(program)].isReady(device) && ready;
+    }
+
+    return ready;
+}
+
+gpu::Device::Pipeline Renderer3D::State::getCullingPipeline(CullingProgram program) const {
+    return cullingPrograms[static_cast<std::size_t>(program)].getPipeline(device);
 }
 
 // The first view that draws from a stream culls the copies of its draws and of the cascades of its shadows by their planes, before the shadows draw, and the surfaces that hide copies draw their depth for the pyramid that the other copies ask. A pass of two views draws every copy, since the copies of a pass follow the arguments of its draws alone.
@@ -7114,12 +7167,12 @@ void Renderer3D::State::cullCopies(View& view) {
     composer.pushDebugGroup("haylen-culling3d");
 
     if (culling.has(InstanceCulling3D::Test::Planes)) {
-        stats.testedCopies += culling.dispatch(device, composer, {.test = InstanceCulling3D::Test::Planes, .pipeline = getCullingPipeline(0), .castsOnly = getViews(view) == 2});
+        stats.testedCopies += culling.dispatch(device, composer, {.test = InstanceCulling3D::Test::Planes, .pipeline = getCullingPipeline(CullingProgram::Frustum), .castsOnly = getViews(view) == 2});
     }
 
     if (culling.has(InstanceCulling3D::Test::Occluders)) {
         drawPyramid(view);
-        stats.testedCopies += culling.dispatch(device, composer, {.test = InstanceCulling3D::Test::Occluders, .pipeline = getCullingPipeline(1), .pyramid = view.pyramid.getLevels().getGpuBuffer()});
+        stats.testedCopies += culling.dispatch(device, composer, {.test = InstanceCulling3D::Test::Occluders, .pipeline = getCullingPipeline(CullingProgram::Occlusion), .pyramid = view.pyramid.getLevels().getGpuBuffer()});
     }
 
     composer.popDebugGroup();
@@ -7141,21 +7194,18 @@ void Renderer3D::State::drawPyramid(View& view) {
     }
 
     composer.endPass();
-    view.pyramid.build(device, composer, {.first = getCullingPipeline(2), .later = getCullingPipeline(3)});
+    view.pyramid.build(device, composer, {.first = getCullingPipeline(CullingProgram::FirstLevel), .later = getCullingPipeline(CullingProgram::Level)});
 }
 
-// The skinned and morphed casters of every world that the frame draws bend before the first shadow map, through the one compute pipeline of `preskin3d`.
+// The skinned and morphed casters of every world that the frame draws bend before the first shadow map. While `preskin3d` compiles, the casters that it bends wait with it and stay listed for the next frame.
 void Renderer3D::State::preskinCasters() {
-    if (!preskinShader) {
+    bendsCasters = bendsCasters || std::ranges::any_of(buffers, [](const WorldBuffer& buffer) { return buffer.drawn && buffer.deformations.getPositions().isValid(); });
+    preskinned = preskinProgram && bendsCasters && preskinProgram->isReady(device);
+    if (!preskinned) {
         return;
     }
 
-    gpu::Device::Pipeline pipeline = preskinShader->findPipeline(kPreskinKey);
-    if (!pipeline.isValid()) {
-        const graphics::Shader::Program& program = preskinShader->getProgram(device, kPreskinProgram);
-        pipeline = preskinShader->keepPipeline(kPreskinKey, device.makeComputePipeline({.program = program.program.get(), .label = kPreskinProgram}));
-    }
-
+    const gpu::Device::Pipeline pipeline = preskinProgram->getPipeline(device);
     for (WorldBuffer& buffer : buffers) {
         if (buffer.drawn) {
             buffer.deformations.preskin(device, composer, pipeline);
@@ -7488,7 +7538,7 @@ std::uint32_t Renderer3D::State::getCasterBits(const CasterPass& pass, const Mes
         bits |= ShadowPlanner3D::kCausticsBit | (mesh.has(MeshData3D::Semantic::Normal) ? ShadowPlanner3D::kNormalBit : 0U);
     }
 
-    return pass.shadows && preskinShader && takesPreskinned(bits) ? bits | ShadowPlanner3D::kPreskinnedBit : bits;
+    return pass.shadows && preskinProgram && takesPreskinned(bits) ? bits | ShadowPlanner3D::kPreskinnedBit : bits;
 }
 
 // Starts the pipeline of a caster and counts it while it compiles, without a draw, so a preparation touches no shadow that the views show.
@@ -7500,7 +7550,8 @@ void Renderer3D::State::prepareCaster(const CasterPass& pass, const Draw& caster
     }
 
     const Material3D& material = getMaterial(pass.instances.materials[caster.place], submesh.material);
-    static_cast<void>(waitsForPipeline(getCasterPipeline(getSurfaceShader(material), getCasterBits(pass, mesh, material) | getDrawBits(caster, mesh), mesh, pass.format, pass.samples, pass.label)));
+    const std::uint32_t bits = getCasterBits(pass, mesh, material);
+    static_cast<void>(waitsForCaster(getCasterPipeline(getSurfaceShader(material), bits | getDrawBits(caster, mesh), mesh, pass.format, pass.samples, pass.label), bits));
 }
 
 // The casters of a world that prepares compile for every kind of shadow map that its lights in sight draw, wherever the casters stand, and for the depth of the occluders of a view that hides copies, with the programs that cull them.
@@ -7518,11 +7569,11 @@ void Renderer3D::State::prepareCasters(const View& view) {
         }
     }
 
-    const bool hides = cullingShader && hidesCopies(view);
-    if (cullingShader) {
-        for (std::size_t program = 0; program < (hides ? kCullingPrograms.size() : 1); ++program) {
-            static_cast<void>(getCullingPipeline(program));
-        }
+    const bool hides = !cullingPrograms.empty() && hidesCopies(view);
+    if (!cullingPrograms.empty()) {
+        const bool planes = isCullingReady(InstanceCulling3D::Test::Planes);
+        const bool occluders = !hides || isCullingReady(InstanceCulling3D::Test::Occluders);
+        stats.waitingDraws += planes && occluders ? 0U : 1U;
     }
 
     const RenderWorld3D::Instances instances = view.world->getInstances();
@@ -7580,7 +7631,7 @@ void Renderer3D::State::drawCaster(CasterPass& pass, const Draw& caster) {
     const Material3D& material = getMaterial(pass.instances.materials[caster.place], submesh.material);
     const std::uint32_t bits = getCasterBits(pass, mesh, material);
     const bool focuses = (bits & ShadowPlanner3D::kCausticsBit) != 0;
-    const bool preskinned = (bits & ShadowPlanner3D::kPreskinnedBit) != 0;
+    const bool bent = (bits & ShadowPlanner3D::kPreskinnedBit) != 0;
     const std::optional<IndexRange> range = getIndexRange(mesh, submesh);
     if (!range) {
         return;
@@ -7588,7 +7639,7 @@ void Renderer3D::State::drawCaster(CasterPass& pass, const Draw& caster) {
 
     const gpu::Device::Pipeline pipeline = getCasterPipeline(getSurfaceShader(material), bits | getDrawBits(caster, mesh), mesh, pass.format, pass.samples, pass.label);
     if (pipeline != pass.applied.pipeline) {
-        if (waitsForPipeline(pipeline)) {
+        if (waitsForCaster(pipeline, bits)) {
             return;
         }
 
@@ -7623,7 +7674,7 @@ void Renderer3D::State::drawCaster(CasterPass& pass, const Draw& caster) {
         bindMaps(bindings, material);
     }
 
-    if (preskinned) {
+    if (bent) {
         bindings.storageBuffers[Deformations3D::kPositionsStorage] = buffers[pass.view->buffer].deformations.getPositions().getGpuBuffer();
     }
 
@@ -12685,7 +12736,7 @@ void Renderer3D::prepare(graphics::FrameComposer&) {
     for (State::WorldBuffer& buffer : current.buffers) {
         if (buffer.drawn) {
             const std::shared_ptr<RenderWorld3D> world = buffer.world.lock();
-            current.stats.uploadedBytes += buffer.deformations.update(current.device, current.composer, *world, current.preskinShader.has_value());
+            current.stats.uploadedBytes += buffer.deformations.update(current.device, current.composer, *world, current.preskinProgram.has_value());
             current.stats.uploadedBytes += buffer.attributes.update(current.device, current.composer, *world);
         }
     }

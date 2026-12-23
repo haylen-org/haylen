@@ -128,8 +128,8 @@ Device::Pipeline EmbeddedDevice::makePipeline(const PipelineDesc& desc) {
     return count(Census::Kind::Pipeline, host->makePipeline(offscreen), desc.kept);
 }
 
-bool EmbeddedDevice::isPipelineCompiling(Pipeline pipeline) const {
-    return host->isPipelineCompiling(pipeline);
+Device::PipelineState EmbeddedDevice::getPipelineState(Pipeline pipeline) const {
+    return host->getPipelineState(pipeline);
 }
 
 Device::PipelineCounts EmbeddedDevice::getPipelineCounts() const noexcept {
@@ -160,8 +160,8 @@ Device::Image EmbeddedDevice::importFrame(ExternalFrame&& desc) {
     return count(Census::Kind::Image, host->importFrame(std::move(desc)), kept);
 }
 
-void EmbeddedDevice::prepareProgram(const ProgramDesc& desc, core::SerialQueue& preparations) {
-    host->prepareProgram(desc, preparations);
+Device::Preparation EmbeddedDevice::prepareProgram(const ProgramDesc& desc, core::SerialQueue& preparations) {
+    return host->prepareProgram(desc, preparations);
 }
 
 // The handles are those of the device of the host, which starts them when it replaces a lost one.

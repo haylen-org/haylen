@@ -90,10 +90,10 @@ class Device final : public gpu::Device {
     [[nodiscard]] Image makeView(const ViewDesc& desc) override;
     [[nodiscard]] Image importImage(const ExternalImage& desc) override;
     [[nodiscard]] Image importFrame(ExternalFrame&& desc) override;
-    void prepareProgram(const ProgramDesc& desc, core::SerialQueue& preparations) override;
+    [[nodiscard]] Preparation prepareProgram(const ProgramDesc& desc, core::SerialQueue& preparations) override;
 
-    [[nodiscard]] bool isPipelineCompiling(Pipeline) const override {
-        return false;
+    [[nodiscard]] PipelineState getPipelineState(Pipeline) const override {
+        return PipelineState::Ready;
     }
 
     [[nodiscard]] PipelineCounts getPipelineCounts() const noexcept override;

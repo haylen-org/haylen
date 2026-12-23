@@ -704,7 +704,7 @@ void ShaderResource::checkRequirements(const ProgramInfo& program, const gpu::De
     }
 }
 
-void ShaderResource::prepare(gpu::Device& device, core::SerialQueue& preparations, std::string_view program) const {
+void ShaderResource::prepare(gpu::Device& device, core::SerialQueue& preparations, std::string_view program) {
     const ProgramInfo& info = getInfo(program);
     const gpu::Language language = device.getLanguage();
     if (!hasRequirements(info, device.getCapabilities()) || !info.targets[static_cast<std::size_t>(language)]) {
@@ -712,31 +712,37 @@ void ShaderResource::prepare(gpu::Device& device, core::SerialQueue& preparation
     }
 
     const auto decoded = decodes.find(program);
-    if (decoded == decodes.end() || decoded->second.language != language) {
+    if (decoded == decodes.end() || decoded->second.language != language || decoded->second.preparation) {
         return;
     }
 
     Described described;
     describe(info, decoded->second.outcome->code, device, program, described);
-    device.prepareProgram(described.desc, preparations);
+    decoded->second.preparation = device.prepareProgram(described.desc, preparations);
 }
 
-const Shader::Program& ShaderResource::getProgram(gpu::Device& device, core::SerialQueue& preparations, std::string_view program) {
-    if (const auto found = compiled.find(program); found != compiled.end()) {
-        return found->second;
+bool ShaderResource::isProgramReady(gpu::Device& device, core::SerialQueue& preparations, std::string_view program) {
+    if (compiled.contains(program)) {
+        return true;
     }
 
-    // A program that requires what the device lacks holds no code of its language, so the sentence names the capability before the code is looked for.
-    checkRequirements(getInfo(program), device, program);
+    checkProgram(device, program);
+    const Decode& decoded = request(device, preparations, program);
+    if (!decoded.task.isDone()) {
+        return false;
+    }
 
-    // The frame thread never decodes the code itself: it waits for the decode that the queue of preparations runs, which a worker takes at once unless every worker is busy.
-    const Decode decoded = request(device, preparations, program);
-    wait(decoded);
     if (decoded.outcome->failure) {
-        std::rethrow_exception(decoded.outcome->failure);
+        return true;
     }
 
-    const ProgramInfo& info = getInfo(program);
+    prepare(device, preparations, program);
+    return decoded.preparation->isDone();
+}
+
+// A program that requires what the device lacks holds no code of its language, so the sentence names the capability before the code is looked for.
+void ShaderResource::checkProgram(const gpu::Device& device, std::string_view program) const {
+    checkRequirements(getInfo(program), device, program);
     const gpu::Device::Capabilities& capabilities = device.getCapabilities();
     const std::string_view api = core::EnumNames<gpu::Api>::name(device.getApi());
     const LayoutInfo& layout = getLayout(program, device);
@@ -755,7 +761,24 @@ const Shader::Program& ShaderResource::getProgram(gpu::Device& device, core::Ser
     if (unheldFormat) {
         throw std::invalid_argument(std::format("The compute program \"{}\" of the shader \"{}\" writes a storage image in a format of integers or of signed normalized values, which no texture of Haylen holds. Declare its storage images as \"rgba32f\", \"rgba16f\", \"r32f\" or \"rgba8\".", program, name));
     }
+}
 
+const Shader::Program& ShaderResource::getProgram(gpu::Device& device, core::SerialQueue& preparations, std::string_view program) {
+    if (const auto found = compiled.find(program); found != compiled.end()) {
+        return found->second;
+    }
+
+    checkProgram(device, program);
+
+    // The frame thread never decodes the code itself: it waits for the decode that the queue of preparations runs, which a worker takes at once unless every worker is busy.
+    const Decode decoded = request(device, preparations, program);
+    wait(decoded);
+    if (decoded.outcome->failure) {
+        std::rethrow_exception(decoded.outcome->failure);
+    }
+
+    const ProgramInfo& info = getInfo(program);
+    const LayoutInfo& layout = getLayout(program, device);
     const std::string label = std::format("{}/{}", name, program);
     Described described;
     describe(info, decoded.outcome->code, device, label, described);
@@ -805,8 +828,12 @@ const Shader::Program& ShaderResource::getProgram(gpu::Device& device, core::Ser
     return compiled.emplace(std::string(program), std::move(made)).first->second;
 }
 
-// Every program asks for its code before the first one waits, so the workers decode ahead of the frame thread.
+// What the lost device prepared went with it. Every program asks for its code before the first one waits, so the workers decode ahead of the frame thread.
 void ShaderResource::restore(gpu::Device& device, core::SerialQueue& preparations, std::unordered_set<std::uint64_t>& restored) {
+    for (auto& [program, decode] : decodes) {
+        decode.preparation.reset();
+    }
+
     for (const auto& [program, made] : compiled) {
         request(device, preparations, program);
     }

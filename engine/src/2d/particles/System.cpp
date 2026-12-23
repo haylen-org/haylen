@@ -28,18 +28,28 @@ void System::place() {
 }
 
 void System::update(float deltaSeconds) {
-    place();
-
-    for (const Part& part : parts) {
-        part.emitter->update(deltaSeconds);
-    }
+    advance(deltaSeconds, nullptr);
 }
 
 void System::update(float deltaSeconds, core::JobSystem& jobs) {
+    advance(deltaSeconds, &jobs);
+}
+
+// Every emitter is asked, so their programs compile side by side, and the parts of an effect hold their time together until all of them run.
+void System::advance(float deltaSeconds, core::JobSystem* jobs) {
     place();
 
+    bool waiting = false;
     for (const Part& part : parts) {
-        part.emitter->update(deltaSeconds, jobs);
+        waiting = part.emitter->isWaiting() || waiting;
+    }
+
+    for (const Part& part : parts) {
+        if (waiting) {
+            part.emitter->hold();
+        } else {
+            part.emitter->advance(deltaSeconds, jobs);
+        }
     }
 }
 

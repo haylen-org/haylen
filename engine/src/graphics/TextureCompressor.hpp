@@ -11,6 +11,7 @@
 
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/gpu/Device.hpp"
+#include "haylen/graphics/ComputeProgram.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/GpuObject.hpp"
 #include "haylen/graphics/Shader.hpp"
@@ -28,7 +29,7 @@ namespace haylen::graphics {
 class TextureReads;
 struct DeviceState;
 
-// Compresses the pixels of textures on the GPU. The frame that asks copies every layer of the source into flat images as the frame leaves it, compute programs encode a bounded number of blocks in that frame and the next ones into one buffer, and the blocks reach the compressed texture together once the last one is encoded, so a large texture holds no frame up and a texture that takes new blocks changes at once.
+// Compresses the pixels of textures on the GPU. The frame that asks copies every layer of the source into flat images as the frame leaves it, compute programs encode a bounded number of blocks in each frame into one buffer, from the frame in which their encoder compiled in the background, and the blocks reach the compressed texture together once the last one is encoded, so a large texture holds no frame up and a texture that takes new blocks changes at once.
 class TextureCompressor final {
   public:
     // The format that the source compresses into on a device with the capabilities, or why it compresses into none. Throws `std::invalid_argument` for a source or a target that no device compresses this way.
@@ -91,9 +92,10 @@ class TextureCompressor final {
         bool curved = false;
         bool alpha = false;
 
-        // The flat images of the layers with their mip levels, which the encoder reads, the buffer that takes the blocks, and the pipeline of the encoder.
+        // The flat images of the layers with their mip levels, which the encoder reads, the buffer that takes the blocks, the program of the encoder and its pipeline, which stays without a value until the program compiled.
         std::vector<GpuObject<gpu::Device::Image>> layers{};
         GpuObject<gpu::Device::Buffer> blocks{};
+        std::optional<ComputeProgram> program{};
         gpu::Device::Pipeline pipeline{};
 
         // The first region and row of blocks that no dispatch encoded.
@@ -168,10 +170,13 @@ class TextureCompressor final {
     // The regions of a texture of the shape in the format, and the bytes of the buffer that holds the blocks of all of them.
     [[nodiscard]] static std::vector<Region> layOut(const Texture& source, gpu::Device::PixelFormat format, int mipLevels, std::size_t& bytes);
 
-    // Copies the pixels of the source of a job into its flat images and makes the buffer and the pipeline that encode them.
+    // Copies the pixels of the source of a job into its flat images and makes the buffer of its blocks and the program that encodes them.
     void begin(Device& device, TextureReads& reads, Job& job);
 
-    // Plans the dispatches of the frame over the jobs in their order.
+    // Begins a job in the first frame that draws it and gives it the pipeline of its encoder once the program compiled.
+    void advance(Device& device, TextureReads& reads, Job& job);
+
+    // Plans the dispatches of the frame over the jobs whose encoders compiled, in their order.
     void plan();
     void encode(Device& device);
     void copy(DeviceState& state, Job& job);

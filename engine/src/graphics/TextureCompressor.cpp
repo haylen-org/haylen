@@ -12,7 +12,6 @@
 #include "gpu/ImageInfo.hpp"
 #include "graphics/DeviceState.hpp"
 #include "graphics/TextureReads.hpp"
-#include "haylen/graphics/ComputeProgram.hpp"
 #include "haylen/graphics/TextureResource.hpp"
 
 namespace haylen::graphics {
@@ -176,7 +175,7 @@ std::vector<TextureCompressor::Region> TextureCompressor::layOut(const Texture& 
     return regions;
 }
 
-// The code of the encoder decodes from here on, so the frame waits less for its pipeline.
+// The code of the encoder decodes from here on, so its blocks wait less for its pipeline.
 void TextureCompressor::compress(Device& device, const Texture& source, const Texture& target, bool alpha, Device::CompressCallback done, core::Lifetime owner) {
     if (!shader) {
         shader = Shader::parse(core::EmbeddedFiles::getCompressionShader(), "compression");
@@ -191,12 +190,8 @@ void TextureCompressor::compress(Device& device, const Texture& source, const Te
 void TextureCompressor::draw(Device& device, DeviceState& state, TextureReads& reads) {
     std::erase_if(jobs, [](const Job& job) { return job.owner.isEnded(); });
     for (Job& job : jobs) {
-        if (!job.source.isValid()) {
-            continue;
-        }
-
         try {
-            begin(device, reads, job);
+            advance(device, reads, job);
         } catch (const std::exception& error) {
             job.error = error.what();
         }
@@ -224,13 +219,23 @@ void TextureCompressor::settle(bool (*isSettled)(const Job&)) {
     jobs.erase(settled.begin(), settled.end());
 }
 
+void TextureCompressor::advance(Device& device, TextureReads& reads, Job& job) {
+    if (job.source.isValid()) {
+        begin(device, reads, job);
+    }
+
+    if (!job.pipeline.isValid() && job.program->isReady(device)) {
+        job.pipeline = job.program->getPipeline(device);
+    }
+}
+
 // The source is let go of once its pixels are in the images of the job, so it may change or go while the frames encode them.
 void TextureCompressor::begin(Device& device, TextureReads& reads, Job& job) {
     const Texture& source = job.source;
     std::size_t bytes = 0;
     const int mipLevels = job.target.getMipLevels();
     job.regions = layOut(source, job.target.getFormat(), mipLevels, bytes);
-    job.pipeline = ComputeProgram(device, *shader, job.encoder->program).getPipeline(device);
+    job.program.emplace(device, *shader, job.encoder->program);
     job.blocks = device.makeBuffer({.size = bytes, .usage = {.storage = true, .copySource = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-texture-blocks"}, false);
     if (!paramsBuffer.isValid()) {
         paramsBuffer = device.makeBuffer({.size = kFrameRuns * sizeof(Params), .usage = {.uniform = true}, .update = gpu::Device::BufferUpdate::Stream, .label = "haylen-texture-compression"}, false);
@@ -253,6 +258,10 @@ void TextureCompressor::plan() {
     params.clear();
     int budget = kFrameBlocks;
     for (Job& job : jobs) {
+        if (!job.pipeline.isValid()) {
+            continue;
+        }
+
         while (job.region < job.regions.size()) {
             const Region& region = job.regions[job.region];
             const int across = countBlocks(region.width);

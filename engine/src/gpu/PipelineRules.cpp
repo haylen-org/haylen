@@ -83,8 +83,8 @@ PipelineRules::Targets PipelineRules::checkBundle(const Device::BundleDesc& desc
     return targets;
 }
 
-void PipelineRules::requireCompiled(Compile compile) {
-    if (compile != Compile::Done) {
+void PipelineRules::requireReady(Device::PipelineState state) {
+    if (state != Device::PipelineState::Ready) {
         throw ContractError(ContractError::Rule::PipelineCompile);
     }
 }

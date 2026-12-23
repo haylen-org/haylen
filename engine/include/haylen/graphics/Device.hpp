@@ -39,6 +39,7 @@ class Device;
 
 namespace haylen::graphics {
 
+class ComputeProgram;
 class FrameComposer;
 class StreamedResource;
 struct DeviceState;
@@ -375,6 +376,9 @@ class Device final {
     // Hands every program whose code decoded since the last call to the GPU device to prepare, on the frame thread once a frame.
     void processPreparations();
 
+    // Takes the compute programs that `ComputeProgram::isReady` started to compile one step further, on the frame thread once a frame, and tells whether one of them compiled as the call began, so an app that redraws on change draws the frame that finds it ready. A program that does not compile says why when it is asked for again.
+    bool advanceCompiles();
+
     // Returns the sampler that every texture with the options shares, checked against the device as the options of a texture are, making it on first use. The renderers bind it with the images they sample.
     [[nodiscard]] gpu::Device::Sampler getSampler(Texture::Options options);
 
@@ -463,6 +467,12 @@ class Device final {
 
     // The render graph checks the size of the images of a frame as the device checks that of a texture.
     friend class RenderGraph;
+
+    // A compute program that compiles in the background asks the device to go on with it.
+    friend class ComputeProgram;
+
+    // Keeps a compute program until its compile in the background ended, once however many frames ask for it.
+    void followCompile(const ComputeProgram& program);
 
     // Notes that the shader decodes code of its package, which `followShaderCode` lets go of later.
     void keepShaderCode(const ShaderResource& shader);

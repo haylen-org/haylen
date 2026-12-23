@@ -13,7 +13,13 @@ namespace haylen::graphics3d {
 void SplatOrders3D::order(const Sorts& sorts, std::uint64_t instance, const Splats3D& cloud, const SplatKeys3D::Sight& sight) {
     Entry& entry = take(sorts, instance, cloud);
     entry.used = true;
+    entry.waits = false;
     if (entry.sight == sight) {
+        return;
+    }
+
+    entry.waits = entry.sorted && !sorts.sorter->isReady(sorts.composer);
+    if (entry.waits) {
         return;
     }
 

@@ -1,9 +1,11 @@
 #include "support/EngineFixture.hpp"
 
+#include <algorithm>
 #include <format>
 #include <stdexcept>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/Shaders3D.hpp"
@@ -12,6 +14,7 @@
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/EmbeddingClient.hpp"
 #include "haylen/gpu/Device.hpp"
+#include "haylen/graphics/ComputeProgram.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/io/MemoryPackage.hpp"
 #include "haylen/platform/DevelopmentSession.hpp"
@@ -219,10 +222,32 @@ void EngineFixture::handleEvent(platform::Event event) {
     engine().handleEvent(event);
 }
 
-bool EngineFixture::readShaders3D() {
+bool EngineFixture::readPackages3D() {
     const graphics3d::Shaders3D& shaders = engine().getService<graphics3d::Graphics3DPlugin>().getShaders();
     shaders.preload();
     return frameUntil([&shaders] { return shaders.isLoaded(); });
+}
+
+// The handles of the programs share their pipelines with those of the renderer, which come from the same packages.
+bool EngineFixture::readShaders3D() {
+    if (!readPackages3D()) {
+        return false;
+    }
+
+    graphics::Device& device = engine().getGraphics();
+    const gpu::Device::Capabilities& capabilities = device.getGpu().getCapabilities();
+    const graphics3d::Shaders3D& shaders = engine().getService<graphics3d::Graphics3DPlugin>().getShaders();
+    std::vector<graphics::ComputeProgram> programs;
+    for (const ViewProgram& program : kViewPrograms) {
+        const bool runs = capabilities.compute && capabilities.maxComputeStorageBuffers >= program.storageBuffers;
+        if (runs && !shaders.getFeatures().findMissingPackage(program.package)) {
+            programs.emplace_back(device, shaders.get(program.package), program.name);
+        }
+    }
+
+    // Every program is asked, so they compile side by side.
+    const auto areReady = [&] { return std::ranges::count_if(programs, [&device](const graphics::ComputeProgram& program) { return !program.isReady(device); }) == 0; };
+    return frameUntil(areReady, kCompileTimeout);
 }
 
 bool EngineFixture::canTakeFrame() {

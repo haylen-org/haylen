@@ -117,9 +117,9 @@ class Device final : public gpu::Device {
     [[nodiscard]] Image makeView(const ViewDesc& desc) override;
     [[nodiscard]] Image importImage(const ExternalImage& desc) override;
     [[nodiscard]] Image importFrame(ExternalFrame&& desc) override;
-    void prepareProgram(const ProgramDesc& desc, core::SerialQueue& preparations) override;
+    [[nodiscard]] Preparation prepareProgram(const ProgramDesc& desc, core::SerialQueue& preparations) override;
 
-    [[nodiscard]] bool isPipelineCompiling(Pipeline pipeline) const override;
+    [[nodiscard]] PipelineState getPipelineState(Pipeline pipeline) const override;
     [[nodiscard]] PipelineCounts getPipelineCounts() const noexcept override;
     void keepPipelines(core::SerialQueue& queue) override;
     [[nodiscard]] QuerySet makeQuerySet(const QuerySetDesc& desc) override;
@@ -380,7 +380,7 @@ class Device final : public gpu::Device {
         VkPipelineLayout layout = VK_NULL_HANDLE;
         PipelineRules::Description description{};
         std::uint32_t generation = 0;
-        PipelineRules::Compile compile = PipelineRules::Compile::Done;
+        PipelineState progress = PipelineState::Ready;
         std::shared_ptr<const StoredPipeline> stored{};
         std::vector<ConvertedPipeline> converted{};
     };
@@ -591,7 +591,6 @@ class Device final : public gpu::Device {
     void bindResources();
     [[nodiscard]] VkDescriptorSet getResourceSet(const ProgramRecord& program, VkDescriptorSetLayout layout, const std::array<Buffer, kMaxStorageBuffers>& boundBuffers, const std::array<Image, kMaxTextures>& boundTextures, const std::array<Sampler, kMaxSamplers>& boundSamplers, std::span<const StorageImage> boundImages);
     [[nodiscard]] VkShaderModule makeModule(std::span<const std::byte> bytecode, std::string_view label);
-    [[nodiscard]] static VkSpecializationInfo getSpecialization(const ProgramRecord& program) noexcept;
     [[nodiscard]] const BufferRules::Description* findBuffer(Buffer buffer) const noexcept;
     [[nodiscard]] const SamplerRules::Description* findSampler(Sampler sampler) const noexcept;
     void feedUniformBlocks(const Bindings& bindings);

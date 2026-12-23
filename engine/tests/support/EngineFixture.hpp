@@ -2,6 +2,7 @@
 
 #include <gtest/gtest.h>
 
+#include <array>
 #include <chrono>
 #include <cstdint>
 #include <filesystem>
@@ -9,6 +10,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "haylen/audio/OutputClient.hpp"
@@ -125,6 +127,9 @@ class EngineFixture {
     void handleEvent(platform::Event event);
 
     // Starts reading the shader packages of 3D, as the first view of an app does, and plays frames until they are read, so the views of the next frame draw. Returns false when they did not read within the bound of `frameUntil`.
+    [[nodiscard]] bool readPackages3D();
+
+    // Reads the shader packages of 3D and plays frames until the compute programs that views run compiled too, so every view draws through them from its first frame instead of drawing without them while they compile in the background. Returns false when either took longer than its bound.
     [[nodiscard]] bool readShaders3D();
 
   protected:
@@ -134,6 +139,18 @@ class EngineFixture {
   private:
     // The time that the GPU may take to finish a frame before a test fails.
     static constexpr std::chrono::seconds kGpuTimeout{10};
+
+    // A compute program that views of 3D run, with its shader package and the storage buffers it binds, which a device that binds fewer never runs.
+    struct ViewProgram {
+        std::string_view package;
+        std::string_view name;
+        int storageBuffers = 0;
+    };
+
+    static constexpr std::array<ViewProgram, 8> kViewPrograms{{{"clusters3d", "clusters3d_count", 2}, {"clusters3d", "clusters3d_scan", 2}, {"clusters3d", "clusters3d_fill", 2}, {"culling3d", "culling3d_frustum", 4}, {"culling3d", "culling3d_occlusion", 5}, {"culling3d", "culling3d_first_level", 1}, {"culling3d", "culling3d_level", 1}, {"preskin3d", "preskin3d", 1}}};
+
+    // The time that a device may take to compile them.
+    static constexpr std::chrono::seconds kCompileTimeout{60};
 
     [[nodiscard]] std::unique_ptr<core::Application> createApplication();
     [[nodiscard]] static std::vector<std::string> getCommandLine(const Options& options);

@@ -34,6 +34,9 @@ class SplatSorter3D final {
     // Whether the device sorts a cloud of the count of splats with compute programs, which needs the algorithms of `graphics::GpuAlgorithms`, storage buffers that hold its keys and storage images of floats.
     [[nodiscard]] static bool sorts(const gpu::Device::Capabilities& capabilities, std::size_t count);
 
+    // Whether every program of a sort compiled, those of the algorithms of the composer too, which the first call starts in the background.
+    [[nodiscard]] bool isReady(graphics::FrameComposer& composer) const;
+
     // The buffers and the image of the order of a cloud, which hold no order until a sort of the frame writes it.
     [[nodiscard]] Order makeOrder(std::size_t count) const;
     [[nodiscard]] graphics::Texture makeImage(std::size_t count) const;

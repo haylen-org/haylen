@@ -1,18 +1,25 @@
 #include <gtest/gtest.h>
 
 #include <array>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <memory>
 #include <span>
 #include <stdexcept>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
 #include "gpu/support/GpuFixture.hpp"
+#include "haylen/core/JobSystem.hpp"
+#include "haylen/core/SerialQueue.hpp"
+#include "haylen/gpu/Device.hpp"
+#include "haylen/gpu/Language.hpp"
 #include "support/ContractRule.hpp"
+#include "support/EventLoop.hpp"
 
 namespace haylen::gpu {
 
@@ -47,6 +54,17 @@ class GpuComputeTest : public test::GpuFixture {
     [[nodiscard]] Device::Pipeline makeComputePipeline(std::string_view name) {
         pipelines.push_back(device().makeComputePipeline({.program = program(name), .label = "haylen-test-compute"}));
         return pipelines.back();
+    }
+
+    // Commits empty frames until the pipeline left its compilation in the background, and returns how it ended.
+    [[nodiscard]] Device::PipelineState finish(Device::Pipeline pipeline) {
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(30);
+        while (device().getPipelineState(pipeline) == Device::PipelineState::Compiling && std::chrono::steady_clock::now() < deadline) {
+            device().commit();
+            test::EventLoop::yield();
+        }
+
+        return device().getPipelineState(pipeline);
     }
 
     [[nodiscard]] std::vector<std::uint32_t> readWords(Device::Buffer buffer, std::size_t count) {
@@ -204,6 +222,79 @@ TEST_P(GpuComputeTest, SpecializesTheConstantsOfEachVariant) {
 
         EXPECT_EQ(readWords(marked, 1).front(), mark) << "The variant \"" << name << "\" wrote another mark.";
     }
+}
+
+// A compute pipeline of a queue returns at once and compiles while frames go on, and once it is ready its dispatches write the numbers that a pipeline made at once writes.
+TEST_P(GpuComputeTest, RunsThePipelinesOfAQueueOnceTheyCompiled) {
+    if (!capabilities().compute) {
+        GTEST_SKIP() << "The device runs no compute programs, as the test of storage buffers checks.";
+    }
+
+    core::JobSystem compiles([](const std::string& error) { ADD_FAILURE() << error; });
+    core::SerialQueue queue(compiles, core::JobSystem::Pool::Task);
+    const Device::Pipeline pipeline = device().makeComputePipeline({.program = program("fill"), .compileQueue = &queue, .label = "haylen-test-queued-compute"});
+    pipelines.push_back(pipeline);
+    ASSERT_EQ(finish(pipeline), Device::PipelineState::Ready);
+
+    const std::array<std::int32_t, 64> params{3};
+    const Device::Buffer uniforms = makeBuffer({.data = std::as_bytes(std::span(params)), .usage = {.uniform = true}, .label = "haylen-test-queued-params"});
+    const std::vector<std::uint32_t> zeros(1 + kGroupSize);
+    const Device::Buffer filled = makeBuffer({.size = zeros.size() * sizeof(std::uint32_t), .usage = {.storage = true, .copySource = true, .copyDestination = true}, .update = Device::BufferUpdate::Dynamic, .label = "haylen-test-queued-filled"});
+    device().writeBuffer(filled, 0, std::as_bytes(std::span(zeros)));
+    Device::ComputeBindings bindings;
+    bindings.uniformBuffers[0] = {.buffer = uniforms};
+    bindings.storageBuffers[0] = filled;
+    device().beginComputePass("haylen-test-queued-fill");
+    device().applyComputePipeline(pipeline);
+    device().applyComputeBindings(bindings);
+    device().dispatch(1, 1, 1);
+    device().endComputePass();
+    device().commit();
+
+    const std::vector<std::uint32_t> words = readWords(filled, zeros.size());
+    EXPECT_EQ(words[0], static_cast<std::uint32_t>(kGroupSize));
+    EXPECT_EQ(words[kGroupSize], static_cast<std::uint32_t>((kGroupSize - 1) * 3));
+}
+
+// A program that the compiler of the device refuses keeps nobody waiting: its preparation ends, and then the program does not make or its pipeline fails.
+TEST_P(GpuComputeTest, EndsTheCompileOfAProgramThatDoesNotCompile) {
+    if (!capabilities().compute) {
+        GTEST_SKIP() << "The device runs no compute programs, as the test of storage buffers checks.";
+    }
+
+    if (device().getLanguage() == Language::Spirv) {
+        GTEST_SKIP() << "The programs of Vulkan reach the driver compiled, and Vulkan lets no program hand it code that is not valid.";
+    }
+
+    core::JobSystem compiles([](const std::string& error) { ADD_FAILURE() << error; });
+    core::SerialQueue queue(compiles, core::JobSystem::Pool::Task);
+    const std::string_view profile = device().getLanguage() == Language::Dxil ? "cs_6_0" : "cs_5_0";
+    const Device::ProgramDesc broken{.compute = {.source = "This text is no program.", .entry = "main", .profile = profile}, .label = "haylen-test-broken"};
+    const Device::Preparation preparation = device().prepareProgram(broken, getPreparations());
+    const auto deadline = std::chrono::steady_clock::now() + kReadTimeout;
+    while (!preparation.isDone() && std::chrono::steady_clock::now() < deadline) {
+        device().commit();
+        test::EventLoop::yield();
+    }
+
+    ASSERT_TRUE(preparation.isDone());
+    Device::Program refused;
+    Device::PipelineState state = Device::PipelineState::Failed;
+    try {
+        refused = device().makeProgram(broken);
+        pipelines.push_back(device().makeComputePipeline({.program = refused, .compileQueue = &queue, .label = "haylen-test-broken"}));
+        state = finish(pipelines.back());
+    } catch (const std::runtime_error& error) {
+        EXPECT_NE(std::string_view(error.what()), "");
+    }
+
+    EXPECT_EQ(state, Device::PipelineState::Failed);
+    if (refused.isValid()) {
+        device().destroy(refused);
+    }
+
+    // The device logs why the pipeline failed, in as many messages as its graphics API gives.
+    while (getErrors().take("")) {}
 }
 
 INSTANTIATE_TEST_SUITE_P(Devices, GpuComputeTest, ::testing::ValuesIn(test::GpuFixture::getTestedApis()), test::GpuFixture::nameApi);

@@ -1119,12 +1119,12 @@ std::vector<Device::FrameSlot> Device::readFrames(const ProgramDesc& desc) {
     return frames;
 }
 
-void Device::prepareProgram(const ProgramDesc& desc, core::SerialQueue&) {
+gpu::Device::Preparation Device::prepareProgram(const ProgramDesc& desc, core::SerialQueue&) {
     if (isLost()) {
-        return;
+        return {};
     }
 
-    compiler->prepare(desc);
+    return compiler->prepare(desc);
 }
 
 int Device::getSwapchainSampleCount() const noexcept {
@@ -1150,7 +1150,7 @@ gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) try {
 
     RetireQueue<Garbage>::Hold room = garbage.hold();
     if (desc.compileQueue != nullptr) {
-        record.compile = PipelineRules::Compile::Running;
+        record.progress = PipelineState::Compiling;
         const Pipeline compiling{pipelines.add(std::move(record), desc.kept.id)};
         room.keep();
         compiles.start(*desc.compileQueue, compiling.id, [this, source] { return source->make(*library); });
@@ -1175,7 +1175,7 @@ void Device::landPipelines() {
             return;
         }
 
-        record->compile = compiled.state ? PipelineRules::Compile::Done : PipelineRules::Compile::Failed;
+        record->progress = compiled.state ? PipelineState::Ready : PipelineState::Failed;
         if (compiled.state) {
             record->state = std::move(*compiled.state);
             return;
@@ -1192,12 +1192,12 @@ void Device::landPipelines() {
 }
 
 // A lost device makes empty pipelines, which compile nothing.
-bool Device::isPipelineCompiling(Pipeline pipeline) const {
+gpu::Device::PipelineState Device::getPipelineState(Pipeline pipeline) const {
     if (isLost()) {
-        return false;
+        return PipelineState::Ready;
     }
 
-    return pipelines.get(pipeline.id).compile == PipelineRules::Compile::Running;
+    return pipelines.get(pipeline.id).progress;
 }
 
 // The stages that `D3DCompile` makes count beside the pipelines of the driver, since a frame waits for either one.
@@ -1223,12 +1223,26 @@ gpu::Device::Pipeline Device::makeComputePipeline(const ComputePipelineDesc& des
 
     const ProgramRecord& program = programs.get(desc.program.id);
     PipelineRecord record{.layout = program.layout, .description = PipelineRules::checkCompute(program.slots)};
-    const D3D12_SHADER_BYTECODE code{.pShaderBytecode = program.computeCode->GetBufferPointer(), .BytecodeLength = program.computeCode->GetBufferSize()};
-    const D3D12_COMPUTE_PIPELINE_STATE_DESC state{.pRootSignature = record.layout.signature.Get(), .CS = code, .NodeMask = 0, .CachedPSO = {}, .Flags = D3D12_PIPELINE_STATE_FLAG_NONE};
+    // clang-format off
+    auto compile = [this, key = program.key, signature = program.layout.signature, code = program.computeCode, label = std::string(desc.label)] {
+        const D3D12_SHADER_BYTECODE stage{.pShaderBytecode = code->GetBufferPointer(), .BytecodeLength = code->GetBufferSize()};
+        const D3D12_COMPUTE_PIPELINE_STATE_DESC state{.pRootSignature = signature.Get(), .CS = stage, .NodeMask = 0, .CachedPSO = {}, .Flags = D3D12_PIPELINE_STATE_FLAG_NONE};
+        ComPtr<ID3D12PipelineState> compiled = library->make(key, state, label);
+        setName(*compiled.Get(), label);
+        return compiled;
+    };
+    // clang-format on
 
     RetireQueue<Garbage>::Hold room = garbage.hold();
-    record.state = library->make(program.key, state, desc.label);
-    setName(*record.state.Get(), desc.label);
+    if (desc.compileQueue != nullptr) {
+        record.progress = PipelineState::Compiling;
+        const Pipeline compiling{pipelines.add(std::move(record), desc.kept.id)};
+        room.keep();
+        compiles.start(*desc.compileQueue, compiling.id, std::move(compile));
+        return compiling;
+    }
+
+    record.state = compile();
     const Pipeline made{pipelines.add(std::move(record), desc.kept.id)};
     room.keep();
     return made;
@@ -2087,7 +2101,7 @@ void Device::applyPipeline(Pipeline pipeline) {
 
     rules.requirePass();
     const PipelineRecord& record = pipelines.get(pipeline.id);
-    PipelineRules::requireCompiled(record.compile);
+    PipelineRules::requireReady(record.progress);
     rules.applyPipeline(pipeline, record.description);
     if (bundles.record(pipeline)) {
         return;
@@ -2593,6 +2607,7 @@ void Device::applyComputePipeline(Pipeline pipeline) {
     }
 
     const PipelineRecord& record = pipelines.get(pipeline.id);
+    PipelineRules::requireReady(record.progress);
     rules.applyComputePipeline(pipeline, record.description);
     bound.pipeline = pipeline.id;
     if (bound.state != record.state.Get()) {
@@ -2850,6 +2865,7 @@ void Device::endMarker() {
 
 // A lost device ends its frame wherever it stood and records nothing.
 void Device::commit() try {
+    landPipelines();
     if (isLost()) {
         rules.abandonFrame();
         return;
