@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "gpu/ImageInfo.hpp"
+#include "haylen/3d/graphics/Parameters3D.hpp"
 #include "haylen/graphics/ShaderValues.hpp"
 
 namespace haylen::graphics3d {
@@ -301,6 +302,7 @@ void Material3D::set(std::string_view name, math::Vec3 value) {
 }
 
 void Material3D::set(std::string_view name, math::Color value) {
+    Parameters3D::checkMaterialUniform(getValuedShader(), name);
     if (state->values.set(getValuedShader(), name, value)) {
         ++state->version;
     }
@@ -311,6 +313,7 @@ void Material3D::set(std::string_view name, const math::Mat4& value) {
 }
 
 void Material3D::set(std::string_view name, std::span<const float> values) {
+    Parameters3D::checkMaterialUniform(getValuedShader(), name);
     if (state->values.set(getValuedShader(), name, values)) {
         ++state->version;
     }
@@ -323,6 +326,7 @@ void Material3D::setTexture(std::string_view name, graphics::Texture texture) {
 }
 
 std::vector<float> Material3D::get(std::string_view name) const {
+    Parameters3D::checkMaterialUniform(getValuedShader(), name);
     return state->values.get(getValuedShader(), name);
 }
 

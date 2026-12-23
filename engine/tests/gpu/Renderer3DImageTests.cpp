@@ -3985,6 +3985,49 @@ TEST_P(GpuRenderer3DTest, DrawsASurfaceShaderWithTheValuesOfItsUniformAndTexture
     EXPECT_NEAR(plain.g, 0.5F, kLightTolerance);
 }
 
+// The blocks of a surface shader take the parameters of the scene and of the camera of each view, so one change paints every surface, and a camera that reveals the middle of the wall shows the light of its steps there alone.
+TEST_P(GpuRenderer3DTest, DrawsASurfaceShaderWithTheParametersOfTheSceneAndOfTheCamera) {
+    graphics3d::Renderer3D& renderer = fixture->engine().getService<haylen::graphics3d::Renderer3D>();
+    graphics3d::Material3D::Options options{.model = graphics3d::Material3D::Model::Unlit};
+    options.shader = graphics::Shader::parse(core::EmbeddedFiles::getParametersSurfaceShader());
+    static_cast<void>(world->add({.mesh = makeWall(false), .materials = {graphics3d::Material3D::create(options)}}));
+    renderer.setParameters("look", "test_paint", std::array{0.25F, 0.5F, 1.0F});
+    const math::Color painted = readScene().getPixel(kSize / 2, kSize / 2).getLinear();
+    EXPECT_NEAR(painted.r, 0.25F, kLightTolerance);
+    EXPECT_NEAR(painted.g, 0.5F, kLightTolerance);
+    EXPECT_NEAR(painted.b, 1.0F, kLightTolerance);
+
+    camera.parameters.set("reveal", "test_reveal", std::array{0.0F, 0.0F, 0.0F, 0.2F});
+    camera.parameters.set("reveal", "test_rings", std::array{0.1F, 0.2F, 0.3F, 0.05F});
+    camera.parameters.set("reveal", "test_steps", std::array{2.0F});
+    const graphics::Image revealed = readScene();
+    const math::Color middle = revealed.getPixel(kSize / 2, kSize / 2).getLinear();
+    EXPECT_NEAR(middle.r, 0.8F, kLightTolerance);
+    EXPECT_NEAR(middle.g, 0.5F, kLightTolerance);
+    EXPECT_NEAR(middle.b, 0.0F, kLightTolerance);
+    EXPECT_NEAR(revealed.getPixel(1, 1).getLinear().b, 1.0F, kLightTolerance);
+
+    camera.parameters.remove("reveal");
+    renderer.setParameters("ground", "test_shift", std::array{1000.0F, 0.0F, 0.0F});
+    EXPECT_LT(readScene().getPixel(kSize / 2, kSize / 2).getLinear().b, 0.5F) << "The wall moves out of the view.";
+}
+
+// A post material multiplies the image by the parameters of the scene and of its camera.
+TEST_P(GpuRenderer3DTest, RunsAPostMaterialWithTheParametersOfTheSceneAndOfTheCamera) {
+    graphics3d::Renderer3D& renderer = fixture->engine().getService<haylen::graphics3d::Renderer3D>();
+    const graphics::Shader shader = graphics::Shader::parse(core::EmbeddedFiles::getPostParametersShader());
+    const auto material = std::make_shared<graphics3d::PostMaterial3D>(fixture->engine().getGraphics(), graphics3d::PostMaterial3D::Options{.shader = shader, .stage = graphics3d::PostEffect3D::Stage::Output});
+    material->set("share", std::array{1.0F});
+    const core::Connection connection = renderer.addPostEffect("parameters", material);
+    const graphics3d::Material3D white = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit});
+    static_cast<void>(world->add({.mesh = makeWall(false), .materials = {white}}));
+    camera.post.toneMapping = "none";
+    camera.post.effects = {{"parameters"}};
+    renderer.setParameters("weather", "wash", math::Color{1.0F, 0.5F, 1.0F, 1.0F});
+    camera.parameters.set("lens", "lens", math::Color{0.5F, 1.0F, 1.0F, 1.0F});
+    expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromHex(0x8080FFFFU));
+}
+
 // A raw shader of the app draws its color as it is with the value of its uniform times its texture and moves its vertices by the value of the uniform of its vertex stage, and a texture taken away leaves a white texel in its place.
 TEST_P(GpuRenderer3DTest, DrawsARawShaderWithTheValuesOfItsUniformsAndTexture) {
     graphics3d::Material3D::Options options{.model = graphics3d::Material3D::Model::Unlit};

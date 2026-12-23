@@ -124,7 +124,7 @@ The engine part of a plugin reaches every subsystem through the services and reg
 
 | Kind | What it adds | Services |
 | --- | --- | --- |
-| Renderer passes and effects | Passes, materials, post effects and tone mappings of 3D, canvases and draw lists of 2D and sources of the frame. | `haylen.graphics3d.Passes3D`, `Materials3D`, `PostEffects3D`, `ToneMappings3D`, `haylen.graphics2d.Canvases2D`, `haylen.graphics.FrameSources` |
+| Renderer passes and effects | Passes, materials with the parameters they share, post effects and tone mappings of 3D, canvases and draw lists of 2D and sources of the frame. | `haylen.graphics3d.Passes3D`, `Materials3D`, `Parameters3D`, `PostEffects3D`, `ToneMappings3D`, `haylen.graphics2d.Canvases2D`, `haylen.graphics.FrameSources` |
 | Physics backends | A physics engine of its own in place of the built-in one, with its shapes. | `haylen.physics2d.Backends2D`, `Shapes2D` |
 | Audio | Decoders of sound formats, effects and spatializers on the mixer. | `haylen.audio.Decoders`, `haylen.audio.Mixer` |
 | Asset types and files | Types of assets with their decoders, mounts over the package, such as a mod, and file systems by scheme. | `haylen.assets.Types`, `haylen.io.Mounts`, `haylen.io.FileSystems` |

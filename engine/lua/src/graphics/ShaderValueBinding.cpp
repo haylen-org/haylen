@@ -29,6 +29,15 @@ ShaderValueBinding::Value ShaderValueBinding::read(lua_State* L, int index, cons
     }
 
     const haylen::graphics::Shader::Uniform& uniform = findUniform(shader, name);
+    Value value = readNumbers(L, index);
+    if (value.color && uniform.type == haylen::graphics::Shader::UniformType::Vec3) {
+        value.numbers = value.numbers.first(3);
+    }
+
+    return value;
+}
+
+ShaderValueBinding::Value ShaderValueBinding::readNumbers(lua_State* L, int index) {
     if (lua_type(L, index) == LUA_TNUMBER) {
         fixed[0] = lua::Stack::read<float>(L, index);
         return {.numbers = std::span(fixed).first(1)};
@@ -58,8 +67,7 @@ ShaderValueBinding::Value ShaderValueBinding::read(lua_State* L, int index, cons
 
     const auto color = lua::Stack::read<haylen::math::Color>(L, index);
     fixed = {color.r, color.g, color.b, color.a};
-    const bool rgb = uniform.type == haylen::graphics::Shader::UniformType::Vec3;
-    return {.numbers = std::span(fixed).first(rgb ? 3 : 4)};
+    return {.numbers = std::span(fixed).first(4), .color = true};
 }
 
 void ShaderValueBinding::push(lua_State* L, const haylen::graphics::Shader& shader, std::string_view name, const haylen::graphics::Texture& image, std::span<const float> numbers) {

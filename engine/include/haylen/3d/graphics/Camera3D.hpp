@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "haylen/3d/graphics/ImageLayout3D.hpp"
+#include "haylen/3d/graphics/Parameters3D.hpp"
 #include "haylen/3d/graphics/PostSettings3D.hpp"
 #include "haylen/3d/lighting/Environment3D.hpp"
 #include "haylen/audio/Listener.hpp"
@@ -351,6 +352,9 @@ class Camera3D final {
     std::vector<std::string> effects{};
 
     Post post{};
+
+    // The numbers that the views of the camera give the blocks `view_<collection>` of the shaders of surfaces and post materials, such as the point that walls open around so the camera sees the player behind them.
+    Parameters3D parameters{};
 
     // Starts the history of the views of the camera over in the next frame they draw, as after a cut to another shot, so temporal antialiasing and the effects of the screen take nothing from the frames before.
     void cut() noexcept;

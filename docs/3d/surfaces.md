@@ -161,6 +161,77 @@ The uniform blocks of a surface shader take the bindings 1, 6 and 7, and its tex
 
 The method `material:set(name, value)` takes a number for a `float` or `int`, a `Vec2` or `Vec3` for a `vec2` or `vec3`, a `Color` for a `vec3` or `vec4`, a `Mat4` for a `mat4`, a list of numbers for an array or any uniform at once, and a texture or `nil` for a texture. The method `material:get(name)` answers in the same forms, as the [reference](../lua-api/graphics3d.md#materialsetname-value) lists. A material keeps the bytes of its blocks between frames, so a frame that changes no value sends nothing.
 
+### Parameters that materials share
+
+Some numbers belong to the whole scene and not to one material: the wind that bends every plant, the points that push the grass away or the hour of the day. A collection of parameters keeps such numbers under one name, and every surface that names the collection reads it, so one call changes them all for the cost of writing one uniform block.
+
+A uniform block whose name starts with `scene_` reads the collection of the rest of its name from the renderer, and a block whose name starts with `view_` reads it from the camera of the view. The uniforms of the block take the values of the collection by their names. The blocks keep the bindings 1, 6 and 7, so a shader mixes them with a block of the material.
+
+```glsl
+@include haylen/3d/surface3d.glsl
+
+@block surface_vertex
+// The wind of the whole scene.
+layout(binding=1) uniform scene_wind {
+    vec3 wind_push;
+    float wind_time;
+};
+
+void haylen_vertex(inout HaylenVertex v) {
+    v.world_position += wind_push * sin(wind_time + v.world_position.x) * v.uv.y;
+}
+@end
+
+@block surface_fragment
+// The point that the walls open around, for each camera.
+layout(binding=7) uniform view_reveal {
+    vec4 reveal_sphere;
+};
+
+float haylen_coverage(HaylenFragment f) {
+    return smoothstep(0.8, 1.0, distance(f.world_position, reveal_sphere.xyz) / max(reveal_sphere.w, 0.001));
+}
+
+void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
+    s.base_color = vec3(0.4, 0.5, 0.3);
+}
+@end
+
+@variants surface3d [lit] (coverage) (normal) (uv) [shadows]
+@variants surface3d (gbuffer) (coverage) (normal) (uv) [motion]
+@variants surface3d (caster) (coverage) (uv)
+```
+
+The function [`graphics3d.setParameters`](../lua-api/graphics3d.md#graphics3dsetparametersname-values) sets the parameters of the scene, and [`camera:setParameters`](../lua-api/graphics3d.md#camerasetparametersname-values) those of a camera, so two views of one world open the walls around two players. A call keeps the uniforms that it leaves out.
+
+```lua
+function MyScene:update(dt)
+    self.time = self.time + dt
+    graphics3d.setParameters('wind', {wind_push = m.vec3(0.3 + 0.2 * math.sin(self.time * 0.4), 0, 0), wind_time = self.time})
+
+    local player = self.player.position
+    self.camera:setParameters('reveal', {reveal_sphere = {player.x, player.y + 1, player.z, 2}})
+end
+```
+
+In C++, `Renderer3D::setParameters` sets those of the scene, and the field `parameters` of a `Camera3D` holds those of its views.
+
+```cpp
+#include <array>
+
+#include "haylen/3d/graphics/Renderer3D.hpp"
+
+void moveWind(haylen::graphics3d::Renderer3D& renderer, haylen::graphics3d::Camera3D& camera, float time, haylen::math::Vec3 player) {
+    renderer.setParameters("wind", "wind_push", std::array{0.3F, 0.0F, 0.0F});
+    renderer.setParameters("wind", "wind_time", std::array{time});
+    camera.parameters.set("reveal", "reveal_sphere", std::array{player.x, player.y, player.z, 2.0F});
+}
+```
+
+A block whose collection was never set reads zeros. A collection that is set holds every uniform of the blocks that read it, with as many numbers as each one takes, and a draw raises a sentence that names what is missing otherwise. A material does not set a uniform of a shared block. The shadow maps of the lights read the parameters of the camera of the view that draws them. [Raw shaders](raw-shaders.md) and [post materials](rendering.md#post-materials) read the same collections, and plugins of any language set those of the scene through `haylen.graphics3d.Parameters3D` of the plugin contract.
+
+### What the options of the material keep
+
 The options of the material still decide how the surface draws: its model, lit or unlit, its alpha mode with its cutoff, its depth write, its faces, the overlay queue and a transmission above 0, which draws it in the transmissive pass, whose share the shader gives. The factors and textures of the standard surface stay unread.
 
 ## Variants

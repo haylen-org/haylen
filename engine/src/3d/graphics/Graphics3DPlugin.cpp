@@ -19,6 +19,7 @@
 #include "3d/graphics/ModelCopies3D.hpp"
 #include "3d/graphics/ModelInstancer3D.hpp"
 #include "3d/graphics/ModelView3D.hpp"
+#include "3d/graphics/Parameters3DService.hpp"
 #include "3d/graphics/Passes3DService.hpp"
 #include "3d/graphics/PostEffects3DService.hpp"
 #include "3d/graphics/RenderWorldPart3D.hpp"
@@ -61,7 +62,7 @@
 
 namespace haylen::graphics3d {
 
-Graphics3DPlugin::Graphics3DPlugin() : materialsService(std::make_unique<Materials3DService>()), passesService(std::make_unique<Passes3DService>(renderer, *materialsService)), postEffectsService(std::make_unique<PostEffects3DService>(renderer)), toneMappingsService(std::make_unique<ToneMappings3DService>(renderer)), antialiasingsService(std::make_unique<Antialiasings3DService>(renderer)) {}
+Graphics3DPlugin::Graphics3DPlugin() : materialsService(std::make_unique<Materials3DService>()), parametersService(std::make_unique<Parameters3DService>(renderer)), passesService(std::make_unique<Passes3DService>(renderer, *materialsService)), postEffectsService(std::make_unique<PostEffects3DService>(renderer)), toneMappingsService(std::make_unique<ToneMappings3DService>(renderer)), antialiasingsService(std::make_unique<Antialiasings3DService>(renderer)) {}
 
 Graphics3DPlugin::~Graphics3DPlugin() = default;
 
@@ -71,6 +72,7 @@ void Graphics3DPlugin::define(core::PluginDefinition& definition) {
     definition.provide(*this);
     definition.provide(renderer);
     definition.provide(Materials3DClient::kName, materialsService->getObject());
+    definition.provide(Parameters3DClient::kName, parametersService->getObject());
     definition.provide(Passes3DClient::kName, passesService->getObject());
     definition.provide(PostEffects3DClient::kName, postEffectsService->getObject());
     definition.provide(ToneMappings3DClient::kName, toneMappingsService->getObject());

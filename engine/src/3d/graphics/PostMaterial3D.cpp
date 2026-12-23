@@ -14,6 +14,8 @@
 #include <vector>
 
 #include "3d/graphics/ScreenPass3D.hpp"
+#include "haylen/3d/graphics/Parameters3D.hpp"
+#include "haylen/core/Fnv1a.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/GpuObject.hpp"
 #include "haylen/graphics/TextureResource.hpp"
@@ -39,6 +41,12 @@ struct PostMaterial3D::State {
         int views = 1;
     };
 
+    // The values that a slot of a view drew last, with the digest of the parameters of the scene and of the camera that its shader reads.
+    struct Drawn {
+        graphics::ShaderValues values;
+        std::uint64_t parameters = 0;
+    };
+
     // The bindings of the library of `haylen/3d/post3d.glsl`: the image that a pass reads, the image of the view, the depth, normals and motion of its G-buffer, and the first binding of the textures of a material.
     static constexpr int kImageSlot = 0;
     static constexpr int kLightSlot = 1;
@@ -61,6 +69,7 @@ struct PostMaterial3D::State {
     [[nodiscard]] const std::string& getProgramName(std::size_t index, int views) const;
     [[nodiscard]] std::span<const float> writeLibrary(const Frame& frame, int views);
     [[nodiscard]] const Needs& readNeeds();
+    [[nodiscard]] std::uint64_t packParameters(const Frame& frame);
 
     graphics::Device& device;
     Options options;
@@ -70,7 +79,7 @@ struct PostMaterial3D::State {
     std::array<float, kStereoLibraryFloats> library{};
     std::vector<ScreenPass3D::Uniforms> uniforms;
     std::vector<Images> slots;
-    std::vector<graphics::ShaderValues> drawn;
+    std::vector<Drawn> drawn;
     std::optional<std::uint32_t> needsVersion;
     Needs needs;
 };
@@ -155,6 +164,30 @@ const PostEffect3D::Needs& PostMaterial3D::State::readNeeds() {
     return needs;
 }
 
+// The blocks that read the parameters of the scene or of the camera take them in place of the values of the material, and the digest of their bytes tells whether they changed.
+std::uint64_t PostMaterial3D::State::packParameters(const Frame& frame) {
+    const graphics::Shader& shader = options.shader;
+    const std::vector<graphics::Shader::Block>& blocks = shader.getBlocks();
+    core::Fnv1a<std::uint64_t> digest;
+    std::size_t offset = 0;
+    for (std::size_t index = 0; index < blocks.size(); ++index) {
+        const std::span<std::byte> block = std::span<std::byte>(bytes).subspan(offset, blocks[index].size);
+        offset += blocks[index].size;
+        const std::optional<Parameters3D::Place> place = Parameters3D::findPlace(blocks[index]);
+        if (!place) {
+            continue;
+        }
+
+        const Parameters3D& parameters = place->ofView ? frame.camera.parameters : frame.parameters;
+        parameters.pack(shader, index, block);
+        for (const std::byte byte : block) {
+            digest.mix(std::to_integer<std::uint64_t>(byte));
+        }
+    }
+
+    return digest.getValue();
+}
+
 PostMaterial3D::PostMaterial3D(graphics::Device& device, Options options) {
     checkShader(options.shader);
     const std::string source = options.shader.getSourcePrograms().front();
@@ -229,10 +262,12 @@ const PostMaterial3D::Options& PostMaterial3D::getOptions() const noexcept {
 }
 
 void PostMaterial3D::set(std::string_view name, std::span<const float> values) {
+    Parameters3D::checkMaterialUniform(state->options.shader, name);
     state->values.set(state->options.shader, name, values);
 }
 
 void PostMaterial3D::set(std::string_view name, math::Color value) {
+    Parameters3D::checkMaterialUniform(state->options.shader, name);
     state->values.set(state->options.shader, name, value);
 }
 
@@ -242,6 +277,7 @@ void PostMaterial3D::setTexture(std::string_view name, graphics::Texture texture
 
 void PostMaterial3D::setValues(graphics::ShaderValues values) {
     values.check(state->options.shader);
+    Parameters3D::checkMaterialValues(state->options.shader, values);
     state->values = std::move(values);
 }
 
@@ -278,6 +314,7 @@ void PostMaterial3D::checkSettings(const PostSettings3D& settings) const {
     }
 
     values.values.check(shader);
+    Parameters3D::checkMaterialValues(shader, values.values);
 }
 
 std::vector<std::string> PostMaterial3D::getTileChanges(int reach, const PostSettings3D&) const {
@@ -356,6 +393,7 @@ PostMaterial3D::Result PostMaterial3D::render(const Frame& frame) {
     const graphics::ShaderValues& values = frame.settings.empty() ? current.values : frame.settings.get<Settings>().values;
     current.bytes.resize(graphics::ShaderValues::getPackedSize(shader));
     values.pack(shader, current.bytes);
+    const std::uint64_t parameters = current.packParameters(frame);
 
     drawPasses(frame, values, frame.light, frame.output, "haylen-post-material3d-pass");
     if (frame.additive.isValid()) {
@@ -367,9 +405,10 @@ PostMaterial3D::Result PostMaterial3D::render(const Frame& frame) {
         current.drawn.resize(frame.view + 1);
     }
 
-    const bool changed = current.drawn[frame.view] != values;
+    State::Drawn& drawn = current.drawn[frame.view];
+    const bool changed = drawn.values != values || drawn.parameters != parameters;
     if (changed) {
-        current.drawn[frame.view] = values;
+        drawn = {.values = values, .parameters = parameters};
     }
 
     return {.light = frame.output, .additive = frame.additive.isValid() ? frame.additiveOutput : gpu::Device::Image{}, .settling = changed && current.options.stage == Stage::Scene};

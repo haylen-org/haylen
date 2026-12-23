@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `32dbb54bb69d54abbe12f4386ece3ad26fab8386046fccbcc599b5d148598a5b`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `51a02712894d35895cc256c64aff7512dac1521b4b38b2c81b1ea9bae88861eb`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -212,6 +212,17 @@ typedef struct HaylenGraphics3DMaterials3DTable {
     // Sets a uniform of the shader of a material by name: one number fills a `float` or an `int`, two a `vec2`, three a `vec3`, four a `vec4`, and every number at once an array or a matrix in column order.
     HaylenResult (*set)(void* self, HaylenHandle material, HaylenString name, const float* values, size_t valuesCount, HaylenError* error);
 } HaylenGraphics3DMaterials3DTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenGraphics3DParameters3DTable`.
+static const char HAYLEN_GRAPHICS3D_PARAMETERS3D_SERVICE[] = "haylen.graphics3d.Parameters3D";
+
+// The parameters of the scene, numbers that many materials share, kept by the name of a collection and the name of a uniform. The uniform block `scene_<collection>` of a surface shader, a raw shader or a post material reads its collection in every view from the next frame, such as the wind of `scene_wind`.
+typedef struct HaylenGraphics3DParameters3DTable {
+    // Sets a uniform of a collection, which starts with its first uniform, while the other uniforms keep their values: one number fills a `float` or an `int`, two a `vec2`, three a `vec3`, four a `vec4`, and every number at once an array or a matrix in column order.
+    HaylenResult (*set)(void* self, HaylenString collection, HaylenString uniform, const float* values, size_t valuesCount, HaylenError* error);
+    // Takes a collection away, so the blocks that read it hold zeros.
+    bool (*remove)(void* self, HaylenString collection);
+} HaylenGraphics3DParameters3DTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenGraphics3DPasses3DTable`.
 static const char HAYLEN_GRAPHICS3D_PASSES3D_SERVICE[] = "haylen.graphics3d.Passes3D";

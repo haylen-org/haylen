@@ -50,6 +50,29 @@ TEST_F(Camera3DTest, TakesItsOptionsAsProperties) {
     EXPECT_EQ(lua("return f(camera:verticalFieldOfView(1.5))"), "0.66");
 }
 
+// A camera holds the parameters of its views by the name of their collection, where a set keeps the uniforms it leaves out, while the scene holds its own.
+TEST_F(Camera3DTest, HoldsTheParametersOfItsViewsNextToThoseOfTheScene) {
+    // clang-format off
+    EXPECT_EQ(lua(R"(
+        local camera = graphics3d.newCamera({parameters = {reveal = {center = m.vec3(1, 2, 3), radius = 4}}})
+        camera:setParameters('reveal', {radius = 5})
+        camera:setParameters('lens', {tint = m.color(1, 0.5, 0.25, 1), rows = {1, 2, 3, 4, 5}})
+        local reveal, lens = camera.parameters.reveal, camera.parameters.lens
+        local texts = {f(reveal.center[1], reveal.center[3], reveal.radius, lens.tint.g, #lens.rows)}
+        texts[2] = tostring(camera:removeParameters('lens')) .. ' ' .. tostring(camera.parameters.lens)
+        graphics3d.setParameters('wind', {push = m.vec2(1, 2), time = 0})
+        graphics3d.setParameters('wind', {time = 1.5})
+        local wind = graphics3d.parameters('wind')
+        texts[3] = f(wind.push[2], wind.time) .. ' ' .. tostring(graphics3d.parameters('reveal'))
+        texts[4] = tostring(graphics3d.removeParameters('wind')) .. ' ' .. tostring(graphics3d.removeParameters('wind'))
+        return table.concat(texts, ' | ')
+    )"), "1.00 3.00 5.00 0.50 5.00 | true nil | 2.00 1.50 nil | true false");
+    // clang-format on
+    EXPECT_NE(lua("graphics3d.setParameters('strong wind', {time = 1})").find("The name of a collection of parameters is made of letters, digits and underscores"), std::string::npos);
+    EXPECT_NE(lua("graphics3d.setParameters('wind', {1})").find("Tables of parameters only accept string keys."), std::string::npos);
+    EXPECT_NE(lua("graphics3d.newCamera({parameters = {reveal = 1}})").find("The parameters \"reveal\" of a camera take a table of values"), std::string::npos);
+}
+
 // A camera takes the light of its view to the screen through AgX in the colors of sRGB unless its post chain names another tone mapping or it names another output color space, with the four settings of its tone mapping.
 TEST_F(Camera3DTest, TakesTheToneMappingOfItsView) {
     fixture.runLua("camera = graphics3d.newCamera({post = {toneMapping = 'aces', toneSettings = m.vec4(1, 2, 3, 4)}, outputColorSpace = 'linear'})");

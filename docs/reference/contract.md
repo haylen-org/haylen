@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 242 of the contract.
+The engine follows version 243 of the contract.
 
 ## The context ai
 
@@ -3716,6 +3716,17 @@ How a material draws.
 | `flatShading` | `bool` | Whether a lit surface shows each face with the normal of its plane. |
 | `dither` | `bool` | Whether the light of the surface takes a noise of one step of a byte, which hides the bands of a smooth gradient. |
 | `reactive` | `bool` | Whether a blended surface writes its alpha into the reactive mask of its view, which tells an upscaler where the light of a pixel changes without the motion of the surfaces behind it. |
+
+### `haylen.graphics3d.Parameters3D`
+
+A singleton service. The parameters of the scene, numbers that many materials share, kept by the name of a collection and the name of a uniform. The uniform block `scene_<collection>` of a surface shader, a raw shader or a post material reads its collection in every view from the next frame, such as the wind of `scene_wind`. The C++ layer calls it through `graphics3d::Parameters3DClient` and implements it through `graphics3d::Parameters3DProvider`.
+
+In Lua: Scripts set the parameters of the scene with `graphics3d.setParameters` and those of the views with `camera:setParameters`, which reach the 3D renderer itself.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `set(collection: string, uniform: string, values: list<f32>)` | Nothing | `frame` | `invalid` | Sets a uniform of a collection, which starts with its first uniform, while the other uniforms keep their values: one number fills a `float` or an `int`, two a `vec2`, three a `vec3`, four a `vec4`, and every number at once an array or a matrix in column order. |
+| `remove(collection: string)` | `bool` | `frame` | None | Takes a collection away, so the blocks that read it hold zeros. |
 
 ### `haylen.graphics3d.Passes3D`
 

@@ -104,6 +104,7 @@ haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/gpu/shaders/t
 haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/gpu/shaders/pushed-surface.glsl" SYMBOL getPushedSurfaceShader)
 haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/data/shaders/surface-hooked.glsl" SYMBOL getHookedSurfaceShader)
 haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/gpu/shaders/marched-sphere.glsl" SYMBOL getMarchedSphereShader)
+haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/data/shaders/surface-parameters.glsl" SYMBOL getParametersSurfaceShader)
 haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/gpu/shaders/timed-surface.glsl" SYMBOL getTimedSurfaceShader)
 # The raw shaders of the image tests of 3D compile into the variants that the raw library declares, or that their sources declare, the way the tooling compiles the raw shaders of apps.
 haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/data/shaders/raw-pattern.glsl" SYMBOL getRawPatternShader)
@@ -113,6 +114,7 @@ haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/data/shaders/
 # The post materials of the image tests of 3D compile into their programs and the variants that their sources declare, the way the tooling compiles the post materials of apps.
 haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/data/shaders/post-scanlines.glsl" SYMBOL getPostScanlinesShader)
 haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/data/shaders/post-glow.glsl" SYMBOL getPostGlowShader)
+haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/data/shaders/post-parameters.glsl" SYMBOL getPostParametersShader)
 # The reference cases of the 3D renderer read the glTF files of the grid of materials and of the textured cube from the program itself, so every platform reads them without files beside the tests.
 haylen_embed_file(haylen-gpu-tests "${haylen_tests_dir}/data/gltf/content/material-grid.glb" getMaterialGridModel)
 haylen_embed_file(haylen-gpu-tests "${haylen_tests_dir}/data/gltf/content/textured-materials.glb" getTexturedMaterialsModel)

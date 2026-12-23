@@ -37,7 +37,8 @@ class PostMaterial3DTest : public ::testing::Test {
     [[nodiscard]] static std::map<std::string, std::string> getFiles() {
         const std::vector<std::uint8_t>& scanlines = test::MaterialShaders::postScanlines();
         const std::vector<std::uint8_t> glow = test::MaterialShaders::read("post-glow");
-        return {{"content/shaders/post-scanlines.shader", std::string(scanlines.begin(), scanlines.end())}, {"content/shaders/post-glow.shader", std::string(glow.begin(), glow.end())}};
+        const std::vector<std::uint8_t> parameters = test::MaterialShaders::read("post-parameters");
+        return {{"content/shaders/post-parameters.shader", std::string(parameters.begin(), parameters.end())}, {"content/shaders/post-scanlines.shader", std::string(scanlines.begin(), scanlines.end())}, {"content/shaders/post-glow.shader", std::string(glow.begin(), glow.end())}};
     }
 
     test::LuaFixture fixture{getFiles()};
@@ -82,6 +83,23 @@ TEST_F(PostMaterial3DTest, TakesTheValuesThatEachCameraGivesIt) {
         local settings = camera.post.scanlines
         return string.format('%g %g %g %s', settings.strength, settings.tint.a, scanlines:get('strength'), tostring(settings.pattern))
     )"), "0.5 1 0.25 nil");
+    // clang-format on
+    fixture.frames(2);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
+TEST_F(PostMaterial3DTest, ReadsTheParametersOfTheSceneAndOfItsCamera) {
+    // clang-format off
+    EXPECT_EQ(lua(R"(
+        local wash = graphics3d.newPostMaterial(assets.shader('shaders/post-parameters.shader'), {stage = 'scene', share = 1})
+        graphics3d.addPostEffect('washed', wash)
+        camera.post = {effects = {'washed'}}
+        graphics3d.setParameters('weather', {wash = '#FF8080FF'})
+        camera:setParameters('lens', {lens = {1, 1, 0.5, 1}})
+        require('haylen.scene').push({render = function() graphics3d.render(world, camera) end})
+        local refused, message = pcall(wash.set, wash, 'wash', '#FFFFFFFF')
+        return string.format('%s %s', refused, message:match('The uniform.*'))
+    )"), "false The uniform \"wash\" of the shader \"post-parameters\" reads the parameters \"weather\" of the scene, which every material shares. Set it with \"graphics3d.setParameters\".");
     // clang-format on
     fixture.frames(2);
     EXPECT_EQ(fixture.engine().getError(), nullptr);

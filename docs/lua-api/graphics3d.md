@@ -38,6 +38,9 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.setWaterExclusions(material, boxes)`](#graphics3dsetwaterexclusionsmaterial-boxes) | Nothing | [Surface shaders](#surface-shaders) |
 | [`graphics3d.setWaves(material, waves, time)`](#graphics3dsetwavesmaterial-waves-time) | Nothing | [Surface shaders](#surface-shaders) |
 | [`graphics3d.setWind(material, wind)`](#graphics3dsetwindmaterial-wind) | Nothing | [Surface shaders](#surface-shaders) |
+| [`graphics3d.setParameters(name, values)`](#graphics3dsetparametersname-values) | Nothing | [Surface shaders](#surface-shaders) |
+| [`graphics3d.parameters(name)`](#graphics3dparametersname) | A table or `nil` | [Surface shaders](#surface-shaders) |
+| [`graphics3d.removeParameters(name)`](#graphics3dremoveparametersname) | A boolean | [Surface shaders](#surface-shaders) |
 | [`graphics3d.newImpostorMesh()`](#graphics3dnewimpostormesh) | A new mesh on the GPU | [Surface shaders](#surface-shaders) |
 | [`graphics3d.renderWorld(world)`](#graphics3drenderworldworld) | The render world of a world | [RenderWorld3D](#renderworld3d) |
 | [`graphics3d.setMesh(component, mesh, materials)`](#graphics3dsetmeshcomponent-mesh-materials) | Nothing | [The mesh component](#the-mesh-component) |
@@ -670,6 +673,35 @@ local grassMaterial = graphics3d.newMaterial({shader = graphics3d.surfaceShader(
 graphics3d.setWind(grassMaterial, {direction = m.vec3(1, 0, 0.3), strength = 0.15, benders = {{center = player.position, radius = 0.8}}})
 ```
 
+#### graphics3d.setParameters(name, values)
+
+Sets the parameters of the scene of the collection `name`, which the uniform blocks `scene_<name>` of surface shaders, raw shaders and post materials read in every view from the next frame, as the [surface shaders guide](../3d/surfaces.md#parameters-that-materials-share) explains. The table `values` gives a uniform by its name a number, a `Vec2`, a `Vec3`, a `Mat4`, a color or a list of numbers, and the uniforms that it leaves out keep their values. Each value takes finite numbers, and the names of the collection and of its uniforms hold letters, digits and underscores.
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+
+graphics3d.setParameters('wind', {wind_push = m.vec3(0.3, 0, 0), wind_time = 0})
+graphics3d.setParameters('wind', {wind_time = 1.5})
+```
+
+#### graphics3d.parameters(name)
+
+Returns the values of a collection of the scene by the names of its uniforms, a number for one number, a color for a color and a list of numbers for every other value, or `nil` for a collection that was never set.
+
+```lua
+print(graphics3d.parameters('wind').wind_time) -- 1.5
+print(graphics3d.parameters('rain')) -- nil
+```
+
+#### graphics3d.removeParameters(name)
+
+Takes a collection of the scene away, so the blocks that read it hold zeros, and returns whether it was there.
+
+```lua
+print(graphics3d.removeParameters('wind')) -- true
+```
+
 #### graphics3d.newImpostorMesh()
 
 Returns the quad of the impostor surface, a [`Mesh3D`](#mesh3d) from `-0.5` to `0.5` along `x` and from `0` to `1` along `y`, facing `+z`, with normals and texture coordinates. The matrix of each copy of a batch gives its width with its `x` axis and its height with its `y` axis, and the material takes the atlas of the views of the model as `impostor_atlas` and the count of its frames in the first number of `impostor_frames`.
@@ -1145,6 +1177,7 @@ A point of view in the world, which looks along its negative `z` axis with `y` u
 | `outputColorSpace` | string | `'srgb'` | The colors that the view writes into its destination: `'srgb'`, `'displayP3'` with the wider primaries of Display P3 and the curve of sRGB, or `'linear'` without the curve, as the [rendering guide](../3d/rendering.md#output-color-space) explains. |
 | `screen` | table | a screen of 1.6 by 0.9 meters around the origin that faces positive `z` | The corners `lowerLeft`, `lowerRight` and `upperLeft` of the rectangle of a `'screen'` projection, in meters. A table that leaves a corner out keeps its place. Corners that do not form a rectangle raise `The corners of the screen of a camera must be finite points of a rectangle, the lower right and the upper left apart from the lower left at a right angle.` |
 | `effects` | table | `{}` | The names of the effects of the screen that the view runs on its surfaces, in order, such as `'ambientOcclusion'`, as the [rendering guide](../3d/rendering.md#effects-of-the-screen) explains. A name that no effect holds raises `No effect of 3D views has the name "<name>". Add the effect with "addEffect" before a camera names it.` when the camera draws, and a camera with effects and an `obliquePlane` raises `A camera with effects cannot take an oblique plane, since the oblique plane bends the depth that the effects read the distance of each surface from.` |
+| `parameters` | table | `{}` | The parameters of the views of the camera, a table of values for each collection by its name, such as `{reveal = {reveal_sphere = {0, 1, 0, 2}}}`, which the blocks `view_<collection>` of shaders read, as the [surface shaders guide](../3d/surfaces.md#parameters-that-materials-share) explains. Setting it replaces every collection, while [`camera:setParameters`](#camerasetparametersname-values) changes one. |
 | `stereo` | table or `nil` | `nil` | The eyes of a stereo camera, `eyeSeparation`, `0.064`, and `convergence`, `2`, in meters, the `layout` that `graphics3d.render` lays them out by on the display, `'sideBySide'`, `'topAndBottom'`, `'anaglyph'`, `'parallaxBarrier'` or `'interlacedLines'`, `'sideBySide'` by default, and `swapEyes`, `false`, which gives the right eye the place of the left one, whose meaning the [guide](../3d/cameras.md#stereo) explains. A table that leaves a field out takes its default, and `nil` makes the camera see with one eye. A value that is not above 0 raises `The eye separation and the convergence of a stereo camera must be finite numbers of meters above 0.` |
 | `stereoEye` | string | `'left'` | The eye, `'left'` or `'right'`, that a camera without `stereo` sees for, which picks the half of a stereo image of its background and of the materials it draws, such as the camera of the right eye of a headset, as the [guide](../3d/cameras.md#panoramas-around-the-view) explains. A stereo camera gives each of its views the eye that the view shows. |
 
@@ -1255,6 +1288,23 @@ local graphics3d = require('haylen.graphics3d')
 
 local camera = graphics3d.newCamera({position = m.vec3(4, 3, 4)})
 camera:lookAt(m.vec3(0, 0, 0))
+```
+
+### camera:setParameters(name, values)
+
+Sets the parameters of the views of the camera of the collection `name`, which the uniform blocks `view_<name>` of shaders read, with the values of [`graphics3d.setParameters`](#graphics3dsetparametersname-values). The uniforms that `values` leaves out keep their values. The property `parameters` of the camera holds every collection.
+
+```lua
+camera:setParameters('reveal', {reveal_sphere = {player.x, player.y + 1, player.z, 2}})
+print(camera.parameters.reveal.reveal_sphere[4]) -- 2
+```
+
+### camera:removeParameters(name)
+
+Takes a collection of the camera away, so the blocks that read it hold zeros, and returns whether it was there.
+
+```lua
+print(camera:removeParameters('reveal')) -- true
 ```
 
 ### camera:cut()
@@ -3881,6 +3931,14 @@ camera.effects = {'ambientOcclusion', 'wideBounce'}
 | `Only a material with the water surface shader of "graphics3d.surfaceShader" takes waves of water.` | Raised by `graphics3d.setWaves`, as its section explains. |
 | `The water surface draws at most 16 waves, while the waves hold <count>.` | Raised by `graphics3d.setWaves`, as its section explains. |
 | `The time of the waves must be a finite number of seconds.` | Raised by `graphics3d.setWaves`, as its section explains. |
+| `The name of a collection of parameters is made of letters, digits and underscores, as the uniform block of a shader that reads it writes it, not "<name>".` | Raised by `graphics3d.setParameters` and `camera:setParameters`, as their sections explain. |
+| `The name of a parameter is made of letters, digits and underscores, as the uniform block of a shader that reads it writes it, not "<name>".` | Raised by `graphics3d.setParameters` and `camera:setParameters`, as their sections explain. |
+| `The parameter "<name>" of the collection "<collection>" takes one finite number or more.` | Raised by `graphics3d.setParameters` and `camera:setParameters`, as their sections explain. |
+| `Tables of parameters only accept string keys.` | Raised by `graphics3d.setParameters`, `camera:setParameters` and the property `parameters` of a camera for a value without a name. |
+| `The parameters "<collection>" of a camera take a table of values, such as { point = m.vec3(0, 1, 0) }.` | Raised when the property `parameters` of a camera gives a collection anything but a table. |
+| `The uniform "<name>" of the shader "<shader>" reads the parameters "<collection>" of the scene, which every material shares. Set it with "graphics3d.setParameters".` | Raised when a material or a post material sets a uniform of a shared block, with `view` and `camera:setParameters` for a block of the camera. |
+| `The parameters "<collection>" of the scene hold no "<name>", which the shader "<shader>" reads. Set it with "graphics3d.setParameters".` | Raised by the first draw of a surface whose shared block reads a uniform that its collection lacks, with `view` and `camera:setParameters` for a block of the camera. |
+| `The uniform "<name>" of the shader "<shader>" takes <count> numbers, but the parameters "<collection>" of the scene give it <count>.` | Raised by the first draw of a surface whose collection gives a uniform another count of numbers, with `view` for a block of the camera. |
 | `Only a material with the foliage surface shader of "graphics3d.surfaceShader" takes a wind.` | Raised by `graphics3d.setWind`, as its section explains. |
 | `A wind needs finite numbers, a strength and a frequency of 0 or more, a flutter from 0 to 1 and a gust length and a bend height above 0.` | Raised by `graphics3d.setWind`, as its section explains. |
 | `A bender of a wind needs a finite center and a radius of 0 or more.` | Raised by `graphics3d.setWind`, as its section explains. |

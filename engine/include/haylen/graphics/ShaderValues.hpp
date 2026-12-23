@@ -29,11 +29,20 @@ class ShaderValues final {
     // The numbers of a uniform, zero until a value that fits it is set. Throws as `set` does for a name that the shader lacks.
     [[nodiscard]] std::vector<float> get(const Shader& shader, std::string_view name) const;
 
+    // Whether a value of the name is set, whatever the shader.
+    [[nodiscard]] bool has(std::string_view name) const noexcept;
+
     // The texture set by a name, or an empty texture. Throws as `setTexture` does for a name that the shader lacks.
     [[nodiscard]] Texture getTexture(const Shader& shader, std::string_view name) const;
 
     // The texture set for a texture slot of the shader, or an empty texture.
     [[nodiscard]] Texture getTextureAt(const Shader& shader, int slot) const;
+
+    // The numbers that a uniform takes: those of its type, for each element of an array.
+    [[nodiscard]] static std::size_t getCount(const Shader::Uniform& uniform) noexcept;
+
+    // Writes the numbers of a uniform, `getCount` of them, into the bytes of its block.
+    static void write(const Shader::Uniform& uniform, std::span<const float> numbers, std::span<std::byte> block);
 
     // Throws `std::invalid_argument` for a value or a texture whose name the shader lacks or whose numbers do not fit its uniform, such as values set for another shader.
     void check(const Shader& shader) const;
@@ -53,7 +62,6 @@ class ShaderValues final {
   private:
     [[nodiscard]] static const Shader::Uniform& findUniform(const Shader& shader, std::string_view name);
     [[nodiscard]] static const Shader::TextureSlot& findTexture(const Shader& shader, std::string_view name);
-    [[nodiscard]] static std::size_t getCount(const Shader::Uniform& uniform) noexcept;
 
     std::map<std::string, std::vector<float>, std::less<>> values;
     std::map<std::string, Texture, std::less<>> textures;

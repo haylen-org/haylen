@@ -531,6 +531,58 @@
       ]
     },
     {
+      "name": "Parameters3D",
+      "kind": "singleton",
+      "documentation": "The parameters of the scene, numbers that many materials share, kept by the name of a collection and the name of a uniform. The uniform block `scene_<collection>` of a surface shader, a raw shader or a post material reads its collection in every view from the next frame, such as the wind of `scene_wind`.",
+      "lua": {
+        "reason": "Scripts set the parameters of the scene with `graphics3d.setParameters` and those of the views with `camera:setParameters`, which reach the 3D renderer itself."
+      },
+      "functions": [
+        {
+          "name": "set",
+          "documentation": "Sets a uniform of a collection, which starts with its first uniform, while the other uniforms keep their values: one number fills a `float` or an `int`, two a `vec2`, three a `vec3`, four a `vec4`, and every number at once an array or a matrix in column order.",
+          "thread": "frame",
+          "errors": [
+            "invalid"
+          ],
+          "parameters": [
+            {
+              "name": "collection",
+              "type": "string",
+              "documentation": "The name of the collection, letters, digits and underscores."
+            },
+            {
+              "name": "uniform",
+              "type": "string",
+              "documentation": "The name of the uniform in the block of the shader."
+            },
+            {
+              "name": "values",
+              "type": "list<f32>",
+              "documentation": "The numbers of the value."
+            }
+          ]
+        },
+        {
+          "name": "remove",
+          "documentation": "Takes a collection away, so the blocks that read it hold zeros.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {
+              "name": "collection",
+              "type": "string",
+              "documentation": "The name of the collection."
+            }
+          ],
+          "returns": {
+            "type": "bool",
+            "documentation": "Whether the collection was there."
+          }
+        }
+      ]
+    },
+    {
       "name": "Passes3D",
       "kind": "singleton",
       "documentation": "The passes that plugins add, which every view draws: the mesh instances whose layers share a bit with the layers of a pass draw once more with the material of the pass in place of their own, among the surfaces of the view, as a shell, a coat or a second look does, or over every surface without a test of depth, as a silhouette that shows through walls does.",

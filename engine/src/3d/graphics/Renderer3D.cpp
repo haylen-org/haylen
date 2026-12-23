@@ -199,6 +199,17 @@ struct Renderer3D::State {
         std::uint64_t given = 0;
     };
 
+    struct View;
+
+    // A block of a surface shader that reads parameters, packed once in a frame: the shader with its version, the place of the block in it, the view whose camera gives the parameters, or none for those of the scene, and where its bytes start.
+    struct PackedParameters {
+        graphics::Shader shader;
+        std::uint32_t version = 0;
+        std::size_t block = 0;
+        const View* view = nullptr;
+        std::size_t offset = 0;
+    };
+
     // How a draw of the mesh program meets its pass: the faces it draws, whether it writes depth, how it tests depth, how it draws its alpha, the render state of its material, and whether it draws through the projection without the jitter of the antialiasing, as the surfaces without tone mapping do.
     struct MeshState {
         Faces faces = Faces::Front;
@@ -1381,6 +1392,8 @@ struct Renderer3D::State {
 
     // Applies the draw block and the material blocks that the program of the pipeline declares: the block of the standard surface, or the blocks that a material of a surface shader holds.
     void applyMaterial(gpu::Device::Pipeline pipeline, const Material3D& material, AlphaDraw alpha, float noise, const View& view, const std::array<float, 16>& viewProjection, const std::array<float, 4>& outline = {});
+    [[nodiscard]] std::span<const std::byte> packParameters(const graphics::Shader& shader, std::size_t block, const View* view);
+    void forgetParameters() noexcept;
     [[nodiscard]] static bool isSoft(const Material3D& material) noexcept;
     [[nodiscard]] static bool readsTime(const Material3D& material);
 
@@ -1392,8 +1405,8 @@ struct Renderer3D::State {
     [[nodiscard]] static AlphaDraw getAlphaDraw(const Material3D::Options& options, int samples) noexcept;
     [[nodiscard]] static std::uint32_t getOrderedBits(float distance) noexcept;
     [[nodiscard]] static const Material3D& getMaterial(const std::vector<Material3D>& materials, std::uint32_t slot) noexcept;
-    static void foldSurface(View& view, const Mesh3D& mesh, const Material3D& material);
-    static void gatherCasters(View& view, std::size_t tile, std::span<const ShadowPlanner3D::Caster> planned, std::vector<Draw>& casters);
+    void foldSurface(View& view, const Mesh3D& mesh, const Material3D& material) const;
+    void gatherCasters(View& view, std::size_t tile, std::span<const ShadowPlanner3D::Caster> planned, std::vector<Draw>& casters) const;
     static void foldTexture(View& view, const graphics::Texture& texture);
     [[nodiscard]] static std::uint64_t fold(std::uint64_t digest, std::uint64_t value) noexcept;
     [[nodiscard]] static math::Rect2D placePart(const math::Rect2D& part, const math::Rect2D& destination) noexcept;
@@ -1486,7 +1499,7 @@ struct Renderer3D::State {
     [[nodiscard]] static OutputSpace getOutputSpace(graphics::Texture::ColorSpace space) noexcept;
     void cull(View& view) const;
     void takePasses(View& view) const;
-    static void listDraw(View& view, const Draw& draw, const Mesh3D& mesh, const Material3D& material);
+    void listDraw(View& view, const Draw& draw, const Mesh3D& mesh, const Material3D& material) const;
     static void takeReflectionEnvironment(View& view, const lighting3d::Environment3D& environment);
     void prepareReflectionEnvironments(View& view);
     [[nodiscard]] bool writeReflectionEnvironments(View& view);
@@ -1724,6 +1737,9 @@ struct Renderer3D::State {
     graphics::GpuObject<gpu::Device::Image> shadowStandIn;
     float frameSeconds = 0.0F;
     bool reducedMotion = false;
+    Parameters3D parameters;
+    std::vector<PackedParameters> packedParameters;
+    std::vector<std::byte> parameterBytes;
     float pixelsPerPoint = 1.0F;
     float screenHeadroom = 1.0F;
     graphics::Texture::ColorSpace screenColorSpace = graphics::Texture::ColorSpace::Srgb;
@@ -2322,14 +2338,42 @@ void Renderer3D::State::applyMaterial(gpu::Device::Pipeline pipeline, const Mate
     }
 
     const std::span<const std::byte> bytes = material.getUniformBytes();
+    const std::vector<graphics::Shader::Block>& shared = options.shader.getBlocks();
     std::size_t offset = 0;
-    for (const graphics::Shader::Block& block : options.shader.getBlocks()) {
+    for (std::size_t index = 0; index < shared.size(); ++index) {
+        const graphics::Shader::Block& block = shared[index];
         if (declares(block.slot)) {
-            gpu.applyUniforms(block.slot, bytes.subspan(offset, block.size));
+            const std::optional<Parameters3D::Place> place = Parameters3D::findPlace(block);
+            gpu.applyUniforms(block.slot, place ? packParameters(options.shader, index, place->ofView ? &view : nullptr) : bytes.subspan(offset, block.size));
         }
 
         offset += block.size;
     }
+}
+
+// A block of parameters packs once in a frame for the scene or for a view, whatever the draws that read it.
+std::span<const std::byte> Renderer3D::State::packParameters(const graphics::Shader& shader, std::size_t block, const View* view) {
+    const std::size_t size = shader.getBlocks()[block].size;
+    // clang-format off
+    const auto found = std::ranges::find_if(packedParameters, [&](const PackedParameters& packed) {
+        return packed.shader == shader && packed.version == shader.getVersion() && packed.block == block && packed.view == view;
+    });
+    // clang-format on
+    if (found != packedParameters.end()) {
+        return std::span<const std::byte>(parameterBytes).subspan(found->offset, size);
+    }
+
+    const std::size_t offset = parameterBytes.size();
+    parameterBytes.resize(offset + size);
+    const std::span<std::byte> bytes = std::span<std::byte>(parameterBytes).subspan(offset, size);
+    (view != nullptr ? view->camera.parameters : parameters).pack(shader, block, bytes);
+    packedParameters.push_back({.shader = shader, .version = shader.getVersion(), .block = block, .view = view, .offset = offset});
+    return bytes;
+}
+
+void Renderer3D::State::forgetParameters() noexcept {
+    packedParameters.clear();
+    parameterBytes.clear();
 }
 
 // A flat texture that a material lacks reads the white texture of the device, and the other kinds of textures have no stand-in, so a material of a surface shader names each of them.
@@ -2437,11 +2481,11 @@ const Material3D& Renderer3D::State::getMaterial(const std::vector<Material3D>& 
 }
 
 // A surface folds its mesh and its material into the digest of the view by their numbers and versions, with every texture that the material reads.
-void Renderer3D::State::foldSurface(View& view, const Mesh3D& mesh, const Material3D& material) {
+void Renderer3D::State::foldSurface(View& view, const Mesh3D& mesh, const Material3D& material) const {
     view.digest = fold(fold(fold(fold(view.digest, mesh.getId()), mesh.getVersion()), material.getId()), material.getVersion());
     const Material3D::Options& options = material.getOptions();
     if (options.shader.isValid()) {
-        view.digest = fold(view.digest, options.shader.getVersion());
+        view.digest = parameters.digestScene(options.shader, fold(view.digest, options.shader.getVersion()));
         for (const graphics::Shader::TextureSlot& slot : options.shader.getTextures()) {
             foldTexture(view, material.getTexture(slot.name));
         }
@@ -3498,6 +3542,7 @@ void Renderer3D::State::runPostEffects(View& view, PostEffect3D::Stage stage) {
             .stillFrames = view.stillFrames,
             .tile = view.tile,
             .reducedMotion = reducedMotion,
+            .parameters = parameters,
         };
         composer.pushDebugGroup(view.postEntries[index]->name);
         const PostEffect3D::Result result = view.postEffects[index]->render(input);
@@ -3678,7 +3723,7 @@ void Renderer3D::State::takePasses(View& view) const {
 }
 
 // Lists a draw of a view and gathers what its material asks of the view.
-void Renderer3D::State::listDraw(View& view, const Draw& draw, const Mesh3D& mesh, const Material3D& material) {
+void Renderer3D::State::listDraw(View& view, const Draw& draw, const Mesh3D& mesh, const Material3D& material) const {
     view.draws.push_back(draw);
     view.digest = fold(fold(fold(fold(view.digest, draw.place), draw.submesh), draw.level), draw.pass);
     foldSurface(view, mesh, material);
@@ -3896,7 +3941,7 @@ void Renderer3D::State::cull(View& view) const {
 }
 
 // The casters of a cascade become draws, and the digest of the view folds in each one and its surface.
-void Renderer3D::State::gatherCasters(View& view, std::size_t tile, std::span<const ShadowPlanner3D::Caster> planned, std::vector<Draw>& casters) {
+void Renderer3D::State::gatherCasters(View& view, std::size_t tile, std::span<const ShadowPlanner3D::Caster> planned, std::vector<Draw>& casters) const {
     const RenderWorld3D::Instances instances = view.world->getInstances();
     for (const ShadowPlanner3D::Caster& caster : planned) {
         casters.push_back({.key = caster.key, .place = caster.place, .submesh = caster.submesh, .level = caster.level});
@@ -9083,6 +9128,7 @@ void Renderer3D::beginFrame(graphics::FrameComposer&) {
     state->drawing = true;
     state->waitedForShaders = false;
     state->localDrawn = false;
+    state->forgetParameters();
     state->stats = {};
     ++state->frame;
     state->environments.endFrame(state->frame);
@@ -9349,6 +9395,25 @@ void Renderer3D::setFrameSeconds(float seconds) noexcept {
 
 void Renderer3D::setReducedMotion(bool value) noexcept {
     state->reducedMotion = value;
+}
+
+void Renderer3D::setParameters(std::string_view collection, std::string_view uniform, std::span<const float> numbers) {
+    state->parameters.set(collection, uniform, numbers);
+    state->forgetParameters();
+}
+
+void Renderer3D::setParameters(std::string_view collection, std::string_view uniform, math::Color color) {
+    state->parameters.set(collection, uniform, color);
+    state->forgetParameters();
+}
+
+bool Renderer3D::removeParameters(std::string_view collection) noexcept {
+    state->forgetParameters();
+    return state->parameters.remove(collection);
+}
+
+const Parameters3D& Renderer3D::getParameters() const noexcept {
+    return state->parameters;
 }
 
 std::uint32_t Renderer3D::getLightBudget() const noexcept {
