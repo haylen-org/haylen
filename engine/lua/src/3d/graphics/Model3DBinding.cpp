@@ -52,7 +52,7 @@ using haylen::graphics3d::Model3D;
 using haylen::graphics3d::ModelData3D;
 
 void Model3DBinding::install(lua_State* L) {
-    lua::ClassBuilder<Model3D>(L).property("file", &lua::Binding::native<&getFile>).property("meshes", &lua::Binding::native<&getMeshes>).property("splats", &lua::Binding::native<&getSplats>).property("materials", &lua::Binding::native<&getMaterials>).property("clips", &lua::Binding::native<&getClips>).property("skeleton", &lua::Binding::native<&getSkeleton>).property("skippedPrimitives", &lua::Binding::native<&getSkippedPrimitives>).property("skippedChannels", &lua::Binding::native<&getSkippedChannels>).property("materialVariants", &lua::Binding::native<&getMaterialVariants>).property("behaviors", &lua::Binding::native<&getBehaviors>).property("behavior", &lua::Binding::native<&getBehavior>).property("scenes", &lua::Binding::native<&getScenes>).property("scene", &lua::Binding::native<&getScene>).property("metadata", &lua::Binding::native<&getMetadata>).property("environment", &lua::Binding::native<&getEnvironment>).function("instantiate", &lua::Binding::native<&instantiate>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<Model3D>>).install();
+    lua::ClassBuilder<Model3D>(L).property("file", &lua::Binding::native<&getFile>).property("meshes", &lua::Binding::native<&getMeshes>).property("splats", &lua::Binding::native<&getSplats>).property("materials", &lua::Binding::native<&getMaterials>).property("materialNames", &lua::Binding::native<&getMaterialNames>).property("clips", &lua::Binding::native<&getClips>).property("skeleton", &lua::Binding::native<&getSkeleton>).property("skippedPrimitives", &lua::Binding::native<&getSkippedPrimitives>).property("skippedChannels", &lua::Binding::native<&getSkippedChannels>).property("materialVariants", &lua::Binding::native<&getMaterialVariants>).property("behaviors", &lua::Binding::native<&getBehaviors>).property("behavior", &lua::Binding::native<&getBehavior>).property("scenes", &lua::Binding::native<&getScenes>).property("scene", &lua::Binding::native<&getScene>).property("metadata", &lua::Binding::native<&getMetadata>).property("environment", &lua::Binding::native<&getEnvironment>).function("findMaterial", &lua::Binding::native<&findMaterial>).function("meshMaterials", &lua::Binding::native<&meshMaterials>).function("findMaterialSlot", &lua::Binding::native<&findMaterialSlot>).function("instantiate", &lua::Binding::native<&instantiate>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<Model3D>>).install();
 }
 
 void Model3DBinding::push(lua_State* L, const Model3D& model) {
@@ -171,14 +171,76 @@ int Model3DBinding::getSplats(lua_State* L) {
 }
 
 int Model3DBinding::getMaterials(lua_State* L) {
+    pushMaterials(L, lua::Userdata::check<Model3D>(L, 1).getMaterials());
+    return 1;
+}
+
+int Model3DBinding::getMaterialNames(lua_State* L) {
+    pushNames(L, lua::Userdata::check<Model3D>(L, 1).getMaterialNames());
+    return 1;
+}
+
+int Model3DBinding::findMaterial(lua_State* L) {
+    pushPlace(L, lua::Userdata::check<Model3D>(L, 1).findMaterial(lua::Stack::read<std::string_view>(L, 2)));
+    return 1;
+}
+
+// Returns the material of each slot of a mesh with `model:meshMaterials(mesh[, variant])`, as the file gives it or in the variant of a name.
+int Model3DBinding::meshMaterials(lua_State* L) {
     const Model3D& model = lua::Userdata::check<Model3D>(L, 1);
-    lua_createtable(L, static_cast<int>(model.getMaterials().size()), 0);
-    for (std::size_t index = 0; index < model.getMaterials().size(); ++index) {
-        lua::Userdata::emplace<haylen::graphics3d::Material3D>(L, model.getMaterials()[index]);
-        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    const std::size_t mesh = readMesh(L, 2, model);
+    if (lua_isnoneornil(L, 3)) {
+        pushMaterials(L, model.getMeshMaterials(mesh));
+        return 1;
     }
 
+    const auto name = lua::Stack::read<std::string_view>(L, 3);
+    const std::optional<std::size_t> variant = model.findMaterialVariant(name);
+    if (!variant) {
+        throw std::invalid_argument(std::format("The model \"{}\" has no variant \"{}\" of its materials. Pick one of the names of its \"materialVariants\".", model.getFile(), name));
+    }
+
+    pushMaterials(L, model.getMeshMaterials(mesh, *variant));
     return 1;
+}
+
+int Model3DBinding::findMaterialSlot(lua_State* L) {
+    const Model3D& model = lua::Userdata::check<Model3D>(L, 1);
+    pushPlace(L, model.findMaterialSlot(readMesh(L, 2, model), lua::Stack::read<std::string_view>(L, 3)));
+    return 1;
+}
+
+std::size_t Model3DBinding::readMesh(lua_State* L, int index, const Model3D& model) {
+    const lua_Integer mesh = luaL_checkinteger(L, index);
+    if (mesh < 1 || static_cast<std::size_t>(mesh) > model.getMeshes().size()) {
+        throw std::invalid_argument(std::format("The model \"{}\" has no mesh {}. Pass the place of one of its {} \"meshes\", counted from 1.", model.getFile(), mesh, model.getMeshes().size()));
+    }
+
+    return static_cast<std::size_t>(mesh - 1);
+}
+
+void Model3DBinding::pushPlace(lua_State* L, std::optional<std::size_t> place) {
+    if (place) {
+        lua_pushinteger(L, static_cast<lua_Integer>(*place + 1));
+    } else {
+        lua_pushnil(L);
+    }
+}
+
+void Model3DBinding::pushMaterials(lua_State* L, std::span<const haylen::graphics3d::Material3D> materials) {
+    lua_createtable(L, static_cast<int>(materials.size()), 0);
+    for (std::size_t index = 0; index < materials.size(); ++index) {
+        lua::Userdata::emplace<haylen::graphics3d::Material3D>(L, materials[index]);
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
+}
+
+void Model3DBinding::pushNames(lua_State* L, std::span<const std::string> names) {
+    lua_createtable(L, static_cast<int>(names.size()), 0);
+    for (std::size_t index = 0; index < names.size(); ++index) {
+        lua::Stack::push(L, names[index]);
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
 }
 
 int Model3DBinding::getClips(lua_State* L) {
@@ -216,24 +278,12 @@ int Model3DBinding::getSkippedPrimitives(lua_State* L) {
 }
 
 int Model3DBinding::getMaterialVariants(lua_State* L) {
-    const std::span<const std::string> variants = lua::Userdata::check<Model3D>(L, 1).getMaterialVariants();
-    lua_createtable(L, static_cast<int>(variants.size()), 0);
-    for (std::size_t index = 0; index < variants.size(); ++index) {
-        lua::Stack::push(L, variants[index]);
-        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
-    }
-
+    pushNames(L, lua::Userdata::check<Model3D>(L, 1).getMaterialVariants());
     return 1;
 }
 
 int Model3DBinding::getBehaviors(lua_State* L) {
-    const std::span<const std::string> behaviors = lua::Userdata::check<Model3D>(L, 1).getBehaviors();
-    lua_createtable(L, static_cast<int>(behaviors.size()), 0);
-    for (std::size_t index = 0; index < behaviors.size(); ++index) {
-        lua::Stack::push(L, behaviors[index]);
-        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
-    }
-
+    pushNames(L, lua::Userdata::check<Model3D>(L, 1).getBehaviors());
     return 1;
 }
 

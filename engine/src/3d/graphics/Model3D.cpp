@@ -28,11 +28,13 @@ struct Model3D::State {
     std::vector<graphics::Texture> textures;
     std::vector<Video> videos;
     std::vector<Material3D> materials;
+    std::vector<std::string> materialNames;
     std::vector<Mesh3D> meshes;
     std::vector<std::optional<Splats3D>> meshSplats;
     std::vector<std::shared_ptr<const LineData3D>> meshLines;
     std::vector<std::shared_ptr<const PointData3D>> meshPoints;
     std::vector<std::vector<Material3D>> meshMaterials;
+    std::vector<std::vector<std::optional<std::size_t>>> meshSlots;
     std::vector<std::vector<std::vector<Material3D>>> variantMaterials;
     std::vector<std::string> variants;
     std::vector<std::vector<float>> meshWeights;
@@ -87,6 +89,7 @@ bool Model3D::Upload::step(graphics::Device& device, const Shaders3D& shaders) {
 
     if (materials < data->materials.size()) {
         made->materials.push_back(makeMaterial(device, shaders, data->materials[materials]));
+        made->materialNames.push_back(data->materials[materials].name);
         ++materials;
         return false;
     }
@@ -197,6 +200,7 @@ void Model3D::Upload::addMesh(graphics::Device& device, const ModelData3D::Mesh&
     made->meshPoints.push_back(mesh.points);
     made->meshWeights.push_back(mesh.weights);
     made->meshMaterials.push_back(getSlots(mesh.materials));
+    made->meshSlots.push_back(mesh.materials);
     std::vector<std::vector<Material3D>>& variants = made->variantMaterials.emplace_back();
     for (const std::vector<std::optional<std::size_t>>& variant : mesh.variantMaterials) {
         variants.push_back(getSlots(variant));
@@ -315,6 +319,20 @@ std::span<const Material3D> Model3D::getMaterials() const {
     return getState().materials;
 }
 
+std::span<const std::string> Model3D::getMaterialNames() const {
+    return getState().materialNames;
+}
+
+std::optional<std::size_t> Model3D::findMaterial(std::string_view name) const {
+    const std::vector<std::string>& names = getState().materialNames;
+    const auto found = std::ranges::find(names, name);
+    if (found == names.end()) {
+        return std::nullopt;
+    }
+
+    return static_cast<std::size_t>(found - names.begin());
+}
+
 std::span<const Mesh3D> Model3D::getMeshes() const {
     return getState().meshes;
 }
@@ -337,6 +355,17 @@ std::span<const Material3D> Model3D::getMeshMaterials(std::size_t mesh) const {
 
 std::span<const Material3D> Model3D::getMeshMaterials(std::size_t mesh, std::size_t variant) const {
     return getState().variantMaterials.at(mesh).at(variant);
+}
+
+std::optional<std::size_t> Model3D::findMaterialSlot(std::size_t mesh, std::string_view name) const {
+    const State& held = getState();
+    const std::vector<std::optional<std::size_t>>& slots = held.meshSlots.at(mesh);
+    const auto found = std::ranges::find_if(slots, [&held, name](const std::optional<std::size_t>& material) { return material && held.materialNames[*material] == name; });
+    if (found == slots.end()) {
+        return std::nullopt;
+    }
+
+    return static_cast<std::size_t>(found - slots.begin());
 }
 
 std::span<const std::string> Model3D::getMaterialVariants() const {

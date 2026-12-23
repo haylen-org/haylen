@@ -3004,6 +3004,7 @@ A model of a glTF file, whose meshes, materials and textures are on the GPU, wit
 | `meshes` | list of [`Mesh3D`](#mesh3d) | The meshes of the file, in its order, each `false` for a mesh without triangles, such as a mesh of gaussian splats alone. |
 | `splats` | list of [`Splats3D`](#splats3d) | The cloud of the gaussian splats of `KHR_gaussian_splatting` of each mesh of the file, in its order, each `false` for a mesh without splats. |
 | `materials` | list of [`Material3D`](#material3d) | The materials of the file, in its order. |
+| `materialNames` | list of strings | The names of the `materials`, in the same order. A material without a name takes the name `material` with its place in the file, counted from 0, such as `material 2`. Two materials may share one name, as glTF allows. |
 | `skeleton` | [`Skeleton3D`](animation3d.md#skeleton3d) or `nil` | The one skeleton of every skin of the file, with the joints and the nodes above them as its bones, or `nil` for a file without skins. |
 | `clips` | list of [`Clip3D`](animation3d.md#clip3d) | The clips of the animations of the file, each named after its animation, or `animation` with its place in the file for an animation without a name or with the name of one before it, such as `animation 2`. |
 | `skippedPrimitives` | integer | The primitives of points and lines of the file that the model does not draw, which are those of a mesh with a skin, morph targets, levels of detail or copies. The points of gaussian splats do not count. |
@@ -3124,6 +3125,31 @@ Writes the file of [`graphics3d.encodeModelAsync`](#graphics3dencodemodelasyncno
 
 ```lua
 graphics3d.writeModelAsync(room, 'exports/room.glb', {images = 'jpeg', quality = 85})
+```
+
+### model:findMaterial(name)
+
+Returns the place in `materials` of the material `name`, counted from 1, or `nil` when the file has no material of that name. Two materials of one name are valid glTF, and the function gives the first one in the order of the file.
+
+```lua
+local tower = assets.load('models/tower.glb')
+local windows = tower.materials[tower:findMaterial('Windows')]
+```
+
+### model:meshMaterials(mesh, variant)
+
+Returns a new list of the [`Material3D`](#material3d) of each material slot of a mesh, which [`graphics3d.setMesh`](#graphics3dsetmeshcomponent-mesh-materials) takes. The integer `mesh` is the place of the mesh in `meshes`, counted from 1, and the optional string `variant` picks one of the `materialVariants` instead of the materials of the file. A slot without a material holds the default material of glTF. Another mesh raises `The model "<file>" has no mesh <mesh>. Pass the place of one of its <count> "meshes", counted from 1.`, and another variant raises `The model "<file>" has no variant "<name>" of its materials. Pick one of the names of its "materialVariants".`.
+
+### model:findMaterialSlot(mesh, name)
+
+Returns the first slot of the mesh `mesh` whose material in the file is named `name`, a place in the list of `model:meshMaterials(mesh)`, or `nil` when no slot of the mesh has it. A mesh of several primitives has one slot for each, so two of its slots may hold one material or two of one name. The function gives the first of them. Another mesh raises as `model:meshMaterials` does.
+
+```lua
+local car = assets.load('models/car.glb')
+local copy = car:instantiate(tree)
+local slots = car:meshMaterials(1)
+slots[car:findMaterialSlot(1, 'Door')] = graphics3d.newMaterial({baseColor = '#C0392B', roughness = 0.3})
+graphics3d.setMesh(copy:find('Body'):component('mesh3d'), car.meshes[1], slots)
 ```
 
 ### model:instantiate(parent, properties)
@@ -6748,7 +6774,9 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `A mesh component needs at least one material, and every material must be valid.` | Raised by `graphics3d.setMesh`, as its section explains. |
 | `The model "<file>" has a skeleton or animations, which play through an animator of the plugin "haylen.animation3d". Keep that plugin in the "engine" section of "haylen.json".` | Raised by [Model3D](#model3d), as its section explains. |
 | `The texture <index> that the material <index> of the glTF file "<file>" reads names no image that Haylen reads. Give the texture a PNG, JPEG, WebP or KTX2 image in the tool that made the file.` | Raised by a load of a [Model3D](#model3d) whose texture names no image. |
+| `The model "<file>" has no mesh <mesh>. Pass the place of one of its <count> "meshes", counted from 1.` | Raised by [`model:meshMaterials`](#modelmeshmaterialsmesh-variant) and [`model:findMaterialSlot`](#modelfindmaterialslotmesh-name) for a mesh that the model lacks. |
 | `The model "<file>" has no scene "<name>". Pick one of the names of its "scenes".` | Raised by [`model:instantiate`](#modelinstantiateparent-properties) with a `scene` that the file lacks. |
+| `The model "<file>" has no variant "<name>" of its materials. Pick one of the names of its "materialVariants".` | Raised by [`model:meshMaterials`](#modelmeshmaterialsmesh-variant) and [`graphics3d.setMaterialVariant`](#graphics3dsetmaterialvariantroot-name) for a variant that the model lacks. |
 | `The textures of the material <index> of the glTF file "<file>" read the sets <first>, <second> and <third> of texture coordinates, while a mesh of Haylen holds two sets for each material. Bring the textures of the material to two sets in the tool that made the file.` | Raised by a load of a [Model3D](#model3d) with a material whose textures read more than two sets of texture coordinates. |
 | `The materials that draw the primitive <index> of mesh <mesh> of the glTF file "<file>" in its variants and levels of detail read different sets of texture coordinates, while a mesh of Haylen holds two sets for all of them. Bring those materials to the same two sets in the tool that made the file.` | Raised by a load of a [Model3D](#model3d) whose variants or levels of a material read other sets of texture coordinates than the material of the primitive. |
 | `The list holds <count> values, so a value goes at a position from 1 to <count + 1>.` | Raised by [InstanceList3D](#instancelist3d), as its section explains. |

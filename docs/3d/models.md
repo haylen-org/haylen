@@ -454,6 +454,16 @@ local right = sofa:instantiate(tree, {position = m.vec3(1, 0, 0)})
 graphics3d.setMaterialVariant(right, 'Velvet')
 ```
 
+The materials keep their names of the file, so an app repaints one part of a copy without knowing its number. The function [`model:findMaterialSlot`](../lua-api/graphics3d.md#modelfindmaterialslotmesh-name) finds the slot of a mesh by the name of its material, and the copy takes the list of its materials with another one in that slot. The other copies keep the materials of the file.
+
+```lua
+local car = assets.load('models/car.glb')
+local taxi = car:instantiate(tree)
+local slots = car:meshMaterials(1)
+slots[car:findMaterialSlot(1, 'Paint')] = graphics3d.newMaterial({baseColor = '#F4C20D', roughness = 0.3})
+graphics3d.setMesh(taxi:find('Body'):component('mesh3d'), car.meshes[1], slots)
+```
+
 A primitive without a material draws with the default material of glTF, white, fully metallic and fully rough. The variants of the shaders that a model draws with follow the materials and meshes of the file, so an app whose `graphics3d.features` of `haylen.json` lists its features keeps `skinning` for skinned meshes, `morphTargets` for morph targets, `materialTextures` and `materialExtensions` for textures and layers of materials and `transmission` for materials that let light through, as the [features of 3D](rendering.md#features-of-3d) say.
 
 ## Videos of glTF

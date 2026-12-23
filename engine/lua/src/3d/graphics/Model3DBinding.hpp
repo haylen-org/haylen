@@ -1,6 +1,10 @@
 #pragma once
 
 #include <array>
+#include <cstddef>
+#include <optional>
+#include <span>
+#include <string>
 #include <string_view>
 
 #include "haylen/3d/graphics/Model3D.hpp"
@@ -47,6 +51,16 @@ class Model3DBinding final {
     static int getMeshes(lua_State* L);
     static int getSplats(lua_State* L);
     static int getMaterials(lua_State* L);
+    static int getMaterialNames(lua_State* L);
+    static int findMaterial(lua_State* L);
+    static int meshMaterials(lua_State* L);
+    static int findMaterialSlot(lua_State* L);
+
+    // Reads the place of a mesh of the model, which Lua counts from 1.
+    [[nodiscard]] static std::size_t readMesh(lua_State* L, int index, const haylen::graphics3d::Model3D& model);
+    static void pushPlace(lua_State* L, std::optional<std::size_t> place);
+    static void pushMaterials(lua_State* L, std::span<const haylen::graphics3d::Material3D> materials);
+    static void pushNames(lua_State* L, std::span<const std::string> names);
     static int getClips(lua_State* L);
     static int getSkeleton(lua_State* L);
     static int getSkippedPrimitives(lua_State* L);

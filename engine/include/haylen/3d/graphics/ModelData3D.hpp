@@ -108,8 +108,9 @@ class ModelData3D final {
         std::vector<Texture> textures{};
     };
 
-    // A material of the file: its options without their textures, which leave out what a surface shader draws in their place, the texture of each slot by its place among the textures, the layers of its map texture, one for each image that its maps read, and the sets of texture coordinates of the file that the first and the second set of the meshes that draw with it hold, which are the sets 0 and 1 unless a texture reads a set past them.
+    // A material of the file: its name, or `material` with its place in the file, such as `material 2`, for one without a name, its options without their textures, which leave out what a surface shader draws in their place, the texture of each slot by its place among the textures, the layers of its map texture, one for each image that its maps read, and the sets of texture coordinates of the file that the first and the second set of the meshes that draw with it hold, which are the sets 0 and 1 unless a texture reads a set past them.
     struct Material {
+        std::string name{};
         Material3D::Options options{};
         std::optional<std::size_t> baseColorTexture{};
         std::optional<std::size_t> metallicRoughnessTexture{};

@@ -126,6 +126,26 @@ TEST_F(Model3DTest, ShowsTheVariantsOfTheMaterialsOfACopy) {
     EXPECT_NE(lua("graphics3d.setMaterialVariant(copy, 'Purple')").find("The model \"material-variants.glb\" has no variant \"Purple\" of its materials."), std::string::npos);
 }
 
+// The names of the materials of a file find the slot that shows one, so a copy takes a paint of its own there and the other copies keep the one of the file.
+TEST_F(Model3DTest, RepaintsAMaterialOfACopyByItsName) {
+    fixture.runLua("box = assets.load('manifold.glb') copy = box:instantiate(tree)");
+    EXPECT_EQ(lua("return table.concat(box.materialNames, ' ') .. ' ' .. box:findMaterial('Top') .. ' ' .. tostring(box:findMaterial('Door'))"), "Sides Top 2 nil");
+    EXPECT_EQ(lua("return box:findMaterialSlot(1, 'Top') .. ' ' .. tostring(box:findMaterialSlot(1, 'Door')) .. ' ' .. tostring(box:meshMaterials(1)[2] == box.materials[2])"), "2 nil true");
+    // clang-format off
+    fixture.runLua(R"(
+        red = graphics3d.newMaterial({baseColor = '#FF0000'})
+        local slots = box:meshMaterials(1)
+        slots[box:findMaterialSlot(1, 'Top')] = red
+        for _, child in ipairs(copy.children) do
+            graphics3d.setMesh(child:component('mesh3d'), box.meshes[1], slots)
+        end
+    )");
+    // clang-format on
+    EXPECT_EQ(lua("return tostring(box:meshMaterials(1)[2] == red)"), "false");
+    EXPECT_EQ(lua("local sofa = assets.load('material-variants.glb') return tostring(sofa:meshMaterials(1, 'Green')[1] == sofa.materials[sofa:findMaterial('Green')])"), "true");
+    EXPECT_NE(lua("box:meshMaterials(2)").find("The model \"manifold.glb\" has no mesh 2. Pass the place of one of its 1 \"meshes\", counted from 1."), std::string::npos);
+}
+
 // The cameras and lights of a file become `camera3d` and `light3d` components of their nodes, whose cameras the views draw with and whose lights reach the render world of the tree, and a camera of a node rides on its node.
 TEST_F(Model3DTest, PlacesTheCamerasAndLightsOfAFile) {
     // clang-format off

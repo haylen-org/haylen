@@ -97,7 +97,11 @@ class Model3D final {
     [[nodiscard]] std::span<const Video> getVideos() const;
     // The sounds of the file, which each copy of the model that `Graphics3DPlugin::instantiate` placed plays on its own, or null for a file without them.
     [[nodiscard]] const std::shared_ptr<const ModelData3D::Sounds>& getSounds() const;
+
+    // The materials of the file and their names, in its order, which `ModelData3D::Material` describes. Two materials may share one name, as glTF allows, and `findMaterial` returns the place of the first one of a name, or nothing when the file lacks it.
     [[nodiscard]] std::span<const Material3D> getMaterials() const;
+    [[nodiscard]] std::span<const std::string> getMaterialNames() const;
+    [[nodiscard]] std::optional<std::size_t> findMaterial(std::string_view name) const;
 
     // The meshes of the file, a mesh without triangles an invalid handle, such as a mesh of splats alone, and the cloud of gaussian splats, the lines and the points of each mesh, if it holds them.
     [[nodiscard]] std::span<const Mesh3D> getMeshes() const;
@@ -108,6 +112,9 @@ class Model3D final {
     // The material of each submesh of a mesh, which is the default material of glTF for a primitive without one, as the file gives it or in a variant of its materials by its place among `getMaterialVariants`.
     [[nodiscard]] std::span<const Material3D> getMeshMaterials(std::size_t mesh) const;
     [[nodiscard]] std::span<const Material3D> getMeshMaterials(std::size_t mesh, std::size_t variant) const;
+
+    // The first slot of a mesh whose material in the file has the name, a place in the list of `getMeshMaterials`, such as to give the doors of a copy a paint of their own, or nothing when no slot has it.
+    [[nodiscard]] std::optional<std::size_t> findMaterialSlot(std::size_t mesh, std::string_view name) const;
 
     // The names of the variants of the materials of the file, which the extension `KHR_materials_variants` gives, such as the colors that a product comes in.
     [[nodiscard]] std::span<const std::string> getMaterialVariants() const;

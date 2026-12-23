@@ -49,7 +49,7 @@ ModelData3D::Material GltfMaterial3D::readMaterial(std::size_t material) {
     const std::string owner = std::format("material {} of the glTF file \"{}\"", material, document.file);
     current = material;
     coordinates = {};
-    ModelData3D::Material made;
+    ModelData3D::Material made{.name = source.name.empty() ? std::format("material {}", material) : source.name};
     Material3D::Options& options = made.options;
     options.model = source.unlit ? Material3D::Model::Unlit : Material3D::Model::Lit;
     options.baseColor = math::Color::fromLinear({source.baseColorFactor.x, source.baseColorFactor.y, source.baseColorFactor.z, source.baseColorFactor.w});
