@@ -1,21 +1,30 @@
 #pragma once
 
+#include <lua.hpp>
+
 #include <array>
 #include <cstddef>
 #include <string_view>
 
-#include "haylen/core/RingBuffer.hpp"
-#include "haylen/lua/Reference.hpp"
-
 namespace haylen::lua::core {
 
-// Installs `haylen.collections` with object pools that recycle Lua values, such as sprites and projectiles, ring buffers of Lua values over `core::RingBuffer`, float buffers shared with C++ over `core::FloatBuffer`, and the writers and readers of binary messages over `core::ByteWriter` and `core::ByteReader`.
+// Installs `haylen.collections` with object pools that recycle Lua values, such as sprites and projectiles, ring buffers of Lua values, float buffers shared with C++ over `core::FloatBuffer`, and the writers and readers of binary messages over `core::ByteWriter` and `core::ByteReader`.
 class CollectionsBinding final {
   public:
     static constexpr std::size_t kMaxRingCapacity = std::size_t{1} << 24;
     static void install(lua_State* L);
 
-    using ValueBuffer = haylen::core::RingBuffer<lua::Reference>;
+    // The places of a ring buffer, whose user value holds its values, so a value that refers back to the buffer never keeps it alive.
+    struct ValueBuffer {
+        std::size_t capacity = 0;
+        std::size_t first = 0;
+        std::size_t size = 0;
+
+        // The slot, from 1, of the value at a place counted from 0 for the oldest.
+        [[nodiscard]] lua_Integer getSlot(std::size_t place) const noexcept {
+            return static_cast<lua_Integer>((first + place) % capacity) + 1;
+        }
+    };
 
     // The counts of a pool. Its user value holds the functions, the idle objects and the active objects with their slots.
     struct Pool {
@@ -51,6 +60,7 @@ class CollectionsBinding final {
     static int poolIdle(lua_State* L);
     static int poolCapacity(lua_State* L);
 
+    static void pushValue(lua_State* L, const ValueBuffer& buffer, std::size_t place);
     static int newRingBuffer(lua_State* L);
     static int bufferPush(lua_State* L);
     static int bufferPop(lua_State* L);

@@ -246,13 +246,28 @@ int CollectionsBinding::poolCapacity(lua_State* L) {
     return 1;
 }
 
+// Pushes the value at a place counted from 0 for the oldest, whose slot of the list of the buffer wraps around its capacity.
+void CollectionsBinding::pushValue(lua_State* L, const ValueBuffer& buffer, std::size_t place) {
+    lua::Userdata::pushField(L, 1, "values");
+    lua_rawgeti(L, -1, buffer.getSlot(place));
+    lua_remove(L, -2);
+}
+
 int CollectionsBinding::newRingBuffer(lua_State* L) {
     const auto capacity = lua::Stack::read<std::size_t>(L, 1);
-    if (capacity > kMaxRingCapacity) {
-        throw std::runtime_error(std::format("A ring buffer holds at most {} values.", kMaxRingCapacity));
+    if (capacity == 0) {
+        throw std::invalid_argument("A ring buffer needs a capacity of at least one.");
     }
 
-    lua::Userdata::emplace<ValueBuffer>(L, capacity);
+    if (capacity > kMaxRingCapacity) {
+        throw std::invalid_argument(std::format("A ring buffer holds at most {} values.", kMaxRingCapacity));
+    }
+
+    lua::Userdata::emplace<ValueBuffer>(L, ValueBuffer{.capacity = capacity});
+    const int self = lua_gettop(L);
+    lua_newtable(L);
+    lua::Userdata::setField(L, self, "values", -1);
+    lua_settop(L, self);
     return 1;
 }
 
@@ -260,40 +275,57 @@ int CollectionsBinding::newRingBuffer(lua_State* L) {
 int CollectionsBinding::bufferPush(lua_State* L) {
     ValueBuffer& buffer = lua::Userdata::check<ValueBuffer>(L, 1);
     luaL_checkany(L, 2);
-    lua_pushboolean(L, buffer.push(lua::Reference(L, 2)) ? 1 : 0);
+
+    const bool overwrites = buffer.size == buffer.capacity;
+    lua::Userdata::pushField(L, 1, "values");
+    lua_pushvalue(L, 2);
+    lua_rawseti(L, -2, buffer.getSlot(buffer.size));
+    if (overwrites) {
+        buffer.first = (buffer.first + 1) % buffer.capacity;
+    } else {
+        ++buffer.size;
+    }
+
+    lua_pushboolean(L, overwrites ? 1 : 0);
     return 1;
 }
 
 int CollectionsBinding::bufferPop(lua_State* L) {
     ValueBuffer& buffer = lua::Userdata::check<ValueBuffer>(L, 1);
-    if (buffer.empty()) {
+    if (buffer.size == 0) {
         lua_pushnil(L);
         return 1;
     }
 
-    buffer.pop().push(L);
+    lua::Userdata::pushField(L, 1, "values");
+    const lua_Integer slot = buffer.getSlot(0);
+    lua_rawgeti(L, -1, slot);
+    lua_pushnil(L);
+    lua_rawseti(L, -3, slot);
+    buffer.first = (buffer.first + 1) % buffer.capacity;
+    --buffer.size;
     return 1;
 }
 
 int CollectionsBinding::bufferFront(lua_State* L) {
     const ValueBuffer& buffer = lua::Userdata::check<ValueBuffer>(L, 1);
-    if (buffer.empty()) {
+    if (buffer.size == 0) {
         lua_pushnil(L);
         return 1;
     }
 
-    buffer.front().push(L);
+    pushValue(L, buffer, 0);
     return 1;
 }
 
 int CollectionsBinding::bufferBack(lua_State* L) {
     const ValueBuffer& buffer = lua::Userdata::check<ValueBuffer>(L, 1);
-    if (buffer.empty()) {
+    if (buffer.size == 0) {
         lua_pushnil(L);
         return 1;
     }
 
-    buffer.back().push(L);
+    pushValue(L, buffer, buffer.size - 1);
     return 1;
 }
 
@@ -301,44 +333,49 @@ int CollectionsBinding::bufferBack(lua_State* L) {
 int CollectionsBinding::bufferGet(lua_State* L) {
     const ValueBuffer& buffer = lua::Userdata::check<ValueBuffer>(L, 1);
     const lua_Integer position = luaL_checkinteger(L, 2);
-    if (position < 1 || static_cast<std::uint64_t>(position) > buffer.size()) {
+    if (position < 1 || static_cast<std::uint64_t>(position) > buffer.size) {
         lua_pushnil(L);
         return 1;
     }
 
-    buffer[static_cast<std::size_t>(position - 1)].push(L);
+    pushValue(L, buffer, static_cast<std::size_t>(position - 1));
     return 1;
 }
 
 int CollectionsBinding::bufferValues(lua_State* L) {
     const ValueBuffer& buffer = lua::Userdata::check<ValueBuffer>(L, 1);
-    lua_createtable(L, static_cast<int>(buffer.size()), 0);
-    lua_Integer position = 0;
-    for (const lua::Reference& value : buffer) {
-        value.push(L);
-        lua_rawseti(L, -2, ++position);
+    lua::Userdata::pushField(L, 1, "values");
+    lua_createtable(L, static_cast<int>(buffer.size), 0);
+    for (std::size_t place = 0; place < buffer.size; ++place) {
+        lua_rawgeti(L, -2, buffer.getSlot(place));
+        lua_rawseti(L, -2, static_cast<lua_Integer>(place + 1));
     }
 
     return 1;
 }
 
 int CollectionsBinding::bufferClear(lua_State* L) {
-    lua::Userdata::check<ValueBuffer>(L, 1).clear();
+    ValueBuffer& buffer = lua::Userdata::check<ValueBuffer>(L, 1);
+    lua_newtable(L);
+    lua::Userdata::setField(L, 1, "values", -1);
+    buffer.first = 0;
+    buffer.size = 0;
     return 0;
 }
 
 int CollectionsBinding::bufferSize(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<ValueBuffer>(L, 1).size());
+    lua::Stack::push(L, lua::Userdata::check<ValueBuffer>(L, 1).size);
     return 1;
 }
 
 int CollectionsBinding::bufferCapacity(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<ValueBuffer>(L, 1).capacity());
+    lua::Stack::push(L, lua::Userdata::check<ValueBuffer>(L, 1).capacity);
     return 1;
 }
 
 int CollectionsBinding::bufferFull(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<ValueBuffer>(L, 1).full());
+    const ValueBuffer& buffer = lua::Userdata::check<ValueBuffer>(L, 1);
+    lua::Stack::push(L, buffer.size == buffer.capacity);
     return 1;
 }
 

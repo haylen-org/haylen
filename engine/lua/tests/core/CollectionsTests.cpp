@@ -94,6 +94,9 @@ TEST(CollectionsTest, RingBuffersKeepTheNewestValues) {
     EXPECT_EQ(fixture.lua("local values = history:values() return #values .. ' ' .. values[3]"), "3 d");
     EXPECT_EQ(fixture.lua("return history:pop().name .. ' ' .. history.size"), "b 2");
     EXPECT_EQ(fixture.lua("history:clear() return history.size .. ' ' .. tostring(history:pop()) .. ' ' .. tostring(history:front()) .. ' ' .. tostring(history:back())"), "0 nil nil nil");
+    fixture.runLua("watched = setmetatable({}, {__mode = 'k'}) local holder = {} holder.trail = collections.newRingBuffer(2) holder.trail:push(holder) watched[holder] = true");
+    fixture.runLua("collectgarbage() collectgarbage()");
+    EXPECT_EQ(fixture.lua("return tostring(next(watched))"), "nil") << "A value that refers back to its ring buffer keeps neither alive.";
     EXPECT_NE(fixture.lua("collections.newRingBuffer(0)").find("capacity of at least one"), std::string::npos);
 }
 
