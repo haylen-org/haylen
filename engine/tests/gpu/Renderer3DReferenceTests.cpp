@@ -318,11 +318,10 @@ TEST_P(GpuRenderer3DReferenceTest, TakesGlowsThroughTheCurvesOfAgxAndAces) {
 
 // The light of a gray wall under a sun at an angle and a point light, which a view writes in linear light without a curve into a target of half floats, read back as floats.
 TEST_P(GpuRenderer3DReferenceTest, WritesTheLinearLightOfAViewIntoATargetOfHalfFloats) {
-    target = fixture->engine().getGraphics().createRenderTarget(kSize, kSize, {}, {.colors = {Device::PixelFormat::Rgba16Float}});
+    useLight();
     addLit(makeQuad(20.0F), math::Mat4::identity());
     static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = math::Vec3{0.0F, -0.5F, -1.0F}.getNormalized()}));
     static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Point, .intensity = 0.6F, .position = {0.8F, 0.6F, 0.7F}, .range = 100.0F}));
-    camera.outputColorSpace = graphics::Texture::ColorSpace::Linear;
 
     // Half floats keep about a thousandth of each value, and the math of each GPU adds its last bits, so a pixel may differ by a hundredth of its light, a little more where the falloff of the lamp is steepest.
     test::ImageComparison::expectLightReference(readLight(3), "3d/linear-light", {.relative = 0.01F, .allowedPixels = kSize * kSize / 100});

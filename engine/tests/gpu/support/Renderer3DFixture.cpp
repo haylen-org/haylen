@@ -81,6 +81,11 @@ void Renderer3DFixture::useSize(int side) {
     target = fixture->engine().getGraphics().createRenderTarget(side, side);
 }
 
+void Renderer3DFixture::useLight() {
+    target = fixture->engine().getGraphics().createRenderTarget(kSize, kSize, {}, {.colors = {gpu::Device::PixelFormat::Rgba16Float}});
+    camera.outputColorSpace = graphics::Texture::ColorSpace::Linear;
+}
+
 bool Renderer3DFixture::castsShadows() const {
     return fixture->engine().getGraphics().getGpu().getCapabilities().depthReadsBesideComparisons;
 }

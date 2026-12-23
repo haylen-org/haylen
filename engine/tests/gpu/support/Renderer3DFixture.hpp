@@ -42,6 +42,9 @@ class Renderer3DFixture : public ::testing::TestWithParam<gpu::Api> {
 
     void useSize(int side);
 
+    // Gives the view a target of half floats that takes its linear light, above 1 too, for the cases that compute the light they expect, in place of the target of 8 bits that holds its colors of sRGB.
+    void useLight();
+
     // A square of the side that faces the camera, with normals and texture coordinates that grow to the right and down.
     [[nodiscard]] graphics3d::Mesh3D makeQuad(float side);
 
@@ -53,7 +56,7 @@ class Renderer3DFixture : public ::testing::TestWithParam<gpu::Api> {
     // Reads the target as the view drew it in its frame of the count, from 1 for its first frame.
     [[nodiscard]] graphics::Image readScene(int frame);
 
-    // Reads the light of the target as the view drew it in its frame of the count, as `readScene` reads its image.
+    // Reads the light of the target of `useLight` as the view drew it in its frame of the count, as `readScene` reads its image.
     [[nodiscard]] graphics::Device::TargetLight readLight(int frame);
 
     std::unique_ptr<LoggedErrors> errors;

@@ -36,6 +36,13 @@ namespace haylen::gpu {
 // Draws a flat surface with one layer of a material of 3D at a time on the device of each graphics API, and compares the light of its pixels with the light that the model of the layer gives them, worked out here for the ray of each pixel: the layers of the extensions of glTF, the flakes, and the ways a texture covers a surface beyond its texture coordinates. No case needs a reference image, since the test computes what each pixel holds.
 class GpuMaterial3DTest : public test::Renderer3DFixture {
   protected:
+    void SetUp() override {
+        Renderer3DFixture::SetUp();
+        if (!IsSkipped() && !HasFatalFailure()) {
+            useLight();
+        }
+    }
+
     // The pixels a case of a smooth layer reads: the middle of the view and places toward three of its corners, where the rays of the view lean apart.
     static constexpr std::array<std::array<int, 2>, 4> kPixels{{{32, 32}, {10, 18}, {52, 12}, {44, 54}}};
 
