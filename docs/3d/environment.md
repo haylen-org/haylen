@@ -87,6 +87,8 @@ The option `ambient` picks where the soft light from every side comes from:
 
 The `ambientIntensity` scales the ambient light and the `reflectionIntensity` scales the reflection, apart from each other and from the background, so an artist can dim the reflections of a scene without darkening it. The ambient light of a `color` or `hemisphere` environment does not take the `intensity` of the sky, so the sky and the fill light of a scene are set apart. The occlusion texture of a material and the ambient occlusion of the screen darken this light in creases, as they darken the light of ambient and hemisphere lights.
 
+The test `L3D-003` of the [test project](../../samples/tests/README.md) shows four balls, from a mirror to matte plaster, under each kind of sky and each source of colors of the ambient light, with every factor to set.
+
 ## Reflections
 
 A surface mirrors the sky around it by its roughness. A mirror shows the sky sharp, and a rough surface shows it blurred, since its microscopic facets spread the light that reaches it. The share of the sky that a surface sends to the eye grows at grazing angles, as the edge of a lake mirrors more of the sky than the water under your feet. The renderer reads that share from a table of the reflection of GGX that the engine embeds, by the roughness and the angle of the view, and the clear coat of a material mirrors the sky once more at the roughness of its coat.

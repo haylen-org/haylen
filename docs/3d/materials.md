@@ -265,6 +265,8 @@ local wall = graphics3d.newMaterial({
 
 A mesh can also move its vertices by a height image ahead of time with [`data:displace`](../lua-api/graphics3d.md#datadisplaceimage-options), which changes its shape, its silhouette and its shadows, as the [meshes guide](meshes.md#displacement) explains.
 
+The test `M3D-005` of the [test project](../../samples/tests/README.md) turns the height map, the bump maps, the detail maps and the light map of a small courtyard on and off, and bakes that light map from Lua.
+
 ### Displaced surfaces
 
 A `displacementMap` moves the vertices of the mesh on the GPU each time they draw, so one mesh takes the relief of any material and a tween of `displacementScale` raises it while the app runs:
