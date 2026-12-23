@@ -42,10 +42,10 @@ class RecordingBehaviorTarget final : public nodes3d::BehaviorTarget3D {
         return std::nullopt;
     }
     [[nodiscard]] nodes3d::BehaviorValue3D getProperty(const Property& property) override {
-        return properties.at(property.id).value;
+        return properties.at(static_cast<std::size_t>(property.id)).value;
     }
     void setProperty(const Property& property, const nodes3d::BehaviorValue3D& value) override {
-        properties.at(property.id).value = value;
+        properties.at(static_cast<std::size_t>(property.id)).value = value;
     }
 
     [[nodiscard]] std::size_t getNodeCount() const override {
