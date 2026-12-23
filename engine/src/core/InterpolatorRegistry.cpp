@@ -26,7 +26,7 @@ void InterpolatorRegistry::add(std::string name, TweenProperty::Interpolator int
 
 void InterpolatorRegistry::remove(std::string_view name) {
     const auto found = interpolators.find(name);
-    if (found == interpolators.end()) {
+    if (found == interpolators.end() || found->second.owner.isEnded()) {
         throw std::invalid_argument(std::format("No interpolator named \"{}\" was added.", name));
     }
 

@@ -26,7 +26,7 @@ void MotionRegistry::add(std::string name, Factory factory, Lifetime owner) {
 
 void MotionRegistry::remove(std::string_view name) {
     const auto found = motions.find(name);
-    if (found == motions.end()) {
+    if (found == motions.end() || found->second.owner.isEnded()) {
         throw std::invalid_argument(std::format("No motion named \"{}\" was added.", name));
     }
 

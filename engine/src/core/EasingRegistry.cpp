@@ -29,7 +29,7 @@ void EasingRegistry::add(std::string name, math::EasingCurve curve, Lifetime own
 
 void EasingRegistry::remove(std::string_view name) {
     const auto found = curves.find(name);
-    if (found == curves.end()) {
+    if (found == curves.end() || found->second.owner.isEnded()) {
         throw std::invalid_argument(std::format("No easing curve named \"{}\" was added.", name));
     }
 
