@@ -272,7 +272,7 @@ float ShadowPlanner3D::snapSide(float side, float texel, const math::DVec3& orig
     return std::floor((side + rest) / texel) * texel - rest;
 }
 
-// The footprint of every instance that the view sees: the box of its mesh where its transform places it, in the space of the sun, and its sphere along the camera.
+// The footprint of every instance that the view sees: the box of its mesh where its transform places it, or the sphere around the copies of a batch, in the space of the sun, and its sphere along the camera.
 void ShadowPlanner3D::measureFootprints(Plan& plan, const RenderWorld3D& world, const Camera3D& camera, const math::Mat4& viewProjection, const math::Mat4& lightView) const {
     const RenderWorld3D::Instances instances = world.getInstances();
     const math::Frustum3D frustum = math::Frustum3D::fromMatrix(viewProjection, depth.depthRange);
@@ -286,9 +286,15 @@ void ShadowPlanner3D::measureFootprints(Plan& plan, const RenderWorld3D& world, 
             continue;
         }
 
+        const float distance = math::Vec3::dot(bounds.center - eye, forward);
+        if (instances.batches[place].batched) {
+            const math::Vec3 middle = lightView.apply(bounds.center);
+            plan.footprints.push_back({.left = middle.x - bounds.radius, .right = middle.x + bounds.radius, .bottom = middle.y - bounds.radius, .top = middle.y + bounds.radius, .nearest = distance - bounds.radius, .farthest = distance + bounds.radius});
+            continue;
+        }
+
         const math::Box3D& box = instances.meshes[place].getBox();
         const math::Mat4 placement = lightView * instances.transforms[place];
-        const float distance = math::Vec3::dot(bounds.center - eye, forward);
         Footprint footprint{.left = kFar, .right = -kFar, .bottom = kFar, .top = -kFar, .nearest = distance - bounds.radius, .farthest = distance + bounds.radius};
         for (int corner = 0; corner < 8; ++corner) {
             const math::Vec3 point{(corner & 1) != 0 ? box.max.x : box.min.x, (corner & 2) != 0 ? box.max.y : box.min.y, (corner & 4) != 0 ? box.max.z : box.min.z};

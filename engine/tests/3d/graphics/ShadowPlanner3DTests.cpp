@@ -257,4 +257,21 @@ TEST_F(ShadowPlanner3DTest, CoversWhereACascadeBlendsWithTheNextOne) {
     }
 }
 
+// The copies of a batch take shadows wherever they stand, so the cascade of their part of the view covers them besides the mesh that the camera sees at the origin.
+TEST_F(ShadowPlanner3DTest, CoversTheCopiesOfABatch) {
+    const lighting3d::Light3D sun{.type = lighting3d::Light3D::Type::Directional, .direction = {0.0F, -1.0F, 0.0F}, .castsShadows = true, .shadowCascades = 1, .shadowDistance = 60.0F};
+    const math::Vec3 far{12.0F, 0.0F, -20.0F};
+    static_cast<void>(addAt(opaque, 0.0F));
+    const std::array copies{math::Mat4::compose(far, math::Quat::identity(), {1.0F, 1.0F, 1.0F})};
+    world.setBatch(addAt(opaque, 0.0F), copies);
+    Camera3D camera;
+    camera.position = {0.0F, 3.0F, 8.0F};
+    const math::Mat4 view = camera.getProjectionMatrix({1280.0F, 720.0F}, math::Mat4::DepthRange::ZeroToOne, true) * camera.getViewMatrix();
+    ShadowPlanner3D::Plan plan;
+    planner.begin(plan, camera);
+    ASSERT_GT(planner.addSun(plan, world, camera, view, view.getInverse(), sun), 0.0F);
+    const math::Vec4 clip = plan.cascades[0].viewProjection * math::Vec4{far.x, far.y, far.z, 1.0F};
+    EXPECT_LE(std::max(std::abs(clip.x), std::abs(clip.y)), 1.0F);
+}
+
 } // namespace haylen::graphics3d
