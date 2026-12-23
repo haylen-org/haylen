@@ -202,4 +202,4 @@ These messages are raised by the functions of the module.
 | `There is no display "<id>" to open an output on. The function "display.list()" lists the displays.` | The function `display.open` got a display that is not connected. |
 | `The display "<id>" shows the window of the app, so it shows no output.` | The function `display.open` got the display of the window. |
 | `The display "<id>" shows another output already.` | The function `display.open` got a display that shows an open output. |
-| `The window of an output needs a positive "width" and "height" in points.` | The options of `display.open` have a size that is not positive. |
+| `The window of an output needs a positive "width" and "height" in points.` | The options of `display.open` have a size that is not positive or not finite. |

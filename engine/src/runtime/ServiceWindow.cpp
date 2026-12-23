@@ -1,5 +1,6 @@
 #include "runtime/ServiceWindow.hpp"
 
+#include <cmath>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -249,6 +250,10 @@ math::Rect2D ServiceWindow::getFrame() const {
 
 // A window without a desktop to place it on, such as a window of visionOS in the space around the person, takes the size alone where the platform lets the app ask for one.
 void ServiceWindow::setFrame(const math::Rect2D& value) {
+    if (!std::isfinite(value.x) || !std::isfinite(value.y) || !std::isfinite(value.width) || !std::isfinite(value.height)) {
+        throw std::invalid_argument("The frame of the window has a number that is not finite. Give its position and its size in points of the desktop.");
+    }
+
     if (desktop.isPresent()) {
         desktop.setWindowFrame(value);
         return;

@@ -94,7 +94,7 @@ class Outputs final {
     Outputs(const Outputs&) = delete;
     Outputs& operator=(const Outputs&) = delete;
 
-    // Opens an output on the display with the id. Throws `std::invalid_argument` for a display that is not connected, the display of the window or a display that shows another output.
+    // Opens an output on the display with the id. Throws `std::invalid_argument` for a display that is not connected, the display of the window, a display that shows another output or a size that is not positive and finite.
     [[nodiscard]] std::shared_ptr<Output> open(std::string_view display, const Output::Options& options);
 
     // Closes an output that is not closed yet, which publishes `outputClosed` with the ending `app`.

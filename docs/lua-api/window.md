@@ -1207,6 +1207,7 @@ These messages are raised by the functions of the module.
 | `The window opened opaque, so it cannot turn transparent. Set "window.transparent" in "haylen.json" to open a window that can.` | The function `window.setTransparent(true)` ran on a window that opened opaque. |
 | `bad argument #3 to 'setFrame' (positive width expected)` | The width of `window.setFrame` is not positive. |
 | `bad argument #4 to 'setFrame' (positive height expected)` | The height of `window.setFrame` is not positive. |
+| `The frame of the window has a number that is not finite. Give its position and its size in points of the desktop.` | A number of `window.setFrame` is infinite or not a number, such as the result of a division by zero. |
 | `A Wayland compositor places every window itself, so the window of the app keeps the place that the compositor gives it in a Wayland session. Ask only for a size, at the place that "window.frame()" reports.` | The functions `window.setFrame` or `window.place` asked for another place in a Wayland session without X11. |
 | `A Wayland compositor keeps every window at the level it chooses, so the window of the app cannot stay above the other windows in a Wayland session.` | The function `window.setAlwaysOnTop(true)` ran in a Wayland session without X11. |
 | `A Wayland compositor lists every window in its taskbar, so the window of the app cannot leave the taskbar in a Wayland session.` | The function `window.setShowInTaskbar(false)` ran in a Wayland session without X11. |

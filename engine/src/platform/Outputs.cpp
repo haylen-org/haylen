@@ -1,6 +1,7 @@
 #include "haylen/platform/Outputs.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -36,6 +37,10 @@ Outputs::~Outputs() {
 std::shared_ptr<Output> Outputs::open(std::string_view display, const Output::Options& options) {
     if (displays.find(display) == nullptr) {
         throw std::invalid_argument("There is no display \"" + std::string(display) + "\" to open an output on. The function \"display.list()\" lists the displays.");
+    }
+
+    if (!std::isfinite(options.size.x) || !std::isfinite(options.size.y) || options.size.x <= 0.0F || options.size.y <= 0.0F) {
+        throw std::invalid_argument("The window of an output needs a positive \"width\" and \"height\" in points.");
     }
 
     if (display == displays.getWindowDisplay().id) {

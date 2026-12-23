@@ -240,7 +240,7 @@ class Window {
     [[nodiscard]] virtual bool isFocusable() const noexcept = 0;
     virtual void setFocusable(bool value) = 0;
 
-    // The content area of the window in desktop points, with y down from the top left corner of the primary monitor. Platforms whose window fills the screen report the screen and ignore changes.
+    // The content area of the window in desktop points, with y down from the top left corner of the primary monitor. Platforms whose window fills the screen report the screen and ignore changes. Throws `std::invalid_argument` for a number that is not finite.
     [[nodiscard]] virtual math::Rect2D getFrame() const = 0;
     virtual void setFrame(const math::Rect2D& value) = 0;
 
