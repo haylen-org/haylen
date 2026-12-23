@@ -167,12 +167,10 @@ vec3 haylen_draw_ray_direction(vec3 world_position) {
 #endif
 }
 
-#if defined(HAYLEN_MOMENTS) || defined(HAYLEN_CAUSTICS)
 // The exponent that warps the depths of the exponential variance filter, the largest whose squares half floats hold, which the casters that write the moments, the caustics that read their first moment and the surfaces that read them share.
 const float kHaylenMomentsExponent = 5.54;
-#endif
 
-#if defined(HAYLEN_CASTER) && defined(HAYLEN_MOMENTS)
+#if defined(HAYLEN_CASTER) && defined(HAYLEN_DEPTH_MOMENTS)
 // The light of the moments of a caster of a variance filter: the position of a spot or point light with 1 over its range, whose casters write their distance from it over its range, or 0 in its fourth number for a cascade of the sun, whose casters write their depth from 0 at its near plane to 1 at its far one, and 1 in the first number of the settings for the exponential variance filter and in the second when depth is reversed.
 layout(binding=3) uniform haylen_surface_moments {
     vec4 haylen_moments_light;

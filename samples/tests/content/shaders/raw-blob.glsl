@@ -71,4 +71,4 @@ void main() {
 @variants raw3d (fragdepth) [logdepth]
 @variants raw3d (gbuffer) [motion] (fragdepth) [logdepth]
 @variants raw3d (outline) (fragdepth) [logdepth]
-@variants raw3d (caster) [moments] (fragdepth)
+@variants raw3d (caster) [depthmoments] (fragdepth)

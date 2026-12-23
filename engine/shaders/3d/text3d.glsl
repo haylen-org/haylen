@@ -84,7 +84,7 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
 @variants surface3d (uv) (color) [logdepth]
 @variants surface3d (gbuffer) (normal) (uv) (color) [motion] [logdepth]
 @variants surface3d (reveal) (uv) (color) [logdepth]
-@variants surface3d (caster) (uv) (color) [moments]
+@variants surface3d (caster) (uv) (color) [depthmoments]
 @variants surface3d (caster) (transmittance) (uv) (color)
 @variants surface3d (outline) (normal) (uv) (color) [logdepth]
 @variants surface3d (stereo) (lit) (normal) (uv) (color) [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth]

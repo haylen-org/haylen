@@ -104,7 +104,7 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
 @variants surface3d (shells) (lit) (extensions) (normal) (uv) [color] (mask) [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [skin] [morph]
 @variants surface3d (shells) (normal) (uv) [color] (mask) [logdepth] [skin] [morph]
 @variants surface3d (shells) (gbuffer) (normal) (uv) [color] (mask) [motion] [logdepth] [skin] [morph]
-@variants surface3d (shells) (caster) (normal) (uv) [color] (mask) [moments] [skin] [morph]
+@variants surface3d (shells) (caster) (normal) (uv) [color] (mask) [depthmoments] [skin] [morph]
 @variants surface3d (shells) (outline) (normal) (uv) [color] (mask) [logdepth] [skin] [morph]
 @variants surface3d (shells) (stereo) (lit) (extensions) (normal) (uv) [color] (mask) [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [skin] [morph]
 @variants surface3d (shells) (stereo) (normal) (uv) [color] (mask) [logdepth] [skin] [morph]

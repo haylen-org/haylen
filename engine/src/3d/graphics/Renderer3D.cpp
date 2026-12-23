@@ -1439,6 +1439,9 @@ struct Renderer3D::State {
     static constexpr std::size_t kMatcapSlot = 1;
     static constexpr std::size_t kNormalTextureSlot = 2;
 
+    // A caster of a variance filter writes the moments of its depth through programs of their own, at the bit of the keys of the render states, which name no variant.
+    static constexpr std::uint64_t kDepthMomentsBit = 1ULL << 63U;
+
     // The mirrored copies draw through pipelines of their own at a bit past the preskinned casters, whose front faces run clockwise, since their matrix turns the corners of each triangle the other way around on the screen. The programs are the same, so no variant takes the bit.
     static constexpr std::uint64_t kMirroredBit = 1ULL << 59U;
 
@@ -1573,7 +1576,7 @@ struct Renderer3D::State {
     static constexpr std::string_view kPreskinnedFeature = "preskinned";
 
     // The features of the surface program that the bits of a draw ask for, in no order, since a variant takes the features in the order that its shader declares them.
-    static constexpr std::array<std::pair<std::uint64_t, std::string_view>, 26> kFeatureBits{{{kDisplacedBit, "displaced"}, {kSimpleBit, "simple"}, {kDisplayBit, "display"}, {kSoftBit, "soft"}, {kProjectedBit, "projected"}, {kLitBit, "lit"}, {kExtensionsBit, kExtensionsFeature}, {kNormalBit, "normal"}, {kTangentBit, "tangent"}, {kMapsBit, "maps"}, {kTextureBit, "uv"}, {kColorBit, "color"}, {kMaskBit, "mask"}, {kShadowBit, "shadows"}, {kPcssBit, "pcss"}, {kMomentsBit, "moments"}, {kOcclusionBit, "occlusion"}, {kTransmissionBit, "transmission"}, {kMotionBit, "motion"}, {kLogDepthBit, "logdepth"}, {kSkinBit, "skin"}, {kMorphBit, "morph"}, {kTransmittanceBit, "transmittance"}, {kCausticsBit, "caustics"}, {kStereoBit, "stereo"}, {kPreskinnedBit, kPreskinnedFeature}}};
+    static constexpr std::array<std::pair<std::uint64_t, std::string_view>, 27> kFeatureBits{{{kDisplacedBit, "displaced"}, {kSimpleBit, "simple"}, {kDisplayBit, "display"}, {kSoftBit, "soft"}, {kProjectedBit, "projected"}, {kLitBit, "lit"}, {kExtensionsBit, kExtensionsFeature}, {kNormalBit, "normal"}, {kTangentBit, "tangent"}, {kMapsBit, "maps"}, {kTextureBit, "uv"}, {kColorBit, "color"}, {kMaskBit, "mask"}, {kShadowBit, "shadows"}, {kPcssBit, "pcss"}, {kMomentsBit, "moments"}, {kOcclusionBit, "occlusion"}, {kTransmissionBit, "transmission"}, {kMotionBit, "motion"}, {kLogDepthBit, "logdepth"}, {kSkinBit, "skin"}, {kMorphBit, "morph"}, {kTransmittanceBit, "transmittance"}, {kCausticsBit, "caustics"}, {kStereoBit, "stereo"}, {kPreskinnedBit, kPreskinnedFeature}, {kDepthMomentsBit, "depthmoments"}}};
     // The feature of a source whose hook moves the points it shows and writes their depth, which every draw of such a source asks for, of a source whose coverage hook cuts its points, which every draw asks for too, and of a source whose light hook reflects each light, which its lit draws ask for.
     static constexpr std::string_view kFragmentDepth = "fragdepth";
     static constexpr std::string_view kCoverageFeature = "coverage";
@@ -2457,7 +2460,7 @@ std::uint64_t Renderer3D::State::getCasterVariant(std::uint32_t casterBits) noex
     }
 
     if ((casterBits & ShadowPlanner3D::kMomentsBit) != 0) {
-        variant |= kMomentsBit;
+        variant |= kDepthMomentsBit;
     }
 
     if ((casterBits & ShadowPlanner3D::kTransmittanceBit) != 0) {

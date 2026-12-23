@@ -757,7 +757,7 @@ float haylen_filter_contact(vec2 point, float depth, vec2 slope, vec4 info, vec4
     float texel = perspective ? info.x * receiver : info.x;
     return haylen_filter_penumbra(point, depth, slope, haylen_penumbra(receiver, blockers / found, texel, mode, perspective));
 }
-#ifdef HAYLEN_PCSS
+
 // The lookups of the percentage-closer soft shadows: sixteen points spread evenly over a disk of radius 1, which turn by a noise of the pixel so the steps between their lookups blend into grain, the widest search for casters and the widest penumbra in texels of the tile.
 const vec2 kHaylenSoftDisk[16] = vec2[16](vec2(-0.9420, -0.3991), vec2(0.9456, -0.7689), vec2(-0.0942, -0.9294), vec2(0.3450, 0.2939), vec2(-0.9159, 0.4577), vec2(-0.8154, -0.8791), vec2(-0.3828, 0.2768), vec2(0.9748, 0.7565), vec2(0.4432, -0.9751), vec2(0.5374, -0.4737), vec2(-0.2650, -0.4189), vec2(0.7920, 0.1909), vec2(-0.2419, 0.9971), vec2(-0.8141, 0.9144), vec2(0.1998, 0.7864), vec2(0.1438, -0.1410));
 const float kHaylenMaxSoftSearch = 16.0;
@@ -803,8 +803,7 @@ float haylen_filter_soft(vec2 point, float depth, vec2 slope, vec4 info, vec4 mo
     }
     return lit / 16.0;
 }
-#endif
-#ifdef HAYLEN_MOMENTS
+
 // The smallest variance of the moments, which keeps flat surfaces from shadowing themselves, and the shares of light below which the variance filter and the exponential one cut the light that leaks around stacked casters.
 const float kHaylenMinVariance = 0.00002;
 const float kHaylenVarianceBleed = 0.25;
@@ -837,7 +836,6 @@ float haylen_filter_moments(vec2 place, float depth, bool exponential) {
     float lit = haylen_chebyshev(moments.xy, positive, positive_least * positive_least, kHaylenExponentialBleed);
     return min(lit, haylen_chebyshev(moments.zw, negative, negative_least * negative_least, kHaylenExponentialBleed));
 }
-#endif
 
 // The share of each color of the light of one tile that reaches the point, from 0 in shadow to 1 in light, through the filter of its light, tinted by the transparent casters in front of it where the tile holds any. The point moves toward the light by the depth bias of the light, in texels of the tile, and the depth of the plane of its surface around it comes from two points of the plane a texel away, so every lookup of the filter compares the depth of the surface at its own place. A share of a texel along the normal, which grows with the angle between the surface and the light, moves only the place of the lookups, for a curved surface whose plane leaves it inside the filter, and keeps the depth where it is, so the shadow keeps its length. The variance filters compare the distance of the point from a spot or point light, or its depth in a cascade.
 vec3 haylen_sample_shadow(int tile, vec3 p, vec3 surface_normal, vec3 l, float distance) {
@@ -871,18 +869,19 @@ vec3 haylen_sample_shadow(int tile, vec3 p, vec3 surface_normal, vec3 l, float d
         mode.x -= kHaylenTransmittanceMode;
         tint = haylen_shadow_tint(clamped, depth, slope);
     }
-#ifdef HAYLEN_MOMENTS
-    if (mode.x > 1.5) {
-        float cascade_depth = haylen_shadow_atlas_texel.z > 0.5 ? 1.0 - coordinate.z : coordinate.z;
-        float compared = info.y > 0.5 ? (distance - info.z * texel) * mode.y : cascade_depth;
-        return tint * haylen_filter_moments(clamped, compared, mode.x > 2.5);
+    // A constant stands alone in its condition, so the targets that compile its value leave the filter out of the variants without it.
+    if (HAYLEN_MOMENTS) {
+        if (mode.x > 1.5) {
+            float cascade_depth = haylen_shadow_atlas_texel.z > 0.5 ? 1.0 - coordinate.z : coordinate.z;
+            float compared = info.y > 0.5 ? (distance - info.z * texel) * mode.y : cascade_depth;
+            return tint * haylen_filter_moments(clamped, compared, mode.x > 2.5);
+        }
     }
-#endif
-#ifdef HAYLEN_PCSS
-    if (mode.x > 0.5) {
-        return tint * haylen_filter_soft(clamped, depth, slope, info, mode, rect);
+    if (HAYLEN_PCSS) {
+        if (mode.x > 0.5) {
+            return tint * haylen_filter_soft(clamped, depth, slope, info, mode, rect);
+        }
     }
-#endif
     return tint * haylen_filter_contact(clamped, depth, slope, info, mode, rect);
 }
 

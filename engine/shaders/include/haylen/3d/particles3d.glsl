@@ -22,7 +22,7 @@ void haylen_particle_billboard(inout HaylenVertex v) {
 @variants surface3d (additive) (lit) (normal) (uv) [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [soft] [logdepth]
 @variants surface3d (additive) (uv) [soft] [logdepth]
 @variants surface3d (reveal) (uv) [logdepth]
-@variants surface3d (caster) (uv) [mask] [moments]
+@variants surface3d (caster) (uv) [mask] [depthmoments]
 @variants surface3d (caster) (transmittance) (uv)
 @variants surface3d (outline) (uv) [mask] [logdepth]
 @variants surface3d (stereo) (lit) (normal) (uv) [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [soft] [logdepth]

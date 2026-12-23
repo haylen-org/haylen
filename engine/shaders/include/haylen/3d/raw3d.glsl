@@ -1,9 +1,9 @@
-// The raw shaders of 3D, which write their own vertex and fragment stages without the surface contract, for full control of what a mesh draws, such as a shape that a ray marches through, a hologram or a field of stars. A source includes this file, writes a vertex stage and a fragment stage with their own inputs, outputs, uniform blocks and textures, and pairs them into the program `raw3d`. The vertex stage pastes `haylen_raw3d_vertex`, which gives the block of the view, the data of the instance and the deformation of a skinned or morphed mesh, reads the attributes of the mesh it needs under their names, `position`, `normal`, `tangent`, `uv0` and `color`, and `barycentric` in a source that declares `barycentric` in its variants, and places each vertex with `haylen_raw_clip`. The fragment stage pastes `haylen_raw3d_fragment` and ends with `haylen_raw_write`, which draws its color as light of the view, unlit, in every pass the renderer draws it in: the passes of the view, the G-buffer and the depth prepass, the revealage of weighted transparency, the mask of outlines, the shadow maps of the lights and the depth of render targets. The renderer compiles it with `HAYLEN_MASK` for a material whose alpha is masked or hashed, `HAYLEN_LOG_DEPTH` for a view of logarithmic depth, `HAYLEN_SKIN` and `HAYLEN_MORPH` for a mesh that the joint palette and the morph weights of its instance deform, `HAYLEN_GBUFFER` with `HAYLEN_MOTION` for the G-buffer, `HAYLEN_REVEAL` for the revealage, `HAYLEN_OUTLINE` for the mask of outlines, `HAYLEN_CASTER` for the shadow maps, with `HAYLEN_MOMENTS` for the variance filters or `HAYLEN_TRANSMITTANCE` for a blended surface that lets light through, `HAYLEN_ADDITIVE` for a blended surface in a view whose camera clears only its depth, which covers the light that the view adds to what lies behind it, `HAYLEN_STEREO` for the views of two eyes that one pass of two views draws, where the block of the view gives each eye its own matrices, and `HAYLEN_FRAGMENT_DEPTH` for a source that declares `fragdepth` in its variants, whose fragment stage makes each pixel show a point of the world with `haylen_raw_depth`.
+// The raw shaders of 3D, which write their own vertex and fragment stages without the surface contract, for full control of what a mesh draws, such as a shape that a ray marches through, a hologram or a field of stars. A source includes this file, writes a vertex stage and a fragment stage with their own inputs, outputs, uniform blocks and textures, and pairs them into the program `raw3d`. The vertex stage pastes `haylen_raw3d_vertex`, which gives the block of the view, the data of the instance and the deformation of a skinned or morphed mesh, reads the attributes of the mesh it needs under their names, `position`, `normal`, `tangent`, `uv0` and `color`, and `barycentric` in a source that declares `barycentric` in its variants, and places each vertex with `haylen_raw_clip`. The fragment stage pastes `haylen_raw3d_fragment` and ends with `haylen_raw_write`, which draws its color as light of the view, unlit, in every pass the renderer draws it in: the passes of the view, the G-buffer and the depth prepass, the revealage of weighted transparency, the mask of outlines, the shadow maps of the lights and the depth of render targets. The renderer compiles it with `HAYLEN_MASK` for a material whose alpha is masked or hashed, `HAYLEN_LOG_DEPTH` for a view of logarithmic depth, `HAYLEN_SKIN` and `HAYLEN_MORPH` for a mesh that the joint palette and the morph weights of its instance deform, `HAYLEN_GBUFFER` with `HAYLEN_MOTION` for the G-buffer, `HAYLEN_REVEAL` for the revealage, `HAYLEN_OUTLINE` for the mask of outlines, `HAYLEN_CASTER` for the shadow maps, with `HAYLEN_DEPTH_MOMENTS` for the variance filters or `HAYLEN_TRANSMITTANCE` for a blended surface that lets light through, `HAYLEN_ADDITIVE` for a blended surface in a view whose camera clears only its depth, which covers the light that the view adds to what lies behind it, `HAYLEN_STEREO` for the views of two eyes that one pass of two views draws, where the block of the view gives each eye its own matrices, and `HAYLEN_FRAGMENT_DEPTH` for a source that declares `fragdepth` in its variants, whose fragment stage makes each pixel show a point of the world with `haylen_raw_depth`.
 @feature gbuffer HAYLEN_GBUFFER
 @feature caster HAYLEN_CASTER
 @feature reveal HAYLEN_REVEAL
 @feature mask HAYLEN_MASK
-@feature moments HAYLEN_MOMENTS
+@feature depthmoments HAYLEN_DEPTH_MOMENTS
 @feature motion HAYLEN_MOTION
 @feature logdepth HAYLEN_LOG_DEPTH
 @feature skin HAYLEN_SKIN
@@ -111,7 +111,7 @@ layout(location=1) out vec4 haylen_frag_motion;
 #ifdef HAYLEN_ADDITIVE
 layout(location=1) out vec4 haylen_frag_additive;
 #endif
-#elif defined(HAYLEN_MOMENTS)
+#elif defined(HAYLEN_DEPTH_MOMENTS)
 layout(location=0) out vec4 haylen_frag_moments;
 #elif defined(HAYLEN_TRANSMITTANCE)
 layout(location=0) out vec4 haylen_frag_transmittance;
@@ -175,7 +175,7 @@ void haylen_raw_write(vec4 color, vec3 world_position, vec3 object_position, vec
 #endif
 
     // The moments read the slope of the depth across the pixels, so every pixel takes them before the cut of its alpha.
-#if defined(HAYLEN_CASTER) && defined(HAYLEN_MOMENTS)
+#if defined(HAYLEN_CASTER) && defined(HAYLEN_DEPTH_MOMENTS)
     vec4 moments = haylen_caster_moments(world_position, depth_written);
 #endif
 #ifdef HAYLEN_MASK
@@ -215,7 +215,7 @@ void haylen_raw_write(vec4 color, vec3 world_position, vec3 object_position, vec
         float distance = 1.0 / max(haylen_scene_inverse_distance(depth_written, haylen_draw_depth), 1e-6);
         haylen_frag_color *= clamp(1.0 / (1e-5 + pow(distance / 5.0, 2.0) + pow(distance / 200.0, 6.0)), 1e-3, 300.0);
     }
-#elif defined(HAYLEN_MOMENTS)
+#elif defined(HAYLEN_DEPTH_MOMENTS)
     haylen_frag_moments = moments;
 #elif defined(HAYLEN_TRANSMITTANCE)
     // A blended caster lets through the share of the light that its alpha leaves uncovered, and the map keeps the depth of the nearest caster in its alpha.
@@ -239,7 +239,7 @@ void haylen_raw_write(vec4 color, vec3 world_position, vec3 object_position) {
 @variants * (gbuffer) [mask] [motion] [logdepth] [skin] [morph]
 @variants * (reveal) [logdepth] [skin] [morph]
 @variants * (outline) [mask] [logdepth] [skin] [morph]
-@variants * (caster) [mask] [skin] [morph] [moments]
+@variants * (caster) [mask] [skin] [morph] [depthmoments]
 @variants * (caster) (transmittance) [skin] [morph]
 @variants * (additive) [logdepth] [skin] [morph]
 @variants * (stereo) [mask] [logdepth] [skin] [morph]
