@@ -22,6 +22,7 @@
 #include "haylen/3d/graphics/OccluderInstance3D.hpp"
 #include "haylen/3d/graphics/OccluderMesh3D.hpp"
 #include "haylen/3d/graphics/ReflectionProbeInstance3D.hpp"
+#include "haylen/3d/graphics/SceneDepth3D.hpp"
 #include "haylen/3d/graphics/Splats3D.hpp"
 #include "haylen/3d/graphics/WrittenCopies3D.hpp"
 #include "haylen/3d/lighting/Environment3D.hpp"
@@ -568,6 +569,12 @@ class RenderWorld3D final {
     // Brings the instances of every part up to date, which the renderer does before it draws the world.
     void prepareParts();
 
+    // Asks the renderer for the depth of what the next views of the world show and returns the one that the last views drew, which a compute program reads until a view draws another. A call asks for one frame, so what reads the depth in every frame calls it in every frame, and the image leaves once a frame draws the world and nothing asked. It holds nothing before the first view that draws it and on a device that samples no depth of the views.
+    [[nodiscard]] std::shared_ptr<const SceneDepth3D> requestSceneDepth();
+
+    // The depth that a view of the frame draws, or null when nothing asked for it since the last call, which the renderer makes once for each frame that draws the world.
+    [[nodiscard]] std::shared_ptr<SceneDepth3D> takeSceneDepthRequest() noexcept;
+
     // Casts the ray of a pointer that presses, or of one that hovers, and returns the nearest hit that covers what lies behind it, as `Part::getCover` answers.
     [[nodiscard]] std::optional<Hit> castPointer(const math::Ray3D& ray, bool pressing, const RaycastOptions& options);
 
@@ -944,6 +951,9 @@ class RenderWorld3D final {
 
     // The hits of the last pointer, whose storage the next one reuses.
     std::vector<Hit> pointed;
+
+    std::shared_ptr<SceneDepth3D> sceneDepth;
+    bool sceneDepthAsked = false;
 
     math::DVec3 origin{};
     double time = 0.0;

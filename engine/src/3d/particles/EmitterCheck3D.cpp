@@ -21,7 +21,7 @@ void EmitterCheck3D::check(const EmitterConfig3D& config, EmitterConfig3D::Simul
     checkBursts(config);
     checkMotion(config);
     checkForces(config);
-    checkCollision(config);
+    checkCollision(config, simulation);
     checkSize(config);
     checkFrames(config);
     checkColors(config);
@@ -84,7 +84,7 @@ void EmitterCheck3D::requireSizes(std::string_view what, math::FloatRange range)
 void EmitterCheck3D::checkGpu(const EmitterConfig3D& config) {
     using Condition = EmitterConfig3D::Observer::Condition;
     if (config.collision.type == EmitterConfig3D::Collision::Type::World) {
-        throw std::invalid_argument("The particles of an emitter that simulates on the GPU collide with the floor, with bounds, with heights or with a distance field, and not with the bodies of a physics world. Simulate the emitter on the CPU for them.");
+        throw std::invalid_argument("The particles of an emitter that simulates on the GPU collide with the floor, with bounds, with heights, with a distance field or with the depth of the view, and not with the bodies of a physics world. Simulate the emitter on the CPU for them.");
     }
 
     if (!config.modules.empty()) {
@@ -187,7 +187,7 @@ void EmitterCheck3D::checkForces(const EmitterConfig3D& config) {
     }
 }
 
-void EmitterCheck3D::checkCollision(const EmitterConfig3D& config) {
+void EmitterCheck3D::checkCollision(const EmitterConfig3D& config, EmitterConfig3D::Simulation simulation) {
     const EmitterConfig3D::Collision& collision = config.collision;
     if (!isAtLeastZero(collision.bounce) || !isShare(collision.friction) || !isShare(collision.lifeLoss) || !std::isfinite(collision.y)) {
         throw std::invalid_argument("Particle collision needs a finite height, a bounce of at least 0, and a friction and a life loss from 0 to 1.");
@@ -199,6 +199,14 @@ void EmitterCheck3D::checkCollision(const EmitterConfig3D& config) {
 
     if (collision.type == EmitterConfig3D::Collision::Type::Bounds && !isSpace(collision.area)) {
         throw std::invalid_argument("Particle collision with bounds needs a finite area with a size above 0 along every axis.");
+    }
+
+    if (!(collision.thickness > 0.0F && std::isfinite(collision.thickness))) {
+        throw std::invalid_argument("Particle collision needs a finite thickness above 0.");
+    }
+
+    if (collision.type == EmitterConfig3D::Collision::Type::Depth && simulation != EmitterConfig3D::Simulation::Gpu) {
+        throw std::invalid_argument("Only the particles of an emitter that simulates on the GPU collide with the depth of the view, which the CPU never reads. Give the emitter the simulation \"gpu\".");
     }
 }
 

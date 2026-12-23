@@ -44,13 +44,18 @@ float haylen_fragment_distance(vec4 position, vec4 numbers) {
     return numbers.x + numbers.y / position.w;
 }
 
-// The point in the space of the camera that a pixel shows at a depth of the depth image, with the camera looking along negative z.
-vec3 haylen_view_position(vec2 pixel, float depth, vec4 size, vec4 projection, vec4 offsets, vec4 numbers) {
-    float z = -haylen_view_distance(depth, size, offsets, numbers);
+// The point in the space of the camera that a pixel shows at a distance along the camera, which looks along negative z.
+vec3 haylen_view_point(vec2 pixel, float distance, vec4 size, vec4 projection, vec4 offsets) {
+    float z = -distance;
     vec2 device = pixel / size.xy * 2.0 - 1.0;
     device.y = -device.y;
     float w = offsets.z * z + offsets.w;
     return vec3((device.x * w - projection.z * z - offsets.x) / projection.x, (device.y * w - projection.w * z - offsets.y) / projection.y, z);
+}
+
+// The point in the space of the camera that a pixel shows at a depth of the depth image.
+vec3 haylen_view_position(vec2 pixel, float depth, vec4 size, vec4 projection, vec4 offsets, vec4 numbers) {
+    return haylen_view_point(pixel, haylen_view_distance(depth, size, offsets, numbers), size, projection, offsets);
 }
 
 // The pixel of the framebuffer where a point in the space of the camera lands.

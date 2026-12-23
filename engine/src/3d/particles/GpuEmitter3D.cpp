@@ -382,6 +382,14 @@ GpuEmitter3D::Resource GpuEmitter3D::getVectors() {
     return {.texture = gpu.getVectors(vectorField.field)};
 }
 
+bool GpuEmitter3D::seesDepth() const noexcept {
+    return config.collision.type == EmitterConfig3D::Collision::Type::Depth && sceneDepth && sceneDepth->isDrawn();
+}
+
+GpuEmitter3D::Resource GpuEmitter3D::getDepth() {
+    return {.texture = seesDepth() ? sceneDepth->getTexture() : gpu.getNoDepth()};
+}
+
 GpuEmitter3D::Resource GpuEmitter3D::bound(const graphics::Buffer& buffer) noexcept {
     return {.buffer = buffer};
 }
@@ -414,6 +422,17 @@ GpuEmitter3D::Block GpuEmitter3D::makeBlock(const Moment& moment) const {
         block.vectorPlace = pack(vectorField.position, vectorField.space == PlacedVectorField3D::Space::World ? 1.0F : 2.0F);
     }
 
+    if (seesDepth()) {
+        const graphics3d::SceneDepth3D::Sight& sight = sceneDepth->getSight();
+        block.depthEye = pack(sight.eye, config.collision.thickness);
+        for (std::size_t axis = 0; axis < sight.axes.size(); ++axis) {
+            block.depthAxes[axis] = pack(sight.axes[axis], 0.0F);
+        }
+
+        block.depthProjection = sight.projection;
+        block.depthOffsets = sight.offsets;
+    }
+
     return block;
 }
 
@@ -426,7 +445,7 @@ void GpuEmitter3D::setRequest(Block& block, std::size_t index, const Request& re
 }
 
 GpuEmitter3D::Resource GpuEmitter3D::writeBlock(const Block& block) {
-    static_assert(sizeof(Block) == 368);
+    static_assert(sizeof(Block) == 464);
     return programs.writeUniforms(std::as_bytes(std::span(&block, 1)));
 }
 
@@ -549,6 +568,11 @@ math::Box3D GpuEmitter3D::addSurfaces(const math::Box3D& box, const EmitterPlace
         return box.expanded(collisionField.field->getOptions().band + touch);
     }
 
+    if (collision.type == Type::Depth) {
+        // A particle behind a surface that the view shows comes out of it, from as deep as the thickness.
+        return box.expanded(collision.thickness + touch);
+    }
+
     const bool wraps = config.bounds && config.boundsMode == EmitterConfig3D::BoundsMode::Wrap;
     if (collision.type != Type::Floor && collision.type != Type::Bounds && !wraps) {
         return box;
@@ -609,12 +633,13 @@ void GpuEmitter3D::spawnPlanned(Block block, const GpuEmitter3D* parent) {
     const Resource inputsBound = bound(inputs);
     const Resource ground = getGround();
     const Resource vectors = getVectors();
+    const Resource depth = getDepth();
     // clang-format off
     const auto spawn = [&](const Resource& uniforms) {
         if (parent != nullptr) {
-            dispatch(Program::Births, {{"particles3d_params", uniforms}, {"particles3d_particles", live}, {"particles3d_state", stateBound}, {"particles3d_inputs", inputsBound}, {"particles3d_parent", bound(parent->state)}, {"particles3d_ground", ground}, {"particles3d_vectors", vectors}}, kBirthGroups);
+            dispatch(Program::Births, {{"particles3d_params", uniforms}, {"particles3d_particles", live}, {"particles3d_state", stateBound}, {"particles3d_inputs", inputsBound}, {"particles3d_parent", bound(parent->state)}, {"particles3d_ground", ground}, {"particles3d_vectors", vectors}, {"particles3d_depth", depth}}, kBirthGroups);
         } else {
-            dispatch(Program::Spawn, {{"particles3d_params", uniforms}, {"particles3d_particles", live}, {"particles3d_state", stateBound}, {"particles3d_inputs", inputsBound}, {"particles3d_ground", ground}, {"particles3d_vectors", vectors}}, kBirthGroups);
+            dispatch(Program::Spawn, {{"particles3d_params", uniforms}, {"particles3d_particles", live}, {"particles3d_state", stateBound}, {"particles3d_inputs", inputsBound}, {"particles3d_ground", ground}, {"particles3d_vectors", vectors}, {"particles3d_depth", depth}}, kBirthGroups);
         }
     };
     // clang-format on
@@ -648,7 +673,7 @@ void GpuEmitter3D::step(float deltaSeconds, const std::array<Request, 2>& reques
     const Resource inputsBound = bound(inputs);
     const Resource argumentsBound = bound(arguments);
     dispatch(Program::Plan, {{"particles3d_state", stateBound}, {"particles3d_arguments", argumentsBound}}, 1);
-    dispatch(Program::Simulate, {{"particles3d_params", uniforms}, {"particles3d_particles", live}, {"particles3d_state", stateBound}, {"particles3d_inputs", inputsBound}, {"particles3d_ground", getGround()}, {"particles3d_vectors", getVectors()}}, kParticleGroups);
+    dispatch(Program::Simulate, {{"particles3d_params", uniforms}, {"particles3d_particles", live}, {"particles3d_state", stateBound}, {"particles3d_inputs", inputsBound}, {"particles3d_ground", getGround()}, {"particles3d_vectors", getVectors()}, {"particles3d_depth", getDepth()}}, kParticleGroups);
     dispatch(Program::Mark, {{"particles3d_params", uniforms}, {"particles3d_particles", live}, {"particles3d_state", stateBound}, {"particles3d_inputs", inputsBound}}, kParticleGroups);
     dispatch(Program::Scan, {{"particles3d_params", uniforms}, {"particles3d_state", stateBound}, {"particles3d_arguments", argumentsBound}, {"particles3d_inputs", inputsBound}}, 1);
     dispatch(Program::Compact, {{"particles3d_params", uniforms}, {"particles3d_from", live}, {"particles3d_to", bound(particles[1 - current])}, {"particles3d_state", stateBound}, {"particles3d_inputs", inputsBound}}, kParticleGroups);

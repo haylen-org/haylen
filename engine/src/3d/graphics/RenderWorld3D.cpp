@@ -100,9 +100,35 @@ void RenderWorld3D::setOrigin(const math::DVec3& value) {
     }
 
     lodGroups.shiftOrigin(offset);
+    if (sceneDepth) {
+        sceneDepth->shiftOrigin(offset);
+    }
+
     for (const std::shared_ptr<Part>& part : parts) {
         part->shiftOrigin(offset);
     }
+}
+
+std::shared_ptr<const SceneDepth3D> RenderWorld3D::requestSceneDepth() {
+    checkThread();
+    if (!sceneDepth) {
+        sceneDepth = std::make_shared<SceneDepth3D>();
+    }
+
+    sceneDepthAsked = true;
+    return sceneDepth;
+}
+
+std::shared_ptr<SceneDepth3D> RenderWorld3D::takeSceneDepthRequest() noexcept {
+    if (std::exchange(sceneDepthAsked, false)) {
+        return sceneDepth;
+    }
+
+    if (sceneDepth) {
+        sceneDepth->clear();
+    }
+
+    return {};
 }
 
 // A part may add or remove parts as it prepares, so the loop reaches each one by its place and keeps it alive.

@@ -21,7 +21,7 @@ class DeviceSupport3D final {
     static constexpr int kDefaultSamples = 4;
 
     // The features that depend on the device, in the order they are listed.
-    static constexpr std::array kFeatures{Kind::ColorFormat, Kind::Environment, Kind::ReflectionProbes, Kind::Samples, Kind::SampleResolve, Kind::Transparency, Kind::Transmission, Kind::TransmissionBlur, Kind::Stencil, Kind::Splats, Kind::Outlines, Kind::AutoExposure, Kind::Shadows, Kind::ShadowAtlas, Kind::ShadowEdges, Kind::ShadowFilter, Kind::ShadowTransmittance, Kind::ScreenShadows, Kind::Caustics, Kind::Anchors};
+    static constexpr std::array kFeatures{Kind::ColorFormat, Kind::Environment, Kind::ReflectionProbes, Kind::Samples, Kind::SampleResolve, Kind::Transparency, Kind::Transmission, Kind::TransmissionBlur, Kind::Stencil, Kind::Splats, Kind::Outlines, Kind::AutoExposure, Kind::Shadows, Kind::ShadowAtlas, Kind::ShadowEdges, Kind::ShadowFilter, Kind::ShadowTransmittance, Kind::ScreenShadows, Kind::Caustics, Kind::Anchors, Kind::SceneDepth};
 
     explicit DeviceSupport3D(const gpu::Device::Capabilities& device);
 
@@ -54,6 +54,9 @@ class DeviceSupport3D final {
 
     // Whether programs sample the depth of the views.
     [[nodiscard]] bool samplesDepth() const noexcept;
+
+    // Whether a view draws its depth as the distances that compute programs read.
+    [[nodiscard]] bool drawsSceneDepth() const noexcept;
 
     // Whether a view draws its light into images of the format.
     [[nodiscard]] bool drawsLight(gpu::Device::PixelFormat format) const noexcept;

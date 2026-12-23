@@ -152,6 +152,7 @@ void FeatureViews3D::addSplats() {
 }
 
 void FeatureViews3D::render(core::Engine& engine) const {
+    static_cast<void>(world->requestSceneDepth());
     engine.getFrameComposer().beginCapture(target);
     for (const graphics3d::Camera3D& camera : cameras) {
         engine.getService<graphics3d::Renderer3D>().render(world, camera);

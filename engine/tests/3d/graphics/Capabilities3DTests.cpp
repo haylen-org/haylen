@@ -82,7 +82,7 @@ TEST_F(Capabilities3DTest, TellsWhatTheViewsOfEachDeviceDraw) {
         }, .reduced = {{Kind::ColorFormat, fallback}, {Kind::Environment, none}, {Kind::ReflectionProbes, none}, {Kind::Transparency, fallback}, {Kind::Splats, fallback}, {Kind::ShadowFilter, fallback}, {Kind::ShadowTransmittance, none}, {Kind::Caustics, none}}},
         {.name = "no sampled depth", .limit = [](Device::Capabilities& capabilities) {
             limitDepths(capabilities, [](Device::FormatSupport& support) { support.sample = false; });
-        }, .reduced = {{Kind::Transmission, none}, {Kind::TransmissionBlur, none}, {Kind::Outlines, none}, {Kind::Shadows, none}, {Kind::ShadowAtlas, none}, {Kind::ShadowEdges, none}, {Kind::ShadowFilter, none}, {Kind::ShadowTransmittance, none}, {Kind::ScreenShadows, none}, {Kind::Caustics, none}, {Kind::Anchors, fallback}}, .effects = false},
+        }, .reduced = {{Kind::Transmission, none}, {Kind::TransmissionBlur, none}, {Kind::Outlines, none}, {Kind::Shadows, none}, {Kind::ShadowAtlas, none}, {Kind::ShadowEdges, none}, {Kind::ShadowFilter, none}, {Kind::ShadowTransmittance, none}, {Kind::ScreenShadows, none}, {Kind::Caustics, none}, {Kind::Anchors, fallback}, {Kind::SceneDepth, none}}, .effects = false},
         {.name = "broken comparisons", .limit = [](Device::Capabilities& capabilities) {
             capabilities.depthReadsBesideComparisons = false;
         }, .reduced = {{Kind::Transmission, none}, {Kind::TransmissionBlur, none}, {Kind::Shadows, none}, {Kind::ShadowAtlas, none}, {Kind::ShadowEdges, none}, {Kind::ShadowFilter, none}, {Kind::ShadowTransmittance, none}, {Kind::Caustics, none}}},

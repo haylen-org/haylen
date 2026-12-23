@@ -126,6 +126,7 @@ In C++, `Renderer3D::getCapabilities` returns a `graphics3d::Capabilities3D`. Th
 | `screenShadowsCut` | The lights past the three that a view gives contact shadows, shadow volumes or planar shadows. | Lights |
 | `caustics` | Caustics, which only tint the shadow. | Casters |
 | `anchors` | The occlusion of anchors, which always show. | Anchors |
+| `sceneDepth` | The [depth of a view](particles.md#the-depth-of-the-view) that the GPU simulates with, whose particles pass through what the view shows. | Views |
 | `debugDepth` | The lines of the debug drawings, which draw over every surface. | Views |
 | `debugDrawings` | The debug drawings past the limit of a frame, which are left out. | Views |
 | `streamedLevels` | Streamed textures and meshes that show smaller levels because the [budget](../lua-api/graphics.md#graphicsstreaming) is full. | Textures and meshes |

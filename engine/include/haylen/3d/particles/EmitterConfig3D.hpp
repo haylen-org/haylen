@@ -142,7 +142,7 @@ struct EmitterConfig3D {
         Space space = Space::Emitter;
     };
 
-    // Particles hit a floor at the height `y` over the emitter, the walls of the area around the emitter, the bodies of the physics world that the app gives the emitter or the ground of the heights that it gives the emitter, and then bounce, stick or die. Each hit takes `lifeLoss` of the lifetime. A particle touches a surface at half its size times `sizeScale` from its center, so it rests on its edge, and a scale of 0 makes it collide at its center.
+    // Particles hit a floor at the height `y` over the emitter, the walls of the area around the emitter, the bodies of the physics world that the app gives the emitter, the ground of the heights or the solid of the distance field that it gives the emitter, or, for an emitter on the GPU, the surfaces that a view of the world shows, and then bounce, stick or die. A view knows only the front of its surfaces, so a particle that lies less than `thickness` meters behind one comes out of it and a deeper one goes on behind it. Each hit takes `lifeLoss` of the lifetime. A particle touches a surface at half its size times `sizeScale` from its center, so it rests on its edge, and a scale of 0 makes it collide at its center.
     struct Collision {
         enum class Type : std::uint8_t {
             None,
@@ -151,6 +151,7 @@ struct EmitterConfig3D {
             World,
             Heights,
             Field,
+            Depth,
         };
 
         enum class Result : std::uint8_t {
@@ -167,6 +168,7 @@ struct EmitterConfig3D {
         Result result = Result::Bounce;
         float lifeLoss = 0.0F;
         float sizeScale = 1.0F;
+        float thickness = 0.5F;
     };
 
     // Spawns the particles of another emitter where particles of this one are born, die, hit something or, at the rate per second, while they live.
@@ -435,7 +437,7 @@ template <> struct EnumNames<haylen::particles3d::EmitterConfig3D::Attractor::Sp
 };
 
 template <> struct EnumNames<haylen::particles3d::EmitterConfig3D::Collision::Type> : EnumTable<haylen::particles3d::EmitterConfig3D::Collision::Type> {
-    static constexpr std::array<Entry, 6> kNames{{{"none", Value::None}, {"floor", Value::Floor}, {"bounds", Value::Bounds}, {"world", Value::World}, {"heights", Value::Heights}, {"field", Value::Field}}};
+    static constexpr std::array<Entry, 7> kNames{{{"none", Value::None}, {"floor", Value::Floor}, {"bounds", Value::Bounds}, {"world", Value::World}, {"heights", Value::Heights}, {"field", Value::Field}, {"depth", Value::Depth}}};
 };
 
 template <> struct EnumNames<haylen::particles3d::EmitterConfig3D::Collision::Result> : EnumTable<haylen::particles3d::EmitterConfig3D::Collision::Result> {

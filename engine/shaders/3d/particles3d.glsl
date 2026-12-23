@@ -2,9 +2,10 @@
 @include haylen/particles.glsl
 @include haylen/3d/particlekernel3d.glsl
 @include haylen/3d/copies3d.glsl
+@include haylen/3d/view3d.glsl
 
 @block particles3d_params
-// A step of an emitter: its clock in `step_update.y` after the seconds, where the emitter stands in the world with its scale and its turn, the same of the frame before, the gravity in the world with the damping, the turbulence, and the viewer that the copies sort for, in the space of the particles, with the seconds since the frame before. The words hold the seed of the step in their second place, then the words of its parent where the records of its births wait with their room and the pass of a dispatch that runs twice. Each request of the emission has the way it spawns along with the seconds of the step that its births spread over and the seconds after them, the velocity of the world it passes on with the share of the emission cycle, its tint and its count, and the third count is the copies that a view writes. A move of the origin takes its offset from the two places, the nearest floats of it and what they leave out. The distance field that the particles hit stands at its place, and the vector field that pushes them starts at its lowest corner, with what multiplies its vectors at the scale of the emitter, and spans its size with its grip, from a place in the world, with 1 after it, or in the space of the emitter, with 2, and with 0 when there is none.
+// A step of an emitter: its clock in `step_update.y` after the seconds, where the emitter stands in the world with its scale and its turn, the same of the frame before, the gravity in the world with the damping, the turbulence, and the viewer that the copies sort for, in the space of the particles, with the seconds since the frame before. The words hold the seed of the step in their second place, then the words of its parent where the records of its births wait with their room and the pass of a dispatch that runs twice. Each request of the emission has the way it spawns along with the seconds of the step that its births spread over and the seconds after them, the velocity of the world it passes on with the share of the emission cycle, its tint and its count, and the third count is the copies that a view writes. A move of the origin takes its offset from the two places, the nearest floats of it and what they leave out. The distance field that the particles hit stands at its place, and the vector field that pushes them starts at its lowest corner, with what multiplies its vectors at the scale of the emitter, and spans its size with its grip, from a place in the world, with 1 after it, or in the space of the emitter, with 2, and with 0 when there is none. The view whose depth the particles hit has its eye in the world with how thick its surfaces count, 0 without a view, the axes of its camera, to the right, up and backwards, and the scales and offsets of its projection.
 layout(binding=0) uniform particles3d_params {
     vec4 step_update;
     vec4 step_place;
@@ -25,6 +26,10 @@ layout(binding=0) uniform particles3d_params {
     vec4 vector_low;
     vec4 vector_size;
     vec4 vector_place;
+    vec4 depth_eye;
+    vec4 depth_axes[3];
+    vec4 depth_projection;
+    vec4 depth_offsets;
 };
 
 // The words of the step as unsigned words, since uniform blocks hold signed ones.
@@ -131,6 +136,7 @@ const uint kCollisionFloor = 1u;
 const uint kCollisionBounds = 2u;
 const uint kCollisionHeights = 4u;
 const uint kCollisionField = 5u;
+const uint kCollisionDepth = 6u;
 const uint kResultBounce = 0u;
 const uint kResultStick = 1u;
 const uint kFacingVelocity = 1u;
@@ -497,6 +503,77 @@ void keep_in_bounds(inout Particle3D particle) {
 }
 @end
 
+@block particles3d_depth
+@sample_type particles3d_depth unfilterable_float
+@sampler_type particles3d_depth_sampler nonfiltering
+layout(binding=1) uniform texture2D particles3d_depth;
+layout(binding=1) uniform sampler particles3d_depth_sampler;
+
+// The distance along the camera that the view shows at a pixel, 0 where it shows no surface and outside of it.
+float seen_distance(ivec2 pixel, ivec2 extent) {
+    if (!all(greaterThanEqual(pixel, ivec2(0))) || !all(lessThan(pixel, extent))) {
+        return 0.0;
+    }
+    return texelFetch(sampler2D(particles3d_depth, particles3d_depth_sampler), pixel, 0).r;
+}
+
+vec3 seen_point(ivec2 pixel, float distance, ivec2 extent) {
+    return haylen_view_point(vec2(pixel) + 0.5, distance, vec4(vec2(extent), 0.0, 0.0), depth_projection, depth_offsets);
+}
+
+// The way along the surface from a pixel to the next one, taken on the side whose distance differs less, so the slope never spans the edge between two surfaces, or zeros when neither side shows one.
+vec3 seen_slope(ivec2 pixel, ivec2 along, float distance, ivec2 extent) {
+    float after = seen_distance(pixel + along, extent);
+    float before = seen_distance(pixel - along, extent);
+    if (after <= 0.0 && before <= 0.0) {
+        return vec3(0.0);
+    }
+
+    vec3 here = seen_point(pixel, distance, extent);
+    bool forward = before <= 0.0 || (after > 0.0 && abs(after - distance) <= abs(before - distance));
+    return forward ? seen_point(pixel + along, after, extent) - here : here - seen_point(pixel - along, before, extent);
+}
+
+// Stops a particle on the surface that the view shows where the particle stands, in the space of the camera of that view. The view knows only the front of a surface, so a particle farther from it than the thickness goes on, in front of the surface or behind it. A surface without a slope to read faces the camera.
+void collide_with_depth(inout Particle3D particle) {
+    if (depth_eye.w <= 0.0) {
+        return;
+    }
+
+    ivec2 extent = textureSize(sampler2D(particles3d_depth, particles3d_depth_sampler), 0);
+    vec3 point = to_world(particle.position);
+    vec3 reach = point - depth_eye.xyz;
+    vec3 inside = vec3(dot(depth_axes[0].xyz, reach), dot(depth_axes[1].xyz, reach), dot(depth_axes[2].xyz, reach));
+    if (inside.z >= 0.0) {
+        return;
+    }
+
+    ivec2 pixel = ivec2(floor(haylen_view_pixel(inside, vec4(vec2(extent), 0.0, 0.0), depth_projection, depth_offsets)));
+    float distance = seen_distance(pixel, extent);
+    if (distance <= 0.0) {
+        return;
+    }
+
+    vec3 seen = seen_point(pixel, distance, extent);
+    if (length(inside - seen) >= depth_eye.w) {
+        return;
+    }
+
+    vec3 across = cross(seen_slope(pixel, ivec2(1, 0), distance, extent), seen_slope(pixel, ivec2(0, 1), distance, extent));
+    float steepness = length(across);
+    vec3 normal = steepness > 0.0 ? across / steepness : vec3(0.0, 0.0, 1.0);
+
+    // The rays of a camera without perspective, whose w never changes, all run along its axis.
+    vec3 toward = depth_offsets.z == 0.0 ? vec3(0.0, 0.0, 1.0) : -seen;
+    normal = dot(normal, toward) < 0.0 ? -normal : normal;
+    float gap = dot(inside - seen, normal) - contact_radius(particle);
+    if (gap < 0.0) {
+        vec3 turned = depth_axes[0].xyz * normal.x + depth_axes[1].xyz * normal.y + depth_axes[2].xyz * normal.z;
+        collide(particle, from_world(point - turned * gap), from_world_direction(turned));
+    }
+}
+@end
+
 @block particles3d_ground_words
 layout(binding=3) readonly buffer particles3d_ground {
     uint ground_words[];
@@ -599,6 +676,8 @@ void collide_with_ground(inout Particle3D particle) {
         collide_with_heights(particle);
     } else if (type == kCollisionField) {
         collide_with_field(particle);
+    } else if (type == kCollisionDepth) {
+        collide_with_depth(particle);
     }
 }
 @end
@@ -962,6 +1041,8 @@ layout(binding=1) readonly buffer particles3d_state {
 @include_block particles3d_vectors
 @include_block particles3d_motion
 @include_block particles3d_ground_words
+@include_block haylen_view3d
+@include_block particles3d_depth
 @include_block particles3d_ground
 @include_block particles3d_load
 @include_block particles3d_store
@@ -1104,6 +1185,8 @@ layout(binding=0) buffer particles3d_particles {
 @include_block particles3d_vectors
 @include_block particles3d_motion
 @include_block particles3d_ground_words
+@include_block haylen_view3d
+@include_block particles3d_depth
 @include_block particles3d_ground
 @include_block particles3d_birth
 @include_block particles3d_triggers
@@ -1212,6 +1295,8 @@ layout(binding=4) readonly buffer particles3d_ground {
 @include_block particles3d_noise
 @include_block particles3d_vectors
 @include_block particles3d_motion
+@include_block haylen_view3d
+@include_block particles3d_depth
 @include_block particles3d_ground
 @include_block particles3d_birth
 @include_block particles3d_triggers

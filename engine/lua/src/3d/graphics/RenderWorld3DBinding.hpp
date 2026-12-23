@@ -155,6 +155,7 @@ class RenderWorld3DBinding final {
     static int addOccluder(lua_State* L);
     static int removeOccluder(lua_State* L);
     static int getOccluderCount(lua_State* L);
+    static int requestSceneDepth(lua_State* L);
 
     // The properties of an instance, which read and write its world through the getter and the setter of the world.
     template <auto Getter> static int getProperty(lua_State* L);

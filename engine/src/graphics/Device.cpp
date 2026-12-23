@@ -863,7 +863,7 @@ RenderTarget Device::createRenderTarget(int width, int height, Texture::Options 
     return state->createRenderTarget(width, height, options, attachments);
 }
 
-Texture Device::createAttachment(const gpu::Device::ImageDesc& shape, std::string_view label) {
+Texture Device::createAttachment(const gpu::Device::ImageDesc& shape, std::string_view label, Texture::Filter filter) {
     checkThread();
     if (shape.kind != gpu::Device::ImageKind::RenderTarget && shape.kind != gpu::Device::ImageKind::DepthStencil) {
         throw std::invalid_argument("An attachment is an image that passes draw their colors or their depth into.");
@@ -873,7 +873,7 @@ Texture Device::createAttachment(const gpu::Device::ImageDesc& shape, std::strin
         throw std::invalid_argument("An attachment that draws sample has one sample and one mip level, and keeps what its passes leave in it.");
     }
 
-    Texture made = state->createTargetTexture(shape, state->samplers.settle({.announcesLoss = false}));
+    Texture made = state->createTargetTexture(shape, state->samplers.settle({.filter = filter, .announcesLoss = false}));
     setTextureLabel(made, label);
     return made;
 }

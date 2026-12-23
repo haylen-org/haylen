@@ -219,7 +219,7 @@ void Effect3D::readCollision(const core::JsonReader& options, EmitterConfig3D& c
         return;
     }
 
-    collision->requireObject({"type", "y", "area", "bounce", "friction", "result", "lifeLoss", "sizeScale"});
+    collision->requireObject({"type", "y", "area", "bounce", "friction", "result", "lifeLoss", "sizeScale", "thickness"});
     EmitterConfig3D::Collision& made = config.collision;
     collision->readInto("type", made.type);
     collision->readInto("y", made.y);
@@ -228,6 +228,7 @@ void Effect3D::readCollision(const core::JsonReader& options, EmitterConfig3D& c
     collision->readInto("result", made.result);
     collision->readInto("lifeLoss", made.lifeLoss);
     collision->readInto("sizeScale", made.sizeScale);
+    collision->readInto("thickness", made.thickness);
     if (const std::optional<core::JsonReader> area = collision->find("area")) {
         made.area = readBox(*area);
     }

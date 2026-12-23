@@ -33,6 +33,10 @@ void EmitterView3D::prepare(graphics3d::RenderWorld3D& world, const EmitterSimul
 
     GpuEmitter3D* gpu = simulation.getGpu();
     if (gpu != nullptr) {
+        // An emitter that ended asks for no depth, so the views of its world stop drawing one.
+        const bool collides = simulation.getConfig().collision.type == EmitterConfig3D::Collision::Type::Depth && simulation.isAlive();
+        gpu->setSceneDepth(collides ? world.requestSceneDepth() : nullptr);
+
         // The copies that moved write once more as the particles rest, so their motion ends with them.
         if (changed || moved || gpu->hasMovingCopies()) {
             writeGpuCopies(world, simulation, *gpu);

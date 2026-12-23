@@ -48,6 +48,7 @@
 #include "3d/graphics/Outline3D.hpp"
 #include "3d/graphics/PanoramaCapture3D.hpp"
 #include "3d/graphics/ReflectionProbes3D.hpp"
+#include "3d/graphics/SceneDepthPass3D.hpp"
 #include "3d/graphics/ScreenPass3D.hpp"
 #include "3d/graphics/ScreenShadows3D.hpp"
 #include "3d/graphics/SessionViews3D.hpp"
@@ -1147,6 +1148,9 @@ struct Renderer3D::State {
         // The camera of the app whose anchors the view measures after its G-buffer in this frame, or null.
         const Camera3D* anchorCamera = nullptr;
 
+        // The depth of the world that the view draws after its G-buffer in this frame for what the GPU simulates, or null.
+        std::shared_ptr<SceneDepth3D> sceneDepth;
+
         // The outlines of the view, the draws of the outlined instances of the frame one instance each, and the style of each draw.
         Outline3D outline;
 
@@ -1950,6 +1954,7 @@ struct Renderer3D::State {
     [[nodiscard]] static Camera3D makeSkyCamera(const Camera3D& camera, std::size_t face);
     void forgetImages();
     void claimBuffer(View& view);
+    void chooseSceneDepths();
     void prepareTarget(View& view);
     void measureSurfaces(View& view);
     void prepareSurfaces(View& view);
@@ -2466,6 +2471,7 @@ struct Renderer3D::State {
     std::vector<graphics::RenderTarget> depthTargets;
     std::size_t shadowsHeld = 0;
     AnchorProbes3D anchors;
+    SceneDepthPass3D sceneDepths;
     EnvironmentBaker3D environments;
     DecalAtlas3D decalAtlas;
 
@@ -2474,7 +2480,7 @@ struct Renderer3D::State {
     ReflectionProbes3D reflectionProbes;
 };
 
-Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, std::uint32_t budget, int decalTextureSize) : device(graphics), jobs(workers), composer(frames), shaders(packages), lightBudget(budget), deviceSupport(graphics.getGpu().getCapabilities()), planner(DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, deviceSupport.drawsMoments(), deviceSupport.drawsTransmittance()), shadowCache(planner), anchors(graphics, deviceSupport, degradations), environments(graphics, frames, packages), decalAtlas(graphics, frames, packages, decalTextureSize), lightLayers(graphics, frames, packages, planner.getAtlasWidth() / 2, planner.getAtlasHeight() / 2), reflectionProbes(graphics, frames, packages, environments, lightLayers) {
+Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, std::uint32_t budget, int decalTextureSize) : device(graphics), jobs(workers), composer(frames), shaders(packages), lightBudget(budget), deviceSupport(graphics.getGpu().getCapabilities()), planner(DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, deviceSupport.drawsMoments(), deviceSupport.drawsTransmittance()), shadowCache(planner), anchors(graphics, deviceSupport, degradations), sceneDepths(graphics), environments(graphics, frames, packages), decalAtlas(graphics, frames, packages, decalTextureSize), lightLayers(graphics, frames, packages, planner.getAtlasWidth() / 2, planner.getAtlasHeight() / 2), reflectionProbes(graphics, frames, packages, environments, lightLayers) {
     device.follow({.released = [this](gpu::Device&) { forgetImages(); }, .refill = [this] { environments.refill(); }}, reading.getLifetime());
     const gpu::Device::Capabilities& capabilities = device.getGpu().getCapabilities();
     depth = DepthConvention3D::of(capabilities);
@@ -3831,6 +3837,36 @@ void Renderer3D::State::claimBuffer(View& view) {
     buffers.push_back({.world = view.world, .buffer = {}, .capacity = 0, .drawn = true});
 }
 
+// The first view on the screen that draws a world draws the depth that something asked the world for, or its first view without one there, such as the first eye of a headset, so the depth stays with one camera while the app keeps its views.
+void Renderer3D::State::chooseSceneDepths() {
+    for (std::size_t buffer = 0; buffer < buffers.size(); ++buffer) {
+        if (!buffers[buffer].drawn) {
+            continue;
+        }
+
+        View* chosen = nullptr;
+        for (std::size_t index = 0; index < viewCount; ++index) {
+            View& view = views[index];
+            const bool shows = view.buffer == buffer && !view.picks && !view.prepares && !view.probeFace && view.capture == 0;
+            if (shows && (chosen == nullptr || (view.onScreen && !chosen->onScreen))) {
+                chosen = &view;
+            }
+        }
+
+        if (chosen == nullptr) {
+            continue;
+        }
+
+        std::shared_ptr<SceneDepth3D> asked = buffers[buffer].world.lock()->takeSceneDepthRequest();
+        if (asked && !deviceSupport.drawsSceneDepth()) {
+            degradations.add(Degradation3D::Kind::SceneDepth, 1, deviceSupport.getReason(Degradation3D::Kind::SceneDepth));
+            continue;
+        }
+
+        chosen->sceneDepth = std::move(asked);
+    }
+}
+
 // A camera that names no color format takes the one of the device, and one that names a format the device does not draw into raises.
 gpu::Device::PixelFormat Renderer3D::State::chooseFormat(const Camera3D& camera) const {
     if (!camera.colorFormat) {
@@ -4207,9 +4243,9 @@ math::Mat4 Renderer3D::State::applyJitter(const math::Mat4& projection, math::Ve
     return jittered;
 }
 
-// A view draws a G-buffer when its effects or the volumes and planar shadows of its lights read it, its soft or transmissive surfaces read its depth, its antialiasing follows the motion of its surfaces, an effect of its lens reads their depth, it measures the anchors of its camera or it shows a debug view.
+// A view draws a G-buffer when its effects or the volumes and planar shadows of its lights read it, its soft or transmissive surfaces read its depth, its antialiasing follows the motion of its surfaces, an effect of its lens reads their depth, it measures the anchors of its camera, it draws the depth that the GPU simulates with or it shows a debug view.
 bool Renderer3D::State::drawsGBuffer(const View& view) noexcept {
-    return view.debugView != DebugView3D::None || view.softDraws > 0 || view.transmits || !view.effects.empty() || view.screenShadowCount > 0 || view.antialiasingNeeds.motion || view.antialiasingNeeds.reactive || view.postNeeds.depth || view.postNeeds.normals || view.postNeeds.motion || view.anchorCamera != nullptr || !view.outlineDraws.empty() || view.debugTests;
+    return view.debugView != DebugView3D::None || view.softDraws > 0 || view.transmits || !view.effects.empty() || view.screenShadowCount > 0 || view.antialiasingNeeds.motion || view.antialiasingNeeds.reactive || view.postNeeds.depth || view.postNeeds.normals || view.postNeeds.motion || view.anchorCamera != nullptr || view.sceneDepth || !view.outlineDraws.empty() || view.debugTests;
 }
 
 // Every effect of the post chain that the camera names must be connected and take the settings that the camera gives it.
@@ -11020,6 +11056,7 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     findPostEffects(view);
     const bool measures = sight.capture == 0 && !sight.probeFace && anchors.plan({.camera = given, .viewProjection = view.steadyProjection * view.viewMatrix, .worldChanged = !world->getChanged().empty(), .frame = frame});
     view.anchorCamera = measures ? &given : nullptr;
+    view.sceneDepth.reset();
     view.weighs = camera.transparency == Camera3D::Transparency::Weighted && deviceSupport.weighsTransparency(samples);
     view.tone = toneMappings.find(camera.post.toneMapping)->second;
     if (sight.picks) {
@@ -12795,6 +12832,8 @@ void Renderer3D::prepare(graphics::FrameComposer&) {
         current.claimBuffer(view);
     }
 
+    current.chooseSceneDepths();
+
     // Every view draws the occluders that its own eye sees before any view culls, since the view leading a group asks them all.
     // clang-format off
     current.jobs.parallelFor(0, current.viewCount, 1, [&current](std::size_t begin, std::size_t end) {
@@ -13103,6 +13142,10 @@ void Renderer3D::State::renderView(View& view) {
     drawSurfaces(view);
     if (view.anchorCamera != nullptr && stats.waitingDraws == 0) {
         anchors.measure({.composer = composer, .shaders = shaders, .camera = *view.anchorCamera, .depth = view.surfaceDepths[view.depthIndex].get(), .farDepth = depth.reversedDepth ? 0.0F : 1.0F, .viewMatrix = view.viewMatrix, .reconstruction = makeReconstruction(view)});
+    }
+
+    if (view.sceneDepth && stats.waitingDraws == 0) {
+        sceneDepths.draw({.composer = composer, .shaders = shaders, .target = *view.sceneDepth, .depth = view.surfaceDepths[view.depthIndex].get(), .layered = view.eyeLayer == 0, .farDepth = depth.reversedDepth ? 0.0F : 1.0F, .viewMatrix = view.viewMatrix, .reconstruction = makeReconstruction(view)});
     }
 
     if (view.debugView != DebugView3D::None) {

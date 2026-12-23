@@ -114,6 +114,9 @@ class GpuSimulation3D final {
     // The volume texture of a vector field, or one of a single empty sample without a field.
     [[nodiscard]] const graphics::Texture& getVectors(const std::shared_ptr<const VectorField3D>& field);
 
+    // The depth of a view that shows nothing, for the particles that collide with none.
+    [[nodiscard]] const graphics::Texture& getNoDepth();
+
   private:
     static constexpr std::size_t kGroundHeader = 8;
 
@@ -151,6 +154,7 @@ class GpuSimulation3D final {
     std::vector<Vectors> vectors;
     graphics::Buffer noGround;
     graphics::Texture noVectors;
+    graphics::Texture noDepth;
     bool waiting = false;
     bool noted = false;
     bool notedFewer = false;

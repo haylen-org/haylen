@@ -58,6 +58,17 @@ class Renderer3DTest : public ::testing::Test {
     test::LuaFixture fixture{getFiles()};
 };
 
+// A view draws the depth of its world while something asks for it in every frame, with where its camera saw from, and lets go of it once nothing does.
+TEST_F(Renderer3DTest, GivesTheDepthOfAWorldWhileSomethingAsksForIt) {
+    EXPECT_EQ(render("depth = world:requestSceneDepth() graphics3d.render(world, camera)"), "nil");
+    EXPECT_EQ(lua("return tostring(depth)"), "nil");
+    fixture.frames(4);
+    EXPECT_EQ(lua("return tostring(depth.texture.width > 0) .. ' ' .. depth.eye.z .. ' ' .. depth.right.x .. ' ' .. depth.up.y .. ' ' .. depth.back.z .. ' ' .. tostring(depth.projection.x > 0) .. ' ' .. depth.offsets.z"), "true 5.0 1.0 1.0 1.0 true -1.0");
+
+    EXPECT_EQ(render("graphics3d.render(world, camera)"), "nil");
+    EXPECT_EQ(lua("return tostring(world:requestSceneDepth())"), "nil");
+}
+
 TEST_F(Renderer3DTest, DrawsWorldsThroughCamerasInTheRenderHook) {
     EXPECT_EQ(render("graphics3d.render(world, camera) graphics3d.render(world, camera, {order = 2})"), "nil");
     EXPECT_EQ(getStats().views, 2U);

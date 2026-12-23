@@ -4,6 +4,7 @@
 #include <string>
 
 #include "3d/graphics/EnvironmentBaker3D.hpp"
+#include "3d/graphics/SceneDepthPass3D.hpp"
 #include "3d/graphics/ScreenShadows3D.hpp"
 #include "3d/graphics/ShadowPlanner3D.hpp"
 
@@ -145,6 +146,8 @@ std::string_view DeviceSupport3D::getReason(Kind kind) const noexcept {
         return "The portable tier of the 3D renderer focuses no caustics, so the transmissive 3D surfaces whose materials ask for them tint their shadows without brightening them.";
     case Kind::Anchors:
         return "This device samples no depth image of 3D views, so 3D anchors cannot tell when surfaces cover them and always show.";
+    case Kind::SceneDepth:
+        return "This device samples no depth image of 3D views or draws into no images of one float, so what simulates on the GPU, such as the particles that collide with the depth of a view, passes through what the view shows.";
     case Kind::Effect:
     case Kind::PostEffect:
     case Kind::Antialiasing:
@@ -195,6 +198,11 @@ std::optional<gpu::Device::PixelFormat> DeviceSupport3D::findShadowFormat() cons
     return std::nullopt;
 }
 
+bool DeviceSupport3D::drawsSceneDepth() const noexcept {
+    const gpu::Device::FormatSupport& distances = capabilities.getFormat(SceneDepthPass3D::kFormat);
+    return samplesDepth() && distances.render && distances.sample;
+}
+
 bool DeviceSupport3D::runs(Kind kind) const noexcept {
     const int samples = getDefaultSamples(colorFormat);
     switch (kind) {
@@ -220,6 +228,8 @@ bool DeviceSupport3D::runs(Kind kind) const noexcept {
     case Kind::Outlines:
     case Kind::Anchors:
         return samplesDepth();
+    case Kind::SceneDepth:
+        return drawsSceneDepth();
     case Kind::AutoExposure:
         return capabilities.getFormat(gpu::Device::PixelFormat::R16Float).render;
     case Kind::Shadows:

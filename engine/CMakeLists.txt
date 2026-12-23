@@ -1863,6 +1863,8 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/RenderWorldPart3D.cpp
     src/3d/graphics/Renderer3D.cpp
     src/3d/graphics/RepeatSizes3D.cpp
+    src/3d/graphics/SceneDepth3D.cpp
+    src/3d/graphics/SceneDepthPass3D.cpp
     src/3d/graphics/SceneTransition3D.cpp
     src/3d/graphics/ScreenGlobalIllumination3D.cpp
     src/3d/graphics/ScreenPass3D.cpp
@@ -2238,6 +2240,7 @@ if(HAYLEN_PLUGIN_GRAPHICS3D)
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/sky3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/environment3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/anchor3d.glsl")
+  haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/scenedepth3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/debug3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/inspect3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/transition3d.glsl")

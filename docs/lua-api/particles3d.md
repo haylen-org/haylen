@@ -125,7 +125,7 @@ The `collision` table takes these keys:
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `type` | string | `'none'` | The value `'floor'` stops particles at the height `y` over the emitter, `'bounds'` keeps them inside `area`, `'world'` casts their moves against the bodies of the physics world that `emitter:setCollisionWorld` gives the emitter, for emitters on the CPU, `'heights'` keeps them over the ground that `emitter:setCollisionHeights` gives the emitter, and `'field'` keeps them out of the solid of the distance field that `emitter:setCollisionField` gives the emitter. |
+| `type` | string | `'none'` | The value `'floor'` stops particles at the height `y` over the emitter, `'bounds'` keeps them inside `area`, `'world'` casts their moves against the bodies of the physics world that `emitter:setCollisionWorld` gives the emitter, for emitters on the CPU, `'heights'` keeps them over the ground that `emitter:setCollisionHeights` gives the emitter, `'field'` keeps them out of the solid of the distance field that `emitter:setCollisionField` gives the emitter, and `'depth'` stops them on the surfaces that a [view of the world](../3d/particles.md#the-depth-of-the-view) shows, for emitters on the GPU. |
 | `y` | number | `0` | The height of the floor over the emitter. |
 | `area` | Box3D | empty | A box around the emitter whose walls the `'bounds'` type uses. |
 | `bounce` | number | `0.5` | The share of the speed into the surface that a bouncing particle keeps. |
@@ -133,6 +133,7 @@ The `collision` table takes these keys:
 | `result` | string | `'bounce'` | Particles that hit bounce with `'bounce'`, stop where they hit with `'stick'`, or die with `'die'`. |
 | `lifeLoss` | number | `0` | The share of the lifetime each hit takes, from 0 to 1. |
 | `sizeScale` | number | `1` | A particle stops at half its size times this scale from what it hits, so `1` rests it on its edge and `0` collides at its center. |
+| `thickness` | number | `0.5` | How far behind a surface that the view shows a particle of the `'depth'` type still comes out of it, in meters, above 0. |
 
 #### Sub-emitters
 
@@ -746,7 +747,7 @@ An unknown key raises `Unknown option "<key>".`, a name that is not in its list 
 | `The <name> of a particle emitter needs finite numbers, with the minimum of a range at most its maximum.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
 | `The <name> of a particle emitter must be at least 0.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
 | `A particle emitter of 3D holds from 1 to 65536 particles on the CPU and to 4194304 on the GPU.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
-| `The particles of an emitter that simulates on the GPU collide with the floor, with bounds, with heights or with a distance field, and not with the bodies of a physics world. Simulate the emitter on the CPU for them.` | Raised by the collision type `'world'` with the simulation `'gpu'`, on every device. |
+| `The particles of an emitter that simulates on the GPU collide with the floor, with bounds, with heights, with a distance field or with the depth of the view, and not with the bodies of a physics world. Simulate the emitter on the CPU for them.` | Raised by the collision type `'world'` with the simulation `'gpu'`, on every device. |
 | `The particles of an emitter that simulates on the GPU leave no trails. Simulate the emitter on the CPU for them.` | Raised by a `trail` with the simulation `'gpu'`, on every device. |
 | `The modules of plugins move particles on the CPU, so an emitter that simulates on the GPU takes none.` | Raised by `modules` with the simulation `'gpu'`, on every device. |
 | `The observers of an emitter that simulates on the GPU watch its "count" and its "time", since the CPU reads none of its particles. Simulate the emitter on the CPU for the other conditions.` | Raised by an observer of another condition with the simulation `'gpu'`, on every device. |
@@ -766,6 +767,8 @@ An unknown key raises `Unknown option "<key>".`, a name that is not in its list 
 | `Particle bounds need a finite box with a size above 0 along every axis.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
 | `Particle collision needs a finite height, a bounce of at least 0, and a friction and a life loss from 0 to 1.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
 | `Particle collision needs a finite size scale of at least 0.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
+| `Particle collision needs a finite thickness above 0.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
+| `Only the particles of an emitter that simulates on the GPU collide with the depth of the view, which the CPU never reads. Give the emitter the simulation "gpu".` | Raised by the collision type `'depth'` without the `simulation` `'gpu'`. |
 | `Particle collision with bounds needs a finite area with a size above 0 along every axis.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
 | `A particle stretch and rotation step must be at least 0, and an aspect must be positive.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
 | `A particle emitter takes either frames or a frame grid, not both.` | Raised by the [emitter options](#emitter-options), which the sentence names. |

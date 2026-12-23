@@ -42,7 +42,7 @@ class EmitterCheck3D final {
     static void checkBursts(const EmitterConfig3D& config);
     static void checkMotion(const EmitterConfig3D& config);
     static void checkForces(const EmitterConfig3D& config);
-    static void checkCollision(const EmitterConfig3D& config);
+    static void checkCollision(const EmitterConfig3D& config, EmitterConfig3D::Simulation simulation);
     static void checkSize(const EmitterConfig3D& config);
     static void checkFrames(const EmitterConfig3D& config);
     static void checkColors(const EmitterConfig3D& config);

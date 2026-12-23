@@ -1832,7 +1832,7 @@ Returns what the 3D renderer does on this device, before any view draws. An app 
 
 Each answer is a table with two fields, as `effect:support()` returns it. The `state` is `'supported'`, `'fallback'` where views draw something close in its place, or `'unsupported'` where they leave it out. The `reason` is a sentence that says what the device lacks, and an empty string for `'supported'`.
 
-The kinds of `features` are `colorFormat`, `environment`, `reflectionProbes`, `samples`, `sampleResolve`, `transparency`, `transmission`, `transmissionBlur`, `stencil`, `splats`, `outlines`, `autoExposure`, `shadows`, `shadowAtlas`, `shadowEdges`, `shadowFilter`, `shadowTransmittance`, `screenShadows`, `caustics` and `anchors`. The [performance guide](../3d/performance.md#what-a-device-draws-with-less) explains each one. The answers hold for cameras that name no color format and no count of samples.
+The kinds of `features` are `colorFormat`, `environment`, `reflectionProbes`, `samples`, `sampleResolve`, `transparency`, `transmission`, `transmissionBlur`, `stencil`, `splats`, `outlines`, `autoExposure`, `shadows`, `shadowAtlas`, `shadowEdges`, `shadowFilter`, `shadowTransmittance`, `screenShadows`, `caustics`, `anchors` and `sceneDepth`. The [performance guide](../3d/performance.md#what-a-device-draws-with-less) explains each one. The answers hold for cameras that name no color format and no count of samples.
 
 The effects and the antialiasings are the ones of the renderer and the ones that the app and its plugins added, while they are connected.
 
@@ -4562,6 +4562,27 @@ Returns whether the group is in this world.
 
 ```lua
 print(world:containsLodGroup(block))
+```
+
+### world:requestSceneDepth()
+
+Asks for the depth of what the world shows and returns the one that the last frame drew, or `nil` when there is none yet. The compute programs of an app read it to simulate with what the person sees, as the [particles that collide with the depth of the view](../3d/particles.md#the-depth-of-the-view) do. The first view on the screen that draws the world draws the depth, or its first view when none shows on the screen. A call asks for one frame, so call it in every frame that needs the depth.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `texture` | `Texture` | How far each pixel of the view lies along its camera, in meters, in the format `'r32Float'`, and 0 where no surface drew. Only opaque and masked surfaces are in it. A compute program reads it without filtering. |
+| `eye` | [`Vec3`](math.md) | Where the camera stood in the world. |
+| `right`, `up`, `back` | [`Vec3`](math.md) | The axes of the camera in the world. The camera looks against `back`. |
+| `projection` | [`Vec4`](math.md) | The scales of the projection along x and y, then its shifts of x and y by the depth. |
+| `offsets` | [`Vec4`](math.md) | The offsets of the projection along x and y, then the two numbers that give the w of clip space: `z` times the depth of a point plus `w`. |
+
+The function returns `nil` on a device whose `sceneDepth` of [`graphics3d.capabilities()`](#graphics3dcapabilities) is not supported, and the depth needs the feature `screenEffects` of `graphics3d.features` in `haylen.json`, as the [rendering guide](../3d/rendering.md#features-of-3d) explains. The block `haylen_view3d` of the shader library `haylen/3d/view3d.glsl` holds `haylen_view_pixel` and `haylen_view_point`, which turn a point into its pixel and a pixel with its distance back into a point.
+
+```lua
+local seen = world:requestSceneDepth()
+if seen then
+    print(seen.texture.width, seen.texture.height, seen.eye.y)
+end
 ```
 
 ## InstanceList3D

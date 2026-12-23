@@ -143,6 +143,7 @@ TEST_F(Particles3DTest, SimulatesTheEmittersThatAskForTheGpuOnTheGpu) {
     EXPECT_EQ(lua("local support = particles3d.support() return support.state .. ' ' .. math.min(support.maxParticles, 1000) .. ' ' .. sparks.simulation .. ' ' .. dust.simulation .. ' ' .. sparks.config.simulation .. ' ' .. tostring(sparks.alive)"), "supported 1000 gpu cpu gpu true");
     EXPECT_NE(lua("sparks:positions()").find("keeps its particles on the GPU"), std::string::npos);
     EXPECT_NE(lua("sparks:configure({collision = {type = 'world'}})").find("not with the bodies of a physics world"), std::string::npos);
+    EXPECT_NE(lua("dust:configure({collision = {type = 'depth'}})").find("Give the emitter the simulation \"gpu\"."), std::string::npos);
 }
 
 // The steps that the snapshots play again hold the bursts of emitters, which showed when the steps first ran.

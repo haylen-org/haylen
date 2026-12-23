@@ -55,7 +55,7 @@ The shaders of 3D compile into many variants, one for each mix of what a surface
 | `morphTargets` | Meshes whose morph targets move their vertices on the GPU by the weights of their instances. |
 | `outlines` | The [outlines](#outlines) of mesh instances and the [masks of effects](post-processing.md#masks-of-effects), which read the thin G-buffer, so an app that draws them declares `screenEffects` too, and the [picks through the GPU](render-worlds.md#picking-through-the-gpu), which do not. |
 | `readyMaterials` | The surfaces `effects`, `energy` and `retro` of the engine, which most of the [ready materials](materials.md#ready-materials) and the [look of an old console](surfaces.md#the-surfaces-of-an-old-console) draw with. The presets of the standard surface, the foliage and the water work without it. |
-| `screenEffects` | The thin G-buffer, the motion of each pixel and the effects that read them: ambient occlusion, contact shadows, reflections and global illumination of the screen, and the occlusion of [anchors](anchors.md). |
+| `screenEffects` | The thin G-buffer, the motion of each pixel and the effects that read them: ambient occlusion, contact shadows, reflections and global illumination of the screen, the occlusion of [anchors](anchors.md), and the [depth of the view](particles.md#the-depth-of-the-view) that particles collide with. |
 | `shadows` | The shadows of lights, with the [shadows of transparent surfaces](lighting.md#shadows-of-transparent-surfaces), and with `screenEffects` the [stencil volumes](lighting.md#shadow-volumes) and [planar shadows](lighting.md#planar-shadows). |
 | `simpleModels` | The cheap [models](materials.md#models-of-a-material) `lambert` and `blinnPhong`, whose textures and maps need `materialTextures` and `materialExtensions` too. |
 | `skinning` | Meshes whose joints bend their vertices on the GPU by the palettes of their instances. |
@@ -843,7 +843,7 @@ A [GPU capture](../tools/developer-tools.md#gpu-captures) shows the passes of ea
 | --- | --- |
 | `haylen-culling3d` | Test the copies of large batches and runs, and draw the depth of the occluders with its pyramid, on a device that [culls on the GPU](performance.md#culling-on-the-gpu). |
 | `haylen-shadows3d` | Draw the shadow tiles and the moments of the lights that cast shadows. |
-| `haylen-gbuffer3d` | Draw the thin G-buffer, the occlusion of anchors, the masks of outlines and the masks of the effects of the lens. |
+| `haylen-gbuffer3d` | Draw the thin G-buffer, the occlusion of anchors, the depth that the GPU simulates with, the masks of outlines and the masks of the effects of the lens. |
 | `haylen-effects3d` | Run the effects of the screen, each in a group of its name, such as `ambientOcclusion`. |
 | `haylen-surfaces3d` | Light the surfaces of the view, then weigh and reveal its blended surfaces, and draw its surfaces without tone mapping. |
 | `haylen-post3d` | Run the effects of the lens, each in a group of its name, such as `bloom`, then the antialiasing, the history, the exposure, the resolution scale and the display. |

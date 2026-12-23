@@ -5797,6 +5797,37 @@ TEST_P(GpuRenderer3DTest, SimulatesParticlesOnTheGpuAsTheCpuDoes) {
     }
 }
 
+// A particle on the GPU that flies toward a wall stays in front of it where it hits the depth that the view drew, and goes on behind the wall, out of sight, without it.
+TEST_P(GpuRenderer3DTest, StopsParticlesOnTheSurfacesThatTheViewShows) {
+    using Collision = particles3d::EmitterConfig3D::Collision;
+    core::Engine& engine = fixture->engine();
+    particles3d::Particles3DPlugin& plugin = engine.getService<particles3d::Particles3DPlugin>();
+    if (const particles3d::Particles3DPlugin::Support support = plugin.getSupport(); support.state != graphics3d::ViewEffect3D::Support::State::Supported) {
+        GTEST_SKIP() << support.reason;
+    }
+
+    particles3d::GpuSimulation3D simulations(engine.getGraphics(), engine.getFrameComposer(), engine.getService<graphics3d::Graphics3DPlugin>().getShaders());
+    ASSERT_TRUE(fixture->frameUntil([&simulations] { return simulations.isReady(true); }, std::chrono::seconds(60))) << "The programs of the simulation never compiled.";
+
+    const math::Color blue{.r = 0.0F, .g = 0.0F, .b = 1.0F, .a = 1.0F};
+    const math::Color red{.r = 1.0F, .g = 0.0F, .b = 0.0F, .a = 1.0F};
+    static_cast<void>(addSquare({kSize * 0.5F, kSize * 0.5F}, 28.0F, blue));
+    for (const Collision::Type type : {Collision::Type::None, Collision::Type::Depth}) {
+        const std::shared_ptr<particles3d::Emitter3D> emitter = plugin.makeEmitter({.rate = 0.0F, .maxParticles = 8, .simulation = particles3d::EmitterConfig3D::Simulation::Gpu, .lifetime = {10.0F, 10.0F}, .speed = {3.0F, 3.0F}, .direction = {0.0F, 0.0F, -1.0F}, .spread = 0.0F, .collision = {.type = type, .result = Collision::Result::Stick}, .startSize = {0.4F, 0.4F}, .endSize = {0.4F, 0.4F}, .colors = {red}});
+        emitter->setPosition(getPlace({44.0F, 22.0F}) + math::Vec3{0.0F, 0.0F, 1.0F});
+        world->addPart(emitter);
+        static_cast<void>(readScene());
+        emitter->burst(1);
+        for (int step = 0; step < 40; ++step) {
+            emitter->update(1.0F / 60.0F);
+            static_cast<void>(readStats());
+        }
+
+        expectColor(readScene(), 44, 22, type == Collision::Type::Depth ? red : blue);
+        world->removePart(*emitter);
+    }
+}
+
 // A view whose camera clears only its depth lays its surfaces over the 2D under it, which shows where they do not cover it, and adds to that 2D the light that an additive particle adds, while the same particle of the normal blend covers the 2D with its color.
 TEST_P(GpuRenderer3DTest, AddsTheLightOfAnAdditiveParticleToThe2DUnderAViewThatClearsOnlyItsDepth) {
     camera.clear = graphics3d::Camera3D::Clear::Depth;

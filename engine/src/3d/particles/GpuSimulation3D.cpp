@@ -28,6 +28,7 @@ GpuSimulation3D::GpuSimulation3D(graphics::Device& device, graphics::FrameCompos
         vectors.clear();
         noGround = {};
         noVectors = {};
+        noDepth = {};
     }}, following.getLifetime());
     // clang-format on
 }
@@ -209,6 +210,16 @@ const graphics::Texture& GpuSimulation3D::getVectors(const std::shared_ptr<const
     const VectorField3D::Options& options = field->getOptions();
     vectors.push_back({.field = field, .texture = makeVectors(options.width, options.height, options.depth, field->getValues())});
     return vectors.back().texture;
+}
+
+const graphics::Texture& GpuSimulation3D::getNoDepth() {
+    if (!noDepth.isValid()) {
+        static constexpr std::array<float, 1> kNothing{};
+        const std::array<std::span<const std::byte>, 1> levels{std::as_bytes(std::span(kNothing))};
+        noDepth = programs.getDevice().createTexture(graphics::Device::TextureData{.type = gpu::Device::TextureType::Flat, .width = 1, .height = 1, .format = gpu::Device::PixelFormat::R32Float, .levels = levels}, {.filter = graphics::Texture::Filter::Nearest, .mipmaps = false});
+    }
+
+    return noDepth;
 }
 
 } // namespace haylen::particles3d

@@ -113,9 +113,10 @@ The `grip` decides what the vectors mean. Without one, they are accelerations th
 | `'bounds'` | The walls of a box around the emitter, from inside. | A snow globe, a tank. |
 | `'heights'` | The ground of a height field. | Rain, sand or leaves over a landscape. |
 | `'field'` | The solid of a distance field. | Sparks in a cave, water over a statue, many particles against one still object. |
+| `'depth'` | The surfaces that a view shows, for emitters on the GPU. | Rain, sparks or snow over any scene, without a setup. |
 | `'world'` | The bodies of a world of 3D physics, terrains among them. | Debris in a scene of physics. |
 
-Particles then bounce, stick or die. The types `'floor'`, `'bounds'`, `'heights'` and `'field'` cost a few numbers for each particle. The type `'world'` casts a ray for each particle that moves, all of them in one batch on the worker threads, so it suits hundreds or a few thousand particles. The particles never push the bodies.
+Particles then bounce, stick or die. The types `'floor'`, `'bounds'`, `'heights'`, `'field'` and `'depth'` cost a few numbers for each particle. The type `'world'` casts a ray for each particle that moves, all of them in one batch on the worker threads, so it suits hundreds or a few thousand particles. The particles never push the bodies.
 
 ### Distance fields
 
@@ -146,6 +147,30 @@ rain:setCollisionField(statue, {position = {0, 0, 0}})
 The option `position` is where the origin of the field stands in the world, so many copies of one statue share one field. The particles follow every edit of the field from the next update on, such as a wall that a player digs through, and an edit of a field that particles on the GPU hit sends its samples to the GPU again.
 
 A field sees only what lies within its `band` of the surface. A particle that moves farther than that into the solid in one update stays inside, so a fast particle needs a wider `band`, and nothing collides past the samples of the field. A part of a mesh thinner than one spacing falls between the samples.
+
+### The depth of the view
+
+While a camera draws a world, the GPU knows how far each pixel lies from the camera. The collision type `'depth'` lets the particles hit those surfaces, so sparks bounce off every model, terrain and animated character in sight, and the app gives the emitter nothing. The emitter simulates on the GPU:
+
+```lua
+local particles3d = require('haylen.particles3d')
+
+local sparks = particles3d.newEmitter({
+    simulation = 'gpu', maxParticles = 50000, rate = 8000, lifetime = {1, 2},
+    speed = {2, 5}, spread = 0.8, gravity = {0, -9.81, 0}, startSize = 0.03, endSize = 0.01,
+    collision = {type = 'depth', bounce = 0.4, friction = 0.2, thickness = 0.3},
+})
+```
+
+The camera sees only the front of things, so this type trades exactness for ease:
+
+- Particles hit what one view shows: the first view on the screen that draws the world, or its first view when none shows on the screen. Out of its sight, and behind what it shows, they fall freely.
+- The view does not know how thick a surface is. A particle up to `thickness` meters behind a surface, 0.5 by default, comes out of it, and one farther behind goes on. A larger value holds fast particles, and a smaller one lets particles fall behind thin things.
+- The particles read the depth of the frame before, so they follow a moving surface one frame late.
+- Opaque and masked surfaces are in the depth, and blended ones are not. Particles that draw with an opaque or a masked material are in it too and hit each other, so give an emitter of this type a blended look.
+- The view draws the depth in one more pass, only while an emitter of the type lives. It needs the feature `screenEffects` of [`graphics3d.features`](rendering.md#features-of-3d).
+
+Use a distance field or heights where every particle has to stop, in sight or not. On a device that simulates the emitters of the GPU on the CPU, or that gives no `sceneDepth` in [`graphics3d.capabilities()`](../lua-api/graphics3d.md#graphics3dcapabilities), the particles pass through the surfaces.
 
 ## Look
 
@@ -301,7 +326,7 @@ Each particle of `maxParticles` takes 304 bytes on the GPU, two records of 80 by
 
 The compute programs of the simulation compile in the background when the first emitter needs them. Until they are ready, the emitters hold their time: no particle spawns, the bursts wait, and the effect then plays from its start. A frame that waits this way is not complete, so the splash screen stays until the effects of the first scene can play.
 
-These run on the GPU as they run on the CPU: the emission with its bursts and cycles, every shape, the shapes of meshes among them, every force, the curves, the collision with a floor, with bounds, with a ground of heights and with a distance field, the push of a vector field, the sub-emitters of every trigger, the lights of particles, the frames, facings, meshes and materials of the look, and the order of the particles. An update runs these dispatches, in the order of the steps of the CPU:
+These run on the GPU as they run on the CPU: the emission with its bursts and cycles, every shape, the shapes of meshes among them, every force, the curves, the collision with a floor, with bounds, with a ground of heights and with a distance field, which the GPU alone joins with the depth of the view, the push of a vector field, the sub-emitters of every trigger, the lights of particles, the frames, facings, meshes and materials of the look, and the order of the particles. An update runs these dispatches, in the order of the steps of the CPU:
 
 1. A plan writes the workgroups of the next dispatches into the arguments of the emitter.
 2. The particles move and collide.
