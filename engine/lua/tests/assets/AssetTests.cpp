@@ -716,6 +716,9 @@ TEST_F(AssetsManagerTest, UnloadingDuringALoadDropsItsResults) {
     EXPECT_EQ(failures, (std::vector<std::string>{"The asset group \"menu\" was unloaded before it finished loading."}));
     EXPECT_FALSE(assets.isGroupLoaded("menu"));
 
+    // The load of the group is given up before its asset is made, so none ever entered the cache.
+    EXPECT_EQ(assets.releaseUnused(), 0U);
+
     // An empty group completes on the next frame, and unloading it before then keeps it unloaded.
     assets.defineGroup("empty", {});
     std::vector<std::string> emptyFailures;

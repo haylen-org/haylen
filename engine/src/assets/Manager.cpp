@@ -647,14 +647,13 @@ void Manager::startLoad(Request request, Waiter waiter) {
         return;
     }
 
-    const bool alreadyLoading = pending.contains(key);
-    pending[key].waiters.push_back(std::move(waiter));
-
-    if (alreadyLoading) {
+    if (const auto loading = pending.find(key); loading != pending.end()) {
+        loading->second.waiters.push_back(std::move(waiter));
         return;
     }
 
     const std::shared_ptr<const TypeEntry> source = getType(request.type);
+    pending[key].waiters.push_back(std::move(waiter));
     bringAndDecode(std::make_shared<Request>(std::move(request)), key, source);
 }
 
@@ -1370,8 +1369,15 @@ void Manager::loadGroup(const std::string& groupName, std::uint64_t generation, 
                 completeGroup(groupName, generation);
             }
         };
+        const auto isLoading = [this, groupName, generation] { return groups.at(groupName).generation == generation; };
         // clang-format on
-        startLoad(std::move(request), {.done = arrive});
+
+        // A type may leave while the files of its assets come down.
+        try {
+            startLoad(std::move(request), {.done = arrive, .isWanted = isLoading});
+        } catch (const LoadError& failure) {
+            arrive(nullptr, failure);
+        }
     }
 }
 
