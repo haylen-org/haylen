@@ -265,12 +265,13 @@ void RoundedPolygon2D::round(const Bend& bend, const Rounding& rounding, Outline
     outline.corners.push_back(corner);
 }
 
-// A flank leaves the side at the length of its arc and of its smoothing from the vertex and meets the arc where the smoothing moved the end of the arc toward its middle, on the tangent of the arc there, so neither end has a kink.
+// A flank leaves the side at the length of its arc and of its smoothing from the vertex and meets the arc where the smoothing moved the end of the arc toward its middle, on the tangent of the arc there, so neither end has a kink. The way from the center to that end comes from the directions of the corner alone, since an arc far smaller than its area lies on one point with its center in the precision of a float.
 RoundedPolygon2D::Curve RoundedPolygon2D::makeFlank(Vec2 vertex, Vec2 side, float cut, float smoothing, Vec2 center, float radius, Vec2 inward) noexcept {
     const Vec2 start = vertex + side * (cut * (1.0F + smoothing));
     const Vec2 touching = vertex + side * cut;
-    const Vec2 middle = vertex + inward * Vec2::dot(side * cut, inward);
-    const Vec2 toward = Vec2::lerp(touching, middle, smoothing) - center;
+    const Vec2 across = side * Vec2::dot(side, inward) - inward;
+    const float height = across.getLength();
+    const Vec2 toward = Vec2::lerp(across / height, inward * -height, smoothing);
     const Vec2 outward = toward / toward.getLength();
     const Vec2 end = center + outward * radius;
     const float slope = Vec2::dot(side, outward);

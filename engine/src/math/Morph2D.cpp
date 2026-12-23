@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <span>
 #include <tuple>
 
@@ -121,23 +122,34 @@ float Morph2D::getForward(float from, float to) noexcept {
     return way - std::floor(way);
 }
 
-// Corners match from the closest pair on. The first pair always matches, since the outline of every polygon has a corner that points out of it.
+// The corners that point out match first, from the closest pair on, since they carry the form of an outline, and those that point in take the room that is left between them. Two outlines whose corners never turn alike, such as a polygon squeezed into a line, match by their closest corners, so the first candidate always exists and always matches.
 void Morph2D::matchCorners(const RoundedPolygon2D::Outline& start, const RoundedPolygon2D::Outline& finish) {
     matches.clear();
     candidates.clear();
+    Candidate closest{.distance = std::numeric_limits<float>::infinity()};
     for (std::uint32_t first = 0; first < start.corners.size(); ++first) {
         for (std::uint32_t second = 0; second < finish.corners.size(); ++second) {
-            if (start.corners[first].convex == finish.corners[second].convex) {
-                candidates.push_back({.distance = Vec2::distanceSquared(start.corners[first].vertex, finish.corners[second].vertex), .start = first, .finish = second});
+            const bool concave = !start.corners[first].convex;
+            const Candidate candidate{.concave = concave, .distance = Vec2::distanceSquared(start.corners[first].vertex, finish.corners[second].vertex), .start = first, .finish = second};
+            if (candidate.distance < closest.distance) {
+                closest = candidate;
+            }
+
+            if (concave != finish.corners[second].convex) {
+                candidates.push_back(candidate);
             }
         }
     }
 
-    std::ranges::sort(candidates, {}, [](const Candidate& candidate) { return std::tuple(candidate.distance, candidate.start, candidate.finish); });
+    if (candidates.empty()) {
+        candidates.push_back(closest);
+    }
+
+    std::ranges::sort(candidates, {}, [](const Candidate& candidate) { return std::tuple(candidate.concave, candidate.distance, candidate.start, candidate.finish); });
     for (const Candidate& candidate : candidates) {
         const RoundedPolygon2D::Corner& from = start.corners[candidate.start];
         const RoundedPolygon2D::Corner& to = finish.corners[candidate.finish];
-        insert({.start = getShare(startTrack, from), .finish = getShare(finishTrack, to), .startVertex = from.vertex, .finishVertex = to.vertex, .convex = from.convex});
+        insert({.start = getShare(startTrack, from), .finish = getShare(finishTrack, to), .startVertex = from.vertex, .finishVertex = to.vertex, .convex = from.convex || to.convex});
     }
 }
 

@@ -8,7 +8,7 @@
 
 namespace haylen::math {
 
-// The way from one outline to another. It matches the corners of both that point the same way and lie closest, keeping their order around the outline, and cuts the curves of both at the same shares of the way between matched corners, so every curve of one has a partner in the other and the outline of any progress is one curve for each pair.
+// The way from one outline to another. It matches the corners of both that point the same way and lie closest, those that point out before those that point in, keeping their order around the outline, and cuts the curves of both at the same shares of the way between matched corners, so every curve of one has a partner in the other and the outline of any progress is one curve for each pair.
 class Morph2D final {
   public:
     // A curve of the first outline and the curve of the second one that it turns into.
@@ -49,8 +49,9 @@ class Morph2D final {
         bool convex = true;
     };
 
-    // Two corners that could turn into each other, with how far apart they lie.
+    // Two corners that could turn into each other, with whether the first one points in and how far apart they lie.
     struct Candidate {
+        bool concave = false;
         float distance = 0.0F;
         std::uint32_t start = 0;
         std::uint32_t finish = 0;

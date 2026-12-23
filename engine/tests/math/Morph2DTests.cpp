@@ -2,9 +2,11 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <random>
 #include <utility>
 #include <vector>
 
+#include "haylen/math/Math.hpp"
 #include "haylen/math/Morph2D.hpp"
 #include "haylen/math/RoundedPolygon2D.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -71,6 +73,29 @@ class Morph2DTest : public ::testing::Test {
         EXPECT_NEAR(getArea(points), getArea(outline), 5.0F);
     }
 
+    // Returns a polygon of its own vertices around a middle, whose corners follow each other by their angles, so its sides never cross. The first two lie close to the middle, where they make a flat notch.
+    [[nodiscard]] static std::vector<RoundedPolygon2D::Vertex> makeVertices(std::mt19937& random) {
+        const auto next = [&random] { return static_cast<float>(random() % 1024) / 1024.0F; };
+        const std::size_t count = 5 + random() % 4;
+        std::vector<RoundedPolygon2D::Vertex> vertices;
+        for (std::size_t index = 0; index < count; ++index) {
+            const float angle = (static_cast<float>(index) + next() * 0.8F) * Math::kTau / static_cast<float>(count);
+            const float radius = index < 2 ? 0.05F + next() * 0.05F : 0.3F + next() * 0.15F;
+            vertices.push_back({.position = Vec2{0.5F, 0.5F} + Vec2::fromAngle(angle, radius)});
+        }
+
+        return vertices;
+    }
+
+    // Turns the vertices half a turn around the middle of the area.
+    [[nodiscard]] static std::vector<RoundedPolygon2D::Vertex> turn(std::vector<RoundedPolygon2D::Vertex> vertices) {
+        for (RoundedPolygon2D::Vertex& vertex : vertices) {
+            vertex.position = Vec2{1.0F, 1.0F} - vertex.position;
+        }
+
+        return vertices;
+    }
+
     static void expectClosed(const Outline& outline) {
         for (std::size_t index = 0; index < outline.curves.size(); ++index) {
             EXPECT_EQ(outline.curves[index].end, outline.curves[(index + 1) % outline.curves.size()].start) << "Curve " << index;
@@ -132,6 +157,66 @@ TEST_F(Morph2DTest, StartsFromTheOutlineOfAnotherMorph) {
     second.trace(0.0F, shown);
     expectSame(shown, middle);
     second.trace(1.0F, shown);
+    expectSame(shown, goal);
+}
+
+// The notch of a chevron lies closest to the one of the same chevron upside down, and the tips still turn into each other, so the outline between them keeps corners that a circle matches.
+TEST_F(Morph2DTest, KeepsCornersThatPointOutWhenAFlipIsInterrupted) {
+    const std::vector<RoundedPolygon2D::Vertex> chevron{{.position = {0.5F, 0.0F}}, {.position = {1.0F, 1.0F}}, {.position = {0.6F, 0.6F}}, {.position = {0.4F, 0.6F}}, {.position = {0.0F, 1.0F}}};
+    Morph2D flip;
+    flip.match(trace({.kind = Kind::Custom, .vertices = chevron}), trace({.kind = Kind::Custom, .vertices = turn(chevron)}));
+    Outline middle;
+    flip.trace(0.5F, middle);
+    EXPECT_TRUE(std::ranges::any_of(middle.corners, &RoundedPolygon2D::Corner::convex));
+
+    const Outline circle = trace({.kind = Kind::Circle});
+    Morph2D onward;
+    onward.match(middle, circle);
+    ASSERT_FALSE(onward.getPairs().empty());
+    Outline shown;
+    onward.trace(0.0F, shown);
+    expectSame(shown, middle);
+    onward.trace(1.0F, shown);
+    expectSame(shown, circle);
+}
+
+// Each polygon turns half a turn on its way and then goes on into a shape without a notch and into another polygon, and every morph stops halfway.
+TEST_F(Morph2DTest, GoesOnThroughAChainOfInterruptedMorphs) {
+    std::mt19937 random(20);
+    for (int chain = 0; chain < 100; ++chain) {
+        std::vector<RoundedPolygon2D::Vertex> vertices = makeVertices(random);
+        Outline shown = trace({.kind = Kind::Custom, .vertices = vertices});
+        for (int step = 0; step < 6; ++step) {
+            const bool smooth = step % 3 == 1;
+            if (!smooth) {
+                vertices = step % 3 == 0 ? turn(vertices) : makeVertices(random);
+            }
+
+            const Outline goal = smooth ? trace({.points = 3 + step}) : trace({.kind = Kind::Custom, .rounding = static_cast<float>(step) * 0.1F, .vertices = vertices});
+            Morph2D morph;
+            morph.match(shown, goal);
+            ASSERT_FALSE(morph.getPairs().empty()) << "Chain " << chain << ", step " << step;
+            Outline finished;
+            morph.trace(1.0F, finished);
+            expectSame(finished, goal);
+            morph.trace(0.5F, shown);
+            ASSERT_FALSE(shown.corners.empty());
+            expectClosed(shown);
+        }
+    }
+}
+
+// A polygon squeezed into a line has no corner that turns, so none of its corners turns like one of the other outline.
+TEST_F(Morph2DTest, OpensAPolygonThatHasNoWidth) {
+    Outline line;
+    RoundedPolygon2D({.kind = Kind::Custom, .vertices = {{.position = {0.5F, 0.0F}}, {.position = {1.0F, 1.0F}}, {.position = {0.0F, 0.8F}}}}).trace({0.0F, 100.0F}, line);
+    ASSERT_FALSE(line.curves.empty());
+    const Outline goal = trace({.kind = Kind::Pill});
+    Morph2D morph;
+    morph.match(line, goal);
+    ASSERT_FALSE(morph.getPairs().empty());
+    Outline shown;
+    morph.trace(1.0F, shown);
     expectSame(shown, goal);
 }
 
