@@ -67,7 +67,12 @@ TEST_F(LanguageProviderTest, AnswersLater) {
     getFixture().runLua(R"(
         ui = require('haylen.ui')
         local async = require('async')
-        diagnosed, resolve = async.deferred()
+        local checked, check = async.deferred()
+        diagnosed = async.promise(function()
+            checked:await()
+            return {diagnostics = {{line = 1, severity = 'error', message = 'Missing end.'}}}
+        end)
+        finish = check
         ui.addLanguageProvider{
             language = 'lua',
             diagnose = function(self, request)
@@ -85,7 +90,7 @@ TEST_F(LanguageProviderTest, AnswersLater) {
     frames(30);
     ASSERT_EQ(getFixture().lua("return type(asked)"), "number");
 
-    getFixture().runLua("resolve({diagnostics = {{line = 1, severity = 'error', message = 'Missing end.'}}})");
+    getFixture().runLua("finish()");
     frames(3);
     EXPECT_EQ(getFixture().lua("return tostring(counted) .. ' ' .. gui:get('editor').diagnostics[1].message"), "1 Missing end.");
 

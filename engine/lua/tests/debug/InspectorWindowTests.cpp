@@ -74,14 +74,16 @@ class InspectorWindowTest : public ::testing::Test, public test::LuaUiFixture {
         return *gui;
     }
 
-    // The row of the table of values that shows the value at the path, such as `watched.values`.
+    // The row of the table of values that shows the value at the path, such as `watched.values`, once the table scrolled to it and the rows that make room for the new ones came to rest.
     [[nodiscard]] haylen::math::Rect2D getRow(std::string_view path) {
-        const haylen::ui::Collection& table = getWindow().getCollection("values");
+        haylen::ui::Collection& table = getWindow().getCollection("values");
         for (std::size_t index = 0; index < table.getCount(); ++index) {
             if (table.getSource()->getId(index) != path) {
                 continue;
             }
 
+            table.scrollTo(index, {.align = haylen::ui::Collection::ScrollAlign::Nearest, .offset = 0.0F, .animated = false});
+            frames(40);
             const haylen::ui::CollectionCell* cell = table.findCell(index);
             if (cell == nullptr) {
                 throw std::logic_error("The row of \"" + std::string(path) + "\" shows no cell.");
@@ -91,6 +93,13 @@ class InspectorWindowTest : public ::testing::Test, public test::LuaUiFixture {
         }
 
         throw std::logic_error("The table of values has no row of \"" + std::string(path) + "\".");
+    }
+
+    // Selects the row of the path with a click beside its arrow.
+    void select(std::string_view path) {
+        const haylen::math::Rect2D row = getRow(path);
+        click({row.getRight() - 20.0F, row.getCenter().y});
+        frames(2);
     }
 
     // Opens the row of the path with a click on its arrow, which the depth of the row indents.
@@ -187,9 +196,7 @@ TEST_F(InspectorWindowTest, SetsTheFieldsOfTheSelectedValueAndSaysWhatAnEditChan
 
     open("watched", 0);
     open("watched.values", 1);
-    const haylen::math::Rect2D speed = getRow("watched.values.speed");
-    click({speed.getRight() - 20.0F, speed.getCenter().y});
-    frames(2);
+    select("watched.values.speed");
     const std::optional<haylen::core::Json> fields = getWindow().getProperties("fields");
     ASSERT_TRUE(fields.has_value());
     const haylen::core::Json& properties = fields->at("properties");
@@ -215,9 +222,7 @@ TEST_F(InspectorWindowTest, ShowsTheGroupsHintsRangesAndChoicesOfTheFieldsOfNati
 
     open("objects", 0);
     open("objects.probe", 1);
-    const haylen::math::Rect2D speed = getRow("objects.probe.speed");
-    click({speed.getRight() - 20.0F, speed.getCenter().y});
-    frames(2);
+    select("objects.probe.speed");
     const std::optional<haylen::core::Json> fields = getWindow().getProperties("fields");
     ASSERT_TRUE(fields.has_value());
 
@@ -248,9 +253,7 @@ TEST_F(InspectorWindowTest, EditsOneNumberOfAVectorOfANativeObject) {
 
     open("objects", 0);
     open("objects.buoy", 1);
-    const haylen::math::Rect2D place = getRow("objects.buoy.place");
-    click({place.getRight() - 20.0F, place.getCenter().y});
-    frames(2);
+    select("objects.buoy.place");
     const std::optional<haylen::core::Json> fields = getWindow().getProperties("fields");
     ASSERT_TRUE(fields.has_value());
     EXPECT_EQ(fields->at("values").at("0"), haylen::core::Json::array({1.0, 2.0}));

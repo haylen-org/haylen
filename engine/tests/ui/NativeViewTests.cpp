@@ -134,8 +134,11 @@ TEST_F(NativeViewTest, PresentsWithTheWindowTheFramesThatMoveAView) {
     frames(kSettleFrames);
     EXPECT_FALSE(gpu.getLastFrame().withWindow);
 
-    // The wheel turns beside the view, which would take the pointer over it.
-    wheel(getBounds(*gui, "page").getMin() + math::Vec2(250.0F, 120.0F), -1.0F);
+    // The wheel turns beside the view, which would take the pointer over it, and scrolls the page at once where the pointer already rests over it.
+    const math::Vec2 beside = getBounds(*gui, "page").getMin() + math::Vec2(250.0F, 120.0F);
+    pointer(platform::Event::Type::MouseMove, beside);
+    frames();
+    wheel(beside, -1.0F);
     EXPECT_TRUE(gpu.getLastFrame().withWindow);
     frames(kSettleFrames);
     EXPECT_FALSE(gpu.getLastFrame().withWindow);

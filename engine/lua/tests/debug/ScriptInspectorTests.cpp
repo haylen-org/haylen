@@ -80,7 +80,7 @@ class ScriptInspectorTest : public ::testing::Test {
 TEST_F(ScriptInspectorTest, ListsTheRootsTablesAndThePropertiesOfBoundObjects) {
     EXPECT_TRUE(fixture.lua("return describe()").starts_with("watched:table:2 values:open scenes:table:Empty:open autoloads:table:Empty:open globals:table:")) << fixture.lua("return describe()");
     EXPECT_NE(fixture.lua("return describe()").find(" selected:nil:nil frame:frame:"), std::string::npos) << fixture.lua("return describe()");
-    EXPECT_TRUE(fixture.lua("return describe()").ends_with(" worlds3d:worlds3d:Empty:open objects:objects:Empty:open")) << fixture.lua("return describe()");
+    EXPECT_TRUE(fixture.lua("return describe()").ends_with(" objects:objects:Empty:open")) << fixture.lua("return describe()");
     fixture.runLua("require('haylen.scene').push({name = 'play', score = 3})");
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return describe('scenes')"), "1:table:play, 2 values:open");
@@ -140,7 +140,7 @@ TEST_F(ScriptInspectorTest, ListsTheRootsOfPluginsInThePlaceOfTheRootsOfTheScrip
     haylen::core::LifetimeSource owner;
     haylen::debug::TypeInspector& inspector = fixture.engine().getService<haylen::debug::DebugPlugin>().getInspector();
     const haylen::core::Connection root = inspector.addRoot("globals", tanks, owner.getLifetime());
-    EXPECT_TRUE(fixture.lua("return describe()").ends_with(" worlds3d:worlds3d:Empty:open globals:globals:1 tank:open objects:objects:Empty:open")) << fixture.lua("return describe()");
+    EXPECT_TRUE(fixture.lua("return describe()").ends_with(" globals:globals:1 tank:open objects:objects:Empty:open")) << fixture.lua("return describe()");
     EXPECT_EQ(fixture.lua("return describe()").find("globals:table"), std::string::npos);
     EXPECT_EQ(fixture.lua("return describe('globals')"), "level:number:3:edit");
     EXPECT_EQ(fixture.lua("return run('set globals.level 7')"), "true Set \"globals.level\".");

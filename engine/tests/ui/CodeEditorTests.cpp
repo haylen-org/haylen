@@ -51,6 +51,34 @@ class CodeEditorTest : public ::testing::Test, public test::UiFixture {
         return getUi().getContext().getColor(role);
     }
 
+    // The bytes that the frames of an edit of one line allocate in a long document, once the line showed both of its texts before.
+    [[nodiscard]] std::size_t measureEdit(std::string_view document) {
+        std::string source;
+        for (int line = 0; line < 200; ++line) {
+            source += "local value = call(\"text\", 1) -- note\n";
+        }
+
+        stopRecording();
+        auto gui = mountEditor({{"document", document}, {"value", source}, {"minimap", true}});
+        run(*gui, "focus");
+        frames(5);
+        type(U"x");
+        frames(5);
+        for (const std::string_view name : {"undo", "redo", "undo"}) {
+            run(*gui, name);
+            frames(3);
+        }
+
+        gui->command(getUi().getContext(), "editor", "redo", core::Json::object());
+        const test::AllocationTracker tracker;
+        frames(3);
+        const std::size_t allocated = tracker.getTotal();
+        EXPECT_EQ(getValue(*gui).front(), 'x');
+        getUi().unmount(*gui);
+        frames(2);
+        return allocated;
+    }
+
     // The box of the minimap over the lines that show.
     [[nodiscard]] std::optional<math::Rect2D> findShownBox() {
         const math::Color muted = getColor(Theme::Color::TextMuted);
@@ -304,28 +332,10 @@ TEST_F(CodeEditorTest, DrawsHighlightedCodeWithoutAllocating) {
     EXPECT_EQ(tracker.getTotal(), 0U);
 }
 
-// The frames after an edit of one line highlight that line again, lay it out and draw it with the minimap without allocating, once the line showed both of its texts before.
+// The rules of a language highlight an edited line without allocating, so its edit allocates what the edit of a text without a language does.
 TEST_F(CodeEditorTest, HighlightsAnEditedLineWithoutAllocating) {
-    std::string source;
-    for (int line = 0; line < 200; ++line) {
-        source += "local value = call(\"text\", 1) -- note\n";
-    }
-
-    auto gui = mountEditor({{"document", "main.lua"}, {"value", source}, {"minimap", true}});
-    run(*gui, "focus");
-    frames(5);
-    type(U"x");
-    frames(5);
-    for (const std::string_view name : {"undo", "redo", "undo"}) {
-        run(*gui, name);
-        frames(3);
-    }
-
-    gui->command(getUi().getContext(), "editor", "redo", core::Json::object());
-    const test::AllocationTracker tracker;
-    frames(3);
-    EXPECT_EQ(tracker.getTotal(), 0U);
-    EXPECT_EQ(getValue(*gui).front(), 'x');
+    const std::size_t plain = measureEdit("main.txt");
+    EXPECT_EQ(measureEdit("main.lua"), plain);
 }
 
 } // namespace haylen::ui

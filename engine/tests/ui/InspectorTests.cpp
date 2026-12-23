@@ -90,12 +90,12 @@ TEST_F(InspectorTest, MergesQuickEditsOfOnePropertyIntoOneUndo) {
     change(*gui, 1, "value", 3.0);
     change(*gui, 1, "value", 4.0);
     EXPECT_EQ(getValues(*gui).at("speed"), 4.0);
-    EXPECT_EQ(findLastEvent("inspector:edit").value, (core::Json{{"property", "speed"}, {"action", "edit"}, {"canUndo", true}, {"canRedo", false}}));
+    EXPECT_EQ(findLastEvent("edit").value, (core::Json{{"property", "speed"}, {"action", "edit"}, {"canUndo", true}, {"canRedo", false}}));
 
     gui->command(getUi().getContext(), "inspector", "undo", core::Json::object());
     frames(1);
     EXPECT_EQ(getValues(*gui).at("speed"), 2);
-    EXPECT_EQ(findLastEvent("inspector:edit").value, (core::Json{{"property", "speed"}, {"action", "undo"}, {"canUndo", false}, {"canRedo", true}}));
+    EXPECT_EQ(findLastEvent("edit").value, (core::Json{{"property", "speed"}, {"action", "undo"}, {"canUndo", false}, {"canRedo", true}}));
 
     gui->command(getUi().getContext(), "inspector", "redo", core::Json::object());
     frames(1);
@@ -129,6 +129,8 @@ TEST_F(InspectorTest, KeepsTheValueOfChangesThatMakeNoValue) {
     EXPECT_EQ(getValues(*gui).at("speed"), 2);
     EXPECT_EQ(std::ranges::count(getEventNames(), "inspector:edit"), 0);
 
+    // The row shows the value again in the frame after the refused change.
+    frames(1);
     core::Json value;
     gui->getCollection("inspector").getSource()->readValue(1, "value", value);
     EXPECT_EQ(value, 2.0);

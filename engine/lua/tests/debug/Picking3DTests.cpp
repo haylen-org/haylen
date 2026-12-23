@@ -43,6 +43,7 @@ class Picking3DTest : public ::testing::Test, public test::LuaUiFixture {
             debug.setPicking(true)
         )");
         // clang-format on
+        ASSERT_TRUE(getFixture().readShaders3D());
         frames(2);
     }
 

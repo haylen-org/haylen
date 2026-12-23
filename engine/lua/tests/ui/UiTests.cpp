@@ -1038,7 +1038,7 @@ TEST_F(UiTest, EndsTheGuisThatAScriptHoldsBeforeTheKindsOfPluginsLeave) {
         ui = require('haylen.ui')
         shown = ui.mount(ui.column{ui.node('counted', {id = 'shown'})})
         closed = ui.mount(ui.column{ui.node('counted', {id = 'closed'})})
-        closed:unmount()
+        closed:close()
     )");
     // clang-format on
     fixture.frames(2);

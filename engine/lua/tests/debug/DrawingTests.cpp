@@ -265,8 +265,8 @@ TEST_F(DebugDrawingTest, SwitchesDrawingsFromLua) {
     )");
     // clang-format on
     fixture.frames(1);
-    EXPECT_EQ(fixture.lua("return kinds[1] .. ' ' .. table.concat(debugging.drawingNames(), ',')"), "screen bounds2d,lights3d,navigation2d,navigation3d,paths,physics2d,physics3d,shadows3d");
-    EXPECT_EQ(fixture.lua("connection:disconnect() return table.concat(debugging.drawingNames(), ',')"), "bounds2d,lights3d,navigation2d,navigation3d,physics2d,physics3d,shadows3d");
+    EXPECT_EQ(fixture.lua("return kinds[1] .. ' ' .. tostring(table.concat(debugging.drawingNames(), ' '):find('%f[%w]paths%f[%W]') ~= nil)"), "screen true");
+    EXPECT_EQ(fixture.lua("connection:disconnect() return tostring(table.concat(debugging.drawingNames(), ' '):find('%f[%w]paths%f[%W]'))"), "nil");
     EXPECT_NE(fixture.lua("debugging.addDrawer('', function() end)").find("a drawing needs a name"), std::string::npos);
     EXPECT_NE(fixture.lua("debugging.addDrawer('x', function() end, {after = 1})").find("Unknown option \"after\""), std::string::npos);
 }

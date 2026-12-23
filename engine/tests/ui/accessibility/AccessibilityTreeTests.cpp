@@ -180,7 +180,7 @@ TEST_F(AccessibilityTreeTest, DescribesTheElementsThatANodeDrawsItself) {
 
     platform::Process::getCurrent().getSystemState().reportAccessibilityAction({.element = rook.id, .action = Element::Activate});
     frames(2);
-    EXPECT_EQ(findLastEvent("accessibilityAction").value, (core::Json{{"element", "rook"}, {"action", static_cast<int>(Element::Activate)}}));
+    EXPECT_EQ(findLastEvent("accessibilityAction").value, (core::Json{{"element", "rook"}, {"action", "activate"}}));
 
     EXPECT_THROW(gui->describeElements("board", {{.id = "pawn", .parent = "king"}}), std::invalid_argument);
     EXPECT_THROW(gui->describeElements("board", {{.id = "pawn"}, {.id = "pawn"}}), std::invalid_argument);
