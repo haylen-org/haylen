@@ -173,11 +173,14 @@ struct EmbeddedRuntime::State {
     std::uint64_t id = 0;
     Options options;
     std::shared_ptr<io::Package> package;
-    LaunchStack launches;
     NativeOverlays overlays;
     SystemStateService systemState;
     NativeRepliesService nativeReplies;
     ConsoleRelay console;
+
+    // Declared after the console, so the development session that it holds takes its lines out of the console before the console ends.
+    LaunchStack launches;
+
     BridgeHandlersService bridgeHandlers;
     ScreenOpenersService screenOpeners;
     NativeLibraries nativeLibraries;
