@@ -209,7 +209,6 @@ bool ModelParts3D::writeLight(gltf::Light& light, const gltf::AnimationPointer& 
     }
 }
 
-// The material of this copy alone takes the value, and what the material refuses leaves it as it was.
 bool ModelParts3D::writeVideo(const gltf::AnimationPointer& pointer, float value) const {
     const ModelRoot3D root = ModelRoot3D::of(nodes.getRoot());
     if (pointer.property == gltf::AnimationPointer::Property::VideoLoop) {
@@ -225,6 +224,7 @@ bool ModelParts3D::writeVideo(const gltf::AnimationPointer& pointer, float value
     return true;
 }
 
+// The material of this copy alone takes the value, and what the material refuses leaves it as it was.
 bool ModelParts3D::writeMaterial(const gltf::AnimationPointer& pointer, math::Vec4 value) const {
     Material3D material = copies.getAnimatedMaterial(ModelRoot3D::of(nodes.getRoot()), pointer.index);
     Material3D::Options options = material.getOptions();
