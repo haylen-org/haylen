@@ -31,6 +31,7 @@ struct WebTransportListener::Connections final : public QuicConnection::Routes {
         void streamStopped(std::int64_t stream, std::uint32_t code) override;
         void sessionDatagram(std::span<const std::byte> data) override;
         void sessionClosed(std::uint32_t code, std::string_view reason) override;
+        void sessionFailed(std::string_view reason) override;
 
         void hear(std::int64_t stream, std::span<const std::byte> data);
         void loseStream(std::int64_t stream);
@@ -301,6 +302,11 @@ void WebTransportListener::Connections::Session::sessionDatagram(std::span<const
     if (player != 0) {
         owner.server.hearDatagram(player, data);
     }
+}
+
+// A client that is lost leaves like one that closed.
+void WebTransportListener::Connections::Session::sessionFailed(std::string_view reason) {
+    sessionClosed(0, reason);
 }
 
 // A session that ends takes its connection with it, which the pump removes once its close left.

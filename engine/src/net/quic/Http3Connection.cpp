@@ -485,8 +485,9 @@ void Http3Connection::datagramReceived(std::span<const std::byte> data) {
     }
 }
 
+// A side that closes its session says so on the stream of the session first, so a connection that ends before that was lost.
 void Http3Connection::closed(std::string_view reason) {
-    end(0, reason);
+    lose(reason);
 }
 
 void Http3Connection::checkOpen() const {
@@ -566,12 +567,23 @@ void Http3Connection::fail(std::uint64_t code, std::string_view reason) {
         quic->close(code, reason);
     }
 
-    end(0, reason);
+    lose(reason);
 }
 
+// A session that ends before it opened never was one, so it failed.
 void Http3Connection::end(std::uint32_t code, std::string_view reason) {
+    if (phase != Phase::Open) {
+        lose(reason);
+        return;
+    }
+
+    phase = Phase::Ended;
+    listener.sessionClosed(code, reason);
+}
+
+void Http3Connection::lose(std::string_view reason) {
     if (std::exchange(phase, Phase::Ended) != Phase::Ended) {
-        listener.sessionClosed(code, reason);
+        listener.sessionFailed(reason);
     }
 }
 

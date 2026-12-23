@@ -389,6 +389,10 @@ void QuicWebTransports::Connection::sessionClosed(std::uint32_t code, std::strin
     }
 }
 
+void QuicWebTransports::Connection::sessionFailed(std::string_view reason) {
+    fail(reason);
+}
+
 void QuicWebTransports::Connection::add(const Pending& event, std::span<const std::byte> data) {
     Pending stored = event;
     stored.offset = bytes.size();

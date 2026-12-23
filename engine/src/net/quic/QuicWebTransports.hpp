@@ -91,6 +91,7 @@ class QuicWebTransports final : public platform::WebTransportsProvider {
         void streamStopped(std::int64_t stream, std::uint32_t code) override;
         void sessionDatagram(std::span<const std::byte> data) override;
         void sessionClosed(std::uint32_t code, std::string_view reason) override;
+        void sessionFailed(std::string_view reason) override;
 
       private:
         enum class State : std::uint8_t {

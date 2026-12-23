@@ -41,8 +41,11 @@ class Http3Connection final : public QuicConnection::Listener {
 
         virtual void sessionDatagram(std::span<const std::byte> data) = 0;
 
-        // The session ended without its owner asking, with the application error code of the other side, or 0, and its reason or a sentence.
+        // The other side closed the open session, with its application error code, or 0, and its reason or a sentence.
         virtual void sessionClosed(std::uint32_t code, std::string_view reason) = 0;
+
+        // The session did not open, or its connection was lost, with the sentence that says why. Nothing follows it.
+        virtual void sessionFailed(std::string_view reason) = 0;
     };
 
     // The authority, the path and the headers of the request that opens the session of a client, such as "play.example.com:4433" and "/match?room=7".
@@ -172,6 +175,7 @@ class Http3Connection final : public QuicConnection::Listener {
     void writeFrame(std::int64_t stream, std::uint64_t type, std::span<const std::byte> bytes, bool finish = false);
     void fail(std::uint64_t code, std::string_view reason);
     void end(std::uint32_t code, std::string_view reason);
+    void lose(std::string_view reason);
 
     Role role;
     Listener& listener;

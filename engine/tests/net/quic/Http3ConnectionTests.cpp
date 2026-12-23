@@ -61,6 +61,10 @@ class Http3ConnectionTest : public ::testing::Test {
             events.push_back("closed " + std::to_string(code) + " " + std::string(reason));
         }
 
+        void sessionFailed(std::string_view reason) override {
+            events.push_back("failed " + std::string(reason));
+        }
+
         std::unique_ptr<Http3Connection> http;
         std::vector<std::vector<std::byte>> packets;
         std::vector<std::string> events;
