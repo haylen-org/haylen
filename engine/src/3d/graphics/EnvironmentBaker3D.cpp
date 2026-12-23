@@ -188,7 +188,7 @@ void EnvironmentBaker3D::bakeEntry(Entry& entry) {
     }
 }
 
-// A sky of one color, a procedural sky, a studio and the debug faces draw through one program, and a panorama, a cube and the faces resample their texture, of which a sky of faces reads the one of the face it draws.
+// A sky of one color, a procedural sky, a studio and the debug faces draw through one program, and a panorama, a cube and the faces resample their texture, of which a sky of faces reads the one of the face it draws. The edges of a panorama meet behind the camera, so its lookups go on around it there.
 void EnvironmentBaker3D::drawSource(const Entry& entry, int face) {
     using Sky = lighting3d::Environment3D::Sky;
     const lighting3d::Environment3D::Options& options = entry.baked;
@@ -199,7 +199,7 @@ void EnvironmentBaker3D::drawSource(const Entry& entry, int face) {
         beginFace(entry.source.get(), 0, face, entry.resolution, getSourcePipeline(options.sky));
         gpu::Device::Bindings bindings;
         bindings.textures[0] = texture.getResource()->getImage();
-        bindings.samplers[0] = device.getSampler({.filter = graphics::Texture::Filter::Linear, .mipmaps = false});
+        bindings.samplers[0] = device.getSampler({.filter = graphics::Texture::Filter::Linear, .wrapU = options.sky == Sky::Panorama ? graphics::Texture::Wrap::Repeat : graphics::Texture::Wrap::Clamp, .mipmaps = true});
         gpu.applyBindings(bindings);
         const SourceBlock block{.settings = {options.intensity, texture.isSampledEncoded() ? 1.0F : 0.0F, 0.0F, 0.0F}};
         gpu.applyUniforms(kProgramBlock, std::as_bytes(std::span(&block, 1)));

@@ -31,6 +31,11 @@ vec3 face_direction(int face, vec2 pixel, float side) {
     }
     return normalize(vec3(-u, -v, -1.0));
 }
+
+// The mip level of a source whose texels are as large as the pixels of the face, by how many texels of the source lie along a side of the face, so a source larger than the face gives it the light of every texel, such as a small bright sun, and a smaller one its first level.
+float face_level(float texels) {
+    return max(log2(texels / face_settings.y), 0.0);
+}
 @end
 
 @fs environment3d_analytic_fs
@@ -127,7 +132,7 @@ void main() {
     vec3 direction = face_direction(int(face_settings.x), gl_FragCoord.xy, face_settings.y);
     // The panorama runs around the up axis from -z across its width and from straight up to straight down along its height.
     vec2 place = vec2(atan(direction.x, -direction.z) / (2.0 * kPi) + 0.5, acos(clamp(direction.y, -1.0, 1.0)) / kPi);
-    vec3 light = textureLod(sampler2D(panorama, panorama_sampler), place, 0.0).rgb;
+    vec3 light = textureLod(sampler2D(panorama, panorama_sampler), place, face_level(float(textureSize(sampler2D(panorama, panorama_sampler), 0).x) * 0.25)).rgb;
     if (source_settings.y > 0.5) {
         light = mix(light / 12.92, pow((light + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), light));
     }
@@ -147,7 +152,7 @@ out vec4 frag_light;
 
 void main() {
     vec3 direction = face_direction(int(face_settings.x), gl_FragCoord.xy, face_settings.y);
-    vec3 light = textureLod(samplerCube(cube, cube_sampler), direction, 0.0).rgb;
+    vec3 light = textureLod(samplerCube(cube, cube_sampler), direction, face_level(float(textureSize(samplerCube(cube, cube_sampler), 0).x))).rgb;
     if (source_settings.y > 0.5) {
         light = mix(light / 12.92, pow((light + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), light));
     }
@@ -168,7 +173,7 @@ out vec4 frag_light;
 // The image of the camera that looks along the axis of the face has its right where the face of the cube has its left, since the faces of a cube run the other way around, so the image reads mirrored across its width with its rows from the top as the face.
 void main() {
     vec2 place = vec2(1.0 - gl_FragCoord.x / face_settings.y, gl_FragCoord.y / face_settings.y);
-    vec3 light = textureLod(sampler2D(face_image, face_sampler), place, 0.0).rgb;
+    vec3 light = textureLod(sampler2D(face_image, face_sampler), place, face_level(float(textureSize(sampler2D(face_image, face_sampler), 0).x))).rgb;
     if (source_settings.y > 0.5) {
         light = mix(light / 12.92, pow((light + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), light));
     }

@@ -42,7 +42,9 @@ The option `sky` picks where the light comes from:
 
 The `intensity` scales the light of every sky, in the units that the exposure of a view takes, which are nits under a [physical camera](cameras.md#physical-cameras). The `rotation` is a quaternion of length one that turns the whole sky, so the sun of a panorama moves without editing the image and a sky can tilt as well as turn around the up axis. The views turn the sky as they read it, and its ambient light and its reflections turn with it, so a sky that turns slowly over a day bakes nothing. Colors are sRGB, and the textures keep their own color space, linear for an image of high dynamic range and sRGB for a photo.
 
-A panorama of high dynamic range, such as a photo of a sky in a Radiance `.hdr` file, keeps the true brightness of the sun and the clouds, so the sun casts a sharp highlight and the sky a soft fill. The asset `texture` loads it as linear half floats.
+A panorama of high dynamic range, such as a photo of a sky in a Radiance `.hdr` file, keeps the true brightness of the sun and the clouds, so the sun casts a sharp highlight and the sky a soft fill. The asset `texture` loads it as linear half floats. The two edges of the image meet behind the middle without a seam.
+
+The side of a face of the sky is the `resolution` of the environment, and a large panorama holds many texels for each of its pixels. The bake reads the mip level whose texels are as large as those pixels, so a small bright sun keeps its light at any resolution. The filter `linear` keeps the mip levels, and a texture made with `mipmaps = false` loses the light of the texels between the pixels of the sky.
 
 ```lua
 local assets = require('haylen.assets')

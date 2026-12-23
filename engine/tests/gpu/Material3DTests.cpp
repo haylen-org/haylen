@@ -11,6 +11,8 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 #include "core/EmbeddedFiles.hpp"
 #include "gpu/support/GpuFixture.hpp"
@@ -32,6 +34,7 @@
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/Texture.hpp"
+#include "haylen/graphics/TextureImage.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
@@ -275,6 +278,28 @@ class GpuMaterial3DTest : public test::Renderer3DFixture {
     [[nodiscard]] graphics::Texture makeEvenMap(std::uint8_t level) {
         const std::array<std::array<std::uint8_t, 4>, 1> texel{{{level, level, level, 255}}};
         return makeMap(texel);
+    }
+
+    // Hands over the direction, the solid angle and the light of every pixel that a sky of the panorama shows in the six views along the axes, whose pixels lie on those of the faces that the sky bakes into.
+    void readPanorama(const graphics::TextureImage& panorama, const std::function<void(math::Vec3, float, math::Vec3)>& take) {
+        using Environment = lighting3d::Environment3D;
+        constexpr float kQuarter = math::Math::kPi * 0.5F;
+        const std::array<math::Quat, 6> turns{math::Quat::identity(), math::Quat::fromAxisAngle(math::Vec3::up(), kQuarter), math::Quat::fromAxisAngle(math::Vec3::up(), 2.0F * kQuarter), math::Quat::fromAxisAngle(math::Vec3::up(), -kQuarter), math::Quat::fromAxisAngle(math::Vec3::right(), kQuarter), math::Quat::fromAxisAngle(math::Vec3::right(), -kQuarter)};
+        world = std::make_shared<graphics3d::RenderWorld3D>();
+        world->setEnvironment(Environment::create({.sky = Environment::Sky::Panorama, .texture = fixture->engine().getGraphics().createTexture(panorama), .resolution = kSize}));
+        camera.clear = graphics3d::Camera3D::Clear::Environment;
+        camera.fieldOfView = kQuarter;
+        for (const math::Quat& turn : turns) {
+            camera.rotation = turn;
+            const graphics::Device::TargetLight light = readLight(3);
+            for (int y = 0; y < kSize; ++y) {
+                for (int x = 0; x < kSize; ++x) {
+                    const math::Vec3 ray = getRay(x, y);
+                    const float solidAngle = 4.0F / static_cast<float>(kSize * kSize) * -ray.z * ray.z * ray.z;
+                    take(turn.rotate(ray), solidAngle, getLight(light, x, y));
+                }
+            }
+        }
     }
 
     [[nodiscard]] static float getFraction(float value) {
@@ -1014,6 +1039,63 @@ TEST_P(GpuMaterial3DTest, LightsTheLayerOfATerrainAsAMaterialOfItsColor) {
         for (const std::array<int, 2>& pixel : kPixels) {
             expectLight(getLight(drawn, pixel[0], pixel[1]), getLight(expected, pixel[0], pixel[1]), 0.002F, pixel[0], pixel[1], core::EnumNames<graphics::Texture::ColorSpace>::name(colorSpace));
         }
+    }
+}
+
+// A panorama whose light grows evenly along each axis shows the light of every direction, across the seam where its two edges meet behind the camera too. The rows nearest to the poles hold one light over half a texel, which the larger tolerance there covers.
+TEST_P(GpuMaterial3DTest, ShowsAPanoramaAroundTheWholeSphereWithoutASeam) {
+    if (!fixture->engine().getGraphics().getGpu().getCapabilities().getFormat(Device::PixelFormat::Rgba16Float).mipmaps) {
+        GTEST_SKIP() << "The device makes no mip levels of half floats, so it bakes no environments.";
+    }
+
+    const auto getSky = [](math::Vec3 direction) { return makeGray(2.0F) + direction * 1.5F; };
+    constexpr int kWidth = 32;
+    constexpr int kHeight = kWidth / 2;
+    std::vector<float> texels;
+    for (int row = 0; row < kHeight; ++row) {
+        for (int column = 0; column < kWidth; ++column) {
+            const float polar = (static_cast<float>(row) + 0.5F) / kHeight * math::Math::kPi;
+            const float azimuth = ((static_cast<float>(column) + 0.5F) / kWidth - 0.5F) * 2.0F * math::Math::kPi;
+            const math::Vec3 light = getSky({std::sin(polar) * std::sin(azimuth), std::cos(polar), -std::sin(polar) * std::cos(azimuth)});
+            texels.insert(texels.end(), {light.x, light.y, light.z, 1.0F});
+        }
+    }
+
+    float worst = 0.0F;
+    float worstAtPoles = 0.0F;
+    // clang-format off
+    readPanorama(graphics::TextureImage::fromLight(kWidth, kHeight, std::move(texels), {.filter = graphics::Texture::Filter::Linear}), [&](math::Vec3 direction, float, math::Vec3 light) {
+        const math::Vec3 miss = light - getSky(direction);
+        float& largest = std::abs(direction.y) > 0.99F ? worstAtPoles : worst;
+        largest = std::max({largest, std::abs(miss.x), std::abs(miss.y), std::abs(miss.z)});
+    });
+    // clang-format on
+
+    EXPECT_LT(worst, 0.05F);
+    EXPECT_LT(worstAtPoles, 0.12F);
+}
+
+// A sun of one texel in a panorama four times finer than the sky it bakes into keeps its light, wherever it falls between the pixels of the sky.
+TEST_P(GpuMaterial3DTest, KeepsTheLightOfASmallSunOfALargePanorama) {
+    if (!fixture->engine().getGraphics().getGpu().getCapabilities().getFormat(Device::PixelFormat::Rgba16Float).mipmaps) {
+        GTEST_SKIP() << "The device makes no mip levels of half floats, so it bakes no environments.";
+    }
+
+    constexpr int kWidth = kSize * 16;
+    constexpr int kHeight = kWidth / 2;
+    constexpr float kLight = 10000.0F;
+    constexpr std::array<std::array<int, 2>, 3> kSuns{{{600, 200}, {140, 180}, {41, 361}}};
+    for (const std::array<int, 2>& sun : kSuns) {
+        std::vector<float> texels(static_cast<std::size_t>(kWidth) * kHeight * 4, 0.0F);
+        const std::size_t first = (static_cast<std::size_t>(sun[1]) * kWidth + static_cast<std::size_t>(sun[0])) * 4;
+        std::fill_n(texels.begin() + static_cast<std::ptrdiff_t>(first), 3, kLight);
+
+        const float top = static_cast<float>(sun[1]) / kHeight * math::Math::kPi;
+        const float bottom = static_cast<float>(sun[1] + 1) / kHeight * math::Math::kPi;
+        const float before = kLight * (std::cos(top) - std::cos(bottom)) * 2.0F * math::Math::kPi / kWidth;
+        float after = 0.0F;
+        readPanorama(graphics::TextureImage::fromLight(kWidth, kHeight, std::move(texels), {.filter = graphics::Texture::Filter::Linear}), [&after](math::Vec3, float solidAngle, math::Vec3 light) { after += light.x * solidAngle; });
+        EXPECT_NEAR(after, before, before * 0.2F) << "The sun at the column " << sun[0] << " and the row " << sun[1] << ".";
     }
 }
 
