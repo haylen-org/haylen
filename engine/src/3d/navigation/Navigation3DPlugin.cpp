@@ -118,6 +118,7 @@ std::shared_ptr<Crowd3D> Navigation3DPlugin::setMesh(nodes::World& world, std::s
         treeMeshes->add(held);
     }
 
+    track(mesh);
     std::shared_ptr<Crowd3D> crowd = held->set(name, std::move(mesh), options, origin);
     track(crowd);
     return crowd;
@@ -176,7 +177,9 @@ bool Navigation3DPlugin::isMoving(const core::FrameClock& clock) const {
 }
 
 void Navigation3DPlugin::track(const std::shared_ptr<NavMesh3D>& mesh) {
-    meshes.add(mesh);
+    if (!meshes.any([&mesh](const NavMesh3D& known) { return &known == mesh.get(); })) {
+        meshes.add(mesh);
+    }
 }
 
 void Navigation3DPlugin::track(const std::shared_ptr<const NavVolume3D>& volume) {
