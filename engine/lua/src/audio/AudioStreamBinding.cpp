@@ -45,7 +45,7 @@ int AudioStreamBinding::newStream(lua_State* L) {
     }
 
     const std::uint64_t frames = capacity.value_or(sampleRate / 5);
-    if (frames < 1 || frames * channels > kMaxSamples) {
+    if (frames < 1 || frames > kMaxSamples / channels) {
         throw std::invalid_argument(std::format("An audio stream keeps room for at least 1 frame and at most {} frames of {} channels, and a capacity of {} is outside that range.", kMaxSamples / channels, channels, frames));
     }
 
