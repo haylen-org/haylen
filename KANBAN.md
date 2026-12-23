@@ -4912,7 +4912,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 5
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** Os ganchos de cada componente, os eventos do nó, do corpo e dos outros componentes, e as propriedades com faixa, opções e dica estão na `main` e foram lidos. Falta uma correção pequena, num tipo com muitas propriedades e métodos, e os testes da lista, que ainda não rodaram.
+- **Progress:** Os ganchos de cada componente, os eventos do nó, do corpo e dos outros componentes, e as propriedades com faixa, opções e dica estão na `main` e foram lidos, com a correção dos tipos de muitas propriedades. Falta os componentes ficarem nos nós quando o módulo do seu tipo recarrega, e rodar os testes da lista.
 
 #### Description
 
