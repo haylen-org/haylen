@@ -1,4 +1,4 @@
--- The automatic run of the headless platform: it turns the camera to each side, opens the fabrics and picks one, changes the legs and the arms, hides and shows the notes, reviews the order and puts the chair in the cart, asks before starting over and keeps the choices, then starts over, logs each step and quits, so an unattended run checks every path of the app.
+-- The automatic run of the headless platform: it turns the camera to each side, opens the fabrics and picks one, changes the legs and the arms, hides and shows the notes, saves the chair as a 3D file, reviews the order and puts the chair in the cart, asks before starting over and keeps the choices, then starts over, logs each step and quits, so an unattended run checks every path of the app.
 local haylen = require('haylen')
 local log = require('haylen.log')
 local timer = require('haylen.timer')
@@ -17,6 +17,15 @@ function Tour.choose(partId, choiceId)
     Shell.stack.top:pick(choiceId)
 end
 
+-- Closes the sheet of the 3D file, whose chair has to be in the storage by now.
+function Tour.closeSaved()
+    if Shell.saveScreen.state ~= 'saved' then
+        error(Shell.saveScreen.message)
+    end
+    Shell.saveSheet:dismiss()
+end
+
+-- Each step has its name, what it does and, where its work takes frames of its own, whether that work ended, which the next step waits for.
 function Tour.steps()
     return {
         {'Show the chair', function() end},
@@ -32,6 +41,8 @@ function Tour.steps()
         {'Back to the options', function() ui.goBack() end},
         {'Hide the notes', function() Shell.stack.top:setNotesShown(false) end},
         {'Show the notes', function() Shell.stack.top:setNotesShown(true) end},
+        {'Save the chair as a 3D file', function() Shell.save() end, function() return Shell.saveScreen.state ~= 'writing' end},
+        {'Close the saved chair', Tour.closeSaved},
         {'Review the order', function() Shell.review() end},
         {'Add the chair to the cart', function() Shell.reviewSheet:dismiss({result = 'cart'}) end},
         {'Ask before starting over', function() Shell.confirmReset() end},
@@ -44,6 +55,10 @@ function Tour.start()
     local steps = Tour.steps()
     local index = 0
     timer.every(Tour.interval, function()
+        local ended = index > 0 and steps[index][3]
+        if ended and not ended() then
+            return
+        end
         index = index + 1
         if index > #steps then
             log.info('The tour finished.')

@@ -1,6 +1,6 @@
 # 🛋️ Haylen Configurator
 
-Haylen Configurator is an app sample of a product configurator: a made-up lounge chair stands in a showroom of 3D, and the person turns around it, makes it their own and reviews the order. Every fabric, finish and price is fake data, and the chair is built from the primitives of the engine, so the sample carries no model file and no picture of a product.
+Haylen Configurator is an app sample of a product configurator: a made-up lounge chair stands in a showroom of 3D, and the person turns around it, makes it their own and reviews the order. Every fabric, finish and price is fake data, and the chair is built from the primitives of the engine, so the sample carries no model file and no picture of a product. The person saves the chair they made as a 3D file.
 
 ## Run
 
@@ -17,11 +17,12 @@ On a wide window the options sit in a card beside the chair, and on a narrow one
 | Choices of a part | Five fabrics, four finishes of the legs or three kinds of arms, each with what it adds to the price. The chair takes a choice as soon as it is picked, so the person compares them on the chair. |
 | Look from | The front, the side and above, where the orbit control eases the camera. |
 | Notes on the chair | A card for each part that a 3D anchor holds by its point of the chair, with a line down to it, fading while the chair covers that point. |
+| Save as a 3D file | A sheet that writes the chair with the chosen materials into `exports/dune-lounge-chair.glb` in the storage of the app, with a spinner and a button that cancels. Each save replaces the file before it. On macOS, Windows and Linux the sheet shows the whole path and copies it, and any program that reads glTF opens the file. The other systems keep the storage of an app to the app alone, which the sheet says. An app that hands the file to other apps there takes a plugin with the share sheet of the system. |
 | Review | A sheet with each part, its price and the total, which puts the chair in the cart and tells so in a toast. |
 | Start over | An alert that asks before the chair goes back to its choices as it comes. |
 | View in your room | Where the device sees the room around it, such as a phone in a browser with augmented reality or a phone with a plugin that brings its runtime, a session of augmented reality in place of the showroom. A ring lies where a ray from the middle of the view meets the floor, the chair goes there on an anchor that turns it to face the person, with a soft shadow under it, in the light of the room where the runtime estimates it and behind what stands in front of it where the runtime measures the depth of the room. Done or the back button go back to the showroom. The option shows only where a runtime grants augmented reality or asks for it. |
 
-The class of the chair builds it in any render world, so the showroom and the room of the person each hold one. Each choice of a fabric or a finish has a material of its own, so a new choice is a swap of the materials of the parts it covers. The arms in the finish of the legs take the material of the legs, and the armless chair hides its arms.
+The class of the chair builds it as a tree of 3D nodes in any world, so the showroom and the room of the person each hold one, and the root of the tree is what the file holds. Its meshes keep their data in memory, which the export writes. Each choice of a fabric or a finish has a material of its own, so a new choice is a swap of the materials of the parts it covers. The arms in the finish of the legs take the material of the legs, and the armless chair takes its arms out of the tree, so they are not in the file either.
 
 ## Look
 
@@ -42,7 +43,7 @@ The app looks like a calm showroom of warm paper, ink and clay, in the default f
 
 ## Verify
 
-The headless player of the SDK runs the app with a tour by itself: it turns the camera to each side, picks a fabric, legs and arms, hides and shows the notes, reviews the order, puts the chair in the cart, asks before starting over and starts over, logs every step and quits.
+The headless player of the SDK runs the app with a tour by itself: it turns the camera to each side, picks a fabric, legs and arms, hides and shows the notes, saves the chair as a 3D file, reviews the order, puts the chair in the cart, asks before starting over and starts over, logs every step and quits.
 
 ```sh
 build/engine/macos-debug/bin/haylen-headless samples/apps/product-configurator

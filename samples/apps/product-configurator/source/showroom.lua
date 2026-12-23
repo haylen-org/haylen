@@ -44,12 +44,13 @@ Showroom.notes = {
 
 -- Builds the render world in the world of the scene `owner`, the camera, and the notes as GUIs that end with `owner`.
 function Showroom:init(owner)
-    self.world = graphics3d.renderWorld(scene.world(owner))
+    local world = scene.world(owner)
+    self.world = graphics3d.renderWorld(world)
     self.notesShown = true
     self.away = false
     self:light()
     self:addFloor()
-    self.chair = Chair(self.world)
+    self.chair = Chair(world)
     self:addCamera()
     self:addNotes(owner)
     self:apply()

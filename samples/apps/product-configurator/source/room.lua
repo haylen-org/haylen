@@ -42,10 +42,11 @@ function Room:init(session, owner)
     self.session = session
     self.gui = ui.mount(self:frame(), {owner = owner, placement = 'screen'})
     self.gui:command('done', 'focus')
-    self.world = graphics3d.renderWorld(nodes.newWorld({owner = self.gui}))
+    local world = nodes.newWorld({owner = self.gui})
+    self.world = graphics3d.renderWorld(world)
     self.sky = self.world:addLight({type = 'hemisphere', color = m.color('#FFF4F1EC'), groundColor = m.color('#FFD8CDBE'), intensity = Room.restingSky})
     self.key = self.world:addLight({type = 'directional', color = m.color('#FFFFF6EA'), intensity = Room.restingKey, direction = Room.restingDirection})
-    self.chair = Chair(self.world)
+    self.chair = Chair(world)
     self.chair:setShown(false)
     local shadowMaterial = graphics3d.newMaterial({model = 'unlit', baseColor = m.color(0, 0, 0, 1), baseColorTexture = Room.shadowTexture(), alphaMode = 'blend', depthWrite = 'never'})
     self.shadow = self.world:add({mesh = graphics3d.newMesh(Room.shadowMesh), materials = {shadowMaterial}, castsShadows = false, visible = false})
@@ -142,7 +143,7 @@ function Room:update()
 
     local anchor = self.anchor
     if anchor then
-        self.chair:moveTo(m.compose(anchor.position, anchor.orientation))
+        self.chair:moveTo(anchor.position, anchor.orientation)
         self.shadow.transform = m.compose(anchor.position + m.vec3(0, 0.004, 0), anchor.orientation, {Room.shadowSize, 1, Room.shadowSize})
     end
     self:showHint(anchor and 'placed' or (hit and 'found' or 'searching'))

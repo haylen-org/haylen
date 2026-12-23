@@ -206,6 +206,15 @@ function Shell.review()
     end})
 end
 
+-- Opens the sheet that writes the chair with its choices into a 3D file.
+function Shell.save()
+    if Shell.saveSheet and not Shell.saveSheet.dismissed then
+        return
+    end
+    Shell.saveScreen = require('screens.save')()
+    Shell.saveSheet = ui.present(Shell.saveScreen, {detents = {'fit'}, owner = Shell.scene})
+end
+
 -- Asks before the choices go back to the chair as it comes.
 function Shell.confirmReset()
     Shell.resetAlert = ui.presentAlert{title = 'Start over?', message = 'The chair goes back to its fabric, legs and arms as it comes.', owner = Shell.scene,

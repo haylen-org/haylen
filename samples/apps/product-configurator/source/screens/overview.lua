@@ -1,4 +1,4 @@
--- The options of the chair: its name and price, a row for each part with the choice that the person picked, which opens the choices of that part, the sides that the camera looks from, the notes on the chair, the chair in the room of the person where the device sees it, and the way back to the chair as it comes.
+-- The options of the chair: its name and price, a row for each part with the choice that the person picked, which opens the choices of that part, the sides that the camera looks from, the notes on the chair, the chair in the room of the person where the device sees it, the chair as a 3D file, and the way back to the chair as it comes.
 local events = require('haylen.events')
 local haylen = require('haylen')
 local ui = require('haylen.ui')
@@ -41,6 +41,9 @@ function Overview:build()
             end},
             ui.button{id = 'room', text = 'View in your room', visible = self.roomOffered == true, onClick = function()
                 Shell.openRoom()
+            end},
+            ui.button{id = 'save', text = 'Save as a 3D file', onClick = function()
+                Shell.save()
             end},
             ui.row{gap = space.xs, wrap = true,
                 ui.button{id = 'reset', text = 'Start over', onClick = function()
