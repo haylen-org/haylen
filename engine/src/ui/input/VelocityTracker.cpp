@@ -37,7 +37,7 @@ math::Vec2 VelocityTracker::getVelocity() const noexcept {
         return {};
     }
 
-    return {static_cast<float>(fit(count, true)), static_cast<float>(fit(count, false))};
+    return {getSpeed(count, true), getSpeed(count, false)};
 }
 
 math::Vec2 VelocityTracker::getVelocity(double seconds) const noexcept {
@@ -46,6 +46,18 @@ math::Vec2 VelocityTracker::getVelocity(double seconds) const noexcept {
     }
 
     return getVelocity();
+}
+
+float VelocityTracker::getSpeed(std::size_t count, bool horizontal) const noexcept {
+    const double slope = fit(count, horizontal);
+    for (std::size_t age = 1; age < count; ++age) {
+        const math::Vec2 step = getRecent(age - 1).position - getRecent(age).position;
+        if (const float moved = horizontal ? step.x : step.y; moved != 0.0F) {
+            return (slope > 0.0) == (moved > 0.0F) ? static_cast<float>(slope) : 0.0F;
+        }
+    }
+
+    return 0.0F;
 }
 
 // The sums of the normal equations take the times from the newest sample, so the slope at the newest sample is the coefficient of the first degree.

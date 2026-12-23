@@ -48,6 +48,25 @@ TEST_F(VelocityTrackerTest, FollowsAFingerThatSpeedsUp) {
     EXPECT_NEAR(tracker.getVelocity().x, 8000.0 * last, 8000.0 * last * 0.02);
 }
 
+// The curve through a hard brake turns back at its end, which the finger never did, while a finger that really turns back flings the other way.
+TEST_F(VelocityTrackerTest, NeverRunsAgainstAFingerThatBrakes) {
+    double seconds = 1.0;
+    for (const float position : {0.0F, -30.0F, -32.0F, -32.0F}) {
+        tracker.add(seconds, {position, 0.0F});
+        seconds += 0.016;
+    }
+
+    EXPECT_EQ(tracker.getVelocity().x, 0.0F);
+
+    tracker.clear();
+    for (const float position : {0.0F, -30.0F, -20.0F, 10.0F}) {
+        tracker.add(seconds, {position, 0.0F});
+        seconds += 0.016;
+    }
+
+    EXPECT_GT(tracker.getVelocity().x, 1000.0F);
+}
+
 TEST_F(VelocityTrackerTest, ForgetsTheMotionBeforeAPause) {
     move(0.0, 0.2, {-3000.0F, 0.0F});
     origin = {0.0F, 0.0F};
