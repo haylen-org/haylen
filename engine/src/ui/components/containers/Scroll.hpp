@@ -83,6 +83,9 @@ class Scroll final : public Component {
     [[nodiscard]] bool isHorizontal() const noexcept {
         return axis == Axis::Horizontal;
     }
+
+    // Whether the scroll runs sideways in a right-to-left UI, where its content starts at the right end.
+    [[nodiscard]] bool isMirrored(const Context& context) const noexcept;
     [[nodiscard]] math::Rect2D place(Context& context, Component& child, math::Vec2 size, const math::Rect2D& view) const;
 
     void followReveal(const Context& context);
@@ -93,7 +96,7 @@ class Scroll final : public Component {
     [[nodiscard]] static const Component* findNode(const Component& parent, std::string_view id);
 
     // Returns the offset a request scrolls to, or nothing while its node does not show.
-    [[nodiscard]] std::optional<double> findTarget(const Request& value, math::Vec2 origin, double view) const;
+    [[nodiscard]] std::optional<double> findTarget(const Request& value, math::Vec2 origin, double view, bool mirrored) const;
 
     bool scrollbarShown = false;
     Axis axis = Axis::Vertical;

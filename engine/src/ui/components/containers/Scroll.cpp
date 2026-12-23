@@ -159,6 +159,7 @@ void Scroll::render(Context& context, const math::Rect2D& bounds) {
     Component* child = visible.empty() ? nullptr : visible.front();
     const math::Rect2D box = contentBox.translated(getBounds().getMin() - getLayoutBounds().getMin());
     const math::Rect2D arranged = child != nullptr ? child->getArrangedRect() : math::Rect2D{};
+    const bool mirrored = isMirrored(context);
     const float view = isHorizontal() ? box.width : box.height;
     const ItemStack::Id area = context.getId("##scroll");
 
@@ -172,27 +173,28 @@ void Scroll::render(Context& context, const math::Rect2D& bounds) {
 
     followReveal(context);
 
-    // The wheel, the finger and an item dragged near an end move the content along the axis, and the bar takes the pointer in its lane before the content does.
+    // The wheel, the finger and an item dragged near an end move the content along the axis, and the bar takes the pointer in its lane before the content does. A mirrored scroll starts at its right end, so its offset counts from there while the wheel counts from the left.
     const bool underPointer = getPointerState().isOver();
-    const Context::WheelScroll wheel = context.takeWheel(area, bounds, isHorizontal(), scroller.getOffset(), scroller.getMaximum(), underPointer);
+    const double position = mirrored ? scroller.getMaximum() - scroller.getOffset() : scroller.getOffset();
+    const Context::WheelScroll wheel = context.takeWheel(area, bounds, isHorizontal(), position, scroller.getMaximum(), underPointer);
     const bool wheeled = wheel.motion != Context::WheelScroll::Motion::None;
-    scroller.follow(wheel, -1.0);
+    scroller.follow(wheel, mirrored ? 1.0 : -1.0);
 
     if (wheeled) {
         request.reset();
     }
 
-    if (const float edge = context.takeEdgeScroll(area, bounds, isHorizontal(), scroller.getOffset(), scroller.getMaximum()); edge != 0.0F) {
-        scroller.jumpTo(scroller.getOffset() + static_cast<double>(edge));
+    if (const float edge = context.takeEdgeScroll(area, bounds, isHorizontal(), position, scroller.getMaximum()); edge != 0.0F) {
+        scroller.jumpTo(scroller.getOffset() + static_cast<double>(mirrored ? -edge : edge));
         request.reset();
     }
 
-    if (finger.follow(context, scroller, area, bounds, isHorizontal(), underPointer)) {
+    if (finger.follow(context, scroller, area, bounds, isHorizontal(), underPointer, mirrored)) {
         request.reset();
     }
 
     if (overflowing) {
-        if (const std::optional<double> offset = scrollbar.interact(context, bounds, isHorizontal(), false, scroller.getOffset(), scroller.getMaximum(), view)) {
+        if (const std::optional<double> offset = scrollbar.interact(context, bounds, isHorizontal(), mirrored, scroller.getOffset(), scroller.getMaximum(), view)) {
             scroller.jumpTo(*offset);
             request.reset();
         }
@@ -206,8 +208,8 @@ void Scroll::render(Context& context, const math::Rect2D& bounds) {
     const double offset = ScrollStretch::getShownOffset(scroller);
     const LayoutContext layout(context);
     const float applied = isHorizontal() ? layout.roundX(static_cast<float>(offset)) : layout.roundY(static_cast<float>(offset));
-    const math::Vec2 translation = isHorizontal() ? math::Vec2{-applied, 0.0F} : math::Vec2{0.0F, -applied};
-    const math::Vec2 origin = box.getMin() + translation;
+    const math::Vec2 translation = isHorizontal() ? math::Vec2{mirrored ? applied : -applied, 0.0F} : math::Vec2{0.0F, -applied};
+    const math::Vec2 origin = (mirrored ? math::Vec2{box.getRight(), box.y} : box.getMin()) + translation;
 
     // The child draws only inside the box the lane leaves, faded along the edges it continues past.
     FocusNavigator& focus = context.getFocus();
@@ -217,8 +219,9 @@ void Scroll::render(Context& context, const math::Rect2D& bounds) {
         const double shownOffset = std::clamp(offset, 0.0, scroller.getMaximum());
         context.pushClip(box);
         context.getAccessibility().clipChildren(context, -translation);
-        const bool faded = ScrollFade::begin(context, box, isHorizontal(), shownOffset, scroller.getMaximum() - shownOffset);
-        const bool stretched = ScrollStretch::begin(context, scroller, box, isHorizontal(), false);
+        const double rest = scroller.getMaximum() - shownOffset;
+        const bool faded = ScrollFade::begin(context, box, isHorizontal(), mirrored ? rest : shownOffset, mirrored ? shownOffset : rest);
+        const bool stretched = ScrollStretch::begin(context, scroller, box, isHorizontal(), mirrored);
         context.pushTranslation(translation);
         child->draw(context);
         context.popTranslation();
@@ -237,19 +240,21 @@ void Scroll::render(Context& context, const math::Rect2D& bounds) {
         for (const auto& item : child->getChildren()) {
             const math::Rect2D& placed = item->getLayoutBounds();
             if (item->getCommon().visible && !placed.isEmpty()) {
-                points.push_back(isHorizontal() ? placed.x - contentBox.x : placed.y - contentBox.y);
+                const float along = mirrored ? contentBox.getRight() - placed.getRight() : placed.x - contentBox.x;
+                points.push_back(isHorizontal() ? along : placed.y - contentBox.y);
             }
         }
     }
 
-    if (const std::optional<double> revealed = focus.revealIn(firstTarget, box, isHorizontal(), scroller.getOffset(), scroller.getMaximum())) {
-        scroller.jumpTo(*revealed);
+    const double drawnPosition = mirrored ? scroller.getMaximum() - scroller.getOffset() : scroller.getOffset();
+    if (const std::optional<double> revealed = focus.revealIn(firstTarget, box, isHorizontal(), drawnPosition, scroller.getMaximum())) {
+        scroller.jumpTo(mirrored ? scroller.getMaximum() - *revealed : *revealed);
         request.reset();
     }
 
     // A scroll without motion jumps to its node until the node stays where it shows, since a scroll inside this one moves the node in the same frame.
     if (request) {
-        const std::optional<double> target = findTarget(*request, origin, view);
+        const std::optional<double> target = findTarget(*request, origin, view, mirrored);
         const bool reached = target && std::fabs(*target - scroller.getOffset()) <= kSettleDistance;
         if (!target) {
             request.reset();
@@ -289,12 +294,17 @@ void Scroll::paintHighlight(PaintContext& paintContext, Painter& painter) {
     Scrollbar::paintLook(painter, paintContext.getContext(), barLook);
 }
 
-// The child spans the scrolling axis at its measured length, or at least the length of the area when the scroll fills, and stretches across the other axis within its size bounds, or sits there at the alignment it sets.
+bool Scroll::isMirrored(const Context& context) const noexcept {
+    return isHorizontal() && context.isRightToLeft();
+}
+
+// The child spans the scrolling axis at its measured length, or at least the length of the area when the scroll fills, and stretches across the other axis within its size bounds, or sits there at the alignment it sets. A mirrored scroll places it from the right.
 math::Rect2D Scroll::place(Context& context, Component& child, math::Vec2 size, const math::Rect2D& view) const {
     const Alignment alignment = child.getCommon().align.value_or(Alignment::Stretch);
     if (isHorizontal()) {
         const float height = alignment == Alignment::Stretch ? std::min(child.clampHeight(view.height), view.height) : std::min(size.y, view.height);
-        return {view.x, std::floor(align(alignment, view.y, view.height, height)), fill ? std::max(size.x, view.width) : size.x, height};
+        const float length = fill ? std::max(size.x, view.width) : size.x;
+        return {isMirrored(context) ? view.getRight() - length : view.x, std::floor(align(alignment, view.y, view.height, height)), length, height};
     }
 
     const float width = alignment == Alignment::Stretch ? std::min(child.clampWidth(view.width), view.width) : std::min(size.x, view.width);
@@ -302,7 +312,7 @@ math::Rect2D Scroll::place(Context& context, Component& child, math::Vec2 size, 
 }
 
 // A node scrolls only as far as it needs to show whole with `nearest`, and aligns its start, middle or end with the view otherwise. The node counts where it drew in this frame from where the start of the content drew, so a node that a scroll inside this one moved comes into view where the person sees it.
-std::optional<double> Scroll::findTarget(const Request& value, math::Vec2 origin, double view) const {
+std::optional<double> Scroll::findTarget(const Request& value, math::Vec2 origin, double view, bool mirrored) const {
     if (value.offset) {
         return std::clamp(static_cast<double>(*value.offset), 0.0, scroller.getMaximum());
     }
@@ -313,7 +323,8 @@ std::optional<double> Scroll::findTarget(const Request& value, math::Vec2 origin
     }
 
     const math::Rect2D area = node->getBounds();
-    const double position = isHorizontal() ? area.x - origin.x : area.y - origin.y;
+    const double along = mirrored ? origin.x - area.getRight() : area.x - origin.x;
+    const double position = isHorizontal() ? along : area.y - origin.y;
     const double length = isHorizontal() ? area.width : area.height;
     const double current = scroller.getOffset();
     double target = current;

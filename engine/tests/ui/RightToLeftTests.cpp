@@ -152,6 +152,22 @@ TEST_F(RightToLeftTest, LinesUpSettingsActionsToTheLeftEdge) {
     EXPECT_GT(ui.getBounds(*gui, "cancel").x, ui.getBounds(*gui, "save").getRight());
 }
 
+// A horizontal scroll of a right-to-left UI opens at the right end, where its first item lies, and scrolls to the left.
+TEST_F(RightToLeftTest, OpensAHorizontalScrollAtItsRightEnd) {
+    // clang-format off
+    auto gui = ui.mount(R"({"kind": "column", "direction": "rightToLeft", "children": [{"kind": "scroll", "id": "shelf", "axis": "horizontal", "width": 400, "height": 100, "align": "start", "children": [
+        {"kind": "row", "gap": 0, "children": [{"kind": "spacer", "id": "first", "width": 300}, {"kind": "spacer", "id": "second", "width": 300}, {"kind": "spacer", "id": "last", "width": 300}]}
+    ]}]})");
+    // clang-format on
+    ui.frames(2);
+    const math::Rect2D shelf = ui.getBounds(*gui, "shelf");
+    EXPECT_EQ(ui.getBounds(*gui, "first").getRight(), shelf.getRight());
+
+    gui->command(ui.getUi().getContext(), "shelf", "scrollTo", {{"node", "last"}, {"animated", false}});
+    ui.frames(2);
+    EXPECT_EQ(ui.getBounds(*gui, "last").x, shelf.x);
+}
+
 // The options of a horizontal radio group run from the right in a right-to-left UI, so a click near the right end picks the first option.
 TEST_F(RightToLeftTest, RunsHorizontalRadioOptionsFromTheRight) {
     auto gui = ui.mount(R"({"kind": "column", "direction": "rightToLeft", "padding": 20, "children": [{"kind": "radioGroup", "id": "speed", "horizontal": true, "align": "stretch", "items": [{"id": "slow", "text": "Slow"}, {"id": "fast", "text": "Fast"}], "selected": "fast"}]})");
