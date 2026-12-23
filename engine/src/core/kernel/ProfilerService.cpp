@@ -26,8 +26,8 @@ void ProfilerService::endZone() {
 }
 
 void ProfilerService::addSink(HaylenCallback sink, const ProfilerClient::SinkOptions& options) {
-    const Lifetime owner = lifetimes.toLifetime(options.owner);
     const std::shared_ptr<ContractCallback> held = lifetimes.releaseOnEnd(options.owner, ContractCallback(sink));
+    const Lifetime owner = lifetimes.toLifetime(options.owner);
     // clang-format off
     profiler.addSink([this, held](const debug::Profiler::Zone& zone) {
         const ProfilerClient::Zone record{.name = zone.name, .depth = zone.depth, .start = zone.start, .seconds = zone.seconds, .next = nullptr};
