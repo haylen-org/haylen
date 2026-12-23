@@ -475,7 +475,7 @@ TEST_F(WebSocketTest, RefusesMessagesLargerThanTheLimit) {
             code = reason.code;
         });
         // clang-format on
-        socket.closed.connect([&closedCode](int code, std::string_view) { closedCode = code; });
+        socket.closed.connect([&closedCode](int reason, std::string_view) { closedCode = reason; });
 
         ASSERT_TRUE(pumpUntil(socket, [&] { return socket.getState() == WebSocket::State::Open; }));
         socket.send("abcd");

@@ -31,7 +31,7 @@ TEST_F(TreeMesher3DTest, WrapsTheWoodInBarkAndLeavesThatFaceOutward) {
         const std::uint32_t third = geometry.indices[corner + 2];
         const math::Vec3 face = math::Vec3::cross(geometry.positions[second] - geometry.positions[first], geometry.positions[third] - geometry.positions[first]);
         const math::Vec3 normal = geometry.normals[first] + geometry.normals[second] + geometry.normals[third];
-        inward += math::Vec3::dot(face, normal) <= 0.0F ? 1 : 0;
+        inward += math::Vec3::dot(face, normal) <= 0.0F ? 1U : 0U;
     }
     EXPECT_EQ(inward, 0U);
 }

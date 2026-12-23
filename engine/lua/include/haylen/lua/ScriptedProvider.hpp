@@ -147,7 +147,7 @@ class ScriptedProvider {
     // The tasks that wait for the promises of the calls, which end with the table.
     std::vector<std::weak_ptr<Task>> answers;
     mutable std::uint32_t runningCalls = 0;
-    bool finished = false;
+    bool ended = false;
 };
 
 } // namespace haylen::lua

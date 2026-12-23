@@ -38,7 +38,7 @@ class Sprite3DTest : public ::testing::Test {
 
     // Where a corner of the picture of the instance lands in the world, from the top left at 0 to the bottom right at 1.
     [[nodiscard]] math::Vec3 getCorner(std::size_t index, math::Vec2 corner) const {
-        const math::Box3D& quad = world.getInstances().meshes[index].getBox();
+        const math::Box3D quad = world.getInstances().meshes[index].getBox();
         const math::Vec3 point{quad.min.x + (quad.max.x - quad.min.x) * corner.x, quad.max.y + (quad.min.y - quad.max.y) * corner.y, 0.0F};
         return world.getInstances().transforms[index].apply(point);
     }

@@ -286,8 +286,10 @@ TEST_F(ModelExport3DTest, KeepsTheMeshesAndTheirMaterials) {
         app.frames(1);
         ASSERT_EQ(getInstances(copy).meshes.size(), 1U);
 
-        const Mesh3D& mesh = getInstances(copy).meshes[0];
-        const Mesh3D& expected = getInstances(source).meshes[0];
+        const RenderWorld3D::Instances copied = getInstances(copy);
+        const RenderWorld3D::Instances placed = getInstances(source);
+        const Mesh3D& mesh = copied.meshes[0];
+        const Mesh3D& expected = placed.meshes[0];
         EXPECT_EQ(mesh.getIndexCount(), expected.getIndexCount());
         EXPECT_EQ(mesh.getBox(), expected.getBox());
         ASSERT_EQ(mesh.getLods().size(), expected.getLods().size());
@@ -295,8 +297,8 @@ TEST_F(ModelExport3DTest, KeepsTheMeshesAndTheirMaterials) {
             EXPECT_FLOAT_EQ(mesh.getLods()[level].screenSize, expected.getLods()[level].screenSize);
         }
 
-        const Material3D::Options& material = getInstances(copy).materials[0].at(0).getOptions();
-        const Material3D::Options& options = getInstances(source).materials[0].at(0).getOptions();
+        const Material3D::Options& material = copied.materials[0].at(0).getOptions();
+        const Material3D::Options& options = placed.materials[0].at(0).getOptions();
         expectNear(material.baseColor, options.baseColor);
         EXPECT_FLOAT_EQ(material.metallic, options.metallic);
         EXPECT_FLOAT_EQ(material.roughness, options.roughness);
@@ -381,8 +383,9 @@ TEST_F(ModelExport3DTest, KeepsTheMotionOfWhatTheNodesHold) {
     EXPECT_FLOAT_EQ(root.find("Sign").getPosition().y, 1.0F);
     EXPECT_FLOAT_EQ(graphics().getLight(root.find("Lamp").findComponent(graphics().getLightType())).intensity, 20.0F);
     EXPECT_FLOAT_EQ(graphics().getCamera(root.find("Lens").findComponent(graphics().getCameraType())).fieldOfView, 1.0F);
-    ASSERT_EQ(getInstances(copy).materials.size(), 1U);
-    const Material3D::Options& material = getInstances(copy).materials[0].at(0).getOptions();
+    const RenderWorld3D::Instances copied = getInstances(copy);
+    ASSERT_EQ(copied.materials.size(), 1U);
+    const Material3D::Options& material = copied.materials[0].at(0).getOptions();
     EXPECT_NEAR(material.baseColor.getLinear().r, 0.5F, kNear);
     EXPECT_NEAR(material.baseColor.getLinear().b, 0.5F, kNear);
     EXPECT_FLOAT_EQ(material.baseColorTransform.offset.x, 0.25F);

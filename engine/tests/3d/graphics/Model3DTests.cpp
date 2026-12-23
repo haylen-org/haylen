@@ -982,7 +982,7 @@ TEST_F(Model3DTest, AnimatesTheMorphWeightsOfAMesh) {
     states.play("Held", 0.0F, {.seconds = 1.0F});
     animator.setPaused(false);
     app.frames(1, 0.1);
-    const std::vector<float>& mixed = renderWorld->getInstances().morphWeights[0];
+    const std::vector<float> mixed = renderWorld->getInstances().morphWeights[0];
     EXPECT_NEAR(mixed[0], 0.5F + (0.5F * 0.1F), 1e-4F);
     EXPECT_NEAR(mixed[1], 0.5F + (0.5F * 0.1F), 1e-4F);
 }

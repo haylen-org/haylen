@@ -180,7 +180,7 @@ TEST_P(GpuModelAtlas3DTest, ShadesAModelByItselfAlone) {
     ASSERT_EQ(bright.size(), beside.size());
     std::size_t darker = 0;
     for (std::size_t index = 0; index < bright.size(); ++index) {
-        darker += bright[index] - beside[index] > 0.1F ? 1 : 0;
+        darker += bright[index] - beside[index] > 0.1F ? 1U : 0U;
     }
 
     EXPECT_GT(darker, 100U) << "The top of the table shades its foot.";

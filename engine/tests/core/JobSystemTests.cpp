@@ -240,7 +240,7 @@ TEST_F(JobSystemTest, RunsItsJobsOnTheThreadsOfAnExecutor) {
             jobs.schedule([&] {
                 const std::scoped_lock lock(mutex);
                 ++ran;
-                onExecutor += std::this_thread::get_id() == executor.getThread() ? 1 : 0;
+                onExecutor += std::this_thread::get_id() == executor.getThread() ? 1U : 0U;
                 finished.notify_all();
             }, {.pool = index % 2 == 0 ? JobSystem::Pool::Task : JobSystem::Pool::Io});
             // clang-format on

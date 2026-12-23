@@ -152,10 +152,10 @@ void Services::provide(RuntimePlugin& runtime, const std::shared_ptr<Accessibili
                 accessibility->addPlug(view, accessible);
             }
         },
-        .place = [children](std::uint64_t window, std::uint32_t output, const NativeViewClient::Frame& frame, NativeViewsClient::Interaction interaction) { children->place(window, output, frame, interaction != NativeViewsClient::Interaction::None); },
-        .forget = [children, accessibility](std::uint64_t view, std::uint64_t window) {
+        .place = [children](std::uint64_t child, std::uint32_t output, const NativeViewClient::Frame& frame, NativeViewsClient::Interaction interaction) { children->place(child, output, frame, interaction != NativeViewsClient::Interaction::None); },
+        .forget = [children, accessibility](std::uint64_t view, std::uint64_t child) {
             accessibility->removePlug(view);
-            children->forget(window);
+            children->forget(child);
         },
         .blur = [children](std::uint32_t output) { children->blur(output); },
         .commit = [children] { children->commit(); },

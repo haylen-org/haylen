@@ -48,7 +48,7 @@ class AudioEffectTest : public MixerFixture {
     [[nodiscard]] static std::size_t crossingsOf(const std::vector<float>& samples) {
         std::size_t crossings = 0;
         for (std::size_t index = 1; index < samples.size(); ++index) {
-            crossings += (samples[index - 1] < 0.0F) != (samples[index] < 0.0F) ? 1 : 0;
+            crossings += (samples[index - 1] < 0.0F) != (samples[index] < 0.0F) ? 1U : 0U;
         }
 
         return crossings;
@@ -332,7 +332,7 @@ TEST_F(AudioEffectTest, DistortionAndBitcrusherBendTheWave) {
     std::size_t changes = 0;
     for (std::size_t index = 0; index < left.size(); ++index) {
         EXPECT_NEAR(std::remainder(left[index], 0.5F), 0.0F, 1e-5F) << "Sample " << index << " is " << left[index] << ".";
-        changes += index > 0 && left[index] != left[index - 1] ? 1 : 0;
+        changes += index > 0 && left[index] != left[index - 1] ? 1U : 0U;
     }
 
     EXPECT_GT(changes, 0U);

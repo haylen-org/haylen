@@ -51,9 +51,14 @@ class MixerFixture : public ::testing::Test {
 
     // The decoders of the engine, without the decoders of plugins, which last as long as the program.
     [[nodiscard]] static const Decoders& getDecoders() {
-        static core::LifetimeSource& owner = *new core::LifetimeSource();
-        static const Decoders& decoders = addEngineDecoders(*new Decoders(), owner.getLifetime());
+        static const Decoders& decoders = makeEngineDecoders();
         return decoders;
+    }
+
+    [[nodiscard]] static const Decoders& makeEngineDecoders() {
+        static core::LifetimeSource& owner = *new core::LifetimeSource();
+        const core::Lifetime lifetime = owner.getLifetime();
+        return addEngineDecoders(*new Decoders(), lifetime);
     }
 
     // Adds the decoders of the engine in the order that their built-in plugins add them, so the one of Ogg Vorbis answers first.

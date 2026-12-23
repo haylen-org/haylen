@@ -62,13 +62,13 @@ bool ScriptedProvider::gives(std::string_view service, const void* value) const 
 }
 
 bool ScriptedProvider::isFinished() const noexcept {
-    return finished && runningCalls == 0 && std::ranges::all_of(answers, [](const std::weak_ptr<Task>& answer) { return answer.expired(); });
+    return ended && runningCalls == 0 && std::ranges::all_of(answers, [](const std::weak_ptr<Task>& answer) { return answer.expired(); });
 }
 
 void ScriptedProvider::finish() noexcept {
     const std::shared_ptr<ScriptedProvider> last = std::move(held);
     table.reset();
-    finished = true;
+    ended = true;
 }
 
 lua_State* ScriptedProvider::requireState(const char* function) const {

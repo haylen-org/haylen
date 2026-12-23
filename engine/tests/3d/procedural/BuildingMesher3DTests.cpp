@@ -49,7 +49,7 @@ class BuildingMesher3DTest : public ::testing::Test {
         for (std::size_t corner = 0; corner < geometry.indices.size(); corner += 3) {
             const std::uint32_t first = geometry.indices[corner];
             const math::Vec3 face = math::Vec3::cross(geometry.positions[geometry.indices[corner + 1]] - geometry.positions[first], geometry.positions[geometry.indices[corner + 2]] - geometry.positions[first]);
-            inward += math::Vec3::dot(face, geometry.normals[first]) <= 0.0F ? 1 : 0;
+            inward += math::Vec3::dot(face, geometry.normals[first]) <= 0.0F ? 1U : 0U;
         }
         return inward;
     }

@@ -43,7 +43,7 @@ void ImmediateGuiPlugin::stop(core::Engine& engine) {
 
 void ImmediateGuiPlugin::Description::describe(ui::AccessibilityTree& tree, const ui::Context& context) {
     using Element = platform::AccessibilityElement;
-    const std::uint8_t states = state.buttonFocused ? Element::Focused : 0U;
+    const std::uint8_t states = state.buttonFocused ? std::uint8_t{Element::Focused} : std::uint8_t{0};
     tree.addProvided(context, {.id = kButtonElement, .bounds = kButton, .role = Element::Role::Button, .label = "Fire", .states = states, .actions = Element::Activate});
     tree.addProvided(context, {.id = kFieldElement, .bounds = kField, .role = Element::Role::TextField, .label = "Call sign", .value = state.text});
 }

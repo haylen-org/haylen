@@ -95,12 +95,12 @@ TEST_F(RenderState3DTest, WritesOnlyTheChannelsOfItsMaterial) {
 // Every blend, every test of depth, a bias of depth, flat shading and a dither make pipelines that the device takes, and their surfaces draw.
 TEST_F(RenderState3DTest, DrawsEveryBlendAndTestOfDepth) {
     using Blend = Material3D::Blend;
-    using Test = Material3D::DepthTest;
+    using DepthTest = Material3D::DepthTest;
     for (const Blend blend : {Blend::Normal, Blend::Additive, Blend::Subtractive, Blend::Multiply, Blend::Premultiplied, Blend::Custom}) {
         addBox(Material3D::create({.alphaMode = Material3D::AlphaMode::Blend, .blend = blend, .blendEquation = {.colorOperation = gpu::Device::BlendOperation::Maximum}, .renderOrder = static_cast<int>(blend)}));
     }
 
-    for (const Test test : {Test::Nearer, Test::NearerOrEqual, Test::Equal, Test::Farther, Test::FartherOrEqual, Test::NotEqual, Test::Always, Test::Never}) {
+    for (const DepthTest test : {DepthTest::Nearer, DepthTest::NearerOrEqual, DepthTest::Equal, DepthTest::Farther, DepthTest::FartherOrEqual, DepthTest::NotEqual, DepthTest::Always, DepthTest::Never}) {
         addBox(Material3D::create({.depthTest = test, .depthBias = 2.0F, .depthBiasSlope = 1.0F, .flatShading = true, .dither = true}));
     }
 

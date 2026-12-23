@@ -1026,7 +1026,7 @@ TEST_P(GpuMaterial3DTest, LightsTheLayerOfATerrainAsAMaterialOfItsColor) {
     material.setTexture("terrain_normals", device.createTexture(kLayer, math::Color::white(), {.colorSpace = graphics::Texture::ColorSpace::Linear}));
 
     const auto terrain = std::make_shared<terrain3d::Terrain3D>(terrain3d::Terrain3D::Options{.resolution = 17, .size = 64.0F, .position = {-32.0F, 0.0F, -32.0F}, .chunkCells = 8, .layers = 1});
-    terrain3d::TerrainSurface3D surface({.layers = {{.roughness = 1.0F, .normalStrength = 0.0F}}});
+    terrain3d::TerrainSurface3D ground({.layers = {{.roughness = 1.0F, .normalStrength = 0.0F}}});
     world = std::make_shared<graphics3d::RenderWorld3D>();
     static_cast<void>(world->add({.mesh = makeQuad(20.0F), .materials = {material}, .transform = placedAt({})}));
     addSun(toward);
@@ -1034,7 +1034,7 @@ TEST_P(GpuMaterial3DTest, LightsTheLayerOfATerrainAsAMaterialOfItsColor) {
     for (const graphics::Texture::ColorSpace colorSpace : {graphics::Texture::ColorSpace::Srgb, graphics::Texture::ColorSpace::Linear}) {
         const math::Color stored = colorSpace == graphics::Texture::ColorSpace::Srgb ? gray : gray.getLinear();
         material.setTexture("terrain_colors", device.createTexture(kLayer, stored, {.colorSpace = colorSpace}));
-        surface.update(device, terrain, material);
+        ground.update(device, terrain, material);
         const graphics::Device::TargetLight drawn = readLight(3);
         for (const std::array<int, 2>& pixel : kPixels) {
             expectLight(getLight(drawn, pixel[0], pixel[1]), getLight(expected, pixel[0], pixel[1]), 0.002F, pixel[0], pixel[1], core::EnumNames<graphics::Texture::ColorSpace>::name(colorSpace));

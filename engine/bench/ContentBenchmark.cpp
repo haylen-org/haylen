@@ -106,9 +106,9 @@ class ContentBenchmark final {
         // Lua modules ship as bytecode, and maps and images load from the folder in development and from the release the way an app loads them.
         report("Load a Lua module of 2 MiB from its text in the folder", [&] { loadChunk(folder->read("source/world.lua"), "t"); }, 0.0);
         report("Load the same module as bytecode from the release", [&] { loadChunk(release->read("source/world.lua"), "b"); }, 0.0);
-        report("Read and parse a map of JSON from the folder", [&] { static_cast<void>(core::Json::parse(folder->readAssetText("maps/island.json"))); }, 0.0);
-        report("Read and parse the map from the release", [&] { static_cast<void>(core::Json::parse(release->readAssetText("maps/island.json"))); }, 0.0);
-        report("Read the map cooked as CBOR from the release", [&] { static_cast<void>(core::Json::from_cbor(release->read("content/maps/island.cbor"))); }, 0.0);
+        report("Read and parse a map of JSON from the folder", [&] { checkMap(core::Json::parse(folder->readAssetText("maps/island.json"))); }, 0.0);
+        report("Read and parse the map from the release", [&] { checkMap(core::Json::parse(release->readAssetText("maps/island.json"))); }, 0.0);
+        report("Read the map cooked as CBOR from the release", [&] { checkMap(core::Json::from_cbor(release->read("content/maps/island.cbor"))); }, 0.0);
         report("Read and decode a 1024 px PNG from the folder", [&] { static_cast<void>(graphics::Image::decode(folder->read("content/images/scene.png"))); }, 0.0);
         report("Read and decode the PNG from the release", [&] { static_cast<void>(graphics::Image::decode(release->read("content/images/scene.png"))); }, 0.0);
         report("Read the same pixels raw from the folder", [&] { static_cast<void>(folder->read("content/images/scene.rgba")); }, 0.0);
@@ -303,6 +303,12 @@ class ContentBenchmark final {
         }
 
         return module + "return world\n";
+    }
+
+    static void checkMap(const core::Json& map) {
+        if (map.empty()) {
+            std::fprintf(stderr, "The map of the benchmark holds nothing.\n");
+        }
     }
 
     static void loadChunk(std::span<const std::uint8_t> chunk, const char* mode) {
