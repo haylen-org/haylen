@@ -83,7 +83,7 @@ While the app halts, the editor lets it go on or steps:
 | Continue | It runs until a breakpoint, a pause or an error halts it again. |
 | Step over | It halts at the next line of the same coroutine, at the same depth of calls or above. |
 | Step in | It halts at the next line of the same coroutine, also inside a function that the line calls or a coroutine that it resumes. |
-| Step out | It halts at the next line of the same coroutine after the current function returns. |
+| Step out | It halts at the next line of the same coroutine after the current function returns, which for a function that the engine called is the next line that the engine runs. |
 | Pause | It halts at the next line of Lua that runs, in any coroutine. |
 
 Steps follow the coroutine that halted, also across the `await` of a task of the async library. A step over `timer.waitAsync(1):await()` lets every other coroutine and every frame run while the task waits, and halts at the line after the `await` in the frame where the task goes on. A step that leaves the last function of a coroutine halts at the next line of Lua that runs anywhere.
@@ -94,7 +94,7 @@ The filter `Uncaught errors` of the editor, which is on by default, halts the ap
 
 ## Values and evaluations
 
-Every frame of the stack has three scopes: `Locals`, with the arguments and locals of the function and its extra arguments as `(vararg 1)` and on, `Upvalues`, and `Globals`, which are the globals that the function sees. A table opens into its keys and values, sorted with the integer keys first, and its metatable as `(metatable)`. An object of a bound type, such as a sprite, a camera or a body, opens into the properties that its type declares, which the getters of the engine read, then its metatable and its user values. A function opens into its upvalues. A value whose metatable has the field `__name` shows that name, such as `Sprite: 0x6000...`.
+Every frame of the stack has three scopes: `Locals`, with the arguments and locals of the function and its extra arguments as `(vararg 1)` and on, `Upvalues`, and `Globals`, which are the globals that the function sees. A table opens into its keys and values, sorted with the integer keys first, and its metatable as `(metatable)`. An object of a bound type, such as a sprite, a camera or a body, opens into the properties that its type declares, which the getters of the engine read, then its metatable and its user values. A function opens into its upvalues. A value whose metatable has the field `__name` shows that name, such as `Sprite: 0x6000...`. A value opens into at most 1,000 lines, and a last line `(more)` tells how many values do not show.
 
 Looking never runs code of the app. The debugger reads every value raw, so no `__index`, `__pairs`, `__len` or `__tostring` metamethod runs, the properties of bound objects come from the native getters of the engine, and the garbage collector holds while the app halts, so no finalizer runs either.
 

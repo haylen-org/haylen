@@ -18,7 +18,7 @@ class HaltedStack final {
     // The longest text of a string value that a variable shows.
     static constexpr std::size_t kMaxText = 1000;
 
-    // The most values that one expansion lists, which the client pages through beyond that.
+    // The most values that one expansion lists when the client names no count, whose last line then tells how many more there are.
     static constexpr int kMaxChildren = 1000;
 
     // The most frames that a kept view holds, the innermost ones.

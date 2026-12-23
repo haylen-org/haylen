@@ -207,6 +207,10 @@ haylen::core::Json HaltedStack::getVariables(int reference, int start, int count
         variables.push_back(std::move(children[static_cast<std::size_t>(index)].variable));
     }
 
+    if (const int hidden = static_cast<int>(children.size()) - from - limit; count <= 0 && hidden > 0) {
+        variables.push_back({{"name", "(more)"}, {"value", std::to_string(hidden) + " more values do not show. Evaluate their keys to read them."}, {"variablesReference", 0}});
+    }
+
     return {{"variables", std::move(variables)}};
 }
 
