@@ -72,10 +72,8 @@ class ShaderStages:
         self.folder.mkdir(parents=True, exist_ok=True)
         objects = self.bucket.list(f"{ShaderStages.PREFIX}/{kind}/")
         exact = [key for key in objects if key.startswith(f"{ShaderStages.PREFIX}/{kind}/{sources}/")]
-        if exact:
-            key = max(exact, key=lambda key: objects[key].size)
-        else:
-            key = max(objects, key=lambda key: objects[key].stored, default=None)
+        # A job that failed halfway saves fewer stages of the same sources than one that ended.
+        key = max(exact, key=lambda key: objects[key].size) if exact else max(objects, key=lambda key: objects[key].stored, default=None)
         if key is None:
             print(f'The bucket holds no stages of "{kind}" yet, so the job compiles every stage.')
         else:
