@@ -1155,7 +1155,7 @@ std::string Accessibility::getLocalizedRoleName(const Object& object) const {
     if (object.kind == Object::Kind::Element) {
         const std::optional<AccessibilityElement> element = findElement(object);
         if (element && !element->roleDescription.empty()) {
-            return element->roleDescription;
+            return core::Utf8::toValid(element->roleDescription);
         }
     }
 
