@@ -26,25 +26,25 @@
 
 namespace haylen::graphics3d {
 
-ModelData3D ModelData3D::fromGltf(const gltf::Document& document, const gpu::Device::Capabilities& device, const graphics::ImageDecoders& decoders) {
+ModelData3D ModelData3D::fromGltf(const gltf::Document& document, const gpu::Device::Capabilities& device, const graphics::ImageDecoders& decoders, bool contours) {
     ModelData3D data;
     GltfMaterial3D::Result materials = GltfMaterial3D::read(document, device, decoders);
     data.textures = std::move(materials.textures);
     data.materials = std::move(materials.materials);
     data.environment = GltfEnvironment3D::read(document, decoders, data.textures);
-    data.readShapes(document);
+    data.readShapes(document, contours);
     return data;
 }
 
 ModelData3D ModelData3D::fromGltfWithoutImages(const gltf::Document& document) {
     ModelData3D data;
     data.materials = GltfMaterial3D::readWithoutImages(document).materials;
-    data.readShapes(document);
+    data.readShapes(document, false);
     return data;
 }
 
 // The meshes read the sets of texture coordinates that the materials take, so the materials come first.
-void ModelData3D::readShapes(const gltf::Document& document) {
+void ModelData3D::readShapes(const gltf::Document& document, bool contours) {
     file = document.file;
     if (const core::Json* packet = document.findXmpPacket(document.asset.extensions)) {
         metadata = *packet;
@@ -52,8 +52,8 @@ void ModelData3D::readShapes(const gltf::Document& document) {
 
     readSkins(document);
     readNodes(document);
-    readMeshes(document);
-    readLevels(document);
+    readMeshes(document, contours);
+    readLevels(document, contours);
     splitSplats();
     variants = document.variants;
     readScenes(document);
@@ -241,7 +241,7 @@ RenderWorld3D::LightOptions ModelData3D::readLight(const gltf::Light& light) {
 }
 
 // A mesh that a node bends with a skin takes the joints and weights of its vertices against the largest skin that bends it.
-void ModelData3D::readMeshes(const gltf::Document& document) {
+void ModelData3D::readMeshes(const gltf::Document& document, bool contours) {
     meshes.reserve(document.meshes.size());
     for (std::size_t mesh = 0; mesh < document.meshes.size(); ++mesh) {
         std::size_t jointCount = 0;
@@ -253,12 +253,13 @@ void ModelData3D::readMeshes(const gltf::Document& document) {
 
         GltfMesh3D::Result read = GltfMesh3D::read(document, mesh, jointCount, materials);
         skippedPrimitives += read.skippedPrimitives;
+        read.mesh.contourNormals = contours ? read.mesh.data.makeContourNormals() : std::vector<math::Vec3>{};
         meshes.push_back(std::move(read.mesh));
     }
 }
 
 // A node of `MSFT_lod` with the shares of the screen of its levels draws one mesh of its own, whose levels of detail are the meshes of the nodes of its levels in the place of its mesh. A level takes the share of the side of the view whose square is the share of the screen of the file.
-void ModelData3D::readLevels(const gltf::Document& document) {
+void ModelData3D::readLevels(const gltf::Document& document, bool contours) {
     for (std::size_t index = 0; index < document.nodes.size(); ++index) {
         const gltf::Node& source = document.nodes[index];
         if (source.lodCoverages.empty()) {
@@ -278,6 +279,7 @@ void ModelData3D::readLevels(const gltf::Document& document) {
         const std::size_t jointCount = source.skin ? document.skins[*source.skin].joints.size() : 0;
         GltfMesh3D::Result read = GltfMesh3D::readLevels(document, index, levelMeshes, screenSizes, jointCount, materials);
         nodes[index].mesh = meshes.size();
+        read.mesh.contourNormals = contours ? read.mesh.data.makeContourNormals() : std::vector<math::Vec3>{};
         meshes.push_back(std::move(read.mesh));
     }
 }

@@ -22,11 +22,13 @@
 #include "3d/nodes/Nodes3DBinding.hpp"
 #include "haylen/3d/animation/Animation3DPlugin.hpp"
 #include "haylen/3d/gltf/Reader.hpp"
+#include "haylen/3d/graphics/Features3D.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/ModelData3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/ImageDecoders.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
@@ -66,9 +68,9 @@ int Model3DBinding::createAsync(lua_State* L) {
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const lua::Promise promise(engine);
     // clang-format off
-    engine.getJobs().run([bytes, name, capabilities = engine.getGraphics().getGpu().getCapabilities(), &decoders = engine.getService<haylen::graphics::ImageDecoders>()] {
+    engine.getJobs().run([bytes, name, capabilities = engine.getGraphics().getGpu().getCapabilities(), &decoders = engine.getService<haylen::graphics::ImageDecoders>(), contours = !engine.getGraphics().leavesOut(haylen::graphics3d::Features3D::kContours)] {
         const haylen::gltf::Document document = haylen::gltf::Reader::read(*bytes, name);
-        return std::make_shared<const ModelData3D>(ModelData3D::fromGltf(document, capabilities, decoders));
+        return std::make_shared<const ModelData3D>(ModelData3D::fromGltf(document, capabilities, decoders, contours));
     }, [promise, &engine](haylen::core::JobSystem::Result<std::shared_ptr<const ModelData3D>> result) {
         if (!result.isOk()) {
             promise.reject(std::move(result.error));

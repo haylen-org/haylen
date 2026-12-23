@@ -211,6 +211,15 @@ class RenderWorld3D final {
     // The floats of one instance in `writeTransforms`: the position and the rotation as `x`, `y`, `z` and `w`, the layout in which 3D physics bodies and 3D nodes hand over their transforms.
     static constexpr std::size_t kTransformFloats = 7;
 
+    // How far the contours of the materials of an instance reach past its surface: the widest line in meters of the mesh, and the widest in points of the screen.
+    struct ContourReach {
+        float meters = 0.0F;
+        float points = 0.0F;
+
+        // The reach of these lines and of the contour of the material.
+        [[nodiscard]] ContourReach join(const Material3D& material) const noexcept;
+    };
+
     // The arrays of the instances, one entry for each instance at the same place in every array, which the renderer reads, with the slot of the handle of each instance and the generation of each slot, which together tell the instance that a place holds, and 1 at each place whose instance teleported since the renderer last took the changes. The palette of each instance holds the rows of its matrices, 12 floats for each joint of the skin of its mesh, its morph weights one for each target of its mesh, and its deformation version changes with each of them and with the way its skin bends, to a number that no other instance of the world took, and 1 marks each place whose skin bends by dual quaternions. The copies of a batch take the palette and the morph weights of their instance. The scale of each instance is negative on x for a matrix that mirrors its mesh. A removal moves the last instance into the place it leaves.
     struct Instances {
         std::span<const Mesh3D> meshes;
@@ -218,6 +227,7 @@ class RenderWorld3D final {
         std::span<const math::Mat4> transforms;
         std::span<const math::Vec3> scales;
         std::span<const math::Sphere3D> bounds;
+        std::span<const ContourReach> contours;
         std::span<const math::Color> tints;
         std::span<const math::Vec4> customData;
         std::span<const std::uint32_t> layers;
@@ -603,6 +613,7 @@ class RenderWorld3D final {
     static void checkOutline(const std::optional<Outline>& value);
     void checkBatchable(std::uint32_t place) const;
     static void checkMaterials(const std::vector<Material3D>& value);
+    [[nodiscard]] static ContourReach measureContours(std::span<const Material3D> value) noexcept;
 
     std::vector<Mesh3D> meshes;
     std::vector<std::vector<Material3D>> materials;
@@ -611,6 +622,8 @@ class RenderWorld3D final {
     std::vector<std::uint8_t> sheared;
     std::vector<Placement> placements;
     std::vector<math::Sphere3D> bounds;
+    std::vector<ContourReach> contours;
+    std::uint32_t contourChanges = 0;
     std::vector<math::Color> tints;
     std::vector<math::Vec4> customData;
     std::vector<std::uint32_t> layers;

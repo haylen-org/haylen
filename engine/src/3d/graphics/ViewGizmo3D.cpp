@@ -59,10 +59,10 @@ void ViewGizmo3D::prepare() {
         return;
     }
 
-    sphere = Mesh3D::create(device, Primitives3D::sphere({.radius = 1.0F, .widthSegments = 24, .heightSegments = 12, .tangents = false}));
+    sphere = Mesh3D::create(device, Primitives3D::sphere({.radius = 1.0F, .widthSegments = 24, .heightSegments = 12, .tangents = false}), {.contour = false});
     const math::Mat4 standUp = math::Mat4::compose({0.0F, 0.0F, 0.5F}, math::Quat::fromAxisAngle(math::Vec3::right(), math::Math::kHalfPi), {1.0F, 1.0F, 1.0F});
     const MeshData3D cylinder = Primitives3D::cylinder({.topRadius = 1.0F, .bottomRadius = 1.0F, .height = 1.0F, .radialSegments = 12, .heightSegments = 1, .capped = true, .tangents = false});
-    line = Mesh3D::create(device, MeshTools3D::merge(std::span(&cylinder, 1), std::span(&standUp, 1)));
+    line = Mesh3D::create(device, MeshTools3D::merge(std::span(&cylinder, 1), std::span(&standUp, 1)), {.contour = false});
 
     Material3D::Options surface{};
     surface.model = Material3D::Model::Unlit;

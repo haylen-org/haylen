@@ -276,7 +276,7 @@ int Graphics3DBinding::setFur(lua_State* L) {
 }
 
 int Graphics3DBinding::newImpostorMesh(lua_State* L) {
-    lua::Userdata::emplace<haylen::graphics3d::Mesh3D>(L, haylen::graphics3d::Mesh3D::create(lua::Runtime::getEngine(L).getGraphics(), haylen::graphics3d::Impostor3D::makeQuad()));
+    lua::Userdata::emplace<haylen::graphics3d::Mesh3D>(L, haylen::graphics3d::Mesh3D::create(lua::Runtime::getEngine(L).getGraphics(), haylen::graphics3d::Impostor3D::makeQuad(), {.contour = false}));
     return 1;
 }
 

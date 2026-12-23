@@ -16,6 +16,7 @@
 #include "3d/animation/MorphTargets3DBinding.hpp"
 #include "3d/animation/Skin3DBinding.hpp"
 #include "3d/graphics/MeshPool3DBinding.hpp"
+#include "haylen/3d/graphics/Features3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/graphics/Device.hpp"
@@ -134,12 +135,12 @@ int Mesh3DBinding::createAsync(lua_State* L) {
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const lua::Promise promise(engine);
     // clang-format off
-    engine.getJobs().run([request] {
+    engine.getJobs().run([request, contours = !engine.getGraphics().leavesOut(haylen::graphics3d::Features3D::kContours)] {
         if (request->steps) {
             prepare(request->data, *request->steps);
         }
 
-        if (request->settings.contour && !request->settings.dynamic) {
+        if (contours && request->settings.contour && !request->settings.dynamic) {
             request->contourNormals = request->data.makeContourNormals();
         }
 

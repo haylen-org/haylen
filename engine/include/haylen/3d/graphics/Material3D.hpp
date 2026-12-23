@@ -477,6 +477,9 @@ class Material3D final {
 
     [[nodiscard]] bool hasContour() const noexcept;
 
+    // How often the width or the unit of the contour of any material changed since the process started, so a world measures the lines of its instances again only when one did.
+    [[nodiscard]] static std::uint32_t getContourChanges() noexcept;
+
     // Makes the material that draws the contour with the contour surface of the engine, or takes what changed since into it, which the renderer does on the frame thread before it draws a contour, and returns that material, invalid until then.
     void prepareContour(const graphics::Shader& shader) const;
     [[nodiscard]] const Material3D& getContour() const noexcept;
@@ -527,6 +530,7 @@ class Material3D final {
     static void checkRaw(const Options& options);
     static void checkModel(const Options& options);
     static void checkContour(const Options& options);
+    void takeOptions(const Options& value);
     [[nodiscard]] static bool isRawShader(const graphics::Shader& shader);
     [[nodiscard]] static bool drawsShells(const graphics::Shader& shader);
     static void checkTexture(const graphics::Texture& texture, std::string_view role);

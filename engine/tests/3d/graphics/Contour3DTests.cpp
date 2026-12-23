@@ -219,6 +219,34 @@ TEST_F(Contour3DTest, NamesTheNormalsThatTheContourOfADynamicMeshNeeds) {
     EXPECT_EQ(std::string(fixture.engine().getError()->what()), "The contour of a material moves the vertices of the mesh it draws out along their normals, which the mesh lacks. Give the mesh normals, or set the contour width of the material to 0.");
 }
 
+// The line reaches past the bounds of its instance, so an instance whose bounds just left the view draws until its line left too, by the width in meters with the scale of the instance or by the width in points at its distance, and it follows a width that changes.
+TEST_F(Contour3DTest, DrawsAnInstanceUntilItsLineLeftTheView) {
+    camera.position = {0.0F, 0.0F, 6.0F};
+    const float slope = std::tan(camera.fieldOfView * 0.5F);
+
+    // The center lies past the top of the view by the radius of the box and a tenth of a meter more, measured across the top, and the instance draws at twice the size of its mesh.
+    const float height = 6.0F * slope + (box.getSphere().radius * 2.0F + 0.1F) * std::sqrt(1.0F + slope * slope);
+    const Material3D ink = Material3D::create({});
+    static_cast<void>(world->add({.mesh = box, .materials = {ink}, .transform = math::Mat4::compose({0.0F, height, 0.0F}, math::Quat::identity(), {2.0F, 2.0F, 2.0F})}));
+    renderEachFrame();
+    const Renderer3D& renderer = fixture.engine().getService<Renderer3D>();
+    // clang-format off
+    const auto countCulled = [&](float width, Material3D::ContourUnit unit) {
+        Material3D changed = ink;
+        changed.setOptions({.contourWidth = width, .contourUnit = unit});
+        fixture.frames(2);
+        EXPECT_EQ(fixture.engine().getError(), nullptr);
+        return renderer.getStats().culled;
+    };
+    // clang-format on
+    EXPECT_EQ(countCulled(0.0F, Material3D::ContourUnit::Meters), 1U);
+    EXPECT_EQ(countCulled(0.04F, Material3D::ContourUnit::Meters), 1U);
+    EXPECT_EQ(countCulled(0.06F, Material3D::ContourUnit::Meters), 0U);
+    EXPECT_EQ(countCulled(0.1F, Material3D::ContourUnit::Points), 1U);
+    EXPECT_EQ(countCulled(60.0F, Material3D::ContourUnit::Points), 0U);
+    EXPECT_EQ(countCulled(0.0F, Material3D::ContourUnit::Meters), 1U);
+}
+
 TEST_F(Contour3DTest, DrawsTheContoursOfAFrameThatRepeatsWithoutAllocating) {
     Options options{.contourWidth = 0.02F};
     const Material3D ink = Material3D::create(options);

@@ -30,6 +30,7 @@
 #include "haylen/3d/animation/Animation3DPlugin.hpp"
 #include "haylen/3d/animation/Clip3D.hpp"
 #include "haylen/3d/gltf/Reader.hpp"
+#include "haylen/3d/graphics/Features3D.hpp"
 #include "haylen/3d/graphics/LightProfile3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/ModelData3D.hpp"
@@ -106,6 +107,10 @@ void Graphics3DPlugin::start(core::Engine& engine) {
     const core::AppConfig& config = engine.getConfig();
     if (const auto section = config.sections.find(kSection); section != config.sections.end()) {
         settings = RenderSettings3D::readSection(core::JsonReader::fromSection(section->second, io::Path::kAppConfigFile, kSection));
+    }
+
+    if (!settings.features.has(Features3D::kContours)) {
+        engine.getGraphics().leaveOut(Features3D::kContours);
     }
 
     engine.getTypes().add<Material3D>();
@@ -206,9 +211,9 @@ void Graphics3DPlugin::addModelType(core::Engine& engine) {
         .name = "model3d",
         .extensions = {".glb", ".gltf"},
         .normalize = [](const core::Json&) { return core::Json::object(); },
-        .decode = [capabilities = device.getGpu().getCapabilities(), &decoders](assets::Manager::Request& request) {
+        .decode = [capabilities = device.getGpu().getCapabilities(), &decoders, contours = settings.features.has(Features3D::kContours)](assets::Manager::Request& request) {
             const gltf::Document document = gltf::Reader::read(*request.package, request.path, request.bytes);
-            auto data = std::make_shared<const ModelData3D>(ModelData3D::fromGltf(document, capabilities, decoders));
+            auto data = std::make_shared<const ModelData3D>(ModelData3D::fromGltf(document, capabilities, decoders, contours));
             Model3D::Upload upload(*data, capabilities);
             return ModelLoad{.data = std::move(data), .upload = std::move(upload)};
         },
@@ -219,7 +224,7 @@ void Graphics3DPlugin::addModelType(core::Engine& engine) {
         .view = [](std::shared_ptr<Model3D> model) { return Model3D::share(std::move(model)); },
         .reload = [this, &engine, &device, &decoders](const std::shared_ptr<Model3D>& model, assets::Manager::Request& request) {
             const gltf::Document document = gltf::Reader::read(*request.package, request.path, request.bytes);
-            const ModelData3D data = ModelData3D::fromGltf(document, device.getGpu().getCapabilities(), decoders);
+            const ModelData3D data = ModelData3D::fromGltf(document, device.getGpu().getCapabilities(), decoders, settings.features.has(Features3D::kContours));
             copies->reload(*model, createModel(device, data), engine.findService<nodes::NodesPlugin>());
         },
         .upload = [&device](ModelLoad& load, const assets::Manager::Request&) { return load.upload.step(device); },

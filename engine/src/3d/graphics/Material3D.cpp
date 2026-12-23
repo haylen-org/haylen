@@ -39,9 +39,13 @@ struct Material3D::State {
 
     // The numbers taken so far, from any thread that makes materials.
     static std::atomic<std::uint32_t> lastId;
+
+    // The changes of the contours of materials so far, from any thread that changes one.
+    static std::atomic<std::uint32_t> contourChanges;
 };
 
 std::atomic<std::uint32_t> Material3D::State::lastId{0};
+std::atomic<std::uint32_t> Material3D::State::contourChanges{0};
 
 void Material3D::State::pack() {
     const graphics::Shader& shader = options.shader;
@@ -275,6 +279,14 @@ void Material3D::setOptions(const Options& value) {
         return;
     }
 
+    takeOptions(value);
+}
+
+void Material3D::takeOptions(const Options& value) {
+    if (state->options.contourWidth != value.contourWidth || state->options.contourUnit != value.contourUnit) {
+        State::contourChanges.fetch_add(1, std::memory_order_relaxed);
+    }
+
     state->options = value;
     ++state->version;
 }
@@ -284,9 +296,8 @@ void Material3D::assign(const Material3D& source) {
         return;
     }
 
-    state->options = source.state->options;
+    takeOptions(source.state->options);
     state->values = source.state->values;
-    ++state->version;
 }
 
 std::uint32_t Material3D::getId() const noexcept {
@@ -318,6 +329,10 @@ int Material3D::getShells() const {
 
 bool Material3D::hasContour() const noexcept {
     return state->options.contourWidth > 0.0F;
+}
+
+std::uint32_t Material3D::getContourChanges() noexcept {
+    return State::contourChanges.load(std::memory_order_relaxed);
 }
 
 void Material3D::prepareContour(const graphics::Shader& shader) const {

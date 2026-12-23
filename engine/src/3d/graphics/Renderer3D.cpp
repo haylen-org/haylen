@@ -1618,7 +1618,8 @@ struct Renderer3D::State {
     [[nodiscard]] static const Camera3D& getSightCamera(const View& view) noexcept;
     [[nodiscard]] const Stream& getStream(const View& view) const noexcept;
     void drawOccluders(View& view) const;
-    [[nodiscard]] bool isOccluded(const View& view, const RenderWorld3D::Instances& instances, std::uint32_t place) const noexcept;
+    [[nodiscard]] bool isOccluded(const View& view, const RenderWorld3D::Instances& instances, std::uint32_t place, const math::Sphere3D& drawn) const noexcept;
+    [[nodiscard]] math::Sphere3D getDrawnBounds(const View& view, const RenderWorld3D::Instances& instances, std::uint32_t place, const math::Mat4& viewProjection) const noexcept;
     static void keepLevels(View& view) noexcept;
     void orderSplats();
     [[nodiscard]] static bool isCloud(const RenderWorld3D::Instances& instances, const Draw& draw) noexcept;
@@ -3002,9 +3003,12 @@ void Renderer3D::State::loadShaders() {
     }
 
     meshShader = shaders.get("mesh3d");
-    contourShader = shaders.get("contour3d");
     librarySurfaces.push_back(*meshShader);
-    librarySurfaces.push_back(*contourShader);
+    if (shaders.getFeatures().has(Features3D::kContours)) {
+        contourShader = shaders.get("contour3d");
+        librarySurfaces.push_back(*contourShader);
+    }
+
     for (const auto& [name, package] : Shaders3D::kSurfaces) {
         if (!shaders.getFeatures().findMissingPackage(package)) {
             librarySurfaces.push_back(shaders.get(package));
@@ -3976,6 +3980,10 @@ void Renderer3D::State::prepareContours(const View& view) const {
             continue;
         }
 
+        if (!contourShader) {
+            throw std::invalid_argument(Features3D::describeMissing(Features3D::kContours));
+        }
+
         const Mesh3D& mesh = instances.meshes[draw.place];
         if (!mesh.has(MeshData3D::Semantic::Normal) && !mesh.getContourNormals().isValid()) {
             throw std::invalid_argument("The contour of a material moves the vertices of the mesh it draws out along their normals, which the mesh lacks. Give the mesh normals, or set the contour width of the material to 0.");
@@ -4064,12 +4072,39 @@ const Renderer3D::State::ReflectionEnvironment* Renderer3D::State::findReflectio
     return found != view.reflectionEnvironments.end() && found->bake ? &*found : nullptr;
 }
 
+// The sphere around everything that an instance draws in a view: its bounds, and past them the widest line of the contours of its materials and of the passes that draw it, so a line stays until it left the view too. The shader widens a line in meters by the mean of the axes of the matrix of each copy, which the longest one bounds, and a line in points by the distance of each vertex along the camera, which the far side of the bounds bounds.
+math::Sphere3D Renderer3D::State::getDrawnBounds(const View& view, const RenderWorld3D::Instances& instances, std::uint32_t place, const math::Mat4& viewProjection) const noexcept {
+    math::Sphere3D drawn = instances.bounds[place];
+    RenderWorld3D::ContourReach reach = instances.contours[place];
+    for (const ViewPass& pass : view.passes) {
+        if (!pass.overlay && (pass.layers & instances.layers[place]) != 0) {
+            reach = reach.join(pass.material);
+        }
+    }
+
+    if (reach.meters > 0.0F) {
+        const math::Vec3 scale = instances.scales[place];
+        const RenderWorld3D::Batch& batch = instances.batches[place];
+        drawn.radius += reach.meters * std::max({std::abs(scale.x), scale.y, scale.z}) * (batch.batched ? batch.scale : 1.0F);
+    }
+
+    if (reach.points > 0.0F) {
+        const math::Vec4 wRow = viewProjection.getRow(3);
+        const float distance = math::Vec4::dot(wRow, math::Vec4::fromVec3(drawn.center, 1.0F)) + wRow.getXyz().getLength() * drawn.radius;
+        const float height = viewProjection.getRow(1).getXyz().getLength() * static_cast<float>(view.height);
+        drawn.radius += reach.points * 2.0F * std::max(distance, 0.0F) * getViewPixelsPerPoint(view) / std::max(height, 1e-6F);
+    }
+
+    return drawn;
+}
+
 // Skips the hidden and shadow only instances and those outside the frustum of the camera, then lists a draw for every submesh of the others and of the passes that draw them, and sorts them.
 void Renderer3D::State::cull(View& view) const {
     chooseLights(view);
     const bool shadowed = view.shadows.hasTiles();
     const RenderWorld3D::Instances instances = view.world->getInstances();
-    const math::Frustum3D frustum = math::Frustum3D::fromMatrix(view.grouped ? view.planningViewProjection : view.viewProjection, depth.depthRange);
+    const math::Mat4& viewProjection = view.grouped ? view.planningViewProjection : view.viewProjection;
+    const math::Frustum3D frustum = math::Frustum3D::fromMatrix(viewProjection, depth.depthRange);
     const Camera3D& sight = getSightCamera(view);
     const math::Vec3 eye = sight.position;
     const math::Vec3 forward = sight.getForward();
@@ -4115,7 +4150,8 @@ void Renderer3D::State::cull(View& view) const {
 
         const math::Sphere3D& bounds = instances.bounds[place];
         const bool culled = instances.culled[place] != 0;
-        if (culled && frustum.classify(bounds) == math::Frustum3D::Containment::Outside) {
+        const math::Sphere3D drawn = getDrawnBounds(view, instances, place, viewProjection);
+        if (culled && frustum.classify(drawn) == math::Frustum3D::Containment::Outside) {
             ++view.culled;
             continue;
         }
@@ -4127,7 +4163,7 @@ void Renderer3D::State::cull(View& view) const {
             continue;
         }
 
-        if (culled && isOccluded(view, instances, place)) {
+        if (culled && isOccluded(view, instances, place, drawn)) {
             ++view.occlusionCulled;
             continue;
         }
@@ -4304,7 +4340,7 @@ void Renderer3D::State::drawOccluders(View& view) const {
 }
 
 // The views that share the draws of the view leading them skip an instance only when the occluders hide it from the eye of every one of them. An instance with an outline or under a pass over every surface shows through what hides it, so occluders never skip it.
-bool Renderer3D::State::isOccluded(const View& view, const RenderWorld3D::Instances& instances, std::uint32_t place) const noexcept {
+bool Renderer3D::State::isOccluded(const View& view, const RenderWorld3D::Instances& instances, std::uint32_t place, const math::Sphere3D& drawn) const noexcept {
     if (instances.outlines[place]) {
         return false;
     }
@@ -4315,7 +4351,7 @@ bool Renderer3D::State::isOccluded(const View& view, const RenderWorld3D::Instan
     }
 
     return std::ranges::all_of(std::span(views).first(viewCount), [&](const View& other) {
-        return other.leader != view.leader || other.occluders.hides(instances.bounds[place]);
+        return other.leader != view.leader || other.occluders.hides(drawn);
     });
     // clang-format on
 }

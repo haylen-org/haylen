@@ -68,7 +68,7 @@ class ModelData3D final {
         std::vector<std::vector<std::optional<std::size_t>>> variantMaterials{};
         std::optional<animation3d::SkinWeights3D> skinWeights{};
 
-        // The normals of `MeshData3D::makeContourNormals`, which the reader of the file makes away from the frame thread, or nothing for data that leaves them to the upload.
+        // The normals of `MeshData3D::makeContourNormals`, which the reader of the file makes away from the frame thread, empty for a mesh that needs none or data read without contours, or nothing for data that leaves them to the upload.
         std::optional<std::vector<math::Vec3>> contourNormals{};
         std::vector<float> weights{};
         std::string name{};
@@ -146,17 +146,17 @@ class ModelData3D final {
     // The image-based light of the scene of the file, or none.
     std::optional<Environment> environment{};
 
-    // Builds the model of a document, decoding its images through the decoders and transcoding those of Basis Universal to the best format that the device samples, which takes long enough to belong on a worker. Throws `gltf::ReadError` with a sentence that names the file for what the document holds that a model cannot draw, such as a texture without an image that Haylen reads, texture coordinates past the second set or a skinned primitive without joints, and `std::runtime_error` for an image that does not decode.
-    [[nodiscard]] static ModelData3D fromGltf(const gltf::Document& document, const gpu::Device::Capabilities& device, const graphics::ImageDecoders& decoders);
+    // Builds the model of a document, with the normals of its contours unless `contours` is false, decoding its images through the decoders and transcoding those of Basis Universal to the best format that the device samples, which takes long enough to belong on a worker. Throws `gltf::ReadError` with a sentence that names the file for what the document holds that a model cannot draw, such as a texture without an image that Haylen reads, texture coordinates past the second set or a skinned primitive without joints, and `std::runtime_error` for an image that does not decode.
+    [[nodiscard]] static ModelData3D fromGltf(const gltf::Document& document, const gpu::Device::Capabilities& device, const graphics::ImageDecoders& decoders, bool contours = true);
 
-    // Builds the model without its textures, its maps and its environment, so no image of the file decodes, as tools that work on its shapes need, such as `VertexAnimationBaker3D`. Its meshes, nodes, skins and clips are those of `fromGltf`, and it throws as `fromGltf` does.
+    // Builds the model without its textures, its maps, its environment and the normals of its contours, so no image of the file decodes, as tools that work on its shapes need, such as `VertexAnimationBaker3D`. Its meshes, nodes, skins and clips are those of `fromGltf`, and it throws as `fromGltf` does.
     [[nodiscard]] static ModelData3D fromGltfWithoutImages(const gltf::Document& document);
 
   private:
     // A light of the file without a range reaches as far as it lights a surface that faces it with this illuminance, in lux, the light of a dim night.
     static constexpr float kLightReachIlluminance = 0.01F;
 
-    void readShapes(const gltf::Document& document);
+    void readShapes(const gltf::Document& document, bool contours);
     void readNodes(const gltf::Document& document);
     [[nodiscard]] static std::vector<math::Mat4> readCopies(const gltf::Document& document, std::size_t node);
     [[nodiscard]] static Camera readCamera(const gltf::Camera& camera);
@@ -165,8 +165,8 @@ class ModelData3D final {
     [[nodiscard]] static LightProfile3D readProfile(const gltf::Document& document, std::size_t profile);
     [[nodiscard]] static RenderWorld3D::LightOptions readProfileLight(const gltf::Node::ProfileLight& source, const LightProfile3D& profile);
     void readSkins(const gltf::Document& document);
-    void readMeshes(const gltf::Document& document);
-    void readLevels(const gltf::Document& document);
+    void readMeshes(const gltf::Document& document, bool contours);
+    void readLevels(const gltf::Document& document, bool contours);
     void splitSplats();
     [[nodiscard]] static std::size_t findLevelMesh(const gltf::Document& document, std::size_t node, std::size_t level);
     void readClips(const gltf::Document& document);

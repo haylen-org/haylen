@@ -40,8 +40,8 @@ void XrHands3D::prepare() {
         return;
     }
 
-    jointMesh = Mesh3D::create(device, Primitives3D::icosphere({.radius = 1.0F, .subdivisions = 2}));
-    boneMesh = Mesh3D::create(device, Primitives3D::cylinder({.topRadius = 1.0F, .bottomRadius = 1.0F, .height = 1.0F, .radialSegments = 10, .capped = false}));
+    jointMesh = Mesh3D::create(device, Primitives3D::icosphere({.radius = 1.0F, .subdivisions = 2}), {.contour = false});
+    boneMesh = Mesh3D::create(device, Primitives3D::cylinder({.topRadius = 1.0F, .bottomRadius = 1.0F, .height = 1.0F, .radialSegments = 10, .capped = false}), {.contour = false});
     material = Material3D::create({.model = Material3D::Model::Unlit, .baseColor = math::Color::white()});
     for (Model& model : models) {
         for (MeshInstance3D& joint : model.joints) {

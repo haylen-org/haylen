@@ -91,11 +91,11 @@ void Gizmo3D::prepare() {
     const math::Mat4 standUp = math::Mat4::compose({0.0F, 0.0F, 0.5F}, turn, {1.0F, 1.0F, 1.0F});
     const MeshData3D line = Primitives3D::cylinder({.topRadius = 1.0F, .bottomRadius = 1.0F, .height = 1.0F, .radialSegments = 12, .heightSegments = 1, .capped = true, .tangents = false});
     const MeshData3D cone = Primitives3D::cylinder({.topRadius = 0.0F, .bottomRadius = 1.0F, .height = 1.0F, .radialSegments = 24, .heightSegments = 1, .capped = true, .tangents = false});
-    meshes[static_cast<std::size_t>(graphics::GizmoPiece::Shape::Line)] = Mesh3D::create(device, MeshTools3D::merge(std::span(&line, 1), std::span(&standUp, 1)));
-    meshes[static_cast<std::size_t>(graphics::GizmoPiece::Shape::Cone)] = Mesh3D::create(device, MeshTools3D::merge(std::span(&cone, 1), std::span(&standUp, 1)));
-    meshes[static_cast<std::size_t>(graphics::GizmoPiece::Shape::Cube)] = Mesh3D::create(device, Primitives3D::box({.size = {2.0F, 2.0F, 2.0F}, .widthSegments = 1, .heightSegments = 1, .depthSegments = 1, .inward = false, .tangents = false}));
-    meshes[static_cast<std::size_t>(graphics::GizmoPiece::Shape::Sphere)] = Mesh3D::create(device, Primitives3D::sphere({.radius = 1.0F, .widthSegments = 20, .heightSegments = 10, .tangents = false}));
-    meshes.back() = Mesh3D::create(device, Primitives3D::quad({.size = {2.0F, 2.0F}, .tangents = false}));
+    meshes[static_cast<std::size_t>(graphics::GizmoPiece::Shape::Line)] = Mesh3D::create(device, MeshTools3D::merge(std::span(&line, 1), std::span(&standUp, 1)), {.contour = false});
+    meshes[static_cast<std::size_t>(graphics::GizmoPiece::Shape::Cone)] = Mesh3D::create(device, MeshTools3D::merge(std::span(&cone, 1), std::span(&standUp, 1)), {.contour = false});
+    meshes[static_cast<std::size_t>(graphics::GizmoPiece::Shape::Cube)] = Mesh3D::create(device, Primitives3D::box({.size = {2.0F, 2.0F, 2.0F}, .widthSegments = 1, .heightSegments = 1, .depthSegments = 1, .inward = false, .tangents = false}), {.contour = false});
+    meshes[static_cast<std::size_t>(graphics::GizmoPiece::Shape::Sphere)] = Mesh3D::create(device, Primitives3D::sphere({.radius = 1.0F, .widthSegments = 20, .heightSegments = 10, .tangents = false}), {.contour = false});
+    meshes.back() = Mesh3D::create(device, Primitives3D::quad({.size = {2.0F, 2.0F}, .tangents = false}), {.contour = false});
 
     Material3D::Options surface{};
     surface.model = Material3D::Model::Unlit;
@@ -137,7 +137,7 @@ const Mesh3D& Gizmo3D::getMesh(const graphics::GizmoPiece& piece) {
 
     const math::Mat4 lieDown = math::Mat4::compose({}, math::Quat::fromAxisAngle({1.0F, 0.0F, 0.0F}, math::Math::kHalfPi), {1.0F, 1.0F, 1.0F});
     const MeshData3D torus = Primitives3D::torus({.radius = 1.0F, .tube = tube, .radialSegments = 8, .tubularSegments = 96, .arc = math::Math::kTau, .tangents = false});
-    rings.push_back({.tube = tube, .mesh = Mesh3D::create(device, MeshTools3D::merge(std::span(&torus, 1), std::span(&lieDown, 1)))});
+    rings.push_back({.tube = tube, .mesh = Mesh3D::create(device, MeshTools3D::merge(std::span(&torus, 1), std::span(&lieDown, 1)), {.contour = false})});
     return rings.back().mesh;
 }
 

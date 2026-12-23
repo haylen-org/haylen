@@ -55,6 +55,35 @@ void RenderWorld3D::prepareParts() {
         const std::shared_ptr<Part> part = parts[index];
         part->prepare(*this);
     }
+
+    // A material changes without its world, so the lines of the instances are measured again once any contour changed.
+    const std::uint32_t changes = Material3D::getContourChanges();
+    if (contourChanges != changes) {
+        contourChanges = changes;
+        std::ranges::transform(materials, contours.begin(), &RenderWorld3D::measureContours);
+    }
+}
+
+RenderWorld3D::ContourReach RenderWorld3D::ContourReach::join(const Material3D& material) const noexcept {
+    if (!material.isValid() || !material.hasContour()) {
+        return *this;
+    }
+
+    const Material3D::Options& options = material.getOptions();
+    if (options.contourUnit == Material3D::ContourUnit::Points) {
+        return {.meters = meters, .points = std::max(points, options.contourWidth)};
+    }
+
+    return {.meters = std::max(meters, options.contourWidth), .points = points};
+}
+
+RenderWorld3D::ContourReach RenderWorld3D::measureContours(std::span<const Material3D> value) noexcept {
+    ContourReach reach;
+    for (const Material3D& material : value) {
+        reach = reach.join(material);
+    }
+
+    return reach;
 }
 
 MeshInstance3D RenderWorld3D::add(const InstanceOptions& options) {
@@ -74,6 +103,7 @@ MeshInstance3D RenderWorld3D::add(const InstanceOptions& options) {
     materials.push_back(options.materials);
     transforms.push_back(options.transform);
     bounds.emplace_back();
+    contours.push_back(measureContours(options.materials));
     scales.emplace_back();
     sheared.push_back(0);
     placements.emplace_back();
@@ -136,6 +166,7 @@ void RenderWorld3D::remove(MeshInstance3D instance) {
     sheared.pop_back();
     placements.pop_back();
     bounds.pop_back();
+    contours.pop_back();
     tints.pop_back();
     customData.pop_back();
     layers.pop_back();
@@ -278,6 +309,7 @@ void RenderWorld3D::setMaterials(MeshInstance3D instance, std::vector<Material3D
 
     checkMaterials(value);
     materials[place] = std::move(value);
+    contours[place] = measureContours(materials[place]);
 }
 
 void RenderWorld3D::setTint(MeshInstance3D instance, math::Color value) {
@@ -481,6 +513,7 @@ void RenderWorld3D::setSplats(MeshInstance3D instance, const Splats3D& value) {
 
     setMesh(instance, value.getMesh());
     materials[place] = {value.getMaterial()};
+    contours[place] = {};
     castsShadows[place] = 0;
     splats[place] = value;
     ++splatsCount;
@@ -728,7 +761,7 @@ const math::Sphere3D& RenderWorld3D::getBounds(MeshInstance3D instance) const {
 }
 
 RenderWorld3D::Instances RenderWorld3D::getInstances() const noexcept {
-    return {.meshes = meshes, .materials = materials, .transforms = transforms, .scales = scales, .bounds = bounds, .tints = tints, .customData = customData, .layers = layers, .stencils = stencils, .castsShadows = castsShadows, .shadowOnly = shadowOnly, .visible = visible, .slots = instanceSlots.slotOfPlace, .generations = instanceSlots.generationOfSlot, .teleported = teleported, .drawDistances = drawDistances, .lodBiases = lodBiases, .culled = culled, .batches = batches, .palettes = palettes, .morphWeights = morphWeights, .deformVersions = deformVersions, .dualQuaternions = dualQuaternions, .outlines = outlines, .splats = splats};
+    return {.meshes = meshes, .materials = materials, .transforms = transforms, .scales = scales, .bounds = bounds, .contours = contours, .tints = tints, .customData = customData, .layers = layers, .stencils = stencils, .castsShadows = castsShadows, .shadowOnly = shadowOnly, .visible = visible, .slots = instanceSlots.slotOfPlace, .generations = instanceSlots.generationOfSlot, .teleported = teleported, .drawDistances = drawDistances, .lodBiases = lodBiases, .culled = culled, .batches = batches, .palettes = palettes, .morphWeights = morphWeights, .deformVersions = deformVersions, .dualQuaternions = dualQuaternions, .outlines = outlines, .splats = splats};
 }
 
 LightInstance3D RenderWorld3D::addLight(const LightOptions& options) {
@@ -1039,6 +1072,7 @@ void RenderWorld3D::moveInstance(std::uint32_t from, std::uint32_t to) noexcept 
     sheared[to] = sheared[from];
     placements[to] = placements[from];
     bounds[to] = bounds[from];
+    contours[to] = contours[from];
     tints[to] = tints[from];
     customData[to] = customData[from];
     layers[to] = layers[from];

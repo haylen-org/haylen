@@ -170,6 +170,16 @@ gpu::Device& Device::getGpu() noexcept {
     return *state->gpu;
 }
 
+void Device::leaveOut(std::string_view feature) {
+    if (!leavesOut(feature)) {
+        state->leftOut.emplace_back(feature);
+    }
+}
+
+bool Device::leavesOut(std::string_view feature) const noexcept {
+    return std::ranges::find(state->leftOut, feature) != state->leftOut.end();
+}
+
 core::SerialQueue& Device::getPreparations() noexcept {
     return state->preparations;
 }

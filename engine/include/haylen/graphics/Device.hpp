@@ -240,6 +240,10 @@ class Device final {
 
     [[nodiscard]] gpu::Device& getGpu() noexcept;
 
+    // Leaves a feature of drawing out for as long as the device lives, by the name that `haylen.json` gives it, such as `contours`, which the plugin that draws the feature does as it starts for an app that never draws it, so what the app makes on the device from then on keeps no data for it. The frame thread calls both.
+    void leaveOut(std::string_view feature);
+    [[nodiscard]] bool leavesOut(std::string_view feature) const noexcept;
+
     // The queue on which the GPU device prepares programs ahead, one at a time on the workers of the task pool, which live as long as the engine, so the threads that call the driver to prepare stay as few as those workers however many programs the shaders hold.
     [[nodiscard]] core::SerialQueue& getPreparations() noexcept;
 

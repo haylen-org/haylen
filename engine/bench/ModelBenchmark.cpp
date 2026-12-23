@@ -16,6 +16,7 @@
 
 #include "haylen/3d/gltf/AccessorReader.hpp"
 #include "haylen/3d/gltf/Reader.hpp"
+#include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/3d/graphics/MeshTools3D.hpp"
 #include "haylen/3d/graphics/Model3D.hpp"
@@ -24,6 +25,7 @@
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/graphics/Device.hpp"
 #include "haylen/io/MemoryPackage.hpp"
 #include "haylen/lua/Application.hpp"
 #include "support/BenchmarkApp.hpp"
@@ -119,8 +121,20 @@ class ModelBenchmark final {
             std::fprintf(stderr, "The model did not load in the background: %s\n", loading.getError() != nullptr ? loading.getError()->what() : "it took longer than a minute.");
         }
 
+        measureContours(engine);
         engine.stop();
         return ready;
+    }
+
+    // Makes a box of about a hundred thousand vertices whose hard edges keep the normals of its contours, with them and without, and a frame after each row destroys its buffers.
+    static void measureContours(core::Engine& engine) {
+        graphics::Device& device = engine.getGraphics();
+        const graphics3d::MeshData3D box = graphics3d::Primitives3D::box({.widthSegments = 128, .heightSegments = 128, .depthSegments = 128});
+        BenchmarkTable::printValue("Vertices of the box", std::to_string(box.getVertexCount()));
+        BenchmarkTable::measure("Make the mesh of the box with the normals of its contours", 10, [&device, &box] { static_cast<void>(graphics3d::Mesh3D::create(device, box)); });
+        engine.frame(kFrameSeconds);
+        BenchmarkTable::measure("Make the mesh of the box without them", 10, [&device, &box] { static_cast<void>(graphics3d::Mesh3D::create(device, box, {.contour = false})); });
+        engine.frame(kFrameSeconds);
     }
 
     [[nodiscard]] static std::vector<std::uint8_t> bytes(std::string_view text) {

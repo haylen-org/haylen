@@ -16,6 +16,7 @@
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
+#include "haylen/3d/graphics/Primitives3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/3d/graphics/Shaders3D.hpp"
@@ -23,6 +24,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/SceneManager.hpp"
+#include "haylen/graphics/Device.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/ReadRecordingPackage.hpp"
@@ -174,6 +176,22 @@ TEST_F(Shaders3DTest, DrawsOutlinesOnlyInAnAppThatDeclaresThem) {
     EXPECT_EQ(drawFirstFrames(R"(["screenEffects"])", true), Features3D::describeMissing("outlines"));
 }
 
+// An app that leaves out `contours` carries no shader of them and makes no normals for them, whatever its meshes ask for, while an app without the key makes them where hard edges need them.
+TEST_F(Shaders3DTest, KeepsTheNormalsOfContoursOnlyInAnAppThatDeclaresThem) {
+    EXPECT_EQ(drawFirstFrames(R"(["contours"])", false, {.contourWidth = 0.02F}), "");
+    EXPECT_EQ(drawFirstFrames(R"(["shadows"])", false, {.contourWidth = 0.02F}), Features3D::describeMissing("contours"));
+    EXPECT_EQ(drawFirstFrames(R"(["shadows"])", false), "");
+
+    const Features3D shadows = Features3D::readSection(core::Json::parse(R"({"features": ["shadows"]})"));
+    EXPECT_EQ(shadows.findMissingPackage("contour3d"), "contours");
+    for (const auto& [list, kept] : {std::pair{R"(["shadows"])", false}, std::pair{R"(["contours"])", true}}) {
+        test::EngineFixture fixture({{"haylen.json", features(list)}});
+        graphics::Device& device = fixture.engine().getGraphics();
+        EXPECT_EQ(device.leavesOut(Features3D::kContours), !kept);
+        EXPECT_EQ(Mesh3D::create(device, Primitives3D::box({}), {.contour = true}).getContourNormals().isValid(), kept);
+    }
+}
+
 // A lit material with layers draws through the variants of the feature `materialExtensions`, and one with dispersion alone draws without them.
 TEST_F(Shaders3DTest, DrawsTheLayersOfMaterialsOnlyInAnAppThatDeclaresThem) {
     EXPECT_EQ(drawFirstFrames(R"(["materialExtensions"])", false, {.clearcoat = 1.0F, .sheenColor = math::Color::white()}), "");
@@ -246,7 +264,7 @@ TEST_F(Shaders3DTest, ReadsTheFeaturesOfHaylenJson) {
     };
     // clang-format on
     EXPECT_EQ(error(R"({"features": "shadows"})"), "The value of \"graphics3d.features\" in \"haylen.json\" must be a list of the features of 3D the app draws with, such as [\"shadows\", \"materialTextures\"], or [] for an app without 3D.");
-    EXPECT_EQ(error(R"({"features": ["shadow"]})"), "Item 1 of \"graphics3d.features\" in \"haylen.json\" must be one of \"alphaMask\", \"displayModels\", \"logarithmicDepth\", \"materialDisplacement\", \"materialExtensions\", \"materialTextures\", \"morphTargets\", \"outlines\", \"screenEffects\", \"shadows\", \"simpleModels\", \"skinning\", \"softShadows\", \"stereoViews\", \"transmission\", \"transparentViews\", \"vertexColors\" and \"weightedTransparency\".");
+    EXPECT_EQ(error(R"({"features": ["shadow"]})"), "Item 1 of \"graphics3d.features\" in \"haylen.json\" must be one of \"alphaMask\", \"contours\", \"displayModels\", \"logarithmicDepth\", \"materialDisplacement\", \"materialExtensions\", \"materialTextures\", \"morphTargets\", \"outlines\", \"screenEffects\", \"shadows\", \"simpleModels\", \"skinning\", \"softShadows\", \"stereoViews\", \"transmission\", \"transparentViews\", \"vertexColors\" and \"weightedTransparency\".");
     EXPECT_EQ(error(R"({"features": ["shadows", "shadows"]})"), "The feature \"shadows\" appears twice in \"graphics3d.features\" in \"haylen.json\".");
 }
 

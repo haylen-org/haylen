@@ -59,6 +59,9 @@ struct DeviceState {
     // The white textures of the other kinds, by `gpu::Device::TextureType`, made when a material first samples one.
     std::array<Texture, core::EnumNames<gpu::Device::TextureType>::kNames.size()> whites;
     std::uint32_t nextTextureId = 1;
+
+    // The features of drawing that the app leaves out, by their names in `haylen.json`.
+    std::vector<std::string> leftOut;
     gpu::Device::PixelFormat offscreenFormat = gpu::Device::PixelFormat::Rgba8;
 
     // The textures that renderers keep alive until the frame that draws them ends, each once, by the frame of the device.

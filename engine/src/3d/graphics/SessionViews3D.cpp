@@ -330,7 +330,7 @@ void SessionViews3D::buildLayer(DrawnLayer& entry, const xr::Layer& layer, float
     const ImageLayout3D imageLayout = getImageLayout(shape.layout);
 
     for (std::size_t part = 0; part < count; ++part) {
-        const Mesh3D mesh = Mesh3D::create(device, makeMesh(shape, far, part), {.label = "haylen-xr-layer"});
+        const Mesh3D mesh = Mesh3D::create(device, makeMesh(shape, far, part), {.contour = false, .label = "haylen-xr-layer"});
         const graphics::RenderTarget& target = cube ? layer.getFaceTarget(part) : layer.getTarget();
         if (part < entry.instances.size()) {
             layerWorld->setMesh(entry.instances[part], mesh);

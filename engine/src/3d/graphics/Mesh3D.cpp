@@ -19,6 +19,7 @@
 #include "3d/graphics/VertexLayout3D.hpp"
 #include "haylen/3d/animation/MorphTargets3D.hpp"
 #include "haylen/3d/animation/SkinWeights3D.hpp"
+#include "haylen/3d/graphics/Features3D.hpp"
 #include "haylen/3d/graphics/MeshPool3D.hpp"
 #include "haylen/3d/spatial/MeshBvh.hpp"
 #include "haylen/graphics/Device.hpp"
@@ -221,7 +222,7 @@ const graphics::Buffer& Mesh3D::getContourNormals() const noexcept {
 }
 
 void Mesh3D::buildContourNormals(graphics::Device& device, const MeshData3D& data, const Options& options) const {
-    if (!options.contour || options.dynamic) {
+    if (!options.contour || options.dynamic || device.leavesOut(Features3D::kContours)) {
         return;
     }
 

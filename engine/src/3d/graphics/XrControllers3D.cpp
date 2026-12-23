@@ -46,7 +46,7 @@ void XrControllers3D::prepare() {
         return;
     }
 
-    const auto make = [this](const MeshData3D& data) { return Mesh3D::create(device, data); };
+    const auto make = [this](const MeshData3D& data) { return Mesh3D::create(device, data, {.contour = false}); };
     meshes[static_cast<std::size_t>(Part::Body)] = make(Primitives3D::capsule({.radius = 0.017F, .height = 0.12F, .radialSegments = 24, .capSegments = 6}));
     meshes[static_cast<std::size_t>(Part::Ring)] = make(Primitives3D::torus({.radius = 0.04F, .tube = 0.005F, .radialSegments = 12, .tubularSegments = 40}));
     meshes[static_cast<std::size_t>(Part::Trigger)] = make(Primitives3D::box({.size = {0.01F, 0.022F, 0.014F}}));
