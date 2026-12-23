@@ -6406,7 +6406,6 @@ bool Renderer3D::State::keepsDepth(const graphics::RenderTarget& target) noexcep
     return target.getOptions().depthFormat.has_value() && !target.getOptions().memoryless;
 }
 
-// The tiles of the cache that changed since they last drew draw once in a frame, before the first view reads the atlas, through the first view of their world, with the runs of their casters in the stream of the shadows of the world: the tiles of depths in one pass that keeps the others, the tiles of moments one by one, each with its part of the transmittance map while its moments wait in the images of its side, and then the parts of the transmittance map of the other tiles with transparent casters, whose caustics read the depths of their tiles.
 // Whether every caster of the tile at the index drew since the count of the waiting draws was `before`. The casters that wait in a tile that only a preparation reads hold that preparation alone, so their count leaves the frame.
 bool Renderer3D::State::keepsTile(std::size_t index, std::size_t before) {
     if (stats.waitingDraws == before) {
@@ -6421,6 +6420,7 @@ bool Renderer3D::State::keepsTile(std::size_t index, std::size_t before) {
     return false;
 }
 
+// The tiles of the cache that changed since they last drew draw once in a frame, before the first view reads the atlas, through the first view of their world, with the runs of their casters in the stream of the shadows of the world: the tiles of depths in one pass that keeps the others, the tiles of moments one by one, each with its part of the transmittance map while its moments wait in the images of its side, and then the parts of the transmittance map of the other tiles with transparent casters, whose caustics read the depths of their tiles.
 void Renderer3D::State::drawLocalShadows() {
     if (localDrawn) {
         return;
