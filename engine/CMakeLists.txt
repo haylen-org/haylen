@@ -315,6 +315,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/audio/PitchShift.cpp
   src/audio/ReaderSource.cpp
   src/audio/SamplesStream.cpp
+  src/audio/Resampler.cpp
   src/audio/Reverb.cpp
   src/audio/SendSplitter.cpp
   src/audio/Session.cpp
@@ -2364,13 +2365,9 @@ if(HAYLEN_PORT_PLATFORM)
 elseif(NOT ANDROID)
   target_link_libraries(haylen-runtime PRIVATE SDL3::SDL3-static)
 endif()
-# The web host gives the mixer the audio output of the page, a backend of miniaudio.
-if(EMSCRIPTEN)
-  target_link_libraries(haylen-runtime PRIVATE haylen-miniaudio)
-endif()
-# The Android host is GameActivity, whose static library holds the native side of the activity, its context of OpenGL ES comes from EGL, and its video decoder resamples the sound of codecs whose rate differs from their track with miniaudio.
+# The Android host is GameActivity, whose static library holds the native side of the activity, and its context of OpenGL ES comes from EGL.
 if(ANDROID)
-  target_link_libraries(haylen-runtime PRIVATE haylen-game-activity haylen-miniaudio EGL android log)
+  target_link_libraries(haylen-runtime PRIVATE haylen-game-activity EGL android log)
 endif()
 # The headers of OpenXR declare the structs of Android, which the runtime of Android hands the loader, only with the definition of the platform.
 if(HAYLEN_OPENXR AND ANDROID)

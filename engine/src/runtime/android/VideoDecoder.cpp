@@ -76,10 +76,6 @@ void VideoDecoder::open() {
 }
 
 VideoDecoder::~VideoDecoder() {
-    if (resampling) {
-        ma_linear_resampler_uninit(&resampler, nullptr);
-    }
-
     release(sound);
     release(picture);
     AImageReader_delete(images);
@@ -301,7 +297,12 @@ bool VideoDecoder::readAudio(std::vector<float>& samples, double until) {
             }
         }
 
-        appendSound(samples);
+        if (resampler) {
+            resampler->append(decodedSound, samples);
+        } else {
+            samples.insert(samples.end(), decodedSound.begin(), decodedSound.end());
+        }
+
         soundTime = static_cast<double>(buffer.presentationTimeUs) / 1000000.0 + static_cast<double>(frames) / soundRate;
         sound.outputEnded = (buffer.flags & AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM) != 0;
         AMediaCodec_releaseOutputBuffer(sound.codec, static_cast<std::size_t>(index), false);
@@ -323,8 +324,8 @@ void VideoDecoder::seek(double seconds) {
         track->outputEnded = false;
     }
 
-    if (resampling) {
-        ma_linear_resampler_reset(&resampler);
+    if (resampler) {
+        resampler->reset();
     }
 
     skipUntil = seconds;
@@ -332,37 +333,8 @@ void VideoDecoder::seek(double seconds) {
 }
 
 void VideoDecoder::setSoundRate(std::uint32_t rate) {
-    if (resampling) {
-        ma_linear_resampler_uninit(&resampler, nullptr);
-        resampling = false;
-    }
-
     soundRate = rate;
-
-    if (rate == info.sampleRate) {
-        return;
-    }
-
-    const ma_linear_resampler_config config = ma_linear_resampler_config_init(ma_format_f32, info.channels, rate, info.sampleRate);
-    if (ma_linear_resampler_init(&config, nullptr, &resampler) != MA_SUCCESS) {
-        fail("its sound needs a resampler that could not start");
-    }
-
-    resampling = true;
-}
-
-void VideoDecoder::appendSound(std::vector<float>& samples) {
-    if (!resampling) {
-        samples.insert(samples.end(), decodedSound.begin(), decodedSound.end());
-        return;
-    }
-
-    ma_uint64 inputFrames = decodedSound.size() / info.channels;
-    ma_uint64 outputFrames = 0;
-    ma_linear_resampler_get_expected_output_frame_count(&resampler, inputFrames, &outputFrames);
-    resampledSound.resize(static_cast<std::size_t>(outputFrames) * info.channels);
-    ma_linear_resampler_process_pcm_frames(&resampler, decodedSound.data(), &inputFrames, resampledSound.data(), &outputFrames);
-    samples.insert(samples.end(), resampledSound.begin(), resampledSound.begin() + static_cast<std::ptrdiff_t>(outputFrames * info.channels));
+    resampler = rate == info.sampleRate ? nullptr : std::make_unique<audio::Resampler>(audio::Resampler::Rates{.input = rate, .output = info.sampleRate}, info.channels);
 }
 
 void VideoDecoder::release(Track& track) noexcept {

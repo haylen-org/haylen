@@ -4,7 +4,6 @@
 #include <media/NdkMediaCodec.h>
 #include <media/NdkMediaDataSource.h>
 #include <media/NdkMediaExtractor.h>
-#include <miniaudio.h>
 
 #include <cstdint>
 #include <memory>
@@ -13,6 +12,7 @@
 #include <sys/types.h>
 #include <vector>
 
+#include "audio/Resampler.hpp"
 #include "haylen/io/PackageReader.hpp"
 #include "platform/NativeVideoDecoder.hpp"
 #include "runtime/android/YuvImage.hpp"
@@ -77,7 +77,6 @@ class VideoDecoder final : public NativeVideoDecoder {
 
     // Converts the decoded sound to the rate the video reported when it opened, for a codec whose output runs at another rate, as the sound of HE-AAC with an implicit SBR runs at twice the rate of its track.
     void setSoundRate(std::uint32_t rate);
-    void appendSound(std::vector<float>& samples);
 
     std::string path;
     std::shared_ptr<io::PackageReader> file;
@@ -90,10 +89,8 @@ class VideoDecoder final : public NativeVideoDecoder {
     std::uint32_t soundChannels = 0;
     std::uint32_t soundRate = 0;
     bool floatSound = false;
-    ma_linear_resampler resampler{};
-    bool resampling = false;
+    std::unique_ptr<audio::Resampler> resampler;
     std::vector<float> decodedSound;
-    std::vector<float> resampledSound;
 };
 
 } // namespace haylen::platform::android
