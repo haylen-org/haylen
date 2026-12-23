@@ -52,9 +52,10 @@ void StreamFrames::clear() noexcept {
     shader.reset();
 }
 
-// One triangle covers the image of the texture, whose every pixel the program writes, so the pass keeps nothing of what the image held.
+// One triangle covers the image of the texture, whose every pixel the program writes, so the pass keeps nothing of what the image held. The pipeline is made before the pass opens, so a failure leaves no pass open.
 void StreamFrames::draw(Device& device, const TextureResource& texture, gpu::Device::Image frame) {
     gpu::Device& gpu = device.getGpu();
+    const gpu::Device::Pipeline pipeline = getPipeline(device, texture.getFormat());
     const gpu::Device::ColorAttachment attachment{.image = texture.getImage(), .load = gpu::Device::Load::DontCare};
     const gpu::Device::PassDesc pass{.colors = std::span(&attachment, 1), .label = "haylen-stream-frame"};
     gpu.beginPass(pass);
@@ -63,7 +64,7 @@ void StreamFrames::draw(Device& device, const TextureResource& texture, gpu::Dev
     const math::Rect2D area{0.0F, 0.0F, static_cast<float>(texture.getWidth()), static_cast<float>(texture.getHeight())};
     gpu.applyViewport(area);
     gpu.applyScissor(area);
-    gpu.applyPipeline(getPipeline(device, texture.getFormat()));
+    gpu.applyPipeline(pipeline);
 
     gpu::Device::Bindings bindings;
     bindings.textures[kFrameSlot] = frame;
