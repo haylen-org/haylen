@@ -2,6 +2,7 @@
 
 #include <map>
 #include <memory>
+#include <vector>
 
 #include "haylen/ai/Perception.hpp"
 #include "haylen/ai/PerceptionsProvider.hpp"
@@ -44,6 +45,10 @@ class PerceptionsService final : public PerceptionsProvider {
     core::Engine* engine = nullptr;
     std::map<HaylenHandle, Held> perceptions;
     HaylenHandle next = 1;
+
+    // The events and the records that a call hands its sink, which take these buffers while the sink runs, so calls that repeat allocate nothing.
+    std::vector<Perception::Event> eventBuffer;
+    std::vector<Perception::Record> recordBuffer;
 };
 
 } // namespace haylen::ai

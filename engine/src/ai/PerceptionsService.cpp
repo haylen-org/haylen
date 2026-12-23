@@ -1,6 +1,7 @@
 #include "ai/PerceptionsService.hpp"
 
 #include <format>
+#include <span>
 #include <stdexcept>
 #include <utility>
 
@@ -48,17 +49,27 @@ void PerceptionsService::update(HaylenHandle perception, float seconds, HaylenSi
         throw core::ContractError(HAYLEN_RESULT_INVALID, error.what());
     }
 
-    for (const Perception::Event& event : found.getEvents()) {
+    // The sink may call the service back, such as to forget the target of an event, which changes what the perception holds.
+    std::vector<Perception::Event> taken = std::exchange(eventBuffer, {});
+    taken.assign(found.getEvents().begin(), found.getEvents().end());
+    for (const Perception::Event& event : taken) {
         const HaylenAiPerceptionsEvent item = PerceptionsClient::Event::toC({.change = event.change, .record = toRecord(event.record), .next = nullptr});
         events.write(events.user, &item);
     }
+
+    eventBuffer = std::move(taken);
 }
 
 void PerceptionsService::getRecords(HaylenHandle perception, HaylenSink records) {
-    for (const Perception::Record& record : find(perception).getRecords()) {
+    const std::span<const Perception::Record> known = find(perception).getRecords();
+    std::vector<Perception::Record> taken = std::exchange(recordBuffer, {});
+    taken.assign(known.begin(), known.end());
+    for (const Perception::Record& record : taken) {
         const HaylenAiPerceptionsRecord item = PerceptionsClient::Record::toC(toRecord(record));
         records.write(records.user, &item);
     }
+
+    recordBuffer = std::move(taken);
 }
 
 bool PerceptionsService::forget(HaylenHandle perception, std::uint64_t target) {
