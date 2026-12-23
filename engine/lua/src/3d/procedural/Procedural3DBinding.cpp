@@ -7,6 +7,7 @@
 
 #include "3d/graphics/MeshData3DBinding.hpp"
 #include "3d/procedural/DistanceField3DBinding.hpp"
+#include "3d/procedural/Erosion3DBinding.hpp"
 #include "3d/procedural/VoxelVolume3DBinding.hpp"
 #include "haylen/3d/procedural/VoxelVolume3D.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -66,9 +67,10 @@ void Procedural3DBinding::pushCells(lua_State* L, std::span<const Cell> cells) {
 }
 
 int Procedural3DBinding::open(lua_State* L) {
-    lua_createtable(L, 0, 7);
+    lua_createtable(L, 0, 9);
     DistanceField3DBinding::addFunctions(L);
     VoxelVolume3DBinding::addFunctions(L);
+    Erosion3DBinding::addFunctions(L);
     return 1;
 }
 

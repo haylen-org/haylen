@@ -83,4 +83,21 @@ TEST_F(Procedural3DTest, DigsAWorldOfBlocks) {
     EXPECT_NE(lua("procedural3d.voxelMesh(world, {0, 1, 0}, looks)").find("The chunk holds the block 7, but the list of kinds describes only 2."), std::string::npos);
 }
 
+TEST_F(Procedural3DTest, WearsTheHeightsOfATerrain) {
+    // clang-format off
+    fixture.runLua(R"(
+        heights = {}
+        for z = 0, 32 do for x = 0, 32 do heights[#heights + 1] = 10 + 8 * math.sin(x * 0.4) * math.cos(z * 0.3) end end
+        ground = {heights = heights, width = 33, depth = 33, spacing = 1, rain = {seed = 2, drops = 2000, radius = 2}, slides = {passes = 5, restAngle = 0.7}}
+        eroded = procedural3d.erode(ground)
+        later = procedural3d.erodeAsync(ground)
+        terrain = require('haylen.terrain3d').newTerrain({resolution = 33, size = 32, height = 40})
+        terrain:setHeights(eroded.heights)
+    )");
+    // clang-format on
+    await("later");
+    EXPECT_EQ(lua("local same = true for i = 1, #heights do same = same and done[1].heights[i] == eroded.heights[i] and math.abs(heights[i] - eroded.worn[i] + eroded.settled[i] - eroded.heights[i]) < 0.001 end return tostring(same) .. ' ' .. #eroded.worn"), "true 1089");
+    EXPECT_NE(lua("procedural3d.erode({heights = heights, width = 9, depth = 9})").find("The grid of the erosion has 9 by 9 heights, but the list holds 1089."), std::string::npos);
+}
+
 } // namespace haylen::lua::procedural3d

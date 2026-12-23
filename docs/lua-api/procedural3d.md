@@ -1,6 +1,6 @@
 # 📖 `haylen.procedural3d`
 
-The module `haylen.procedural3d` makes 3D content from a few options and a seed: solids of any form that players dig and paint, worlds of blocks, and the meshes that draw them. The same options give the same content to the bit on every platform. Every distance and size is in meters. The [procedural guide](../3d/procedural.md) explains which generator suits which content and how the results reach the renderer, the physics and the navigation.
+The module `haylen.procedural3d` makes 3D content from a few options and a seed: solids of any form that players dig and paint, worlds of blocks, ground that rain and slides wear, and the meshes that draw them. The same options give the same content to the bit on every platform. Every distance and size is in meters. The [procedural guide](../3d/procedural.md) explains which generator suits which content and how the results reach the renderer, the physics and the navigation.
 
 ```lua
 local procedural3d = require('haylen.procedural3d')
@@ -12,6 +12,8 @@ The module has these functions. Each one is described in the section of what it 
 
 | Function | Returns | Section |
 | --- | --- | --- |
+| [`procedural3d.erode(ground)`](#procedural3derodeground) | Worn heights with their marks | [Erosion](#erosion) |
+| [`procedural3d.erodeAsync(ground)`](#procedural3derodeasyncground) | A promise of the same heights | [Erosion](#erosion) |
 | [`procedural3d.newDistanceField(options)`](#procedural3dnewdistancefieldoptions) | A solid on a grid of samples | [DistanceField3D](#distancefield3d) |
 | [`procedural3d.newDistanceFieldAsync(options)`](#procedural3dnewdistancefieldasyncoptions) | A promise of the same solid | [DistanceField3D](#distancefield3d) |
 | [`procedural3d.newVoxelVolume(options)`](#procedural3dnewvoxelvolumeoptions) | A world of blocks | [VoxelVolume3D](#voxelvolume3d) |
@@ -397,6 +399,67 @@ async.spawn(function()
 end)
 ```
 
+## Erosion
+
+### procedural3d.erode(ground)
+
+Wears a grid of heights with rain and slides and returns a table with three float buffers in the order of the heights: the new `heights`, and how many meters each height lost, `worn`, and gained, `settled`. The heights that went in stay as they are. The table `ground` takes these keys:
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `heights` | FloatBuffer or list | required | The heights in meters, row by row from the smallest `z`. |
+| `width`, `depth` | integer | required | The heights along `x` and `z`, at least 2 each and up to 16777216 together. |
+| `spacing` | number | `1` | Meters between two heights. |
+| `rain` | table | none | Sends drops down the slopes, before the slides. |
+| `slides` | table | none | Lets ground fall that stands too steep. |
+
+The table `rain` takes these keys:
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `seed` | integer | `0` | The seed of the places where the drops fall. |
+| `drops` | integer | `50000` | How many drops fall. |
+| `steps` | integer | `32` | How many heights a drop runs over before it dries up. |
+| `inertia` | number | `0.05` | How far a drop keeps its way instead of following the slope, from `0` to `1`. |
+| `capacity` | number | `2` | How much ground a fast drop carries. |
+| `erosion` | number | `0.3` | The share of what a drop may still carry that it takes at each step, from `0` to `1`. |
+| `deposition` | number | `0.2` | The share of what a drop carries too much that it leaves at each step, from `0` to `1`. |
+| `gravity` | number | `1` | How fast a drop gains speed on a slope. |
+| `radius` | integer | `3` | How wide a drop digs, from 1 to 16 heights. |
+
+The table `slides` takes these keys:
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `passes` | integer | `20` | How often the ground slides. |
+| `restAngle` | number | `0.6` | The steepest slope that stays, in radians, from `0` to below a quarter turn. |
+| `rate` | number | `0.5` | The share of what stands too steep that falls in each pass, up to `1`. |
+
+```lua
+local m = require('haylen.math')
+local procedural3d = require('haylen.procedural3d')
+
+local heights = m.noise2d(5):sampleGrid({columns = 65, rows = 65, step = 0.04})
+local ground = procedural3d.erode({heights = heights, width = 65, depth = 65, rain = {seed = 5, drops = 5000}})
+print(#ground.heights, ground.heights[1] == heights[1]) -- 4225 true
+```
+
+### procedural3d.erodeAsync(ground)
+
+Wears the heights on a worker thread, as [`procedural3d.erode`](#procedural3derodeground) does, and resolves with the same table.
+
+```lua
+local async = require('async')
+local m = require('haylen.math')
+local procedural3d = require('haylen.procedural3d')
+
+async.spawn(function()
+    local heights = m.noise2d(5):sampleGrid({columns = 257, rows = 257, step = 0.02})
+    local ground = procedural3d.erodeAsync({heights = heights, width = 257, depth = 257, rain = {}, slides = {}}):await()
+    print(#ground.worn) -- 66049
+end)
+```
+
 ## Errors
 
 | Message | When |
@@ -436,3 +499,14 @@ end)
 | `The materials of a kind of block count from 1.` | A `material`, `top`, `side` or `bottom` of 0. |
 | `The chunk holds the block <block>, but the list of kinds describes only <count>.` | A block without a kind. |
 | `The occlusion of the mesh of a voxel volume is a share of the light from 0 to 1.` | An `occlusion` out of its range. |
+| `Erosion works on a grid of at least 2 by 2 heights and of up to 16777216 together.` | A `width` and `depth` out of their range. |
+| `The grid of the erosion has <width> by <depth> heights, but the list holds <count>.` | A list of `heights` of another length. |
+| `The spacing of the erosion must be above 0 and finite.` | A `spacing` that is not above 0. |
+| `The heights of the erosion must be finite.` | A height that is not finite. |
+| `The inertia, the erosion and the deposition of the rain are shares from 0 to 1.` | One of them out of its range. |
+| `The capacity and the gravity of the rain must be finite numbers from 0 on.` | A `capacity` or a `gravity` below 0. |
+| `The radius of the rain runs from 1 to 16 samples.` | A `radius` out of its range. |
+| `The rain needs a grid whose sides are longer than two of its radii.` | A grid too small for the `radius`. |
+| `The drops of the rain take at least one step each and up to 4294967296 together.` | Too many `drops` times `steps`. |
+| `The passes of the slides are from 0 on and work on up to 4294967296 heights together.` | Too many `passes` for the grid. |
+| `The angle of rest of the slides runs from 0 to a quarter turn, and their rate from above 0 to 1.` | A `restAngle` or a `rate` out of its range. |

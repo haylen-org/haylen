@@ -1903,6 +1903,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
 )
 haylen_add_plugin(haylen.procedural3d CLASS haylen::procedural3d::Procedural3DPlugin HEADER haylen/3d/procedural/Procedural3DPlugin.hpp NEEDS haylen.graphics3d SOURCES
     src/3d/procedural/DistanceField3D.cpp
+    src/3d/procedural/Erosion3D.cpp
     src/3d/procedural/Geometry3D.cpp
     src/3d/procedural/Procedural3DPlugin.cpp
     src/3d/procedural/SurfaceExtraction3D.cpp

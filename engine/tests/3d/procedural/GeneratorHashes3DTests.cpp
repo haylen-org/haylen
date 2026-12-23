@@ -6,11 +6,13 @@
 #include <vector>
 
 #include "haylen/3d/procedural/DistanceField3D.hpp"
+#include "haylen/3d/procedural/Erosion3D.hpp"
 #include "haylen/3d/procedural/Geometry3D.hpp"
 #include "haylen/3d/procedural/SurfaceExtraction3D.hpp"
 #include "haylen/3d/procedural/VoxelMesher3D.hpp"
 #include "haylen/3d/procedural/VoxelVolume3D.hpp"
 #include "haylen/core/Fnv1a.hpp"
+#include "haylen/math/Noise2D.hpp"
 
 namespace haylen::procedural3d {
 
@@ -68,6 +70,24 @@ class GeneratorHashes3DTest : public ::testing::Test {
         }
         return hash.getValue();
     }
+
+    static std::uint64_t hashErosion() {
+        const Erosion3D::Grid grid{.width = 65, .depth = 49, .spacing = 1.5F};
+        const math::Noise2D noise(5);
+        std::vector<float> heights;
+        for (int z = 0; z < grid.depth; ++z) {
+            for (int x = 0; x < grid.width; ++x) {
+                heights.push_back(noise.fractal(static_cast<float>(x) * 0.03F, static_cast<float>(z) * 0.03F, 5, 2.0F, 0.5F) * 25.0F);
+            }
+        }
+
+        static_cast<void>(Erosion3D::erode(heights, grid, {.rain = Erosion3D::Rain{.seed = 9, .drops = 5000}, .slides = Erosion3D::Slides{}}));
+        core::Fnv1a<std::uint64_t> hash;
+        for (const float height : heights) {
+            mix(hash, height);
+        }
+        return hash.getValue();
+    }
 };
 
 TEST_F(GeneratorHashes3DTest, EveryGeneratorMakesTheSameContentOnEveryPlatform) {
@@ -76,6 +96,7 @@ TEST_F(GeneratorHashes3DTest, EveryGeneratorMakesTheSameContentOnEveryPlatform) 
         {"marchingCubes", 10585232415504699783U, [] { return hashSurface(SurfaceExtraction3D::Method::MarchingCubes); }},
         {"surfaceNets", 9496058121857484503U, [] { return hashSurface(SurfaceExtraction3D::Method::SurfaceNets); }},
         {"voxels", 13189266123697929146U, [] { return hashVoxels(); }},
+        {"erosion", 11247796265540141460U, [] { return hashErosion(); }},
     };
     // clang-format on
     for (const Generator& generator : generators) {

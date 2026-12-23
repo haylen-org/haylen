@@ -1,6 +1,6 @@
 # 🎲 Procedural generation 3D
 
-This guide shows how to build 3D content from rules instead of by hand with the module `haylen.procedural3d`: solids of any form that players dig, worlds of blocks, and the meshes that draw them. It explains how a seed makes every result repeat, how a world in regions changes while the app runs, how the results reach the renderer, the physics and the navigation, and what each generator costs. The [`haylen.procedural3d` reference](../lua-api/procedural3d.md) lists every function and option.
+This guide shows how to build 3D content from rules instead of by hand with the module `haylen.procedural3d`: solids of any form that players dig, worlds of blocks, ground that rain wears, and the meshes that draw them. It explains how a seed makes every result repeat, how a world in regions changes while the app runs, how the results reach the renderer, the physics and the navigation, and what each generator costs. The [`haylen.procedural3d` reference](../lua-api/procedural3d.md) lists every function and option.
 
 ## What the generators give
 
@@ -206,6 +206,39 @@ Joined rectangles of different sizes meet along their sides, where a hair of the
 
 A world made from a seed needs only the seed and the chunks that a player changed. The method `world:chunkBlocks` returns the blocks of a chunk as bytes, which are the same on every platform, and `world:setChunkBlocks` takes them back.
 
+## Ground that rain and slides wear
+
+Noise gives hills without a history: every slope is as smooth as the next, and no valley leads anywhere. The function `procedural3d.erode` wears a grid of heights the way nature does:
+
+- The `rain` sends drops down the slopes. Each one takes ground where it runs fast and leaves it where it slows down, which cuts gullies into the slopes and fills the hollows.
+- The `slides` let ground fall where it stands steeper than its angle of rest, which turns cliffs into slopes of rubble.
+
+```lua
+local async = require('async')
+local m = require('haylen.math')
+local procedural3d = require('haylen.procedural3d')
+local terrain3d = require('haylen.terrain3d')
+
+async.spawn(function()
+    local side = 257
+    local heights = m.noise2d(11):sampleGridAsync({columns = side, rows = side, step = 1 / 90, octaves = 6}):await()
+    for index = 1, #heights do
+        heights[index] = 40 + heights[index] * 35
+    end
+    local ground = procedural3d.erodeAsync({
+        heights = heights, width = side, depth = side, spacing = 2,
+        rain = {seed = 11, drops = 120000},
+        slides = {passes = 10, restAngle = math.rad(38)},
+    }):await()
+    local terrain = terrain3d.newTerrain({resolution = side, size = (side - 1) * 2, height = 80})
+    terrain:setHeights(ground.heights)
+end)
+```
+
+The number of `drops` decides how old the ground looks. Between one and three drops for each height suit most ground. The result also tells how many meters each height lost and gained, in `worn` and `settled`. They make good masks for the [paint layers](terrain.md) of a terrain: bare rock where the ground is worn, and sand or grass where it settled.
+
+A drop never changes the outermost heights of the grid, so two grids that share a side still meet there after both were worn.
+
 ## Costs
 
 | Work | What it costs |
@@ -222,10 +255,12 @@ The generators have their own costs:
 | --- | --- |
 | A voxel volume | 2 bytes for each voxel of a chunk with a block, so 8 KB for a chunk of 16. |
 | The mesh of a chunk | Its voxels, and triangles only for the outside of the world. |
+| Rain | The drops times their steps, whatever the size of the grid, in one job. |
+| Slides | The heights of the grid times the passes. |
 
 ## From C++
 
-The classes live in `haylen/3d/procedural/`: `DistanceField3D` with its edits, `SurfaceExtraction3D`, `VoxelVolume3D`, `VoxelMesher3D`,, and `Geometry3D`, the plain triangles that every generator returns, which know nothing of the renderer. The function `graphics3d::MeshData3D::fromGeometry` turns them into the data of a mesh.
+The classes live in `haylen/3d/procedural/`: `DistanceField3D` with its edits, `SurfaceExtraction3D`, `VoxelVolume3D`, `VoxelMesher3D`, `Erosion3D` and `Geometry3D`, the plain triangles that every generator returns, which know nothing of the renderer. The function `graphics3d::MeshData3D::fromGeometry` turns them into the data of a mesh.
 
 ```cpp
 #include "haylen/3d/graphics/MeshData3D.hpp"
