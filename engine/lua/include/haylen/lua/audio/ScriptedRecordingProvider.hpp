@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `398c3d61debacc51e351c6ed09366dd27183be4d06e3dda5bdc4da12bb7ad60f`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `abd37c38879dc12eff9f947549bbda043ce66f9d1c9c040c7dc3751d15a954d2`.
 #pragma once
 
 #include <exception>
@@ -80,14 +80,16 @@ class ScriptedRecordingProvider final : public haylen::audio::RecordingProvider,
     }
 
     void release() noexcept override {
-        try {
-            // clang-format off
-            runMethod("release", [&](lua_State* L) {
-                callMethod(L, 0, 0);
-            });
-            // clang-format on
-        } catch (const std::exception& failure) {
-            reportFailure(failure);
+        if (isBound()) {
+            try {
+                // clang-format off
+                runMethod("release", [&](lua_State* L) {
+                    callMethod(L, 0, 0);
+                });
+                // clang-format on
+            } catch (const std::exception& failure) {
+                reportFailure(failure);
+            }
         }
         finish();
     }

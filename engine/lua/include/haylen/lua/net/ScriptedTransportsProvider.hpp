@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `5664f01ab1498396e6e8b0d05fdbc0421b34792c5706b096788d911196eb2b9c`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `90d71ae954ccea6c5238a203342f947a134cc4784e230fee8d8b0df34e14dc0d`.
 #pragma once
 
 #include <lua.hpp>
@@ -60,6 +60,11 @@ class ScriptedTransportsProvider final : public haylen::net::TransportsProvider,
         });
         // clang-format on
         return result;
+    }
+
+  protected:
+    void unbindObjects() noexcept override {
+        objects.unbindProviders();
     }
 
   private:

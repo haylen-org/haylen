@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `45abef30503fe18d3819b2c9f3964f5bf4c66d7be373629317d3c4721db1f97b`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `7dcd97846187ffdbe30341e04fdcf57ed71e2d59148ca5d7dc64f3fe1e00f27e`.
 #pragma once
 
 #include <cstddef>
@@ -582,14 +582,16 @@ class ScriptedSessionProvider final : public haylen::xr::SessionProvider, public
     }
 
     void release() noexcept override {
-        try {
-            // clang-format off
-            runMethod("release", [&](lua_State* L) {
-                callMethod(L, 0, 0);
-            });
-            // clang-format on
-        } catch (const std::exception& failure) {
-            reportFailure(failure);
+        if (isBound()) {
+            try {
+                // clang-format off
+                runMethod("release", [&](lua_State* L) {
+                    callMethod(L, 0, 0);
+                });
+                // clang-format on
+            } catch (const std::exception& failure) {
+                reportFailure(failure);
+            }
         }
         finish();
     }

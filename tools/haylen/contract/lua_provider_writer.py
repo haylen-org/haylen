@@ -109,6 +109,8 @@ class LuaProviderWriter:
             members.append("haylen::lua::ContractValues::Storage results;")
         if returns_objects:
             members.append("haylen::lua::ContractValues::Storage objects;")
+        if returns_objects:
+            lines += ["", "  protected:", "    void unbindObjects() noexcept override {", "        objects.unbindProviders();", "    }"]
         if private or members:
             lines += ["", "  private:"]
             lines += private[1:] if private else []
@@ -201,6 +203,10 @@ class LuaProviderWriter:
         run = ["// clang-format off", f'runMethod("{name}", [&](lua_State* L) {{', *[f"    {statement}" for statement in statements], "});", "// clang-format on"]
         lines = [head]
         indent = "        "
+        releases = name == "release" and not function["parameters"]
+        if releases:
+            lines.append(f"{indent}if (isBound()) {{")
+            indent += "    "
         if self.keeps_result(context, owner, function, values):
             lines.append(f"{indent}results.clear();")
         if lends:
@@ -213,8 +219,9 @@ class LuaProviderWriter:
             lines.append(f"{indent}try {{")
             lines += [f"{indent}    {line}" for line in run]
             lines += [f"{indent}}} catch (const std::exception& failure) {{", f"{indent}    reportFailure(failure);", f"{indent}}}"]
-        if name == "release" and not function["parameters"]:
-            lines.append(f"{indent}finish();")
+        if releases:
+            indent = indent[4:]
+            lines += [f"{indent}}}", f"{indent}finish();"]
         if returned is not None:
             lines.append(f"{indent}return {local or name + 'Result'};")
         lines.append("    }")

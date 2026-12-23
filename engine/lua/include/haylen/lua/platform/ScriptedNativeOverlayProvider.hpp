@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f9539417c73be550fd21efe25bc766e71bf8c567a4f149f6a0aa3a78c2814184`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `3a812bad9b442bcbddd0db8d761a8908444d8ff9f25b5a2e739a3fbacfc4c17c`.
 #pragma once
 
 #include <exception>
@@ -53,14 +53,16 @@ class ScriptedNativeOverlayProvider final : public haylen::platform::NativeOverl
     }
 
     void release() noexcept override {
-        try {
-            // clang-format off
-            runMethod("release", [&](lua_State* L) {
-                callMethod(L, 0, 0);
-            });
-            // clang-format on
-        } catch (const std::exception& failure) {
-            reportFailure(failure);
+        if (isBound()) {
+            try {
+                // clang-format off
+                runMethod("release", [&](lua_State* L) {
+                    callMethod(L, 0, 0);
+                });
+                // clang-format on
+            } catch (const std::exception& failure) {
+                reportFailure(failure);
+            }
         }
         finish();
     }

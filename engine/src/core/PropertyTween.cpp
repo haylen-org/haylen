@@ -14,6 +14,13 @@ PropertyTween::PropertyTween(float length, bool perSecond) : duration(perSecond 
     }
 }
 
+PropertyTween::Walk::~Walk() {
+    --tween.walks;
+    if (!tween.isAlive()) {
+        tween.releasePlayback();
+    }
+}
+
 void PropertyTween::addTrack(std::unique_ptr<TweenTrack> track) {
     if (!track) {
         throw std::invalid_argument("A tween track cannot be empty.");
@@ -41,6 +48,7 @@ void PropertyTween::prepare() {
     }
 
     begun = true;
+    const Walk walk(*this);
 
     for (const std::unique_ptr<TweenTrack>& track : tracks) {
         track->begin();
@@ -71,6 +79,7 @@ void PropertyTween::renderLoop(float loopTime, float, int loops, bool) {
         return;
     }
 
+    const Walk walk(*this);
     easedProgress = ease.apply(duration > 0.0F ? loopTime / duration : 1.0F);
 
     if (!isAlive()) {
@@ -119,12 +128,16 @@ void PropertyTween::yieldTo(const PropertyTween& newer) {
 
 void PropertyTween::discard() noexcept {
     Tween::discard();
-    tracks.clear();
-    ease = {};
+    releasePlayback();
 }
 
-// Only a curve of a function holds anything, such as a Lua function that refers to the tween.
+// The tracks hold their targets and the motions of plugins, and a curve of a function holds what it captured, such as a Lua function that refers to the tween. A motion that is released may reach the tween again, which then finds it without tracks.
 void PropertyTween::releasePlayback() noexcept {
+    if (walks > 0) {
+        return;
+    }
+
+    const std::vector<std::unique_ptr<TweenTrack>> ended = std::exchange(tracks, {});
     if (ease.getKind() == math::EasingCurve::Kind::Custom) {
         ease = {};
     }

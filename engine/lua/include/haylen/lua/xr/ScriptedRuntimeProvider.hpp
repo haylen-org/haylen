@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `3365577ea82507c4679e9f9fc14f19257c37df102b1d3d9000ddd2730ce5c0ff`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `c4136c0e0b858b325f799e3ff4d99260c2f657963d603bc0b342726a6be656f0`.
 #pragma once
 
 #include <array>
@@ -72,6 +72,11 @@ class ScriptedRuntimeProvider final : public haylen::xr::RuntimeProvider, public
         });
         // clang-format on
         return result;
+    }
+
+  protected:
+    void unbindObjects() noexcept override {
+        objects.unbindProviders();
     }
 
   private:
@@ -162,7 +167,7 @@ class ScriptedRuntimeProvider final : public haylen::xr::RuntimeProvider, public
             auto provider = std::make_unique<haylen::lua::xr::ScriptedSessionProvider>();
             provider->bindTable(haylen::lua::Reference(L, index));
             const HaylenObject made = provider->getProvidedObject();
-            storage.keepProvider(std::move(provider));
+            storage.keepUntilRelease(std::move(provider));
             return haylen::xr::SessionClient(made);
         }
         haylen::lua::ContractValues::refuseObject(L, index, "haylen.xr.Session", true);

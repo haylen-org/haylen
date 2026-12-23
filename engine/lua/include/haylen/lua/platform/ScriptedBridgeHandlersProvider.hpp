@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `bb5b9f76a791cb0aa5a203165570901a49b858c46111ac4bd56bca67017edd19`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `accf273c1e22e937b160ce16bed07c9c975af41ebacff03daf092ae4280fb1a2`.
 #pragma once
 
 #include <exception>
@@ -65,6 +65,11 @@ class ScriptedBridgeHandlersProvider final : public haylen::platform::BridgeHand
             reportFailure(failure);
         }
         return result;
+    }
+
+  protected:
+    void unbindObjects() noexcept override {
+        objects.unbindProviders();
     }
 
   private:

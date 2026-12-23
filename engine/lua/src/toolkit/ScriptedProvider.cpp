@@ -21,7 +21,7 @@
 namespace haylen::lua {
 
 ScriptedProvider::~ScriptedProvider() {
-    unbindTable();
+    releaseTable();
 }
 
 void ScriptedProvider::bindTable(Reference value) noexcept {
@@ -30,6 +30,11 @@ void ScriptedProvider::bindTable(Reference value) noexcept {
 }
 
 void ScriptedProvider::unbindTable() noexcept {
+    releaseTable();
+    unbindObjects();
+}
+
+void ScriptedProvider::releaseTable() noexcept {
     for (const std::weak_ptr<Task>& answer : std::exchange(answers, {})) {
         if (const std::shared_ptr<Task> task = answer.lock()) {
             task->cancel();
@@ -38,6 +43,10 @@ void ScriptedProvider::unbindTable() noexcept {
 
     table.reset();
     mainState = nullptr;
+}
+
+void ScriptedProvider::holdUntilRelease(const std::shared_ptr<ScriptedProvider>& provider) noexcept {
+    provider->held = provider;
 }
 
 bool ScriptedProvider::gives(std::string_view service, const void* value) const noexcept {
@@ -57,6 +66,7 @@ bool ScriptedProvider::isFinished() const noexcept {
 }
 
 void ScriptedProvider::finish() noexcept {
+    const std::shared_ptr<ScriptedProvider> last = std::move(held);
     table.reset();
     finished = true;
 }

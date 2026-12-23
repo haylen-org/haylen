@@ -42,7 +42,12 @@ class ScriptedProvider {
 
     // Takes the table whose methods the provider calls, from the start of the plugin until it stops.
     void bindTable(Reference value) noexcept;
+
+    // Lets go of the table, and of the tables that its methods returned as objects, before their Lua state closes.
     void unbindTable() noexcept;
+
+    // Makes the provider live until its caller releases its object, also once whoever made it is gone, since a caller lets go of an object when it is done with it, such as a tween that ends after the plugin of its motion stopped.
+    static void holdUntilRelease(const std::shared_ptr<ScriptedProvider>& provider) noexcept;
 
     // Whether the provider gives the interface from this table, which `lua_topointer` tells apart, so a table that a script returns again keeps its one provider.
     [[nodiscard]] bool gives(std::string_view service, const void* value) const noexcept;
@@ -78,17 +83,25 @@ class ScriptedProvider {
     // Calls the method `function` like `callMethod` when its last argument is the completion of the call, which what the method returns completes: a table at once, a promise once it settles, while `nil` leaves the completion to the method. A promise that rejects completes the call with the failed answer that `failure` describes. An answer that cannot say that it failed completes empty, and the rejection becomes an error of the app like an error that the method raises, unless it is a cancellation. The wait ends when the provider lets its table go.
     void callCompleting(lua_State* L, const char* function, int arguments, const FailedAnswer& failure = {});
 
+    // Whether the provider has its table, without which a release has no method to call, since the table went with its plugin.
+    [[nodiscard]] bool isBound() const noexcept {
+        return table.isValid();
+    }
+
+    // Lets go of the tables of the objects that the methods of the table returned, for a provider that keeps such objects.
+    virtual void unbindObjects() noexcept {}
+
     // Reports the failure of a function that answers its caller no error, which the error screen shows as a failure of the plugin, while the function answers the empty value of its result.
     void reportFailure(const std::exception& failure) const noexcept;
 
-    // Lets go of the table once the caller released the object, after which no call reaches the provider.
+    // Lets go of the table once the caller released the object, after which no call reaches the provider. The provider may end inside this call, so nothing of it is used afterwards.
     void finish() noexcept;
 
   private:
-    // Counts the calls into the table that run, since a script may release an object from inside one of its own methods.
+    // Counts the calls into the table that run and keeps the provider until they return, since a script may release an object from inside one of its own methods.
     class Call final {
       public:
-        explicit Call(const ScriptedProvider& value) noexcept : provider(value) {
+        explicit Call(const ScriptedProvider& value) noexcept : held(value.held), provider(value) {
             ++provider.runningCalls;
         }
         ~Call() {
@@ -99,6 +112,7 @@ class ScriptedProvider {
         Call& operator=(const Call&) = delete;
 
       private:
+        std::shared_ptr<ScriptedProvider> held;
         const ScriptedProvider& provider;
     };
 
@@ -123,8 +137,12 @@ class ScriptedProvider {
     [[nodiscard]] bool pushMethod(lua_State* L, const char* function) const;
     [[noreturn]] void failMissing(const char* function) const;
 
+    void releaseTable() noexcept;
+
     std::string_view serviceName;
     Reference table;
+    // The provider itself while its caller holds its object.
+    std::shared_ptr<ScriptedProvider> held;
     lua_State* mainState = nullptr;
     // The tasks that wait for the promises of the calls, which end with the table.
     std::vector<std::weak_ptr<Task>> answers;

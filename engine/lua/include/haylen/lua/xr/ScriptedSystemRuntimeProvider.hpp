@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `bd44288f73cccdcf648cba07acc45ac8388f4c5667ab1075600c31f13d389adc`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ec4c8dccc533c7fa119f92039ab3d619bc1483ad9d6c32487b0c839264e8eb02`.
 #pragma once
 
 #include <exception>
@@ -40,6 +40,11 @@ class ScriptedSystemRuntimeProvider final : public haylen::xr::SystemRuntimeProv
             reportFailure(failure);
         }
         return result;
+    }
+
+  protected:
+    void unbindObjects() noexcept override {
+        objects.unbindProviders();
     }
 
   private:

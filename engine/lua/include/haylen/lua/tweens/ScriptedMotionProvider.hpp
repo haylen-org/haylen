@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `fd722a1d987ba7614b904bb74d484e2051bec07d7c3e753e6edcff6d1c205e8e`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `4a435a3f66d2434d050df816f555566e6558aee78b9f130b8f5f677891269989`.
 #pragma once
 
 #include <exception>
@@ -52,14 +52,16 @@ class ScriptedMotionProvider final : public haylen::tweens::MotionProvider, publ
     }
 
     void release() noexcept override {
-        try {
-            // clang-format off
-            runMethod("release", [&](lua_State* L) {
-                callMethod(L, 0, 0);
-            });
-            // clang-format on
-        } catch (const std::exception& failure) {
-            reportFailure(failure);
+        if (isBound()) {
+            try {
+                // clang-format off
+                runMethod("release", [&](lua_State* L) {
+                    callMethod(L, 0, 0);
+                });
+                // clang-format on
+            } catch (const std::exception& failure) {
+                reportFailure(failure);
+            }
         }
         finish();
     }

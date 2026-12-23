@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `80530ca8c868ab975ee44b4ef89ea51ee37dea8ea307166fcfadbccd1315dbd0`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `cf37e835f55bba5864c12935f000cc1d4feb64e2fa01e1ff831babd5912c28b3`.
 #pragma once
 
 #include <lua.hpp>
@@ -42,6 +42,11 @@ class ScriptedInputProvider final : public haylen::audio::InputProvider, public 
         return result;
     }
 
+  protected:
+    void unbindObjects() noexcept override {
+        objects.unbindProviders();
+    }
+
   private:
     static void pushAudioInputRequest(lua_State* L, const haylen::audio::InputClient::Request& value) {
         lua_createtable(L, 0, 3);
@@ -62,7 +67,7 @@ class ScriptedInputProvider final : public haylen::audio::InputProvider, public 
             auto provider = std::make_unique<haylen::lua::audio::ScriptedRecordingProvider>();
             provider->bindTable(haylen::lua::Reference(L, index));
             const HaylenObject made = provider->getProvidedObject();
-            storage.keepProvider(std::move(provider));
+            storage.keepUntilRelease(std::move(provider));
             return haylen::audio::RecordingClient(made);
         }
         haylen::lua::ContractValues::refuseObject(L, index, "haylen.audio.Recording", true);

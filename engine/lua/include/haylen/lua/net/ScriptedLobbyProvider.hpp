@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e26612cd2151bb4a895b77024162ee8037b233d79de57ca8f0f78c9e4a146245`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `976f04d339fed4a4f48df43ca22ccacd1ef4cb9d71dc3e39802ad34a174b13dd`.
 #pragma once
 
 #include <exception>
@@ -35,14 +35,16 @@ class ScriptedLobbyProvider final : public haylen::net::LobbyProvider, public ha
     }
 
     void release() noexcept override {
-        try {
-            // clang-format off
-            runMethod("release", [&](lua_State* L) {
-                callMethod(L, 0, 0);
-            });
-            // clang-format on
-        } catch (const std::exception& failure) {
-            reportFailure(failure);
+        if (isBound()) {
+            try {
+                // clang-format off
+                runMethod("release", [&](lua_State* L) {
+                    callMethod(L, 0, 0);
+                });
+                // clang-format on
+            } catch (const std::exception& failure) {
+                reportFailure(failure);
+            }
         }
         finish();
     }

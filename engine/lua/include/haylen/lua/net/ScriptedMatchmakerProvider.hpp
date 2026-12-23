@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f66ba4420b08169de33a272e9b3b7733660b340eecb8c1b6ef7a0106bd099e7b`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `dcaf495ae08ebf3571d6fad013e71fae884c3278e0671ae602aad0c6cda038d2`.
 #pragma once
 
 #include <cstddef>
@@ -67,6 +67,11 @@ class ScriptedMatchmakerProvider final : public haylen::net::MatchmakerProvider,
         // clang-format on
     }
 
+  protected:
+    void unbindObjects() noexcept override {
+        objects.unbindProviders();
+    }
+
   private:
     static constexpr FailedAnswer kNetMatchmakerFoundFailure{.holder = nullptr, .state = nullptr, .states = {}, .message = "message", .data = nullptr};
 
@@ -118,7 +123,7 @@ class ScriptedMatchmakerProvider final : public haylen::net::MatchmakerProvider,
             auto provider = std::make_unique<haylen::lua::net::ScriptedLobbyProvider>();
             provider->bindTable(haylen::lua::Reference(L, index));
             const HaylenObject made = provider->getProvidedObject();
-            storage.keepProvider(std::move(provider));
+            storage.keepUntilRelease(std::move(provider));
             return haylen::net::LobbyClient(made);
         }
         haylen::lua::ContractValues::refuseObject(L, index, "haylen.net.Lobby", true);

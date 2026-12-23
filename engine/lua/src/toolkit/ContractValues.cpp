@@ -54,7 +54,9 @@ class ContractValues::OwnerEnding final : public Owners::RetiringLink {
     HaylenOwner owner;
 };
 
-ContractValues::Storage::~Storage() = default;
+ContractValues::Storage::~Storage() {
+    unbindProviders();
+}
 
 std::string_view ContractValues::Storage::keepText(std::string_view text) {
     return texts.emplace_back(text);
@@ -70,19 +72,30 @@ varn_dataview* ContractValues::Storage::keepView(lua_State* L, int index) {
     return view.handle();
 }
 
-void ContractValues::Storage::keepProvider(std::unique_ptr<ScriptedProvider> provider) {
+void ContractValues::Storage::keepProvider(std::shared_ptr<ScriptedProvider> provider) {
     // The bound grows with what is still in use, so the look at every provider costs little for each one that joins.
     if (providers.size() >= sweepSize) {
-        std::erase_if(providers, [](const std::unique_ptr<ScriptedProvider>& kept) { return kept->isFinished(); });
+        std::erase_if(providers, [](const std::shared_ptr<ScriptedProvider>& kept) { return kept->isFinished(); });
         sweepSize = std::max(kFirstSweep, providers.size() * 2);
     }
 
     providers.push_back(std::move(provider));
 }
 
+void ContractValues::Storage::keepUntilRelease(std::shared_ptr<ScriptedProvider> provider) {
+    ScriptedProvider::holdUntilRelease(provider);
+    keepProvider(std::move(provider));
+}
+
+void ContractValues::Storage::unbindProviders() noexcept {
+    for (const std::shared_ptr<ScriptedProvider>& provider : providers) {
+        provider->unbindTable();
+    }
+}
+
 ScriptedProvider* ContractValues::Storage::findProvider(lua_State* L, int index, std::string_view service) const noexcept {
     const void* table = lua_topointer(L, index);
-    const auto found = std::ranges::find_if(providers, [&](const std::unique_ptr<ScriptedProvider>& kept) { return kept->gives(service, table); });
+    const auto found = std::ranges::find_if(providers, [&](const std::shared_ptr<ScriptedProvider>& kept) { return kept->gives(service, table); });
     return found != providers.end() ? found->get() : nullptr;
 }
 
@@ -96,7 +109,8 @@ void ContractValues::Storage::keepUntilEnd(lua_State* L, HaylenOwner owner) {
         throw std::invalid_argument("A table that implements an interface of the plugin contract lives as long as its registration, which needs an owner. Name an owner, such as a scene or the plugin.");
     }
 
-    auto kept = std::make_shared<std::vector<std::unique_ptr<ScriptedProvider>>>(std::exchange(providers, {}));
+    auto kept = std::make_shared<Storage>();
+    kept->providers = std::exchange(providers, {});
     const haylen::core::LifetimesClient lifetimes = Runtime::getEngine(L).getService<ScriptPlugin>().getLifetimes();
 
     // clang-format off
@@ -113,6 +127,7 @@ void ContractValues::Storage::clear() noexcept {
     lists.clear();
     views.clear();
     sinks.clear();
+    unbindProviders();
     providers.clear();
 }
 

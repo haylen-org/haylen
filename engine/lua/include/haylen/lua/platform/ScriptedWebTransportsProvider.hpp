@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e7527c0d4f93dc655dace33c3ed9c41483b62843083d4c9e930e6304626360ee`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e6f58f7e002026b548d781e0794b57a57d53abe2fd2cebb7eb83906245d0c21c`.
 #pragma once
 
 #include <cstddef>
@@ -41,6 +41,11 @@ class ScriptedWebTransportsProvider final : public haylen::platform::WebTranspor
         });
         // clang-format on
         return result;
+    }
+
+  protected:
+    void unbindObjects() noexcept override {
+        objects.unbindProviders();
     }
 
   private:
@@ -94,7 +99,7 @@ class ScriptedWebTransportsProvider final : public haylen::platform::WebTranspor
             auto provider = std::make_unique<haylen::lua::platform::ScriptedWebTransportConnectionProvider>();
             provider->bindTable(haylen::lua::Reference(L, index));
             const HaylenObject made = provider->getProvidedObject();
-            storage.keepProvider(std::move(provider));
+            storage.keepUntilRelease(std::move(provider));
             return haylen::platform::WebTransportConnectionClient(made);
         }
         haylen::lua::ContractValues::refuseObject(L, index, "haylen.platform.WebTransportConnection", true);

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d53d0471c275785add56bfd7c377c6bae84795009facd85ed67c3785bf76951a`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f6d7030fcb89909e34b3df85b84405d19be7f018b80e1e2b490b8012cb45c33a`.
 #pragma once
 
 #include <lua.hpp>
@@ -42,6 +42,11 @@ class ScriptedNativeViewMakerProvider final : public haylen::platform::NativeVie
         return result;
     }
 
+  protected:
+    void unbindObjects() noexcept override {
+        objects.unbindProviders();
+    }
+
   private:
     static void callPlatformNativeViewsEvent(lua_State* L, int index, const haylen::core::ContractCallback& callback) {
         haylen::lua::ContractValues::Storage storage;
@@ -75,7 +80,7 @@ class ScriptedNativeViewMakerProvider final : public haylen::platform::NativeVie
             auto provider = std::make_unique<haylen::lua::platform::ScriptedNativeViewContentProvider>();
             provider->bindTable(haylen::lua::Reference(L, index));
             const HaylenObject made = provider->getProvidedObject();
-            storage.keepProvider(std::move(provider));
+            storage.keepUntilRelease(std::move(provider));
             return haylen::platform::NativeViewContentClient(made);
         }
         haylen::lua::ContractValues::refuseObject(L, index, "haylen.platform.NativeViewContent", true);

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `4f39919e8835b1e1bc2197c72ddd61d2917918aee0cdb817b5d15688e81e0ae8`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `65a56ac8a9251094ff6c94cb5772767e4bb3be5f1218d20117887e9248567674`.
 #pragma once
 
 #include <lua.hpp>
@@ -42,6 +42,11 @@ class ScriptedSocketsProvider final : public haylen::platform::SocketsProvider, 
         return result;
     }
 
+  protected:
+    void unbindObjects() noexcept override {
+        objects.unbindProviders();
+    }
+
   private:
     static void callPlatformSocketsEvent(lua_State* L, int index, const haylen::core::ContractCallback& callback) {
         haylen::lua::ContractValues::Storage storage;
@@ -69,7 +74,7 @@ class ScriptedSocketsProvider final : public haylen::platform::SocketsProvider, 
             auto provider = std::make_unique<haylen::lua::platform::ScriptedSocketConnectionProvider>();
             provider->bindTable(haylen::lua::Reference(L, index));
             const HaylenObject made = provider->getProvidedObject();
-            storage.keepProvider(std::move(provider));
+            storage.keepUntilRelease(std::move(provider));
             return haylen::platform::SocketConnectionClient(made);
         }
         haylen::lua::ContractValues::refuseObject(L, index, "haylen.platform.SocketConnection", true);

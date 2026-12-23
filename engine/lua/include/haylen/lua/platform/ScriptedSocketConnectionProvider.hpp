@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `06c0bc245a210b5b43c500e26212aace0f754220377dd4a4f161801ccbb4e335`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `dc5b114d4aea025f6509282167833052551ae317c73688725535241b4d2678d0`.
 #pragma once
 
 #include <exception>
@@ -68,14 +68,16 @@ class ScriptedSocketConnectionProvider final : public haylen::platform::SocketCo
     }
 
     void release() noexcept override {
-        try {
-            // clang-format off
-            runMethod("release", [&](lua_State* L) {
-                callMethod(L, 0, 0);
-            });
-            // clang-format on
-        } catch (const std::exception& failure) {
-            reportFailure(failure);
+        if (isBound()) {
+            try {
+                // clang-format off
+                runMethod("release", [&](lua_State* L) {
+                    callMethod(L, 0, 0);
+                });
+                // clang-format on
+            } catch (const std::exception& failure) {
+                reportFailure(failure);
+            }
         }
         finish();
     }

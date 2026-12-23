@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `cd1df5fa729bd9eac2f415c481ed0ba29212b11f1ad6e767100d4c4a21f01731`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `53c766d5c5726797af8f35e0939366eafaa58798d58d4a017d9d7b53849c0c84`.
 #pragma once
 
 #include <exception>
@@ -67,6 +67,11 @@ class ScriptedScreenOpenersProvider final : public haylen::platform::ScreenOpene
             reportFailure(failure);
         }
         return result;
+    }
+
+  protected:
+    void unbindObjects() noexcept override {
+        objects.unbindProviders();
     }
 
   private:

@@ -312,7 +312,7 @@ class LuaValues:
                 f"        auto provider = std::make_unique<{LuaValues.namespace(entry.context)}::{ContractNames.scripted(entry.name)}>();",
                 "        provider->bindTable(haylen::lua::Reference(L, index));",
                 "        const HaylenObject made = provider->getProvidedObject();",
-                "        storage.keepProvider(std::move(provider));",
+                f"        storage.{'keepUntilRelease' if self.lasting and self.releases(entry.data) else 'keepProvider'}(std::move(provider));",
                 f"        return {cpp}(made);",
                 "    }",
                 f'    haylen::lua::ContractValues::refuseObject(L, index, "{qualified}", true);',

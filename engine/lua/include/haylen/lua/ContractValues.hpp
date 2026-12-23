@@ -57,7 +57,13 @@ class ContractValues final {
         }
 
         // Keeps the provider that a table became, which the storage ends with itself unless `keepUntilEnd` hands it to an owner first. A provider whose object was released ends as the storage fills up.
-        void keepProvider(std::unique_ptr<ScriptedProvider> provider);
+        void keepProvider(std::shared_ptr<ScriptedProvider> provider);
+
+        // Keeps the provider that a table became for an object that its caller releases, which outlives the storage until then, without its table once the storage ends.
+        void keepUntilRelease(std::shared_ptr<ScriptedProvider> provider);
+
+        // Lets go of the tables of every provider, whose objects stay valid for the callers that still hold them and answer that their plugin does not run.
+        void unbindProviders() noexcept;
 
         // Returns the provider that the table at the index already became for an interface whose objects nobody releases, or null.
         [[nodiscard]] ScriptedProvider* findProvider(lua_State* L, int index, std::string_view service) const noexcept;
@@ -86,7 +92,7 @@ class ContractValues final {
         // How many providers a storage holds before it first looks for finished ones.
         static constexpr std::size_t kFirstSweep = 16;
 
-        std::vector<std::unique_ptr<ScriptedProvider>> providers;
+        std::vector<std::shared_ptr<ScriptedProvider>> providers;
         std::size_t sweepSize = kFirstSweep;
     };
 

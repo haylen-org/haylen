@@ -48,6 +48,21 @@ class PropertyTween final : public Tween {
     void releasePlayback() noexcept override;
 
   private:
+    // Marks a walk over the tracks, whose values and curves may run code that ends the tween, so the tracks stay until the walk returns and leave with it when the tween ended meanwhile.
+    class Walk final {
+      public:
+        explicit Walk(PropertyTween& value) noexcept : tween(value) {
+            ++tween.walks;
+        }
+        ~Walk();
+
+        Walk(const Walk&) = delete;
+        Walk& operator=(const Walk&) = delete;
+
+      private:
+        PropertyTween& tween;
+    };
+
     [[nodiscard]] bool areTargetsAlive() const;
 
     std::vector<std::unique_ptr<TweenTrack>> tracks;
@@ -55,6 +70,7 @@ class PropertyTween final : public Tween {
     float duration;
     float speed = 0.0F;
     float easedProgress = 0.0F;
+    int walks = 0;
     bool speedBased;
     bool begun = false;
 };

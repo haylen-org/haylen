@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `fc6ba3ba19832b436a8649699dfbc1e59d1b89dec87e3b929bc384dc52865c3e`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `915a57a1636bdd208ffd1886e8e5c63b85a1bdeda70d38d6b44f714314cfdc8a`.
 #pragma once
 
 #include <lua.hpp>
@@ -40,6 +40,11 @@ class ScriptedPeerConnectionsProvider final : public haylen::platform::PeerConne
         return result;
     }
 
+  protected:
+    void unbindObjects() noexcept override {
+        objects.unbindProviders();
+    }
+
   private:
     static void callPlatformPeerConnectionsEvent(lua_State* L, int index, const haylen::core::ContractCallback& callback) {
         haylen::lua::ContractValues::Storage storage;
@@ -57,7 +62,7 @@ class ScriptedPeerConnectionsProvider final : public haylen::platform::PeerConne
             auto provider = std::make_unique<haylen::lua::platform::ScriptedPeerConnectionProvider>();
             provider->bindTable(haylen::lua::Reference(L, index));
             const HaylenObject made = provider->getProvidedObject();
-            storage.keepProvider(std::move(provider));
+            storage.keepUntilRelease(std::move(provider));
             return haylen::platform::PeerConnectionClient(made);
         }
         haylen::lua::ContractValues::refuseObject(L, index, "haylen.platform.PeerConnection", true);

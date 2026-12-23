@@ -519,6 +519,44 @@ TEST(TweenManagerTest, CallbacksThatCancelTheTweenStopItWhereItIs) {
     EXPECT_EQ(rig.tweens.size(), 0U);
 }
 
+// A tween that ended keeps nothing of what it animated while something still holds the tween, also when one of its tracks ends it in the middle of a frame.
+TEST(TweenManagerTest, LetsGoOfTheTracksOfAnEndedTween) {
+    TweenRig rig;
+    TweenRig::Box box;
+    std::shared_ptr<PropertyTween> tween;
+    const auto held = std::make_shared<double>(0.0);
+    // clang-format off
+    const auto makeTrack = [&](std::string name, bool ends) {
+        return std::make_unique<PropertyTrack>(box.lifetime.getLifetime(), std::vector<std::string>{std::move(name)}, [held] { return Variant::fromNumber(*held); }, [held, ends, &tween](const Variant& value) {
+            *held = value.getNumber();
+            if (ends && *held > 0.0) {
+                tween->cancel();
+            }
+
+            return true;
+        }, TweenProperty::to(Variant::fromNumber(10.0)));
+    };
+    // clang-format on
+    tween = std::make_shared<PropertyTween>(1.0F);
+    tween->addTrack(makeTrack("x", false));
+    rig.tweens.add(tween);
+    rig.step(0.5);
+    EXPECT_GT(held.use_count(), 1);
+    rig.step(0.6);
+    EXPECT_FALSE(tween->isAlive());
+    EXPECT_EQ(held.use_count(), 1);
+    EXPECT_DOUBLE_EQ(*held, 10.0);
+
+    *held = 0.0;
+    tween = std::make_shared<PropertyTween>(1.0F);
+    tween->addTrack(makeTrack("x", true));
+    tween->addTrack(makeTrack("y", false));
+    rig.tweens.add(tween);
+    rig.step(0.5);
+    EXPECT_FALSE(tween->isAlive());
+    EXPECT_EQ(held.use_count(), 1);
+}
+
 // The finished signal fires and the tween ends even when its cancel callback fails, so nothing waits for it forever.
 TEST(TweenManagerTest, EndsEvenWhenTheCancelCallbackFails) {
     TweenRig rig;

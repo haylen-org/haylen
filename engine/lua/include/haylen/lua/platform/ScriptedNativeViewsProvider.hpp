@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `868cc8c165dbc52af8bf69262a37777e800050e6be1016d6df7fbfc43a3e3d62`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f1fdde8decea8749db288289a045f52241d9d6606ed73f805cb4c39647c174ec`.
 #pragma once
 
 #include <exception>
@@ -71,6 +71,11 @@ class ScriptedNativeViewsProvider final : public haylen::platform::NativeViewsPr
         return result;
     }
 
+  protected:
+    void unbindObjects() noexcept override {
+        objects.unbindProviders();
+    }
+
   private:
     static void callPlatformNativeViewsEvent(lua_State* L, int index, const haylen::core::ContractCallback& callback) {
         haylen::lua::ContractValues::Storage storage;
@@ -108,7 +113,7 @@ class ScriptedNativeViewsProvider final : public haylen::platform::NativeViewsPr
             auto provider = std::make_unique<haylen::lua::platform::ScriptedNativeOverlayProvider>();
             provider->bindTable(haylen::lua::Reference(L, index));
             const HaylenObject made = provider->getProvidedObject();
-            storage.keepProvider(std::move(provider));
+            storage.keepUntilRelease(std::move(provider));
             return haylen::platform::NativeOverlayClient(made);
         }
         haylen::lua::ContractValues::refuseObject(L, index, "haylen.platform.NativeOverlay", true);
@@ -124,7 +129,7 @@ class ScriptedNativeViewsProvider final : public haylen::platform::NativeViewsPr
             auto provider = std::make_unique<haylen::lua::platform::ScriptedNativeViewProvider>();
             provider->bindTable(haylen::lua::Reference(L, index));
             const HaylenObject made = provider->getProvidedObject();
-            storage.keepProvider(std::move(provider));
+            storage.keepUntilRelease(std::move(provider));
             return haylen::platform::NativeViewClient(made);
         }
         haylen::lua::ContractValues::refuseObject(L, index, "haylen.platform.NativeView", true);

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `7caf558a9025959b76b8ae6052e9e3c8b199b73edfd8daaf24f0ae7ac78a641c`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `8d54fb41f8a6f0ff1e79d1cbeafe128b62bf911e11a081ebd8a50cfd317099d7`.
 #pragma once
 
 #include <exception>
@@ -117,14 +117,16 @@ class ScriptedPeerProvider final : public haylen::net::PeerProvider, public hayl
     }
 
     void release() noexcept override {
-        try {
-            // clang-format off
-            runMethod("release", [&](lua_State* L) {
-                callMethod(L, 0, 0);
-            });
-            // clang-format on
-        } catch (const std::exception& failure) {
-            reportFailure(failure);
+        if (isBound()) {
+            try {
+                // clang-format off
+                runMethod("release", [&](lua_State* L) {
+                    callMethod(L, 0, 0);
+                });
+                // clang-format on
+            } catch (const std::exception& failure) {
+                reportFailure(failure);
+            }
         }
         finish();
     }
