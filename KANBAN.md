@@ -4826,7 +4826,7 @@ Este cartão traz também o componente de nós 3D de sonda de reflexo, registrad
 - **Priority:** medium
 - **Complexity:** 7
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** A primeira parte está escrita, lida e em um ramo local: as grades de luz indireta, os sensores que as preenchem e o mapa de cada malha para a luz assada, que agora sai igual em toda máquina e no tamanho pedido. Entra na `main` depois dos reflexos do KB-199. Em escrita: o assador na ferramenta de modelos. Nenhum teste rodou ainda.
+- **Progress:** A primeira parte está na `main`, lida linha a linha: as grades de luz indireta, os sensores que as preenchem e o mapa de cada malha para a luz assada, igual em toda máquina e no tamanho pedido. Em escrita: o assador na ferramenta de modelos. A página `G3D-068` espera as capturas em um ramo local. Nenhum teste rodou ainda.
 
 #### Description
 
@@ -6676,7 +6676,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 5
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** As ondas, a esteira do que se move na água, a correnteza e os reflexos do céu, da tela e do plano estão na `main`, lidos linha a linha. A luz do sol no fundo e a vista debaixo da água estão escritas e lidas em um ramo local, e entram depois das grades de luz do KB-139. A página `G3D-067` está em escrita. Nenhum teste rodou ainda.
+- **Progress:** As ondas, a esteira do que se move na água, a correnteza e os reflexos do céu, da tela e do plano estão na `main`, lidos linha a linha. A luz do sol no fundo, a vista debaixo da água e a luz das grades na água estão escritas e lidas, e entram agora. A página `G3D-067` está escrita em um ramo local e espera as capturas. Nenhum teste rodou ainda.
 
 #### Description
 
