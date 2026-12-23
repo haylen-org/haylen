@@ -10,6 +10,7 @@
 #include "3d/lighting/LightHarmonics3DBinding.hpp"
 #include "3d/lighting/LightProbes3DBinding.hpp"
 #include "3d/lighting/LightProfile3DBinding.hpp"
+#include "3d/lighting/TimeOfDay3DBinding.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Options.hpp"
@@ -329,6 +330,7 @@ int Environment3DBinding::open(lua_State* L) {
         {"newLightHarmonics", &lua::Binding::native<&LightHarmonics3DBinding::create>},
         {"newLightProbes", &lua::Binding::native<&LightProbes3DBinding::create>},
         {"newLightProfile", &lua::Binding::native<&LightProfile3DBinding::create>},
+        {"timeOfDay", &lua::Binding::native<&TimeOfDay3DBinding::create>},
         {nullptr, nullptr},
     });
     lua::Binding::newModule(L, functions.data());

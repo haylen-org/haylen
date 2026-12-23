@@ -77,6 +77,7 @@ class ReflectionProbeComponent3D;
 class SpriteComponent3D;
 class StrokeKit3D;
 class TextComponent3D;
+class TimeOfDayComponent3D;
 class VisibilityComponent3D;
 class WaterKit3D;
 class WorldInspector3D;
@@ -248,6 +249,9 @@ class Graphics3DPlugin final : public core::Plugin {
     void setReflectionProbe(const nodes::Component& component, const lighting3d::ReflectionProbe3D& probe) const;
     [[nodiscard]] lighting3d::ReflectionProbe3D getReflectionProbe(const nodes::Component& component) const;
     void refreshReflectionProbe(const nodes::Component& component) const;
+
+    // The `timeOfDay3d` component type, which turns the sun, the moon and the stars of its world by the hour, the day and the latitude.
+    [[nodiscard]] std::shared_ptr<const nodes::ComponentType> getTimeOfDayType() const noexcept;
 
     // The `lightProbeGrid3d` component type, and the grid of light probes of a component of it in the render world of its tree, whose box lies around the node, turns with it and grows with its world scale. A refresh captures the world again. Each throws `std::invalid_argument` for a component of another type and with the errors of `RenderWorld3D::addLightProbeGrid`, and as `nodes::Component` does once its node is gone.
     [[nodiscard]] std::shared_ptr<const nodes::ComponentType> getLightProbeGridType() const noexcept;
@@ -473,6 +477,7 @@ class Graphics3DPlugin final : public core::Plugin {
     std::shared_ptr<DecalComponent3D> decal;
     std::shared_ptr<ReflectionProbeComponent3D> reflectionProbe;
     std::shared_ptr<LightProbeGridComponent3D> lightProbeGrid;
+    std::shared_ptr<TimeOfDayComponent3D> timeOfDay;
     std::shared_ptr<CameraComponent3D> camera;
     std::shared_ptr<BillboardKit3D> billboards;
     std::shared_ptr<StrokeKit3D> strokes;

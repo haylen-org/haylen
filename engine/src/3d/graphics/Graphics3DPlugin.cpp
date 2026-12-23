@@ -49,6 +49,7 @@
 #include "3d/graphics/StrokeKit3D.hpp"
 #include "3d/graphics/SvgExporter3D.hpp"
 #include "3d/graphics/TextComponent3D.hpp"
+#include "3d/graphics/TimeOfDayComponent3D.hpp"
 #include "3d/graphics/ToneMappings3DService.hpp"
 #include "3d/graphics/VideoTrack3D.hpp"
 #include "3d/graphics/VisibilityComponent3D.hpp"
@@ -206,6 +207,7 @@ void Graphics3DPlugin::start(core::Engine& engine) {
     decal = std::make_shared<DecalComponent3D>(engine.getTypes(), mesh, engine.getAssets());
     reflectionProbe = std::make_shared<ReflectionProbeComponent3D>(engine.getTypes(), mesh);
     lightProbeGrid = std::make_shared<LightProbeGridComponent3D>(engine.getTypes(), mesh);
+    timeOfDay = std::make_shared<TimeOfDayComponent3D>(engine.getTypes(), light);
     camera = std::make_shared<CameraComponent3D>(engine.getTypes(), *this);
     behavior = std::make_shared<BehaviorComponent3D>(engine.getTypes(), renderer, behaviorOperations);
     billboards = std::make_shared<BillboardKit3D>(engine.getGraphics(), *shaders);
@@ -237,6 +239,7 @@ void Graphics3DPlugin::start(core::Engine& engine) {
         plugin->getComponentTypes().add(decal);
         plugin->getComponentTypes().add(reflectionProbe);
         plugin->getComponentTypes().add(lightProbeGrid);
+        plugin->getComponentTypes().add(timeOfDay);
         plugin->getComponentTypes().add(camera);
         plugin->getComponentTypes().add(behavior);
         plugin->getComponentTypes().add(sprites);
@@ -1001,6 +1004,10 @@ void Graphics3DPlugin::checkReflectionProbeComponent(const nodes::Component& com
     if (component.getType() != reflectionProbe) {
         throw std::invalid_argument("A reflection probe of a node needs a component of the type \"reflectionProbe3d\".");
     }
+}
+
+std::shared_ptr<const nodes::ComponentType> Graphics3DPlugin::getTimeOfDayType() const noexcept {
+    return timeOfDay;
 }
 
 std::shared_ptr<const nodes::ComponentType> Graphics3DPlugin::getLightProbeGridType() const noexcept {

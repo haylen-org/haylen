@@ -88,11 +88,19 @@ float AirOptics3D::getScale(const SkySight3D& sight) const noexcept {
 }
 
 float AirOptics3D::getDarkness(const SkySight3D& sight) const noexcept {
+    return getNightfall(sight, kFirstStars, kWholeNight);
+}
+
+float AirOptics3D::getMoonShare(const SkySight3D& sight) const noexcept {
+    return getNightfall(sight, static_cast<double>(sight.bodies.sun.edge), kFirstStars);
+}
+
+float AirOptics3D::getNightfall(const SkySight3D& sight, double from, double to) const noexcept {
     if (!sight.bodies.sun.shines()) {
         return 1.0F;
     }
 
-    const double share = std::clamp((getDepth(sight.height, sight.bodies.sun) - kFirstStars) / (kWholeNight - kFirstStars), 0.0, 1.0);
+    const double share = std::clamp((getDepth(sight.height, sight.bodies.sun) - from) / std::max(to - from, 1e-4), 0.0, 1.0);
     return static_cast<float>(share * share * (3.0 - 2.0 * share));
 }
 

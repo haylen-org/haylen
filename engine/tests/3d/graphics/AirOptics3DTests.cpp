@@ -6,6 +6,7 @@
 
 #include "3d/graphics/AirOptics3D.hpp"
 #include "3d/graphics/SkyBodies3D.hpp"
+#include "3d/graphics/SkySight3D.hpp"
 #include "haylen/3d/lighting/Environment3D.hpp"
 #include "haylen/math/Vec3.hpp"
 
@@ -56,6 +57,24 @@ TEST_F(AirOptics3DTest, LosesTheSunBehindTheHorizonOfTheEye) {
     EXPECT_NEAR(readLight(0.0, 0.0F), optics.getThrough(0.0, 0.0).x * 0.5F, 1e-6F);
     EXPECT_EQ(readLight(0.0, -0.005F), 0.0F);
     EXPECT_GT(readLight(10000.0, -0.03F), 0.05F);
+}
+
+// Only one of the two lights a world at a time, so the shadows go from the sun to the moon at dusk, and back at dawn, where neither gives any light, and no shadow jumps.
+TEST_F(AirOptics3DTest, GivesTheWorldTheMoonOnlyOnceTheSunIsGone) {
+    float before = 0.0F;
+    for (float angle = 0.1F; angle > -0.1F; angle -= 0.001F) {
+        SkySight3D sight;
+        sight.bodies.sun = {.toward = {std::cos(angle), std::sin(angle), 0.0F}, .edge = 0.00465F, .light = {3.0F, 3.0F, 3.0F}, .place = 0};
+        const float moon = optics.getMoonShare(sight);
+        const float sun = optics.getArriving(0.0, sight.bodies.sun).x;
+        EXPECT_LT(std::min(sun, moon), 1e-4F) << angle;
+        EXPECT_LT(moon - before, 0.03F) << angle;
+        EXPECT_GE(moon, before) << angle;
+        before = moon;
+    }
+
+    EXPECT_EQ(before, 1.0F);
+    EXPECT_EQ(optics.getMoonShare({}), 1.0F);
 }
 
 } // namespace haylen::graphics3d

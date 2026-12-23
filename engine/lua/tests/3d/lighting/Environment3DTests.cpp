@@ -113,4 +113,28 @@ TEST_F(Environment3DTest, RefusesWrongOptions) {
     EXPECT_EQ(lua("local ok, error = pcall(lighting3d.newEnvironment, {background = {fit = 'cover'}}) return error"), "Unknown option \"fit\".");
 }
 
+// A script asks a moment where its sun, its moon and its stars stand without any node, and the component of a node turns the sun of its world by the same numbers.
+TEST_F(Environment3DTest, TellsWhereTheSunTheMoonAndTheStarsStand) {
+    // clang-format off
+    fixture.runLua(R"(
+        time = lighting3d.timeOfDay({day = 172, latitude = math.rad(40)})
+        world = nodes.newWorld()
+        tree = require('haylen.nodes3d').tree(world)
+        sun = tree:add({})
+        sun:addComponent('light3d', {skyBody = 'sun'})
+        sky = tree:add({})
+        clock = sky:addComponent('timeOfDay3d', {day = 172, latitude = math.rad(40), dayLength = 0})
+    )");
+    // clang-format on
+    fixture.frames(2);
+    EXPECT_EQ(lua("return math.abs(math.deg(math.asin(-time.sunDirection.y)) - 73.4) < 0.2"), "true");
+    EXPECT_EQ(lua("return (sun.worldRotation:rotate(m.forward()) - time.sunDirection):length() < 1e-3"), "true");
+    EXPECT_EQ(lua("return (sky.worldRotation:rotate(m.up()) - time.starRotation:rotate(m.up())):length() < 1e-3"), "true");
+    fixture.runLua("noon = time.moonDirection time.hour = 18");
+    EXPECT_EQ(lua("return time.hour .. ' ' .. tostring((time.moonDirection - noon):length() > 1)"), "18.0 true");
+    EXPECT_NE(lua("time.latitude = 2").find("The latitude of a time of day must be from -pi / 2, the south pole, to pi / 2, the north pole."), std::string::npos);
+    EXPECT_NE(lua("lighting3d.timeOfDay({minute = 3})").find("Unknown option \"minute\"."), std::string::npos);
+    EXPECT_NE(lua("clock:set('dayLength', -1)").find("The length of the day"), std::string::npos);
+}
+
 } // namespace haylen::lua::lighting3d

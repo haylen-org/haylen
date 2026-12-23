@@ -16,6 +16,7 @@ The module has these functions, which the sections of what they make describe.
 | [`lighting3d.newLightHarmonics(colors)`](#lighting3dnewlightharmonicscolors) | The light around a point | [LightHarmonics3D](#lightharmonics3d) |
 | [`lighting3d.newLightProbes(options)`](#lighting3dnewlightprobesoptions) | The light of a grid of probes | [LightProbes3D](#lightprobes3d) |
 | [`lighting3d.newLightProfile(text, name)`](#lighting3dnewlightprofiletext-name) | A new light profile | [LightProfile3D](#lightprofile3d) |
+| [`lighting3d.timeOfDay(options)`](#lighting3dtimeofdayoptions) | A moment of a day | [TimeOfDay3D](#timeofday3d) |
 
 ## Environment3D
 
@@ -193,6 +194,34 @@ Returns the light of every probe as a new `FloatBuffer` in the layout that `ligh
 
 Returns the [`LightHarmonics3D`](#lightharmonics3d) at a `place` of the grid, a `Vec3` from 0 to 1 along each of its axes, blended between the eight probes around it as the renderer blends them. A place outside takes the light of the nearest side, and a place whose probes all weigh 0 takes none.
 
+## TimeOfDay3D
+
+A moment of a day at a place of a planet like the Earth, a value that tells where its sun, its moon and its stars stand, as [the time of day](../3d/environment.md#the-time-of-day) explains. It reads no clock and changes no light.
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `hour` | number | read and write | The hour by the sun, which stands highest at 12, `12` by default. An hour past 24 belongs to a day after. |
+| `day` | number | read and write | The day of the year from 1, the first of January, `80` by default, the equinox of March. |
+| `latitude` | number | read and write | The place between the south pole at `-math.pi / 2` and the north pole at `math.pi / 2`, `0.7` by default. |
+| `north` | number | read and write | The turn of the north from negative z toward positive x in radians, `0` by default. |
+| `moonAge` | number | read and write | The days since the new moon as the day starts, `14` by default. A cycle lasts 29.53 days. |
+| `sunDirection` | `Vec3` | read | The direction that the light of the sun travels along, as the `direction` of a directional light takes it. |
+| `moonDirection` | `Vec3` | read | The direction that the light of the moon travels along. |
+| `starRotation` | `Quat` | read | The turn of the stars, as the `rotation` of an environment takes it. Its y axis points at the pole that they turn around. |
+
+### lighting3d.timeOfDay(options)
+
+Returns a moment. The table `options` is optional and takes the properties that can be written, each with its default.
+
+```lua
+local lighting3d = require('haylen.lighting3d')
+
+local time = lighting3d.timeOfDay({hour = 18.5, day = 355, latitude = math.rad(-23)})
+sun.direction = time.sunDirection
+time.hour = time.hour + 1
+print(time.sunDirection.y > 0 and 'Night' or 'Day')
+```
+
 ## Errors
 
 | Message | Cause |
@@ -227,4 +256,6 @@ Returns the [`LightHarmonics3D`](#lightharmonics3d) at a `place` of the grid, a 
 | `A grid of <count> probes takes one weight for each of them, not <count>.` | Raised by `lighting3d.newLightProbes` for `weights` that do not fit the counts. |
 | `The light of the probes of a grid must hold finite numbers.` | Raised by `lighting3d.newLightProbes` for light that is not finite. |
 | `The weights of the probes of a grid must be from 0 to 1.` | Raised by `lighting3d.newLightProbes` for a weight outside its range. |
+| `The latitude of a time of day must be from -pi / 2, the south pole, to pi / 2, the north pole.` | Raised by `lighting3d.timeOfDay`, the `latitude` of a `TimeOfDay3D` and the `timeOfDay3d` component for a latitude past a pole. |
+| `A time of day takes finite numbers.` | Raised by the same for a number that is not finite. |
 | `The IES file "<name>" <reason>.` | Raised by `lighting3d.newLightProfile` and a load of a `lightProfile3d` asset for a text that is no IES file that Haylen reads, as [LightProfile3D](#lightprofile3d) explains. |

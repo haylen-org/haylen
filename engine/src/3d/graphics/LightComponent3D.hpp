@@ -76,6 +76,9 @@ class LightComponent3D final : public nodes::ComponentType {
         [[nodiscard]] Entry& at(std::size_t index) noexcept {
             return entries[index];
         }
+        [[nodiscard]] const Entry& at(std::size_t index) const noexcept {
+            return entries[index];
+        }
 
         // The node whose light shines as the instance, or an invalid node when no component of the pool holds it.
         [[nodiscard]] nodes3d::Node3D findNode(LightInstance3D instance) const noexcept;

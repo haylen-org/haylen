@@ -1090,7 +1090,7 @@ struct Renderer3D::State {
         math::Quat environmentRotation = math::Quat::identity();
         float ambientIntensity = 1.0F;
 
-        // What the view sees of the sky: the place of its eye with the sun and the moon of its world, the share of their light that the air lets through to the eye, and the sharp sky of an atmosphere that its background shows. The lights of the world with the sun and the moon as the air dims them, in the place of the lights of the world while the air dims any, and the version of the lights that they were copied at.
+        // What the view sees of the sky: the place of its eye with the sun and the moon of its world, the share of their light that the air and the day leave the surfaces, and the sharp sky of an atmosphere that its background shows. The lights of the world with the sun and the moon as the air dims them, in the place of the lights of the world while the air dims any, and the version of the lights that they were copied at.
         SkySight3D sight;
         std::array<math::Vec3, 2> arriving{};
         std::optional<AirTables3D::Sky> sky;
@@ -11812,7 +11812,7 @@ void Renderer3D::State::takeSky(View& view) {
     view.arriving = {math::Vec3{1.0F, 1.0F, 1.0F}, math::Vec3{1.0F, 1.0F, 1.0F}};
     if (options.atmosphere.dimsLights) {
         const AirOptics3D optics(options.atmosphere);
-        view.arriving = {optics.getArriving(view.sight.height, view.sight.bodies.sun), optics.getArriving(view.sight.height, view.sight.bodies.moon)};
+        view.arriving = {optics.getArriving(view.sight.height, view.sight.bodies.sun), optics.getArriving(view.sight.height, view.sight.bodies.moon) * optics.getMoonShare(view.sight)};
     }
 
     if (options.atmosphere.dimsLights || view.sight.bodies.moon.phase < 1.0F) {

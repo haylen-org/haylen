@@ -134,12 +134,50 @@ The sky of an atmosphere shows about nine thousand stars at night, as many as a 
 
 The `starIntensity` of the environment is the light of the brightest stars, in the units of the sky and with its `intensity` on top. Its default of 1 shows them near white at an exposure of 1, and 0 leaves the stars out. The stars show in a sharp background alone. A `blur` of the background leaves them out, and they give the surfaces no light, so a night without a moon needs a light of its own, such as an `ambient` color.
 
-The `rotation` of the environment and the rotation of its node turn the stars, and nothing else of this sky, so a night whose stars wheel around a pole turns a quaternion and bakes nothing:
+The `rotation` of the environment and the rotation of its node turn the stars, and nothing else of this sky, so a night whose stars wheel around a pole turns a quaternion and bakes nothing. The [time of day](#the-time-of-day) gives that rotation for an hour and a place.
+
+### The time of day
+
+A `TimeOfDay3D` is a moment of a day at a place of a planet like the Earth. It tells where the sun, the moon and the stars stand. All three follow the one turn of the planet, so the stars wheel around a pole as high as the `latitude`, and the moon moves with them. The `moonAge` puts the moon against the sun, so its phase follows by itself.
+
+The component `timeOfDay3d` applies such a moment to a world of [nodes](nodes.md). It turns the lights that the app made and named with `skyBody`, `'sun'` and `'moon'`, wherever they are in the tree. It also turns its own node with the stars, so put it on the node of the `environment3d`:
 
 ```lua
--- The pole of the sky stands 40 degrees over the horizon, along negative z.
-local pole = m.vec3(0, math.sin(math.rad(40)), -math.cos(math.rad(40)))
-world.environment.rotation = m.fromAxisAngle(pole, night * 2 * math.pi)
+local graphics3d = require('haylen.graphics3d')
+local lighting3d = require('haylen.lighting3d')
+local nodes3d = require('haylen.nodes3d')
+local scene = require('haylen.scene')
+
+local tree = nodes3d.tree(scene.world(self))
+tree:add({name = 'Sun'}):addComponent('light3d', {skyBody = 'sun', intensity = 3, castsShadows = true})
+tree:add({name = 'Moon'}):addComponent('light3d', {skyBody = 'moon', intensity = 0.2, color = '#b8c8ff', castsShadows = true})
+
+local sky = tree:add({name = 'Sky'})
+graphics3d.setEnvironment(sky:addComponent('environment3d'), lighting3d.newEnvironment({sky = 'atmosphere'}))
+self.clock = sky:addComponent('timeOfDay3d', {hour = 8, day = 172, latitude = math.rad(40), dayLength = 600})
+```
+
+The `dayLength` is how many seconds a whole day lasts, ten minutes here. The default of 0 stands still, and the app sets the `hour` itself or lets a tween move it. A day that passes midnight goes on in the next one, with the `day` and the `moonAge` moved on. Every property can change at any time, and `self.clock:get('hour')` reads the hour of the game.
+
+| Property | What it means |
+| --- | --- |
+| `hour` | The hour by the sun, which stands highest at 12. The hour 30 is six in the morning of the next day. |
+| `day` | The day of the year, 1 for the first of January. The sun stands high in June in the north and in December in the south. |
+| `latitude` | The place between the poles in radians, from `-math.pi / 2` in the south to `math.pi / 2` in the north. |
+| `north` | The turn of the north in radians. The north is negative z and the east is positive x at 0, and it turns toward positive x. |
+| `moonAge` | The days since the new moon, as the day starts. The moon is full after about 15 days and new again after 29.5. |
+
+The sun stands where a real one does within two degrees. Two things are simpler than on the Earth. Every season is as long as the others, and a new moon always passes beside the sun, so no moon hides it by accident. An app that wants an eclipse turns its lights itself.
+
+The component makes no light and changes only directions. How bright the sun and the moon arrive is the work of the [air](#how-the-air-dims-the-lights), so a world with another sky than an atmosphere, or with `dimsLights` off, keeps the light of a sun under the horizon until the app dims it.
+
+A game with a clock of its own, or a world without nodes, uses the moment alone. It is a plain value that reads no clock:
+
+```lua
+local time = lighting3d.timeOfDay({hour = game.hour, day = game.day, latitude = math.rad(-23)})
+sun.direction = time.sunDirection
+moon.direction = time.moonDirection
+world.environment.rotation = time.starRotation
 ```
 
 ### How the air dims the lights
@@ -147,6 +185,8 @@ world.environment.rotation = m.fromAxisAngle(pole, night * 2 * math.pi)
 The `intensity` of the sun is its light above the air. The air takes a part of it on the way down, more of the blue than of the red, so the surfaces of the world turn warm and dim as the sun sinks. The renderer works that out for each view at the height of the eye of its camera, once for the whole view and not for each surface. A camera in a plane at 10 kilometers therefore sees its wing in the white light up there, and it sees the ground far below in that same light. A camera on the ground sees the ground in the redder light down there.
 
 A sun under the horizon of the camera gives no light and draws no shadow map. The properties of the light keep what the app wrote: `sun.intensity` never changes by itself. Two views of one world at different heights share the shadow maps. A camera with an environment of its own takes the air of that environment.
+
+The moon lights the surfaces only once the sun is gone. Its light starts as the last edge of the sun sinks and is whole once the sun stands four degrees under the horizon, and at dawn it goes the same way back. A real moon gives so little light that nobody sees it by day. The shadow cascades go to the brightest directional light that casts shadows, so they follow the sun by day and the moon by night. They change from one to the other in the moment in which neither gives any light, so no shadow jumps and no light shines through a wall without its shadow. The disk of the moon shows in the sky by day all the same.
 
 Turn `dimsLights` off to keep the light of the sun as the app set it, such as in a game that paints its own sunset light:
 

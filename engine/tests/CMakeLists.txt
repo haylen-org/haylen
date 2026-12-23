@@ -196,6 +196,7 @@ set(HAYLEN_TEST_SOURCES
   3d/graphics/TextPath3DTests.cpp
   3d/graphics/MeshLevels3DTests.cpp
   3d/graphics/TextureLevels3DTests.cpp
+  3d/graphics/TimeOfDayComponent3DTests.cpp
   3d/graphics/VertexAnimation3DTests.cpp
   3d/graphics/Water3DTests.cpp
   3d/graphics/WorldInspector3DTests.cpp
@@ -206,6 +207,7 @@ set(HAYLEN_TEST_SOURCES
   3d/lighting/LightHarmonics3DTests.cpp
   3d/lighting/LightProbes3DTests.cpp
   3d/lighting/LightProfile3DTests.cpp
+  3d/lighting/TimeOfDay3DTests.cpp
   3d/navigation/AgentComponent3DTests.cpp
   3d/navigation/Backends3DTests.cpp
   3d/navigation/CrowdTests.cpp

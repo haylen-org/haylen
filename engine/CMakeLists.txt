@@ -214,6 +214,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/lighting/LightProbes3D.cpp
   src/3d/lighting/LightProfile3D.cpp
   src/3d/lighting/ReflectionProbe3D.cpp
+  src/3d/lighting/TimeOfDay3D.cpp
   src/3d/nodes/BehaviorCall3D.cpp
   src/3d/nodes/BehaviorCompiler3D.cpp
   src/3d/nodes/BehaviorEvents3D.cpp
@@ -1936,6 +1937,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/TextComponent3D.cpp
     src/3d/graphics/TextMesher3D.cpp
     src/3d/graphics/TextPath3D.cpp
+    src/3d/graphics/TimeOfDayComponent3D.cpp
     src/3d/graphics/TraceMaterials3D.cpp
     src/3d/graphics/TraceMesh3D.cpp
     src/3d/graphics/TraceMeshes3D.cpp

@@ -984,6 +984,28 @@ Gives a [`Component`](nodes.md#component) of the type `environment3d` the [`Envi
 
 Returns the [`Environment3D`](lighting3d.md#environment3d) of a [`Component`](nodes.md#component) of the type `environment3d`, or `nil` when it has none. A component of another type raises `An environment of a node needs a component of the type "environment3d".`.
 
+### The time of day component
+
+The `timeOfDay3d` component of a [3D node](nodes.md#component) turns the sun, the moon and the stars of the [world](nodes.md#world) of its tree, as [the time of day](../3d/environment.md#the-time-of-day) explains. In every frame, after the scenes update, it turns the node of every `light3d` of the tree that is directional and whose `skyBody` is `'sun'` or `'moon'`, and its own node with the stars, so an `environment3d` of the same node turns its stars. One component serves a world.
+
+```lua
+local clock = sky:addComponent('timeOfDay3d', {hour = 6, latitude = math.rad(40), dayLength = 600})
+clock:set('hour', 20)
+```
+
+Its properties are options of `node:addComponent('timeOfDay3d', options)`, which `component:set` changes and a tween animates. The errors are those of [`TimeOfDay3D`](lighting3d.md#timeofday3d).
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `hour` | number | `12` | The hour by the sun, which a running day moves on and keeps from 0 to 24. |
+| `day` | number | `80` | The day of the year from 1, one more after each midnight. |
+| `latitude` | number | `0.7` | The place between the poles in radians. |
+| `north` | number | `0` | The turn of the north from negative z toward positive x in radians. |
+| `moonAge` | number | `14` | The days since the new moon as the day starts, one more after each midnight. |
+| `dayLength` | number | `0` | The seconds that a whole day lasts, or 0 for a time that stands still. A number below 0 raises `The length of the day of a time of day takes a number of seconds from 0, which stands still.` |
+
+A component whose tree holds no sun and no moon warns once in the log and names the `skyBody` that the lights need. A component whose node is off rests, and its hour stands still.
+
 ### The light component
 
 The `light3d` component of a [3D node](nodes.md#component) shines a light in the render world of the [world](nodes.md#world) of its tree at the world position of its node, along the negative z axis of its node, with the width of a rectangle or disk light along its x axis, so a lamp on a moving node goes where its node goes, as the [lighting guide](../3d/lighting.md#lights-of-nodes) explains. The light joins the world in the next frame, goes dark while its node is off and leaves with its component. A model gives every light of `KHR_lights_punctual` and of `EXT_lights_ies` of its file such a component, and a clone of its node shines with the whole light of its source.

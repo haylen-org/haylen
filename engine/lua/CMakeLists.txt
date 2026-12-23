@@ -54,6 +54,7 @@ set(HAYLEN_LUA_SOURCES
   src/3d/lighting/LightHarmonics3DBinding.cpp
   src/3d/lighting/LightProbes3DBinding.cpp
   src/3d/lighting/LightProfile3DBinding.cpp
+  src/3d/lighting/TimeOfDay3DBinding.cpp
   src/3d/nodes/NodeList3DBinding.cpp
   src/3d/nodes/Nodes3DBinding.cpp
   src/3d/nodes/OwnedWorldCells3D.cpp
