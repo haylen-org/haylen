@@ -78,7 +78,7 @@ GerstnerWaves3D::Sample GerstnerWaves3D::sample(Vec2 point, float time) const no
         result.velocity += {wave.direction.x * along, -amplitude * wave.frequency * cosine, wave.direction.y * along};
     }
 
-    result.normal = Vec3{-slope.x, 1.0F - lift, -slope.z}.getNormalized();
+    result.normal = faceAway({-slope.x, 1.0F - lift, -slope.z});
     return result;
 }
 
@@ -106,13 +106,18 @@ void GerstnerWaves3D::sampleGrid(const Grid& grid, float time, std::span<float> 
             const Vec3 left = readPoint(positions, grid, column == 0 ? 0 : column - 1, row);
             const Vec3 ahead = readPoint(positions, grid, column, std::min(row + 1, grid.rows - 1));
             const Vec3 behind = readPoint(positions, grid, column, row == 0 ? 0 : row - 1);
-            const Vec3 normal = Vec3::cross(ahead - behind, right - left).getNormalized();
+            const Vec3 normal = faceAway(Vec3::cross(ahead - behind, right - left));
             const std::size_t at = (row * grid.columns + column) * 3;
             normals[at] = normal.x;
             normals[at + 1] = normal.y;
             normals[at + 2] = normal.z;
         }
     }
+}
+
+// The crest of a wave of full steepness is a point without a normal, which faces up like the still water.
+Vec3 GerstnerWaves3D::faceAway(Vec3 normal) noexcept {
+    return normal.isZero() || !normal.isFinite() ? Vec3::up() : normal.getNormalized();
 }
 
 Vec3 GerstnerWaves3D::readPoint(std::span<const float> positions, const Grid& grid, std::size_t column, std::size_t row) noexcept {

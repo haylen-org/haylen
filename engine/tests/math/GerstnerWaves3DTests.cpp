@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <limits>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -67,6 +68,7 @@ TEST_F(GerstnerWaves3DTest, FindsTheSurfaceOverAPointOfSharpWaves) {
 
     EXPECT_EQ(tracker.getTotal(), 0U);
     EXPECT_FLOAT_EQ(waves.getMaxHeight(), 0.8F);
+    EXPECT_EQ(waves.sample({}, std::numeric_limits<float>::infinity()).normal, Vec3::up());
 }
 
 // Each point of the grid lies where its water moved, and the normals of a flat sea point up while those of a wave lean away from its slope.

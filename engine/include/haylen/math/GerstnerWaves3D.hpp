@@ -77,6 +77,7 @@ class GerstnerWaves3D final {
     };
 
     [[nodiscard]] float angleOf(std::size_t index, Vec2 point, float time) const noexcept;
+    [[nodiscard]] static Vec3 faceAway(Vec3 normal) noexcept;
     [[nodiscard]] static Vec3 readPoint(std::span<const float> positions, const Grid& grid, std::size_t column, std::size_t row) noexcept;
 
     std::vector<Wave> waves;
