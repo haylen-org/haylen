@@ -3093,7 +3093,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 7
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** Forma aprovada e escrita em andamento: `camera.pathTracing`, com o traçado no compute shader sobre uma árvore em dois níveis. O cálculo da energia já mostrou um defeito do desenho normal: a luz das lâmpadas devolve energia demais na borda dos materiais que não são metal, e a luz do céu não. A correção usa a mesma divisão nas duas, em um commit próprio, com as imagens de antes e depois.
+- **Progress:** Forma aprovada e escrita em andamento: `camera.pathTracing`, com o traçado no compute shader sobre uma árvore em dois níveis. A biblioteca que segue os raios já está na `main`, conferida só no processador, e nada rodou ainda em uma GPU. Faltam a cena que preenche os buffers dela e o traçador. O cálculo da energia já mostrou um defeito do desenho normal: a luz das lâmpadas devolve energia demais na borda dos materiais que não são metal, e a luz do céu não. A correção usa a mesma divisão nas duas, em um commit próprio, com as imagens de antes e depois.
 
 #### Description
 
@@ -6811,7 +6811,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 5
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** A leitura e a octree das nuvens de pontos estão escritas fora da `main` e esperam três ajustes e os testes do preparador de modelos. O desenho das nuvens está em andamento, e os volumes vêm depois da biblioteca de luz e sombra ao longo de um raio.
+- **Progress:** A leitura e a octree das nuvens de pontos estão escritas e revisadas em um branch, com os três ajustes feitos, e chegam à `main` quando os testes do preparador de modelos passarem no Mac de testes. O desenho das nuvens está em andamento, e os volumes vêm depois da luz e da sombra ao longo de um raio.
 
 #### Description
 
