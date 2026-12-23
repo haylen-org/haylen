@@ -1,6 +1,7 @@
 #include "3d/animation/RootMotion3D.hpp"
 
 #include <array>
+#include <span>
 
 #include "haylen/3d/animation/Track3D.hpp"
 #include "haylen/math/Math.hpp"
@@ -42,8 +43,8 @@ void RootMotion3D::bind(const Clip3D& clip, Binding& binding) const {
         std::array<float, 4> first{};
         std::array<float, 4> last{};
         std::size_t cursor = 0;
-        track.sample(0.0F, first, cursor);
-        track.sample(clip.getDuration(), last, cursor);
+        track.sample(0.0F, std::span(first).first(track.getComponentCount()), cursor);
+        track.sample(clip.getDuration(), std::span(last).first(track.getComponentCount()), cursor);
         if (moves) {
             binding.position = clip.getValueOffset(index);
             binding.start.position = {first[0], first[1], first[2]};
