@@ -206,6 +206,9 @@ TEST_F(TextEditorTest, ScrollsOverLinesItShowedWithoutAllocating) {
     auto gui = mountEditor({{"value", makeLines(100000)}});
     frames(2);
     const math::Vec2 center = getBounds(*gui, "editor").getCenter();
+
+    // The first sweep measures the lines, whose heights place the lines of every later one.
+    sweep(center);
     sweep(center);
 
     const test::AllocationTracker tracker;

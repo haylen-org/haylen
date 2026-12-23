@@ -403,7 +403,7 @@ void TextEditor::scrollToLane(Context& context, math::Vec2 point) {
 
 void TextEditor::refresh(Context& context) {
     if (unseen) {
-        view.edit(*unseen);
+        view.edit(*unseen, editing.getDocument());
         unseen.reset();
     }
 

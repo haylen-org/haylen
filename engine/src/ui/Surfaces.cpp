@@ -128,13 +128,7 @@ void Surfaces::drawBox(Painter& painter, Context& context, const math::Rect2D& b
         return;
     }
 
-    graphics2d::Box2D box = part.box;
-    box.polygon = polygon;
-    for (std::size_t index = 0; index < radii.size(); ++index) {
-        box.corners[index].radius = radii[index];
-    }
-
-    painter.drawBox(bounds, box);
+    painter.drawBox(bounds, part.box, radii, polygon);
 }
 
 bool Surfaces::isShape(const graphics2d::Box2D& box, const std::array<math::Vec2, 4>& radii, bool polygonal) noexcept {

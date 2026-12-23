@@ -289,7 +289,8 @@ TEST_F(CodeEditorTest, RefusesWhatItCannotRead) {
 // A frame that draws the colored lines, the marks, the brackets and the minimap that the frame before drew allocates nothing.
 TEST_F(CodeEditorTest, DrawsHighlightedCodeWithoutAllocating) {
     std::string source;
-    for (int line = 0; line < 2000; ++line) {
+    // Each frame highlights at least 16 lines however slow the machine is, so the 30 frames before the count finish the document.
+    for (int line = 0; line < 400; ++line) {
         source += "(value + call(\"text\", 1)) -- note\n";
     }
 

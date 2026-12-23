@@ -79,7 +79,7 @@ std::size_t TextEditorView::findShown(std::size_t line, bool down) const noexcep
 }
 
 // The lines of a change replace the lines it covers in the document before it, from the last change to the first, so the lines of each change still count from the document before every change.
-void TextEditorView::edit(const text::ChangeSet& changes) {
+void TextEditorView::edit(const text::ChangeSet& changes, const text::Document& edited) {
     if (!measured) {
         return;
     }
@@ -109,7 +109,7 @@ void TextEditorView::edit(const text::ChangeSet& changes) {
         heights.splice(first, last - first + 1, added + 1);
     }
 
-    document = changes.apply(document);
+    document = edited;
     count = 0;
 }
 

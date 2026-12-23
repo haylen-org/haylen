@@ -74,8 +74,8 @@ class TextEditorView final : public ShownText {
     // Lays out the lines of the document through the shaper in the style that shows from `top` for `height`, with a page and a few lines past each edge, and estimates the lines it does not lay out at the height of a line of the font. Another font, size or width of the lines estimates every height again. Throws `std::logic_error` for a document whose count of lines differs from the one that the view keeps the heights of, which a document that replaced the one shown without `reset` has.
     void update(Context& context, Shaper& shaper, const text::Document& document, Theme::Font font, const text::Style& style, double top, float height);
 
-    // Keeps the heights of the lines that changes of the document of the last update leave alone, for the document that the changes make.
-    void edit(const text::ChangeSet& changes);
+    // Keeps the heights of the lines that changes of the document of the last update leave alone, for the edited document that the changes make.
+    void edit(const text::ChangeSet& changes, const text::Document& edited);
 
     // Forgets every measured height, as a document that replaces the one shown does.
     void reset();

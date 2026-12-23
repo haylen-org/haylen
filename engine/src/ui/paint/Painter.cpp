@@ -70,13 +70,25 @@ void Painter::drawGlass(const graphics2d::Shape& shape, const graphics2d::Glass&
     recorded.glass = glass;
 }
 
-// The box keeps the storage of the shadows the command held, so a box that records again with as many shadows allocates nothing.
 void Painter::drawBox(const math::Rect2D& rect, const graphics2d::Box2D& box) {
+    static_cast<void>(recordBox(rect, box));
+}
+
+void Painter::drawBox(const math::Rect2D& rect, const graphics2d::Box2D& box, const std::array<math::Vec2, 4>& radii, const std::shared_ptr<const graphics2d::PolygonShape2D>& polygon) {
+    graphics2d::Box2D& recorded = recordBox(rect, box);
+    recorded.polygon = polygon;
+    for (std::size_t index = 0; index < radii.size(); ++index) {
+        recorded.corners[index].radius = radii[index];
+    }
+}
+
+// The box keeps the storage of the shadows the command held, so a box that records again with as many shadows allocates nothing.
+graphics2d::Box2D& Painter::recordBox(const math::Rect2D& rect, const graphics2d::Box2D& box) {
     graphics2d::DrawList2D::Box& recorded = list.getDraws().add<graphics2d::DrawList2D::Box>();
     recorded.rect = rect;
     recorded.box = box;
     if (opacity >= 1.0F) {
-        return;
+        return recorded.box;
     }
 
     recorded.box.background.color = applyOpacity(box.background.color);
@@ -89,6 +101,7 @@ void Painter::drawBox(const math::Rect2D& rect, const graphics2d::Box2D& box) {
     }
 
     recorded.box.outline.color = applyOpacity(box.outline.color);
+    return recorded.box;
 }
 
 // Each shadow is the box moved by its offset, with an edge that fades over twice its size centered on the edge of the box, as a blur does, so it starts at half its color along that edge and clears the size away from it.

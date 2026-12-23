@@ -6,6 +6,8 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <type_traits>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -164,18 +166,36 @@ class DrawList2D final {
         if (used == commands.size()) {
             commands.emplace_back(std::in_place_type<Kind>);
         } else if (!std::holds_alternative<Kind>(commands[used])) {
-            commands[used].template emplace<Kind>();
+            replace<Kind>(commands[used]);
         }
 
         return std::get<Kind>(commands[used++]);
     }
 
   private:
+    // Turns a command into one of another kind. A box that leaves its place waits in the list for the next box, so a list whose frames record boxes in turns with other commands, such as the one of a menu and then of a tooltip, keeps the storage of their shadows.
+    template <typename Kind> void replace(Command& command) {
+        if (Box* box = std::get_if<Box>(&command)) {
+            spareBoxes.push_back(std::move(*box));
+        }
+
+        if constexpr (std::is_same_v<Kind, Box>) {
+            if (!spareBoxes.empty()) {
+                command.emplace<Box>(std::move(spareBoxes.back()));
+                spareBoxes.pop_back();
+                return;
+            }
+        }
+
+        command.emplace<Kind>();
+    }
+
     [[nodiscard]] static std::optional<math::Rect2D> getPainted(const Command& command);
     [[nodiscard]] static math::Rect2D getPainted(const Box& box);
     [[nodiscard]] static std::optional<math::Rect2D> getPainted(std::span<const math::Vec2> points, float reach);
 
     std::vector<Command> commands;
+    std::vector<Box> spareBoxes;
     std::size_t used = 0;
 };
 

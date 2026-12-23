@@ -83,6 +83,9 @@ class Painter final {
     // Draws a box with its background, border, corners, shadows and outline through the box program of the renderer.
     void drawBox(const math::Rect2D& rect, const graphics2d::Box2D& box);
 
+    // Draws a box with the radii of the corners, from the top left one clockwise, and the polygon given here in place of its own, so a style draws at the size of each node without a copy of its box.
+    void drawBox(const math::Rect2D& rect, const graphics2d::Box2D& box, const std::array<math::Vec2, 4>& radii, const std::shared_ptr<const graphics2d::PolygonShape2D>& polygon);
+
     // Draws the shadows of a box whose corners round by the radius under it, each clipped to its reach alone, so it shows past the clip of the window it draws in, as the shadow of a dialog does.
     void drawShadows(const math::Rect2D& bounds, float radius, std::span<const Shadow> shadows);
 
@@ -123,6 +126,7 @@ class Painter final {
     }
 
     void recordShape(const graphics2d::Shape& shape, graphics::BlendMode::Type blend);
+    [[nodiscard]] graphics2d::Box2D& recordBox(const math::Rect2D& rect, const graphics2d::Box2D& box);
     void requireNoFilter() const;
 
     DrawList& list;
