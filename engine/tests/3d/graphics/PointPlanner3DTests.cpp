@@ -10,6 +10,7 @@
 #include <span>
 #include <vector>
 
+#include "haylen/math/Frustum3D.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Random.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -28,10 +29,10 @@ class PointPlanner3DTest : public ::testing::Test {
         return points;
     }
 
-    // A person who stands at the edge of the floor and looks over it.
-    [[nodiscard]] static PointPlanner3D::Sight lookOver() {
+    // A person who stands on the floor, so far from its middle, and looks along it.
+    [[nodiscard]] static PointPlanner3D::Sight lookFrom(float distance) {
         const math::Mat4 projection = math::Mat4::perspective({.aspect = kView.x / kView.y, .farPlane = 1000.0F, .reversedDepth = false});
-        return {.clip = projection * math::Mat4::lookAt({0.0F, 1.7F, 20.0F}, {}, math::Vec3::up()), .height = kView.y};
+        return {.clip = projection * math::Mat4::lookAt({0.0F, 1.7F, distance}, {0.0F, 0.0F, distance - 20.0F}, math::Vec3::up()), .height = kView.y};
     }
 
     [[nodiscard]] static std::size_t countPoints(const PointOctree3D& octree, std::span<const PointPlanner3D::Pick> picks) {
@@ -49,7 +50,8 @@ class PointPlanner3DTest : public ::testing::Test {
     static constexpr std::size_t kNoLimit = 1000000000;
     const std::vector<math::Vec3> points = scanFloor();
     const PointOctree3D::Build made = PointOctree3D::build(points);
-    const std::array<PointPlanner3D::Sight, 1> sights{lookOver()};
+    const std::array<PointPlanner3D::Sight, 1> sights{lookFrom(20.0F)};
+    const std::array<PointPlanner3D::Sight, 1> middle{lookFrom(0.0F)};
     PointPlanner3D planner;
     std::vector<PointPlanner3D::Pick> picks;
 };
@@ -101,6 +103,33 @@ TEST_F(PointPlanner3DTest, KeepsTheCloudsWithinTheirSharedCount) {
     for (const std::uint32_t index : {0U, 1U}) {
         EXPECT_TRUE(std::ranges::any_of(picks, [index](const PointPlanner3D::Pick& pick) { return pick.cloud == index; }));
     }
+}
+
+// The cloud around a person takes no point more before the one that lies beside it shows.
+TEST_F(PointPlanner3DTest, ShowsEveryCloudBeforeItRefinesOne) {
+    const std::array clouds{PointPlanner3D::Cloud{.octree = &made.octree, .sights = middle, .pixelSpacing = 0.5F}, PointPlanner3D::Cloud{.octree = &made.octree, .sights = sights, .pixelSpacing = 0.5F}};
+    planner.plan(clouds, {.points = std::size_t{2} * made.octree.getNodes().front().count, .blocks = kNoLimit}, picks);
+    ASSERT_EQ(picks.size(), 2U);
+    EXPECT_NE(picks[0].cloud, picks[1].cloud);
+}
+
+// A person in the middle of a cloud that casts shadows has most of it behind the view, and the points that the app allows still go to what the person sees before the rest casts its shadows.
+TEST_F(PointPlanner3DTest, GivesTheViewMostOfThePointsOfACloudThatCastsShadows) {
+    const std::array clouds{PointPlanner3D::Cloud{.octree = &made.octree, .sights = middle, .pixelSpacing = 0.5F, .castsShadows = true}};
+    const math::Frustum3D view = math::Frustum3D::fromMatrix(middle[0].clip, math::Mat4::DepthRange::ZeroToOne);
+    // clang-format off
+    const auto isHidden = [&](const PointPlanner3D::Pick& pick) {
+        const PointOctree3D::Node& node = made.octree.getNodes()[pick.node];
+        return view.classify({node.corner, node.corner + math::Vec3{node.size, node.size, node.size}}) == math::Frustum3D::Containment::Outside;
+    };
+    // clang-format on
+    planner.plan(clouds, {.points = kNoLimit, .blocks = kNoLimit}, picks);
+    EXPECT_TRUE(std::ranges::any_of(picks, isHidden));
+
+    planner.plan(clouds, {.points = 80000, .blocks = kNoLimit}, picks);
+    const std::size_t all = countPoints(made.octree, picks);
+    std::erase_if(picks, isHidden);
+    EXPECT_GT(countPoints(made.octree, picks), all / 2);
 }
 
 } // namespace haylen::graphics3d
