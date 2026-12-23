@@ -268,6 +268,23 @@ TEST_F(VideoTest, PlaysTheSoundOfASeekThatLandsWhileTheEndOfTheSoundDecodes) {
     // clang-format on
 }
 
+// The recording of a still screen holds one picture for seconds, while its sound goes on.
+TEST_F(VideoTest, DecodesItsSoundThroughAPictureThatShowsForSeconds) {
+    useDecoder({.info = {.duration = 8.0, .width = 4, .height = 2, .sampleRate = 8000, .channels = 2}, .frameRate = 0.25});
+    loadIntro("{autoplay = true}");
+    playUntil(1.0);
+    {
+        const std::scoped_lock lock(log->mutex);
+        EXPECT_GT(log->soundTime, 1.0);
+        EXPECT_LT(log->soundTime, 2.0);
+    }
+
+    playUntil(3.0);
+    const std::scoped_lock lock(log->mutex);
+    EXPECT_GT(log->soundTime, 3.0);
+    EXPECT_LT(log->soundTime, 4.0);
+}
+
 TEST_F(VideoTest, ReportsFilesThatFailAndPlatformsWithoutADecoder) {
     fixture.runLua("broken = video.load('videos/broken.mp4') broken:on('error', function(error) events[#events + 1] = error.code .. ': ' .. error.message end)");
     ASSERT_TRUE(fixture.frameUntil([this] { return fixture.lua("return broken.state") == "failed"; }));

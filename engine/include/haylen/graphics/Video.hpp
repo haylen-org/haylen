@@ -187,10 +187,10 @@ class Video final {
     // How far a decoder with a clock of its own runs from a followed time that moves before it seeks.
     static constexpr double kFollowDrift = 0.25;
 
-    // How far ahead of the next frame the sound is decoded.
-    static constexpr double kSoundAhead = 0.3;
+    // How many seconds of playback the sound is decoded ahead of the time.
+    static constexpr double kSoundAhead = 0.5;
 
-    // Decodes on a worker of the task pool until enough frames wait or the video ends.
+    // Decodes on a worker of the task pool the sound that the playback needs, then frames until enough of them wait or the video ends.
     static void decode(const std::shared_ptr<Shared>& shared);
 
     // Reads the next frame of the decoder upright into the frame, reusing its storage.

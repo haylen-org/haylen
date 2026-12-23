@@ -52,7 +52,8 @@ struct Video::Shared {
     bool framesEnded = false;
     bool soundEnded = false;
 
-    // The ring the voice of the current generation plays, and the decoded sound that waits for room in it.
+    // The time that the sound of the current generation decodes up to, the ring its voice plays, and the decoded sound that waits for room in it.
+    double soundTo = 0.0;
     std::shared_ptr<platform::AudioStream> sound;
     std::vector<float> samples;
 };
@@ -234,6 +235,7 @@ void Video::jump(double seconds) {
         shared->seekTo = time;
         shared->framesEnded = false;
         shared->soundEnded = false;
+        shared->soundTo = time;
         for (ExternalTexture::Frame& frame : shared->queued) {
             shared->spare.push_back(std::move(frame));
         }
@@ -618,11 +620,27 @@ void Video::stopSound() {
     shared->sound.reset();
 }
 
+// The sound follows the time of the video and not its frames, so it plays on through a frame that shows for long and past the last frame. A half of what decodes ahead gathers for each read.
 void Video::schedule() {
+    const double ahead = kSoundAhead * std::max(static_cast<double>(rate), 1.0);
     {
         const std::scoped_lock lock(shared->mutex);
-        if (shared->busy || shared->framesEnded || shared->queued.size() >= kFramesAhead) {
+        if (shared->busy) {
             return;
+        }
+
+        if (!shared->seekTo) {
+            pushSound(*shared);
+        }
+
+        const bool needsFrames = !shared->framesEnded && shared->queued.size() < kFramesAhead;
+        const bool needsSound = shared->info.channels > 0 && !shared->soundEnded && shared->soundTo < time + ahead / 2.0;
+        if (!needsFrames && !needsSound) {
+            return;
+        }
+
+        if (needsSound) {
+            shared->soundTo = time + ahead;
         }
 
         shared->busy = true;
@@ -630,31 +648,42 @@ void Video::schedule() {
     jobs.schedule([target = shared] { decode(target); });
 }
 
-// The sound of a frame decodes with it, a little ahead of its time, so the ring never runs dry while frames wait. Exceptions of the decoder fail the video at the next update.
+// Exceptions of the decoder fail the video at the next update.
 void Video::decode(const std::shared_ptr<Shared>& shared) {
     Shared& state = *shared;
     // The end of the sound belongs to a generation, so a seek that starts a new one meanwhile never hears the end of the old one.
     std::uint64_t generation = 0;
     std::optional<double> target;
+    double soundTo = 0.0;
     bool soundEnded = false;
     {
         const std::scoped_lock lock(state.mutex);
         generation = state.generation;
+        soundTo = state.soundTo;
         target = std::exchange(state.seekTo, std::nullopt);
         soundEnded = state.soundEnded;
     }
-    const bool sounded = state.info.channels > 0;
     try {
         if (target) {
             state.decoder.seek(*target);
             state.samples.clear();
         }
 
+        if (state.info.channels > 0 && !soundEnded) {
+            soundEnded = !readAudio(state.decoder, state.samples, soundTo);
+
+            const std::scoped_lock lock(state.mutex);
+            if (state.generation == generation) {
+                state.soundEnded = soundEnded;
+                pushSound(state);
+            }
+        }
+
         while (true) {
             ExternalTexture::Frame frame;
             {
                 const std::scoped_lock lock(state.mutex);
-                if (state.generation != generation || state.queued.size() >= kFramesAhead) {
+                if (state.generation != generation || state.framesEnded || state.queued.size() >= kFramesAhead) {
                     break;
                 }
 
@@ -664,10 +693,6 @@ void Video::decode(const std::shared_ptr<Shared>& shared) {
                 }
             }
             const Read read = readFrame(state, frame);
-            const bool last = read != Read::Frame;
-            if (sounded && !soundEnded) {
-                soundEnded = !readAudio(state.decoder, state.samples, last ? state.info.duration : frame.timestamp + kSoundAhead);
-            }
 
             const std::scoped_lock lock(state.mutex);
             if (state.generation != generation) {
@@ -675,10 +700,7 @@ void Video::decode(const std::shared_ptr<Shared>& shared) {
                 break;
             }
 
-            state.soundEnded = soundEnded;
-            pushSound(state);
-
-            if (last) {
+            if (read != Read::Frame) {
                 state.framesEnded = true;
                 state.spare.push_back(std::move(frame));
                 break;
