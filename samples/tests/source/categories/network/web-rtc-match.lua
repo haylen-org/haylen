@@ -14,7 +14,7 @@ WebRtcMatch.messages = 50
 
 WebRtcMatch.excerpts = {
     {'A player of a match', [[
-local session = net.newWebRtcSession()
+local session = net.newWebRtcSession({localAddresses = true})
 local peer = session:addPeer('member', 1)
 session:connect(2)
 peer:send(2, position, {channel = 'unreliable'})]]},
@@ -52,7 +52,7 @@ function WebRtcMatch:run()
 end
 
 function WebRtcMatch.newPlayer(id)
-    local session = net.newWebRtcSession()
+    local session = net.newWebRtcSession({localAddresses = true})
     return {id = id, session = session, peer = session:addPeer('member', id), joined = false, received = {}}
 end
 

@@ -90,7 +90,7 @@ class WebRtcConnectionsTest : public ::testing::Test {
         static constexpr std::chrono::milliseconds kPollBudget{5};
 
         [[nodiscard]] Peer add(Peer::Role role, std::uint32_t player) {
-            const std::shared_ptr<WebRtcSession> session = WebRtcSession::create(connections.getClient(), {});
+            const std::shared_ptr<WebRtcSession> session = WebRtcSession::create(connections.getClient(), {.localAddresses = true});
             sessions.emplace(player, session);
             return session->addPeer(role, player);
         }

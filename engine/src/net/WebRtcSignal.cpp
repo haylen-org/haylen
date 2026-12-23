@@ -14,30 +14,30 @@ std::optional<std::string> WebRtcSignal::refusePrivateAddresses(std::string_view
     return apply(text, &WebRtcSignal::refusePrivate);
 }
 
-// A browser turns a value that is no text into one, so a part that is not in the form of a signal leaves it.
+// A signal in another form reaches the connection too, which fails with its own sentence.
 std::optional<std::string> WebRtcSignal::apply(std::string_view text, Rule rule) {
     core::Json signal = core::Json::parse(text, nullptr, false);
     if (!signal.is_object()) {
-        return std::nullopt;
+        return core::Json::object().dump();
     }
 
-    std::string* const candidate = findText(signal, "candidate", "candidate");
-    const std::optional<std::string> kept = candidate == nullptr ? std::nullopt : rule(*candidate);
-    if (kept) {
+    if (std::string* const candidate = findText(signal, "candidate", "candidate"); candidate != nullptr) {
+        const std::optional<std::string> kept = rule(*candidate);
+        if (!kept) {
+            return std::nullopt;
+        }
+
         *candidate = *kept;
-    } else {
-        signal.erase("candidate");
     }
 
     if (std::string* const description = findText(signal, "description", "sdp"); description != nullptr) {
         *description = applyToLines(*description, rule);
-    } else {
-        signal.erase("description");
     }
 
-    return signal.empty() ? std::nullopt : std::optional(signal.dump());
+    return signal.dump();
 }
 
+// A browser turns a value that is no text into one, which nothing checked, so such a value leaves the signal.
 std::string* WebRtcSignal::findText(core::Json& signal, const char* part, const char* field) {
     const auto found = signal.find(part);
     if (found == signal.end() || !found->is_object()) {
@@ -45,7 +45,16 @@ std::string* WebRtcSignal::findText(core::Json& signal, const char* part, const 
     }
 
     const auto value = found->find(field);
-    return value == found->end() ? nullptr : value->get_ptr<std::string*>();
+    if (value == found->end()) {
+        return nullptr;
+    }
+
+    if (!value->is_string()) {
+        found->erase(value);
+        return nullptr;
+    }
+
+    return value->get_ptr<std::string*>();
 }
 
 std::string WebRtcSignal::applyToLines(std::string_view description, Rule rule) {

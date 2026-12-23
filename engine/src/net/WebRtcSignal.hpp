@@ -13,10 +13,10 @@ namespace haylen::net {
 // The signals of a WebRTC connection without the addresses that a player keeps to its own network: the JSON with the description of the session, whose lines may name ways to a player, or with one such way, a candidate.
 class WebRtcSignal final {
   public:
-    // The signal of this player without the addresses of its own device, or nothing when the signal holds nothing else. The random name that a browser gives such an address says nothing about the network, so it stays.
+    // The signal of this player without the addresses of its own device, or nothing for a candidate with such an address. The random name that a browser gives such an address says nothing about the network, so it stays.
     [[nodiscard]] static std::optional<std::string> hideOwnAddresses(std::string_view text);
 
-    // The signal of another player without the ways that lead into a private network, or nothing when the signal holds nothing else, so nobody makes this app send packets to a device of the home of its player.
+    // The signal of another player without the ways that lead into a private network, or nothing for a candidate that is one, so nobody makes this app send packets to a device of the home of its player.
     [[nodiscard]] static std::optional<std::string> refusePrivateAddresses(std::string_view text);
 
   private:

@@ -29,10 +29,10 @@ class WebRtcSession final : public SignalledSession, public std::enable_shared_f
         std::string credential{};
     };
 
-    // The servers of the session and whether its signals name the addresses of the player inside its own network and take those of the other players. A page of a browser hides its own behind random names. Without them, two players of one network may find no way to each other.
+    // The servers of the session and whether its signals name the addresses of the player inside its own network and take those of the other players, so two players of one network reach each other. A page of a browser hides its own behind random names.
     struct Options {
         std::vector<IceServer> iceServers{};
-        bool localAddresses = true;
+        bool localAddresses = false;
     };
 
     // The largest message of the reliable channels, which every browser carries, and of the unreliable channel, which fits in one packet of a network.
@@ -109,7 +109,7 @@ class WebRtcSession final : public SignalledSession, public std::enable_shared_f
 
     platform::PeerConnectionsClient service;
     std::string configuration;
-    bool localAddresses = true;
+    bool localAddresses = false;
     Peer::Role role = Peer::Role::Member;
     std::uint32_t localPlayer = 0;
     bool added = false;

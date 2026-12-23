@@ -236,7 +236,7 @@ Makes a session of WebRTC connections between the player of this app and other p
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `iceServers` | table | `{}` | The STUN and TURN servers that find the way between the networks of the players, each a table with `urls`, a list of addresses, and for a TURN server `username` and `credential`. A native app reaches a TURN server over UDP alone. |
-| `localAddresses` | boolean | `true` | Whether the signals name the addresses of the player inside its own network, so two players of one network reach each other, and whether the session connects to such addresses of another player. Whoever receives the signals learns them. The page of a browser hides its own behind random names. |
+| `localAddresses` | boolean | `false` | Whether the signals also name the addresses of the player inside its own network, and whether the session connects to such addresses of another player, so two players of one network reach each other. Whoever receives the signals learns them. The page of a browser hides its own behind random names. |
 
 ```lua
 local net = require('haylen.net')

@@ -37,7 +37,7 @@ function Check:carrySignals()
     for _, event in ipairs(self.signals:receive()) do
         if event.kind == 'joined' then
             self.other = event.player
-            self.session = net.newWebRtcSession()
+            self.session = net.newWebRtcSession({localAddresses = true})
             self.peer = self.session:addPeer(self.hosts and 'server' or 'client', self.signals.localPlayer)
             if self.connects then
                 self.session:connect(self.other)

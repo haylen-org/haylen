@@ -90,10 +90,10 @@ TEST_F(WebRtcSessionTest, HandsTheAppTheFailureOfAConnectionAndConnectsAgainAfte
     EXPECT_NO_THROW(session->connect(1));
 }
 
-TEST_F(WebRtcSessionTest, KeepsToTheNetworkOfEachPlayerWithoutTheLocalAddresses) {
+TEST_F(WebRtcSessionTest, KeepsTheAddressesOfEachNetworkInsideItUnlessTheAppSharesThem) {
     std::vector<std::string> taken;
     connection.answers.signal = [&taken](std::string_view text) { taken.emplace_back(text); };
-    const std::shared_ptr<WebRtcSession> session = WebRtcSession::create(connections.getClient(), {.localAddresses = false});
+    const std::shared_ptr<WebRtcSession> session = WebRtcSession::create(connections.getClient(), {});
     const Peer peer = session->addPeer(Peer::Role::Member, 1);
     session->connect(2);
 
