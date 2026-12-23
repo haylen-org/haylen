@@ -24038,7 +24038,7 @@ Um material transmissivo procura no quadro o ponto da cena que aparece através 
 - **Priority:** high
 - **Complexity:** 5
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** Escritos e na `main`: os programas do 3D, das partículas 2D, da compressão de texturas e das simulações em texturas compilam sem segurar o quadro. Falta só a espera do emissor 3D.
+- **Progress:** Está na `main`, revisado por leitura: os programas do 3D, das partículas 2D, da compressão de texturas e das simulações em texturas compilam sem segurar o quadro. O app pergunta com `program.ready`, `simulation.ready` e `graphics.bufferAlgorithmsReady()`. Falta a espera do emissor 3D. Nada disto rodou ainda, e as fontes do Direct3D não passaram por nenhum compilador.
 
 #### Description
 
