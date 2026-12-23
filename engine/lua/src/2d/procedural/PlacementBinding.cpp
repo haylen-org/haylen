@@ -3,7 +3,6 @@
 #include <array>
 #include <utility>
 
-#include "2d/procedural/Procedural2DBinding.hpp"
 #include "haylen/lua/AsyncJob.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/Options.hpp"
@@ -13,6 +12,7 @@
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/ValueCheck.hpp"
 #include "haylen/math/Random.hpp"
+#include "math/MathBinding.hpp"
 
 namespace haylen::lua::procedural2d {
 
@@ -104,7 +104,7 @@ void PlacementBinding::pushResult(lua_State* L, const haylen::procedural2d::Plac
 int PlacementBinding::place(lua_State* L) {
     const haylen::procedural2d::Placement::Options options = readOptions(L, 1, {});
     haylen::math::Random local(0);
-    haylen::math::Random& random = Procedural2DBinding::readGenerator(L, 1, local);
+    haylen::math::Random& random = lua::math::MathBinding::readGenerator(L, 1, local);
     pushResult(L, haylen::procedural2d::Placement::place(options, random));
     return 1;
 }
@@ -112,7 +112,7 @@ int PlacementBinding::place(lua_State* L) {
 int PlacementBinding::placeAsync(lua_State* L) {
     haylen::procedural2d::Placement::Options options = readOptions(L, 1, lua::Promise::kTieOptions);
     haylen::math::Random local(0);
-    haylen::math::Random random = Procedural2DBinding::readGenerator(L, 1, local);
+    haylen::math::Random random = lua::math::MathBinding::readGenerator(L, 1, local);
     // clang-format off
     return lua::AsyncJob::run(L, 1, "procedural2d.placeAsync", [options = std::move(options), random]() mutable {
         return haylen::procedural2d::Placement::place(options, random);

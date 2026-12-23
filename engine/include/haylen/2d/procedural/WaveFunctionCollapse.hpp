@@ -5,11 +5,11 @@
 #include <cstdint>
 #include <optional>
 #include <string_view>
-#include <utility>
-#include <vector>
 
 #include "haylen/2d/spatial/CellGrid.hpp"
 #include "haylen/core/EnumTable.hpp"
+#include "haylen/procedural/TileRules.hpp"
+#include "haylen/procedural/TileSolver.hpp"
 
 namespace haylen::math {
 class Random;
@@ -17,13 +17,15 @@ class Random;
 
 namespace haylen::procedural2d {
 
-// Fills a grid with tiles so that every pair of neighbors follows adjacency rules, the simple tiled model of Wave Function Collapse. It settles the cell with the fewest choices left, picks one of its tiles by weight and spreads what that rules out, restarting when a cell runs out of tiles.
+// Fills a map with tiles so that every pair of neighbors follows adjacency rules, with the solver `procedural::TileSolver` that both dimensions share.
 class WaveFunctionCollapse final {
   public:
     // The largest count of tiles, the largest count of cells times tiles that one solver tracks and the most attempts.
-    static constexpr std::size_t kMaxTiles = 4096;
-    static constexpr std::size_t kMaxStates = std::size_t{1} << 22;
-    static constexpr int kMaxAttempts = 1000;
+    static constexpr std::size_t kMaxTiles = procedural::TileRules::kMaxTiles;
+    static constexpr std::size_t kMaxStates = procedural::TileSolver::kMaxStates;
+    static constexpr int kMaxAttempts = procedural::TileSolver::kMaxAttempts;
+
+    // The directions follow the sides of `procedural::TileRules`.
     enum class Direction : std::uint8_t {
         Right,
         Down,
@@ -42,21 +44,21 @@ class WaveFunctionCollapse final {
 
         // Lets `second` sit on the given side of `first`, which also lets `first` sit on the opposite side of `second`. Throws `std::out_of_range` for unknown tiles.
         void allow(std::size_t first, std::size_t second, Direction direction);
-        // Tiles with a weight of 0 never appear. Throws `std::out_of_range` for unknown tiles and `std::invalid_argument` for negative weights.
+        // Tiles with a weight of 0 never appear. Throws `std::out_of_range` for unknown tiles and `std::invalid_argument` for a weight that is negative or not finite.
         void setWeight(std::size_t tile, float weight);
 
         [[nodiscard]] bool isAllowed(std::size_t first, std::size_t second, Direction direction) const noexcept;
-        [[nodiscard]] float getWeight(std::size_t tile) const noexcept;
+        [[nodiscard]] float getWeight(std::size_t tile) const noexcept {
+            return rules.getWeight(tile);
+        }
         [[nodiscard]] std::size_t getTileCount() const noexcept {
-            return tileCount;
+            return rules.getTileCount();
         }
 
       private:
-        void requireTile(std::size_t tile) const;
+        friend class WaveFunctionCollapse;
 
-        std::size_t tileCount;
-        std::vector<float> weights;
-        std::array<std::vector<bool>, 4> allowed;
+        procedural::TileRules rules;
     };
 
     // Fixed cells hold the tile a cell must take, or -1 to leave it free, and `fixed` must match the size when present. Periodic outputs also match the tiles across opposite edges.
@@ -73,11 +75,6 @@ class WaveFunctionCollapse final {
 
     // Tells whether every pair of neighbors in the grid follows the rules. Cells that hold no tile of the rules break them.
     [[nodiscard]] static bool isValid(const spatial2d::CellGrid& tiles, const Rules& rules, bool periodic = false) noexcept;
-
-  private:
-    class Solver;
-
-    [[nodiscard]] static Direction opposite(Direction direction) noexcept;
 };
 
 } // namespace haylen::procedural2d

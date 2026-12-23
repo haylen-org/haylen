@@ -495,7 +495,7 @@ These errors come from wrong rules or output keys:
 
 - No sample and no `tiles`, or a `tiles` outside 1 to 4096, raise `Wave function collapse needs from 1 to 4096 tiles.`
 - A rule or a weight for a tile beyond the tile count raises `The rules have no tile <tile>.`
-- A negative weight raises `Tile weights cannot be negative.`
+- A weight that is negative or not finite raises `Tile weights must be finite and cannot be negative.`
 - A sample with a cell outside 0 to 4095 raises `Every cell of a sample must hold a tile number from 0 to 4095.`
 - A side of the output below 1 raises `Wave function collapse needs at least one cell on each side.`
 - An output whose cells times tiles pass 4194304 raises `Wave function collapse tracks at most 4194304 cells times tiles, so the output or the tile set is too large.`
@@ -986,7 +986,7 @@ These messages come from the functions and methods of the module. Messages that 
 | `Only walls between two cells of the maze can open.` | The method `maze:open` got a wall on the edge or a value that is not one side. |
 | `Wave function collapse needs from 1 to 4096 tiles.` | The rules have no sample and no tiles, or a `tiles` outside 1 to 4096. |
 | `The rules have no tile <tile>.` | A rule or a weight names a tile beyond the tile count. |
-| `Tile weights cannot be negative.` | A weight of the rules is negative. |
+| `Tile weights must be finite and cannot be negative.` | A weight of the rules is negative or not finite. |
 | `Every cell of a sample must hold a tile number from 0 to 4095.` | A sample holds a cell outside 0 to 4095. |
 | `Wave function collapse needs at least one cell on each side.` | A side of the output is below 1. |
 | `Wave function collapse tracks at most 4194304 cells times tiles, so the output or the tile set is too large.` | The output and the tile set are too large together. |

@@ -32,6 +32,7 @@ TEST(MathTest, FollowsTheCLibraryAcrossManyTurns) {
         const float power = static_cast<float>(step) * 0.1F;
         const double expected = std::exp(static_cast<double>(power));
         EXPECT_NEAR(Math::exp(power) / expected, 1.0, 1e-7) << power;
+        EXPECT_DOUBLE_EQ(Math::log(expected), std::log(expected)) << expected;
     }
 }
 

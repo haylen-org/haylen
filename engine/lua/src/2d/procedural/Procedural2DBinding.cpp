@@ -27,6 +27,7 @@
 #include "haylen/math/Delaunay2D.hpp"
 #include "haylen/math/Noise2D.hpp"
 #include "haylen/math/Voronoi2D.hpp"
+#include "math/MathBinding.hpp"
 #include "math/Polygon2DBinding.hpp"
 
 namespace haylen::lua {
@@ -39,23 +40,6 @@ template <> struct Type<haylen::math::Delaunay2D> {
 } // namespace haylen::lua
 
 namespace haylen::lua::procedural2d {
-
-haylen::math::Random& Procedural2DBinding::readGenerator(lua_State* L, int index, haylen::math::Random& local) {
-    if (lua_isnoneornil(L, index)) {
-        return local;
-    }
-
-    const int options = lua_absindex(L, index);
-    if (lua_getfield(L, options, "random") != LUA_TNIL) {
-        return lua::Userdata::check<haylen::math::Random>(L, -1);
-    }
-
-    lua_pop(L, 1);
-    lua_Integer seed = 0;
-    lua::Options::unchecked(L, options).read("seed", seed);
-    local.reseed(static_cast<std::uint64_t>(seed));
-    return local;
-}
 
 haylen::procedural2d::Region Procedural2DBinding::readTiledObject(lua_State* L, int table) {
     haylen::tiled::Object object;
@@ -272,7 +256,7 @@ int Procedural2DBinding::scatter(lua_State* L) {
     const haylen::procedural2d::Region region = readRegion(L, -1);
     const haylen::procedural2d::Scatter::Options options = readScatter(L, 1, false);
     haylen::math::Random local(0);
-    haylen::math::Random& random = readGenerator(L, 1, local);
+    haylen::math::Random& random = lua::math::MathBinding::readGenerator(L, 1, local);
     pushPoints(L, haylen::procedural2d::Scatter::generate(region, options, random));
     return 1;
 }
@@ -283,7 +267,7 @@ int Procedural2DBinding::scatterAsync(lua_State* L) {
     haylen::procedural2d::Region region = readRegion(L, -1);
     haylen::procedural2d::Scatter::Options options = readScatter(L, 1, true);
     haylen::math::Random local(0);
-    haylen::math::Random random = readGenerator(L, 1, local);
+    haylen::math::Random random = lua::math::MathBinding::readGenerator(L, 1, local);
     // clang-format off
     return lua::AsyncJob::run(L, 1, "procedural2d.scatterAsync", [region = std::move(region), options = std::move(options), random]() mutable {
         return haylen::procedural2d::Scatter::generate(region, options, random);

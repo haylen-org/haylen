@@ -77,13 +77,14 @@ class Math final {
         return 1.0F - exp(-rate * deltaSeconds);
     }
 
-    // The sine, cosine, arcsine, arccosine, arctangent and exponential of the engine, which give the same result to the bit on every platform and compiler, unlike those of the C library. Physics, easing, tweens and everything that feeds a step use them, so worlds step alike everywhere. The arcsine and arccosine of a value outside [-1, 1] are not a number, and `atan2` gives the angle of the point `(x, y)` from the positive x axis, from -pi to pi.
+    // The sine, cosine, arcsine, arccosine, arctangent, exponential and natural logarithm of the engine, which give the same result to the bit on every platform and compiler, unlike those of the C library. Physics, easing, tweens and everything that feeds a step use them, so worlds step alike everywhere. The arcsine and arccosine of a value outside [-1, 1] are not a number, and `atan2` gives the angle of the point `(x, y)` from the positive x axis, from -pi to pi. The logarithm of 0 is negative infinity and that of a value below 0 is not a number.
     [[nodiscard]] static float sin(float angle) noexcept;
     [[nodiscard]] static float cos(float angle) noexcept;
     [[nodiscard]] static float asin(float value) noexcept;
     [[nodiscard]] static float acos(float value) noexcept;
     [[nodiscard]] static float atan2(float y, float x) noexcept;
     [[nodiscard]] static float exp(float power) noexcept;
+    [[nodiscard]] static double log(double value) noexcept;
 
   private:
     // The sine and cosine of an angle within a quarter turn of zero.

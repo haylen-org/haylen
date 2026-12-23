@@ -29,9 +29,6 @@ class Procedural2DBinding final {
   public:
     static void install(lua_State* L);
 
-    // Returns the generator of the options at index: the `Random` userdata of its `random` field, which stays on the stack, or `local` seeded with its `seed` field.
-    [[nodiscard]] static haylen::math::Random& readGenerator(lua_State* L, int index, haylen::math::Random& local);
-
     // Reads a `Region`, a `Rect2D` or rectangle table, `{center, radius, innerRadius}`, `{polygon = shape}` or a Tiled object table.
     [[nodiscard]] static haylen::procedural2d::Region readRegion(lua_State* L, int index);
 

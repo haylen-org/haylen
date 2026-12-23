@@ -595,6 +595,23 @@ int MathBinding::triangulatePolygon(lua_State* L) {
     return 1;
 }
 
+haylen::math::Random& MathBinding::readGenerator(lua_State* L, int index, haylen::math::Random& local) {
+    if (lua_isnoneornil(L, index)) {
+        return local;
+    }
+
+    const int options = lua_absindex(L, index);
+    if (lua_getfield(L, options, "random") != LUA_TNIL) {
+        return lua::Userdata::check<haylen::math::Random>(L, -1);
+    }
+
+    lua_pop(L, 1);
+    lua_Integer seed = 0;
+    lua::Options::unchecked(L, options).read("seed", seed);
+    local.reseed(static_cast<std::uint64_t>(seed));
+    return local;
+}
+
 // Samples points with `poissonDisk2d({area = rect, minimumDistance = 64, maximumDistance = 128, attempts = 30, random = rng or seed = n, accept = function(point), distance = function(point)})`.
 int MathBinding::poissonDisk2D(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
@@ -605,17 +622,8 @@ int MathBinding::poissonDisk2D(lua_State* L) {
     fields.read("maximumDistance", options.maximumDistance);
     fields.read("attempts", options.attempts);
 
-    // The generator stays on the stack while sampling, so an `accept` function that drops it from the options cannot free it.
     haylen::math::Random local(0);
-    haylen::math::Random* random = &local;
-    lua_getfield(L, 1, "random");
-    if (!lua_isnil(L, -1)) {
-        random = &lua::Userdata::check<haylen::math::Random>(L, -1);
-    }
-
-    lua_Integer seed = 0;
-    fields.read("seed", seed);
-    local.reseed(static_cast<std::uint64_t>(seed));
+    haylen::math::Random& random = readGenerator(L, 1, local);
 
     lua_getfield(L, 1, "accept");
     const bool hasPredicate = lua_isfunction(L, -1);
@@ -653,7 +661,7 @@ int MathBinding::poissonDisk2D(lua_State* L) {
         // clang-format on
     }
 
-    lua::Stack::push(L, haylen::math::PoissonDisk2D::sample(options, *random));
+    lua::Stack::push(L, haylen::math::PoissonDisk2D::sample(options, random));
     return 1;
 }
 
@@ -666,17 +674,8 @@ int MathBinding::poissonDisk3D(lua_State* L) {
     fields.read("minimumDistance", options.minimumDistance);
     fields.read("attempts", options.attempts);
 
-    // The generator stays on the stack while sampling, so an `accept` function that drops it from the options cannot free it.
     haylen::math::Random local(0);
-    haylen::math::Random* random = &local;
-    lua_getfield(L, 1, "random");
-    if (!lua_isnil(L, -1)) {
-        random = &lua::Userdata::check<haylen::math::Random>(L, -1);
-    }
-
-    lua_Integer seed = 0;
-    fields.read("seed", seed);
-    local.reseed(static_cast<std::uint64_t>(seed));
+    haylen::math::Random& random = readGenerator(L, 1, local);
 
     lua_getfield(L, 1, "accept");
     const int predicate = lua_gettop(L);
@@ -693,7 +692,7 @@ int MathBinding::poissonDisk3D(lua_State* L) {
         // clang-format on
     }
 
-    lua::Stack::push(L, haylen::math::PoissonDisk3D::sample(options, *random));
+    lua::Stack::push(L, haylen::math::PoissonDisk3D::sample(options, random));
     return 1;
 }
 
@@ -731,7 +730,7 @@ void MathBinding::installClasses(lua_State* L) {
 
 int MathBinding::open(lua_State* L) {
     const auto functions = std::to_array<luaL_Reg>({
-        {"vec2", &lua::Binding::native<&vec2New>}, {"fromAngle", &lua::Binding::function<&vec2FromAngle>}, {"rect2d", &lua::Binding::native<&rectNew>}, {"fromMinMax", &lua::Binding::function<&haylen::math::Rect2D::fromMinMax>}, {"fromCenter", &lua::Binding::function<&haylen::math::Rect2D::fromCenter>}, {"color", &lua::Binding::native<&colorNew>}, {"white", &lua::Binding::function<&haylen::math::Color::white>}, {"black", &lua::Binding::function<&haylen::math::Color::black>}, {"transparent", &lua::Binding::function<&haylen::math::Color::transparent>}, {"fromRgba8", &lua::Binding::native<&colorFromRgba8>}, {"fromHex", &lua::Binding::native<&colorFromHex>}, {"fromHsv", &lua::Binding::function<&colorFromHsv>}, {"fromLinear", &lua::Binding::function<&haylen::math::Color::fromLinear>}, {"fromTemperature", &lua::Binding::function<&haylen::math::Color::fromTemperature>}, {"contrast", &lua::Binding::function<&haylen::math::Color::contrast>}, {"transform2d", &lua::Binding::function<&transformCompose>}, {"identity", &lua::Binding::function<&haylen::math::Transform2D::identity>}, {"translation", &lua::Binding::function<&haylen::math::Transform2D::translation>}, {"rotation", &lua::Binding::function<&haylen::math::Transform2D::rotation>}, {"scaling", &lua::Binding::function<&haylen::math::Transform2D::scaling>}, {"random", &lua::Binding::native<&randomNew>}, {"noise2d", &lua::Binding::native<&noiseNew>}, {"ease", &lua::Binding::function<&ease>}, {"clamp", &lua::Binding::native<&clampValue>}, {"lerp", &lua::Binding::function<&haylen::math::Math::lerp>}, {"inverseLerp", &lua::Binding::function<&haylen::math::Math::inverseLerp>}, {"remap", &lua::Binding::function<&haylen::math::Math::remap>}, {"smoothstep", &lua::Binding::function<&haylen::math::Math::smoothstep>}, {"moveToward", &lua::Binding::function<&haylen::math::Math::moveToward>}, {"wrapAngle", &lua::Binding::function<&haylen::math::Math::wrapAngle>}, {"dampFactor", &lua::Binding::function<&haylen::math::Math::dampFactor>}, {"sin", &lua::Binding::function<&haylen::math::Math::sin>}, {"cos", &lua::Binding::function<&haylen::math::Math::cos>}, {"asin", &lua::Binding::function<&haylen::math::Math::asin>}, {"acos", &lua::Binding::function<&haylen::math::Math::acos>}, {"atan2", &lua::Binding::function<&haylen::math::Math::atan2>}, {"exp", &lua::Binding::function<&haylen::math::Math::exp>}, {"radians", &lua::Binding::function<&haylen::math::Math::radians>}, {"degrees", &lua::Binding::function<&haylen::math::Math::degrees>}, {"approximately", &lua::Binding::function<&approximatelyValue>}, {"sign", &lua::Binding::function<&haylen::math::Math::sign>}, {"saturate", &lua::Binding::function<&haylen::math::Math::saturate>}, {"intersects", &lua::Binding::native<&circleIntersects>}, {"intersection", &lua::Binding::function<&haylen::math::Geometry2D::intersection>}, {"closestPoint", &lua::Binding::function<&haylen::math::Geometry2D::closestPoint>}, {"distanceToSegment", &lua::Binding::function<&haylen::math::Geometry2D::distanceToSegment>}, {"bounds", &lua::Binding::function<&pointBounds>}, {"polygonContains", &lua::Binding::function<&polygonContains>}, {"polygonSignedArea", &lua::Binding::function<&polygonSignedArea>}, {"polygonCentroid", &lua::Binding::function<&polygonCentroid>}, {"polygonConvex", &lua::Binding::function<&polygonConvex>}, {"convexHull", &lua::Binding::function<&hull>}, {"triangulate", &lua::Binding::native<&triangulatePolygon>}, {"poissonDisk2d", &lua::Binding::native<&poissonDisk2D>}, {"poissonDisk3d", &lua::Binding::native<&poissonDisk3D>}, {nullptr, nullptr},
+        {"vec2", &lua::Binding::native<&vec2New>}, {"fromAngle", &lua::Binding::function<&vec2FromAngle>}, {"rect2d", &lua::Binding::native<&rectNew>}, {"fromMinMax", &lua::Binding::function<&haylen::math::Rect2D::fromMinMax>}, {"fromCenter", &lua::Binding::function<&haylen::math::Rect2D::fromCenter>}, {"color", &lua::Binding::native<&colorNew>}, {"white", &lua::Binding::function<&haylen::math::Color::white>}, {"black", &lua::Binding::function<&haylen::math::Color::black>}, {"transparent", &lua::Binding::function<&haylen::math::Color::transparent>}, {"fromRgba8", &lua::Binding::native<&colorFromRgba8>}, {"fromHex", &lua::Binding::native<&colorFromHex>}, {"fromHsv", &lua::Binding::function<&colorFromHsv>}, {"fromLinear", &lua::Binding::function<&haylen::math::Color::fromLinear>}, {"fromTemperature", &lua::Binding::function<&haylen::math::Color::fromTemperature>}, {"contrast", &lua::Binding::function<&haylen::math::Color::contrast>}, {"transform2d", &lua::Binding::function<&transformCompose>}, {"identity", &lua::Binding::function<&haylen::math::Transform2D::identity>}, {"translation", &lua::Binding::function<&haylen::math::Transform2D::translation>}, {"rotation", &lua::Binding::function<&haylen::math::Transform2D::rotation>}, {"scaling", &lua::Binding::function<&haylen::math::Transform2D::scaling>}, {"random", &lua::Binding::native<&randomNew>}, {"noise2d", &lua::Binding::native<&noiseNew>}, {"ease", &lua::Binding::function<&ease>}, {"clamp", &lua::Binding::native<&clampValue>}, {"lerp", &lua::Binding::function<&haylen::math::Math::lerp>}, {"inverseLerp", &lua::Binding::function<&haylen::math::Math::inverseLerp>}, {"remap", &lua::Binding::function<&haylen::math::Math::remap>}, {"smoothstep", &lua::Binding::function<&haylen::math::Math::smoothstep>}, {"moveToward", &lua::Binding::function<&haylen::math::Math::moveToward>}, {"wrapAngle", &lua::Binding::function<&haylen::math::Math::wrapAngle>}, {"dampFactor", &lua::Binding::function<&haylen::math::Math::dampFactor>}, {"sin", &lua::Binding::function<&haylen::math::Math::sin>}, {"cos", &lua::Binding::function<&haylen::math::Math::cos>}, {"asin", &lua::Binding::function<&haylen::math::Math::asin>}, {"acos", &lua::Binding::function<&haylen::math::Math::acos>}, {"atan2", &lua::Binding::function<&haylen::math::Math::atan2>}, {"exp", &lua::Binding::function<&haylen::math::Math::exp>}, {"log", &lua::Binding::function<&haylen::math::Math::log>}, {"radians", &lua::Binding::function<&haylen::math::Math::radians>}, {"degrees", &lua::Binding::function<&haylen::math::Math::degrees>}, {"approximately", &lua::Binding::function<&approximatelyValue>}, {"sign", &lua::Binding::function<&haylen::math::Math::sign>}, {"saturate", &lua::Binding::function<&haylen::math::Math::saturate>}, {"intersects", &lua::Binding::native<&circleIntersects>}, {"intersection", &lua::Binding::function<&haylen::math::Geometry2D::intersection>}, {"closestPoint", &lua::Binding::function<&haylen::math::Geometry2D::closestPoint>}, {"distanceToSegment", &lua::Binding::function<&haylen::math::Geometry2D::distanceToSegment>}, {"bounds", &lua::Binding::function<&pointBounds>}, {"polygonContains", &lua::Binding::function<&polygonContains>}, {"polygonSignedArea", &lua::Binding::function<&polygonSignedArea>}, {"polygonCentroid", &lua::Binding::function<&polygonCentroid>}, {"polygonConvex", &lua::Binding::function<&polygonConvex>}, {"convexHull", &lua::Binding::function<&hull>}, {"triangulate", &lua::Binding::native<&triangulatePolygon>}, {"poissonDisk2d", &lua::Binding::native<&poissonDisk2D>}, {"poissonDisk3d", &lua::Binding::native<&poissonDisk3D>}, {nullptr, nullptr},
     });
     lua::Binding::newModule(L, functions.data());
     VectorBinding::addFunctions(L);

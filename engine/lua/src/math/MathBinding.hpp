@@ -25,6 +25,9 @@ class MathBinding final {
   public:
     static void install(lua_State* L);
 
+    // Returns the generator of the options at index: the `Random` of its `random` field, which stays on the stack so a callback that drops it from the options cannot free it, or `local` seeded with its `seed` field.
+    [[nodiscard]] static haylen::math::Random& readGenerator(lua_State* L, int index, haylen::math::Random& local);
+
   private:
     static constexpr std::size_t kRandomStateSize = 32;
     static constexpr std::array<std::string_view, 10> kGridFields{"kind", "columns", "rows", "x", "y", "step", "octaves", "lacunarity", "gain", "into"};

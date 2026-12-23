@@ -200,6 +200,45 @@ float Math::exp(float power) noexcept {
     return static_cast<float>(std::ldexp(scaled, static_cast<int>(steps)));
 }
 
+// The value splits into a power of 2 and a fraction around 1, whose logarithm a series of the ratio of its distance from 1 to its distance from -1 gives.
+double Math::log(double value) noexcept {
+    static constexpr double kLn2High = 6.93147180369123816490e-01;
+    static constexpr double kLn2Low = 1.90821492927058770002e-10;
+    static constexpr double kHalfRoot = 7.07106781186547524401e-01;
+    static constexpr double kL1 = 6.666666666666735130e-01;
+    static constexpr double kL2 = 3.999999999940941908e-01;
+    static constexpr double kL3 = 2.857142874366239149e-01;
+    static constexpr double kL4 = 2.222219843214978396e-01;
+    static constexpr double kL5 = 1.818357216161805012e-01;
+    static constexpr double kL6 = 1.531383769920937332e-01;
+    static constexpr double kL7 = 1.479819860511658591e-01;
+
+    if (std::isnan(value) || value < 0.0) {
+        return std::numeric_limits<double>::quiet_NaN();
+    }
+    if (value == 0.0) {
+        return -std::numeric_limits<double>::infinity();
+    }
+    if (std::isinf(value)) {
+        return value;
+    }
+
+    int power = 0;
+    double fraction = std::frexp(value, &power);
+    if (fraction < kHalfRoot) {
+        fraction *= 2.0;
+        --power;
+    }
+
+    const double offset = fraction - 1.0;
+    const double ratio = offset / (2.0 + offset);
+    const double square = ratio * ratio;
+    const double series = square * (kL1 + square * (kL2 + square * (kL3 + square * (kL4 + square * (kL5 + square * (kL6 + square * kL7))))));
+    const double half = 0.5 * offset * offset;
+    const auto steps = static_cast<double>(power);
+    return steps * kLn2High - ((half - (ratio * (half + series) + steps * kLn2Low)) - offset);
+}
+
 double Math::sinNearZero(double angle) noexcept {
     static constexpr double kS1 = -1.66666666666666324348e-01;
     static constexpr double kS2 = 8.33333333332248946124e-03;
