@@ -55,6 +55,8 @@ class Text3D final : public RenderWorld3D::Part {
     // The width and the height of the block of the text in meters before its transform, or in points of the screen for a billboard of a screen size, grown with the text size of the system where the text follows it.
     [[nodiscard]] math::Vec2 getSize();
 
+    [[nodiscard]] bool owns(MeshInstance3D instance) const noexcept override;
+    [[nodiscard]] std::optional<RenderWorld3D::Hit> raycast(const RenderWorld3D& world, const math::Ray3D& ray, const RenderWorld3D::RaycastOptions& options) const override;
     void prepare(RenderWorld3D& world) override;
     void leave(RenderWorld3D& world) noexcept override;
 

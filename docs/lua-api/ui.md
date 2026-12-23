@@ -4124,6 +4124,19 @@ scene.push({
 })
 ```
 
+#### ui.covering(x, y)
+
+Returns `true` where the interface covers the point `x` and `y` of the screen, in design units, with what it drew in the last frame, wherever the mouse and the fingers are. It counts what [`ui.usingPointer`](#uiusingpointerid) counts for a mouse at that point, so empty space and a `playArea` cover nothing. Use it for a point that no pointer gives, such as an aim in the middle of the view or the place of a character on the screen.
+
+```lua
+local ui = require('haylen.ui')
+
+local x, y = camera:project(shop.position)
+if not ui.covering(x, y) then
+    print('The person sees the shop.')
+end
+```
+
 #### ui.usingKeyboard()
 
 Returns `true` while the interface uses the keyboard, such as while a text field has the focus or a [layer of a plugin](../ui/ui.md#layers-and-the-input-router) holds a key it took. Check it before you treat key presses as gameplay input.

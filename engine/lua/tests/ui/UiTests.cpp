@@ -472,6 +472,7 @@ TEST_F(UiTest, AnswersWhetherALayerOfAPluginUsesThePointerAndTheKeyboard) {
     pointer(haylen::platform::Event::Type::MouseMove, {200.0F, 200.0F});
     fixture.frames(2);
     EXPECT_EQ(fixture.lua("return tostring(ui.usingPointer()) .. tostring(ui.usingKeyboard())"), "falsefalse");
+    EXPECT_EQ(fixture.lua("return tostring(ui.covering(1500, 900)) .. tostring(ui.covering(200, 200))"), "truefalse");
 
     pointer(haylen::platform::Event::Type::MouseMove, {1500.0F, 900.0F});
     fixture.frames(1);

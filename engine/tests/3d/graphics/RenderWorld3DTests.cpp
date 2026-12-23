@@ -58,7 +58,7 @@ class RenderWorld3DTest : public ::testing::Test {
         return world.add({.mesh = mesh, .materials = {material}, .transform = placedAt(x)});
     }
 
-    // The triangle of the world, whose two lower vertices follow joint 0 and whose top vertex follows joint 1 when the options ask for a skin, and whose top vertex a morph target lifts by one meter when they ask for one.
+    // The triangle of the world, whose two lower vertices follow joint 0 and whose top vertex follows joint 1 when the options ask for a skin, and whose top vertex a morph target lifts by one meter when they ask for one, which rays meet.
     [[nodiscard]] Mesh3D makeDeformed(bool skin, bool morph) {
         MeshData3D data;
         data.positions = {{-1.0F, -1.0F, 0.0F}, {1.0F, -1.0F, 0.0F}, {0.0F, 1.0F, 0.0F}};
@@ -72,7 +72,7 @@ class RenderWorld3DTest : public ::testing::Test {
             data.morphTargets = {{.name = "lift", .positions = {{0.0F, 0.0F, 0.0F}, {0.0F, 0.0F, 0.0F}, {0.0F, 1.0F, 0.0F}}}};
         }
 
-        return Mesh3D::create(device, data);
+        return Mesh3D::create(device, data, {.pickable = true});
     }
 
     [[nodiscard]] static math::Mat4 movedBy(math::Vec3 offset) {
@@ -658,6 +658,40 @@ TEST_F(RenderWorld3DTest, RaycastMeetsEachCopyOfABatch) {
 
     world.setBatch(batch, std::span<const math::Mat4>{});
     EXPECT_FALSE(world.raycast(ray, {}).has_value());
+}
+
+// A ray over the triangle as it was made meets it once its skin, by matrices or by dual quaternions, or its morph target lifts its top vertex, and a copy of a batch bends with its instance.
+TEST_F(RenderWorld3DTest, RaycastMeetsADeformedMeshInItsPose) {
+    struct Case {
+        const char* name;
+        bool skin;
+        bool dualQuaternions;
+        bool batched;
+    };
+
+    const math::Ray3D ray{{0.0F, 1.5F, 1.0F}, {0.0F, 0.0F, -1.0F}};
+    const std::array lifted{math::Mat4::identity(), movedBy({0.0F, 1.0F, 0.0F})};
+    for (const Case& tested : std::to_array<Case>({{"Skin", true, false, false}, {"Dual quaternions", true, true, false}, {"Morph target", false, false, false}, {"Batch", true, false, true}})) {
+        SCOPED_TRACE(tested.name);
+        const MeshInstance3D instance = world.add({.mesh = makeDeformed(tested.skin, !tested.skin), .materials = {material}, .dualQuaternions = tested.dualQuaternions});
+        if (tested.batched) {
+            world.setBatch(instance, std::vector{movedBy({9.0F, 0.0F, 0.0F}), movedBy({0.0F, 0.0F, -2.0F})});
+        }
+
+        EXPECT_FALSE(world.raycast(ray, {}).has_value());
+        if (tested.skin) {
+            world.setPalette(instance, lifted);
+        } else {
+            world.setMorphWeights(instance, std::array{1.0F});
+        }
+
+        const std::optional<RenderWorld3D::Hit> hit = world.raycast(ray, {});
+        ASSERT_TRUE(hit.has_value());
+        EXPECT_EQ(hit->instance, instance);
+        EXPECT_EQ(hit->copy, tested.batched ? 1U : 0U);
+        EXPECT_NEAR(hit->distance, tested.batched ? 3.0F : 1.0F, 1e-5F);
+        world.remove(instance);
+    }
 }
 
 TEST_F(RenderWorld3DTest, RefusesDrawDistancesOutOfOrderAndBiasesAtOrBelowZero) {

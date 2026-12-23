@@ -156,8 +156,14 @@ bool GuiLayer::isPlayArea(const Target& target) const {
     return getInterest(target, {}).appPress;
 }
 
-bool GuiLayer::keepsPointer(std::size_t depth) const {
-    return depth > 0 && !(playAreasOpen && isPlayArea(path[0]));
+bool GuiLayer::keepsPointer(std::span<const Target> targets) const {
+    return !targets.empty() && !(playAreasOpen && isPlayArea(targets.front()));
+}
+
+bool GuiLayer::hitTest(math::Vec2 point) const {
+    std::array<Target, Gui::kMaxDepth> found{};
+    const std::size_t depth = findPath(point, found);
+    return keepsPointer(std::span(found).first(depth));
 }
 
 // A field that edits keeps the keyboard, so the keys that no node takes stay with the UI meanwhile.
@@ -457,7 +463,7 @@ bool GuiLayer::press(const PointerEvent& event) {
         }
     }
 
-    const bool kept = keepsPointer(depth);
+    const bool kept = keepsPointer(std::span(path).first(depth));
     if (depth > 0) {
         record.gui = path[0].gui;
     }
@@ -571,7 +577,7 @@ bool GuiLayer::move(const PointerEvent& event) {
     Press* record = findPress(event.device, event.id);
     if (record == nullptr) {
         const std::size_t depth = findPath(event.position, path);
-        const bool kept = keepsPointer(depth);
+        const bool kept = keepsPointer(std::span(path).first(depth));
         backend.handlePointer(event);
         hover(event, depth, kept);
         if (depth > 0 && takesHoverAndWheel(path[0])) {
@@ -640,7 +646,7 @@ bool GuiLayer::end(const PointerEvent& event) {
     *record = Press{};
     if (event.kind == PointerEvent::Kind::Up && event.device != PointerEvent::Device::Touch) {
         const std::size_t depth = findPath(event.position, path);
-        hover(event, depth, keepsPointer(depth));
+        hover(event, depth, keepsPointer(std::span(path).first(depth)));
     }
 
     return taken;
@@ -659,7 +665,7 @@ bool GuiLayer::wheel(const PointerEvent& event) {
     }
 
     backend.handlePointer(event);
-    return keepsPointer(depth);
+    return keepsPointer(std::span(path).first(depth));
 }
 
 bool GuiLayer::takesHoverAndWheel(const Target& target) const {

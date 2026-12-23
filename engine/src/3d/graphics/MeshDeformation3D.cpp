@@ -10,6 +10,8 @@
 #include <utility>
 
 #include "haylen/math/Box3D.hpp"
+#include "haylen/math/Mat3.hpp"
+#include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec4.hpp"
 
 namespace haylen::graphics3d {
@@ -245,6 +247,14 @@ void MeshDeformation3D::boundJoints(const animation3d::SkinWeights3D& skin, std:
         const math::Vec3 center = (boxes[joint].min + boxes[joint].max) * 0.5F;
         packed.jointBounds.push_back({.joint = static_cast<std::uint32_t>(joint), .sphere = {.center = center, .radius = std::sqrt(reaches[joint])}});
     }
+}
+
+math::DualQuat MeshDeformation3D::readTurn(std::span<const float, animation3d::Skin3D::kRowFloats> rows) noexcept {
+    const math::Vec3 x{rows[0], rows[4], rows[8]};
+    const math::Vec3 y{rows[1], rows[5], rows[9]};
+    const math::Vec3 z{rows[2], rows[6], rows[10]};
+    const math::Mat3 axes = math::Mat3::fromColumns(x * (1.0F / x.getLength()), y * (1.0F / y.getLength()), z * (1.0F / z.getLength()));
+    return math::DualQuat::fromRotationTranslation(math::Quat::fromMatrix(axes), {rows[3], rows[7], rows[11]});
 }
 
 } // namespace haylen::graphics3d

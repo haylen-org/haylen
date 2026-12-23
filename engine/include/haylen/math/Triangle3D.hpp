@@ -21,6 +21,9 @@ struct Triangle3D {
 
     // Returns the point of the triangle closest to `point`, on its face, an edge or a corner.
     [[nodiscard]] Vec3 getClosestPoint(Vec3 point) const noexcept;
+
+    // Returns the weights of `a`, `b` and `c` at a point of the triangle, which add up to one and mix what the corners hold there, such as their colors or their texture coordinates. A point off the plane of the triangle takes those of the place on the plane straight below it, and a triangle without area gives all the weight to `a`.
+    [[nodiscard]] Vec3 getBarycentric(Vec3 point) const noexcept;
 };
 
 } // namespace haylen::math

@@ -221,7 +221,30 @@ class Renderer3D final : public graphics::FrameSource {
     // Compiles the pipelines that the views of the world through a camera with these settings need before the first of them shows, such as behind a loading screen, and calls `done` on the frame thread with an empty sentence once they are ready, or with the sentence that says why they could not. Over the next frames the renderer draws the world as it is in each of them into a small image that nobody sees: one instance for all those that share a mesh, materials, layers and shadows, at every level of detail, whether it is hidden, far away or out of the sight of the camera, besides an instance that shows none of its copies, with its casters for the shadow maps of the lights that the camera sees and with the effects, the antialiasing and the tone mapping of the camera. The views of the app draw on meanwhile, and one preparation runs after another. A world that gains a mesh or a material of another kind later compiles what that kind needs once it draws. Throws `std::invalid_argument` without a world, for a stereo camera and for every camera that `render` refuses.
     void prepareWorld(std::shared_ptr<RenderWorld3D> world, const Camera3D& camera, PrepareCallback done, core::Lifetime owner = {});
 
-    // Draws the next frame of the capture, the sky and the preparation that run, which the 3D plugin calls once in every frame after the app drew, and whether one of them waits or runs, which keeps an app that redraws on change drawing.
+    // Where a pick looks: the point in the units of the destination, the destination that the camera lays its view out on, as `Camera3D::getRay` takes them, the size of that view in pixels, the layers of the instances it finds besides those of the camera, and the least alpha that a blended surface counts with, from 0 to 1.
+    struct PickOptions {
+        math::Vec2 point{};
+        math::Rect2D destination{};
+        math::Vec2 pixels{};
+        std::uint32_t layers = 0xFFFFFFFFU;
+        float minAlpha = 0.01F;
+    };
+
+    // The nearest surface under the point of a pick: its instance, the copy of its batch, 0 for an instance without a batch, its submesh, the point of the world that the pixel shows and its distance along the ray of the camera through the point.
+    struct Pick {
+        MeshInstance3D instance{};
+        std::uint32_t copy = 0;
+        std::uint32_t submesh = 0;
+        math::Vec3 point{};
+        float distance = 0.0F;
+    };
+
+    using PickCallback = std::function<void(std::optional<Pick> pick, const std::string& error)>;
+
+    // Finds the surface that the camera shows at a point through the GPU, which draws the surfaces around the one pixel under the point with their numbers in the next frame, and hands it to `done` on the frame thread in a later frame, never waiting for the GPU: nothing where no surface lies, and nothing with the sentence that says why for a pick that could not draw. It finds what the shaders draw, a mesh that needs no copy on the CPU, a surface that its shader moves, the holes of a masked texture and an effect of particles alike, while `RenderWorld3D::raycast` answers at once from the pickable meshes, with the triangle, the normal and the texture coordinates. A surface of the overlay queue lies in front of every other, a cloud of splats covers no surface, and the pick sees the world as the frame draws it and the camera as it is when the call is made. Every pick draws in the same frame as the others. The picks draw through the variants of the masks of outlines, so the app declares the feature `outlines` of `graphics3d.features`, and `alphaMask` for the blended surfaces with a texture or colors of vertices. Throws `std::invalid_argument` without a world, for a stereo camera, a view smaller than a pixel, an alpha outside its range, on a device that samples no depth image, and for every camera that `render` refuses.
+    void pick(std::shared_ptr<RenderWorld3D> world, const Camera3D& camera, const PickOptions& options, PickCallback done, core::Lifetime owner = {});
+
+    // Draws the next frame of the capture, the sky, the preparation and the picks that run, which the 3D plugin calls once in every frame after the app drew, and whether one of them waits or runs, which keeps an app that redraws on change drawing.
     void drawCaptures();
     [[nodiscard]] bool isCapturing() const noexcept;
 

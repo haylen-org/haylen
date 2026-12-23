@@ -308,6 +308,9 @@ class Ui final {
     [[nodiscard]] bool isUsingPointer(std::uint64_t touchId) const;
     [[nodiscard]] bool isUsingKeyboard() const;
 
+    // Whether the interface covers a point of the design with what it drew in the last frame, wherever the pointers are, so a pick of the world behind it stays out of what the person cannot see. A play area shows the world of the app and covers nothing.
+    [[nodiscard]] bool isCovering(math::Vec2 point) const;
+
   private:
     struct ShownFamily final {
         std::weak_ptr<text::FontFamily> family;

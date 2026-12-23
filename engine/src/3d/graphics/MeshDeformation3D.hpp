@@ -5,10 +5,12 @@
 #include <vector>
 
 #include "haylen/3d/animation/MorphTargets3D.hpp"
+#include "haylen/3d/animation/Skin3D.hpp"
 #include "haylen/3d/animation/SkinWeights3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/gpu/Device.hpp"
+#include "haylen/math/DualQuat.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::graphics3d {
@@ -37,6 +39,9 @@ class MeshDeformation3D final {
 
     // The morph targets of the data, each keeping only the vertices it moves. Throws `std::invalid_argument` as `animation3d::MorphTargets3D` does.
     [[nodiscard]] static animation3d::MorphTargets3D readMorphs(const MeshData3D& data);
+
+    // The dual quaternion of the rotation and the translation of the matrix of a joint, whose first three rows are the floats and whose axes have a length above 0, as the vertex stages bend by it.
+    [[nodiscard]] static math::DualQuat readTurn(std::span<const float, animation3d::Skin3D::kRowFloats> rows) noexcept;
 
   private:
     static void packSkin(const animation3d::SkinWeights3D& skin, Packed& packed);

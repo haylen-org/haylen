@@ -55,6 +55,9 @@ class InputRouter final {
     // The layer that holds an action that went down, or null while it is up or the game holds it.
     [[nodiscard]] const Layer* getActionHolder(NavigationInput::Action action) const noexcept;
 
+    // Whether a layer covers a point in UI units with what it drew in the last frame, wherever the pointers are.
+    [[nodiscard]] bool isCovering(math::Vec2 point) const;
+
     // Whether a layer uses the mouse: it holds its press or covers its last place, or keeps it by rules of its own.
     [[nodiscard]] bool isUsingPointer() const;
 

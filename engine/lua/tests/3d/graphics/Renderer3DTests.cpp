@@ -141,6 +141,38 @@ TEST_F(Renderer3DTest, CapturesAWorldIntoAnImageInTiles) {
     EXPECT_NE(lua("graphics3d.captureAsync(world, camera, {width = 64, height = 64, tileSize = 100})").find("The tile size of a capture must be a multiple of 64"), std::string::npos);
 }
 
+// A pick answers with nil where no surface shows, and at once where the interface covers the point unless it looks through it, and refuses what it cannot take. The device without a GPU draws nothing, so the pick through the interface finds nothing either, but only once it drew.
+TEST_F(Renderer3DTest, PicksThroughAPointThatTheInterfaceLeavesFree) {
+    EXPECT_EQ(render("graphics3d.render(world, camera)"), "nil");
+    // clang-format off
+    fixture.runLua(R"(
+        async, ui = require('async'), require('haylen.ui')
+        gui = ui.mount(ui.button({id = 'cover', text = 'Cover', width = 200, height = 100}))
+    )");
+    fixture.frames(3);
+    fixture.runLua(R"(
+        local cover = gui:bounds('cover'):center()
+        answers = {}
+        local function pick(name, options)
+            local promise = graphics3d.pickAsync(world, camera, cover.x, cover.y, options)
+            capturing = graphics3d.capturing()
+            async.spawn(function()
+                answers[#answers + 1] = name .. ' ' .. tostring((promise:await()))
+            end)
+            return capturing
+        end
+        covered = pick('covered')
+        through = pick('through', {throughUi = true, layers = 1, minAlpha = 0.5})
+    )");
+    // clang-format on
+    EXPECT_EQ(lua("return tostring(covered) .. ' ' .. tostring(through)"), "false true");
+    ASSERT_TRUE(fixture.frameUntil([this] { return lua("return #answers") == "2" || fixture.engine().getError() != nullptr; }));
+    ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
+    EXPECT_EQ(lua("return table.concat(answers, ', ')"), "covered nil, through nil");
+    EXPECT_NE(lua("graphics3d.pickAsync(world, camera, 0, 0, {depth = 1})").find("Unknown option \"depth\"."), std::string::npos);
+    EXPECT_NE(lua("graphics3d.pickAsync(world, camera, 0, 0, {minAlpha = 2, throughUi = true})").find("The least alpha of a pick must be a number from 0 to 1."), std::string::npos);
+}
+
 // A capture that its owner or its cancellation gives up always settles as cancelled, stops drawing its tiles and never stops the app.
 TEST_F(Renderer3DTest, TheOwnerOrTheCancellationGivesUpACapture) {
     EXPECT_EQ(render("graphics3d.render(world, camera)"), "nil");

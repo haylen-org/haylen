@@ -96,6 +96,14 @@ void RenderWorld3D::seeParts(const View& view) {
 
 void RenderWorld3D::Part::see(const View&) {}
 
+bool RenderWorld3D::Part::owns(MeshInstance3D) const noexcept {
+    return false;
+}
+
+std::optional<RenderWorld3D::Hit> RenderWorld3D::Part::raycast(const RenderWorld3D&, const math::Ray3D&, const RaycastOptions&) const {
+    return std::nullopt;
+}
+
 bool RenderWorld3D::Part::takesPointers(MeshInstance3D) const noexcept {
     return false;
 }
@@ -106,6 +114,11 @@ bool RenderWorld3D::Part::handlePointer(const ui::PointerEvent&, const math::Ray
 
 std::shared_ptr<RenderWorld3D::Part> RenderWorld3D::findPointed(const Hit& hit) const {
     const auto found = std::ranges::find_if(parts, [&hit](const std::shared_ptr<Part>& part) { return part->takesPointers(hit.instance); });
+    return found != parts.end() ? *found : nullptr;
+}
+
+std::shared_ptr<RenderWorld3D::Part> RenderWorld3D::findPart(MeshInstance3D instance) const {
+    const auto found = std::ranges::find_if(parts, [instance](const std::shared_ptr<Part>& part) { return part->owns(instance); });
     return found != parts.end() ? *found : nullptr;
 }
 
@@ -703,23 +716,31 @@ void RenderWorld3D::visitHits(const math::Ray3D& ray, const RaycastOptions& opti
 
         const MeshInstance3D instance{.slot = instanceSlots.slotOfPlace[place], .generation = instanceSlots.generationOfSlot[instanceSlots.slotOfPlace[place]]};
         const std::size_t copies = batch.batched ? batch.copies.transforms.size() : 1;
+        const math::Sphere3D posed = batch.batched ? getMeshSphere(place) : math::Sphere3D{};
         for (std::size_t copy = 0; copy < copies; ++copy) {
             if (batch.batched && !options.hidden && !batch.copies.isVisible(copy)) {
                 continue;
             }
 
             const math::Mat4 transform = batch.batched ? transforms[place] * batch.copies.transforms[copy] : transforms[place];
-            if (batch.batched && missesSphere(ray, placeBounds(mesh.getSphere(), transform), reach)) {
+            if (batch.batched && missesSphere(ray, placeBounds(posed, transform), reach)) {
                 continue;
             }
 
-            std::optional<Hit> hit = hitMesh(mesh, transform, ray, reach);
+            std::optional<Hit> hit = hitMesh(place, transform, ray, reach);
             if (!hit) {
                 continue;
             }
 
             hit->instance = instance;
             hit->copy = static_cast<std::uint32_t>(copy);
+            reach = visit(*hit);
+        }
+    }
+
+    for (const std::shared_ptr<Part>& part : parts) {
+        const std::optional<Hit> hit = part->raycast(*this, ray, options);
+        if (hit && hit->distance <= reach) {
             reach = visit(*hit);
         }
     }
@@ -732,7 +753,7 @@ bool RenderWorld3D::missesSphere(const math::Ray3D& ray, const math::Sphere3D& s
     return apart > sphere.radius * sphere.radius || along + sphere.radius < 0.0F || along - sphere.radius > reach;
 }
 
-std::optional<RenderWorld3D::Hit> RenderWorld3D::hitMesh(const Mesh3D& mesh, const math::Mat4& transform, const math::Ray3D& ray, float reach) {
+std::optional<RenderWorld3D::Hit> RenderWorld3D::hitMesh(std::uint32_t place, const math::Mat4& transform, const math::Ray3D& ray, float reach) const {
     const math::Mat4 inverse = transform.getAffineInverse();
     const math::Vec3 origin = inverse.apply(ray.origin);
     const math::Vec3 end = inverse.apply(std::isfinite(reach) ? ray.at(reach) : ray.origin + ray.direction);
@@ -742,7 +763,7 @@ std::optional<RenderWorld3D::Hit> RenderWorld3D::hitMesh(const Mesh3D& mesh, con
     }
 
     const math::Ray3D local{origin, span.getNormalized(), std::isfinite(reach) ? span.getLength() : std::numeric_limits<float>::infinity()};
-    const std::optional<Mesh3D::Hit> found = mesh.raycast(local);
+    const std::optional<Mesh3D::Hit> found = meshes[place].raycast(local, {.palette = palettes[place], .morphWeights = morphWeights[place], .dualQuaternions = dualQuaternions[place] != 0});
     if (!found) {
         return std::nullopt;
     }

@@ -116,6 +116,7 @@
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Obb3D.hpp"
 #include "haylen/math/Quat.hpp"
+#include "haylen/math/Ray3D.hpp"
 #include "haylen/math/Spline3D.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
 #include "haylen/nodes/World.hpp"
@@ -3290,6 +3291,69 @@ TEST_P(GpuRenderer3DTest, LandsTheVerticesOfTheRetroSurfaceOnItsGrid) {
     ASSERT_NE(free % (kSize / kCells), 0);
     ASSERT_LT(free, kSize / 2);
     EXPECT_EQ(findEdge(static_cast<float>(kCells)) % (kSize / kCells), 0);
+}
+
+// A pick finds the surface that each point shows: the copy of a batch, the wall behind the hole of a masked plate, the plate beside its hole and a marker that shows through the wall, each with the point of the world, and nothing beside the layers of the pick.
+TEST_P(GpuRenderer3DTest, PicksTheSurfaceThatAPointShows) {
+    if (!samplesViewDepth()) {
+        GTEST_SKIP() << "This device samples no depth image of 3D views, which the surfaces of a pick draw with.";
+    }
+
+    const auto placed = [](math::Vec3 position, float scale) { return math::Mat4::compose(position, math::Quat::identity(), {scale, scale, scale}); };
+    const graphics3d::Mesh3D square = makeWall(false);
+    const graphics3d::Material3D plain = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit});
+    graphics::Image half(2, 1);
+    half.setPixel(0, 0, math::Color::transparent());
+    half.setPixel(1, 0, math::Color::white());
+    const graphics::Texture cut = fixture->engine().getGraphics().createTexture(half, {.filter = graphics::Texture::Filter::Nearest});
+    const graphics3d::Material3D masked = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColorTexture = cut, .alphaMode = graphics3d::Material3D::AlphaMode::Mask});
+    const graphics3d::Material3D marker = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .depthTest = graphics3d::Material3D::DepthTest::Always, .overlay = true});
+    const graphics3d::MeshInstance3D wall = world->add({.mesh = square, .materials = {plain}, .transform = placed({0.0F, 0.0F, -2.0F}, 1.0F)});
+    const graphics3d::MeshInstance3D cubes = world->add({.mesh = makeCube(0.8F), .materials = {plain}});
+    world->setBatch(cubes, std::vector{placed({-1.0F, -1.0F, 0.0F}, 1.0F), placed({1.0F, -1.0F, 0.0F}, 1.0F)});
+    const graphics3d::MeshInstance3D plate = world->add({.mesh = square, .materials = {masked}, .transform = placed({0.0F, 1.0F, 0.0F}, 0.05F)});
+    const graphics3d::MeshInstance3D pin = world->add({.mesh = square, .materials = {marker}, .transform = placed({2.0F, 1.5F, -3.0F}, 0.05F)});
+
+    struct Case {
+        const char* name;
+        math::Vec3 target;
+        graphics3d::MeshInstance3D instance;
+        std::uint32_t copy = 0;
+    };
+
+    const std::array cases{Case{"First copy", {-1.0F, -1.0F, 0.4F}, cubes, 0}, Case{"Second copy", {1.0F, -1.0F, 0.4F}, cubes, 1}, Case{"Hole", {-0.4F, 1.5F, -2.0F}, wall}, Case{"Plate", {0.25F, 1.0F, 0.0F}, plate}, Case{"Marker", {2.0F, 1.5F, -3.0F}, pin}, Case{"Wall", {0.0F, 0.0F, -2.0F}, wall}};
+    const math::Rect2D destination{0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)};
+    graphics3d::Renderer3D& renderer = fixture->engine().getService<haylen::graphics3d::Renderer3D>();
+    std::array<std::optional<graphics3d::Renderer3D::Pick>, cases.size()> found{};
+    bool missed = false;
+    const core::LifetimeSource owner;
+    // clang-format off
+    const auto pick = [&](math::Vec3 at, std::uint32_t layers, graphics3d::Renderer3D::PickCallback done) {
+        const math::Vec3 seen = camera.project(at, destination);
+        renderer.pick(world, camera, {.point = {seen.x, seen.y}, .destination = destination, .pixels = destination.getSize(), .layers = layers}, std::move(done), owner.getLifetime());
+    };
+    for (std::size_t index = 0; index < cases.size(); ++index) {
+        pick(cases[index].target, 0xFFFFFFFFU, [&found, index](const std::optional<graphics3d::Renderer3D::Pick>& picked, const std::string& error) {
+            EXPECT_EQ(error, "");
+            found[index] = picked;
+        });
+    }
+
+    pick(cases.back().target, 2U, [&missed](const std::optional<graphics3d::Renderer3D::Pick>& picked, const std::string&) { missed = !picked.has_value(); });
+    // clang-format on
+    ASSERT_TRUE(fixture->frameUntil([&renderer] { return !renderer.isCapturing(); })) << "The picks never answered.";
+    for (std::size_t index = 0; index < cases.size(); ++index) {
+        SCOPED_TRACE(cases[index].name);
+        ASSERT_TRUE(found[index].has_value());
+        EXPECT_EQ(found[index]->instance, cases[index].instance);
+        EXPECT_EQ(found[index]->copy, cases[index].copy);
+        EXPECT_NEAR(math::Vec3::distance(found[index]->point, cases[index].target), 0.0F, 0.01F);
+        const math::Vec3 seen = camera.project(cases[index].target, destination);
+        const math::Ray3D ray = camera.getRay({seen.x, seen.y}, destination);
+        EXPECT_NEAR(found[index]->distance, math::Vec3::distance(ray.origin, cases[index].target), 0.01F);
+    }
+
+    EXPECT_TRUE(missed);
 }
 
 // A view that draws the depth of its opaque surfaces before it lights them shows the same image as one that does not, with every surface lit once and no surface hidden by its own depth, also with logarithmic depth, whose depth every program takes from the position of the fragment, and through an orthographic projection, which keeps the depth of clip space with logarithmic depth.

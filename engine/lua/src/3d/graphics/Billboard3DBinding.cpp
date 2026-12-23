@@ -13,6 +13,7 @@ void Billboard3DBinding::read(const lua::Options& fields, haylen::graphics3d::Bi
     fields.read("layers", billboard.layers);
     fields.read("castsShadows", billboard.castsShadows);
     fields.read("visible", billboard.visible);
+    fields.read("pickable", billboard.pickable);
 }
 
 } // namespace haylen::lua::graphics3d

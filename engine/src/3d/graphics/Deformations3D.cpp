@@ -7,14 +7,12 @@
 #include <stdexcept>
 #include <utility>
 
+#include "3d/graphics/MeshDeformation3D.hpp"
 #include "haylen/3d/animation/Skin3D.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/DualQuat.hpp"
-#include "haylen/math/Mat3.hpp"
-#include "haylen/math/Quat.hpp"
-#include "haylen/math/Vec3.hpp"
 
 namespace haylen::graphics3d {
 
@@ -250,15 +248,10 @@ void Deformations3D::writeBlock(std::span<float> values, const RenderWorld3D::In
 // The world keeps the matrices of a palette of dual quaternions clear of axes of length zero, so every rotation exists.
 void Deformations3D::writeDualQuaternions(std::span<float> rows) noexcept {
     for (std::size_t joint = 0; joint < rows.size() / animation3d::Skin3D::kRowFloats; ++joint) {
-        float* row = rows.data() + joint * animation3d::Skin3D::kRowFloats;
-        const math::Vec3 x{row[0], row[4], row[8]};
-        const math::Vec3 y{row[1], row[5], row[9]};
-        const math::Vec3 z{row[2], row[6], row[10]};
-        const math::Mat3 axes = math::Mat3::fromColumns(x * (1.0F / x.getLength()), y * (1.0F / y.getLength()), z * (1.0F / z.getLength()));
-        const math::Quat rotation = math::Quat::fromMatrix(axes);
-        const math::DualQuat bend = math::DualQuat::fromRotationTranslation(rotation, {row[3], row[7], row[11]});
+        const std::span<float, animation3d::Skin3D::kRowFloats> row = rows.subspan(joint * animation3d::Skin3D::kRowFloats).first<animation3d::Skin3D::kRowFloats>();
+        const math::DualQuat bend = MeshDeformation3D::readTurn(row);
         const std::array<float, animation3d::Skin3D::kRowFloats> written{bend.real.x, bend.real.y, bend.real.z, bend.real.w, bend.dual.x, bend.dual.y, bend.dual.z, bend.dual.w, 0.0F, 0.0F, 0.0F, 0.0F};
-        std::ranges::copy(written, row);
+        std::ranges::copy(written, row.begin());
     }
 }
 

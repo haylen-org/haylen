@@ -184,6 +184,20 @@ void Sprite3D::prepare(RenderWorld3D& world) {
     current.changed = false;
 }
 
+bool Sprite3D::owns(MeshInstance3D instance) const noexcept {
+    return state->instance.holds(instance);
+}
+
+std::optional<RenderWorld3D::Hit> Sprite3D::raycast(const RenderWorld3D& world, const math::Ray3D& ray, const RenderWorld3D::RaycastOptions& options) const {
+    std::optional<RenderWorld3D::Hit> hit = state->instance.raycast(world, state->options.billboard, state->getQuad(), ray, options);
+    if (hit) {
+        const math::Vec4 region = state->getRegion();
+        hit->uv = {region.x + hit->uv.x * region.z, region.y + hit->uv.y * region.w};
+    }
+
+    return hit;
+}
+
 void Sprite3D::leave(RenderWorld3D& world) noexcept {
     state->instance.remove(world);
     state->changed = true;

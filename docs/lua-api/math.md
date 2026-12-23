@@ -3312,6 +3312,16 @@ local m = require('haylen.math')
 print(m.triangle3d({0, 0, 0}, {4, 0, 0}, {0, 0, -4}):closestPoint({1, 5, -1})) -- Vec3(1.0, 0.0, -1.0)
 ```
 
+### triangle:barycentric(point)
+
+Returns the weights of the corners `a`, `b` and `c` at a point of the triangle as a `Vec3`, which add up to one. They mix what the corners hold there, such as their colors or their texture coordinates. A point off the plane of the triangle takes the weights of the place on the plane straight below it, and a triangle without area gives all the weight to `a`.
+
+```lua
+local m = require('haylen.math')
+
+print(m.triangle3d({0, 0, 0}, {4, 0, 0}, {0, 0, -4}):barycentric({1, 0, -2})) -- Vec3(0.25, 0.25, 0.5)
+```
+
 ## Frustum3D
 
 A `Frustum3D` is the space that a camera sees, bounded by the planes of its view.

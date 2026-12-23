@@ -180,6 +180,9 @@ struct Renderer3D::State {
 
         // The number of the task of its stream that culls the copies of the draw on the GPU, plus 1, and 0 for a draw that draws every copy.
         std::uint32_t culling = 0;
+
+        // The place of the one copy of its batch that a pick draws among the records that the draw covers, plus 1, and 0 for a draw of every copy.
+        std::uint32_t member = 0;
     };
 
     // What a view does with an instance of its world: it draws the visible ones and counts the ones that its frustum, their draw distance or its occluders cull, while it never asks for a hidden one.
@@ -304,13 +307,28 @@ struct Renderer3D::State {
         bool steady = false;
     };
 
+    // What a surface writes into a mask: the style of its outline, or for a pick its number, the least alpha that a blended surface counts with and the texel that the draw fills.
+    struct MaskInk {
+        enum class Texel : std::uint8_t {
+            None,
+            Number,
+            Distance,
+        };
+
+        float value = 0.0F;
+        float minAlpha = 0.0F;
+        Texel texel = Texel::None;
+
+        [[nodiscard]] bool operator==(const MaskInk&) const noexcept = default;
+    };
+
     // What the draws of a pass applied last, so each draw applies only what changed.
     struct Applied {
         gpu::Device::Pipeline pipeline{};
         gpu::Device::Bindings bindings{};
         const Material3D* material = nullptr;
         std::uint32_t version = 0;
-        float outline = -1.0F;
+        MaskInk ink{};
         std::uint32_t receiver = kEveryLayer;
         std::int8_t fade = 0;
         std::optional<std::uint8_t> stencilReference{};
@@ -484,8 +502,9 @@ struct Renderer3D::State {
         graphics::RenderTarget lockedExposure{};
         bool measuresWhole = false;
 
-        // Whether the view draws to compile what the world needs instead of to show it.
+        // Whether the view draws to compile what the world needs instead of to show it, or to find the surface under a point.
         bool prepares = false;
+        bool picks = false;
 
         // For a view of a group camera: the camera of the group, whose sight culls, chooses the lights and plans the shadows for every view of the group, its projection, and the index of the view that leads the group, which the view that leads it leaves empty.
         const Camera3D* group = nullptr;
@@ -524,6 +543,38 @@ struct Renderer3D::State {
         std::uint64_t number = 0;
         int ready = 0;
         PrepareCallback done{};
+        core::Lifetime owner{};
+    };
+
+    // A surface that a pick draws: its instance, the place of the copy in its batch and its submesh.
+    struct PickedSurface {
+        MeshInstance3D instance{};
+        std::uint32_t copy = 0;
+        std::uint32_t submesh = 0;
+    };
+
+    // The steps of a pick: it draws until every pipeline it needs is ready, then waits for the read of its texels, or ends without one, with the sentence that says why it could not draw or with none where the camera shows nothing.
+    enum class PickStep : std::uint8_t {
+        Drawing,
+        Reading,
+        Ended,
+    };
+
+    // A pick that waits, draws or reads: the world, the camera without what plays no part in it, the ray through the point, the place of the pixel of the point in the whole view, whose size in pixels the camera draws it at, the least alpha of a blended surface, the number that stands for its view as the tile of a capture does, the texel of the number of the nearest surface with the one of its distance, the surfaces by their numbers, its step, the callback and its owner.
+    struct PickJob {
+        std::shared_ptr<RenderWorld3D> world{};
+        Camera3D camera{};
+        math::Ray3D ray{};
+        math::Rect2D pixel{};
+        int width = 1;
+        int height = 1;
+        float minAlpha = 0.0F;
+        std::uint64_t number = 0;
+        graphics::RenderTarget texels{};
+        std::vector<PickedSurface> surfaces{};
+        PickStep step = PickStep::Drawing;
+        std::string error{};
+        PickCallback done{};
         core::Lifetime owner{};
     };
 
@@ -612,11 +663,12 @@ struct Renderer3D::State {
         std::array<float, 16> groupViewProjection{};
     };
 
-    // The view block that the masks of a view draw through: the block of the view, or the block of both eyes for the first eye of a pair that draws in one pass of two views, with the matrix from the world to clip space of the first eye.
+    // The view block that the masks of a view draw through: the block of the view, or the block of both eyes for the first eye of a pair that draws in one pass of two views, with the matrix from the world to clip space of the first eye, and the depth of the surfaces of the view, which tells the ones in sight.
     struct MaskView {
         ViewBlock block;
         StereoViewBlock eyes;
         bool stereo = false;
+        gpu::Device::Image depth{};
 
         [[nodiscard]] std::span<const std::byte> getBytes() const noexcept {
             return stereo ? std::as_bytes(std::span(&eyes, 1)) : std::as_bytes(std::span(&block, 1));
@@ -825,6 +877,10 @@ struct Renderer3D::State {
         // The instances that stand for the others of the world in a view that prepares.
         bool prepares = false;
         std::vector<PreparedInstance> prepared;
+
+        // The draws of a view that picks, one for each surface of its job in their order.
+        bool picks = false;
+        std::vector<Draw> pickDraws;
 
         // The draws of the casters of depth and of the transparent casters of each cascade of the sun of the view, and the stream of the runs of its draws and of those casters.
         std::array<std::vector<Draw>, ShadowPlanner3D::kCascades> casters;
@@ -1664,6 +1720,7 @@ struct Renderer3D::State {
     [[nodiscard]] static bool readsScreenLight(const View& view) noexcept;
     [[nodiscard]] static gpu::Device::FrontFace getFrontFace(std::uint64_t bits) noexcept;
     [[nodiscard]] static std::uint32_t getFirstCopy(const Draw& draw, const RenderWorld3D::Instances& instances) noexcept;
+    [[nodiscard]] static std::uint32_t getDrawnCopies(const Draw& draw, const RenderWorld3D::Instances& instances) noexcept;
 
     // Binds the vertex and index buffers of the mesh, the records that the draw draws, those of its run of instances in the stream of the view, of its instance in the stream of its world or of the copies of its batch, and the deformation images of a skinned or morphed mesh, and returns how many copies the draw draws.
     [[nodiscard]] int bindMesh(gpu::Device::Bindings& bindings, const Mesh3D& mesh, const Material3D& material, const WorldBuffer& buffer, const Stream& stream, const Draw& draw, const RenderWorld3D::Instances& instances, bool joins = false) const;
@@ -1742,6 +1799,16 @@ struct Renderer3D::State {
     void drawSky(SkyJob& job, graphics::FrameSource& source);
     void drawPreparation(PreparationJob& job, graphics::FrameSource& source);
     void drawPreparations(graphics::FrameSource& source);
+    void drawPicks(graphics::FrameSource& source);
+    void drawPick(PickJob& job, graphics::FrameSource& source);
+    void collectPicked(View& view);
+    void addPicked(View& view, PickJob& job, const Draw& draw, const RenderWorld3D::Instances& instances, const math::Frustum3D& frustum);
+    void preparePickImages();
+    void renderPick(View& view);
+    void drawPickPass(const View& view, const PickJob& job, const MaskView& mask, std::span<const Draw> draws, std::size_t first, bool clears);
+    void answerPick(std::uint64_t number, const std::optional<graphics::Device::TargetLight>& texels, const std::string& error);
+    [[nodiscard]] static std::uint32_t readPickTexel(const graphics::Device::TargetLight& texels, std::size_t texel) noexcept;
+    [[nodiscard]] static Camera3D makePickCamera(const Camera3D& camera, std::uint32_t layers);
     void drawNextSky(graphics::FrameSource& source);
     void drawNextCapture(graphics::FrameSource& source);
     void renderView(View& view);
@@ -1932,7 +1999,9 @@ struct Renderer3D::State {
     void drawOutlines(View& view);
     [[nodiscard]] MaskView makeMaskView(const View& view, bool jittered) const;
     [[nodiscard]] static Draw takeCopy(const Draw& draw, const RenderWorld3D::Instances& instances, std::uint32_t member, std::uint32_t place);
-    void drawMaskSurface(const View& view, const MaskView& mask, const Draw& draw, float style, int samples, Applied& applied);
+    [[nodiscard]] gpu::Device::Pipeline getMaskPipeline(const View& view, const Draw& draw, const MaskInk& ink, int samples);
+    [[nodiscard]] static std::uint64_t getMaskBits(const View& view, const Draw& draw, const Mesh3D& mesh, const Material3D& material, const MaskInk& ink) noexcept;
+    void drawMaskSurface(const View& view, const MaskView& mask, const Draw& draw, const MaskInk& ink, int samples, Applied& applied);
     void collectPostMasks(View& view);
     void preparePostMasks(View& view);
     void drawPostMasks(View& view);
@@ -2214,11 +2283,16 @@ struct Renderer3D::State {
     PassEntry::Registry passes;
     debug::Picking* picking = nullptr;
 
-    // The captures in the order they were asked for, the number of the last tile that drew, the skies that wait for their frame, the preparations in the order they were asked for, and the owner of the reads of their tiles, which ends with the renderer.
+    // The captures in the order they were asked for, the number of the last tile that drew, the skies that wait for their frame, the preparations in the order they were asked for, the picks that wait for their frame or their read, with the depth that their passes draw through, an empty depth of a view for the shaders that declare one and the target of a texel that their entries join, and the owner of the reads, which ends with the renderer.
     std::vector<CaptureJob> captures;
     std::uint64_t captureNumber = 0;
     std::vector<SkyJob> skies;
     std::vector<PreparationJob> preparations;
+    std::vector<PickJob> picks;
+    graphics::GpuObject<gpu::Device::Image> pickDepth;
+    graphics::GpuObject<gpu::Device::Image> pickScene;
+    bool pickSceneCleared = false;
+    graphics::RenderTarget pickTarget;
     core::LifetimeSource reading;
 
     // The render targets whose depth a view of the frame wrote, which the first view of the frame clears, and the view, plus 1, whose shadows the atlas holds, which the views of its group read without drawing them again.
@@ -2569,7 +2643,17 @@ gpu::Device::FrontFace Renderer3D::State::getFrontFace(std::uint64_t bits) noexc
 
 // The records of a batch hold its mirrored copies after the others.
 std::uint32_t Renderer3D::State::getFirstCopy(const Draw& draw, const RenderWorld3D::Instances& instances) noexcept {
-    return isMirrored(draw) ? instances.getCopyCount(draw.place, false) : 0U;
+    const std::uint32_t first = isMirrored(draw) ? instances.getCopyCount(draw.place, false) : 0U;
+    return draw.member > 0 ? first + draw.member - 1 : first;
+}
+
+// How many records a draw covers: those of its run, the copies of its batch or one copy that a pick draws.
+std::uint32_t Renderer3D::State::getDrawnCopies(const Draw& draw, const RenderWorld3D::Instances& instances) noexcept {
+    if (!instances.batches[draw.place].batched) {
+        return draw.copies;
+    }
+
+    return draw.member > 0 ? 1U : instances.getCopyCount(draw.place, isMirrored(draw));
 }
 
 int Renderer3D::State::bindMesh(gpu::Device::Bindings& bindings, const Mesh3D& mesh, const Material3D& material, const WorldBuffer& buffer, const Stream& stream, const Draw& draw, const RenderWorld3D::Instances& instances, bool joins) const {
@@ -2605,8 +2689,7 @@ int Renderer3D::State::bindMesh(gpu::Device::Bindings& bindings, const Mesh3D& m
 
     if (draw.shells > 0) {
         bindShells(bindings, records, buffer, stream, draw, instances);
-        const std::uint32_t copies = instances.batches[draw.place].batched ? instances.getCopyCount(draw.place, isMirrored(draw)) : draw.copies;
-        return static_cast<int>(copies * draw.shells);
+        return static_cast<int>(getDrawnCopies(draw, instances) * draw.shells);
     }
 
     // A draw whose copies the GPU culls reads the places that its task keeps, whose count the arguments of the task hold.
@@ -2644,7 +2727,7 @@ int Renderer3D::State::bindMesh(gpu::Device::Bindings& bindings, const Mesh3D& m
     const BatchBuffer& batch = buffer.batches[draw.place];
     bindings.vertexBuffers[records] = batch.buffer.getGpuBuffer();
     bindings.vertexOffsets[records] = static_cast<int>(getFirstCopy(draw, instances) * kInstanceRecordSize);
-    return static_cast<int>(instances.getCopyCount(draw.place, isMirrored(draw)));
+    return static_cast<int>(getDrawnCopies(draw, instances));
 }
 
 // The first of the joined draws of a pool draws all of them through their arguments.
@@ -2680,7 +2763,7 @@ int Renderer3D::State::bindInstanceIndices(gpu::Device::Bindings& bindings, std:
     const BatchBuffer& batch = buffer.batches[draw.place];
     bindings.storageBuffers[kInstanceRecordsStorage] = batch.buffer.getGpuBuffer();
     bindings.vertexOffsets[slot] = static_cast<int>(getFirstCopy(draw, instances) * kInstanceIndexSize);
-    return static_cast<int>(instances.getCopyCount(draw.place, isMirrored(draw)));
+    return static_cast<int>(getDrawnCopies(draw, instances));
 }
 
 // The shells of a draw read the entries of its stream on the modern tier, whose records lie in the storage buffer of its world or of its batch, and the records of the shells themselves on the portable one.
@@ -5017,7 +5100,7 @@ void Renderer3D::State::classify(View& view, const RenderWorld3D::Instances& ins
     // clang-format on
 }
 
-// The share of an instance is measured on the narrower side of the view, whose projection scale is the larger one, so a tall view and a wide view that see the same angle across their narrower side pick the same level. A view of a part of an image, whose projection enlarges the part, measures the share on the whole image, so the tiles of a capture draw the levels of the whole view.
+// The share of an instance is measured on the narrower side of the view, whose projection scale is the larger one, so a tall view and a wide view that see the same angle across their narrower side pick the same level. A view of a part of an image, whose projection enlarges the part, measures the share on the whole image, so the tiles of a capture and the pixel of a pick draw the levels of the whole view.
 float Renderer3D::State::getProjectionScale(const View& view) noexcept {
     const math::Mat4& projection = view.grouped ? view.groupProjection : view.projection;
     const float across = static_cast<float>(view.width) / static_cast<float>(view.tile.width);
@@ -5298,7 +5381,7 @@ bool Renderer3D::State::isOccluded(const View& view, const RenderWorld3D::Instan
 void Renderer3D::State::orderSplats() {
     for (std::size_t index = 0; index < viewCount; ++index) {
         View& view = views[index];
-        if (view.leader != index || view.splatDraws == 0) {
+        if (view.leader != index || view.splatDraws == 0 || view.picks) {
             continue;
         }
 
@@ -5614,7 +5697,7 @@ std::uint32_t Renderer3D::State::getReceiver(std::uint32_t layers, std::uint32_t
 
 // A view shows the decals whose boxes it can see within their distance, at most `kMaxViewDecals`: those that cover the most of it by the size of their box over their distance, in the order they lie over each other, and counts the others as cut. Every tile of a capture and every view of a group takes the same decals.
 void Renderer3D::State::chooseDecals(View& view) const {
-    const std::span<const RenderWorld3D::Decal> decals = view.world->getDecals();
+    const std::span<const RenderWorld3D::Decal> decals = view.picks ? std::span<const RenderWorld3D::Decal>{} : view.world->getDecals();
     view.decals.clear();
     view.decalsCut = 0;
     view.decalLayers = 0;
@@ -5701,7 +5784,7 @@ void Renderer3D::State::requestDecalLayers(View& view) {
 
 // A view takes the lights that can reach what it sees, at most the light budget: the lights without a position first, then those that shine strongest at the camera, by their intensity over the square of their distance from it, and counts the others as cut. Every tile of a capture takes the lights that reach its whole image, so all of them cut the same lights.
 void Renderer3D::State::chooseLights(View& view) const {
-    const std::span<const RenderWorld3D::LightOptions> lights = view.world->getLights();
+    const std::span<const RenderWorld3D::LightOptions> lights = view.picks ? std::span<const RenderWorld3D::LightOptions>{} : view.world->getLights();
     const math::Frustum3D frustum = math::Frustum3D::fromMatrix(view.planningViewProjection, depth.depthRange);
     const math::Vec3 eye = getSightCamera(view).position;
     view.lightCandidates.clear();
@@ -7539,7 +7622,7 @@ void Renderer3D::State::drawOutlines(View& view) {
     const MaskView mask = makeMaskView(view, false);
     Applied applied;
     for (std::size_t index = 0; index < view.outlineDraws.size(); ++index) {
-        drawMaskSurface(view, mask, view.outlineDraws[index], view.outlineStyles[index], view.outline.getMask().getSamples(), applied);
+        drawMaskSurface(view, mask, view.outlineDraws[index], {.value = view.outlineStyles[index]}, view.outline.getMask().getSamples(), applied);
     }
 
     composer.endPass();
@@ -7550,7 +7633,7 @@ void Renderer3D::State::drawOutlines(View& view) {
 
 // The masks draw through the projections of the frame with the jitter of the antialiasing of the view or without it, for both eyes of a pair that draws in one pass of two views.
 Renderer3D::State::MaskView Renderer3D::State::makeMaskView(const View& view, bool jittered) const {
-    MaskView mask{.block = view.block, .eyes = {}, .stereo = false};
+    MaskView mask{.block = view.block, .eyes = {}, .stereo = false, .depth = view.surfaceDepths[view.depthIndex].get()};
     const math::Mat4& projection = jittered ? view.projection : view.steadyProjection;
     mask.block.viewProjection = (projection * view.viewMatrix).values;
     if (view.eyeLayer != 0) {
@@ -7572,8 +7655,22 @@ Renderer3D::State::Draw Renderer3D::State::takeCopy(const Draw& draw, const Rend
     return {.key = draw.key, .place = place, .submesh = draw.submesh, .level = draw.level, .order = draw.order, .shells = draw.shells, .firstShell = draw.firstShell + before * draw.shells};
 }
 
+// A pick cuts a blended surface of the standard material by its alpha, which only the variants that cut a masked surface read from its textures and the colors of its mesh.
+std::uint64_t Renderer3D::State::getMaskBits(const View& view, const Draw& draw, const Mesh3D& mesh, const Material3D& material, const MaskInk& ink) noexcept {
+    const bool cuts = ink.texel != MaskInk::Texel::None && material.getOptions().alphaMode == Material3D::AlphaMode::Blend && !material.hasShader();
+    const std::uint64_t pipelineBits = getPipelineBits(mesh, material, false, false);
+    return getSurfaceBits(mesh, material, cuts && (pipelineBits & (kTextureBit | kProjectedBit | kColorBit)) != 0 ? pipelineBits | kMaskBit : pipelineBits) | getDrawBits(draw, mesh) | getViewBits(view);
+}
+
+gpu::Device::Pipeline Renderer3D::State::getMaskPipeline(const View& view, const Draw& draw, const MaskInk& ink, int samples) {
+    const RenderWorld3D::Instances instances = view.world->getInstances();
+    const Mesh3D& mesh = instances.meshes[draw.place];
+    const Material3D& material = getMaterial(instances.materials[draw.place], mesh.getSubmeshes(draw.level)[draw.submesh].material);
+    return getOutlinePipeline(getSurfaceShader(material), getMaskBits(view, draw, mesh, material, ink), mesh, samples);
+}
+
 // A surface of the overlay queue draws over everything in its view, so it stays in sight in a mask wherever it lies.
-void Renderer3D::State::drawMaskSurface(const View& view, const MaskView& mask, const Draw& draw, float style, int samples, Applied& applied) {
+void Renderer3D::State::drawMaskSurface(const View& view, const MaskView& mask, const Draw& draw, const MaskInk& ink, int samples, Applied& applied) {
     gpu::Device& gpu = device.getGpu();
     const RenderWorld3D::Instances instances = view.world->getInstances();
     const Mesh3D& mesh = instances.meshes[draw.place];
@@ -7584,7 +7681,7 @@ void Renderer3D::State::drawMaskSurface(const View& view, const MaskView& mask, 
         return;
     }
 
-    const std::uint64_t bits = getSurfaceBits(mesh, material, getPipelineBits(mesh, material, false, false)) | getDrawBits(draw, mesh) | getViewBits(view);
+    const std::uint64_t bits = getMaskBits(view, draw, mesh, material, ink);
     const gpu::Device::Pipeline pipeline = getOutlinePipeline(getSurfaceShader(material), bits, mesh, samples);
     if (pipeline != applied.pipeline) {
         if (waitsForPipeline(pipeline)) {
@@ -7600,7 +7697,7 @@ void Renderer3D::State::drawMaskSurface(const View& view, const MaskView& mask, 
     gpu::Device::Bindings bindings;
     const int copies = bindMesh(bindings, mesh, material, buffers[view.buffer], getStream(view), draw, instances);
     bindings.uniformBuffers[kLightsBlock] = {.buffer = view.lightsBuffer.getGpuBuffer()};
-    bindings.textures[kViewDepthSlot] = view.surfaceDepths[view.depthIndex].get();
+    bindings.textures[kViewDepthSlot] = mask.depth;
     bindings.samplers[kViewDepthSamplerSlot] = device.getSampler({.filter = graphics::Texture::Filter::Nearest});
     if (material.hasShader()) {
         bindMaterialTextures(bindings, material);
@@ -7617,12 +7714,15 @@ void Renderer3D::State::drawMaskSurface(const View& view, const MaskView& mask, 
         applied.bindings = bindings;
     }
 
-    if (applied.material != &material || applied.version != material.getVersion() || applied.outline != style) {
-        const float tolerance = material.getOptions().overlay ? 1.0F : Outline3D::kDepthTolerance;
-        applyMaterial(pipeline, material, getAlphaDraw(material.getOptions(), 1), view.alphaNoise, view, mask.block.viewProjection, {style, tolerance, 0.0F, 0.0F});
+    if (applied.material != &material || applied.version != material.getVersion() || applied.ink != ink) {
+        const Material3D::Options& options = material.getOptions();
+        const bool numbered = ink.texel != MaskInk::Texel::None;
+        const float tolerance = options.overlay ? 1.0F : Outline3D::kDepthTolerance;
+        const float cut = options.alphaMode == Material3D::AlphaMode::Blend ? ink.minAlpha : 0.0F;
+        applyMaterial(pipeline, material, getAlphaDraw(options, 1), view.alphaNoise, view, mask.block.viewProjection, {ink.value, numbered ? cut : tolerance, static_cast<float>(ink.texel), 0.0F});
         applied.material = &material;
         applied.version = material.getVersion();
-        applied.outline = style;
+        applied.ink = ink;
     }
 
     gpu.draw(static_cast<int>(range->first), static_cast<int>(range->count), copies);
@@ -7735,7 +7835,7 @@ void Renderer3D::State::drawPostMasks(View& view) {
         Applied applied;
         for (const Draw& draw : pass.draws) {
             if (!isCloud(instances, draw)) {
-                drawMaskSurface(view, mask, draw, 0.0F, pass.mask.getSamples(), applied);
+                drawMaskSurface(view, mask, draw, {}, pass.mask.getSamples(), applied);
             }
         }
 
@@ -9992,6 +10092,7 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     view.lockedExposure = sight.lockedExposure;
     view.measuresWhole = sight.measuresWhole;
     view.prepares = sight.prepares;
+    view.picks = sight.picks;
     view.grouped = sight.group != nullptr;
     view.leader = sight.leader.value_or(viewCount);
     view.partner.reset();
@@ -10014,7 +10115,11 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     view.camera = camera;
     view.camera.position = sight.position;
     view.camera.stereoEye = sight.eye.value_or(camera.stereoEye);
-    findEnvironment(view, *world, camera);
+    if (sight.picks) {
+        view.environment.reset();
+    } else {
+        findEnvironment(view, *world, camera);
+    }
     view.area = sight.area;
     view.scissor = camera.scissor ? placePart(*camera.scissor, destination).intersection(sight.area) : sight.area;
     view.channels = sight.channels;
@@ -10090,6 +10195,10 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
         core::Log::warning("This device draws or blends no images of half floats with the samples of the view, which weighted transparency adds its surfaces into, so 3D views whose cameras ask for weighted transparency draw their blended surfaces sorted from back to front.");
     }
     view.tone = toneMappings.find(camera.post.toneMapping)->second;
+    if (sight.picks) {
+        return viewCount++;
+    }
+
     ++stats.views;
     world->seeParts({.world = world, .camera = view.camera, .destination = view.onScreen ? composer.getViewport().getVisibleRect() : destination, .pixels = {static_cast<float>(width), static_cast<float>(height)}, .viewer = sight.viewer.value_or(camera.position), .screenOrder = view.onScreen ? sight.order : std::nullopt});
     return viewCount++;
@@ -10891,7 +11000,303 @@ void Renderer3D::State::drawPreparations(graphics::FrameSource& source) {
     }
 }
 
-// A capture, a sky or a preparation whose owner ended leaves without a word, a sky draws in the frame after it was asked for, and a capture or a sky that cannot draw its step, such as one whose camera names an effect that left since, ends with the sentence that says why.
+void Renderer3D::pick(std::shared_ptr<RenderWorld3D> world, const Camera3D& camera, const PickOptions& options, PickCallback done, core::Lifetime owner) {
+    requireRunning();
+    State& current = *state;
+    if (!world) {
+        throw std::invalid_argument("A pick needs a render world to look into.");
+    }
+
+    if (camera.stereo) {
+        throw std::invalid_argument("A pick looks through one view, so it takes a camera without stereo.");
+    }
+
+    if (!(options.pixels.x >= 1.0F) || !(options.pixels.y >= 1.0F) || !std::isfinite(options.pixels.x) || !std::isfinite(options.pixels.y)) {
+        throw std::invalid_argument("The view that a pick looks through must be at least a pixel on each side.");
+    }
+
+    if (!(options.minAlpha >= 0.0F && options.minAlpha <= 1.0F)) {
+        throw std::invalid_argument("The least alpha of a pick must be a number from 0 to 1.");
+    }
+
+    if (!current.device.getGpu().getCapabilities().getFormat(current.depthFormat).sample) {
+        throw std::invalid_argument("This device samples no depth image of 3D views, which the surfaces of a pick draw with. Cast a ray into the render world instead.");
+    }
+
+    Camera3D drawn = State::makePickCamera(camera, options.layers);
+    static_cast<void>(current.checkCamera(drawn));
+    const math::Rect2D area = camera.getViewArea(options.destination);
+    const bool seen = area.contains(options.point) && (!camera.scissor || State::placePart(*camera.scissor, options.destination).contains(options.point));
+    State::PickJob job{.world = std::move(world), .camera = std::move(drawn), .minAlpha = options.minAlpha, .number = ++current.captureNumber, .step = seen ? State::PickStep::Drawing : State::PickStep::Ended, .done = owner.guard(std::move(done)), .owner = owner};
+    if (seen) {
+        job.ray = camera.getRay(options.point, options.destination);
+        job.width = static_cast<int>(std::lround(options.pixels.x));
+        job.height = static_cast<int>(std::lround(options.pixels.y));
+        const math::Vec2 middle{(options.point.x - area.x) / area.width * static_cast<float>(job.width), (options.point.y - area.y) / area.height * static_cast<float>(job.height)};
+        job.pixel = {middle.x - 0.5F, middle.y - 0.5F, 1.0F, 1.0F};
+    }
+
+    current.picks.push_back(std::move(job));
+    current.shaders.preload();
+}
+
+// A pick sees the surfaces alone, so its camera keeps where it looks and what it sees, without the light, the effects and the images of a view.
+Camera3D Renderer3D::State::makePickCamera(const Camera3D& camera, std::uint32_t layers) {
+    Camera3D view = camera;
+    view.layers = camera.layers & layers;
+    view.exposure = 1.0F;
+    view.autoExposure.reset();
+    view.viewport = math::Rect2D{0.0F, 0.0F, 1.0F, 1.0F};
+    view.scissor.reset();
+    view.clear = Camera3D::Clear::Color;
+    view.background = {};
+    view.environment.reset();
+    view.occlusionCulling = false;
+    view.depthPrepass = false;
+    view.transparency = Camera3D::Transparency::Sorted;
+    view.jitter = {};
+    view.antialiasing.clear();
+    view.samples = 1;
+    view.resolutionScale = 1.0F;
+    view.colorFormat.reset();
+    view.effects.clear();
+    view.post = {};
+    return view;
+}
+
+// The picks that ended answer before the others draw, since an answer may ask for a pick. Every pick that draws takes a view of its own in the same frame, and the entries of the views join a target of one texel that nobody reads.
+void Renderer3D::State::drawPicks(graphics::FrameSource& source) {
+    std::vector<PickJob> ended;
+    for (PickJob& job : picks) {
+        if (job.step == PickStep::Ended) {
+            ended.push_back(std::move(job));
+        }
+    }
+
+    std::erase_if(picks, [](const PickJob& job) { return job.step == PickStep::Ended; });
+    for (const PickJob& job : ended) {
+        job.done(std::nullopt, job.error);
+    }
+
+    if (std::ranges::none_of(picks, [](const PickJob& job) { return job.step == PickStep::Drawing; })) {
+        return;
+    }
+
+    preparePickImages();
+    composer.beginCapture(pickTarget, math::Color::transparent());
+    for (PickJob& job : picks) {
+        if (job.step == PickStep::Drawing) {
+            drawPick(job, source);
+        }
+    }
+
+    composer.endCapture();
+}
+
+// A pick adds a view of the one pixel around its point, whose projection is that of the whole view cut to the pixel, so the surfaces keep the levels of detail and the sizes on the screen that the whole view shows. A camera that cannot draw anymore ends the pick with the sentence that says why.
+void Renderer3D::State::drawPick(PickJob& job, graphics::FrameSource& source) {
+    constexpr math::Rect2D kPixel{0.0F, 0.0F, 1.0F, 1.0F};
+    try {
+        const auto [format, samples] = checkCamera(job.camera);
+        const math::Mat4 wholeProjection = job.camera.getProjectionMatrix({static_cast<float>(job.width), static_cast<float>(job.height)}, depth.depthRange, depth.reversedDepth);
+        const Sight sight{
+            .camera = &job.camera,
+            .position = job.camera.position,
+            .viewMatrix = job.camera.getViewMatrix(),
+            .projection = cropProjection(wholeProjection, job.pixel, job.width, job.height),
+            .area = kPixel,
+            .tile = {.x = static_cast<int>(job.pixel.x), .y = static_cast<int>(job.pixel.y), .width = job.width, .height = job.height, .capture = job.number},
+            .wholeProjection = wholeProjection,
+            .capture = job.number,
+            .picks = true,
+        };
+        composer.addEntry(source, addView(job.world, sight, kPixel, samples, format), 0);
+    } catch (const std::invalid_argument& error) {
+        job.error = error.what();
+        job.step = PickStep::Ended;
+    }
+}
+
+// The passes of picks draw through one depth of two texels, one for the number of the nearest surface and one for its distance, and the shaders of the masks declare the depth of their view, which stays empty.
+void Renderer3D::State::preparePickImages() {
+    if (pickDepth.isValid()) {
+        return;
+    }
+
+    pickTarget = device.createRenderTarget(1, 1);
+    pickDepth = device.own(device.getGpu().makeImage({.width = 2, .height = 1, .format = depthFormat, .kind = gpu::Device::ImageKind::DepthStencil, .label = "haylen-pick3d-depth"}));
+    pickScene = device.own(device.getGpu().makeImage({.width = 1, .height = 1, .format = depthFormat, .kind = gpu::Device::ImageKind::DepthStencil, .label = "haylen-pick3d-scene"}));
+}
+
+// Every surface that the pixel may see takes a number of its own, the surfaces of the overlays after the others, as the view orders them.
+void Renderer3D::State::collectPicked(View& view) {
+    PickJob& job = *std::ranges::find(picks, view.capture, &PickJob::number);
+    const RenderWorld3D::Instances instances = view.world->getInstances();
+    const math::Frustum3D frustum = math::Frustum3D::fromMatrix(view.viewProjection, depth.depthRange);
+    view.pickDraws.clear();
+    job.surfaces.clear();
+    for (const Draw& draw : view.draws) {
+        if (!coversMask(view, instances, draw) || isCloud(instances, draw)) {
+            continue;
+        }
+
+        for (std::uint32_t member = 0; member < draw.copies; ++member) {
+            const std::uint32_t place = draw.copies > 1 ? view.stream.runPlaces[draw.first + member] : draw.place;
+            addPicked(view, job, takeCopy(draw, instances, member, place), instances, frustum);
+        }
+    }
+}
+
+// Each copy of a batch whose sphere in the pose of its instance reaches the pixel draws alone, from its own record. The records leave out the hidden copies and hold the mirrored ones after the others, as `writeBatch` orders them. A blended surface whose color is fainter than the least alpha draws nothing.
+void Renderer3D::State::addPicked(View& view, PickJob& job, const Draw& draw, const RenderWorld3D::Instances& instances, const math::Frustum3D& frustum) {
+    const std::uint32_t place = draw.place;
+    const RenderWorld3D::Batch& batch = instances.batches[place];
+    const Material3D& material = getMaterial(instances.materials[place], instances.meshes[place].getSubmeshes(draw.level)[draw.submesh].material);
+    const bool fades = material.getOptions().alphaMode == Material3D::AlphaMode::Blend && !material.hasShader();
+    const float alpha = fades ? material.getOptions().baseColor.a * instances.tints[place].a : 1.0F;
+    const PickedSurface surface{.instance = {.slot = instances.slots[place], .generation = instances.generations[instances.slots[place]]}, .submesh = draw.submesh};
+    if (!batch.batched) {
+        if (alpha >= job.minAlpha) {
+            view.pickDraws.push_back(draw);
+            job.surfaces.push_back(surface);
+        }
+
+        return;
+    }
+
+    const bool mirrored = isMirrored(draw);
+    const bool culled = instances.culled[place] != 0;
+    const math::Sphere3D sphere = view.world->getMeshSphere(place);
+    std::uint32_t record = 0;
+    for (std::uint32_t copy = 0; copy < batch.copies.transforms.size(); ++copy) {
+        const math::Mat4& transform = batch.copies.transforms[copy];
+        const bool flips = batch.mirrored != 0 && transform.getLinear().getDeterminant() < 0.0F;
+        if (!batch.copies.isVisible(copy) || (flips != instances.isMirrored(place)) != mirrored) {
+            continue;
+        }
+
+        const std::uint32_t taken = record++;
+        const float shown = batch.copies.tints.empty() || !fades ? alpha : alpha * batch.copies.tints[copy].a;
+        const math::Sphere3D bounds = RenderWorld3D::placeBounds(sphere, instances.transforms[place] * transform);
+        if (shown < job.minAlpha || (culled && frustum.classify(bounds) == math::Frustum3D::Containment::Outside)) {
+            continue;
+        }
+
+        Draw single = draw;
+        single.member = taken + 1;
+        single.firstShell = draw.firstShell + taken * draw.shells;
+        view.pickDraws.push_back(single);
+        job.surfaces.push_back({.instance = surface.instance, .copy = copy, .submesh = surface.submesh});
+    }
+}
+
+// A pick whose pipelines still compile draws again in the next frame and keeps its waits from the views of the app. The surfaces of the overlays draw in a pass of their own over the others, with a depth of their own, and the read of the texels answers in a later frame.
+void Renderer3D::State::renderPick(View& view) {
+    PickJob& job = *std::ranges::find(picks, view.capture, &PickJob::number);
+    const std::size_t waited = stats.waitingDraws;
+    try {
+        for (const Draw& draw : view.pickDraws) {
+            static_cast<void>(waitsForPipeline(getMaskPipeline(view, draw, {.texel = MaskInk::Texel::Number}, 1)));
+        }
+    } catch (const std::invalid_argument& error) {
+        job.error = error.what();
+        job.step = PickStep::Ended;
+    }
+
+    const bool waits = stats.waitingDraws > waited;
+    stats.waitingDraws = waited;
+    if (waits || job.step == PickStep::Ended) {
+        return;
+    }
+
+    if (!job.texels.isValid()) {
+        job.texels = device.createRenderTarget(2, 1);
+    }
+
+    if (!pickSceneCleared) {
+        const gpu::Device::DepthStencilAttachment scene{.image = pickScene.get(), .depthLoad = gpu::Device::Load::Clear, .depthStore = gpu::Device::Store::Store, .clearDepth = depth.reversedDepth ? 0.0F : 1.0F};
+        composer.beginPass({.depthStencil = scene, .label = "haylen-pick3d-scene"});
+        composer.endPass();
+        ++stats.passes;
+        pickSceneCleared = true;
+    }
+
+    MaskView mask = makeMaskView(view, false);
+    mask.depth = pickScene.get();
+    const std::span<const Draw> draws = view.pickDraws;
+    const auto overlay = std::ranges::find(draws, Queue::Overlay, [](const Draw& draw) { return getDrawQueue(draw); });
+    const auto split = static_cast<std::size_t>(overlay - draws.begin());
+    drawPickPass(view, job, mask, draws.first(split), 0, true);
+    if (split < draws.size()) {
+        drawPickPass(view, job, mask, draws.subspan(split), split, false);
+    }
+
+    job.step = PickStep::Reading;
+    // clang-format off
+    device.readTargetLight(job.texels, [this, number = job.number](std::optional<graphics::Device::TargetLight> texels, const std::string& error) {
+        answerPick(number, texels, error);
+    }, reading.getLifetime());
+    // clang-format on
+}
+
+// The surfaces draw twice, their numbers into the first texel and their distances into the second, each through the projection of the one pixel.
+void Renderer3D::State::drawPickPass(const View& view, const PickJob& job, const MaskView& mask, std::span<const Draw> draws, std::size_t first, bool clears) {
+    gpu::Device& gpu = device.getGpu();
+    const gpu::Device::ColorAttachment color{.image = job.texels.getTexture().getResource()->getImage(), .load = clears ? gpu::Device::Load::Clear : gpu::Device::Load::Keep, .clear = math::Color::transparent()};
+    const gpu::Device::DepthStencilAttachment depthAttachment{.image = pickDepth.get(), .depthLoad = gpu::Device::Load::Clear, .depthStore = gpu::Device::Store::Discard, .clearDepth = depth.reversedDepth ? 0.0F : 1.0F};
+    composer.beginPass({.colors = std::span(&color, 1), .depthStencil = depthAttachment, .label = "haylen-pick3d-pass"});
+    ++stats.passes;
+    for (const MaskInk::Texel texel : {MaskInk::Texel::Number, MaskInk::Texel::Distance}) {
+        const math::Rect2D place{texel == MaskInk::Texel::Number ? 0.0F : 1.0F, 0.0F, 1.0F, 1.0F};
+        gpu.applyViewport(place);
+        gpu.applyScissor(place);
+        Applied applied;
+        for (std::size_t index = 0; index < draws.size(); ++index) {
+            drawMaskSurface(view, mask, draws[index], {.value = static_cast<float>(first + index + 1), .minAlpha = job.minAlpha, .texel = texel}, 1, applied);
+        }
+    }
+
+    composer.endPass();
+}
+
+// The four bytes of a texel, from its lowest channel.
+std::uint32_t Renderer3D::State::readPickTexel(const graphics::Device::TargetLight& texels, std::size_t texel) noexcept {
+    std::uint32_t value = 0;
+    for (std::size_t channel = 0; channel < 4; ++channel) {
+        value |= static_cast<std::uint32_t>(std::lround(texels.values[texel * 4 + channel] * 255.0F)) << (channel * 8);
+    }
+
+    return value;
+}
+
+// The distance along the camera gives the distance along the ray, whose origin lies on the near plane. An instance that left the world since the frame of the pick answers as nothing does.
+void Renderer3D::State::answerPick(std::uint64_t number, const std::optional<graphics::Device::TargetLight>& texels, const std::string& error) {
+    const auto found = std::ranges::find(picks, number, &PickJob::number);
+    if (found == picks.end()) {
+        return;
+    }
+
+    const PickJob job = std::move(*found);
+    picks.erase(found);
+    if (!texels) {
+        job.done(std::nullopt, error);
+        return;
+    }
+
+    const std::uint32_t surface = readPickTexel(*texels, 0);
+    if (surface == 0 || surface > job.surfaces.size() || !job.world->contains(job.surfaces[surface - 1].instance)) {
+        job.done(std::nullopt, {});
+        return;
+    }
+
+    const math::Vec3 forward = job.camera.getForward();
+    const auto depthAlong = std::bit_cast<float>(readPickTexel(*texels, 1));
+    const float distance = (depthAlong - math::Vec3::dot(job.ray.origin - job.camera.position, forward)) / math::Vec3::dot(job.ray.direction, forward);
+    const PickedSurface& picked = job.surfaces[surface - 1];
+    job.done(Pick{.instance = picked.instance, .copy = picked.copy, .submesh = picked.submesh, .point = job.ray.at(distance), .distance = distance}, {});
+}
+
+// A capture, a sky, a preparation or a pick whose owner ended leaves without a word, a sky draws in the frame after it was asked for, and a capture or a sky that cannot draw its step, such as one whose camera names an effect that left since, ends with the sentence that says why.
 void Renderer3D::drawCaptures() {
     State& current = *state;
     if (!current.drawing) {
@@ -10901,6 +11306,7 @@ void Renderer3D::drawCaptures() {
     std::erase_if(current.captures, [](const State::CaptureJob& job) { return job.owner.isEnded(); });
     std::erase_if(current.skies, [](const State::SkyJob& job) { return job.owner.isEnded(); });
     std::erase_if(current.preparations, [](const State::PreparationJob& job) { return job.owner.isEnded(); });
+    std::erase_if(current.picks, [](const State::PickJob& job) { return job.owner.isEnded(); });
     if (!isCapturing() || current.waitsForShaders()) {
         return;
     }
@@ -10908,6 +11314,7 @@ void Renderer3D::drawCaptures() {
     current.drawNextSky(*this);
     current.drawNextCapture(*this);
     current.drawPreparations(*this);
+    current.drawPicks(*this);
 }
 
 void Renderer3D::State::drawNextSky(graphics::FrameSource& source) {
@@ -10942,7 +11349,7 @@ void Renderer3D::State::drawNextCapture(graphics::FrameSource& source) {
 }
 
 bool Renderer3D::isCapturing() const noexcept {
-    return !state->captures.empty() || !state->skies.empty() || !state->preparations.empty();
+    return !state->captures.empty() || !state->skies.empty() || !state->preparations.empty() || !state->picks.empty();
 }
 
 bool Renderer3D::isReadingShaders() const noexcept {
@@ -11468,7 +11875,7 @@ void Renderer3D::prepare(graphics::FrameComposer&) {
 
     // Views cull in parallel and each reads the levels of detail of the frame before, so the levels they chose reach their worlds only once every view culled, in the order of the views, and the views of a group camera keep the levels of the view leading them. A view that prepares draws every level and chooses none.
     for (std::size_t index = 0; index < current.viewCount; ++index) {
-        if (current.views[index].leader == index && !current.views[index].prepares) {
+        if (current.views[index].leader == index && !current.views[index].prepares && !current.views[index].picks) {
             current.keepLevels(current.views[index]);
         }
     }
@@ -11480,6 +11887,11 @@ void Renderer3D::prepare(graphics::FrameComposer&) {
 
     // The image of a view and its G-buffer follow what its draws need, such as soft surfaces and outlines, so they come after the draws of the frame are known.
     for (std::size_t index = 0; index < current.viewCount; ++index) {
+        if (current.views[index].picks) {
+            current.collectPicked(current.views[index]);
+            continue;
+        }
+
         current.collectOutlines(current.views[index]);
         current.collectPostMasks(current.views[index]);
         current.prepareDebug(current.views[index]);
@@ -11492,6 +11904,10 @@ void Renderer3D::prepare(graphics::FrameComposer&) {
     current.mergeEyes();
     for (std::size_t index = 0; index < current.viewCount; ++index) {
         State::View& view = current.views[index];
+        if (view.picks) {
+            continue;
+        }
+
         current.prepareSurfaces(view);
         current.prepareOutlines(view);
         current.preparePostMasks(view);
@@ -11505,6 +11921,10 @@ void Renderer3D::prepare(graphics::FrameComposer&) {
     }
 
     for (std::size_t index = 0; index < current.viewCount; ++index) {
+        if (current.views[index].picks) {
+            continue;
+        }
+
         current.stats.instances += current.views[index].instances;
         current.stats.culled += current.views[index].culled;
         current.stats.distanceCulled += current.views[index].distanceCulled;
@@ -11517,7 +11937,7 @@ void Renderer3D::prepare(graphics::FrameComposer&) {
     }
 
     for (std::size_t index = 0; index < current.viewCount; ++index) {
-        if (current.views[index].eyeLayer != 1) {
+        if (current.views[index].eyeLayer != 1 && !current.views[index].picks) {
             current.prepareClusters(current.views[index]);
         }
     }
@@ -11623,6 +12043,13 @@ void Renderer3D::renderOffscreen(graphics::FrameComposer& composer, std::size_t 
     }
 
     State::View& view = state->views[entry];
+    if (view.picks) {
+        composer.pushDebugGroup("haylen-pick3d");
+        state->renderPick(view);
+        composer.popDebugGroup();
+        return;
+    }
+
     composer.pushDebugGroup("haylen-environments3d");
     state->environments.bake(state->frame);
     composer.popDebugGroup();
@@ -11864,7 +12291,7 @@ void Renderer3D::composite(graphics::FrameComposer&, std::size_t entry, const gr
 
     const State::View& view = current.views[entry];
     const math::Rect2D clip = view.scissor.intersection(pass.bounds);
-    if (view.waiting || clip.isEmpty()) {
+    if (view.waiting || view.picks || clip.isEmpty()) {
         return;
     }
 
@@ -12195,12 +12622,12 @@ void Renderer3D::endFrame() noexcept {
         State::View& view = current.views[index];
         if (view.prepares) {
             current.finishPreparedFrame(view);
-        } else if (view.capture != 0 && !current.captures.empty() && !view.waiting) {
+        } else if (view.capture != 0 && !view.picks && !current.captures.empty() && !view.waiting) {
             current.finishCaptureFrame(view);
         }
 
         current.settling = current.settling || view.adapts || view.settling || State::changesLevels(view) || (view.outline.isPulsing() && !current.reducedMotion);
-        if (view.stillFrames > 0) {
+        if (view.stillFrames > 0 && !view.picks) {
             ++current.stats.stillViews;
         }
 

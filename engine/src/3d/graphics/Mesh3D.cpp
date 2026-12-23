@@ -16,27 +16,17 @@
 #include <tuple>
 
 #include "3d/graphics/MeshDeformation3D.hpp"
+#include "3d/graphics/MeshPicking3D.hpp"
 #include "3d/graphics/ShadowVolume3D.hpp"
 #include "3d/graphics/VertexLayout3D.hpp"
 #include "haylen/3d/animation/MorphTargets3D.hpp"
+#include "haylen/3d/animation/Skin3D.hpp"
 #include "haylen/3d/graphics/Features3D.hpp"
 #include "haylen/3d/graphics/MeshPool3D.hpp"
-#include "haylen/3d/spatial/MeshBvh.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/GpuObject.hpp"
 
 namespace haylen::graphics3d {
-
-// The copy of a pickable mesh on the CPU, the tree of the triangles of its first level, and the submesh and the triangle of the indices of each triangle of the tree, which a pick after an update builds again.
-struct Mesh3D::Picking {
-    std::vector<math::Vec3> positions;
-    std::vector<math::Vec3> normals;
-    std::vector<math::Vec2> uv0;
-    std::vector<std::uint32_t> corners;
-    std::vector<std::uint32_t> triangleSubmeshes;
-    std::vector<std::uint32_t> triangleCorners;
-    std::unique_ptr<spatial3d::MeshBvh> tree;
-};
 
 // The buffers and the description of a mesh, which every handle shares, with the version of its last change of the vertices, the indices or the draw range. A dynamic mesh of indices of 16 bits keeps their bytes, since its updates write whole words of four bytes, which may hold an index the update does not change. The buffers of a mesh of a pool are those of the pool, whose block tells where its vertices and indices start, and a dynamic one keeps room for the indices that an update moves to its first vertex.
 struct Mesh3D::State {
@@ -58,7 +48,7 @@ struct Mesh3D::State {
     math::Box3D box;
     math::Sphere3D sphere;
     std::optional<DrawRange> drawRange;
-    std::unique_ptr<Picking> picking;
+    std::unique_ptr<MeshPicking3D> picking;
 
     // The data of a mesh that keeps it, and whether another holder may read it, so the next update changes a copy.
     std::shared_ptr<KeptData> kept;
@@ -152,6 +142,10 @@ Mesh3D Mesh3D::create(graphics::Device& device, const MeshData3D& data, const Op
         }
     }
 
+    if (options.pickable) {
+        state->picking = std::make_unique<MeshPicking3D>(data, std::move(corners), mesh.getSubmeshes());
+    }
+
     mesh.buildDeformation(device, data, options);
     mesh.buildContourNormals(device, data, options);
     mesh.buildBarycentrics(device, data, options);
@@ -161,14 +155,6 @@ Mesh3D Mesh3D::create(graphics::Device& device, const MeshData3D& data, const Op
 
     if (options.keepData) {
         mesh.keepData(data, options);
-    }
-
-    if (options.pickable) {
-        state->picking = std::make_unique<Picking>();
-        state->picking->positions = data.positions;
-        state->picking->normals = data.normals;
-        state->picking->uv0 = data.uv0;
-        state->picking->corners = std::move(corners);
     }
 
     return mesh;
@@ -368,28 +354,6 @@ bool Mesh3D::isPickable() const noexcept {
     return state->picking != nullptr;
 }
 
-void Mesh3D::buildPicking() const {
-    Picking& picking = *state->picking;
-    std::vector<float> positions{};
-    positions.reserve(picking.positions.size() * 3);
-    for (const math::Vec3 position : picking.positions) {
-        positions.insert(positions.end(), {position.x, position.y, position.z});
-    }
-
-    std::vector<std::uint32_t> indices{};
-    picking.triangleSubmeshes.clear();
-    picking.triangleCorners.clear();
-    for (std::uint32_t submesh = 0; submesh < state->submeshes.size(); ++submesh) {
-        const MeshData3D::Submesh& range = state->submeshes[submesh];
-        for (std::uint32_t corner = range.firstIndex; corner + 2 < range.firstIndex + range.indexCount; corner += 3) {
-            indices.insert(indices.end(), {picking.corners[corner], picking.corners[corner + 1], picking.corners[corner + 2]});
-            picking.triangleSubmeshes.push_back(submesh);
-            picking.triangleCorners.push_back(corner);
-        }
-    }
-    picking.tree = std::make_unique<spatial3d::MeshBvh>(std::move(positions), std::move(indices));
-}
-
 // The joints and the morph targets of the data, or those of the options, reach the deformation image, which a mesh without either goes without.
 void Mesh3D::buildDeformation(graphics::Device& device, const MeshData3D& data, const Options& options) const {
     if (options.skinWeights != nullptr && !data.joints.empty()) {
@@ -447,34 +411,29 @@ void Mesh3D::buildDeformation(graphics::Device& device, const MeshData3D& data, 
     state->deformation = packed.deformation;
     state->jointBounds = std::move(packed.jointBounds);
     state->morphReaches = std::move(packed.morphReaches);
+    if (state->picking) {
+        state->picking->setDeformation(skin, morphed ? morphs : nullptr);
+    }
 }
 
 std::optional<Mesh3D::Hit> Mesh3D::raycast(const math::Ray3D& ray) const {
+    checkPickable();
+    return state->picking->raycast(ray);
+}
+
+std::optional<Mesh3D::Hit> Mesh3D::raycast(const math::Ray3D& ray, const Pose& pose) const {
+    checkPickable();
+    if (pose.palette.size() != state->deformation.jointCount * animation3d::Skin3D::kRowFloats) {
+        throw std::invalid_argument(std::format("The palette of a pose holds {} floats for each of the {} joints of the mesh, while {} were given.", animation3d::Skin3D::kRowFloats, state->deformation.jointCount, pose.palette.size()));
+    }
+
+    return state->picking->raycast(ray, pose);
+}
+
+void Mesh3D::checkPickable() const {
     if (!state->picking) {
         throw std::logic_error("The mesh is not pickable. Make it with the option \"pickable\" to cast rays against it.");
     }
-    if (!state->picking->tree) {
-        buildPicking();
-    }
-
-    const Picking& picking = *state->picking;
-    const std::optional<spatial3d::MeshBvh::Hit> found = picking.tree->raycast(ray);
-    if (!found) {
-        return std::nullopt;
-    }
-
-    const std::uint32_t corner = picking.triangleCorners[found->triangle];
-    const std::array<std::uint32_t, 3> vertices{picking.corners[corner], picking.corners[corner + 1], picking.corners[corner + 2]};
-    const math::Vec3 weights = found->barycentric;
-    Hit hit{.submesh = picking.triangleSubmeshes[found->triangle], .triangle = corner / 3, .point = found->point, .normal = found->normal, .front = found->front, .distance = found->distance};
-    if (!picking.normals.empty()) {
-        const math::Vec3 normal = picking.normals[vertices[0]] * weights.x + picking.normals[vertices[1]] * weights.y + picking.normals[vertices[2]] * weights.z;
-        hit.smoothNormal = normal.getLengthSquared() > 0.0F ? normal.getNormalized() : normal;
-    }
-    if (!picking.uv0.empty()) {
-        hit.uv = picking.uv0[vertices[0]] * weights.x + picking.uv0[vertices[1]] * weights.y + picking.uv0[vertices[2]] * weights.z;
-    }
-    return hit;
 }
 
 Mesh3D::Layout Mesh3D::getLayout() const noexcept {
@@ -624,11 +583,7 @@ void Mesh3D::updateVertices(graphics::Device& device, const MeshData3D& data, st
     }
 
     if (state->picking) {
-        Picking& picking = *state->picking;
-        std::ranges::copy(data.positions, picking.positions.begin() + static_cast<std::ptrdiff_t>(firstVertex));
-        std::ranges::copy(data.normals, picking.normals.begin() + static_cast<std::ptrdiff_t>(firstVertex));
-        std::ranges::copy(data.uv0, picking.uv0.begin() + static_cast<std::ptrdiff_t>(firstVertex));
-        picking.tree.reset();
+        state->picking->updateVertices(data, firstVertex);
     }
 
     if (state->kept) {
@@ -677,8 +632,7 @@ void Mesh3D::updateIndices(graphics::Device& device, std::span<const std::uint32
     }
 
     if (state->picking) {
-        std::ranges::copy(values, state->picking->corners.begin() + static_cast<std::ptrdiff_t>(firstIndex));
-        state->picking->tree.reset();
+        state->picking->updateIndices(values, firstIndex);
     }
 
     // The mesh of data without indices takes its vertices in order until an update names others.

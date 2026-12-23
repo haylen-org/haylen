@@ -10,6 +10,7 @@
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/3d/graphics/Wind3D.hpp"
 #include "haylen/lua/Promise.hpp"
+#include "haylen/lua/Reference.hpp"
 
 struct lua_State;
 
@@ -25,6 +26,7 @@ class Graphics3DBinding final {
     static constexpr std::array<std::string_view, 5> kSessionFields{"order", "mirror", "cameraImage", "lightEstimate", "depthOcclusion"};
     static constexpr std::array<std::string_view, 1> kConnectionFields{"owner"};
     static constexpr std::array<std::string_view, 3> kCaptureFields{"width", "height", "tileSize"};
+    static constexpr std::array<std::string_view, 4> kPickFields{"destination", "layers", "minAlpha", "throughUi"};
     static constexpr std::array<std::string_view, 7> kWindFields{"direction", "strength", "frequency", "gustLength", "flutter", "bendHeight", "benders"};
     static constexpr std::array<std::string_view, 2> kBenderFields{"center", "radius"};
     static constexpr std::array<std::string_view, 3> kPusherFields{"center", "radius", "depth"};
@@ -54,9 +56,13 @@ class Graphics3DBinding final {
     // Draws the world in the six directions of its axes around a camera into the faces of the sky of an environment in the next frame with `captureSkyAsync(world, camera, environment, {resolution, owner, cancel})`, which returns a promise of the environment once it holds them. The owner and the cancellation stop it as they stop a capture.
     static int captureSky(lua_State* L);
 
+    // Finds the surface that a camera shows at a point of the screen through the GPU with `pickAsync(world, camera, x, y, {destination, layers, minAlpha, throughUi, owner, cancel})`, which returns a promise of the table `{instance, copy, submesh, point, distance, part}`, or of nil where no surface shows and where the interface covers the point, unless `throughUi` looks through it. The owner and the cancellation stop it as they stop a capture.
+    static int pick(lua_State* L);
+
     // Compiles the pipelines that the views of the world through a camera with these settings need, such as behind a loading screen, with `prepareAsync(world, camera, {owner, cancel})`, which returns a promise that resolves once they are ready. The owner and the cancellation stop it as they stop a capture.
     static int prepare(lua_State* L);
     static void settleCapture(const lua::Promise& promise, std::optional<haylen::graphics3d::Renderer3D::Capture> drawn, const std::string& error);
+    static void settlePick(const lua::Promise& promise, const std::shared_ptr<lua::Reference>& world, const std::optional<haylen::graphics3d::Renderer3D::Pick>& found, const std::string& error);
     static void pushCapture(lua_State* L, const std::shared_ptr<haylen::graphics3d::Renderer3D::Capture>& capture);
 
     // Offers an effect of the screen, of any of its classes, to the cameras of 3D views under a name with `addEffect(name, effect, {owner})`, which returns the connection that removes it. The effect ends with its owner, and without one it takes the default owner.

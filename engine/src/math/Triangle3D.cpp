@@ -57,4 +57,23 @@ Vec3 Triangle3D::getClosestPoint(Vec3 point) const noexcept {
     return a + ab * (vb * denominator) + ac * (vc * denominator);
 }
 
+Vec3 Triangle3D::getBarycentric(Vec3 point) const noexcept {
+    const Vec3 ab = b - a;
+    const Vec3 ac = c - a;
+    const Vec3 ap = point - a;
+    const float abab = Vec3::dot(ab, ab);
+    const float abac = Vec3::dot(ab, ac);
+    const float acac = Vec3::dot(ac, ac);
+    const float apab = Vec3::dot(ap, ab);
+    const float apac = Vec3::dot(ap, ac);
+    const float denominator = abab * acac - abac * abac;
+    if (denominator == 0.0F) {
+        return {1.0F, 0.0F, 0.0F};
+    }
+
+    const float weightB = (acac * apab - abac * apac) / denominator;
+    const float weightC = (abab * apac - abac * apab) / denominator;
+    return {1.0F - weightB - weightC, weightB, weightC};
+}
+
 } // namespace haylen::math

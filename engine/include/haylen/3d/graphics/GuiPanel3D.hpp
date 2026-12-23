@@ -81,6 +81,7 @@ class GuiPanel3D final : public RenderWorld3D::Part {
     [[nodiscard]] bool isLayer() const noexcept;
 
     void see(const RenderWorld3D::View& view) override;
+    [[nodiscard]] bool owns(MeshInstance3D instance) const noexcept override;
     [[nodiscard]] bool takesPointers(MeshInstance3D instance) const noexcept override;
     bool handlePointer(const ui::PointerEvent& event, const math::Ray3D& ray, const RenderWorld3D::Hit* hit) override;
     void prepare(RenderWorld3D& world) override;

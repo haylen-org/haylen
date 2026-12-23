@@ -26,7 +26,7 @@ namespace haylen::lua::graphics3d {
 // What the bindings of the parts of a render world share, `Part` being the class of the part, such as `Sprite3D`: the properties of their options, the options of the `Billboard3D` of a sprite and a text, and how a part joins and leaves its world.
 class Billboard3DBinding final {
   public:
-    static constexpr std::array<std::string_view, 10> kFields{"billboard", "screenSize", "pixelsPerMeter", "depthTest", "lit", "toneMapped", "renderOrder", "layers", "castsShadows", "visible"};
+    static constexpr std::array<std::string_view, 11> kFields{"billboard", "screenSize", "pixelsPerMeter", "depthTest", "lit", "toneMapped", "renderOrder", "layers", "castsShadows", "visible", "pickable"};
 
     static void read(const lua::Options& fields, haylen::graphics3d::Billboard3D& billboard);
 
@@ -147,6 +147,7 @@ template <typename Part> void Billboard3DBinding::addProperties(lua::ClassBuilde
     addBillboard<Part, &Billboard3D::layers>(builder, "layers");
     addBillboard<Part, &Billboard3D::castsShadows>(builder, "castsShadows");
     addBillboard<Part, &Billboard3D::visible>(builder, "visible");
+    addBillboard<Part, &Billboard3D::pickable>(builder, "pickable");
     builder.property("color", &lua::Binding::native<&getColor<Part>>, &lua::Binding::native<&setColor<Part>>);
     builder.property("worldSize", &lua::Binding::native<&getWorldSize<Part>>);
     addTransform(builder);

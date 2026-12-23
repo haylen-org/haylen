@@ -12,7 +12,7 @@
 
 namespace haylen::graphics3d {
 
-// How a flat thing of the world, a `Sprite3D` or a `Text3D`, faces the cameras and draws. Its pixels become meters by `pixelsPerMeter`, or points of the screen at any distance with `screenSize`, as the name over a character keeps its size. It shows both of its sides, blended over what lies behind it, in its own colors unless `lit` lets the lights of the world reach it. Without `depthTest` it draws over whatever lies in front of it, and with `toneMapped` off its colors show on the screen as they are written, whatever the exposure of the view.
+// How a flat thing of the world, a `Sprite3D` or a `Text3D`, faces the cameras and draws. Its pixels become meters by `pixelsPerMeter`, or points of the screen at any distance with `screenSize`, as the name over a character keeps its size. It shows both of its sides, blended over what lies behind it, in its own colors unless `lit` lets the lights of the world reach it. Without `depthTest` it draws over whatever lies in front of it, and with `toneMapped` off its colors show on the screen as they are written, whatever the exposure of the view. A pickable one meets the rays of `RenderWorld3D::raycast`, as a marker that a person taps does, while a ray passes the others, such as the name over a character.
 struct Billboard3D {
     // Without a mode it stays as its transform turns it, as a poster on a wall does. A spherical one faces the camera from every side and only leans to the side as its transform does, as a name or a marker does, and a cylindrical one turns around the y axis of its transform alone, as a tree does.
     enum class Mode : std::uint8_t {
@@ -31,6 +31,7 @@ struct Billboard3D {
     std::uint32_t layers = 0xFFFFFFFFU;
     bool castsShadows = false;
     bool visible = true;
+    bool pickable = false;
 
     // Throws `std::invalid_argument` for pixels per meter that are not a finite number above 0 and a render order that no material takes.
     void check() const;

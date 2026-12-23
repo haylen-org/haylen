@@ -100,6 +100,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.encodeSvgAsync(world, camera, options)`](#graphics3dencodesvgasyncworld-camera-options) | A promise of the text of an SVG image | [Views](#views) |
 | [`graphics3d.writeSvgAsync(world, camera, path, options)`](#graphics3dwritesvgasyncworld-camera-path-options) | A promise of `true` | [Views](#views) |
 | [`graphics3d.captureSkyAsync(world, camera, environment, options)`](#graphics3dcaptureskyasyncworld-camera-environment-options) | A promise of the `Environment3D` | [Views](#views) |
+| [`graphics3d.pickAsync(world, camera, x, y, options)`](#graphics3dpickasyncworld-camera-x-y-options) | A promise of a table or `nil` | [Views](#views) |
 | [`graphics3d.prepareAsync(world, camera, options)`](#graphics3dprepareasyncworld-camera-options) | A promise | [Views](#views) |
 | [`graphics3d.newAnchor(camera, target, options)`](#graphics3dnewanchorcamera-target-options) | A new anchor | [Anchor3D](#anchor3d) |
 | [`graphics3d.newGizmo(options)`](#graphics3dnewgizmooptions) | A new transform gizmo | [Gizmo3D](#gizmo3d) |
@@ -688,6 +689,7 @@ The properties of the `sprite3d` component, which `node:addComponent('sprite3d',
 | `depthTest` | boolean | `true` | Whether what stands in front hides it. |
 | `lit` | boolean | `false` | Whether the lights of the world reach it. |
 | `toneMapped` | boolean | `true` | Whether the exposure and the tone mapping of the view reach its colors. |
+| `pickable` | boolean | `false` | Whether the rays of [`world:raycast`](#worldraycastray-options) meet its rectangle. |
 | `renderOrder` | integer | `0` | Its order among the surfaces that blend, as that of a material. |
 | `layers` | integer | every layer | The layers whose cameras see it. |
 | `castsShadows` | boolean | `false` | Whether it casts shadows. |
@@ -736,6 +738,7 @@ The properties of the `text3d` component, which `node:addComponent('text3d', opt
 | `depthTest` | boolean | `true` | Whether what stands in front hides it. |
 | `lit` | boolean | `false` | Whether the lights of the world reach it. |
 | `toneMapped` | boolean | `true` | Whether the exposure and the tone mapping of the view reach its colors. |
+| `pickable` | boolean | `false` | Whether the rays of [`world:raycast`](#worldraycastray-options) meet its block, or its letters along a `path`. |
 | `renderOrder` | integer | `0` | Its order among the surfaces that blend, as that of a material. |
 | `layers` | integer | every layer | The layers whose cameras see it. |
 | `castsShadows` | boolean | `false` | Whether it casts shadows. |
@@ -1214,7 +1217,7 @@ print(graphics3d.defaultSamples())
 
 #### graphics3d.capturing()
 
-Returns `true` while a capture of [`graphics3d.captureAsync`](#graphics3dcaptureasyncworld-camera-options), [`graphics3d.capturePanoramaAsync`](#graphics3dcapturepanoramaasyncworld-camera-options) or [`graphics3d.captureSkyAsync`](#graphics3dcaptureskyasyncworld-camera-environment-options), or a preparation of [`graphics3d.prepareAsync`](#graphics3dprepareasyncworld-camera-options), waits or runs, which keeps an app whose `window.redraw` is `onChange` drawing.
+Returns `true` while a capture of [`graphics3d.captureAsync`](#graphics3dcaptureasyncworld-camera-options), [`graphics3d.capturePanoramaAsync`](#graphics3dcapturepanoramaasyncworld-camera-options) or [`graphics3d.captureSkyAsync`](#graphics3dcaptureskyasyncworld-camera-environment-options), a pick of [`graphics3d.pickAsync`](#graphics3dpickasyncworld-camera-x-y-options), or a preparation of [`graphics3d.prepareAsync`](#graphics3dprepareasyncworld-camera-options), waits or runs, which keeps an app whose `window.redraw` is `onChange` drawing.
 
 ```lua
 local graphics3d = require('haylen.graphics3d')
@@ -1393,6 +1396,53 @@ local m = require('haylen.math')
 async.spawn(function()
     local probe = graphics3d.newCamera({position = m.vec3(0, 1.2, 0)})
     car.camera.environment = graphics3d.captureSkyAsync(world, probe, lighting3d.newEnvironment(), {resolution = 128}):await()
+end)
+```
+
+#### graphics3d.pickAsync(world, camera, x, y, options)
+
+Finds the surface of the `RenderWorld3D` that the `Camera3D` shows at the point `x` and `y` of the screen, in design units, by drawing it on the GPU, as [picking through the GPU](../3d/render-worlds.md#picking-through-the-gpu) explains. It returns a promise that a later frame resolves with a table of the surface, or with `nil` where no surface shows and where the [interface covers](ui.md#uicoveringx-y) the point. The pick sees the camera as it is when the call is made and the world as the next frame draws it. Its owner or its cancellation stops it when they end first, and its promise then rejects with the code `cancelled` and the message `The call "graphics3d.pickAsync" was cancelled.`.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `destination` | `Rect2D` | the visible part of the screen | The rectangle that the camera draws its view into, in the units of the point, as in [`camera:ray`](#camerarayx-y-destination). |
+| `layers` | integer | `0xFFFFFFFF` | The layers whose instances the pick finds, among those that the camera sees. |
+| `minAlpha` | number | `0.01` | The least alpha with which a blended surface counts, from 0 to 1, so a pick passes the empty parts of a picture. |
+| `throughUi` | boolean | `false` | Whether the pick looks through the interface. |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
+
+The table holds these fields, which say the same as those of [`world:raycast`](#worldraycastray-options):
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `instance` | [`MeshInstance3D`](#meshinstance3d) | The instance that shows at the point. |
+| `copy` | integer | The copy of its batch, counted from 1, and 1 for an instance without a batch. |
+| `submesh` | integer | The submesh, counted from 1. |
+| `point` | `Vec3` | The point of the surface in the world. |
+| `distance` | number | The meters from the start of the ray of the camera to the point. |
+| `part` | userdata | The [`Sprite3D`](#sprite3d), [`Text3D`](#text3d), [`GuiPanel3D`](#guipanel3d) or [`Captions3D`](#captions3d) that shows the instance, absent for every other instance. |
+
+An unknown option raises `Unknown option "<key>".`, and a camera whose fields cannot draw raises the sentence that `graphics3d.render` raises. These raise their sentences:
+
+- `A pick looks through one view, so it takes a camera without stereo.`
+- `The view that a pick looks through must be at least a pixel on each side.`
+- `The least alpha of a pick must be a number from 0 to 1.`
+- `This device samples no depth image of 3D views, which the surfaces of a pick draw with. Cast a ray into the render world instead.`
+
+A pick whose surface needs a feature that `graphics3d.features` leaves out rejects with the sentence that names it.
+
+```lua
+local async = require('async')
+local graphics3d = require('haylen.graphics3d')
+local input = require('haylen.input')
+
+async.spawn(function()
+    local x, y = input.mousePosition()
+    local found = graphics3d.pickAsync(world, camera, x, y, {layers = 1}):await()
+    if found then
+        found.instance.tint = {r = 1, g = 0.8, b = 0.3, a = 1}
+    end
 end)
 ```
 
@@ -2258,7 +2308,7 @@ Returns a new [`Mesh3D`](#mesh3d) on the GPU from the table `options`, or from a
 | `generateNormals` | number | none | Generates the normals with this smoothing angle in radians, from 0 to pi. |
 | `generateTangents` | boolean | `false` | Generates the tangents in the MikkTSpace convention, from the normals and `uv0`. |
 | `dynamic` | boolean | `false` | Whether the mesh takes new vertices and indices after it is made. |
-| `pickable` | boolean | `false` | Whether the mesh keeps its positions, normals, first texture coordinates and indices on the CPU with a tree of the triangles of its first level, which picking casts rays against. A dynamic mesh builds the tree again at the first pick after an update. |
+| `pickable` | boolean | `false` | Whether the mesh keeps its positions, normals, first texture coordinates, indices, skin and morph targets on the CPU with a tree of the triangles of its first level, which picking casts rays against. A dynamic mesh builds the tree again at the first pick after an update. |
 | `keepData` | boolean | `false` | Whether the mesh keeps its data on the CPU for [`mesh:data`](#meshdata) and for the export of its nodes, which costs about as much memory as the mesh takes on the GPU. The updates of a dynamic mesh change that data too. |
 | `shadowVolume` | boolean | `false` | Whether the mesh keeps the shadow volume that the lights of the shadow method `'volume'` extrude from its first level, as the [lighting guide](../3d/lighting.md#shadow-volumes) explains. A dynamic, skinned or morphed mesh raises `A dynamic, skinned or morphed mesh keeps no shadow volume, since its vertices move after it is made. Make it without the option "shadowVolume".`, and a mesh that is not closed raises a sentence that starts with `A mesh that keeps a shadow volume must`. |
 | `contour` | boolean | `true` | Whether a mesh with hard edges or without normals keeps joined normals for the [contours](../3d/materials.md#contours) of its materials, 8 bytes for each vertex. `false` spares them for a mesh that shows no contour, and an app that leaves `contours` out of its [features of 3D](../3d/rendering.md#features-of-3d) keeps them for no mesh. A dynamic mesh keeps none. A pool holds those of its meshes beside their vertices. |
@@ -3473,14 +3523,16 @@ world:teleport(player, m.compose({0, 0, 40}))
 
 ### world:raycast(ray, options)
 
-Casts the [`Ray3D`](math.md#ray3d) `ray`, in the world, against the instances whose meshes are `pickable`, and returns a table of the nearest hit within the length of the ray, or `nil`. The ray first meets the sphere around each instance, which turns most of them away, and then the triangles of the first level of its mesh, in each copy of the batch of a batched instance, as [picking](../3d/render-worlds.md#picking) explains. The instances of meshes that are not pickable stay out.
+Casts the [`Ray3D`](math.md#ray3d) `ray`, in the world, against the instances whose meshes are `pickable`, and returns a table of the nearest hit within the length of the ray, or `nil`. The ray first meets the sphere around each instance, which turns most of them away, and then the triangles of the first level of its mesh, in each copy of the batch of a batched instance, as [picking](../3d/render-worlds.md#picking) explains. A skinned or morphed instance meets the ray in its pose. The sprites and texts whose `pickable` is `true` meet it on their rectangle. The instances of meshes that are not pickable stay out.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `layers` | integer | `0xFFFFFFFF` | The layers whose instances the ray reaches, those that share a bit with the `layers` of the instance. |
 | `hidden` | boolean | `false` | Whether the ray reaches the instances whose `visible` is `false`, those that are `shadowOnly` and the hidden copies of a batch. |
+| `camera` | `Camera3D` | none | The camera that the person looks through, by which the sprites and texts that face the camera turn and those with `screenSize` take their size. Without it they face the start of the ray, and the ray passes those with `screenSize`. |
+| `viewSize` | `Vec2` | the view of `camera` over the visible part of the screen | The size in points of the screen of the view that `camera` draws, for a view that covers another place, such as an image of a GUI. |
 
-The table holds `instance`, the [`MeshInstance3D`](#meshinstance3d) that the ray hits, `copy`, the copy of its batch that the ray hits, counted from 1, and 1 for an instance without a batch, and the fields of [`mesh:raycast`](#meshraycastray) in the world: `submesh`, `triangle`, `point`, `normal`, `smoothNormal`, `uv`, `front` and `distance`, the meters along the ray. An unknown option raises `Unknown option "<key>".`
+The table holds `instance`, the [`MeshInstance3D`](#meshinstance3d) that the ray hits, `copy`, the copy of its batch that the ray hits, counted from 1, and 1 for an instance without a batch, and the fields of [`mesh:raycast`](#meshraycastray) in the world: `submesh`, `triangle`, `point`, `normal`, `smoothNormal`, `uv`, `front` and `distance`, the meters along the ray. The field `part` holds the [`Sprite3D`](#sprite3d), [`Text3D`](#text3d), [`GuiPanel3D`](#guipanel3d) or [`Captions3D`](#captions3d) that shows the instance, and is absent for every other instance. The `uv` of a sprite is the place in its texture, and that of a text the place in its block, from `(0, 0)` at the top left to `(1, 1)` at the bottom right. An unknown option raises `Unknown option "<key>".`
 
 ```lua
 local input = require('haylen.input')
@@ -3513,6 +3565,7 @@ Hands a pointer that an aim casts along the [`Ray3D`](math.md#ray3d) `ray` to th
 | `scrollX`, `scrollY` | number | `0` | The steps of a wheel, positive for scrolling up and to the left. |
 | `layers` | integer | every layer | The layers whose instances the ray reaches, as in [`world:raycast`](#worldraycastray-options). |
 | `hidden` | boolean | `false` | Whether the ray reaches what does not show, as in [`world:raycast`](#worldraycastray-options). |
+| `camera`, `viewSize` | `Camera3D`, `Vec2` | none | The camera that the person looks through and the size of its view, as in [`world:raycast`](#worldraycastray-options). |
 
 An unknown option raises `Unknown option "<key>".`.
 
@@ -3904,6 +3957,7 @@ A picture in the world, a texture or a frame of a sprite sheet on a flat quad, w
 | `depthTest` | boolean | `true` | Whether what stands in front hides it. |
 | `lit` | boolean | `false` | Whether the lights of the world reach it. |
 | `toneMapped` | boolean | `true` | Whether the exposure and the tone mapping of the view reach its colors. |
+| `pickable` | boolean | `false` | Whether the rays of [`world:raycast`](#worldraycastray-options) meet its rectangle. |
 | `renderOrder` | integer | `0` | Its order among the surfaces that blend, as that of a material. |
 | `layers` | integer | every layer | The layers whose cameras see it. |
 | `castsShadows` | boolean | `false` | Whether it casts shadows. |
@@ -3938,6 +3992,7 @@ Text in the world, which [`world:addText`](#worldaddtextoptions) adds to a rende
 | `depthTest` | boolean | `true` | Whether what stands in front hides it. |
 | `lit` | boolean | `false` | Whether the lights of the world reach it. |
 | `toneMapped` | boolean | `true` | Whether the exposure and the tone mapping of the view reach its colors. |
+| `pickable` | boolean | `false` | Whether the rays of [`world:raycast`](#worldraycastray-options) meet its block, or its letters along a `path`. |
 | `renderOrder` | integer | `0` | Its order among the surfaces that blend, as that of a material. |
 | `layers` | integer | every layer | The layers whose cameras see it. |
 | `castsShadows` | boolean | `false` | Whether it casts shadows. |

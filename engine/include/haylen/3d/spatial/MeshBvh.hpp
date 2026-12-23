@@ -89,8 +89,6 @@ class MeshBvh final {
     }
     [[nodiscard]] math::Triangle3D getCorners(std::uint32_t triangle) const noexcept;
 
-    [[nodiscard]] static math::Vec3 getBarycentric(const math::Triangle3D& triangle, math::Vec3 point) noexcept;
-
     void validate() const;
 
     std::vector<float> positions;

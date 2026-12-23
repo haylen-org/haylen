@@ -82,6 +82,9 @@ class GuiLayer final : public Layer {
         return kGuiOrder;
     }
 
+    // Whether a point lies on what the GUIs drew in the last frame. A play area that leaves the pointers to the layers under it shows the world of the app, so a point on it lies on no GUI.
+    [[nodiscard]] bool hitTest(math::Vec2 point) const override;
+
     // The points of the screen in one UI unit and how long a pointer is held for a long press, which the UI sets at every frame.
     void configure(float pointsPerUnit, float longPressDuration) noexcept;
 
@@ -225,8 +228,8 @@ class GuiLayer final : public Layer {
     [[nodiscard]] bool isUsingPress(const Press& record) const;
     [[nodiscard]] bool isPlayArea(const Target& target) const;
 
-    // Whether the layer keeps a pointer from the layers under it, from the count of the targets of the path that the layer found under it last.
-    [[nodiscard]] bool keepsPointer(std::size_t depth) const;
+    // Whether the layer keeps a pointer from the layers under it, from the targets that lie under it, the innermost first.
+    [[nodiscard]] bool keepsPointer(std::span<const Target> targets) const;
 
     // Whether the node of a target hears the hover and the wheel over it.
     [[nodiscard]] bool takesHoverAndWheel(const Target& target) const;

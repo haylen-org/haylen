@@ -152,6 +152,7 @@ class UiBinding final {
     static int themeSurface(lua_State* L);
     static int themeSound(lua_State* L);
     static int on(lua_State* L);
+    static int covering(lua_State* L);
     static int usingPointer(lua_State* L);
     static int gestureDecisions(lua_State* L);
     static int usingKeyboard(lua_State* L);

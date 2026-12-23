@@ -243,13 +243,15 @@ class RenderWorld3D final {
         std::uint64_t turn = 0;
     };
 
-    // Which instances a ray reaches: those seen by the layers and, unless it asks for them, only the visible ones that are not shadow only.
+    // Which instances a ray reaches: those seen by the layers and, unless it asks for them, only the visible ones that are not shadow only. The camera that the person looks through and the size of its view in points of the screen tell how the sprites and texts that turn toward a camera or keep their size on the screen lie, so the ray meets them where the person sees them. Without a camera they turn toward the origin of the ray, and the ray passes those that keep their size on the screen.
     struct RaycastOptions {
         std::uint32_t layers = 0xFFFFFFFFU;
         bool hidden = false;
+        const Camera3D* camera = nullptr;
+        math::Vec2 viewSize{};
     };
 
-    // Where a ray meets an instance of a pickable mesh, in the world, with what `Mesh3D::raycast` reports and the copy of its batch that it met, 0 for an instance without a batch.
+    // Where a ray meets an instance of a pickable mesh, or a pickable sprite or text, in the world, with what `Mesh3D::raycast` reports and the copy of its batch that it met, 0 for an instance without a batch. A sprite gives the place in its texture and a text the place in its block, from the top left at 0 to the bottom right at 1, besides a text along a path, whose letters give none.
     struct Hit {
         MeshInstance3D instance{};
         std::uint32_t copy = 0;
@@ -368,6 +370,12 @@ class RenderWorld3D final {
 
         // Hears of each view that the app draws of the world in the frame, before `prepare`, such as to follow its camera or to take the detail that the view shows.
         virtual void see(const View& view);
+
+        // Whether the instance is one of its own, by which `RenderWorld3D::findPart` finds the part of a hit.
+        [[nodiscard]] virtual bool owns(MeshInstance3D instance) const noexcept;
+
+        // The nearest place where the ray meets the part in the world that holds it, for what it draws without a pickable mesh, such as the quad of a sprite that turns toward the camera, or nothing. The hit names one of its instances, and a part leaves out what the options do not reach.
+        [[nodiscard]] virtual std::optional<Hit> raycast(const RenderWorld3D& world, const math::Ray3D& ray, const RaycastOptions& options) const;
 
         // Whether the instance is one of its own that hears pointers, which `RenderWorld3D::point` then hands it.
         [[nodiscard]] virtual bool takesPointers(MeshInstance3D instance) const noexcept;
@@ -502,7 +510,7 @@ class RenderWorld3D final {
         return lodLevels;
     }
 
-    // Casts the ray against the instances of pickable meshes that the options reach, through the sphere around each and then the tree of its mesh, and returns the nearest hit. A batched instance meets the ray with every copy of its batch. The instances of meshes that are not pickable stay out, and the ray meets a skinned or morphed mesh as it was made, whatever its palette and weights.
+    // Casts the ray against the instances of pickable meshes that the options reach, through the sphere around each and then the tree of its mesh, and against the pickable sprites and texts and what other parts answer, and returns the nearest hit. A batched instance meets the ray with every copy of its batch. A skinned or morphed mesh meets it bent by the palette and the weights of its instance, as the views draw it, while the motion that a vertex animation or a shader gives its vertices stays out, which only `Renderer3D::pick` sees. The instances of meshes that are not pickable stay out.
     [[nodiscard]] std::optional<Hit> raycast(const math::Ray3D& ray, const RaycastOptions& options) const;
 
     // Casts the ray as `raycast` does and fills `hits` with the nearest hit of every instance that it meets, and of every copy of a batch, from the start of the ray.
@@ -536,6 +544,13 @@ class RenderWorld3D final {
     [[nodiscard]] std::size_t getPartCount() const noexcept {
         return parts.size();
     }
+
+    // The sphere around the mesh of the instance at a place in its pose, in the space of the mesh, and a sphere as a matrix places it in the world, by which the renderer and the rays leave out the copies of a batch that they never reach.
+    [[nodiscard]] math::Sphere3D getMeshSphere(std::uint32_t place) const noexcept;
+    [[nodiscard]] static math::Sphere3D placeBounds(const math::Sphere3D& local, const math::Mat4& transform) noexcept;
+
+    // The part that holds the instance, such as the sprite or the text that a ray met, or null for an instance that the app added itself.
+    [[nodiscard]] std::shared_ptr<Part> findPart(MeshInstance3D instance) const;
 
     // Tells every part of a view that draws the world in the frame, which the renderer does as the app draws it.
     void seeParts(const View& view);
@@ -783,13 +798,11 @@ class RenderWorld3D final {
     // Hands the nearest hit of every instance and copy that the options reach to `visit`, which returns how far the rest of the cast reaches.
     void visitHits(const math::Ray3D& ray, const RaycastOptions& options, core::FunctionRef<float(const Hit&)> visit) const;
     [[nodiscard]] static bool missesSphere(const math::Ray3D& ray, const math::Sphere3D& sphere, float reach) noexcept;
-    [[nodiscard]] static std::optional<Hit> hitMesh(const Mesh3D& mesh, const math::Mat4& transform, const math::Ray3D& ray, float reach);
-    [[nodiscard]] static math::Sphere3D placeBounds(const math::Sphere3D& local, const math::Mat4& transform) noexcept;
+    [[nodiscard]] std::optional<Hit> hitMesh(std::uint32_t place, const math::Mat4& transform, const math::Ray3D& ray, float reach) const;
     [[nodiscard]] math::Sphere3D getLocalBounds(std::uint32_t place) const noexcept;
     void placeInstance(std::uint32_t place) noexcept;
     void placeBatch(std::uint32_t place);
     void placeAttributes(std::uint32_t place);
-    [[nodiscard]] math::Sphere3D getMeshSphere(std::uint32_t place) const noexcept;
     [[nodiscard]] static math::Sphere3D carrySphere(std::span<const float> rows, const Mesh3D::JointBounds& joint, float reach) noexcept;
     void resetDeformation(std::uint32_t place);
     [[nodiscard]] std::uint32_t placeSkinned(MeshInstance3D instance, std::size_t joints) const;

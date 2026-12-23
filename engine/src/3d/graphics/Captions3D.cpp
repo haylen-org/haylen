@@ -327,6 +327,10 @@ void Captions3D::setPoint(math::Vec3 value) {
     state->options = changed;
 }
 
+bool Captions3D::owns(MeshInstance3D instance) const noexcept {
+    return state->panel.owns(instance);
+}
+
 // The first view of a frame places the captions for every view of it, so both eyes of a headset see them at one place.
 void Captions3D::see(const RenderWorld3D::View& view) {
     State& current = *state;

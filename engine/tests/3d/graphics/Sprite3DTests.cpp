@@ -2,10 +2,12 @@
 
 #include <limits>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <vector>
 
 #include "haylen/3d/graphics/Billboard3D.hpp"
+#include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
@@ -14,7 +16,9 @@
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Mat4.hpp"
+#include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
+#include "haylen/math/Ray3D.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/math/Vec4.hpp"
 #include "support/AllocationTracker.hpp"
@@ -111,6 +115,44 @@ TEST_F(Sprite3DTest, BoundsWhatFacesTheCamera) {
     EXPECT_GE(instances.bounds[0].radius, math::Vec2(0.64F, 0.32F).getLength() * 0.999F);
     EXPECT_EQ(instances.culled[0], 1U);
     EXPECT_EQ(instances.culled[1], 0U);
+}
+
+// A ray meets a pickable sprite where the person sees it, turned to the viewer or at its size on the screen, and tells the place in its texture, while it passes a sprite that is not pickable and one of a size of the screen without a camera to measure it by.
+TEST_F(Sprite3DTest, MeetsRaysWhereThePersonSeesIt) {
+    const Sprite3D::Frame right{.source = {32.0F, 0.0F, 32.0F, 32.0F}};
+    const math::Ray3D front{{0.25F, 0.0F, 5.0F}, {0.0F, 0.0F, -1.0F}};
+    const math::Ray3D side{{5.0F, 0.0F, 0.0F}, {-1.0F, 0.0F, 0.0F}};
+    const std::shared_ptr<Sprite3D> sprite = add({.texture = sheet, .frame = right, .billboard = {.pixelsPerMeter = 32.0F}});
+    EXPECT_FALSE(world.raycast(front, {}).has_value());
+
+    Sprite3D::Options options = sprite->getOptions();
+    options.billboard.pickable = true;
+    sprite->setOptions(options);
+    world.prepareParts();
+    const std::optional<RenderWorld3D::Hit> hit = world.raycast(front, {});
+    ASSERT_TRUE(hit.has_value());
+    EXPECT_EQ(world.findPart(hit->instance), sprite);
+    EXPECT_NEAR(hit->distance, 5.0F, 1e-5F);
+    EXPECT_NEAR(hit->uv.x, 0.875F, 1e-5F);
+    EXPECT_NEAR(hit->uv.y, 0.5F, 1e-5F);
+    EXPECT_FALSE(world.raycast(side, {}).has_value());
+
+    options.billboard.mode = Billboard3D::Mode::Spherical;
+    sprite->setOptions(options);
+    world.prepareParts();
+    EXPECT_TRUE(world.raycast(side, {}).has_value());
+
+    // From 10 meters, a view of 100 points and a right angle spans 20 meters, so the 32 points of the sprite span 6.4 meters.
+    options.billboard.screenSize = true;
+    sprite->setOptions(options);
+    world.prepareParts();
+    Camera3D camera;
+    camera.position = {0.0F, 0.0F, 10.0F};
+    camera.fieldOfView = math::Math::kPi * 0.5F;
+    const RenderWorld3D::RaycastOptions seen{.camera = &camera, .viewSize = {100.0F, 100.0F}};
+    EXPECT_FALSE(world.raycast(front, {}).has_value());
+    EXPECT_TRUE(world.raycast({{3.1F, 0.0F, 5.0F}, {0.0F, 0.0F, -1.0F}}, seen).has_value());
+    EXPECT_FALSE(world.raycast({{3.3F, 0.0F, 5.0F}, {0.0F, 0.0F, -1.0F}}, seen).has_value());
 }
 
 // A sprite that holds still costs nothing, one that leaves takes its instance along, and it may join a world again.

@@ -250,6 +250,21 @@ TEST_F(LayerTest, AnswersWhetherTheUiUsesThePointerAndTheKeyboard) {
     EXPECT_FALSE(getUi().isUsingPointer());
 }
 
+// The interface covers the points under what its GUIs and layers drew, wherever the pointers are, and leaves free those of empty space and of a play area.
+TEST_F(LayerTest, CoversWhatItDrewWhereverThePointersAre) {
+    const auto gui = mount(R"({"kind": "stack", "children": [{"kind": "playArea", "id": "game", "width": 800, "height": 600}, {"kind": "button", "id": "play", "text": "Play"}]})");
+    frames(2);
+    const math::Vec2 origin = getEngine().getService<graphics::Viewport>().getVisibleRect().getMin();
+    const math::Rect2D game = getBounds(*gui, "game");
+    const math::Vec2 empty{1500.0F, 900.0F};
+    EXPECT_TRUE(getUi().isCovering(origin + getBounds(*gui, "play").getCenter()));
+    EXPECT_FALSE(getUi().isCovering(origin + math::Vec2{game.x + 10.0F, game.getBottom() - 10.0F}));
+    EXPECT_FALSE(getUi().isCovering(origin + empty));
+
+    const auto panel = addLayer(10, {1400.0F, 800.0F, 200.0F, 200.0F}, "panel");
+    EXPECT_TRUE(getUi().isCovering(origin + empty));
+}
+
 // A finger that presses on the UI is the UI's while it is down and in the frame it lifts, as the app reads it as ended then, a finger on empty space is the app's, and neither changes the answer for the mouse.
 TEST_F(LayerTest, AnswersForEachFinger) {
     auto gui = mountButton();

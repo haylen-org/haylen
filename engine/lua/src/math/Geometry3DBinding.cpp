@@ -253,7 +253,7 @@ void Geometry3DBinding::install(lua_State* L) {
 
     lua::ClassBuilder<Capsule3D>(L).field<&Capsule3D::start>("start").field<&Capsule3D::end>("end").checkedField<&Capsule3D::radius, &checkRadius>("radius").method<&Capsule3D::getAxis>("axis").method<&Capsule3D::contains>("contains").method<&Capsule3D::getBounds>("bounds").install();
 
-    lua::ClassBuilder<Triangle3D>(L).field<&Triangle3D::a>("a").field<&Triangle3D::b>("b").field<&Triangle3D::c>("c").method<&Triangle3D::getArea>("area").function("normal", &lua::Binding::function<&triangleNormal>).method<&Triangle3D::getClosestPoint>("closestPoint").install();
+    lua::ClassBuilder<Triangle3D>(L).field<&Triangle3D::a>("a").field<&Triangle3D::b>("b").field<&Triangle3D::c>("c").method<&Triangle3D::getArea>("area").function("normal", &lua::Binding::function<&triangleNormal>).method<&Triangle3D::getClosestPoint>("closestPoint").method<&Triangle3D::getBarycentric>("barycentric").install();
 
     lua::ClassBuilder<Frustum3D>(L).function("planes", &lua::Binding::native<&frustumPlanes>).function("contains", &lua::Binding::function<&frustumContains>).function("classify", &lua::Binding::native<&frustumClassify>).function("cull", &lua::Binding::native<&frustumCull>).install();
 }

@@ -42,6 +42,9 @@ struct Text3D::State {
     std::uint64_t richRevision = 0;
     std::uint64_t readingRevision = 0;
     Mesh3D mesh;
+
+    // The block of the text of the mesh around its anchor, in the units of the mesh with `y` up.
+    math::Rect2D block{};
     std::vector<std::uint32_t> indices;
     std::vector<TextMesher3D::Batch> batches;
     std::vector<std::shared_ptr<const Material3D>> materials;
@@ -97,6 +100,9 @@ void Text3D::State::buildMesh(const text::Layout& layout) {
     } else {
         mesher.buildText(layout, options.style, options.colors, placement);
     }
+
+    const math::Vec2 size = layout.size * placement.pixelSize;
+    block = {-options.anchor.x * size.x, (options.anchor.y - 1.0F) * size.y, size.x, size.y};
 
     // The next materials join before the old ones leave, so a material that both share stays.
     std::vector<std::shared_ptr<const Material3D>> next;
@@ -222,6 +228,19 @@ void Text3D::prepare(RenderWorld3D& world) {
     shown.transform = current.options.transform;
     shown.tint = current.isContrasting() ? math::Color::white().withAlpha(current.options.color.a) : current.options.color;
     current.instance.show(world, current.options.billboard, std::move(shown));
+}
+
+bool Text3D::owns(MeshInstance3D instance) const noexcept {
+    return state->instance.holds(instance);
+}
+
+std::optional<RenderWorld3D::Hit> Text3D::raycast(const RenderWorld3D& world, const math::Ray3D& ray, const RenderWorld3D::RaycastOptions& options) const {
+    const Billboard3D& billboard = state->options.billboard;
+    if (state->options.path) {
+        return state->instance.raycast(world, billboard, state->mesher.getData(), ray, options);
+    }
+
+    return state->instance.raycast(world, billboard, state->block, ray, options);
 }
 
 void Text3D::leave(RenderWorld3D& world) noexcept {

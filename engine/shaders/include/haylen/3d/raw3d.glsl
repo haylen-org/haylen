@@ -185,8 +185,19 @@ void haylen_raw_write(vec4 color, vec3 world_position, vec3 object_position, vec
 #endif
 
 #if defined(HAYLEN_OUTLINE)
-    // Every sample that the surface covers writes 1, 1 where no surface of the G-buffer lies in front of it and the style, as the surfaces of the engine write the mask of outlines.
     float own = haylen_scene_inverse_distance(depth_written, haylen_draw_depth);
+
+    // A pick takes the surface that its texel sees where its alpha reaches the least alpha of the pick.
+    if (haylen_draw_outline.z > 0.5) {
+        if (alpha < haylen_draw_outline.y) {
+            discard;
+        }
+
+        haylen_frag_color = haylen_pick_texel(1.0 / own);
+        return;
+    }
+
+    // Every sample that the surface covers writes 1, 1 where no surface of the G-buffer lies in front of it and the style, as the surfaces of the engine write the mask of outlines.
     float scene = haylen_scene_inverse_distance(haylen_view_depth_texel(haylen_view_depth_sampler, ivec2(gl_FragCoord.xy)), haylen_draw_depth);
     float seen = scene * (1.0 - haylen_draw_outline.y) <= own ? 1.0 : 0.0;
     haylen_frag_color = vec4(1.0, seen, haylen_draw_outline.x, 1.0);

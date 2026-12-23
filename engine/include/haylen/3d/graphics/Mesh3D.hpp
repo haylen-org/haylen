@@ -42,7 +42,7 @@ class Mesh3D final {
         SeparatePositions,
     };
 
-    // A pickable mesh keeps its positions, normals, first texture coordinates and indices on the CPU with a tree of the triangles of its first level, which picking casts rays against, and a dynamic one builds the tree again at the first pick after an update. The skin weights, of 4 or 8 influences, and the morph targets, which the mesh reads while it is made and does not keep, give the vertices of a mesh whose data holds no joints and no morph targets of its own a skin and targets that the GPU applies, for as many vertices as the data.
+    // A pickable mesh keeps its positions, normals, first texture coordinates, indices, skin and morph targets on the CPU with a tree of the triangles of its first level, which picking casts rays against, and a dynamic one builds the tree again at the first pick after an update. The skin weights, of 4 or 8 influences, and the morph targets, which the mesh reads while it is made and does not keep, give the vertices of a mesh whose data holds no joints and no morph targets of its own a skin and targets that the GPU applies, for as many vertices as the data.
     struct Options {
         bool dynamic = false;
         bool pickable = false;
@@ -118,6 +118,13 @@ class Mesh3D final {
         float distance = 0.0F;
     };
 
+    // How an instance bends a skinned or morphed mesh: the palette of its joints, 12 floats for each joint of the mesh that hold the first three rows of its matrix, one weight for each morph target, and whether the skin bends by dual quaternions. Each list is empty for a mesh without a skin or without targets.
+    struct Pose {
+        std::span<const float> palette{};
+        std::span<const float> morphWeights{};
+        bool dualQuaternions = false;
+    };
+
     // The skin and the morph targets of the mesh in its deformation image: the joints of its skin and the influences of each vertex, 4 or 8, both 0 without a skin, the count of its morph targets, the first texel of the range of the entries of each vertex and of the entries, the texels of one entry, the first texel of the positions of the vertices as the mesh was made, which the image holds only on a device that bends them in compute programs and 0 elsewhere, and whether the entries move normals and tangents. The first two texels of the image are its header, which holds the influences, the first texels of the ranges and of the entries, the attributes that an entry moves and the first texel of the positions, and the skin starts after it, as `haylen/3d/deform3d.glsl` reads them.
     struct Deformation {
         std::uint32_t jointCount = 0;
@@ -170,8 +177,9 @@ class Mesh3D final {
     // The barycentric coordinates of the data, one for each vertex, in a vertex buffer that only the wireframes of materials and the shaders that read them take, or an invalid buffer for a mesh without them.
     [[nodiscard]] const graphics::Buffer& getBarycentrics() const noexcept;
 
-    // Casts the ray, in the space of the mesh, against the triangles of its first level, and returns the nearest hit. Throws `std::logic_error` for a mesh that is not pickable.
+    // Casts the ray, in the space of the mesh, against the triangles of its first level, as the mesh was made or bent by a pose as the GPU bends them, and returns the nearest hit. The rays that meet one pose in turn, such as those of the copies of a batch, bend the vertices once. Throws `std::logic_error` for a mesh that is not pickable, and `std::invalid_argument` for a pose of another count of joints or morph targets than the mesh.
     [[nodiscard]] std::optional<Hit> raycast(const math::Ray3D& ray) const;
+    [[nodiscard]] std::optional<Hit> raycast(const math::Ray3D& ray, const Pose& pose) const;
 
     // A number that no other mesh of the process takes, which sorts the draws of one mesh together.
     [[nodiscard]] std::uint32_t getId() const noexcept;
@@ -236,7 +244,6 @@ class Mesh3D final {
 
   private:
     struct State;
-    struct Picking;
 
     explicit Mesh3D(std::shared_ptr<State> value) noexcept : state(std::move(value)) {}
 
@@ -248,7 +255,7 @@ class Mesh3D final {
     [[nodiscard]] std::vector<std::byte> packIndices(std::span<const std::uint32_t> values) const;
     static void writeValue(const MeshData3D& data, MeshData3D::Semantic semantic, std::size_t vertex, std::byte* target);
     void checkUpdate(const char* what) const;
-    void buildPicking() const;
+    void checkPickable() const;
     void keepData(const MeshData3D& data, const Options& options) const;
 
     // The data of a mesh that keeps it, for an update to change. What `getKeptData` handed out stays as it is.

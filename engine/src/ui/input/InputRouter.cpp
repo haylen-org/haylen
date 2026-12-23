@@ -388,6 +388,11 @@ bool InputRouter::isAbove(std::uint64_t upper, std::uint64_t lower) const noexce
     return upperAt != stack.end() && lowerAt != stack.end() && upperAt > lowerAt;
 }
 
+bool InputRouter::isCovering(math::Vec2 point) const {
+    const std::span<const LayerStack::Entry> stack = layers.getLayers();
+    return std::ranges::any_of(stack, [point](const LayerStack::Entry& entry) { return !entry.lifetime.isEnded() && entry.layer->hitTest(point); });
+}
+
 bool InputRouter::isUsingPointer() const {
     using Device = PointerEvent::Device;
     for (const LayerStack::Entry& entry : layers.getLayers()) {

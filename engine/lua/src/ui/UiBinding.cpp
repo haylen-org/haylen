@@ -1310,6 +1310,12 @@ void UiBinding::callListener(lua_State* L, const lua::Owners::Function& listener
     // clang-format on
 }
 
+int UiBinding::covering(lua_State* L) {
+    const haylen::math::Vec2 point{lua::Stack::read<float>(L, 1), lua::Stack::read<float>(L, 2)};
+    lua::Stack::push(L, getUi(L).isCovering(point));
+    return 1;
+}
+
 // Answers for the mouse of the app without an argument, and for the finger whose id it takes.
 int UiBinding::usingPointer(lua_State* L) {
     const haylen::ui::Ui& plugin = getUi(L);
@@ -1583,6 +1589,7 @@ int UiBinding::open(lua_State* L) {
         {"themeImageFilter", &lua::Binding::native<&themeImageFilter>},
         {"setImage", &lua::Binding::native<&setImage>},
         {"removeImage", &lua::Binding::native<&removeImage>},
+        {"covering", &lua::Binding::native<&covering>},
         {"usingPointer", &lua::Binding::native<&usingPointer>},
         {"gestureDecisions", &lua::Binding::native<&gestureDecisions>},
         {"usingKeyboard", &lua::Binding::native<&usingKeyboard>},

@@ -267,6 +267,9 @@ class Graphics3DPlugin final : public core::Plugin {
     // The node of 3D whose `mesh3d` component shows as the instance of the world, or nothing when no node holds it, such as for the inspector of the debug tools, which edits a node that a pick of its instance selects.
     [[nodiscard]] std::optional<nodes3d::Node3D> findNode(const RenderWorld3D& world, MeshInstance3D instance) const;
 
+    // The size in points of the screen of the view that a camera draws into a destination in design units, such as the visible part of the screen, which the `viewSize` of `RenderWorld3D::RaycastOptions` takes.
+    [[nodiscard]] static math::Vec2 getViewSize(core::Engine& engine, const Camera3D& camera, const math::Rect2D& destination);
+
     // Runs the behavior graphs of the copies of models once every component of the frame updated, before the bones that they move take their pose.
     void runBehaviors(core::Engine& engine, const core::Plugin::StageContext& context);
 

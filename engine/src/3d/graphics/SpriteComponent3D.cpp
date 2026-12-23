@@ -41,6 +41,7 @@ void SpriteComponent3D::Settings::describe(core::TypeBuilder<Settings>& type) {
     type.nested<&Settings::billboard, &Billboard3D::layers>("layers", {.flags = saved});
     type.nested<&Settings::billboard, &Billboard3D::castsShadows>("castsShadows", {.flags = saved});
     type.nested<&Settings::billboard, &Billboard3D::visible>("visible", {.flags = saved});
+    type.nested<&Settings::billboard, &Billboard3D::pickable>("pickable", {.flags = saved});
 }
 
 void SpriteComponent3D::setTexture(const nodes::Component& component, const graphics::Texture& texture) {

@@ -75,21 +75,6 @@ math::Triangle3D MeshBvh::getTriangle(std::uint32_t triangle) const {
     return getCorners(triangle);
 }
 
-math::Vec3 MeshBvh::getBarycentric(const math::Triangle3D& triangle, math::Vec3 point) noexcept {
-    const math::Vec3 ab = triangle.b - triangle.a;
-    const math::Vec3 ac = triangle.c - triangle.a;
-    const math::Vec3 ap = point - triangle.a;
-    const float abab = math::Vec3::dot(ab, ab);
-    const float abac = math::Vec3::dot(ab, ac);
-    const float acac = math::Vec3::dot(ac, ac);
-    const float apab = math::Vec3::dot(ap, ab);
-    const float apac = math::Vec3::dot(ap, ac);
-    const float denominator = abab * acac - abac * abac;
-    const float b = (acac * apab - abac * apac) / denominator;
-    const float c = (abab * apac - abac * apab) / denominator;
-    return {1.0F - b - c, b, c};
-}
-
 std::optional<MeshBvh::Hit> MeshBvh::raycast(const math::Ray3D& ray) const {
     std::optional<Hit> nearest;
     const auto settled = [&nearest](float distance) { return nearest && distance > nearest->distance; };
@@ -106,7 +91,7 @@ std::optional<MeshBvh::Hit> MeshBvh::raycast(const math::Ray3D& ray) const {
             const bool closer = !nearest || hit->distance < nearest->distance || (hit->distance == nearest->distance && triangle < nearest->triangle);
             if (closer) {
                 const bool front = math::Vec3::dot(math::Vec3::cross(corners.b - corners.a, corners.c - corners.a), ray.direction) < 0.0F;
-                nearest = Hit{.triangle = triangle, .point = hit->point, .normal = hit->normal, .barycentric = getBarycentric(corners, hit->point), .distance = hit->distance, .front = front};
+                nearest = Hit{.triangle = triangle, .point = hit->point, .normal = hit->normal, .barycentric = corners.getBarycentric(hit->point), .distance = hit->distance, .front = front};
             }
         }
     });

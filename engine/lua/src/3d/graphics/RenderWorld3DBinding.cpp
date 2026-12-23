@@ -16,6 +16,7 @@
 #include "3d/animation/Skeleton3DBinding.hpp"
 #include "3d/animation/Skin3DBinding.hpp"
 #include "3d/graphics/Billboard3DBinding.hpp"
+#include "3d/graphics/Camera3DBinding.hpp"
 #include "3d/graphics/Captions3DBinding.hpp"
 #include "3d/graphics/Decal3DBinding.hpp"
 #include "3d/graphics/GuiPanel3DBinding.hpp"
@@ -29,9 +30,15 @@
 #include "3d/graphics/Text3DBinding.hpp"
 #include "3d/lighting/Environment3DBinding.hpp"
 #include "core/FloatBufferBinding.hpp"
+#include "haylen/3d/graphics/Camera3D.hpp"
+#include "haylen/3d/graphics/Captions3D.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
+#include "haylen/3d/graphics/GuiPanel3D.hpp"
+#include "haylen/3d/graphics/Sprite3D.hpp"
+#include "haylen/3d/graphics/Text3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/FloatBuffer.hpp"
+#include "haylen/graphics/Viewport.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Options.hpp"
@@ -207,8 +214,7 @@ int RenderWorld3DBinding::point(lua_State* L) {
     RenderWorld3D::RaycastOptions options;
     if (const std::optional<lua::Options> fields = lua::Options::find(L, 4, {lua::ui::SurfaceBinding::kPointerOptions, kRaycastFields})) {
         lua::ui::SurfaceBinding::readPointerOptions(*fields, event);
-        fields->read("layers", options.layers);
-        fields->read("hidden", options.hidden);
+        readRaycastFields(L, *fields, options);
     }
 
     lua::Stack::push(L, world.point(event, ray, options));
@@ -220,26 +226,31 @@ RenderWorld3D::RaycastOptions RenderWorld3DBinding::readRaycastOptions(lua_State
     if (!lua_isnoneornil(L, index)) {
         luaL_checktype(L, index, LUA_TTABLE);
         const lua::Options fields(L, index, {kRaycastFields});
-        fields.read("layers", options.layers);
-        fields.read("hidden", options.hidden);
+        readRaycastFields(L, fields, options);
     }
 
     return options;
 }
 
+// The view of a camera covers the visible part of the screen unless the options give another size. The options keep the camera, which the stack of the call holds, until the call ends.
+void RenderWorld3DBinding::readRaycastFields(lua_State* L, const lua::Options& fields, RenderWorld3D::RaycastOptions& options) {
+    fields.read("layers", options.layers);
+    fields.read("hidden", options.hidden);
+    if (fields.push("camera")) {
+        haylen::core::Engine& engine = lua::Runtime::getEngine(L);
+        options.camera = &lua::Userdata::check<haylen::graphics3d::Camera3D>(L, -1);
+        options.viewSize = haylen::graphics3d::Graphics3DPlugin::getViewSize(engine, *options.camera, engine.getService<haylen::graphics::Viewport>().getVisibleRect());
+        lua_pop(L, 1);
+    }
+
+    fields.read("viewSize", options.viewSize);
+}
+
 void RenderWorld3DBinding::pushHit(lua_State* L, const RenderWorld3D::Hit& hit, int world) {
-    lua_createtable(L, 0, 9);
-    lua::Userdata::emplace<MeshInstance3D>(L, hit.instance);
-    lua::Userdata::setField(L, -1, "world", world);
-    lua_setfield(L, -2, "instance");
-    lua::Stack::push(L, hit.copy + 1);
-    lua_setfield(L, -2, "copy");
-    lua::Stack::push(L, hit.submesh + 1);
-    lua_setfield(L, -2, "submesh");
+    lua_createtable(L, 0, 11);
+    setSurface(L, {.instance = hit.instance, .copy = hit.copy, .submesh = hit.submesh, .point = hit.point, .distance = hit.distance}, world);
     lua::Stack::push(L, hit.triangle + 1);
     lua_setfield(L, -2, "triangle");
-    lua::Stack::push(L, hit.point);
-    lua_setfield(L, -2, "point");
     lua::Stack::push(L, hit.normal);
     lua_setfield(L, -2, "normal");
     lua::Stack::push(L, hit.smoothNormal);
@@ -248,8 +259,47 @@ void RenderWorld3DBinding::pushHit(lua_State* L, const RenderWorld3D::Hit& hit, 
     lua_setfield(L, -2, "uv");
     lua::Stack::push(L, hit.front);
     lua_setfield(L, -2, "front");
-    lua::Stack::push(L, hit.distance);
+}
+
+void RenderWorld3DBinding::pushPick(lua_State* L, const haylen::graphics3d::Renderer3D::Pick& pick, int world) {
+    lua_createtable(L, 0, 6);
+    setSurface(L, pick, world);
+}
+
+void RenderWorld3DBinding::setSurface(lua_State* L, const haylen::graphics3d::Renderer3D::Pick& surface, int world) {
+    lua::Userdata::emplace<MeshInstance3D>(L, surface.instance);
+    lua::Userdata::setField(L, -1, "world", world);
+    lua_setfield(L, -2, "instance");
+    lua::Stack::push(L, surface.copy + 1);
+    lua_setfield(L, -2, "copy");
+    lua::Stack::push(L, surface.submesh + 1);
+    lua_setfield(L, -2, "submesh");
+    lua::Stack::push(L, surface.point);
+    lua_setfield(L, -2, "point");
+    lua::Stack::push(L, surface.distance);
     lua_setfield(L, -2, "distance");
+    if (pushPart(L, lua::Userdata::check<RenderWorld3D>(L, world).findPart(surface.instance), world)) {
+        lua_setfield(L, -2, "part");
+    }
+}
+
+template <typename Part> bool RenderWorld3DBinding::pushPartOf(lua_State* L, const std::shared_ptr<RenderWorld3D::Part>& part) {
+    std::shared_ptr<Part> shown = std::dynamic_pointer_cast<Part>(part);
+    if (!shown) {
+        return false;
+    }
+
+    lua::Userdata::emplace<Part>(L, std::move(shown));
+    return true;
+}
+
+bool RenderWorld3DBinding::pushPart(lua_State* L, const std::shared_ptr<RenderWorld3D::Part>& part, int world) {
+    const bool pushed = pushPartOf<haylen::graphics3d::Sprite3D>(L, part) || pushPartOf<haylen::graphics3d::Text3D>(L, part) || pushPartOf<haylen::graphics3d::GuiPanel3D>(L, part) || pushPartOf<haylen::graphics3d::Captions3D>(L, part);
+    if (pushed) {
+        lua::Userdata::setField(L, -1, "world", world);
+    }
+
+    return pushed;
 }
 
 std::optional<RenderWorld3D::Outline> RenderWorld3DBinding::readOutline(lua_State* L) {

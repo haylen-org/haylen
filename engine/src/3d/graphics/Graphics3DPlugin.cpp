@@ -69,6 +69,7 @@
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/ImageDecoders.hpp"
 #include "haylen/graphics/Texture.hpp"
+#include "haylen/graphics/Viewport.hpp"
 #include "haylen/io/Path.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/ComponentTypes.hpp"
@@ -515,6 +516,11 @@ void Graphics3DPlugin::beginFrame(core::Engine& engine, const core::Plugin::Stag
     billboards->setReading(accessibility.textCurve, accessibility.highContrast);
     renderer.setPixelsPerPoint(engine.getWindow().getDpiScale());
     renderer.setScreenHeadroom(extendedRange ? engine.getDisplays().getWindowDisplay().headroom : 1.0F);
+}
+
+math::Vec2 Graphics3DPlugin::getViewSize(core::Engine& engine, const Camera3D& camera, const math::Rect2D& destination) {
+    const math::Vec2 pixels = camera.getViewArea(destination).getSize() * engine.getService<graphics::Viewport>().getPixelsPerUnit();
+    return pixels / engine.getWindow().getDpiScale();
 }
 
 // The debug drawings fill the views that the app drew before the captures add views of their own, and post the labels of the views on the screen before the debug plugin draws them. A frame whose views or captures wait for the shader packages of 3D shows without them, and a frame whose environment waits for the light of its first bake shows it without its ambient light, so either is incomplete and the splash screen stays.

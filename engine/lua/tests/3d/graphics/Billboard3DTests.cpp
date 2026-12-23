@@ -110,6 +110,25 @@ TEST_F(Billboard3DTest, BendsTextsAlongCurves) {
     EXPECT_NE(lua("path.offset = 1 / 0").find("must be a finite number of meters"), std::string::npos);
 }
 
+// A pickable sprite answers the rays of its world with itself as the part of the hit, at its size on the screen through a camera, and a name over it lets them pass.
+TEST_F(Billboard3DTest, MeetsTheRaysOfItsWorldWhilePickable) {
+    // clang-format off
+    fixture.runLua(R"(
+        sprite = world:addSprite({texture = sheet, pixelsPerMeter = 32, pickable = true})
+        ray = m.ray3d(m.vec3(0, 0, 4), m.vec3(0, 0, -1))
+        camera = graphics3d.newCamera({position = m.vec3(0, 0, 10)})
+    )");
+    // clang-format on
+    EXPECT_EQ(draw(), "1");
+    EXPECT_EQ(lua("local hit = world:raycast(ray) return f(hit.distance, hit.uv.x, hit.uv.y) .. ' ' .. tostring(hit.part == sprite) .. ' ' .. tostring(sprite.pickable)"), "4.00 0.50 0.50 true true");
+    fixture.runLua("sprite.screenSize = true");
+    EXPECT_EQ(draw(), "1");
+    EXPECT_EQ(lua("return tostring(world:raycast(ray)) .. ' ' .. tostring(world:raycast(ray, {camera = camera}).part == sprite)"), "nil true");
+    fixture.runLua("sprite.pickable = false");
+    EXPECT_EQ(draw(), "1");
+    EXPECT_EQ(lua("return tostring(world:raycast(ray, {camera = camera}))"), "nil");
+}
+
 // The `sprite3d` and `text3d` components of 3D nodes show at their nodes, with a texture and a font that code gives them.
 TEST_F(Billboard3DTest, ShowsThemAtNodes) {
     // clang-format off

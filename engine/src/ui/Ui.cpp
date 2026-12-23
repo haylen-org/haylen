@@ -1388,6 +1388,10 @@ bool Ui::isMoving() const {
     return std::ranges::any_of(host->getGuis(), [](const ui::GuiHost::Mounted& entry) { return entry.gui->hasEvents(); });
 }
 
+bool Ui::isCovering(math::Vec2 point) const {
+    return backend != nullptr && router.isCovering(backend->toUi(point));
+}
+
 bool Ui::isUsingPointer() const {
     if (backend == nullptr) {
         return false;

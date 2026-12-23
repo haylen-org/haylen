@@ -787,6 +787,16 @@ void main() {
     }
 #endif
 #if defined(HAYLEN_OUTLINE)
+    // A pick takes the surface that its texel sees where its alpha reaches the least alpha of the pick.
+    if (haylen_draw_outline.z > 0.5) {
+        if (s.alpha < haylen_draw_outline.y) {
+            discard;
+        }
+
+        haylen_frag_color = haylen_pick_texel(f.view_depth);
+        return;
+    }
+
     // Every sample that the surface covers writes 1, 1 where no surface of the G-buffer lies in front of it and the style, so once the samples resolve, the mask holds the share of the pixel that outlined surfaces cover, the share of it in sight and the style times the first share.
     float scene = haylen_scene_inverse_distance(haylen_view_depth_texel(haylen_view_depth_sampler, ivec2(gl_FragCoord.xy)), haylen_draw_depth);
     float seen = scene * f.view_depth * (1.0 - haylen_draw_outline.y) <= 1.0 ? 1.0 : 0.0;

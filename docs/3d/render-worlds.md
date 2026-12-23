@@ -38,7 +38,13 @@ A light keeps its handle the same way: `world:removeLight` removes it, a removed
 
 Picking finds the instance under the pointer or along any ray, such as the object a person taps, the spot a tool paints on or the ground under a cursor. The function `world:raycast` returns the hit closest to the start of a `Ray3D`, or `nil`, `world:raycastAll` returns the list of the hits of every instance that the ray meets, from its start, and `camera:ray` makes the ray under a point of the screen. A hit tells the instance, the copy of its batch, the submesh and the triangle it hit, the point and the normal in the world, the smooth normal and the texture coordinate at that point, whether the ray met the front of the triangle and its distance. It tests the real triangles of each mesh, so a tap on the gap of a ring or the hole of a doughnut passes through to what lies behind.
 
-Only meshes made with `pickable = true` take part, since a pickable mesh keeps its triangles on the CPU besides the GPU. The ray reaches only the instances whose `layers` share a bit with the `layers` of its options, every layer by default, and only the visible instances unless its option `hidden` is `true`. It tests the sphere around each instance first, the sphere of each copy of a batch next, and then the tree of triangles of its mesh, which the mesh builds at its first pick and a dynamic mesh builds again at the first pick after an update, so a world of many instances answers fast. The function `mesh:raycast` casts a ray in the space of the mesh, without a world.
+Only meshes made with `pickable = true` take part, since a pickable mesh keeps its triangles on the CPU besides the GPU, and only the sprites and the texts whose `pickable` is `true`. The ray reaches only the instances whose `layers` share a bit with the `layers` of its options, every layer by default, and only the visible instances unless its option `hidden` is `true`. It tests the sphere around each instance first, the sphere of each copy of a batch next, and then the tree of triangles of its mesh, which the mesh builds at its first pick and a dynamic mesh builds again at the first pick after an update, so a world of many instances answers fast. The function `mesh:raycast` casts a ray in the space of the mesh, without a world.
+
+A ray meets each thing as the person sees it:
+
+- A [skinned or morphed](#skinned-and-morphed-instances) instance meets it in the pose that it holds, in every copy of its batch. The mesh bends its vertices on the CPU for the first ray that meets a pose and keeps them until another pose comes, so many rays against one pose cost one bend.
+- A [sprite or a text](billboards.md#pick-a-billboard) that faces the camera meets it turned the same way. The option `camera` names the camera that the person looks through, which also gives the size of a billboard whose `screenSize` is `true`.
+- A vertex animation, a surface shader that moves its vertices, such as the leaves of a tree in the wind, and a cloud of splats move or draw on the GPU alone, so a ray meets the mesh as it was made or nothing at all. The [pick through the GPU](#picking-through-the-gpu) finds what a shader moves.
 
 ```lua
 local input = require('haylen.input')
@@ -66,6 +72,54 @@ scene.push({
 
 The selected instance shows by its [outline](rendering.md#outlines), a line of a constant width around its silhouette. The [spatial guide](spatial.md#exact-ray-casts-against-meshes) explains the tree of triangles that a ray walks, and the physics casts rays against bodies, which are shapes of their own and not the meshes that draw.
 
+### Picking through the GPU
+
+The function `graphics3d.pickAsync` finds the surface that a camera shows at a point of the screen by drawing it. The GPU draws the surfaces around the one pixel under the point with their numbers in place of their colors, and the answer arrives a few frames later without holding up a frame. It finds everything the camera shows, a mesh without `pickable`, a leaf that the wind moves and the hole of a masked texture alike, and the world keeps nothing on the CPU for it.
+
+| | `world:raycast` | `graphics3d.pickAsync` |
+| --- | --- | --- |
+| Answers | At once | A few frames later, through a promise |
+| Finds | Pickable meshes, sprites and texts | Every surface that the camera shows, besides splats |
+| Tells | The instance, copy, submesh, triangle, normals, texture coordinates, point and distance | The instance, copy, submesh, point and distance |
+| Serves | A press that acts now, a ray that starts anywhere, a tool that paints | A tap on a scene of large, moving or detailed meshes |
+
+The function takes the point in design units, as `camera:ray` does. A point that the interface covers answers `nil`, since the person sees the button there and not the world behind it. The option `throughUi` looks through the interface.
+
+```lua
+local async = require('async')
+local graphics3d = require('haylen.graphics3d')
+local input = require('haylen.input')
+local scene = require('haylen.scene')
+
+scene.push({
+    update = function(self, dt)
+        if input.mousePressed('left') then
+            local x, y = input.mousePosition()
+            async.spawn(function()
+                local found = graphics3d.pickAsync(world, camera, x, y, {owner = self}):await()
+                if found then
+                    print('The point shows copy ' .. found.copy .. ' at ' .. found.distance .. ' meters.')
+                end
+            end)
+        end
+    end,
+})
+```
+
+The picks draw through the variant `outline` of the surfaces, so an app that lists its [features of 3D](rendering.md#features-of-3d) lists `outlines`, and `alphaMask` too where it picks blended surfaces with a texture or with colors of vertices. All the picks of a frame draw in that frame, each into an image of one pixel, and each draws the surfaces that its pixel reaches again, so a pick on every press costs little and a pick in every frame costs a part of a view. A device that samples no depth image refuses picks with a sentence.
+
+### The interface in front
+
+A ray starts anywhere, so the world cannot know what covers the screen in front of it. The function `ui.covering(x, y)` tells whether the interface covers a point of the screen, wherever the mouse and the fingers are, and the function [`ui.usingPointer`](../ui/ui.md#the-pointer) answers for the mouse or for one finger. Ask one of them before a ray acts on a press.
+
+```lua
+local ui = require('haylen.ui')
+
+if input.mousePressed('left') and not ui.usingPointer() then
+    local hit = world:raycast(camera:ray(input.mousePosition()), {camera = camera})
+end
+```
+
 ## Meshes of nodes
 
 A scene built of 3D nodes shows a mesh at a node with the `mesh3d` component instead of code that copies the transform of every node to its instance each frame. The tree of a [world](../lua-api/nodes.md#world) shows its meshes in the render world of the same world, and `graphics3d.setMesh(component, mesh, materials)` gives a component the mesh and the materials it shows. Before each frame draws, the engine adds the instances that wait and places only the instances of the nodes whose world transform or visibility changed, so a scene of thousands of still meshes costs nothing to keep in place, and a frame of still nodes allocates nothing. The instance shows while its component is `visible` and its node is visible in the hierarchy, and it goes with its node, its component or its world. With the [`body3d` component of 3D physics](physics.md#bodies-made-of-nodes) on the same node, a crate falls and its mesh follows without a line of code each frame:
@@ -84,7 +138,7 @@ In C++, `Graphics3DPlugin::getRenderWorld` gives a `nodes::World` its render wor
 
 ## Things with instances of their own
 
-A sprite, a text or an effect of a plugin needs more than one place in a world: it makes its own meshes and materials and changes them as it plays. In C++ such a thing is a `RenderWorld3D::Part`, which `RenderWorld3D::addPart` adds to one world at a time. Before a view draws the world, the world asks each part to bring its instances up to date in `prepare`, and a part that leaves takes its instances out in `leave`. So its setters only note what changed, and a part that holds still costs one call. A part that depends on the views, such as one that turns to the camera or picks the size of its image, hears each view of the frame in `see`. A part whose `takesPointers` answers true hears in `handlePointer` the pointers whose rays meet its instances first, and `RenderWorld3D::point` casts one. The [sprites and texts](billboards.md) and the [panels of GUIs and the captions](world-guis.md) of the engine are such parts, and a plugin writes its own the same way.
+A sprite, a text or an effect of a plugin needs more than one place in a world: it makes its own meshes and materials and changes them as it plays. In C++ such a thing is a `RenderWorld3D::Part`, which `RenderWorld3D::addPart` adds to one world at a time. Before a view draws the world, the world asks each part to bring its instances up to date in `prepare`, and a part that leaves takes its instances out in `leave`. So its setters only note what changed, and a part that holds still costs one call. A part that depends on the views, such as one that turns to the camera or picks the size of its image, hears each view of the frame in `see`. A part whose `takesPointers` answers true hears in `handlePointer` the pointers whose rays meet its instances first, and `RenderWorld3D::point` casts one. A part answers in `owns` which instances are its own, by which `RenderWorld3D::findPart` finds the part of a hit, and one that draws without a pickable mesh, such as a quad that turns to the camera, tells in `raycast` where a ray meets it. The [sprites and texts](billboards.md) and the [panels of GUIs and the captions](world-guis.md) of the engine are such parts, and a plugin writes its own the same way.
 
 ```cpp
 class Beacon final : public haylen::graphics3d::RenderWorld3D::Part {
@@ -119,7 +173,7 @@ An instance of a [skinned or morphed mesh](meshes.md#skinned-and-morphed-meshes)
 - `instance.dualQuaternions`, `false` by default, bends it by dual quaternions instead of matrices, which the GPU takes from the rotation and the translation of the matrix of each joint. Blended matrices shrink a joint that twists, such as a wrist that turns or a shoulder that rolls, into a thin candy wrapper, and blended dual quaternions keep its volume. A dual quaternion holds no scale, so a joint that the pose scales bends without its scale, and a palette that scales an axis of a joint to zero, such as a joint collapsed to hide a part, raises an error, since it holds no rotation.
 - `instance.morphWeights` reads and writes the weights of its morph targets as a list, and `instance:writeMorphWeights(buffer, first)` takes them from a `FloatBuffer`, one for each target, which may lie below 0 or above 1 as glTF allows.
 
-The mesh takes the first matrices of a palette, one for each of its joints, so the palette of a whole skin bends a mesh whose vertices name only some of its joints. The sphere around a posed instance follows the spheres of its joints, and morph weights grow it by the farthest that their targets move a vertex, so culling and shadows keep seeing a character that stretches its arms. Picking meets a skinned or morphed mesh in the shape that it was made in, and [`meshTools.pose`](../lua-api/graphics3d.md#mesh-tools) gives the posed shape where a ray must meet the pose. The copies of a [batch](surfaces.md#batches) of a skinned or morphed instance take its palette and its weights, so every copy shows its pose, and a crowd whose members each take a pose of their own draws them as instances, which the renderer still draws together in one call for each mesh and material.
+The mesh takes the first matrices of a palette, one for each of its joints, so the palette of a whole skin bends a mesh whose vertices name only some of its joints. The sphere around a posed instance follows the spheres of its joints, and morph weights grow it by the farthest that their targets move a vertex, so culling and shadows keep seeing a character that stretches its arms. [Picking](#picking) meets the instance in its pose. The copies of a [batch](surfaces.md#batches) of a skinned or morphed instance take its palette and its weights, so every copy shows its pose, and a crowd whose members each take a pose of their own draws them as instances, which the renderer still draws together in one call for each mesh and material.
 
 ```lua
 local animation3d = require('haylen.animation3d')
@@ -146,7 +200,7 @@ A device that runs compute programs and reads storage buffers in its vertex stag
 
 ## From C++
 
-`graphics3d::RenderWorld3D` holds the same instances with `graphics3d::MeshInstance3D` handles, the same lights with `graphics3d::LightInstance3D` handles, the same decals with `graphics3d::DecalInstance3D` handles, and `graphics3d::Material3D` the same materials. The function `RenderWorld3D::setTransforms` takes a span of `math::Mat4` or a span of floats, `RenderWorld3D::writeTransforms` takes a span of 7 floats for each instance in the layout of `RenderWorld3D::kTransformFloats` and a `RenderWorld3D::TransformOptions` with its `scale`, `RenderWorld3D::setLight` replaces the `RenderWorld3D::LightOptions` of a light, `RenderWorld3D::setDecal` replaces the `RenderWorld3D::DecalOptions` of a decal, and `RenderWorld3D::getInstances`, `RenderWorld3D::getLights` and `RenderWorld3D::getDecals` give the arrays that a renderer of a plugin reads. The function `RenderWorld3D::raycast` takes a `math::Ray3D` and a `RenderWorld3D::RaycastOptions` and returns an optional `RenderWorld3D::Hit`, `RenderWorld3D::setDrawDistance` and `RenderWorld3D::setLodBias` set what the options of `add` set, and `RenderWorld3D::getLodLevel` reads the level that an instance drew with last. The functions `RenderWorld3D::setPalette`, which takes a span of `math::Mat4` or of rows of floats, `RenderWorld3D::setPose` and `RenderWorld3D::setMorphWeights` pose an instance, `RenderWorld3D::setDualQuaternions` and `RenderWorld3D::hasDualQuaternions` set and read how its skin bends, and `RenderWorld3D::getPalette` and `RenderWorld3D::getMorphWeights` read its pose.
+`graphics3d::RenderWorld3D` holds the same instances with `graphics3d::MeshInstance3D` handles, the same lights with `graphics3d::LightInstance3D` handles, the same decals with `graphics3d::DecalInstance3D` handles, and `graphics3d::Material3D` the same materials. The function `RenderWorld3D::setTransforms` takes a span of `math::Mat4` or a span of floats, `RenderWorld3D::writeTransforms` takes a span of 7 floats for each instance in the layout of `RenderWorld3D::kTransformFloats` and a `RenderWorld3D::TransformOptions` with its `scale`, `RenderWorld3D::setLight` replaces the `RenderWorld3D::LightOptions` of a light, `RenderWorld3D::setDecal` replaces the `RenderWorld3D::DecalOptions` of a decal, and `RenderWorld3D::getInstances`, `RenderWorld3D::getLights` and `RenderWorld3D::getDecals` give the arrays that a renderer of a plugin reads. The function `RenderWorld3D::raycast` takes a `math::Ray3D` and a `RenderWorld3D::RaycastOptions` and returns an optional `RenderWorld3D::Hit`, `Renderer3D::pick` finds the surface at a point through the GPU and `Ui::isCovering` tells whether the interface covers the point, `RenderWorld3D::findPart` returns the sprite, the text or the part of a plugin that holds the instance of a hit, `RenderWorld3D::setDrawDistance` and `RenderWorld3D::setLodBias` set what the options of `add` set, and `RenderWorld3D::getLodLevel` reads the level that an instance drew with last. The functions `RenderWorld3D::setPalette`, which takes a span of `math::Mat4` or of rows of floats, `RenderWorld3D::setPose` and `RenderWorld3D::setMorphWeights` pose an instance, `RenderWorld3D::setDualQuaternions` and `RenderWorld3D::hasDualQuaternions` set and read how its skin bends, and `RenderWorld3D::getPalette` and `RenderWorld3D::getMorphWeights` read its pose.
 
 ```cpp
 #include "haylen/3d/graphics/RenderWorld3D.hpp"

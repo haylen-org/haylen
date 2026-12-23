@@ -74,6 +74,7 @@ class Captions3D final : public RenderWorld3D::Part {
     void setOptions(const Options& value);
     void setPoint(math::Vec3 value);
 
+    [[nodiscard]] bool owns(MeshInstance3D instance) const noexcept override;
     void see(const RenderWorld3D::View& view) override;
     void prepare(RenderWorld3D& world) override;
     void leave(RenderWorld3D& world) noexcept override;

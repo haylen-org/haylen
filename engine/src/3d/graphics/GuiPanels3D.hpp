@@ -141,7 +141,7 @@ class GuiPanels3D final {
     };
 
     bool cast(const ui::PointerEvent& event);
-    [[nodiscard]] static bool castInto(const ScreenView& view, const ui::PointerEvent& event, math::Vec2 point);
+    [[nodiscard]] bool castInto(const ScreenView& view, const ui::PointerEvent& event, math::Vec2 point);
     [[nodiscard]] static bool covers(const ScreenView& view, math::Vec2 point);
     void leaveOthers(const RenderWorld3D* taker, std::optional<math::Vec2> point, const ui::PointerEvent& event);
     bool continuePress(std::size_t index, const ui::PointerEvent& event, math::Vec2 point);

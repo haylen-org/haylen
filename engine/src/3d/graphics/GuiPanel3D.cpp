@@ -257,6 +257,10 @@ bool GuiPanel3D::settle() {
     return true;
 }
 
+bool GuiPanel3D::owns(MeshInstance3D instance) const noexcept {
+    return state->instance.holds(instance);
+}
+
 bool GuiPanel3D::takesPointers(MeshInstance3D instance) const noexcept {
     return state->instance.holds(instance);
 }

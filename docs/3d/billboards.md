@@ -65,6 +65,21 @@ function scene:update()
 end
 ```
 
+## Pick a billboard
+
+A ray passes the sprites and the texts, since a name or a glow over a character should not take the tap that is meant for the character. A billboard with `pickable = true` meets the rays of [`world:raycast`](render-worlds.md#picking), as the marker of a shop that a person taps does. The ray meets the whole rectangle of the picture or of the text, also where the picture is transparent.
+
+The option `camera` of the ray names the camera that the person looks through, so the ray meets the billboard turned and sized as that camera shows it. Without it, a billboard faces the start of the ray, and a ray never meets one whose `screenSize` is `true`, since only a camera gives it a size in the world.
+
+```lua
+local shop = world:addSprite({texture = pin, billboard = 'spherical', screenSize = true, depthTest = false, pickable = true})
+
+local hit = world:raycast(camera:ray(input.mousePosition()), {camera = camera})
+if hit and hit.part == shop then
+    print('The person tapped the shop.')
+end
+```
+
 ## Play a sprite sheet
 
 The `frame` of a sprite is a rectangle of its texture, in pixels, or a frame of an [animation of sprites](../lua-api/animation2d.md#animframedataindex). The table of `animation:frameData(index)` carries the offset and the size of the original picture of a trimmed frame, so the picture never jumps between frames, and the pivot of its slice, which takes the place of the pivot of the sprite. That pivot mirrors with `flipHorizontal` and `flipVertical`, so a character that turns around stays on its feet.

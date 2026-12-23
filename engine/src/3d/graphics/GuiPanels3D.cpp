@@ -5,6 +5,7 @@
 #include <utility>
 
 #include "3d/graphics/BillboardKit3D.hpp"
+#include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/GuiPanel3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Viewport.hpp"
@@ -95,7 +96,12 @@ bool GuiPanels3D::covers(const ScreenView& view, math::Vec2 point) {
 
 bool GuiPanels3D::castInto(const ScreenView& view, const ui::PointerEvent& event, math::Vec2 point) {
     const std::shared_ptr<RenderWorld3D> world = view.world.lock();
-    return world && world->point(event, view.camera.getRay(point, view.destination), {.layers = view.camera.layers});
+    if (!world) {
+        return false;
+    }
+
+    const math::Vec2 size = Graphics3DPlugin::getViewSize(*engine, view.camera, view.destination);
+    return world->point(event, view.camera.getRay(point, view.destination), {.layers = view.camera.layers, .camera = &view.camera, .viewSize = size});
 }
 
 // A pointer leaves the panels of the worlds that no view shows under it, or of every world but the one that took it, such as those of a view that another one covers.

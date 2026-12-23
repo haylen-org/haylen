@@ -523,6 +523,7 @@ Render worlds of meshes and lights drawn through 3D cameras into views among the
 | `G3D-051` | Stylized effects | A ball, a ring, a crate, a lamp and a small moon that circles over them, as the camera sees them on the left of a line that the person drags and on the right in the look that the person picks: a drawing on paper, a cartoon, pixels, an old screen, a color print, a newspaper, a terminal, an old photograph, an early color film, a broken signal, a dream, a kaleidoscope, a blur or a smooth painting. |  |
 | `G3D-052` | Old console | A tiled floor, a crate that turns and a knot with plain surfaces on the left of a line that the person drags and as an old console drew them on the right, where the vertices land on a coarse grid and tremble and the tiles bend without perspective, with the grid, the perspective of the textures and the coarse pixels with their dither to set. |  |
 | `G3D-053` | Selection outlines | Three pawns before and behind a stone wall, one of which walks, whose outlines take one color in sight and another behind the wall, with the width, the glow and the pulse of the line to set and a tap that marks one pawn alone. |  |
+| `G3D-054` | Pick what shows | A stalk that bends, three balls that one batch draws, a grille whose holes show a red ball and a coin that faces the camera, under a pointer that sweeps over them or stands where the person taps, with outlines that tell what a ray finds at once, what the GPU finds a few frames later and where both agree. |  |
 
 #### 3D materials (M3D)
 
