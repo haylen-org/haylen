@@ -6,7 +6,7 @@
 
 @block texels_out
 // The mip level, the layer, face or slice, the side of the faces of a cube in pixels, and 1 for colors in linear light, which take the curve of sRGB. A picture adds the pixels of the level that one of its own covers with the value that shows black and what brings the range to 1, the weights of the channel that it shows as gray, and 1 for a picture that keeps the alpha, for colors multiplied by their alpha and for one channel alone.
-layout(binding=0) uniform texels_params {
+layout(binding=0) uniform haylen_texels_params {
     vec4 texels_place;
 #ifdef HAYLEN_VIEW
     vec4 texels_view;
