@@ -14988,7 +14988,9 @@ void Renderer3D::State::drawSky(SkyJob& job, graphics::FrameSource& source) {
         options.faces[face] = target.getTexture();
     }
 
+    // The faces hold the clouds that the views drew, and no sky but an atmosphere takes layers of them.
     options.sky = lighting3d::Environment3D::Sky::Faces;
+    options.clouds = {};
     job.environment.setOptions(options);
 }
 

@@ -51,7 +51,7 @@ struct Light3D {
         Planar,
     };
 
-    // The body that a directional light shows as in the sky of an environment of a gradient or an atmosphere: the sun, the moon or none. With `Auto` the brightest directional light is the sun of the world unless a light names itself the sun, by the light that the app gave it. A disk as wide as the source angle of the light shows there, and the light of the body is the light of the sky.
+    // The body that a directional light shows as in the sky of an environment of a gradient, an atmosphere or a shader: the sun, the moon or none. With `Auto` the brightest directional light is the sun of the world unless a light names itself the sun, by the light that the app gave it. A disk as wide as the source angle of the light shows there, and the light of the body is the light of the sky.
     enum class SkyBody : std::uint8_t {
         Auto,
         Sun,
