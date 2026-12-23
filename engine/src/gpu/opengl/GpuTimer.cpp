@@ -48,6 +48,11 @@ void GpuTimer::beginPass(std::string_view label, bool compute) {
     running = true;
 }
 
+// The passes that a frame measured before it is skipped would add up to less than the frame took, so none of their times counts.
+void GpuTimer::skipFrame() noexcept {
+    measuring = false;
+}
+
 void GpuTimer::endPass() {
     if (!running) {
         return;

@@ -1615,7 +1615,12 @@ void Device::beginOffscreenPass(const PassDesc& desc, const PassRules::Extent& e
     const bool external = first != nullptr && first->description.framebuffer;
     pass.framebuffer = external ? first->name : framebuffers.get(key, desc.label);
     pass.srgb = srgb;
-    timer.beginPass(desc.label, false);
+    if (pass.views == 1) {
+        timer.beginPass(desc.label, false);
+    } else {
+        timer.skipFrame();
+    }
+
     state.bindDrawFramebuffer(pass.framebuffer);
     state.setFramebufferSrgb(srgb);
     loadAttachments();
