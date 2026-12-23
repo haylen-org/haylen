@@ -3377,6 +3377,29 @@ TEST_F(Renderer3DTest, GathersThePathsOfAViewUntilItsImageIsDone) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
+// The air dims the light of the sun by the height of each eye, so a view that climbs changes its own light alone, and the image of a view of the same world that holds still gets done.
+TEST_F(Renderer3DTest, FinishesTheImageOfAViewWhileAnotherClimbsThroughTheAir) {
+    MeshData3D data;
+    data.positions = {{-1.0F, -1.0F, 0.0F}, {1.0F, -1.0F, 0.0F}, {0.0F, 1.0F, 0.0F}};
+    data.normals.assign(3, {0.0F, 0.0F, 1.0F});
+    data.indices = {0, 1, 2};
+    static_cast<void>(world->add({.mesh = Mesh3D::create(fixture.engine().getGraphics(), data, {.dynamic = true}), .materials = {Material3D::create()}}));
+    static_cast<void>(world->addLight({.intensity = 3.0F, .direction = math::Vec3{1.0F, -1.0F, 0.0F}.getNormalized()}));
+    world->setEnvironment(lighting3d::Environment3D::create({.sky = lighting3d::Environment3D::Sky::Atmosphere, .resolution = 16}));
+    camera.pathTracing = PathTracing3D{.samples = 2};
+    Camera3D climbing = camera;
+    // clang-format off
+    drawEachFrame([this, &climbing](core::Engine&) {
+        climbing.position.y += 10.0F;
+        getRenderer().render(world, climbing);
+        getRenderer().render(world, camera);
+    });
+    // clang-format on
+    EXPECT_TRUE(fixture.frameUntil([this] { return getRenderer().findPathTracing(camera)->state == PathTracing3D::State::Done; }));
+    EXPECT_EQ(getRenderer().findPathTracing(climbing)->state, PathTracing3D::State::Tracing);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
 // A capture larger than its tiles draws its image over the next frames, next to the view of the screen: the whole view measures the automatic exposure first, then each tile draws its part with the guard band that lies within the image, whose place, reach and capture its effects read, and the image comes back with the count of the tiles and the sentences of what the capture changed.
 TEST_F(Renderer3DTest, DrawsACaptureInTilesWithAGuardBandAndTellsWhatItChanged) {
     const auto effect = std::make_shared<RecordingEffect>(ViewEffect3D::Outputs{.occlusion = gpu::Device::ColorMask::Red});

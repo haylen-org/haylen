@@ -10,6 +10,7 @@
 
 #include "haylen/3d/graphics/LodGroups3D.hpp"
 #include "haylen/3d/spatial/BvhNodes.hpp"
+#include "haylen/core/Fnv1a.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/graphics/Device.hpp"
 
@@ -21,7 +22,7 @@ bool TraceScene3D::canTrace(const gpu::Device::Capabilities& capabilities) noexc
     return capabilities.compute && capabilities.maxComputeStorageBuffers >= static_cast<int>(gpu::Device::kMaxStorageBuffers);
 }
 
-void TraceScene3D::update(const RenderWorld3D& world, std::span<const lighting3d::Light3D> worldLights, bool changed, std::uint64_t frame) {
+void TraceScene3D::update(const RenderWorld3D& world, std::span<const std::span<const lighting3d::Light3D>> seenLights, bool changed, std::uint64_t frame) {
     if (!canTrace(device.getGpu().getCapabilities())) {
         if (state != State::Unsupported) {
             refuse(std::format("Path tracing needs a device that runs compute programs with {} storage buffers, and this one does not.", gpu::Device::kMaxStorageBuffers));
@@ -85,7 +86,7 @@ void TraceScene3D::update(const RenderWorld3D& world, std::span<const lighting3d
     }
 
     upload();
-    if (state == State::Unsupported || !writeRecords(worldLights)) {
+    if (state == State::Unsupported || !writeRecords(seenLights)) {
         return;
     }
 
@@ -518,8 +519,14 @@ void TraceScene3D::copyVectors(const SceneMesh& mesh, Part part, std::span<const
     }
 }
 
-bool TraceScene3D::writeRecords(std::span<const lighting3d::Light3D> worldLights) {
-    const bool lightsChanged = makeLights(worldLights);
+// The paths of a view start over by the hash of its own lights, so the light that one view sees never holds up the image of another.
+bool TraceScene3D::writeRecords(std::span<const std::span<const lighting3d::Light3D>> seenLights) {
+    bool lightsChanged = lightLists.size() != seenLights.size();
+    lightLists.resize(seenLights.size());
+    for (std::size_t list = 0; list < lightLists.size(); ++list) {
+        lightsChanged = makeLights(seenLights[list], lightLists[list]) || lightsChanged;
+    }
+
     if (!lightsChanged && !materialsChanged) {
         return true;
     }
@@ -543,8 +550,12 @@ bool TraceScene3D::writeRecords(std::span<const lighting3d::Light3D> worldLights
     }
 
     const std::vector<Words>& records = materialRecords.getRecords();
-    lights.first = static_cast<std::uint32_t>(records.size() + entryRecords.size());
-    const std::size_t total = lights.first + lightRecords.size();
+    std::size_t total = records.size() + entryRecords.size();
+    for (LightList& list : lightLists) {
+        list.lights.first = static_cast<std::uint32_t>(total);
+        total += list.records.size();
+    }
+
     if (!fits(total)) {
         refuse("This world has more materials than one buffer of this device holds. Path tracing needs instances that share their materials.");
         return false;
@@ -557,19 +568,22 @@ bool TraceScene3D::writeRecords(std::span<const lighting3d::Light3D> worldLights
         write(Part::Records, records.size(), entryRecords);
     }
 
-    write(Part::Records, lights.first, lightRecords);
+    for (const LightList& list : lightLists) {
+        write(Part::Records, list.lights.first, list.records);
+    }
+
+    revision += materialsChanged ? 1U : 0U;
     materialsChanged = false;
-    ++revision;
     return true;
 }
 
 // The lights that reach every point from every side come first, since the paths add them where they leave the world.
-bool TraceScene3D::makeLights(std::span<const lighting3d::Light3D> worldLights) {
+bool TraceScene3D::makeLights(std::span<const lighting3d::Light3D> seen, LightList& list) {
     using Type = lighting3d::Light3D::Type;
     nextLightRecords.clear();
     std::uint32_t surroundingCount = 0;
     for (const bool surrounding : {true, false}) {
-        for (const lighting3d::Light3D& light : worldLights) {
+        for (const lighting3d::Light3D& light : seen) {
             const bool everySide = light.type == Type::Ambient || light.type == Type::Hemisphere;
             if (everySide == surrounding && light.visible && light.intensity > 0.0F) {
                 const std::array<Words, kLightVectors> record = makeLight(light);
@@ -579,13 +593,21 @@ bool TraceScene3D::makeLights(std::span<const lighting3d::Light3D> worldLights) 
         }
     }
 
-    if (nextLightRecords == lightRecords) {
+    if (nextLightRecords == list.records) {
         return false;
     }
 
-    lightRecords.swap(nextLightRecords);
-    lights.surrounding = surroundingCount;
-    lights.count = static_cast<std::uint32_t>(lightRecords.size() / kLightVectors);
+    core::Fnv1a<std::uint64_t> digest;
+    for (const Words& vector : nextLightRecords) {
+        for (const std::uint32_t word : vector) {
+            digest.mix(word);
+        }
+    }
+
+    list.records.swap(nextLightRecords);
+    list.lights.surrounding = surroundingCount;
+    list.lights.count = static_cast<std::uint32_t>(list.records.size() / kLightVectors);
+    list.lights.digest = digest.getValue();
     return true;
 }
 

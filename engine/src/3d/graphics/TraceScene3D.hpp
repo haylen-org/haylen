@@ -48,11 +48,12 @@ class TraceScene3D final {
         Unsupported,
     };
 
-    // Where the records of the lights stand: the first vector of them, their count, and how many of them light from every side, which come first.
+    // Where the records of the lights of a view stand: the first vector of them, their count, and how many of them light from every side, which come first, with a hash of what they hold.
     struct Lights {
         std::uint32_t first = 0;
         std::uint32_t count = 0;
         std::uint32_t surrounding = 0;
+        std::uint64_t digest = 0;
     };
 
     // The vectors of the record of a light.
@@ -66,8 +67,8 @@ class TraceScene3D final {
     // Whether the device runs the programs that read a scene.
     [[nodiscard]] static bool canTrace(const gpu::Device::Capabilities& capabilities) noexcept;
 
-    // Brings the buffers up to date before the passes of the frame, with the lights of the world as the air dims them and whether an instance of the world changed since the frame before.
-    void update(const RenderWorld3D& world, std::span<const lighting3d::Light3D> worldLights, bool changed, std::uint64_t frame);
+    // Brings the buffers up to date before the passes of the frame, with the lights of the world as each view that traces it sees them and whether an instance of the world changed since the frame before.
+    void update(const RenderWorld3D& world, std::span<const std::span<const lighting3d::Light3D>> seenLights, bool changed, std::uint64_t frame);
 
     // Records the copies of the textures that changed, before the paths of the frame run.
     void renderTextures();
@@ -79,12 +80,14 @@ class TraceScene3D final {
         return reason;
     }
 
-    // Grows with everything that changes what a path finds.
+    // Grows with everything that changes what a path finds besides the lights.
     [[nodiscard]] std::uint64_t getRevision() const noexcept {
         return revision + textures.getRevision();
     }
-    [[nodiscard]] const Lights& getLights() const noexcept {
-        return lights;
+
+    // The lights of a view, by the place of its list in the last update, for a scene that is ready.
+    [[nodiscard]] const Lights& getLights(std::size_t list) const noexcept {
+        return lightLists[list].lights;
     }
 
     // Whether the paths show the surface of the instance at the place in the stead of its draw, or show a finer level of the thing that the instance stands for, for a scene that is ready.
@@ -165,6 +168,12 @@ class TraceScene3D final {
         std::size_t vector = 0;
     };
 
+    // The lights of the world as one view sees them, since the air dims them by the height of its eye.
+    struct LightList {
+        std::vector<Words> records;
+        Lights lights{};
+    };
+
     // Forgets the instances, whose tree a worker may still build.
     void restart() noexcept;
 
@@ -202,10 +211,10 @@ class TraceScene3D final {
     void copyVectors(const SceneMesh& mesh, Part part, std::span<const Words> vectors);
 
     // Writes the materials, the materials of the submeshes and the lights that changed. Returns whether the device holds them.
-    [[nodiscard]] bool writeRecords(std::span<const lighting3d::Light3D> worldLights);
+    [[nodiscard]] bool writeRecords(std::span<const std::span<const lighting3d::Light3D>> seenLights);
 
-    // Makes the records of the lights. Returns whether they hold other light than before.
-    [[nodiscard]] bool makeLights(std::span<const lighting3d::Light3D> worldLights);
+    // Makes the records of the lights of a view. Returns whether they hold other light than before.
+    [[nodiscard]] bool makeLights(std::span<const lighting3d::Light3D> seen, LightList& list);
     [[nodiscard]] static std::array<Words, kLightVectors> makeLight(const lighting3d::Light3D& light) noexcept;
 
     [[nodiscard]] static const std::vector<Words>& getVectors(const TraceMesh3D& mesh, Part part) noexcept;
@@ -251,9 +260,8 @@ class TraceScene3D final {
     std::vector<Words> scratch;
 
     std::vector<Words> entryRecords;
-    std::vector<Words> lightRecords;
+    std::vector<LightList> lightLists;
     std::vector<Words> nextLightRecords;
-    Lights lights;
     core::LifetimeSource owner;
 };
 

@@ -23,6 +23,7 @@
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/3d/graphics/Primitives3D.hpp"
+#include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/SceneManager.hpp"
@@ -172,7 +173,8 @@ class GpuTraceScene3DTest : public test::Renderer3DFixture {
         bool followed = false;
         // clang-format off
         auto drawing = std::make_shared<test::DrawingScene>([&](core::Engine& running) {
-            scene.update(*world, world->getLights(), false, ++frame);
+            const std::array<std::span<const lighting3d::Light3D>, 1> seen{world->getLights()};
+            scene.update(*world, seen, false, ++frame);
             if (followed || scene.getState() != TraceScene3D::State::Ready || !program.isReady(device)) {
                 return;
             }

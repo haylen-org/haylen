@@ -59,10 +59,11 @@ class PathTracer3D final {
         friend bool operator==(const Sky&, const Sky&) = default;
     };
 
-    // What the image of a frame shows, through the matrices of a camera without jitter, and the last times that the frames took.
+    // What the image of a frame shows, with the place of the lights of the view among the lists of the scene, through the matrices of a camera without jitter, and the last times that the frames took.
     struct Frame {
         const PathTracing3D& options;
         const TraceScene3D& scene;
+        std::size_t lightList = 0;
         const math::Mat4& viewMatrix;
         const math::Mat4& projection;
         float nearPlane = 0.0F;
@@ -132,6 +133,7 @@ class PathTracer3D final {
         int bounces = 0;
         std::uint32_t layers = 0;
         std::uint64_t sceneRevision = 0;
+        std::uint64_t lights = 0;
         std::optional<Sky> sky;
 
         friend bool operator==(const Subject&, const Subject&) = default;

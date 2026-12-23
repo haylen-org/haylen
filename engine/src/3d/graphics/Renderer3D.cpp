@@ -1122,8 +1122,9 @@ struct Renderer3D::State {
         bool coarse = false;
         bool measuredRates = false;
 
-        // Whether the view traces paths, why its camera cannot, the image that the paths gather, and the scene whose surfaces that image shows in the stead of their draws, none while the view draws them.
+        // Whether the view traces paths, the place of its lights among the lists of the scene of its world, why its camera cannot trace, the image that the paths gather, and the scene whose surfaces that image shows in the stead of their draws, none while the view draws them.
         bool traces = false;
+        std::size_t lightList = 0;
         std::string_view pathRefusal{};
         std::unique_ptr<PathTracer3D> tracer;
         const TraceScene3D* traced = nullptr;
@@ -2470,6 +2471,9 @@ struct Renderer3D::State {
     // The active view of each world that the last frame showed, which leaves with the next frame.
     std::vector<std::pair<std::weak_ptr<const RenderWorld3D>, ActiveView>> activeViews;
     std::optional<TraceMeshes3D> traceMeshes;
+
+    // The lights of a world as each view that traces it sees them, while its scene takes them.
+    std::vector<std::span<const lighting3d::Light3D>> tracedLights;
     std::vector<WorldBuffer> buffers;
     std::vector<std::uint32_t> changedRecords;
     std::vector<std::uint8_t> recordMarks;
@@ -4040,15 +4044,19 @@ void Renderer3D::State::choosePaths(View& view, const Sight& sight) {
     }
 }
 
-// The scenes of the worlds whose views trace paths take what changed in their worlds, with the lights as the first of those views sees them, and those of the others leave.
+// The scenes of the worlds whose views trace paths take what changed in their worlds, with the lights as each of those views sees them, and those of the others leave.
 void Renderer3D::State::updateScenes() {
-    const std::span<const View> drawn = std::span<const View>(views).first(viewCount);
     for (std::size_t index = 0; index < buffers.size(); ++index) {
         WorldBuffer& buffer = buffers[index];
-        // clang-format off
-        const auto traced = std::ranges::find_if(drawn, [index](const View& view) { return view.traces && view.buffer == index; });
-        // clang-format on
-        if (!buffer.drawn || traced == drawn.end()) {
+        tracedLights.clear();
+        for (View& view : std::span(views).first(viewCount)) {
+            if (view.traces && view.buffer == index) {
+                view.lightList = tracedLights.size();
+                tracedLights.push_back(getLights(view));
+            }
+        }
+
+        if (!buffer.drawn || tracedLights.empty()) {
             buffer.scene.reset();
             continue;
         }
@@ -4061,7 +4069,7 @@ void Renderer3D::State::updateScenes() {
             buffer.scene = std::make_unique<TraceScene3D>(device, composer, jobs, shaders, *traceMeshes);
         }
 
-        buffer.scene->update(*buffer.world.lock(), getLights(*traced), buffer.changed, frame);
+        buffer.scene->update(*buffer.world.lock(), tracedLights, buffer.changed, frame);
     }
 
     if (traceMeshes) {
@@ -4086,6 +4094,7 @@ void Renderer3D::State::planPaths(View& view, const WorldBuffer& buffer) {
     PathTracer3D::Frame planned{
         .options = *view.camera.pathTracing,
         .scene = *buffer.scene,
+        .lightList = view.lightList,
         .viewMatrix = view.viewMatrix,
         .projection = view.steadyProjection,
         .nearPlane = view.camera.nearPlane,

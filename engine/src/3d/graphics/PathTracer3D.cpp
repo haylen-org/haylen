@@ -70,6 +70,7 @@ void PathTracer3D::update(const Programs& programs, const Frame& frame) {
         .bounces = frame.options.bounces,
         .layers = frame.layers,
         .sceneRevision = frame.scene.getRevision(),
+        .lights = frame.scene.getLights(frame.lightList).digest,
         .sky = frame.sky,
     };
     if (shown != subject) {
@@ -278,7 +279,7 @@ PathTracer3D::ParamsBlock PathTracer3D::makeBlock(const Frame& frame) {
         block.sky = {frame.sky->diffuse, frame.sky->reflected, static_cast<float>(frame.sky->lastLevel), 1.0F};
     }
 
-    const TraceScene3D::Lights& lights = frame.scene.getLights();
+    const TraceScene3D::Lights& lights = frame.scene.getLights(frame.lightList);
     block.lights = {static_cast<std::int32_t>(lights.first), static_cast<std::int32_t>(lights.count), 0, static_cast<std::int32_t>(lights.surrounding)};
     return block;
 }
