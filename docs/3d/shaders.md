@@ -11,6 +11,7 @@ This guide helps to pick the kind of shader for a look of 3D that the options of
 | A surface that shades in its own way, such as cells of ink or velvet. | A surface shader with a [light hook](surfaces.md#coverage-and-light-hooks). | The choice of lights with their shadows, and every pass. |
 | A vertex and a fragment stage written whole, such as a port of a shader that exists. | A [raw shader](raw-shaders.md) | The place of the draw in the passes, with the depth and the shadow of the mesh. |
 | The image of a view, such as scanlines, a vignette or an outline over everything. | A [post material](post-processing.md#post-materials) | The passes before and after it, with the depth and the normals of the surfaces. |
+| The edges of a view, smoothed in a way of its own. | An [antialiasing material](rendering.md#an-antialiasing-of-an-app) | The jitter, the motion and the history of the view. |
 | Numbers that no surface shows, such as the positions of a hundred thousand sparks. | A [compute program](../graphics/shaders.md) | The order of the work of the GPU. |
 
 Start with the first row that gives the look. A surface shader costs little code and takes every light, shadow and effect that the engine gains, while a raw shader takes only what it writes by itself.

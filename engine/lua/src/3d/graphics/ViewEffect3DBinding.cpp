@@ -3,6 +3,7 @@
 #include <lua.hpp>
 
 #include "3d/graphics/AmbientOcclusion3DBinding.hpp"
+#include "3d/graphics/AntialiasingMaterial3DBinding.hpp"
 #include "3d/graphics/ContactShadows3DBinding.hpp"
 #include "3d/graphics/Fxaa3DBinding.hpp"
 #include "3d/graphics/ScreenGlobalIllumination3DBinding.hpp"
@@ -48,6 +49,10 @@ std::shared_ptr<haylen::graphics3d::Antialiasing3D> ViewEffect3DBinding::checkAn
 
     if (lua::Userdata::test<haylen::graphics3d::Smaa3D>(L, index) != nullptr) {
         return lua::Userdata::checkShared<haylen::graphics3d::Smaa3D>(L, index);
+    }
+
+    if (lua::Userdata::test<haylen::graphics3d::AntialiasingMaterial3D>(L, index) != nullptr) {
+        return lua::Userdata::checkShared<haylen::graphics3d::AntialiasingMaterial3D>(L, index);
     }
 
     luaL_typeerror(L, index, "an antialiasing of 3D views");

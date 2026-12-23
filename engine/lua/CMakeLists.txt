@@ -425,6 +425,7 @@ haylen_add_plugin_module(haylen.animation3d PLUGIN haylen.animation3d CLASS hayl
 )
 haylen_add_plugin_module(haylen.graphics3d PLUGIN haylen.graphics3d CLASS haylen::lua::modules::Graphics3DModule HEADER haylen/lua/modules/Graphics3DModule.hpp SOURCES
   src/3d/graphics/AmbientOcclusion3DBinding.cpp
+  src/3d/graphics/AntialiasingMaterial3DBinding.cpp
   src/3d/graphics/Anchor3DBinding.cpp
   src/3d/graphics/Behavior3DBinding.cpp
   src/3d/graphics/BehaviorCall3DBinding.cpp

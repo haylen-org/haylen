@@ -37,6 +37,7 @@
 #include "haylen/3d/graphics/Afterimage3D.hpp"
 #include "haylen/3d/graphics/AmbientOcclusion3D.hpp"
 #include "haylen/3d/graphics/Anchor3D.hpp"
+#include "haylen/3d/graphics/AntialiasingMaterial3D.hpp"
 #include "haylen/3d/graphics/Ascii3D.hpp"
 #include "haylen/3d/graphics/Bend3D.hpp"
 #include "haylen/3d/graphics/Billboard3D.hpp"
@@ -2393,7 +2394,7 @@ TEST_P(GpuRenderer3DTest, CapturesTheSameImageInTilesAsInOneTile) {
     EXPECT_EQ(differing, 0);
 }
 
-// A slanted white triangle on black, drawn with one sample in each pixel, shows hard steps alone, and smooth edges through temporal antialiasing, whose jitter gathers samples over the frames into the light that each pixel covers, and through fast approximate antialiasing, which smooths the steps of one frame.
+// A slanted white triangle on black, drawn with one sample in each pixel, shows hard steps alone, and smooth edges through temporal antialiasing, whose jitter gathers samples over the frames into the light that each pixel covers, and through fast approximate antialiasing, which smooths the steps of one frame. A shader of an app that gathers its own jitter in the history of its material smooths them too.
 TEST_P(GpuRenderer3DTest, SmoothsTheEdgesOfSurfacesWithTheAntialiasingOfTheCamera) {
     graphics3d::MeshData3D data;
     data.positions = {{-1.7F, -2.0F, 0.0F}, {2.0F, -1.3F, 0.0F}, {-0.6F, 2.0F, 0.0F}};
@@ -2436,6 +2437,15 @@ TEST_P(GpuRenderer3DTest, SmoothsTheEdgesOfSurfacesWithTheAntialiasingOfTheCamer
     EXPECT_GT(countPartial(morphed), kSize / 2);
     expectColor(morphed, kSize / 2, kSize / 2, math::Color::white());
     expectColor(morphed, 1, 1, math::Color::black());
+
+    const graphics::Shader shader = graphics::Shader::parse(core::EmbeddedFiles::getAntialiasingGatherShader());
+    const graphics3d::AntialiasingMaterial3D::Options options{.shader = shader, .jitter = {{-0.375F, -0.125F}, {0.125F, -0.375F}, {0.375F, 0.125F}, {-0.125F, 0.375F}}};
+    const core::Connection connection = fixture->engine().getService<graphics3d::Renderer3D>().addAntialiasing("gathered", std::make_shared<graphics3d::AntialiasingMaterial3D>(fixture->engine().getGraphics(), options));
+    camera.antialiasing = "gathered";
+    const graphics::Image written = readScene({}, kSettleFrames);
+    EXPECT_GT(countPartial(written), kSize);
+    expectColor(written, kSize / 2, kSize / 2, math::Color::white());
+    expectColor(written, 1, 1, math::Color::black());
 }
 
 // The edge of a white wall that leans a little off the vertical draws long stairs, which subpixel morphological antialiasing turns into a ramp of partial light along each stair, while the same edge upright keeps every pixel fully lit or dark.

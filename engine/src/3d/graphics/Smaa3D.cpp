@@ -158,7 +158,7 @@ std::vector<std::string> Smaa3D::getTileChanges(int reach) const {
 Antialiasing3D::Result Smaa3D::render(const Frame& frame) {
     State& current = *state;
     current.loadShader(frame.shaders);
-    const int views = frame.views;
+    const int views = frame.getViews();
     const State::Images& images = current.prepareImages(frame.view, frame.width, frame.height, views);
     const Options& options = current.options;
     const gpu::Device::Sampler nearest = current.device.getSampler({.filter = graphics::Texture::Filter::Nearest});

@@ -51,6 +51,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   3d/animation/Timeline3DTests.cpp
   3d/gltf/GltfTests.cpp
   3d/graphics/Anchor3DTests.cpp
+  3d/graphics/AntialiasingMaterial3DTests.cpp
   3d/graphics/Behavior3DTests.cpp
   3d/graphics/Billboard3DTests.cpp
   3d/graphics/Camera3DTests.cpp

@@ -105,8 +105,8 @@ Antialiasing3D::Result Fxaa3D::render(const Frame& frame) {
     bindings.textures[0] = frame.light;
     bindings.samplers[0] = current.device.getSampler({.filter = graphics::Texture::Filter::Linear, .mipmaps = false});
     const gpu::Device::ColorAttachment output{.image = frame.output, .load = gpu::Device::Load::DontCare};
-    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(current.device, *current.shader, 0, "fxaa3d", {}, frame.format, gpu::Device::ColorMask::All, frame.views);
-    ScreenPass3D::draw(current.device, frame.composer, output, frame.width, frame.height, pipeline, bindings, std::as_bytes(std::span(&block, 1)), "haylen-fxaa3d-pass", frame.views);
+    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(current.device, *current.shader, 0, "fxaa3d", {}, frame.format, gpu::Device::ColorMask::All, frame.getViews());
+    ScreenPass3D::draw(current.device, frame.composer, output, frame.width, frame.height, pipeline, bindings, std::as_bytes(std::span(&block, 1)), "haylen-fxaa3d-pass", frame.getViews());
     if (!frame.additive.isValid()) {
         return {.light = frame.output, .settling = false};
     }
@@ -116,8 +116,8 @@ Antialiasing3D::Result Fxaa3D::render(const Frame& frame) {
     bindings.textures[1] = frame.additive;
     bindings.samplers[1] = bindings.samplers[0];
     const gpu::Device::ColorAttachment added{.image = frame.additiveOutput, .load = gpu::Device::Load::DontCare};
-    const gpu::Device::Pipeline adding = ScreenPass3D::getPipeline(current.device, *current.shader, 1, "fxaa3d", additive, frame.format, gpu::Device::ColorMask::All, frame.views);
-    ScreenPass3D::draw(current.device, frame.composer, added, frame.width, frame.height, adding, bindings, std::as_bytes(std::span(&block, 1)), "haylen-fxaa3d-added-pass", frame.views);
+    const gpu::Device::Pipeline adding = ScreenPass3D::getPipeline(current.device, *current.shader, 1, "fxaa3d", additive, frame.format, gpu::Device::ColorMask::All, frame.getViews());
+    ScreenPass3D::draw(current.device, frame.composer, added, frame.width, frame.height, adding, bindings, std::as_bytes(std::span(&block, 1)), "haylen-fxaa3d-added-pass", frame.getViews());
     return {.light = frame.output, .additive = frame.additiveOutput, .settling = false};
 }
 

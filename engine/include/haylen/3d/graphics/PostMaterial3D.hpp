@@ -72,11 +72,6 @@ class PostMaterial3D final : public PostEffect3D {
   private:
     struct State;
 
-    static void checkShader(const graphics::Shader& shader);
-    static void checkPass(const Pass& pass, bool last);
-
-    void drawPasses(const Frame& frame, const graphics::ShaderValues& values, gpu::Device::Image source, gpu::Device::Image target, std::string_view label);
-
     std::unique_ptr<State> state;
 };
 

@@ -359,7 +359,59 @@ graphics3d.addAntialiasing('sharp', sharp, {owner = self})
 camera.antialiasing = 'sharp'
 ```
 
-A view holds still while it draws the same camera, instances, lights, meshes, materials and pixels of the textures it reads, and a change of any of them starts the gathering over. Setting a light, the options of a material or a value of its shader to what it already holds is no change, so an app that sets them in every frame, such as a lamp that follows an object that stands still, keeps its view still. The [camera controls](cameras.md#camera-controls) land their cameras exactly where they ease to, so a view that a control moves holds still once nothing moves the control. A view that reads a render target, whose pixels the GPU may draw in any frame, never holds still. While a view holds still and its effects keep their results, as [history and motion](post-processing.md#history-and-motion) describes, temporal antialiasing gathers the plain average of the frames without clipping its history, and once it gathered 64 frames, eight times every offset of the jitter, the view keeps that image while it holds still and draws without jitter, so a still view shows a still image and the effects of the lens, which read its depth, hold still with it. An app that redraws on change keeps drawing until then. The counter `settledViews3D` of the rendering statistics of [`debug.stats()`](../lua-api/debug.md#debugstats) counts the views of the last frame that settled: they hold still, and their effects and their antialiasing gathered every frame they need, so the next frames draw the same image while nothing changes. A view whose camera has an `autoExposure` counts once it gathered, while its exposure may still move toward the one that its scene takes, which the view measures on the GPU without waiting for it. A tool that compares the frames of a still view waits until it counts every view of `views3D`. The counter `stillViews3D` counts the views that held still since the frame before, so a view that never settles while it counts there still gathers, and a view that never counts there moves in every frame, such as one whose app turns an object. The jitter of a view and the noise of its effects follow the count of the frames that the view drew, from its first frame, so a view draws the same sequence of frames whatever the engine drew before it, and two runs of the same scene give the same images. An app or a plugin adds a method of its own with [`graphics3d.addAntialiasing`](../lua-api/graphics3d.md#graphics3daddantialiasingname-antialiasing-options), or in C++ with `Renderer3D::addAntialiasing` and a class that implements `Antialiasing3D`, the interface that the built-in methods implement, which can ask the view for the motion of its surfaces and a jitter of its own. In a view that clears only its depth and keeps the light that adds to what lies behind it, the frame hands the method that light in `additive`, with `additiveOutput` for its result, and the method smooths it as it smooths the light and returns it next to the light, as the built-in methods do. A method that jitters and stops settling while the view holds still shows the image it kept, and the view draws without jitter until something changes.
+A view holds still while it draws the same camera, instances, lights, meshes, materials and pixels of the textures it reads, and a change of any of them starts the gathering over. Setting a light, the options of a material or a value of its shader to what it already holds is no change, so an app that sets them in every frame, such as a lamp that follows an object that stands still, keeps its view still. The [camera controls](cameras.md#camera-controls) land their cameras exactly where they ease to, so a view that a control moves holds still once nothing moves the control. A view that reads a render target, whose pixels the GPU may draw in any frame, never holds still. While a view holds still and its effects keep their results, as [history and motion](post-processing.md#history-and-motion) describes, temporal antialiasing gathers the plain average of the frames without clipping its history, and once it gathered 64 frames, eight times every offset of the jitter, the view keeps that image while it holds still and draws without jitter, so a still view shows a still image and the effects of the lens, which read its depth, hold still with it. An app that redraws on change keeps drawing until then. The counter `settledViews3D` of the rendering statistics of [`debug.stats()`](../lua-api/debug.md#debugstats) counts the views of the last frame that settled: they hold still, and their effects and their antialiasing gathered every frame they need, so the next frames draw the same image while nothing changes. A view whose camera has an `autoExposure` counts once it gathered, while its exposure may still move toward the one that its scene takes, which the view measures on the GPU without waiting for it. A tool that compares the frames of a still view waits until it counts every view of `views3D`. The counter `stillViews3D` counts the views that held still since the frame before, so a view that never settles while it counts there still gathers, and a view that never counts there moves in every frame, such as one whose app turns an object. The jitter of a view and the noise of its effects follow the count of the frames that the view drew, from its first frame, so a view draws the same sequence of frames whatever the engine drew before it, and two runs of the same scene give the same images. An app or a plugin adds a method of its own as a [shader](#an-antialiasing-of-an-app), or in C++ with `Renderer3D::addAntialiasing` and a class that implements `Antialiasing3D`, the interface that the built-in methods implement, which can ask the view for the motion of its surfaces and a jitter of its own. In a view that clears only its depth and keeps the light that adds to what lies behind it, the frame hands the method that light in `additive`, with `additiveOutput` for its result, and the method smooths it as it smooths the light and returns it next to the light, as the built-in methods do. A method that jitters and stops settling while the view holds still shows the image it kept, and the view draws without jitter until something changes.
+
+### An antialiasing of an app
+
+An app writes an antialiasing of its own as an antialiasing material, a shader that draws the smooth light of each pixel. It is written like a [post material](post-processing.md#post-materials), with the same blocks for the light, the depth and the motion of the view, and includes `haylen/3d/antialiasing3d.glsl` instead, whose blocks give it two things more:
+
+| Block | Function | What it tells |
+| --- | --- | --- |
+| `haylen_antialiasing3d_frame` | `haylen_antialiasing_jitter()` | Where the samples of this frame lie from the center of each pixel, as a share of the image. |
+| `haylen_antialiasing3d_frame` | `haylen_antialiasing_previous_jitter()` | Where the samples of the frame before lay. |
+| `haylen_antialiasing3d_frame` | `haylen_antialiasing_compressed()` | Whether the light is compressed as `x / (1 + x)`, as in a view of 8 bits. |
+| `haylen_antialiasing3d_history` | `haylen_antialiasing_has_history()` | Whether the history holds the frame before, which it does not in the first frame and after a cut. |
+| `haylen_antialiasing3d_history` | `haylen_antialiasing_read_history(place)` | The light that the material drew in the frame before at a place from 0 to 1. |
+| `haylen_antialiasing3d_history` | `haylen_antialiasing_still_frames()` | The frames in a row that the history gathered while the view held still, 0 while it moves. |
+
+The block of the history holds the functions of the frame too, so a stage pastes one of the two. The uniform blocks of the source start at binding 3 and its textures at binding 6. This material gathers four samples of each pixel over four frames. While the view moves, the share `feedback` of the light comes from where the surface lay in the history, and while it holds still, each frame takes an equal part:
+
+```glsl
+@include haylen/3d/antialiasing3d.glsl
+
+@fs gather_fs
+@include_block haylen_post3d_fragment
+@include_block haylen_post3d_motion
+@include_block haylen_antialiasing3d_history
+
+layout(binding=3) uniform gather_params {
+    float feedback;
+};
+
+vec4 haylen_post(HaylenPost p) {
+    if (!haylen_antialiasing_has_history()) {
+        return p.color;
+    }
+    float still = haylen_antialiasing_still_frames();
+    float share = still > 0.0 ? still / (still + 1.0) : feedback;
+    return mix(p.color, haylen_antialiasing_read_history(p.uv - haylen_post_read_motion(p.uv)), share);
+}
+@include_block haylen_post3d_main
+@end
+
+@program gather haylen_post3d_vs gather_fs
+```
+
+```lua
+local gather = graphics3d.newAntialiasingMaterial(assets.shader('shaders/gather.shader'), {
+    jitter = {m.vec2(-0.375, -0.125), m.vec2(0.125, -0.375), m.vec2(0.375, 0.125), m.vec2(-0.125, 0.375)},
+    feedback = 0.9,
+})
+graphics3d.addAntialiasing('gather', gather, {owner = self})
+camera.antialiasing = 'gather'
+```
+
+The engine keeps the history of each view, which starts over after a cut and a change of its size, and it stops drawing the material once a still view gathered whole turns of the `jitter` and of the noise of the effects. A shader without the block of the history smooths each frame alone and takes no `jitter`, since nothing would gather its samples. In C++ the class is `AntialiasingMaterial3D`.
 
 ### The frame data of upscalers
 

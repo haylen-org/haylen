@@ -4279,6 +4279,7 @@ void Renderer3D::State::antialias(View& view) {
     }
 
     const bool moving = view.motion.isValid();
+    std::array<ViewEffect3D::Eye, gpu::Device::kMultiviewViews> storage{};
     const Antialiasing3D::Frame input{
         .device = device,
         .composer = composer,
@@ -4287,7 +4288,7 @@ void Renderer3D::State::antialias(View& view) {
         .tier = tier,
         .view = static_cast<std::size_t>(&view - views.data()),
         .frame = getEffectFrame(view),
-        .views = getViews(view),
+        .eyes = makeEyes(view, false, storage),
         .width = view.width,
         .height = view.height,
         .format = view.format,
@@ -4304,10 +4305,12 @@ void Renderer3D::State::antialias(View& view) {
         .history = view.history,
         .stillFrames = view.settledFrames,
         .exposure = view.exposure,
+        .pixelsPerPoint = getViewPixelsPerPoint(view),
         .autoExposure = getAutoExposure(view),
         .reactive = view.reactive.get(),
         .color = view.colors.get(),
         .tile = view.tile,
+        .parameters = parameters,
     };
     const Antialiasing3D::Result result = view.antialiasing->render(input);
     if (view.keepsAdded && !result.additive.isValid()) {

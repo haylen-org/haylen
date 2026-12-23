@@ -101,7 +101,7 @@ TEST_F(PostMaterial3DTest, RefusesAShaderThatItCannotRun) {
         PostMaterial3D refused(graphics, {.shader = samples});
         FAIL() << "A shader with a multisampled texture made a post material.";
     } catch (const std::invalid_argument& error) {
-        EXPECT_STREQ(error.what(), "The shader \"samples\" declares the multisampled texture \"view_samples\", which no post material binds. Declare it as a \"texture2D\" to sample a texture of the material.");
+        EXPECT_STREQ(error.what(), "The shader \"samples\" declares the multisampled texture \"view_samples\", which a post material cannot bind. Declare it as a \"texture2D\" to sample a texture of the material.");
     }
 }
 
@@ -226,7 +226,7 @@ TEST_F(PostMaterial3DTest, RefusesPassesThatItCannotDraw) {
     };
     // clang-format on
 
-    EXPECT_EQ(refuse({{.features = {"blur"}, .scale = 2}, {}}), "The shader \"post-glow\" holds no variant of its program \"glow\" with the features \"blur\", which pass 1 of the post material draws. Declare the features with \"@feature\" and the variant with \"@variants\" in its source.");
+    EXPECT_EQ(refuse({{.features = {"blur"}, .scale = 2}, {}}), "The shader \"post-glow\" holds no variant of its program \"glow\" with the features \"blur\", which pass 1 of a post material draws. Declare the features with \"@feature\" and the variant with \"@variants\" in its source.");
     EXPECT_EQ(refuse({{.features = {"bright"}, .scale = 17}, {}}), "The scale of a pass of a post material divides the size of the view and must be a whole number from 1 to 16.");
     EXPECT_EQ(refuse({{.features = {"bright"}, .scale = 2}}), "The last pass of a post material draws the image of the view, so its scale must be 1.");
     EXPECT_EQ(refuse({{.features = {"bright"}, .scale = 2}, {}}), "");

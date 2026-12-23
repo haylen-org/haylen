@@ -29,12 +29,12 @@ class PostMaterial3DBinding final {
     // Creates a post material with `newPostMaterial(shader, [options])`, whose options are its `stage`, its `passes` and the values of its uniforms and textures by name.
     static int create(lua_State* L);
 
+    // Reads the list of the option `passes` of the table at the index, each a table of the `features` of its variant and its `scale`, which antialiasing materials take too.
+    [[nodiscard]] static std::vector<haylen::graphics3d::PostMaterial3D::Pass> readPasses(lua_State* L, int index);
+
   private:
     static constexpr std::array<std::string_view, 2> kOptionFields{"stage", "passes"};
     static constexpr std::array<std::string_view, 2> kPassFields{"features", "scale"};
-
-    // Reads the list of the option `passes` of the table at the index, each a table of the `features` of its variant and its `scale`.
-    [[nodiscard]] static std::vector<haylen::graphics3d::PostMaterial3D::Pass> readPasses(lua_State* L, int index);
 
     // Reads the values that a camera gives the material from the table at the index, which start from the values of the material, and pushes them as a table of every uniform and every texture that they set.
     [[nodiscard]] static haylen::graphics3d::PostMaterial3D::Settings readSettings(lua_State* L, int index, const haylen::graphics3d::PostMaterial3D& material);

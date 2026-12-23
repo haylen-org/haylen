@@ -28,13 +28,13 @@ math::Vec2 ContractAntialiasing3D::getJitter(std::uint64_t frame) const {
 Antialiasing3D::Result ContractAntialiasing3D::render(const Frame& frame) {
     const DepthConvention3D depth = DepthConvention3D::of(frame.device.getGpu().getCapabilities());
     const math::Vec2 size{static_cast<float>(frame.width), static_cast<float>(frame.height)};
-    const bool stereo = frame.views == 2;
+    const bool stereo = frame.getViews() == 2;
     const math::Mat4 view = stereo ? frame.camera.getEyeViewMatrix(Camera3D::Eye::Left) : frame.camera.getViewMatrix();
     const math::Mat4 projection = stereo ? frame.camera.getEyeProjectionMatrix(Camera3D::Eye::Left, size, depth.depthRange, depth.reversedDepth) : frame.camera.getProjectionMatrix(size, depth.depthRange, depth.reversedDepth);
     const Antialiasing3DClient::Frame sent{
         .view = frame.view,
         .frame = frame.frame,
-        .views = static_cast<std::uint32_t>(frame.views),
+        .views = static_cast<std::uint32_t>(frame.getViews()),
         .size = size,
         .compresses = frame.compresses,
         .light = frame.light.id,

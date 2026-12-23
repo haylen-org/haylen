@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -20,6 +21,8 @@ class FrameComposer;
 
 namespace haylen::graphics3d {
 
+class Parameters3D;
+
 // A way to smooth the edges of a 3D view after the view drew its light and its samples resolved, before its light reaches its destination, such as a filter that finds the edges of one frame or a method that gathers samples over frames. Views take a method by the name of `Camera3D::antialiasing`, which it took with `Renderer3D::addAntialiasing`, the built-in ones the same way as those of plugins, and every later step of the view, its exposure, the history of its effects and its output, reads the light that the method returns. A method that gathers samples over frames asks the view to offset its samples by a jitter of its own in every frame, and to draw the motion of each pixel into the G-buffer of the view. Every method runs on the frame thread.
 class Antialiasing3D {
   public:
@@ -33,7 +36,7 @@ class Antialiasing3D {
         bool color = false;
     };
 
-    // What a method reads of a view: the devices it draws with, the shader packages of 3D of the app, the camera, the tier of the renderer, the slot of the view, which keeps its number while the view draws in later frames, so a method keeps its own images for each slot, the count of the frames that the slot drew before this one, from 0 in its first frame, which the jitter follows, the count of the views of the view, 1, or 2 for a view of two eyes, whose images are arrays of two layers, one for each eye, which the method draws in passes of two views, the size of each eye in pixels and the format of its light, whether that light is compressed as x / (1 + x), as in a view of 8 bits, the image of the light of the view, one sample of light times the exposure in each pixel, premultiplied by its alpha, and an image of the same size and format that the method may write its result into. A view whose camera clears only its depth holds in `additive` the light that its blended surfaces and effects add to what lies behind the view where it has some, as `PostEffect3D::Frame` describes it, with `additiveOutput` for its result, which the method smooths as it smooths the light, and both are empty in every other view. Where the method asked for them, the depth image of the G-buffer with the depth it holds where no surface drew, and the motion image, which holds in each pixel the distance in pixels it moved since the frame before, current minus previous, in its red and green channels, without the jitter of either frame. The jitter of the frame and of the frame before are the offsets in pixels, right and down, that the method asked for, `history` is false in the first frame of a slot, after the view changed its size and after a cut of its camera, when the frames before show something else, and `stillFrames` counts the frames in a row whose light changed only by the jitter: they drew the same camera, instances, surfaces and lights, and the effects of the view kept their results, so a method may gather them as one image. The exposure is the exposure of the camera, which the light already carries, and where the camera adapts its exposure, `autoExposure` is the image of one texel whose red channel holds in stops the automatic exposure that the output applied over it in the frame before, once a frame measured it. Where the method asked for them, the reactive mask holds in its red channel how much the blended surfaces whose materials write it cover each pixel in front of the opaque surfaces, from 0 to 1, which the view drew with its surfaces, and `color` is the image of the colors of the view as it lands them on a clear destination of the size of its area, encoded for the display and before any canvas or GUI draws over it, which the view writes once its output drew, after `render` returned, and keeps until the slot draws again, as the frame generation of a GPU vendor reads it with the frame that the presenter presents. The tile places the view in the image it draws a part of, as each tile of a capture does, where the frame counts the frames of the tile so every tile draws the same sequence of noise and jitter.
+    // What a method reads of a view: the devices it draws with, the shader packages of 3D of the app, the camera, the tier of the renderer, the slot of the view, which keeps its number while the view draws in later frames, so a method keeps its own images for each slot, the count of the frames that the slot drew before this one, from 0 in its first frame, which the jitter follows, the eyes of the view, one, or two for a view of two eyes, whose images are arrays of two layers, one for each eye, which the method draws in passes of two views, where the matrices of each eye hold the jitter of the frame and its `reconstruction` turns a depth of its depth image into a distance along the eye, the size of each eye in pixels and the format of its light, whether that light is compressed as x / (1 + x), as in a view of 8 bits, the image of the light of the view, one sample of light times the exposure in each pixel, premultiplied by its alpha, and an image of the same size and format that the method may write its result into. A view whose camera clears only its depth holds in `additive` the light that its blended surfaces and effects add to what lies behind the view where it has some, as `PostEffect3D::Frame` describes it, with `additiveOutput` for its result, which the method smooths as it smooths the light, and both are empty in every other view. Where the method asked for them, the depth image of the G-buffer with the depth it holds where no surface drew, and the motion image, which holds in each pixel the distance in pixels it moved since the frame before, current minus previous, in its red and green channels, without the jitter of either frame. The jitter of the frame and of the frame before are the offsets in pixels, right and down, that the method asked for, `history` is false in the first frame of a slot, after the view changed its size and after a cut of its camera, when the frames before show something else, and `stillFrames` counts the frames in a row whose light changed only by the jitter: they drew the same camera, instances, surfaces and lights, and the effects of the view kept their results, so a method may gather them as one image. The exposure is the exposure of the camera, which the light already carries, `pixelsPerPoint` counts the pixels of the view in a point of the screen, and where the camera adapts its exposure, `autoExposure` is the image of one texel whose red channel holds in stops the automatic exposure that the output applied over it in the frame before, once a frame measured it. Where the method asked for them, the reactive mask holds in its red channel how much the blended surfaces whose materials write it cover each pixel in front of the opaque surfaces, from 0 to 1, which the view drew with its surfaces, and `color` is the image of the colors of the view as it lands them on a clear destination of the size of its area, encoded for the display and before any canvas or GUI draws over it, which the view writes once its output drew, after `render` returned, and keeps until the slot draws again, as the frame generation of a GPU vendor reads it with the frame that the presenter presents. The tile places the view in the image it draws a part of, as each tile of a capture does, where the frame counts the frames of the tile so every tile draws the same sequence of noise and jitter. The parameters are those of the scene, which `Renderer3D::setParameters` sets, while the camera holds those of the view.
     struct Frame {
         graphics::Device& device;
         graphics::FrameComposer& composer;
@@ -42,7 +45,7 @@ class Antialiasing3D {
         Tier3D tier = Tier3D::Modern;
         std::size_t view = 0;
         std::uint64_t frame = 0;
-        int views = 1;
+        std::span<const ViewEffect3D::Eye> eyes;
         int width = 1;
         int height = 1;
         gpu::Device::PixelFormat format = gpu::Device::PixelFormat::Rgba16Float;
@@ -59,10 +62,17 @@ class Antialiasing3D {
         bool history = false;
         std::uint64_t stillFrames = 0;
         float exposure = 1.0F;
+        float pixelsPerPoint = 1.0F;
         gpu::Device::Image autoExposure{};
         gpu::Device::Image reactive{};
         gpu::Device::Image color{};
         ViewTile3D tile{};
+        const Parameters3D& parameters;
+
+        // The count of the views of the passes of the method, one for each eye.
+        [[nodiscard]] int getViews() const noexcept {
+            return static_cast<int>(eyes.size());
+        }
     };
 
     // The image that holds the smooth light of the view, the output of the frame or an image of the method that stays as it is until the method runs again for the slot, the image that holds the smooth added light in a view that has it, and whether the light still changes in a view that holds still, such as while samples gather over frames, so an app that redraws on change keeps drawing. A method that jitters and stops settling while the view holds still shows the result it kept in the frames that follow while the view holds still, which the renderer draws without jitter.

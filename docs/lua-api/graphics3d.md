@@ -114,6 +114,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.addDebugDrawer(name, fn, options)`](#graphics3dadddebugdrawername-fn-options) | A `Connection` | [Debug drawings](#debug-drawings) |
 | [`graphics3d.addToneMapping(name, shader, options)`](#graphics3daddtonemappingname-shader-options) | A `Connection` | [Tone mappings](#tone-mappings) |
 | [`graphics3d.addAntialiasing(name, antialiasing, options)`](#graphics3daddantialiasingname-antialiasing-options) | A `Connection` | [Antialiasing](#antialiasing) |
+| [`graphics3d.newAntialiasingMaterial(shader, options)`](#graphics3dnewantialiasingmaterialshader-options) | A new antialiasing material | [AntialiasingMaterial3D](#antialiasingmaterial3d) |
 | [`graphics3d.newTemporalAntialiasing(options)`](#graphics3dnewtemporalantialiasingoptions) | A new temporal antialiasing | [TemporalAntialiasing3D](#temporalantialiasing3d) |
 | [`graphics3d.newFxaa(options)`](#graphics3dnewfxaaoptions) | A new fast approximate antialiasing | [Fxaa3D](#fxaa3d) |
 | [`graphics3d.newSmaa(options)`](#graphics3dnewsmaaoptions) | A new subpixel morphological antialiasing | [Smaa3D](#smaa3d) |
@@ -1484,7 +1485,7 @@ An antialiasing smooths the edges of a view after its samples resolve, before it
 
 #### graphics3d.addAntialiasing(name, antialiasing, options)
 
-Offers the antialiasing, a `TemporalAntialiasing3D`, an `Fxaa3D` or a `Smaa3D`, to the cameras of 3D views under the name and returns the `Connection` that removes it. Another value raises an argument error that names an antialiasing of 3D views. The antialiasing leaves with its owner, and without one it takes the default owner of the code that adds it.
+Offers the antialiasing, a `TemporalAntialiasing3D`, an `Fxaa3D`, a `Smaa3D` or an [`AntialiasingMaterial3D`](#antialiasingmaterial3d) of a shader of the app, to the cameras of 3D views under the name and returns the `Connection` that removes it. Another value raises an argument error that names an antialiasing of 3D views. The antialiasing leaves with its owner, and without one it takes the default owner of the code that adds it.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -5433,6 +5434,44 @@ graphics3d.addPostEffect('dream', dream, {owner = self})
 camera.post = {effects = {'dream'}}
 ```
 
+## AntialiasingMaterial3D
+
+An antialiasing material, a shader of the app that smooths the edges of a view, such as a filter of one frame or a method that gathers samples over frames, as the [rendering guide](../3d/rendering.md#an-antialiasing-of-an-app) explains. Its property `shader`, which only reads, is its `Shader`. It has the method `material:support()` of every antialiasing. Its uniforms and textures take their values through `set` and `get`, and they also read and write as fields of the material by their names in the source, as those of a [`PostMaterial3D`](#postmaterial3d) do.
+
+### graphics3d.newAntialiasingMaterial(shader, options)
+
+Returns a new `AntialiasingMaterial3D` that runs the shader, a `.shader` package compiled from a source that includes `haylen/3d/antialiasing3d.glsl` and declares one program. The options hold these fields and the values of the uniforms and textures of the shader by their names in the source:
+
+| Field | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `jitter` | list of `Vec2` | `{}` | The offsets of the samples of the view in pixels, right and down, each from -0.5 to 0.5, which the frames take in turns. Up to 64 offsets, and none keeps the samples at the center of each pixel. |
+| `passes` | list of tables | one pass | The passes of the material in order, as [`graphics3d.newPostMaterial`](#graphics3dnewpostmaterialshader-options) takes them. |
+
+```lua
+local assets = require('haylen.assets')
+local graphics3d = require('haylen.graphics3d')
+local m = require('haylen.math')
+
+local gather = graphics3d.newAntialiasingMaterial(assets.shader('shaders/gather.shader'), {
+    jitter = {m.vec2(-0.375, -0.125), m.vec2(0.125, -0.375), m.vec2(0.375, 0.125), m.vec2(-0.125, 0.375)},
+    feedback = 0.9,
+})
+graphics3d.addAntialiasing('gather', gather, {owner = self})
+camera.antialiasing = 'gather'
+```
+
+An offset out of its range raises `Each offset of the jitter of an antialiasing material is a share of a pixel and must be from -0.5 to 0.5 along each axis.`, and more offsets than fit raise `The jitter of an antialiasing material holds <count> offsets, and the most that it takes is 64.` The shader and the passes raise the sentences of `graphics3d.newPostMaterial` with `an antialiasing material` in place of `a post material`, the library `haylen/3d/antialiasing3d.glsl` in place of `haylen/3d/post3d.glsl`, the uniform blocks of the material from binding 3 and its textures from binding 6.
+
+The method `material:support()` answers `'unsupported'` with the reason for a shader that reads the normals of the view, which a view gives its post materials alone, for a `jitter` whose shader reads no history to gather its samples in, and for a shader that reads the motion on a device that draws no image of its format.
+
+### antialiasingMaterial:set(name, value)
+
+Sets a uniform or a texture of the shader by its name in the source, as [`postMaterial:set`](#postmaterialsetname-value) does. A change of a value starts the gathering of a still view over.
+
+### antialiasingMaterial:get(name)
+
+Returns the value of a uniform of the shader, zero until it is set, or the texture set, or `nil`, as [`material:get`](#materialgetname) does.
+
 ## PostMaterial3D
 
 A post material, a shader of the app that a view runs on its image at a stage of its post chain, such as scanlines or the palette of an old screen, as the [post-processing guide](../3d/post-processing.md#post-materials) explains. It has these properties, which only read:
@@ -5473,7 +5512,7 @@ local glow = graphics3d.newPostMaterial(assets.shader('shaders/glow.shader'), {
 })
 ```
 
-A shader that holds no single program raises `The shader "<name>" holds no single program, which a post material runs. Compile it from a source that includes "haylen/3d/post3d.glsl" and declares one "@program".`, a multisampled texture raises `The shader "<name>" declares the multisampled texture "<texture>", which no post material binds. Declare it as a "texture2D" to sample a texture of the material.`, a storage buffer raises `The shader "<name>" reads the storage buffer "<buffer>", which no post material binds.`, a texture of the material below binding 5 raises `The shader "<name>" declares its texture "<texture>" at binding <binding>, which the library of post materials keeps for the images of the view. Declare the textures of the material from binding 5.`, and a name that the shader lacks raises `The shader "<shader>" has no uniform named "<name>".` A pass whose variant the shader lacks raises `The shader "<name>" holds no variant of its program "<program>" with the features "<feature>", which pass <number> of the post material draws. Declare the features with "@feature" and the variant with "@variants" in its source.`, a pass without the variant `stereo` raises `The shader "<name>" holds no variant of its program "<program>" with the feature "stereo", which pass <number> of the post material draws for a view of two eyes. Keep the group "[stereo]" in the "@variants" of its program.` once a view of the two eyes of an XR session draws it, a scale out of range raises `The scale of a pass of a post material divides the size of the view and must be a whole number from 1 to 16.`, a last pass of another scale raises `The last pass of a post material draws the image of the view, so its scale must be 1.`, and an unknown field of a pass raises `Unknown option "<key>".`
+A shader that holds no single program raises `The shader "<name>" holds no single program, which a post material runs. Compile it from a source that includes "haylen/3d/post3d.glsl" and declares one "@program".`, a multisampled texture raises `The shader "<name>" declares the multisampled texture "<texture>", which a post material cannot bind. Declare it as a "texture2D" to sample a texture of the material.`, a storage buffer raises `The shader "<name>" reads the storage buffer "<buffer>", which a post material cannot bind.`, a texture of the material below binding 5 raises `The shader "<name>" declares its texture "<texture>" at binding <binding>, which the library "haylen/3d/post3d.glsl" keeps for the images of the view. Declare the textures of the material from binding 5.`, a uniform block of the material below binding 2 raises `The shader "<name>" declares its uniform block "<block>" at binding <binding>, which the library "haylen/3d/post3d.glsl" keeps for the numbers of the view. Declare the uniform blocks of the material from binding 2.`, and a name that the shader lacks raises `The shader "<shader>" has no uniform named "<name>".` A pass whose variant the shader lacks raises `The shader "<name>" holds no variant of its program "<program>" with the features "<feature>", which pass <number> of a post material draws. Declare the features with "@feature" and the variant with "@variants" in its source.`, a pass without the variant `stereo` raises `The shader "<name>" holds no variant of its program "<program>" with the feature "stereo", which pass <number> of a post material draws for a view of two eyes. Keep the group "[stereo]" in the "@variants" of its program.` once a view of the two eyes of an XR session draws it, a scale out of range raises `The scale of a pass of a post material divides the size of the view and must be a whole number from 1 to 16.`, a last pass of another scale raises `The last pass of a post material draws the image of the view, so its scale must be 1.`, and an unknown field of a pass raises `Unknown option "<key>".`
 
 ```lua
 local assets = require('haylen.assets')
@@ -6071,17 +6110,19 @@ camera.effects = {'ambientOcclusion', 'wideBounce'}
 | `The shader of the tone mapping of 3D views "<name>" holds no variant of one program with the features of a color table, an automatic exposure, added light, a layer of a pair of eyes and the light of surfaces without tone mapping. Compile a source that includes "haylen/3d/output3d.glsl", which makes the thirty-two variants of a tone mapping.` | Raised by `graphics3d.addToneMapping`, as its section explains. |
 | `An antialiasing of 3D views needs a name.` | Raised by `graphics3d.addAntialiasing`, as its section explains. |
 | `Another antialiasing of 3D views already has the name "<name>". Give the antialiasing another name.` | Raised by `graphics3d.addAntialiasing`, as its section explains. |
+| `Each offset of the jitter of an antialiasing material is a share of a pixel and must be from -0.5 to 0.5 along each axis.` | Raised by `graphics3d.newAntialiasingMaterial`, as its section explains. |
+| `The jitter of an antialiasing material holds <count> offsets, and the most that it takes is 64.` | Raised by `graphics3d.newAntialiasingMaterial`, as its section explains. |
 | `An effect of the lens of 3D views needs a name.` | Raised by `graphics3d.addPostEffect`, as its section explains. |
 | `Another effect of the lens of 3D views already has the name "<name>". Give the effect of the lens another name.` | Raised by `graphics3d.addPostEffect`, as its section explains. |
 | `The intensity of light shafts must be a finite number of at least 0.` | Raised by [LightShafts3D](#lightshafts3d), as its section explains. |
 | `The radius of light shafts must be a finite share of the height of the view above 0.` | Raised by [LightShafts3D](#lightshafts3d), as its section explains. |
 | `The length of light shafts must be a share of the way to the light above 0 and of at most 1.` | Raised by [LightShafts3D](#lightshafts3d), as its section explains. |
 | `The shader "<name>" holds no single program, which a post material runs. Compile it from a source that includes "haylen/3d/post3d.glsl" and declares one "@program".` | Raised by `graphics3d.newPostMaterial`, as its section explains. |
-| `The shader "<name>" declares the multisampled texture "<texture>", which no post material binds. Declare it as a "texture2D" to sample a texture of the material.` | Raised by `graphics3d.newPostMaterial`, as its section explains. |
-| `The shader "<name>" reads the storage buffer "<buffer>", which no post material binds.` | Raised by `graphics3d.newPostMaterial`, as its section explains. |
-| `The shader "<name>" declares its texture "<texture>" at binding <binding>, which the library of post materials keeps for the images of the view. Declare the textures of the material from binding 5.` | Raised by `graphics3d.newPostMaterial`, as its section explains. |
-| `The shader "<name>" holds no variant of its program "<program>" with the features "<feature>", which pass <number> of the post material draws. Declare the features with "@feature" and the variant with "@variants" in its source.` | Raised by `graphics3d.newPostMaterial`, as its section explains. |
-| `The shader "<name>" holds no variant of its program "<program>" with the feature "stereo", which pass <number> of the post material draws for a view of two eyes. Keep the group "[stereo]" in the "@variants" of its program.` | Reaches the error screen when a view of the two eyes of an XR session draws the post material, as the section of `graphics3d.newPostMaterial` explains. |
+| `The shader "<name>" declares the multisampled texture "<texture>", which a post material cannot bind. Declare it as a "texture2D" to sample a texture of the material.` | Raised by `graphics3d.newPostMaterial`, as its section explains. |
+| `The shader "<name>" reads the storage buffer "<buffer>", which a post material cannot bind.` | Raised by `graphics3d.newPostMaterial`, as its section explains. |
+| `The shader "<name>" declares its texture "<texture>" at binding <binding>, which the library "haylen/3d/post3d.glsl" keeps for the images of the view. Declare the textures of the material from binding 5.` | Raised by `graphics3d.newPostMaterial`, as its section explains. |
+| `The shader "<name>" holds no variant of its program "<program>" with the features "<feature>", which pass <number> of a post material draws. Declare the features with "@feature" and the variant with "@variants" in its source.` | Raised by `graphics3d.newPostMaterial`, as its section explains. |
+| `The shader "<name>" holds no variant of its program "<program>" with the feature "stereo", which pass <number> of a post material draws for a view of two eyes. Keep the group "[stereo]" in the "@variants" of its program.` | Reaches the error screen when a view of the two eyes of an XR session draws the post material, as the section of `graphics3d.newPostMaterial` explains. |
 | `The scale of a pass of a post material divides the size of the view and must be a whole number from 1 to 16.` | Raised by `graphics3d.newPostMaterial`, as its section explains. |
 | `The last pass of a post material draws the image of the view, so its scale must be 1.` | Raised by `graphics3d.newPostMaterial`, as its section explains. |
 | `The "graphics3d" section of "haylen.json" must be an object, such as {"features": ["shadows"]}.` | The section holds another value. |

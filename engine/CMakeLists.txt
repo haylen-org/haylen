@@ -1612,6 +1612,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/AmbientOcclusion3D.cpp
     src/3d/graphics/Anchor3D.cpp
     src/3d/graphics/AnchorProbes3D.cpp
+    src/3d/graphics/AntialiasingMaterial3D.cpp
     src/3d/graphics/Antialiasings3DService.cpp
     src/3d/graphics/Ascii3D.cpp
     src/3d/graphics/Bend3D.cpp
@@ -1686,6 +1687,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/Material3D.cpp
     src/3d/graphics/MaterialFile3D.cpp
     src/3d/graphics/MaterialGraph3D.cpp
+    src/3d/graphics/MaterialPasses3D.cpp
     src/3d/graphics/MaterialPointer3D.cpp
     src/3d/graphics/MaterialTrack3D.cpp
     src/3d/graphics/Materials3DService.cpp
