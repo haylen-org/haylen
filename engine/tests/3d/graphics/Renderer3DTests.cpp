@@ -33,6 +33,7 @@
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
+#include "haylen/3d/graphics/MeshPool3D.hpp"
 #include "haylen/3d/graphics/PostEffect3D.hpp"
 #include "haylen/3d/graphics/PostSettings3D.hpp"
 #include "haylen/3d/graphics/Primitives3D.hpp"
@@ -346,6 +347,14 @@ class Renderer3DTest : public ::testing::Test {
 
     [[nodiscard]] static math::Mat4 placedAt(math::Vec3 position) {
         return math::Mat4::compose(position, math::Quat::identity(), {1.0F, 1.0F, 1.0F});
+    }
+
+    // A triangle of the size in the buffers of the pool.
+    [[nodiscard]] Mesh3D makePooled(const MeshPool3D& pool, float size) {
+        MeshData3D data;
+        data.positions = {{0.0F, 0.0F, 0.0F}, {size, 0.0F, 0.0F}, {0.0F, size, 0.0F}};
+        data.indices = {0, 1, 2};
+        return Mesh3D::create(fixture.engine().getGraphics(), data, {.pool = &pool});
     }
 
     MeshInstance3D addAt(math::Vec3 position, const Material3D& material) {
@@ -3307,6 +3316,46 @@ TEST_F(Renderer3DTest, DrawsTheInstancesThatShareASubmeshAMeshAndAMaterialInOneD
     EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 6);
 }
 
+// The meshes of a pool that share a material draw in one indirect draw whatever their number, and so do their shadows, while the meshes of another material, of no pool and of blended surfaces draw apart.
+TEST_F(Renderer3DTest, DrawsTheMeshesOfAPoolThatShareAMaterialInOneIndirectDraw) {
+    const Material3D red = Material3D::create({.baseColor = math::Color::fromHex(0xFF0000FFU)});
+    const Material3D blue = Material3D::create({.baseColor = math::Color::fromHex(0x0000FFFFU)});
+    const Material3D glass = Material3D::create({.alphaMode = Material3D::AlphaMode::Blend});
+    const MeshPool3D pool = MeshPool3D::create(fixture.engine().getGraphics(), {.attributes = {MeshData3D::Semantic::Position}});
+    std::vector<MeshInstance3D> toys;
+    for (int index = 0; index < 60; ++index) {
+        const Mesh3D shape = makePooled(pool, 0.2F + static_cast<float>(index) * 0.01F);
+        const math::Vec3 position{static_cast<float>(index % 10) * 0.3F - 1.5F, static_cast<float>(index / 10) * 0.3F - 1.0F, 0.0F};
+        toys.push_back(world->add({.mesh = shape, .materials = {index % 2 == 0 ? red : blue}, .transform = placedAt(position)}));
+    }
+
+    // Two more instances of one of the meshes draw in its record.
+    static_cast<void>(world->add({.mesh = world->getMesh(toys[0]), .materials = {red}, .transform = placedAt({0.0F, 1.0F, 0.0F})}));
+    static_cast<void>(world->add({.mesh = world->getMesh(toys[0]), .materials = {red}, .transform = placedAt({0.0F, 1.2F, 0.0F})}));
+    static_cast<void>(addAt({0.0F, -1.2F, 0.0F}, red));
+    for (int index = 0; index < 3; ++index) {
+        const MeshInstance3D pane = world->add({.mesh = makePooled(pool, 0.5F), .materials = {glass}, .transform = placedAt({static_cast<float>(index) - 1.0F, 0.0F, 1.0F})});
+        world->setCastsShadows(pane, false);
+    }
+
+    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Spot, .position = {0.0F, 0.0F, 8.0F}, .direction = {0.0F, 0.0F, -1.0F}, .range = 30.0F, .castsShadows = true}));
+    renderWorldEachFrame();
+    fixture.frames(1);
+
+    // The tile of the light clears in one draw and draws the casters of each material of the pool in one more beside the mesh of no pool, and the view takes one indirect draw for each material of the pool, one draw of the other mesh and one of each pane.
+    const gpu::NullDevice::FrameRecord& frame = getGpu().getLastFrame();
+    ASSERT_GE(frame.passes.size(), 2U);
+    EXPECT_EQ(frame.passes[0].indirectDraws, 2);
+    EXPECT_EQ(frame.passes[0].draws, 4);
+    EXPECT_EQ(frame.passes[1].indirectDraws, 2);
+    EXPECT_EQ(frame.passes[1].draws, 6);
+    EXPECT_EQ(getRenderer().getStats().instances, 66U);
+
+    // A frame of equal state sends no arguments again.
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().uploadedBytes, 0U);
+}
+
 // The renderer moves the time of a world once for each frame that draws it.
 TEST_F(Renderer3DTest, MovesTheTimeOfTheWorldWithTheFramesThatDrawIt) {
     static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
@@ -3632,6 +3681,41 @@ TEST_F(Renderer3DTest, DeformsAFrameThatRepeatsWithoutAllocating) {
     });
     // clang-format on
     EXPECT_EQ(drawn, empty);
+}
+
+// A device whose indirect draws start at no other instance than the first draws each mesh of a pool alone from the buffers they share.
+TEST(Renderer3DDeviceTest, DrawsTheMeshesOfAPoolOneByOneWithoutIndirectDraws) {
+    // clang-format off
+    const auto makeDevice = [] {
+        gpu::Device::Capabilities capabilities = gpu::NullDevice::getDefaultCapabilities();
+        capabilities.indirectFirstInstance = false;
+        return std::make_unique<gpu::NullDevice>(gpu::Language::None, capabilities);
+    };
+    // clang-format on
+    test::EngineFixture fixture({}, nullptr, test::EngineFixture::Options{.gpuDevice = makeDevice});
+    ASSERT_TRUE(fixture.readShaders3D());
+    const MeshPool3D pool = MeshPool3D::create(fixture.engine().getGraphics(), {.attributes = {MeshData3D::Semantic::Position}});
+    const Material3D material = Material3D::create();
+    const auto world = std::make_shared<RenderWorld3D>();
+    for (int index = 0; index < 5; ++index) {
+        MeshData3D data;
+        data.positions = {{0.0F, 0.0F, 0.0F}, {0.2F, 0.0F, 0.0F}, {0.0F, 0.2F, 0.0F}};
+        data.indices = {0, 1, 2};
+        const math::Vec3 place{static_cast<float>(index) * 0.2F - 0.5F, 0.0F, 0.0F};
+        static_cast<void>(world->add({.mesh = Mesh3D::create(fixture.engine().getGraphics(), data, {.pool = &pool}), .materials = {material}, .transform = math::Mat4::compose(place, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
+    }
+
+    Camera3D camera;
+    camera.position = {0.0F, 0.0F, 4.0F};
+    // clang-format off
+    fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
+        engine.getService<graphics3d::Renderer3D>().render(world, camera);
+    }));
+    // clang-format on
+    fixture.frames(1);
+    const gpu::NullDevice::PassRecord& pass = fixture.device().getGpu().getLastFrame().passes[0];
+    EXPECT_EQ(pass.draws, 5);
+    EXPECT_EQ(pass.indirectDraws, 0);
 }
 
 } // namespace haylen::graphics3d

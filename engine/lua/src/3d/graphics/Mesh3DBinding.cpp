@@ -15,6 +15,7 @@
 
 #include "3d/animation/MorphTargets3DBinding.hpp"
 #include "3d/animation/Skin3DBinding.hpp"
+#include "3d/graphics/MeshPool3DBinding.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/graphics/Device.hpp"
@@ -31,6 +32,7 @@ namespace haylen::lua::graphics3d {
 
 using haylen::graphics3d::Mesh3D;
 using haylen::graphics3d::MeshData3D;
+using haylen::graphics3d::MeshPool3D;
 
 // Reads the data, cleans and completes it as the options ask and makes the mesh on the GPU device of the app.
 int Mesh3DBinding::create(lua_State* L) {
@@ -55,6 +57,7 @@ int Mesh3DBinding::push(lua_State* L, const MeshData3D& data, int options, const
     Mesh3D::Options settings = readSettings(fields, label);
     settings.skinWeights = readOption<haylen::animation3d::SkinWeights3D>(L, options, "skinWeights", "skin weights");
     settings.morphTargets = readOption<haylen::animation3d::MorphTargets3D>(L, options, "morphTargets", "morph targets");
+    settings.pool = readPool(L, options, settings);
 
     Mesh3D mesh = Mesh3D::create(lua::Runtime::getEngine(L).getGraphics(), data, settings);
     const std::optional<Mesh3D::DrawRange> drawRange = readDrawRangeOption(L, options);
@@ -122,6 +125,10 @@ int Mesh3DBinding::createAsync(lua_State* L) {
         request->morphTargets = *targets;
     }
 
+    if (const MeshPool3D* pool = readPool(L, options, request->settings)) {
+        request->pool = *pool;
+    }
+
     request->drawRange = readDrawRangeOption(L, options);
 
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
@@ -161,6 +168,7 @@ void Mesh3DBinding::finish(haylen::core::Engine& engine, const lua::Promise& pro
     request.settings.contourNormals = &request.contourNormals;
     request.settings.skinWeights = request.skinWeights ? &*request.skinWeights : nullptr;
     request.settings.morphTargets = request.morphTargets ? &*request.morphTargets : nullptr;
+    request.settings.pool = request.pool ? &*request.pool : nullptr;
     try {
         Mesh3D mesh = Mesh3D::create(engine.getGraphics(), request.data, request.settings);
         if (request.drawRange) {
@@ -175,6 +183,18 @@ void Mesh3DBinding::finish(haylen::core::Engine& engine, const lua::Promise& pro
     } catch (const std::exception& failure) {
         promise.reject(failure.what());
     }
+}
+
+// The indices of a pool take 32 bits, so the type of the indices names the size of the bytes that a script hands over alone.
+const MeshPool3D* Mesh3DBinding::readPool(lua_State* L, int options, Mesh3D::Options& settings) {
+    lua_getfield(L, options, "pool");
+    const MeshPool3D* pool = lua_isnil(L, -1) ? nullptr : &lua::Userdata::check<MeshPool3D>(L, -1);
+    lua_pop(L, 1);
+    if (pool != nullptr) {
+        settings.indexType.reset();
+    }
+
+    return pool;
 }
 
 // The options table keeps the userdata alive while the mesh reads it.
@@ -468,6 +488,17 @@ int Mesh3DBinding::getAttributes(lua_State* L) {
     return 1;
 }
 
+int Mesh3DBinding::getPool(lua_State* L) {
+    MeshPool3D pool = lua::Userdata::check<Mesh3D>(L, 1).getPool();
+    if (pool.isValid()) {
+        lua::Userdata::emplace<MeshPool3D>(L, std::move(pool));
+    } else {
+        lua_pushnil(L);
+    }
+
+    return 1;
+}
+
 int Mesh3DBinding::getShadowVolume(lua_State* L) {
     lua::Stack::push(L, lua::Userdata::check<Mesh3D>(L, 1).getShadowVolume().has_value());
     return 1;
@@ -590,7 +621,7 @@ int Mesh3DBinding::getMorphTargetCount(lua_State* L) {
 }
 
 void Mesh3DBinding::install(lua_State* L) {
-    lua::ClassBuilder<Mesh3D>(L).property("vertexCount", &lua::Binding::method<&Mesh3D::getVertexCount>).property("indexCount", &lua::Binding::method<&Mesh3D::getIndexCount>).property("indexType", &lua::Binding::method<&Mesh3D::getIndexType>).property("layout", &lua::Binding::method<&Mesh3D::getLayout>).property("dynamic", &lua::Binding::method<&Mesh3D::isDynamic>).property("pickable", &lua::Binding::method<&Mesh3D::isPickable>).property("shadowVolume", &lua::Binding::native<&getShadowVolume>).property("attributes", &lua::Binding::native<&getAttributes>).property("submeshes", &lua::Binding::native<&getSubmeshes>).property("lods", &lua::Binding::native<&getLods>).property("box", &lua::Binding::method<&Mesh3D::getBox>).property("sphere", &lua::Binding::method<&Mesh3D::getSphere>).property("jointCount", &lua::Binding::native<&getJointCount>).property("influenceCount", &lua::Binding::native<&getInfluenceCount>).property("morphTargetCount", &lua::Binding::native<&getMorphTargetCount>).property("drawRange", &lua::Binding::native<&getDrawRange>, &lua::Binding::native<&setDrawRange>).method<&Mesh3D::setBounds>("setBounds").function("updateVertices", &lua::Binding::native<&updateVertices>).function("updateIndices", &lua::Binding::native<&updateIndices>).function("raycast", &lua::Binding::native<&raycast>).install();
+    lua::ClassBuilder<Mesh3D>(L).property("vertexCount", &lua::Binding::method<&Mesh3D::getVertexCount>).property("indexCount", &lua::Binding::method<&Mesh3D::getIndexCount>).property("indexType", &lua::Binding::method<&Mesh3D::getIndexType>).property("layout", &lua::Binding::method<&Mesh3D::getLayout>).property("dynamic", &lua::Binding::method<&Mesh3D::isDynamic>).property("pickable", &lua::Binding::method<&Mesh3D::isPickable>).property("shadowVolume", &lua::Binding::native<&getShadowVolume>).property("attributes", &lua::Binding::native<&getAttributes>).property("pool", &lua::Binding::native<&getPool>).property("submeshes", &lua::Binding::native<&getSubmeshes>).property("lods", &lua::Binding::native<&getLods>).property("box", &lua::Binding::method<&Mesh3D::getBox>).property("sphere", &lua::Binding::method<&Mesh3D::getSphere>).property("jointCount", &lua::Binding::native<&getJointCount>).property("influenceCount", &lua::Binding::native<&getInfluenceCount>).property("morphTargetCount", &lua::Binding::native<&getMorphTargetCount>).property("drawRange", &lua::Binding::native<&getDrawRange>, &lua::Binding::native<&setDrawRange>).method<&Mesh3D::setBounds>("setBounds").function("updateVertices", &lua::Binding::native<&updateVertices>).function("updateIndices", &lua::Binding::native<&updateIndices>).function("raycast", &lua::Binding::native<&raycast>).install();
 }
 
 } // namespace haylen::lua::graphics3d

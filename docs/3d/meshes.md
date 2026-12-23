@@ -95,6 +95,29 @@ local mesh = graphics3d.newMesh(ground)
 
 A mesh keeps a box and a sphere around its vertices, `mesh.box` and `mesh.sphere`, which culling reads. A `drawRange` draws only part of the indices, such as a trail that grows. A mesh made with `pickable = true` also keeps its triangles on the CPU, so rays find the exact point under the pointer, as [picking](render-worlds.md#picking) explains.
 
+## Many different meshes
+
+Copies of one mesh already draw together, as [render worlds](render-worlds.md) explain. A level also holds hundreds of different meshes, such as rocks, plants and props, and each mesh with buffers of its own takes a draw of its own. A mesh pool puts them into the same buffers, so the meshes that share a material draw together too.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local primitives = graphics3d.primitives
+
+local props = graphics3d.newMeshPool()
+local stone = graphics3d.newMaterial({roughness = 0.9})
+local world = graphics3d.renderWorld(scene.world(self))
+for size = 1, 200 do
+    local rock = graphics3d.newMesh(primitives.icosphere({radius = size * 0.01}), {pool = props})
+    world:add({mesh = rock, materials = {stone}})
+end
+```
+
+The meshes stay ordinary meshes. Each one has its own instances, bounds, culling, levels of detail, `drawRange` and picking, and a dynamic one still updates, so an app only adds the option `pool` to the meshes it makes. A mesh leaves its pool once nothing holds it, and the next mesh that fits takes its place. The pool grows as it needs, and its sizes only save the copies of that growth.
+
+The renderer groups the meshes of a pool by their material. On a device with indirect draws whose records start at any instance, each group takes one draw for each pass, whatever the count of its meshes. Any other device draws each mesh alone and saves only the changes of buffers between them, with the same image. The table of the [indirect draws](../graphics/rhi.md#indirect-draws) tells what each graphics API does. Blended surfaces always draw one at a time, from back to front, surfaces that draw in shells keep a draw of their own too, and both eyes of an XR view draw each mesh alone.
+
+Give the meshes of a pool the same attributes. Meshes of other attributes go into another pool, and a mesh with a skin or morph targets keeps buffers of its own.
+
 ## Dynamic meshes
 
 A mesh made with `dynamic = true` changes after it is made. `mesh:updateVertices` writes the attributes of a range of vertices, and `mesh:updateIndices` writes a range of indices, and only those bytes travel to the GPU. Vertices that move out of the bounds of the mesh need new bounds through `mesh:setBounds`, so culling keeps seeing them.
@@ -321,7 +344,7 @@ end
 
 ## From C++
 
-The mesh of the CPU is `haylen::graphics3d::MeshData3D` in `haylen/3d/graphics/MeshData3D.hpp`, a struct of arrays with `validate`, `removeDegenerateTriangles`, `generateNormals`, `generateTangents`, `recomputeBounds`, and `readVertices` and `readIndices` for bytes. `haylen::graphics3d::Mesh3D` of `haylen/3d/graphics/Mesh3D.hpp` takes it to the GPU with `Mesh3D::create` on the `graphics::Device` of the engine, and its accessors give the vertex buffers, their strides, the attributes with their offsets and formats and the index buffer, which renderers bind. The `joints` and `weights` of the data, or the `skinWeights` and `morphTargets` of `Mesh3D::Options`, pointers to the `animation3d::SkinWeights3D` and `animation3d::MorphTargets3D` that the mesh reads while it is made, give it a skin and morph targets, and `isSkinned`, `hasMorphTargets` and `getDeformation` tell what it holds.
+The mesh of the CPU is `haylen::graphics3d::MeshData3D` in `haylen/3d/graphics/MeshData3D.hpp`, a struct of arrays with `validate`, `removeDegenerateTriangles`, `generateNormals`, `generateTangents`, `recomputeBounds`, and `readVertices` and `readIndices` for bytes. `haylen::graphics3d::Mesh3D` of `haylen/3d/graphics/Mesh3D.hpp` takes it to the GPU with `Mesh3D::create` on the `graphics::Device` of the engine, and its accessors give the vertex buffers, their strides, the attributes with their offsets and formats and the index buffer, which renderers bind. The option `pool`, a pointer to a `haylen::graphics3d::MeshPool3D` of `haylen/3d/graphics/MeshPool3D.hpp`, lays the mesh in the buffers of the pool, where `getFirstIndex` tells the first of its indices. The `joints` and `weights` of the data, or the `skinWeights` and `morphTargets` of `Mesh3D::Options`, pointers to the `animation3d::SkinWeights3D` and `animation3d::MorphTargets3D` that the mesh reads while it is made, give it a skin and morph targets, and `isSkinned`, `hasMorphTargets` and `getDeformation` tell what it holds.
 
 ```cpp
 #include "haylen/3d/graphics/Mesh3D.hpp"

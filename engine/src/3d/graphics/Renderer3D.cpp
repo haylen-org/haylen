@@ -130,6 +130,11 @@ struct Renderer3D::State {
 
         // Whether the draw shows the contour of its material, the back faces of the mesh moved out along its normals.
         bool contour = false;
+
+        // The arguments of the draws of the meshes of one pool that share a material, which the device reads from the arguments of the stream: the first of the draws holds their count with the place of its own arguments, and each later one is joined to it, so it draws alone only in a pass that takes no indirect draws.
+        std::uint32_t arguments = 0;
+        std::uint32_t joined = 0;
+        bool follows = false;
     };
 
     // A light of a view that casts its shadows as volumes or onto a plane: its place among the lights of the world and its channel of the occlusion image, 1 for green, 2 for blue and 3 for alpha.
@@ -273,6 +278,17 @@ struct Renderer3D::State {
         [[nodiscard]] bool operator==(const ShellRecord&) const noexcept = default;
     };
 
+    // The arguments of an indirect draw of a mesh, as every graphics API reads them.
+    struct DrawArguments {
+        std::uint32_t indexCount = 0;
+        std::uint32_t instanceCount = 0;
+        std::uint32_t firstIndex = 0;
+        std::int32_t baseVertex = 0;
+        std::uint32_t firstInstance = 0;
+
+        [[nodiscard]] bool operator==(const DrawArguments&) const noexcept = default;
+    };
+
     // The shells of the draws of surfaces that draw in shells, one after another from the skin of each copy outward: the place of the instance of each one, and its entry, whose low 24 bits hold the place of its record, in the records of its world or of its batch, and whose high 8 bits hold its shell from 0 to 255, which the modern tier reads as they are, with what the buffer holds.
     struct ShellStream {
         std::vector<std::uint32_t> places{};
@@ -283,7 +299,7 @@ struct Renderer3D::State {
         std::size_t capacity = 0;
     };
 
-    // A stream of the records of the runs of a list of draws, one after another, gathered from the copy of the records of a world: the places whose records the runs draw, in the order of the runs, the places and the records that the stream holds, and the revision of the records of its world that it holds.
+    // A stream of the records of the runs of a list of draws, one after another, gathered from the copy of the records of a world: the places whose records the runs draw, in the order of the runs, the places and the records that the stream holds, and the revision of the records of its world that it holds. The arguments of the joined draws of the meshes of pools read the places of the runs of the stream from their first instance on.
     struct Stream {
         std::vector<std::uint32_t> runPlaces{};
         std::vector<std::uint32_t> places{};
@@ -292,9 +308,14 @@ struct Renderer3D::State {
         std::size_t capacity = 0;
         std::uint64_t revision = 0;
         ShellStream shells{};
+        std::vector<DrawArguments> arguments{};
+        std::vector<DrawArguments> writtenArguments{};
+        graphics::Buffer argumentsBuffer;
+        std::size_t argumentsCapacity = 0;
 
         void clear() noexcept {
             runPlaces.clear();
+            arguments.clear();
             shells.places.clear();
             shells.entries.clear();
         }
@@ -1468,7 +1489,8 @@ struct Renderer3D::State {
     [[nodiscard]] static std::uint32_t getFirstCopy(const Draw& draw, const RenderWorld3D::Instances& instances) noexcept;
 
     // Binds the vertex and index buffers of the mesh, the records that the draw draws, those of its run of instances in the stream of the view, of its instance in the stream of its world or of the copies of its batch, and the deformation images of a skinned or morphed mesh, and returns how many copies the draw draws.
-    [[nodiscard]] int bindMesh(gpu::Device::Bindings& bindings, const Mesh3D& mesh, const WorldBuffer& buffer, const Stream& stream, const Draw& draw, const RenderWorld3D::Instances& instances) const;
+    [[nodiscard]] int bindMesh(gpu::Device::Bindings& bindings, const Mesh3D& mesh, const WorldBuffer& buffer, const Stream& stream, const Draw& draw, const RenderWorld3D::Instances& instances, bool joins = false) const;
+    void drawRange(const Stream& stream, const Draw& draw, const IndexRange& range, int copies, bool joins);
     [[nodiscard]] int bindInstanceIndices(gpu::Device::Bindings& bindings, std::size_t slot, const WorldBuffer& buffer, const Stream& stream, const Draw& draw, const RenderWorld3D::Instances& instances) const;
 
     // The name of the variant of the surface program of the shader for the bits of a draw in the pass. Throws the sentence that says to compile the shader again when it was compiled with another version of the shader library, the sentence that names the feature of 3D to declare when the variant needs one that the app did not declare in `graphics3d.features` of `haylen.json`, and the sentence that names the features when the shader has no such variant.
@@ -1611,7 +1633,12 @@ struct Renderer3D::State {
     [[nodiscard]] static std::uint32_t chooseLevel(std::span<const MeshData3D::Lod> lods, float share, std::uint32_t current) noexcept;
     static void sortDraws(std::vector<Draw>& draws);
     [[nodiscard]] static Draw makeCaster(const ShadowPlanner3D::Caster& caster, const RenderWorld3D::Instances& instances);
-    static void joinRuns(std::vector<Draw>& draws, Stream& stream, const RenderWorld3D::Instances& instances, bool casters);
+    void joinRuns(std::vector<Draw>& draws, Stream& stream, const RenderWorld3D::Instances& instances, bool casters) const;
+    static void joinPools(std::vector<Draw>& draws, Stream& stream, const RenderWorld3D::Instances& instances, bool casters);
+    [[nodiscard]] static bool isPooled(const Draw& draw, const RenderWorld3D::Instances& instances, bool casters);
+    [[nodiscard]] static bool sharesPool(const Draw& draw, const Draw& first, const RenderWorld3D::Instances& instances);
+    [[nodiscard]] static std::uint32_t getMaterialId(const Draw& draw, const RenderWorld3D::Instances& instances);
+    void writeArguments(Stream& stream);
     [[nodiscard]] static bool sharesDraw(const Draw& draw, const Draw& run, const RenderWorld3D::Instances& instances) noexcept;
     void writeStream(Stream& stream, const WorldBuffer& buffer);
     void writeStreamIndices(Stream& stream);
@@ -2219,7 +2246,7 @@ std::optional<Renderer3D::State::IndexRange> Renderer3D::State::getIndexRange(co
         return std::nullopt;
     }
 
-    return IndexRange{.first = first, .count = end - first};
+    return IndexRange{.first = mesh.getFirstIndex() + first, .count = end - first};
 }
 
 const graphics::Shader& Renderer3D::State::getSurfaceShader(const Material3D& material) const noexcept {
@@ -2245,7 +2272,7 @@ std::uint32_t Renderer3D::State::getFirstCopy(const Draw& draw, const RenderWorl
     return isMirrored(draw) ? instances.getCopyCount(draw.place, false) : 0U;
 }
 
-int Renderer3D::State::bindMesh(gpu::Device::Bindings& bindings, const Mesh3D& mesh, const WorldBuffer& buffer, const Stream& stream, const Draw& draw, const RenderWorld3D::Instances& instances) const {
+int Renderer3D::State::bindMesh(gpu::Device::Bindings& bindings, const Mesh3D& mesh, const WorldBuffer& buffer, const Stream& stream, const Draw& draw, const RenderWorld3D::Instances& instances, bool joins) const {
     const std::span<const graphics::Buffer> vertexBuffers = mesh.getVertexBuffers();
     for (std::size_t index = 0; index < vertexBuffers.size(); ++index) {
         bindings.vertexBuffers[index] = vertexBuffers[index].getGpuBuffer();
@@ -2270,6 +2297,13 @@ int Renderer3D::State::bindMesh(gpu::Device::Bindings& bindings, const Mesh3D& m
         return static_cast<int>(copies * draw.shells);
     }
 
+    // The joined draws of a pool find their instances from the first instance of their arguments, which count from the start of the stream.
+    if (joins && draw.joined > 0) {
+        bindings.storageBuffers[kInstanceRecordsStorage] = buffer.buffer.getGpuBuffer();
+        bindings.vertexBuffers[records] = stream.buffer.getGpuBuffer();
+        return 0;
+    }
+
     if (tier == Tier3D::Modern) {
         return bindInstanceIndices(bindings, records, buffer, stream, draw, instances);
     }
@@ -2290,6 +2324,18 @@ int Renderer3D::State::bindMesh(gpu::Device::Bindings& bindings, const Mesh3D& m
     bindings.vertexBuffers[records] = batch.buffer.getGpuBuffer();
     bindings.vertexOffsets[records] = static_cast<int>(getFirstCopy(draw, instances) * kInstanceRecordSize);
     return static_cast<int>(instances.getCopyCount(draw.place, isMirrored(draw)));
+}
+
+// The first of the joined draws of a pool draws all of them through their arguments.
+void Renderer3D::State::drawRange(const Stream& stream, const Draw& draw, const IndexRange& range, int copies, bool joins) {
+    gpu::Device& gpu = device.getGpu();
+    if (joins && draw.joined > 0) {
+        gpu.drawIndirect({.arguments = stream.argumentsBuffer.getGpuBuffer(), .offset = draw.arguments * sizeof(DrawArguments), .count = static_cast<int>(draw.joined)});
+    } else {
+        gpu.draw(static_cast<int>(range.first), static_cast<int>(range.count), copies);
+    }
+
+    ++stats.drawCalls;
 }
 
 // On the modern tier a draw reads the records of its world, or of its batch, from their storage buffer, by the indices of the stream of its runs, or by the indices from 0 up at the place of a single instance or at the start of a batch.
@@ -4446,7 +4492,7 @@ std::uint32_t Renderer3D::State::chooseLevel(std::span<const MeshData3D::Lod> lo
 }
 
 // The draws of a run of instances that share a submesh, a mesh and a material, which the sort leaves next to each other, become one draw of every instance of the run, whose records a stream lays out one after another. Blended surfaces keep a draw for each instance, since they draw in the order of their distance, and so does a batched instance, which draws the copies of its batch, while casters draw depth alone, in any order.
-void Renderer3D::State::joinRuns(std::vector<Draw>& draws, Stream& stream, const RenderWorld3D::Instances& instances, bool casters) {
+void Renderer3D::State::joinRuns(std::vector<Draw>& draws, Stream& stream, const RenderWorld3D::Instances& instances, bool casters) const {
     std::size_t kept = 0;
     std::size_t index = 0;
     while (index < draws.size()) {
@@ -4477,6 +4523,73 @@ void Renderer3D::State::joinRuns(std::vector<Draw>& draws, Stream& stream, const
     }
 
     draws.resize(kept);
+    const gpu::Device::Capabilities& capabilities = device.getGpu().getCapabilities();
+    if (tier == Tier3D::Modern && capabilities.indirectBuffers && capabilities.indirectFirstInstance) {
+        joinPools(draws, stream, instances, casters);
+    }
+}
+
+// The draws of the meshes of one pool that share a material lie next to each other too, and join as the records of one indirect draw, each with its range of the indices and its instances in the stream, where the draws of a single instance take a place as well.
+void Renderer3D::State::joinPools(std::vector<Draw>& draws, Stream& stream, const RenderWorld3D::Instances& instances, bool casters) {
+    std::size_t index = 0;
+    while (index < draws.size()) {
+        const std::size_t first = index;
+        ++index;
+        if (!isPooled(draws[first], instances, casters)) {
+            continue;
+        }
+
+        while (index < draws.size() && isPooled(draws[index], instances, casters) && sharesPool(draws[index], draws[first], instances)) {
+            ++index;
+        }
+
+        if (index - first < 2) {
+            continue;
+        }
+
+        for (std::size_t member = first; member < index; ++member) {
+            Draw& draw = draws[member];
+            if (draw.copies == 1) {
+                draw.first = static_cast<std::uint32_t>(stream.runPlaces.size());
+                stream.runPlaces.push_back(draw.place);
+            }
+
+            const Mesh3D& mesh = instances.meshes[draw.place];
+            const IndexRange range = getIndexRange(mesh, mesh.getSubmeshes(draw.level)[draw.submesh]).value_or(IndexRange{});
+            draw.arguments = static_cast<std::uint32_t>(stream.arguments.size());
+            draw.follows = member != first;
+            stream.arguments.push_back({.indexCount = range.count, .instanceCount = draw.copies, .firstIndex = range.first, .firstInstance = draw.first});
+        }
+
+        draws[first].joined = static_cast<std::uint32_t>(index - first);
+    }
+}
+
+// A draw joins those of its pool when their order means nothing, it draws one copy of each instance and its mesh draws any index.
+bool Renderer3D::State::isPooled(const Draw& draw, const RenderWorld3D::Instances& instances, bool casters) {
+    const bool blended = (draw.key >> 62U) >= static_cast<std::uint64_t>(Queue::Blend);
+    if ((blended && !casters) || draw.shells > 0 || instances.batches[draw.place].batched || instances.splats[draw.place]) {
+        return false;
+    }
+
+    const Mesh3D& mesh = instances.meshes[draw.place];
+    return mesh.getPoolId() != 0 && getIndexRange(mesh, mesh.getSubmeshes(draw.level)[draw.submesh]).has_value();
+}
+
+// The meshes of a pool hold the same attributes, so the draws of one material and one pass share their pipeline and their bindings.
+bool Renderer3D::State::sharesPool(const Draw& draw, const Draw& first, const RenderWorld3D::Instances& instances) {
+    const Mesh3D& mesh = instances.meshes[draw.place];
+    const Mesh3D& firstMesh = instances.meshes[first.place];
+    if (mesh.getPoolId() != firstMesh.getPoolId() || draw.pass != first.pass || draw.contour != first.contour || getDrawBits(draw, mesh) != getDrawBits(first, firstMesh)) {
+        return false;
+    }
+
+    return draw.key >> 62U == first.key >> 62U && (draw.pass != 0 || getMaterialId(draw, instances) == getMaterialId(first, instances));
+}
+
+std::uint32_t Renderer3D::State::getMaterialId(const Draw& draw, const RenderWorld3D::Instances& instances) {
+    const std::uint32_t slot = instances.meshes[draw.place].getSubmeshes(draw.level)[draw.submesh].material;
+    return getMaterial(instances.materials[draw.place], slot).getId();
 }
 
 // The shells of a draw follow one another for each of its copies, from the skin outward, so a blended coat draws over its own skin. The shells spread evenly from 0 to 1.
@@ -4515,8 +4628,7 @@ bool Renderer3D::State::sharesDraw(const Draw& draw, const Draw& run, const Rend
         return false;
     }
 
-    const std::uint32_t slot = mesh.getSubmeshes(draw.level)[draw.submesh].material;
-    return draw.pass != 0 || getMaterial(instances.materials[draw.place], slot).getId() == getMaterial(instances.materials[run.place], slot).getId();
+    return draw.pass != 0 || getMaterialId(draw, instances) == getMaterialId(run, instances);
 }
 
 // A view takes the lights that can reach what it sees, at most the light budget: the lights without a position first, then those that shine strongest at the camera, by their intensity over the square of their distance from it, and counts the others as cut. Every tile of a capture takes the lights that reach its whole image, so all of them cut the same lights.
@@ -5306,6 +5418,24 @@ void Renderer3D::State::writeStreamIndices(Stream& stream) {
     stream.places.assign(stream.runPlaces.begin(), stream.runPlaces.end());
 }
 
+// The arguments of the joined draws reach their buffer again only when one of them changes.
+void Renderer3D::State::writeArguments(Stream& stream) {
+    if (stream.arguments.empty() || (stream.argumentsBuffer.isValid() && stream.writtenArguments == stream.arguments)) {
+        return;
+    }
+
+    const std::size_t count = stream.arguments.size();
+    if (!stream.argumentsBuffer.isValid() || stream.argumentsCapacity < count) {
+        stream.argumentsCapacity = std::max({kInitialCapacity, count, stream.argumentsCapacity * 2});
+        stream.argumentsBuffer = device.createBuffer(stream.argumentsCapacity * sizeof(DrawArguments), {.usage = {.indirect = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-arguments3d"});
+    }
+
+    const std::span<const std::byte> written = std::as_bytes(std::span(stream.arguments));
+    device.writeBuffer(stream.argumentsBuffer, 0, written);
+    stats.uploadedBytes += written.size_bytes();
+    stream.writtenArguments.assign(stream.arguments.begin(), stream.arguments.end());
+}
+
 // The modern tier takes the entries of the shells once they change, and the portable one the records that differ from the ones its buffer holds, gathered from the records of the world and of its batches.
 void Renderer3D::State::writeShells(ShellStream& stream, const WorldBuffer& buffer, const RenderWorld3D::Instances& instances) {
     if (stream.entries.empty()) {
@@ -5750,6 +5880,11 @@ bool Renderer3D::State::takesPreskinned(std::uint32_t casterBits) noexcept {
 
 // Draws a submesh of an instance, or a run of instances, with the caster variant of its surface shader, which writes its depth, and the moments of its depth for a pass of moments. A masked or hashed caster reads the alpha of its material. A hashed one casts a shadow against the noise of the texels of the atlas, which spreads its thresholds evenly over every few texels, so the filter of the shadows gathers them into the share of its alpha, and the noise turns with the frames of a view whose antialiasing gathers them, which gathers the shadows of the turns too. A hashed caster of the depth of a target casts against noise that stays on its surface. A skinned or morphed caster bends as its surface does, and reads the positions that a compute program bent for a shadow map, where the device bends them.
 void Renderer3D::State::drawCaster(CasterPass& pass, const Draw& caster) {
+    const bool joins = !pass.stereoBlock;
+    if (joins && caster.follows) {
+        return;
+    }
+
     gpu::Device& gpu = device.getGpu();
     const Mesh3D& mesh = pass.instances.meshes[caster.place];
     const MeshData3D::Submesh& submesh = mesh.getSubmeshes(caster.level)[caster.submesh];
@@ -5794,7 +5929,7 @@ void Renderer3D::State::drawCaster(CasterPass& pass, const Draw& caster) {
     }
 
     gpu::Device::Bindings bindings;
-    const int copies = bindMesh(bindings, mesh, buffers[pass.view->buffer], *pass.stream, caster, pass.instances);
+    const int copies = bindMesh(bindings, mesh, buffers[pass.view->buffer], *pass.stream, caster, pass.instances, joins);
     const Material3D::Options& options = material.getOptions();
     if (material.hasShader()) {
         bindMaterialTextures(bindings, material);
@@ -5828,8 +5963,7 @@ void Renderer3D::State::drawCaster(CasterPass& pass, const Draw& caster) {
         pass.applied.version = material.getVersion();
     }
 
-    gpu.draw(static_cast<int>(range->first), static_cast<int>(range->count), copies);
-    ++stats.drawCalls;
+    drawRange(*pass.stream, caster, *range, copies, joins);
 }
 
 // The moments of a tile draw at half its side into the images of that side, which clear to the moments of the farthest depth, blur across into the second image and blur down into the tile of the atlas of the moments, whose pass keeps the other tiles. The blur down reads its pixels from the first pixel of the tile in the rows of the device, which count from the top of the image or from its bottom.
@@ -5979,6 +6113,11 @@ void Renderer3D::State::drawDepthSurfaces(const View& view, Queue last, std::uin
 }
 
 void Renderer3D::State::drawDepthSurface(const View& view, const Draw& draw, std::uint64_t passBits, bool prepass, bool adds, Applied& applied) {
+    const bool joins = getViews(view) == 1;
+    if (joins && draw.follows) {
+        return;
+    }
+
     gpu::Device& gpu = device.getGpu();
     const RenderWorld3D::Instances instances = view.world->getInstances();
     const Mesh3D& mesh = instances.meshes[draw.place];
@@ -6003,7 +6142,7 @@ void Renderer3D::State::drawDepthSurface(const View& view, const Draw& draw, std
     }
 
     gpu::Device::Bindings bindings;
-    const int copies = bindMesh(bindings, mesh, buffers[view.buffer], getStream(view), draw, instances);
+    const int copies = bindMesh(bindings, mesh, buffers[view.buffer], getStream(view), draw, instances, joins);
     bindings.uniformBuffers[kLightsBlock] = {.buffer = view.lightsBuffer.getGpuBuffer()};
     if (material.hasShader()) {
         bindMaterialTextures(bindings, material);
@@ -6027,8 +6166,7 @@ void Renderer3D::State::drawDepthSurface(const View& view, const Draw& draw, std
         applied.version = material.getVersion();
     }
 
-    gpu.draw(static_cast<int>(range->first), static_cast<int>(range->count), copies);
-    ++stats.drawCalls;
+    drawRange(getStream(view), draw, *range, copies, joins);
 }
 
 // The outlined instances of a view draw their mask one instance at a time, each with the style of its outline, after the view culled and sorted its draws, and the view keeps the part of its image that they reach, so the search and the edge stay inside it. The mask compares its surfaces with the depth of the G-buffer, so a device that samples no depth image draws no outline.
@@ -7623,6 +7761,11 @@ void Renderer3D::State::layWeighted(const View& view) {
 
 // Draws a submesh of the view with the mesh program in the state, applying only what the draw before it did not.
 void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const MeshState& meshState, Applied& applied) {
+    const bool joins = getViews(view) == 1;
+    if (joins && draw.follows) {
+        return;
+    }
+
     gpu::Device& gpu = device.getGpu();
     const RenderWorld3D::Instances instances = view.world->getInstances();
     const Mesh3D& mesh = instances.meshes[draw.place];
@@ -7680,7 +7823,7 @@ void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Me
     }
 
     gpu::Device::Bindings bindings;
-    const int copies = bindMesh(bindings, mesh, buffers[view.buffer], getStream(view), draw, instances);
+    const int copies = bindMesh(bindings, mesh, buffers[view.buffer], getStream(view), draw, instances, joins);
     const ReflectionEnvironment* reflection = findReflectionEnvironment(view, material);
     bindings.uniformBuffers[kLightsBlock] = {.buffer = (reflection != nullptr ? reflection->buffer : view.lightsBuffer).getGpuBuffer()};
     const gpu::Device::Sampler clusterSampler = device.getSampler({.filter = graphics::Texture::Filter::Nearest});
@@ -7770,8 +7913,7 @@ void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Me
         applied.version = material.getVersion();
     }
 
-    gpu.draw(static_cast<int>(range->first), static_cast<int>(range->count), copies);
-    ++stats.drawCalls;
+    drawRange(getStream(view), draw, *range, copies, joins);
 }
 
 // The vertex buffers of a mesh and the attributes of a program that read them, and after them the stream of the records of the instances, which steps once for each instance, as the pipeline of a draw of the mesh takes them.
@@ -9878,11 +10020,13 @@ void Renderer3D::upload(graphics::FrameComposer&) {
         State::View& view = current.views[index];
         const State::WorldBuffer& buffer = current.buffers[view.buffer];
         current.writeStream(view.stream, buffer);
+        current.writeArguments(view.stream);
         current.writeShells(view.stream.shells, buffer, view.world->getInstances());
     }
 
     for (State::WorldBuffer& buffer : current.buffers) {
         current.writeStream(buffer.shadowStream, buffer);
+        current.writeArguments(buffer.shadowStream);
         if (!buffer.shadowStream.shells.entries.empty()) {
             current.writeShells(buffer.shadowStream.shells, buffer, buffer.world.lock()->getInstances());
         }

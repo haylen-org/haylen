@@ -16,8 +16,10 @@
 
 #include "3d/graphics/MeshDeformation3D.hpp"
 #include "3d/graphics/ShadowVolume3D.hpp"
+#include "3d/graphics/VertexLayout3D.hpp"
 #include "haylen/3d/animation/MorphTargets3D.hpp"
 #include "haylen/3d/animation/SkinWeights3D.hpp"
+#include "haylen/3d/graphics/MeshPool3D.hpp"
 #include "haylen/3d/spatial/MeshBvh.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/GpuObject.hpp"
@@ -35,7 +37,7 @@ struct Mesh3D::Picking {
     std::unique_ptr<spatial3d::MeshBvh> tree;
 };
 
-// The buffers and the description of a mesh, which every handle shares, with the version of its last change of the vertices, the indices or the draw range. A dynamic mesh of indices of 16 bits keeps their bytes, since its updates write whole words of four bytes, which may hold an index the update does not change.
+// The buffers and the description of a mesh, which every handle shares, with the version of its last change of the vertices, the indices or the draw range. A dynamic mesh of indices of 16 bits keeps their bytes, since its updates write whole words of four bytes, which may hold an index the update does not change. The buffers of a mesh of a pool are those of the pool, whose block tells where its vertices and indices start, and a dynamic one keeps room for the indices that an update moves to its first vertex.
 struct Mesh3D::State {
     std::uint32_t id = 0;
     std::uint32_t version = 1;
@@ -44,11 +46,12 @@ struct Mesh3D::State {
     std::uint32_t vertexCount = 0;
     std::uint32_t indexCount = 0;
     gpu::Device::IndexType indexType = gpu::Device::IndexType::Uint32;
-    std::vector<Attribute> attributes;
+    VertexLayout3D vertices;
+    std::shared_ptr<const MeshPool3D::Block> block;
     std::vector<graphics::Buffer> buffers;
-    std::vector<int> strides;
     graphics::Buffer indexBuffer;
     std::vector<std::byte> indexBytes;
+    std::vector<std::uint32_t> placedIndices;
     std::vector<MeshData3D::Submesh> submeshes;
     std::vector<MeshData3D::Lod> lods;
     math::Box3D box;
@@ -57,6 +60,9 @@ struct Mesh3D::State {
     std::unique_ptr<Picking> picking;
     std::optional<ShadowVolume> shadowVolume;
     graphics::Buffer contourNormals;
+
+    // Whether the pool of the mesh holds the normals of its contours.
+    bool pooledContour = false;
     Deformation deformation;
     std::vector<JointBounds> jointBounds;
     std::vector<float> morphReaches;
@@ -80,10 +86,15 @@ Mesh3D Mesh3D::create(graphics::Device& device, const MeshData3D& data, const Op
     auto state = std::make_shared<State>();
     state->id = ++State::lastId;
     state->dynamic = options.dynamic;
-    state->layout = options.layout;
+    state->layout = options.pool != nullptr ? options.pool->getLayout() : options.layout;
     state->vertexCount = static_cast<std::uint32_t>(data.getVertexCount());
     state->indexCount = static_cast<std::uint32_t>(data.getIndexCount());
-    state->indexType = options.indexType.value_or(state->vertexCount <= 65536 ? gpu::Device::IndexType::Uint16 : gpu::Device::IndexType::Uint32);
+    if (options.pool != nullptr) {
+        checkPool(*options.pool, data, options);
+    }
+
+    const bool narrow = options.pool == nullptr && state->vertexCount <= 65536;
+    state->indexType = options.indexType.value_or(narrow ? gpu::Device::IndexType::Uint16 : gpu::Device::IndexType::Uint32);
     if (state->indexType == gpu::Device::IndexType::None) {
         throw std::invalid_argument("The indices of a mesh on the GPU take 16 or 32 bits.");
     }
@@ -92,20 +103,10 @@ Mesh3D Mesh3D::create(graphics::Device& device, const MeshData3D& data, const Op
         throw std::invalid_argument(std::format("Indices of 16 bits reach 65536 vertices, but the mesh has {}. Give it indices of 32 bits.", state->vertexCount));
     }
 
-    // Each attribute takes the next place of its buffer, so the attributes of one buffer lie in the order of `kAttributes`.
     for (const MeshData3D::Semantic semantic : kAttributes) {
-        if (!data.has(semantic)) {
-            continue;
+        if (data.has(semantic)) {
+            state->vertices.add(semantic, state->layout);
         }
-
-        const int buffer = options.layout == Layout::SeparatePositions && semantic != MeshData3D::Semantic::Position ? 1 : 0;
-        if (state->strides.size() <= static_cast<std::size_t>(buffer)) {
-            state->strides.resize(static_cast<std::size_t>(buffer) + 1, 0);
-        }
-
-        int& stride = state->strides[static_cast<std::size_t>(buffer)];
-        state->attributes.push_back({.semantic = semantic, .buffer = buffer, .offset = stride, .format = getFormat(semantic)});
-        stride += static_cast<int>(getGpuSize(semantic));
     }
 
     state->submeshes = data.getSubmeshes();
@@ -113,20 +114,9 @@ Mesh3D Mesh3D::create(graphics::Device& device, const MeshData3D& data, const Op
     std::tie(state->box, state->sphere) = MeshData3D::computeBounds(data.positions);
 
     const Mesh3D mesh(state);
-    std::vector<std::vector<std::byte>> vertices(state->strides.size());
+    std::vector<std::vector<std::byte>> vertices(state->vertices.strides.size());
     for (std::size_t buffer = 0; buffer < vertices.size(); ++buffer) {
-        vertices[buffer].resize(static_cast<std::size_t>(state->strides[buffer]) * state->vertexCount);
-    }
-
-    mesh.packVertices(data, vertices);
-    const graphics::Buffer::Update update = options.dynamic ? graphics::Buffer::Update::Dynamic : graphics::Buffer::Update::Immutable;
-    for (const std::vector<std::byte>& bytes : vertices) {
-        state->buffers.push_back(device.createBuffer(bytes, {.usage = {.vertex = true}, .update = update, .label = options.label}));
-    }
-
-    // A dynamic mesh keeps the bytes of its whole vertices to pack its updates into, so no update allocates.
-    if (options.dynamic) {
-        state->staged = std::move(vertices);
+        vertices[buffer].resize(static_cast<std::size_t>(state->vertices.strides[buffer]) * state->vertexCount);
     }
 
     std::vector<std::uint32_t> corners(state->indexCount);
@@ -134,10 +124,22 @@ Mesh3D Mesh3D::create(graphics::Device& device, const MeshData3D& data, const Op
         corners[corner] = data.getCorner(corner);
     }
 
+    if (options.pool != nullptr) {
+        state->block = options.pool->allocate(device, state->vertexCount, state->indexCount);
+    }
+
+    mesh.packVertices(data, vertices);
     std::vector<std::byte> indexBytes = mesh.packIndices(corners);
-    state->indexBuffer = device.createBuffer(indexBytes, {.usage = {.index = true}, .update = update, .label = options.label});
-    if (options.dynamic && state->indexType == gpu::Device::IndexType::Uint16) {
-        state->indexBytes = std::move(indexBytes);
+    mesh.makeBuffers(device, vertices, indexBytes, options);
+
+    // A dynamic mesh keeps the bytes of its whole vertices to pack its updates into, so no update allocates.
+    if (options.dynamic) {
+        state->staged = std::move(vertices);
+        if (state->indexType == gpu::Device::IndexType::Uint16) {
+            state->indexBytes = std::move(indexBytes);
+        } else if (state->block) {
+            state->placedIndices.reserve(state->indexCount);
+        }
     }
 
     mesh.buildDeformation(device, data, options);
@@ -157,6 +159,47 @@ Mesh3D Mesh3D::create(graphics::Device& device, const MeshData3D& data, const Op
     return mesh;
 }
 
+// The draws of a pool read every mesh through the same vertex buffers, so each of its meshes holds the attributes of the pool.
+void Mesh3D::checkPool(const MeshPool3D& pool, const MeshData3D& data, const Options& options) {
+    if (!pool.isValid()) {
+        throw std::invalid_argument("The pool of a mesh was never made. Make the pool before the meshes that lie in it.");
+    }
+
+    if (!data.joints.empty() || !data.morphTargets.empty() || options.skinWeights != nullptr || options.morphTargets != nullptr) {
+        throw std::invalid_argument("A mesh with a skin or morph targets takes no mesh pool. Make it without the option \"pool\".");
+    }
+
+    if (options.indexType == gpu::Device::IndexType::Uint16) {
+        throw std::invalid_argument("The indices of a mesh pool take 32 bits. Leave the option \"indexType\" out for a mesh of a pool.");
+    }
+
+    for (const MeshData3D::Semantic semantic : kAttributes) {
+        if (data.has(semantic) != pool.has(semantic)) {
+            throw std::invalid_argument(std::format("A mesh of a pool holds the attributes of the pool and no other, so \"{}\" must be {}.", core::EnumNames<MeshData3D::Semantic>::name(semantic), pool.has(semantic) ? "there" : "left out"));
+        }
+    }
+}
+
+// A mesh of a pool writes into its place in the buffers of the pool, and any other mesh makes buffers of its own.
+void Mesh3D::makeBuffers(graphics::Device& device, std::span<const std::vector<std::byte>> vertices, std::span<const std::byte> indices, const Options& options) const {
+    if (state->block) {
+        const std::span<const graphics::Buffer> shared = state->block->getVertexBuffers();
+        for (std::size_t buffer = 0; buffer < vertices.size(); ++buffer) {
+            device.writeBuffer(shared[buffer], static_cast<std::size_t>(state->vertices.strides[buffer]) * state->block->getFirstVertex(), vertices[buffer]);
+        }
+
+        device.writeBuffer(state->block->getIndexBuffer(), static_cast<std::size_t>(state->block->getFirstIndex()) * sizeof(std::uint32_t), indices);
+        return;
+    }
+
+    const graphics::Buffer::Update update = options.dynamic ? graphics::Buffer::Update::Dynamic : graphics::Buffer::Update::Immutable;
+    for (const std::vector<std::byte>& bytes : vertices) {
+        state->buffers.push_back(device.createBuffer(bytes, {.usage = {.vertex = true}, .update = update, .label = options.label}));
+    }
+
+    state->indexBuffer = device.createBuffer(indices, {.usage = {.index = true}, .update = update, .label = options.label});
+}
+
 Mesh3D Mesh3D::create(graphics::Device& device, const MeshData3D& data) {
     return create(device, data, Options{});
 }
@@ -174,7 +217,7 @@ const std::optional<Mesh3D::ShadowVolume>& Mesh3D::getShadowVolume() const noexc
 }
 
 const graphics::Buffer& Mesh3D::getContourNormals() const noexcept {
-    return state->contourNormals;
+    return state->pooledContour ? state->block->getContourNormals() : state->contourNormals;
 }
 
 void Mesh3D::buildContourNormals(graphics::Device& device, const MeshData3D& data, const Options& options) const {
@@ -198,6 +241,12 @@ void Mesh3D::buildContourNormals(graphics::Device& device, const MeshData3D& dat
     for (std::size_t vertex = 0; vertex < normals.size(); ++vertex) {
         const math::Vec3 normal = normals[vertex];
         packed[vertex] = {static_cast<std::int16_t>(std::lround(normal.x * kLargest)), static_cast<std::int16_t>(std::lround(normal.y * kLargest)), static_cast<std::int16_t>(std::lround(normal.z * kLargest)), 0};
+    }
+
+    if (state->block) {
+        state->block->writeContourNormals(device, std::as_bytes(std::span(packed)));
+        state->pooledContour = true;
+        return;
     }
 
     state->contourNormals = device.createBuffer(std::as_bytes(std::span(packed)), {.usage = {.vertex = true}, .label = options.label});
@@ -351,23 +400,35 @@ gpu::Device::IndexType Mesh3D::getIndexType() const noexcept {
 }
 
 bool Mesh3D::has(MeshData3D::Semantic semantic) const noexcept {
-    return std::ranges::any_of(state->attributes, [semantic](const Attribute& attribute) { return attribute.semantic == semantic; });
+    return state->vertices.has(semantic);
 }
 
 std::span<const Mesh3D::Attribute> Mesh3D::getAttributes() const noexcept {
-    return state->attributes;
+    return state->vertices.attributes;
 }
 
 std::span<const graphics::Buffer> Mesh3D::getVertexBuffers() const noexcept {
-    return state->buffers;
+    return state->block ? state->block->getVertexBuffers() : std::span<const graphics::Buffer>(state->buffers);
 }
 
 std::span<const int> Mesh3D::getStrides() const noexcept {
-    return state->strides;
+    return state->vertices.strides;
 }
 
 const graphics::Buffer& Mesh3D::getIndexBuffer() const noexcept {
-    return state->indexBuffer;
+    return state->block ? state->block->getIndexBuffer() : state->indexBuffer;
+}
+
+std::uint32_t Mesh3D::getFirstIndex() const noexcept {
+    return state->block ? state->block->getFirstIndex() : 0U;
+}
+
+std::uint32_t Mesh3D::getPoolId() const noexcept {
+    return state->block ? state->block->getPoolId() : 0U;
+}
+
+MeshPool3D Mesh3D::getPool() const noexcept {
+    return state->block ? state->block->getPool() : MeshPool3D{};
 }
 
 std::span<const MeshData3D::Submesh> Mesh3D::getSubmeshes() const noexcept {
@@ -453,9 +514,10 @@ void Mesh3D::updateVertices(graphics::Device& device, const MeshData3D& data, st
         throw std::invalid_argument(std::format("An update of {} vertices from the vertex {} reaches past the {} vertices of the mesh.", count, firstVertex, state->vertexCount));
     }
 
-    state->staged.resize(state->strides.size());
+    const std::vector<int>& strides = state->vertices.strides;
+    state->staged.resize(strides.size());
     for (std::size_t buffer = 0; buffer < state->staged.size(); ++buffer) {
-        state->staged[buffer].resize(static_cast<std::size_t>(state->strides[buffer]) * count);
+        state->staged[buffer].resize(static_cast<std::size_t>(strides[buffer]) * count);
     }
 
     if (state->picking) {
@@ -467,8 +529,10 @@ void Mesh3D::updateVertices(graphics::Device& device, const MeshData3D& data, st
     }
 
     packVertices(data, state->staged);
+    const std::span<const graphics::Buffer> written = getVertexBuffers();
+    const std::size_t first = static_cast<std::size_t>(state->block ? state->block->getFirstVertex() : 0U) + firstVertex;
     for (std::size_t buffer = 0; buffer < state->staged.size(); ++buffer) {
-        device.writeBuffer(state->buffers[buffer], static_cast<std::size_t>(state->strides[buffer]) * firstVertex, state->staged[buffer]);
+        device.writeBuffer(written[buffer], static_cast<std::size_t>(strides[buffer]) * first, state->staged[buffer]);
     }
 
     ++state->version;
@@ -493,6 +557,13 @@ void Mesh3D::updateIndices(graphics::Device& device, std::span<const std::uint32
     }
 
     ++state->version;
+    if (state->block) {
+        state->placedIndices.resize(values.size());
+        std::ranges::transform(values, state->placedIndices.begin(), [base = state->block->getFirstVertex()](std::uint32_t value) { return value + base; });
+        const std::size_t first = static_cast<std::size_t>(state->block->getFirstIndex()) + firstIndex;
+        device.writeBuffer(state->block->getIndexBuffer(), first * sizeof(std::uint32_t), std::as_bytes(std::span(state->placedIndices)));
+        return;
+    }
 
     if (state->indexType == gpu::Device::IndexType::Uint32) {
         device.writeBuffer(state->indexBuffer, static_cast<std::size_t>(firstIndex) * sizeof(std::uint32_t), std::as_bytes(values));
@@ -509,38 +580,27 @@ void Mesh3D::updateIndices(graphics::Device& device, std::span<const std::uint32
     device.writeBuffer(state->indexBuffer, begin, std::span(state->indexBytes).subspan(begin, end - begin));
 }
 
-std::size_t Mesh3D::getGpuSize(MeshData3D::Semantic semantic) noexcept {
-    return semantic == MeshData3D::Semantic::Color ? 4 * sizeof(float) : MeshData3D::getValueSize(semantic);
-}
-
-gpu::Device::VertexFormat Mesh3D::getFormat(MeshData3D::Semantic semantic) noexcept {
-    switch (getGpuSize(semantic) / sizeof(float)) {
-    case 2:
-        return gpu::Device::VertexFormat::Float2;
-    case 3:
-        return gpu::Device::VertexFormat::Float3;
-    default:
-        break;
-    }
-
-    return gpu::Device::VertexFormat::Float4;
-}
-
 void Mesh3D::packVertices(const MeshData3D& data, std::span<std::vector<std::byte>> buffers) const {
     for (std::size_t vertex = 0; vertex < data.getVertexCount(); ++vertex) {
-        for (const Attribute& attribute : state->attributes) {
+        for (const Attribute& attribute : state->vertices.attributes) {
             const auto buffer = static_cast<std::size_t>(attribute.buffer);
-            std::byte* target = buffers[buffer].data() + vertex * static_cast<std::size_t>(state->strides[buffer]) + static_cast<std::size_t>(attribute.offset);
+            std::byte* target = buffers[buffer].data() + vertex * static_cast<std::size_t>(state->vertices.strides[buffer]) + static_cast<std::size_t>(attribute.offset);
             writeValue(data, attribute.semantic, vertex, target);
         }
     }
 }
 
-// The bytes of indices of 16 bits round up to whole words of four bytes, which the updates of a dynamic mesh write.
+// The indices of a mesh of a pool count from the first vertex of the pool. The bytes of indices of 16 bits round up to whole words of four bytes, which the updates of a dynamic mesh write.
 std::vector<std::byte> Mesh3D::packIndices(std::span<const std::uint32_t> values) const {
     if (state->indexType == gpu::Device::IndexType::Uint32) {
-        const std::span<const std::byte> bytes = std::as_bytes(values);
-        return {bytes.begin(), bytes.end()};
+        std::vector<std::byte> bytes(values.size_bytes());
+        const std::uint32_t base = state->block ? state->block->getFirstVertex() : 0U;
+        for (std::size_t place = 0; place < values.size(); ++place) {
+            const std::uint32_t value = values[place] + base;
+            std::memcpy(bytes.data() + place * sizeof(value), &value, sizeof(value));
+        }
+
+        return bytes;
     }
 
     std::vector<std::byte> bytes((values.size() * sizeof(std::uint16_t) + 3) / 4 * 4);

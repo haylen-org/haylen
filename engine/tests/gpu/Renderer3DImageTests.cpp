@@ -47,6 +47,7 @@
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
+#include "haylen/3d/graphics/MeshPool3D.hpp"
 #include "haylen/3d/graphics/MeshTools3D.hpp"
 #include "haylen/3d/graphics/Model3D.hpp"
 #include "haylen/3d/graphics/OrbitControl3D.hpp"
@@ -759,6 +760,53 @@ TEST_P(GpuRenderer3DTest, DrawsInterleavedVerticesWithIndicesOf16And32BitsAlike)
                 }
             }
         }
+    }
+}
+
+// The meshes of a pool, whose draws of one material join into one where the device takes indirect draws, show the image of meshes with buffers of their own, also the ones whose place another mesh gave back and those that lay in the buffers before they grew.
+TEST_P(GpuRenderer3DTest, DrawsTheMeshesOfAPoolAsMeshesOfTheirOwn) {
+    static constexpr int kSides = 6;
+    graphics::Device& device = fixture->engine().getGraphics();
+    const std::array colors{math::Color::fromHex(0xE8A33DFFU), math::Color::fromHex(0x3D7BE8FFU)};
+
+    // clang-format off
+    const auto fill = [&](const graphics3d::MeshPool3D* pool) {
+        world = std::make_shared<graphics3d::RenderWorld3D>();
+        const std::array materials{graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = colors[0]}), graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = colors[1]})};
+        std::vector<graphics3d::Mesh3D> dropped;
+        for (int index = 0; index < kSides * kSides; ++index) {
+            const float size = 0.15F + 0.01F * static_cast<float>(index % 7);
+            graphics3d::MeshData3D data;
+            data.positions = {{-size, -size, 0.0F}, {size, -size, 0.0F}, {size, size, 0.0F}, {-size, size, 0.0F}};
+            data.indices = {0, 1, 2, 0, 2, 3};
+            if (index % 5 == 0) {
+                dropped.push_back(graphics3d::Mesh3D::create(device, data, {.pool = pool}));
+            }
+
+            if (index % 5 == 3) {
+                dropped.clear();
+            }
+
+            const math::Vec3 place{static_cast<float>(index % kSides) * 0.5F - 1.25F, static_cast<float>(index / kSides) * 0.5F - 1.25F, 0.01F * static_cast<float>(index % 3)};
+            const math::Mat4 transform = math::Mat4::compose(place, math::Quat::identity(), {1.0F, 1.0F, 1.0F});
+            static_cast<void>(world->add({.mesh = graphics3d::Mesh3D::create(device, data, {.pool = pool}), .materials = {materials[static_cast<std::size_t>(index % 2)]}, .transform = transform}));
+        }
+    };
+    // clang-format on
+    fill(nullptr);
+    const graphics::Image apart = readScene();
+    const std::size_t apartDraws = readStats().drawCalls;
+
+    const graphics3d::MeshPool3D pool = graphics3d::MeshPool3D::create(device, {.attributes = {graphics3d::MeshData3D::Semantic::Position}, .vertices = 16, .indices = 24});
+    fill(&pool);
+    expectSameImage(readScene(), apart);
+
+    const Device::Capabilities& capabilities = device.getGpu().getCapabilities();
+    const std::size_t pooledDraws = readStats().drawCalls;
+    if (capabilities.indirectBuffers && capabilities.indirectFirstInstance) {
+        EXPECT_LT(pooledDraws, apartDraws);
+    } else {
+        EXPECT_EQ(pooledDraws, apartDraws);
     }
 }
 

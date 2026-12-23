@@ -174,4 +174,17 @@ TEST_F(Mesh3DTest, GivesUpAMeshWhenTheOwnerOrTheCancellationEndsFirst) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
+// A pool tells its attributes and its room, and a mesh of the option `pool` takes a place there until its last handle goes away.
+TEST_F(Mesh3DTest, KeepsMeshesInAPool) {
+    fixture.runLua("pool = graphics3d.newMeshPool({attributes = {'position', 'uv0'}, layout = 'separatePositions', vertices = 8, indices = 12}) square.pool = pool mesh = graphics3d.newMesh(square)");
+    EXPECT_EQ(lua("return table.concat(pool.attributes, ' ') .. ' ' .. pool.layout .. ' ' .. pool.vertexCapacity .. ' ' .. pool.indexCapacity"), "position uv0 separatePositions 8 12");
+    EXPECT_EQ(lua("return tostring(mesh.pool == pool) .. ' ' .. mesh.indexType .. ' ' .. mesh.layout .. ' ' .. mesh.indexCount"), "true uint32 separatePositions 6");
+    EXPECT_EQ(lua("return pool.meshCount .. ' ' .. pool.vertexCount .. ' ' .. pool.indexCount"), "1 4 6");
+    EXPECT_EQ(lua("mesh = nil collectgarbage() collectgarbage() return pool.meshCount .. ' ' .. pool.vertexCount"), "0 0");
+
+    EXPECT_NE(lua("graphics3d.newMesh({positions = square.positions, pool = pool})").find("A mesh of a pool holds the attributes of the pool and no other, so \"uv0\" must be there."), std::string::npos);
+    EXPECT_NE(lua("graphics3d.newMeshPool({attributes = {'normal'}})").find("The attributes of a mesh pool must hold \"position\", which every mesh has."), std::string::npos);
+    EXPECT_EQ(lua("square.pool = nil return tostring(graphics3d.newMesh(square).pool)"), "nil");
+}
+
 } // namespace haylen::lua::graphics3d

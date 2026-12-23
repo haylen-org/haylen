@@ -31,6 +31,8 @@ class Device;
 
 namespace haylen::graphics3d {
 
+class MeshPool3D;
+
 // Shared handle to a mesh on the GPU: the vertex buffers of the attributes that the programs of the renderer read, the index buffer, the submeshes and levels of detail and the bounds of its vertices. An immutable mesh keeps what it was made with, and a dynamic one takes new vertices and indices for ranges of them. A skinned mesh, whose joints bend its vertices by the palette of each instance, and a mesh with morph targets, which move its vertices by the weights of each instance, keep their skin and targets in a deformation image that the vertex stages read, so the GPU deforms them. The buffers go back to the GPU device after the last handle goes away.
 class Mesh3D final {
   public:
@@ -57,6 +59,9 @@ class Mesh3D final {
 
         // The size of the indices on the GPU, 16 bits when every vertex fits in them and 32 bits otherwise when the options name none.
         std::optional<gpu::Device::IndexType> indexType{};
+
+        // The pool whose buffers hold the vertices and the indices of the mesh, with the layout of the pool, 32 bits for each index and the attributes of the pool and no other. A mesh with a skin or morph targets takes no pool, since the GPU finds the ones of a vertex by its place in the buffers of the mesh.
+        const MeshPool3D* pool = nullptr;
         std::string_view label{};
     };
 
@@ -128,7 +133,7 @@ class Mesh3D final {
 
     Mesh3D() = default;
 
-    // Validates the data and makes its buffers on the device, with the bounds of the data. The joints and weights of the data become a skin of 4 influences with weights that add up to one, and its morph targets keep the vertices they move. Throws `std::invalid_argument` as `MeshData3D::validate` does, for indices of 16 bits with more vertices than they reach, for skin weights or morph targets in the options of another count of vertices than the data or of data that holds its own, for joints whose weights add up to 0, and for a shadow volume of a dynamic, skinned or morphed mesh or of a mesh that is not closed, whose edges must each join two triangles that run along it in opposite ways. Throws `std::runtime_error` for a skin or morph targets on a device that samples no images of four floats, or larger than its images hold.
+    // Validates the data and makes its buffers on the device, with the bounds of the data. The joints and weights of the data become a skin of 4 influences with weights that add up to one, and its morph targets keep the vertices they move. Throws `std::invalid_argument` as `MeshData3D::validate` does, for indices of 16 bits with more vertices than they reach, for skin weights or morph targets in the options of another count of vertices than the data or of data that holds its own, for joints whose weights add up to 0, for a mesh of a pool whose data holds other attributes than the pool, a skin or morph targets or whose options ask for indices of 16 bits, and for a shadow volume of a dynamic, skinned or morphed mesh or of a mesh that is not closed, whose edges must each join two triangles that run along it in opposite ways. Throws `std::runtime_error` for a skin or morph targets on a device that samples no images of four floats, or larger than its images hold.
     [[nodiscard]] static Mesh3D create(graphics::Device& device, const MeshData3D& data, const Options& options);
     [[nodiscard]] static Mesh3D create(graphics::Device& device, const MeshData3D& data);
 
@@ -163,6 +168,13 @@ class Mesh3D final {
     [[nodiscard]] std::span<const graphics::Buffer> getVertexBuffers() const noexcept;
     [[nodiscard]] std::span<const int> getStrides() const noexcept;
     [[nodiscard]] const graphics::Buffer& getIndexBuffer() const noexcept;
+
+    // The first index of the mesh in its index buffer, which the submeshes and the draw range count from, 0 for a mesh without a pool, and the number of its pool, which no other pool of the process takes, or 0 without one.
+    [[nodiscard]] std::uint32_t getFirstIndex() const noexcept;
+    [[nodiscard]] std::uint32_t getPoolId() const noexcept;
+
+    // The pool of the mesh, or a handle to no pool.
+    [[nodiscard]] MeshPool3D getPool() const noexcept;
 
     [[nodiscard]] std::span<const MeshData3D::Submesh> getSubmeshes() const noexcept;
     [[nodiscard]] std::span<const MeshData3D::Lod> getLods() const noexcept;
@@ -207,8 +219,8 @@ class Mesh3D final {
 
     explicit Mesh3D(std::shared_ptr<State> value) noexcept : state(std::move(value)) {}
 
-    [[nodiscard]] static std::size_t getGpuSize(MeshData3D::Semantic semantic) noexcept;
-    [[nodiscard]] static gpu::Device::VertexFormat getFormat(MeshData3D::Semantic semantic) noexcept;
+    static void checkPool(const MeshPool3D& pool, const MeshData3D& data, const Options& options);
+    void makeBuffers(graphics::Device& device, std::span<const std::vector<std::byte>> vertices, std::span<const std::byte> indices, const Options& options) const;
 
     // Writes the values of the attributes of every vertex of the data into the bytes of each vertex buffer, laid out as the mesh lays them.
     void packVertices(const MeshData3D& data, std::span<std::vector<std::byte>> buffers) const;

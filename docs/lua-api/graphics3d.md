@@ -28,6 +28,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.newMesh(options)`](#graphics3dnewmeshoptions) | A new mesh on the GPU | [Mesh3D](#mesh3d) |
 | [`graphics3d.newMeshAsync(options)`](#graphics3dnewmeshasyncoptions) | A promise of a new mesh on the GPU | [Mesh3D](#mesh3d) |
 | [`graphics3d.newMeshData(options)`](#graphics3dnewmeshdataoptions) | A new mesh on the CPU | [MeshData3D](#meshdata3d) |
+| [`graphics3d.newMeshPool(options)`](#graphics3dnewmeshpooloptions) | A new pool of meshes | [MeshPool3D](#meshpool3d) |
 | [`graphics3d.newOccluderMesh(data, options)`](#graphics3dnewoccludermeshdata-options) | A new shape of an occluder | [OccluderMesh3D](#occludermesh3d) |
 | [`graphics3d.newModelAsync(bytes, options)`](#graphics3dnewmodelasyncbytes-options) | A promise of a new model | [Model3D](#model3d) |
 | [`graphics3d.setMaterialVariant(root, name)`](#graphics3dsetmaterialvariantroot-name) | Nothing | [Model3D](#model3d) |
@@ -1983,6 +1984,7 @@ A mesh on the GPU. Its properties read, and `drawRange` also writes:
 | `dynamic` | boolean | Whether it takes new vertices and indices. |
 | `pickable` | boolean | Whether it keeps its triangles on the CPU for [`mesh:raycast`](#meshraycastray) and [`world:raycast`](#worldraycastray-options). |
 | `shadowVolume` | boolean | Whether it keeps the shadow volume that lights of the shadow method `'volume'` extrude. |
+| `pool` | [`MeshPool3D`](#meshpool3d) or `nil` | The pool whose buffers hold it. |
 | `attributes` | list of strings | The attributes it has on the GPU, such as `{'position', 'normal', 'uv0'}`. |
 | `submeshes` | list of tables | Its submeshes, with `firstIndex`, `indexCount` and `material`. |
 | `lods` | list of tables | Its levels of detail after the first, with `screenSize` and `submeshes`. |
@@ -2003,7 +2005,7 @@ strip.drawRange = {firstIndex = 1, indexCount = 3}
 
 ### graphics3d.newMesh(options)
 
-Returns a new [`Mesh3D`](#mesh3d) on the GPU from the table `options`, or from a [`MeshData3D`](#meshdata3d) followed by an optional table of the keys `dynamic`, `pickable`, `shadowVolume`, `contour`, `layout`, `indexType`, `label`, `drawRange`, `skinWeights` and `morphTargets`, such as `graphics3d.newMesh(graphics3d.primitives.sphere(), {pickable = true})`. An unknown key raises `Unknown option "<key>".`
+Returns a new [`Mesh3D`](#mesh3d) on the GPU from the table `options`, or from a [`MeshData3D`](#meshdata3d) followed by an optional table of the keys `dynamic`, `pickable`, `shadowVolume`, `contour`, `layout`, `indexType`, `pool`, `label`, `drawRange`, `skinWeights` and `morphTargets`, such as `graphics3d.newMesh(graphics3d.primitives.sphere(), {pickable = true})`. An unknown key raises `Unknown option "<key>".`
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -2026,8 +2028,9 @@ Returns a new [`Mesh3D`](#mesh3d) on the GPU from the table `options`, or from a
 | `dynamic` | boolean | `false` | Whether the mesh takes new vertices and indices after it is made. |
 | `pickable` | boolean | `false` | Whether the mesh keeps its positions, normals, first texture coordinates and indices on the CPU with a tree of the triangles of its first level, which picking casts rays against. A dynamic mesh builds the tree again at the first pick after an update. |
 | `shadowVolume` | boolean | `false` | Whether the mesh keeps the shadow volume that the lights of the shadow method `'volume'` extrude from its first level, as the [rendering guide](../3d/rendering.md#shadow-volumes) explains. A dynamic, skinned or morphed mesh raises `A dynamic, skinned or morphed mesh keeps no shadow volume, since its vertices move after it is made. Make it without the option "shadowVolume".`, and a mesh that is not closed raises a sentence that starts with `A mesh that keeps a shadow volume must`. |
-| `contour` | boolean | `true` | Whether a mesh with hard edges or without normals keeps joined normals for the [contours](../3d/rendering.md#contours) of its materials, 8 bytes for each vertex. `false` spares them for a mesh that shows no contour. A dynamic mesh keeps none. |
+| `contour` | boolean | `true` | Whether a mesh with hard edges or without normals keeps joined normals for the [contours](../3d/rendering.md#contours) of its materials, 8 bytes for each vertex. `false` spares them for a mesh that shows no contour. A dynamic mesh keeps none. A pool holds those of its meshes beside their vertices. |
 | `layout` | string | `'interleaved'` | `'interleaved'` or `'separatePositions'`, how the vertex buffers hold the attributes. |
+| `pool` | [`MeshPool3D`](#meshpool3d) | none | The pool that the mesh takes its place in, instead of buffers of its own. The pool gives the mesh its layout and indices of 32 bits, so `indexType` then only names the size of bytes of indices. The mesh holds the attributes of the pool and no other, and no skin or morph targets. |
 | `drawRange` | table | none | The indices that the mesh draws, as `mesh.drawRange` takes them. |
 | `label` | string | none | The name of the buffers in the tools that capture frames of the GPU. |
 | `skinWeights` | [`SkinWeights3D`](animation3d.md#skinweights3d) | none | The skin of a mesh without `joints` and `weights`, of 4 or 8 influences for each vertex, such as the skin of a glTF file. |
@@ -2319,6 +2322,44 @@ Computes the box and the sphere of the data again from its positions, such as af
 ```lua
 graphics3d.meshTools.sculpt(terrain, {brush = 'inflate', center = m.vec3(0, 0, 0), radius = 2})
 terrain:recomputeBounds()
+```
+
+## MeshPool3D
+
+A pool of meshes that lie in the same vertex and index buffers, so the renderer draws the ones that share a material together, as [many different meshes](../3d/meshes.md#many-different-meshes) explains. A mesh takes its place with the option `pool` of [`graphics3d.newMesh`](#graphics3dnewmeshoptions) and gives it back once nothing holds the mesh. Two handles of one pool are equal. Its properties read:
+
+| Property | Type | Meaning |
+| --- | --- | --- |
+| `attributes` | list of strings | The attributes that every mesh of the pool holds. |
+| `layout` | string | `'interleaved'` or `'separatePositions'`. |
+| `meshCount` | integer | The meshes that lie in the pool. |
+| `vertexCount` | integer | The vertices that they take. |
+| `indexCount` | integer | The indices that they take. |
+| `vertexCapacity` | integer | The vertices that its buffers have room for. |
+| `indexCapacity` | integer | The indices that its buffers have room for. |
+
+### graphics3d.newMeshPool(options)
+
+Returns a new [`MeshPool3D`](#meshpool3d). The table of options is optional, and an unknown key raises `Unknown option "<key>".`
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `attributes` | list of strings | `{'position', 'normal', 'uv0'}` | The attributes that every mesh of the pool holds, of `position`, `normal`, `tangent`, `uv0`, `uv1` and `color`. |
+| `layout` | string | `'interleaved'` | `'interleaved'` or `'separatePositions'`, how the vertex buffers hold the attributes. |
+| `vertices` | integer | `65536` | The vertices that the pool has room for at first. |
+| `indices` | integer | `262144` | The indices that the pool has room for at first. |
+| `label` | string | none | The name of the buffers in the tools that capture frames of the GPU. |
+
+A pool that is full copies its buffers into larger ones on the GPU, so the two sizes are no limits. A pool made with the room that its meshes need never copies.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local primitives = graphics3d.primitives
+
+local props = graphics3d.newMeshPool({vertices = 20000, indices = 60000})
+local crate = graphics3d.newMesh(primitives.box(), {pool = props})
+local barrel = graphics3d.newMesh(primitives.cylinder(), {pool = props})
+print(props.meshCount) -- 2
 ```
 
 ## SculptUndo3D
@@ -4365,6 +4406,12 @@ camera.effects = {'ambientOcclusion', 'wideBounce'}
 | `A mesh instance with a batch draws no cloud of splats. Draw the cloud with an instance of its own.` | Raised by [MeshInstance3D](#meshinstance3d), as its section explains. |
 | `A mesh instance that draws a cloud of splats takes no materials, since the cloud colors its splats itself. Give the instance a mesh first.` | Raised by [MeshInstance3D](#meshinstance3d), as its section explains. |
 | `A mesh component with copies draws no cloud of splats. Draw each cloud with a component of its own.` | Raised by `graphics3d.setSplats`, as its section explains. |
+| `A mesh of a pool holds the attributes of the pool and no other, so "<name>" must be there.`, or `left out` in place of `there` | Raised by [`graphics3d.newMesh`](#graphics3dnewmeshoptions) for a mesh whose attributes differ from those of its pool. |
+| `A mesh with a skin or morph targets takes no mesh pool. Make it without the option "pool".` | Raised by [`graphics3d.newMesh`](#graphics3dnewmeshoptions) for a mesh that bends. |
+| `A mesh pool takes no "<name>", since a skinned mesh keeps buffers of its own. Make such a mesh without a pool.` | Raised by [`graphics3d.newMeshPool`](#graphics3dnewmeshpooloptions) for `joints` or `weights`. |
+| `The attributes of a mesh pool name "<name>" more than once.` | Raised by [`graphics3d.newMeshPool`](#graphics3dnewmeshpooloptions). |
+| `The attributes of a mesh pool must hold "position", which every mesh has.` | Raised by [`graphics3d.newMeshPool`](#graphics3dnewmeshpooloptions). |
+| `A mesh pool holds at most 4294967295 vertices and as many indices. Spread its meshes over several pools.` | Raised by [`graphics3d.newMesh`](#graphics3dnewmeshoptions) for a mesh that its pool cannot hold. |
 | `The rays of the controllers need a length in meters above 0.` | Raised by [XrControllers3D](#xrcontrollers3d), as its section explains. |
 | `A camera with logarithmic depth needs a near plane above 0 meters and a finite far plane past it, where its view ends.` | Raised by [Camera3D](#camera3d), as its section explains. |
 | `A camera with logarithmic depth cannot take an oblique plane, since logarithmic depth replaces the depth that the oblique plane clips with.` | Raised by [Camera3D](#camera3d), as its section explains. |

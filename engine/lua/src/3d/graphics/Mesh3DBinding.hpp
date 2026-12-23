@@ -12,6 +12,7 @@
 #include "haylen/3d/animation/SkinWeights3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
+#include "haylen/3d/graphics/MeshPool3D.hpp"
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Userdata.hpp"
@@ -74,12 +75,13 @@ class Mesh3DBinding final {
         std::vector<haylen::math::Vec3> contourNormals{};
         std::optional<haylen::animation3d::SkinWeights3D> skinWeights{};
         std::optional<haylen::animation3d::MorphTargets3D> morphTargets{};
+        std::optional<haylen::graphics3d::MeshPool3D> pool{};
         std::optional<haylen::graphics3d::Mesh3D::DrawRange> drawRange{};
     };
 
     static constexpr std::array<haylen::graphics3d::MeshData3D::Semantic, 2> kSkinSemantics{haylen::graphics3d::MeshData3D::Semantic::Joints, haylen::graphics3d::MeshData3D::Semantic::Weights};
     static constexpr std::array<haylen::graphics3d::MeshData3D::Semantic, 6> kSemantics{haylen::graphics3d::MeshData3D::Semantic::Position, haylen::graphics3d::MeshData3D::Semantic::Normal, haylen::graphics3d::MeshData3D::Semantic::Tangent, haylen::graphics3d::MeshData3D::Semantic::Uv0, haylen::graphics3d::MeshData3D::Semantic::Uv1, haylen::graphics3d::MeshData3D::Semantic::Color};
-    static constexpr std::array<std::string_view, 10> kOptionFields{"dynamic", "pickable", "shadowVolume", "contour", "layout", "indexType", "label", "drawRange", "skinWeights", "morphTargets"};
+    static constexpr std::array<std::string_view, 11> kOptionFields{"dynamic", "pickable", "shadowVolume", "contour", "layout", "indexType", "label", "drawRange", "skinWeights", "morphTargets", "pool"};
 
     // Makes the mesh of the data with the options of the table at the index and pushes it.
     static int push(lua_State* L, const haylen::graphics3d::MeshData3D& data, int options, const lua::Options& fields);
@@ -91,6 +93,9 @@ class Mesh3DBinding final {
     // Reads the options of the mesh that hold no userdata, whose label the string keeps.
     [[nodiscard]] static haylen::graphics3d::Mesh3D::Options readSettings(const lua::Options& fields, std::string& label);
     [[nodiscard]] static std::optional<haylen::graphics3d::Mesh3D::DrawRange> readDrawRangeOption(lua_State* L, int options);
+
+    // Reads the pool of the options, or nothing, and takes the type of the indices out of the settings of a mesh of a pool.
+    [[nodiscard]] static const haylen::graphics3d::MeshPool3D* readPool(lua_State* L, int options, haylen::graphics3d::Mesh3D::Options& settings);
 
     // Reads an option that holds a userdata of `T` of `haylen.animation3d`, or nothing for an option the table leaves out, which raises a sentence that names the kind of value it takes for any other value.
     template <typename T> [[nodiscard]] static const T* readOption(lua_State* L, int options, const char* field, std::string_view kind);
@@ -113,6 +118,7 @@ class Mesh3DBinding final {
     [[nodiscard]] static haylen::graphics3d::Mesh3D::DrawRange readDrawRange(lua_State* L, int value);
 
     static int getAttributes(lua_State* L);
+    static int getPool(lua_State* L);
     static int getShadowVolume(lua_State* L);
     static int getSubmeshes(lua_State* L);
     static int getLods(lua_State* L);

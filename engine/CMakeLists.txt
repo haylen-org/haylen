@@ -1585,6 +1585,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/MeshComponent3D.cpp
     src/3d/graphics/MeshData3D.cpp
     src/3d/graphics/MeshDeformation3D.cpp
+    src/3d/graphics/MeshPool3D.cpp
     src/3d/graphics/MeshTools3D.cpp
     src/3d/graphics/Model3D.cpp
     src/3d/graphics/ModelData3D.cpp
@@ -1642,6 +1643,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/TextPath3D.cpp
     src/3d/graphics/TilePlace3D.cpp
     src/3d/graphics/ToneMappings3DService.cpp
+    src/3d/graphics/VertexLayout3D.cpp
     src/3d/graphics/ViewGizmo3D.cpp
     src/3d/graphics/VertexAnimation3D.cpp
     src/3d/graphics/VertexAnimationBaker3D.cpp
