@@ -402,7 +402,6 @@ haylen_add_plugin_module(haylen.navigation2d PLUGIN haylen.navigation2d CLASS ha
   src/2d/navigation/AvoidanceBinding.cpp
   src/2d/navigation/CrowdBinding.cpp
   src/2d/navigation/GeometryBinding.cpp
-  src/2d/navigation/NavGraphBinding.cpp
   src/2d/navigation/NavGridBinding.cpp
   src/2d/navigation/NavMeshBinding.cpp
   src/2d/navigation/Navigation2DBinding.cpp

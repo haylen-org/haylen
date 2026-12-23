@@ -11,8 +11,10 @@
 #include "3d/navigation/NavMeshBinding.hpp"
 #include "3d/navigation/NavVolumeBinding.hpp"
 #include "3d/navigation/QueryFilterBinding.hpp"
+#include "3d/navigation/ScriptedGraph3D.hpp"
 #include "3d/navigation/TeleportArcBinding.hpp"
 #include "haylen/lua/Binding.hpp"
+#include "navigation/NavGraphBinding.hpp"
 
 namespace haylen::lua::navigation3d {
 
@@ -24,6 +26,7 @@ int Navigation3DBinding::open(lua_State* L) {
         {"decodeNavMesh", &lua::Binding::native<&NavMeshBinding::decode>},
         {"newCrowd", &lua::Binding::native<&CrowdBinding::create>},
         {"newAgent", &lua::Binding::native<&AgentBinding::create>},
+        {"newGraph", &lua::Binding::native<&navigation::NavGraphBinding<ScriptedGraph3D>::create>},
         {"buildVolume", &lua::Binding::native<&NavVolumeBinding::build>},
         {"buildVolumeAsync", &lua::Binding::native<&NavVolumeBinding::buildAsync>},
         {"newTeleportArc", &lua::Binding::native<&TeleportArcBinding::create>},
@@ -46,6 +49,7 @@ void Navigation3DBinding::install(lua_State* L) {
     NavMeshBinding::install(L);
     NavVolumeBinding::install(L);
     CrowdBinding::install(L);
+    navigation::NavGraphBinding<ScriptedGraph3D>::install(L);
     TeleportArcBinding::install(L);
     lua::Binding::preload(L, "haylen.navigation3d", &lua::Binding::native<&open>);
 }

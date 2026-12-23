@@ -1,6 +1,6 @@
 # 🧭 3D navigation
 
-This guide shows how characters find their way through 3D worlds with the module `haylen.navigation3d`. It explains what a navigation mesh is, how a world bakes into one, how areas and filters change the way paths choose, how obstacles and links change the mesh while the app runs, how crowds move many agents at once, how agents that fly or swim find their way through a navigation volume, how steering agents move one body smoothly and what each part costs. Read it before you add enemies that chase the player through a level, units that obey clicks, a town full of walkers, birds, drones or fish. The [reference of `haylen.navigation3d`](../lua-api/navigation3d.md) lists every function with its options and errors, and the [coordinates of 3D](coordinates.md) give the meters and axes it measures in.
+This guide shows how characters find their way through 3D worlds with the module `haylen.navigation3d`. It explains what a navigation mesh is, how a world bakes into one, how areas and filters change the way paths choose, how obstacles and links change the mesh while the app runs, how crowds move many agents at once, how agents that fly or swim find their way through a navigation volume, how graphs of waypoints find paths over places that the app picks, how steering agents move one body smoothly and what each part costs. Read it before you add enemies that chase the player through a level, units that obey clicks, a town full of walkers, birds, drones or fish. The [reference of `haylen.navigation3d`](../lua-api/navigation3d.md) lists every function with its options and errors, and the [coordinates of 3D](coordinates.md) give the meters and axes it measures in.
 
 ## The navigation mesh
 
@@ -288,6 +288,52 @@ print(space:findPath({-20, 12, 0}, {20, 12, 10}, {filter = bird}).length)
 
 A volume never changes once baked, so its queries also run on the task pool: [`navigation3d.buildVolumeAsync`](../lua-api/navigation3d.md#navigation3dbuildvolumeasyncgeometry-settings) bakes the parts of the space side by side, and [`volume:findPathAsync`](../lua-api/navigation3d.md#volumefindpathasyncstart-goal-options) searches a long path without holding a frame. A path answers like a path of a mesh: complete, partial when the goal is cut off, such as inside a sealed room, or outside, with no points, when the start or the goal is not near open space. [`volume:raycast`](../lua-api/navigation3d.md#volumeraycaststart-end-options) tells whether an agent flies straight to a point, and [`volume:findNearest`](../lua-api/navigation3d.md#volumefindnearestpoint-options) moves a point into open space.
 
+## Waypoint graphs
+
+A mesh and a volume find paths anywhere in a world. Some paths run only between places that the designer picks, such as the floors of a tower that an elevator joins, the stations of a cable car, the landing pads of drones or the handholds of a cliff. A [`NavGraph3D`](../lua-api/navigation3d.md#navgraph3d) holds those places as points in meters, with connections between the ones an agent may go between. The app picks the id of each point, so ids can match the nodes of a scene.
+
+A step costs the distance between its two points, height included, times the weight of the point it enters, so a point with a weight of 3 counts as three times as far. A connection may go one way, such as a slide or a jump down. A point can be turned off with [`graph:setEnabled`](../lua-api/navigation3d.md#graphsetenabledid-enabled), and paths go around it until it is turned on again, which suits doors and elevators that stop.
+
+```lua
+local navigation3d = require('haylen.navigation3d')
+
+-- A tower with a lobby, an elevator that goes straight up and a shorter way over the stairs.
+local tower = navigation3d.newGraph()
+tower:addPoint(1, {0, 0, 0})
+tower:addPoint(2, {4, 0, 0})
+tower:addPoint(3, {4, 12, 0})
+tower:addPoint(4, {-6, 6, 4})
+tower:addPoint(5, {0, 12, 0})
+tower:connect(1, 2)
+tower:connect(2, 3)
+tower:connect(3, 5)
+tower:connect(1, 4)
+tower:connect(4, 5)
+
+print(table.concat(tower:findPath(1, 5), ' > ')) -- 1 > 4 > 5, over the stairs
+
+-- The stairs are crowded, so the elevator is the better way.
+tower:setWeight(4, 3)
+print(table.concat(tower:findPath(1, 5), ' > ')) -- 1 > 2 > 3 > 5
+```
+
+A character joins the graph at the point closest to it, which [`graph:closestPoint`](../lua-api/navigation3d.md#graphclosestpointposition-options) finds, and leaves it at the point closest to its goal. The method [`graph:distances`](../lua-api/navigation3d.md#graphdistancessource) gives the cost from one point to every other with Dijkstra's algorithm, such as to find the nearest free pad. A graph knows nothing of walls between its points, so the app connects only the ones with a clear way between them. The walk to each point then goes straight, through a [`SteeringAgent3D`](../lua-api/navigation3d.md#steeringagent3d) or along a path of the mesh.
+
+The searches are C++ too. A `GraphSearch3D` keeps its buffers between searches, so a search allocates nothing once they grew:
+
+```cpp
+#include <cstdint>
+#include <span>
+
+#include "haylen/3d/navigation/Graph3D.hpp"
+#include "haylen/3d/navigation/GraphSearch3D.hpp"
+
+// The pads of a drone, whose path stays valid until the next search.
+std::span<const std::int64_t> planFlight(const haylen::navigation3d::Graph3D& pads, haylen::navigation3d::GraphSearch3D& search, std::int64_t from, std::int64_t to) {
+    return search.findPath(pads, from, to);
+}
+```
+
 ## Steering
 
 A path is a list of points, and a [`SteeringAgent3D`](../lua-api/navigation3d.md#steeringagent3d) moves along it like a body with momentum, such as a bird, a fish or a drone that follows the points of a volume. Each behavior returns the change of velocity it wants in meters per second, the app adds the behaviors it uses, and `agent:apply` turns the velocity toward the sum, no faster than `maxForce` allows. The behaviors are those of the steering agents of 2D: seek, flee and arrive, separation, alignment and cohesion for flocks and schools, a swerve around spheres and a wander that drifts around a sphere ahead of the agent.
@@ -420,7 +466,7 @@ The command `haylen engine bench --suite navigation3d` times the parts of 3D nav
 
 ## C++
 
-The C++ types live in `haylen/3d/navigation/` in the namespace `haylen::navigation3d`: `SourceGeometry3D`, `NavMeshSettings3D`, `NavMesh3D` with its queries, obstacles, links, rebuilds and files, which `NavMesh3D::build` bakes with a `Backend3D` of the plugin, `NavQueryFilter3D`, `NavObstacle3D`, `NavLink3D`, `NavRayHit3D`, `Crowd3D`, `SteeringAgent3D`, `Wanderer3D`, `TeleportArc3D`, whose `trace` casts each segment through a function that the app gives, such as a raycast of `physics3d::World` or of `graphics3d::RenderWorld3D`, `NavVolume3D` with its settings and queries, and `VolumeSearch3D`, which keeps its buffers between the searches of a volume, so a search on the frame thread allocates nothing once its buffers grew. The plugin `navigation3d::Navigation3DPlugin` holds the [backends](#backends), registers the asset type `navMesh3d` and starts the rebuilds of the tiles of the meshes that it follows at the start of every frame. A C++ app that keeps a mesh of its own calls `mesh.update(&engine.getJobs())` once a frame instead.
+The C++ types live in `haylen/3d/navigation/` in the namespace `haylen::navigation3d`: `SourceGeometry3D`, `NavMeshSettings3D`, `NavMesh3D` with its queries, obstacles, links, rebuilds and files, which `NavMesh3D::build` bakes with a `Backend3D` of the plugin, `NavQueryFilter3D`, `NavObstacle3D`, `NavLink3D`, `NavRayHit3D`, `Crowd3D`, `SteeringAgent3D`, `Wanderer3D`, `TeleportArc3D`, whose `trace` casts each segment through a function that the app gives, such as a raycast of `physics3d::World` or of `graphics3d::RenderWorld3D`, `NavVolume3D` with its settings and queries, and `VolumeSearch3D`, which keeps its buffers between the searches of a volume, so a search on the frame thread allocates nothing once its buffers grew, and `Graph3D` with `GraphSearch3D`, the graphs of waypoints and their searches. The plugin `navigation3d::Navigation3DPlugin` holds the [backends](#backends), registers the asset type `navMesh3d` and starts the rebuilds of the tiles of the meshes that it follows at the start of every frame. A C++ app that keeps a mesh of its own calls `mesh.update(&engine.getJobs())` once a frame instead.
 
 ```cpp
 #include "haylen/3d/navigation/Crowd3D.hpp"

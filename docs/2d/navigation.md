@@ -20,7 +20,7 @@ A unit usually does both. It plans a route once, when its goal changes, and it m
 | Many long searches on a large grid that changes a little at a time | [`grid:hierarchicalPathfinder`](../lua-api/navigation2d.md#gridhierarchicalpathfinderoptions), which plans over clusters and updates only the clusters that changed. |
 | Many units that head to the same goals, as in strategy and tower defense games | [`grid:flowField`](../lua-api/navigation2d.md#gridflowfieldgoals-options), which every unit reads in constant time. |
 | Monsters that chase or flee the player and weigh several goals | [`grid:dijkstraMap`](../lua-api/navigation2d.md#griddijkstramapsources-options), whose `map:flee` turns a chase into an escape. |
-| Waypoints that a designer places, roads, and doors that open and close | A [`NavGraph`](../lua-api/navigation2d.md#navgraph). |
+| Waypoints that a designer places, roads, and doors that open and close | A [`NavGraph2D`](../lua-api/navigation2d.md#navgraph2d). |
 | Open levels without a grid, with paths that hug corners and keep a radius clear, areas that cost more and obstacles that move | A [`NavMesh2D`](../lua-api/navigation2d.md#navmesh2d). |
 | Smooth motion of one character toward a target | A [`SteeringAgent2D`](../lua-api/navigation2d.md#steeringagent2d), with seek, flee, arrive, flocking, obstacle avoidance and wander. |
 | Hundreds or thousands of agents that walk a level together | A [`Crowd2D`](../lua-api/navigation2d.md#crowd2d) on a navigation mesh, which plans the path of every agent and keeps the agents apart. |
@@ -172,7 +172,7 @@ print(goblin.x, goblin.y)
 
 ## Waypoint graphs
 
-A [`NavGraph`](../lua-api/navigation2d.md#navgraph) is a set of points with connections between them. The designer places the points, such as the doors of a building, the stops of a train or the corners of a race track, and connects the ones a character may walk between. The app picks the id of each point, so ids can match the objects of a map.
+A [`NavGraph2D`](../lua-api/navigation2d.md#navgraph2d) is a set of points with connections between them. The designer places the points, such as the doors of a building, the stops of a train or the corners of a race track, and connects the ones a character may walk between. The app picks the id of each point, so ids can match the objects of a map.
 
 A connection may go one way, such as a ledge to jump down from. A point has a weight that makes it costlier to pass, such as a guarded door. A point can be turned off with `graph:setEnabled`, and paths avoid it until it is turned on again, which suits doors and bridges that open and close.
 
@@ -628,7 +628,7 @@ Every algorithm runs in C++, so one call costs far less than the same work in Lu
 | `grid:findPath` | The cells it visits, which `grid.expandedCount` reports. The search buffers stay with the grid, so repeated searches allocate nothing. | Use jump point search on open grids with even costs, and a `weight` when a slightly longer path is fine. |
 | Hierarchical path finder | Building: the whole grid. Each search: the entrances on the way plus the cells of the chosen clusters. `router:update`: the changed clusters and their neighbors. | Build it once, with the asynchronous version for large maps, and update it after changes. |
 | `grid:flowField` and `grid:dijkstraMap` | Every reachable cell of the grid, once per computation. Reading a cell costs one call. | Compute again only when the goals or the walls change. |
-| `NavGraph` searches | The points and connections it visits. `graph:closestPoint` checks every point. | Keep graphs to the places that matter. |
+| `NavGraph2D` searches | The points and connections it visits. `graph:closestPoint` checks every point. | Keep graphs to the places that matter. |
 | `NavMesh2D` | Building: the polygons and their corners in every tile, side by side on the job system. An obstacle: the tiles it touches. Queries: the triangles along the way. | Ship `.navmesh2d` files for levels that never change, build the others in the background, and keep tiles small for meshes with many obstacles. |
 | `SteeringAgent2D` | One Lua call per behavior per agent per frame. | Steer tens or hundreds of agents, and use a crowd or an avoidance for more. |
 | `Crowd2D` | Paths: the triangles they visit, within the `pathBudget` of each step. Steps: the agents times their neighbors, which a grid of cells finds, spread over the job system. | Read every agent with `crowd:readPositions`, and lower `avoidance` for far agents. |
@@ -638,7 +638,7 @@ The command `haylen engine bench --suite algorithms` times A\*, weighted A\*, ju
 
 ## C++
 
-The C++ types live in `haylen/2d/navigation/` in the namespace `haylen::navigation2d`: `Grid` with `GridSearch`, `DijkstraMap`, `FlowField`, `HierarchicalPathfinder`, `Graph` with `GraphSearch`, `SourceGeometry2D`, `NavMeshSettings2D`, `NavMesh2D` with its queries, obstacles, links, rebuilds and files, the backends `Backend2D`, `NavMeshBackend2D` and `CrowdBackend2D` with their `BackendRegistry2D`, `NavQueryFilter2D`, `NavObstacle2D`, `NavLink2D`, `NavRayHit2D`, `Crowd2D`, `SteeringAgent2D`, `Wanderer2D` and `Avoidance2D`. The plugin `navigation2d::Navigation2DPlugin` keeps the backends, registers the asset type `navMesh2d` and starts the rebuilds of the tiles of the meshes that it follows at the start of every frame. A C++ app that keeps a mesh of its own calls `mesh.update(&engine.getJobs())` once a frame instead.
+The C++ types live in `haylen/2d/navigation/` in the namespace `haylen::navigation2d`: `Grid` with `GridSearch`, `DijkstraMap`, `FlowField`, `HierarchicalPathfinder`, `Graph2D` with `GraphSearch2D`, `SourceGeometry2D`, `NavMeshSettings2D`, `NavMesh2D` with its queries, obstacles, links, rebuilds and files, the backends `Backend2D`, `NavMeshBackend2D` and `CrowdBackend2D` with their `BackendRegistry2D`, `NavQueryFilter2D`, `NavObstacle2D`, `NavLink2D`, `NavRayHit2D`, `Crowd2D`, `SteeringAgent2D`, `Wanderer2D` and `Avoidance2D`. The plugin `navigation2d::Navigation2DPlugin` keeps the backends, registers the asset type `navMesh2d` and starts the rebuilds of the tiles of the meshes that it follows at the start of every frame. A C++ app that keeps a mesh of its own calls `mesh.update(&engine.getJobs())` once a frame instead.
 
 The work that the `Async` functions of Lua run off the frame is C++ too, so a C++ app runs it the same way. `Grid::getSnapshot` gives the shared copy of the grid that background work reads, and `GridSearch::findPathAsync`, `DijkstraMap::computeAsync`, `FlowField::computeAsync` and `HierarchicalPathfinder::buildAsync` and `NavMesh2D::buildAsync` run on the task pool of the job system and call back on the frame thread with a `core::JobSystem::Result`, which holds the value or the error. A callback ends with its owner, so it never runs for an object that is gone.
 

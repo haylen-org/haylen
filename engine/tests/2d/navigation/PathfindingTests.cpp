@@ -13,8 +13,8 @@
 
 #include "haylen/2d/navigation/DijkstraMap.hpp"
 #include "haylen/2d/navigation/FlowField.hpp"
-#include "haylen/2d/navigation/Graph.hpp"
-#include "haylen/2d/navigation/GraphSearch.hpp"
+#include "haylen/2d/navigation/Graph2D.hpp"
+#include "haylen/2d/navigation/GraphSearch2D.hpp"
 #include "haylen/2d/navigation/Grid.hpp"
 #include "haylen/2d/navigation/GridSearch.hpp"
 #include "haylen/2d/navigation/HierarchicalPathfinder.hpp"
@@ -420,7 +420,7 @@ TEST_F(Pathfinding2DTest, SearchesASnapshotOfTheGridInTheBackground) {
 }
 
 TEST(Graph2DTest, FindsPathsThroughEnabledWaypoints) {
-    navigation2d::Graph graph;
+    navigation2d::Graph2D graph;
     graph.addPoint(1, {0.0F, 0.0F});
     graph.addPoint(2, {100.0F, 0.0F});
     graph.addPoint(3, {100.0F, 100.0F});
@@ -433,7 +433,7 @@ TEST(Graph2DTest, FindsPathsThroughEnabledWaypoints) {
     graph.connect(1, 5, false);
     graph.connect(5, 3, false);
 
-    navigation2d::GraphSearch search;
+    navigation2d::GraphSearch2D search;
     const std::span<const std::int64_t> shortcut = search.findPath(graph, 1, 3);
     EXPECT_EQ(std::vector<std::int64_t>(shortcut.begin(), shortcut.end()), (std::vector<std::int64_t>{1, 5, 3}));
     EXPECT_NEAR(search.getCost(), 100.0F * std::sqrt(2.0F), 1e-3F);

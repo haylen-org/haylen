@@ -1,6 +1,6 @@
 # 📖 `haylen.navigation3d`
 
-The module `haylen.navigation3d` bakes navigation meshes of 3D worlds and walks them. It collects the geometry of a world, bakes it into a mesh of polygons in tiles, answers paths, nearest points, rays, walls and random points, carves the mesh around obstacles, crosses gaps through links and moves crowds of agents that keep clear of each other. It also bakes the open space of a world into a navigation volume, whose paths guide agents that fly or swim, and steering agents move one body smoothly. Every distance is in meters, every speed in meters per second and every angle in radians. The [navigation guide](../3d/navigation.md) explains how the parts fit together and what each one costs.
+The module `haylen.navigation3d` bakes navigation meshes of 3D worlds and walks them. It collects the geometry of a world, bakes it into a mesh of polygons in tiles, answers paths, nearest points, rays, walls and random points, carves the mesh around obstacles, crosses gaps through links and moves crowds of agents that keep clear of each other. It also bakes the open space of a world into a navigation volume, whose paths guide agents that fly or swim, finds paths through graphs of waypoints that the app places, and steering agents move one body smoothly. Every distance is in meters, every speed in meters per second and every angle in radians. The [navigation guide](../3d/navigation.md) explains how the parts fit together and what each one costs.
 
 ```lua
 local navigation3d = require('haylen.navigation3d')
@@ -24,6 +24,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`navigation3d.agent(component)`](#navigation3dagentcomponent) | The agent of an `agent3d` component | [Agent3D](#agent3d) |
 | [`navigation3d.buildVolume(geometry, settings)`](#navigation3dbuildvolumegeometry-settings) | A baked navigation volume | [NavVolume3D](#navvolume3d) |
 | [`navigation3d.buildVolumeAsync(geometry, settings)`](#navigation3dbuildvolumeasyncgeometry-settings) | A promise of a baked navigation volume | [NavVolume3D](#navvolume3d) |
+| [`navigation3d.newGraph()`](#navigation3dnewgraph) | An empty waypoint graph | [NavGraph3D](#navgraph3d) |
 | [`navigation3d.newAgent(options)`](#navigation3dnewagentoptions) | A steering agent | [SteeringAgent3D](#steeringagent3d) |
 | [`navigation3d.newTeleportArc(options)`](#navigation3dnewteleportarcoptions) | The arc of a teleport | [TeleportArc3D](#teleportarc3d) |
 
@@ -916,6 +917,280 @@ Returns a float buffer with seven numbers for each open cell: its smallest corne
 
 The count of the open cells, the names of the areas from area 1 on, where `'open'` comes first, the `Box3D` the voxels fill, which holds the bounds of the settings, and the table of its settings.
 
+## NavGraph3D
+
+A `NavGraph3D` finds paths through waypoints with places in the world, which [`navigation3d.newGraph`](#navigation3dnewgraph) returns, such as the rooms and stairs of a house, the stations of a space or the landing pads of drones. The app picks the integer id of every point. Each point has a position, a weight and an enabled flag, and connections join points in one or both directions. Stepping into a point costs the distance to it in meters, height included, times its weight. Paths use A\* and never pass through a disabled point. The [navigation guide](../3d/navigation.md#waypoint-graphs) tells when a graph fits better than a mesh. An unknown id raises an error such as `Point 7 is not in the graph.`
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `size` | integer | read | The number of points. |
+
+### navigation3d.newGraph()
+
+Returns an empty [`NavGraph3D`](#navgraph3d).
+
+```lua
+local navigation3d = require('haylen.navigation3d')
+
+local roads = navigation3d.newGraph()
+print(roads.size) -- 0
+```
+
+### graph:addPoint(id, position, weight)
+
+Adds a point at the `Vec3` `position`. When the point exists, it moves and takes the new weight, and it keeps its connections. The argument `weight` scales the cost of stepping into the point, `1` by default. A weight below 1 or not finite raises `A graph point weight must be finite and at least 1.`
+
+```lua
+local navigation3d = require('haylen.navigation3d')
+
+local rooms = navigation3d.newGraph()
+rooms:addPoint(1, {0, 0, 0})
+rooms:addPoint(2, {5, 3, 0}, 3)
+print(rooms.size) -- 2
+```
+
+### graph:removePoint(id)
+
+Removes the point and its connections and returns `true`, or returns `false` when it was not in the graph.
+
+```lua
+local navigation3d = require('haylen.navigation3d')
+
+local rooms = navigation3d.newGraph()
+rooms:addPoint(2, {5, 3, 0})
+print(rooms:removePoint(2), rooms:removePoint(2)) -- true false
+```
+
+### graph:hasPoint(id)
+
+Returns `true` when the point is in the graph.
+
+```lua
+local navigation3d = require('haylen.navigation3d')
+
+local rooms = navigation3d.newGraph()
+rooms:addPoint(1, {0, 0, 0})
+print(rooms:hasPoint(1), rooms:hasPoint(2)) -- true false
+```
+
+### graph:position(id)
+
+Returns the position of the point as a `Vec3`.
+
+```lua
+local navigation3d = require('haylen.navigation3d')
+
+local stops = navigation3d.newGraph()
+stops:addPoint(1, {4, 2, 3})
+print(stops:position(1)) -- Vec3(4.0, 2.0, 3.0)
+```
+
+### graph:setPosition(id, position)
+
+Moves the point.
+
+```lua
+local navigation3d = require('haylen.navigation3d')
+
+local stops = navigation3d.newGraph()
+stops:addPoint(1, {0, 0, 0})
+stops:setPosition(1, {4, 2, 3})
+print(stops:position(1).y) -- 2.0
+```
+
+### graph:weight(id)
+
+Returns the weight of the point.
+
+```lua
+local navigation3d = require('haylen.navigation3d')
+
+local stops = navigation3d.newGraph()
+stops:addPoint(1, {0, 0, 0}, 2.5)
+print(stops:weight(1)) -- 2.5
+```
+
+### graph:setWeight(id, weight)
+
+Changes the weight of the point, with the same rule as `graph:addPoint`.
+
+```lua
+local navigation3d = require('haylen.navigation3d')
+
+local stops = navigation3d.newGraph()
+stops:addPoint(1, {0, 0, 0})
+stops:setWeight(1, 4)
+print(stops:weight(1)) -- 4.0
+```
+
+### graph:enabled(id)
+
+Returns `true` when paths may pass through the point.
+
+```lua
+local navigation3d = require('haylen.navigation3d')
+
+local stops = navigation3d.newGraph()
+stops:addPoint(1, {0, 0, 0})
+print(stops:enabled(1)) -- true
+```
+
+### graph:setEnabled(id, enabled)
+
+Enables or disables the point. A disabled point keeps its connections, so a door can close and open again.
+
+```lua
+local navigation3d = require('haylen.navigation3d')
+
+local stops = navigation3d.newGraph()
+stops:addPoint(1, {0, 0, 0})
+stops:setEnabled(1, false)
+print(stops:enabled(1)) -- false
+```
+
+### graph:connect(from, to, bidirectional)
+
+Connects two points, both ways unless `bidirectional` is `false`. Connecting a point to itself raises `A graph point cannot connect to itself.`
+
+```lua
+local navigation3d = require('haylen.navigation3d')
+
+local rails = navigation3d.newGraph()
+rails:addPoint(1, {0, 0, 0})
+rails:addPoint(2, {10, 0, 0})
+rails:addPoint(3, {20, 4, 0})
+rails:connect(1, 2)
+rails:connect(2, 3, false)
+print(rails:connected(2, 1), rails:connected(3, 2)) -- true false
+```
+
+### graph:disconnect(from, to, bidirectional)
+
+Removes the connection, both ways unless `bidirectional` is `false`.
+
+```lua
+local navigation3d = require('haylen.navigation3d')
+
+local rails = navigation3d.newGraph()
+rails:addPoint(1, {0, 0, 0})
+rails:addPoint(2, {10, 0, 0})
+rails:connect(1, 2)
+rails:disconnect(2, 1, false)
+print(rails:connected(1, 2), rails:connected(2, 1)) -- true false
+```
+
+### graph:connected(from, to)
+
+Returns `true` when a path may step from the first point into the second.
+
+```lua
+local navigation3d = require('haylen.navigation3d')
+
+local rails = navigation3d.newGraph()
+rails:addPoint(1, {0, 0, 0})
+rails:addPoint(2, {10, 0, 0})
+rails:connect(1, 2, false)
+print(rails:connected(1, 2), rails:connected(2, 1)) -- true false
+```
+
+### graph:neighbors(id)
+
+Returns the list of the points that one step reaches from the point, in the order they were connected.
+
+```lua
+local navigation3d = require('haylen.navigation3d')
+
+local rails = navigation3d.newGraph()
+for id = 1, 3 do
+    rails:addPoint(id, {id * 10, 0, 0})
+end
+rails:connect(1, 3)
+rails:connect(1, 2)
+print(table.concat(rails:neighbors(1), ' ')) -- 3 2
+```
+
+### graph:points()
+
+Returns the list of every point id in increasing order.
+
+```lua
+local navigation3d = require('haylen.navigation3d')
+
+local rails = navigation3d.newGraph()
+for id = 3, 1, -1 do
+    rails:addPoint(id, {id * 10, 0, 0})
+end
+print(table.concat(rails:points(), ' ')) -- 1 2 3
+```
+
+### graph:closestPoint(position, options)
+
+Returns the id of the enabled point closest to the `Vec3` `position`, height included, or of any point when the option `includeDisabled` is `true`. A tie goes to the smaller id. It returns `nil` for an empty graph. It checks every point, so its cost grows with the size of the graph.
+
+```lua
+local navigation3d = require('haylen.navigation3d')
+
+local roads = navigation3d.newGraph()
+roads:addPoint(1, {0, 0, 0})
+roads:addPoint(2, {10, 0, 0})
+roads:setEnabled(2, false)
+print(roads:closestPoint({9, 1, 0}), roads:closestPoint({9, 1, 0}, {includeDisabled = true})) -- 1 2
+```
+
+### graph:findPath(from, to)
+
+Returns the list of point ids from `from` to `to`, both included, and the cost of the path. It returns `nil` when either end is disabled or `to` cannot be reached.
+
+```lua
+local navigation3d = require('haylen.navigation3d')
+
+local roads = navigation3d.newGraph()
+roads:addPoint(1, {0, 0, 0})
+roads:addPoint(2, {10, 0, 0})
+roads:addPoint(3, {10, 10, 0})
+roads:addPoint(4, {0, 10, 0}, 3)
+roads:connect(1, 2)
+roads:connect(2, 3)
+roads:connect(1, 4)
+roads:connect(4, 3)
+
+local route, cost = roads:findPath(1, 3)
+print(table.concat(route, ' > '), cost) -- 1 > 2 > 3 20.0
+
+roads:setEnabled(2, false)
+route, cost = roads:findPath(1, 3)
+print(table.concat(route, ' > '), cost) -- 1 > 4 > 3 40.0
+```
+
+### graph:distances(source)
+
+Returns a table from point id to the cost of the cheapest path from `source`, computed with Dijkstra's algorithm. It holds only the points that can be reached.
+
+```lua
+local navigation3d = require('haylen.navigation3d')
+
+local roads = navigation3d.newGraph()
+roads:addPoint(1, {0, 0, 0})
+roads:addPoint(2, {10, 0, 0})
+roads:addPoint(3, {50, 0, 50})
+roads:connect(1, 2)
+local costs = roads:distances(1)
+print(costs[2], costs[3]) -- 10.0 nil
+```
+
+### graph:clear()
+
+Removes every point.
+
+```lua
+local navigation3d = require('haylen.navigation3d')
+
+local roads = navigation3d.newGraph()
+roads:addPoint(1, {0, 0, 0})
+roads:clear()
+print(roads.size, roads:closestPoint({0, 0, 0})) -- 0 nil
+```
+
 ## SteeringAgent3D
 
 A `SteeringAgent3D` is a moving body for steering behaviors in meters, such as a bird, a fish or a drone, which [`navigation3d.newAgent`](#navigation3dnewagentoptions) returns. Each behavior returns the change of velocity it wants, as a `Vec3`. The app adds up the behaviors it uses, and `agent:apply` turns the velocity toward the sum within `maxForce` and moves the agent. The [`SteeringAgent2D`](navigation2d.md#steeringagent2d) of `haylen.navigation2d` has the same behaviors in the units of 2D.
@@ -1111,6 +1386,9 @@ An [`Agent3D`](#agent3d) sends these events after the update that causes them. A
 | `The crowd has no filter <index>.` | The filter of an agent is none of the filters of its crowd. |
 | `The radius, height, speeds and acceleration of an agent must be finite numbers above zero, and its ranges, separation weight and jump height finite numbers of at least zero.` | An option of `crowd:addAgent` or a property of an agent is out of range. |
 | `The velocities of <count> agents need <numbers> numbers, but there is room for <size>.` | The buffer of `crowd:readVelocities` is too short. |
+| `A graph point weight must be finite and at least 1.` | The weight of a graph point is out of range. |
+| `Point <id> is not in the graph.` | A method of a `NavGraph3D` got an unknown id. |
+| `A graph point cannot connect to itself.` | The method `graph:connect` got the same point twice. |
 | `An agent needs a component of the type "agent3d".` | The function `navigation3d.agent` got a component of another type. |
 | `The radius of an agent cannot pass the largest radius of the agents of its crowd.` | The `radius` of an agent is above the `maxAgentRadius` of its crowd. |
 | `The target of an agent must be a point of finite numbers.` | A target of `crowd:setTarget` or `agent:walkTo` is not finite. |

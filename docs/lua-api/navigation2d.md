@@ -13,7 +13,7 @@ The module has these functions. Each one is described in the section of what it 
 | Function | Returns | Section |
 | --- | --- | --- |
 | [`navigation2d.newGrid(width, height, layout)`](#navigation2dnewgridwidth-height-layout) | A grid of walkable cells | [NavGrid](#navgrid) |
-| [`navigation2d.newGraph()`](#navigation2dnewgraph) | An empty waypoint graph | [NavGraph](#navgraph) |
+| [`navigation2d.newGraph()`](#navigation2dnewgraph) | An empty waypoint graph | [NavGraph2D](#navgraph2d) |
 | [`navigation2d.newSourceGeometry()`](#navigation2dnewsourcegeometry) | An empty source geometry | [SourceGeometry2D](#sourcegeometry2d) |
 | [`navigation2d.buildNavMesh(geometry, settings)`](#navigation2dbuildnavmeshgeometry-settings) | A built navigation mesh | [NavMesh2D](#navmesh2d) |
 | [`navigation2d.buildNavMeshAsync(geometry, settings)`](#navigation2dbuildnavmeshasyncgeometry-settings) | A promise of a built navigation mesh | [NavMesh2D](#navmesh2d) |
@@ -567,9 +567,9 @@ router:rebuild()
 print(router.nodeCount)
 ```
 
-## NavGraph
+## NavGraph2D
 
-A `NavGraph` finds paths through waypoints, which [`navigation2d.newGraph`](#navigation2dnewgraph) returns. The app picks the integer id of every point. Each point has a position, a weight and an enabled flag, and connections join points in one or both directions. Stepping into a point costs the distance to it times its weight. Paths use A\* and never pass through a disabled point. An unknown id raises an error such as `Point 7 is not in the graph.`
+A `NavGraph2D` finds paths through waypoints, which [`navigation2d.newGraph`](#navigation2dnewgraph) returns. The app picks the integer id of every point. Each point has a position, a weight and an enabled flag, and connections join points in one or both directions. Stepping into a point costs the distance to it times its weight. Paths use A\* and never pass through a disabled point. An unknown id raises an error such as `Point 7 is not in the graph.`
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
@@ -577,7 +577,7 @@ A `NavGraph` finds paths through waypoints, which [`navigation2d.newGraph`](#nav
 
 ### navigation2d.newGraph()
 
-Returns an empty [`NavGraph`](#navgraph).
+Returns an empty [`NavGraph2D`](#navgraph2d).
 
 ```lua
 local navigation2d = require('haylen.navigation2d')
@@ -1838,7 +1838,7 @@ These messages come from the functions and methods of the module. Messages that 
 | `Hierarchical path finding needs a square grid.` | A hierarchical path finder was made for another topology. |
 | `Hierarchical path finding needs clusters of at least 2 cells.` | The `clusterSize` is below 2. |
 | `A graph point weight must be finite and at least 1.` | The weight of a graph point is out of range. |
-| `Point <id> is not in the graph.` | A method of a `NavGraph` got an unknown id. |
+| `Point <id> is not in the graph.` | A method of a `NavGraph2D` got an unknown id. |
 | `A graph point cannot connect to itself.` | The method `graph:connect` got the same point twice. |
 | `The setting "<setting>" of a navigation mesh must be <range>.` | A setting of a build is out of its range. |
 | `The geometry of a navigation mesh holds no polygons, so there is nothing to build.` | A build got a geometry without polygons. |

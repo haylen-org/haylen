@@ -91,7 +91,6 @@ class DimensionVocabularyTest:
                 "DijkstraMap": "A map of distances fills the cells of a grid of 2D.",
                 "FlowField": "A flow field fills the cells of a grid of 2D.",
                 "HierarchicalPathfinder": "Hierarchical path finding plans over the clusters of a grid of 2D.",
-                "NavGraph": "A graph of waypoints that the app places serves the maps of 2D, while the polygons of a mesh of 3D already join every place an agent reaches.",
                 "Avoidance": "Agents of 2D avoid each other without a mesh when a grid path or a flow field guides them, while every agent of 3D walks a mesh or flies through a volume.",
             },
             two_d_only={

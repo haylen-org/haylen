@@ -11,7 +11,7 @@
 
 namespace haylen::lua::navigation3d {
 
-// Bakes and walks navigation meshes and volumes from Lua on the headless engine: paths and filters by area names, obstacles and links that rebuild tiles, bytes, assets, crowds read and steered in float buffers, and paths that fly and swim through volumes.
+// Bakes and walks navigation meshes and volumes and searches graphs of waypoints from Lua on the headless engine: paths and filters by area names, obstacles and links that rebuild tiles, bytes, assets, crowds read and steered in float buffers, and paths that fly and swim through volumes.
 class Navigation3DTest : public ::testing::Test {
   protected:
     void SetUp() override {
@@ -418,6 +418,28 @@ TEST_F(Navigation3DTest, GivesUpBakesRebuildsAndSearchesWhenTheOwnerOrTheCancell
     EXPECT_NE(lua("navigation3d.buildNavMeshAsync(room, {owners = {}})").find("Unknown option \"owners\"."), std::string::npos);
     EXPECT_NE(lua("mesh:updatedAsync({owners = {}})").find("Unknown option \"owners\"."), std::string::npos);
     EXPECT_NE(lua("volume:findPathAsync({-4, 2, -4}, {4, 2, 4}, {owners = {}})").find("Unknown option \"owners\"."), std::string::npos);
+}
+
+// The height of a point counts as its place on the ground does, in the cost of a step, in the way a path takes and in the point closest to a place.
+TEST_F(Navigation3DTest, FindsGraphPathsOverPointsOfDifferentHeights) {
+    // clang-format off
+    fixture.runLua(R"(
+        tower = navigation3d.newGraph()
+        tower:addPoint(1, {0, 0, 0})
+        tower:addPoint(2, {3, 40, 0})
+        tower:addPoint(3, {3, 0, 4})
+        tower:addPoint(4, {6, 0, 0})
+        tower:connect(1, 2)
+        tower:connect(2, 4)
+        tower:connect(1, 3)
+        tower:connect(3, 4)
+    )");
+    // clang-format on
+    EXPECT_EQ(lua("local route, cost = tower:findPath(1, 4) return table.concat(route, ' ') .. ' ' .. cost"), "1 3 4 10.0");
+    EXPECT_EQ(lua("return string.format('%.3f', tower:distances(1)[2])"), "40.112");
+    EXPECT_EQ(lua("return tower:closestPoint({3, 39, 4}) .. ' ' .. tower:closestPoint({3, 1, 1})"), "2 3");
+    EXPECT_EQ(lua("tower:setPosition(2, m.vec3(3, 1, 0)) local route = tower:findPath(1, 4) return table.concat(route, ' ') .. ' ' .. tower:position(2).y"), "1 2 4 1.0");
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
 } // namespace haylen::lua::navigation3d
