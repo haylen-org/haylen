@@ -1,0 +1,120 @@
+--- a/source/xatlas/xatlas.cpp
++++ b/source/xatlas/xatlas.cpp
+@@ -3493,7 +3493,7 @@
+ 			while (m_polygonVertices.size() > 2) {
+ 				const uint32_t size = m_polygonVertices.size();
+ 				// Update polygon angles. @@ Update only those that have changed.
+-				float minAngle = kPi2;
++				float minAngle = 4.0f;
+ 				uint32_t bestEar = 0; // Use first one if none of them is valid.
+ 				bool bestIsValid = false;
+ 				for (uint32_t i = 0; i < size; i++) {
+@@ -3504,10 +3504,10 @@
+ 					Vector2 p1 = m_polygonPoints[i1];
+ 					Vector2 p2 = m_polygonPoints[i2];
+ 					float d = clamp(dot(p0 - p1, p2 - p1) / (length(p0 - p1) * length(p2 - p1)), -1.0f, 1.0f);
+-					float angle = acosf(d);
++					float angle = 1.0f - d; // Grows with the angle from 0 to 4 over a turn.
+ 					float area = triangleArea(p0, p1, p2);
+ 					if (area < 0.0f)
+-						angle = kPi2 - angle;
++						angle = 4.0f - angle;
+ 					m_polygonAngles[i1] = angle;
+ 					if (angle < minAngle || !bestIsValid) {
+ 						// Make sure this is a valid ear, if not, skip this point.
+@@ -4117,7 +4117,9 @@
+ 
+ static int nlCoeffCompare(const void* p1, const void* p2)
+ {
+-	return (((NLCoeff*)(p2))->index < ((NLCoeff*)(p1))->index);
++	const uint32_t i1 = ((const NLCoeff*)p1)->index;
++	const uint32_t i2 = ((const NLCoeff*)p2)->index;
++	return i1 < i2 ? -1 : (i1 > i2 ? 1 : 0);
+ }
+ 
+ static void nlRowColumnSort(NLRowColumn* c)
+@@ -6409,17 +6411,15 @@
+ 	return clamp(dot(d1, d2) / (length(d1) * length(d2)), -1.0f, 1.0f);
+ }
+ 
+-static float vec_angle(const Vector3 &v1, const Vector3 &v2, const Vector3 &v3)
+-{
+-	float dot = vec_angle_cos(v1, v2, v3);
+-	return acosf(dot);
+-}
+-
+-static void triangle_angles(const Vector3 &v1, const Vector3 &v2, const Vector3 &v3, float *a1, float *a2, float *a3)
+-{
+-	*a1 = vec_angle(v3, v1, v2);
+-	*a2 = vec_angle(v1, v2, v3);
+-	*a3 = kPi - *a2 - *a1;
++// The sines and cosines of the angles, which add up to half a turn.
++static void triangle_angles(const Vector3 &v1, const Vector3 &v2, const Vector3 &v3, float *s1, float *s2, float *s3, float *c1, float *c2, float *c3)
++{
++	*c1 = vec_angle_cos(v3, v1, v2);
++	*c2 = vec_angle_cos(v1, v2, v3);
++	*s1 = sqrtf((1.0f - *c1) * (1.0f + *c1));
++	*s2 = sqrtf((1.0f - *c2) * (1.0f + *c2));
++	*s3 = *s1 * *c2 + *c1 * *s2;
++	*c3 = *s1 * *s2 - *c1 * *c2;
+ }
+ 
+ static bool setup_abf_relations(opennl::NLContext *context, int id0, int id1, int id2, const Vector3 &p0, const Vector3 &p1, const Vector3 &p2)
+@@ -6427,29 +6427,26 @@
+ 	// @@ IC: Wouldn't it be more accurate to return cos and compute 1-cos^2?
+ 	// It does indeed seem to be a little bit more robust.
+ 	// @@ Need to revisit this more carefully!
+-	float a0, a1, a2;
+-	triangle_angles(p0, p1, p2, &a0, &a1, &a2);
+-	if (a0 == 0.0f || a1 == 0.0f || a2 == 0.0f)
++	float s0, s1, s2;
++	float c0, c1, c2;
++	triangle_angles(p0, p1, p2, &s0, &s1, &s2, &c0, &c1, &c2);
++	if (s0 == 0.0f || s1 == 0.0f || s2 == 0.0f)
+ 		return false;
+-	float s0 = sinf(a0);
+-	float s1 = sinf(a1);
+-	float s2 = sinf(a2);
+ 	if (s1 > s0 && s1 > s2) {
+ 		swap(s1, s2);
+ 		swap(s0, s1);
+-		swap(a1, a2);
+-		swap(a0, a1);
++		swap(c1, c2);
++		swap(c0, c1);
+ 		swap(id1, id2);
+ 		swap(id0, id1);
+ 	} else if (s0 > s1 && s0 > s2) {
+ 		swap(s0, s2);
+ 		swap(s0, s1);
+-		swap(a0, a2);
+-		swap(a0, a1);
++		swap(c0, c2);
++		swap(c0, c1);
+ 		swap(id0, id2);
+ 		swap(id0, id1);
+ 	}
+-	float c0 = cosf(a0);
+ 	float ratio = (s2 == 0.0f) ? 1.0f : s1 / s2;
+ 	float cosine = c0 * ratio;
+ 	float sine = s0 * ratio;
+@@ -6818,16 +6815,15 @@
+ 		const Vector2 translate = m_texcoords[vertex0] - texcoords[localVertex0];
+ 		for (uint32_t i = 0; i < 3; i++)
+ 			texcoords[i] += translate;
+-		// Compute the angle between the patch edge and the corresponding local edge.
+-		const float angle = atan2f(patchEdgeVec.y, patchEdgeVec.x) - atan2f(localEdgeVec.y, localEdgeVec.x);
++		// Compute the cosine and the sine of the angle between the patch edge and the corresponding local edge.
++		const float c = (localEdgeVec.x * patchEdgeVec.x + localEdgeVec.y * patchEdgeVec.y) / (len1 * len2);
++		const float s = (localEdgeVec.x * patchEdgeVec.y - localEdgeVec.y * patchEdgeVec.x) / (len1 * len2);
+ 		// Rotate so the patch edge and the corresponding local edge occupy the same space.
+ 		for (uint32_t i = 0; i < 3; i++) {
+ 			if (i == localVertex0)
+ 				continue;
+ 			Vector2 &uv = texcoords[i];
+ 			uv -= texcoords[localVertex0]; // Rotate around the first vertex.
+-			const float c = cosf(angle);
+-			const float s = sinf(angle);
+ 			const float x = uv.x * c - uv.y * s;
+ 			const float y = uv.y * c + uv.x * s;
+ 			uv.x = x + texcoords[localVertex0].x;

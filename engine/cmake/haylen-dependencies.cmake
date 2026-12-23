@@ -502,8 +502,8 @@ CPMAddPackage(
   DOWNLOAD_ONLY YES
 )
 
-# The library `xatlas` unwraps the meshes of 3D into the charts of lightmaps for `graphics3d::MeshTools3D`. It publishes no releases, so it is pinned to a commit of its default branch. Its source calls `realloc` and `qsort` without the header `stdlib.h` that declares them, which the standard library of Emscripten does not bring in through another header, so a patch includes it.
-set(xatlas_patches "${CMAKE_CURRENT_LIST_DIR}/patches/xatlas-standard-library.patch")
+# The library `xatlas` unwraps the meshes of 3D into the charts of lightmaps for `graphics3d::MeshTools3D`. It publishes no releases, so it is pinned to a commit of its default branch. Its source calls `realloc` and `qsort` without the header `stdlib.h` that declares them, which the standard library of Emscripten does not bring in through another header, so a patch includes it. A second patch works out its angles without the cosines, sines and arc functions of the C library, whose last bits differ from one system to another, and tells its `qsort` apart what is in order from what is equal, so a mesh takes the same charts on every machine.
+set(xatlas_patches "${CMAKE_CURRENT_LIST_DIR}/patches/xatlas-standard-library.patch" "${CMAKE_CURRENT_LIST_DIR}/patches/xatlas-same-charts.patch")
 set(xatlas_hash 57b56dbedab3bf0a487e4c0ed3cc3fe79210d4a008d59a8326af59196a3487eb)
 haylen_patched_package_key(xatlas_cache_key ${xatlas_hash} ${xatlas_patches})
 CPMAddPackage(
