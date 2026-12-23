@@ -514,6 +514,13 @@ TEST_F(Particles2DTest, TurbulenceAndAttractorsMoveParticles) {
     EXPECT_LT(world.getPositions().front().y, 500.0F);
     EXPECT_FLOAT_EQ(world.getPositions().front().x, 500.0F);
     EXPECT_THROW(world.setAttractor(1, {}), std::out_of_range);
+
+    // An attractor without a kill radius keeps the particles that are born on it.
+    Emitter still({.texture = texture(), .rate = 0.0F, .lifetime = {10.0F, 10.0F}, .speed = {0.0F, 0.0F}, .attractors = {{.strength = 1000.0F, .radius = 100.0F}}});
+    still.burst(1);
+    still.update(0.1F);
+    ASSERT_EQ(still.getCount(), 1U);
+    EXPECT_EQ(still.getPositions().front(), math::Vec2{});
 }
 
 TEST_F(Particles2DTest, ParticlesCollideWithFloorsBoundsAndWorlds) {

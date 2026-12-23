@@ -902,13 +902,13 @@ void Emitter::simulate(float deltaSeconds, std::size_t begin, std::size_t end) n
             const math::Vec2 world = attractor.space == EmitterConfig::Attractor::Space::World ? attractor.position : position + attractor.position.rotated(rotation) * scale;
             const math::Vec2 toward = world - (config.localSpace ? position : math::Vec2{}) - point;
             const float distance = toward.getLength();
-            if (distance <= attractor.killRadius * scale) {
+            if (attractor.killRadius > 0.0F && distance <= attractor.killRadius * scale) {
                 particles.ages[index] = particles.lifetimes[index];
                 break;
             }
 
             const float reach = attractor.radius * scale;
-            if (distance < reach) {
+            if (distance > 0.0F && distance < reach) {
                 acceleration += toward / distance * (attractor.strength * scale * (1.0F - distance / reach));
             }
         }

@@ -459,13 +459,13 @@ void simulate(inout Particle2D particle, float seconds) {
         vec2 world = setting_word(at + 5) != 0u ? placed : position + rotate(placed, rotation) * scale;
         vec2 toward = world - (local_space ? position : vec2(0.0)) - particle.position;
         float distance_value = length(toward);
-        if (distance_value <= setting(at + 4) * scale) {
+        if (setting(at + 4) > 0.0 && distance_value <= setting(at + 4) * scale) {
             particle.age = particle.lifetime;
             break;
         }
 
         float reach = setting(at + 3) * scale;
-        if (distance_value < reach) {
+        if (distance_value > 0.0 && distance_value < reach) {
             acceleration += toward / distance_value * (setting(at + 2) * scale * (1.0 - distance_value / reach));
         }
     }
