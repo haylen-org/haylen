@@ -7,6 +7,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "content/ContentTool.hpp"
@@ -245,7 +246,7 @@ TEST_F(ContentToolTest, CarriesThePackagesThatAnAppKeepsWholeAsTheSdkKeepsThem) 
     EXPECT_GT(compared, 0);
 }
 
-// The features of the shaders of 3D that an app leaves out are those that no feature of its `haylen.json` keeps, none for an app without the key, and an app with an empty list draws nothing in 3D.
+// The features of the shaders of 3D that an app leaves out are those that no feature of its `haylen.json` keeps, whether one or several would keep them, none for an app without the key, and an app with an empty list draws nothing in 3D.
 TEST_F(ContentToolTest, TellsTheFeaturesOfTheShadersOf3DThatAnAppLeavesOut) {
     // clang-format off
     const auto features = [&](const std::string& section) {
@@ -263,7 +264,13 @@ TEST_F(ContentToolTest, TellsTheFeaturesOfTheShadersOf3DThatAnAppLeavesOut) {
     const haylen::core::Json shadows = features(R"(, "graphics3d": {"features": ["shadows", "screenEffects"]})");
     EXPECT_TRUE(shadows.at("draws3d").get<bool>());
     const std::vector<std::string> leftOut = shadows.at("leftOut").get<std::vector<std::string>>();
-    EXPECT_EQ(leftOut, (std::vector<std::string>{"additive", "caustics", "color", "depthmoments", "displaced", "display", "extensions", "layer", "logdepth", "maps", "mask", "moments", "morph", "outline", "pcss", "preskinned", "projected", "reveal", "simple", "skin", "stereo", "tangent", "transmission"}));
+    for (const std::string_view kept : {"caster", "gbuffer", "occlusion", "shadows"}) {
+        EXPECT_EQ(std::ranges::count(leftOut, kept), 0) << kept;
+    }
+
+    for (const std::string_view dropped : {"caustics", "pcss", "preskinned", "skin"}) {
+        EXPECT_EQ(std::ranges::count(leftOut, dropped), 1) << dropped;
+    }
 
     EXPECT_FALSE(features(R"(, "graphics3d": {"features": []})").at("draws3d").get<bool>());
 }

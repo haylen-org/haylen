@@ -72,8 +72,10 @@ class ModelExport3DTest : public ::testing::Test {
         return app.engine().getService<Graphics3DPlugin>();
     }
 
+    // The world draws from the start, so the meshes of the copy show in it from the next frame on.
     [[nodiscard]] Placed place(const Model3D& model, nodes3d::NodeProperties3D properties = {}) {
         std::shared_ptr<nodes::World> world = app.engine().getService<nodes::NodesPlugin>().createWorld();
+        static_cast<void>(graphics().getRenderWorld(*world));
         const nodes3d::Node3D root = graphics().instantiate(model, *world->getTree<nodes3d::NodeTree3D>(), {}, std::move(properties));
         return {.world = std::move(world), .root = root};
     }
@@ -261,7 +263,8 @@ TEST_F(ModelExport3DTest, KeepsTheNodesWithWhatTheyHold) {
         const Placed source = placeFile(path, {.position = {1.0F, 2.0F, 3.0F}});
         source.root.getChildren()[0].setData({{"price", 120}, {"fabric", "Linen"}});
         source.root.getChildren()[0].setVisible(false);
-        const std::vector<nodes3d::Node3D> roots = writeAndPlace(source).root.getChildren();
+        const Placed copy = writeAndPlace(source);
+        const std::vector<nodes3d::Node3D> roots = copy.root.getChildren();
         ASSERT_EQ(roots.size(), 1U);
         expectSame(roots[0], source.root);
     }
