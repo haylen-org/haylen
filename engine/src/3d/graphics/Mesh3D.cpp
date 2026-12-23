@@ -17,6 +17,7 @@
 
 #include "3d/graphics/FrustumCut3D.hpp"
 #include "3d/graphics/MeshDeformation3D.hpp"
+#include "3d/graphics/MeshMotion3D.hpp"
 #include "3d/graphics/MeshPicking3D.hpp"
 #include "3d/graphics/MeshStream3D.hpp"
 #include "3d/graphics/RepeatSizes3D.hpp"
@@ -80,6 +81,7 @@ struct Mesh3D::State final : graphics::Device::Content {
     std::vector<float> morphReaches;
     graphics::GpuObject<gpu::Device::Image> deformationImage;
     std::size_t deformationBytes = 0;
+    std::optional<MeshMotion3D> motion;
 
     // The finest level that the buffers of a streamed mesh hold, and the finest one that the draws asked for since the streaming last looked.
     bool streamed = false;
@@ -121,6 +123,10 @@ Mesh3D Mesh3D::create(graphics::Device& device, const MeshData3D& data, const Op
 
     if (options.written) {
         checkWritten(device, options);
+    }
+
+    if (options.motion) {
+        checkMotion(device, data.getVertexCount(), options);
     }
 
     auto state = std::make_shared<State>();
@@ -186,6 +192,11 @@ Mesh3D Mesh3D::create(graphics::Device& device, const MeshData3D& data, const Op
     }
 
     mesh.buildDeformation(device, data, options);
+    if (options.motion) {
+        state->motion.emplace(state->vertexCount, options.written);
+        state->deformation = state->motion->describe();
+    }
+
     mesh.buildContourNormals(device, data, options);
     mesh.buildBarycentrics(device, data, options);
     if (options.shadowVolume) {
@@ -375,6 +386,22 @@ void Mesh3D::checkWritten(graphics::Device& device, const Options& options) {
 
     if (!options.bounds) {
         throw std::invalid_argument("A mesh whose vertices a compute program writes needs the option \"bounds\", the box around every vertex that the program writes, since only the GPU knows them.");
+    }
+}
+
+// The motion draws through the variants of the morph targets, which an app that leaves the feature out does not carry.
+void Mesh3D::checkMotion(graphics::Device& device, std::size_t vertices, const Options& options) {
+    if (!options.dynamic || options.pool != nullptr) {
+        throw std::invalid_argument("A mesh that tells the motion of its vertices needs the option \"dynamic\" and takes no \"pool\".");
+    }
+
+    if (device.leavesOut(Features3D::kMorphTargets)) {
+        throw std::invalid_argument("The option \"motion\" needs the feature of 3D \"morphTargets\", which \"graphics3d.features\" in \"haylen.json\" does not list. Add \"morphTargets\" to \"graphics3d.features\", or set \"motion\" to \"false\".");
+    }
+
+    const std::size_t most = MeshMotion3D::countMostVertices(device.getGpu().getCapabilities().maxImageSize);
+    if (vertices > most) {
+        throw std::runtime_error(std::format("This device follows the motion of at most {} vertices of a mesh, but the mesh has {}. Split the mesh into smaller meshes, or set \"motion\" to \"false\".", most, vertices));
     }
 }
 
@@ -734,7 +761,7 @@ std::span<const float> Mesh3D::getMorphReaches() const noexcept {
 }
 
 gpu::Device::Image Mesh3D::getDeformationImage() const noexcept {
-    return state->deformationImage.get();
+    return state->motion ? state->motion->getImage() : state->deformationImage.get();
 }
 
 bool Mesh3D::isStreamed() const noexcept {
@@ -850,7 +877,7 @@ void Mesh3D::notePlaced() const noexcept {
 }
 
 std::size_t Mesh3D::countBytes() const noexcept {
-    std::size_t bytes = state->deformationBytes;
+    std::size_t bytes = state->deformationBytes + (state->motion ? state->motion->countBytes() : 0);
     for (const graphics::Buffer& buffer : state->buffers) {
         bytes += buffer.getSize();
     }
@@ -907,6 +934,32 @@ void Mesh3D::markWritten() {
     ++state->version;
 }
 
+graphics::Texture Mesh3D::beginMotion(graphics::Device& device) {
+    if (!state->computed || !state->motion) {
+        throw std::logic_error("No compute program writes the motion of the vertices of the mesh. Make the mesh with \"written\" and \"motion\" set to true.");
+    }
+
+    graphics::Texture image = state->motion->beginWrite(device);
+    state->tracked.setBytes(countBytes());
+    return image;
+}
+
+void Mesh3D::clearMotion() {
+    if (state->motion) {
+        state->motion->clear();
+    }
+}
+
+bool Mesh3D::hasMotion() const noexcept {
+    return state->motion && state->motion->hasMoved();
+}
+
+void Mesh3D::followMotion(bool follows) const noexcept {
+    if (state->motion) {
+        state->motion->beginFrame(follows);
+    }
+}
+
 void Mesh3D::setDrawRange(const std::optional<DrawRange>& value) {
     if (state->streamed) {
         throw std::logic_error("A mesh that streams its levels of detail takes no draw range, since its triangles come and go with its levels. Load the model without the option \"stream\".");
@@ -961,6 +1014,13 @@ void Mesh3D::updateVertices(graphics::Device& device, const MeshData3D& data, st
         keep(data.uv1, kept.uv1);
         keep(data.colors, kept.colors);
         keep(data.barycentrics, kept.barycentrics);
+    }
+
+    // The bytes of the mesh still hold the old places here, which lead the vertex.
+    if (state->motion) {
+        const auto stride = static_cast<std::size_t>(state->vertices.strides.front());
+        state->motion->add(device, firstVertex, data.positions, std::span(state->staged.front()).subspan(stride * firstVertex), stride);
+        state->tracked.setBytes(countBytes());
     }
 
     packVertices(data, state->staged, firstVertex);

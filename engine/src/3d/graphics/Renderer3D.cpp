@@ -1421,8 +1421,8 @@ struct Renderer3D::State {
         Outline,
     };
 
-    // Whether a surface shader of the app has a variant with the bits for a pass of a debug view, which the renderer keeps, so a frame that repeats asks no shader again.
-    struct DebugShader {
+    // Whether a surface shader of the app has a variant with the bits for a pass, which the renderer keeps, so a frame that repeats asks no shader again.
+    struct KnownVariant {
         std::weak_ptr<graphics::ShaderResource> resource;
         std::uint32_t version = 0;
         std::uint64_t bits = 0;
@@ -2470,6 +2470,10 @@ struct Renderer3D::State {
     void drawSurfaces(View& view);
     void drawDepthSurfaces(const View& view, Queue last, std::uint64_t passBits, bool prepass, bool pathsOnly = false);
     void drawDepthSurface(const View& view, const Draw& draw, std::uint64_t passBits, bool prepass, bool adds, Applied& applied);
+
+    // Notes that a view follows the motion of the mesh of the draw, and returns the bit of the variant that shows the motion of its vertices, or 0 for a mesh whose vertices stand still, for copies that a compute program writes, whose records name no weights, for a surface shader without the feature `morph` and while the pipeline of the variant compiles.
+    [[nodiscard]] std::uint64_t followMotion(const View& view, const Draw& draw, const Mesh3D& mesh, const Material3D& material, std::uint64_t bits);
+    void endMotion() noexcept;
     void drawSurface(const View& view, const Draw& draw, const MeshState& meshState, Applied& applied);
     void drawSurface(const View& view, const Draw& draw, const Material3D& material, const MeshState& meshState, Applied& applied);
     void drawCaps(const View& view, Applied& applied);
@@ -2499,7 +2503,7 @@ struct Renderer3D::State {
     void drawDebugValues(const View& view, gpu::Device::Image values);
     void drawDebugMask(View& view);
     [[nodiscard]] const Material3D* findSubstitute(const View& view, const Draw& draw, const Mesh3D& mesh, const Material3D& material);
-    [[nodiscard]] bool drawsDebugShader(const graphics::Shader& shader, std::uint64_t bits, Pass pass);
+    [[nodiscard]] bool hasVariant(const graphics::Shader& shader, std::uint64_t bits, Pass pass);
     void noteDebugShader(const View& view, const graphics::Shader& shader, std::string_view feature);
     void drawOutlines(View& view);
     [[nodiscard]] MaskView makeMaskView(const View& view, bool jittered) const;
@@ -2809,6 +2813,10 @@ struct Renderer3D::State {
     std::vector<std::span<const lighting3d::Light3D>> tracedLights;
     std::vector<WorldBuffer> buffers;
     std::vector<std::uint32_t> changedRecords;
+
+    // The meshes whose motion a view followed in this frame and in the frame before.
+    std::vector<Mesh3D> followedMeshes;
+    std::vector<Mesh3D> followedBefore;
     std::vector<std::uint8_t> recordMarks;
     std::vector<std::uint64_t> cellDigests;
     std::vector<std::uint8_t> cellMoves;
@@ -2835,7 +2843,7 @@ struct Renderer3D::State {
     std::optional<graphics::Shader> eyeLightShader;
     Substitutes3D substitutes;
     MeshEdges3D meshEdges{device};
-    std::vector<DebugShader> debugShaders;
+    std::vector<KnownVariant> knownVariants;
     std::vector<std::pair<DebugView3D, std::string>> notedShaders;
     bool drawing = false;
 
@@ -3341,9 +3349,9 @@ int Renderer3D::State::bindMesh(gpu::Device::Bindings& bindings, const Mesh3D& m
     }
 
     bindings.indexBuffer = mesh.getIndexBuffer().getGpuBuffer();
-    if (getDeformBits(mesh) != 0) {
+    if (const gpu::Device::Image image = mesh.getDeformationImage(); image.isValid()) {
         bindings.textures[Deformations3D::kWorldSlot] = buffer.deformations.getImage();
-        bindings.textures[Deformations3D::kMeshSlot] = mesh.getDeformationImage();
+        bindings.textures[Deformations3D::kMeshSlot] = image;
     }
 
     // A world without attributes binds the white texture for the shaders that declare the image, whose instances count none, so they read none of its texels.
@@ -9347,8 +9355,12 @@ void Renderer3D::State::drawDepthSurface(const View& view, const Draw& draw, std
         return;
     }
 
-    const std::uint64_t bits = getSurfaceBits(mesh, material, getPipelineBits(mesh, material, false, false)) | getDrawBits(draw, mesh) | getCutBits(draw) | passBits;
-    if (view.debugView != DebugView3D::None && !drawsDebugShader(getSurfaceShader(material), bits & ~(kLayoutBits | kContourNormalsBit), Pass::Surfaces)) {
+    std::uint64_t bits = getSurfaceBits(mesh, material, getPipelineBits(mesh, material, false, false)) | getDrawBits(draw, mesh) | getCutBits(draw) | passBits;
+    if ((passBits & kMotionBit) != 0 && mesh.getDeformation().keepsMotion) {
+        bits |= followMotion(view, draw, mesh, material, bits);
+    }
+
+    if (view.debugView != DebugView3D::None && !hasVariant(getSurfaceShader(material), bits & ~(kLayoutBits | kContourNormalsBit), Pass::Surfaces)) {
         noteDebugShader(view, getSurfaceShader(material), "gbuffer");
         return;
     }
@@ -9399,6 +9411,44 @@ void Renderer3D::State::drawDepthSurface(const View& view, const Draw& draw, std
     }
 
     drawRange(getStream(view), draw, *range, copies, joins);
+}
+
+std::uint64_t Renderer3D::State::followMotion(const View& view, const Draw& draw, const Mesh3D& mesh, const Material3D& material, std::uint64_t bits) {
+    if (std::ranges::find(followedMeshes, mesh) == followedMeshes.end()) {
+        followedMeshes.push_back(mesh);
+    }
+
+    if (!mesh.hasMotion() || view.world->getInstances().batches[draw.place].written) {
+        return 0;
+    }
+
+    // The substitutes of a debug view draw only where the depth of the G-buffer is their own to the bit, so both take the same variant.
+    if (Substitutes3D::draws(view.debugView)) {
+        return 0;
+    }
+
+    const graphics::Shader& shader = getSurfaceShader(material);
+    const std::uint64_t moving = bits | kMorphBit;
+    if (!hasVariant(shader, moving & ~(kLayoutBits | kContourNormalsBit), Pass::Surfaces)) {
+        return 0;
+    }
+
+    const gpu::Device::Pipeline pipeline = getSurfacePipeline(shader, moving, mesh, view, false, false, RenderState::of(material.getOptions()));
+    return device.getGpu().getPipelineState(pipeline) == gpu::Device::PipelineState::Compiling ? 0U : std::uint64_t{kMorphBit};
+}
+
+// The updates of the next frame note the motion of the meshes that a view followed in this one, and every other mesh stops.
+void Renderer3D::State::endMotion() noexcept {
+    for (const Mesh3D& mesh : followedBefore) {
+        mesh.followMotion(false);
+    }
+
+    for (const Mesh3D& mesh : followedMeshes) {
+        mesh.followMotion(true);
+    }
+
+    std::swap(followedBefore, followedMeshes);
+    followedMeshes.clear();
 }
 
 // The outlined instances of a view draw their mask one instance at a time, each with the style of its outline, after the view culled and sorted its draws, and the view keeps the part of its image that they reach, so the search and the edge stay inside it. The mask compares its surfaces with the depth of the G-buffer, so a device that samples no depth image draws no outline.
@@ -9582,7 +9632,7 @@ void Renderer3D::State::drawMaskSurface(const View& view, const MaskView& mask, 
     }
 
     const std::uint64_t bits = getMaskBits(view, draw, mesh, material, ink);
-    if (view.debugView != DebugView3D::None && !drawsDebugShader(getSurfaceShader(material), bits & ~kLayoutBits, Pass::Outline)) {
+    if (view.debugView != DebugView3D::None && !hasVariant(getSurfaceShader(material), bits & ~kLayoutBits, Pass::Outline)) {
         noteDebugShader(view, getSurfaceShader(material), "outline");
         return;
     }
@@ -9988,7 +10038,7 @@ const Material3D* Renderer3D::State::findSubstitute(const View& view, const Draw
     }
 
     const graphics::Shader& shader = getSurfaceShader(material);
-    if (substitute != nullptr && drawsDebugShader(shader, getColorBits(view, draw, mesh, *substitute) & kMeshVariantBits, Pass::View)) {
+    if (substitute != nullptr && hasVariant(shader, getColorBits(view, draw, mesh, *substitute) & kMeshVariantBits, Pass::View)) {
         return substitute;
     }
 
@@ -9996,7 +10046,7 @@ const Material3D* Renderer3D::State::findSubstitute(const View& view, const Draw
     return nullptr;
 }
 
-bool Renderer3D::State::drawsDebugShader(const graphics::Shader& shader, std::uint64_t bits, Pass pass) {
+bool Renderer3D::State::hasVariant(const graphics::Shader& shader, std::uint64_t bits, Pass pass) {
     if (meshShader && shader == *meshShader) {
         return true;
     }
@@ -10004,18 +10054,18 @@ bool Renderer3D::State::drawsDebugShader(const graphics::Shader& shader, std::ui
     const std::shared_ptr<graphics::ShaderResource>& resource = shader.getResource();
     const std::uint32_t version = shader.getVersion();
     // clang-format off
-    const auto found = std::ranges::find_if(debugShaders, [&](const DebugShader& entry) {
+    const auto found = std::ranges::find_if(knownVariants, [&](const KnownVariant& entry) {
         return entry.bits == bits && entry.pass == pass && entry.version == version && entry.resource.lock() == resource;
     });
     // clang-format on
-    if (found != debugShaders.end()) {
+    if (found != knownVariants.end()) {
         return found->draws;
     }
 
     std::vector<std::string_view> asked;
     const bool draws = findNearestVariant(shader, bits, pass, asked).has_value();
-    std::erase_if(debugShaders, [](const DebugShader& entry) { return entry.resource.expired(); });
-    debugShaders.push_back({.resource = resource, .version = version, .bits = bits, .pass = pass, .draws = draws});
+    std::erase_if(knownVariants, [](const KnownVariant& entry) { return entry.resource.expired(); });
+    knownVariants.push_back({.resource = resource, .version = version, .bits = bits, .pass = pass, .draws = draws});
     return draws;
 }
 
@@ -16082,6 +16132,7 @@ void Renderer3D::endFrame() noexcept {
     State& current = *state;
     current.drawing = false;
     current.sessions.endFrame(current.frame);
+    current.endMotion();
     current.parameters.keepDrawn();
     current.transitions.clear();
     current.lensImages.resize(current.lenses.size());

@@ -152,8 +152,15 @@ void GpuCloth3D::updateNormals(const ClothSettings3D& settings) {
 }
 
 void GpuCloth3D::show(const ClothSettings3D& settings, float lead, graphics3d::Mesh3D& mesh) {
+    const graphics::ComputePrograms::Named step = writeStep(settings, lead);
+    const graphics::ComputePrograms::Named source{.name = "cloth3d_vertices", .resource = {.buffer = vertices}};
     const graphics::ComputePrograms::Named target{.name = "cloth3d_mesh", .resource = {.buffer = mesh.getVertexBuffers().front()}};
-    dispatch(Program::Show, {writeStep(settings, lead), getRests(), getPlaces(), getStates(), {.name = "cloth3d_vertices", .resource = {.buffer = vertices}}, target}, vertexCount);
+    if (const graphics::Texture motion = mesh.getDeformation().keepsMotion ? mesh.beginMotion(programs.getDevice()) : graphics::Texture(); motion.isValid()) {
+        dispatch(Program::ShowMotion, {step, getRests(), getPlaces(), getStates(), source, target, {.name = "haylen_motion", .resource = {.texture = motion}}}, vertexCount);
+    } else {
+        dispatch(Program::Show, {step, getRests(), getPlaces(), getStates(), source, target}, vertexCount);
+    }
+
     mesh.markWritten();
 }
 

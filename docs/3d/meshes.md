@@ -164,6 +164,61 @@ When the GPU loses its content, the mesh comes back with the vertices that it wa
 
 The [metaballs](procedural.md#balls-that-melt) work this way and bring the other way too.
 
+### Motion of the vertices
+
+Temporal antialiasing, motion blur and the other effects that gather their samples over the frames need to know where each surface lay in the frame before. The renderer knows it for an instance that travels, a skin and morph targets. A dynamic mesh whose vertices move, such as a jelly or a rope, tells it with the option `motion`, or temporal antialiasing leaves trails behind its bends and motion blur keeps them sharp:
+
+```lua
+self.jelly = graphics3d.newMesh(data, {dynamic = true, motion = true})
+```
+
+Every `mesh:updateVertices` then notes how far it moved its vertices, and several updates of a frame add up. A frame without an update has no motion. A mesh that jumps to another shape calls `mesh:clearMotion()` after that update, so no effect takes the jump for motion. The notes cost nothing until a view with such an effect draws the mesh, whose first frame has no motion yet.
+
+A mesh of the option `written` takes its motion from the program that moves it. The library `haylen/3d/motion3d.glsl` holds the block `haylen_motion3d`, whose function `haylen_write_motion(vertex, vertices, back)` writes for each of the vertices the way back from its new place to its old one, in the space of the mesh. The program names the binding of the image in `HAYLEN_MOTION_BINDING` and writes every vertex of the mesh. This one moves vertices of a position and a normal:
+
+```glsl
+@include haylen/3d/motion3d.glsl
+
+@cs move_cs
+#define HAYLEN_MOTION_BINDING 0
+@include_block haylen_motion3d
+layout(local_size_x=64) in;
+
+layout(binding=0) uniform move_params {
+    ivec4 move_counts;
+};
+
+layout(binding=0) buffer cloth_vertices {
+    float values[];
+};
+
+void main() {
+    uint vertex = gl_GlobalInvocationID.x;
+    uint count = uint(move_counts.x);
+    if (vertex >= count) {
+        return;
+    }
+
+    vec3 step = vec3(0.0, 0.0, sin(float(vertex)) * 0.001);
+    values[vertex * 6u + 2u] += step.z;
+    haylen_write_motion(vertex, count, -step);
+}
+@end
+
+@program move move_cs
+```
+
+The image of `mesh:beginMotion()` goes into the dispatch under the name `haylen_motion`. The function returns `nil` while no view follows the motion, so the app dispatches a program that writes none then. The buffer `self.counts` holds the count of the vertices. When several dispatches of a frame move the vertices, the last one writes the way of the whole frame:
+
+```lua
+local motion = self.mesh:beginMotion()
+local program = motion and self.moveWithMotion or self.move
+graphics.dispatch(program, {groups = {self.mesh.vertexCount // 64 + 1}, bindings = {move_params = self.counts, cloth_vertices = self.mesh.vertexBuffers[1], haylen_motion = motion}})
+self.mesh:markWritten()
+```
+
+The motion draws through the shaders of morph targets, so the option needs the feature `morphTargets` of [`graphics3d.features`](rendering.md). A surface shader of the app without the feature `morph` draws such a mesh as any other, without the motion of its vertices, and so do the copies of a [batch that a compute program writes](surfaces.md#batches-written-by-compute-programs).
+
 ## Skinned and morphed meshes
 
 A skinned mesh bends with the joints of a skeleton, such as a character that walks, and a mesh with morph targets moves its vertices toward shapes of its own, such as a face that smiles. The GPU does both in the vertex stage, so the vertex buffers keep the shape that the mesh was made in and each [instance](render-worlds.md#skinned-and-morphed-instances) of the mesh in a world takes a pose of its own. The morph targets move a vertex first, and the skin then bends the result.

@@ -31,6 +31,7 @@ class GpuCloth3D final {
         Settle,
         Face,
         Show,
+        ShowMotion,
     };
 
     // Reads the shape once. The mesh holds a vertex for each one of the shape, which compute programs write.
@@ -114,7 +115,7 @@ class GpuCloth3D final {
 namespace haylen::core {
 
 template <> struct EnumNames<haylen::particles3d::GpuCloth3D::Program> : EnumTable<haylen::particles3d::GpuCloth3D::Program> {
-    static constexpr std::array<Entry, 6> kNames{{{"start", Value::Start}, {"predict", Value::Predict}, {"solve", Value::Solve}, {"settle", Value::Settle}, {"face", Value::Face}, {"show", Value::Show}}};
+    static constexpr std::array<Entry, 7> kNames{{{"start", Value::Start}, {"predict", Value::Predict}, {"solve", Value::Solve}, {"settle", Value::Settle}, {"face", Value::Face}, {"show", Value::Show}, {"showMotion", Value::ShowMotion}}};
 };
 
 } // namespace haylen::core

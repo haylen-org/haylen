@@ -558,7 +558,7 @@ void RenderWorld3D::remove(MeshInstance3D instance) {
             blocked.add(place);
         }
 
-        if (meshes[place].isSkinned() || meshes[place].hasMorphTargets()) {
+        if (isDeformed(meshes[place])) {
             deformed.add(place);
         }
 
@@ -1967,7 +1967,12 @@ void RenderWorld3D::placeInstance(std::uint32_t place) noexcept {
     lodGroups.move(instanceSlots.slotOfPlace[place]);
 }
 
-// An instance that takes a mesh starts from the identity of every joint and no weight on any target, with a new version, and joins the deformed places while its mesh has a skin or morph targets. The arrays keep their room, so a mesh of as many joints and targets allocates nothing.
+// The image of the world gives the vertices of such a mesh a palette or weights, those of the target of its motion for a mesh that keeps it.
+bool RenderWorld3D::isDeformed(const Mesh3D& mesh) noexcept {
+    return mesh.isSkinned() || mesh.hasMorphTargets() || mesh.getDeformation().keepsMotion;
+}
+
+// An instance that takes a mesh starts from the identity of every joint and no weight on any target, with a new version, and joins the deformed places while its mesh has a skin, morph targets or a motion. The arrays keep their room, so a mesh of as many joints and targets allocates nothing.
 void RenderWorld3D::resetDeformation(std::uint32_t place) {
     const Mesh3D::Deformation& deformation = meshes[place].getDeformation();
     std::vector<float>& palette = palettes[place];
@@ -1982,7 +1987,7 @@ void RenderWorld3D::resetDeformation(std::uint32_t place) {
 
     morphWeights[place].assign(deformation.morphTargetCount, 0.0F);
     deformVersions[place] = ++lastDeformVersion;
-    if (deformation.jointCount > 0 || deformation.morphTargetCount > 0) {
+    if (isDeformed(meshes[place])) {
         deformed.add(place);
     } else {
         deformed.remove(place);

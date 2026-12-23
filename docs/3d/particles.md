@@ -310,6 +310,8 @@ The option `method` picks how the particles push each other:
 | `'sph'` | Smoothed particle hydrodynamics. Each particle looks for the neighbors around it and moves until none stands too close. | Splashes and fine drops, such as a fountain, a glass that spills or a dam that breaks. |
 | `'mpm'` | The material point method. The particles give their mass and their speed to a grid, the grid works out the forces, and the particles take their speed back. | Many particles, waves that carry far and thick liquids, such as a tank, lava or mud. |
 
+The triangles of a liquid are new in every update, so its surface has no motion of its own for the effects that follow one, only the motion of its instance.
+
 A liquid is for the eyes. It flows around the walls of its box, up to 16 balls that the app moves and one [distance field](#distance-fields), such as the inside of a bowl, and it pushes none of them back. A body that floats takes its forces from a force field of the kind `'buoyancy'` of [3D physics](physics.md).
 
 The box and everything that the liquid takes, such as its obstacles and its gravity, stand in the space of the mesh. So an instance of the mesh places, turns and scales the liquid in the world. For a glass that a hand tilts, turn the instance and set `gravity` to the gravity of the world turned back into the space of the glass.
@@ -373,6 +375,8 @@ self.flag = particles3d.newCloth(sheet, {
     gustLength = self.wind.gustLength,
 })
 ```
+
+The effects that follow the motion of the surfaces, such as temporal antialiasing and [motion blur](post-processing.md#motion-blur), follow each vertex of a cloth, so a flag that waves leaves no trail behind its folds. A view without such an effect pays nothing for it. The motion draws with the shaders of morph targets, so an app that lists its `graphics3d.features` adds `morphTargets` or makes its cloths with `motion = false`. The [motion of the vertices](meshes.md#motion-of-the-vertices) says which draws leave it out. A cloth that jumps to another place calls `restart` after `setPose`, and no effect takes the jump for motion. Update a cloth once in a frame, since of two updates on the GPU the effects follow the last one alone.
 
 A cloth is for the eyes. It lies on up to 16 balls and capsules that the app moves, on one [distance field](#distance-fields) and inside the walls of its `box`, and it pushes none of them back. It passes through itself, so thick folds may cross. A cloth that pushes bodies or decides the rules of a game is a [soft body](physics.md) of 3D physics, which the function `physics3d.newCloth` shapes.
 

@@ -75,7 +75,7 @@ void Cloth3D::makeMesh(const graphics3d::MeshData3D& source, bool compute) {
     solver->restart(settings);
     solver->updateNormals(jobs);
     solver->show(settings, 0.0F, jobs, data);
-    mesh = graphics3d::Mesh3D::create(kit->getDevice(), data, {.dynamic = true, .written = compute, .bounds = findBounds(), .label = "haylen-cloth"});
+    mesh = graphics3d::Mesh3D::create(kit->getDevice(), data, {.dynamic = true, .written = compute, .motion = options.motion, .bounds = findBounds(), .label = "haylen-cloth"});
 }
 
 void Cloth3D::check(const Options& settings) {
@@ -254,7 +254,8 @@ void Cloth3D::update(float deltaSeconds) {
         return;
     }
 
-    if (!started) {
+    const bool starts = !started;
+    if (starts) {
         start();
     }
 
@@ -267,6 +268,11 @@ void Cloth3D::update(float deltaSeconds) {
 
     pending = std::max(pending, 0.0F);
     show(settings);
+
+    // A cloth that starts jumps to its pose, which is no motion.
+    if (starts) {
+        mesh.clearMotion();
+    }
 }
 
 void Cloth3D::start() {

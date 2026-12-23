@@ -1816,6 +1816,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/MeshData3D.cpp
     src/3d/graphics/MaterialBlocks3D.cpp
     src/3d/graphics/MeshDeformation3D.cpp
+    src/3d/graphics/MeshMotion3D.cpp
     src/3d/graphics/MeshEdges3D.cpp
     src/3d/graphics/MeshInspector3D.cpp
     src/3d/graphics/MeshPicking3D.cpp

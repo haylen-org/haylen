@@ -917,7 +917,7 @@ class RenderWorld3D final {
     // Moves the time of the world by the seconds times its time scale, which the renderer does once for each frame that draws the world.
     void advanceTime(double seconds) noexcept;
 
-    // The places of the instances whose meshes have a skin or morph targets, each once, which the renderer deforms.
+    // The places of the instances whose meshes have a skin or morph targets or keep the motion of their vertices, each once, which the renderer deforms.
     [[nodiscard]] std::span<const std::uint32_t> getDeformed() const noexcept {
         return deformed.list;
     }
@@ -1037,6 +1037,7 @@ class RenderWorld3D final {
     void noteBounds(std::uint32_t place);
     void placeAttributes(std::uint32_t place);
     [[nodiscard]] static math::Sphere3D carrySphere(std::span<const float> rows, const Mesh3D::JointBounds& joint, float reach) noexcept;
+    [[nodiscard]] static bool isDeformed(const Mesh3D& mesh) noexcept;
     void resetDeformation(std::uint32_t place);
     [[nodiscard]] std::uint32_t placeSkinned(MeshInstance3D instance, std::size_t joints) const;
     void placeDeformation(std::uint32_t place);

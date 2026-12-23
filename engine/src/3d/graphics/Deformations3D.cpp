@@ -38,8 +38,12 @@ std::size_t Deformations3D::update(graphics::Device& device, graphics::FrameComp
     }
     for (const std::uint32_t place : places) {
         Entry& entry = entries[instances.slots[place]];
+        const Mesh3D& mesh = instances.meshes[place];
+        const bool keepsMotion = mesh.getDeformation().keepsMotion;
         bool turned = false;
-        if (entry.version != instances.deformVersions[place]) {
+        if (keepsMotion) {
+            turned = mesh.hasMotion() && instances.teleported[place] == 0;
+        } else if (entry.version != instances.deformVersions[place]) {
             entry.shown = 1 - entry.shown;
             entry.version = instances.deformVersions[place];
             entry.dualQuaternions[static_cast<std::size_t>(entry.shown)] = instances.dualQuaternions[place] != 0;
@@ -52,9 +56,10 @@ std::size_t Deformations3D::update(graphics::Device& device, graphics::FrameComp
 
         const std::span<float> directory = std::span(texels).subspan(static_cast<std::size_t>(entry.first) * 4, 4);
         const std::array<float, 4> kept{directory[0], directory[1], directory[2], directory[3]};
-        writeDirectory(directory, entry, static_cast<int>(instances.meshes[place].getDeformation().jointCount), turned);
+        writeDirectory(directory, entry, static_cast<int>(mesh.getDeformation().jointCount), turned);
         if (!std::ranges::equal(kept, directory)) {
             markRows(entry.first, 1);
+            changed = changed || keepsMotion;
         }
 
         directories[place] = entry.first;
@@ -77,10 +82,24 @@ std::size_t Deformations3D::update(graphics::Device& device, graphics::FrameComp
     return rows.size_bytes();
 }
 
-// A block holds the three rows of the matrix of each joint and then the weights, four to a texel.
+// A block holds the three rows of the matrix of each joint and then the weights, four to a texel, and that of a mesh that keeps its motion the one weight of its target.
 int Deformations3D::getBlockTexels(const Mesh3D& mesh) noexcept {
     const Mesh3D::Deformation& deformation = mesh.getDeformation();
+    if (deformation.keepsMotion) {
+        return 1;
+    }
+
     return static_cast<int>(deformation.jointCount * 3 + (deformation.morphTargetCount + 3) / 4);
+}
+
+// The vertices of a mesh that keeps its motion stand where its buffers say in this frame, so no compute program bends them for its shadows.
+std::uint32_t Deformations3D::countBentVertices(const Mesh3D& mesh) noexcept {
+    return mesh.getDeformation().keepsMotion ? 0U : mesh.getVertexCount();
+}
+
+// The version of the vertices that the bent positions follow, which a mesh without bent positions never changes.
+std::uint32_t Deformations3D::getShape(const Mesh3D& mesh) noexcept {
+    return mesh.getDeformation().keepsMotion ? 0U : mesh.getVersion();
 }
 
 // The blocks move when a deformed instance arrives, leaves or takes a mesh of another size of block or of other vertices, such as a mesh whose level of detail arrived.
@@ -97,7 +116,7 @@ bool Deformations3D::needsLayout(const RenderWorld3D::Instances& instances, std:
 
         const Entry& entry = entries[slot];
         const Mesh3D& mesh = instances.meshes[place];
-        if (entry.generation != instances.generations[slot] || entry.texels != getBlockTexels(mesh) || entry.vertexCount != mesh.getVertexCount() || entry.meshVersion != mesh.getVersion()) {
+        if (entry.generation != instances.generations[slot] || entry.texels != getBlockTexels(mesh) || entry.vertexCount != countBentVertices(mesh) || entry.meshVersion != getShape(mesh)) {
             return true;
         }
     }
@@ -127,7 +146,10 @@ void Deformations3D::lay(graphics::Device& device, const RenderWorld3D::Instance
         const Mesh3D& mesh = instances.meshes[place];
         const int blockTexels = getBlockTexels(mesh);
         Entry& entry = entries[slot];
-        if (entry.generation == instances.generations[slot] && entry.texels == blockTexels) {
+        if (mesh.getDeformation().keepsMotion) {
+            entry = {.generation = instances.generations[slot], .texels = blockTexels};
+            laid[static_cast<std::size_t>(cursor + kDirectoryTexels + blockTexels) * 4] = 1.0F;
+        } else if (entry.generation == instances.generations[slot] && entry.texels == blockTexels) {
             const auto from = texels.begin() + static_cast<std::ptrdiff_t>(entry.first + kDirectoryTexels) * 4;
             std::copy(from, from + static_cast<std::ptrdiff_t>(blockTexels) * 8, laid.begin() + static_cast<std::ptrdiff_t>(cursor + kDirectoryTexels) * 4);
         } else {
@@ -139,8 +161,8 @@ void Deformations3D::lay(graphics::Device& device, const RenderWorld3D::Instance
 
         entry.first = cursor;
         entry.firstVertex = vertices;
-        entry.vertexCount = mesh.getVertexCount();
-        entry.meshVersion = mesh.getVersion();
+        entry.vertexCount = countBentVertices(mesh);
+        entry.meshVersion = getShape(mesh);
         entry.bent.reset();
         const std::span<float> placed = std::span(laid).subspan(static_cast<std::size_t>(cursor + 1) * 4, 4);
         placed[0] = static_cast<float>(entry.firstVertex);
@@ -181,7 +203,7 @@ void Deformations3D::listBends(graphics::Device& device, const RenderWorld3D::In
     for (const std::uint32_t place : places) {
         const std::uint32_t slot = instances.slots[place];
         const Entry& entry = entries[slot];
-        if (instances.castsShadows[place] == 0 || entry.bent == entry.version) {
+        if (instances.castsShadows[place] == 0 || entry.vertexCount == 0 || entry.bent == entry.version) {
             continue;
         }
 

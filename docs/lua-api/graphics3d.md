@@ -2902,7 +2902,7 @@ strip.drawRange = {firstIndex = 1, indexCount = 3}
 
 ### graphics3d.newMesh(options)
 
-Returns a new [`Mesh3D`](#mesh3d) on the GPU from the table `options`, or from a [`MeshData3D`](#meshdata3d) followed by an optional table of the keys `dynamic`, `written`, `bounds`, `pickable`, `keepData`, `keepContent`, `shadowVolume`, `contour`, `layout`, `indexType`, `pool`, `label`, `drawRange`, `skinWeights` and `morphTargets`, such as `graphics3d.newMesh(graphics3d.primitives.sphere(), {pickable = true})`. An unknown key raises `Unknown option "<key>".`
+Returns a new [`Mesh3D`](#mesh3d) on the GPU from the table `options`, or from a [`MeshData3D`](#meshdata3d) followed by an optional table of the keys `dynamic`, `written`, `motion`, `bounds`, `pickable`, `keepData`, `keepContent`, `shadowVolume`, `contour`, `layout`, `indexType`, `pool`, `label`, `drawRange`, `skinWeights` and `morphTargets`, such as `graphics3d.newMesh(graphics3d.primitives.sphere(), {pickable = true})`. An unknown key raises `Unknown option "<key>".`
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -2925,6 +2925,7 @@ Returns a new [`Mesh3D`](#mesh3d) on the GPU from the table `options`, or from a
 | `generateTangents` | boolean | `false` | Generates the tangents in the MikkTSpace convention, from the normals and `uv0`. |
 | `dynamic` | boolean | `false` | Whether the mesh takes new vertices and indices after it is made. |
 | `written` | boolean | `false` | Whether compute programs write the vertices of a dynamic mesh, whose `vertexBuffers` then bind as storage buffers, as the [meshes guide](../3d/meshes.md#vertices-that-the-gpu-writes) shows. It needs `bounds` and takes no `pool`, `pickable` or `keepData`. |
+| `motion` | boolean | `false` | Whether each update of a dynamic mesh tells the views how far its vertices moved, so temporal antialiasing, motion blur and the other effects that follow the motion of surfaces follow a mesh that bends, as the [meshes guide](../3d/meshes.md#motion-of-the-vertices) explains. It costs nothing until a view follows the motion. It needs the feature of 3D `morphTargets` and takes no `pool`. |
 | `bounds` | [`Box3D`](math.md#box3d) | the box around the positions | The box around the vertices, which decides whether a view and its shadows draw the mesh. A mesh with `written` needs it, since only the GPU knows its vertices. |
 | `pickable` | boolean | `false` | Whether the mesh keeps its positions, normals, first texture coordinates, indices, skin and morph targets on the CPU with a tree of the triangles of its first level, which picking casts rays against. A dynamic mesh builds the tree again at the first pick after an update. |
 | `keepData` | boolean | `false` | Whether the mesh keeps its data on the CPU for [`mesh:data`](#meshdata) and for the export of its nodes, which costs about as much memory as the mesh takes on the GPU. The updates of a dynamic mesh change that data too. |
@@ -3020,6 +3021,32 @@ local graphics3d = require('haylen.graphics3d')
 
 local cloth = graphics3d.newMesh({positions = {m.vec3(0, 0, 0), m.vec3(1, 0, 0), m.vec3(0, 1, 0)}, dynamic = true, written = true, bounds = m.box3d({-1, -1, -1}, {2, 2, 1})})
 cloth:markWritten()
+```
+
+### mesh:beginMotion()
+
+Returns the storage [`Texture`](graphics.md#texture) that a dispatch of this frame writes the motion of the vertices of a mesh made with `written` and `motion` into, with the block `haylen_motion3d` of the shader library, or `nil` while no view follows the motion, so the app then dispatches a program that writes none. Call it in each frame that writes the vertices. Another mesh raises `No compute program writes the motion of the vertices of the mesh. Make the mesh with "written" and "motion" set to true.`
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+
+local cloth = graphics3d.newMesh({positions = {m.vec3(0, 0, 0), m.vec3(1, 0, 0), m.vec3(0, 1, 0)}, dynamic = true, written = true, motion = true, bounds = m.box3d({-1, -1, -1}, {2, 2, 1})})
+local motion = cloth:beginMotion()
+print(motion == nil)
+```
+
+### mesh:clearMotion()
+
+Forgets how far the vertices of the mesh moved in this frame, for a mesh that jumps to another shape, so no effect takes the jump for motion. Call it after the update that jumps. It does nothing for a mesh made without `motion`.
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+
+local mesh = graphics3d.newMesh({positions = {m.vec3(0, 0, 0), m.vec3(1, 0, 0), m.vec3(0, 1, 0)}, dynamic = true, motion = true})
+mesh:updateVertices({positions = {m.vec3(5, 0, 0), m.vec3(6, 0, 0), m.vec3(5, 1, 0)}})
+mesh:clearMotion()
 ```
 
 ### mesh:setBounds(box)
@@ -7836,6 +7863,10 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `This device runs no compute programs, so none writes the vertices of a mesh. Make the mesh without the option "written".` | Raised by `graphics3d.newMesh` with `written` on a device without compute programs, such as WebGL2. |
 | `A mesh whose vertices a compute program writes needs the option "dynamic" and takes no "pool", "pickable" or "keepData".` | Raised by `graphics3d.newMesh` with `written` beside one of them. |
 | `A mesh whose vertices a compute program writes needs the option "bounds", the box around every vertex that the program writes, since only the GPU knows them.` | Raised by `graphics3d.newMesh` with `written` and without `bounds`. |
+| `A mesh that tells the motion of its vertices needs the option "dynamic" and takes no "pool".` | Raised by `graphics3d.newMesh` with `motion` without the one or beside the other. |
+| `The option "motion" needs the feature of 3D "morphTargets", which "graphics3d.features" in "haylen.json" does not list. Add "morphTargets" to "graphics3d.features", or set "motion" to "false".` | Raised by `graphics3d.newMesh` with `motion`, and by [`particles3d.newCloth`](particles3d.md#particles3dnewclothdata-options), whose cloths have the option unless it is `false`. |
+| `This device follows the motion of at most <count> vertices of a mesh, but the mesh has <count>. Split the mesh into smaller meshes, or set "motion" to "false".` | Raised by `graphics3d.newMesh` with `motion` for a mesh whose motion takes more rows than the images of the device have. The oldest devices follow about a million vertices. |
+| `No compute program writes the motion of the vertices of the mesh. Make the mesh with "written" and "motion" set to true.` | Raised by [`mesh:beginMotion`](#meshbeginmotion) of another mesh. |
 | `The model "<name>" has no clip named "<name>".` | Raised by `graphics3d.bakeVertexAnimationAsync` for a name of `clips` or `heldClips` that the model lacks. |
 | `The model "<name>" has no clips to bake.` | Raised by `graphics3d.bakeVertexAnimationAsync` for a model without animations. |
 | `The model "<name>" shows no mesh to bake.` | Raised by `graphics3d.bakeVertexAnimationAsync` for a model whose scene shows no triangles. |

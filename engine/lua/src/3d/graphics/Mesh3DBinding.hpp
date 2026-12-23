@@ -81,7 +81,7 @@ class Mesh3DBinding final {
 
     static constexpr std::array<haylen::graphics3d::MeshData3D::Semantic, 2> kSkinSemantics{haylen::graphics3d::MeshData3D::Semantic::Joints, haylen::graphics3d::MeshData3D::Semantic::Weights};
     static constexpr std::array<haylen::graphics3d::MeshData3D::Semantic, 7> kSemantics{haylen::graphics3d::MeshData3D::Semantic::Position, haylen::graphics3d::MeshData3D::Semantic::Normal, haylen::graphics3d::MeshData3D::Semantic::Tangent, haylen::graphics3d::MeshData3D::Semantic::Uv0, haylen::graphics3d::MeshData3D::Semantic::Uv1, haylen::graphics3d::MeshData3D::Semantic::Color, haylen::graphics3d::MeshData3D::Semantic::Barycentric};
-    static constexpr std::array<std::string_view, 15> kOptionFields{"dynamic", "written", "bounds", "pickable", "keepData", "keepContent", "shadowVolume", "contour", "layout", "indexType", "label", "drawRange", "skinWeights", "morphTargets", "pool"};
+    static constexpr std::array<std::string_view, 16> kOptionFields{"dynamic", "written", "motion", "bounds", "pickable", "keepData", "keepContent", "shadowVolume", "contour", "layout", "indexType", "label", "drawRange", "skinWeights", "morphTargets", "pool"};
 
     // Makes the mesh of the data with the options of the table at the index and pushes it.
     static int push(lua_State* L, const haylen::graphics3d::MeshData3D& data, int options, const lua::Options& fields);
@@ -124,6 +124,7 @@ class Mesh3DBinding final {
     static int getShadowVolume(lua_State* L);
     static int getSubmeshes(lua_State* L);
     static int getLods(lua_State* L);
+    static int beginMotion(lua_State* L);
     static int getDrawRange(lua_State* L);
     static int getJointCount(lua_State* L);
     static int getInfluenceCount(lua_State* L);

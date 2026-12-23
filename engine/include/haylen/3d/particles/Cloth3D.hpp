@@ -69,6 +69,9 @@ class Cloth3D final {
 
         // The walls that the cloth stays inside, which are its bounds too. A cloth whose every vertex hangs from a pinned one needs none and takes its bounds from its length.
         std::optional<math::Box3D> box{};
+
+        // Whether the effects that follow the motion of the surfaces, such as temporal antialiasing and motion blur, follow the cloth as it bends. It costs nothing without such an effect, and it needs the feature of 3D `morphTargets`.
+        bool motion = true;
     };
 
     // A ball that the cloth lies on, or a capsule from its position to its tip, such as an arm, whose velocity carries the cloth along.
@@ -88,7 +91,7 @@ class Cloth3D final {
     static constexpr float kStep = 1.0F / 60.0F;
     static constexpr int kMaxSteps = 4;
 
-    // Takes the vertices, the triangles and the submeshes of the data, and makes its normals new. The jobs outlive the cloth. Throws `std::invalid_argument` for data that does not hold together, more than `kMaxVertices` vertices, options out of their ranges, which the sentence names, and a cloth without a box whose vertices do not all hang from a pinned one.
+    // Takes the vertices, the triangles and the submeshes of the data, and makes its normals new. The jobs outlive the cloth. Throws `std::invalid_argument` for data that does not hold together, more than `kMaxVertices` vertices, options out of their ranges, which the sentence names, the option `motion` in an app whose features of 3D leave `morphTargets` out, and a cloth without a box whose vertices do not all hang from a pinned one.
     Cloth3D(const graphics3d::MeshData3D& source, const Options& settings, core::JobSystem& workers, std::shared_ptr<ParticleKit3D> sharedKit);
     ~Cloth3D();
 

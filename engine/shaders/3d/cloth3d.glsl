@@ -1,5 +1,6 @@
-// The programs of the cloths that simulate on the GPU, which `particles3d::GpuCloth3D` runs in the dispatches of the frame and which do the same with the same numbers as `particles3d::ClothSolver3D` on the CPU. The program `start` lays a cloth at its pose, each part of a step runs `predict`, a `solve` for each pass over the links and `settle`, and `face` turns the normals after a step. The program `show` writes the vertices of the mesh.
+// The programs of the cloths that simulate on the GPU, which `particles3d::GpuCloth3D` runs in the dispatches of the frame and which do the same with the same numbers as `particles3d::ClothSolver3D` on the CPU. The program `start` lays a cloth at its pose, each part of a step runs `predict`, a `solve` for each pass over the links and `settle`, and `face` turns the normals after a step. The program `show` writes the vertices of the mesh, and `show_motion` writes how far they moved too.
 @include haylen/3d/solid3d.glsl
+@include haylen/3d/motion3d.glsl
 
 @block cloth3d_step
 layout(binding=0) uniform cloth3d_step {
@@ -332,11 +333,7 @@ void main() {
 @end
 
 // Writes the vertices where the points stand after they went on at their speeds, and the held ones at the pose.
-@cs cloth3d_show_cs
-@include_block cloth3d_step
-@include_block cloth3d_rests
-@include_block cloth3d_read_places
-@include_block cloth3d_states
+@block cloth3d_shown
 layout(local_size_x=128) in;
 
 // The point of each vertex, then the two points that its tangent goes toward and the share of the way to each.
@@ -361,12 +358,7 @@ void writeValue(int at, vec3 value) {
     mesh_values[at + 2] = value.z;
 }
 
-void main() {
-    int index = int(gl_GlobalInvocationID.x);
-    if (index >= cloth_counts.y) {
-        return;
-    }
-
+void showVertex(int index) {
     int words = index * kVertexWords;
     int target = index * cloth_layout.x;
     uint point = vertex_words[words];
@@ -388,9 +380,51 @@ void main() {
 }
 @end
 
+@cs cloth3d_show_cs
+@include_block cloth3d_step
+@include_block cloth3d_rests
+@include_block cloth3d_read_places
+@include_block cloth3d_states
+@include_block cloth3d_shown
+
+void main() {
+    int index = int(gl_GlobalInvocationID.x);
+    if (index < cloth_counts.y) {
+        showVertex(index);
+    }
+}
+@end
+
+@cs cloth3d_show_motion_cs
+#define HAYLEN_MOTION_BINDING 0
+@include_block haylen_motion3d
+@include_block cloth3d_step
+@include_block cloth3d_rests
+@include_block cloth3d_read_places
+@include_block cloth3d_states
+@include_block cloth3d_shown
+
+vec3 readPlace(int index) {
+    int at = index * cloth_layout.x + cloth_layout.y;
+    return vec3(mesh_values[at], mesh_values[at + 1], mesh_values[at + 2]);
+}
+
+void main() {
+    int index = int(gl_GlobalInvocationID.x);
+    if (index >= cloth_counts.y) {
+        return;
+    }
+
+    vec3 before = readPlace(index);
+    showVertex(index);
+    haylen_write_motion(uint(index), uint(cloth_counts.y), before - readPlace(index));
+}
+@end
+
 @program cloth3d_start cloth3d_start_cs
 @program cloth3d_predict cloth3d_predict_cs
 @program cloth3d_solve cloth3d_solve_cs
 @program cloth3d_settle cloth3d_settle_cs
 @program cloth3d_face cloth3d_face_cs
 @program cloth3d_show cloth3d_show_cs
+@program cloth3d_show_motion cloth3d_show_motion_cs

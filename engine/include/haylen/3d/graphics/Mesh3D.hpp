@@ -16,6 +16,7 @@
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/Buffer.hpp"
+#include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Box3D.hpp"
 #include "haylen/math/Frustum3D.hpp"
 #include "haylen/math/Mat4.hpp"
@@ -53,6 +54,9 @@ class Mesh3D final {
 
         // Whether compute programs write the vertices of a dynamic mesh, whose vertex buffers then also serve as storage buffers that code reads back. `markWritten` tells that a dispatch of the frame writes them. The CPU never sees those vertices, so such a mesh takes its bounds from `bounds`.
         bool written = false;
+
+        // Whether a dynamic mesh tells the views how far each update moves its vertices, so the effects that follow the motion of their surfaces, such as temporal antialiasing and motion blur, follow a mesh that bends as they follow one that travels. Every `updateVertices` notes the way of its vertices by itself, and the dispatch of a mesh of the option `written` writes it into the image of `beginMotion`. The notes cost nothing until a view follows the motion of the mesh.
+        bool motion = false;
 
         // The box around the vertices in place of the one of the data, as `setBounds` gives it later.
         std::optional<math::Box3D> bounds{};
@@ -138,7 +142,7 @@ class Mesh3D final {
         bool dualQuaternions = false;
     };
 
-    // The skin and the morph targets of the mesh in its deformation image: the joints of its skin and the influences of each vertex, 4 or 8, both 0 without a skin, the count of its morph targets, the first texel of the range of the entries of each vertex and of the entries, the texels of one entry, the first texel of the positions of the vertices as the mesh was made, which the image holds only on a device that bends them in compute programs and 0 elsewhere, and whether the entries move normals and tangents. The first two texels of the image are its header, which holds the influences, the first texels of the ranges and of the entries, the attributes that an entry moves and the first texel of the positions, and the skin starts after it, as `haylen/3d/deform3d.glsl` reads them.
+    // The skin and the morph targets of the mesh in its deformation image: the joints of its skin and the influences of each vertex, 4 or 8, both 0 without a skin, the count of its morph targets, the first texel of the range of the entries of each vertex and of the entries, the texels of one entry, the first texel of the positions of the vertices as the mesh was made, which the image holds only on a device that bends them in compute programs and 0 elsewhere, whether the entries move normals and tangents, and whether the image holds how far the vertices moved since the frame before as the entries of one target that no count names. The first two texels of the image are its header, which holds the influences, the first texels of the ranges and of the entries, the attributes that an entry moves and the first texel of the positions, and the skin starts after it, as `haylen/3d/deform3d.glsl` reads them.
     struct Deformation {
         std::uint32_t jointCount = 0;
         std::uint32_t influenceCount = 0;
@@ -149,6 +153,7 @@ class Mesh3D final {
         int positionsTexel = 0;
         bool morphsNormals = false;
         bool morphsTangents = false;
+        bool keepsMotion = false;
     };
 
     // A sphere around the vertices that a joint of the skin moves, in the space of the mesh before the skin bends it, which the bounds of a posed instance follow.
@@ -267,7 +272,7 @@ class Mesh3D final {
     [[nodiscard]] std::span<const JointBounds> getJointBounds() const noexcept;
     [[nodiscard]] std::span<const float> getMorphReaches() const noexcept;
 
-    // The image of floats, `kDeformationWidth` texels wide, that holds the skin and the morph targets, or no image for a mesh without them.
+    // The image of floats, `kDeformationWidth` texels wide, that holds the skin and the morph targets, or the motion of a mesh made with the option `motion` once a view followed it, or no image for another mesh.
     [[nodiscard]] gpu::Device::Image getDeformationImage() const noexcept;
 
     // Gives the bounds of the vertices, such as after an update moved them out of the bounds the mesh was made with. The instances of the mesh take them when the next frame draws their world.
@@ -287,6 +292,18 @@ class Mesh3D final {
     // Tells that a dispatch of the frame writes the vertices of a mesh made with the option `written`, so the shadows and the views that keep what the mesh drew draw it again. Throws `std::logic_error` for another mesh.
     void markWritten();
 
+    // The storage image that a dispatch of this frame writes the motion of the vertices into with `haylen/3d/motion3d.glsl`, or an invalid texture while no view follows the motion of the mesh, which spares the dispatch the work. Throws `std::logic_error` for a mesh made without the options `written` and `motion`.
+    [[nodiscard]] graphics::Texture beginMotion(graphics::Device& device);
+
+    // Forgets how far the vertices moved in this frame, as a mesh that jumps to another shape needs, so no view takes the jump for motion. It does nothing for a mesh made without the option `motion`.
+    void clearMotion();
+
+    // Whether an update of this frame noted how far the vertices of the mesh moved.
+    [[nodiscard]] bool hasMotion() const noexcept;
+
+    // The renderer tells as a frame ends whether a view followed the motion of the mesh in it, which the updates of the next frame note then.
+    void followMotion(bool follows) const noexcept;
+
     // Takes the bytes on the GPU of a mesh that was made again from the same data, which every handle of this one then draws. Neither of them lies in a pool.
     void takeContent(const Mesh3D& made) const;
 
@@ -303,6 +320,7 @@ class Mesh3D final {
 
     static void checkPool(const MeshPool3D& pool, const MeshData3D& data, const Options& options);
     static void checkWritten(graphics::Device& device, const Options& options);
+    static void checkMotion(graphics::Device& device, std::size_t vertices, const Options& options);
     [[nodiscard]] static std::pair<math::Box3D, math::Sphere3D> measureBox(const math::Box3D& box);
     void makeDrawArguments(graphics::Device& device, const Options& options) const;
     void makeBuffers(graphics::Device& device, std::span<const std::vector<std::byte>> vertices, std::span<const std::byte> indices, const Options& options) const;

@@ -7,7 +7,6 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include <cstring>
 #include <format>
 #include <functional>
 #include <map>
@@ -30,6 +29,7 @@
 #include "gpu/support/GpuFixture.hpp"
 #include "gpu/support/ImageComparison.hpp"
 #include "gpu/support/LoggedErrors.hpp"
+#include "gpu/support/MotionProbe.hpp"
 #include "gpu/support/OffscreenSurface.hpp"
 #include "haylen/2d/graphics/Material.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
@@ -201,37 +201,6 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Api> {
 
     // The base color of the lit surfaces, an sRGB gray of 0.5, which is about 0.214 in linear light, so no lit pixel reaches the top of the range.
     static constexpr math::Color kGray{.r = 0.5F, .g = 0.5F, .b = 0.5F, .a = 1.0F};
-
-    // An effect of the lens that keeps the light of the view as it is and keeps the motion image of the G-buffer that the view drew last, which a test reads once the frame that drew it was committed.
-    class MotionProbe final : public graphics3d::PostEffect3D {
-      public:
-        [[nodiscard]] Support getSupport(graphics3d::Tier3D, const Device::Capabilities&) const override {
-            return {};
-        }
-        [[nodiscard]] Needs getNeeds(graphics3d::Tier3D, const Device::Capabilities&) const override {
-            return {.motion = true};
-        }
-        [[nodiscard]] Stage getStage() const noexcept override {
-            return Stage::Lens;
-        }
-
-        void checkSettings(const graphics3d::PostSettings3D&) const override {}
-
-        Result render(const Frame& frame) override {
-            motion = frame.motion;
-            width = frame.width;
-            height = frame.height;
-            return {.light = frame.light, .settling = false};
-        }
-
-        [[nodiscard]] std::vector<std::string> getTileChanges(int, const graphics3d::PostSettings3D&) const override {
-            return {};
-        }
-
-        Device::Image motion;
-        int width = 0;
-        int height = 0;
-    };
 
     void SetUp() override {
         if (GetParam() == Api::None) {
@@ -3525,7 +3494,7 @@ TEST_P(GpuRenderer3DTest, KeepsTheMotionOfAStillSurfaceAtZeroWhereTheGpuSnapsIts
         GTEST_SKIP() << "The device draws no half floats, which the motion image of the G-buffer holds.";
     }
 
-    const auto probe = std::make_shared<MotionProbe>();
+    const auto probe = std::make_shared<test::MotionProbe>();
     graphics3d::Renderer3D& renderer = fixture->engine().getService<haylen::graphics3d::Renderer3D>();
     const core::Connection probing = renderer.addPostEffect("motionProbe", probe);
     graphics3d::MeshData3D data;
@@ -3549,20 +3518,10 @@ TEST_P(GpuRenderer3DTest, KeepsTheMotionOfAStillSurfaceAtZeroWhereTheGpuSnapsIts
     constexpr int kJitterFrames = 8;
     for (int frame = 0; frame < kJitterFrames; ++frame) {
         fixture->frames(1);
-        ASSERT_TRUE(probe->motion.isValid()) << "The view kept no motion image for its effects.";
-        const std::unique_ptr<Device::Readback> copy = fixture->engine().getGraphics().getGpu().readImage(probe->motion, probe->width, probe->height, Device::ReadbackLayout::RgbaFloat);
-        std::optional<std::vector<std::uint8_t>> bytes;
-        // clang-format off
-        ASSERT_TRUE(fixture->frameUntil([&copy, &bytes] {
-            bytes = copy->poll();
-            return bytes.has_value();
-        })) << "The read of the motion image never finished.";
-        // clang-format on
-        ASSERT_EQ(bytes->size(), static_cast<std::size_t>(probe->width * probe->height) * 4 * sizeof(float));
+        const std::vector<float> pixels = probe->read(*fixture);
+        ASSERT_FALSE(pixels.empty());
 
         // The blue channel holds the distance of the surface along the camera, about 4 meters, and stays 0 where no surface drew.
-        std::vector<float> pixels(bytes->size() / sizeof(float));
-        std::memcpy(pixels.data(), bytes->data(), bytes->size());
         int covered = 0;
         int moved = 0;
         std::string first;

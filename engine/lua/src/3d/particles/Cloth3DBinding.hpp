@@ -27,7 +27,7 @@ class Cloth3DBinding final {
     static int newCloth(lua_State* L);
 
   private:
-    static constexpr std::array<std::string_view, 18> kFields{"pinned", "pinnedBox", "position", "rotation", "simulation", "substeps", "iterations", "stiffness", "foldStiffness", "damping", "drag", "gravity", "wind", "gusts", "gustLength", "thickness", "friction", "box"};
+    static constexpr std::array<std::string_view, 19> kFields{"pinned", "pinnedBox", "position", "rotation", "simulation", "substeps", "iterations", "stiffness", "foldStiffness", "damping", "drag", "gravity", "wind", "gusts", "gustLength", "thickness", "friction", "box", "motion"};
     static constexpr std::array<std::string_view, 4> kObstacleFields{"position", "tip", "radius", "velocity"};
 
     static int setPose(lua_State* L);

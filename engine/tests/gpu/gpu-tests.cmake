@@ -46,6 +46,7 @@ set(haylen_gpu_test_sources
   "${haylen_tests_dir}/gpu/support/ImageOwner.cpp"
   "${haylen_tests_dir}/gpu/support/ImageComparison.cpp"
   "${haylen_tests_dir}/gpu/support/LoggedErrors.cpp"
+  "${haylen_tests_dir}/gpu/support/MotionProbe.cpp"
   "${haylen_tests_dir}/gpu/support/NativeCommands.cpp"
   "${haylen_tests_dir}/gpu/support/OffscreenSurface.cpp"
   "${haylen_tests_dir}/gpu/support/Renderer3DFixture.cpp"

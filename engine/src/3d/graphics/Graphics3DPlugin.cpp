@@ -155,12 +155,10 @@ void Graphics3DPlugin::start(core::Engine& engine) {
     const core::Json section = written != config.sections.end() ? written->second : core::Json::object();
     settings = RenderSettings3D::readSection(core::JsonReader::fromSection(section, io::Path::kAppConfigFile, kSection), Quality3D::getDefault(engine.getGraphics().getGpu().getCapabilities()));
 
-    if (!settings.features.has(Features3D::kContours)) {
-        engine.getGraphics().leaveOut(Features3D::kContours);
-    }
-
-    if (!settings.features.has(Features3D::kWireframes)) {
-        engine.getGraphics().leaveOut(Features3D::kWireframes);
+    for (const std::string_view feature : {Features3D::kContours, Features3D::kMorphTargets, Features3D::kWireframes}) {
+        if (!settings.features.has(feature)) {
+            engine.getGraphics().leaveOut(feature);
+        }
     }
 
     engine.getTypes().add<Material3D>();

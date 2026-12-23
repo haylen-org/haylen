@@ -835,6 +835,7 @@ Makes a cloth of a [`MeshData3D`](graphics3d.md#meshdata3d) of at most 262144 ve
 | `thickness` | number | `0.01` | The distance that the cloth keeps from what it touches. |
 | `friction` | number | `0.5` | The friction of what it touches, at least 0. The cloth lies still on a slope that rises by less than this for each meter across. |
 | `box` | [Box3D](math.md) | none | Walls that the cloth stays inside, such as a floor, and the bounds that views cull it by. A cloth needs it unless each of its vertices hangs from a pinned one. |
+| `motion` | boolean | `true` | Whether the effects that follow the motion of the surfaces, such as temporal antialiasing and motion blur, follow the cloth as it bends, as the [guide](../3d/particles.md#cloth) explains. It costs nothing without such an effect. An app whose `graphics3d.features` leaves `morphTargets` out sets it to `false`. |
 
 ```lua
 local graphics3d = require('haylen.graphics3d')
@@ -1053,6 +1054,7 @@ An unknown key raises `Unknown option "<key>".`, a name that is not in its list 
 | `The "<name>" of a cloth is at least 0.` | Raised by the `drag`, `thickness` or `friction` of [`particles3d.newCloth`](#particles3dnewclothdata-options). |
 | `The "gustLength" of a cloth is above 0.` | Raised by [`particles3d.newCloth`](#particles3dnewclothdata-options). |
 | `The "<name>" of a cloth holds no space, because its first corner lies past its second one.` | Raised by the `box` or the `pinnedBox` of [`particles3d.newCloth`](#particles3dnewclothdata-options). |
+| `The option "motion" needs the feature of 3D "morphTargets", which "graphics3d.features" in "haylen.json" does not list. Add "morphTargets" to "graphics3d.features", or set "motion" to "false".` | Raised by [`particles3d.newCloth`](#particles3dnewclothdata-options). |
 | `The <name> of a cloth needs finite numbers.` | Raised by a vector that a [`Cloth3D`](#cloth3d) takes, which the sentence names. |
 | `A cloth falls forever without a "box" to land in, so its pinned vertices stay. Make the cloth with a "box" to release it.` | Raised by `cloth:release`. |
 | `A cloth lies on at most 16 obstacles.` | Raised by `cloth:setObstacles`. |

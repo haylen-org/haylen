@@ -23,6 +23,9 @@ class Features3D final {
     // The feature of the contours of materials, whose normals the meshes of an app that leaves it out never make.
     static constexpr std::string_view kContours = "contours";
 
+    // The feature of the morph targets of meshes, whose variants the motion of a mesh with the option `motion` draws through too.
+    static constexpr std::string_view kMorphTargets = "morphTargets";
+
     // The feature of the wireframes of materials, whose barycentric coordinates the meshes of an app that leaves it out never keep on the GPU.
     static constexpr std::string_view kWireframes = "wireframes";
 

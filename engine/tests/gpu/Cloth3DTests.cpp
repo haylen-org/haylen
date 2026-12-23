@@ -1,26 +1,39 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <memory>
+#include <optional>
+#include <vector>
 
 #include "gpu/support/GpuFixture.hpp"
 #include "gpu/support/ImageComparison.hpp"
+#include "gpu/support/MotionProbe.hpp"
 #include "gpu/support/Renderer3DFixture.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Primitives3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
+#include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/3d/graphics/ViewEffect3D.hpp"
 #include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/3d/particles/Cloth3D.hpp"
 #include "haylen/3d/particles/EmitterConfig3D.hpp"
 #include "haylen/3d/particles/Particles3DPlugin.hpp"
 #include "haylen/3d/procedural/DistanceField3D.hpp"
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/SceneManager.hpp"
+#include "haylen/gpu/Device.hpp"
+#include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
+#include "support/DrawingScene.hpp"
 
 namespace haylen::particles3d {
 
@@ -34,6 +47,32 @@ class GpuCloth3DTest : public test::Renderer3DFixture {
     // Both do the same with the same numbers, whose last bits differ from device to device.
     static constexpr int kTolerance = 12;
     static constexpr int kDifferentPixels = 200;
+
+    // How far the first pixels of the cloth from the top, which hang from its pins, moved to the right in the motion image, in pixels, and the farthest that any of them moved along either axis.
+    struct Motion {
+        float atPins = 0.0F;
+        float farthest = 0.0F;
+        int covered = 0;
+    };
+
+    [[nodiscard]] static Motion measure(const std::vector<float>& pixels) {
+        Motion motion;
+        for (std::size_t pixel = 0; pixel < pixels.size(); pixel += 4) {
+            if (pixels[pixel + 2] <= 0.0F) {
+                continue;
+            }
+
+            if (motion.covered < kSide) {
+                motion.atPins += pixels[pixel];
+            }
+
+            ++motion.covered;
+            motion.farthest = std::max({motion.farthest, std::abs(pixels[pixel]), std::abs(pixels[pixel + 1])});
+        }
+
+        motion.atPins /= static_cast<float>(std::clamp(motion.covered, 1, kSide));
+        return motion;
+    }
 };
 
 TEST_P(GpuCloth3DTest, BlowsAsTheClothOfTheTaskPool) {
@@ -83,6 +122,87 @@ TEST_P(GpuCloth3DTest, BlowsAsTheClothOfTheTaskPool) {
     const test::ImageComparison::Result result = test::ImageComparison::compare(images[1], images[0], kTolerance);
     EXPECT_LE(result.differing, kDifferentPixels) << result.largest;
     EXPECT_GT(test::ImageComparison::compare(images[0], graphics::Image(kSide, kSide, math::Color::black()), kTolerance).differing, 2000) << "The cloth never showed.";
+}
+
+// The effects that follow the motion of the surfaces see a cloth move by the way of its pins, stand still in the first frame without an update, and jump to another place without a trail when it restarts there.
+TEST_P(GpuCloth3DTest, TellsTheViewsHowFarItsVerticesMoved) {
+    if (!fixture->engine().getGraphics().getGpu().getCapabilities().getFormat(graphics3d::ViewEffect3D::kMotionFormat).render) {
+        GTEST_SKIP() << "The device draws no half floats, which the motion image of the G-buffer holds.";
+    }
+
+    useSize(kSide);
+    const auto probe = std::make_shared<test::MotionProbe>();
+    graphics3d::Renderer3D& renderer = fixture->engine().getService<graphics3d::Renderer3D>();
+    const core::Connection probing = renderer.addPostEffect("motionProbe", probe);
+    camera.post.effects = {{"motionProbe"}};
+    // clang-format off
+    fixture->engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([this, &renderer](core::Engine& engine) {
+        engine.getFrameComposer().beginCapture(target);
+        renderer.render(world, camera);
+        engine.getFrameComposer().endCapture();
+    }));
+    // clang-format on
+
+    for (const Simulation simulation : {Simulation::Cpu, Simulation::Gpu}) {
+        SCOPED_TRACE(simulation == Simulation::Cpu ? "The task pool moves the cloth." : "The compute programs move the cloth where the device runs them.");
+        const Cloth3D::Options options{
+            .pinnedBox = math::Box3D{{-1.0F, -0.01F, -0.76F}, {1.0F, 0.01F, -0.74F}},
+            .rotation = math::Quat::fromAxisAngle(math::Vec3::right(), math::Math::kHalfPi),
+            .simulation = simulation,
+        };
+        const std::shared_ptr<Cloth3D> cloth = fixture->engine().getService<Particles3DPlugin>().makeCloth(graphics3d::Primitives3D::plane({.size = {1.6F, 1.5F}, .widthSegments = 24, .depthSegments = 24}), options);
+        const graphics3d::MeshInstance3D shown = world->add({.mesh = cloth->getMesh(), .materials = {graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .doubleSided = true})}});
+
+        // Each update takes the pins a centimeter to the right or back, while the programs and the pipelines still compile without a motion.
+        constexpr float kWay = 0.01F;
+        float side = 0.0F;
+        Motion moving;
+        std::unique_ptr<gpu::Device::Readback> colors;
+        // clang-format off
+        const bool followed = fixture->frameUntil([&] {
+            side = side > 0.0F ? 0.0F : kWay;
+            cloth->setPose({side, 0.0F, 0.0F}, cloth->getRotation());
+            cloth->update(Cloth3D::kStep);
+            fixture->frames(1);
+            colors = fixture->engine().getGraphics().getGpu().readImage(target.getColorAttachment(0), kSide, kSide, gpu::Device::ReadbackLayout::Rgba8);
+            moving = measure(probe->read(*fixture));
+            return moving.farthest > 0.0F && side > 0.0F;
+        });
+        // clang-format on
+        ASSERT_TRUE(followed) << "No view saw the cloth move.";
+        const float pixels = kWay * static_cast<float>(kSide) / (2.0F * 4.0F * std::tan(camera.fieldOfView * 0.5F));
+        EXPECT_NEAR(moving.atPins, pixels, pixels * 0.15F);
+
+        // The white cloth on black shows its light wherever its motion drew, besides the few pixels of its edge that two programs may round apart.
+        std::optional<std::vector<std::uint8_t>> light;
+        // clang-format off
+        ASSERT_TRUE(fixture->frameUntil([&] {
+            light = colors->poll();
+            return light.has_value();
+        })) << "The read of the light of the cloth never finished.";
+        // clang-format on
+        int lit = 0;
+        for (std::size_t pixel = 0; pixel < light->size(); pixel += 4) {
+            lit += (*light)[pixel] > 0 ? 1 : 0;
+        }
+
+        EXPECT_NEAR(lit, moving.covered, 4) << "The cloth that moved shows holes in its light.";
+
+        // The frame of the update moves, and the one after it stands still.
+        cloth->setPose({}, cloth->getRotation());
+        cloth->update(Cloth3D::kStep);
+        fixture->frames(2);
+        EXPECT_EQ(measure(probe->read(*fixture)).farthest, 0.0F) << "A cloth without an update still moved.";
+
+        cloth->setPose({0.4F, 0.0F, 0.0F}, cloth->getRotation());
+        cloth->restart();
+        cloth->update(Cloth3D::kStep);
+        fixture->frames(1);
+        const Motion restarted = measure(probe->read(*fixture));
+        EXPECT_GT(restarted.covered, kSide * kSide / 16) << "The cloth never showed again.";
+        EXPECT_EQ(restarted.farthest, 0.0F) << "The jump of the restart passed for motion.";
+        world->remove(shown);
+    }
 }
 
 INSTANTIATE_TEST_SUITE_P(Devices, GpuCloth3DTest, ::testing::ValuesIn(test::GpuFixture::getTestedApis()), test::GpuFixture::nameApi);
