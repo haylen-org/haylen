@@ -66,6 +66,8 @@ class AppManifest:
             raise InvalidManifestError(f'The folder `{Repository.shown(folder)}` is not an app, because it holds no "{AppManifest.FILE}".', origin=origin)
         try:
             document = json.loads(path.read_text(encoding="utf-8"))
+        except UnicodeDecodeError:
+            raise InvalidManifestError(f"The file `{origin}` is not text in UTF-8. Save it with that encoding.", origin=origin) from None
         except json.JSONDecodeError as error:
             raise InvalidManifestError(f"The file `{origin}` is not JSON: {error.msg} at line {error.lineno}, column {error.colno}.", origin=origin) from None
 

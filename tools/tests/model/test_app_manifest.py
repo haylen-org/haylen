@@ -116,6 +116,11 @@ class AppManifestTest:
         with pytest.raises(InvalidManifestError, match=re.escape('holds no "haylen.json"')):
             AppManifest.load(tmp_path)
 
+    def test_refuses_a_file_in_another_encoding(self, tmp_path):
+        (tmp_path / AppManifest.FILE).write_text('{"name": "Café"}', encoding="latin-1")
+        with pytest.raises(InvalidManifestError, match=re.escape("is not text in UTF-8")):
+            AppManifest.load(tmp_path)
+
     def test_refuses_text_that_is_not_json(self, tmp_path):
         (tmp_path / AppManifest.FILE).write_text("{", encoding="utf-8")
         with pytest.raises(InvalidManifestError, match=re.escape("is not JSON")):
