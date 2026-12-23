@@ -3,6 +3,8 @@
 #include <array>
 #include <charconv>
 #include <cmath>
+#include <cstdint>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <string>
@@ -478,12 +480,12 @@ const AccessibilityTree::Level* AccessibilityTree::findClipping() const noexcept
     return nullptr;
 }
 
-// The mix of splitmix64 spreads every bit of both ids over the result.
+// The mix of splitmix64 spreads every bit of both ids over the result, which leaves out the sign bit, so scripts and platforms that count in signed integers of 64 bits read every id as a positive number.
 std::uint64_t AccessibilityTree::combine(std::uint64_t node, std::uint64_t part) noexcept {
     std::uint64_t value = node ^ (part + 0x9e3779b97f4a7c15ULL + (node << 6U) + (node >> 2U));
     value = (value ^ (value >> 30U)) * 0xbf58476d1ce4e5b9ULL;
     value = (value ^ (value >> 27U)) * 0x94d049bb133111ebULL;
-    value ^= value >> 31U;
+    value = (value ^ (value >> 31U)) & static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max());
     return value == 0 ? 1 : value;
 }
 
