@@ -74,9 +74,26 @@ struct Quality3D {
         friend bool operator==(const Fog&, const Fog&) = default;
     };
 
+    // The clouds of an atmosphere whose layer has a `thickness`: whether they stand in the world with a body or show the flat form of their layer, the texels of their image in each pixel of a view along both of its sides, 1, 0.5 or 0.25, and the most steps along the ray of a texel and from each of them toward the sun and the moon. More steps show finer clouds and take the GPU more time.
+    struct Clouds {
+        static constexpr std::array<std::string_view, 4> kKeys{"volumes", "resolution", "steps", "lightSteps"};
+        static constexpr int kMinSteps = 8;
+        static constexpr int kMaxSteps = 256;
+        static constexpr int kMaxLightSteps = 16;
+
+        bool volumes = true;
+        float resolution = 0.5F;
+        int steps = 64;
+        int lightSteps = 6;
+
+        [[nodiscard]] static bool isResolution(float value) noexcept;
+
+        friend bool operator==(const Clouds&, const Clouds&) = default;
+    };
+
     // How the renderer lowers the quality while the GPU takes longer for the frames than their budget, and gives it back once there is room. It takes a few steps in the order in which a person sees them least: views down to four fifths of their size on each side, one face of the reflection probes in a frame, half the texels on a side of the shadows of spot and point lights and then of the directional light, and at last views down to the smallest scale. It never changes a value that a light or a probe sets itself, nor the filter of the shadows, and captures always draw the whole quality.
     struct Adaptive {
-        static constexpr std::array<std::string_view, 7> kKeys{"budget", "minimumScale", "resolution", "shadows", "probes", "thermal", "powerSaving"};
+        static constexpr std::array<std::string_view, 8> kKeys{"budget", "minimumScale", "resolution", "clouds", "shadows", "probes", "thermal", "powerSaving"};
 
         // The seconds of the GPU that a frame may take, or none for nine tenths of the time between two frames of the app.
         std::optional<float> budget{};
@@ -84,8 +101,9 @@ struct Quality3D {
         // The smallest scale of the views, from 0.25 to 1, which multiplies the resolution scale of the cameras.
         float minimumScale = 0.5F;
 
-        // Whether the steps of the size of the views, of the shadows and of the reflection probes are taken.
+        // Whether the steps of the size of the views, of the clouds, of the shadows and of the reflection probes are taken.
         bool resolution = true;
+        bool clouds = true;
         bool shadows = true;
         bool probes = true;
 
@@ -96,7 +114,7 @@ struct Quality3D {
         friend bool operator==(const Adaptive&, const Adaptive&) = default;
     };
 
-    static constexpr std::array<std::string_view, 10> kKeys{"preset", "shadows", "lights", "reflectionProbes", "lightProbes", "fog", "antialiasing", "samples", "resolutionScale", "adaptive"};
+    static constexpr std::array<std::string_view, 11> kKeys{"preset", "shadows", "lights", "reflectionProbes", "lightProbes", "fog", "clouds", "antialiasing", "samples", "resolutionScale", "adaptive"};
 
     Shadows shadows{};
 
@@ -105,6 +123,7 @@ struct Quality3D {
     ReflectionProbes reflectionProbes{};
     LightProbes lightProbes{};
     Fog fog{};
+    Clouds clouds{};
 
     // What a new camera starts from: the name of its antialiasing, empty for none, its samples, 0 for the count that suits the device, and its resolution scale. A camera that an app made keeps its own values when the quality changes.
     std::string antialiasing{};
@@ -140,6 +159,7 @@ struct Quality3D {
 
     void readShadows(const core::JsonReader& reader);
     void readFog(const core::JsonReader& reader);
+    void readClouds(const core::JsonReader& reader);
     void readAdaptive(const core::JsonReader& reader);
 };
 

@@ -333,13 +333,15 @@ void Graphics3DBinding::pushAdaptive(lua_State* L, const std::optional<haylen::g
         return;
     }
 
-    lua_createtable(L, 0, 7);
+    lua_createtable(L, 0, 8);
     lua::Stack::push(L, value->budget);
     lua_setfield(L, -2, "budget");
     lua::Stack::push(L, value->minimumScale);
     lua_setfield(L, -2, "minimumScale");
     lua::Stack::push(L, value->resolution);
     lua_setfield(L, -2, "resolution");
+    lua::Stack::push(L, value->clouds);
+    lua_setfield(L, -2, "clouds");
     lua::Stack::push(L, value->shadows);
     lua_setfield(L, -2, "shadows");
     lua::Stack::push(L, value->probes);
@@ -358,7 +360,7 @@ int Graphics3DBinding::qualityPreset(lua_State* L) {
 
 // The table holds every value, with an empty name for no antialiasing and 0 for the samples that suit the device, so what `quality` returns gives the same quality back.
 void Graphics3DBinding::pushQuality(lua_State* L, const haylen::graphics3d::Quality3D& value, std::uint32_t budget) {
-    lua_createtable(L, 0, 8);
+    lua_createtable(L, 0, 9);
     lua_createtable(L, 0, 4);
     lua::Stack::push(L, value.shadows.mapSize);
     lua_setfield(L, -2, "mapSize");
@@ -387,6 +389,17 @@ void Graphics3DBinding::pushQuality(lua_State* L, const haylen::graphics3d::Qual
     lua::Stack::push(L, value.fog.slices);
     lua_setfield(L, -2, "slices");
     lua_setfield(L, -2, "fog");
+
+    lua_createtable(L, 0, 4);
+    lua::Stack::push(L, value.clouds.volumes);
+    lua_setfield(L, -2, "volumes");
+    lua::Stack::push(L, value.clouds.resolution);
+    lua_setfield(L, -2, "resolution");
+    lua::Stack::push(L, value.clouds.steps);
+    lua_setfield(L, -2, "steps");
+    lua::Stack::push(L, value.clouds.lightSteps);
+    lua_setfield(L, -2, "lightSteps");
+    lua_setfield(L, -2, "clouds");
 
     lua::Stack::push(L, value.antialiasing);
     lua_setfield(L, -2, "antialiasing");
@@ -429,7 +442,7 @@ int Graphics3DBinding::qualityAdaptation(lua_State* L) {
         return 1;
     }
 
-    lua_createtable(L, 0, 7);
+    lua_createtable(L, 0, 8);
     lua::Stack::push(L, adaptation->step);
     lua_setfield(L, -2, "step");
     lua::Stack::push(L, adaptation->reason);
@@ -440,6 +453,8 @@ int Graphics3DBinding::qualityAdaptation(lua_State* L) {
     lua_setfield(L, -2, "localShadowScale");
     lua::Stack::push(L, adaptation->sunShadowScale);
     lua_setfield(L, -2, "sunShadowScale");
+    lua::Stack::push(L, adaptation->cloudStepScale);
+    lua_setfield(L, -2, "cloudStepScale");
     lua::Stack::push(L, adaptation->facesPerFrame);
     lua_setfield(L, -2, "facesPerFrame");
     lua::Stack::push(L, adaptation->measured);

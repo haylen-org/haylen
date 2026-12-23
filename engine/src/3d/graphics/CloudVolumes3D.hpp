@@ -21,10 +21,19 @@
 
 namespace haylen::graphics3d {
 
-// The clouds with a body, which the package `cloudvolumes3d` draws. A view walks along the ray of each texel of an image of half its size through the layer, up to the surface that its G-buffer holds there, and lays that image over its opaque surfaces and its sky. One texel in each square of four marches in a frame and the others come from the frame before, moved by the camera and the wind, while a view without a frame before marches through all of them. The clouds stand where the flat form of their layer covers its tile, with the same optical depth, so the bakes, the shadow and the far sky, which all read the flat form, agree with them. Two volumes of noise that repeat give them their shape, which draw once and exist only while a view shows such clouds.
+// The clouds with a body, which the package `cloudvolumes3d` draws. A view walks along the ray of each texel of an image, which the quality makes smaller than the view, through the layer, up to the surface that its G-buffer holds there, and lays that image over its opaque surfaces and its sky. One texel in each square of four marches in a frame and the others come from the frame before, moved by the camera and the wind, while a view without a frame before marches through all of them. The clouds stand where the flat form of their layer covers its tile, with the same optical depth, so the bakes, the shadow and the far sky, which all read the flat form, agree with them. Two volumes of noise that repeat give them their shape, which draw once and exist only while a view shows such clouds.
 class CloudVolumes3D final {
   public:
     using Layer = CloudLayers3D::Layer;
+
+    // How finely a view marches: the pixels of the view along a texel of the clouds, and the most steps along a ray and from a step toward a light.
+    struct Detail {
+        int pixels = 2;
+        int steps = 64;
+        int lightSteps = 6;
+
+        friend bool operator==(const Detail&, const Detail&) = default;
+    };
 
     // An image of the clouds with their light and the share of the light behind that they hide, and one of the meters to them and to the surface behind them.
     struct Picture {
@@ -40,6 +49,7 @@ class CloudVolumes3D final {
         int width = 0;
         int height = 0;
         int views = 0;
+        Detail detail{};
         Layer layer{};
         CloudLayers3D::Block block{};
         SkySight3D sight{};
@@ -48,16 +58,17 @@ class CloudVolumes3D final {
         bool drawn = false;
     };
 
-    // An eye of a view: the matrix that takes a point of its image in clip space on the near plane to the point of the world of a camera at the origin, the one that takes a direction of the world to clip space in the frame before, both without jitter, the direction that it looks along, the size of a pixel of the view at one meter, and the numbers that read its depth.
+    // An eye of a view: the matrix that takes a point of its image in clip space on the near plane to the point of the world of a camera at the origin, the one that takes a direction of the world to clip space in the frame before, both without jitter, the direction that it looks along, the size of a pixel of the view at one meter, how the depth of clip space grows along a direction of the world with its start in the fourth number, and the numbers that read its depth.
     struct Eye {
         math::Mat4 toWorld{};
         math::Mat4 toPrevious{};
         math::Vec3 forward{};
         float pixel = 0.0F;
+        std::array<float, 4> slope{};
         ViewEffect3D::Reconstruction reconstruction{};
     };
 
-    // What the clouds read of a view: its eyes, its size, the scale and the offset that take a pixel to clip space, its depth with the value of the farthest depth, its motion, or no image where nothing reads it, whether the view drew the frame before from the same place in the images, whether it holds still since, whether the wind moves its clouds, and the sky with the layers of clouds as its eye sees them and the height of its horizon.
+    // What the clouds read of a view: its eyes, its size, the scale and the offset that take a pixel to clip space, its depth with the value of the farthest depth, its motion, or no image where nothing reads it, whether the view drew the frame before from the same place in the images, whether it holds still since, whether the wind moves its clouds, how finely it marches, and the sky with the layers of clouds as its eye sees them and the height of its horizon.
     struct Frame {
         std::span<const Eye> eyes{};
         int width = 1;
@@ -69,6 +80,7 @@ class CloudVolumes3D final {
         bool continues = false;
         bool still = false;
         bool drifts = false;
+        Detail detail{};
         const lighting3d::Environment3D::Options& options;
         const SkySight3D& sight;
         const CloudLayers3D& layers;
@@ -131,7 +143,7 @@ class CloudVolumes3D final {
         std::array<std::array<float, 16>, 2> toWorld{};
         std::array<std::array<float, 4>, 2> forward{};
         std::array<std::array<float, 4>, 2> size{};
-        std::array<std::array<float, 4>, 2> offsets{};
+        std::array<std::array<float, 4>, 2> slope{};
         std::array<std::array<float, 4>, 2> depth{};
     };
 
@@ -195,11 +207,6 @@ class CloudVolumes3D final {
     static constexpr int kBillowsLevels = 8;
     static constexpr int kWispsSide = 32;
     static constexpr int kWispsLevels = 6;
-
-    // The pixels of the view along a texel of the clouds, and the most steps along a ray and from a step toward a light.
-    static constexpr int kPixels = 2;
-    static constexpr float kSteps = 64.0F;
-    static constexpr float kLightSteps = 6.0F;
 
     // The texels of a square, which march in this order so the ones that follow each other lie across it.
     static constexpr std::array<std::array<float, 2>, 4> kSquare{{{0.0F, 0.0F}, {1.0F, 1.0F}, {1.0F, 0.0F}, {0.0F, 1.0F}}};

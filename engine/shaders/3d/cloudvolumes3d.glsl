@@ -1,4 +1,4 @@
-// The clouds with a body of the atmosphere of 3D. The programs `cloudvolumes3d_billows` and `cloudvolumes3d_wisps` draw one slice each of the two volumes of noise that repeat, once. The program `cloudvolumes3d_march` walks along the ray of each texel of a smaller image through the layer up to the surface that the view sees there, `cloudvolumes3d_gather` joins the texels of a frame, one in each square of four, with the image of the frame before, `cloudvolumes3d_motion` writes how the clouds moved over the pixels that they hide, and `cloudvolumes3d_lay` lays the image over the view. The program `cloudvolumes3d_veil` lays the flat layer of clouds between the eye and those with a body over them. The variant `additive` dims the light that the blended surfaces behind the clouds added, which the view keeps in the second color of its image.
+// The clouds with a body of the atmosphere of 3D. The programs `cloudvolumes3d_billows` and `cloudvolumes3d_wisps` draw one slice each of the two volumes of noise that repeat, once. The program `cloudvolumes3d_march` walks along the ray of each texel of an image that may be smaller than the view through the layer up to the surface that the view sees there, `cloudvolumes3d_gather` joins the texels of a frame, one in each square of four, with the image of the frame before, `cloudvolumes3d_motion` writes how the clouds moved over the pixels that they hide, and `cloudvolumes3d_lay` lays the image over the view. The program `cloudvolumes3d_veil` lays the flat layer of clouds between the eye and those with a body over them. The variant `additive` dims the light that the blended surfaces behind the clouds added, which the view keeps in the second color of its image.
 @include haylen/screen.glsl
 @include haylen/noise.glsl
 @include haylen/3d/clouds3d.glsl
@@ -46,13 +46,24 @@ void main() {
 @end
 
 @block cloudvolumes3d_surface
-// The farthest distance that the images of half floats hold here, for a pixel that shows no surface, and how many pixels of the view a texel of the clouds spans along each side.
+// The farthest distance that the images of half floats hold here, for a pixel that shows no surface.
 const float kOpenMeters = 60000.0;
-const int kPixels = 2;
 
-// The meters along a direction to the surface of a depth of the view, for the farthest depth, the direction that the camera looks along and the numbers that read the depth.
-float surface_meters(float depth, float empty, vec3 direction, vec3 forward, vec4 size, vec4 offsets, vec4 numbers) {
-    return depth == empty ? kOpenMeters : min(haylen_view_distance(depth, size, offsets, numbers) / max(dot(direction, forward), 1e-3), kOpenMeters);
+// The meters along a direction to the surface of a depth of the view, for the farthest depth, the direction that the camera looks along, how the depth of clip space grows along a direction of the world, with its start in the fourth number, and the numbers that read the depth. The growth holds the plane that a mirror starts its view at, which bends the depth.
+float surface_meters(float depth, float empty, vec3 direction, vec3 forward, vec4 size, vec4 slope, vec4 numbers) {
+    if (depth == empty) {
+        return kOpenMeters;
+    }
+
+    float ahead = max(dot(direction, forward), 1e-3);
+    float clip_depth = (depth - numbers.w) / numbers.z;
+    float meters = size.w > 0.5 ? haylen_view_distance(depth, size, vec4(0.0), numbers) / ahead : slope.w / (clip_depth * ahead - dot(slope.xyz, direction));
+    return meters > 0.0 ? min(meters, kOpenMeters) : kOpenMeters;
+}
+
+// One of the four pixels of the view, spread over a texel of the clouds, that tell the surfaces behind it.
+ivec2 surface_pixel(ivec2 texel, int pixels, int corner, vec4 size) {
+    return min(texel * pixels + ivec2(corner & 1, corner >> 1) * (pixels / 2), ivec2(size.xy) - 1);
 }
 @end
 
@@ -65,12 +76,12 @@ float surface_meters(float depth, float empty, vec3 direction, vec3 forward, vec
 @include_block haylen_view3d
 @include_block cloudvolumes3d_surface
 
-// For each eye, the matrix that takes a point of the image in clip space on the near plane to the point of the world of a camera at the origin, the direction that the camera looks along with 1 over the texels of the march in a radian, and the numbers that read the depth of the view. Then the place that takes a texel of the clouds to clip space, the texels of the clouds from one that marches to the next, the one that marches first and the start of the steps in this frame, and the farthest depth. The layer: its thickness in meters, its erosion, its place among the layers and the periods of the billows along its tile. The steps along the ray and toward the light, the height of the horizon and the rows of the table of the sky.
+// For each eye, the matrix that takes a point of the image in clip space on the near plane to the point of the world of a camera at the origin, the direction that the camera looks along with 1 over the texels of the march in a radian, and the numbers that read the depth of the view. Then the place that takes a texel of the clouds to clip space, the texels of the clouds from one that marches to the next, the one that marches first and the start of the steps in this frame, and the farthest depth with the pixels of the view along a texel of the clouds. The layer: its thickness in meters, its erosion, its place among the layers and the periods of the billows along its tile. The steps along the ray and toward the light, the height of the horizon and the rows of the table of the sky.
 layout(binding=0) uniform cloudvolumes3d_march_params {
     mat4 eye_to_world[2];
     vec4 eye_forward[2];
     vec4 eye_size[2];
-    vec4 eye_offsets[2];
+    vec4 eye_slope[2];
     vec4 eye_depth[2];
     vec4 march_place;
     vec4 march_texel;
@@ -173,17 +184,17 @@ float cloud_shade(vec2 at, float level, float texels, vec3 toward, float steep, 
 void main() {
     int layer = int(volume.z);
     HaylenAir air = haylen_air(cloud_gas, cloud_haze, cloud_haze_extinction, cloud_ozone, cloud_ground);
-    ivec2 last = ivec2(eye_size[haylen_eye].xy) - 1;
-    vec2 texel = min(floor(gl_FragCoord.xy) * march_texel.x + march_texel.yz, vec2(last / kPixels));
+    int pixels = int(march_depth.y);
+    vec2 texel = min(floor(gl_FragCoord.xy) * march_texel.x + march_texel.yz, vec2((ivec2(eye_size[haylen_eye].xy) - 1) / pixels));
     vec4 near = eye_to_world[haylen_eye] * vec4((texel + 0.5) * march_place.xy + march_place.zw, 1.0, 1.0);
-    vec3 direction = normalize(near.xyz / near.w);
+    vec3 direction = normalize(near.xyz);
 
     // The texel marches to the farthest of the surfaces of its pixels, and tells the lay how far it came, so a pixel with a closer surface takes the texels beside it.
     float surface = 0.0;
     for (int corner = 0; corner < 4; ++corner) {
-        ivec2 pixel = min(ivec2(texel) * kPixels + ivec2(corner & 1, corner >> 1), last);
+        ivec2 pixel = surface_pixel(ivec2(texel), pixels, corner, eye_size[haylen_eye]);
         float depth = texelFetch(haylen_layer_sampler(depth_image, depth_sampler), haylen_layer_texel(pixel), 0).r;
-        surface = max(surface, surface_meters(depth, march_depth.x, direction, eye_forward[haylen_eye].xyz, eye_size[haylen_eye], eye_offsets[haylen_eye], eye_depth[haylen_eye]));
+        surface = max(surface, surface_meters(depth, march_depth.x, direction, eye_forward[haylen_eye].xyz, eye_size[haylen_eye], eye_slope[haylen_eye], eye_depth[haylen_eye]));
     }
 
     float eye = cloud_eye.x;
@@ -298,12 +309,12 @@ void main() {
 @include_block haylen_view3d
 @include_block cloudvolumes3d_surface
 
-// For each eye, the numbers that the march takes, and the matrix that takes a direction of the world to clip space in the frame before. The place that takes a texel of the clouds to clip space. How the clouds passed by the eye since the frame before, in meters, with the share that a new texel takes of a texel that marched before. The texel of each square of four that marched in this frame, the farthest depth and 1 for a view that held still, whose texels keep what they gathered. The size of the clouds and of the texels that marched.
+// For each eye, the numbers that the march takes, and the matrix that takes a direction of the world to clip space in the frame before. The place that takes a texel of the clouds to clip space. How the clouds passed by the eye since the frame before, in meters, with the share that a new texel takes of a texel that marched before. The texel of each square of four that marched in this frame, the farthest depth and 1 for a view that held still, whose texels keep what they gathered. The size of the clouds with the pixels of the view along a texel of them.
 layout(binding=0) uniform cloudvolumes3d_gather_params {
     mat4 eye_to_world[2];
     vec4 eye_forward[2];
     vec4 eye_size[2];
-    vec4 eye_offsets[2];
+    vec4 eye_slope[2];
     vec4 eye_depth[2];
     mat4 eye_to_previous[2];
     vec4 gather_place;
@@ -334,12 +345,12 @@ void main() {
     ivec2 texel = ivec2(gl_FragCoord.xy);
     ivec2 end = ivec2(gather_sizes.xy) - 1;
     vec4 near = eye_to_world[haylen_eye] * vec4(gl_FragCoord.xy * gather_place.xy + gather_place.zw, 1.0, 1.0);
-    vec3 direction = normalize(near.xyz / near.w);
+    vec3 direction = normalize(near.xyz);
     float surface = 0.0;
     for (int corner = 0; corner < 4; ++corner) {
-        ivec2 pixel = min(texel * kPixels + ivec2(corner & 1, corner >> 1), ivec2(eye_size[haylen_eye].xy) - 1);
+        ivec2 pixel = surface_pixel(texel, int(gather_sizes.z), corner, eye_size[haylen_eye]);
         float depth = texelFetch(haylen_layer_sampler(depth_image, depth_sampler), haylen_layer_texel(pixel), 0).r;
-        surface = max(surface, surface_meters(depth, gather_settings.z, direction, eye_forward[haylen_eye].xyz, eye_size[haylen_eye], eye_offsets[haylen_eye], eye_depth[haylen_eye]));
+        surface = max(surface, surface_meters(depth, gather_settings.z, direction, eye_forward[haylen_eye].xyz, eye_size[haylen_eye], eye_slope[haylen_eye], eye_depth[haylen_eye]));
     }
 
     // The texels that marched around this one give the range that its clouds stay in, the closest of their distances and, by how near they lie and how well their surface fits, the clouds of a texel that the frame before does not show.
@@ -352,7 +363,7 @@ void main() {
     float whole = 0.0;
     float closest = kOpenMeters;
     for (int beside = 0; beside < 9; ++beside) {
-        ivec2 other = clamp(cell + ivec2(beside % 3, beside / 3) - 1, ivec2(0), ivec2(gather_sizes.zw) - 1);
+        ivec2 other = clamp(cell + ivec2(beside % 3, beside / 3) - 1, ivec2(0), end / 2);
         vec4 clouds = texelFetch(haylen_layer_sampler(marched_clouds, marched_sampler), haylen_layer_texel(other), 0);
         vec2 meters = texelFetch(haylen_layer_sampler(marched_meters, marched_sampler), haylen_layer_texel(other), 0).rg;
         vec2 apart = vec2(other * 2 + ivec2(gather_settings.xy) - texel);
@@ -397,12 +408,12 @@ void main() {
 @include_block haylen_view3d
 @include_block cloudvolumes3d_surface
 
-// For each eye, the numbers that the march takes, and the matrix that takes a direction of the world to clip space in the frame before. The place that takes a pixel of the view to clip space, how the clouds passed by the eye since the frame before in meters, with the farthest depth, and the size of the clouds.
+// For each eye, the numbers that the march takes, and the matrix that takes a direction of the world to clip space in the frame before. The place that takes a pixel of the view to clip space, how the clouds passed by the eye since the frame before in meters, with the farthest depth, and the size of the clouds with the pixels of the view along a texel of them.
 layout(binding=0) uniform cloudvolumes3d_motion_params {
     mat4 eye_to_world[2];
     vec4 eye_forward[2];
     vec4 eye_size[2];
-    vec4 eye_offsets[2];
+    vec4 eye_slope[2];
     vec4 eye_depth[2];
     mat4 eye_to_previous[2];
     vec4 motion_place;
@@ -421,14 +432,14 @@ out vec4 frag_motion;
 
 void main() {
     ivec2 pixel = min(ivec2(gl_FragCoord.xy), ivec2(eye_size[haylen_eye].xy) - 1);
-    ivec2 texel = min(pixel / kPixels, ivec2(motion_size.xy) - 1);
+    ivec2 texel = min(pixel / int(motion_size.z), ivec2(motion_size.xy) - 1);
     float hidden = texelFetch(haylen_layer_sampler(clouds_image, clouds_sampler), haylen_layer_texel(texel), 0).a;
     float meters = texelFetch(haylen_layer_sampler(meters_image, clouds_sampler), haylen_layer_texel(texel), 0).r;
     vec2 point = gl_FragCoord.xy * motion_place.xy + motion_place.zw;
     vec4 near = eye_to_world[haylen_eye] * vec4(point, 1.0, 1.0);
-    vec3 direction = normalize(near.xyz / near.w);
+    vec3 direction = normalize(near.xyz);
     float depth = texelFetch(haylen_layer_sampler(depth_image, depth_sampler), haylen_layer_texel(pixel), 0).r;
-    float surface = surface_meters(depth, motion_passed.w, direction, eye_forward[haylen_eye].xyz, eye_size[haylen_eye], eye_offsets[haylen_eye], eye_depth[haylen_eye]);
+    float surface = surface_meters(depth, motion_passed.w, direction, eye_forward[haylen_eye].xyz, eye_size[haylen_eye], eye_slope[haylen_eye], eye_depth[haylen_eye]);
     vec4 before = eye_to_previous[haylen_eye] * vec4(direction * meters + motion_passed.xyz, 1.0);
     if (hidden < 0.5 || meters >= surface || before.w <= 0.0) {
         discard;
@@ -444,12 +455,12 @@ void main() {
 @include_block haylen_view3d
 @include_block cloudvolumes3d_surface
 
-// For each eye, the matrix, the direction and the numbers of the depth, as the march takes them. The place that takes a pixel of the view to clip space, the size of the clouds, and the factor of the light, 1 for a view of 8 bits, which keeps its light compressed, the farthest depth and 1 for a format without light below 0.
+// For each eye, the matrix, the direction and the numbers of the depth, as the march takes them. The place that takes a pixel of the view to clip space, the size of the clouds with the pixels of the view along a texel of them, and the factor of the light, 1 for a view of 8 bits, which keeps its light compressed, the farthest depth and 1 for a format without light below 0.
 layout(binding=0) uniform cloudvolumes3d_lay_params {
     mat4 eye_to_world[2];
     vec4 eye_forward[2];
     vec4 eye_size[2];
-    vec4 eye_offsets[2];
+    vec4 eye_slope[2];
     vec4 eye_depth[2];
     vec4 lay_place;
     vec4 lay_size;
@@ -472,10 +483,10 @@ void main() {
     ivec2 pixel = min(ivec2(gl_FragCoord.xy), ivec2(eye_size[haylen_eye].xy) - 1);
     float depth = texelFetch(haylen_layer_sampler(depth_image, depth_sampler), haylen_layer_texel(pixel), 0).r;
     vec4 near = eye_to_world[haylen_eye] * vec4(gl_FragCoord.xy * lay_place.xy + lay_place.zw, 1.0, 1.0);
-    float surface = surface_meters(depth, lay_settings.z, normalize(near.xyz / near.w), eye_forward[haylen_eye].xyz, eye_size[haylen_eye], eye_offsets[haylen_eye], eye_depth[haylen_eye]);
+    float surface = surface_meters(depth, lay_settings.z, normalize(near.xyz), eye_forward[haylen_eye].xyz, eye_size[haylen_eye], eye_slope[haylen_eye], eye_depth[haylen_eye]);
 
     // The four texels around the pixel count by how near they lie and by how well the surface where their march ended fits that of the pixel, and a texel whose clouds lie behind the surface of the pixel shows none.
-    vec2 place = gl_FragCoord.xy / float(kPixels) - 0.5;
+    vec2 place = gl_FragCoord.xy / lay_size.z - 0.5;
     ivec2 first = ivec2(floor(place));
     vec2 inner = fract(place);
     vec4 gathered = vec4(0.0);
@@ -538,7 +549,7 @@ layout(location=1) out vec4 frag_added;
 
 void main() {
     vec4 near = eye_to_world[haylen_eye] * vec4(gl_FragCoord.xy * veil_place.xy + veil_place.zw, 1.0, 1.0);
-    vec3 direction = normalize(near.xyz / near.w);
+    vec3 direction = normalize(near.xyz);
     vec3 sky = textureLod(sampler2D(sky_table, sky_table_sampler), haylen_air_sky_place(direction, veil_sky.x, veil_sky.y), 0.0).rgb;
     vec3 light = sky;
     float through = 1.0;

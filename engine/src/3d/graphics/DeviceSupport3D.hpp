@@ -21,7 +21,7 @@ class DeviceSupport3D final {
     static constexpr int kDefaultSamples = 4;
 
     // The features that depend on the device, in the order they are listed.
-    static constexpr std::array kFeatures{Kind::ColorFormat, Kind::Environment, Kind::ReflectionProbes, Kind::LightProbeGrids, Kind::Samples, Kind::SampleResolve, Kind::Transparency, Kind::Transmission, Kind::TransmissionBlur, Kind::Stencil, Kind::Splats, Kind::Outlines, Kind::AutoExposure, Kind::Shadows, Kind::ShadowAtlas, Kind::ShadowEdges, Kind::ShadowFilter, Kind::ShadowTransmittance, Kind::ScreenShadows, Kind::Caustics, Kind::Anchors, Kind::SceneDepth, Kind::VariableRateShading, Kind::LightProbeGridRays, Kind::VolumetricFog, Kind::FogVolumes, Kind::PathTracing};
+    static constexpr std::array kFeatures{Kind::ColorFormat, Kind::Environment, Kind::ReflectionProbes, Kind::LightProbeGrids, Kind::Samples, Kind::SampleResolve, Kind::Transparency, Kind::Transmission, Kind::TransmissionBlur, Kind::Stencil, Kind::Splats, Kind::Outlines, Kind::AutoExposure, Kind::Shadows, Kind::ShadowAtlas, Kind::ShadowEdges, Kind::ShadowFilter, Kind::ShadowTransmittance, Kind::ScreenShadows, Kind::Caustics, Kind::Anchors, Kind::SceneDepth, Kind::VariableRateShading, Kind::LightProbeGridRays, Kind::VolumetricFog, Kind::FogVolumes, Kind::PathTracing, Kind::VolumetricClouds};
 
     explicit DeviceSupport3D(const gpu::Device::Capabilities& device);
 
@@ -57,6 +57,9 @@ class DeviceSupport3D final {
 
     // Whether a view draws the motion of its pixels, which effects and antialiasings read.
     [[nodiscard]] bool drawsMotion() const noexcept;
+
+    // Whether a view marches through the clouds with a body of an atmosphere, up to the surfaces of its depth.
+    [[nodiscard]] bool marchesClouds() const noexcept;
 
     // Whether a view draws its depth as the distances that compute programs read.
     [[nodiscard]] bool drawsSceneDepth() const noexcept;

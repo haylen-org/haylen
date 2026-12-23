@@ -9,10 +9,11 @@ namespace haylen::graphics3d {
 
 // What the 3D renderer takes away from the quality of the app at the moment, so the frames keep their budget, as `Quality3D::Adaptive` describes.
 struct QualityAdaptation3D {
-    // The last step that the renderer took: none while the views draw the whole quality, the size of the views, the faces of the reflection probes, the tiles of the spot and point lights or the cascades of the directional light.
+    // The last step that the renderer took: none while the views draw the whole quality, the size of the views, the steps through the clouds with a body, the faces of the reflection probes, the tiles of the spot and point lights or the cascades of the directional light.
     enum class Step : std::uint8_t {
         None,
         Resolution,
+        Clouds,
         ReflectionProbes,
         LocalShadows,
         SunShadows,
@@ -34,6 +35,9 @@ struct QualityAdaptation3D {
     float localShadowScale = 1.0F;
     float sunShadowScale = 1.0F;
 
+    // What multiplies the steps that a view marches through the clouds with.
+    float cloudStepScale = 1.0F;
+
     // The faces that a frame draws for the reflection probes that leave them to the quality.
     int facesPerFrame = 1;
 
@@ -46,7 +50,7 @@ struct QualityAdaptation3D {
 namespace haylen::core {
 
 template <> struct EnumNames<haylen::graphics3d::QualityAdaptation3D::Step> : EnumTable<haylen::graphics3d::QualityAdaptation3D::Step> {
-    static constexpr std::array<Entry, 5> kNames{{{"none", Value::None}, {"resolution", Value::Resolution}, {"reflectionProbes", Value::ReflectionProbes}, {"localShadows", Value::LocalShadows}, {"sunShadows", Value::SunShadows}}};
+    static constexpr std::array<Entry, 6> kNames{{{"none", Value::None}, {"resolution", Value::Resolution}, {"clouds", Value::Clouds}, {"reflectionProbes", Value::ReflectionProbes}, {"localShadows", Value::LocalShadows}, {"sunShadows", Value::SunShadows}}};
 };
 
 template <> struct EnumNames<haylen::graphics3d::QualityAdaptation3D::Reason> : EnumTable<haylen::graphics3d::QualityAdaptation3D::Reason> {

@@ -17,6 +17,7 @@ class QualityController3D final {
   public:
     // What the last frame drew by the values of the quality, so a step that would change nothing is passed over.
     struct Uses {
+        bool clouds = false;
         bool reflectionProbes = false;
         bool localShadows = false;
         bool sunShadows = false;
