@@ -371,7 +371,15 @@ A boolean and a [distance field](#solids-that-players-dig) both cut holes, and e
 | Walls, doors, machines and other shapes with sharp edges, cut a few times | A boolean. It keeps the edges and the texture coordinates, and flat faces stay a few triangles. |
 | Ground that players dig all the time | A distance field. Each edit costs the same however many came before, while every boolean adds triangles that the next one has to cut. |
 
-A shape that never changes while the app runs needs no plugin in the app at all.
+### Shapes that never change
+
+A wall whose door never moves needs no plugin in the app. Put the wall and the door into one glTF file as two nodes, and combine them on the machine that builds:
+
+```sh
+haylen app bake boolean my-game --model models/house.glb --node Wall --with Door --operation subtract --output models/house-open.glb
+```
+
+The node `Wall` takes the result, and the node `Door` no longer shows a mesh. Without `--output`, the command writes the model itself, so keep the source of a model that you want to change later. The command runs once for each pair of nodes, and the [reference of the command](../reference/commands.md#app-bake-boolean) lists what it refuses.
 
 ## Costs
 

@@ -6,6 +6,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "model/BooleanBaker.hpp"
 #include "model/CollisionBaker.hpp"
 #include "model/FractureBaker.hpp"
 #include "model/ImagePreparer.hpp"
@@ -24,12 +25,14 @@ int ModelTool::run(std::span<const std::string> arguments) {
 
 void ModelTool::dispatch(std::span<const std::string> arguments) {
     if (arguments.empty()) {
-        throw std::invalid_argument("Name a command: \"collision\", \"fracture\", \"impostors\", \"prepare\", \"texture\" or \"vertex-animation\".");
+        throw std::invalid_argument("Name a command: \"boolean\", \"collision\", \"fracture\", \"impostors\", \"prepare\", \"texture\" or \"vertex-animation\".");
     }
 
     const std::string& command = arguments.front();
     common::CommandLine rest(arguments.subspan(1));
-    if (command == "collision") {
+    if (command == "boolean") {
+        runBoolean(rest);
+    } else if (command == "collision") {
         runCollision(rest);
     } else if (command == "fracture") {
         runFracture(rest);
@@ -42,8 +45,23 @@ void ModelTool::dispatch(std::span<const std::string> arguments) {
     } else if (command == "vertex-animation") {
         runVertexAnimation(rest);
     } else {
-        throw std::invalid_argument("The command \"" + command + "\" is unknown. The commands are \"collision\", \"fracture\", \"impostors\", \"prepare\", \"texture\" and \"vertex-animation\".");
+        throw std::invalid_argument("The command \"" + command + "\" is unknown. The commands are \"boolean\", \"collision\", \"fracture\", \"impostors\", \"prepare\", \"texture\" and \"vertex-animation\".");
     }
+}
+
+void ModelTool::runBoolean(common::CommandLine& arguments) {
+    BooleanBaker::Request request;
+    request.app = arguments.takeOption("app");
+    request.model = arguments.takeOption("model");
+    request.node = arguments.takeOption("node");
+    request.with = arguments.takeOption("with");
+    request.output = arguments.takeOptional("output").value_or(request.model);
+    request.options = arguments.takeOptions<BooleanBaker::Options>();
+    arguments.finish();
+
+    const BooleanBaker::Result result = BooleanBaker::bake(request);
+    output << std::format("Combined {} triangles of the nodes \"{}\" and \"{}\" into {}.\n", result.trianglesBefore, request.node, request.with, result.triangles);
+    output << std::format("Wrote the mesh into \"{}\".\n", request.output);
 }
 
 void ModelTool::runCollision(common::CommandLine& arguments) {

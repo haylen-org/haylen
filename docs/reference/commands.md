@@ -11,7 +11,7 @@ haylen plugin add|update|remove|list|new|package
 haylen project inspect
 haylen sdk build|join|list
 haylen app new|prepare|build|verify|run|test|check|package|sign|zip|serve|capture
-haylen app bake collision|fracture|impostors|vertex-animation
+haylen app bake boolean|collision|fracture|impostors|vertex-animation
 haylen app import|export
 haylen serve [folder]
 haylen content build|verify|inspect|diff|publish|compact|keys
@@ -209,6 +209,16 @@ haylen app zip [app] [--profile <name>] [-o <file>]
 Zips the package of the app: `haylen.json`, `content/` and the `plugin.json` of every plugin under `plugins/<id>/`, wherever the plugin comes from, with `source/` and the `source/` of every plugin for an app that runs Lua. It compiles the shaders and encodes the images of the profiles of `textures` first, in the formats of a platform that a profile does not name, with the tools of the SDK of this machine. The zip goes to `app.zip` in the current folder unless `-o` names another file. Any player and the web runtime run it as it is.
 
 Result: `output`, the path of the zip, and `files`, the number of files it holds.
+
+### app bake boolean
+
+```sh
+haylen app bake boolean [app] --model <file> --node <name> --with <name> [--operation union|subtract|intersect] [--output <file>]
+```
+
+Combines the meshes of two nodes of a glTF file of the content of the app where both stand in the file, as the [procedural guide](../3d/procedural.md#shapes-that-never-change) describes. The option `--operation` joins both meshes with `union`, the default, cuts the mesh of `--with` out of the mesh of `--node` with `subtract`, or keeps what both share with `intersect`. The node that `--node` names keeps its place and takes the result, whose faces keep their materials and their texture coordinates, and the other node no longer shows a mesh. Other nodes that show the same meshes keep them. It writes the model itself unless `--output` names another file of the content of the same form. A node that the file lacks, one without a mesh or one whose mesh has a skin, morph targets, copies or levels of detail fails with a sentence that names it, and so do meshes that are not closed and a result without a face.
+
+Result: `model`, `node`, `with`, `output`, the file it wrote, and `report`, the lines of the model tool.
 
 ### app bake collision
 

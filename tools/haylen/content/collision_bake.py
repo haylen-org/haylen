@@ -26,15 +26,21 @@ class CollisionBake:
             raise InvalidOptionError(f"The app has no model `{Repository.shown(file)}`. Name a glTF file of its content.")
         return path.as_posix()
 
+    @staticmethod
+    def check_output(source: str, output: str) -> str:
+        """Returns the path of the file of the content that takes the result of a bake, which has the form of the model, or fails with what to change."""
+        path = PurePosixPath(source)
+        target = PurePosixPath(output)
+        if target.is_absolute() or ".." in target.parts or target.suffix != path.suffix:
+            raise InvalidOptionError(f'The output "{output}" is no file of the content of the app of the form of the model. Name one such as "{path.with_stem(path.stem + "-baked")}".')
+        return target.as_posix()
+
     def bake(self, app: Path, model: str, output: str | None, max_hulls: int | None, resolution: int | None, max_vertices: int | None) -> str:
         """Bakes the model, into `output` of the content when it is given, and returns the report of the tool."""
         source = CollisionBake.check_model(app, model)
         arguments: list[object] = ["collision", "--app", app, "--model", source]
         if output is not None:
-            target = PurePosixPath(output)
-            if target.is_absolute() or ".." in target.parts or target.suffix != PurePosixPath(source).suffix:
-                raise InvalidOptionError(f'The output "{output}" is no file of the content of the app of the form of the model. Name one such as "models/robot-baked{PurePosixPath(source).suffix}".')
-            arguments += ["--output", target.as_posix()]
+            arguments += ["--output", CollisionBake.check_output(source, output)]
         for option, value in (("--max-hulls", max_hulls), ("--resolution", resolution), ("--max-vertices", max_vertices)):
             if value is None:
                 continue

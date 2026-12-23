@@ -1,4 +1,4 @@
-# The model tool `haylen-model` prepares the models and textures of apps on the machine that builds them, with the format library of the engine: it prepares the meshes of glTF files for the GPU, encodes images into KTX2 textures, bakes the convex hulls of the colliders and the pieces of the breakable nodes of glTF files and bakes their clips into vertex animations, and the tests link its library to check it.
+# The model tool `haylen-model` prepares the models and textures of apps on the machine that builds them, with the format library of the engine: it prepares the meshes of glTF files for the GPU, encodes images into KTX2 textures, bakes the convex hulls of the colliders and the pieces of the breakable nodes of glTF files, combines the meshes of their nodes and bakes their clips into vertex animations, and the tests link its library to check it.
 # The implementation of V-HACD compiles once, in a library of its own without the warnings of the engine, since its code is the code of a dependency.
 add_library(haylen-vhacd STATIC VhacdImplementation.cpp)
 target_include_directories(haylen-vhacd SYSTEM PUBLIC "${vhacd_SOURCE_DIR}/include")
@@ -6,8 +6,8 @@ find_package(Threads REQUIRED)
 target_link_libraries(haylen-vhacd PUBLIC Threads::Threads)
 haylen_disable_warnings(haylen-vhacd)
 
-# The bakers and the preparation read glTF files with the reader, the meshes of the 3D renderer and the 3D physics of the engine.
-foreach(plugin_option IN ITEMS HAYLEN_PLUGIN_GLTF HAYLEN_PLUGIN_GRAPHICS3D HAYLEN_PLUGIN_PHYSICS3D HAYLEN_PLUGIN_PHYSICS3D_JOLT)
+# The bakers and the preparation read glTF files with the reader, the meshes of the 3D renderer, the 3D physics and the booleans of meshes of the engine.
+foreach(plugin_option IN ITEMS HAYLEN_PLUGIN_GLTF HAYLEN_PLUGIN_GRAPHICS3D HAYLEN_PLUGIN_PHYSICS3D HAYLEN_PLUGIN_PHYSICS3D_JOLT HAYLEN_PLUGIN_PROCEDURAL3D HAYLEN_PLUGIN_PROCEDURAL3D_MANIFOLD)
   if(NOT ${plugin_option})
     message(FATAL_ERROR "The model tool bakes glTF files, so it needs \"${plugin_option}\" on. Turn it on, or turn \"HAYLEN_BUILD_TOOLS\" and \"HAYLEN_BUILD_TESTS\" off.")
   endif()
@@ -53,6 +53,7 @@ add_library(haylen-model-tool STATIC
   AstcEncoder.cpp
   BasisEncoder.cpp
   BcEncoder.cpp
+  BooleanBaker.cpp
   ClipPreparer.cpp
   CollisionBaker.cpp
   EncoderThreads.cpp

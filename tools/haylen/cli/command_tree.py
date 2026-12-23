@@ -1,5 +1,6 @@
 from typing import ClassVar
 
+from haylen.cli.commands.app_bake_boolean import AppBakeBooleanCommand
 from haylen.cli.commands.app_bake_collision import AppBakeCollisionCommand
 from haylen.cli.commands.app_bake_fracture import AppBakeFractureCommand
 from haylen.cli.commands.app_bake_impostors import AppBakeImpostorsCommand
@@ -95,6 +96,7 @@ class CommandTree:
         AppPackageCommand,
         AppSignCommand,
         AppZipCommand,
+        AppBakeBooleanCommand,
         AppBakeCollisionCommand,
         AppBakeFractureCommand,
         AppBakeImpostorsCommand,

@@ -20,6 +20,7 @@ class ModelTool final {
 
   private:
     void dispatch(std::span<const std::string> arguments);
+    void runBoolean(common::CommandLine& arguments);
     void runCollision(common::CommandLine& arguments);
     void runFracture(common::CommandLine& arguments);
     void runImpostors(common::CommandLine& arguments);

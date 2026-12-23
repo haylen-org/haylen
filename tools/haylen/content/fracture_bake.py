@@ -1,4 +1,4 @@
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 
 from haylen.content.collision_bake import CollisionBake
 from haylen.content.model_tool import ModelTool
@@ -18,10 +18,7 @@ class FractureBake:
             raise InvalidOptionError('The option "--node" takes the name of a node of the model, such as "Statue".')
         arguments: list[object] = ["fracture", "--app", app, "--model", source, "--node", node]
         if output is not None:
-            target = PurePosixPath(output)
-            if target.is_absolute() or ".." in target.parts or target.suffix != PurePosixPath(source).suffix:
-                raise InvalidOptionError(f'The output "{output}" is no file of the content of the app of the form of the model. Name one such as "models/statue-baked{PurePosixPath(source).suffix}".')
-            arguments += ["--output", target.as_posix()]
+            arguments += ["--output", CollisionBake.check_output(source, output)]
         if pieces is not None and not 2 <= pieces <= 256:
             raise InvalidOptionError(f'The option "--pieces" takes a whole number from 2 to 256, not {pieces}.')
         for option, value in (("--pieces", pieces), ("--seed", seed), ("--min-piece-millimeters", min_piece_millimeters)):
