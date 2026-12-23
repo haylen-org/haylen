@@ -541,6 +541,7 @@ class Device final : public gpu::Device {
     void updateSwapchainTarget();
     [[nodiscard]] bool acquireSwapchainImage(SurfaceChain& chain);
 
+    [[nodiscard]] static AccessState startAccess(Accesses reads) noexcept;
     static void checkImageLimits(const ImageDesc& desc, const VkImageCreateInfo& info, const VkImageFormatProperties& supported);
     [[nodiscard]] VkFormat resolveFormat(PixelFormat format) const noexcept;
     [[nodiscard]] const ImageRules::Description* findImage(Image image) const noexcept;

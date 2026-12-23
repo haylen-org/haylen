@@ -421,7 +421,7 @@ Device::NativeBuffer Device::getNativeBuffer(Buffer buffer) const {
     return {.handle = Context::toHandle(record.buffer), .offset = record.stride * record.current};
 }
 
-// Inside a pass the scope records into its rendering. Between passes it records after the rendering of a swapchain pass ends, and buffers and the mip levels of storage images start their accesses again, since the barriers around the scope make every write visible.
+// Inside a pass the scope records into its rendering. Between passes it records after the rendering of a swapchain pass ends, and buffers and the mip levels of storage images start their accesses again as new ones do, since the barriers around the scope make every write visible.
 Device::NativeScope Device::beginNativeScope(std::span<const NativeUse> uses) {
     if (isLost()) {
         return {};
@@ -447,13 +447,14 @@ Device::NativeScope Device::beginNativeScope(std::span<const NativeUse> uses) {
     moveNativeImages(uses, false);
     for (const NativeUse& use : uses) {
         if (use.buffer.isValid()) {
-            buffers.get(use.buffer.id).access = {};
+            BufferRecord& buffer = buffers.get(use.buffer.id);
+            buffer.access = startAccess(Accesses::readsOf(buffer.description.usage));
             continue;
         }
 
         const ImageRules::Description& description = images.get(use.image.id).description;
         ImageRecord& record = images.get(description.isView() ? description.viewed.id : use.image.id);
-        std::ranges::fill(record.levels, AccessState{});
+        std::ranges::fill(record.levels, startAccess(Accesses::readsOfStorageImage()));
     }
 
     return {.commands = Context::toHandle(commands)};
@@ -1292,7 +1293,7 @@ gpu::Device::Buffer Device::makeBuffer(const BufferDesc& desc) {
     const BufferRules::Description description = BufferRules::check(desc, capabilities);
     const bool stream = description.update == BufferUpdate::Stream;
     const VkDeviceSize size = description.size;
-    BufferRecord record{.copies = stream ? static_cast<std::uint32_t>(kFramesInFlight) : 1U, .description = description};
+    BufferRecord record{.copies = stream ? static_cast<std::uint32_t>(kFramesInFlight) : 1U, .description = description, .access = startAccess(Accesses::readsOf(description.usage))};
     record.stride = stream ? (size + kStreamBufferAlignment - 1) / kStreamBufferAlignment * kStreamBufferAlignment : size;
     VkBufferUsageFlags usage = Conversions::toBufferUsage(description.usage);
     if (!stream) {
@@ -1322,6 +1323,13 @@ gpu::Device::Buffer Device::makeBuffer(const BufferDesc& desc) {
         releases.retire(Retired::Buffer{.buffer = record.buffer, .allocation = record.allocation}, nextSerial);
         throw;
     }
+}
+
+// The draws and dispatches read a new buffer or image without a barrier, since its upload made its contents visible to them all, so its first write waits for every read that its uses allow.
+AccessState Device::startAccess(Accesses reads) noexcept {
+    AccessState state;
+    static_cast<void>(state.read(reads));
+    return state;
 }
 
 void Device::uploadBuffer(const BufferRecord& record, std::span<const std::byte> data) {
@@ -1432,7 +1440,7 @@ gpu::Device::Image Device::makeImage(const ImageDesc& desc) {
         record.restLayout = depth ? VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL : VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
     } else if (desc.kind == ImageKind::Storage) {
         record.restLayout = VK_IMAGE_LAYOUT_GENERAL;
-        record.levels.resize(static_cast<std::size_t>(desc.mipLevels));
+        record.levels.assign(static_cast<std::size_t>(desc.mipLevels), startAccess(Accesses::readsOfStorageImage()));
     }
 
     const VmaMemoryUsage placement = desc.transient && capabilities.memorylessAttachments ? VMA_MEMORY_USAGE_GPU_LAZILY_ALLOCATED : VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE;
@@ -2371,6 +2379,7 @@ void Device::writeImages(std::span<const ImageWrite> writes) {
 
     imageCopies.clear();
     imageBarriers.clear();
+    VkPipelineStageFlags restStages = 0;
     for (const ImageWrite& write : writes) {
         const ImageRecord& record = images.get(write.image.id);
         const bool volume = record.description.type == TextureType::Volume;
@@ -2387,22 +2396,21 @@ void Device::writeImages(std::span<const ImageWrite> writes) {
         if (!shared) {
             const VkImageSubresourceRange range{.aspectMask = record.aspects, .baseMipLevel = mipLevel, .levelCount = 1, .baseArrayLayer = layer, .layerCount = ImageLayouts::getBarrierLayers(record.description.type, 1)};
             imageBarriers.push_back(ImageLayouts::makeBarrier(record.image, range, record.restLayout, record.restLayout, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL));
+            restStages |= ImageLayouts::getStages(record.restLayout);
         }
     }
 
     const VkCommandBuffer commands = frames[frameIndex].uploads;
-    vk.vkCmdPipelineBarrier(commands, VK_PIPELINE_STAGE_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 0, nullptr, static_cast<std::uint32_t>(imageBarriers.size()), imageBarriers.data());
+    vk.vkCmdPipelineBarrier(commands, restStages, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 0, nullptr, static_cast<std::uint32_t>(imageBarriers.size()), imageBarriers.data());
 
     for (const ImageCopy& copy : imageCopies) {
         vk.vkCmdCopyBufferToImage(commands, copy.source, copy.destination, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &copy.region);
     }
 
     // Each part goes back to the resting layout that its barrier moved it out of.
-    VkPipelineStageFlags restStages = 0;
     for (VkImageMemoryBarrier& barrier : imageBarriers) {
         const VkImageLayout rest = barrier.oldLayout;
         barrier = ImageLayouts::makeBarrier(barrier.image, barrier.subresourceRange, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, rest);
-        restStages |= ImageLayouts::getStages(rest);
     }
 
     vk.vkCmdPipelineBarrier(commands, VK_PIPELINE_STAGE_TRANSFER_BIT, restStages, 0, 0, nullptr, 0, nullptr, static_cast<std::uint32_t>(imageBarriers.size()), imageBarriers.data());
