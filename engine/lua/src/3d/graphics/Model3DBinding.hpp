@@ -42,6 +42,9 @@ class Model3DBinding final {
     // Returns the `ModelSounds3D` of `KHR_audio_emitter` that a copy of a model plays with `modelSounds(root)`, or nil for a model without sounds.
     static int getModelSounds(lua_State* L);
 
+    // Throws `std::logic_error` for a model with a skeleton or clips in an app without the plugin that plays them.
+    static void requireAnimation(lua_State* L, const haylen::graphics3d::Model3D& model);
+
   private:
     static constexpr std::array<std::string_view, 6> kAsyncFields{"name", "keepData", "mergeStatic", "barycentrics", "edgeAngle", "proceduralSize"};
     static constexpr std::array<std::string_view, 1> kInstanceFields{"scene"};
@@ -76,7 +79,6 @@ class Model3DBinding final {
 
     // The environment of the image-based light of the file, an `Environment3D` that a world or a camera takes, or nil.
     static int getEnvironment(lua_State* L);
-    static void requireAnimation(lua_State* L, const haylen::graphics3d::Model3D& model);
 };
 
 } // namespace haylen::lua::graphics3d

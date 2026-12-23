@@ -37,6 +37,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.materialVariant(root)`](#graphics3dmaterialvariantroot) | A string or `nil` | [Model3D](#model3d) |
 | [`graphics3d.modelVideos(root)`](#graphics3dmodelvideosroot) | A list of `Video` | [Model3D](#model3d) |
 | [`graphics3d.modelSounds(root)`](#graphics3dmodelsoundsroot) | A `ModelSounds3D` or `nil` | [Model3D](#model3d) |
+| [`graphics3d.newModelAtlas(options)`](#graphics3dnewmodelatlasoptions) | A new atlas of models | [ModelAtlas3D](#modelatlas3d) |
 | [`graphics3d.newVertexAnimation(data, name)`](#graphics3dnewvertexanimationdata-name) | A new vertex animation on the GPU | [VertexAnimation3D](#vertexanimation3d) |
 | [`graphics3d.newVertexAnimationData(options)`](#graphics3dnewvertexanimationdataoptions) | A new vertex animation on the CPU | [VertexAnimationData3D](#vertexanimationdata3d) |
 | [`graphics3d.newVertexAnimationDataAsync(options)`](#graphics3dnewvertexanimationdataasyncoptions) | A promise of a new vertex animation on the CPU | [VertexAnimationData3D](#vertexanimationdata3d) |
@@ -3361,6 +3362,82 @@ if sounds:state('Horn') ~= 'playing' then
     sounds:play('Horn')
 end
 ```
+
+## ModelAtlas3D
+
+An atlas draws models of 3D as pictures for the sprites of a game of 2D, as the [guide of model atlases](../3d/model-atlases.md) explains. It ends with its owner, by `atlas:destroy()` or once neither the atlas nor a model of it is in use, and every other call then raises `The model atlas is destroyed, so it draws no models.`
+
+### graphics3d.newModelAtlas(options)
+
+Returns a new `ModelAtlas3D`.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `unitsPerMeter` | number | `100` | How many units of the design one meter of a model spans along the view, above 0. |
+| `pitch` | number | a twelfth of a turn, 30 degrees | The angle in radians that the camera looks down by, from 0 at the side of the models to a quarter turn right over them. |
+| `yaw` | number | `0` | The angle in radians that the camera stands around the models from their front, which faces positive `z`. |
+| `resolution` | number | `1` | The pixels of a picture for each pixel of the screen that its sprite covers at its size, above 0. |
+| `pageSize` | integer | `1024` | The pixels on each side of a page, which grows for a model that needs more. |
+| `samples` | integer | of the app | The samples of each pixel that smooth the edges, as those of a [camera](#camera3d). |
+| `toneMapping` | string | of the app | The name of the tone mapping, as that of a [camera](#camera3d). |
+| `exposure` | number | of the app | The exposure, above 0, as that of a [camera](#camera3d). |
+| `owner` | value | the default owner | The scene, autoload or other owner whose end destroys the atlas. |
+
+The samples, the tone mapping and the exposure start from those of the [`graphics3d` section](../3d/rendering.md#the-camera-of-the-app) of `haylen.json`.
+
+### ModelAtlas3D properties
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `sun` | [LightInstance3D](#lightinstance3d) | read | The directional light that the atlas starts with, whose own properties change. |
+| `ambient` | [LightInstance3D](#lightinstance3d) | read | The hemisphere light that the atlas starts with, whose own properties change. |
+| `renderWorld` | [RenderWorld3D](#renderworld3d) | read | The world of the models, whose lights and environment light every picture. An instance that the app adds to it shows in no picture. |
+| `paused` | boolean | read and write | Whether the clips and behaviors of the models hold still. |
+| `modelCount` | integer | read | The models that the atlas holds. |
+| `pageCount` | integer | read | The pages that the atlas draws into. |
+| `options` | table | read | A new table with the options that the atlas was made with, besides the `owner`. |
+
+### atlas:addModel(model, options)
+
+Adds a copy of a [`Model3D`](#model3d) and returns its [`AtlasModel3D`](#atlasmodel3d). The copy stays until `model:remove()`, whether the app keeps the value or not. The lights that the model brings are left out with a line in the log, and its sounds start with a volume of 0.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `width` | number | whole through every clip | The width of the picture in units of the design, above 0. |
+| `height` | number | whole through every clip | The height of the picture in units of the design, above 0. |
+| `scale` | number | `1` | How much larger than its file the model stands, above 0. |
+
+```lua
+local atlas = graphics3d.newModelAtlas({unitsPerMeter = 90, pitch = math.rad(35), owner = self})
+local hero = atlas:addModel(assets.load('models/hero.glb'))
+```
+
+### atlas:destroy()
+
+Lets the models and the pages go. A second call does nothing.
+
+## AtlasModel3D
+
+A model of a [`ModelAtlas3D`](#modelatlas3d), which `atlas:addModel` returns and which keeps its atlas. After `model:remove()`, every property but `removed` raises `The model was removed from its atlas.`
+
+### AtlasModel3D properties
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `node` | `Node3D` of [`haylen.nodes3d`](nodes3d.md) | read | The root of the copy of the model, which plays, turns and changes like that of any other copy. |
+| `texture` | `Texture` of [`haylen.graphics`](graphics.md) | read | The page that holds the picture, with its colors multiplied by their alpha. It may change from frame to frame. |
+| `sprite` | table | read | The options of [`graphics2d.draw`](graphics2d.md#graphics2ddrawtexture-x-y-options) for the picture: `source`, `width`, `height`, `pivotX`, `pivotY` and `blend`. Every read returns the same table with the values of now. |
+| `removed` | boolean | read | Whether the model left the atlas. |
+
+The `width` and the `height` of the sprite are those of the options in whole pixels of the page. The pivot is the origin of the model, and the `source` is a transparent part of the page until the model drew once.
+
+```lua
+graphics2d.draw(hero.texture, x, y, hero.sprite)
+```
+
+### model:remove()
+
+Takes the model out of the atlas, which gives its room to the next one. A second call does nothing.
 
 ## Behavior3D
 
@@ -6765,6 +6842,16 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 
 | Message | Cause |
 | --- | --- |
+| `The model atlas is destroyed, so it draws no models.` | Raised by [ModelAtlas3D](#modelatlas3d), as its section explains. |
+| `The model was removed from its atlas.` | Raised by [AtlasModel3D](#atlasmodel3d), as its section explains. |
+| `The "unitsPerMeter" of a model atlas must be a finite number above 0.` | Raised by `graphics3d.newModelAtlas`, as its section explains. The `resolution` and the `exposure` raise the same sentence with their names. |
+| `The "pitch" of a model atlas must lie from 0, at the side of the models, to a quarter turn over them, in radians.` | Raised by `graphics3d.newModelAtlas`, as its section explains. |
+| `The "yaw" of a model atlas must be a finite number of radians.` | Raised by `graphics3d.newModelAtlas`, as its section explains. |
+| `The "pageSize" of a model atlas must be a number of pixels above 0.` | Raised by `graphics3d.newModelAtlas`, as its section explains. |
+| `The "width", the "height" and the "scale" of a model of an atlas must be finite numbers above 0.` | Raised by `atlas:addModel`, as its section explains. |
+| `A model atlas draws no gaussian splats, which blend over the whole view. Draw the model "<file>" with a camera of its own into a render target.` | Raised by `atlas:addModel` for a model with a cloud of splats. |
+| `The model "<file>" has no mesh to show in a model atlas.` | Raised by `atlas:addModel` for a model without triangles. |
+| `The picture of the model "<file>" takes <width> by <height> pixels, and this device draws at most <largest> on each side. Give the model a smaller "scale", "width" and "height", or the atlas a smaller "unitsPerMeter" or "resolution".` | Raised by `atlas:addModel`, and by a frame whose window grew past what the device draws. |
 | `A pointer handle needs a "pointer3d" component.` | Raised by `graphics3d.pointer`, as its section explains. |
 | `The direction of a "pointer3d" component must be a finite vector with a length.` | Raised by the [pointer component](#pointer-component-properties), as its section explains. |
 | `The "snap" of a "pointer3d" component must be a finite number of meters of 0 or more.` | Raised by the [pointer component](#pointer-component-properties), as its section explains. |

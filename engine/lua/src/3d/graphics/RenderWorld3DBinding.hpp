@@ -18,6 +18,10 @@
 
 struct lua_State;
 
+namespace haylen::nodes {
+class World;
+} // namespace haylen::nodes
+
 namespace haylen::lua {
 
 template <> struct Type<haylen::graphics3d::RenderWorld3D> {
@@ -51,6 +55,9 @@ class RenderWorld3DBinding final {
 
     // Returns the render world of a world with `renderWorld(world)`, which the world makes the first time it is asked for, whose 3D tree shows its meshes in it and which ends with the world.
     static int renderWorld(lua_State* L);
+
+    // Pushes the render world of a world, the same value for every call.
+    static void pushRenderWorld(lua_State* L, haylen::nodes::World& world);
 
     // The render world at the index, or an error for any other value.
     [[nodiscard]] static haylen::graphics3d::RenderWorld3D& checkWorld(lua_State* L, int index);

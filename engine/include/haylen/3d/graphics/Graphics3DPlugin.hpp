@@ -22,6 +22,7 @@
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshInstance3D.hpp"
 #include "haylen/3d/graphics/Model3D.hpp"
+#include "haylen/3d/graphics/ModelAtlas3D.hpp"
 #include "haylen/3d/graphics/ModelExport3D.hpp"
 #include "haylen/3d/graphics/PluginCameraControl3D.hpp"
 #include "haylen/3d/graphics/PointData3D.hpp"
@@ -270,6 +271,9 @@ class Graphics3DPlugin final : public core::Plugin {
     // Makes the captions of a world, which end with the owner and show once `RenderWorld3D::addPart` adds them to a render world. Throws as the constructor of `Captions3D` does, and `std::logic_error` when the app leaves out the plugin `haylen.ui`.
     [[nodiscard]] std::shared_ptr<Captions3D> createCaptions(const Captions3D::Options& options, core::Lifetime owner = {}) const;
 
+    // Makes an atlas that draws models of 3D as pictures for sprites, which ends with the owner and with the plugin. Throws `std::invalid_argument` for options that `ModelAtlas3D::Options::check` refuses, and `std::logic_error` when the plugin is not running.
+    [[nodiscard]] std::shared_ptr<ModelAtlas3D> createModelAtlas(core::Engine& engine, ModelAtlas3D::Options options, const core::Lifetime& owner = {});
+
     // The `guiPanel3d` component type, null in an app that leaves out the plugin `haylen.ui`, and the panel of a component of it, whose surface the GUIs mount on. Throws `std::invalid_argument` for a component of another type, and as `nodes::Component` does once its node is gone.
     [[nodiscard]] std::shared_ptr<const nodes::ComponentType> getGuiPanelType() const noexcept;
     [[nodiscard]] std::shared_ptr<GuiPanel3D> getGuiPanel(const nodes::Component& component) const;
@@ -461,6 +465,7 @@ class Graphics3DPlugin final : public core::Plugin {
     std::shared_ptr<GuiPanels3D> panels;
     std::shared_ptr<GuiPanelComponent3D> guiPanels;
     std::shared_ptr<WorldInspector3D> worldInspector;
+    std::vector<std::weak_ptr<ModelAtlas3D>> modelAtlases;
     std::shared_ptr<const nodes::ComponentType> animators;
     std::shared_ptr<const nodes::ComponentType> boneAttachments;
     core::Connection meshPicks;

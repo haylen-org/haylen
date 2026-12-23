@@ -92,6 +92,7 @@
 #include "haylen/3d/graphics/Smaa3D.hpp"
 #include "haylen/3d/graphics/SplatData3D.hpp"
 #include "haylen/3d/graphics/TemporalAntialiasing3D.hpp"
+#include "haylen/3d/graphics/ViewCells3D.hpp"
 #include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/3d/lighting/LightProfile3D.hpp"
 #include "haylen/3d/lighting/ReflectionProbe3D.hpp"
@@ -211,6 +212,12 @@ struct Renderer3D::State {
 
         // The place of the one copy of its batch that a pick draws among the records that the draw covers, plus 1, and 0 for a draw of every copy.
         std::uint32_t member = 0;
+    };
+
+    // What the surfaces that a view or a cell draws are made of, their meshes, materials and textures with their versions, as one number, and whether one of them reads a texture that the GPU draws into, which may change in any frame.
+    struct SurfaceDigest {
+        std::uint64_t value = 0;
+        bool readsTargets = false;
     };
 
     // What a view does with an instance of its world: it draws the visible ones and counts the ones that its frustum, their draw distance or its occluders cull, while it never asks for a hidden one.
@@ -547,6 +554,9 @@ struct Renderer3D::State {
         const Camera3D* group = nullptr;
         math::Mat4 groupProjection{};
         std::optional<std::size_t> leader{};
+
+        // The cells of the image that the view draws parts of its world into, or null for a view that draws its world whole.
+        std::shared_ptr<ViewCells3D> cells{};
     };
 
     // A capture that waits or draws: what it draws, the size of its image, the resolution scale and the reach of its tiles, the tiles of the image in pixels, the core of each tile and the part with its guard band, the tile it draws, the step it takes, whether its camera adapts its exposure, its number, the number of the tile that draws and its frames so far, the target of the tile or of the view of the whole image, the exposure that the tiles read, the image it fills, what it changed, the callback that takes the image and its owner.
@@ -1110,9 +1120,8 @@ struct Renderer3D::State {
         // What the view draws besides its matrices: the camera as the app gave it and whether it stayed from the frame before, a digest of the lights of its world, its draws and casters with their meshes, materials and textures and its effects in this frame and the frame before, and whether it reads a texture that the GPU may draw into in any frame, which keeps the view from holding still.
         Camera3D givenCamera;
         bool cameraKept = false;
-        std::uint64_t digest = 0;
+        SurfaceDigest digest;
         std::uint64_t previousDigest = 0;
-        bool readsTargets = false;
 
         // The place of the view in the image it draws a part of, the turn of the whole image into clip space, which plans the shadows of the sun, and for a view of a capture, the number of its tile, its frames so far, the exposure it reads and whether it is the view of the whole image, which measures what every tile shares.
         ViewTile3D tile;
@@ -1161,6 +1170,10 @@ struct Renderer3D::State {
         bool showsShadows = false;
         bool debugTests = false;
         bool onScreen = false;
+
+        // The cells that the view draws into the image that holds them, or null for every other view.
+        std::shared_ptr<ViewCells3D> cells;
+
         // The brightest light that the output of the view reaches, the headroom of the screen for a view on the screen and 1 for every other destination, and whether the view fits its light into the gamut of a screen of Display P3 and writes it as colors of sRGB that continue below 0.
         float peak = 1.0F;
         bool wideGamut = false;
@@ -1851,6 +1864,19 @@ struct Renderer3D::State {
     std::size_t drawRange(const Stream& stream, const Draw& draw, const IndexRange& range, int copies, bool joins);
     void drawIndices(const IndexRange& range, int copies, bool oneView) const;
     void countDraw(std::size_t triangles) noexcept;
+
+    // Whether a view of cells draws an instance now, which has a cell that changed and is no cloud of splats, whose layer covers the whole view, and the scissor of the cell of a draw. A view without cells calls neither.
+    [[nodiscard]] static bool drawsInCell(const View& view, const RenderWorld3D::Instances& instances, std::uint32_t place) noexcept;
+    void scissorCell(const View& view, const RenderWorld3D::Instances& instances, const Draw& draw);
+
+    // Draws the output of a view of cells into the image that holds them, each changed cell inside its scissor, while the others keep their pictures. A view whose pipelines still compile leaves the cells for a later frame.
+    void landCells(View& view);
+
+    // Clears an image of cells that holds nothing yet, so it shows as transparent while nothing drew into it.
+    void clearCells(ViewCells3D& cells);
+
+    // What a cell shows of an instance, beside what its surfaces are made of, folded into its digest.
+    [[nodiscard]] bool foldInstance(SurfaceDigest& digest, const RenderWorld3D::Instances& instances, std::uint32_t place) const;
     [[nodiscard]] int bindInstanceIndices(gpu::Device::Bindings& bindings, std::size_t slot, const WorldBuffer& buffer, const Stream& stream, const Draw& draw, const RenderWorld3D::Instances& instances) const;
 
     // The name of the variant of the surface program of the shader for the bits of a draw in the pass. Throws the sentence that says to compile the shader again when it was compiled with another version of the shader library, the sentence that names the feature of 3D to declare when the variant needs one that the app did not declare in `graphics3d.features` of `haylen.json`, and the sentence that names the features when the shader has no such variant.
@@ -1877,11 +1903,11 @@ struct Renderer3D::State {
     [[nodiscard]] static AlphaDraw getAlphaDraw(const Material3D::Options& options, int samples) noexcept;
     [[nodiscard]] static std::uint32_t getOrderedBits(float distance) noexcept;
     [[nodiscard]] static const Material3D& getMaterial(const std::vector<Material3D>& materials, std::uint32_t slot) noexcept;
-    [[nodiscard]] bool foldSurface(View& view, const Mesh3D& mesh, const Material3D& material) const;
+    [[nodiscard]] bool foldSurface(SurfaceDigest& digest, const Mesh3D& mesh, const Material3D& material) const;
     void askLevels(const View& view, const Draw& draw, const RenderWorld3D::Instances& instances, const Material3D& material) const;
     void askCutoutLevels(const Material3D& material) const;
     void gatherCasters(View& view, std::size_t tile, std::span<const ShadowPlanner3D::Caster> planned, std::vector<Draw>& casters) const;
-    static bool foldTexture(View& view, const graphics::Texture& texture);
+    static bool foldTexture(SurfaceDigest& digest, const graphics::Texture& texture);
     void foldCamera(View& view) const;
     [[nodiscard]] static std::uint64_t fold(std::uint64_t digest, std::uint64_t value) noexcept;
     [[nodiscard]] static math::Rect2D placePart(const math::Rect2D& part, const math::Rect2D& destination) noexcept;
@@ -2067,7 +2093,7 @@ struct Renderer3D::State {
     [[nodiscard]] SplatDrawer3D::Look getSplatLook(const View& view) const;
     static void sortDraws(std::vector<Draw>& draws);
     [[nodiscard]] static Draw makeCaster(const ShadowPlanner3D::Caster& caster, const RenderWorld3D::Instances& instances);
-    void joinRuns(std::vector<Draw>& draws, Stream& stream, const RenderWorld3D::Instances& instances, bool casters, std::uint32_t receiverLayers = 0) const;
+    void joinRuns(std::vector<Draw>& draws, Stream& stream, const RenderWorld3D::Instances& instances, bool casters, std::uint32_t receiverLayers = 0, bool apart = false) const;
     static void joinPools(std::vector<Draw>& draws, Stream& stream, const RenderWorld3D::Instances& instances, bool casters, std::uint32_t receiverLayers);
     [[nodiscard]] static bool isPooled(const Draw& draw, const RenderWorld3D::Instances& instances, bool casters);
     [[nodiscard]] static bool sharesPool(const Draw& draw, const Draw& first, const RenderWorld3D::Instances& instances, std::uint32_t receiverLayers);
@@ -2420,6 +2446,11 @@ struct Renderer3D::State {
     std::vector<WorldBuffer> buffers;
     std::vector<std::uint32_t> changedRecords;
     std::vector<std::uint8_t> recordMarks;
+    std::vector<SurfaceDigest> cellDigests;
+    std::vector<std::uint8_t> cellMoves;
+
+    // The images of cells that asked for a drawing while the shader packages of 3D still read.
+    std::vector<std::shared_ptr<ViewCells3D>> waitingCells;
     std::vector<std::uint32_t> copyRecords;
     std::uint64_t recordRevision = 0;
 
@@ -2954,6 +2985,17 @@ void Renderer3D::State::drawIndices(const IndexRange& range, int copies, bool on
     }
 }
 
+bool Renderer3D::State::drawsInCell(const View& view, const RenderWorld3D::Instances& instances, std::uint32_t place) noexcept {
+    const std::uint32_t cell = view.cells->findCell(instances.slots[place]);
+    return cell != ViewCells3D::kNone && view.cells->hasChanged(cell) && !instances.splats[place];
+}
+
+// Nothing of an instance reaches a cell next to its own, whatever pose it takes.
+void Renderer3D::State::scissorCell(const View& view, const RenderWorld3D::Instances& instances, const Draw& draw) {
+    const math::Rect2D& area = view.cells->getArea(view.cells->findCell(instances.slots[draw.place]));
+    device.getGpu().applyScissor({area.x - view.area.x, area.y - view.area.y, area.width, area.height});
+}
+
 void Renderer3D::State::countDraw(std::size_t triangles) noexcept {
     ++stats.drawCalls;
     stats.triangles += triangles;
@@ -3325,14 +3367,14 @@ const Material3D& Renderer3D::State::getMaterial(const std::vector<Material3D>& 
 }
 
 // A surface folds its mesh and its material into the digest of the view by their numbers and versions, with every texture that the material reads, and tells whether one of them streams.
-bool Renderer3D::State::foldSurface(View& view, const Mesh3D& mesh, const Material3D& material) const {
-    view.digest = fold(fold(fold(fold(view.digest, mesh.getId()), mesh.getVersion()), material.getId()), material.getVersion());
+bool Renderer3D::State::foldSurface(SurfaceDigest& digest, const Mesh3D& mesh, const Material3D& material) const {
+    digest.value = fold(fold(fold(fold(digest.value, mesh.getId()), mesh.getVersion()), material.getId()), material.getVersion());
     const Material3D::Options& options = material.getOptions();
     if (options.shader.isValid()) {
-        view.digest = parameters.digestScene(options.shader, fold(view.digest, options.shader.getVersion()));
+        digest.value = parameters.digestScene(options.shader, fold(digest.value, options.shader.getVersion()));
         bool streams = false;
         for (const graphics::Shader::TextureSlot& slot : options.shader.getTextures()) {
-            streams = foldTexture(view, material.getTexture(slot.name)) || streams;
+            streams = foldTexture(digest, material.getTexture(slot.name)) || streams;
         }
 
         return streams;
@@ -3340,7 +3382,7 @@ bool Renderer3D::State::foldSurface(View& view, const Mesh3D& mesh, const Materi
 
     bool streams = false;
     for (const graphics::Texture* texture : {&options.baseColorTexture, &options.metallicRoughnessTexture, &options.normalTexture, &options.occlusionTexture, &options.emissiveTexture, &options.matcapTexture, &options.mapTexture}) {
-        streams = foldTexture(view, *texture) || streams;
+        streams = foldTexture(digest, *texture) || streams;
     }
 
     return streams;
@@ -3413,25 +3455,25 @@ float Renderer3D::State::getLargestScale(const RenderWorld3D::Instances& instanc
 }
 
 // A texture folds its number and the revision of its pixels and tells whether it streams, and a texture that the GPU draws into keeps the view from holding still.
-bool Renderer3D::State::foldTexture(View& view, const graphics::Texture& texture) {
+bool Renderer3D::State::foldTexture(SurfaceDigest& digest, const graphics::Texture& texture) {
     if (!texture.isValid()) {
         return false;
     }
 
     const graphics::TextureResource& resource = *texture.getResource();
-    view.digest = fold(fold(view.digest, resource.getId()), resource.getRevision());
-    view.readsTargets = view.readsTargets || resource.isTarget();
+    digest.value = fold(fold(digest.value, resource.getId()), resource.getRevision());
+    digest.readsTargets = digest.readsTargets || resource.isTarget();
     return resource.isStreamed();
 }
 
 // The background image, the environment and the effects belong to the camera of each view, so the views of a group fold their own.
 void Renderer3D::State::foldCamera(View& view) const {
-    foldTexture(view, view.camera.background.image);
+    foldTexture(view.digest, view.camera.background.image);
     device.requestLevels(view.camera.background.image);
     device.requestLevels(view.camera.background.depth);
-    view.digest = fold(view.digest, view.environment ? view.environment->revision : 0U);
+    view.digest.value = fold(view.digest.value, view.environment ? view.environment->revision : 0U);
     for (const std::shared_ptr<ViewEffect3D>& effect : view.effects) {
-        view.digest = fold(view.digest, std::hash<const ViewEffect3D*>{}(effect.get()));
+        view.digest.value = fold(view.digest.value, std::hash<const ViewEffect3D*>{}(effect.get()));
     }
 }
 
@@ -3941,9 +3983,10 @@ void Renderer3D::State::measureSurfaces(View& view) {
         }
     }
 
-    view.transmits = view.transmissiveDraws > 0 && deviceSupport.getShadowFormat().has_value() && deviceSupport.samplesDepth();
+    const bool canTransmit = deviceSupport.getShadowFormat().has_value() && deviceSupport.samplesDepth();
+    view.transmits = view.transmissiveDraws > 0 && canTransmit && !view.cells;
     view.split = view.weightedDraws > 0 || view.transmits || view.blendsAdded || view.splatDraws > 0;
-    degradations.add(Degradation3D::Kind::Transmission, view.transmits ? 0 : view.transmissiveDraws, deviceSupport.getReason(Degradation3D::Kind::Transmission));
+    degradations.add(Degradation3D::Kind::Transmission, canTransmit ? 0 : view.transmissiveDraws, deviceSupport.getReason(Degradation3D::Kind::Transmission));
 }
 
 // A view whose camera names effects keeps a G-buffer of its size, a depth image and an image of normals and roughness of one sample, and the images of the light of the screen that its effects write, while an image that they do not write leaves. A view with transmissive surfaces keeps one too, whose depth they read to find where the light behind them comes from, on a device that samples the depth images it draws into. Where its effects read the motion, it keeps a second depth image for the frame before and the motion image, where the device draws half floats, and where they read the light of the frame before, an image of it. A view that makes any of them starts its history over.
@@ -4709,8 +4752,8 @@ void Renderer3D::State::listDraw(View& view, const Draw& draw, const RenderWorld
         }
     }
 
-    view.digest = fold(fold(fold(fold(fold(view.digest, draw.place), draw.submesh), draw.level), draw.pass), static_cast<std::uint8_t>(draw.fade));
-    if (foldSurface(view, instances.meshes[draw.place], material)) {
+    view.digest.value = fold(fold(fold(fold(fold(view.digest.value, draw.place), draw.submesh), draw.level), draw.pass), static_cast<std::uint8_t>(draw.fade));
+    if (foldSurface(view.digest, instances.meshes[draw.place], material)) {
         askLevels(view, draw, instances, material);
     }
 
@@ -4796,7 +4839,7 @@ void Renderer3D::State::takeReflectionEnvironment(View& view, const lighting3d::
     }
 
     found->listed = true;
-    view.digest = fold(fold(view.digest, environment.getId()), environment.getVersion());
+    view.digest.value = fold(fold(view.digest.value, environment.getId()), environment.getVersion());
 }
 
 // A view of a group camera reflects what the draws of its leader reflect. The environments that no draw of the frame lists leave the view, and the others take their bakes of the frame, which a device that bakes no environments leaves empty, so their draws reflect the environment of the view.
@@ -4817,7 +4860,7 @@ void Renderer3D::State::prepareReflectionEnvironments(View& view) {
     std::erase_if(view.reflectionEnvironments, [](const ReflectionEnvironment& reflection) { return !reflection.listed; });
     for (ReflectionEnvironment& reflection : view.reflectionEnvironments) {
         reflection.bake = environments.request(reflection.environment, frame);
-        view.digest = fold(view.digest, reflection.bake ? reflection.bake->revision : 0U);
+        view.digest.value = fold(view.digest.value, reflection.bake ? reflection.bake->revision : 0U);
     }
 }
 
@@ -4916,16 +4959,15 @@ void Renderer3D::State::cull(View& view) const {
     view.softDraws = 0;
     view.splatDraws = 0;
     view.readsTime = false;
-    view.previousDigest = view.digest;
-    view.digest = 0;
-    view.readsTargets = false;
-    view.digest = fold(view.digest, view.world->getLightsVersion());
-    view.digest = fold(view.digest, std::bit_cast<std::uint32_t>(getViewPixelsPerPoint(view)));
+    view.previousDigest = view.digest.value;
+    view.digest = {};
+    view.digest.value = fold(view.digest.value, view.world->getLightsVersion());
+    view.digest.value = fold(view.digest.value, std::bit_cast<std::uint32_t>(getViewPixelsPerPoint(view)));
     foldCamera(view);
     for (const DecalCandidate& candidate : view.decals) {
         const RenderWorld3D::DecalOptions& decal = view.world->getDecals()[candidate.place].options;
         for (const graphics::Texture* texture : {&decal.baseColorTexture, &decal.normalTexture, &decal.ormTexture, &decal.emissiveTexture}) {
-            foldTexture(view, *texture);
+            foldTexture(view.digest, *texture);
         }
     }
 
@@ -4982,7 +5024,7 @@ void Renderer3D::State::cull(View& view) const {
 
     sortDraws(view.draws);
     view.stream.clear();
-    joinRuns(view.draws, view.stream, instances, false, view.receiverLayers);
+    joinRuns(view.draws, view.stream, instances, false, view.receiverLayers, view.cells != nullptr);
     for (std::size_t tile = 0; tile < view.casters.size(); ++tile) {
         std::vector<Draw>& casters = view.casters[tile];
         casters.clear();
@@ -5364,6 +5406,10 @@ void Renderer3D::State::classify(View& view, const RenderWorld3D::Instances& ins
                 continue;
             }
 
+            if (view.cells && !drawsInCell(view, instances, place)) {
+                continue;
+            }
+
             const LodGroups3D::Member* member = instances.getMember(place);
             if (member != nullptr && !getMemberStep(view, member->group, member->level)) {
                 continue;
@@ -5550,8 +5596,8 @@ void Renderer3D::State::gatherCasters(View& view, std::size_t tile, std::span<co
         casters.push_back(makeCaster(caster, instances));
         const Mesh3D& mesh = instances.meshes[caster.place];
         const Material3D& material = getMaterial(instances.materials[caster.place], mesh.getSubmeshes(caster.level)[caster.submesh].material);
-        view.digest = fold(fold(fold(fold(view.digest, tile), caster.place), caster.submesh), caster.level);
-        if (foldSurface(view, mesh, material)) {
+        view.digest.value = fold(fold(fold(fold(view.digest.value, tile), caster.place), caster.submesh), caster.level);
+        if (foldSurface(view.digest, mesh, material)) {
             askCutoutLevels(material);
         }
     }
@@ -5607,9 +5653,8 @@ void Renderer3D::State::follow(View& view, const View& leader) const {
     view.readsTime = leader.readsTime;
 
     // The view draws what its leader draws, with the background and the effects of its own camera.
-    view.previousDigest = view.digest;
+    view.previousDigest = view.digest.value;
     view.digest = leader.digest;
-    view.readsTargets = leader.readsTargets;
     foldCamera(view);
 
     view.stream.clear();
@@ -5845,14 +5890,14 @@ void Renderer3D::State::keepLevels(View& view) {
 }
 
 // The draws of a run of instances that share a submesh, a mesh and a material, which the sort leaves next to each other, become one draw of every instance of the run, whose records a stream lays out one after another. Blended surfaces keep a draw for each instance, since they draw in the order of their distance, and so does a batched instance, which draws the copies of its batch, while casters draw depth alone, in any order. The instances of a run take the same decals, by the layers that the decals of the view ask for.
-void Renderer3D::State::joinRuns(std::vector<Draw>& draws, Stream& stream, const RenderWorld3D::Instances& instances, bool casters, std::uint32_t receiverLayers) const {
+void Renderer3D::State::joinRuns(std::vector<Draw>& draws, Stream& stream, const RenderWorld3D::Instances& instances, bool casters, std::uint32_t receiverLayers, bool apart) const {
     std::size_t kept = 0;
     std::size_t index = 0;
     while (index < draws.size()) {
         Draw run = draws[index];
         const bool blended = (run.key >> 62U) >= static_cast<std::uint64_t>(Queue::Blend);
         std::size_t end = index + 1;
-        if ((casters || !blended) && !instances.batches[run.place].batched) {
+        if (!apart && (casters || !blended) && !instances.batches[run.place].batched) {
             while (end < draws.size() && sharesDraw(draws[end], run, instances, receiverLayers)) {
                 ++end;
             }
@@ -5877,7 +5922,7 @@ void Renderer3D::State::joinRuns(std::vector<Draw>& draws, Stream& stream, const
 
     draws.resize(kept);
     const gpu::Device::Capabilities& capabilities = device.getGpu().getCapabilities();
-    if (deviceSupport.getTier() == Tier3D::Modern && capabilities.indirectBuffers && capabilities.indirectFirstInstance) {
+    if (!apart && deviceSupport.getTier() == Tier3D::Modern && capabilities.indirectBuffers && capabilities.indirectFirstInstance) {
         joinPools(draws, stream, instances, casters, receiverLayers);
     }
 }
@@ -6115,7 +6160,7 @@ void Renderer3D::State::requestReflectionProbes(View& view) {
         const RenderWorld3D::ReflectionProbe& reflection = view.world->getReflectionProbes()[view.reflectionProbes[index].place];
         if (const std::optional<ReflectionProbes3D::Light> light = reflectionProbes.request(view.world, reflection)) {
             writeReflectionProbe(reflection.probe, *light, std::span(view.lightRecords).subspan(first + index * kReflectionProbeRecords).first<kReflectionProbeRecords>());
-            view.digest = fold(view.digest, light->revision);
+            view.digest.value = fold(view.digest.value, light->revision);
         }
     }
 
@@ -6696,7 +6741,7 @@ void Renderer3D::State::cacheShadows() {
                 ShadowPlanner3D::setSlot(view.shadows.block, request.slot, entry.slot);
                 for (std::size_t other = 0; other < viewCount; ++other) {
                     if (views[other].leader == index) {
-                        views[other].digest = fold(views[other].digest, entry.digest);
+                        views[other].digest.value = fold(views[other].digest.value, entry.digest);
                     }
                 }
 
@@ -8073,6 +8118,10 @@ void Renderer3D::State::drawDepthSurface(const View& view, const Draw& draw, std
         applied.fade = draw.fade;
     }
 
+    if (view.cells) {
+        scissorCell(view, instances, draw);
+    }
+
     drawRange(getStream(view), draw, *range, copies, joins);
 }
 
@@ -8081,7 +8130,7 @@ void Renderer3D::State::collectOutlines(View& view) {
     view.outlineDraws.clear();
     view.outlineStyles.clear();
     view.outline.begin();
-    if (view.world->getOutlinedCount() == 0 || view.debugView != DebugView3D::None) {
+    if (view.world->getOutlinedCount() == 0 || view.debugView != DebugView3D::None || view.cells) {
         return;
     }
 
@@ -10171,6 +10220,10 @@ void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Ma
         applied.fade = draw.fade;
     }
 
+    if (view.cells) {
+        scissorCell(view, instances, draw);
+    }
+
     drawRange(getStream(view), draw, *range, copies, joins);
 }
 
@@ -10911,7 +10964,7 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     }
 
     const Camera3D& camera = shown == DebugView3D::None ? given : view.debugCamera;
-    const bool onScreen = sight.capture == 0 && composer.getCurrentDestination() == 0;
+    const bool onScreen = sight.capture == 0 && !sight.cells && composer.getCurrentDestination() == 0;
     const bool dynamic = sight.capture == 0 && !camera.renderHeight && camera.dynamicResolution.value_or(onScreen);
     const float scale = findScale(camera, sight.height) * (dynamic ? dynamicResolution.getScale() : 1.0F);
     const int width = scaleSide(sight.width, scale);
@@ -10943,6 +10996,7 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     view.slotFrame = view.drawnFrame == 0 ? 0 : view.slotFrame + 1;
     view.cuts = camera.cuts;
     view.capture = sight.capture;
+    view.cells = sight.cells;
     view.onScreen = onScreen;
     view.peak = view.onScreen ? screenHeadroom : 1.0F;
     view.wideGamut = view.onScreen && screenColorSpace == graphics::Texture::ColorSpace::DisplayP3 && camera.outputColorSpace == graphics::Texture::ColorSpace::Srgb;
@@ -10965,7 +11019,7 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     }
 
     const std::size_t into = composer.getCurrentDestination();
-    const bool writesTargetDepth = into != 0 && keepsDepth(composer.getCaptureTarget(into));
+    const bool writesTargetDepth = into != 0 && !sight.cells && keepsDepth(composer.getCaptureTarget(into));
     view.depthTarget = writesTargetDepth ? composer.getCaptureTarget(into) : graphics::RenderTarget{};
     view.tile = sight.capture != 0 ? scaleTile(sight.tile, scale) : ViewTile3D{.width = width, .height = height};
     view.areaTile = sight.capture != 0 ? sight.tile : ViewTile3D{.width = sight.width, .height = sight.height};
@@ -12402,6 +12456,116 @@ void Renderer3D::render(std::shared_ptr<RenderWorld3D> world, const Camera3D& ca
     render(std::move(world), camera, ViewOptions{});
 }
 
+// Every cell takes the light of the world, so a change of it reaches all of them. An environment whose first bake still works out its light keeps the cells drawing, which bakes it.
+void Renderer3D::findChangedCells(const RenderWorld3D& world, ViewCells3D& cells) {
+    requireRunning();
+    State& current = *state;
+    std::uint64_t light = State::fold(world.getLightsVersion(), std::bit_cast<std::uint32_t>(current.pixelsPerPoint));
+    bool moves = false;
+    if (const std::optional<lighting3d::Environment3D>& environment = world.getEnvironment()) {
+        const std::optional<EnvironmentBaker3D::Bake> bake = current.environments.request(*environment, current.frame);
+        light = State::fold(State::fold(State::fold(light, environment->getId()), environment->getVersion()), bake ? bake->revision : 0U);
+        light = State::fold(light, bake && bake->ambient ? 1U : 0U);
+        moves = bake && !bake->ambient;
+        for (const float value : {world.getEnvironmentRotation().x, world.getEnvironmentRotation().y, world.getEnvironmentRotation().z, world.getEnvironmentRotation().w}) {
+            light = State::fold(light, std::bit_cast<std::uint32_t>(value));
+        }
+    }
+
+    for (const auto& [name, entry] : current.passes) {
+        if (entry->isConnected() && !entry->isBlocked()) {
+            light = State::fold(State::fold(light, entry->value.material.getId()), entry->value.material.getVersion());
+        }
+    }
+
+    const std::size_t count = cells.getCapacity();
+    current.cellDigests.assign(count, {.value = light});
+    current.cellMoves.assign(count, moves ? 1 : 0);
+    const RenderWorld3D::Instances instances = world.getInstances();
+    for (std::uint32_t place = 0; place < instances.meshes.size(); ++place) {
+        const std::uint32_t cell = cells.findCell(instances.slots[place]);
+        if (cell != ViewCells3D::kNone && instances.visible[place] != 0 && current.foldInstance(current.cellDigests[cell], instances, place)) {
+            current.cellMoves[cell] = 1;
+        }
+    }
+
+    for (std::uint32_t cell = 0; cell < count; ++cell) {
+        if (cells.contains(cell)) {
+            cells.note(cell, current.cellDigests[cell].value, current.cellMoves[cell] != 0 || current.cellDigests[cell].readsTargets);
+        }
+    }
+}
+
+// A surface that reads the time or a texture that streams may show something else in every frame.
+bool Renderer3D::State::foldInstance(SurfaceDigest& digest, const RenderWorld3D::Instances& instances, std::uint32_t place) const {
+    // clang-format off
+    const auto foldFloats = [&digest](std::span<const float> values) {
+        for (const float value : values) {
+            digest.value = fold(digest.value, std::bit_cast<std::uint32_t>(value));
+        }
+    };
+    // clang-format on
+    const RenderWorld3D::Batch& batch = instances.batches[place];
+    const math::Color& tint = instances.tints[place];
+    const math::Vec4& custom = instances.customData[place];
+    foldFloats(instances.transforms[place].values);
+    foldFloats(std::array{tint.r, tint.g, tint.b, tint.a, custom.x, custom.y, custom.z, custom.w, instances.lodBiases[place]});
+    for (const math::Vec4& attribute : instances.attributes[place]) {
+        foldFloats(std::array{attribute.x, attribute.y, attribute.z, attribute.w});
+    }
+
+    const std::uint64_t flags = (std::uint64_t{instances.stencils[place]} << 8U) | (instances.shadowOnly[place] != 0 ? 1U : 0U);
+    digest.value = fold(fold(fold(digest.value, flags), instances.layers[place]), instances.deformVersions[place]);
+    digest.value = fold(fold(digest.value, batch.revision), batch.shown);
+    bool moves = false;
+    for (const Material3D& material : instances.materials[place]) {
+        moves = foldSurface(digest, instances.meshes[place], material) || readsTime(material) || moves;
+    }
+
+    return moves;
+}
+
+bool Renderer3D::renderCells(std::shared_ptr<RenderWorld3D> world, const Camera3D& camera, const std::shared_ptr<ViewCells3D>& cells, const math::Rect2D& area) {
+    requireRunning();
+    State& current = *state;
+    if (!current.drawing) {
+        throw std::logic_error("The cells of a 3D view draw only while the frame draws.");
+    }
+
+    if (!world || !cells) {
+        throw std::invalid_argument("The cells of a 3D view need a render world and the image that holds them.");
+    }
+
+    const bool plain = camera.effects.empty() && camera.post.effects.empty() && camera.antialiasing.empty() && !camera.autoExposure && !camera.stereo && camera.resolutionScale == 1.0F && !camera.renderHeight && !camera.dynamicResolution.value_or(false);
+    if (!plain || camera.clear != Camera3D::Clear::Color) {
+        throw std::invalid_argument("A camera that draws cells must clear to a color and take no effects, antialiasing by name, automatic exposure, stereo, resolution scale, render height or dynamic resolution, since those mix the pixels of cells next to each other.");
+    }
+
+    if (current.waitsForShaders()) {
+        current.waitingCells.push_back(cells);
+        return false;
+    }
+
+    const std::optional<State::Placement> placed = current.placeView(camera, area);
+    if (!placed) {
+        return false;
+    }
+
+    const State::Sight sight{
+        .camera = &camera,
+        .position = camera.position,
+        .width = static_cast<int>(placed->size.x),
+        .height = static_cast<int>(placed->size.y),
+        .viewMatrix = camera.getViewMatrix(),
+        .projection = camera.getProjectionMatrix(placed->size, current.depth.depthRange, current.depth.reversedDepth),
+        .area = placed->area,
+        .feedsWorld = true,
+        .cells = cells,
+    };
+    static_cast<void>(current.addView(world, sight, area, placed->samples, placed->format));
+    return true;
+}
+
 // A transition reaches the destination as an entry of its own, which renders no pass of its own before the destination draws. Its images take a depth that the device samples, which the 3D graphics plugin asks for where the device has it.
 void Renderer3D::drawTransition(const Transition& transition) {
     State& current = *state;
@@ -12974,7 +13138,7 @@ void Renderer3D::prepare(graphics::FrameComposer&) {
     }
 }
 
-void Renderer3D::upload(graphics::FrameComposer&) {
+void Renderer3D::upload(graphics::FrameComposer& composer) {
     State& current = *state;
     for (State::WorldBuffer& buffer : current.buffers) {
         if (!buffer.drawn) {
@@ -13015,6 +13179,30 @@ void Renderer3D::upload(graphics::FrameComposer&) {
 
     current.debugLines.upload(current.device);
 
+    // The views of cells reach no destination of the frame, so their passes join the graph here, before those of every entry, and whatever draws their images in the frame shows them as they are now.
+    for (std::size_t index = 0; index < current.viewCount; ++index) {
+        if (!current.views[index].cells) {
+            continue;
+        }
+
+        // clang-format off
+        composer.getRenderGraph().addStep("haylen-cells3d", [this, &composer, index](const graphics::RenderGraph&) {
+            renderView(composer, index);
+            state->landCells(state->views[index]);
+        });
+        // clang-format on
+    }
+
+    if (!current.waitingCells.empty()) {
+        // clang-format off
+        composer.getRenderGraph().addStep("haylen-cells3d", [&current](const graphics::RenderGraph&) {
+            for (const std::shared_ptr<ViewCells3D>& cells : current.waitingCells) {
+                current.clearCells(*cells);
+            }
+        });
+        // clang-format on
+    }
+
     // A view holds still while it draws through the camera and the matrices of the frame before, its world keeps its instances and its lights, it draws the same surfaces with the same meshes, materials and textures, none of which a render target, and the time of its world stays where it draws surface shaders, which may move with it.
     for (std::size_t index = 0; index < current.viewCount; ++index) {
         State::View& view = current.views[index];
@@ -13028,7 +13216,7 @@ void Renderer3D::upload(graphics::FrameComposer&) {
         const bool reflectionsKept = current.writeReflectionEnvironments(view);
         const bool lightsKept = view.writtenLights == view.lights && !view.recordsChanged && reflectionsKept;
         const bool timeKept = !view.readsTime || buffer.time == buffer.previousTime;
-        const bool drawsKept = view.digest == view.previousDigest && !view.readsTargets;
+        const bool drawsKept = view.digest.value == view.previousDigest && !view.digest.readsTargets;
         const bool still = view.history && view.cameraKept && lightsKept && timeKept && drawsKept && view.steadyProjection == view.previousSteadyProjection && view.viewMatrix == view.previousViewMatrix && !buffer.changed && !buffer.deformations.hasChanged();
         view.stillFrames = still ? view.stillFrames + 1 : 0;
 
@@ -13303,6 +13491,46 @@ void Renderer3D::State::drawOutput(const View& view, const graphics::FramePass& 
     gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(&turn, 1)));
     gpu.applyUniforms(kOutputBlock, std::as_bytes(std::span(&output, 1)));
     gpu.draw(0, 3, 1);
+}
+
+void Renderer3D::State::clearCells(ViewCells3D& cells) {
+    if (!cells.isEmpty()) {
+        return;
+    }
+
+    const gpu::Device::ColorAttachment color{.image = cells.getImage().getColorAttachment(0), .load = gpu::Device::Load::Clear, .clear = math::Color::transparent()};
+    composer.beginPass({.colors = std::span(&color, 1), .label = "haylen-cells3d-clear"});
+    composer.endPass();
+    ++stats.passes;
+    cells.finishClear();
+}
+
+void Renderer3D::State::landCells(View& view) {
+    ViewCells3D& cells = *view.cells;
+    clearCells(cells);
+    if (view.waiting) {
+        return;
+    }
+
+    const graphics::RenderTarget& image = cells.getImage();
+    const math::Vec2 size = image.getSize();
+    const gpu::Device::ColorAttachment color{.image = image.getColorAttachment(0), .load = gpu::Device::Load::Keep};
+    composer.beginPass({.colors = std::span(&color, 1), .label = "haylen-cells3d-pass"});
+    ++stats.passes;
+
+    gpu::Device& gpu = device.getGpu();
+    gpu.applyViewport(view.area);
+    const graphics::FramePass pass{.kind = graphics::FramePass::Kind::Image, .transparent = true, .color = image.getTexture().getFormat(), .bounds = {0.0F, 0.0F, size.x, size.y}};
+    const gpu::SurfaceTurn::Matrix turned = gpu::SurfaceTurn::turnClip(kIdentity, gpu.getPassTurns());
+    const TurnBlock turn{.turn = {turned[0], turned[1], turned[4], turned[5]}};
+    for (const std::uint32_t cell : cells.getChanged()) {
+        gpu.applyScissor(cells.getArea(cell));
+        drawOutput(view, pass, false, turn);
+        ++stats.drawCalls;
+    }
+
+    composer.endPass();
+    cells.finishDrawing();
 }
 
 // The output reads the light of the view, the color table of its grading, its automatic exposure, the light that its blended surfaces add to what lies behind it and the light of its surfaces without tone mapping, as its variant has them.
@@ -13736,10 +13964,12 @@ void Renderer3D::endFrame() noexcept {
         view.postEntries.clear();
         view.lockedExposure = {};
         view.depthTarget = {};
+        view.cells.reset();
     }
 
     debugDraw.finishFrame();
     current.viewCount = 0;
+    current.waitingCells.clear();
     current.eyePairs.clear();
     current.depthTargets.clear();
     current.shadowsHeld = 0;

@@ -1,0 +1,56 @@
+#pragma once
+
+#include <cstddef>
+#include <optional>
+#include <span>
+#include <vector>
+
+#include "haylen/3d/animation/Pose3D.hpp"
+#include "haylen/3d/graphics/Model3D.hpp"
+#include "haylen/math/Mat4.hpp"
+#include "haylen/math/Sphere3D.hpp"
+#include "haylen/math/Transform3D.hpp"
+
+namespace haylen::animation3d {
+class Clip3D;
+} // namespace haylen::animation3d
+
+namespace haylen::graphics3d {
+
+// Measures the upright cylinder around the up axis of a model that holds its meshes whole at any turn, at rest and through every clip of the model, which it plays on the processor in steps.
+class ModelReach3D final {
+  public:
+    // The radius of the cylinder and the heights of its ends over the origin of the model, in meters.
+    struct Reach {
+        float radius = 0.0F;
+        float bottom = 0.0F;
+        float top = 0.0F;
+    };
+
+    // Measures the scene that the file of the model shows, or nothing for a model without a mesh.
+    [[nodiscard]] static std::optional<Reach> measure(const Model3D& model);
+
+  private:
+    static constexpr float kStepsPerSecond = 15.0F;
+    static constexpr std::size_t kMaxSteps = 90;
+
+    explicit ModelReach3D(const Model3D& measured);
+
+    void rest();
+    void playClip(const animation3d::Clip3D& clip);
+    void readTrack(const animation3d::Clip3D& clip, std::size_t track, std::span<const float> values);
+    void addPose();
+    void addNode(std::size_t node, const math::Mat4& parent);
+    void addMesh(std::size_t node);
+    void add(const math::Sphere3D& sphere);
+
+    const Model3D& model;
+    std::vector<math::Transform3D> transforms;
+    std::vector<math::Mat4> matrices;
+    std::vector<std::vector<float>> weights;
+    std::vector<math::Mat4> palette;
+    std::optional<animation3d::Pose3D> pose;
+    std::optional<Reach> reach;
+};
+
+} // namespace haylen::graphics3d

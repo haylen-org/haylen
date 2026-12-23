@@ -63,15 +63,18 @@ using haylen::graphics3d::OccluderMesh3D;
 using haylen::graphics3d::RenderWorld3D;
 
 int RenderWorld3DBinding::renderWorld(lua_State* L) {
-    haylen::nodes::World& world = lua::nodes::WorldBinding::check(L, 1);
+    pushRenderWorld(L, lua::nodes::WorldBinding::check(L, 1));
+    return 1;
+}
+
+void RenderWorld3DBinding::pushRenderWorld(lua_State* L, haylen::nodes::World& world) {
     const std::shared_ptr<RenderWorld3D> held = lua::Runtime::getEngine(L).getService<haylen::graphics3d::Graphics3DPlugin>().getRenderWorld(world);
     if (lua::nodes::WorldBinding::pushPart(L, world, haylen::graphics3d::Graphics3DPlugin::kWorldPart)) {
-        return 1;
+        return;
     }
 
     lua::Userdata::emplace<RenderWorld3D>(L, held);
     lua::nodes::WorldBinding::keepPart(L, world, haylen::graphics3d::Graphics3DPlugin::kWorldPart, -1);
-    return 1;
 }
 
 RenderWorld3D& RenderWorld3DBinding::checkWorld(lua_State* L, int index) {

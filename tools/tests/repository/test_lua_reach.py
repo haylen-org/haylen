@@ -62,6 +62,7 @@ class LuaReachTest:
             "haylen/3d/animation/TwoBoneIk3D.hpp": "Lua makes the skeleton modifier of the kind `twoBone` from the description of `animator:addModifier`, which names its settings.",
             "haylen/3d/gltf/DracoEncoder.hpp": "A C++ plugin may provide an encoder of its own through it, and Lua writes compressed models with the option `compress` of the export.",
             "haylen/3d/gltf/DracoPlugin.hpp": "The program of an app adds the plugin before any Lua runs, and Lua asks for its compression with the value `draco` of the option `compress`.",
+            "haylen/3d/graphics/ViewCells3D.hpp": "A renderer of a C++ plugin draws the cells of an image of its own with it, and Lua draws models into cells through `graphics3d.newModelAtlas`.",
             "haylen/3d/navigation/CrowdBackend3D.hpp": "A backend of 3D navigation implements it for the crowds of its meshes, and Lua moves those crowds through `Crowd3D`, which calls it.",
             "haylen/3d/navigation/NavMeshBackend3D.hpp": "A backend of 3D navigation implements it for the meshes it bakes, and Lua walks those meshes through `NavMesh3D`, which calls it.",
             "haylen/3d/navigation/recast/Recast3DPlugin.hpp": "The program of an app adds the plugin before any Lua runs, and Lua bakes and walks its meshes with the backend `recast` through `haylen.navigation3d`.",

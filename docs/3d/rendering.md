@@ -769,7 +769,7 @@ local connection = graphics3d.addPass('foam', {material = foam, layers = 1, tags
 Nothing of a view reaches the GPU while the app draws. The frame composer draws the whole frame once every hook ran, as the [frame composition](../graphics/rendering.md#frame-composition) describes, and 3D has this part in it:
 
 1. **Prepare.** The renderer draws the [occluders](performance.md#occluders) of every view on the processor, picks the instances that show with their levels of detail and plans the lights and their shadows. Then it writes the lists of draws and makes the images that the views need.
-2. **Views.** Each view draws after the passes of the [render graph](../graphics/rendering.md#the-render-graph), in the order the app asked for the views and the 2D canvases. The environments that changed bake before the first view.
+2. **Views.** Each view draws after the passes of the [render graph](../graphics/rendering.md#the-render-graph), in the order the app asked for the views and the 2D canvases. The environments that changed bake before the first view, and the cells of the [model atlases](model-atlases.md) that changed draw into their pages before the canvases that show them.
 3. **Screen.** One pass puts the images of the views, the 2D canvases and the GUIs over each other by their `order`, and the outputs on other displays follow.
 4. **Present.** The device presents the frame, and the XR plugin hands the images of the eyes to the runtime of the headset.
 
@@ -848,7 +848,7 @@ A [GPU capture](../tools/developer-tools.md#gpu-captures) shows the passes of ea
 | `haylen-surfaces3d` | Light the surfaces of the view, then weigh and reveal its blended surfaces, and draw its surfaces without tone mapping. |
 | `haylen-post3d` | Run the effects of the lens, each in a group of its name, such as `bloom`, then the antialiasing, the history, the exposure, the resolution scale and the display. |
 
-The bake of environments draws in the group `haylen-environments3d` before the first view, and the image of each view reaches the screen in the group `haylen-screen` of the frame. The groups follow the steps that draw in the frame, so a view without effects has no `haylen-effects3d`:
+The bake of environments draws in the group `haylen-environments3d` before the first view, the cells of a [model atlas](model-atlases.md) draw in the group `haylen-cells3d`, and the image of each view reaches the screen in the group `haylen-screen` of the frame. The groups follow the steps that draw in the frame, so a view without effects has no `haylen-effects3d`:
 
 ```lua
 local async = require('async')

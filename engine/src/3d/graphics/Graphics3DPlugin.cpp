@@ -702,6 +702,14 @@ math::Vec2 Graphics3DPlugin::getViewSize(core::Engine& engine, const Camera3D& c
 
 // The debug drawings fill the views that the app drew before the captures add views of their own, and post the labels of the views on the screen before the debug plugin draws them. A frame whose views or captures wait for the shader packages of 3D shows without them, and a frame whose environment waits for the light of its first bake shows it without its ambient light, so either is incomplete and the splash screen stays.
 void Graphics3DPlugin::renderOverlay(core::Engine& engine, const core::Plugin::StageContext&) {
+    if (engine.isDrawing()) {
+        for (const std::weak_ptr<ModelAtlas3D>& held : modelAtlases) {
+            if (const std::shared_ptr<ModelAtlas3D> atlas = held.lock()) {
+                atlas->draw();
+            }
+        }
+    }
+
     renderer.drawDebug(worldInspector ? Renderer3D::DebugDrawer([this](DebugDraw3D& draw) { worldInspector->mark(draw); }) : nullptr);
     renderer.drawCaptures();
     if (engine.isDrawing()) {
@@ -743,7 +751,13 @@ void Graphics3DPlugin::requestFrames(core::Engine& engine, const core::Plugin::S
 }
 
 bool Graphics3DPlugin::isMoving() const {
-    return renderer.isRunning() && (renderer.isSettling() || renderer.isCapturing() || renderer.isReadingShaders() || renderer.isCompilingPipelines() || renderer.isBakingEnvironments() || renderer.isCapturingReflectionProbes());
+    // clang-format off
+    const bool draws = std::ranges::any_of(modelAtlases, [](const std::weak_ptr<ModelAtlas3D>& held) {
+        const std::shared_ptr<ModelAtlas3D> atlas = held.lock();
+        return atlas && atlas->isDrawing();
+    });
+    // clang-format on
+    return draws || (renderer.isRunning() && (renderer.isSettling() || renderer.isCapturing() || renderer.isReadingShaders() || renderer.isCompilingPipelines() || renderer.isBakingEnvironments() || renderer.isCapturingReflectionProbes()));
 }
 
 const Shaders3D& Graphics3DPlugin::getShaders() const {
@@ -766,6 +780,12 @@ void Graphics3DPlugin::moveSounds(core::Engine&, const core::Plugin::StageContex
 }
 
 void Graphics3DPlugin::syncMeshes(core::Engine&, const core::Plugin::StageContext&) {
+    for (const std::weak_ptr<ModelAtlas3D>& held : modelAtlases) {
+        if (const std::shared_ptr<ModelAtlas3D> atlas = held.lock()) {
+            atlas->prepare();
+        }
+    }
+
     mesh->sync();
 }
 
@@ -1036,6 +1056,14 @@ std::shared_ptr<Captions3D> Graphics3DPlugin::createCaptions(const Captions3D::O
     }
 
     return std::make_shared<Captions3D>(panels, options, std::move(owner));
+}
+
+std::shared_ptr<ModelAtlas3D> Graphics3DPlugin::createModelAtlas(core::Engine& engine, ModelAtlas3D::Options options, const core::Lifetime& owner) {
+    checkRunning();
+    std::erase_if(modelAtlases, [](const std::weak_ptr<ModelAtlas3D>& atlas) { return atlas.expired(); });
+    auto made = std::make_shared<ModelAtlas3D>(engine, *this, std::move(options), owner);
+    modelAtlases.push_back(made);
+    return made;
 }
 
 std::shared_ptr<const nodes::ComponentType> Graphics3DPlugin::getGuiPanelType() const noexcept {

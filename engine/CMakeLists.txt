@@ -1694,6 +1694,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/AntialiasingMaterial3D.cpp
     src/3d/graphics/Antialiasings3DService.cpp
     src/3d/graphics/Ascii3D.cpp
+    src/3d/graphics/AtlasModel3D.cpp
     src/3d/graphics/Bend3D.cpp
     src/3d/graphics/Billboard3D.cpp
     src/3d/graphics/BillboardInstance3D.cpp
@@ -1707,6 +1708,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/CameraComponent3D.cpp
     src/3d/graphics/Captions3D.cpp
     src/3d/graphics/CameraTransition3D.cpp
+    src/3d/graphics/CellShelves3D.cpp
     src/3d/graphics/ColorLook3D.cpp
     src/3d/graphics/ColorVision3D.cpp
     src/3d/graphics/ContactShadows3D.cpp
@@ -1799,6 +1801,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/MeshTools3D.cpp
     src/3d/graphics/Mirror3D.cpp
     src/3d/graphics/Model3D.cpp
+    src/3d/graphics/ModelAtlas3D.cpp
     src/3d/graphics/ModelData3D.cpp
     src/3d/graphics/ModelMerger3D.cpp
     src/3d/graphics/ModelShape3D.cpp
@@ -1807,6 +1810,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/ModelPrefabs3D.cpp
     src/3d/graphics/ModelExport3D.cpp
     src/3d/graphics/ModelExporter3D.cpp
+    src/3d/graphics/ModelReach3D.cpp
     src/3d/graphics/ModelScene3D.cpp
     src/3d/graphics/ModelMeshes3D.cpp
     src/3d/graphics/ModelMaterials3D.cpp
@@ -1910,6 +1914,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/VertexLayout3D.cpp
     src/3d/graphics/SoundTrack3D.cpp
     src/3d/graphics/VideoTrack3D.cpp
+    src/3d/graphics/ViewCells3D.cpp
     src/3d/graphics/ViewFace3D.cpp
     src/3d/graphics/ViewGizmo3D.cpp
     src/3d/graphics/VertexAnimation3D.cpp
