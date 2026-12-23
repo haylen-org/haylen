@@ -263,12 +263,12 @@ end
 
 ### Lens
 
-The lens adds the marks that a real lens and film leave on the image, in one pass: `distortion` bends the image like a wide or a long lens, `chromaticAberration` splits the colors toward the corners, `sharpen` sharpens the edges that the antialiasing softened, a `vignette` darkens the corners with its `vignetteSmoothness` and `vignetteRoundness`, and `grain` adds the grain of film of `grainSize` pixels. The built-in `'lens'` changes nothing, so an app makes its own with `graphics3d.newLens`. The grain changes in every frame, so while it shows, the renderer keeps an app that redraws on change drawing.
+The lens adds the marks that a real lens and film leave on the image, in one pass: `distortion` bends the image, below 0 bulging it out as a wide lens does and above 0 pinching it in as a long lens does, while the image always fills the view, `chromaticAberration` splits the colors toward the corners, `sharpen` sharpens the edges that the antialiasing softened, a `vignette` darkens the corners with its `vignetteSmoothness` and `vignetteRoundness`, and `grain` adds the grain of film of `grainSize` pixels. The built-in `'lens'` changes nothing, so an app makes its own with `graphics3d.newLens`. The grain changes in every frame, so while it shows, the renderer keeps an app that redraws on change drawing.
 
 ```lua
 local graphics3d = require('haylen.graphics3d')
 
-local film = graphics3d.newLens({distortion = 0.1, chromaticAberration = 0.005, vignette = 0.5, vignetteRoundness = 1, grain = 0.1})
+local film = graphics3d.newLens({distortion = -0.1, chromaticAberration = 0.005, vignette = 0.5, vignetteRoundness = 1, grain = 0.1})
 graphics3d.addPostEffect('film', film, {owner = self})
 camera.post = {effects = {'bloom', 'film'}}
 ```

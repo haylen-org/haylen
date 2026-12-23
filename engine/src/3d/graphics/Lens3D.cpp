@@ -1,5 +1,6 @@
 #include "haylen/3d/graphics/Lens3D.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <format>
@@ -109,12 +110,14 @@ std::vector<std::string> Lens3D::getTileChanges(int reach, const PostSettings3D&
     return {std::format("The distortion and the chromatic aberration of the lens move a pixel by at most {} pixels.", reach)};
 }
 
-// The bend scales the image so its corners reach the corners of the view again where it bulges out, whose corners it would otherwise pull in. A view of two eyes draws the lens of each eye around the middle of its own image, in passes of two views.
+// The bend scales the image so it fills the view: an image that bulges out reads the farthest at its corners, which then show its corners, and one that pinches in at the middles of its nearest edges, which then show those middles. A view of two eyes draws the lens of each eye around the middle of its own image, in passes of two views.
 Lens3D::Result Lens3D::render(const Frame& frame) {
     State& current = *state;
     graphics::Shader& shader = CameraEffect3D::loadShader(current.device, frame.shaders, current.shader);
     const Options& options = pickOptions(frame.settings, current.options);
-    const float scale = options.distortion < 0.0F ? 1.0F / (1.0F + options.distortion) : 1.0F;
+    const float aspect = static_cast<float>(frame.tile.width) / static_cast<float>(frame.tile.height);
+    const float nearestEdge = std::min(aspect * aspect, 1.0F) / (aspect * aspect + 1.0F);
+    const float scale = options.distortion < 0.0F ? 1.0F / (1.0F - options.distortion) : 1.0F + options.distortion * nearestEdge;
     const auto seed = frame.reducedMotion ? 0.0F : static_cast<float>(frame.frame % State::kSeedCycle);
     const State::Block block{
         .rows = CameraEffect3D::getRows(frame),

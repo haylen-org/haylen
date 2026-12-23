@@ -27,7 +27,7 @@ vec2 camera3d_bound(vec2 move, float reach) {
 
 @fs lens3d_fs
 @include_block haylen_stereo3d
-// The lens: the split of the colors as a share of half the height of the image at its corners, the bend, which bulges the image out below 0 and pinches it in above 0, the scale that fills the view again after the bend, and the share of sharpening. The vignette: its darkening, the share of the way from the middle of each edge that it fades over and how round it is, from the shape of the image at 0 to a circle at 1. The grain: its strength, its size in pixels, its seed, which changes every frame unless the motion is reduced, and the most pixels the view reads away from a pixel, 0 for no bound.
+// The lens: the split of the colors as a share of half the height of the image at its corners, the bend, which bulges the image out below 0 and pinches it in above 0, the scale that keeps every lookup of the bend inside the image, so it fills the view, and the share of sharpening. The vignette: its darkening, the share of the way from the middle of each edge that it fades over and how round it is, from the shape of the image at 0 to a circle at 1. The grain: its strength, its size in pixels, its seed, which changes every frame unless the motion is reduced, and the most pixels the view reads away from a pixel, 0 for no bound.
 layout(binding=0) uniform lens3d_params {
     vec4 place;
     vec4 view;
@@ -56,7 +56,8 @@ void main() {
     vec2 from_center = (camera3d_image_pixel(place) - half_size) / half_size.y;
     float corner = dot(aspect, aspect);
     float spread = dot(from_center, from_center) / corner;
-    vec2 bent = from_center * (1.0 + lens.y * spread) * lens.z;
+    float bend = lens.y < 0.0 ? 1.0 - lens.y * spread : 1.0 / (1.0 + lens.y * spread);
+    vec2 bent = from_center * bend * lens.z;
 
     vec2 move = camera3d_bound((bent - from_center) * half_size.y, grain.w);
     vec2 split = camera3d_bound(bent * lens.x * half_size.y, grain.w);

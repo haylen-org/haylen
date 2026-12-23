@@ -42,7 +42,7 @@ CameraEffects.calls = {
     motion = "graphics3d.newMotionBlur({intensity = 1})",
     zoom = "graphics3d.newRadialBlur({mode = 'zoom', strength = 0.15})",
     spin = "graphics3d.newRadialBlur({mode = 'spin', strength = 0.08})",
-    film = "graphics3d.newLens({chromaticAberration = 0.012, distortion = 0.15, vignette = 0.55, grain = 0.25, sharpen = 0.3})",
+    film = "graphics3d.newLens({chromaticAberration = 0.012, distortion = -0.15, vignette = 0.55, grain = 0.25, sharpen = 0.3})",
 }
 
 function CameraEffects:enter()
@@ -65,7 +65,7 @@ function CameraEffects:enter()
         motion = graphics3d.newMotionBlur({intensity = 1}),
         zoom = graphics3d.newRadialBlur({mode = 'zoom', strength = 0.15}),
         spin = graphics3d.newRadialBlur({mode = 'spin', strength = 0.08}),
-        film = graphics3d.newLens({chromaticAberration = 0.012, distortion = 0.15, vignette = 0.55, grain = 0.25, sharpen = 0.3}),
+        film = graphics3d.newLens({chromaticAberration = 0.012, distortion = -0.15, vignette = 0.55, grain = 0.25, sharpen = 0.3}),
     }
     for name, effect in pairs(self.effects) do
         graphics3d.addPostEffect(name, effect, {owner = self})
