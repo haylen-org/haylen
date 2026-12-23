@@ -571,7 +571,6 @@ void ModelCopies3D::Change::refreshTree(nodes::NodeTree& tree) const {
     }
 }
 
-// A component outside the copies that shows a mesh of the model, which the app gave it, takes the mesh of the same place in the new file, and keeps it when the new file has fewer meshes.
 void ModelCopies3D::Change::refreshStrokes(std::size_t from, std::size_t to, const nodes3d::Node3D& node) const {
     const std::shared_ptr<const LineData3D> lines = ModelInstancer3D::getLines(after, to);
     const std::shared_ptr<const PointData3D> points = ModelInstancer3D::getPoints(after, to);
@@ -600,7 +599,7 @@ void ModelCopies3D::Change::refreshLines(nodes::ComponentPool& components) const
     auto& pool = static_cast<LineComponent3D::Pool&>(components);
     const std::size_t meshes = std::min(before.getMeshes().size(), after.getMeshes().size());
     for (std::size_t index = 0; index < pool.size(); ++index) {
-        std::shared_ptr<const LineData3D>& data = pool.getSource(index);
+        std::shared_ptr<const LineData3D>& data = pool.getSource(index).data;
         for (std::size_t mesh = 0; data && mesh < meshes; ++mesh) {
             if (before.getLines(mesh) == data) {
                 data = after.getLines(mesh);
@@ -626,6 +625,7 @@ void ModelCopies3D::Change::refreshPoints(nodes::ComponentPool& components) cons
     }
 }
 
+// A component outside the copies that shows a mesh of the model, which the app gave it, takes the mesh of the same place in the new file, and keeps it when the new file has fewer meshes.
 void ModelCopies3D::Change::refreshMeshes(nodes::ComponentPool& components) const {
     auto& pool = static_cast<MeshComponent3D::Pool&>(components);
     const std::span<const Mesh3D> previous = before.getMeshes();

@@ -51,15 +51,12 @@ int Lines3DBinding::addLines(lua_State* L) {
     const lua::Options fields(L, 2, {kFields, kDataFields, Strokes3DBinding::kDrawFields});
 
     Lines3D::Options options;
-    readData(L, fields);
     if (fields.push("data")) {
-        if (!scratch.points.empty()) {
-            throw std::invalid_argument("Lines take their \"points\", or in \"data\" the lines whose points they share, and not both.");
-        }
-
+        Strokes3DBinding::refuseData(L, fields, kDataFields, "Lines");
         options.data = lua::Userdata::check<Lines3D>(L, -1).getOptions().data;
         lua_pop(L, 1);
     } else {
+        readData(L, fields);
         options.data = std::make_shared<const LineData3D>(std::move(scratch));
     }
 

@@ -72,21 +72,25 @@ std::shared_ptr<const Material3D> StrokeKit3D::getPointMaterial(const PointLook&
 }
 
 // An owner of the data tells it apart also once its memory goes to other data, which its address would not.
+bool StrokeKit3D::MeshEntry::shows(const std::shared_ptr<const void>& other) const noexcept {
+    return !data.owner_before(other) && !other.owner_before(data);
+}
+
 Mesh3D StrokeKit3D::getMesh(const std::shared_ptr<const void>& data, float reach, core::FunctionRef<Mesh3D()> build) {
     std::erase_if(meshes, [](const MeshEntry& entry) { return entry.data.expired(); });
 
-    // clang-format off
-    const auto shows = [&data, reach](const MeshEntry& entry) {
-        return entry.reach == reach && !entry.data.owner_before(data) && !data.owner_before(entry.data);
-    };
-    // clang-format on
-    if (const auto found = std::ranges::find_if(meshes, shows); found != meshes.end()) {
+    const auto found = std::ranges::find_if(meshes, [&data, reach](const MeshEntry& entry) { return entry.reach == reach && entry.shows(data); });
+    if (found != meshes.end()) {
         return found->mesh;
     }
 
     Mesh3D mesh = build();
     meshes.push_back({.data = data, .reach = reach, .mesh = mesh});
     return mesh;
+}
+
+void StrokeKit3D::forgetMeshes(const std::shared_ptr<const void>& data) noexcept {
+    std::erase_if(meshes, [&data](const MeshEntry& entry) { return entry.shows(data); });
 }
 
 Mesh3D StrokeKit3D::createMesh(const MeshData3D& data, bool dynamic) {

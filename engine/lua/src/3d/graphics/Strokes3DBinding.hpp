@@ -14,6 +14,7 @@
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
+#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/math/Color.hpp"
@@ -33,6 +34,9 @@ class Strokes3DBinding final {
 
     // How many entries of each float buffer the data takes, which the option `count` gives, or nothing for all of them.
     [[nodiscard]] static std::optional<std::size_t> readCount(lua_State* L, const lua::Options& fields);
+
+    // Raises for an option of the data in a table that names other lines or points in `data`, whose data comes whole. The text `kind` names what the table makes, `Lines` or `Points`.
+    static void refuseData(lua_State* L, const lua::Options& fields, lua::Table::FieldNames names, std::string_view kind);
 
     // Read a list of the data, whose storage the next call reuses: a table of values, or a float buffer with three numbers for each point, four for each color or one for each number, one entry after another. A list that the options lack comes out empty.
     static void readList(lua_State* L, const lua::Options& fields, const char* name, std::optional<std::size_t> count, std::vector<haylen::math::Vec3>& into);

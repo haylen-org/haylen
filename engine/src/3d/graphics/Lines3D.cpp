@@ -204,11 +204,12 @@ void Lines3D::setDashOffset(float value) {
     state->changed = true;
 }
 
-// The options and the lines hold the data that the lines wrote, so a third holder keeps what it got and the lines write into new data.
+// The options and the lines hold the data that the lines wrote, so a third holder keeps what it got and the lines write into new data. Data that a holder which left had shared still has its mesh in the kit, which the write outdates.
 void Lines3D::setData(const LineData3D& value) {
     constexpr long kHolders = 2;
     value.validate();
     if (state->own && state->own.use_count() == kHolders) {
+        state->kit->forgetMeshes(state->own);
         *state->own = value;
     } else {
         state->own = std::make_shared<LineData3D>(value);

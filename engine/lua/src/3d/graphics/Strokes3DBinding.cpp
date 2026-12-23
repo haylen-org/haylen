@@ -27,6 +27,15 @@ void Strokes3DBinding::readDraw(const lua::Options& fields, haylen::graphics3d::
     fields.read("pickable", draw.pickable);
 }
 
+void Strokes3DBinding::refuseData(lua_State* L, const lua::Options& fields, lua::Table::FieldNames names, std::string_view kind) {
+    for (const std::string_view name : names) {
+        if (fields.push(name.data())) {
+            lua_pop(L, 1);
+            throw std::invalid_argument(std::format("{} with \"data\" share everything about the points of others, so they take no \"{}\" of their own.", kind, name));
+        }
+    }
+}
+
 std::optional<std::size_t> Strokes3DBinding::readCount(lua_State* L, const lua::Options& fields) {
     if (!fields.push("count")) {
         return std::nullopt;

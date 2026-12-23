@@ -4,7 +4,6 @@
 
 #include <cstddef>
 #include <optional>
-#include <stdexcept>
 #include <utility>
 
 #include "3d/graphics/Billboard3DBinding.hpp"
@@ -38,15 +37,12 @@ int Points3DBinding::addPoints(lua_State* L) {
     const lua::Options fields(L, 2, {kFields, kDataFields, Strokes3DBinding::kDrawFields});
 
     Points3D::Options options;
-    readData(L, fields);
     if (fields.push("data")) {
-        if (!scratch.points.empty()) {
-            throw std::invalid_argument("Points take their \"points\", or in \"data\" the points of the world that they share them with, and not both.");
-        }
-
+        Strokes3DBinding::refuseData(L, fields, kDataFields, "Points");
         options.data = lua::Userdata::check<Points3D>(L, -1).getOptions().data;
         lua_pop(L, 1);
     } else {
+        readData(L, fields);
         options.data = std::make_shared<const PointData3D>(std::move(scratch));
     }
 

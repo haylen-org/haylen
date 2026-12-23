@@ -68,7 +68,8 @@ TEST_F(Strokes3DTest, RefusesLinesAndPointsThatNothingCanDraw) {
     EXPECT_NE(lua("world:addLines({points = path, thickness = 4})").find("Unknown option \"thickness\"."), std::string::npos);
     EXPECT_NE(lua("world:addLines({points = path, join = 'sharp'})").find("sharp"), std::string::npos);
     EXPECT_NE(lua("world:addPoints({points = path, sizes = {1}})").find("sizes"), std::string::npos);
-    EXPECT_NE(lua("world:addPoints({points = path, data = world:addPoints({points = path})})").find("and not both"), std::string::npos);
+    EXPECT_NE(lua("world:addPoints({points = path, data = world:addPoints({points = path})})").find("take no \"points\" of their own"), std::string::npos);
+    EXPECT_NE(lua("world:addLines({widths = {1, 2, 3}, data = world:addLines({points = path})})").find("take no \"widths\" of their own"), std::string::npos);
 }
 
 // A tap finds lines and points near it by a threshold in points of the screen or in meters, and a hit tells the segment or the point that it met, counted from 1.
@@ -103,6 +104,14 @@ TEST_F(Strokes3DTest, ShowsThemAtNodes) {
     fixture.frames(1);
     EXPECT_EQ(lua("return tostring(tree:pick(camera, 50, 50, {destination = view})) .. ' ' .. tree:pick(camera, 52, 65, {destination = view}).node.name"), "nil orbit");
     EXPECT_NE(lua("graphics3d.setLineData(cloud, {points = path})").find("need a component of the type \"lines3d\""), std::string::npos);
+
+    // Points from code stay while other values change, and points of the values leave with an empty list.
+    fixture.runLua("ring:set('width', 4) cloud:set('points', {m.vec3(0, 0, 0)})");
+    fixture.frames(1);
+    EXPECT_EQ(draw(), "2");
+    fixture.runLua("ring:set('points', {m.vec3(-2, 0, 0), m.vec3(2, 0, 0)}) ring:set('points', {}) cloud:set('points', {})");
+    fixture.frames(1);
+    EXPECT_EQ(draw(), "0");
 }
 
 } // namespace haylen::lua::graphics3d

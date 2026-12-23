@@ -58,7 +58,7 @@ void LineComponent3D::setData(const nodes::Component& component, std::shared_ptr
     settings.starts.clear();
     settings.closed = false;
     settings.segments = false;
-    pool.getSource(place.index) = std::move(data);
+    pool.getSource(place.index) = {.data = std::move(data)};
     pool.apply(place.index);
 }
 
@@ -87,21 +87,28 @@ LineData3D LineComponent3D::makeData(const Settings& settings) {
 
 LineComponent3D::Pool::Pool(const LineComponent3D& lineType, nodes3d::NodeTree3D& owner) : BillboardPool3D(lineType, lineType.meshes, owner), kit(lineType.kit) {}
 
-// The points of the values take the place of data from code, and stay as they are while other values change.
+// The points of the values take the place of data from code, and stay as they are while other values change. Values without points leave data from code as it is.
 void LineComponent3D::Pool::refresh(Entry& entry) {
     const Settings& settings = entry.settings;
-    if (!settings.points.empty() && !(entry.source && holds(settings, *entry.source))) {
-        entry.source = std::make_shared<const LineData3D>(makeData(settings));
+    Source& source = entry.source;
+    if (!settings.points.empty()) {
+        if (!source.data || !holds(settings, *source.data)) {
+            source.data = std::make_shared<const LineData3D>(makeData(settings));
+        }
+
+        source.fromValues = true;
+    } else if (source.fromValues) {
+        source = {};
     }
 
-    if (!entry.source) {
+    if (!source.data) {
         release(entry);
         entry.drawn.reset();
         return;
     }
 
     Lines3D::Options options{
-        .data = entry.source,
+        .data = source.data,
         .width = settings.width,
         .join = settings.join,
         .cap = settings.cap,

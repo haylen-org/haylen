@@ -134,6 +134,15 @@ TEST_F(Lines3DTest, WritesMovingPointsIntoAMeshOfItsOwn) {
     EXPECT_GE(own.getBox().max.y, 9.25F);
     EXPECT_EQ(shared->points[2], (math::Vec3{2.0F, 0.0F, 0.0F}));
 
+    // Lines that shared the moving points and left keep none of them for those that share them after the next move.
+    const std::shared_ptr<Lines3D> gone = add({.data = first->getOptions().data, .width = 0.5F, .draw = {.screenSize = false}});
+    world.removePart(*gone);
+    gone->setOptions({});
+    data.points[2] = {2.0F, 20.0F, 0.0F};
+    first->setData(data);
+    static_cast<void>(add({.data = first->getOptions().data, .width = 0.5F, .draw = {.screenSize = false}}));
+    EXPECT_GE(world.getInstances().meshes.back().getBox().max.y, 20.0F);
+
     first->setData({});
     world.prepareParts();
     EXPECT_EQ(world.size(), 1U);

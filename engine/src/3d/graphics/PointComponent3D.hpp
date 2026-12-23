@@ -50,9 +50,10 @@ class PointComponent3D final : public nodes::ComponentType {
         static void describe(core::TypeBuilder<Settings>& type);
     };
 
-    // What a component draws with besides its values: its data, which other components may share, and its texture.
+    // What a component draws with besides its values: its data, which other components may share, whether the data came from the points of its values, and its texture.
     struct Source {
         std::shared_ptr<const PointData3D> data{};
+        bool fromValues = false;
         graphics::Texture texture{};
     };
 
@@ -92,6 +93,9 @@ class PointComponent3D final : public nodes::ComponentType {
   private:
     static constexpr std::array<nodes::Dimension, 1> kDimensions{nodes::Dimension::ThreeD};
     static constexpr std::array<nodes::Phase, 1> kPhases{nodes::Phase::AfterTransforms};
+
+    // Whether the component holds the points of the data.
+    [[nodiscard]] static bool holds(const Settings& settings, const PointData3D& data) noexcept;
 
     std::shared_ptr<const MeshComponent3D> meshes;
     std::shared_ptr<StrokeKit3D> kit;

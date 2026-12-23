@@ -3835,7 +3835,7 @@ local sign = world:addText({text = 'Harbor', style = {size = 40, color = '#FFFFE
 
 ### world:addLines(options)
 
-Adds [`Lines3D`](#lines3d) and returns them. The table `options` takes every property of lines besides the read-only ones, the options of [`lines:setData`](#linessetdatadata) and `data`, other `Lines3D` whose points these share. An unknown key raises `Unknown option "<key>".`, `points` together with `data` raise `Lines take their "points", or in "data" the lines whose points they share, and not both.`, and a value that no lines take raises one of the errors of [Lines3D](#lines3d).
+Adds [`Lines3D`](#lines3d) and returns them. The table `options` takes every property of lines besides the read-only ones, the options of [`lines:setData`](#linessetdatadata) and `data`, other `Lines3D` whose points these share. An unknown key raises `Unknown option "<key>".`, `data` together with any option of `lines:setData` raises `Lines with "data" share everything about the points of others, so they take no "<option>" of their own.`, and a value that no lines take raises one of the errors of [Lines3D](#lines3d).
 
 ```lua
 local orbit = world:addLines({points = circle, closed = true, width = 1.5, dashes = {6, 4}})
@@ -3844,7 +3844,7 @@ local farther = world:addLines({data = orbit, width = 1.5, transform = m.compose
 
 ### world:addPoints(options)
 
-Adds [`Points3D`](#points3d) and returns them. The table `options` takes every property of points besides the read-only ones, the options of [`points:setData`](#pointssetdatadata) and `data`, other `Points3D` whose points these share. An unknown key raises `Unknown option "<key>".`, `points` together with `data` raise `Points take their "points", or in "data" the points of the world that they share them with, and not both.`, and a value that no points take raises one of the errors of [Points3D](#points3d).
+Adds [`Points3D`](#points3d) and returns them. The table `options` takes every property of points besides the read-only ones, the options of [`points:setData`](#pointssetdatadata) and `data`, other `Points3D` whose points these share. An unknown key raises `Unknown option "<key>".`, `data` together with any option of `points:setData` raises `Points with "data" share everything about the points of others, so they take no "<option>" of their own.`, and a value that no points take raises one of the errors of [Points3D](#points3d).
 
 ```lua
 local stars = world:addPoints({points = positions, sizes = sizes, color = {r = 1, g = 0.95, b = 0.8, a = 1}})
@@ -6752,8 +6752,8 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `The sizes of the points of 3D must be finite numbers of 0 or more.` | Raised by [Points3D](#points3d), as its section explains. |
 | `The rotations of the points of 3D must be finite numbers.` | Raised by [Points3D](#points3d), as its section explains. |
 | `The points of 3D hold <count> positions and <count> <list>. Give one for each point, or none.` | Raised by [Points3D](#points3d), as its section explains. |
-| `Lines take their "points", or in "data" the lines whose points they share, and not both.` | Raised by `world:addLines`, as its section explains. |
-| `Points take their "points", or in "data" the points of the world that they share them with, and not both.` | Raised by `world:addPoints`, as its section explains. |
+| `Lines with "data" share everything about the points of others, so they take no "<option>" of their own.` | Raised by `world:addLines`, as its section explains. |
+| `Points with "data" share everything about the points of others, so they take no "<option>" of their own.` | Raised by `world:addPoints`, as its section explains. |
 | `The lines of a node need a component of the type "lines3d".` | Raised by `graphics3d.setLineData`, as its section explains. |
 | `The points of a node need a component of the type "points3d".` | Raised by `graphics3d.setPointData`, as its section explains. |
 | `A panel of GUIs in the world needs the plugin "haylen.ui". Take it out of "engine.remove" in "haylen.json" to use it.` | Raised by `world:addGuiPanel`, as its section explains. |

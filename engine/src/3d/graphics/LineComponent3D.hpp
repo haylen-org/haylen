@@ -46,7 +46,13 @@ class LineComponent3D final : public nodes::ComponentType {
         static void describe(core::TypeBuilder<Settings>& type);
     };
 
-    class Pool final : public BillboardPool3D<Settings, std::shared_ptr<const LineData3D>, Lines3D> {
+    // What a component draws with besides its values: its data, which other components may share, and whether the data came from the points of its values.
+    struct Source {
+        std::shared_ptr<const LineData3D> data{};
+        bool fromValues = false;
+    };
+
+    class Pool final : public BillboardPool3D<Settings, Source, Lines3D> {
       public:
         Pool(const LineComponent3D& lineType, nodes3d::NodeTree3D& owner);
 

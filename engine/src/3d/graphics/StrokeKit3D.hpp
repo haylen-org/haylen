@@ -65,6 +65,9 @@ class StrokeKit3D final {
     // The mesh of the data, which the function builds for the first part that asks. The parts whose drawing reaches as far past the data share it, since the reach grows its bounds.
     [[nodiscard]] Mesh3D getMesh(const std::shared_ptr<const void>& data, float reach, core::FunctionRef<Mesh3D()> build);
 
+    // Lets go of the meshes of data that its owner is about to write in place, since they show what the data held before.
+    void forgetMeshes(const std::shared_ptr<const void>& data) noexcept;
+
     [[nodiscard]] Mesh3D createMesh(const MeshData3D& data, bool dynamic);
     void updateMesh(Mesh3D& mesh, const MeshData3D& data);
 
@@ -90,6 +93,8 @@ class StrokeKit3D final {
         std::weak_ptr<const void> data{};
         float reach = 0.0F;
         Mesh3D mesh{};
+
+        [[nodiscard]] bool shows(const std::shared_ptr<const void>& other) const noexcept;
     };
 
     // Only the settings that reach a material tell two apart, so parts that differ in their layers share one.

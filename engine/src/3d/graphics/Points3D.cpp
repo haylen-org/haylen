@@ -154,11 +154,12 @@ void Points3D::setColor(math::Color value) {
     state->changed = true;
 }
 
-// The options and the points hold the data that the points wrote, so a third holder keeps what it got and the points write into new data.
+// The options and the points hold the data that the points wrote, so a third holder keeps what it got and the points write into new data. Data that a holder which left had shared still has its mesh in the kit, which the write outdates.
 void Points3D::setData(const PointData3D& value) {
     constexpr long kHolders = 2;
     value.validate();
     if (state->own && state->own.use_count() == kHolders) {
+        state->kit->forgetMeshes(state->own);
         *state->own = value;
     } else {
         state->own = std::make_shared<PointData3D>(value);

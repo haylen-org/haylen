@@ -53,7 +53,9 @@ void PointComponent3D::setData(const nodes::Component& component, std::shared_pt
     settings.colors.clear();
     settings.sizes.clear();
     settings.rotations.clear();
-    pool.getSource(place.index).data = std::move(data);
+    Source& source = pool.getSource(place.index);
+    source.data = std::move(data);
+    source.fromValues = false;
     pool.apply(place.index);
 }
 
@@ -78,29 +80,39 @@ std::unique_ptr<nodes::ComponentPool> PointComponent3D::createPool(nodes::NodeTr
     return std::make_unique<Pool>(*this, static_cast<nodes3d::NodeTree3D&>(tree));
 }
 
+bool PointComponent3D::holds(const Settings& settings, const PointData3D& data) noexcept {
+    return settings.points == data.points && settings.colors == data.colors && settings.sizes == data.sizes && settings.rotations == data.rotations;
+}
+
 PointComponent3D::Pool::Pool(const PointComponent3D& pointType, nodes3d::NodeTree3D& owner) : BillboardPool3D(pointType, pointType.meshes, owner), kit(pointType.kit), assets(pointType.assets) {}
 
-// The points of the values take the place of data from code, and stay as they are while other values change.
+// The points of the values take the place of data from code, and stay as they are while other values change. Values without points leave data from code as it is.
 void PointComponent3D::Pool::refresh(Entry& entry) {
     const Settings& settings = entry.settings;
-    std::shared_ptr<const PointData3D>& data = entry.source.data;
-    const bool same = data && settings.points == data->points && settings.colors == data->colors && settings.sizes == data->sizes && settings.rotations == data->rotations;
-    if (!settings.points.empty() && !same) {
-        data = std::make_shared<const PointData3D>(PointData3D{.points = settings.points, .colors = settings.colors, .sizes = settings.sizes, .rotations = settings.rotations});
+    Source& source = entry.source;
+    if (!settings.points.empty()) {
+        if (!source.data || !holds(settings, *source.data)) {
+            source.data = std::make_shared<const PointData3D>(PointData3D{.points = settings.points, .colors = settings.colors, .sizes = settings.sizes, .rotations = settings.rotations});
+        }
+
+        source.fromValues = true;
+    } else if (source.fromValues) {
+        source.data.reset();
+        source.fromValues = false;
     }
 
-    graphics::ComponentTextures::resolve(assets, entry.source.texture, settings.texture, settings.filter, settings.wrap);
-    if (!data) {
+    graphics::ComponentTextures::resolve(assets, source.texture, settings.texture, settings.filter, settings.wrap);
+    if (!source.data) {
         release(entry);
         entry.drawn.reset();
         return;
     }
 
     Points3D::Options options{
-        .data = data,
+        .data = source.data,
         .size = settings.size,
         .shape = settings.shape,
-        .texture = entry.source.texture,
+        .texture = source.texture,
         .rotation = settings.rotation,
         .color = settings.color,
         .draw = settings.draw,
