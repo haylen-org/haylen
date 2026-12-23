@@ -1138,12 +1138,16 @@ void Ui::addTheme(ui::Theme theme) {
 
     if (backend && (name == themeName || name == themes.find(themeName)->second.getHighContrast())) {
         setTheme(themeName);
+    }
+
+    // The nodes that draw a subtree with a registered theme of their own follow it when it is added again, such as from its file, on the screen and on every surface, also while it is the high contrast variant that does not show.
+    if (!replaced || !components) {
         return;
     }
 
-    // The nodes that draw a subtree with a registered theme of their own follow it when it is added again, such as from its file.
-    if (replaced && components) {
-        context->changeTheme(*replaced, *components);
+    context->changeTheme(*replaced, *components);
+    for (const std::unique_ptr<ui::SurfaceRunner>& runner : surfaces) {
+        runner->getContext().changeTheme(*replaced, *components);
     }
 }
 
