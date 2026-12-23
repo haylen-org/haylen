@@ -92,6 +92,9 @@ class Updater final {
     // The requests of the installs that run, such as one that the engine started by itself next to one of the app.
     std::set<std::uint64_t> downloads;
     std::uint64_t checks = 0;
+
+    // The number of cancels so far, which a step of a check or an install that runs on a pool compares once it returns, since it holds no transfer that a cancel could end.
+    std::uint64_t cancels = 0;
 };
 
 } // namespace haylen::content

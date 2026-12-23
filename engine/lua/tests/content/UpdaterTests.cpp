@@ -868,6 +868,24 @@ TEST_F(UpdaterTest, LetsBackgroundWorkHoldOneRequestAndTheForegroundGoFirst) {
     EXPECT_EQ(server.getMostConcurrent(), 2) << "The second background request waits for the first, while the foreground one runs next to it.";
 }
 
+// A cancel right after the start of an install meets it while it still checks the room of the device, before any download exists that could end.
+TEST_F(UpdaterTest, CancelsAnInstallBeforeItsDownloadStarts) {
+    publish(makeUpdate(2));
+    const std::unique_ptr<Client> client = connect();
+    const haylen::content::UpdateOffer offer = requireOffer(*client);
+    server.clearExchanges();
+
+    std::optional<std::optional<haylen::content::Error>> result;
+    client->updater->install(offer, {}, [&result](std::optional<haylen::content::Error> error) { result.emplace(std::move(error)); });
+    client->updater->cancel();
+    ASSERT_TRUE(pumpUntil([&result] { return result.has_value(); }));
+    ASSERT_TRUE(*result);
+    EXPECT_EQ((*result)->getCode(), haylen::content::Error::Code::NetworkCancelled);
+    EXPECT_EQ(server.getSentBytes(), 0U);
+
+    EXPECT_FALSE(install(*client, offer)) << "The next install starts afresh.";
+}
+
 TEST_F(UpdaterTest, SharesOneDownloadAmongRequestsAndKeepsItForTheOnesThatStay) {
     publish(makeUpdate(2));
     const std::unique_ptr<Client> client = connect();

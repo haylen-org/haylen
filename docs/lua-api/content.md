@@ -341,7 +341,7 @@ end)
 
 #### content.cancel()
 
-Stops the check or the download that runs, and its promise rejects with `networkCancelled`. The bytes that arrived stay for the next attempt.
+Stops the check or the download that runs, and its promise rejects with `networkCancelled`. The bytes that arrived stay for the next attempt. A check that waits for the content key of a key provider ends once the provider answered.
 
 ```lua
 local content = require('haylen.content')
