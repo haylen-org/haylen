@@ -2,7 +2,7 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (131 tasks) | DOING (32 tasks) | BLOCKED (13 tasks) | REVIEW (1 task) | TESTING (33 tasks) | DONE (537 tasks, 30 days) |
+| TODO (132 tasks) | DOING (32 tasks) | BLOCKED (13 tasks) | REVIEW (1 task) | TESTING (33 tasks) | DONE (537 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-010 · Estabilização do texto, da ferramenta, dos samples e revisão geral](#kb-010)**<br>🟠 high · `epic` · 9/10 | **[KB-358 · Revisão profunda da organização da engine inteira, para crescer certo](#kb-358)**<br>🔴 critical · `epic` · 10/10 | **[KB-662 · O Music Streaming aparece no CarPlay como app de áudio e no Android Auto como app de mídia](#kb-662)**<br>🔴 critical · `feature` · 7/10 | **[KB-457 · Completar a publicação do Runner no iOS, no tvOS e no Android com screenshots de marketing](#kb-457)**<br>🟠 high · `task` · 6/10 | **[KB-151 · Gizmos de transformação em tempo de execução e o gizmo de eixos no canto da visão, que mostra a orientação da…](#kb-151)**<br>🔴 critical · `feature` · 5/10 | **[KB-765 · Testes da engine para o que nenhum teste prova ainda nos cartões terminados em dezembro](#kb-765)**<br>🟠 high · `test` · 8/10 |
 | **[KB-011 · Limpeza de legibilidade em todos os arquivos da engine](#kb-011)**<br>🟠 high · `feature` · 3/10 | **[KB-365 · Contrato de plugins v2: serviços por interface, estágios com nome e o app que troca ou tira um plugin embutido](#kb-365)**<br>🔴 critical · `refactor` · 9/10 | **[KB-663 · O Ride Hailing aparece no Android Auto como app de navegação com o mapa da cidade](#kb-663)**<br>🔴 critical · `feature` · 7/10 | — | **[KB-477 · Bloco 1 da GUI: base no renderizador 2D e a fonte padrão fora do Dear ImGui](#kb-477)**<br>🔴 critical · `feature` · 6/10 | **[KB-763 · Uma instância 3D com escala espelhada desenha as faces do lado certo](#kb-763)**<br>🟠 high · `bug` · 5/10 |
@@ -127,15 +127,15 @@
 | **[KB-747 · O contrato do editor web dá a depuração que uma página permite](#kb-747)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-279 · Rolagem aninhada com o resto do gesto e a velocidade certa](#kb-279)**<br>🟡 medium · `feature` · 7/10 |
 | **[KB-767 · Testes de UI dos samples do repositório de plugins que cartões terminados pedem](#kb-767)**<br>🟡 medium · `test` · 5/10 | — | — | — | — | **[KB-278 · Layouts](#kb-278)**<br>🟡 medium · `feature` · 7/10 |
 | **[KB-770 · Quadros de câmera do Android importam sem cópia no OpenGL ES e nos formatos do fabricante](#kb-770)**<br>🟡 medium · `bug` · 4/10 | — | — | — | — | **[KB-259 · Bloco docs/xr/ com índice e guias](#kb-259)**<br>🟡 medium · `feature` · 3/10 |
-| **[KB-001 · Arte, samples e jogos](#kb-001)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | **[KB-254 · Testes Lua de cada módulo 3D](#kb-254)**<br>🟡 medium · `test` · 3/10 |
-| **[KB-004 · Recursos e problemas comuns de jogos 2D](#kb-004)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | **[KB-251 · Testes de conformidade de GPU para cada recurso novo da RHI no haylen-gpu-tests, em todas as APIs](#kb-251)**<br>🟡 medium · `test` · 7/10 |
-| **[KB-288 · Documentação final e repositório sem passado](#kb-288)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | **[KB-250 · Organização dos testes do 3D](#kb-250)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-289 · README.md final, revisto quando todo o resto estiver pronto](#kb-289)**<br>🟢 low · `docs` · 3/10 | — | — | — | — | **[KB-237 · O manifesto do SDK registra por fatia os runtimes de XR que ela traz e o esquema sdk.schema.json os descreve…](#kb-237)**<br>🟡 medium · `feature` · 3/10 |
-| **[KB-290 · Documentação completa em docs](#kb-290)**<br>🟢 low · `docs` · 3/10 | — | — | — | — | **[KB-236 · Backends com 3D e XR](#kb-236)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-291 · Revisão final do AGENTS.md, do KANBAN.md, do README.md, de docs, dos comentários e de todo arquivo do…](#kb-291)**<br>🟢 low · `task` · 5/10 | — | — | — | — | **[KB-233 · Ferramenta de host haylen-model em engine/tools/model/, no SDK de desktop ao lado do haylen-content e listada…](#kb-233)**<br>🟡 medium · `feature` · 7/10 |
-| **[KB-464 · Efeitos de antialiasing 3D escritos num shader, junto do KB-462](#kb-464)**<br>🟢 low · `feature` · 3/10 | — | — | — | — | **[KB-228 · Camadas com máscaras de ossos nas animações de esqueleto 2D, no mesmo modelo do animador 3D. Testes](#kb-228)**<br>🟡 medium · `feature` · 3/10 |
-| **[KB-546 · Sample Smart Home com app de relógio](#kb-546)**<br>🟢 low · `feature` · 6/10 | — | — | — | — | **[KB-227 · Malhas justas a partir do alfa dos sprites](#kb-227)**<br>🟡 medium · `feature` · 3/10 |
-| — | — | — | — | — | **[KB-226 · Partículas 2D na GPU no nível moderno, com a simulação de hoje na CPU como caminho do portátil e o estado…](#kb-226)**<br>🟡 medium · `feature` · 3/10 |
+| **[KB-771 · Plugin `push-notifications` com o serviço de push de cada sistema](#kb-771)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | **[KB-254 · Testes Lua de cada módulo 3D](#kb-254)**<br>🟡 medium · `test` · 3/10 |
+| **[KB-001 · Arte, samples e jogos](#kb-001)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | **[KB-251 · Testes de conformidade de GPU para cada recurso novo da RHI no haylen-gpu-tests, em todas as APIs](#kb-251)**<br>🟡 medium · `test` · 7/10 |
+| **[KB-004 · Recursos e problemas comuns de jogos 2D](#kb-004)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | **[KB-250 · Organização dos testes do 3D](#kb-250)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-288 · Documentação final e repositório sem passado](#kb-288)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | **[KB-237 · O manifesto do SDK registra por fatia os runtimes de XR que ela traz e o esquema sdk.schema.json os descreve…](#kb-237)**<br>🟡 medium · `feature` · 3/10 |
+| **[KB-289 · README.md final, revisto quando todo o resto estiver pronto](#kb-289)**<br>🟢 low · `docs` · 3/10 | — | — | — | — | **[KB-236 · Backends com 3D e XR](#kb-236)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-290 · Documentação completa em docs](#kb-290)**<br>🟢 low · `docs` · 3/10 | — | — | — | — | **[KB-233 · Ferramenta de host haylen-model em engine/tools/model/, no SDK de desktop ao lado do haylen-content e listada…](#kb-233)**<br>🟡 medium · `feature` · 7/10 |
+| **[KB-291 · Revisão final do AGENTS.md, do KANBAN.md, do README.md, de docs, dos comentários e de todo arquivo do…](#kb-291)**<br>🟢 low · `task` · 5/10 | — | — | — | — | **[KB-228 · Camadas com máscaras de ossos nas animações de esqueleto 2D, no mesmo modelo do animador 3D. Testes](#kb-228)**<br>🟡 medium · `feature` · 3/10 |
+| **[KB-464 · Efeitos de antialiasing 3D escritos num shader, junto do KB-462](#kb-464)**<br>🟢 low · `feature` · 3/10 | — | — | — | — | **[KB-227 · Malhas justas a partir do alfa dos sprites](#kb-227)**<br>🟡 medium · `feature` · 3/10 |
+| **[KB-546 · Sample Smart Home com app de relógio](#kb-546)**<br>🟢 low · `feature` · 6/10 | — | — | — | — | **[KB-226 · Partículas 2D na GPU no nível moderno, com a simulação de hoje na CPU como caminho do portátil e o estado…](#kb-226)**<br>🟡 medium · `feature` · 3/10 |
 | — | — | — | — | — | **[KB-225 · Campo de distância 2D da cena](#kb-225)**<br>🟡 medium · `feature` · 3/10 |
 | — | — | — | — | — | **[KB-217 · Protocolo de checagem de XR em docs/tools/hardware-testing.md](#kb-217)**<br>🟡 medium · `feature` · 5/10 |
 | — | — | — | — | — | **[KB-216 · Empacotamento de XR nos backends](#kb-216)**<br>🟡 medium · `feature` · 5/10 |
@@ -3985,7 +3985,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 5
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** Os modelos `unlit`, `lambert`, `blinnPhong`, `toon`, `hair`, `shadowOnly`, `normal`, `depth`, `distance` e `matcap` estão no `main`, com o reflexo e a refração por mapa de ambiente e o pelo por cascas, com densidade, comprimento e vento. Os pontos e as linhas estão no KB-083 e no KB-204, e os sprites no KB-102. Falta o contorno do `toon` pelo casco invertido.
+- **Progress:** Os modelos de luz, o pelo por cascas e o contorno pelo casco invertido estão no `main` e revisados. Falta o contorno como recurso do `graphics3d.features`, para um app sem contorno não pagar por ele.
 
 #### Description
 
@@ -22906,6 +22906,42 @@ Um buffer que a GPU não amostra continua com um erro claro.
 
 - None
 
+### KB-771
+
+- **Title:** Plugin `push-notifications` com o serviço de push de cada sistema
+- **Status:** todo
+- **Type:** feature
+- **Priority:** medium
+- **Complexity:** 7
+- **Parent:** [KB-021](#kb-021)
+
+#### Description
+
+Pedido do dono em 2026-12-23. O push do repositório de plugins existe só pelo plugin de um serviço de terceiro, no iOS, iPadOS, Android e web, então um app no Mac, na Apple TV, no Vision Pro ou no Windows não recebe push, e quem não usa aquele serviço fica sem push nos aparelhos da Apple e na web.
+
+Um plugin `push-notifications` no repositório de plugins fala direto com o serviço de cada sistema, com uma API só em Lua:
+
+- Apple (iOS, iPadOS, Mac Catalyst, macOS, tvOS e visionOS): Apple Push Notification service, com o direito `aps-environment` e o token do aparelho. A Apple TV recebe só o que o tvOS mostra, e os docs dizem o que é.
+- Windows: Windows Push Notification Services, com o canal do app.
+- Web: Push API com um service worker do plugin e a chave VAPID do app, também com a página fechada.
+- Android: o serviço de push do Google Play, que é o caminho do sistema, sem depender de outro plugin.
+- Linux: o sistema não tem um serviço de push, então cada chamada falha com `unsupported` e a frase que diz isso.
+
+O app registra, recebe o endereço que o seu servidor usa (o token, o canal ou a assinatura) e o evento quando ele muda, cancela o registro, ouve cada mensagem que chega com o app aberto e o toque que abre o app. A permissão e os toques vêm do plugin das notificações locais, sem um segundo dono do delegado do sistema. O plugin de push que já existe continua para quem usa o serviço dele, e um app com os dois para com um erro claro.
+
+Começa depois dos cards da meta de dezembro.
+
+#### Acceptance criteria
+
+- [ ] A mesma API em Lua funciona em cada plataforma da lista, e onde o sistema não tem push ela falha com `unsupported` e diz por quê.
+- [ ] O app recebe o endereço do aparelho, a sua troca, as mensagens e o toque que abriu o app fechado.
+- [ ] Um app que lista este plugin e o outro plugin de push para na preparação com uma frase que diz para escolher um.
+- [ ] O `README.md` do plugin mostra a configuração de cada plataforma e um exemplo do envio pelo servidor, e o sample tem testes de UI onde o simulador recebe push.
+
+#### Attachments
+
+- None
+
 <!-- KANBAN:CARDS:END -->
 
 ## Working agreements
@@ -22930,7 +22966,7 @@ Um buffer que a GPU não amostra continua com um erro claro.
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-771. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-772. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.
