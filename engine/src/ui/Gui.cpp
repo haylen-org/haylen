@@ -380,7 +380,7 @@ void Gui::set(Component& component, const core::Json& changes) {
 
     // A fresh component of the same kind takes the current state and then the changes first, as the node will, so a bad value never leaves the node half updated.
     const std::unique_ptr<Component> checked = registry.create(component.getKind());
-    checked->apply(component.getProperties());
+    checked->apply(component.getKindDescriptor().writeSettings(component));
     checked->apply(changes);
     checked->compile(registry);
     component.checkReplacement(*checked);

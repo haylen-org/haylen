@@ -77,6 +77,17 @@ core::Json KindDescriptor::write(const Component& component) const {
     return values;
 }
 
+core::Json KindDescriptor::writeSettings(const Component& component) const {
+    core::Json values = base != nullptr ? base->writeSettings(component) : core::Json::object();
+    for (const Property& property : properties) {
+        if (!property.getOptions().readOnly) {
+            property.write(component, values);
+        }
+    }
+
+    return values;
+}
+
 void KindDescriptor::writePlayerValues(const Component& component, core::Json& values) const {
     for (const KindDescriptor* level = this; level != nullptr; level = level->base) {
         for (const Property& property : level->properties) {

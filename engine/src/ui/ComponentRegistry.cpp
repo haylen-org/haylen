@@ -93,6 +93,7 @@ core::Connection ComponentRegistry::add(std::string kind, Kind description, core
             .maximum = range ? range->max : std::numeric_limits<double>::infinity(),
             .unit = typed.getUnit(),
             .flags = typed.getFlags(),
+            .readOnly = typed.isReadOnly(),
         };
         descriptor->properties.emplace_back(typed.getName(), options, &readTyped, &writeTyped, &typed);
     }

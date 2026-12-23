@@ -45,6 +45,9 @@ class KindDescriptor final {
 
         // Whether the person changes the property by using the node, such as the value of a slider, which a collection cell keeps in the field of its item.
         bool player = false;
+
+        // Whether the node alone sets the property, such as the diagnostics of a code editor, so a tree or a change that sets it is refused.
+        bool readOnly = false;
     };
 
     class Property final {
@@ -159,8 +162,11 @@ class KindDescriptor final {
     // Reads every property that the values of the reader hold into the node, those of every kind first.
     void read(PropertyReader& reader, Component& component) const;
 
-    // Writes the current value of every property of the node, which reads back into the same node.
+    // Writes the current value of every property of the node.
     [[nodiscard]] core::Json write(const Component& component) const;
+
+    // Writes the current value of every property that is not read-only, which reads back into the same node.
+    [[nodiscard]] core::Json writeSettings(const Component& component) const;
 
     // Writes the properties that the person changes by using the node, such as the `checked` of a toggle.
     void writePlayerValues(const Component& component, core::Json& values) const;

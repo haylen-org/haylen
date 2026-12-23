@@ -35,7 +35,7 @@ void CodeEditor::describe(KindBuilder<CodeEditor>& builder) {
     builder.property<&CodeEditor::folding>("folding", {.invalidation = Invalidation::kLayout, .flags = inspected});
     builder.property<&CodeEditor::minimap>("minimap", {.invalidation = Invalidation::kLayout, .flags = inspected});
     builder.custom<&CodeEditor::readDecorations, &CodeEditor::writeDecorations>("decorations", {.invalidation = Invalidation::kPaint});
-    builder.custom<&CodeEditor::readDiagnostics, &CodeEditor::writeDiagnostics>("diagnostics");
+    builder.custom<&CodeEditor::readDiagnostics, &CodeEditor::writeDiagnostics>("diagnostics", {.readOnly = true});
     builder.custom<&CodeEditor::readCompare, &CodeEditor::writeCompare>("compare", {.invalidation = Invalidation::kLayout});
 }
 
