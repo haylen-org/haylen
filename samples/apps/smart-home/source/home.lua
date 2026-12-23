@@ -40,6 +40,16 @@ Home.scenes = {
 Home.sceneOrder = {'home', 'away', 'movie', 'night'}
 Home.startScene = 'home'
 
+-- The devices of each room that turn on and off, which the watch lists: the lights of every room, the blinds, which count as on while they are open, and the washer.
+Home.devices = {
+    {id = 'living.lights', room = 'living', kind = 'lights', text = 'Lights'},
+    {id = 'living.blinds', room = 'living', kind = 'blinds', text = 'Blinds'},
+    {id = 'kitchen.lights', room = 'kitchen', kind = 'lights', text = 'Lights'},
+    {id = 'kitchen.washer', room = 'kitchen', kind = 'washer', text = 'Washer'},
+    {id = 'bedroom.lights', room = 'bedroom', kind = 'lights', text = 'Lights'},
+    {id = 'office.lights', room = 'office', kind = 'lights', text = 'Lights'},
+}
+
 -- The entry sensor, bell and parcel notifications share the activity history.
 Home.events = {
     {icon = 'bell', title = 'Doorbell rang', detail = 'Front door'},
@@ -201,6 +211,7 @@ function Home:update(dt)
         washer.left = washer.left - minutes
         if washer.left <= 0 then
             washer.left, washer.running = 0, false
+            self.revision = self.revision + 1
             self:notify('The laundry cycle finished.')
         end
     end
@@ -263,6 +274,10 @@ function Home:applyScene(id)
     self:notify(Home.scenes[id].text .. ' scene is active.')
 end
 
+function Home:sceneText()
+    return self.scene and Home.scenes[self.scene].text or 'Custom scene'
+end
+
 function Home:room(id)
     for _, room in ipairs(self.rooms) do
         if room.id == id then
@@ -319,6 +334,84 @@ function Home:toggleWasher()
         washer.left = washer.total
     end
     washer.running = not washer.running
+    self.revision = self.revision + 1
+end
+
+function Home:setBlinds(position)
+    self.blinds = position
+    self:customize()
+end
+
+function Home:deviceOn(device)
+    if device.kind == 'blinds' then
+        return self.blinds > 0
+    elseif device.kind == 'washer' then
+        return self.washer.running
+    end
+    return self:room(device.room).on
+end
+
+-- What a device does now, in the few words that a watch has room for.
+function Home:deviceState(device)
+    if device.kind == 'blinds' then
+        return self.blinds > 0 and string.format('%d%% open', self.blinds) or 'Closed'
+    elseif device.kind == 'washer' then
+        return self.washer.running and 'Washing' or (self.washer.left > 0 and 'Paused' or 'Ready')
+    end
+    local room = self:room(device.room)
+    return room.on and string.format('%d%%', room.level) or 'Off'
+end
+
+-- Turns the device with the id on or off and returns whether the home has it. A device that is that way already stays as it is, so a request that arrives twice changes nothing the second time.
+function Home:setDevice(id, on)
+    for _, device in ipairs(Home.devices) do
+        if device.id == id then
+            if self:deviceOn(device) == on then
+                return true
+            end
+            if device.kind == 'blinds' then
+                self:setBlinds(on and 100 or 0)
+            elseif device.kind == 'washer' then
+                self:toggleWasher()
+            else
+                self:setRoomPower(self:room(device.room), on)
+            end
+            return true
+        end
+    end
+    return false
+end
+
+-- What the person chose, without the clock, the weather and the readings, which the simulation makes again at every start.
+function Home:choices()
+    local rooms, locks = {}, {}
+    for _, room in ipairs(self.rooms) do
+        rooms[room.id] = {on = room.on, level = room.level, color = room.color}
+    end
+    for _, lock in ipairs(self.locks) do
+        locks[lock.id] = lock.locked
+    end
+    return {
+        scene = self.scene, rooms = rooms, locks = locks, blinds = self.blinds, alarm = self.alarm, volume = self.speaker.volume,
+        climate = {target = self.climate.target, mode = self.climate.mode, activeMode = self.climate.activeMode},
+        washer = {running = self.washer.running, left = self.washer.left},
+    }
+end
+
+-- Sets the home as `Home:choices` returned it.
+function Home:restore(choices)
+    self.scene = choices.scene
+    for _, room in ipairs(self.rooms) do
+        local chosen = choices.rooms[room.id]
+        room.on, room.level, room.color = chosen.on, chosen.level, chosen.color
+    end
+    for _, lock in ipairs(self.locks) do
+        lock.locked = choices.locks[lock.id]
+    end
+    self.blinds, self.alarm, self.speaker.volume = choices.blinds, choices.alarm, choices.volume
+    self.climate.target, self.climate.mode, self.climate.activeMode = choices.climate.target, choices.climate.mode, choices.climate.activeMode
+    self.washer.running, self.washer.left = choices.washer.running, choices.washer.left
+    self.revision = self.revision + 1
 end
 
 -- The number of lights on and of doors unlocked.

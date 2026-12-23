@@ -22,13 +22,28 @@ On a wide display the icon rail opens the panels. The overview places the living
 
 The simulated clock advances one minute per second. The energy bars show four preceding days and the running total for today. The home, weather, sensors and appliances are simulated. The player uses Haylen audio to play, pause and seek in the bundled Courtyard track.
 
+The home stays as you left it. The autoload `source/house.lua` holds the home from the start of the app, with or without a window, and keeps the lights, blinds, locks, alarm, climate, scene, volume and wash cycle in the [preferences](../../../docs/lua-api/preferences.md). The clock, the weather and the readings start again with the app. The launch argument `--fresh-home` starts the app with a home that nobody touched yet.
+
+## On the watch
+
+The local plugin of `plugins/home-watch/` brings a watch app to the iPhone app. It lists the rooms with their lights, blinds and washer, and a switch turns each one on or off. A tap wakes the app of the phone in the background when it is closed. Its Lua changes the home and answers with the new state, so the switch moves only once the home did. An open panel shows the change in the same moment, and the panel shares its own changes with the watch.
+
+The complication shows how many lights are on. The large one also shows the scene and the locked doors. It fits the circular, corner, inline and rectangular places of a watch face and the Smart Stack.
+
+| What | Command |
+| --- | --- |
+| Run on the iPhone simulator and its paired watch | `haylen app run samples/apps/smart-home --target ios-simulator` |
+| Test the watch app | `haylen app test samples/apps/smart-home --target ios-simulator --ui-test HomeWatchTests` |
+
+A build for iPhones compiles the watch app too, so Xcode needs its watchOS platform. The [README of the plugin](plugins/home-watch/README.md) describes the Lua API and the way of a request.
+
 ## Art
 
-The original room photograph is 1440 × 1120 pixels. It shows a pearl gray sofa and a city view at dusk, with green, cyan, violet and cobalt cove lighting. Charcoal surfaces and pastel readings keep the controls legible. The energy bars, daylight arc and two-tone dial are drawn into linearly filtered textures. The interface uses the Haylen symbol and rounded outline icons.
+The original room photograph is 1440 × 1120 pixels. It shows a pearl gray sofa and a city view at dusk, with green, cyan, violet and cobalt cove lighting. Charcoal surfaces and pastel readings keep the controls legible. The energy bars, daylight arc and two-tone dial are drawn into linearly filtered textures. The interface uses the Haylen symbol and rounded outline icons. The watch app takes the same colors on black, orange for the lights, teal for the blinds and coral for the washer, with outline symbols of the system.
 
 ## Verify
 
-The headless tour acts through the accessibility tree to check scene selection, lighting, energy day selection, temperature, security, playback, seeking and device controls. The iOS tests exercise touch and capture both orientations.
+The headless tour acts through the accessibility tree to check scene selection, lighting, energy day selection, temperature, security, playback, seeking, device controls and the requests of a watch. The iOS tests exercise touch, capture both orientations and check that the home stays as the person left it. The watchOS test turns lights on and off from the watch while the app of the phone is closed. It runs on the watch simulator paired with the iPhone simulator, as [the UI tests of watches](../../../docs/tools/testing.md#watches) describe.
 
 ```sh
 haylen app test samples/apps/smart-home --target ios-simulator

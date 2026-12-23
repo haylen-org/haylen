@@ -26,5 +26,11 @@
     "clearColor": "#FF1C2029",
     "graphics3d": {
         "features": []
+    },
+    "lua": {
+        "autoloads": ["house"]
+    },
+    "plugins": {
+        "home-watch": {}
     }
 }

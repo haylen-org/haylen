@@ -253,10 +253,7 @@ function Overview:devices()
         ui.grid{columns = 2, gap = 11, alignItems = 'stretch',
             Overview.toggleTile('lights', 'Lights', 'bulb', 'Toggle living room lights', home:room('living').on, function(on) home:setRoomPower(home:room('living'), on) end),
             Overview.toggleTile('climate', 'Climate', 'thermostat', 'Toggle climate', home.climate.mode ~= 'off', function() home:toggleClimate() end),
-            Overview.toggleTile('blinds', 'Blinds', 'blinds', 'Toggle blinds', home.blinds > 0, function(open)
-                home.blinds = open and 100 or 0
-                home:customize()
-            end),
+            Overview.toggleTile('blinds', 'Blinds', 'blinds', 'Toggle blinds', home.blinds > 0, function(open) home:setBlinds(open and 100 or 0) end),
             Overview.toggleTile('audio', 'Sound', 'speaker', 'Toggle speaker', home.speaker.playing, function(on)
                 home.speaker.playing = on
                 home:customize()
@@ -361,7 +358,7 @@ function Overview:update()
     end
     if self.revision ~= home.revision then
         self.revision = home.revision
-        self:show('active-scene', home.scene and Home.scenes[home.scene].text or 'Custom scene')
+        self:show('active-scene', home:sceneText())
         self:show('lighting', Text.number(home:lightsOn()))
         self:show('door-status', string.format('%d of %d', #home.locks - home:unlockedDoors(), #home.locks))
         self:show('mode', modeLabels[home.climate.mode])

@@ -267,18 +267,11 @@ function Page:devices()
             ui.panel{height = 186, style = Style.inset, align = 'stretch', ui.row{grow = 1, justify = 'center', Page.icon('blinds', 87, 'success')}},
             ui.label{id = 'blinds-state', text = '', font = 'title'},
             ui.slider{id = 'blinds', min = 0, max = 100, step = 5, value = home.blinds, align = 'stretch', accessibilityLabel = 'Blinds position', onChange = function(event)
-                home.blinds = event.value
-                home:customize()
+                home:setBlinds(event.value)
             end},
             ui.row{gap = 10,
-                Page.control{text = 'Close', grow = 1, accessibilityLabel = 'Close blinds', onClick = function()
-                    home.blinds = 0
-                    home:customize()
-                end},
-                Page.control{text = 'Open', grow = 1, accessibilityLabel = 'Open blinds', onClick = function()
-                    home.blinds = 100
-                    home:customize()
-                end},
+                Page.control{text = 'Close', grow = 1, accessibilityLabel = 'Close blinds', onClick = function() home:setBlinds(0) end},
+                Page.control{text = 'Open', grow = 1, accessibilityLabel = 'Open blinds', onClick = function() home:setBlinds(100) end},
             },
         },
         Page.card{
@@ -402,7 +395,7 @@ function Page:update()
                 self.gui:set('scene-' .. id, {variant = active and 'primary' or 'default'})
             end
             local home = self.home
-            self:show('current-scene', home.scene and Home.scenes[home.scene].text or 'Custom scene')
+            self:show('current-scene', home:sceneText())
             self:show('scene-status', string.format('%d lights on · %s', home:lightsOn(), modeText[home.climate.mode]))
         end
     elseif self.id == 'rooms' then

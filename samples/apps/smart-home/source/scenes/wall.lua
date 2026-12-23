@@ -3,7 +3,6 @@ local events = require('haylen.events')
 local haylen = require('haylen')
 local ui = require('haylen.ui')
 
-local Home = require('home')
 local Panel = require('panel')
 local Speaker = require('speaker')
 local Views = require('views')
@@ -20,7 +19,7 @@ function Wall:load(context)
 end
 
 function Wall:enter()
-    self.home = Home.new()
+    self.home = haylen.autoloads.house.home
     self.home.speaker.length = self.speaker.sound.duration
     self.views = Views.new()
     self.panel = Panel.new(self, self.home, self.icons, self.artwork)
@@ -34,8 +33,7 @@ function Wall:enter()
     end
 end
 
-function Wall:update(dt)
-    self.home:update(dt)
+function Wall:update()
     self.speaker:sync(self.home.speaker)
     self.panel:update(self.home.minute)
 end
@@ -54,6 +52,7 @@ function Wall:render()
 end
 
 function Wall:exit()
+    self.home.onNotice = nil
     self.panel:close()
     self.views:close()
     self.speaker:close()

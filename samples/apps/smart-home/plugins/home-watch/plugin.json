@@ -1,0 +1,25 @@
+{
+    "contract": 191,
+    "id": "home-watch",
+    "name": "Home Watch",
+    "version": "1.0.0",
+    "description": "Brings the watch app of Haylen Home, which turns the devices of each room on and off and shows the state of the home on the face of the watch. A tap on the watch wakes the app of the phone in the background and gets the answer of its Lua.",
+    "platforms": ["ios", "catalyst", "tvos", "visionos", "macos", "android", "web", "windows", "linux"],
+    "parts": {
+        "lua": {},
+        "apple": {"platforms": ["ios"], "class": "HomeWatchPlugin", "sources": "apple"}
+    },
+    "contributions": [
+        {"type": "apple.framework", "platforms": ["ios"], "name": "WatchConnectivity.framework"},
+        {
+            "type": "companionApp",
+            "platforms": ["ios"],
+            "name": "HomeWatch",
+            "sources": "watch/app",
+            "minimumSystemVersion": "10.0",
+            "widgets": "watch/widgets",
+            "frameworks": ["WatchConnectivity.framework", "WidgetKit.framework"],
+            "entitlements": {"com.apple.security.application-groups": ["group.com.haylen.app.home"]}
+        }
+    ]
+}

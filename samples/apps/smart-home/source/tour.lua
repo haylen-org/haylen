@@ -156,6 +156,27 @@ function Tour.checkDevices(wall)
     Tour.waitFor(function() return wall.speaker.playing end, 'The sound switch did not resume the track.')
 end
 
+-- Sends the home what the watch asks for while the page of the rooms shows, which follows it at once.
+function Tour.checkWatch(panel, home)
+    local house = haylen.autoloads.house
+    Tour.open(panel, 'rooms', 'Rooms')
+    local kitchen = home:room('kitchen')
+    assert(not kitchen.on and not Tour.element('Kitchen lights').checked)
+    local state = house:answer({id = 'tour', device = 'kitchen.lights', on = true})
+    assert(kitchen.on and state.home.rooms[2].devices[1].on and state.glance.lightsOn == home:lightsOn())
+    Tour.waitFor(function() return Tour.element('Kitchen lights').checked end, 'The page of the rooms did not follow the watch.')
+    local revision = home.revision
+    house:answer({id = 'tour', device = 'kitchen.lights', on = true})
+    assert(home.revision == revision, 'A request that arrived twice changed the home twice.')
+    house:answer({id = 'tour', device = 'kitchen.washer', on = false})
+    assert(not home.washer.running, 'The watch did not pause the washer.')
+
+    local restored = Home.new()
+    restored:restore(home:choices())
+    assert(restored:lightsOn() == home:lightsOn() and restored:unlockedDoors() == home:unlockedDoors() and restored.alarm == home.alarm)
+    assert(restored.blinds == home.blinds and restored.climate.mode == home.climate.mode and not restored.washer.running)
+end
+
 function Tour.start(wall)
     haylen.spawn(function()
         local enabled = accessibility.treeEnabled()
@@ -165,6 +186,7 @@ function Tour.start(wall)
         Tour.checkRoomsAndClimate(panel, home)
         Tour.checkSecurityAndEnergy(panel, home)
         Tour.checkDevices(wall)
+        Tour.checkWatch(panel, home)
         local house = Home.new()
         local first = house.dailyEnergy[1]
         house.minute = Home.minutesPerDay - 1
@@ -175,7 +197,7 @@ function Tour.start(wall)
         house:toggleWasher()
         assert(house.washer.running and house.washer.left == house.washer.total)
         accessibility.setTreeEnabled(enabled)
-        log.info('The Haylen Home tour verified the scenes, lighting, climate, security, energy and devices.')
+        log.info('The Haylen Home tour verified the scenes, lighting, climate, security, energy, devices and requests of the watch.')
         haylen.quit()
     end, {owner = wall})
 end
