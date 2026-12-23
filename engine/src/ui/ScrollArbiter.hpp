@@ -14,7 +14,7 @@
 
 namespace haylen::ui {
 
-// Decides which area a scroll gesture moves. A gesture of a wheel or a trackpad keeps the axis it starts along and goes to the innermost area under the pointer that can move along that axis the way it scrolls, or else to the innermost one that scrolls along it, and stays with that area, wherever the content goes, until the fingers leave a trackpad that reports the phases of its gestures, or until a device without phases pauses, turns to the other axis or rests while the pointer moves on. The momentum that the system adds to a trackpad once the fingers left keeps the gesture and reaches its area apart, which moves on by its own motion when it has one, and fingers that touch the trackpad reach every area under the pointer, which stops its motion. Every area that scrolls registers while it draws, in any order, and a gesture chooses among the areas of the frame before, so its first scroll already moves the area it chose. A gesture that starts as the pointer arrives over an area, before the area knows the pointer is there, chooses again in the next frame, which receives the first scroll too. A finger that drags past the slop goes to the innermost area it pressed whose axis the drag follows, from the frame after the areas it pressed offered themselves, even when that is the frame it lifts in, and stays with it until it lifts, unless it already drags an item. A finger that lands on an area whose content glides catches the content and takes the area at once. A finger that the UI holds from its pointer, such as one that presses outside the field being edited, drags the areas the same way. An item that the pointer or a finger drags scrolls the innermost area under it that it nears the edge of and that can move that way, faster the closer it gets to the edge.
+// Decides which area a scroll gesture moves. A gesture of a wheel or a trackpad keeps the axis it starts along and goes to the innermost area under the pointer that can move along that axis the way it scrolls, or else to the innermost one that scrolls along it, and stays with that area, wherever the content goes, until the fingers leave a trackpad that reports the phases of its gestures, or until a device without phases pauses, turns to the other axis or rests while the pointer moves on. The momentum that the system adds to a trackpad once the fingers left keeps the gesture and reaches its area apart, which moves on by its own motion when it has one, and fingers that touch the trackpad reach every area under the pointer, which stops its motion. Every area that scrolls registers while it draws, in any order, and a gesture chooses among the areas of the frame before, so its first scroll already moves the area it chose. A gesture that starts as the pointer arrives over an area, before the area knows the pointer is there, chooses again in the next frame, which receives the first scroll too. A finger that drags past the slop goes to the innermost area it pressed whose axis the drag follows, from the frame after the areas it pressed offered themselves, even when that is the frame it lifts in, and stays with it until it lifts, unless it already drags an item. The areas around it that scroll along the same axis and that it pressed too form a chain with it, as nested scroll views do: the finger moves the innermost area while it has room, and what it travels past the end of an area moves the next one out, so only the outermost stretches past its end, and content stretched past an end comes back before an inner area moves the other way. A finger that lifts flings the innermost area of the chain that has room the way it moved, with the speed of the finger, and a fling that reaches the end of an inner area hands the speed it has left there to the next one out. A finger that lands on an area whose content glides catches the content and takes the area at once. A finger that the UI holds from its pointer, such as one that presses outside the field being edited, drags the areas the same way. An item that the pointer or a finger drags scrolls the innermost area under it that it nears the edge of and that can move that way, faster the closer it gets to the edge.
 class ScrollArbiter final {
   public:
     // Steps of a wheel, points of the screen that a trackpad moved and points of the momentum that the system adds to a trackpad once its fingers left, with positive values for scrolling up and to the left.
@@ -47,6 +47,32 @@ class ScrollArbiter final {
         bool touch = false;
     };
 
+    // How far a finger can travel along the axis of an area, in UI units, before the content of the area reaches an end: `forward` toward the bottom or right of the screen and `backward` toward the top or left, each negative when the content already lies past that end, as stretched content does. An area that `pulls` takes what a finger that moves forward travels once no area of its chain has room, as a list that pulls to refresh does.
+    struct DragRoom {
+        double forward = 0.0;
+        double backward = 0.0;
+        bool pulls = false;
+
+        // The room of content that lies `start` past its start, in UI units of the linear pull of a finger, out of `maximum`, for content that moves the way the finger moves when `mirrored`, as the content of an area laid out right to left does, and against it otherwise.
+        [[nodiscard]] static DragRoom along(double start, double maximum, bool mirrored, bool pulls) noexcept;
+
+        [[nodiscard]] bool isPastEnd() const noexcept {
+            return forward < 0.0 || backward < 0.0;
+        }
+    };
+
+    // The part of the travel of the finger that moves one area of the chain in this frame, along its axis in UI units, and whether an area farther out takes what the finger travels past its ends, so its fling hands on its speed there.
+    struct DragShare {
+        double distance = 0.0;
+        bool chained = false;
+    };
+
+    // The speed that an inner area hands the next one out when its fling reaches its end, along the axis in UI units per second of the finger, with the time that passed since then.
+    struct Fling {
+        double velocity = 0.0;
+        float late = 0.0F;
+    };
+
     // How fast an area scrolls, in UI units per second, while the player drags an item at its very edge.
     static constexpr float kEdgeSpeed = 1600.0F;
 
@@ -67,11 +93,21 @@ class ScrollArbiter final {
     // Returns the wheel of the frame for an area that scrolls along one axis, and nothing while the gesture belongs to another area. The `position` is how far the area shows from its top or left end, out of `maximum`, `hovered` says whether the pointer is over the area and nothing covers it, and `centered` whether the center of the window is.
     [[nodiscard]] AxisWheel takeWheel(ItemStack::Id area, const math::Rect2D& bounds, bool horizontal, double position, double maximum, bool hovered, bool centered);
 
-    // Returns whether the drag of the finger belongs to an area that can scroll along `horizontal`.
-    [[nodiscard]] bool takeDrag(ItemStack::Id area, const math::Rect2D& bounds, bool horizontal);
+    // Returns whether the drag of the finger belongs to an area that can scroll along `horizontal`, as the innermost area or as an area of its chain. An area that tells its `room` joins the chain of the areas around it, and one without it follows the finger alone with `getDragTravel`.
+    [[nodiscard]] bool takeDrag(ItemStack::Id area, const math::Rect2D& bounds, bool horizontal, std::optional<DragRoom> room);
 
-    // Gives the drag of the press to an area that it landed on while the content of the area glided, from where the finger is.
-    void catchDrag(ItemStack::Id area) noexcept;
+    // Returns the share of the travel of the finger that an area of the chain moves by in this frame, from its `room` before it moves, which every area of the chain tells in every frame while the finger is down.
+    [[nodiscard]] DragShare takeDragShare(ItemStack::Id area, DragRoom room);
+
+    // The speed along the axis, in UI units per second, that an area of the chain flings with as the finger lifts, which is zero for every area but one.
+    [[nodiscard]] double takeReleaseVelocity(ItemStack::Id area) const noexcept;
+
+    // Hands the speed that the fling of an area of the chain has left at its end to the next area out, which takes it with `takeFling` in the next frame.
+    void handFling(ItemStack::Id area, Fling fling) noexcept;
+    [[nodiscard]] std::optional<Fling> takeFling(ItemStack::Id area) noexcept;
+
+    // Gives the drag of the press to an area that it landed on while the content of the area glided, from where the finger is. The areas around it along `horizontal` join its chain from the next frames on.
+    void catchDrag(ItemStack::Id area, const math::Rect2D& bounds, bool horizontal, DragRoom room);
 
     // How far the finger is along an axis past the slop from where it pressed, or from where it caught gliding content, which the content of the area that takes the drag moves by at once.
     [[nodiscard]] float getDragTravel(bool horizontal) const noexcept;
@@ -151,6 +187,19 @@ class ScrollArbiter final {
         ItemStack::Id area = 0;
         float size = 0.0F;
         bool movable = false;
+        bool horizontal = false;
+        std::optional<DragRoom> room;
+    };
+
+    // An area of the chain of the drag, with its room as it will be once it moved by its share of this frame, the speed it flings with as the finger lifts and the fling that an inner area handed it.
+    struct Link {
+        ItemStack::Id area = 0;
+        float size = 0.0F;
+        DragRoom room;
+        bool pulls = false;
+        double share = 0.0;
+        double velocity = 0.0;
+        std::optional<Fling> handed;
     };
 
     // A gesture ends once the wheel rests this long, or sooner once the pointer traveled away from where it last scrolled.
@@ -174,6 +223,23 @@ class ScrollArbiter final {
     [[nodiscard]] static bool isEmpty(const Wheel& value) noexcept;
 
     void readPress(const PointerFrame& frame);
+
+    // Forms the chain of the area that took the drag from the areas that offered along its axis, the innermost first.
+    void linkDrag();
+
+    // Adds the areas around the innermost area of the chain that offered along its axis, the smaller ones first.
+    void linkAreasAround();
+
+    // Shares the travel of the finger in this frame among the areas of the chain.
+    void shareDrag();
+
+    // The area of the chain that a drag moves past its end once no area has room, the outermost one unless one pulls.
+    [[nodiscard]] Link& findStretchedLink(bool forward) noexcept;
+
+    // Chooses the area of the chain that flings as the finger lifts.
+    void chooseFlinger() noexcept;
+
+    [[nodiscard]] Link* findLink(ItemStack::Id area) noexcept;
 
     // Adds the wheel of the frame to the motion across the gesture and returns whether the gesture turned to the other axis.
     [[nodiscard]] bool trackTurn() noexcept;
@@ -209,6 +275,10 @@ class ScrollArbiter final {
     math::Vec2 trackpadTravel;
     double trackpadTime = 0.0;
     ItemStack::Id dragArea = 0;
+    bool dragHorizontal = false;
+    bool caught = false;
+    double dragGiven = 0.0;
+    std::vector<Link> links;
     math::Vec2 dragOrigin;
     float dragSlop = 0.0F;
     float dragSlopUnits = GestureArena::kSlopPoints;

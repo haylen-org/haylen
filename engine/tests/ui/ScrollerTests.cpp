@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <cmath>
+#include <optional>
 #include <stdexcept>
 
 #include "ui/Scroller.hpp"
@@ -35,12 +36,12 @@ class ScrollerTest : public ::testing::Test {
 
     // Drags the content at a steady speed until its speed is the speed of the drag, and lets it go.
     void flick(double speed) {
-        scroller.grab(0.0, 0.0);
+        scroller.grab(0.0, 0.0, false);
         for (int step = 0; step < 60; ++step) {
-            scroller.drag(speed * static_cast<double>(kStep), speed);
+            scroller.drag(speed * static_cast<double>(kStep), speed, false);
         }
 
-        scroller.release(speed);
+        scroller.release(speed, 0.0F);
     }
 
     Scroller scroller;
@@ -48,13 +49,13 @@ class ScrollerTest : public ::testing::Test {
 
 TEST_F(ScrollerTest, FlingsAndComesToRest) {
     scroller.setRange(100000.0, 600.0);
-    scroller.grab(0.0, 0.0);
+    scroller.grab(0.0, 0.0, false);
     for (int step = 0; step < 10; ++step) {
-        scroller.drag(50.0, 3000.0);
+        scroller.drag(50.0, 3000.0, false);
     }
 
     EXPECT_NEAR(scroller.getVelocity(), 3000.0, 1.0);
-    scroller.release(3000.0);
+    scroller.release(3000.0, 0.0F);
 
     double offset = scroller.getOffset();
     double speed = scroller.getVelocity();
@@ -74,21 +75,21 @@ TEST_F(ScrollerTest, FlingsAndComesToRest) {
 
 TEST_F(ScrollerTest, SpringsBackFromBeyondTheEnds) {
     scroller.setRange(1000.0, 600.0);
-    scroller.grab(0.0, 0.0);
+    scroller.grab(0.0, 0.0, false);
     for (int step = 0; step < 4; ++step) {
-        scroller.drag(-50.0, -3000.0);
+        scroller.drag(-50.0, -3000.0, false);
     }
 
     EXPECT_LT(scroller.getOverscroll(), 0.0);
     EXPECT_GT(scroller.getOverscroll(), -200.0);
 
-    scroller.release(-3000.0);
+    scroller.release(-3000.0, 0.0F);
     EXPECT_GT(settle(), 0);
     EXPECT_DOUBLE_EQ(scroller.getOffset(), 0.0);
 
     scroller.jumpTo(1000.0);
-    scroller.grab(120.0, 7200.0);
-    scroller.release(7200.0);
+    scroller.grab(120.0, 7200.0, false);
+    scroller.release(7200.0, 0.0F);
     settle();
     EXPECT_DOUBLE_EQ(scroller.getOffset(), 1000.0);
 }
@@ -96,22 +97,22 @@ TEST_F(ScrollerTest, SpringsBackFromBeyondTheEnds) {
 TEST_F(ScrollerTest, StretchesLessTheFartherItIsPulledAndReturnsAlongTheSameCurve) {
     // A short pull stretches by about half its length, a long one by less for each unit, and the stretch never reaches the length of the view.
     scroller.setRange(1000.0, 600.0);
-    scroller.grab(-20.0, -1200.0);
+    scroller.grab(-20.0, -1200.0, false);
     const double first = -scroller.getOverscroll();
     EXPECT_GT(first, 10.0);
     EXPECT_LT(first, 11.0);
 
     for (int step = 0; step < 100; ++step) {
-        scroller.drag(-20.0, -1200.0);
+        scroller.drag(-20.0, -1200.0, false);
     }
 
     const double far = -scroller.getOverscroll();
-    scroller.drag(-20.0, -1200.0);
+    scroller.drag(-20.0, -1200.0, false);
     EXPECT_LT(-scroller.getOverscroll() - far, first / 4.0);
     EXPECT_LT(-scroller.getOverscroll(), 600.0);
 
     // Pulling back by the same distance brings the content back to its end.
-    scroller.drag(20.0 * 102.0, 0.0);
+    scroller.drag(20.0 * 102.0, 0.0, false);
     EXPECT_NEAR(scroller.getOffset(), 0.0, 1e-6);
 }
 
@@ -273,7 +274,7 @@ TEST_F(ScrollerTest, StretchFlingsAsFarAndAsLongAsTheSplineOfItsSpeedGives) {
 TEST_F(ScrollerTest, StopsAtItsEndsWhenItClamps) {
     scroller.setPhysics(ScrollPhysics::Clamp, ScrollPhysics::Clamp, false, true);
     scroller.setRange(1000.0, 600.0);
-    scroller.grab(-50.0, -3000.0);
+    scroller.grab(-50.0, -3000.0, false);
     EXPECT_DOUBLE_EQ(scroller.getOverscroll(), 0.0);
 
     scroller.jumpTo(900.0);
@@ -285,7 +286,7 @@ TEST_F(ScrollerTest, StopsAtItsEndsWhenItClamps) {
 TEST_F(ScrollerTest, StaysWithinItsEndsWhenItsAreaShowsNothingPastThem) {
     scroller.setPhysics(ScrollPhysics::Bounce, ScrollPhysics::Bounce, false, false);
     scroller.setRange(1000.0, 600.0);
-    scroller.grab(-50.0, -3000.0);
+    scroller.grab(-50.0, -3000.0, false);
     EXPECT_DOUBLE_EQ(scroller.getOverscroll(), 0.0);
 
     scroller.jumpTo(900.0);
@@ -297,13 +298,49 @@ TEST_F(ScrollerTest, StaysWithinItsEndsWhenItsAreaShowsNothingPastThem) {
 TEST_F(ScrollerTest, KeepsThePhysicsOfTheGestureThatMovesIt) {
     scroller.setPhysics(ScrollPhysics::Stretch, ScrollPhysics::Clamp, false, true);
     scroller.setRange(1000.0, 600.0);
-    scroller.grab(10.0, 600.0);
+    scroller.grab(10.0, 600.0, false);
     EXPECT_EQ(scroller.getPhysics(), ScrollPhysics::Stretch);
 
-    scroller.release(600.0);
+    scroller.release(600.0, 0.0F);
     settle();
     scroller.follow({.distance = -40.0F, .motion = Motion::Glide}, -1.0);
     EXPECT_EQ(scroller.getPhysics(), ScrollPhysics::Clamp);
+}
+
+// A fling that starts late is where a fling released at once is after that time, so an area that takes a fling from another one moves on from where the fling would be.
+TEST_F(ScrollerTest, FlingsAsFromTheMomentItWasReleasedAt) {
+    Scroller late = scroller;
+    scroller.setRange(100000.0, 600.0);
+    late.setRange(100000.0, 600.0);
+    scroller.release(3000.0, 0.0F);
+    scroller.update(kStep);
+    late.release(3000.0, kStep);
+
+    EXPECT_NEAR(late.getOffset(), scroller.getOffset(), 1e-9);
+    EXPECT_NEAR(late.getVelocity(), scroller.getVelocity(), 1e-9);
+}
+
+// A chained fling stops at its end and hands on the speed it has there, which is the speed of the release less the friction of the distance it covered, as a decay of the speed gives, with the time of the step left after it.
+TEST_F(ScrollerTest, HandsOnTheSpeedThatItsChainedFlingHasAtItsEnd) {
+    constexpr double kBounceFriction = 2.002002;
+    scroller.setRange(1000.0, 600.0);
+    scroller.jumpTo(900.0);
+    scroller.grab(0.0, 3000.0, true);
+    scroller.release(3000.0, 0.0F);
+
+    std::optional<Scroller::Handoff> handoff;
+    for (int step = 0; step < 10 && !handoff; ++step) {
+        handoff = scroller.findHandoff(kStep);
+        scroller.update(kStep);
+    }
+
+    ASSERT_TRUE(handoff.has_value());
+    EXPECT_NEAR(handoff->velocity, 3000.0 - kBounceFriction * 100.0, 0.01);
+    EXPECT_GE(handoff->late, 0.0F);
+    EXPECT_LT(handoff->late, kStep);
+    EXPECT_TRUE(scroller.isResting());
+    EXPECT_DOUBLE_EQ(scroller.getOffset(), 1000.0);
+    EXPECT_FALSE(scroller.findHandoff(kStep).has_value());
 }
 
 } // namespace haylen::ui

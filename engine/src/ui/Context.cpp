@@ -185,7 +185,7 @@ Context::WheelScroll Context::takeWheel(ItemStack::Id area, const math::Rect2D& 
 }
 
 bool Context::takeDrag(ItemStack::Id area, const math::Rect2D& bounds, bool horizontal) {
-    return getBackend().getScrollArbiter().takeDrag(area, bounds, horizontal);
+    return getBackend().getScrollArbiter().takeDrag(area, bounds, horizontal, std::nullopt);
 }
 
 float Context::takeEdgeScroll(ItemStack::Id area, const math::Rect2D& bounds, bool horizontal, double position, double maximum) {

@@ -375,7 +375,7 @@ Every GUI keeps the same rules wherever its nodes sit, so containers nest in any
 
 - Clips nest. A node inside a card, a scroll or a node with `overflow = 'clip'` is cut by every clip around it, and it takes the pointer only where it shows.
 - A GUI lays out in the safe area, unless it mounts with `placement = 'screen'` or a node anchors to the screen with `anchorTo = 'screen'`.
-- Scroll areas inside scroll areas share a finger, the wheel and the trackpad by their axis. A gesture goes to the innermost area under it that moves along its axis, and a control that follows the finger, such as a slider or the handle of a splitter, keeps it from the areas around it.
+- Scroll areas inside scroll areas share a finger, the wheel and the trackpad by their axis. A gesture goes to the innermost area under it that moves along its axis, a finger that passes the end of an area moves the area around it, and a control that follows the finger, such as a slider or the handle of a splitter, keeps it from the areas around it.
 - The keyboard of the system never hides the field being edited. The GUIs move up together until the field shows, and every scroll area gains the room that the keyboard covers of it, as [text entry](#text-entry) explains.
 - A modal presentation fits a compact screen: a popover becomes a sheet, and a sheet fills the width.
 
@@ -1244,7 +1244,8 @@ Each gesture moves one area:
 - A gesture of the wheel or the trackpad keeps the axis it starts along, the one it moves most. It goes to the innermost area under the pointer that can move along that axis in that direction, or else to the innermost one that scrolls along that axis. So a vertical gesture over a horizontal list scrolls the page around it, and only a sideways gesture scrolls the list.
 - The gesture stays with that area until it pauses for a moment, until the pointer moves away while it rests, or until fingers touch the trackpad again, even while the momentum of the last swipe still moves the content. It stays even when the content brings another area under the pointer. An area at its end leaves the next gesture that scrolls further to the area around it.
 - A wheel or a trackpad that reports no phases, as on the web, Windows and Linux, never tells when fingers touch it again, and its momentum fills the pause between two swipes. So its gesture also ends once its motion turns clearly to the other axis: more than twice as far across the axis as along it, by a step of a wheel or a few points of a trackpad. A vertical swipe right after a sideways one over a horizontal list then scrolls the page around it at once.
-- On a touch screen, a finger that drags goes to an area once it travels past a small distance. It picks the innermost area it pressed whose axis the drag follows more than the other axis, and stays with it until it lifts. So a finger that drags up over a horizontal list scrolls the page, and one that drags sideways scrolls only the list. Once the area takes the finger, the content moves at once by everything the finger travelled past that distance, so the content follows the finger one to one at any frame rate. A quick flick that lifts before the area took it still gives the area the finger as it lifts, so the content flings.
+- On a touch screen, a finger that drags goes to an area once it travels past a small distance. It picks the innermost area it pressed whose axis the drag follows more than the other axis, and keeps that axis until it lifts. So a finger that drags up over a horizontal list scrolls the page, and one that drags sideways scrolls only the list. Once the area takes the finger, the content moves at once by everything the finger travelled past that distance, so the content follows the finger one to one at any frame rate. A quick flick that lifts before the area took it still gives the area the finger as it lifts, so the content flings.
+- Areas inside each other that scroll along the same axis share the drag of a finger, as [nested areas](#nested-areas) explains.
 - A `scroll` and a `collection` fling on after the finger lets go, and go past their ends or stretch there as their [scroll physics](#scroll-physics) says. A `textArea`, a popup and the body of a `dialog` fling too and stop at their ends. A finger that lands on content that glides, after a fling, a step of the wheel or an animated `scrollTo`, stops it where it is and drags it at once, without the small distance, as on a phone. That finger presses nothing, so a tap that stops a list never opens the row under it. The focus brings the control it moves to into view at once, in every scroll around it, and a `scrollTo` to a node brings the node into view in the scrolls around its scroll too, so a list inside a page that scrolls never keeps a row out of sight below the page.
 - A mouse never drags the content of an area, on any platform, the web included, as in the lists and pages of desktop apps. There a press and a drag of the mouse select text, drag an item or move a control, and the wheel and the trackpad scroll, as does a scroll bar where an area shows one. A browser that emulates a phone sends touches, which drag the content like a finger.
 
@@ -1253,6 +1254,36 @@ A touch screen tells taps from gestures. A finger that travels past that small d
 An item that the player drags scrolls the area around it. That covers a node of [drag and drop](#drag-and-drop), a row of a draggable `list`, a slot of a `slotGrid` and the lifted item of a reorderable `collection`. Once the item nears an end that the innermost area under it can still move toward, the area scrolls, faster the closer the item gets. A finger picks such an item up only after a long press, so a finger that moves at once scrolls the area instead.
 
 The `scroll` event of a node reports the same distances in UI units.
+
+#### Nested areas
+
+A list inside a page that scrolls the same way hands the finger to the page once the list reaches its end, as in native apps. The areas under the finger that scroll along its axis form a chain, from the innermost to the outermost:
+
+- The finger moves the innermost area that has room. What it travels past the end of that area moves the next area out, in the same frame.
+- Only the outermost area goes past its end, once no area has room. A `collection` with `refreshable` takes the pull down instead, once the page around it is back at its start, so pulling to refresh works inside a page.
+- A finger that turns back first brings a stretched area back to its end, and then moves the innermost area again.
+- A fling that reaches the end of an area goes on in the next area out, with the speed that it has at that moment.
+- A finger that catches content that glides joins the areas around it the same way.
+
+A wheel and a trackpad never pass a gesture on. The gesture stays with the area that it started in until it ends.
+
+```lua
+local ui = require('haylen.ui')
+
+local rows = {}
+for index = 1, 30 do
+    rows[index] = ui.label{text = 'Comment ' .. index}
+end
+
+-- A drag over the comments scrolls them first and then the page around them.
+ui.mount(ui.scroll{id = 'page', width = 600, height = 800,
+    ui.column{gap = 16,
+        ui.panel{height = 500, ui.label{text = 'The article'}},
+        ui.scroll{id = 'comments', height = 400, ui.column{gap = 8, table.unpack(rows)}},
+        ui.panel{height = 700, ui.label{text = 'More articles'}},
+    },
+})
+```
 
 The speed of a fling comes from the last tenth of a second of the finger. The UI fits a curve through the places where the finger was and the times when the system took them, so the fling is the same at every frame rate. A finger that rests before it lifts flings nothing. The [input guide](../input/input.md#the-time-of-an-input) tells where those times come from.
 

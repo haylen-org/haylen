@@ -11,7 +11,7 @@ class ScrollStretchTest : public ::testing::Test {
     void pull(ScrollPhysics physics) {
         scroller.setPhysics(physics, physics, false, true);
         scroller.setRange(1000.0, 600.0);
-        scroller.grab(-80.0, -4800.0);
+        scroller.grab(-80.0, -4800.0, false);
     }
 
     Scroller scroller;

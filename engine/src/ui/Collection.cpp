@@ -26,6 +26,7 @@
 #include "haylen/ui/paint/Painter.hpp"
 #include "ui/ScrollArbiter.hpp"
 #include "ui/ScrollFade.hpp"
+#include "ui/ScrollFinger.hpp"
 #include "ui/ScrollStretch.hpp"
 #include "ui/Scroller.hpp"
 #include "ui/Widgets.hpp"
@@ -1114,6 +1115,7 @@ void Collection::prepare(Context& context) {
     resolveSelection();
     ensureArranged();
     scroller->setPhysics(context.getScrollPhysics(physics, true), context.getScrollPhysics(physics, false), snap != Snap::None, true);
+    ScrollFinger::passFlings(context.getBackend().getScrollArbiter(), *scroller, scrollId, isMirrored(), context.getDeltaSeconds());
     scroller->update(context.getDeltaSeconds());
 
     // Pages may arrive at once, which changes the items before the window binds, while the app may not replace the source that loads them. The cells ahead bind before they show, and the cells behind stay as they are until they leave the length behind.
@@ -1283,7 +1285,7 @@ void Collection::drawContent(Context& context, const math::Rect2D& bounds) {
     const bool barShown = overflowing && laneReserved;
     laneReserved = overflowing;
     const math::Rect2D cellArea = barShown ? Scrollbar::getContentBox(context, bounds, bounds, !isVertical()) : bounds;
-    const bool mirrored = rightToLeft && !isVertical();
+    const bool mirrored = isMirrored();
 
     context.pushClip(bounds);
     const std::optional<double> dragged = barShown ? scrollbar->interact(context, bounds, !isVertical(), mirrored, scroller->getOffset(), scroller->getMaximum(), getMainLength()) : std::nullopt;
@@ -1338,13 +1340,14 @@ void Collection::takeInput(Context& context) {
     const std::optional<math::Vec2> pointer = context.getBackend().getPointer().getPosition();
     const bool underPointer = getPointerState().isOver() && pointer && viewport.contains(*pointer);
     idle += delta;
+    scrollId = context.getId(this);
     followWheel(context, underPointer);
     followPress(context, underPointer);
 }
 
 // A mirrored collection starts at its right end, so its offset counts from there while the wheel counts from the left.
 void Collection::followWheel(Context& context, bool underPointer) {
-    const bool mirrored = rightToLeft && !isVertical();
+    const bool mirrored = isMirrored();
     const double position = mirrored ? scroller->getMaximum() - scroller->getOffset() : scroller->getOffset();
     const Context::WheelScroll wheel = context.takeWheel(context.getId(this), viewport, !isVertical(), position, scroller->getMaximum(), underPointer);
     scroller->follow(wheel, mirrored ? 1.0 : -1.0);
@@ -1377,7 +1380,7 @@ void Collection::followPress(Context& context, bool underPointer) {
         if (pressed && press.touch && scroller->isGliding()) {
             scroller->stop();
             pendingScroll.reset();
-            arbiter.catchDrag(context.getId(this));
+            arbiter.catchDrag(context.getId(this), viewport, !isVertical(), ScrollFinger::getRoom(*scroller, isMirrored(), pullsToRefresh()));
         }
     }
 
@@ -1418,13 +1421,16 @@ void Collection::followPress(Context& context, bool underPointer) {
         return;
     }
 
-    scroller->drag(toOffset(isVertical() ? press.motion.y : press.motion.x), toOffset(isVertical() ? press.velocity.y : press.velocity.x));
+    const ScrollArbiter::DragShare share = arbiter.takeDragShare(context.getId(this), ScrollFinger::getRoom(*scroller, isMirrored(), pullsToRefresh()));
+    scroller->drag(toOffset(share.distance), toOffset(ScrollFinger::getSpeed(press, !isVertical())), share.chained);
     idle = 0.0F;
 }
 
 // A list that pulls to refresh takes the finger even while all its items show. The content catches up with the finger at once, and a field being edited keeps editing while the finger scrolls the list, while any other item lets the finger go.
 void Collection::takeFinger(Context& context) {
-    if ((scroller->getMaximum() <= 0.0 && !(refreshable && isVertical())) || !context.takeDrag(context.getId(this), viewport, !isVertical())) {
+    ScrollArbiter& arbiter = context.getBackend().getScrollArbiter();
+    const ScrollArbiter::DragRoom room = ScrollFinger::getRoom(*scroller, isMirrored(), pullsToRefresh());
+    if ((scroller->getMaximum() <= 0.0 && !room.pulls) || !arbiter.takeDrag(context.getId(this), viewport, !isVertical(), room)) {
         return;
     }
 
@@ -1435,17 +1441,22 @@ void Collection::takeFinger(Context& context) {
     dragging = true;
     pendingScroll.reset();
 
-    const ScrollArbiter& arbiter = context.getBackend().getScrollArbiter();
-    const math::Vec2 velocity = arbiter.getPress().velocity;
-    const double travelled = toOffset(arbiter.getDragTravel(!isVertical()));
-    scroller->grab(travelled, toOffset(isVertical() ? velocity.y : velocity.x));
+    const ScrollArbiter::DragShare share = arbiter.takeDragShare(context.getId(this), room);
+    scroller->grab(toOffset(share.distance), toOffset(ScrollFinger::getSpeed(arbiter.getPress(), !isVertical())), share.chained);
     idle = 0.0F;
 }
 
+bool Collection::pullsToRefresh() const noexcept {
+    return refreshable && isVertical();
+}
+
 // A finger that moves up or to the left moves the offset forward, and a mirrored list moves its offset the way the finger moves.
-double Collection::toOffset(float fingerMotion) const noexcept {
-    const bool mirrored = !isVertical() && rightToLeft;
-    return mirrored ? static_cast<double>(fingerMotion) : -static_cast<double>(fingerMotion);
+bool Collection::isMirrored() const noexcept {
+    return !isVertical() && rightToLeft;
+}
+
+double Collection::toOffset(double fingerMotion) const noexcept {
+    return ScrollFinger::toOffset(fingerMotion, isMirrored());
 }
 
 // The gesture arena gives the press on an item of a reorderable collection to the lift once the mouse drags it past the slop or a finger holds it still for a long press, so the press never taps the item.
@@ -1586,11 +1597,11 @@ void Collection::paintCarryMarks(Painter& painter, Context& context, const Colle
 // A pull past the refresh distance at the start of a refreshable list asks the app to refresh it.
 void Collection::finishDrag(Context& context) {
     const double pull = -scroller->getOverscroll();
-    const math::Vec2 velocity = context.getBackend().getScrollArbiter().getPress().velocity;
-    scroller->release(toOffset(isVertical() ? velocity.y : velocity.x));
+    const double velocity = context.getBackend().getScrollArbiter().takeReleaseVelocity(context.getId(this));
+    scroller->release(toOffset(velocity), 0.0F);
     dragging = false;
 
-    if (refreshable && isVertical() && !refreshing && pull >= context.getMetric(Theme::Metric::RefreshDistance)) {
+    if (pullsToRefresh() && !refreshing && pull >= context.getMetric(Theme::Metric::RefreshDistance)) {
         refreshing = true;
         context.emit(*this, Refreshed{});
     }

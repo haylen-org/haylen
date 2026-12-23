@@ -488,7 +488,9 @@ class Collection : public Component {
     void followWheel(Context& context, bool underPointer);
     void followPress(Context& context, bool underPointer);
     void takeFinger(Context& context);
-    [[nodiscard]] double toOffset(float fingerMotion) const noexcept;
+    [[nodiscard]] bool isMirrored() const noexcept;
+    [[nodiscard]] bool pullsToRefresh() const noexcept;
+    [[nodiscard]] double toOffset(double fingerMotion) const noexcept;
     void finishDrag(Context& context);
 
     // Lifts the pressed item once the mouse drags it or a finger holds it, and reports where it lands.
@@ -618,6 +620,9 @@ class Collection : public Component {
     std::optional<PendingScroll> pendingScroll;
     bool pressed = false;
     bool dragging = false;
+
+    // The item of the collection as an area that scrolls, as its input knew it in the last frame, which passes the flings of nested areas before the offset moves.
+    ItemStack::Id scrollId = 0;
     std::string pressCandidate;
     std::string lastPressed;
     std::optional<Lift> lift;

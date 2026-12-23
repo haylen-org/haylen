@@ -884,6 +884,38 @@ TEST_F(CollectionTest, PullsToRefreshWithATouchDrag) {
     EXPECT_DOUBLE_EQ(list.getScrollOffset(), 0.0);
 }
 
+// A list that pulls to refresh inside a page lets the page scroll back to its start first, and then the pull stretches the list instead of the page.
+TEST_F(CollectionTest, PullsToRefreshInsideAPageThatIsAtItsStart) {
+    // clang-format off
+    auto gui = mountCollection(R"({"kind": "scroll", "id": "page", "width": 600, "height": 600, "children": [{"kind": "column", "id": "pageContent", "gap": 0, "children": [
+        {"kind": "collection", "id": "list", "height": 400, "gap": 0, "scrollPhysics": "bounce", "refreshable": true, "types": {"row": {"template": {"kind": "label", "part": "title", "bind": {"text": "title"}, "height": 60}}}},
+        {"kind": "spacer", "height": 1000}
+    ]}]})");
+    // clang-format on
+    Collection& list = gui->getCollection("list");
+    show(list, makeItems(100));
+    const float top = getBounds(*gui, "pageContent").y;
+    wheel(getBounds(*gui, "page").getMin() + math::Vec2{300.0F, 500.0F}, -100.0F, 0.0F, true);
+    frames(60);
+    ASSERT_NEAR(getBounds(*gui, "pageContent").y, top - 100.0F, 0.01F);
+
+    const math::Vec2 start = list.getBounds().getCenter();
+    touch(platform::Event::Type::TouchBegan, 1, start);
+    for (int step = 1; step <= 10; ++step) {
+        frames();
+        touch(platform::Event::Type::TouchMoved, 1, start + math::Vec2{0.0F, 50.0F * static_cast<float>(step)});
+    }
+
+    frames(20);
+    EXPECT_NEAR(getBounds(*gui, "pageContent").y, top, 0.01F);
+    EXPECT_LT(list.getScrollOffset(), 0.0);
+
+    touch(platform::Event::Type::TouchEnded, 1, start + math::Vec2{0.0F, 500.0F});
+    frames(60);
+    EXPECT_EQ(countEvents("refresh"), 1U);
+    EXPECT_NEAR(getBounds(*gui, "pageContent").y, top, 0.01F);
+}
+
 TEST_F(CollectionTest, FlingsWithATouchDragAlongItsAxis) {
     auto gui = mountCollection(kRows);
     Collection& list = gui->getCollection("list");

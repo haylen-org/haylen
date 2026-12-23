@@ -46,7 +46,7 @@ A pointer that goes down on a GUI opens a gesture arena. Its members are the ges
 
 - A control that claims the pointer wins at once, such as a touch stick or a touch button. The pointer stays with it until it lifts, wherever it moves.
 - A finger that lands on content that glides catches it. The area wins at once, the content stops, and nothing is pressed.
-- A finger that travels past the slop along an axis goes to the innermost area that can scroll along that axis. So a drag that starts on a button scrolls the list, and a vertical drag over a horizontal strip scrolls the page around it.
+- A finger that travels past the slop along an axis goes to the innermost area that can scroll along that axis. So a drag that starts on a button scrolls the list, and a vertical drag over a horizontal strip scrolls the page around it. Areas inside each other along the same axis then share the finger, as [nested areas](ui.md#nested-areas) explains.
 - Any pointer, the mouse included, that travels past the slop along an axis goes to the innermost surface that pans along that axis. So a drag moves a sheet between its detents and a swipe sends a message away with the mouse too, while the mouse never scrolls the content of an area.
 - A finger that travels past the slop in any direction presses nothing. The mouse keeps its press, so a release back over the control still taps it.
 - The mouse and a precise pen drag a source of drag and drop once they travel past the slop. A finger drags it after a long press.

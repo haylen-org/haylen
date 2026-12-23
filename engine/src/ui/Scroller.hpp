@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/ScrollPhysics.hpp"
@@ -63,17 +64,33 @@ class Scroller final {
     // Moves the offset and the target of an animation together without changing the motion, as anchoring does when the content before the view changes.
     void shift(double delta) noexcept;
 
-    // Moves the content with a finger by a distance, by less and less of it past an end, as the finger moves at `speed` in units of the offset per second, which the content follows more slowly past an end.
-    void drag(double delta, double speed) noexcept;
+    // The speed that a fling of an area inside a chain of areas has left as it reaches an end, in units of the offset per second, and the time that passed since then.
+    struct Handoff {
+        double velocity = 0.0;
+        float late = 0.0F;
+    };
 
-    // Starts a drag of a finger that already travelled `distance` since the content stopped under it, so the content catches up with the finger at once.
-    void grab(double distance, double speed) noexcept;
+    // How far the content lies from its start and from its end in the linear distance of a pull, which is negative past that end.
+    struct Room {
+        double start = 0.0;
+        double end = 0.0;
+    };
+    [[nodiscard]] Room getRoom() const noexcept;
+
+    // Moves the content with a finger by a distance, by less and less of it past an end, as the finger moves at `speed` in units of the offset per second, which the content follows more slowly past an end. A `chained` drag belongs to an area inside others that take what the finger travels past its ends, so its fling stops at them and hands the speed it has left to the area around it.
+    void drag(double delta, double speed, bool chained) noexcept;
+
+    // Starts a drag of a finger that already travelled `distance` since the content stopped under it, so the content catches up with the finger at once. The drag is `chained` as `drag` describes.
+    void grab(double distance, double speed, bool chained) noexcept;
 
     // Follows the wheel of a frame, whose distance and speed `toward` turns into a change of the offset, `-1` for an offset that grows toward the bottom or the right end. Fingers that touch the trackpad stop a fling, and fingers that leave it release the content with their speed as a finger that leaves the screen does.
     void follow(const Context::WheelScroll& wheel, double toward) noexcept;
 
-    // Lets the finger go at `speed` in units of the offset per second: the content flings with it, or springs back when it lies past an end.
-    void release(double speed) noexcept;
+    // Lets the finger go at `speed` in units of the offset per second: the content flings with it, as from `late` seconds ago, or springs back when it lies past an end.
+    void release(double speed, float late) noexcept;
+
+    // The handoff of a chained fling that reaches its end within the next `seconds`, which the area hands on before the content moves, so the area around it moves on from the same frame.
+    [[nodiscard]] std::optional<Handoff> findHandoff(float seconds) const noexcept;
 
     // Starts or retargets a smooth scroll to an offset within the range.
     void animateTo(double value) noexcept;
@@ -110,9 +127,22 @@ class Scroller final {
     static constexpr double kStretchSpring = 24.657;
     static constexpr double kSettleDistance = 0.5;
 
+    // Content that a pull brings this close to an end lies at it, since the room to an end and the pull that fills it round apart.
+    static constexpr double kEndTolerance = 1e-6;
+
     // Content pulled past an end by a distance moves by the share of the view this constant gives, which nears the whole view only for a pull far longer than it, and stretched content gives way less.
     static constexpr double kElasticity = 0.55;
     static constexpr double kStretchElasticity = 0.3;
+
+    // Where a fling that started its step at `startOffset` with `startVelocity`, `startTime` into a fling of `Stretch`, lies after `seconds`, with its speed.
+    struct FlingState {
+        double offset = 0.0;
+        double velocity = 0.0;
+    };
+    [[nodiscard]] FlingState getFlingState(double startOffset, double startVelocity, double startTime, double seconds) const noexcept;
+
+    // Finds where within a step of `seconds` a chained fling crosses an end, and keeps the speed it has there for the area around it.
+    void findCrossing(double startOffset, double startVelocity, double startTime, float seconds) noexcept;
 
     // How much the content moves for each unit of a pull, which is less past an end.
     [[nodiscard]] double getFollowRate() const noexcept;
@@ -129,7 +159,7 @@ class Scroller final {
     void advanceFling(float seconds) noexcept;
     [[nodiscard]] double getSpring() const noexcept;
 
-    // Whether the content stops at its ends instead of moving past them.
+    // Whether the content never moves past its ends.
     [[nodiscard]] bool isClamping() const noexcept {
         return physics == ScrollPhysics::Clamp || !overscrolls;
     }
@@ -157,6 +187,8 @@ class Scroller final {
     ScrollPhysics wheelPhysics = ScrollPhysics::Clamp;
     bool fast = false;
     bool overscrolls = true;
+    bool chained = false;
+    std::optional<Handoff> handoff;
 
     // A fling of `Stretch` runs from its start over its distance and its time.
     double flingStart = 0.0;

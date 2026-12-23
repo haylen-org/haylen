@@ -1,5 +1,7 @@
 #include "ui/ScrollFinger.hpp"
 
+#include <optional>
+
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/ItemStack.hpp"
@@ -21,13 +23,14 @@ bool ScrollFinger::follow(Context& context, Scroller& scroller, ItemStack::Id id
 
         if (pressed && press.touch && scroller.isGliding()) {
             scroller.stop();
-            arbiter.catchDrag(id);
+            arbiter.catchDrag(id, bounds, horizontal, getRoom(scroller, mirrored, false));
             held = true;
         }
     }
 
     if (dragging && press.down) {
-        scroller.drag(toOffset(horizontal ? press.motion.x : press.motion.y), toOffset(horizontal ? press.velocity.x : press.velocity.y));
+        const ScrollArbiter::DragShare share = arbiter.takeDragShare(id, getRoom(scroller, mirrored, false));
+        scroller.drag(toOffset(share.distance, mirrored), toOffset(getSpeed(press, horizontal), mirrored), share.chained);
         return held;
     }
 
@@ -38,18 +41,21 @@ bool ScrollFinger::follow(Context& context, Scroller& scroller, ItemStack::Id id
 
     if (!press.down) {
         if (dragging) {
-            scroller.release(toOffset(horizontal ? press.velocity.x : press.velocity.y));
+            scroller.release(toOffset(arbiter.takeReleaseVelocity(id), mirrored), 0.0F);
         }
 
         pressed = false;
         dragging = false;
     }
 
+    passFlings(arbiter, scroller, id, mirrored, context.getDeltaSeconds());
     return held;
 }
 
 bool ScrollFinger::take(Context& context, Scroller& scroller, ItemStack::Id id, const math::Rect2D& bounds, bool horizontal) {
-    if (scroller.getMaximum() <= 0.0 || !context.takeDrag(id, bounds, horizontal)) {
+    ScrollArbiter& arbiter = context.getBackend().getScrollArbiter();
+    const ScrollArbiter::DragRoom room = getRoom(scroller, mirrored, false);
+    if (scroller.getMaximum() <= 0.0 || !arbiter.takeDrag(id, bounds, horizontal, room)) {
         return false;
     }
 
@@ -59,15 +65,32 @@ bool ScrollFinger::take(Context& context, Scroller& scroller, ItemStack::Id id, 
 
     dragging = true;
 
-    const ScrollArbiter& arbiter = context.getBackend().getScrollArbiter();
-    const double travelled = toOffset(arbiter.getDragTravel(horizontal));
-    const math::Vec2 velocity = arbiter.getPress().velocity;
-    scroller.grab(travelled, toOffset(horizontal ? velocity.x : velocity.y));
+    const ScrollArbiter::DragShare share = arbiter.takeDragShare(id, room);
+    scroller.grab(toOffset(share.distance, mirrored), toOffset(getSpeed(arbiter.getPress(), horizontal), mirrored), share.chained);
     return true;
 }
 
-double ScrollFinger::toOffset(float fingerMotion) const noexcept {
-    return mirrored ? static_cast<double>(fingerMotion) : -static_cast<double>(fingerMotion);
+ScrollArbiter::DragRoom ScrollFinger::getRoom(const Scroller& scroller, bool withFinger, bool pulls) noexcept {
+    const Scroller::Room room = scroller.getRoom();
+    return ScrollArbiter::DragRoom::along(room.start, scroller.getMaximum(), withFinger, pulls);
+}
+
+double ScrollFinger::getSpeed(const ScrollArbiter::Press& press, bool horizontal) noexcept {
+    return horizontal ? press.velocity.x : press.velocity.y;
+}
+
+double ScrollFinger::toOffset(double fingerMotion, bool withFinger) noexcept {
+    return withFinger ? fingerMotion : -fingerMotion;
+}
+
+void ScrollFinger::passFlings(ScrollArbiter& arbiter, Scroller& scroller, ItemStack::Id id, bool withFinger, float seconds) {
+    if (const std::optional<ScrollArbiter::Fling> fling = arbiter.takeFling(id)) {
+        scroller.release(toOffset(fling->velocity, withFinger), fling->late);
+    }
+
+    if (const std::optional<Scroller::Handoff> handoff = scroller.findHandoff(seconds)) {
+        arbiter.handFling(id, {.velocity = toOffset(handoff->velocity, withFinger), .late = handoff->late});
+    }
 }
 
 } // namespace haylen::ui
