@@ -52,7 +52,7 @@ class LobbyBinding final {
     static void settle(const lua::Promise& promise, const haylen::net::MatchmakerClient::Found& found);
     static void pushFound(lua_State* L, const std::vector<Found>& lobbies);
     static int receive(lua_State* L);
-    static int setData(lua_State* L);
+    static int replaceData(lua_State* L);
     static int close(lua_State* L);
     static int getState(lua_State* L);
     static int getId(lua_State* L);

@@ -1983,12 +1983,12 @@ for _, event in ipairs(lobby:receive()) do
 end
 ```
 
-### lobby:setData(data)
+### lobby:replaceData(data)
 
 Replaces the data of the lobby with the map `data` of strings, numbers and booleans. Only the owner changes it, and every member hears `dataChanged` once the matchmaker took it. A lobby that has not entered, failed or closed raises `The player is not in the lobby, which has not entered yet, failed or closed.`, and a matchmaker that refuses the change raises its sentence.
 
 ```lua
-lobby:setData({mode = 'duel', started = true})
+lobby:replaceData({mode = 'duel', started = true})
 ```
 
 ### lobby:close()
@@ -2284,7 +2284,7 @@ These messages are raised by the functions and methods. Each one has the code `i
 | `No transport is named "<name>". Add the plugin that provides it to the app.` | The function `net.newPeer` named a transport that no plugin of the app added. |
 | `No matchmaker is named "<name>". Add the plugin that provides it to the app.` | The functions `net.hostLobby`, `net.joinLobby` or `net.findLobbiesAsync` named a matchmaker that no plugin of the app added. |
 | `No authenticator is named "<name>". Add the plugin that provides it to the app.` | The functions `net.signInAsync` or `net.signOut` named an authenticator that no plugin of the app added. |
-| `The player is not in the lobby, which has not entered yet, failed or closed.` | The method `lobby:setData` ran on a lobby whose state is not `'entered'`. |
+| `The player is not in the lobby, which has not entered yet, failed or closed.` | The method `lobby:replaceData` ran on a lobby whose state is not `'entered'`. |
 | The sentence of the plugin | A transport, a matchmaker or an authenticator of a plugin refused a call, such as a role that a transport does not serve or data that a matchmaker does not take. |
 | `A WebSocket that reconnects carries no peer, since every connection of a session is a new player.` | The method `socket:addPeer` ran on a socket with the option `reconnect`. |
 | `The WebSocket to "<url>" closes, so it carries no peer.` | The method `socket:addPeer` ran on a socket that closes. |

@@ -86,7 +86,7 @@ void Parameters3D::checkMaterialUniform(const graphics::Shader& shader, std::str
     }
 
     if (const std::optional<Place> place = findPlace(shader.getBlocks()[found->block])) {
-        throw std::invalid_argument(std::format("The uniform \"{}\" of the shader \"{}\" reads the parameters \"{}\" of the {}, which every material shares. Set it with \"{}\".", uniform, shader.getName(), place->collection, place->ofView ? "view" : "scene", place->ofView ? "camera:setParameters" : "graphics3d.setParameters"));
+        throw std::invalid_argument(std::format("The uniform \"{}\" of the shader \"{}\" reads the parameters \"{}\" of the {}, which every material shares. Set it with \"{}\".", uniform, shader.getName(), place->collection, place->ofView ? "view" : "scene", place->ofView ? "camera:updateParameters" : "graphics3d.setParameters"));
     }
 }
 
@@ -114,7 +114,7 @@ void Parameters3D::pack(const graphics::Shader& shader, std::size_t block, std::
 
         const auto value = std::ranges::find(collection->values, uniform.name, &Value::name);
         if (value == collection->values.end()) {
-            throw std::invalid_argument(std::format("The parameters \"{}\" of the {} hold no \"{}\", which the shader \"{}\" reads. Set it with \"{}\".", collection->name, owner, uniform.name, shader.getName(), place->ofView ? "camera:setParameters" : "graphics3d.setParameters"));
+            throw std::invalid_argument(std::format("The parameters \"{}\" of the {} hold no \"{}\", which the shader \"{}\" reads. Set it with \"{}\".", collection->name, owner, uniform.name, shader.getName(), place->ofView ? "camera:updateParameters" : "graphics3d.setParameters"));
         }
 
         const std::size_t expected = graphics::ShaderValues::getCount(uniform);

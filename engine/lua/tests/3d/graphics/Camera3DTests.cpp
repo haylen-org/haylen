@@ -55,8 +55,8 @@ TEST_F(Camera3DTest, HoldsTheParametersOfItsViewsNextToThoseOfTheScene) {
     // clang-format off
     EXPECT_EQ(lua(R"(
         local camera = graphics3d.newCamera({parameters = {reveal = {center = m.vec3(1, 2, 3), radius = 4}}})
-        camera:setParameters('reveal', {radius = 5})
-        camera:setParameters('lens', {tint = m.color(1, 0.5, 0.25, 1), rows = {1, 2, 3, 4, 5}})
+        camera:updateParameters('reveal', {radius = 5})
+        camera:updateParameters('lens', {tint = m.color(1, 0.5, 0.25, 1), rows = {1, 2, 3, 4, 5}})
         local reveal, lens = camera.parameters.reveal, camera.parameters.lens
         local texts = {f(reveal.center[1], reveal.center[3], reveal.radius, lens.tint.g, #lens.rows)}
         texts[2] = tostring(camera:removeParameters('lens')) .. ' ' .. tostring(camera.parameters.lens)

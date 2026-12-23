@@ -59,7 +59,7 @@ TEST_F(NetworkExtensionsTest, OpensAPeerOfATransportAndMeetsInALobbyFromLua) {
     EXPECT_EQ(fixture.lua("local kinds = {} for _, event in ipairs(guest:receive()) do kinds[#kinds + 1] = event.kind .. ':' .. event.member end return table.concat(kinds, ' ')"), "entered:player-2 ownerChanged:player-1 joined:player-1 joined:player-2");
     EXPECT_EQ(fixture.lua("return #guest.members .. ' ' .. guest.members[2].name .. ' ' .. guest.data.mode"), "2 Player 2 race");
 
-    fixture.runLua("host:setData({mode = 'race', round = 2}) host:close()");
+    fixture.runLua("host:replaceData({mode = 'race', round = 2}) host:close()");
     EXPECT_EQ(fixture.lua("local kinds = {} for _, event in ipairs(guest:receive()) do kinds[#kinds + 1] = event.kind end return table.concat(kinds, ' ') .. ' ' .. guest.data.round .. ' ' .. guest.owner .. ' ' .. host.state"), "dataChanged left ownerChanged 2 player-2 closed");
 
     fixture.runLua("late = net.joinLobby('test.Lobbies', 'CODE7')");
@@ -67,7 +67,7 @@ TEST_F(NetworkExtensionsTest, OpensAPeerOfATransportAndMeetsInALobbyFromLua) {
     EXPECT_NE(fixture.lua("local _, failure = pcall(net.newPeer, 'test.Missing', 'server') return failure.code .. ': ' .. failure.message").find(R"(notFound: No transport is named "test.Missing". Add the plugin that provides it to the app.)"), std::string::npos);
     EXPECT_NE(fixture.lua("net.newPeer('test.Local', 'server', 5)").find("The local transport takes a map of options."), std::string::npos);
     EXPECT_NE(fixture.lua("net.hostLobby('test.Lobbies', {seats = 2})").find(R"(Unknown option "seats".)"), std::string::npos);
-    EXPECT_NE(fixture.lua("local _, failure = pcall(host.setData, host, {mode = 'tag'}) return failure.code .. ': ' .. failure.message").find("notOpen: The player is not in the lobby, which has not entered yet, failed or closed."), std::string::npos);
+    EXPECT_NE(fixture.lua("local _, failure = pcall(host.replaceData, host, {mode = 'tag'}) return failure.code .. ': ' .. failure.message").find("notOpen: The player is not in the lobby, which has not entered yet, failed or closed."), std::string::npos);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 

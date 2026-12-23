@@ -127,9 +127,9 @@ int LobbyBinding::receive(lua_State* L) {
     return 1;
 }
 
-int LobbyBinding::setData(lua_State* L) {
+int LobbyBinding::replaceData(lua_State* L) {
     const haylen::net::Lobby& lobby = lua::Userdata::check<haylen::net::Lobby>(L, 1);
-    lobby.setData(lua::VariantConverter::read(L, 2));
+    lobby.replaceData(lua::VariantConverter::read(L, 2));
     return 0;
 }
 
@@ -204,7 +204,7 @@ void LobbyBinding::addFunctions(lua_State* L) {
 }
 
 void LobbyBinding::install(lua_State* L) {
-    lua::ClassBuilder<haylen::net::Lobby>(L).function("receive", &lua::Binding::native<&Failures::coded<&receive>>).function("setData", &lua::Binding::native<&Failures::coded<&setData>>).function("close", &lua::Binding::native<&Failures::coded<&close>>).property("state", &lua::Binding::native<&Failures::coded<&getState>>).property("id", &lua::Binding::native<&Failures::coded<&getId>>).property("code", &lua::Binding::native<&Failures::coded<&getCode>>).property("owner", &lua::Binding::native<&Failures::coded<&getOwner>>).property("localMember", &lua::Binding::native<&Failures::coded<&getLocalMember>>).property("maxMembers", &lua::Binding::native<&Failures::coded<&getMaxMembers>>).property("data", &lua::Binding::native<&Failures::coded<&getData>>).property("members", &lua::Binding::native<&Failures::coded<&getMembers>>).property("message", &lua::Binding::native<&Failures::coded<&getMessage>>).install();
+    lua::ClassBuilder<haylen::net::Lobby>(L).function("receive", &lua::Binding::native<&Failures::coded<&receive>>).function("replaceData", &lua::Binding::native<&Failures::coded<&replaceData>>).function("close", &lua::Binding::native<&Failures::coded<&close>>).property("state", &lua::Binding::native<&Failures::coded<&getState>>).property("id", &lua::Binding::native<&Failures::coded<&getId>>).property("code", &lua::Binding::native<&Failures::coded<&getCode>>).property("owner", &lua::Binding::native<&Failures::coded<&getOwner>>).property("localMember", &lua::Binding::native<&Failures::coded<&getLocalMember>>).property("maxMembers", &lua::Binding::native<&Failures::coded<&getMaxMembers>>).property("data", &lua::Binding::native<&Failures::coded<&getData>>).property("members", &lua::Binding::native<&Failures::coded<&getMembers>>).property("message", &lua::Binding::native<&Failures::coded<&getMessage>>).install();
 }
 
 } // namespace haylen::lua::net

@@ -101,7 +101,7 @@ class Lobby final {
     }
 
     // Replaces the data of the lobby, which only its owner changes, and every member hears `dataChanged` once the matchmaker took it. Throws `core::ContractError` with the code `notOpen` for a lobby that the player is not in, and with the reason of the matchmaker when the matchmaker refuses the data.
-    void setData(const core::Variant& value) const;
+    void replaceData(const core::Variant& value) const;
 
     // Hands every event that arrived since the last call to the visitor, in the order they arrived.
     void receive(core::FunctionRef<void(const Event&)> visitor);

@@ -18,8 +18,8 @@ class Parameters3DBinding final {
     // Takes a collection of the scene away with `removeParameters(name)` and returns whether it was there.
     static int removeParameters(lua_State* L);
 
-    // Sets and removes parameters of the views of a camera with `camera:setParameters(name, values)` and `camera:removeParameters(name)`.
-    static int setCameraParameters(lua_State* L);
+    // Updates and removes parameters of the views of a camera with `camera:updateParameters(name, values)` and `camera:removeParameters(name)`.
+    static int updateCameraParameters(lua_State* L);
     static int removeCameraParameters(lua_State* L);
 
     // The property `parameters` of a camera, a table of every collection by its name, which replaces them all when set.

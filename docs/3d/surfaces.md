@@ -206,7 +206,7 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
 @variants surface3d (caster) (coverage) (uv)
 ```
 
-The function [`graphics3d.setParameters`](../lua-api/graphics3d.md#graphics3dsetparametersname-values) sets the parameters of the scene, and [`camera:setParameters`](../lua-api/graphics3d.md#camerasetparametersname-values) those of a camera, so two views of one world open the walls around two players. A call keeps the uniforms that it leaves out.
+The function [`graphics3d.setParameters`](../lua-api/graphics3d.md#graphics3dsetparametersname-values) sets the parameters of the scene, and [`camera:updateParameters`](../lua-api/graphics3d.md#cameraupdateparametersname-values) those of a camera, so two views of one world open the walls around two players. A call keeps the uniforms that it leaves out.
 
 ```lua
 function MyScene:update(dt)
@@ -214,7 +214,7 @@ function MyScene:update(dt)
     graphics3d.setParameters('wind', {wind_push = m.vec3(0.3 + 0.2 * math.sin(self.time * 0.4), 0, 0), wind_time = self.time})
 
     local player = self.player.position
-    self.camera:setParameters('reveal', {reveal_sphere = {player.x, player.y + 1, player.z, 2}})
+    self.camera:updateParameters('reveal', {reveal_sphere = {player.x, player.y + 1, player.z, 2}})
 end
 ```
 

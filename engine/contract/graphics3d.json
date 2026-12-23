@@ -703,7 +703,7 @@
       "kind": "singleton",
       "documentation": "The parameters of the scene, numbers that many materials share, kept by the name of a collection and the name of a uniform. The uniform block `scene_<collection>` of a surface shader, a raw shader or a post material reads its collection in every view from the next frame, such as the wind of `scene_wind`.",
       "lua": {
-        "reason": "Scripts set the parameters of the scene with `graphics3d.setParameters` and those of the views with `camera:setParameters`, which reach the 3D renderer itself."
+        "reason": "Scripts set the parameters of the scene with `graphics3d.setParameters` and those of the views with `camera:updateParameters`, which reach the 3D renderer itself."
       },
       "functions": [
         {

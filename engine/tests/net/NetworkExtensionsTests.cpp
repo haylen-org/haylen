@@ -171,9 +171,9 @@ TEST_F(NetworkExtensionsTest, HostsFindsAndJoinsTheLobbiesOfAMatchmaker) {
     EXPECT_EQ(describe(*late), std::vector<std::string>{"failed"});
 
     const core::Variant started = core::Variant::fromMap({{"mode", core::Variant::fromString("race")}, {"started", core::Variant::fromBool(true)}});
-    host->setData(started);
+    host->replaceData(started);
     EXPECT_EQ(guest->getData(), started);
-    EXPECT_EQ(refusalOf([&] { guest->setData(data); }), HAYLEN_RESULT_FAILED);
+    EXPECT_EQ(refusalOf([&] { guest->replaceData(data); }), HAYLEN_RESULT_FAILED);
     EXPECT_EQ(sentence, "Only the owner of the lobby changes its data.");
 
     host->close();

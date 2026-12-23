@@ -95,7 +95,7 @@ TEST_F(PostMaterial3DTest, ReadsTheParametersOfTheSceneAndOfItsCamera) {
         graphics3d.addPostEffect('washed', wash)
         camera.post = {effects = {'washed'}}
         graphics3d.setParameters('weather', {wash = '#FF8080FF'})
-        camera:setParameters('lens', {lens = {1, 1, 0.5, 1}})
+        camera:updateParameters('lens', {lens = {1, 1, 0.5, 1}})
         require('haylen.scene').push({render = function() graphics3d.render(world, camera) end})
         local refused, message = pcall(wash.set, wash, 'wash', '#FFFFFFFF')
         return string.format('%s %s', refused, message:match('The uniform.*'))

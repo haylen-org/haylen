@@ -88,7 +88,7 @@ int Parameters3DBinding::removeParameters(lua_State* L) {
     return 1;
 }
 
-int Parameters3DBinding::setCameraParameters(lua_State* L) {
+int Parameters3DBinding::updateCameraParameters(lua_State* L) {
     Camera3D& camera = lua::Userdata::check<Camera3D>(L, 1);
     const std::string name = lua::Stack::read<std::string>(L, 2);
     luaL_checktype(L, 3, LUA_TTABLE);

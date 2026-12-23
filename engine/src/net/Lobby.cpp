@@ -27,7 +27,7 @@ Lobby::~Lobby() {
     close();
 }
 
-void Lobby::setData(const core::Variant& value) const {
+void Lobby::replaceData(const core::Variant& value) const {
     if (state != State::Entered) {
         throw Failure::makeError(Failure::Code::NotOpen, "The player is not in the lobby, which has not entered yet, failed or closed.");
     }

@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 254 of the contract.
+The engine follows version 255 of the contract.
 
 ## The context ai
 
@@ -4035,7 +4035,7 @@ How a material draws.
 
 A singleton service. The parameters of the scene, numbers that many materials share, kept by the name of a collection and the name of a uniform. The uniform block `scene_<collection>` of a surface shader, a raw shader or a post material reads its collection in every view from the next frame, such as the wind of `scene_wind`. The C++ layer calls it through `graphics3d::Parameters3DClient` and implements it through `graphics3d::Parameters3DProvider`.
 
-In Lua: Scripts set the parameters of the scene with `graphics3d.setParameters` and those of the views with `camera:setParameters`, which reach the 3D renderer itself.
+In Lua: Scripts set the parameters of the scene with `graphics3d.setParameters` and those of the views with `camera:updateParameters`, which reach the 3D renderer itself.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |

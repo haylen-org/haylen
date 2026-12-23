@@ -110,7 +110,7 @@ function NetworkExtensions:checkSearch(lobby)
     local refused = late.state == 'failed' and late.message == 'The lobby is full.'
     self.results:set('full', refused and 'pass' or 'fail', 'A third player finds the lobby full', string.format('The third player is %s: %s', late.state, tostring(late.message)))
 
-    lobby:setData({mode = 'duel', started = true})
+    lobby:replaceData({mode = 'duel', started = true})
     guest:receive()
     self.results:set('data', guest.data.started == true and 'pass' or 'fail', 'Every member hears the data that the owner changes', string.format('The guest reads the data "started" as %s.', tostring(guest.data.started)))
 end
