@@ -1046,6 +1046,24 @@ local shallows = m.polygon.subtract(m.polygon.offset(island, 48, {join = 'miter'
 print(#shallows)
 ```
 
+#### m.polygon.stroke(lines, width, options)
+
+Returns the shape that a stroke of `width` along a line, or along each line of a list, covers. The table `options` is optional, and an unknown key raises `Unknown option "<key>".` A width or a `miterLimit` that is not a finite number above 0 raises `The width and the miter limit of a stroke must be finite numbers above 0.`
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `cap` | string | `'butt'` | How an open line ends: `'butt'` stops at its last point, `'round'` adds a half circle and `'square'` adds half the width. |
+| `closed` | boolean | `false` | Joins the last point to the first, so the stroke is a frame around an outline. |
+| `join` | string | `'miter'` | The style of the corners: `'miter'`, `'round'`, `'square'` or `'bevel'`. |
+| `miterLimit` | number | `4` | How far a `'miter'` corner may reach, in multiples of half the width, before it is cut square. |
+
+```lua
+local m = require('haylen.math')
+
+local road = m.polygon.stroke({{0, 0}, {200, 0}, {200, 150}}, 24, {join = 'round', cap = 'round'})
+print(m.polygon.area(road))
+```
+
 #### m.polygon.simplify(points, tolerance, closed)
 
 Drops the points of an outline or a line that lie closer than `tolerance` to the simpler line, with the Ramer-Douglas-Peucker algorithm, and returns the points that stay. The argument `closed` is `true` when left out, and a closed outline keeps at least three points. An open line keeps both ends.

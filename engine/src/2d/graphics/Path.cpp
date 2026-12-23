@@ -5,6 +5,7 @@
 #include <stdexcept>
 
 #include "2d/graphics/PathTessellation.hpp"
+#include "math/CurveFlattener.hpp"
 
 namespace haylen::graphics2d {
 
@@ -24,29 +25,16 @@ class Path::Flattener final {
         add(point);
     }
 
-    // A quadratic curve of `n` equal steps strays from its lines by at most a quarter of the second difference of its points over `n` squared.
     void quadraticTo(math::Vec2 control, math::Vec2 point) {
         begin();
-        const math::Vec2 origin = from;
-        const int count = steps(std::sqrt(0.25F * (origin - control * 2.0F + point).getLength() / tolerance));
-        for (int step = 1; step <= count; ++step) {
-            const float t = static_cast<float>(step) / static_cast<float>(count);
-            const float u = 1.0F - t;
-            add(step == count ? point : origin * (u * u) + control * (2.0F * u * t) + point * (t * t));
-        }
+        math::CurveFlattener::appendQuadratic(from, control, point, tolerance, outlines.points);
+        from = point;
     }
 
-    // A cubic curve of `n` equal steps strays from its lines by at most three quarters of the larger second difference of its points over `n` squared.
     void cubicTo(math::Vec2 first, math::Vec2 second, math::Vec2 point) {
         begin();
-        const math::Vec2 origin = from;
-        const float bend = std::max((origin - first * 2.0F + second).getLength(), (first - second * 2.0F + point).getLength());
-        const int count = steps(std::sqrt(0.75F * bend / tolerance));
-        for (int step = 1; step <= count; ++step) {
-            const float t = static_cast<float>(step) / static_cast<float>(count);
-            const float u = 1.0F - t;
-            add(step == count ? point : origin * (u * u * u) + first * (3.0F * u * u * t) + second * (3.0F * u * t * t) + point * (t * t * t));
-        }
+        math::CurveFlattener::appendCubic(from, first, second, point, tolerance, outlines.points);
+        from = point;
     }
 
     // Every step of an arc turns by the angle whose chord strays from the circle by the tolerance.
@@ -60,7 +48,7 @@ class Path::Flattener final {
         add(first);
 
         const float share = part.radius > 0.0F ? std::min(tolerance / part.radius, 1.0F) : 1.0F;
-        const int count = steps(std::fabs(part.sweep) / (2.0F * std::acos(1.0F - share)));
+        const int count = math::CurveFlattener::getSteps(std::fabs(part.sweep) / (2.0F * std::acos(1.0F - share)));
         for (int step = 1; step <= count; ++step) {
             const float angle = part.startAngle + part.sweep * static_cast<float>(step) / static_cast<float>(count);
             add(part.center + math::Vec2{std::cos(angle), std::sin(angle)} * part.radius);
@@ -97,10 +85,6 @@ class Path::Flattener final {
     }
 
   private:
-    [[nodiscard]] static int steps(float value) noexcept {
-        return value < static_cast<float>(kMaxCurveSteps) ? std::max(static_cast<int>(std::ceil(value)), 1) : kMaxCurveSteps;
-    }
-
     void begin() {
         if (active) {
             return;

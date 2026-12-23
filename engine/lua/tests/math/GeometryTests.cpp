@@ -31,6 +31,13 @@ TEST_F(GeometryTest, CombinesAndOffsetsPolygons) {
     EXPECT_NE(lua("return m.polygon.offset(square, 1, {limit = 3})").find("Unknown option \"limit\""), std::string::npos);
 }
 
+TEST_F(GeometryTest, StrokesLines) {
+    EXPECT_EQ(lua("return m.polygon.area(m.polygon.stroke({{0, 0}, {10, 0}}, 2))"), "20.0");
+    EXPECT_EQ(lua("return m.polygon.area(m.polygon.stroke({{0, 0}, {10, 0}}, 2, {cap = 'square'}))"), "24.0");
+    EXPECT_EQ(lua("return m.polygon.area(m.polygon.stroke(square, 2, {closed = true}))"), "80.0");
+    EXPECT_NE(lua("return m.polygon.stroke(square, 0)").find("The width and the miter limit of a stroke must be finite numbers above 0."), std::string::npos);
+}
+
 TEST_F(GeometryTest, SimplifiesAndDecomposesPolygons) {
     EXPECT_EQ(lua("return #m.polygon.simplify({{0, 0}, {5, 0.1}, {10, 0}, {10, 10}}, 0.5, false)"), "3");
     EXPECT_EQ(lua("return #m.polygon.simplify({{0, 0}, {5, 0.1}, {10, 0}, {10, 10}, {0, 10}}, 0.5)"), "4");

@@ -83,6 +83,19 @@ TEST_F(Polygon2DTest, OffsetGrowsAndShrinks) {
     EXPECT_EQ(core::EnumNames<Polygon2D::Join>::name(Polygon2D::Join::Bevel), "bevel");
 }
 
+TEST_F(Polygon2DTest, StrokesLinesWithTheirCapsAndJoins) {
+    const std::vector<Polygon2D::Outline> line{{{0.0F, 0.0F}, {10.0F, 0.0F}}};
+    EXPECT_NEAR(area(Polygon2D::stroke(line, {.width = 2.0F})), 20.0F, 1e-2F);
+    EXPECT_NEAR(area(Polygon2D::stroke(line, {.width = 2.0F, .cap = Polygon2D::Cap::Square})), 24.0F, 1e-2F);
+    EXPECT_NEAR(area(Polygon2D::stroke(line, {.width = 2.0F, .cap = Polygon2D::Cap::Round})), 20.0F + Math::kPi, 0.05F);
+
+    // A closed line covers a frame around its outline, whose middle stays open.
+    const std::vector<Polygon2D::Outline> frame = Polygon2D::stroke(std::vector<Polygon2D::Outline>{square(0.0F, 0.0F, 10.0F)}, {.width = 2.0F, .closed = true});
+    EXPECT_EQ(frame.size(), 2U);
+    EXPECT_NEAR(area(frame), 80.0F, 1e-2F);
+    EXPECT_THROW(static_cast<void>(Polygon2D::stroke(line, {.width = 0.0F})), std::invalid_argument);
+}
+
 TEST_F(Polygon2DTest, SimplifyDropsPointsWithinTheTolerance) {
     const std::vector<Vec2> line{{0.0F, 0.0F}, {1.0F, 0.05F}, {2.0F, -0.05F}, {3.0F, 0.0F}, {3.0F, 3.0F}};
     const Polygon2D::Outline simplified = Polygon2D::simplify(line, 0.1F, false);

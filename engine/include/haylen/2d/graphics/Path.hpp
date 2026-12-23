@@ -102,9 +102,6 @@ class Path final {
         return *tessellation;
     }
 
-    // A curve or an arc turns into at most this many lines.
-    static constexpr int kMaxCurveSteps = 1024;
-
   private:
     class Flattener;
 

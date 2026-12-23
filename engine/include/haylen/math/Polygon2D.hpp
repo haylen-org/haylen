@@ -26,6 +26,21 @@ class Polygon2D final {
         Bevel,
     };
 
+    enum class Cap : std::uint8_t {
+        Butt,
+        Round,
+        Square,
+    };
+
+    // The width of a stroked line, how it turns at its corners and how it ends, the most times half the width that a miter reaches, and whether the last point joins the first.
+    struct Stroke {
+        float width = 1.0F;
+        Join join = Join::Miter;
+        Cap cap = Cap::Butt;
+        float miterLimit = 4.0F;
+        bool closed = false;
+    };
+
     [[nodiscard]] static std::vector<Outline> unite(std::span<const Outline> subjects, std::span<const Outline> clips = {});
     [[nodiscard]] static std::vector<Outline> subtract(std::span<const Outline> subjects, std::span<const Outline> clips);
     [[nodiscard]] static std::vector<Outline> intersect(std::span<const Outline> subjects, std::span<const Outline> clips);
@@ -33,6 +48,9 @@ class Polygon2D final {
 
     // Grows the shape by `distance`, or shrinks it when `distance` is negative. Round joins follow the arc within one percent of the distance.
     [[nodiscard]] static std::vector<Outline> offset(std::span<const Outline> shape, float distance, Join join = Join::Round, float miterLimit = 2.0F);
+
+    // The shape that a stroke along each of the lines covers. Round joins and caps follow the arc within one percent of the width. Throws `std::invalid_argument` for a width or a miter limit that is not a finite number above 0.
+    [[nodiscard]] static std::vector<Outline> stroke(std::span<const Outline> lines, const Stroke& options);
 
     // Drops the points closer than `tolerance` to the simplified line with Ramer-Douglas-Peucker. Open lines keep both ends, and closed outlines keep at least three points.
     [[nodiscard]] static Outline simplify(std::span<const Vec2> points, float tolerance, bool closed = true);
@@ -69,6 +87,10 @@ namespace haylen::core {
 
 template <> struct EnumNames<haylen::math::Polygon2D::Join> : EnumTable<haylen::math::Polygon2D::Join> {
     static constexpr std::array<Entry, 4> kNames{{{"miter", Value::Miter}, {"round", Value::Round}, {"square", Value::Square}, {"bevel", Value::Bevel}}};
+};
+
+template <> struct EnumNames<haylen::math::Polygon2D::Cap> : EnumTable<haylen::math::Polygon2D::Cap> {
+    static constexpr std::array<Entry, 3> kNames{{{"butt", Value::Butt}, {"round", Value::Round}, {"square", Value::Square}}};
 };
 
 } // namespace haylen::core

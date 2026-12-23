@@ -71,6 +71,18 @@ class Polygon2D::Clipper final {
         }
         return Clipper2Lib::JoinType::Round;
     }
+
+    [[nodiscard]] static Clipper2Lib::EndType toEndType(Cap cap) noexcept {
+        switch (cap) {
+        case Cap::Round:
+            return Clipper2Lib::EndType::Round;
+        case Cap::Square:
+            return Clipper2Lib::EndType::Square;
+        case Cap::Butt:
+            break;
+        }
+        return Clipper2Lib::EndType::Butt;
+    }
 };
 
 // Merges the triangles of a triangulation into convex pieces with the Hertel-Mehlhorn heuristic, trying the longest shared edges first.
@@ -270,6 +282,16 @@ std::vector<Polygon2D::Outline> Polygon2D::offset(std::span<const Outline> shape
     const double arcTolerance = std::fabs(static_cast<double>(distance)) * static_cast<double>(kArcTolerance);
     const Clipper2Lib::PathsD normalized = Clipper2Lib::Union(Clipper::toPaths(shape), Clipper2Lib::FillRule::NonZero, kPrecision);
     return Clipper::toShape(Clipper2Lib::InflatePaths(normalized, static_cast<double>(distance), Clipper::toJoinType(join), Clipper2Lib::EndType::Polygon, static_cast<double>(miterLimit), kPrecision, arcTolerance));
+}
+
+std::vector<Polygon2D::Outline> Polygon2D::stroke(std::span<const Outline> lines, const Stroke& options) {
+    if (!(std::isfinite(options.width) && options.width > 0.0F && std::isfinite(options.miterLimit) && options.miterLimit > 0.0F)) {
+        throw std::invalid_argument("The width and the miter limit of a stroke must be finite numbers above 0.");
+    }
+
+    const double reach = static_cast<double>(options.width) * 0.5;
+    const Clipper2Lib::EndType end = options.closed ? Clipper2Lib::EndType::Joined : Clipper::toEndType(options.cap);
+    return Clipper::toShape(Clipper2Lib::InflatePaths(Clipper::toPaths(lines), reach, Clipper::toJoinType(options.join), end, static_cast<double>(options.miterLimit), kPrecision, reach * static_cast<double>(kArcTolerance)));
 }
 
 float Polygon2D::distanceSquaredToSegment(Vec2 point, Vec2 start, Vec2 end) noexcept {

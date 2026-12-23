@@ -25,6 +25,7 @@ class Polygon2DBinding final {
 
   private:
     static constexpr std::array<std::string_view, 2> kOffsetFields{"join", "miterLimit"};
+    static constexpr std::array<std::string_view, 4> kStrokeFields{"join", "cap", "miterLimit", "closed"};
     static constexpr std::array<std::string_view, 3> kTraceFields{"threshold", "spacing", "origin"};
     static constexpr std::array<std::string_view, 2> kBitmapFields{"spacing", "origin"};
 
@@ -37,6 +38,7 @@ class Polygon2DBinding final {
     static int intersect(lua_State* L);
     static int exclude(lua_State* L);
     static int offset(lua_State* L);
+    static int stroke(lua_State* L);
     static int simplify(lua_State* L);
     static int decompose(lua_State* L);
     static int area(lua_State* L);

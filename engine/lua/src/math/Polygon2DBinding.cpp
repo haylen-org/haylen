@@ -122,6 +122,23 @@ int Polygon2DBinding::offset(lua_State* L) {
     return 1;
 }
 
+// Covers lines with `stroke(lines, width, {join = 'miter', cap = 'butt', miterLimit = 4, closed = false})`.
+int Polygon2DBinding::stroke(lua_State* L) {
+    const std::vector<std::vector<haylen::math::Vec2>> lines = readShape(L, 1);
+    haylen::math::Polygon2D::Stroke options{.width = lua::Stack::read<float>(L, 2)};
+    if (!lua_isnoneornil(L, 3)) {
+        luaL_checktype(L, 3, LUA_TTABLE);
+        const lua::Options fields(L, 3, {kStrokeFields});
+        fields.read("join", options.join);
+        fields.read("cap", options.cap);
+        fields.read("miterLimit", options.miterLimit);
+        fields.read("closed", options.closed);
+    }
+
+    lua::Stack::push(L, haylen::math::Polygon2D::stroke(lines, options));
+    return 1;
+}
+
 int Polygon2DBinding::simplify(lua_State* L) {
     const auto points = lua::Stack::read<std::vector<haylen::math::Vec2>>(L, 1);
     const auto tolerance = lua::Stack::read<float>(L, 2);
@@ -193,6 +210,7 @@ void Polygon2DBinding::addFunctions(lua_State* L) {
         {"intersect", &lua::Binding::native<&intersect>},
         {"exclude", &lua::Binding::native<&exclude>},
         {"offset", &lua::Binding::native<&offset>},
+        {"stroke", &lua::Binding::native<&stroke>},
         {"simplify", &lua::Binding::native<&simplify>},
         {"decompose", &lua::Binding::native<&decompose>},
         {"area", &lua::Binding::native<&area>},
