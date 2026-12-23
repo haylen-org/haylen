@@ -3867,7 +3867,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 8
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** No `main`: a exportação pelo Blender para USDZ, FBX, OBJ, STL e PLY, a gravação de um documento glTF como um só GLB, em C++, em Lua e na ferramenta de modelos, a leitura de volta de qualquer camada de qualquer textura, e a exportação de nós 3D para GLB com malhas, níveis de detalhe, materiais, texturas em PNG, JPEG ou KTX2, esqueletos, cópias e animações, com `graphics3d.encodeModelAsync` e `graphics3d.writeModelAsync`. Falta: a quantização e a compressão opcionais e `graphics3d.writeSvg`.
+- **Progress:** No `main`: a exportação pelo Blender para USDZ, FBX, OBJ, STL e PLY, a gravação de um documento glTF como um só GLB, em C++, em Lua e na ferramenta de modelos, a leitura de volta de qualquer camada de qualquer textura, e a exportação de nós 3D para GLB com `graphics3d.encodeModelAsync` e `graphics3d.writeModelAsync`, com vértices em menos bits e compressão meshopt opcionais. Falta: gravar uma vista 3D como SVG e a compressão Draco, num plugin embutido que o app liga na lista `engine.add` do `haylen.json`.
 
 #### Description
 
