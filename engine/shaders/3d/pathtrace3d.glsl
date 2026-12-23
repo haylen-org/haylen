@@ -145,12 +145,11 @@ struct PathChoice {
 };
 
 PathChoice path_choose(HaylenLobes lobes, vec3 normal, vec3 view) {
-    float n_dot_v = max(dot(normal, view), 1e-4);
-    vec3 head_on = mix(lobes.f0, lobes.film, lobes.iridescence);
-    float reflected = dot((head_on * lobes.sky_share.x + lobes.f90 * lobes.sky_share.y) * lobes.energy, kPathLuminance);
+    vec3 left = 1.0 - lobes.reflected_share;
+    float reflected = dot(lobes.reflected_share, kPathLuminance);
     PathChoice choice;
-    choice.front = dot(lobes.diffuse_color, kPathLuminance) * lobes.clearcoat_cover + dot(lobes.sheen_color, kPathLuminance) * lobes.sheen_share;
-    choice.back = dot(lobes.transmitted_color, kPathLuminance) * lobes.clearcoat_cover;
+    choice.front = dot(left * lobes.diffuse_color, kPathLuminance) * lobes.clearcoat_cover + dot(lobes.sheen_color, kPathLuminance) * lobes.sheen_share;
+    choice.back = dot(left * lobes.transmitted_color, kPathLuminance) * lobes.clearcoat_cover;
     choice.mirrored = reflected * (1.0 - lobes.retroreflection) * lobes.clearcoat_cover;
     choice.returned = reflected * lobes.retroreflection * lobes.clearcoat_cover;
     choice.coat = lobes.clearcoat * haylen_clearcoat_fresnel(max(dot(lobes.clearcoat_normal, view), 0.0));
@@ -438,7 +437,7 @@ vec4 path_follow(vec3 origin, vec3 direction, inout PathGuide guide) {
 
             // The light that the surface does not reflect passes, bent by a volume, or straight through a thin wall, spread by its roughness.
             vec3 passed = surface.base_color * surface.straight * (1.0 - haylen_fresnel_schlick(vec3(path_boundary(1.0, ior)), vec3(1.0), dot(surface.normal, view)));
-            float share = clamp(dot(passed, kPathLuminance) / max(dot(passed, kPathLuminance) + dot(surface.lobes.diffuse_color + surface.lobes.transmitted_color, kPathLuminance) + dot(surface.lobes.f0 * surface.lobes.sky_share.x + surface.lobes.f90 * surface.lobes.sky_share.y, kPathLuminance) + surface.lobes.clearcoat * 0.04, 1e-6), 0.05, 0.95);
+            float share = clamp(dot(passed, kPathLuminance) / max(dot(passed, kPathLuminance) + dot((1.0 - surface.lobes.reflected_share) * (surface.lobes.diffuse_color + surface.lobes.transmitted_color), kPathLuminance) + dot(surface.lobes.reflected_share, kPathLuminance) + surface.lobes.clearcoat * 0.04, 1e-6), 0.05, 0.95);
             if (path_random() < share) {
                 bool bent = surface.volume || surface.roughness >= 0.03;
                 if (surface.volume) {

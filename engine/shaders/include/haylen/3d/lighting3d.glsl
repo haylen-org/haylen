@@ -1043,7 +1043,7 @@ float haylen_held_light() {
 }
 #endif
 
-// The light of a rectangle or disk light, whose luminance reaches the point from every point of its lit side: the reflection of GGX, scaled by the share it keeps with the Fresnel reflection, and the diffuse light of a plain cosine, and with the layers the retroreflection of the base, the light of the thin film at a head-on view and the reflection of the clear coat over them. An area light reflects the highlight of a stretched surface as wide along every direction and leaves the sheen unlit.
+// The light of a rectangle or disk light, whose luminance reaches the point from every point of its lit side: the reflection of GGX, scaled by the share it keeps with the Fresnel reflection, and the diffuse light of a plain cosine that the reflection leaves, and with the layers the retroreflection of the base, the light of the thin film at a head-on view and the reflection of the clear coat over them. An area light reflects the highlight of a stretched surface as wide along every direction and leaves the sheen unlit.
 vec3 haylen_light_area(int index, HaylenLobes lobes, vec3 n, vec3 v, vec3 p) {
     vec4 place = haylen_light_position(index);
     vec4 direction = haylen_light_direction(index);
@@ -1089,9 +1089,12 @@ vec3 haylen_light_area(int index, HaylenLobes lobes, vec3 n, vec3 v, vec3 p) {
     }
     f0 = mix(f0, lobes.film, lobes.iridescence);
 #endif
-    vec3 lit = (f0 * shares.x + (lobes.f90 - f0) * shares.y) * (lobes.highlight * lobes.energy) + lobes.diffuse_color * diffuse;
+    vec3 scattered = lobes.diffuse_color;
 #ifdef HAYLEN_LAYERS
-    lit += lobes.scatter_color * diffuse;
+    scattered += lobes.scatter_color;
+#endif
+    vec3 lit = (f0 * shares.x + (lobes.f90 - f0) * shares.y) * (lobes.highlight * lobes.energy) + (1.0 - lobes.reflected_share) * scattered * diffuse;
+#ifdef HAYLEN_LAYERS
     if (lobes.clearcoat > 0.0) {
         vec2 coat = haylen_reflect_area(lobes.clearcoat_normal, v, p, lobes.clearcoat_alpha, area);
         lit = lit * lobes.clearcoat_cover + vec3(lobes.clearcoat * lobes.highlight * (0.04 * coat.x + 0.96 * coat.y));
@@ -1663,10 +1666,9 @@ vec3 haylen_light_surface(vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 base
     mirrored = mix(mirrored, reflection.rgb, reflection.a);
 
     // The light of the sky that the reflection takes leaves the diffuse light the rest.
-    vec3 f0 = lobes.f0;
+    vec3 left = 1.0 - lobes.reflected_share;
 #ifndef HAYLEN_LAYERS
-    vec3 reflected_share = f0 * lobes.sky_share.x + lobes.f90 * lobes.sky_share.y;
-    return max(direct + lobes.diffuse_color / kHaylenPi * diffuse_light * (1.0 - reflected_share) + mirrored * reflected_share * lobes.energy, vec3(0.0));
+    return max(direct + lobes.diffuse_color / kHaylenPi * diffuse_light * left + mirrored * lobes.reflected_share, vec3(0.0));
 #else
     // The retroreflection takes the share of its base from the sky back along the view, which the reflections of the screen never find.
     if (lobes.retroreflection > 0.0) {
@@ -1674,11 +1676,9 @@ vec3 haylen_light_surface(vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 base
         vec3 retro_mirrored = retro_sky / kHaylenPi * haylen_occlude_reflection(n_dot_v, roughness, occlusion) * (retro_horizon * retro_horizon);
         mirrored = mix(mirrored, retro_mirrored, lobes.retroreflection);
     }
-    f0 = mix(f0, lobes.film, lobes.iridescence);
-    vec3 reflected_share = f0 * lobes.sky_share.x + lobes.f90 * lobes.sky_share.y;
-    vec3 scattered = (lobes.diffuse_color + lobes.scatter_color) / kHaylenPi * diffuse_light * (1.0 - reflected_share);
+    vec3 scattered = (lobes.diffuse_color + lobes.scatter_color) / kHaylenPi * diffuse_light;
     vec3 sky_through = lobes.scatter_color * exp(-lobes.scatter_thickness / lobes.scatter_radius) / kHaylenPi * behind * occlusion;
-    vec3 under = scattered + sky_through + lobes.transmitted_color / kHaylenPi * behind * occlusion + mirrored * reflected_share * lobes.energy;
+    vec3 under = (scattered + sky_through + lobes.transmitted_color / kHaylenPi * behind * occlusion) * left + mirrored * lobes.reflected_share;
     under = under * lobes.sheen_cover + lobes.sheen_color * lobes.sheen_share / kHaylenPi * diffuse_light;
     float coat_n_dot_v = max(dot(lobes.clearcoat_normal, v), 0.0001);
     vec2 coat_share = haylen_reflect_sky(coat_n_dot_v, layers.clearcoat_roughness);
