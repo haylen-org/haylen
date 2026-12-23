@@ -42,11 +42,13 @@
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/io/MemoryPackage.hpp"
+#include "haylen/io/MountsClient.hpp"
 #include "haylen/lua/ScriptPlugin.hpp"
 #include "haylen/platform/Event.hpp"
 #include "support/ContentAppFixture.hpp"
 #include "support/LogListener.hpp"
 #include "support/LuaFixture.hpp"
+#include "support/PluginPackage.hpp"
 #include "support/TestFiles.hpp"
 
 namespace haylen::lua::content {
@@ -293,6 +295,20 @@ TEST_F(ContentManagerTest, LoadsAnAssetOnDemandOnlyAsynchronously) {
     EXPECT_GT(statistics.downloadedBytes, 0U);
     EXPECT_EQ(statistics.wantedRecords, 0U);
     EXPECT_EQ(statistics.activeTransfers, 0U);
+}
+
+TEST_F(ContentManagerTest, LoadsTheAssetsThatOnlyAMountedPackageHolds) {
+    const haylen::io::MemoryPackage levels("castle-mod", {{"content/levels/castle.json", test::TestFiles::bytes(R"({"towers": 4})")}});
+    test::PluginPackage mod(levels);
+    run(ship());
+    engine->frame(1.0 / 60.0);
+    static_cast<void>(engine->getClient<haylen::io::MountsClient>().add("castle-mod", mod.getClient(), 0));
+
+    EXPECT_TRUE(engine->getContent().isLocal("levels/castle.json"));
+    EXPECT_EQ(engine->getAssets().load<std::shared_ptr<const haylen::core::Json>>("json", "levels/castle.json")->at("towers"), 4);
+
+    // The package of the mod outlives the engine that reads it.
+    stop();
 }
 
 // A streamed texture reads its large levels long after it loaded, when the system may have removed them, and they come back once the server is within reach again.

@@ -73,7 +73,9 @@ bool ContentManager::isLocal(std::string_view path) const {
         return settings.getDelivery(io::Path::normalizeAsset(path)) == Delivery::Required || broughtInDevelopment.contains(io::Path::normalizeAsset(path));
     }
 
-    return release->isLocal(toPackagePath(path));
+    // A file that only a package mounted over the app holds, such as a level of a mod, is never downloaded.
+    const std::string file = toPackagePath(path);
+    return !release->exists(file) || release->isLocal(file);
 }
 
 bool ContentManager::isGroupLocal(std::string_view group) const {
