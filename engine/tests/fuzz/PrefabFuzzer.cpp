@@ -59,7 +59,7 @@ class PrefabFuzzer final {
         // The bodies have no physics world, so they check their options as every body does and never build.
         components.add(std::make_shared<const nodes2d::ListenerComponent2D>(values, audio::MixerClient()));
         components.add(std::make_shared<const nodes3d::ListenerComponent3D>(values, audio::MixerClient()));
-        components.add(std::make_shared<const graphics3d::CameraComponent3D>(values, graphics3d::Camera3D()));
+        components.add(std::make_shared<const graphics3d::CameraComponent3D>(values, [] { return graphics3d::Camera3D(); }));
         components.add(std::make_shared<const graphics3d::LodGroupComponent3D>(values));
         components.add(std::make_shared<const graphics3d::ClipGroupComponent3D>(values));
         const auto treeWorlds = std::make_shared<const physics3d::TreeWorlds3D>();

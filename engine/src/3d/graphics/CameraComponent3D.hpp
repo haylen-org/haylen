@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstddef>
+#include <functional>
 #include <memory>
 #include <span>
 #include <string_view>
@@ -19,11 +20,12 @@
 
 namespace haylen::graphics3d {
 
-class Graphics3DPlugin;
-
 // The `camera3d` component type of 3D nodes: a camera at the world position and rotation of its node, which looks along the negative z axis of its node, so a camera that a model places or that rides on a moving node goes where its node goes. Its projection is a property of the component, and the rest of the camera, how its view draws, starts from the camera of `Graphics3DPlugin::makeCamera` and changes with `setCamera`. The type runs in no phase, since an app asks for the camera of a component when it draws.
 class CameraComponent3D final : public nodes::ComponentType {
   public:
+    // Makes the camera that a new component starts from.
+    using MakeCamera = std::function<Camera3D()>;
+
     // The camera of the component, whose position and rotation come from the node.
     struct Settings {
         Camera3D camera{};
@@ -59,12 +61,12 @@ class CameraComponent3D final : public nodes::ComponentType {
         }
 
       private:
-        const Graphics3DPlugin& plugin;
+        MakeCamera makeCamera;
         std::vector<Entry> entries;
     };
 
-    // Registers the values of the type in the types of the engine, whose new components start from the camera of the plugin.
-    CameraComponent3D(core::TypeRegistry& types, const Graphics3DPlugin& graphics);
+    // Registers the values of the type in the types of the engine, whose new components start from the camera that `make` gives.
+    CameraComponent3D(core::TypeRegistry& types, MakeCamera make);
 
     // The camera of a component of this type at the world position and rotation of its node, and the camera that it draws with, whose position and rotation the node gives. Throws as `nodes::ComponentStore::locate` does.
     [[nodiscard]] static Camera3D getCamera(const nodes::Component& component);
@@ -93,7 +95,7 @@ class CameraComponent3D final : public nodes::ComponentType {
     // The camera of a component at the place of its node.
     [[nodiscard]] static Camera3D place(const Entry& entry);
 
-    const Graphics3DPlugin& plugin;
+    MakeCamera makeCamera;
 };
 
 } // namespace haylen::graphics3d

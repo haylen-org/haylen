@@ -208,7 +208,7 @@ void Graphics3DPlugin::start(core::Engine& engine) {
     reflectionProbe = std::make_shared<ReflectionProbeComponent3D>(engine.getTypes(), mesh);
     lightProbeGrid = std::make_shared<LightProbeGridComponent3D>(engine.getTypes(), mesh);
     timeOfDay = std::make_shared<TimeOfDayComponent3D>(engine.getTypes(), light);
-    camera = std::make_shared<CameraComponent3D>(engine.getTypes(), *this);
+    camera = std::make_shared<CameraComponent3D>(engine.getTypes(), [this] { return makeCamera(); });
     behavior = std::make_shared<BehaviorComponent3D>(engine.getTypes(), renderer, behaviorOperations);
     billboards = std::make_shared<BillboardKit3D>(engine.getGraphics(), *shaders);
     sprites = std::make_shared<SpriteComponent3D>(engine.getTypes(), mesh, billboards, engine.getAssets());
