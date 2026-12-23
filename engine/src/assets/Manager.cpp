@@ -551,7 +551,7 @@ void Manager::readFile(Request& request, bool streamed) const {
     }
 }
 
-// The bytes that a read wrote before it stopped at bytes that had not arrived stay, so the next read starts where it stopped.
+// The bytes that a read wrote before it stopped at bytes that had not arrived stay, so the next read starts where it stopped. Its span names the path of the file in the package, as the span of every whole read of the package does, while the spans of the later steps name the asset.
 void Manager::readArrived(Request& request, bool streamed) const {
     try {
         if (!request.reader) {
@@ -562,7 +562,7 @@ void Manager::readArrived(Request& request, bool streamed) const {
             return;
         }
 
-        const debug::TraceSpan span("read", request.path);
+        const debug::TraceSpan span("read", io::Path::asset(request.path));
         const std::uint64_t size = request.reader->getSize();
         if (size > io::Package::kMaxReadSize) {
             throw std::runtime_error("The asset \"" + request.path + "\" holds " + std::to_string(size) + " bytes, more than a whole read allows. Load it as a stream or read it in ranges instead.");
