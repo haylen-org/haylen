@@ -1,14 +1,19 @@
 #include <gtest/gtest.h>
 
 #include <cstddef>
+#include <memory>
 #include <optional>
+#include <string>
 
 #include "3d/graphics/ShadowCache3D.hpp"
 #include "3d/graphics/ShadowPlanner3D.hpp"
+#include "gpu/NullDevice.hpp"
 #include "haylen/3d/graphics/DepthConvention3D.hpp"
 #include "haylen/3d/graphics/Quality3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/lighting/Light3D.hpp"
+#include "haylen/core/JobSystem.hpp"
+#include "haylen/graphics/Device.hpp"
 
 namespace haylen::graphics3d {
 
@@ -26,10 +31,12 @@ class ShadowCache3DTest : public ::testing::Test {
         return cache.getEntries()[cache.getPlaced(requested)];
     }
 
+    core::JobSystem jobs{[](const std::string& error) { ADD_FAILURE() << error; }};
+    graphics::Device device{std::make_unique<gpu::NullDevice>(), jobs};
     RenderWorld3D world;
     lighting3d::Light3D spot{.type = lighting3d::Light3D::Type::Spot, .castsShadows = true};
     lighting3d::Light3D point{.type = lighting3d::Light3D::Type::Point, .castsShadows = true};
-    ShadowPlanner3D planner{{}, kMaxImageSize, true, true};
+    ShadowPlanner3D planner{device, {}, kMaxImageSize, true, true};
     ShadowCache3D cache{planner};
 };
 

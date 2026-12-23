@@ -60,8 +60,8 @@ class ShadowPlanner3DTest : public ::testing::Test {
     Mesh3D mesh;
     RenderWorld3D world;
     lighting3d::Light3D spot{.type = lighting3d::Light3D::Type::Spot, .position = {0.0F, 5.0F, 0.0F}, .direction = {0.0F, -1.0F, 0.0F}, .range = 20.0F, .outerConeAngle = 1.2F, .castsShadows = true};
-    ShadowPlanner3D planner{{}, kMaxImageSize, true, true};
-    ShadowPlanner3D plannerWithoutMap{{}, kMaxImageSize, true, false};
+    ShadowPlanner3D planner{device, {}, kMaxImageSize, true, true};
+    ShadowPlanner3D plannerWithoutMap{device, {}, kMaxImageSize, true, false};
     Material3D opaque = Material3D::create();
     Material3D glass = Material3D::create({.baseColor = {1.0F, 0.2F, 0.2F, 1.0F}, .transmission = 1.0F});
     Material3D blended = Material3D::create({.baseColor = {1.0F, 1.0F, 1.0F, 0.5F}, .alphaMode = Material3D::AlphaMode::Blend});

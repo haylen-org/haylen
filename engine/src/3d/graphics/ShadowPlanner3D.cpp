@@ -7,6 +7,7 @@
 #include <limits>
 #include <span>
 
+#include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/TextureResource.hpp"
 #include "haylen/math/Color.hpp"
@@ -16,7 +17,7 @@
 
 namespace haylen::graphics3d {
 
-ShadowPlanner3D::ShadowPlanner3D(const DepthConvention3D& convention, int maxImageSize, bool moments, bool transmittance) noexcept : depth(convention), momentsDrawn(moments), transmittanceDrawn(transmittance) {
+ShadowPlanner3D::ShadowPlanner3D(const graphics::Device& graphics, const DepthConvention3D& convention, int maxImageSize, bool moments, bool transmittance) noexcept : device(graphics), depth(convention), momentsDrawn(moments), transmittanceDrawn(transmittance) {
     // A device whose images stay below the full atlas takes an atlas of half the size, with tiles of half the size.
     halved = maxImageSize < atlasWidth;
     if (halved) {
@@ -581,7 +582,7 @@ void ShadowPlanner3D::sortCasters(std::vector<Caster>& casters) {
 }
 
 // A caster casts differently when its instance, its world matrix, its mesh or the contents of the mesh, its material or the settings of the material, the pixels of the textures that it reads, its level of detail, the alpha of its tint, which a masked caster reads, the color of its tint, which a transparent caster reads, the copies of its batch, which count by the revision of the batch, the clip groups around it that cut its shadow, or the joint palette and the morph weights that bend it change. The palette and the weights count by their values, so an animation that sets the same pose again keeps the tile.
-std::uint64_t ShadowPlanner3D::digestCaster(const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t submesh, std::uint32_t level, std::uint64_t key, bool transparent) noexcept {
+std::uint64_t ShadowPlanner3D::digestCaster(const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t submesh, std::uint32_t level, std::uint64_t key, bool transparent) const noexcept {
     const Mesh3D& mesh = instances.meshes[place];
     const std::vector<Material3D>& materials = instances.materials[place];
     const Material3D& material = materials[std::min<std::size_t>(mesh.getSubmeshes(level)[submesh].material, materials.size() - 1)];
@@ -615,13 +616,14 @@ std::uint64_t ShadowPlanner3D::digestCaster(const RenderWorld3D::Instances& inst
     return digest;
 }
 
-// A caster that cuts or lets light through reads its color and its maps, one that is displaced the maps, and a surface shader any texture of its own. A texture that a lost GPU device left empty counts apart, so the shadow draws again once it holds its pixels.
-std::uint64_t ShadowPlanner3D::digestTextures(std::uint64_t digest, const Material3D& material, bool transparent) noexcept {
+// A caster that cuts or lets light through reads its color and its maps, one that is displaced the maps, and a surface shader any texture of its own. A texture that a lost GPU device left empty counts apart, so the shadow draws again once it holds its pixels, and one that the GPU draws into counts its last write too, so the shadow draws again in the frame after each of them.
+std::uint64_t ShadowPlanner3D::digestTextures(std::uint64_t digest, const Material3D& material, bool transparent) const noexcept {
     // clang-format off
-    const auto fold = [&digest](const graphics::Texture& texture) {
+    const auto fold = [this, &digest](const graphics::Texture& texture) {
         if (texture.isValid()) {
             const graphics::TextureResource& resource = *texture.getResource();
             digest = mix(digest ^ (static_cast<std::uint64_t>(resource.getId()) << 32U ^ resource.getRevision() << 1U ^ (resource.isEmptied() ? 1U : 0U)));
+            digest = resource.isTarget() ? mix(digest ^ device.getLastWrite(texture)) : digest;
         }
     };
     // clang-format on

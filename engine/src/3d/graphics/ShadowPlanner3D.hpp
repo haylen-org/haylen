@@ -164,7 +164,7 @@ class ShadowPlanner3D final {
     };
 
     // The planner of the atlas of a device whose images reach `maxImageSize` texels on a side, which draws the moments of the variance filters only when `moments` says that it draws into images of half floats and filters them, and the transmittance map only when `transmittance` says that it draws into images of half floats and blends them.
-    ShadowPlanner3D(const DepthConvention3D& depth, int maxImageSize, bool moments, bool transmittance) noexcept;
+    ShadowPlanner3D(const graphics::Device& device, const DepthConvention3D& depth, int maxImageSize, bool moments, bool transmittance) noexcept;
 
     [[nodiscard]] int getAtlasWidth() const noexcept {
         return atlasWidth;
@@ -258,8 +258,8 @@ class ShadowPlanner3D final {
     void measureFootprints(Plan& plan, const RenderWorld3D& world, const Camera3D& camera, const math::Mat4& viewProjection, const math::Mat4& lightView) const;
     [[nodiscard]] static std::uint64_t makeKey(std::uint32_t bits, const Mesh3D& mesh, const Material3D& material) noexcept;
     [[nodiscard]] static std::uint64_t mix(std::uint64_t value) noexcept;
-    [[nodiscard]] static std::uint64_t digestCaster(const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t submesh, std::uint32_t level, std::uint64_t key, bool transparent) noexcept;
-    [[nodiscard]] static std::uint64_t digestTextures(std::uint64_t digest, const Material3D& material, bool transparent) noexcept;
+    [[nodiscard]] std::uint64_t digestCaster(const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t submesh, std::uint32_t level, std::uint64_t key, bool transparent) const noexcept;
+    [[nodiscard]] std::uint64_t digestTextures(std::uint64_t digest, const Material3D& material, bool transparent) const noexcept;
     static void sortCasters(std::vector<Caster>& casters);
     static void markTransmittance(const Tile& tile, Slot& slot) noexcept;
 
@@ -272,6 +272,7 @@ class ShadowPlanner3D final {
     [[nodiscard]] std::uint64_t collectCasters(Tile& tile, const RenderWorld3D& world, const math::Frustum3D& frustum) const;
     [[nodiscard]] std::uint64_t addCasters(Tile& tile, const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t level, std::uint64_t shapes) const;
 
+    const graphics::Device& device;
     DepthConvention3D depth;
     bool momentsDrawn = false;
     bool transmittanceDrawn = false;

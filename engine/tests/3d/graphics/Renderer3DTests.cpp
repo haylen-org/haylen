@@ -2062,6 +2062,25 @@ TEST_F(Renderer3DTest, GivesPointLightsTheSixFacesOfACube) {
     EXPECT_EQ(getRenderer().getStats().shadowTilesCached, 6U);
 }
 
+// The shadow of a surface that a texture cuts draws again after each frame that draws into that texture, and the atlas keeps it in the frames between them.
+TEST_F(Renderer3DTest, DrawsAShadowAgainOnceTheTextureThatCutsItsCasterDrew) {
+    const graphics::RenderTarget drawn = fixture.engine().getGraphics().createRenderTarget(2, 2);
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create({.baseColorTexture = drawn.getTexture(), .alphaMode = Material3D::AlphaMode::Mask})));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Spot, .position = {0.0F, 3.0F, 0.0F}, .range = 10.0F, .castsShadows = true}));
+    bool drawsTarget = false;
+    drawWithTarget(drawn, drawsTarget);
+    fixture.frames(2);
+    EXPECT_EQ(getRenderer().getStats().shadowTiles, 0U);
+
+    drawsTarget = true;
+    fixture.frames(1);
+    drawsTarget = false;
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().shadowTiles, 1U);
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().shadowTiles, 0U);
+}
+
 // A view gives the tiles of its spot and point lights up to 128 tiles, by the order in which it takes its lights, and a light past the last free tile lights the view without shadows.
 TEST_F(Renderer3DTest, LightsWithoutShadowsPastTheLastFreeTile) {
     static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
