@@ -6518,15 +6518,15 @@ The tube of 3D views, which shows a view as the tube of an old screen does, as t
 | --- | --- | --- | --- |
 | `scanlines` | number | `0.4` | How dark the gaps between the lines are, from 0 to 1. |
 | `lineHeight` | number | `3` | The height of a line in points of the screen, from 1 to 64. |
-| `mask` | number | `0.3` | How strong the red, green and blue stripes of the phosphors are, from 0 to 1. |
-| `maskWidth` | number | `3` | The width of the three stripes together in points of the screen, from 1 to 64. |
+| `phosphors` | number | `0.3` | How strong the red, green and blue stripes of the phosphors are, from 0 to 1. |
+| `phosphorWidth` | number | `3` | The width of the three stripes together in points of the screen, from 1 to 64. |
 | `curvature` | number | `0.06` | How far the glass bulges, from 0 for a flat one to 0.5. |
 | `corners` | number | `0.5` | How dark the corners of the glass are, from 0 to 1. |
 
 A value it cannot draw with raises an error, from its constructor, from its property and from the settings of a camera alike:
 
-- `The scanlines, the mask and the corners of a tube must be shares from 0 to 1.`
-- `The line height and the mask width of a tube must be from 1 to 64 points.`
+- `The scanlines, the phosphors and the corners of a tube must be shares from 0 to 1.`
+- `The line height and the phosphor width of a tube must be from 1 to 64 points.`
 - `The curvature of a tube must be from 0 to 0.5.`
 
 ### graphics3d.newCrt(options)

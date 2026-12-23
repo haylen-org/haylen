@@ -35,7 +35,7 @@ TEST_F(StyleEffects3DTest, KeepsEveryOptionOfEveryEffect) {
             {'newColorLook', {look = 'twoStrip', strength = 0.5, color = red, fade = blue}},
             {'newMirror', {mode = 'kaleidoscope', wedges = 8, angle = 0.5, center = m.vec2(0.25, 0.75)}},
             {'newAscii', {size = 16, colored = false, ink = red, paper = blue, strength = 0.5, glyphs = glyphs, glyphCount = 8}},
-            {'newCrt', {scanlines = 0.25, lineHeight = 4, mask = 0.5, maskWidth = 6, curvature = 0.125, corners = 0.25}},
+            {'newCrt', {scanlines = 0.25, lineHeight = 4, phosphors = 0.5, phosphorWidth = 6, curvature = 0.125, corners = 0.25}},
             {'newBlur', {mode = 'bilateral', radius = 12, tolerance = 0.5}},
             {'newAfterimage', {persistence = 0.5}},
         }

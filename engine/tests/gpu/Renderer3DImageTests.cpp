@@ -3879,7 +3879,7 @@ TEST_P(GpuRenderer3DTest, ShowsTheLookOfEachStylizedEffect) {
     expectColor(smoothed, kMiddle + 1, kMiddle, blue);
 
     // The lines of the tube darken every fourth row between two bright ones, and its corners are darker than its middle.
-    const graphics::Image tube = readWith("crt", graphics3d::PostSettings3D::of(graphics3d::Crt3D::Options{.scanlines = 1.0F, .lineHeight = 4.0F, .mask = 0.0F, .curvature = 0.0F}));
+    const graphics::Image tube = readWith("crt", graphics3d::PostSettings3D::of(graphics3d::Crt3D::Options{.scanlines = 1.0F, .lineHeight = 4.0F, .phosphors = 0.0F, .curvature = 0.0F}));
     const auto [darkest, brightest] = std::minmax({tube.getPixel(kLeft, kMiddle).r, tube.getPixel(kLeft, kMiddle + 1).r, tube.getPixel(kLeft, kMiddle + 2).r, tube.getPixel(kLeft, kMiddle + 3).r});
     EXPECT_GT(brightest - darkest, 0.2F);
     EXPECT_NEAR(tube.getPixel(kLeft, kMiddle).r, tube.getPixel(kLeft, kMiddle + 4).r, 0.02F);

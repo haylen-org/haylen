@@ -4,7 +4,7 @@
 @fs crt3d_fs
 @include_block haylen_post3d_fragment
 
-// How dark the gaps between the lines are, the height of a line in points, how strong the mask of the phosphors is and the width of one of its triads in points, then how far the glass bulges and how dark its corners are.
+// How dark the gaps between the lines are, the height of a line in points, how strong the stripes of the phosphors are and the width of three of them together in points, then how far the glass bulges and how dark its corners are.
 layout(binding=2) uniform crt3d_params {
     vec4 beam;
     vec4 glass;

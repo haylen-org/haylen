@@ -7,12 +7,12 @@
 namespace haylen::graphics3d {
 
 void Crt3D::Options::check() const {
-    if (!(scanlines >= 0.0F && scanlines <= 1.0F && mask >= 0.0F && mask <= 1.0F && corners >= 0.0F && corners <= 1.0F)) {
-        throw std::invalid_argument("The scanlines, the mask and the corners of a tube must be shares from 0 to 1.");
+    if (!(scanlines >= 0.0F && scanlines <= 1.0F && phosphors >= 0.0F && phosphors <= 1.0F && corners >= 0.0F && corners <= 1.0F)) {
+        throw std::invalid_argument("The scanlines, the phosphors and the corners of a tube must be shares from 0 to 1.");
     }
 
-    if (!(lineHeight >= 1.0F && lineHeight <= kMaxSize && maskWidth >= 1.0F && maskWidth <= kMaxSize)) {
-        throw std::invalid_argument(std::format("The line height and the mask width of a tube must be from 1 to {} points.", kMaxSize));
+    if (!(lineHeight >= 1.0F && lineHeight <= kMaxSize && phosphorWidth >= 1.0F && phosphorWidth <= kMaxSize)) {
+        throw std::invalid_argument(std::format("The line height and the phosphor width of a tube must be from 1 to {} points.", kMaxSize));
     }
 
     if (!(curvature >= 0.0F && curvature <= kMaxCurvature)) {
@@ -50,7 +50,7 @@ std::vector<std::string> Crt3D::getTileChanges(int reach, const PostSettings3D& 
 Crt3D::Result Crt3D::render(const Frame& frame) {
     const Options& chosen = pickOptions(frame.settings, options);
     PostMaterial3D& material = prepareMaterial(frame);
-    material.set("beam", std::array{chosen.scanlines, chosen.lineHeight, chosen.mask, chosen.maskWidth});
+    material.set("beam", std::array{chosen.scanlines, chosen.lineHeight, chosen.phosphors, chosen.phosphorWidth});
     material.set("glass", std::array{chosen.curvature, chosen.corners, 0.0F, 0.0F});
     return draw(frame);
 }
